@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use axum::http::Method;
 use futures_util::stream::BoxStream;
-use proto::{ContainerHealth, ContainerState, Ingress};
+use proto::{ContainerHealth, ContainerState};
 use sqlx::PgPool;
 
 use super::compose::{self, Compose, Inputs, Issue, Warning};
@@ -93,14 +93,6 @@ fn unique_conflict(e: sqlx::Error) -> ServerError {
 	}
 }
 
-fn ingress(s: &AppState) -> Ingress {
-	Ingress {
-		http_port: s.config.ingress_port,
-		https_port: s.config.https_port,
-		acme_email: s.config.acme_email.clone(),
-	}
-}
-
 fn domains_of(services: &[StackService]) -> BTreeMap<String, Domain> {
 	services
 		.iter()
@@ -139,7 +131,7 @@ pub fn check(
 		&compose,
 		&Settings {
 			stack: stack.0,
-			ingress: ingress(s),
+			ingress: s.config.ingress(),
 			domains,
 		},
 	)

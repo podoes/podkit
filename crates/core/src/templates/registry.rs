@@ -181,6 +181,7 @@ fn placeholder_ingress() -> Ingress {
 		http_port: 80,
 		https_port: 443,
 		acme_email: None,
+		proxy: proto::Proxy::Traefik,
 	}
 }
 

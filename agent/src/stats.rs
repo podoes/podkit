@@ -54,7 +54,7 @@ pub async fn collect(graph_root: Option<&str>, data_dir: &Path, podman: &Podman)
 	let (host, (containers, summaries), http) = tokio::join!(
 		host(graph_root, data_dir),
 		containers(podman),
-		crate::prometheus::scrape(podman)
+		crate::prometheus::scrape(podman, data_dir)
 	);
 	let (volumes, vram) = tokio::join!(volumes(&summaries), vram(&summaries));
 	Stats {

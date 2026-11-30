@@ -215,7 +215,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	}
 
 	create_private_dir(&args.data_dir)?;
-	for sub in ["work", "backups", "traefik-acme", "gateway"] {
+	for sub in ["work", "backups", "traefik-acme", "gateway", "podgate"] {
 		create_private_dir(&args.data_dir.join(sub))?;
 	}
 	sweep_backups(&args.data_dir.join("backups"));

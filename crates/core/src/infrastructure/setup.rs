@@ -105,7 +105,7 @@ pub struct Facts {
 	pub servers_active: i64,
 	/// Servers that are `pending` or `unreachable`.
 	pub servers_attention: i64,
-	/// Applications whose newest deployment is running. Traefik starts with the first.
+	/// Applications whose newest deployment is running. The proxy starts with the first.
 	pub running_apps: i64,
 	/// Networks a person made or imported (not the per-environment ones).
 	pub user_networks: i64,
@@ -247,14 +247,14 @@ fn proxy_step(f: &Facts) -> StepView {
 		State::Todo
 	};
 	let detail = if f.running_apps > 0 {
-		"Traefik routes your running applications.".to_owned()
+		"The reverse proxy routes your running applications.".to_owned()
 	} else {
-		"Traefik starts on a server with its first application.".to_owned()
+		"The reverse proxy starts on a server with its first application.".to_owned()
 	};
 	StepView {
 		step: Step::Proxy,
 		state,
-		checks: vec![check(None, "Traefik", state, detail)],
+		checks: vec![check(None, "Reverse proxy", state, detail)],
 	}
 }
 

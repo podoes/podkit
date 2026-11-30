@@ -621,7 +621,7 @@ async fn connect_network(
 		.connect_network(&name, &req.container, &req.aliases)
 		.await
 		.map_err(|e| ApiError::podman(&format!("joining network {name} failed"), &e))?;
-	deploy::sync_ingress_networks(&ctx.podman()).await;
+	deploy::sync_ingress_networks(&ctx).await;
 	// Traefik does not notice a container changing networks.
 	if let Err(e) = crate::ingress::refresh(&ctx.podman()).await {
 		tracing::warn!(error = %e, "refreshing Traefik's routes failed");
@@ -647,7 +647,7 @@ async fn disconnect_network(
 		.disconnect_network(&name, &req.container)
 		.await
 		.map_err(|e| ApiError::podman(&format!("leaving network {name} failed"), &e))?;
-	deploy::sync_ingress_networks(&ctx.podman()).await;
+	deploy::sync_ingress_networks(&ctx).await;
 	// Traefik does not notice a container changing networks.
 	if let Err(e) = crate::ingress::refresh(&ctx.podman()).await {
 		tracing::warn!(error = %e, "refreshing Traefik's routes failed");
@@ -766,7 +766,7 @@ async fn delete_service(
 			.await
 			.map_err(|e| ApiError::podman(&format!("removing {name} failed"), &e))?;
 	}
-	deploy::sync_ingress_networks(&podman).await;
+	deploy::sync_ingress_networks(&ctx).await;
 
 	match podman.service_images(&service).await {
 		Ok(images) => {
@@ -798,19 +798,22 @@ async fn delete_volume(
 	}
 }
 
-/// Makes sure Traefik runs with the current configuration (a Traefik of an
-/// older agent is replaced) and sits on the networks of the routed containers.
+/// Makes sure the chosen proxy runs with the current configuration (one of an
+/// older agent is replaced, the other proxy removed) and sits on the networks of the routed containers.
 async fn ensure_ingress(
 	State(ctx): State<Arc<Ctx>>,
 	Json(ingress): Json<proto::Ingress>,
 ) -> Result<StatusCode, ApiError> {
 	let podman = ctx.podman();
-	crate::ingress::ensure_traefik(&podman, &ingress, &ctx.podman_socket, &ctx.data_dir)
-		.await
-		.map_err(|e| ApiError::podman("ingress setup failed", &e))?;
-	ctx.supervisor
-		.add(crate::ingress::TRAEFIK_CONTAINER_NAME)
-		.await;
+	crate::ingress::ensure(
+		&podman,
+		&ctx.supervisor,
+		&ingress,
+		&ctx.podman_socket,
+		&ctx.data_dir,
+	)
+	.await
+	.map_err(|e| ApiError::podman("ingress setup failed", &e))?;
 	Ok(StatusCode::NO_CONTENT)
 }
 

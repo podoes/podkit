@@ -205,11 +205,7 @@ pub(crate) async fn full_spec(
 		model,
 		&file.volume_name,
 		vendor,
-		Ingress {
-			http_port: state.config.ingress_port,
-			https_port: state.config.https_port,
-			acme_email: state.config.acme_email.clone(),
-		},
+		state.config.ingress(),
 		instance_id,
 	)
 	.await?;
@@ -573,6 +569,7 @@ mod tests {
 			http_port: 80,
 			https_port: 443,
 			acme_email: None,
+			proxy: proto::Proxy::Traefik,
 		}
 	}
 

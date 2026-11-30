@@ -22,6 +22,7 @@ fn ingress() -> Ingress {
 		http_port: 8088,
 		https_port: 8443,
 		acme_email: None,
+		proxy: proto::Proxy::Traefik,
 	}
 }
 
