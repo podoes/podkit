@@ -173,11 +173,7 @@ pub(crate) async fn plan(
 		&compose,
 		&Settings {
 			stack: stack.id.0,
-			ingress: proto::Ingress {
-				http_port: state.config.ingress_port,
-				https_port: state.config.https_port,
-				acme_email: state.config.acme_email.clone(),
-			},
+			ingress: state.config.ingress(),
 			domains: &domains,
 		},
 	)

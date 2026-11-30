@@ -4,6 +4,9 @@ host = "0.0.0.0"
 port = 8080
 ingress_port = 80
 https_port = 443
+# Which reverse proxy each server runs: "traefik" (default) or "podgate" (experimental).
+# A change reaches a server at its next routed deploy.
+ingress_proxy = "traefik"
 # Who may create an account: "first-user" (only while no account exists, so the
 # first user is the admin), "open" (anyone, for a hosted instance) or "closed".
 registration = "first-user"

@@ -825,7 +825,7 @@ pub struct ContainerOptions {
 	/// Extra groups of the container user.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub group_add: Vec<String>,
-	/// Extra container labels (never `traefik.*`).
+	/// Extra container labels (never `traefik.*` or `podgate.*`).
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub labels: Vec<(String, String)>,
 	/// Files written on the host and mounted read-only.
@@ -1230,7 +1230,49 @@ pub enum Strategy {
 	Recreate,
 }
 
-/// Traefik settings.
+/// The reverse proxy a server runs in front of routed containers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Proxy {
+	/// Traefik.
+	#[default]
+	Traefik,
+	/// podgate (experimental).
+	Podgate,
+}
+
+impl Proxy {
+	/// Serde's `skip_serializing_if` hands over a reference.
+	#[allow(clippy::trivially_copy_pass_by_ref)]
+	fn is_traefik(&self) -> bool {
+		*self == Self::Traefik
+	}
+
+	/// The proxy's name as the UI shows it.
+	#[must_use]
+	pub fn label(self) -> &'static str {
+		match self {
+			Self::Traefik => "Traefik",
+			Self::Podgate => "podgate",
+		}
+	}
+}
+
+impl std::str::FromStr for Proxy {
+	type Err = String;
+
+	fn from_str(s: &str) -> Result<Self, Self::Err> {
+		match s.trim().to_ascii_lowercase().as_str() {
+			"traefik" => Ok(Self::Traefik),
+			"podgate" => Ok(Self::Podgate),
+			other => Err(format!(
+				"invalid ingress proxy {other:?}; use traefik or podgate"
+			)),
+		}
+	}
+}
+
+/// Ingress settings: ports, ACME contact and which proxy serves them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ingress {
 	/// Host port for HTTP.
@@ -1239,6 +1281,9 @@ pub struct Ingress {
 	pub https_port: u16,
 	/// ACME contact; `None` disables HTTPS.
 	pub acme_email: Option<String>,
+	/// Which proxy runs; absent in older payloads (Traefik).
+	#[serde(default, skip_serializing_if = "Proxy::is_traefik")]
+	pub proxy: Proxy,
 }
 
 /// One line of an agent stream.
@@ -2048,6 +2093,41 @@ pub struct ErrorBody {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn proxy_parses_either_name_and_refuses_the_rest() {
+		assert_eq!("podgate".parse::<Proxy>(), Ok(Proxy::Podgate));
+		assert_eq!(" Traefik ".parse::<Proxy>(), Ok(Proxy::Traefik));
+		assert_eq!(
+			"nginx".parse::<Proxy>(),
+			Err(r#"invalid ingress proxy "nginx"; use traefik or podgate"#.to_string())
+		);
+	}
+
+	#[test]
+	fn ingress_names_its_proxy_only_when_it_is_not_traefik() {
+		let mut ingress = Ingress {
+			http_port: 80,
+			https_port: 443,
+			acme_email: None,
+			proxy: Proxy::Traefik,
+		};
+		let json = serde_json::to_value(&ingress).unwrap();
+		assert_eq!(
+			json,
+			serde_json::json!({"http_port": 80, "https_port": 443, "acme_email": null})
+		);
+		ingress.proxy = Proxy::Podgate;
+		assert_eq!(serde_json::to_value(&ingress).unwrap()["proxy"], "podgate");
+		let old: Ingress = serde_json::from_str(
+			r#"{"http_port":80,"https_port":443,"acme_email":null,"proxy":"podgate"}"#,
+		)
+		.unwrap();
+		assert_eq!(old.proxy, Proxy::Podgate);
+		let older: Ingress =
+			serde_json::from_str(r#"{"http_port":80,"https_port":443,"acme_email":null}"#).unwrap();
+		assert_eq!(older.proxy, Proxy::Traefik);
+	}
 
 	#[test]
 	fn table_count_reads_the_last_line() {

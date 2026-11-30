@@ -19,9 +19,10 @@ use crate::networks::service as network_service;
 use crate::servers::{self, Server};
 use crate::state::AppState;
 
-/// How Traefik is set up, the same on every server.
+/// How the reverse proxy is set up, the same on every server.
 #[derive(Debug, Clone)]
 pub struct ProxyConfig {
+	pub proxy: proto::Proxy,
 	pub http_port: u16,
 	pub https_port: u16,
 	pub acme_email: Option<String>,
@@ -68,7 +69,7 @@ pub struct ScannerLine {
 #[derive(Debug, Clone)]
 pub struct ServerCard {
 	pub server: Server,
-	/// Traefik runs on a server once an application there is running.
+	/// The proxy runs on a server once an application there is running.
 	pub proxy_running: bool,
 	pub networks: Vec<NetworkLine>,
 	pub groups: Vec<ProjectGroup>,
@@ -153,6 +154,7 @@ fn visible(perms: &Permissions) -> Visible {
 
 fn proxy_config(state: &AppState) -> ProxyConfig {
 	ProxyConfig {
+		proxy: state.config.ingress_proxy,
 		http_port: state.config.ingress_port,
 		https_port: state.config.https_port,
 		acme_email: state.config.acme_email.clone(),

@@ -51,6 +51,11 @@ pub struct ServerConfig {
 	#[config(env = "ACME_EMAIL")]
 	pub acme_email: Option<String>,
 
+	/// Which reverse proxy each server runs, `traefik` (default) or `podgate`
+	/// (experimental). A change reaches a server at its next routed deploy.
+	#[config(env = "INGRESS_PROXY", default = "traefik")]
+	pub ingress_proxy: String,
+
 	/// Control-plane state directory; defaults to `dirs::data_dir()/podkit`.
 	#[config(env = "DATA_DIR")]
 	pub data_dir: Option<String>,

@@ -5,7 +5,7 @@
 //! deploy. Anything not migrated moves on its next deploy anyway.
 
 use axum::http::Method;
-use proto::{ContainerInfo, ContainerState, Ingress, NetworkMember};
+use proto::{ContainerInfo, ContainerState, NetworkMember};
 use tracing::warn;
 
 use super::attach::{self, Home};
@@ -42,11 +42,7 @@ pub async fn run(
 
 	// A Traefik from before per-network routing is replaced first, so it
 	// reaches the containers once they leave `podkit`.
-	let ingress = Ingress {
-		http_port: state.config.ingress_port,
-		https_port: state.config.https_port,
-		acme_email: state.config.acme_email.clone(),
-	};
+	let ingress = state.config.ingress();
 	client
 		.send_json(Method::POST, "/v1/ingress/ensure", &ingress)
 		.await?;

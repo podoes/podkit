@@ -178,7 +178,7 @@ fn intro(step: Step) -> &'static str {
 			"podkit runs containers on servers. The one it runs on is added for you and checked when it starts. Add a remote one with an SSH key from the vault."
 		}
 		Step::Proxy => {
-			"Traefik routes web traffic to your applications by hostname. It starts on a server together with the first application you run there."
+			"A reverse proxy routes web traffic to your applications by hostname: Traefik, or podgate when INGRESS_PROXY is podgate. It starts on a server together with the first application you run there."
 		}
 		Step::Networks => {
 			"Every environment gets its own private network on each server, so production and staging never see each other. Resources on a network reach each other by name. Make a shared network when two environments, or two projects, need to talk."
@@ -199,6 +199,7 @@ fn proxy_facts(view: &SetupView) -> Markup {
 	let p = &view.proxy;
 	html! {
 		dl class="ui-fact-list" {
+			div class="ui-fact" { dt { "Proxy" } dd { (p.proxy.label()) } }
 			div class="ui-fact" { dt { "HTTP port" } dd { code { ":" (p.http_port) } } }
 			div class="ui-fact" {
 				dt { "HTTPS port" }

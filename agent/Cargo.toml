@@ -36,6 +36,7 @@ reqwest = { workspace = true, features = ["json"] }
 regex.workspace = true
 rustls.workspace = true
 thiserror.workspace = true
+getrandom.workspace = true
 
 [dev-dependencies]
 outbound = { workspace = true, features = ["test-util"] }

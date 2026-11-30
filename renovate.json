@@ -8,6 +8,13 @@
 			"matchStrings": ["\"docker\\.io/library/traefik:(?<currentValue>v[0-9.]+)\""],
 			"depNameTemplate": "traefik",
 			"datasourceTemplate": "docker"
+		},
+		{
+			"customType": "regex",
+			"managerFilePatterns": ["/^agent/src/podgate\\.rs$/"],
+			"matchStrings": ["\"ghcr\\.io/podoes/podgate:(?<currentValue>[0-9.]+)\""],
+			"depNameTemplate": "ghcr.io/podoes/podgate",
+			"datasourceTemplate": "docker"
 		}
 	]
 }

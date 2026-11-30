@@ -716,11 +716,7 @@ fn plan_of(s: &AppState, loaded: &Loaded, rendered: &Rendered) -> AppResult<tran
 		&parsed,
 		&Settings {
 			stack: 0,
-			ingress: proto::Ingress {
-				http_port: s.config.ingress_port,
-				https_port: s.config.https_port,
-				acme_email: s.config.acme_email.clone(),
-			},
+			ingress: s.config.ingress(),
 			domains: &domains,
 		},
 	)
