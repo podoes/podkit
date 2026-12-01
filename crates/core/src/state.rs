@@ -94,20 +94,6 @@ pub struct Config {
 	pub public_url: Option<String>,
 }
 
-/// podgate in its default mode orders a certificate for every host of an app, plain-HTTP ones
-/// like the generated `*.sslip.io` address included, and retries each failed order every minute.
-/// Traefik orders only for the hosts podkit puts on HTTPS. Until podoes/podgate#29 is fixed,
-/// refuse the combination instead of sending those orders to Let's Encrypt.
-///
-/// # Errors
-/// `proxy` is podgate and an ACME email is set.
-pub fn check_ingress_proxy(proxy: proto::Proxy, acme_email: Option<&str>) -> Result<(), String> {
-	if proxy == proto::Proxy::Podgate && acme_email.is_some() {
-		return Err("ACME_EMAIL cannot be set with INGRESS_PROXY=podgate yet: podgate orders a certificate for every host of an application, including the plain-HTTP ones, and Let's Encrypt would see a failed order for each every minute (podoes/podgate#29). Unset ACME_EMAIL to serve over HTTP, or use INGRESS_PROXY=traefik".to_owned());
-	}
-	Ok(())
-}
-
 impl Config {
 	/// The ingress settings sent with every deploy.
 	#[must_use]
@@ -141,21 +127,4 @@ pub struct AppState {
 	/// The billing provider of this build (`cloud` feature; see `docs/cloud-extension.md`).
 	#[cfg(feature = "cloud")]
 	pub billing: crate::billing::Billing,
-}
-
-#[cfg(test)]
-mod proxy_tests {
-	use super::check_ingress_proxy;
-	use proto::Proxy;
-
-	#[test]
-	fn podgate_refuses_an_acme_email_until_it_orders_only_for_https_hosts() {
-		let err = check_ingress_proxy(Proxy::Podgate, Some("ops@example.com")).unwrap_err();
-		assert!(err.contains("podoes/podgate#29"), "{err}");
-		assert_eq!(check_ingress_proxy(Proxy::Podgate, None), Ok(()));
-		assert_eq!(
-			check_ingress_proxy(Proxy::Traefik, Some("ops@example.com")),
-			Ok(())
-		);
-	}
 }
