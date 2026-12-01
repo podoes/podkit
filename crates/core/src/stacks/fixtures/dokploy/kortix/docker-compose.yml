@@ -280,7 +280,7 @@ services:
       start_period: 120s
     mem_limit: 2048m
   gateway:
-    image: kortix/kortix-gateway:0.14.19
+    image: kortix/kortix-gateway:0.16.9
     restart: unless-stopped
     entrypoint:
     - /bin/sh
