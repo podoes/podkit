@@ -56,6 +56,17 @@ pub struct ServerConfig {
 	#[config(env = "INGRESS_PROXY", default = "traefik")]
 	pub ingress_proxy: String,
 
+	/// ACME directory URL podgate orders certificates from, instead of Let's Encrypt
+	/// production. For testing against a CA of your own such as pebble; needs `ACME_EMAIL`,
+	/// is read by podgate only, and must be `https://`.
+	#[config(env = "ACME_DIRECTORY_URL")]
+	pub acme_directory_url: Option<String>,
+
+	/// Absolute path, on each server, of the PEM file with the root certificate podgate trusts
+	/// for `ACME_DIRECTORY_URL` (pebble's `pebble.minica.pem`). Needs `ACME_DIRECTORY_URL`.
+	#[config(env = "ACME_CA_FILE")]
+	pub acme_ca_file: Option<String>,
+
 	/// Control-plane state directory; defaults to `dirs::data_dir()/podkit`.
 	#[config(env = "DATA_DIR")]
 	pub data_dir: Option<String>,

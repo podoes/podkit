@@ -1284,6 +1284,14 @@ pub struct Ingress {
 	/// Which proxy runs; absent in older payloads (Traefik).
 	#[serde(default, skip_serializing_if = "Proxy::is_traefik")]
 	pub proxy: Proxy,
+	/// ACME directory URL podgate orders from; `None` is Let's Encrypt production. For testing
+	/// against a CA of your own such as pebble. Only read with `acme_email`, and only by podgate.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub acme_directory: Option<String>,
+	/// Absolute path, on the server that runs podgate, of the PEM file with the root podgate
+	/// trusts for `acme_directory`. Only read with `acme_directory`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub acme_ca_file: Option<String>,
 }
 
 /// One line of an agent stream.
@@ -2111,6 +2119,8 @@ mod tests {
 			https_port: 443,
 			acme_email: None,
 			proxy: Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
 		};
 		let json = serde_json::to_value(&ingress).unwrap();
 		assert_eq!(

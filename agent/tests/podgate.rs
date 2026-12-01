@@ -20,6 +20,8 @@ const TEST_INGRESS_PORT: u16 = 18180;
 const APP: &str = "podkit-app-9001-1";
 const ENV_NETWORK: &str = "podkit-env-9001";
 const STACK_NETWORK: &str = "podkit-stack-9001";
+const PEBBLE: &str = "podkit-test-pebble";
+const PEBBLE_IMAGE: &str = "ghcr.io/letsencrypt/pebble:latest";
 
 /// The tests share the proxy containers and their host ports, so they must not run concurrently.
 static PROXY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -36,6 +38,8 @@ fn ingress(port: u16, proxy: Proxy) -> Ingress {
 		https_port: port + 1,
 		acme_email: None,
 		proxy,
+		acme_directory: None,
+		acme_ca_file: None,
 	}
 }
 
@@ -280,5 +284,154 @@ async fn podgate_routes_an_app_on_a_stack_network() {
 		.await
 		.expect("podgate never routed to the app on a stack network");
 	assert!(body.contains("hello-from-a-stack"), "got: {body:?}");
+	clean(&podman).await;
+}
+
+fn podman_cli(args: &[&str]) -> String {
+	let out = std::process::Command::new("podman")
+		.args(args)
+		.output()
+		.expect("run podman");
+	assert!(
+		out.status.success(),
+		"podman {args:?}: {}",
+		String::from_utf8_lossy(&out.stderr)
+	);
+	String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// Starts pebble on the proxy network as `pebble` and returns the path of its root CA file.
+fn start_pebble(dir: &std::path::Path) -> std::path::PathBuf {
+	podman_cli(&["pull", "-q", PEBBLE_IMAGE]);
+	let ca = dir.join("pebble-ca.pem");
+	let holder = podman_cli(&["create", PEBBLE_IMAGE]);
+	podman_cli(&[
+		"cp",
+		&format!("{holder}:/test/certs/pebble.minica.pem"),
+		ca.to_str().unwrap(),
+	]);
+	podman_cli(&["rm", &holder]);
+	podman_cli(&[
+		"run",
+		"-d",
+		"--name",
+		PEBBLE,
+		"--network",
+		ingress::NETWORK,
+		"--network-alias",
+		"pebble",
+		"-e",
+		"PEBBLE_VA_NOSLEEP=1",
+		"-e",
+		"PEBBLE_VA_ALWAYS_VALID=1",
+		PEBBLE_IMAGE,
+	]);
+	ca
+}
+
+/// podkit's own ensure against a CA of its own: with `acme_directory` and `acme_ca_file` set,
+/// podgate orders only for the host on the HTTPS router, from pebble, and serves it. pebble
+/// answers every challenge (`PEBBLE_VA_ALWAYS_VALID`), so this checks podkit's wiring, not
+/// validation. Nothing reaches Let's Encrypt: the provider config names pebble.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the podgate and pebble images and a local test port"]
+async fn podgate_orders_a_custom_domain_from_the_configured_directory() {
+	let _guard = PROXY.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	clean(&podman).await;
+	podman.remove(PEBBLE).await.unwrap();
+	podman.ensure_network(ingress::NETWORK).await.unwrap();
+
+	let ca = start_pebble(data.path());
+
+	let port = TEST_INGRESS_PORT + 40;
+	let mut config = ingress(port, Proxy::Podgate);
+	config.acme_email = Some("test@podkit.dev".to_string());
+	config.acme_directory = Some("https://pebble:14000/dir".to_string());
+	config.acme_ca_file = Some(ca.to_str().unwrap().to_string());
+	Box::pin(podgate::ensure(
+		&podman,
+		&config,
+		&local_socket_path(),
+		data.path(),
+	))
+	.await
+	.expect("ensure podgate");
+
+	let host = "pg-plain.127-0-0-1.sslip.io";
+	let secure = "pg-secure.example.invalid";
+	let mut labels = ingress::routing_labels("app-9001", &[host.to_string()], 8080);
+	labels.push((ingress::NETWORK_LABEL.to_string(), ENV_NETWORK.to_string()));
+	for (key, value) in [
+		("entrypoints", "websecure".to_string()),
+		("rule", format!("Host(`{secure}`)")),
+		("service", "app-9001".to_string()),
+		("tls", "true".to_string()),
+		("tls.certresolver", "le".to_string()),
+	] {
+		labels.push((format!("traefik.http.routers.app-9001-secure.{key}"), value));
+	}
+	common::build_busybox_app(&podman, "podkit-podgate-test:latest", "hello-secure").await;
+	podman.create_network(ENV_NETWORK, false).await.unwrap();
+	podman
+		.create_container(ContainerSpec {
+			name: APP.to_string(),
+			image: "podkit-podgate-test:latest".to_string(),
+			network: ENV_NETWORK.to_string(),
+			labels,
+			..Default::default()
+		})
+		.await
+		.expect("create app container");
+	podman.start(APP).await.expect("start app container");
+	ingress::sync_networks(&podman)
+		.await
+		.expect("join the proxy to the app network");
+
+	let mut issued = String::new();
+	for _ in 0..60 {
+		tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+		issued = podman_cli(&["logs", PODGATE_CONTAINER_NAME]);
+		if issued.contains("certificate issued") {
+			break;
+		}
+	}
+	assert!(
+		issued.contains("pebble:14000"),
+		"the directory is pebble's: {issued}"
+	);
+	assert!(
+		issued.contains(&format!(r#""hosts":"{secure}""#)),
+		"podgate ordered for the HTTPS host only: {issued}"
+	);
+	assert!(
+		!issued.contains(host),
+		"the plain-HTTP host is not ordered: {issued}"
+	);
+	assert!(
+		!issued.contains("letsencrypt"),
+		"nothing is sent to Let's Encrypt: {issued}"
+	);
+
+	let client = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.resolve(
+			secure,
+			std::net::SocketAddr::from(([127, 0, 0, 1], port + 1)),
+		)
+		.build()
+		.unwrap();
+	let body = client
+		.get(format!("https://{secure}:{}/", port + 1))
+		.send()
+		.await
+		.expect("HTTPS request to the custom domain")
+		.text()
+		.await
+		.unwrap();
+	assert!(body.contains("hello-secure"), "got: {body:?}");
+
+	podman.remove(PEBBLE).await.unwrap();
 	clean(&podman).await;
 }

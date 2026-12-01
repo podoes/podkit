@@ -47,6 +47,8 @@ pub fn sidecar<'a>(
 			https_port: 443,
 			acme_email: None,
 			proxy: proto::Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
 		},
 		instance_id: 41,
 	}

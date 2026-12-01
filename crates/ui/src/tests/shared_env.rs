@@ -764,6 +764,8 @@ async fn followups_shared_env_a_model_engine_gets_the_shared_variables_and_keeps
 		https_port: 443,
 		acme_email: None,
 		proxy: proto::Proxy::Traefik,
+		acme_directory: None,
+		acme_ca_file: None,
 	};
 	let spec = |f: &Fixture| {
 		let (state, model) = (f.state.clone(), model.clone());
