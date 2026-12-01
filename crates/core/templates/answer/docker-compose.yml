@@ -1,6 +1,6 @@
 services:
   answer:
-    image: apache/answer:1.7.1
+    image: apache/answer:2.0.3
     expose:
       - '80'
     restart: on-failure
