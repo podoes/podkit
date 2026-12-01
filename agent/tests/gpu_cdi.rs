@@ -171,6 +171,8 @@ async fn deploy_route_passes_the_gpu_through() {
 			https_port: 443,
 			acme_email: None,
 			proxy: proto::Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
 		},
 		gpus: Some(GpuRequest {
 			vendor: GpuVendor::Nvidia,

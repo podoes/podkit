@@ -171,6 +171,8 @@ pub fn state(db: PgPool) -> AppState {
 			https_port: 8443,
 			acme_email: None,
 			ingress_proxy: proto::Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
 			agent_binaries_dir: data_dir.clone(),
 			hf_endpoint: "http://127.0.0.1:1".to_owned(),
 			template_catalog_url: "http://127.0.0.1:1".to_owned(),

@@ -61,6 +61,8 @@ async fn traefik_routes_to_app_container_via_docker_labels() {
 		https_port: TEST_INGRESS_PORT + 1,
 		acme_email: None,
 		proxy: proto::Proxy::Traefik,
+		acme_directory: None,
+		acme_ca_file: None,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -133,6 +135,8 @@ async fn traefik_starts_cleanly_with_acme_configured() {
 		https_port: TEST_INGRESS_PORT + 11,
 		acme_email: Some("test@podkit.dev".to_string()),
 		proxy: proto::Proxy::Traefik,
+		acme_directory: None,
+		acme_ca_file: None,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -212,6 +216,8 @@ async fn traefik_is_recreated_when_config_changes() {
 		https_port: TEST_INGRESS_PORT + 21,
 		acme_email: None,
 		proxy: proto::Proxy::Traefik,
+		acme_directory: None,
+		acme_ca_file: None,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,

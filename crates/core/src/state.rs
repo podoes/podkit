@@ -70,6 +70,10 @@ pub struct Config {
 	pub acme_email: Option<String>,
 	/// Reverse proxy every server runs.
 	pub ingress_proxy: proto::Proxy,
+	/// ACME directory podgate uses instead of production; see `proto::Ingress`.
+	pub acme_directory: Option<String>,
+	/// Root podgate trusts for `acme_directory`; see `proto::Ingress`.
+	pub acme_ca_file: Option<String>,
 	/// Control-plane state directory (job logs live in `logs/jobs`).
 	pub data_dir: PathBuf,
 	/// Unix socket of the local server's agent.
@@ -94,6 +98,41 @@ pub struct Config {
 	pub public_url: Option<String>,
 }
 
+/// The ACME overrides only make sense together and only for podgate; refuse anything else
+/// instead of ignoring it, so a misconfigured test cannot quietly order from production.
+///
+/// # Errors
+/// An override is set without what it needs, or is malformed.
+pub fn check_acme_overrides(
+	proxy: proto::Proxy,
+	acme_email: Option<&str>,
+	directory: Option<&str>,
+	ca_file: Option<&str>,
+) -> Result<(), String> {
+	if let Some(directory) = directory {
+		if proxy != proto::Proxy::Podgate {
+			return Err(
+				"ACME_DIRECTORY_URL is read by podgate only; set INGRESS_PROXY=podgate".to_owned(),
+			);
+		}
+		if acme_email.is_none() {
+			return Err("ACME_DIRECTORY_URL needs ACME_EMAIL".to_owned());
+		}
+		if !directory.starts_with("https://") {
+			return Err("ACME_DIRECTORY_URL must start with https://".to_owned());
+		}
+	}
+	if let Some(ca_file) = ca_file {
+		if directory.is_none() {
+			return Err("ACME_CA_FILE needs ACME_DIRECTORY_URL".to_owned());
+		}
+		if !ca_file.starts_with('/') {
+			return Err("ACME_CA_FILE must be an absolute path".to_owned());
+		}
+	}
+	Ok(())
+}
+
 impl Config {
 	/// The ingress settings sent with every deploy.
 	#[must_use]
@@ -103,6 +142,8 @@ impl Config {
 			https_port: self.https_port,
 			acme_email: self.acme_email.clone(),
 			proxy: self.ingress_proxy,
+			acme_directory: self.acme_directory.clone(),
+			acme_ca_file: self.acme_ca_file.clone(),
 		}
 	}
 }
@@ -127,4 +168,47 @@ pub struct AppState {
 	/// The billing provider of this build (`cloud` feature; see `docs/cloud-extension.md`).
 	#[cfg(feature = "cloud")]
 	pub billing: crate::billing::Billing,
+}
+
+#[cfg(test)]
+mod acme_override_tests {
+	use super::check_acme_overrides;
+	use proto::Proxy;
+
+	const DIR: Option<&str> = Some("https://pebble:14000/dir");
+
+	#[test]
+	fn an_override_needs_podgate_an_email_and_https() {
+		let ok = |p, e, d, c| check_acme_overrides(p, e, d, c);
+		assert_eq!(
+			ok(Proxy::Podgate, Some("a@b.c"), DIR, Some("/ca.pem")),
+			Ok(())
+		);
+		assert_eq!(ok(Proxy::Podgate, None, None, None), Ok(()));
+		assert!(
+			ok(Proxy::Traefik, Some("a@b.c"), DIR, None)
+				.unwrap_err()
+				.contains("podgate only")
+		);
+		assert!(
+			ok(Proxy::Podgate, None, DIR, None)
+				.unwrap_err()
+				.contains("needs ACME_EMAIL")
+		);
+		assert!(
+			ok(Proxy::Podgate, Some("a@b.c"), Some("http://x/dir"), None)
+				.unwrap_err()
+				.contains("https://")
+		);
+		assert!(
+			ok(Proxy::Podgate, Some("a@b.c"), None, Some("/ca.pem"))
+				.unwrap_err()
+				.contains("needs ACME_DIRECTORY_URL")
+		);
+		assert!(
+			ok(Proxy::Podgate, Some("a@b.c"), DIR, Some("ca.pem"))
+				.unwrap_err()
+				.contains("absolute")
+		);
+	}
 }
