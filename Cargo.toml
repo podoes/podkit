@@ -50,7 +50,7 @@ sqlx = { version = "=0.9.1", features = [
 	"json",
 ] }
 axum = { version = "=0.8.9", features = ["multipart", "ws"] }
-tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["handshake"] }
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 axum-extra = { version = "=0.12.6", features = ["typed-header"] }
 age = "=0.12.1"
