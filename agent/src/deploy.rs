@@ -132,8 +132,8 @@ async fn phase(tx: &mpsc::Sender<Event>, phase: Phase) -> Result<(), String> {
 
 /// Keeps the proxy on the networks of the routed containers. A failure only
 /// delays routing until the next deploy, so it is logged and not fatal.
-pub(crate) async fn sync_ingress_networks(ctx: &Ctx) {
-	if let Err(e) = ingress::sync_networks(&ctx.podman(), &ctx.podman_socket, &ctx.data_dir).await {
+pub(crate) async fn sync_ingress_networks(podman: &Podman) {
+	if let Err(e) = ingress::sync_networks(podman).await {
 		tracing::warn!(error = %e, "syncing the proxy's networks failed");
 	}
 }
@@ -311,7 +311,7 @@ async fn execute(
 		if spec.strategy == Strategy::Rolling {
 			phase(tx, Phase::Swapping).await?;
 			if spec.routing.is_some() {
-				sync_ingress_networks(ctx).await;
+				sync_ingress_networks(&podman).await;
 			}
 			if step.retire_after > 0 && !old.is_empty() {
 				if spec.routing.is_some() {
@@ -335,7 +335,7 @@ async fn execute(
 	}
 	let container_id = container_id.ok_or_else(|| "no container was started".to_string())?;
 	if spec.routing.is_some() {
-		sync_ingress_networks(ctx).await;
+		sync_ingress_networks(&podman).await;
 	}
 
 	if matches!(spec.source, Source::Git { .. }) {
@@ -562,10 +562,6 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 	}
 	if let Some(access) = spec.routing.as_ref().and_then(|r| r.access.as_ref()) {
 		validate_access(access)?;
-		// shortcut: podgate drops a router whose buffering middleware it cannot translate; remove when podoes/podgate#15 lands.
-		if spec.ingress.proxy == proto::Proxy::Podgate && access.max_body_bytes.is_some() {
-			return Err("a request body limit is not supported with podgate yet, see https://github.com/podoes/podgate/issues/15".to_string());
-		}
 	}
 	validate_options(spec)?;
 	if let Some(replicas) = &spec.replicas {
@@ -644,8 +640,8 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 			.map_or(NETWORK, |a| a.name.as_str())
 			.to_string(),
 	)];
-	// podgate groups replicas and deployments by these (podoes/podgate#17); Traefik ignores them.
-	labels.push(("podgate.app".to_string(), spec.service.clone()));
+	// podgate serves a redeploy from the newest revision while the old one drains; Traefik ignores
+	// the label. Replicas group by the Traefik service name (podoes/podgate#17).
 	labels.push((
 		"podgate.revision".to_string(),
 		format!("d-{}", spec.instance_id),
@@ -1098,9 +1094,8 @@ mod tests {
 	}
 
 	#[test]
-	fn routed_labels_group_podgate_replicas_by_service_and_deployment() {
+	fn routed_labels_name_the_podgate_revision_of_a_deployment() {
 		let labels = traefik_labels(&spec());
-		assert!(labels.contains(&("podgate.app".to_string(), "app-1".to_string())));
 		assert!(labels.contains(&("podgate.revision".to_string(), "d-9".to_string())));
 	}
 
@@ -1111,22 +1106,6 @@ mod tests {
 		assert_eq!(
 			validate_options(&s),
 			Err(r#"label "podgate.host" is reserved"#.to_string())
-		);
-	}
-
-	#[test]
-	fn podgate_refuses_a_body_limit_it_would_drop_the_route_for() {
-		let mut s = spec();
-		s.routing.as_mut().unwrap().access = Some(proto::AccessRules {
-			max_body_bytes: Some(1024),
-			..proto::AccessRules::default()
-		});
-		assert_eq!(validate(&s), Ok(()));
-		s.ingress.proxy = proto::Proxy::Podgate;
-		let err = validate(&s).unwrap_err();
-		assert!(
-			err.contains("not supported with podgate yet") && err.ends_with("/issues/15"),
-			"{err}"
 		);
 	}
 

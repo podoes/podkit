@@ -168,11 +168,10 @@ pub fn http_stats(samples: &[Sample]) -> Vec<HttpStats> {
 				};
 				by_service.entry(service.to_owned()).or_default().classes[class] += sample.value;
 			}
-			// shortcut: podgate has no byte counters, so bytes stay 0 under podgate until podoes/podgate#18.
-			"traefik_service_requests_bytes_total" => {
+			"traefik_service_requests_bytes_total" | "podgate_service_requests_bytes_total" => {
 				by_service.entry(service.to_owned()).or_default().bytes_in += sample.value;
 			}
-			"traefik_service_responses_bytes_total" => {
+			"traefik_service_responses_bytes_total" | "podgate_service_responses_bytes_total" => {
 				by_service.entry(service.to_owned()).or_default().bytes_out += sample.value;
 			}
 			"traefik_service_request_duration_seconds_bucket"
@@ -374,12 +373,14 @@ go_goroutines 17
 	}
 
 	#[test]
-	fn podgate_counters_read_like_traefiks_without_bytes() {
+	fn podgate_counters_read_like_traefiks() {
 		let stats = http_stats(&parse(
 			r#"podgate_service_requests_total{app="podkit-app-7",service="app-7",code_class="2xx"} 5
 podgate_service_requests_total{app="podkit-app-7",service="app-7",code_class="5xx"} 1
 podgate_service_request_duration_seconds_bucket{app="podkit-app-7",service="app-7",le="0.1"} 4
 podgate_service_request_duration_seconds_bucket{app="podkit-app-7",service="app-7",le="+Inf"} 6
+podgate_service_requests_bytes_total{app="podkit-app-7",service="app-7"} 700
+podgate_service_responses_bytes_total{app="podkit-app-7",service="app-7"} 9000
 podgate_service_requests_total{app="other",service="other",code_class="2xx"} 9
 "#,
 		));
@@ -388,7 +389,7 @@ podgate_service_requests_total{app="other",service="other",code_class="2xx"} 9
 		let resource = app.resource.as_ref().unwrap();
 		assert_eq!((resource.kind.as_str(), resource.id), ("application", 7));
 		assert_eq!((app.r2xx, app.r5xx), (5.0, 1.0));
-		assert_eq!((app.bytes_in, app.bytes_out), (0.0, 0.0));
+		assert_eq!((app.bytes_in, app.bytes_out), (700.0, 9000.0));
 		let counts: Vec<(Option<f64>, f64)> = app.buckets.iter().map(|b| (b.le, b.count)).collect();
 		assert_eq!(counts, [(Some(0.1), 4.0), (None, 6.0)]);
 	}
