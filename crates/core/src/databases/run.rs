@@ -4,7 +4,7 @@
 
 use axum::http::Method;
 use futures_util::StreamExt;
-use proto::{DeploySpec, Event, Ingress, PublishedPort, Source, Strategy, Stream, VolumeMount};
+use proto::{DeploySpec, Event, PublishedPort, Source, Strategy, Stream, VolumeMount};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
@@ -280,11 +280,7 @@ fn build_spec(
 		health: None,
 		replicas: None,
 		auto_update: false,
-		ingress: Ingress {
-			http_port: state.config.ingress_port,
-			https_port: state.config.https_port,
-			acme_email: state.config.acme_email.clone(),
-		},
+		ingress: state.config.ingress(),
 	})
 }
 

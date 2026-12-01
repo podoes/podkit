@@ -798,19 +798,22 @@ async fn delete_volume(
 	}
 }
 
-/// Makes sure Traefik runs with the current configuration (a Traefik of an
-/// older agent is replaced) and sits on the networks of the routed containers.
+/// Makes sure the chosen proxy runs with the current configuration (one of an
+/// older agent is replaced, the other proxy removed) and sits on the networks of the routed containers.
 async fn ensure_ingress(
 	State(ctx): State<Arc<Ctx>>,
 	Json(ingress): Json<proto::Ingress>,
 ) -> Result<StatusCode, ApiError> {
 	let podman = ctx.podman();
-	crate::ingress::ensure_traefik(&podman, &ingress, &ctx.podman_socket, &ctx.data_dir)
-		.await
-		.map_err(|e| ApiError::podman("ingress setup failed", &e))?;
-	ctx.supervisor
-		.add(crate::ingress::TRAEFIK_CONTAINER_NAME)
-		.await;
+	crate::ingress::ensure(
+		&podman,
+		&ctx.supervisor,
+		&ingress,
+		&ctx.podman_socket,
+		&ctx.data_dir,
+	)
+	.await
+	.map_err(|e| ApiError::podman("ingress setup failed", &e))?;
 	Ok(StatusCode::NO_CONTENT)
 }
 

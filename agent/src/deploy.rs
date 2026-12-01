@@ -130,11 +130,11 @@ async fn phase(tx: &mpsc::Sender<Event>, phase: Phase) -> Result<(), String> {
 	emit(tx, Event::Phase { phase }).await
 }
 
-/// Keeps Traefik on the networks of the routed containers. A failure only
+/// Keeps the proxy on the networks of the routed containers. A failure only
 /// delays routing until the next deploy, so it is logged and not fatal.
 pub(crate) async fn sync_ingress_networks(podman: &Podman) {
 	if let Err(e) = ingress::sync_networks(podman).await {
-		tracing::warn!(error = %e, "syncing Traefik's networks failed");
+		tracing::warn!(error = %e, "syncing the proxy's networks failed");
 	}
 }
 
@@ -205,15 +205,15 @@ async fn execute(
 	phase(tx, Phase::Starting).await?;
 	ensure_networks(&podman, spec).await?;
 	if spec.routing.is_some() {
-		Box::pin(ingress::ensure_traefik(
+		Box::pin(ingress::ensure(
 			&podman,
+			&ctx.supervisor,
 			&spec.ingress,
 			&ctx.podman_socket,
 			&ctx.data_dir,
 		))
 		.await
 		.map_err(|e| format!("ingress setup failed: {e}"))?;
-		ctx.supervisor.add(ingress::TRAEFIK_CONTAINER_NAME).await;
 	}
 	for volume in &spec.volumes {
 		podman
@@ -427,11 +427,9 @@ fn validate_options(spec: &DeploySpec) -> Result<(), String> {
 	if let Some(bad) = o.tmpfs.iter().find(|p| !valid_abs_path(p)) {
 		return Err(format!("invalid tmpfs path {bad:?}"));
 	}
-	if let Some(label) = o
-		.labels
-		.iter()
-		.find(|(k, _)| k.starts_with("traefik.") || k.starts_with("podkit."))
-	{
+	if let Some(label) = o.labels.iter().find(|(k, _)| {
+		k.starts_with("traefik.") || k.starts_with("podgate.") || k.starts_with("podkit.")
+	}) {
 		return Err(format!("label {:?} is reserved", label.0));
 	}
 	for file in &o.files {
@@ -642,6 +640,12 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 			.map_or(NETWORK, |a| a.name.as_str())
 			.to_string(),
 	)];
+	// podgate serves a redeploy from the newest revision while the old one drains; Traefik ignores
+	// the label. Replicas group by the Traefik service name (podoes/podgate#17).
+	labels.push((
+		"podgate.revision".to_string(),
+		format!("d-{}", spec.instance_id),
+	));
 	labels.extend(ingress::routing_labels(
 		&spec.service,
 		&routing.http_hosts,
@@ -1074,6 +1078,7 @@ mod tests {
 				http_port: 80,
 				https_port: 443,
 				acme_email: None,
+				proxy: proto::Proxy::Traefik,
 			},
 			gpus: None,
 			entrypoint: None,
@@ -1086,6 +1091,22 @@ mod tests {
 			replicas: None,
 			auto_update: false,
 		}
+	}
+
+	#[test]
+	fn routed_labels_name_the_podgate_revision_of_a_deployment() {
+		let labels = traefik_labels(&spec());
+		assert!(labels.contains(&("podgate.revision".to_string(), "d-9".to_string())));
+	}
+
+	#[test]
+	fn a_user_label_cannot_claim_a_host_from_podgate() {
+		let mut s = spec();
+		s.options.labels = vec![("podgate.host".to_string(), "evil.example.com".to_string())];
+		assert_eq!(
+			validate_options(&s),
+			Err(r#"label "podgate.host" is reserved"#.to_string())
+		);
 	}
 
 	#[test]

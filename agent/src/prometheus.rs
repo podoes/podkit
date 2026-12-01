@@ -1,6 +1,7 @@
-//! Traefik's Prometheus metrics, turned into per-service request counters.
+//! Traefik's or podgate's Prometheus metrics, turned into per-service request counters.
 //!
-//! Traefik serves the text exposition format
+//! The agent reads Traefik's by exec, and podgate's from its admin socket (`GET /metrics`),
+//! whichever proxy runs. Traefik serves the text exposition format
 //! (<https://prometheus.io/docs/instrumenting/exposition_formats/>) on its `metrics`
 //! entrypoint, which listens on the container's loopback only and is never published.
 //! The agent reads it by running `wget` inside the Traefik container, so no port opens
@@ -16,9 +17,13 @@
 //! and quantiles.
 
 use std::collections::BTreeMap;
+use std::io;
+use std::path::Path;
 use std::time::Duration;
 
 use proto::{HistogramBucket, HttpStats};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::UnixStream;
 
 use crate::ingress::{METRICS_ADDRESS, METRICS_PORT, TRAEFIK_CONTAINER_NAME};
 use crate::podman::Podman;
@@ -27,6 +32,8 @@ use crate::stats::resource_of;
 const SCRAPE_TIMEOUT: Duration = Duration::from_secs(4);
 /// A scrape is a few KB per service; anything bigger is not Traefik talking.
 const MAX_BODY: usize = 8 << 20;
+/// The most read off podgate's socket: the body and room for the status line and headers.
+const MAX_READ: u64 = MAX_BODY as u64 + 64 * 1024;
 
 /// One line of the exposition format: `name{label="value",...} number`.
 #[derive(Debug, Clone, PartialEq)]
@@ -150,8 +157,9 @@ pub fn http_stats(samples: &[Sample]) -> Vec<HttpStats> {
 			continue;
 		}
 		match sample.name.as_str() {
-			"traefik_service_requests_total" => {
-				let class = match sample.label("code").and_then(|c| c.bytes().next()) {
+			"traefik_service_requests_total" | "podgate_service_requests_total" => {
+				let code = sample.label("code").or_else(|| sample.label("code_class"));
+				let class = match code.and_then(|c| c.bytes().next()) {
 					Some(b'2') => 0,
 					Some(b'3') => 1,
 					Some(b'4') => 2,
@@ -160,13 +168,14 @@ pub fn http_stats(samples: &[Sample]) -> Vec<HttpStats> {
 				};
 				by_service.entry(service.to_owned()).or_default().classes[class] += sample.value;
 			}
-			"traefik_service_requests_bytes_total" => {
+			"traefik_service_requests_bytes_total" | "podgate_service_requests_bytes_total" => {
 				by_service.entry(service.to_owned()).or_default().bytes_in += sample.value;
 			}
-			"traefik_service_responses_bytes_total" => {
+			"traefik_service_responses_bytes_total" | "podgate_service_responses_bytes_total" => {
 				by_service.entry(service.to_owned()).or_default().bytes_out += sample.value;
 			}
-			"traefik_service_request_duration_seconds_bucket" => {
+			"traefik_service_request_duration_seconds_bucket"
+			| "podgate_service_request_duration_seconds_bucket" => {
 				let Some(le) = sample.label("le") else {
 					continue;
 				};
@@ -209,10 +218,15 @@ pub fn http_stats(samples: &[Sample]) -> Vec<HttpStats> {
 		.collect()
 }
 
-/// Reads Traefik's metrics. Empty when Traefik is not running, has no metrics yet (an older
-/// container started before the metrics entrypoint existed) or does not answer in time:
-/// the charts just have no HTTP points for that tick.
-pub async fn scrape(podman: &Podman) -> Vec<HttpStats> {
+/// Reads the running proxy's metrics: podgate's from its admin socket under `data_dir`, else
+/// Traefik's. Empty when neither runs, Traefik has no metrics yet (an older container started
+/// before the metrics entrypoint existed) or the proxy does not answer in time: the charts
+/// just have no HTTP points for that tick.
+pub async fn scrape(podman: &Podman, data_dir: &Path) -> Vec<HttpStats> {
+	let socket = data_dir.join("podgate/run/admin.sock");
+	if let Some(stats) = scrape_podgate(&socket).await {
+		return stats;
+	}
 	let url = format!("http://{METRICS_ADDRESS}:{METRICS_PORT}/metrics");
 	let argv = ["wget", "-q", "-O", "-", url.as_str()];
 	let run = podman.exec_output(TRAEFIK_CONTAINER_NAME, &argv);
@@ -223,6 +237,48 @@ pub async fn scrape(podman: &Podman) -> Vec<HttpStats> {
 		return Vec::new();
 	}
 	http_stats(&parse(&body))
+}
+
+/// `None` when there is no podgate to ask (no socket, or nothing listens on it); `Some` empty
+/// when it does not answer well.
+async fn scrape_podgate(socket: &Path) -> Option<Vec<HttpStats>> {
+	let ask = async {
+		let mut stream = match UnixStream::connect(socket).await {
+			Ok(stream) => stream,
+			Err(e)
+				if matches!(
+					e.kind(),
+					io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+				) =>
+			{
+				return None;
+			}
+			Err(_) => return Some(Vec::new()),
+		};
+		Some(read_metrics(&mut stream).await.unwrap_or_default())
+	};
+	tokio::time::timeout(SCRAPE_TIMEOUT, ask)
+		.await
+		.unwrap_or(Some(Vec::new()))
+}
+
+async fn read_metrics(stream: &mut UnixStream) -> Option<Vec<HttpStats>> {
+	stream
+		.write_all(b"GET /metrics HTTP/1.0\r\nHost: podgate\r\n\r\n")
+		.await
+		.ok()?;
+	let mut answer = Vec::new();
+	stream.take(MAX_READ).read_to_end(&mut answer).await.ok()?;
+	let split = answer.windows(4).position(|w| w == b"\r\n\r\n")?;
+	let (head, body) = (&answer[..split], &answer[split + 4..]);
+	let status = head.split(|b| *b == b'\r').next()?;
+	if !status.starts_with(b"HTTP/1.")
+		|| !status.windows(5).any(|w| w == b" 200 ")
+		|| body.len() > MAX_BODY
+	{
+		return None;
+	}
+	Some(http_stats(&parse(&String::from_utf8_lossy(body))))
 }
 
 #[cfg(test)]
@@ -314,5 +370,27 @@ go_goroutines 17
 	fn prometheus_without_service_metrics_gives_nothing() {
 		assert!(http_stats(&parse("go_goroutines 3\n")).is_empty());
 		assert!(http_stats(&parse("")).is_empty());
+	}
+
+	#[test]
+	fn podgate_counters_read_like_traefiks() {
+		let stats = http_stats(&parse(
+			r#"podgate_service_requests_total{app="podkit-app-7",service="app-7",code_class="2xx"} 5
+podgate_service_requests_total{app="podkit-app-7",service="app-7",code_class="5xx"} 1
+podgate_service_request_duration_seconds_bucket{app="podkit-app-7",service="app-7",le="0.1"} 4
+podgate_service_request_duration_seconds_bucket{app="podkit-app-7",service="app-7",le="+Inf"} 6
+podgate_service_requests_bytes_total{app="podkit-app-7",service="app-7"} 700
+podgate_service_responses_bytes_total{app="podkit-app-7",service="app-7"} 9000
+podgate_service_requests_total{app="other",service="other",code_class="2xx"} 9
+"#,
+		));
+		assert_eq!(stats.len(), 1, "the collapsed `other` series is dropped");
+		let app = &stats[0];
+		let resource = app.resource.as_ref().unwrap();
+		assert_eq!((resource.kind.as_str(), resource.id), ("application", 7));
+		assert_eq!((app.r2xx, app.r5xx), (5.0, 1.0));
+		assert_eq!((app.bytes_in, app.bytes_out), (700.0, 9000.0));
+		let counts: Vec<(Option<f64>, f64)> = app.buckets.iter().map(|b| (b.le, b.count)).collect();
+		assert_eq!(counts, [(Some(0.1), 4.0), (None, 6.0)]);
 	}
 }

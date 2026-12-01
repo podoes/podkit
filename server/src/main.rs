@@ -257,8 +257,13 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 		.registration
 		.parse()
 		.map_err(ServerError::Validation)?;
+	let ingress_proxy = config
+		.ingress_proxy
+		.parse()
+		.map_err(ServerError::Validation)?;
 	Ok(Config {
 		registration,
+		ingress_proxy,
 		outbound_private: config
 			.outbound_private
 			.as_deref()

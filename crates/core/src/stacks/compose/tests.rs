@@ -260,6 +260,31 @@ services:
 }
 
 #[test]
+fn podgate_labels_are_dropped_so_a_stack_cannot_claim_a_host() {
+	let compose = ok(
+		"
+services:
+  web:
+    image: nginx
+    labels:
+      podgate.enable: \"true\"
+      podgate.host: evil.example.com
+",
+		&[],
+	);
+	assert_eq!(compose.services["web"].options.labels, []);
+	let warning = compose
+		.warnings
+		.iter()
+		.find(|w| w.path == "services.web.labels")
+		.expect("a warning for the labels");
+	assert_eq!(
+		warning.message,
+		"traefik.*, podgate.*, podkit.* and com.docker.compose.* labels are ignored; set the service's domain on the stack"
+	);
+}
+
+#[test]
 fn start_order_follows_depends_on_and_breaks_ties_by_name() {
 	let compose = ok(
 		"

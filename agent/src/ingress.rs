@@ -1,14 +1,16 @@
-//! The per-server Traefik instance that routes public traffic to containers.
+//! The per-server reverse proxy (Traefik, or podgate) that routes public traffic to containers.
 
 use std::fmt::Write as _;
 use std::path::Path;
 
 use futures_util::StreamExt;
 use proto::cidr::{self, Cidr};
-use proto::{AccessRules, Ingress, PublishedPort};
+use proto::{AccessRules, Ingress, Proxy, PublishedPort};
 use sha2::{Digest, Sha256};
 
+use crate::podgate;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
+use crate::supervisor::Supervisor;
 
 /// Podman network of the system containers: Traefik and the gateway sidecar.
 /// Apps, databases and models live on their environment's network instead.
@@ -21,7 +23,7 @@ pub const TRAEFIK_CONTAINER_NAME: &str = "podkit-traefik";
 /// Pinned Traefik image; `renovate.json` rewrites this literal.
 pub const TRAEFIK_IMAGE: &str = "docker.io/library/traefik:v3.7.19";
 
-const CONFIG_HASH_LABEL: &str = "podkit.config-hash";
+pub(crate) const CONFIG_HASH_LABEL: &str = "podkit.config-hash";
 
 /// Where Traefik serves its Prometheus metrics, inside its own container. The address is
 /// loopback: no other container (not even one on a network Traefik joins) can reach it, and
@@ -141,22 +143,46 @@ pub async fn ensure_traefik(
 	sync_networks(podman).await
 }
 
-/// Makes Traefik a member of exactly the networks that hold routed
-/// containers (those with a `traefik.docker.network` label), plus the system
-/// network. Idempotent; a missing Traefik is not an error.
+/// Runs the proxy `ingress` names and removes the other one, so switching frees the host ports first.
 ///
 /// # Errors
-/// Podman is unreachable or refuses a connect or disconnect.
-pub async fn sync_networks(podman: &Podman) -> Result<(), PodmanError> {
-	let Some(info) = podman.inspect(TRAEFIK_CONTAINER_NAME).await? else {
-		return Ok(());
-	};
-	let on: Vec<String> = info
-		.network_settings
-		.and_then(|n| n.networks)
-		.map(|n| n.into_keys().collect())
-		.unwrap_or_default();
-	let want = wanted_networks(
+/// The proxy to stop cannot be removed, or the wanted one cannot be started.
+pub async fn ensure(
+	podman: &Podman,
+	supervisor: &Supervisor,
+	ingress: &Ingress,
+	podman_socket: &str,
+	data_dir: &Path,
+) -> Result<(), PodmanError> {
+	match ingress.proxy {
+		Proxy::Traefik => {
+			supervisor.remove(podgate::PODGATE_CONTAINER_NAME).await;
+			supervisor.remove(podgate::PROVIDER_CONTAINER_NAME).await;
+			podgate::remove(podman).await?;
+			Box::pin(ensure_traefik(podman, ingress, podman_socket, data_dir)).await?;
+			supervisor.add(TRAEFIK_CONTAINER_NAME).await;
+		}
+		Proxy::Podgate => {
+			supervisor.remove(TRAEFIK_CONTAINER_NAME).await;
+			// Best effort: `remove` kills it anyway.
+			let _ = podman.stop(TRAEFIK_CONTAINER_NAME).await;
+			podman.remove(TRAEFIK_CONTAINER_NAME).await?;
+			podman.remove(REFRESH_CONTAINER_NAME).await?;
+			Box::pin(podgate::ensure(podman, ingress, podman_socket, data_dir)).await?;
+			supervisor.add(podgate::PODGATE_CONTAINER_NAME).await;
+			supervisor.add(podgate::PROVIDER_CONTAINER_NAME).await;
+		}
+	}
+	Ok(())
+}
+
+/// The networks that hold routed containers (those with a `traefik.docker.network`
+/// label, which both proxies read), other than the system network.
+///
+/// # Errors
+/// Podman is unreachable.
+pub(crate) async fn routed_networks(podman: &Podman) -> Result<Vec<String>, PodmanError> {
+	Ok(wanted_networks(
 		podman
 			.labeled_containers("traefik.enable=true")
 			.await?
@@ -170,23 +196,47 @@ pub async fn sync_networks(podman: &Podman) -> Result<(), PodmanError> {
 					.unwrap_or_default();
 				routed_network(c.labels.as_ref()?.get(NETWORK_LABEL), &networks)
 			}),
-	);
-	for name in &want {
+	))
+}
+
+/// Makes `container` a member of exactly the networks in `want`, plus the system
+/// network. A missing container is not an error.
+async fn join_networks(
+	podman: &Podman,
+	container: &str,
+	want: &[String],
+) -> Result<(), PodmanError> {
+	let Some(info) = podman.inspect(container).await? else {
+		return Ok(());
+	};
+	let on: Vec<String> = info
+		.network_settings
+		.and_then(|n| n.networks)
+		.map(|n| n.into_keys().collect())
+		.unwrap_or_default();
+	for name in want {
 		if !on.contains(name) {
 			podman.create_network(name, false).await?;
-			podman
-				.connect_network(name, TRAEFIK_CONTAINER_NAME, &[])
-				.await?;
+			podman.connect_network(name, container, &[]).await?;
 		}
 	}
 	for name in &on {
 		if name != NETWORK && !want.contains(name) {
-			podman
-				.disconnect_network(name, TRAEFIK_CONTAINER_NAME)
-				.await?;
+			podman.disconnect_network(name, container).await?;
 		}
 	}
 	Ok(())
+}
+
+/// Makes the running proxy (Traefik or the podgate daemon) a member of exactly the networks that
+/// hold routed containers, plus the system network. Idempotent; a missing proxy is not an error.
+///
+/// # Errors
+/// Podman is unreachable or refuses a connect or disconnect.
+pub async fn sync_networks(podman: &Podman) -> Result<(), PodmanError> {
+	let want = routed_networks(podman).await?;
+	join_networks(podman, TRAEFIK_CONTAINER_NAME, &want).await?;
+	join_networks(podman, podgate::PODGATE_CONTAINER_NAME, &want).await
 }
 
 /// Container that is started to make Traefik re-read its routes.
@@ -243,16 +293,25 @@ fn wanted_networks(labels: impl Iterator<Item = String>) -> Vec<String> {
 }
 
 fn config_hash(ingress: &Ingress, podman_socket: &str) -> String {
-	let input = format!(
+	sha256_hex(&format!(
 		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|{LATENCY_BUCKETS}",
 		ingress.http_port, ingress.https_port, ingress.acme_email
-	);
-	Sha256::digest(input.as_bytes())
+	))
+}
+
+/// Lowercase hex of `bytes`.
+pub(crate) fn hex(bytes: &[u8]) -> String {
+	bytes
 		.iter()
-		.fold(String::with_capacity(64), |mut out, b| {
+		.fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
 			let _ = write!(out, "{b:02x}");
 			out
 		})
+}
+
+/// SHA-256 of `input`, in lowercase hex.
+pub(crate) fn sha256_hex(input: &str) -> String {
+	hex(&Sha256::digest(input.as_bytes()))
 }
 
 fn host_rule(hosts: &[String]) -> String {
@@ -482,6 +541,7 @@ mod tests {
 			http_port,
 			https_port: 443,
 			acme_email: None,
+			proxy: proto::Proxy::Traefik,
 		}
 	}
 

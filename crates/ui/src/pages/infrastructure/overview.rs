@@ -119,7 +119,7 @@ fn proxy_text(o: &Overview, card: &ServerCard) -> Markup {
 	let p = &o.proxy;
 	html! {
 		@if card.proxy_running {
-			(badge(Tone::Success, "Traefik running"))
+			(badge(Tone::Success, &format!("{} running", p.proxy.label())))
 		} @else {
 			(badge(Tone::Neutral, "Starts with the first app"))
 		}

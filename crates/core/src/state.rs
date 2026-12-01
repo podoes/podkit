@@ -68,6 +68,8 @@ pub struct Config {
 	pub https_port: u16,
 	/// Contact email for ACME certs; `None` disables HTTPS/custom domains.
 	pub acme_email: Option<String>,
+	/// Reverse proxy every server runs.
+	pub ingress_proxy: proto::Proxy,
 	/// Control-plane state directory (job logs live in `logs/jobs`).
 	pub data_dir: PathBuf,
 	/// Unix socket of the local server's agent.
@@ -90,6 +92,19 @@ pub struct Config {
 	/// The address git providers can reach podkit at (`PUBLIC_URL`), without a trailing slash.
 	/// `None` on a homelab with no public address: push webhooks cannot be created then.
 	pub public_url: Option<String>,
+}
+
+impl Config {
+	/// The ingress settings sent with every deploy.
+	#[must_use]
+	pub fn ingress(&self) -> proto::Ingress {
+		proto::Ingress {
+			http_port: self.ingress_port,
+			https_port: self.https_port,
+			acme_email: self.acme_email.clone(),
+			proxy: self.ingress_proxy,
+		}
+	}
 }
 
 #[derive(Clone)]

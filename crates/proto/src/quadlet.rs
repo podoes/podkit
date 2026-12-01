@@ -961,6 +961,7 @@ mod tests {
 				http_port: 80,
 				https_port: 443,
 				acme_email: None,
+				proxy: crate::Proxy::Traefik,
 			},
 			gpus: None,
 			entrypoint: None,

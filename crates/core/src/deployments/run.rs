@@ -6,8 +6,7 @@
 use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{
-	Build, DeploySpec, Event, GitAuth, Ingress, Phase, RegistryAuth, Routing, Source, Strategy,
-	VolumeMount,
+	Build, DeploySpec, Event, GitAuth, Phase, RegistryAuth, Routing, Source, Strategy, VolumeMount,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -598,11 +597,7 @@ pub(crate) async fn build_spec(
 			tracing::error!("failed to resolve networks: {e}");
 			failed("failed to resolve the application's networks")
 		})?,
-		ingress: Ingress {
-			http_port: state.config.ingress_port,
-			https_port: state.config.https_port,
-			acme_email: state.config.acme_email.clone(),
-		},
+		ingress: state.config.ingress(),
 		health,
 		replicas: replica_config.map(|c| c.spec(routed)),
 		auto_update,

@@ -27,17 +27,6 @@ fn connect() -> Podman {
 	Podman::connect(&local_socket_path()).expect("connect to podman.sock")
 }
 
-async fn build_busybox_app(podman: &Podman, tag: &str, marker: &str) {
-	let dir = tempfile::tempdir().unwrap();
-	let dockerfile = format!(
-		"FROM docker.io/library/busybox:1.36\n\
-		RUN mkdir -p /www && echo {marker} > /www/index.html\n\
-		CMD [\"httpd\", \"-f\", \"-p\", \"8080\", \"-h\", \"/www\"]\n"
-	);
-	let context = common::dockerfile_tar(dir.path(), dockerfile.as_bytes());
-	common::build(podman, tag, "Dockerfile", &context).await;
-}
-
 async fn get_body(port: u16, host: &str) -> Option<String> {
 	let client = reqwest::Client::new();
 	for _ in 0..20 {
@@ -71,6 +60,7 @@ async fn traefik_routes_to_app_container_via_docker_labels() {
 		http_port: TEST_INGRESS_PORT,
 		https_port: TEST_INGRESS_PORT + 1,
 		acme_email: None,
+		proxy: proto::Proxy::Traefik,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -81,7 +71,7 @@ async fn traefik_routes_to_app_container_via_docker_labels() {
 	.await
 	.expect("ensure_traefik");
 
-	build_busybox_app(
+	common::build_busybox_app(
 		&podman,
 		"podkit-ingress-test:latest",
 		"hello-from-ingress-test",
@@ -142,6 +132,7 @@ async fn traefik_starts_cleanly_with_acme_configured() {
 		http_port: ingress_port,
 		https_port: TEST_INGRESS_PORT + 11,
 		acme_email: Some("test@podkit.dev".to_string()),
+		proxy: proto::Proxy::Traefik,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -165,7 +156,7 @@ async fn traefik_starts_cleanly_with_acme_configured() {
 		"traefik did not stay running with acme configured, bad cli flags would crash it immediately"
 	);
 
-	build_busybox_app(&podman, "podkit-acme-test:latest", "acme-sibling-ok").await;
+	common::build_busybox_app(&podman, "podkit-acme-test:latest", "acme-sibling-ok").await;
 
 	let hostname = "acme-test.127-0-0-1.sslip.io";
 	let mut labels = ingress::routing_labels("acme-test", &[hostname.to_string()], 8080);
@@ -220,6 +211,7 @@ async fn traefik_is_recreated_when_config_changes() {
 		http_port: TEST_INGRESS_PORT + 20,
 		https_port: TEST_INGRESS_PORT + 21,
 		acme_email: None,
+		proxy: proto::Proxy::Traefik,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,

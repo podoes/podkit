@@ -741,7 +741,7 @@ impl Builder<'_, '_> {
 		}
 	}
 
-	/// Labels are metadata only. `traefik.*` ones are dropped: routing comes
+	/// Labels are metadata only. `traefik.*` and `podgate.*` ones are dropped: routing comes
 	/// from the stack's domains.
 	fn labels(&mut self, value: &Value, path: &str) -> Vec<(String, String)> {
 		let pairs: Vec<(String, String)> = match value {
@@ -764,13 +764,14 @@ impl Builder<'_, '_> {
 		};
 		let (dropped, kept): (Vec<_>, Vec<_>) = pairs.into_iter().partition(|(k, _)| {
 			k.starts_with("traefik.")
+				|| k.starts_with("podgate.")
 				|| k.starts_with("podkit.")
 				|| k.starts_with("com.docker.compose.")
 		});
 		if !dropped.is_empty() {
 			self.warn(
 				path,
-				"traefik.*, podkit.* and com.docker.compose.* labels are ignored; set the service's domain on the stack",
+				"traefik.*, podgate.*, podkit.* and com.docker.compose.* labels are ignored; set the service's domain on the stack",
 			);
 		}
 		kept

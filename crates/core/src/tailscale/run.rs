@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use axum::http::Method;
 use futures_util::StreamExt;
-use proto::{Event, ExecRequest, ExecResult, Ingress, Stream};
+use proto::{Event, ExecRequest, ExecResult, Stream};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
@@ -147,11 +147,7 @@ async fn start(
 			aliases: Vec::new(),
 			internal: false,
 		},
-		ingress: Ingress {
-			http_port: state.config.ingress_port,
-			https_port: state.config.https_port,
-			acme_email: state.config.acme_email.clone(),
-		},
+		ingress: state.config.ingress(),
 		instance_id: job.id.0,
 	});
 	super::set_status(&state.db, app.id, ExposureStatus::Starting, None)
