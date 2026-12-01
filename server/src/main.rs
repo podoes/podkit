@@ -16,7 +16,7 @@ use podkit_core::config::ServerConfig;
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::jobs::worker::{self, Jobs};
 use podkit_core::logs::LogHub;
-use podkit_core::state::{self, AppState, Config, check_ingress_proxy};
+use podkit_core::state::{self, AppState, Config};
 use podkit_core::{
 	auth, auto_update, autodeploy, backups, client_ip, db, maintenance, mcp_servers, metrics, net,
 	registries, servers, ssh_keys, templates, volume_backups,
@@ -260,8 +260,6 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 	let ingress_proxy = config
 		.ingress_proxy
 		.parse()
-		.map_err(ServerError::Validation)?;
-	check_ingress_proxy(ingress_proxy, config.acme_email.as_deref())
 		.map_err(ServerError::Validation)?;
 	Ok(Config {
 		registration,

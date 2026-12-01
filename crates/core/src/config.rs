@@ -53,7 +53,6 @@ pub struct ServerConfig {
 
 	/// Which reverse proxy each server runs, `traefik` (default) or `podgate`
 	/// (experimental). A change reaches a server at its next routed deploy.
-	/// `podgate` cannot be combined with `ACME_EMAIL` yet (podoes/podgate#29).
 	#[config(env = "INGRESS_PROXY", default = "traefik")]
 	pub ingress_proxy: String,
 
