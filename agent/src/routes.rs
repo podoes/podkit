@@ -621,7 +621,7 @@ async fn connect_network(
 		.connect_network(&name, &req.container, &req.aliases)
 		.await
 		.map_err(|e| ApiError::podman(&format!("joining network {name} failed"), &e))?;
-	deploy::sync_ingress_networks(&ctx).await;
+	deploy::sync_ingress_networks(&ctx.podman()).await;
 	// Traefik does not notice a container changing networks.
 	if let Err(e) = crate::ingress::refresh(&ctx.podman()).await {
 		tracing::warn!(error = %e, "refreshing Traefik's routes failed");
@@ -647,7 +647,7 @@ async fn disconnect_network(
 		.disconnect_network(&name, &req.container)
 		.await
 		.map_err(|e| ApiError::podman(&format!("leaving network {name} failed"), &e))?;
-	deploy::sync_ingress_networks(&ctx).await;
+	deploy::sync_ingress_networks(&ctx.podman()).await;
 	// Traefik does not notice a container changing networks.
 	if let Err(e) = crate::ingress::refresh(&ctx.podman()).await {
 		tracing::warn!(error = %e, "refreshing Traefik's routes failed");
@@ -766,7 +766,7 @@ async fn delete_service(
 			.await
 			.map_err(|e| ApiError::podman(&format!("removing {name} failed"), &e))?;
 	}
-	deploy::sync_ingress_networks(&ctx).await;
+	deploy::sync_ingress_networks(&podman).await;
 
 	match podman.service_images(&service).await {
 		Ok(images) => {

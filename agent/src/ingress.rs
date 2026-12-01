@@ -104,7 +104,7 @@ pub async fn ensure_traefik(
 			if !info.state.and_then(|s| s.running).unwrap_or(false) {
 				podman.start(TRAEFIK_CONTAINER_NAME).await?;
 			}
-			return sync_networks(podman, podman_socket, data_dir).await;
+			return sync_networks(podman).await;
 		}
 		// Best effort: `remove` kills it anyway.
 		let _ = podman.stop(TRAEFIK_CONTAINER_NAME).await;
@@ -140,7 +140,7 @@ pub async fn ensure_traefik(
 		})
 		.await?;
 	podman.start(TRAEFIK_CONTAINER_NAME).await?;
-	sync_networks(podman, podman_socket, data_dir).await
+	sync_networks(podman).await
 }
 
 /// Runs the proxy `ingress` names and removes the other one, so switching frees the host ports first.
@@ -158,7 +158,7 @@ pub async fn ensure(
 		Proxy::Traefik => {
 			supervisor.remove(podgate::PODGATE_CONTAINER_NAME).await;
 			supervisor.remove(podgate::PROVIDER_CONTAINER_NAME).await;
-			podgate::remove(podman, data_dir).await?;
+			podgate::remove(podman).await?;
 			Box::pin(ensure_traefik(podman, ingress, podman_socket, data_dir)).await?;
 			supervisor.add(TRAEFIK_CONTAINER_NAME).await;
 		}
@@ -228,20 +228,15 @@ async fn join_networks(
 	Ok(())
 }
 
-/// Makes the running proxy a member of exactly the networks that hold routed
-/// containers, plus the system network. Idempotent; a missing proxy is not an error.
+/// Makes the running proxy (Traefik or the podgate daemon) a member of exactly the networks that
+/// hold routed containers, plus the system network. Idempotent; a missing proxy is not an error.
 ///
 /// # Errors
 /// Podman is unreachable or refuses a connect or disconnect.
-pub async fn sync_networks(
-	podman: &Podman,
-	podman_socket: &str,
-	data_dir: &Path,
-) -> Result<(), PodmanError> {
+pub async fn sync_networks(podman: &Podman) -> Result<(), PodmanError> {
 	let want = routed_networks(podman).await?;
 	join_networks(podman, TRAEFIK_CONTAINER_NAME, &want).await?;
-	join_networks(podman, podgate::PODGATE_CONTAINER_NAME, &want).await?;
-	podgate::sync_networks(podman, podman_socket, data_dir, &want).await
+	join_networks(podman, podgate::PODGATE_CONTAINER_NAME, &want).await
 }
 
 /// Container that is started to make Traefik re-read its routes.

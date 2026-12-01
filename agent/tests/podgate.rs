@@ -9,7 +9,7 @@
 
 mod common;
 
-use agent::ingress::{self, NETWORK, TRAEFIK_CONTAINER_NAME};
+use agent::ingress::{self, TRAEFIK_CONTAINER_NAME};
 use agent::podgate::{self, PODGATE_CONTAINER_NAME, PROVIDER_CONTAINER_NAME};
 use agent::podman::{ContainerSpec, Podman, local_socket_path};
 use agent::prometheus;
@@ -18,6 +18,8 @@ use proto::{Ingress, Proxy};
 
 const TEST_INGRESS_PORT: u16 = 18180;
 const APP: &str = "podkit-app-9001-1";
+const ENV_NETWORK: &str = "podkit-env-9001";
+const STACK_NETWORK: &str = "podkit-stack-9001";
 
 /// The tests share the proxy containers and their host ports, so they must not run concurrently.
 static PROXY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -56,21 +58,31 @@ async fn get_body(port: u16, host: &str) -> Option<String> {
 }
 
 async fn start_app(podman: &Podman, marker: &str, host: &str) {
+	start_app_on(podman, marker, host, ENV_NETWORK).await;
+}
+
+async fn start_app_on(podman: &Podman, marker: &str, host: &str, network: &str) {
 	common::build_busybox_app(podman, "podkit-podgate-test:latest", marker).await;
 	let mut labels = ingress::routing_labels("app-9001", &[host.to_string()], 8080);
-	labels.push(("podgate.app".to_string(), "app-9001".to_string()));
+	// podkit's shape: the app lives on its environment network, named by the label, and the
+	// proxy joins that network once the app runs.
+	labels.push((ingress::NETWORK_LABEL.to_string(), network.to_string()));
 	podman.remove(APP).await.unwrap();
+	podman.create_network(network, false).await.unwrap();
 	podman
 		.create_container(ContainerSpec {
 			name: APP.to_string(),
 			image: "podkit-podgate-test:latest".to_string(),
-			network: NETWORK.to_string(),
+			network: network.to_string(),
 			labels,
 			..Default::default()
 		})
 		.await
 		.expect("create app container");
 	podman.start(APP).await.expect("start app container");
+	ingress::sync_networks(podman)
+		.await
+		.expect("join the proxy to the app network");
 }
 
 async fn running(podman: &Podman, name: &str) -> bool {
@@ -92,6 +104,8 @@ async fn clean(podman: &Podman) {
 	] {
 		podman.remove(name).await.unwrap();
 	}
+	let _ = podman.remove_network(ENV_NETWORK).await;
+	let _ = podman.remove_network(STACK_NETWORK).await;
 }
 
 #[tokio::test]
@@ -129,6 +143,7 @@ async fn podgate_routes_to_app_container_via_traefik_labels() {
 	assert_ne!(resp.status().as_u16(), 200);
 
 	let mut served = 0.0;
+	let mut sent = 0.0;
 	for _ in 0..20 {
 		let stats = prometheus::scrape(&podman, data.path()).await;
 		served = stats
@@ -139,12 +154,21 @@ async fn podgate_routes_to_app_container_via_traefik_labels() {
 					.is_some_and(|r| r.kind == "application" && r.id == 9001)
 			})
 			.map_or(0.0, |s| s.r2xx);
-		if served >= 1.0 {
+		sent = stats
+			.iter()
+			.find(|s| {
+				s.resource
+					.as_ref()
+					.is_some_and(|r| r.kind == "application" && r.id == 9001)
+			})
+			.map_or(0.0, |s| s.bytes_out);
+		if served >= 1.0 && sent > 0.0 {
 			break;
 		}
 		tokio::time::sleep(std::time::Duration::from_millis(500)).await;
 	}
 	assert!(served >= 1.0, "no 2xx counted for application 9001");
+	assert!(sent > 0.0, "no response bytes counted for application 9001");
 
 	clean(&podman).await;
 }
@@ -230,5 +254,31 @@ async fn switching_proxies_frees_the_ports() {
 	assert!(body.contains("hello-from-the-switch"), "got: {body:?}");
 
 	supervisor.remove(TRAEFIK_CONTAINER_NAME).await;
+	clean(&podman).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the podgate image and a local test port"]
+async fn podgate_routes_an_app_on_a_stack_network() {
+	let _guard = PROXY.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	clean(&podman).await;
+	let config = ingress(TEST_INGRESS_PORT + 20, Proxy::Podgate);
+	Box::pin(podgate::ensure(
+		&podman,
+		&config,
+		&local_socket_path(),
+		data.path(),
+	))
+	.await
+	.expect("ensure podgate");
+
+	let host = "pg-stack.127-0-0-1.sslip.io";
+	start_app_on(&podman, "hello-from-a-stack", host, STACK_NETWORK).await;
+	let body = get_body(TEST_INGRESS_PORT + 20, host)
+		.await
+		.expect("podgate never routed to the app on a stack network");
+	assert!(body.contains("hello-from-a-stack"), "got: {body:?}");
 	clean(&podman).await;
 }
