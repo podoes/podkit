@@ -106,8 +106,13 @@ pub fn restore(
 	let sealed = sample_sealed(secrets, BufReader::new(&sql))
 		.map_err(|e| format!("the dump could not be read, nothing was restored: {e}"))?;
 	if sealed.found > 0 && sealed.opened == 0 {
+		let values = if sealed.found == 1 {
+			"sealed value"
+		} else {
+			"sealed values"
+		};
 		return Err(format!(
-			"none of the {} sealed values sampled from the dump opens with AGE_SECRET_KEY, so the restored instance could read none of its secrets. Add the identity the instance had when the backup was taken (an older one, if the key was rotated since). Nothing was restored.",
+			"none of the {} {values} sampled from the dump opens with AGE_SECRET_KEY, so the restored instance could read none of its secrets. Add the identity the instance had when the backup was taken (an older one, if the key was rotated since). Nothing was restored.",
 			sealed.found
 		));
 	}

@@ -40,11 +40,22 @@ Keep the key like this:
 - After moving to a new identity, keep the old one until the dumps made before the move are gone. Those files are sealed to the old identity, and so are the secrets in them until `rotate-secrets` has moved the stored values. Take a backup after the move, check that it appears in the history, then delete the older ones.
 - Restore once on a throwaway Postgres before you need it. A key that was never tried is a guess.
 
-To restore, download the object from the bucket with any S3 client (the settings page lists the key of each backup), set `AGE_SECRET_KEY`, and point the command at the Postgres container of the new install:
+To restore, you need three things on the host that runs the new install's Postgres container: the dump, `AGE_SECRET_KEY`, and the `podkit` binary. The command starts `psql` with `podman exec`, so it runs on that host and not inside the podkit container, which has no `podman`. The binary is in the image:
 
 ```sh
-server restore-control-plane --file <dump.sql.gz.age> --container <postgres container> --user <role> --database <name>
+podman create --name podkit-bin ghcr.io/podoes/podkit:main   # or the tag you run
+podman cp podkit-bin:/bin/podkit ./podkit
+podman rm podkit-bin
 ```
+
+Download the object from the bucket with any S3 client (the settings page lists the key of each backup), then:
+
+```sh
+export AGE_SECRET_KEY='AGE-SECRET-KEY-PQ-1... AGE-SECRET-KEY-1...'
+./podkit restore-control-plane --file <dump.sql.gz.age> --container <postgres container> --user <role> --database <name>
+```
+
+`--runtime docker` uses `docker exec` instead. The command needs no database and no configuration of its own, which is the point: podkit cannot start against an empty database.
 
 Nothing is changed until these checks pass:
 
