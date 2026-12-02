@@ -332,9 +332,8 @@ pub fn slug(name: &str) -> String {
 	slug.trim_matches('-').to_string()
 }
 
-/// Why the parser refused a file. Its two limits on anchors are said as what they are: the
-/// YAML is well formed, and either too large once its anchors are followed or follows them
-/// more often than the parser allows.
+/// Why the parser refused a file. A file that breaks one of its budgets is well formed YAML
+/// that is too large, or too deep, once its anchors (`&name`, `*name`) are followed.
 fn yaml_refusal(error: &serde_saphyr::Error) -> String {
 	use serde_saphyr::budget::BudgetBreach;
 	let mut cause = error;
@@ -351,12 +350,10 @@ fn yaml_refusal(error: &serde_saphyr::Error) -> String {
 			"the compose file is larger than {} KiB once its anchors (`&name`, `*name`) are followed",
 			MAX_YAML_SCALARS / 1024
 		),
-		serde_saphyr::Error::Budget {
-			breach: BudgetBreach::AliasAnchorRatio { aliases, anchors },
-			..
-		} => format!(
-			"the compose file uses its {anchors} anchors (`&name`) {aliases} times (`*name`), which is more often than is read; repeat the shared block in the services instead"
-		),
+		serde_saphyr::Error::Budget { .. } => {
+			"the compose file is too large, or nested too deeply, once its anchors (`&name`, `*name`) are followed"
+				.to_string()
+		}
 		_ => format!("not valid YAML: {error}"),
 	}
 }
@@ -386,6 +383,10 @@ pub fn parse(yaml: &str, inputs: &Inputs<'_>) -> Result<Compose, Vec<Issue>> {
 	let options = serde_saphyr::options! {
 		budget: serde_saphyr::budget! {
 			max_total_scalar_bytes: MAX_YAML_SCALARS,
+			// The ratio of aliases to anchors refuses valid files that merge a few shared
+			// blocks into many services. What it guards against is bounded by the node,
+			// alias, event and scalar budgets, and the file is read in a child with limits.
+			enforce_alias_anchor_ratio: false,
 		},
 	};
 	let mut root: Value = serde_saphyr::from_str_with_options(yaml, options)
