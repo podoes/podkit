@@ -36,6 +36,10 @@ pub const FEATURE_COMMIT_PIN: &str = "commit-pin";
 /// checks this before asking for one.
 pub const FEATURE_DUMP_AGE: &str = "dump-age";
 
+/// A [`Health::features`] entry: the agent keeps DNS provider credentials (`/v1/dns-providers`)
+/// and checks them against [`Ingress::dns`] before it sets an ingress up.
+pub const FEATURE_DNS_PROVIDERS: &str = "dns-providers";
+
 /// `GET /v1/hardware` response: a snapshot of what the host offers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Hardware {
@@ -1311,6 +1315,134 @@ pub struct Ingress {
 	/// trusts for `acme_directory`. Only read with `acme_directory`.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub acme_ca_file: Option<String>,
+	/// The DNS providers ACME challenges can be answered with. Ids and versions only: the
+	/// credentials travel once, as [`DnsCredentials`], and sit in files on the server.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub dns: Vec<DnsResolver>,
+}
+
+/// One DNS provider of an [`Ingress`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsResolver {
+	/// The provider's id on the control plane; its files are `dns/<id>/` on the server.
+	pub id: i64,
+	/// How it answers a challenge.
+	pub kind: DnsKind,
+	/// The zones it may answer challenges in, lower case.
+	pub zones: Vec<String>,
+	/// Counts up on every change of its credentials or settings. The ingress configuration
+	/// hashes it, so a rotated credential replaces the proxy, and the agent compares it with
+	/// the version of the files it holds.
+	pub version: i64,
+}
+
+impl DnsResolver {
+	/// The certificate resolver this provider is a Traefik one under.
+	#[must_use]
+	pub fn name(&self) -> String {
+		format!("le-dns-{}", self.id)
+	}
+}
+
+/// How a DNS-01 challenge gets answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DnsKind {
+	/// An RFC 2136 dynamic update signed with a TSIG key.
+	Rfc2136,
+	/// A webhook that publishes and removes the TXT record.
+	Webhook,
+}
+
+impl DnsKind {
+	/// The name stored and shown.
+	#[must_use]
+	pub fn as_str(self) -> &'static str {
+		match self {
+			Self::Rfc2136 => "rfc2136",
+			Self::Webhook => "webhook",
+		}
+	}
+}
+
+/// What a DNS provider needs to answer a challenge, minus its secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DnsConfig {
+	/// An RFC 2136 update.
+	Rfc2136 {
+		/// `host` or `host:port` of the name server that takes the update.
+		server: String,
+		/// The TSIG key's name.
+		key_name: String,
+		/// `hmac-sha256`, `hmac-sha384` or `hmac-sha512`.
+		algorithm: String,
+	},
+	/// A webhook.
+	Webhook {
+		/// The base URL; the solver appends the action.
+		url: String,
+	},
+}
+
+impl DnsConfig {
+	/// Which kind of provider this configures.
+	#[must_use]
+	pub fn kind(&self) -> DnsKind {
+		match self {
+			Self::Rfc2136 { .. } => DnsKind::Rfc2136,
+			Self::Webhook { .. } => DnsKind::Webhook,
+		}
+	}
+
+	/// Whether a provider of this kind cannot work without its secret.
+	#[must_use]
+	pub fn needs_secret(&self) -> bool {
+		matches!(self, Self::Rfc2136 { .. })
+	}
+}
+
+/// The TSIG secret or bearer token of a DNS provider. `Debug` never shows it, so a log line or a
+/// panic message that holds one stays clean.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct DnsSecret(String);
+
+impl DnsSecret {
+	/// Wraps a secret as it was typed.
+	#[must_use]
+	pub fn new(secret: String) -> Self {
+		Self(secret)
+	}
+
+	/// The secret itself. Only where it is written to its file.
+	#[must_use]
+	pub fn expose(&self) -> &str {
+		&self.0
+	}
+}
+
+impl std::fmt::Debug for DnsSecret {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str("DnsSecret(<redacted>)")
+	}
+}
+
+/// `PUT /v1/dns-providers/{id}`: a provider's settings and secret, sent when they are saved and
+/// when a server needs them again. Never part of an [`Ingress`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsCredentials {
+	/// The provider's id.
+	pub id: i64,
+	/// Its version; the ingress names the one it wants.
+	pub version: i64,
+	/// The zones it answers challenges in.
+	pub zones: Vec<String>,
+	/// Its settings, minus the secret.
+	pub config: DnsConfig,
+	/// Required for [`DnsKind::Rfc2136`], optional for a webhook without authentication.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub secret: Option<DnsSecret>,
 }
 
 /// One line of an agent stream.
@@ -2161,6 +2293,7 @@ mod tests {
 			proxy: Proxy::Traefik,
 			acme_directory: None,
 			acme_ca_file: None,
+			dns: Vec::new(),
 		};
 		let json = serde_json::to_value(&ingress).unwrap();
 		assert_eq!(
@@ -2470,5 +2603,70 @@ impl std::fmt::Debug for GatewayMcpToolsRequest {
 			.field("name", &self.name)
 			.field("timeout_s", &self.timeout_s)
 			.finish()
+	}
+}
+
+#[cfg(test)]
+mod dns_tests {
+	use super::*;
+
+	fn ingress(dns: Vec<DnsResolver>) -> Ingress {
+		Ingress {
+			http_port: 80,
+			https_port: 443,
+			acme_email: Some("ops@example.com".to_owned()),
+			proxy: Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
+			dns,
+		}
+	}
+
+	#[test]
+	fn an_ingress_without_providers_serializes_as_it_always_did() {
+		let json = serde_json::to_string(&ingress(vec![])).unwrap();
+		assert!(!json.contains("dns"), "{json}");
+		let back: Ingress = serde_json::from_str(&json).unwrap();
+		assert!(back.dns.is_empty());
+	}
+
+	#[test]
+	fn an_ingress_names_providers_by_id_and_version_and_nothing_else() {
+		let resolver = DnsResolver {
+			id: 3,
+			kind: DnsKind::Rfc2136,
+			zones: vec!["example.com".to_owned()],
+			version: 2,
+		};
+		assert_eq!(resolver.name(), "le-dns-3");
+		let json = serde_json::to_value(ingress(vec![resolver])).unwrap();
+		assert_eq!(
+			json["dns"],
+			serde_json::json!([{ "id": 3, "kind": "rfc2136", "zones": ["example.com"], "version": 2 }])
+		);
+	}
+
+	#[test]
+	fn credentials_travel_with_their_secret_and_never_print_it() {
+		let creds = DnsCredentials {
+			id: 3,
+			version: 1,
+			zones: vec!["example.com".to_owned()],
+			config: DnsConfig::Webhook {
+				url: "https://dns.example.com/hook".to_owned(),
+			},
+			secret: Some(DnsSecret::new("s3cr3t-token".to_owned())),
+		};
+		let wire = serde_json::to_string(&creds).unwrap();
+		assert!(
+			wire.contains("s3cr3t-token"),
+			"the one call that carries it: {wire}"
+		);
+		let back: DnsCredentials = serde_json::from_str(&wire).unwrap();
+		assert_eq!(back, creds);
+
+		let shown = format!("{creds:?} {:#?}", Some(&creds));
+		assert!(!shown.contains("s3cr3t-token"), "{shown}");
+		assert!(shown.contains("redacted"), "{shown}");
 	}
 }

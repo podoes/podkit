@@ -25,6 +25,7 @@ fn ingress() -> Ingress {
 		proxy: proto::Proxy::Traefik,
 		acme_directory: None,
 		acme_ca_file: None,
+		dns: Vec::new(),
 	}
 }
 

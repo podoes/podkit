@@ -766,6 +766,7 @@ async fn followups_shared_env_a_model_engine_gets_the_shared_variables_and_keeps
 		proxy: proto::Proxy::Traefik,
 		acme_directory: None,
 		acme_ca_file: None,
+		dns: Vec::new(),
 	};
 	let spec = |f: &Fixture| {
 		let (state, model) = (f.state.clone(), model.clone());

@@ -43,6 +43,7 @@ id!(
 	BackupTargetId,
 	BackupId,
 	ControlPlaneBackupId,
+	DnsProviderId,
 	ModelFileId,
 	ModelId,
 	StackId,

@@ -1,0 +1,159 @@
+//! `/api/v1/teams/{team}/dns-providers`. The use cases are in [`super::service`].
+
+use axum::extract::{Path, State};
+use axum::routing::{post, put};
+use axum::{Json, Router};
+use proto::DnsConfig;
+use serde::{Deserialize, Serialize};
+
+use super::service::{self, Input, Saved};
+use super::{DnsProvider, PushFailure};
+use crate::auth::AuthUser;
+use crate::error::AppResult;
+use crate::ids::{DnsProviderId, TeamId};
+use crate::state::AppState;
+
+pub fn router() -> Router<AppState> {
+	Router::new()
+		.route("/", post(create).get(list))
+		.route("/resend", post(resend))
+		.route("/{id}", put(update).delete(remove))
+}
+
+#[derive(Deserialize)]
+struct Body {
+	name: String,
+	zones: Vec<String>,
+	config: DnsConfig,
+	/// The TSIG secret or bearer token. On an update, left out it keeps the stored one.
+	#[serde(default)]
+	secret: Option<String>,
+}
+
+impl From<Body> for Input {
+	fn from(b: Body) -> Self {
+		Self {
+			name: b.name,
+			zones: b.zones,
+			config: b.config,
+			secret: b.secret.filter(|s| !s.is_empty()),
+		}
+	}
+}
+
+/// No secret: it goes in once and does not come back out.
+#[derive(Serialize)]
+struct View {
+	id: DnsProviderId,
+	name: String,
+	zones: Vec<String>,
+	config: DnsConfig,
+	has_secret: bool,
+	version: i64,
+	created_at: String,
+	updated_at: String,
+}
+
+impl From<&DnsProvider> for View {
+	fn from(p: &DnsProvider) -> Self {
+		Self {
+			id: p.id,
+			name: p.name.clone(),
+			zones: p.zones.clone(),
+			config: p.config.0.clone(),
+			has_secret: p.secret.is_some(),
+			version: p.version,
+			created_at: p.created_at.to_string(),
+			updated_at: p.updated_at.to_string(),
+		}
+	}
+}
+
+#[derive(Serialize)]
+struct Failure {
+	server: String,
+	error: String,
+}
+
+fn failures(failed: &[PushFailure]) -> Vec<Failure> {
+	failed
+		.iter()
+		.map(|f| Failure {
+			server: f.server.clone(),
+			error: f.error.clone(),
+		})
+		.collect()
+}
+
+/// The provider, and the servers that did not take it.
+#[derive(Serialize)]
+struct SavedView {
+	provider: View,
+	failed: Vec<Failure>,
+}
+
+impl From<&Saved> for SavedView {
+	fn from(s: &Saved) -> Self {
+		Self {
+			provider: View::from(&s.provider),
+			failed: failures(&s.failed),
+		}
+	}
+}
+
+#[derive(Serialize)]
+struct Pushed {
+	failed: Vec<Failure>,
+}
+
+async fn create(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path(team): Path<TeamId>,
+	Json(body): Json<Body>,
+) -> AppResult<Json<SavedView>> {
+	let saved = service::create(&s, user.id, team, body.into()).await?;
+	Ok(Json(SavedView::from(&saved)))
+}
+
+async fn list(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path(team): Path<TeamId>,
+) -> AppResult<Json<Vec<View>>> {
+	let providers = service::list(&s.db, user.id, team).await?;
+	Ok(Json(providers.iter().map(View::from).collect()))
+}
+
+async fn update(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, DnsProviderId)>,
+	Json(body): Json<Body>,
+) -> AppResult<Json<SavedView>> {
+	let saved = service::update(&s, user.id, team, id, body.into()).await?;
+	Ok(Json(SavedView::from(&saved)))
+}
+
+async fn remove(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, DnsProviderId)>,
+) -> AppResult<Json<Pushed>> {
+	let failed = service::remove(&s, user.id, team, id).await?;
+	Ok(Json(Pushed {
+		failed: failures(&failed),
+	}))
+}
+
+/// Sends every provider to every server of the team again.
+async fn resend(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path(team): Path<TeamId>,
+) -> AppResult<Json<Pushed>> {
+	let failed = service::resend(&s, user.id, team).await?;
+	Ok(Json(Pushed {
+		failed: failures(&failed),
+	}))
+}

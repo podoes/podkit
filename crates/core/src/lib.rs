@@ -36,6 +36,7 @@ pub mod cron;
 pub mod databases;
 pub mod db;
 pub mod deployments;
+pub mod dns_providers;
 pub mod domains;
 pub mod env_vars;
 pub mod environments;

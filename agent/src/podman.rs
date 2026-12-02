@@ -72,6 +72,9 @@ pub enum PodmanError {
 	/// Local file access failed.
 	#[error("{0}")]
 	Io(#[from] std::io::Error),
+	/// The request cannot be carried out as it was sent; the message says what to change.
+	#[error("{0}")]
+	Invalid(String),
 }
 
 impl PodmanError {

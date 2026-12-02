@@ -38,7 +38,7 @@ fn invalid(what: &str) -> ServerError {
 /// `https`, or `http` only for the local machine, so a secret never travels
 /// in clear over a network. Userinfo is refused because the endpoint is
 /// stored and returned in plain text.
-fn parse_endpoint(endpoint: &str) -> Result<Url, ServerError> {
+pub(crate) fn parse_endpoint(endpoint: &str) -> Result<Url, ServerError> {
 	let url = Url::parse(endpoint).map_err(|_| invalid("endpoint"))?;
 	if !url.username().is_empty() || url.password().is_some() {
 		return Err(ServerError::Validation(

@@ -6,6 +6,7 @@ pub mod build_cache;
 pub mod cron;
 pub mod dbstats;
 pub mod deploy;
+pub mod dns;
 pub mod drill;
 pub mod events;
 pub mod firewall;
