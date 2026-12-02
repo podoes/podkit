@@ -1,6 +1,6 @@
 //! Custom hostnames routed to an application (table `custom_domains`).
 
-use crate::ids::{ApplicationId, DomainId};
+use crate::ids::{ApplicationId, DnsProviderId, DomainId};
 
 pub mod routes;
 pub mod service;
@@ -13,8 +13,10 @@ pub struct Domain {
 	pub id: DomainId,
 	pub application_id: ApplicationId,
 	/// Unique across the whole install, since a hostname can only point at
-	/// one place at a time.
+	/// one place at a time. `*.example.com` is a wildcard.
 	pub hostname: String,
+	/// The DNS provider that answers its certificate challenge; `None` is HTTP-01.
+	pub dns_provider_id: Option<DnsProviderId>,
 }
 
 /// Unique constraint on `custom_domains.hostname`.
@@ -24,19 +26,17 @@ pub async fn insert(
 	db: impl sqlx::PgExecutor<'_>,
 	application_id: ApplicationId,
 	hostname: &str,
+	dns_provider_id: Option<DnsProviderId>,
 ) -> Result<Domain, sqlx::Error> {
-	sqlx::query_as!(
-		Domain,
-		r#"
-			INSERT INTO custom_domains (id, application_id, hostname)
-			VALUES ($1, $2, $3)
-			RETURNING id AS "id: DomainId", application_id AS "application_id: ApplicationId",
-				hostname
-		"#,
-		DomainId::generate() as DomainId,
-		application_id as ApplicationId,
-		hostname,
+	sqlx::query_as(
+		"INSERT INTO custom_domains (id, application_id, hostname, dns_provider_id)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id, application_id, hostname, dns_provider_id",
 	)
+	.bind(DomainId::generate())
+	.bind(application_id)
+	.bind(hostname)
+	.bind(dns_provider_id)
 	.fetch_one(db)
 	.await
 }
@@ -46,17 +46,25 @@ pub async fn list(
 	db: impl sqlx::PgExecutor<'_>,
 	application_id: ApplicationId,
 ) -> Result<Vec<Domain>, sqlx::Error> {
-	sqlx::query_as!(
-		Domain,
-		r#"
-			SELECT id AS "id: DomainId", application_id AS "application_id: ApplicationId",
-				hostname
-			FROM custom_domains WHERE application_id = $1 ORDER BY hostname
-		"#,
-		application_id as ApplicationId,
+	sqlx::query_as(
+		"SELECT id, application_id, hostname, dns_provider_id
+		FROM custom_domains WHERE application_id = $1 ORDER BY hostname",
 	)
+	.bind(application_id)
 	.fetch_all(db)
 	.await
+}
+
+/// Whether `zones` hold `host` (a wildcard's base included): the host is a zone or under one.
+#[must_use]
+pub fn in_zones(host: &str, zones: &[String]) -> bool {
+	let host = host.strip_prefix("*.").unwrap_or(host);
+	zones.iter().any(|z| {
+		host == z
+			|| host
+				.strip_suffix(z.as_str())
+				.is_some_and(|p| p.ends_with('.'))
+	})
 }
 
 /// Deletes a domain of `application_id`. Returns whether a row was removed.

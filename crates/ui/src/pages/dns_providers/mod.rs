@@ -38,7 +38,7 @@ pub fn router() -> Router<AppState> {
 		.route("/teams/{team_id}/dns-providers/{id}/delete", post(remove))
 }
 
-fn url(team: TeamId) -> String {
+pub(crate) fn url(team: TeamId) -> String {
 	format!("/teams/{team}/dns-providers")
 }
 
@@ -227,11 +227,11 @@ fn form_card(team: TeamId) -> Markup {
 					label class=(LABEL) {
 						"Webhook URL"
 						input class={ (INPUT) " font-mono" } type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://dns.example.com/acme" "data-bind:url";
-						span class="ui-hint" { "Use https. Plain http is only accepted for localhost." }
+						span class="ui-hint" { "Gets POST <url>/present and <url>/cleanup with {\"fqdn\", \"value\"} as JSON. Use https. Plain http is only accepted for localhost." }
 					}
 				}
 				label class=(LABEL) {
-					span "data-text"="$kind == 'rfc2136' ? 'TSIG secret (base64)' : 'Bearer token (optional)'" {}
+					span "data-text"="$kind == 'rfc2136' ? 'TSIG secret (base64)' : 'Basic-auth password (optional, user podkit)'" {}
 					input class={ (INPUT) " font-mono" } type="password" autocomplete="new-password" spellcheck="false" "data-bind:secret";
 					span class="ui-hint" "data-show"="$_edit_id" style="display: none" { "Leave empty to keep the stored secret." }
 				}

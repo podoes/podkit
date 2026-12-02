@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::{Domain, service};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
-use crate::ids::{ApplicationId, DomainId, ProjectId, TeamId};
+use crate::ids::{ApplicationId, DnsProviderId, DomainId, ProjectId, TeamId};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -17,7 +17,11 @@ pub fn router() -> Router<AppState> {
 
 #[derive(Deserialize)]
 pub struct CreateDomainRequest {
+	/// `*.example.com` is a wildcard, which needs `dns_provider_id`.
 	pub hostname: String,
+	/// The DNS provider that proves the certificate over DNS-01; absent is HTTP-01.
+	#[serde(default)]
+	pub dns_provider_id: Option<DnsProviderId>,
 }
 
 #[derive(Serialize)]
@@ -25,6 +29,7 @@ pub struct DomainResponse {
 	pub id: DomainId,
 	pub application_id: ApplicationId,
 	pub hostname: String,
+	pub dns_provider_id: Option<DnsProviderId>,
 }
 
 impl From<&Domain> for DomainResponse {
@@ -33,6 +38,7 @@ impl From<&Domain> for DomainResponse {
 			id: d.id,
 			application_id: d.application_id,
 			hostname: d.hostname.clone(),
+			dns_provider_id: d.dns_provider_id,
 		}
 	}
 }
@@ -54,7 +60,16 @@ pub async fn create(
 	Path((team, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
 	Json(body): Json<CreateDomainRequest>,
 ) -> AppResult<Json<DomainResponse>> {
-	let domain = service::create(&s.db, user.id, team, project, app, &body.hostname).await?;
+	let domain = service::create(
+		&s.db,
+		user.id,
+		team,
+		project,
+		app,
+		&body.hostname,
+		body.dns_provider_id,
+	)
+	.await?;
 	Ok(Json(DomainResponse::from(&domain)))
 }
 

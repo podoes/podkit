@@ -9,7 +9,7 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::routing::{get, put};
 use axum::{Json, Router};
-use proto::{DnsConfig, Health};
+use proto::{DnsConfig, DnsHeld, Health};
 use serde_json::Value;
 use sqlx::PgPool;
 
@@ -27,6 +27,8 @@ const TSIG: &str = "c2VjcmV0LXRzaWctdmFsdWU=";
 struct Agent {
 	puts: Mutex<Vec<Value>>,
 	deletes: Mutex<Vec<i64>>,
+	/// What `GET /v1/dns-providers` answers.
+	held: Mutex<Vec<DnsHeld>>,
 }
 
 /// An agent on the local socket that keeps what it is sent. `features` is what it says it can do.
@@ -38,9 +40,13 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
 	};
-	let (puts, deletes) = (agent.clone(), agent.clone());
+	let (puts, deletes, held) = (agent.clone(), agent.clone(), agent.clone());
 	let app = Router::new()
 		.route("/v1/health", get(move || async move { Json(health) }))
+		.route(
+			"/v1/dns-providers",
+			get(move || async move { Json(held.held.lock().unwrap().clone()) }),
+		)
 		.route(
 			"/v1/dns-providers/{id}",
 			put(move |Path(_): Path<i64>, body: Bytes| async move {
@@ -195,7 +201,7 @@ async fn a_change_counts_the_version_up_and_a_missing_secret_keeps_the_stored_on
 		]
 	);
 
-	// A webhook is not given a TSIG secret as its bearer token.
+	// A webhook is not given a TSIG secret as its password.
 	service::update(&r.s, r.user, r.team, id, webhook("ns-renamed", None))
 		.await
 		.unwrap();
@@ -427,4 +433,89 @@ async fn a_remote_server_gets_only_its_own_teams_providers(db: PgPool) {
 	);
 	let on_local = for_server(&db, &local(&db, r.server).await).await.unwrap();
 	assert_eq!(on_local.len(), 2, "the shared local agent serves both");
+}
+
+#[sqlx::test]
+async fn reconcile_sends_what_the_server_lacks_or_holds_at_another_version(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let a = service::create(&r.s, r.user, r.team, rfc2136("ns", Some(TSIG)))
+		.await
+		.unwrap()
+		.provider;
+	let b = service::create(&r.s, r.user, r.team, webhook("hook", None))
+		.await
+		.unwrap()
+		.provider;
+	let server = local(&db, r.server).await;
+	let client = r.s.agents.client(&r.s, &server).await.unwrap();
+	let health = client.health().await.unwrap();
+	let sent = |r: &Rig| -> Vec<i64> {
+		r.agent
+			.puts
+			.lock()
+			.unwrap()
+			.drain(..)
+			.map(|p| p["id"].as_i64().unwrap())
+			.collect()
+	};
+	sent(&r);
+
+	// A server that holds `a` and never got `b` (it was offline when `b` was saved).
+	*r.agent.held.lock().unwrap() = vec![DnsHeld {
+		id: a.id.0,
+		version: a.version,
+	}];
+	super::reconcile(&r.s, &server, &client, &health).await;
+	assert_eq!(sent(&r), [b.id.0]);
+
+	// `a` is held at an older version than the control plane has.
+	*r.agent.held.lock().unwrap() = vec![
+		DnsHeld {
+			id: a.id.0,
+			version: a.version - 1,
+		},
+		DnsHeld {
+			id: b.id.0,
+			version: b.version,
+		},
+	];
+	super::reconcile(&r.s, &server, &client, &health).await;
+	assert_eq!(sent(&r), [a.id.0]);
+
+	// Everything held at the right version: nothing is sent.
+	*r.agent.held.lock().unwrap() = vec![
+		DnsHeld {
+			id: a.id.0,
+			version: a.version,
+		},
+		DnsHeld {
+			id: b.id.0,
+			version: b.version,
+		},
+	];
+	super::reconcile(&r.s, &server, &client, &health).await;
+	assert!(sent(&r).is_empty());
+	assert!(r.agent.deletes.lock().unwrap().is_empty());
+
+	// A provider deleted while the server was offline: its files are dropped, the rest stay.
+	let mut held = r.agent.held.lock().unwrap().clone();
+	held.push(DnsHeld {
+		id: 9_999,
+		version: 4,
+	});
+	*r.agent.held.lock().unwrap() = held;
+	super::reconcile(&r.s, &server, &client, &health).await;
+	assert_eq!(*r.agent.deletes.lock().unwrap(), [9_999]);
+	assert!(sent(&r).is_empty());
+}
+
+#[sqlx::test]
+async fn reconcile_drops_the_files_of_the_last_provider_that_was_deleted(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let server = local(&db, r.server).await;
+	let client = r.s.agents.client(&r.s, &server).await.unwrap();
+	let health = client.health().await.unwrap();
+	*r.agent.held.lock().unwrap() = vec![DnsHeld { id: 7, version: 1 }];
+	super::reconcile(&r.s, &server, &client, &health).await;
+	assert_eq!(*r.agent.deletes.lock().unwrap(), [7]);
 }

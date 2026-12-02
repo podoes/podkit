@@ -654,17 +654,16 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	labels.extend(ingress::secure_routing_labels(
 		&spec.service,
 		&routing.https_hosts,
+		&routing.dns_hosts,
 	));
+	let secure = ingress::secure_routers(&spec.service, &routing.https_hosts, &routing.dns_hosts);
 	// Replicas: the sticky cookie and the retry middleware (B9). The retry middleware goes
 	// before the access chain, so it wraps the whole chain and the service.
 	if spec.replicas.is_some_and(|r| r.sticky) {
 		labels.extend(ingress::sticky_labels(&spec.service));
 	}
 	if spec.replicas.is_some() && !routing.http_hosts.is_empty() {
-		labels.extend(ingress::retry_labels(
-			&spec.service,
-			!routing.https_hosts.is_empty(),
-		));
+		labels.extend(ingress::retry_labels(&spec.service, &secure));
 	}
 	if let Some(access) = &routing.access {
 		// `validate` already refused rules that do not parse.
@@ -673,7 +672,7 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 				&spec.service,
 				access,
 				!routing.http_hosts.is_empty(),
-				!routing.https_hosts.is_empty(),
+				&secure,
 			)
 			.unwrap_or_default(),
 		);
@@ -1066,6 +1065,7 @@ mod tests {
 			routing: Some(Routing {
 				http_hosts: vec!["x.example.com".to_string()],
 				https_hosts: vec![],
+				dns_hosts: vec![],
 				access: None,
 			}),
 			network_aliases: vec!["db".to_string()],
@@ -1663,6 +1663,7 @@ mod tests {
 				s.routing = Some(proto::Routing {
 					http_hosts: vec!["a.example.com".into()],
 					https_hosts: vec![],
+					dns_hosts: vec![],
 					access: None,
 				});
 				s.container_port = Some(80);

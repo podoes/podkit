@@ -135,7 +135,8 @@ fn access_rules_each_option_becomes_its_traefik_middleware() {
 	};
 	let wire = rules.to_wire(vec!["ann:$2y$10$x".to_owned()]).unwrap();
 	assert_eq!(wire.max_body_bytes, Some(2 * 1024 * 1024));
-	let labels = agent::ingress::access_labels("app-1", &wire, true, true).unwrap();
+	let labels =
+		agent::ingress::access_labels("app-1", &wire, true, &["app-1-secure".to_owned()]).unwrap();
 	let m = |k: &str| label(&labels, &format!("traefik.http.middlewares.app-1-{k}"));
 	assert_eq!(m("allow.ipallowlist.sourcerange"), Some("10.0.0.0/8"));
 	assert_eq!(m("rate.ratelimit.average"), Some("5"));
@@ -156,7 +157,7 @@ fn access_rules_each_option_becomes_its_traefik_middleware() {
 #[test]
 fn access_rules_a_denylist_is_sent_as_the_allowed_remainder() {
 	let wire = lists(&[], &["203.0.113.7"]).to_wire(vec![]).unwrap();
-	let labels = agent::ingress::access_labels("app-1", &wire, true, false).unwrap();
+	let labels = agent::ingress::access_labels("app-1", &wire, true, &[]).unwrap();
 	let range = label(
 		&labels,
 		"traefik.http.middlewares.app-1-allow.ipallowlist.sourcerange",

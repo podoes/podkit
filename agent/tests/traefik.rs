@@ -169,6 +169,7 @@ async fn traefik_starts_cleanly_with_acme_configured() {
 	labels.extend(ingress::secure_routing_labels(
 		"acme-test",
 		&["acme-test.example.invalid".to_string()],
+		&[],
 	));
 	podman
 		.create_container(ContainerSpec {

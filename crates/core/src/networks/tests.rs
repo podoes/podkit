@@ -306,6 +306,80 @@ fn attach_names(spec: &Value) -> Vec<String> {
 		.unwrap_or_default()
 }
 
+/// Custom domains reach the agent split by how their certificate is proven, and the ingress of
+/// that deploy names the provider that proves them.
+#[sqlx::test]
+async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider(db: PgPool) {
+	use crate::dns_providers::service::{self as providers, Input};
+	use crate::ids::{ApplicationId, DnsProviderId, ProjectId, TeamId, UserId};
+
+	let mut state = state(db.clone());
+	state.config = Arc::new(crate::state::Config {
+		acme_email: Some("ops@example.com".to_owned()),
+		..(*state.config).clone()
+	});
+	let agent = fake_agent(&state);
+	let s = Setup::on(db.clone(), state, agent).await;
+	let user = UserId(crate::tests::user_id(&db, "alice").await);
+	let (team, project) = (TeamId(s.team), ProjectId(s.project));
+	let web = s.app_in("web", s.prod).await;
+
+	let spec = s.deploy(web).await;
+	assert_eq!(
+		spec["ingress"].get("dns"),
+		None,
+		"no provider, nothing named"
+	);
+
+	let provider = providers::create(
+		&s.state,
+		user,
+		team,
+		Input {
+			name: "ns".to_owned(),
+			zones: vec!["example.com".to_owned()],
+			config: proto::DnsConfig::Rfc2136 {
+				server: "ns.example.com:53".to_owned(),
+				key_name: "acme.".to_owned(),
+				algorithm: "hmac-sha256".to_owned(),
+			},
+			secret: Some("c2VjcmV0".to_owned()),
+		},
+	)
+	.await
+	.unwrap()
+	.provider;
+	for (host, provider) in [
+		("plain.example.com", None::<DnsProviderId>),
+		("*.example.com", Some(provider.id)),
+	] {
+		crate::domains::service::create(
+			&db,
+			user,
+			team,
+			project,
+			ApplicationId(web),
+			host,
+			provider,
+		)
+		.await
+		.unwrap();
+	}
+
+	let spec = s.deploy(web).await;
+	assert_eq!(spec["routing"]["https_hosts"], json!(["plain.example.com"]));
+	assert_eq!(
+		spec["routing"]["dns_hosts"],
+		json!([{ "host": "*.example.com", "provider": provider.id.0 }])
+	);
+	assert_eq!(spec["ingress"]["dns"][0]["id"], provider.id.0);
+	assert_eq!(spec["ingress"]["dns"][0]["kind"], "rfc2136");
+	assert!(
+		!spec.to_string().contains("c2VjcmV0"),
+		"the secret is not in the deploy"
+	);
+}
+
 #[sqlx::test]
 async fn networks_deploy_spec_lists_the_environment_network_and_not_the_other(db: PgPool) {
 	let s = Setup::new(db).await;

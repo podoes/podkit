@@ -220,7 +220,7 @@ pub async fn set_ingress_proxy(
 			.send_json(
 				axum::http::Method::POST,
 				"/v1/ingress/ensure",
-				&s.config.ingress_for(&server),
+				&crate::dns_providers::ingress_for(s, &server).await?,
 			)
 			.await
 			.map(|()| true)

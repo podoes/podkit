@@ -2,7 +2,8 @@
 //!
 //! The generated hostname (`<slug>.<server>.sslip.io`) answers over plain HTTP through the
 //! ingress. A custom domain gets a Let's Encrypt certificate when the podkit server has an
-//! ACME email, and is served over plain HTTP otherwise: the page says which.
+//! ACME email, and is served over plain HTTP otherwise: the page says which. A domain can name a
+//! DNS provider of the team to prove its certificate over DNS-01, which a wildcard needs.
 
 use std::net::IpAddr;
 
@@ -19,8 +20,8 @@ use serde_json::json;
 use super::access;
 use super::{AppPath, Tab, app_url, load, page, public_link, saved_slot};
 use crate::components::{
-	INPUT, LABEL, Size, Tone, Variant, badge, button_class, card, card_content, card_section,
-	empty_state, icon,
+	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
+	card_section, empty_state, icon,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -28,9 +29,11 @@ use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::dns_providers::DnsProvider;
 use podkit_core::domains::Domain;
 use podkit_core::domains::service as domains;
-use podkit_core::ids::{ApplicationId, DomainId, ProjectId, TeamId};
+use podkit_core::error::ServerError;
+use podkit_core::ids::{ApplicationId, DnsProviderId, DomainId, ProjectId, TeamId};
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -56,7 +59,13 @@ fn https_badge(https: bool) -> Markup {
 	}
 }
 
-fn domain_list(base: &str, domains: &[Domain], can_delete: bool, https: bool) -> Markup {
+fn domain_list(
+	base: &str,
+	domains: &[Domain],
+	providers: &[DnsProvider],
+	can_delete: bool,
+	https: bool,
+) -> Markup {
 	html! {
 		div id="domain-list" {
 			@if domains.is_empty() {
@@ -73,6 +82,15 @@ fn domain_list(base: &str, domains: &[Domain], can_delete: bool, https: bool) ->
 							div class="flex min-w-0 flex-wrap items-center gap-3" {
 								span class="text-sm font-medium break-all" { (domain.hostname) }
 								(https_badge(https))
+								@if let Some(id) = domain.dns_provider_id {
+									(badge(
+										Tone::Neutral,
+										&format!(
+											"DNS-01 · {}",
+											providers.iter().find(|p| p.id == id).map_or("provider", |p| p.name.as_str())
+										),
+									))
+								}
 							}
 							@if can_delete {
 								button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Remove " (domain.hostname) }
@@ -170,6 +188,7 @@ async fn domains_page(
 	);
 	let mut signals = access::signals(&rules);
 	signals.insert("domain_hostname".to_owned(), json!(""));
+	signals.insert("domain_provider".to_owned(), json!(""));
 	signals.insert("_error".to_owned(), json!(""));
 	if let Some(from) = super::tailnet::signals(&tailnet).as_object() {
 		signals.extend(from.clone());
@@ -183,7 +202,7 @@ async fn domains_page(
 				(card_section("Custom domains", Some("Hostnames that route to this application, besides its generated one."), None))
 				div class="ui-card-list" {
 					div class="ui-card-slot" { (form_error()) }
-					(domain_list(&base, &list.domains, can_delete, https))
+					(domain_list(&base, &list.domains, &list.providers, can_delete, https))
 				}
 			}))
 			@if can_create {
@@ -193,7 +212,21 @@ async fn domains_page(
 						form class="flex flex-col gap-4" "data-on:submit"=(add) {
 							label class=(LABEL) {
 								"Hostname"
-								input class={ (INPUT) " font-mono" } type="text" required placeholder="app.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
+								input class={ (INPUT) " font-mono" } type="text" required placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
+							}
+							label class=(LABEL) {
+								"Certificate"
+								select class=(SELECT) "data-bind:domain_provider" {
+									button { selectedcontent {} }
+									option value="" { "HTTP-01 (automatic)" }
+									@for p in &list.providers {
+										option value=(p.id) { "DNS-01 via " (p.name) " (" (p.zones.join(", ")) ")" }
+									}
+								}
+								span class="ui-hint" {
+									"A wildcard such as *.example.com is only proven over DNS. "
+									a class="underline" href=(crate::pages::dns_providers::url(ctx.team.id)) { "DNS providers" }
+								}
 							}
 							div {
 								button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add domain" }
@@ -223,6 +256,8 @@ async fn domains_page(
 #[serde(default)]
 struct DomainSignals {
 	domain_hostname: String,
+	/// A DNS provider id, or empty for HTTP-01.
+	domain_provider: String,
 }
 
 async fn domain_add(
@@ -232,6 +267,15 @@ async fn domain_add(
 	ReadSignals(sig): ReadSignals<DomainSignals>,
 ) -> Response {
 	let Path((_, project, app)) = path;
+	let provider = match sig.domain_provider.trim() {
+		"" => None,
+		id => match id.parse::<i64>() {
+			Ok(id) => Some(DnsProviderId(id)),
+			Err(_) => {
+				return error::action(&ServerError::Validation("unknown DNS provider".into()));
+			}
+		},
+	};
 	let result = async {
 		domains::create(
 			&s.db,
@@ -240,6 +284,7 @@ async fn domain_add(
 			project,
 			app,
 			sig.domain_hostname.trim(),
+			provider,
 		)
 		.await?;
 		domains::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
@@ -250,12 +295,18 @@ async fn domain_add(
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::Domain);
 			let https = s.config.acme_email.is_some();
-			sse::patch(&domain_list(&base, &list.domains, can_delete, https))
-				.and(sse::patch(&saved_slot(&ctx, &base, true)))
-				.and(sse::signals(
-					&json!({ "domain_hostname": "", "_error": "" }),
-				))
-				.into_response()
+			sse::patch(&domain_list(
+				&base,
+				&list.domains,
+				&list.providers,
+				can_delete,
+				https,
+			))
+			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+			.and(sse::signals(
+				&json!({ "domain_hostname": "", "domain_provider": "", "_error": "" }),
+			))
+			.into_response()
 		}
 		Err(e) => error::action(&e),
 	}
@@ -276,10 +327,16 @@ async fn domain_remove(
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::Domain);
 			let https = s.config.acme_email.is_some();
-			sse::patch(&domain_list(&base, &list.domains, can_delete, https))
-				.and(sse::patch(&saved_slot(&ctx, &base, true)))
-				.and(sse::signals(&json!({ "_error": "" })))
-				.into_response()
+			sse::patch(&domain_list(
+				&base,
+				&list.domains,
+				&list.providers,
+				can_delete,
+				https,
+			))
+			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+			.and(sse::signals(&json!({ "_error": "" })))
+			.into_response()
 		}
 		Err(e) => error::action(&e),
 	}

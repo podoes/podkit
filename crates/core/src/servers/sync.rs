@@ -79,6 +79,8 @@ async fn check(state: &AppState, server: &Server) {
 
 	crate::links::sync(state, server.id, &client).await;
 
+	crate::dns_providers::reconcile(state, server, &client, &health).await;
+
 	// Before the crash sweep: a release that died inside its rollback window is put back
 	// rather than only marked crashed.
 	crate::health_gate::watch::sweep(state, server.id, &client).await;

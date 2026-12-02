@@ -209,7 +209,7 @@ async fn insert(
 }
 
 /// Changes a provider, counts its version up and sends it again; needs `update domain`. Without a
-/// new secret the stored one stays, unless the kind changed: a TSIG secret is not a bearer token.
+/// new secret the stored one stays, unless the kind changed: a TSIG secret is not a webhook password.
 ///
 /// # Errors
 /// `Forbidden`, `NotFound`, `Validation`, `Conflict`.
@@ -225,6 +225,21 @@ pub async fn update(
 	let current = super::find(&s.db, team, id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
+	let uncovered: Vec<String> =
+		sqlx::query_scalar("SELECT hostname FROM custom_domains WHERE dns_provider_id = $1")
+			.bind(id)
+			.fetch_all(&s.db)
+			.await?
+			.into_iter()
+			.filter(|host: &String| !crate::domains::in_zones(host, &input.zones))
+			.take(3)
+			.collect();
+	if !uncovered.is_empty() {
+		return Err(ServerError::Conflict(format!(
+			"domains that use this provider are outside the new zones ({}): remove them first",
+			uncovered.join(", ")
+		)));
+	}
 	let sealed = match (&input.secret, current.secret) {
 		(Some(secret), _) => Some(s.secrets.encrypt(secret).map_err(|e| {
 			tracing::error!("cannot encrypt DNS provider secret: {e}");
@@ -275,7 +290,7 @@ pub async fn update(
 /// Deletes a provider and tells the servers to drop its files; needs `delete domain`.
 ///
 /// # Errors
-/// `Forbidden`, `NotFound`.
+/// `Forbidden`, `NotFound`, `Conflict` while a domain uses it.
 pub async fn remove(
 	s: &AppState,
 	user: UserId,
@@ -286,6 +301,18 @@ pub async fn remove(
 	let provider = super::find(&s.db, team, id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
+	let domains: Vec<String> = sqlx::query_scalar(
+		"SELECT hostname FROM custom_domains WHERE dns_provider_id = $1 ORDER BY hostname LIMIT 3",
+	)
+	.bind(id)
+	.fetch_all(&s.db)
+	.await?;
+	if !domains.is_empty() {
+		return Err(ServerError::Conflict(format!(
+			"domains still use this provider ({}): remove them first",
+			domains.join(", ")
+		)));
+	}
 	sqlx::query("DELETE FROM dns_providers WHERE id = $1 AND team_id = $2")
 		.bind(id)
 		.bind(team)

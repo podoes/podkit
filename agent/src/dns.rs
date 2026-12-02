@@ -127,6 +127,125 @@ pub fn remove(data_dir: &Path, id: i64) -> io::Result<()> {
 	}
 }
 
+/// The providers this server holds, by id, with the version of each. A directory without a
+/// readable `meta.json` (half written, or not a provider) is not held.
+#[must_use]
+pub fn held(data_dir: &Path) -> Vec<proto::DnsHeld> {
+	let Ok(entries) = std::fs::read_dir(data_dir.join("dns")) else {
+		return Vec::new();
+	};
+	let mut held: Vec<_> = entries
+		.filter_map(Result::ok)
+		.filter_map(|entry| {
+			let id = entry.file_name().to_str()?.parse::<i64>().ok()?;
+			Some(proto::DnsHeld {
+				id,
+				version: read_meta(data_dir, id)?.version,
+			})
+		})
+		.collect();
+	held.sort_by_key(|h| h.id);
+	held
+}
+
+fn read_meta(data_dir: &Path, id: i64) -> Option<Meta> {
+	let bytes = std::fs::read(provider_dir(data_dir, id).join(META_FILE)).ok()?;
+	serde_json::from_slice(&bytes).ok()
+}
+
+/// Where the proxy container sees the secret of provider `id`.
+fn secret_mount(id: i64) -> String {
+	format!("/run/podkit/dns/{id}/secret")
+}
+
+/// What Traefik needs to answer challenges with one provider: lego's name for the solver, its
+/// environment, and the bind that puts the secret file in the container. Secrets reach lego as
+/// `*_FILE` variables, so they never show in `podman inspect`. Lego reads these from the
+/// process environment, one set per solver: two providers of one kind would overwrite each
+/// other, which [`one_per_kind`] refuses.
+pub struct Solver {
+	/// Lego's name for the solver.
+	pub provider: &'static str,
+	/// Its settings, as environment variables of the proxy container.
+	pub env: Vec<(String, String)>,
+	/// The bind mount of the secret file, for a provider with a secret.
+	pub bind: Option<String>,
+}
+
+/// The solver of provider `id`, from the files this server holds.
+///
+/// # Errors
+/// The provider has no readable `meta.json`.
+pub fn solver(data_dir: &Path, id: i64) -> Result<Solver, String> {
+	let meta = read_meta(data_dir, id)
+		.ok_or_else(|| format!("DNS provider {id} has no credentials on this server"))?;
+	let file = |name: &str| (format!("{name}_FILE"), secret_mount(id));
+	let (provider, mut env) = match &meta.config {
+		DnsConfig::Rfc2136 {
+			server,
+			key_name,
+			algorithm,
+		} => (
+			"rfc2136",
+			vec![
+				("RFC2136_NAMESERVER".to_owned(), server.clone()),
+				("RFC2136_TSIG_KEY".to_owned(), key_name.clone()),
+				// miekg/dns names algorithms as FQDNs: `hmac-sha256.`.
+				(
+					"RFC2136_TSIG_ALGORITHM".to_owned(),
+					format!("{}.", algorithm.trim_end_matches('.')),
+				),
+			],
+		),
+		DnsConfig::Webhook { url } => (
+			"httpreq",
+			vec![
+				("HTTPREQ_ENDPOINT".to_owned(), url.clone()),
+				("HTTPREQ_USERNAME".to_owned(), "podkit".to_owned()),
+			],
+		),
+	};
+	let secret_name = match meta.config {
+		DnsConfig::Rfc2136 { .. } => "RFC2136_TSIG_SECRET",
+		DnsConfig::Webhook { .. } => "HTTPREQ_PASSWORD",
+	};
+	let bind = meta.has_secret.then(|| {
+		env.push(file(secret_name));
+		format!(
+			"{}:{}:ro",
+			secret_path(data_dir, id).display(),
+			secret_mount(id)
+		)
+	});
+	if provider == "httpreq" && !meta.has_secret {
+		env.retain(|(k, _)| k != "HTTPREQ_USERNAME");
+	}
+	Ok(Solver {
+		provider,
+		env,
+		bind,
+	})
+}
+
+/// Refuses an ingress that names two providers of one kind: the solvers read their credentials
+/// from the proxy's environment, and a second set would replace the first.
+///
+/// # Errors
+/// The first pair of one kind.
+pub fn one_per_kind(resolvers: &[DnsResolver]) -> Result<(), String> {
+	for (i, a) in resolvers.iter().enumerate() {
+		if let Some(b) = resolvers[..i].iter().find(|b| b.kind == a.kind) {
+			return Err(format!(
+				"DNS providers {} and {} are both {}: one provider per kind can serve a proxy",
+				b.id,
+				a.id,
+				a.kind.as_str()
+			));
+		}
+	}
+	Ok(())
+}
+
 /// Checks that the server holds every provider `resolvers` names, at the version named, with its
 /// secret. An ingress setup that did not would configure a certificate resolver that can never
 /// answer a challenge, so it stops with a message that says what to do.
@@ -136,14 +255,11 @@ pub fn remove(data_dir: &Path, id: i64) -> io::Result<()> {
 pub fn check(data_dir: &Path, resolvers: &[DnsResolver]) -> Result<(), String> {
 	for resolver in resolvers {
 		let id = resolver.id;
-		let again =
-			"press Send again on the DNS providers page to send its credentials to this server";
-		let meta = std::fs::read(provider_dir(data_dir, id).join(META_FILE))
-			.ok()
-			.and_then(|bytes| serde_json::from_slice::<Meta>(&bytes).ok())
-			.ok_or_else(|| {
-				format!("DNS provider {id} has no credentials on this server: {again}")
-			})?;
+		let again = "it is sent again at the next status check, or press Send again on the DNS \
+			providers page";
+		let meta = read_meta(data_dir, id).ok_or_else(|| {
+			format!("DNS provider {id} has no credentials on this server: {again}")
+		})?;
 		if meta.version != resolver.version {
 			return Err(format!(
 				"this server holds version {} of DNS provider {id}, the ingress wants {}: {again}",
@@ -299,5 +415,93 @@ mod tests {
 		remove(dir.path(), 8).unwrap();
 		remove(dir.path(), 8).unwrap();
 		assert!(!provider_dir(dir.path(), 8).exists());
+	}
+
+	#[test]
+	fn held_lists_complete_providers_by_id() {
+		let dir = tempfile::tempdir().unwrap();
+		assert!(held(dir.path()).is_empty());
+		put(dir.path(), &webhook(None)).unwrap();
+		put(dir.path(), &rfc2136(3, Some("c2VjcmV0"))).unwrap();
+		// Half written: no meta.json.
+		std::fs::create_dir_all(provider_dir(dir.path(), 4)).unwrap();
+		assert_eq!(
+			held(dir.path()),
+			[
+				proto::DnsHeld { id: 7, version: 3 },
+				proto::DnsHeld { id: 8, version: 1 }
+			]
+		);
+	}
+
+	#[test]
+	fn a_solver_reads_the_secret_from_a_file_never_from_the_environment() {
+		let dir = tempfile::tempdir().unwrap();
+		put(dir.path(), &rfc2136(1, Some("c2VjcmV0"))).unwrap();
+		let solver = solver(dir.path(), 7).unwrap();
+		assert_eq!(solver.provider, "rfc2136");
+		let get = |k: &str| {
+			solver
+				.env
+				.iter()
+				.find(|(n, _)| n == k)
+				.map(|(_, v)| v.as_str())
+		};
+		assert_eq!(get("RFC2136_NAMESERVER"), Some("ns.example.com:53"));
+		assert_eq!(get("RFC2136_TSIG_KEY"), Some("acme."));
+		assert_eq!(get("RFC2136_TSIG_ALGORITHM"), Some("hmac-sha256."));
+		assert_eq!(
+			get("RFC2136_TSIG_SECRET_FILE"),
+			Some("/run/podkit/dns/7/secret")
+		);
+		assert!(solver.env.iter().all(|(_, v)| v != "c2VjcmV0"));
+		assert!(
+			solver
+				.bind
+				.unwrap()
+				.ends_with("/dns/7/secret:/run/podkit/dns/7/secret:ro")
+		);
+	}
+
+	#[test]
+	fn a_webhook_without_a_password_sends_no_credentials() {
+		let dir = tempfile::tempdir().unwrap();
+		put(dir.path(), &webhook(None)).unwrap();
+		let open = solver(dir.path(), 8).unwrap();
+		assert_eq!(open.provider, "httpreq");
+		assert!(open.bind.is_none());
+		assert!(
+			open.env
+				.iter()
+				.all(|(k, _)| !k.contains("USERNAME") && !k.contains("PASSWORD"))
+		);
+		put(dir.path(), &webhook(Some("hunter2"))).unwrap();
+		let closed = solver(dir.path(), 8).unwrap();
+		assert!(
+			closed
+				.env
+				.contains(&("HTTPREQ_USERNAME".to_owned(), "podkit".to_owned()))
+		);
+		assert!(closed.env.contains(&(
+			"HTTPREQ_PASSWORD_FILE".to_owned(),
+			"/run/podkit/dns/8/secret".to_owned()
+		)));
+	}
+
+	#[test]
+	fn two_providers_of_one_kind_are_refused() {
+		assert!(
+			one_per_kind(&[
+				resolver(1, 1, DnsKind::Rfc2136),
+				resolver(2, 1, DnsKind::Webhook)
+			])
+			.is_ok()
+		);
+		let err = one_per_kind(&[
+			resolver(1, 1, DnsKind::Webhook),
+			resolver(2, 1, DnsKind::Webhook),
+		])
+		.unwrap_err();
+		assert!(err.contains("1 and 2") && err.contains("webhook"), "{err}");
 	}
 }

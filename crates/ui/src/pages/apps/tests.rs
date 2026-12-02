@@ -1724,6 +1724,118 @@ async fn a_taken_hostname_is_a_conflict_shown_inline(db: PgPool) {
 	assert_eq!(count(&db, "custom_domains").await, 1);
 }
 
+/// A domain is proven over HTTP-01 unless it names a DNS provider; a wildcard must.
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_domain_is_proven_over_dns_by_a_provider_whose_zones_hold_it(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let providers = format!("/teams/{}/dns-providers", f.team);
+	let provider = |name: &str, kind: &str, zones: &str| {
+		json!({
+			"name": name, "kind": kind, "zones": zones, "ns_server": "ns.example.com:53",
+			"key_name": "acme.", "algorithm": "hmac-sha256", "url": "https://dns.example.com/hook",
+			"secret": "c2VjcmV0",
+		})
+	};
+	f.post(&providers, &provider("rfc", "rfc2136", "example.com"))
+		.await;
+	let rfc = only_id(&db, "dns_providers").await;
+
+	let page = f.page("domains").await;
+	assert_contains(&page, "DNS-01 via rfc (example.com)");
+
+	let add = |host: &str, provider: &str| json!({ "domain_hostname": host, "domain_provider": provider });
+	let body = f.post(&f.url("domains"), &add("*.example.com", "")).await;
+	assert_contains(&body, "only proven over DNS");
+	let body = f
+		.post(&f.url("domains"), &add("*.example.org", &rfc.to_string()))
+		.await;
+	assert_contains(&body, "do not hold *.example.org");
+	let body = f
+		.post(&f.url("domains"), &add("a.example.com", "99999"))
+		.await;
+	assert_contains(&body, "unknown DNS provider");
+	assert_eq!(count(&db, "custom_domains").await, 0);
+
+	let body = f
+		.post(&f.url("domains"), &add("*.Example.com", &rfc.to_string()))
+		.await;
+	assert_contains(&body, "*.example.com");
+	assert_contains(&body, "DNS-01 · rfc");
+	f.post(&f.url("domains"), &add("plain.example.com", ""))
+		.await;
+	assert_eq!(count(&db, "custom_domains").await, 2);
+
+	// Only a provider some domain uses is named in the ingress sent to the agent.
+	let server = podkit_core::servers::find(&db, podkit_core::ids::ServerId(f.server))
+		.await
+		.unwrap()
+		.unwrap();
+	let ingress = podkit_core::dns_providers::ingress_for(&f.state, &server)
+		.await
+		.unwrap();
+	assert_eq!(ingress.dns.len(), 1);
+	assert_eq!(ingress.dns[0].id, rfc);
+
+	// A second provider of the same kind cannot serve the same proxy; another kind can.
+	f.post(&providers, &provider("rfc2", "rfc2136", "example.org"))
+		.await;
+	let second = sqlx::query_scalar::<_, i64>("SELECT id FROM dns_providers WHERE name = 'rfc2'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let body = f
+		.post(
+			&f.url("domains"),
+			&add("b.example.org", &second.to_string()),
+		)
+		.await;
+	assert_contains(
+		&body,
+		"another rfc2136 DNS provider already answers challenges",
+	);
+	assert_not_contains(&body, "rfc,");
+	f.post(&providers, &provider("hook", "webhook", "example.net"))
+		.await;
+	let hook = sqlx::query_scalar::<_, i64>("SELECT id FROM dns_providers WHERE name = 'hook'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let body = f
+		.post(&f.url("domains"), &add("c.example.net", &hook.to_string()))
+		.await;
+	assert_contains(&body, "DNS-01 · hook");
+	assert_eq!(
+		podkit_core::dns_providers::ingress_for(&f.state, &server)
+			.await
+			.unwrap()
+			.dns
+			.len(),
+		2
+	);
+
+	// Nor can its zones shrink to leave a domain outside them.
+	let body = f
+		.post(
+			&format!("{providers}/{rfc}"),
+			&provider("rfc", "rfc2136", "example.net"),
+		)
+		.await;
+	assert_contains(&body, "outside the new zones (*.example.com");
+	assert_eq!(
+		sqlx::query_scalar::<_, Vec<String>>("SELECT zones FROM dns_providers WHERE id = $1")
+			.bind(rfc)
+			.fetch_one(&db)
+			.await
+			.unwrap(),
+		["example.com"]
+	);
+
+	// A provider that a domain uses cannot be deleted from under it.
+	let body = f.post_empty(&format!("{providers}/{rfc}/delete")).await;
+	assert_contains(&body, "domains still use this provider (*.example.com)");
+	assert_eq!(count(&db, "dns_providers").await, 3);
+}
+
 /// Was `the_https_banner_follows_the_acme_email`.
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_https_banner_follows_the_acme_email(db: PgPool) {

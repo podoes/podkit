@@ -6,7 +6,8 @@
 use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{
-	Build, DeploySpec, Event, GitAuth, Phase, RegistryAuth, Routing, Source, Strategy, VolumeMount,
+	Build, DeploySpec, DnsHost, Event, GitAuth, Phase, RegistryAuth, Routing, Source, Strategy,
+	VolumeMount,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -14,6 +15,7 @@ use tracing::warn;
 use super::{Deployment, DeploymentStatus};
 use crate::applications::{self, Application, BuildStrategy, SourceKind, StoredRegistryAuth};
 use crate::builds;
+use crate::dns_providers;
 use crate::error::ServerError;
 use crate::health_gate::machine::{Machine, Signal};
 use crate::ids::{DeploymentId, TeamId};
@@ -455,12 +457,22 @@ pub(crate) async fn build_spec(
 		.map_err(|e| {
 			tracing::error!("failed to load custom domains: {e}");
 			failed("failed to load custom domains")
-		})?
-		.into_iter()
-		.map(|d| d.hostname)
-		.collect::<Vec<_>>();
-	let https_hosts = if state.config.acme_email.is_some() {
-		custom_domains
+		})?;
+	let (https_hosts, dns_hosts) = if state.config.acme_email.is_some() {
+		let (dns, http): (Vec<_>, Vec<_>) = custom_domains
+			.into_iter()
+			.partition(|d| d.dns_provider_id.is_some());
+		(
+			http.into_iter().map(|d| d.hostname).collect(),
+			dns.into_iter()
+				.filter_map(|d| {
+					Some(DnsHost {
+						host: d.hostname,
+						provider: d.dns_provider_id?.0,
+					})
+				})
+				.collect(),
+		)
 	} else {
 		if !custom_domains.is_empty() {
 			warn!(
@@ -468,7 +480,19 @@ pub(crate) async fn build_spec(
 				"application has custom domains but no ACME_EMAIL configured, serving HTTP only"
 			);
 		}
+		(Vec::new(), Vec::new())
+	};
+	// podgate does not answer DNS challenges yet (#214): its hosts would only fail to be ordered.
+	let dns_hosts = if state.config.ingress_for(server).proxy == proto::Proxy::Podgate
+		&& !dns_hosts.is_empty()
+	{
+		warn!(
+			application = application.id.0,
+			"the server runs podgate, which cannot prove DNS-01 domains yet: they are not routed"
+		);
 		Vec::new()
+	} else {
+		dns_hosts
 	};
 	let volumes = volumes::list(&state.db, application.id)
 		.await
@@ -551,6 +575,7 @@ pub(crate) async fn build_spec(
 	let routing = (mcp.is_none() && !access.internal_only).then(|| Routing {
 		http_hosts: vec![applications::public_hostname(&application.slug, server)],
 		https_hosts,
+		dns_hosts,
 		access: access.rules,
 	});
 	let routed = routing.is_some();
@@ -597,7 +622,12 @@ pub(crate) async fn build_spec(
 			tracing::error!("failed to resolve networks: {e}");
 			failed("failed to resolve the application's networks")
 		})?,
-		ingress: state.config.ingress_for(server),
+		ingress: dns_providers::ingress_for(state, server)
+			.await
+			.map_err(|e| {
+				tracing::error!("failed to load DNS providers: {e}");
+				failed("failed to load DNS providers")
+			})?,
 		health,
 		replicas: replica_config.map(|c| c.spec(routed)),
 		auto_update,

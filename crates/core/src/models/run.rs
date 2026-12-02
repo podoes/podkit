@@ -205,7 +205,9 @@ pub(crate) async fn full_spec(
 		model,
 		&file.volume_name,
 		vendor,
-		state.config.ingress_for(server),
+		crate::dns_providers::ingress_for(state, server)
+			.await
+			.map_err(|e| db_failure(&e))?,
 		instance_id,
 	)
 	.await?;

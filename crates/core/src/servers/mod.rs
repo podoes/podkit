@@ -257,7 +257,7 @@ pub async fn ingress_of(
 	id: ServerId,
 ) -> Result<proto::Ingress, sqlx::Error> {
 	Ok(match find(&state.db, id).await? {
-		Some(server) => state.config.ingress_for(&server),
+		Some(server) => crate::dns_providers::ingress_for(state, &server).await?,
 		None => state.config.ingress(),
 	})
 }

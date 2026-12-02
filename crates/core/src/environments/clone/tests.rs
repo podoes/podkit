@@ -134,7 +134,9 @@ impl Fx {
 		env_vars::upsert(db, app, "MODE", &self.enc("production"))
 			.await
 			.unwrap();
-		domains::insert(db, app, "shop.example.com").await.unwrap();
+		domains::insert(db, app, "shop.example.com", None)
+			.await
+			.unwrap();
 		volumes::insert(db, app, "/data").await.unwrap();
 
 		let credentials = json!({ "username": "podkit", "password": SECRET, "database": "podkit" });
