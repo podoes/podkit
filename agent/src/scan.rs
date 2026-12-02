@@ -327,7 +327,11 @@ async fn ensure_tool_image(podman: &Podman, image: &str) -> Result<(), ScanError
 /// Streams `podman save` of one image into `path`.
 async fn export_image(podman: &Podman, image: &str, path: &Path) -> Result<(), ScanError> {
 	let mut file = tokio::fs::File::create(path).await?;
-	let mut stream = std::pin::pin!(podman.docker().export_image(image));
+	let mut stream = std::pin::pin!(
+		podman
+			.docker()
+			.export_image(image, None::<bollard::query_parameters::ExportImageOptions>)
+	);
 	while let Some(chunk) = stream.next().await {
 		let chunk = chunk.map_err(|e| ScanError::Failed(format!("exporting the image: {e}")))?;
 		file.write_all(&chunk).await?;
