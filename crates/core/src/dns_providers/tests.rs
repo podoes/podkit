@@ -13,8 +13,8 @@ use proto::{DnsConfig, Health};
 use serde_json::Value;
 use sqlx::PgPool;
 
+use super::for_server;
 use super::service::{self, Input};
-use super::{for_server, ingress_for};
 use crate::error::ServerError;
 use crate::ids::{DnsProviderId, ServerId, TeamId, UserId};
 use crate::servers;
@@ -110,6 +110,19 @@ async fn local(db: &PgPool, id: ServerId) -> servers::Server {
 	servers::find(db, id).await.unwrap().unwrap()
 }
 
+/// The ingress a deploy to `server` would carry once a domain names its providers: what
+/// `for_server` serves, as resolvers.
+async fn ingress_with(r: &Rig, db: &PgPool, server: ServerId) -> proto::Ingress {
+	let mut ingress = r.s.config.ingress();
+	ingress.dns = for_server(db, &local(db, server).await)
+		.await
+		.unwrap()
+		.iter()
+		.map(super::DnsProvider::resolver)
+		.collect();
+	ingress
+}
+
 #[sqlx::test]
 async fn the_secret_goes_to_the_agent_once_and_never_into_the_ingress(db: PgPool) {
 	let r = rig(db.clone()).await;
@@ -132,9 +145,7 @@ async fn the_secret_goes_to_the_agent_once_and_never_into_the_ingress(db: PgPool
 	assert!(!stored.windows(TSIG.len()).any(|w| w == TSIG.as_bytes()));
 	assert_eq!(r.s.secrets.decrypt(&stored).unwrap(), TSIG);
 
-	let ingress = ingress_for(&r.s, &local(&db, r.server).await)
-		.await
-		.unwrap();
+	let ingress = ingress_with(&r, &db, r.server).await;
 	assert_eq!(ingress.dns.len(), 1);
 	assert_eq!(ingress.dns[0].version, 1);
 	let shown = format!("{ingress:?} {}", serde_json::to_string(&ingress).unwrap());
@@ -210,12 +221,8 @@ async fn every_team_sees_the_providers_of_the_agent_it_shares_in_id_order(db: Pg
 		.await
 		.unwrap();
 
-	let one = ingress_for(&r.s, &local(&db, r.server).await)
-		.await
-		.unwrap();
-	let two = ingress_for(&r.s, &local(&db, bob_server).await)
-		.await
-		.unwrap();
+	let one = ingress_with(&r, &db, r.server).await;
+	let two = ingress_with(&r, &db, bob_server).await;
 	assert_eq!(one.dns.len(), 2);
 	assert_eq!(
 		serde_json::to_string(&one.dns).unwrap(),
@@ -350,9 +357,7 @@ async fn removing_a_provider_tells_the_agent_to_drop_its_files(db: PgPool) {
 	assert!(failed.is_empty());
 	assert_eq!(*r.agent.deletes.lock().unwrap(), [id.0]);
 	assert_eq!(crate::tests::count(&db, "dns_providers").await, 0);
-	let ingress = ingress_for(&r.s, &local(&db, r.server).await)
-		.await
-		.unwrap();
+	let ingress = ingress_with(&r, &db, r.server).await;
 	assert!(ingress.dns.is_empty());
 }
 
@@ -372,4 +377,54 @@ async fn resend_sends_every_provider_the_agent_serves_again(db: PgPool) {
 	let puts = r.agent.puts.lock().unwrap().clone();
 	assert_eq!(puts.len(), before + 2);
 	assert_eq!(puts[before]["version"], 1, "a resend is not a change");
+}
+
+#[sqlx::test]
+async fn a_remote_server_gets_only_its_own_teams_providers(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let app = crate::routes::routes(r.s.clone()).await.unwrap();
+	let (_, bob_team) = user_with_team(&app, "bob").await;
+	let bob = UserId(user_id(&db, "bob").await);
+	let bob_team = TeamId(bob_team);
+
+	sqlx::query(
+		"INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key)
+		VALUES (900, $1, 'k', 'ed25519', '\\x00')",
+	)
+	.bind(r.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO servers
+			(id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path, is_local)
+		VALUES (901, $1, 'remote', 'remote.example.com', 'root', 900, '/run/podman.sock', FALSE)",
+	)
+	.bind(r.team)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	let mine = service::create(&r.s, r.user, r.team, webhook("mine", None))
+		.await
+		.unwrap()
+		.provider;
+	service::create(&r.s, bob, bob_team, webhook("theirs", None))
+		.await
+		.unwrap();
+
+	let remote = local(&db, ServerId(901)).await;
+	let ids: Vec<DnsProviderId> = for_server(&db, &remote)
+		.await
+		.unwrap()
+		.iter()
+		.map(|p| p.id)
+		.collect();
+	assert_eq!(
+		ids,
+		[mine.id],
+		"its own agent serves its own team's providers"
+	);
+	let on_local = for_server(&db, &local(&db, r.server).await).await.unwrap();
+	assert_eq!(on_local.len(), 2, "the shared local agent serves both");
 }

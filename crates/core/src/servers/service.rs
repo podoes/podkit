@@ -216,9 +216,12 @@ pub async fn set_ingress_proxy(
 		{
 			return Ok(false);
 		}
-		let ingress = crate::dns_providers::ingress_for(s, &server).await?;
 		client
-			.send_json(axum::http::Method::POST, "/v1/ingress/ensure", &ingress)
+			.send_json(
+				axum::http::Method::POST,
+				"/v1/ingress/ensure",
+				&s.config.ingress_for(&server),
+			)
 			.await
 			.map(|()| true)
 	}

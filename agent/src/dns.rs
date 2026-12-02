@@ -136,7 +136,8 @@ pub fn remove(data_dir: &Path, id: i64) -> io::Result<()> {
 pub fn check(data_dir: &Path, resolvers: &[DnsResolver]) -> Result<(), String> {
 	for resolver in resolvers {
 		let id = resolver.id;
-		let again = "save the provider again to send its credentials to this server";
+		let again =
+			"press Send again on the DNS providers page to send its credentials to this server";
 		let meta = std::fs::read(provider_dir(data_dir, id).join(META_FILE))
 			.ok()
 			.and_then(|bytes| serde_json::from_slice::<Meta>(&bytes).ok())

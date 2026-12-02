@@ -3,16 +3,21 @@
 //! use it. Routes are in [`routes`], the use cases in [`service`].
 //!
 //! The secret (a TSIG secret or a bearer token) is sealed in the database and travels exactly
-//! once per change, in its own agent call (`PUT /v1/dns-providers/{id}`), to the servers of the
-//! team. `proto::Ingress`, which goes out with every deploy and is logged and fixtured, carries
-//! only ids and versions. A deploy to a server that does not hold a provider the ingress names
-//! fails with a message that says to send it again (`resend`).
+//! once per change, in its own agent call (`PUT /v1/dns-providers/{id}`), to the servers that
+//! serve it ([`for_server`]). `proto::Ingress`, which goes out with every deploy and is logged
+//! and fixtured, has a place for providers (`dns`: ids and versions only), and an agent that is
+//! given some refuses an ingress whose providers it does not hold.
+//!
+//! **Nothing names a provider in an ingress yet.** Saving or rotating one changes only the files
+//! on the servers: a proxy is not restarted, and a deploy does not depend on a provider a domain
+//! does not use. The domain that uses one (#213) turns that on, and with it the need to
+//! reconcile a server that missed a provider.
 
 pub mod routes;
 pub mod service;
 
 use axum::http::Method;
-use proto::{DnsConfig, DnsCredentials, DnsResolver, DnsSecret, Ingress};
+use proto::{DnsConfig, DnsCredentials, DnsResolver, DnsSecret};
 use sqlx::PgPool;
 use sqlx::types::Json;
 use time::OffsetDateTime;
@@ -142,22 +147,6 @@ pub async fn for_server(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>
 		.fetch_all(db)
 		.await
 	}
-}
-
-/// The ingress settings for a deploy to `server`: its own proxy, else the instance's, and the DNS
-/// providers its agent serves. Every sender of an ingress to an agent goes through this, so the
-/// configuration hash of the proxy is the same whoever deploys.
-///
-/// # Errors
-/// The database cannot be read.
-pub async fn ingress_for(state: &AppState, server: &Server) -> Result<Ingress, sqlx::Error> {
-	let mut ingress = state.config.ingress_for(server);
-	ingress.dns = for_server(&state.db, server)
-		.await?
-		.iter()
-		.map(DnsProvider::resolver)
-		.collect();
-	Ok(ingress)
 }
 
 /// A server that did not take a call, and why.

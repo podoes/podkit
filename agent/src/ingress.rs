@@ -300,7 +300,10 @@ fn config_hash(ingress: &Ingress, podman_socket: &str) -> String {
 	);
 	// Only with providers, so an install without any keeps its hash and its Traefik. The
 	// version moves with every change of a provider's credentials, never the credentials.
-	for resolver in &ingress.dns {
+	// In id order, whatever order they arrived in: the same set must never replace the proxy.
+	let mut resolvers: Vec<_> = ingress.dns.iter().collect();
+	resolvers.sort_by_key(|r| r.id);
+	for resolver in resolvers {
 		let _ = write!(
 			input,
 			"|dns:{}:{}:{}",
@@ -812,6 +815,22 @@ mod tests {
 			config_hash(&with_dns(1), socket),
 			config_hash(&with_dns(2), socket),
 			"a rotated credential replaces the proxy"
+		);
+
+		let other = proto::DnsResolver {
+			id: 9,
+			kind: proto::DnsKind::Rfc2136,
+			zones: vec!["example.org".to_owned()],
+			version: 1,
+		};
+		let both = |first: &proto::DnsResolver, second: &proto::DnsResolver| Ingress {
+			dns: vec![first.clone(), second.clone()],
+			..ingress(80)
+		};
+		assert_eq!(
+			config_hash(&both(&provider(1), &other), socket),
+			config_hash(&both(&other, &provider(1)), socket),
+			"the order the providers arrive in does not change the hash"
 		);
 	}
 }

@@ -560,9 +560,6 @@ pub(crate) async fn build_spec(
 			.await
 			.map_err(|e| db_failure(&e))?;
 
-	let ingress = crate::dns_providers::ingress_for(state, server)
-		.await
-		.map_err(|e| db_failure(&e))?;
 	Ok(DeploySpec {
 		service: format!("app-{}", application.id),
 		instance_id: deployment.id.0,
@@ -600,7 +597,7 @@ pub(crate) async fn build_spec(
 			tracing::error!("failed to resolve networks: {e}");
 			failed("failed to resolve the application's networks")
 		})?,
-		ingress,
+		ingress: state.config.ingress_for(server),
 		health,
 		replicas: replica_config.map(|c| c.spec(routed)),
 		auto_update,

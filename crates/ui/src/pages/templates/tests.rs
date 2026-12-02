@@ -221,8 +221,10 @@ async fn the_gallery_shows_a_page_of_logo_cards_with_ai_and_databases_to_filter_
 	assert_contains(main, &format!("{total} in the catalog"));
 	assert_contains(main, "24 templates shown");
 	assert_contains(main, "Page 1 of ");
-	// A row is small: the gallery page stays well under the 93 KB it was with every card.
-	assert!(body.len() < 50_000, "{} bytes", body.len());
+	// A row is small: the gallery page stays well under the 93 KB it was with every card. The
+	// limit moves with the chrome (a sidebar entry is about 0.5 KB); it is there to catch cards
+	// that stop being rows.
+	assert!(body.len() < 52_000, "{} bytes", body.len());
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
