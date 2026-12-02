@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG RUST_VERSION=1.100.0-alpine3.24
+ARG RUST_VERSION=1.100.1-alpine3.24
 
 FROM rust:${RUST_VERSION} AS build
 WORKDIR /app
