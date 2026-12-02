@@ -16,11 +16,11 @@ The first identity encrypts. Every identity decrypts. One classic identity works
 3. Move the values already stored:
 
    ```sh
-   server rotate-secrets --dry-run   # what would change, nothing written
-   server rotate-secrets
+   podman exec <podkit container> podkit rotate-secrets --dry-run   # what would change, nothing written
+   podman exec <podkit container> podkit rotate-secrets
    ```
 
-   It reads the same configuration as the server (`DATABASE_URL`, `AGE_SECRET_KEY`). It finds the sealed values itself: every `bytea` column is searched for values that start with the age file header, so a column added later is covered, and other binary data (images, SBOMs, transcripts) is not read. A value is rewritten only when some identity opens it, and only if it still holds the value that was read, so running it beside a live server is safe. Running it again changes nothing.
+   The binary in the image is `podkit` (`docker exec` works the same). Run it in the restarted container, so it sees the new `AGE_SECRET_KEY`: it reads the configuration the container already has (`DATABASE_URL`, `AGE_SECRET_KEY`). It finds the sealed values itself: every `bytea` column is searched for values that start with the age file header, so a column added later is covered, and other binary data (images, SBOMs, transcripts) is not read. A value is rewritten only when some identity opens it, and only if it still holds the value that was read, so running it beside a live server is safe. Running it again changes nothing.
 
 4. When it reports `unopenable 0` and `changed meanwhile 0`, the old identity can be removed from `AGE_SECRET_KEY`, unless a backup of podkit itself (below) was made before the move and you may still restore it: that file is sealed to the old identity.
 
