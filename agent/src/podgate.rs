@@ -9,11 +9,12 @@ use std::path::Path;
 
 use futures_util::StreamExt;
 use proto::{
-	ContainerOptions, ENV_NETWORK_PREFIX, Ingress, PublishedPort, STACK_NETWORK_PREFIX,
+	ContainerOptions, DnsConfig, ENV_NETWORK_PREFIX, Ingress, PublishedPort, STACK_NETWORK_PREFIX,
 	USER_NETWORK_PREFIX,
 };
 use tokio::io::AsyncWriteExt as _;
 
+use crate::dns;
 use crate::ingress::{self, CONFIG_HASH_LABEL, sha256_hex};
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
@@ -51,9 +52,104 @@ fn networks() -> String {
 	.join(", ")
 }
 
-/// The provider's TOML configuration for `ingress`.
+/// A DNS provider the ingress names, with the settings its files hold.
+pub struct ResolvedDns {
+	/// The provider's id; its secret is at [`dns::secret_mount`].
+	pub id: i64,
+	/// Its version, which the provider's hash follows.
+	pub version: i64,
+	/// The zones it answers challenges in.
+	pub zones: Vec<String>,
+	/// Its settings.
+	pub config: DnsConfig,
+	/// Whether it has a secret file.
+	pub has_secret: bool,
+}
+
+/// Reads the providers `ingress` names from `data_dir`, and refuses what podgate cannot take:
+/// a webhook without a token (podgate always sends one), and a zone two providers answer
+/// (podgate takes one solver per zone).
+///
+/// # Errors
+/// A provider has no files, or cannot be rendered.
+pub fn resolve_dns(data_dir: &Path, ingress: &Ingress) -> Result<Vec<ResolvedDns>, String> {
+	let mut seen = std::collections::BTreeSet::new();
+	let mut resolved = Vec::new();
+	for resolver in &ingress.dns {
+		let loaded = dns::load(data_dir, resolver.id)?;
+		if matches!(loaded.config, DnsConfig::Webhook { .. }) && !loaded.has_secret {
+			return Err(format!(
+				"DNS provider {} is a webhook without a password, and podgate sends every webhook a token: add one",
+				resolver.id
+			));
+		}
+		if let Some(zone) = resolver.zones.iter().find(|z| !seen.insert((*z).clone())) {
+			return Err(format!(
+				"the zone {zone} is answered by two DNS providers, and podgate takes one per zone"
+			));
+		}
+		resolved.push(ResolvedDns {
+			id: resolver.id,
+			version: resolver.version,
+			zones: resolver.zones.clone(),
+			config: loaded.config,
+			has_secret: loaded.has_secret,
+		});
+	}
+	Ok(resolved)
+}
+
+/// The `[[acme.dns]]` tables of `dns`, one per zone. Secrets are files, which the provider
+/// container sees at [`dns::secret_mount`].
+fn dns_tables(dns: &[ResolvedDns]) -> String {
+	let mut out = String::new();
+	for provider in dns {
+		let secret = quote(&dns::secret_mount(provider.id));
+		for zone in &provider.zones {
+			let _ = write!(out, "\n[[acme.dns]]\nzone = {}\n", quote(zone));
+			match &provider.config {
+				DnsConfig::Rfc2136 {
+					server,
+					key_name,
+					algorithm,
+				} => {
+					let _ = write!(
+						out,
+						"kind = \"rfc2136\"\nserver = {}\ntsig_key_name = {}\ntsig_algorithm = {}\ntsig_secret_file = {secret}\n",
+						quote(server),
+						quote(key_name.trim_end_matches('.')),
+						quote(algorithm),
+					);
+				}
+				DnsConfig::Webhook { url } => {
+					let _ = write!(
+						out,
+						"kind = \"webhook\"\nurl = {}\nbearer_token_file = {secret}\n",
+						quote(url),
+					);
+				}
+			}
+		}
+	}
+	out
+}
+
+/// The `ACME_DNS_ZONES` of the daemon: the zones `dns-01` may be used for. Unset, the daemon
+/// rejects an app that asks for it. `None` without providers.
 #[must_use]
-pub fn provider_config(ingress: &Ingress) -> String {
+pub fn acme_dns_zones(ingress: &Ingress) -> Option<String> {
+	let zones: std::collections::BTreeSet<&str> = ingress
+		.dns
+		.iter()
+		.flat_map(|r| r.zones.iter().map(String::as_str))
+		.collect();
+	(!zones.is_empty() && ingress.acme_email.is_some())
+		.then(|| zones.into_iter().collect::<Vec<_>>().join(","))
+}
+
+/// The provider's TOML configuration for `ingress`, with the DNS providers `dns` it names.
+#[must_use]
+pub fn provider_config(ingress: &Ingress, dns: &[ResolvedDns]) -> String {
 	let networks = networks();
 	let mut out = format!(
 		r#"admin_socket = "/run/podgate/admin.sock"
@@ -94,6 +190,7 @@ contact = [{}]
 			quote(NODE_NAME),
 			quote(&format!("mailto:{email}")),
 		);
+		out.push_str(&dns_tables(dns));
 	}
 	out
 }
@@ -155,6 +252,9 @@ fn daemon_hash(ingress: &Ingress) -> String {
 	{
 		let _ = write!(input, "|ca={ca_file}");
 	}
+	if let Some(zones) = acme_dns_zones(ingress) {
+		let _ = write!(input, "|dns-zones={zones}");
+	}
 	sha256_hex(&input)
 }
 
@@ -170,6 +270,9 @@ async fn ensure_daemon(podman: &Podman, ingress: &Ingress, root: &Path) -> Resul
 	if ingress.acme_email.is_some() {
 		published_ports.push(PublishedPort::tcp(ingress.https_port, 8443));
 		env.push(("PROXY_TLS_ADDR".to_string(), "0.0.0.0:8443".to_string()));
+	}
+	if let Some(zones) = acme_dns_zones(ingress) {
+		env.push(("ACME_DNS_ZONES".to_string(), zones));
 	}
 	let mut binds = vec![format!("{}:/run/podgate", root.join("run").display())];
 	if let Some(ca_file) = ingress
@@ -250,8 +353,14 @@ async fn ensure_provider(
 	podman_socket: &str,
 	data_dir: &Path,
 ) -> Result<(), PodmanError> {
-	let text = provider_config(ingress);
-	let hash = sha256_hex(&format!("{PODGATE_IMAGE}|{podman_socket}|{text}"));
+	let dns = resolve_dns(data_dir, ingress).map_err(PodmanError::Invalid)?;
+	let text = provider_config(ingress, &dns);
+	// The settings are in the text; the credentials are not, so their version joins the hash.
+	let mut versions = String::new();
+	for provider in &dns {
+		let _ = write!(versions, "|dns:{}:{}", provider.id, provider.version);
+	}
+	let hash = sha256_hex(&format!("{PODGATE_IMAGE}|{podman_socket}|{text}{versions}"));
 	if replace_unless_current(podman, PROVIDER_CONTAINER_NAME, &hash).await? {
 		return Ok(());
 	}
@@ -259,6 +368,23 @@ async fn ensure_provider(
 
 	let root = data_dir.join("podgate");
 	tokio::fs::write(root.join("provider.toml"), text).await?;
+	let mut binds = vec![
+		format!("{podman_socket}:/var/run/docker.sock"),
+		format!("{}:/run/podgate", root.join("run").display()),
+		format!(
+			"{}:/var/lib/podgate-provider",
+			root.join("provider").display()
+		),
+		format!(
+			"{}:/etc/podgate/provider.toml:ro",
+			root.join("provider.toml").display()
+		),
+	];
+	binds.extend(
+		dns.iter()
+			.filter(|d| d.has_secret)
+			.map(|d| dns::secret_bind(data_dir, d.id)),
+	);
 	podman
 		.create_container(ContainerSpec {
 			name: PROVIDER_CONTAINER_NAME.to_string(),
@@ -271,18 +397,7 @@ async fn ensure_provider(
 			]),
 			network: ingress::NETWORK.to_string(),
 			labels: vec![(CONFIG_HASH_LABEL.to_string(), hash)],
-			binds: vec![
-				format!("{podman_socket}:/var/run/docker.sock"),
-				format!("{}:/run/podgate", root.join("run").display()),
-				format!(
-					"{}:/var/lib/podgate-provider",
-					root.join("provider").display()
-				),
-				format!(
-					"{}:/etc/podgate/provider.toml:ro",
-					root.join("provider.toml").display()
-				),
-			],
+			binds,
 			options: root_user(),
 			..Default::default()
 		})
@@ -324,7 +439,7 @@ mod tests {
 
 	#[test]
 	fn the_provider_reads_the_networks_and_orders_certificates() {
-		let text = provider_config(&ingress(Some("ops@example.com")));
+		let text = provider_config(&ingress(Some("ops@example.com")), &[]);
 		assert_eq!(
 			text,
 			r#"admin_socket = "/run/podgate/admin.sock"
@@ -356,14 +471,14 @@ contact = ["mailto:ops@example.com"]
 
 	#[test]
 	fn without_an_acme_email_the_provider_orders_nothing() {
-		let text = provider_config(&ingress(None));
+		let text = provider_config(&ingress(None), &[]);
 		assert!(!text.contains("[acme]"), "{text}");
 		assert!(text.ends_with("exposed_by_default = false\n"), "{text}");
 	}
 
 	#[test]
 	fn an_email_cannot_break_out_of_its_string() {
-		let text = provider_config(&ingress(Some("a\"b@example.com")));
+		let text = provider_config(&ingress(Some("a\"b@example.com")), &[]);
 		assert!(
 			text.contains(r#"contact = ["mailto:a\"b@example.com"]"#),
 			"{text}"
@@ -374,11 +489,11 @@ contact = ["mailto:ops@example.com"]
 	fn the_directory_override_reaches_the_provider_and_defaults_to_production() {
 		let mut config = ingress(Some("ops@example.com"));
 		assert!(
-			provider_config(&config)
+			provider_config(&config, &[])
 				.contains(r#"directory_url = "https://acme-v02.api.letsencrypt.org/directory""#)
 		);
 		config.acme_directory = Some("https://pebble:14000/dir".to_string());
-		let text = provider_config(&config);
+		let text = provider_config(&config, &[]);
 		assert!(
 			text.contains(r#"directory_url = "https://pebble:14000/dir""#),
 			"{text}"
@@ -398,5 +513,159 @@ contact = ["mailto:ops@example.com"]
 		);
 		config.acme_directory = Some("https://pebble:14000/dir".to_string());
 		assert_ne!(daemon_hash(&config), plain);
+	}
+
+	fn creds(
+		id: i64,
+		config: DnsConfig,
+		zones: &[&str],
+		secret: Option<&str>,
+	) -> proto::DnsCredentials {
+		proto::DnsCredentials {
+			id,
+			version: 1,
+			zones: zones.iter().map(|z| (*z).to_owned()).collect(),
+			config,
+			secret: secret.map(|s| proto::DnsSecret::new(s.to_owned())),
+		}
+	}
+
+	fn rfc2136() -> DnsConfig {
+		DnsConfig::Rfc2136 {
+			server: "ns.example.com:53".to_owned(),
+			key_name: "acme.".to_owned(),
+			algorithm: "hmac-sha256".to_owned(),
+		}
+	}
+
+	fn named(creds: &[proto::DnsCredentials]) -> Ingress {
+		let mut config = ingress(Some("ops@example.com"));
+		config.dns = creds
+			.iter()
+			.map(|c| proto::DnsResolver {
+				id: c.id,
+				kind: c.config.kind(),
+				zones: c.zones.clone(),
+				version: c.version,
+			})
+			.collect();
+		config
+	}
+
+	#[test]
+	fn each_zone_of_a_provider_is_a_solver_with_its_secret_in_a_file() {
+		let dir = tempfile::tempdir().unwrap();
+		let all = [
+			creds(
+				3,
+				rfc2136(),
+				&["example.com", "example.org"],
+				Some("c2VjcmV0"),
+			),
+			creds(
+				4,
+				DnsConfig::Webhook {
+					url: "https://dns.example.net/hook".to_owned(),
+				},
+				&["example.net"],
+				Some("tok"),
+			),
+		];
+		for c in &all {
+			dns::put(dir.path(), c).unwrap();
+		}
+		let config = named(&all);
+		let text = provider_config(&config, &resolve_dns(dir.path(), &config).unwrap());
+		assert!(
+			text.ends_with(
+				r#"contact = ["mailto:ops@example.com"]
+
+[[acme.dns]]
+zone = "example.com"
+kind = "rfc2136"
+server = "ns.example.com:53"
+tsig_key_name = "acme"
+tsig_algorithm = "hmac-sha256"
+tsig_secret_file = "/run/podkit/dns/3/secret"
+
+[[acme.dns]]
+zone = "example.org"
+kind = "rfc2136"
+server = "ns.example.com:53"
+tsig_key_name = "acme"
+tsig_algorithm = "hmac-sha256"
+tsig_secret_file = "/run/podkit/dns/3/secret"
+
+[[acme.dns]]
+zone = "example.net"
+kind = "webhook"
+url = "https://dns.example.net/hook"
+bearer_token_file = "/run/podkit/dns/4/secret"
+"#
+			),
+			"{text}"
+		);
+		assert!(
+			!text.contains("c2VjcmV0") && !text.contains("tok\""),
+			"{text}"
+		);
+		assert_eq!(
+			acme_dns_zones(&config).as_deref(),
+			Some("example.com,example.net,example.org")
+		);
+	}
+
+	#[test]
+	fn no_providers_no_dns_tables_and_no_zones_variable() {
+		let config = ingress(Some("ops@example.com"));
+		assert!(!provider_config(&config, &[]).contains("acme.dns"));
+		assert_eq!(acme_dns_zones(&config), None);
+		// Without an email there is no HTTPS to prove.
+		let mut no_email = named(&[creds(3, rfc2136(), &["example.com"], Some("s"))]);
+		no_email.acme_email = None;
+		assert_eq!(acme_dns_zones(&no_email), None);
+	}
+
+	#[test]
+	fn what_podgate_cannot_take_is_refused() {
+		let dir = tempfile::tempdir().unwrap();
+		let hook = DnsConfig::Webhook {
+			url: "https://dns.example.net/hook".to_owned(),
+		};
+		let open = creds(5, hook, &["example.net"], None);
+		dns::put(dir.path(), &open).unwrap();
+		let err = resolve_dns(dir.path(), &named(std::slice::from_ref(&open))).err();
+		assert!(err.is_some_and(|e| e.contains("webhook without a password")));
+
+		let a = creds(6, rfc2136(), &["example.com"], Some("s"));
+		let b = creds(
+			7,
+			DnsConfig::Webhook {
+				url: "https://dns.example.org/hook".to_owned(),
+			},
+			&["example.com"],
+			Some("t"),
+		);
+		dns::put(dir.path(), &a).unwrap();
+		dns::put(dir.path(), &b).unwrap();
+		let err = resolve_dns(dir.path(), &named(&[a, b])).err();
+		assert!(err.is_some_and(|e| e.contains("zone example.com is answered by two")));
+	}
+
+	#[test]
+	fn a_rotated_credential_replaces_the_provider_and_a_new_zone_the_daemon() {
+		// The provider's hash covers the version; the daemon's, the zones it may order for.
+		let mut config = named(&[creds(3, rfc2136(), &["example.com"], Some("s"))]);
+		let plain_daemon = daemon_hash(&ingress(Some("ops@example.com")));
+		assert_ne!(daemon_hash(&config), plain_daemon);
+		let before = daemon_hash(&config);
+		config.dns[0].version = 2;
+		assert_eq!(
+			daemon_hash(&config),
+			before,
+			"a rotation does not touch the daemon"
+		);
+		config.dns[0].zones.push("example.org".to_owned());
+		assert_ne!(daemon_hash(&config), before);
 	}
 }
