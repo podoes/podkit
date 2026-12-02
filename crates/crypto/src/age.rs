@@ -67,6 +67,10 @@ impl SecretBox {
 /// `AGE_SECRET_KEY` in a fresh deployment. Not wired to any CLI yet, so call
 /// it manually (`age-keygen` works too, this exists so no external binary is
 /// required).
+#[allow(
+	deprecated,
+	reason = "age 0.13 prefers age::pq identities, but `SecretBox` reads x25519 `AGE-SECRET-KEY-1` strings and existing keys use them; moving to post-quantum keys is its own decision"
+)]
 #[must_use]
 pub fn generate_identity() -> String {
 	Identity::generate().to_string().expose_secret().to_string()
