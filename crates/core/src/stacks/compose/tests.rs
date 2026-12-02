@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use proto::{Protocol, Restart};
 
 use super::value::{bytes, dotenv, duration_ms, port};
-use super::{Compose, Condition, Inputs, Issue, MAX_BYTES, Mount, interpolate, parse, slug};
+use super::{
+	Compose, Condition, Inputs, Issue, MAX_BYTES, MAX_REPORTED, Mount, interpolate, parse, slug,
+};
 
 fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 	pairs
@@ -757,6 +759,104 @@ fn a_variable_filled_in_thousands_of_times_is_refused() {
 		issues[0].message.contains("a value comes to more than"),
 		"{issues:#?}"
 	);
+}
+
+#[test]
+fn a_bare_variable_named_many_times_stops_at_the_limit_before_it_is_copied() {
+	// `$A`, not `${A}`: this spelling used to be copied in full and refused afterwards,
+	// so ten thousand uses built 640 MB first. `interpolate` itself must stop.
+	let big = "y".repeat(BIG);
+	let vars = env(&[("A", &big)]);
+	for text in ["$A".repeat(100), format!("${{X:-{}}}", "$A".repeat(100))] {
+		let err = interpolate(&text, &vars, &mut BTreeSet::new())
+			.expect_err("100 copies of 64 KiB is over a value's limit");
+		assert!(err.contains("a value comes to more than"), "{err}");
+	}
+	assert_eq!(
+		interpolate("$A$A", &vars, &mut BTreeSet::new()).map(|v| v.len()),
+		Ok(2 * BIG),
+		"two copies are within it"
+	);
+}
+
+#[test]
+fn the_path_of_each_file_in_a_folder_bind_counts_toward_the_budget() {
+	// Each use copies every file's path into its target. Five files with 50 KiB paths and a
+	// hundred binds is 25 MB of paths, from a 1 KiB file.
+	let files: BTreeMap<String, String> = (0..5)
+		.map(|n| (format!("d/{}{n}", "p".repeat(50 * 1024)), String::new()))
+		.collect();
+	let yaml = service(&format!(
+		"    volumes:\n{}",
+		lines(100, |n| format!("      - ./d:/m{n}\n"))
+	));
+	let env = BTreeMap::new();
+	let issues = parse(
+		&yaml,
+		&Inputs {
+			env: &env,
+			files: &files,
+		},
+	)
+	.expect_err("25 MB of paths");
+	assert_eq!(issues.len(), 1, "{issues:#?}");
+	assert!(issues[0].message.contains("takes more than"), "{issues:#?}");
+}
+
+#[test]
+fn a_file_with_thousands_of_problems_reports_a_few_hundred() {
+	let deps = lines(1000, |n| format!("      - d{n}\n"));
+	let yaml = service(&format!("    depends_on:\n{deps}"));
+	let issues = refused(&yaml);
+	assert_eq!(issues.len(), MAX_REPORTED + 1, "{} issues", issues.len());
+	assert!(
+		issues[0].message.contains("not a service of this file"),
+		"the real problems come first: {:?}",
+		issues[0]
+	);
+	assert_eq!(
+		issues.last().map(|i| i.message.as_str()),
+		Some("more problems were left out; fix these first")
+	);
+}
+
+#[test]
+fn a_file_with_thousands_of_warnings_reports_a_few_hundred() {
+	let volumes = lines(1000, |n| format!("      - v{n}:/m{n}\n"));
+	let compose = ok(&service(&format!("    volumes:\n{volumes}")), &[]);
+	assert_eq!(compose.warnings.len(), MAX_REPORTED + 1);
+	assert_eq!(
+		compose.warnings.last().map(|w| w.message.as_str()),
+		Some("more warnings were left out")
+	);
+	// A few warnings are all kept, and the same one is not repeated.
+	let few = ok(
+		&service("    volumes:\n      - v0:/m0\n      - v1:/m1\n"),
+		&[],
+	);
+	assert!(few.warnings.len() < MAX_REPORTED, "{:#?}", few.warnings);
+}
+
+#[test]
+fn a_service_with_a_problem_is_still_refused_once_the_list_of_problems_is_full() {
+	// Whether a service succeeded is told by how many problems it raised, not by how long the
+	// list is: at the limit the list stops growing, and a failing service would look clean.
+	let env = BTreeMap::new();
+	let files = BTreeMap::new();
+	let inputs = Inputs {
+		env: &env,
+		files: &files,
+	};
+	let mut ctx = super::Ctx::new(&inputs);
+	for n in 0..=MAX_REPORTED {
+		ctx.issue(None, "x", format!("problem {n}"));
+	}
+	assert_eq!(ctx.issues.len(), MAX_REPORTED);
+	let bad = serde_json::json!({"image": "nginx", "bogus_key": 1});
+	let declared = BTreeSet::new();
+	assert!(super::service::parse(&mut ctx, "bad", &bad, &declared).is_none());
+	let fine = serde_json::json!({"image": "nginx"});
+	assert!(super::service::parse(&mut ctx, "fine", &fine, &declared).is_some());
 }
 
 #[test]

@@ -33,6 +33,12 @@ pub const MAX_SERVICES: usize = 64;
 /// kept missing the next place, so every read of a variable or a file goes through
 /// [`Ctx::take`] and there is one budget.
 pub const MAX_TAKEN: usize = 4 << 20;
+
+/// How many problems, and how many warnings, one file reports. A file can make thousands
+/// (one per unknown dependency, per undeclared volume), and each is held until the answer
+/// is sent.
+pub const MAX_REPORTED: usize = 200;
+
 /// What a use costs besides its bytes, so that a million uses of nothing are counted too.
 const PER_USE: usize = 64;
 /// Scalar text the YAML may come to with its aliases followed: an anchor can be replayed
@@ -178,6 +184,26 @@ pub(crate) struct Ctx<'a> {
 	pub(crate) taken: usize,
 	/// Text of top-level `configs.*` and `secrets.*`, by that path.
 	pub(crate) resources: BTreeMap<String, String>,
+	/// Every problem reported, kept or not: callers compare it to see whether a step found one,
+	/// which `issues.len()` cannot say once [`MAX_REPORTED`] is reached. Warnings past the limit
+	/// are not kept either.
+	pub(crate) issue_count: usize,
+	pub(crate) more_warnings: bool,
+}
+
+impl<'a> Ctx<'a> {
+	pub(crate) fn new(inputs: &'a Inputs<'a>) -> Self {
+		Self {
+			inputs,
+			issues: Vec::new(),
+			warnings: Vec::new(),
+			missing: BTreeSet::new(),
+			taken: 0,
+			resources: BTreeMap::new(),
+			issue_count: 0,
+			more_warnings: false,
+		}
+	}
 }
 
 impl Ctx<'_> {
@@ -204,6 +230,10 @@ impl Ctx<'_> {
 	}
 
 	pub(crate) fn issue(&mut self, service: Option<&str>, path: &str, message: impl Into<String>) {
+		self.issue_count += 1;
+		if self.issues.len() >= MAX_REPORTED {
+			return;
+		}
 		self.issues.push(Issue {
 			service: service.map(str::to_string),
 			path: path.to_string(),
@@ -213,6 +243,12 @@ impl Ctx<'_> {
 	}
 
 	pub(crate) fn warn(&mut self, service: Option<&str>, path: &str, message: impl Into<String>) {
+		// Past the limit nothing more is kept, and the list is not searched for duplicates:
+		// that search is quadratic in what a file can make it hold.
+		if self.warnings.len() >= MAX_REPORTED {
+			self.more_warnings = true;
+			return;
+		}
 		let message = message.into();
 		let service = service.map(str::to_string);
 		let path = path.to_string();
@@ -352,14 +388,7 @@ pub fn parse(yaml: &str, inputs: &Inputs<'_>) -> Result<Compose, Vec<Issue>> {
 	};
 	let mut root: Value = serde_saphyr::from_str_with_options(yaml, options)
 		.map_err(|e| top_issue(yaml_refusal(&e)))?;
-	let mut ctx = Ctx {
-		inputs,
-		issues: Vec::new(),
-		warnings: Vec::new(),
-		missing: BTreeSet::new(),
-		taken: 0,
-		resources: BTreeMap::new(),
-	};
+	let mut ctx = Ctx::new(inputs);
 	let Some(top) = root.as_object_mut() else {
 		return Err(top_issue(
 			"a compose file must be a mapping with a `services` key".to_string(),
@@ -439,8 +468,23 @@ pub fn parse(yaml: &str, inputs: &Inputs<'_>) -> Result<Compose, Vec<Issue>> {
 		})
 		.collect();
 
+	if ctx.issue_count > ctx.issues.len() {
+		ctx.issues.push(Issue {
+			service: None,
+			path: String::new(),
+			key: String::new(),
+			message: "more problems were left out; fix these first".to_string(),
+		});
+	}
 	if !ctx.issues.is_empty() {
 		return Err(ctx.issues);
+	}
+	if ctx.more_warnings {
+		ctx.warnings.push(Warning {
+			service: None,
+			path: String::new(),
+			message: "more warnings were left out".to_string(),
+		});
 	}
 	let compose = Compose {
 		services: parsed,
@@ -506,7 +550,7 @@ fn top_resources(ctx: &mut Ctx<'_>, kind: &str, value: &Value) {
 			ctx.issue(None, &path, format!("a {kind} entry must be a mapping"));
 			continue;
 		};
-		let before = ctx.issues.len();
+		let before = ctx.issue_count;
 		let mut content = None;
 		for (key, v) in spec {
 			let key_path = format!("{path}.{key}");
@@ -551,7 +595,7 @@ fn top_resources(ctx: &mut Ctx<'_>, kind: &str, value: &Value) {
 			Some(text) => {
 				ctx.resources.insert(path, text);
 			}
-			None if ctx.issues.len() == before => {
+			None if ctx.issue_count == before => {
 				ctx.issue(None, &path, "needs content, environment or file");
 			}
 			None => {}
@@ -571,9 +615,11 @@ fn top_networks(ctx: &mut Ctx<'_>, value: &Value) {
 
 /// Dependencies must exist and must not form a cycle.
 fn check_dependencies(ctx: &mut Ctx<'_>, services: &BTreeMap<String, Service>) {
+	let mut unknown_dependency = false;
 	for (name, service) in services {
 		for dep in service.depends_on.keys() {
 			if !services.contains_key(dep) {
+				unknown_dependency = true;
 				ctx.issue(
 					Some(name),
 					&format!("services.{name}.depends_on.{dep}"),
@@ -582,7 +628,7 @@ fn check_dependencies(ctx: &mut Ctx<'_>, services: &BTreeMap<String, Service>) {
 			}
 		}
 	}
-	if ctx.issues.iter().any(|i| i.path.contains(".depends_on.")) {
+	if unknown_dependency {
 		return;
 	}
 	if let Err(cycle) = start_order(services) {
