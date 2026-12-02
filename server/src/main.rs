@@ -70,6 +70,10 @@ async fn run() -> AppResult<()> {
 			.map_err(|e| ServerError::InvalidSecretKey(e.to_string()))?,
 	);
 
+	if let Some(code) = podkit_core::secret_rotation::cli(&config.database_url, &secrets).await {
+		std::process::exit(code);
+	}
+
 	let runtime_config = resolve_config(&config)?;
 	let log_dir = runtime_config.data_dir.join("logs").join("jobs");
 	std::fs::DirBuilder::new()

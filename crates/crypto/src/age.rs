@@ -1,5 +1,7 @@
 use std::io::Read;
 
+use zeroize::Zeroizing;
+
 use age::secrecy::ExposeSecret;
 use age::{pq, x25519};
 use thiserror::Error as ThisError;
@@ -97,14 +99,18 @@ impl SecretBox {
 	///
 	/// # Errors
 	/// Returns an error if encryption fails.
+	pub fn encrypt(&self, plaintext: &str) -> Result<Vec<u8>, AgeError> {
+		self.encrypt_bytes(plaintext.as_bytes())
+	}
+
 	#[allow(
 		deprecated,
 		reason = "an X25519 identity listed first keeps writing X25519 until the operator puts a post-quantum one first"
 	)]
-	pub fn encrypt(&self, plaintext: &str) -> Result<Vec<u8>, AgeError> {
+	fn encrypt_bytes(&self, plaintext: &[u8]) -> Result<Vec<u8>, AgeError> {
 		Ok(match &self.keys[0] {
-			Key::Pq(key) => age::encrypt(&key.to_public(), plaintext.as_bytes())?,
-			Key::X25519(key) => age::encrypt(&key.to_public(), plaintext.as_bytes())?,
+			Key::Pq(key) => age::encrypt(&key.to_public(), plaintext)?,
+			Key::X25519(key) => age::encrypt(&key.to_public(), plaintext)?,
 		})
 	}
 
@@ -113,13 +119,37 @@ impl SecretBox {
 	/// # Errors
 	/// Returns an error if decryption fails or the payload isn't valid UTF-8.
 	pub fn decrypt(&self, ciphertext: &[u8]) -> Result<String, AgeError> {
+		let bytes = Self::open(ciphertext, self.keys.iter().map(Key::as_identity))?;
+		String::from_utf8(bytes.to_vec()).map_err(|_| AgeError::InvalidUtf8)
+	}
+
+	fn open<'a>(
+		ciphertext: &[u8],
+		identities: impl Iterator<Item = &'a dyn age::Identity>,
+	) -> Result<Zeroizing<Vec<u8>>, AgeError> {
 		let decryptor = age::Decryptor::new_buffered(ciphertext)?;
-		let mut reader = decryptor.decrypt(self.keys.iter().map(Key::as_identity))?;
-		let mut bytes = Vec::new();
+		let mut reader = decryptor.decrypt(identities)?;
+		let mut bytes = Zeroizing::new(Vec::new());
 		reader
 			.read_to_end(&mut bytes)
 			.map_err(age::DecryptError::Io)?;
-		String::from_utf8(bytes).map_err(|_| AgeError::InvalidUtf8)
+		Ok(bytes)
+	}
+
+	/// Moves `ciphertext` to the first identity: `None` when that identity already opens it
+	/// on its own, otherwise the same payload sealed again to it.
+	///
+	/// The header of an age file does not say which key it was sealed to, so the only way
+	/// to know is to try. That also covers a move between two keys of the same kind.
+	///
+	/// # Errors
+	/// Returns an error if no identity opens `ciphertext`.
+	pub fn reseal(&self, ciphertext: &[u8]) -> Result<Option<Vec<u8>>, AgeError> {
+		if Self::open(ciphertext, std::iter::once(self.keys[0].as_identity())).is_ok() {
+			return Ok(None);
+		}
+		let plain = Self::open(ciphertext, self.keys.iter().map(Key::as_identity))?;
+		self.encrypt_bytes(&plain).map(Some)
 	}
 }
 
@@ -206,6 +236,77 @@ mod tests {
 			only_new.decrypt(&before).is_err(),
 			"without the old identity the old data is gone"
 		);
+	}
+
+	#[test]
+	fn reseal_moves_old_data_to_the_first_identity_and_leaves_current_data() {
+		let old = x25519_identity();
+		let new = generate_identity();
+		let classic = SecretBox::from_identity_str(&old).unwrap();
+		let moved = SecretBox::from_identity_str(&format!("{new} {old}")).unwrap();
+
+		let sealed_old = classic.encrypt("payload").unwrap();
+		let resealed = moved
+			.reseal(&sealed_old)
+			.unwrap()
+			.expect("old data is moved");
+		assert!(
+			classic.decrypt(&resealed).is_err(),
+			"no longer sealed to the old key"
+		);
+		assert_eq!(
+			SecretBox::from_identity_str(&new)
+				.unwrap()
+				.decrypt(&resealed)
+				.unwrap(),
+			"payload"
+		);
+		assert!(
+			moved.reseal(&resealed).unwrap().is_none(),
+			"already current"
+		);
+	}
+
+	#[test]
+	fn reseal_notices_a_move_between_keys_of_the_same_kind() {
+		let (a, b) = (generate_identity(), generate_identity());
+		let sealed_a = SecretBox::from_identity_str(&a)
+			.unwrap()
+			.encrypt("payload")
+			.unwrap();
+		let moved = SecretBox::from_identity_str(&format!("{b} {a}")).unwrap();
+		let resealed = moved
+			.reseal(&sealed_a)
+			.unwrap()
+			.expect("sealed to the old key");
+		assert_eq!(
+			SecretBox::from_identity_str(&b)
+				.unwrap()
+				.decrypt(&resealed)
+				.unwrap(),
+			"payload"
+		);
+	}
+
+	#[test]
+	fn reseal_keeps_a_payload_that_is_not_utf8() {
+		let (old, new) = (generate_identity(), generate_identity());
+		let before = SecretBox::from_identity_str(&old).unwrap();
+		let sealed = before.encrypt_bytes(&[0xff, 0xfe, 0x00, 0x41]).unwrap();
+		let moved = SecretBox::from_identity_str(&format!("{new} {old}")).unwrap();
+		let resealed = moved.reseal(&sealed).unwrap().expect("moved");
+		let opened =
+			SecretBox::open(&resealed, std::iter::once(moved.keys[0].as_identity())).unwrap();
+		assert_eq!(opened.as_slice(), &[0xff, 0xfe, 0x00, 0x41]);
+	}
+
+	#[test]
+	fn reseal_refuses_what_no_identity_opens() {
+		let stranger = SecretBox::from_identity_str(&generate_identity()).unwrap();
+		let sealed = stranger.encrypt("payload").unwrap();
+		let ours = SecretBox::from_identity_str(&generate_identity()).unwrap();
+		assert!(ours.reseal(&sealed).is_err());
+		assert!(ours.reseal(b"not an age file").is_err());
 	}
 
 	#[test]
