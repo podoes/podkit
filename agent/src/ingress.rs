@@ -5,7 +5,7 @@ use std::path::Path;
 
 use futures_util::StreamExt;
 use proto::cidr::{self, Cidr};
-use proto::{AccessRules, Ingress, Proxy, PublishedPort};
+use proto::{AccessRules, DnsHost, DnsKind, DnsResolver, Ingress, Proxy, PublishedPort};
 use sha2::{Digest, Sha256};
 
 use crate::podgate;
@@ -24,6 +24,9 @@ pub const TRAEFIK_CONTAINER_NAME: &str = proto::TRAEFIK_CONTAINER;
 pub const TRAEFIK_IMAGE: &str = "docker.io/library/traefik:v3.8.0";
 
 pub(crate) const CONFIG_HASH_LABEL: &str = "podkit.config-hash";
+
+/// Where Traefik finds the CA of `Ingress::acme_ca_file`.
+const CA_FILE_IN_CONTAINER: &str = "/run/podkit/acme-ca.pem";
 
 /// Where Traefik serves its Prometheus metrics, inside its own container. The address is
 /// loopback: no other container (not even one on a network Traefik joins) can reach it, and
@@ -63,8 +66,44 @@ fn traefik_command(ingress: &Ingress) -> Vec<String> {
 		command.push("--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json".to_string());
 		command.push("--certificatesresolvers.le.acme.httpchallenge=true".to_string());
 		command.push("--certificatesresolvers.le.acme.httpchallenge.entrypoint=web".to_string());
+		if let Some(directory) = &ingress.acme_directory {
+			command.push(format!(
+				"--certificatesresolvers.le.acme.caserver={directory}"
+			));
+		}
+		for resolver in &ingress.dns {
+			command.extend(dns_resolver_command(ingress, email, resolver));
+		}
 	}
 	command
+}
+
+/// The flags of the certificate resolver `resolver` is: its own storage (resolvers must not share
+/// one), the lego solver its kind maps to, and the CA of `ingress.acme_directory` when there is
+/// one. A private test CA has no public DNS to ask, so the propagation check is off with it.
+fn dns_resolver_command(ingress: &Ingress, email: &str, resolver: &DnsResolver) -> Vec<String> {
+	let name = resolver.name();
+	let provider = match resolver.kind {
+		DnsKind::Rfc2136 => "rfc2136",
+		DnsKind::Webhook => "httpreq",
+	};
+	let mut flags = vec![
+		format!("--certificatesresolvers.{name}.acme.email={email}"),
+		format!(
+			"--certificatesresolvers.{name}.acme.storage=/letsencrypt/acme-dns-{}.json",
+			resolver.id
+		),
+		format!("--certificatesresolvers.{name}.acme.dnschallenge.provider={provider}"),
+	];
+	if let Some(directory) = &ingress.acme_directory {
+		flags.push(format!(
+			"--certificatesresolvers.{name}.acme.caserver={directory}"
+		));
+		flags.push(format!(
+			"--certificatesresolvers.{name}.acme.dnschallenge.propagation.disablechecks=true"
+		));
+	}
+	flags
 }
 
 /// The host ports Traefik publishes: HTTP, and HTTPS with an ACME email. Never the metrics
@@ -121,10 +160,24 @@ pub async fn ensure_traefik(
 	let command = traefik_command(ingress);
 	let published_ports = published_ports(ingress);
 	let mut binds = vec![format!("{podman_socket}:/var/run/docker.sock")];
+	let mut env = Vec::new();
 	if ingress.acme_email.is_some() {
 		let acme_dir = data_dir.join("traefik-acme");
 		tokio::fs::create_dir_all(&acme_dir).await?;
 		binds.push(format!("{}:/letsencrypt", acme_dir.display()));
+		if let Some(ca) = &ingress.acme_ca_file {
+			binds.push(format!("{ca}:{CA_FILE_IN_CONTAINER}:ro"));
+			env.push((
+				"LEGO_CA_CERTIFICATES".to_string(),
+				CA_FILE_IN_CONTAINER.to_string(),
+			));
+		}
+		crate::dns::one_per_kind(&ingress.dns).map_err(PodmanError::Invalid)?;
+		for resolver in &ingress.dns {
+			let solver = crate::dns::solver(data_dir, resolver.id).map_err(PodmanError::Invalid)?;
+			env.extend(solver.env);
+			binds.extend(solver.bind);
+		}
 	}
 
 	podman
@@ -136,6 +189,7 @@ pub async fn ensure_traefik(
 			network: NETWORK.to_string(),
 			labels: vec![(CONFIG_HASH_LABEL.to_string(), hash)],
 			binds,
+			env,
 			..Default::default()
 		})
 		.await?;
@@ -298,6 +352,10 @@ fn config_hash(ingress: &Ingress, podman_socket: &str) -> String {
 		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|{LATENCY_BUCKETS}",
 		ingress.http_port, ingress.https_port, ingress.acme_email
 	);
+	// Only with a test CA, so an install without one keeps its hash and its Traefik.
+	if let Some(directory) = &ingress.acme_directory {
+		let _ = write!(input, "|ca:{directory}:{:?}", ingress.acme_ca_file);
+	}
 	// Only with providers, so an install without any keeps its hash and its Traefik. The
 	// version moves with every change of a provider's credentials, never the credentials.
 	// In id order, whatever order they arrived in: the same set must never replace the proxy.
@@ -375,10 +433,10 @@ pub fn routing_labels(
 /// restarting container refuses the connection until Traefik's provider notices it is gone,
 /// and the retry middleware sends such a request to another server of the service instead of
 /// failing it (<https://doc.traefik.io/traefik/middlewares/http/retry/>: the request is
-/// retried when no response came back, on the next server). `https` also covers the secure
-/// router.
+/// retried when no response came back, on the next server). `secure` are the HTTPS routers of
+/// the service ([`secure_routers`]), which it covers too.
 #[must_use]
-pub fn retry_labels(service: &str, https: bool) -> Vec<(String, String)> {
+pub fn retry_labels(service: &str, secure: &[String]) -> Vec<(String, String)> {
 	let middleware = format!("{service}-retry");
 	let mut labels = vec![
 		(
@@ -390,10 +448,10 @@ pub fn retry_labels(service: &str, https: bool) -> Vec<(String, String)> {
 			middleware.clone(),
 		),
 	];
-	if https {
+	for router in secure {
 		labels.push((
-			format!("traefik.http.routers.{service}-secure.middlewares"),
-			middleware,
+			format!("traefik.http.routers.{router}.middlewares"),
+			middleware.clone(),
 		));
 	}
 	labels
@@ -417,37 +475,101 @@ pub fn sticky_labels(service: &str) -> Vec<(String, String)> {
 	]
 }
 
-/// Labels for an HTTPS router over `https_hosts`, sharing the backend service
-/// of [`routing_labels`]. Empty input yields no labels. Needs Traefik started
-/// with an ACME email, which defines the `le` resolver.
+/// The Traefik rule for the host of a DNS-01 certificate: the host itself, or for `*.base`
+/// every single label under it (`HostRegexp`, which Traefik does not infer a certificate from;
+/// [`secure_routing_labels`] names the wildcard in `tls.domains`).
+fn dns_host_rule(hosts: &[&str]) -> String {
+	hosts
+		.iter()
+		.map(|host| match host.strip_prefix("*.") {
+			Some(base) => format!("HostRegexp(`^[^.]+\\.{}$`)", base.replace('.', "\\.")),
+			None => format!("Host(`{host}`)"),
+		})
+		.collect::<Vec<_>>()
+		.join(" || ")
+}
+
+/// The HTTPS routers of `service`: `{service}-secure` for hosts proven over HTTP-01, and one
+/// `{service}-secure-dns{id}` per DNS provider that proves some. Middlewares attach to each.
 #[must_use]
-pub fn secure_routing_labels(service: &str, https_hosts: &[String]) -> Vec<(String, String)> {
-	if https_hosts.is_empty() {
-		return vec![];
+pub fn secure_routers(service: &str, https_hosts: &[String], dns_hosts: &[DnsHost]) -> Vec<String> {
+	let mut routers = Vec::new();
+	if !https_hosts.is_empty() {
+		routers.push(format!("{service}-secure"));
 	}
-	let router = format!("{service}-secure");
-	vec![
-		(
-			format!("traefik.http.routers.{router}.rule"),
+	let mut providers: Vec<i64> = dns_hosts.iter().map(|d| d.provider).collect();
+	providers.sort_unstable();
+	providers.dedup();
+	routers.extend(
+		providers
+			.iter()
+			.map(|id| format!("{service}-secure-dns{id}")),
+	);
+	routers
+}
+
+/// Labels for the HTTPS routers over `https_hosts` (resolver `le`, HTTP-01) and `dns_hosts` (the
+/// resolver of each host's provider, `le-dns-<id>`), sharing the backend service of
+/// [`routing_labels`]. No hosts, no labels. Needs Traefik started with an ACME email, which
+/// defines the resolvers.
+#[must_use]
+pub fn secure_routing_labels(
+	service: &str,
+	https_hosts: &[String],
+	dns_hosts: &[DnsHost],
+) -> Vec<(String, String)> {
+	let router_labels = |router: &str, rule: String, resolver: String| {
+		vec![
+			(format!("traefik.http.routers.{router}.rule"), rule),
+			(
+				format!("traefik.http.routers.{router}.entrypoints"),
+				"websecure".to_string(),
+			),
+			(
+				format!("traefik.http.routers.{router}.tls"),
+				"true".to_string(),
+			),
+			(
+				format!("traefik.http.routers.{router}.tls.certresolver"),
+				resolver,
+			),
+			(
+				format!("traefik.http.routers.{router}.service"),
+				service.to_string(),
+			),
+		]
+	};
+	let mut labels = Vec::new();
+	if !https_hosts.is_empty() {
+		labels.extend(router_labels(
+			&format!("{service}-secure"),
 			host_rule(https_hosts),
-		),
-		(
-			format!("traefik.http.routers.{router}.entrypoints"),
-			"websecure".to_string(),
-		),
-		(
-			format!("traefik.http.routers.{router}.tls"),
-			"true".to_string(),
-		),
-		(
-			format!("traefik.http.routers.{router}.tls.certresolver"),
 			"le".to_string(),
-		),
-		(
-			format!("traefik.http.routers.{router}.service"),
-			service.to_string(),
-		),
-	]
+		));
+	}
+	let mut providers: Vec<i64> = dns_hosts.iter().map(|d| d.provider).collect();
+	providers.sort_unstable();
+	providers.dedup();
+	for id in providers {
+		let router = format!("{service}-secure-dns{id}");
+		let hosts: Vec<&str> = dns_hosts
+			.iter()
+			.filter(|d| d.provider == id)
+			.map(|d| d.host.as_str())
+			.collect();
+		labels.extend(router_labels(
+			&router,
+			dns_host_rule(&hosts),
+			format!("le-dns-{id}"),
+		));
+		for (i, wildcard) in hosts.iter().filter(|h| h.starts_with("*.")).enumerate() {
+			labels.push((
+				format!("traefik.http.routers.{router}.tls.domains[{i}].main"),
+				(*wildcard).to_string(),
+			));
+		}
+	}
+	labels
 }
 
 /// Sent when nobody may connect: a range no client address is in.
@@ -457,8 +579,8 @@ const NOBODY: &str = "255.255.255.255/32";
 const HSTS_SECONDS: u32 = 31_536_000;
 
 /// Docker-provider labels for the middlewares of `access`, and for attaching them to the
-/// routers of `routing_labels` (`service`) and `secure_routing_labels` (`service-secure`).
-/// `http` and `https` say which of the two routers exist.
+/// routers of `routing_labels` (`service`) and `secure_routing_labels` (`secure`, from
+/// [`secure_routers`]). `http` says whether the first exists.
 ///
 /// Order is the order they run: the IP list first (a refused client costs nothing more), then
 /// the rate limit (so a password guesser is slowed before the login is checked), basic auth,
@@ -472,7 +594,7 @@ pub fn access_labels(
 	service: &str,
 	access: &AccessRules,
 	http: bool,
-	https: bool,
+	secure: &[String],
 ) -> Result<Vec<(String, String)>, String> {
 	let mut labels = Vec::new();
 	let mut chain: Vec<String> = Vec::new();
@@ -539,10 +661,10 @@ pub fn access_labels(
 			chain.clone(),
 		));
 	}
-	if https {
+	for router in secure {
 		labels.push((
-			format!("traefik.http.routers.{service}-secure.middlewares"),
-			chain,
+			format!("traefik.http.routers.{router}.middlewares"),
+			chain.clone(),
 		));
 	}
 	Ok(labels)
@@ -585,7 +707,7 @@ mod tests {
 
 	#[test]
 	fn access_labels_write_every_middleware_and_chain_them_in_order() {
-		let labels = access_labels("app-7", &rules(), true, true).unwrap();
+		let labels = access_labels("app-7", &rules(), true, &["app-7-secure".to_owned()]).unwrap();
 		let m = |k: &str| get(&labels, &format!("traefik.http.middlewares.app-7-{k}"));
 		assert_eq!(m("allow.ipallowlist.sourcerange"), Some("10.0.0.0/8"));
 		assert_eq!(m("rate.ratelimit.average"), Some("5"));
@@ -615,16 +737,22 @@ mod tests {
 
 	#[test]
 	fn access_labels_only_attach_to_routers_that_exist() {
-		let labels = access_labels("app-7", &rules(), true, false).unwrap();
+		let labels = access_labels("app-7", &rules(), true, &[]).unwrap();
 		assert!(get(&labels, "traefik.http.routers.app-7.middlewares").is_some());
 		assert!(get(&labels, "traefik.http.routers.app-7-secure.middlewares").is_none());
-		let none = access_labels("app-7", &AccessRules::default(), true, true).unwrap();
+		let none = access_labels(
+			"app-7",
+			&AccessRules::default(),
+			true,
+			&["app-7-secure".to_owned()],
+		)
+		.unwrap();
 		assert!(none.is_empty());
 	}
 
 	#[test]
 	fn access_labels_each_option_alone() {
-		let only = |r: AccessRules| access_labels("s", &r, true, false).unwrap();
+		let only = |r: AccessRules| access_labels("s", &r, true, &[]).unwrap();
 		let rate = only(AccessRules {
 			rate_average: Some(2),
 			..AccessRules::default()
@@ -670,7 +798,7 @@ mod tests {
 			allow: vec!["10.0.0.0/24".into()],
 			..AccessRules::default()
 		};
-		let labels = access_labels("s", &deny, true, false).unwrap();
+		let labels = access_labels("s", &deny, true, &[]).unwrap();
 		assert_eq!(
 			get(
 				&labels,
@@ -683,7 +811,7 @@ mod tests {
 			deny: vec!["0.0.0.0/0".into(), "::/0".into()],
 			..AccessRules::default()
 		};
-		let labels = access_labels("s", &all, true, false).unwrap();
+		let labels = access_labels("s", &all, true, &[]).unwrap();
 		assert_eq!(
 			get(
 				&labels,
@@ -695,7 +823,7 @@ mod tests {
 			allow: vec!["nope".into()],
 			..AccessRules::default()
 		};
-		assert!(access_labels("s", &bad, true, false).is_err());
+		assert!(access_labels("s", &bad, true, &[]).is_err());
 	}
 
 	#[test]
@@ -772,10 +900,151 @@ mod tests {
 		}
 	}
 
+	fn dns_host(host: &str, provider: i64) -> DnsHost {
+		DnsHost {
+			host: host.to_string(),
+			provider,
+		}
+	}
+
+	fn resolver(id: i64, kind: DnsKind) -> DnsResolver {
+		DnsResolver {
+			id,
+			kind,
+			zones: vec!["example.com".to_string()],
+			version: 1,
+		}
+	}
+
+	#[test]
+	fn a_wildcard_router_matches_one_label_and_names_the_certificate() {
+		let labels = secure_routing_labels(
+			"app-7",
+			&["plain.example.com".to_string()],
+			&[
+				dns_host("*.apps.example.com", 5),
+				dns_host("internal.example.com", 5),
+				dns_host("other.example.org", 9),
+			],
+		);
+		let get = |k: &str| get(&labels, k);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure.tls.certresolver"),
+			Some("le")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5.rule"),
+			Some(r"HostRegexp(`^[^.]+\.apps\.example\.com$`) || Host(`internal.example.com`)")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5.tls.certresolver"),
+			Some("le-dns-5")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5.tls.domains[0].main"),
+			Some("*.apps.example.com")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns9.rule"),
+			Some("Host(`other.example.org`)")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns9.tls.domains[0].main"),
+			None
+		);
+		assert_eq!(
+			secure_routers(
+				"app-7",
+				&["plain.example.com".to_string()],
+				&[
+					dns_host("a.example.org", 9),
+					dns_host("*.b.example.com", 5),
+					dns_host("c.example.com", 5)
+				]
+			),
+			["app-7-secure", "app-7-secure-dns5", "app-7-secure-dns9"]
+		);
+	}
+
+	#[test]
+	fn middlewares_attach_to_every_secure_router() {
+		let secure = secure_routers("app-7", &[], &[dns_host("a.example.org", 9)]);
+		let labels = retry_labels("app-7", &secure);
+		assert_eq!(
+			get(
+				&labels,
+				"traefik.http.routers.app-7-secure-dns9.middlewares"
+			),
+			Some("app-7-retry")
+		);
+		assert_eq!(
+			get(&labels, "traefik.http.routers.app-7-secure.middlewares"),
+			None
+		);
+	}
+
+	#[test]
+	fn each_provider_is_a_resolver_with_its_own_storage_and_the_test_ca() {
+		let mut ingress = ingress(80);
+		ingress.acme_email = Some("ops@example.com".to_string());
+		ingress.dns = vec![resolver(5, DnsKind::Webhook), resolver(6, DnsKind::Rfc2136)];
+		let command = traefik_command(&ingress);
+		let has = |flag: &str| command.iter().any(|c| c == flag);
+		assert!(has(
+			"--certificatesresolvers.le-dns-5.acme.dnschallenge.provider=httpreq"
+		));
+		assert!(has(
+			"--certificatesresolvers.le-dns-6.acme.dnschallenge.provider=rfc2136"
+		));
+		assert!(has(
+			"--certificatesresolvers.le-dns-5.acme.storage=/letsencrypt/acme-dns-5.json"
+		));
+		assert!(has(
+			"--certificatesresolvers.le-dns-6.acme.storage=/letsencrypt/acme-dns-6.json"
+		));
+		assert!(!command.iter().any(|c| c.contains("caserver")));
+		ingress.acme_directory = Some("https://pebble:14000/dir".to_string());
+		let command = traefik_command(&ingress);
+		for name in ["le", "le-dns-5", "le-dns-6"] {
+			assert!(
+				command.contains(&format!(
+					"--certificatesresolvers.{name}.acme.caserver=https://pebble:14000/dir"
+				)),
+				"{name}"
+			);
+		}
+		// No email, no HTTPS: nothing to resolve.
+		ingress.acme_email = None;
+		assert!(
+			!traefik_command(&ingress)
+				.iter()
+				.any(|c| c.contains("certificatesresolvers"))
+		);
+	}
+
+	#[test]
+	fn the_test_ca_changes_the_hash_only_when_set() {
+		let base = config_hash(&ingress(80), "/run/podman.sock");
+		let mut with = ingress(80);
+		with.acme_directory = Some("https://pebble:14000/dir".to_string());
+		assert_ne!(base, config_hash(&with, "/run/podman.sock"));
+		with.acme_ca_file = Some("/ca.pem".to_string());
+		assert_ne!(
+			config_hash(
+				&Ingress {
+					acme_ca_file: None,
+					..with.clone()
+				},
+				"/run/podman.sock"
+			),
+			config_hash(&with, "/run/podman.sock")
+		);
+	}
+
 	#[test]
 	fn no_hosts_no_router() {
 		assert_eq!(
-			secure_routing_labels("app-7", &[]),
+			secure_routing_labels("app-7", &[], &[]),
 			Vec::<(String, String)>::new()
 		);
 		let labels = routing_labels("app-7", &[], 3000);

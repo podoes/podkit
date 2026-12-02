@@ -68,6 +68,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 			"/v1/dns-providers/{id}",
 			put(put_dns_provider).delete(delete_dns_provider),
 		)
+		.route("/v1/dns-providers", get(list_dns_providers))
 		.route("/v1/cron/run", post(cron_run))
 		.route("/v1/volume-backups/dump", post(volume_dump))
 		.route("/v1/volume-backups/upload", post(volume_upload))
@@ -313,6 +314,18 @@ async fn put_dns_provider(
 			};
 			ApiError::new(status, format!("dns provider {id}: {e}"))
 		})
+}
+
+/// The providers this server holds and their versions, for the control plane to compare with
+/// what it should hold.
+async fn list_dns_providers(
+	State(ctx): State<Arc<Ctx>>,
+) -> Result<Json<Vec<proto::DnsHeld>>, ApiError> {
+	let data_dir = ctx.data_dir.clone();
+	tokio::task::spawn_blocking(move || crate::dns::held(&data_dir))
+		.await
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 async fn delete_dns_provider(

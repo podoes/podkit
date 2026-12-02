@@ -25,7 +25,7 @@ struct Body {
 	name: String,
 	zones: Vec<String>,
 	config: DnsConfig,
-	/// The TSIG secret or bearer token. On an update, left out it keeps the stored one.
+	/// The TSIG secret, or the webhook's basic-auth password (user `podkit`). On an update, left out it keeps the stored one.
 	#[serde(default)]
 	secret: Option<String>,
 }

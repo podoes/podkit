@@ -322,7 +322,7 @@ async fn access_rules_the_deploy_hands_the_agent_the_rules_and_the_hashes(db: Pg
 	assert!(!bcrypt::verify("wrong password", hash).unwrap());
 	// What the agent turns that into must be what Traefik reads.
 	let wire: proto::AccessRules = serde_json::from_value(access.clone()).unwrap();
-	let labels = agent::ingress::access_labels("app-1", &wire, true, false).unwrap();
+	let labels = agent::ingress::access_labels("app-1", &wire, true, &[]).unwrap();
 	assert!(
 		label(
 			&labels,

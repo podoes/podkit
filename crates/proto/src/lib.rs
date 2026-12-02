@@ -1140,11 +1140,24 @@ pub const IMAGE_ID_HEADER: &str = "x-podkit-image-id";
 pub struct Routing {
 	/// Hosts served on the HTTP entrypoint.
 	pub http_hosts: Vec<String>,
-	/// Hosts served on the HTTPS entrypoint with ACME certs.
+	/// Hosts served on the HTTPS entrypoint with ACME certs proven over HTTP-01.
 	pub https_hosts: Vec<String>,
+	/// Hosts served on the HTTPS entrypoint with certs proven over DNS-01, by the provider each
+	/// names. A host `*.example.com` is a wildcard. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub dns_hosts: Vec<DnsHost>,
 	/// Who may reach the hosts and how; `None` adds no middleware. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub access: Option<AccessRules>,
+}
+
+/// A host whose certificate a DNS provider proves.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsHost {
+	/// `app.example.com`, or `*.example.com` for a wildcard.
+	pub host: String,
+	/// Id of the [`DnsResolver`] in the [`Ingress`] that answers its challenge.
+	pub provider: i64,
 }
 
 /// What Traefik does to requests before they reach a service: the middlewares the agent
@@ -1307,11 +1320,11 @@ pub struct Ingress {
 	/// Which proxy runs; absent in older payloads (Traefik).
 	#[serde(default, skip_serializing_if = "Proxy::is_traefik")]
 	pub proxy: Proxy,
-	/// ACME directory URL podgate orders from; `None` is Let's Encrypt production. For testing
-	/// against a CA of your own such as pebble. Only read with `acme_email`, and only by podgate.
+	/// ACME directory URL the proxy orders from; `None` is Let's Encrypt production. For testing
+	/// against a CA of your own such as pebble. Only read with `acme_email`.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub acme_directory: Option<String>,
-	/// Absolute path, on the server that runs podgate, of the PEM file with the root podgate
+	/// Absolute path, on the server that runs the proxy, of the PEM file with the root it
 	/// trusts for `acme_directory`. Only read with `acme_directory`.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub acme_ca_file: Option<String>,
@@ -1402,7 +1415,7 @@ impl DnsConfig {
 	}
 }
 
-/// The TSIG secret or bearer token of a DNS provider. `Debug` never shows it, so a log line or a
+/// The TSIG secret or webhook password of a DNS provider. `Debug` never shows it, so a log line or a
 /// panic message that holds one stays clean.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -1443,6 +1456,16 @@ pub struct DnsCredentials {
 	/// Required for [`DnsKind::Rfc2136`], optional for a webhook without authentication.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub secret: Option<DnsSecret>,
+}
+
+/// A DNS provider a server holds, as `GET /v1/dns-providers` lists it: what the control plane
+/// compares with what the server should hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsHeld {
+	/// The provider's id.
+	pub id: i64,
+	/// The version of the credentials the server holds.
+	pub version: i64,
 }
 
 /// One line of an agent stream.

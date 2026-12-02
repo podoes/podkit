@@ -406,6 +406,7 @@ fn container_unit(spec: &DeploySpec, options: &Options<'_>, ctx: &Ctx<'_>) -> St
 			.http_hosts
 			.iter()
 			.chain(&routing.https_hosts)
+			.chain(routing.dns_hosts.iter().map(|d| &d.host))
 			.map(String::as_str)
 			.collect();
 		let _ = writeln!(
@@ -1299,6 +1300,7 @@ mod tests {
 		s.routing = Some(Routing {
 			http_hosts: vec!["web.example.test".into()],
 			https_hosts: vec!["shop.example.com".into()],
+			dns_hosts: vec![],
 			access: Some(AccessRules {
 				allow: vec!["10.0.0.0/8".into()],
 				..AccessRules::default()

@@ -819,8 +819,16 @@ impl Cx<'_> {
 				}
 			} else if let Some(host) = f.field.strip_prefix("domain.") {
 				if f.to.is_some() {
-					domains::service::create(&s.db, self.user, self.team, self.project, id, host)
-						.await?;
+					domains::service::create(
+						&s.db,
+						self.user,
+						self.team,
+						self.project,
+						id,
+						host,
+						None,
+					)
+					.await?;
 				} else {
 					let list =
 						domains::service::list(&s.db, self.user, self.team, self.project, id)

@@ -2,16 +2,15 @@
 //! certificates HTTP-01 cannot get. A provider belongs to a team, like the servers whose proxies
 //! use it. Routes are in [`routes`], the use cases in [`service`].
 //!
-//! The secret (a TSIG secret or a bearer token) is sealed in the database and travels exactly
+//! The secret (a TSIG secret, or a webhook's password) is sealed in the database and travels exactly
 //! once per change, in its own agent call (`PUT /v1/dns-providers/{id}`), to the servers that
 //! serve it ([`for_server`]). `proto::Ingress`, which goes out with every deploy and is logged
 //! and fixtured, has a place for providers (`dns`: ids and versions only), and an agent that is
 //! given some refuses an ingress whose providers it does not hold.
 //!
-//! **Nothing names a provider in an ingress yet.** Saving or rotating one changes only the files
-//! on the servers: a proxy is not restarted, and a deploy does not depend on a provider a domain
-//! does not use. The domain that uses one (#213) turns that on, and with it the need to
-//! reconcile a server that missed a provider.
+//! An ingress names only the providers a custom domain on its agent uses ([`in_use`]): saving or
+//! rotating a provider nobody uses touches the files on the servers and nothing else, and a
+//! deploy never depends on a provider its apps do not use.
 
 pub mod routes;
 pub mod service;
@@ -38,7 +37,7 @@ pub struct DnsProvider {
 	pub name: String,
 	pub config: Json<DnsConfig>,
 	pub zones: Vec<String>,
-	/// The sealed TSIG secret or bearer token.
+	/// The sealed TSIG secret or webhook password.
 	pub secret: Option<Vec<u8>>,
 	pub version: i64,
 	pub created_at: OffsetDateTime,
@@ -149,6 +148,41 @@ pub async fn for_server(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>
 	}
 }
 
+/// The providers some custom domain on the agent behind `server` is proven by: the only ones an
+/// ingress names, so that a provider nobody uses never changes (or restarts) a proxy. Domains of
+/// every application on the agent count, whoever deploys, so the proxy gets the same list from
+/// every sender. Ordered by id.
+pub async fn in_use(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>, sqlx::Error> {
+	sqlx::query_as(concat!(
+		"SELECT ",
+		columns!(),
+		" FROM dns_providers WHERE id IN (
+			SELECT d.dns_provider_id FROM custom_domains d
+			JOIN applications a ON a.id = d.application_id
+			JOIN servers s ON s.id = a.server_id
+			WHERE d.dns_provider_id IS NOT NULL AND (s.id = $1 OR (s.is_local AND $2))
+		) ORDER BY id"
+	))
+	.bind(server.id)
+	.bind(server.is_local)
+	.fetch_all(db)
+	.await
+}
+
+/// The ingress to send `server`: the configured one, naming the providers in use.
+///
+/// # Errors
+/// The database cannot be read.
+pub async fn ingress_for(state: &AppState, server: &Server) -> Result<proto::Ingress, sqlx::Error> {
+	let mut ingress = state.config.ingress_for(server);
+	ingress.dns = in_use(&state.db, server)
+		.await?
+		.iter()
+		.map(DnsProvider::resolver)
+		.collect();
+	Ok(ingress)
+}
+
 /// A server that did not take a call, and why.
 #[derive(Debug, Clone)]
 pub struct PushFailure {
@@ -191,6 +225,14 @@ async fn client(state: &AppState, server: &Server) -> Result<crate::agents::Agen
 /// Sends `providers` to one server.
 async fn send(state: &AppState, server: &Server, providers: &[DnsProvider]) -> Result<(), String> {
 	let client = client(state, server).await?;
+	put_all(state, &client, providers).await
+}
+
+async fn put_all(
+	state: &AppState,
+	client: &crate::agents::AgentClient,
+	providers: &[DnsProvider],
+) -> Result<(), String> {
 	for provider in providers {
 		let credentials = provider.credentials(state).map_err(|e| e.to_string())?;
 		client
@@ -203,6 +245,62 @@ async fn send(state: &AppState, server: &Server, providers: &[DnsProvider]) -> R
 			.map_err(|e| e.to_string())?;
 	}
 	Ok(())
+}
+
+/// Sends a server the providers it should hold and does not hold at the version it should: after
+/// it was offline when one was saved, after its data directory was wiped, and for the local
+/// server, whose bootstrap never runs. Part of the status sync, so it costs one `GET` per server
+/// per sweep, and nothing for an agent that predates the feature or a server with no providers.
+pub async fn reconcile(
+	state: &AppState,
+	server: &Server,
+	client: &crate::agents::AgentClient,
+	health: &proto::Health,
+) {
+	if !health
+		.features
+		.iter()
+		.any(|f| f == proto::FEATURE_DNS_PROVIDERS)
+	{
+		return;
+	}
+	let wanted = match for_server(&state.db, server).await {
+		Ok(wanted) if !wanted.is_empty() => wanted,
+		Ok(_) => return,
+		Err(e) => {
+			warn!(server = %server.id, "cannot list DNS providers to reconcile: {e}");
+			return;
+		}
+	};
+	let held: Vec<proto::DnsHeld> = match client
+		.json(Method::GET, "/v1/dns-providers", None::<&()>)
+		.await
+	{
+		Ok(held) => held,
+		Err(e) => {
+			warn!(server = %server.id, "cannot list the DNS providers the server holds: {e}");
+			return;
+		}
+	};
+	let missing: Vec<DnsProvider> = wanted
+		.into_iter()
+		.filter(|p| {
+			!held
+				.iter()
+				.any(|h| h.id == p.id.0 && h.version == p.version)
+		})
+		.collect();
+	if missing.is_empty() {
+		return;
+	}
+	match put_all(state, client, &missing).await {
+		Ok(()) => tracing::info!(
+			server = %server.id,
+			providers = missing.len(),
+			"sent DNS provider credentials the server did not hold"
+		),
+		Err(e) => warn!(server = %server.id, "cannot send DNS provider credentials: {e}"),
+	}
 }
 
 /// Sends `providers` to every reachable server of `team`; a server that does not take them is
