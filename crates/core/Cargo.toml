@@ -64,6 +64,7 @@ rsa.workspace = true
 rusty-s3.workspace = true
 podkit-firewall = { path = "../firewall" }
 tempfile.workspace = true
+rustix.workspace = true
 flate2.workspace = true
 tar.workspace = true
 serde-saphyr = "=2.2.0"

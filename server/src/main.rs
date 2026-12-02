@@ -34,6 +34,11 @@ fn worker_threads() -> usize {
 }
 
 fn main() -> AppResult<()> {
+	// The compose reader is this binary started again. It sets its own limits and must
+	// stay one thread, so it runs before the allocator tuning and the async runtime exist.
+	if let Some(code) = podkit_core::stacks::compose::contain::worker_cli() {
+		std::process::exit(code);
+	}
 	malloc::tune();
 	let mut runtime = tokio::runtime::Builder::new_multi_thread();
 	runtime.enable_all();
@@ -64,6 +69,10 @@ async fn run() -> AppResult<()> {
 
 	let config = ServerConfig::load()?;
 	info!(version = env!("CARGO_PKG_VERSION"), "podkit starting");
+	podkit_core::stacks::compose::contain::install(
+		podkit_core::stacks::compose::contain::own_executable(),
+		podkit_core::stacks::compose::contain::Limits::default(),
+	);
 
 	let secrets = Arc::new(
 		SecretBox::from_identity_str(&config.age_secret_key)
