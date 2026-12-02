@@ -125,7 +125,7 @@ pub fn check(
 	files: &BTreeMap<String, String>,
 	domains: &BTreeMap<String, Domain>,
 ) -> AppResult<(Compose, Plan)> {
-	let compose = compose::parse(yaml, &Inputs { env, files })
+	let compose = compose::parse_untrusted(yaml, &Inputs { env, files })
 		.map_err(|issues| unprocessable("the compose file uses unsupported features", &issues))?;
 	let plan = translate::plan(
 		&compose,
@@ -423,7 +423,7 @@ pub async fn detail(
 		.await
 		.unwrap_or_else(|_| env.clone());
 	let files = files_of(s, &stack)?;
-	let (warnings, missing_vars) = match compose::parse(
+	let (warnings, missing_vars) = match compose::parse_untrusted(
 		&stack.compose_yaml,
 		&Inputs {
 			env: &inputs,

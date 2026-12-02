@@ -39,6 +39,30 @@ every problem at once.
   and refuses `ALL`, `SYS_ADMIN`, `SYS_MODULE`, `SYS_PTRACE`, `SYS_RAWIO`.
 - Variables are encrypted at rest and write-only over the API.
 
+## How a compose file is read
+
+A compose file is small and what it becomes is not: variables are filled in, anchors are
+replayed, files are mounted. Limits on each of those places have been found short again
+and again (#77, #79). So the server does not read a file from a user in its own process.
+It starts itself again as `server parse-compose`, hands the child the file and the stack's
+variables, and takes back the result.
+
+- The child sets its own limits before it parses the file: 512 MiB of heap and other
+  anonymous memory (`RLIMIT_DATA`), 5 s of CPU, no core file. (It first reads the request
+  the server built, which is capped, so that read is not under them.) It is one thread with
+  no async runtime, so the limits mean what they say. The server waits at most 10 s.
+- A file that needs more, runs longer, or overflows the stack ends the child. It is refused
+  with one problem saying so; the server is not affected.
+- At most four children run at once; further files wait for a turn, up to the 10 s, and are
+  then refused as "reading other compose files".
+- The same code reads the file in the child and, for the catalog, in the server: the child
+  answers exactly what `parse` would. All 489 catalog files read in a median of 2 ms.
+- Stacks, template deploys and imports, deploy planning and volume backups read this way.
+  The template catalog, which is the operator's own, is read in-process, and so are
+  `server check-templates` and the tests.
+- On Linux the child is started from `/proc/self/exe`, so an upgrade that replaces the
+  binary while the server runs does not stop it from reading files.
+
 ## Tests
 
 - `cargo test -p podkit-core --all-features -- stacks::` (the corpus subset is in `crates/core/src/stacks/fixtures/dokploy`)

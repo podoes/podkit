@@ -93,7 +93,7 @@ impl Subject {
 pub fn stack_volume_keys(state: &AppState, stack: &Stack) -> Vec<String> {
 	let env = stacks::decrypt_env(&state.secrets, stack).unwrap_or_default();
 	let files = stacks::decrypt_files(&state.secrets, stack).unwrap_or_default();
-	compose::parse(
+	compose::parse_untrusted(
 		&stack.compose_yaml,
 		&Inputs {
 			env: &env,

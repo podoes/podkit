@@ -146,7 +146,7 @@ pub(crate) async fn plan(
 		tracing::error!(stack = stack.id.0, "{e}");
 		failed("failed to read the stack's files")
 	})?;
-	let compose = compose::parse(
+	let compose = compose::parse_untrusted(
 		&stack.compose_yaml,
 		&Inputs {
 			env: &env,
@@ -498,7 +498,7 @@ impl Ctx<'_> {
 	fn stop_order(&self, rows: &[StackService]) -> Vec<String> {
 		let env = stacks::decrypt_env(&self.state.secrets, self.stack).unwrap_or_default();
 		let files = stacks::decrypt_files(&self.state.secrets, self.stack).unwrap_or_default();
-		match compose::parse(
+		match compose::parse_untrusted(
 			&self.stack.compose_yaml,
 			&Inputs {
 				env: &env,

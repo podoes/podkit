@@ -6,6 +6,7 @@
 //! guesses. [`parse`] returns every [`Issue`] it found, each with the service
 //! and the path of the key, instead of stopping at the first.
 
+pub mod contain;
 mod service;
 pub mod value;
 
@@ -15,9 +16,10 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 
 use proto::{ContainerOptions, Protocol};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use contain::parse_untrusted;
 pub use service::normalize_relative;
 pub use value::interpolate;
 
@@ -46,7 +48,7 @@ const PER_USE: usize = 64;
 const MAX_YAML_SCALARS: usize = 8 * MAX_BYTES;
 
 /// Something in the file podkit will not run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Issue {
 	/// The service the key belongs to; `None` for top-level keys.
 	pub service: Option<String>,
@@ -59,7 +61,7 @@ pub struct Issue {
 }
 
 /// Something ignored or approximated; the stack still deploys.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Warning {
 	/// The service the key belongs to; `None` for top-level keys.
 	pub service: Option<String>,
@@ -70,7 +72,7 @@ pub struct Warning {
 }
 
 /// How a service waits for a dependency.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Condition {
 	/// The dependency has started.
 	Started,
@@ -79,7 +81,7 @@ pub enum Condition {
 }
 
 /// A mount, after compose's many spellings are resolved.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mount {
 	/// A named volume of the stack. `name` is the compose-level name; the
 	/// translation prefixes it with the stack.
@@ -101,7 +103,7 @@ pub enum Mount {
 }
 
 /// One published port.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PortMapping {
 	/// Host port.
 	pub host: u16,
@@ -114,7 +116,7 @@ pub struct PortMapping {
 }
 
 /// One service of the compose file, resolved.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Service {
 	/// Compose service name.
 	pub name: String,
@@ -152,7 +154,7 @@ pub struct Service {
 }
 
 /// A validated compose file.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Compose {
 	/// Services by name.
 	pub services: BTreeMap<String, Service>,

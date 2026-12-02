@@ -691,7 +691,7 @@ async fn finish_app(
 
 /// The translation of an application template, for the one service.
 fn plan_of(s: &AppState, loaded: &Loaded, rendered: &Rendered) -> AppResult<translate::Plan> {
-	let parsed = compose::parse(
+	let parsed = compose::parse_untrusted(
 		&loaded.compose,
 		&Inputs {
 			env: &rendered.env,
