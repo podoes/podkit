@@ -26,9 +26,8 @@ pub struct ServerConfig {
 	/// The first one encrypts and all of them decrypt. Use a post-quantum identity
 	/// (`AGE-SECRET-KEY-PQ-1...`) for new installs. To move an install from a classic
 	/// `AGE-SECRET-KEY-1...` key, put the new identity first and keep the old one after it:
-	/// data already written stays readable, and new data uses the new identity. Backups made
-	/// under an identity need it for as long as they are kept, so drop an old identity only
-	/// once nothing encrypted under it remains.
+	/// data already written stays readable, and new data uses the new identity.
+	/// `server rotate-secrets` moves the data already written; docs/secrets.md has the steps.
 	#[config(env = "AGE_SECRET_KEY")]
 	pub age_secret_key: String,
 
