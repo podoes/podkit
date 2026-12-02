@@ -559,9 +559,12 @@ pub async fn run_backup(
 		backup_id: p.backup.id.0,
 		container: p.container.clone(),
 		engine,
+		access: None,
+		age_recipient: None,
 	};
-	let Event::DumpWritten { path, size, sha256 } =
-		call(&p.client, "/v1/backups/dump", &dump, cancel, log).await?
+	let Event::DumpWritten {
+		path, size, sha256, ..
+	} = call(&p.client, "/v1/backups/dump", &dump, cancel, log).await?
 	else {
 		return Err(failed("server agent finished the dump without a file"));
 	};

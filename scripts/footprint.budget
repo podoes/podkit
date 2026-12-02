@@ -31,8 +31,13 @@ server_used_anon_baseline_kb=10240
 agent_used_anon_baseline_kb=1280
 # Binary size, which follows code and dependencies. Fails over baseline + 10 %.
 # Measured: server 23528 KB (28960 KB while the templates were compiled in), agent 7872 KB.
+# On CI, main measured agent 8532 KB and server 24208 KB (the figures above are older). With the
+# control plane backup the agent is 8856 KB (+324 KB) and the server 24300 KB (+92 KB). The
+# agent's share is the `age` crate with its post-quantum and X25519 recipients: the dump has to be
+# sealed where it is made, so the agent never holds a key that opens it. The agent had 197 KB
+# of room left, so its baseline moves; the server's still has room.
 server_bin_baseline_kb=23808
-agent_bin_baseline_kb=7936
+agent_bin_baseline_kb=8896
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").
 allowed_libs="libc libm libgcc_s ld-linux-*"

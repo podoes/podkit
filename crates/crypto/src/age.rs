@@ -103,6 +103,30 @@ impl SecretBox {
 		self.encrypt_bytes(plaintext.as_bytes())
 	}
 
+	/// The public recipient of the first identity, the key [`Self::encrypt`] writes to. It opens
+	/// nothing, so it can go to an agent that must encrypt a dump without holding a key.
+	#[must_use]
+	#[allow(
+		deprecated,
+		reason = "an X25519 identity listed first keeps writing X25519 until the operator puts a post-quantum one first"
+	)]
+	pub fn recipient(&self) -> String {
+		match &self.keys[0] {
+			Key::Pq(key) => key.to_public().to_string(),
+			Key::X25519(key) => key.to_public().to_string(),
+		}
+	}
+
+	/// Opens an age file under any of the identities as a stream, so a dump larger than memory
+	/// is read chunk by chunk. Whether the payload is intact is only known once the reader has
+	/// been read to its end: a truncated file fails there.
+	///
+	/// # Errors
+	/// Returns an error if the header is not an age file or no identity opens it.
+	pub fn decrypt_reader<R: Read>(&self, input: R) -> Result<impl Read, AgeError> {
+		Ok(age::Decryptor::new(input)?.decrypt(self.keys.iter().map(Key::as_identity))?)
+	}
+
 	#[allow(
 		deprecated,
 		reason = "an X25519 identity listed first keeps writing X25519 until the operator puts a post-quantum one first"
@@ -201,6 +225,33 @@ mod tests {
 		let secrets = SecretBox::from_identity_str(&x25519_identity()).unwrap();
 		let ciphertext = secrets.encrypt("payload").unwrap();
 		assert_eq!(secrets.decrypt(&ciphertext).unwrap(), "payload");
+	}
+
+	#[test]
+	fn the_recipient_seals_a_file_that_only_its_identity_opens() {
+		let secrets = SecretBox::from_identity_str(&generate_identity()).unwrap();
+		let recipient: pq::Recipient = secrets.recipient().parse().unwrap();
+		let sealed = age::encrypt(&recipient, b"dump").unwrap();
+
+		let mut opened = Vec::new();
+		secrets
+			.decrypt_reader(&sealed[..])
+			.unwrap()
+			.read_to_end(&mut opened)
+			.unwrap();
+		assert_eq!(opened, b"dump");
+
+		let other = SecretBox::from_identity_str(&generate_identity()).unwrap();
+		assert!(other.decrypt_reader(&sealed[..]).is_err());
+	}
+
+	#[test]
+	fn a_truncated_age_file_fails_while_reading() {
+		let secrets = SecretBox::from_identity_str(&generate_identity()).unwrap();
+		let recipient: pq::Recipient = secrets.recipient().parse().unwrap();
+		let sealed = age::encrypt(&recipient, &vec![7u8; 200_000]).unwrap();
+		let mut reader = secrets.decrypt_reader(&sealed[..sealed.len() - 5]).unwrap();
+		assert!(reader.read_to_end(&mut Vec::new()).is_err());
 	}
 
 	#[test]

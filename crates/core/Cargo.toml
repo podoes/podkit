@@ -79,6 +79,7 @@ jsonwebtoken = { version = "12", default-features = false, features = ["rust_cry
 workspace = true
 
 [dev-dependencies]
+age.workspace = true
 outbound = { workspace = true, features = ["test-util"] }
 # Live model-download test runs the real agent in process.
 agent = { path = "../../agent" }

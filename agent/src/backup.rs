@@ -27,7 +27,8 @@ use tokio::sync::mpsc;
 use tokio_util::io::ReaderStream;
 
 use crate::Ctx;
-use proto::{DumpRequest, Event, RestoreRequest, UploadRequest};
+use crate::source::sh_quote;
+use proto::{DumpRequest, Engine, Event, RestoreRequest, UploadRequest};
 
 // shortcut: single PUT caps at 5 GiB, add multipart upload when users need larger dumps
 const MAX_DUMP_BYTES: u64 = 5 << 30;
@@ -308,19 +309,50 @@ impl Write for DumpSink {
 	}
 }
 
-fn write_dump(file: std::fs::File, mut rx: mpsc::Receiver<Bytes>) -> io::Result<(u64, String)> {
+fn write_dump(
+	file: std::fs::File,
+	mut rx: mpsc::Receiver<Bytes>,
+	encryptor: Option<age::Encryptor>,
+) -> io::Result<(u64, String)> {
 	let sink = DumpSink {
 		file,
 		hasher: Sha256::new(),
 		bytes: 0,
 	};
-	let mut encoder = GzEncoder::new(sink, Compression::default());
+	let mut sink = match encryptor {
+		None => gzip_into(sink, &mut rx)?,
+		Some(encryptor) => gzip_into(encryptor.wrap_output(sink)?, &mut rx)?.finish()?,
+	};
+	sink.flush()?;
+	Ok((sink.bytes, hex(&sink.hasher.finalize())))
+}
+
+/// Gzips every chunk into `out`, the sink itself or its age wrapper, and hands `out` back.
+fn gzip_into<W: Write>(out: W, rx: &mut mpsc::Receiver<Bytes>) -> io::Result<W> {
+	let mut encoder = GzEncoder::new(out, Compression::default());
 	while let Some(chunk) = rx.blocking_recv() {
 		encoder.write_all(&chunk)?;
 	}
-	let mut sink = encoder.finish()?;
-	sink.flush()?;
-	Ok((sink.bytes, hex(&sink.hasher.finalize())))
+	encoder.finish()
+}
+
+#[allow(
+	deprecated,
+	reason = "a classic recipient stays valid for operators whose AGE_SECRET_KEY is still an X25519 key"
+)]
+fn age_encryptor(recipient: &str) -> Result<age::Encryptor, String> {
+	let recipient: Box<dyn age::Recipient> =
+		if let Ok(post_quantum) = recipient.parse::<age::pq::Recipient>() {
+			Box::new(post_quantum)
+		} else {
+			Box::new(
+				recipient
+					.parse::<age::x25519::Recipient>()
+					.map_err(|e| format!("invalid age recipient: {e}"))?,
+			)
+		};
+	age::Encryptor::with_recipients(std::iter::once(recipient.as_ref()))
+		.map_err(|e| format!("age encryptor: {e}"))
 }
 
 pub(crate) async fn create_private_file(path: &Path) -> Result<tokio::fs::File, String> {
@@ -347,19 +379,34 @@ async fn dump_inner(
 	req: &DumpRequest,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<Event, String> {
-	let cmd = req
-		.engine
-		.dump_cmd()
-		.ok_or("redis backups are not supported")?;
+	let cmd = match (&req.access, req.engine) {
+		(Some(access), Engine::Postgres) => format!(
+			"pg_dump --clean --if-exists --no-owner -U {} {}",
+			sh_quote(&access.user),
+			sh_quote(&access.database)
+		),
+		(Some(_), _) => return Err("an explicit dump access is for postgres only".to_owned()),
+		(None, engine) => engine
+			.dump_cmd()
+			.ok_or("redis backups are not supported")?
+			.to_owned(),
+	};
+	let encryptor = req
+		.age_recipient
+		.as_deref()
+		.map(age_encryptor)
+		.transpose()?;
+	let encrypted = encryptor.is_some();
 	let dir = backups_dir(ctx).await?;
-	let guard = TempFile::new(dir.join(format!("{}.gz", req.backup_id)));
+	let name = if encrypted { "gz.age" } else { "gz" };
+	let guard = TempFile::new(dir.join(format!("{}.{name}", req.backup_id)));
 	// Opened here, not in the blocking task, so dropping this future always leaves nothing to delete late.
 	let file = create_private_file(&guard.path).await?.into_std().await;
 
-	let mut exec = exec_sh(&ctx.docker, &req.container, cmd.to_owned(), false).await?;
+	let mut exec = exec_sh(&ctx.docker, &req.container, cmd, false).await?;
 
 	let (chunk_tx, chunk_rx) = mpsc::channel::<Bytes>(16);
-	let writer = tokio::task::spawn_blocking(move || write_dump(file, chunk_rx));
+	let writer = tokio::task::spawn_blocking(move || write_dump(file, chunk_rx, encryptor));
 
 	let mut stderr = StderrLines::default();
 	let mut stream_error = None;
@@ -414,6 +461,7 @@ async fn dump_inner(
 		path: path.to_string_lossy().into_owned(),
 		size,
 		sha256,
+		encrypted,
 	})
 }
 
@@ -782,6 +830,60 @@ mod tests {
 
 	fn chunk(data: &[u8]) -> Bytes {
 		Bytes::copy_from_slice(data)
+	}
+
+	fn dump_through(encryptor: Option<age::Encryptor>, sql: &[u8]) -> (Vec<u8>, u64, String) {
+		let (tx, rx) = mpsc::channel(sql.len() / 7 + 2);
+		for part in sql.chunks(7) {
+			tx.try_send(chunk(part)).unwrap();
+		}
+		drop(tx);
+		let file = tempfile::tempfile().unwrap();
+		let (size, sha256) = write_dump(file.try_clone().unwrap(), rx, encryptor).unwrap();
+		let mut written = Vec::new();
+		let mut file = file;
+		std::io::Seek::rewind(&mut file).unwrap();
+		file.read_to_end(&mut written).unwrap();
+		(written, size, sha256)
+	}
+
+	#[test]
+	fn an_encrypted_dump_opens_with_the_identity_and_the_hash_covers_the_file() {
+		let identity = age::pq::Identity::generate();
+		let encryptor = age_encryptor(&identity.to_public().to_string()).unwrap();
+		let sql = b"DROP TABLE users;\nCREATE TABLE users (id bigint);\n".repeat(50);
+
+		let (written, size, sha256) = dump_through(Some(encryptor), &sql);
+		assert_eq!(size, written.len() as u64);
+		assert_eq!(sha256, hex(&Sha256::digest(&written)));
+		assert!(
+			!written.windows(5).any(|w| w == b"users"),
+			"the file is not plaintext"
+		);
+
+		let opened = age::Decryptor::new(&written[..])
+			.unwrap()
+			.decrypt(std::iter::once(&identity as &dyn age::Identity))
+			.unwrap();
+		let mut plain = Vec::new();
+		GzDecoder::new(opened).read_to_end(&mut plain).unwrap();
+		assert_eq!(plain, sql);
+	}
+
+	#[test]
+	fn a_dump_without_a_recipient_is_still_plain_gzip() {
+		let (written, _, _) = dump_through(None, b"SELECT 1;\n");
+		let mut plain = String::new();
+		GzDecoder::new(&written[..])
+			.read_to_string(&mut plain)
+			.unwrap();
+		assert_eq!(plain, "SELECT 1;\n");
+	}
+
+	#[test]
+	fn a_recipient_that_is_no_age_key_is_refused() {
+		let err = age_encryptor("not-a-key").err().unwrap();
+		assert!(err.contains("invalid age recipient"), "{err}");
 	}
 
 	#[test]
