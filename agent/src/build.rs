@@ -105,9 +105,10 @@ mod build_cache {
 	}
 
 	#[test]
-	fn build_cache_a_huge_memory_cap_is_clamped_not_wrapped() {
+	fn build_cache_a_large_memory_cap_is_sent_whole() {
 		let q = build_query("t:1", "Dockerfile", &options(true, None, Some(64 << 30)));
-		assert_eq!(q.memory, Some(i32::MAX));
+		assert_eq!(q.memory, Some(64 << 30));
+		assert_eq!(q.memswap, q.memory);
 	}
 
 	#[test]

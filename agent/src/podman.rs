@@ -15,8 +15,9 @@ use bollard::models::{
 };
 use bollard::query_parameters::{
 	BuildImageOptions, CreateContainerOptions, CreateImageOptions, EventsOptions,
-	InspectContainerOptions, ListContainersOptions, ListImagesOptions, LogsOptions,
-	RemoveContainerOptions, RemoveImageOptions, StartContainerOptions, StopContainerOptions,
+	ExportImageOptions, InspectContainerOptions, InspectImageOptions, ListContainersOptions,
+	ListImagesOptions, LogsOptions, RemoveContainerOptions, RemoveImageOptions,
+	StartContainerOptions, StopContainerOptions,
 };
 use futures_util::{Stream, StreamExt, stream};
 use proto::{GpuDevices, GpuRequest, GpuVendor, RegistryAuth};
@@ -26,30 +27,25 @@ use proto::{GpuDevices, GpuRequest, GpuVendor, RegistryAuth};
 const REQUEST_TIMEOUT_SECS: u64 = 900;
 
 /// The CPU period the build's quota is measured against, in microseconds (the cgroup default).
-const BUILD_CPU_PERIOD: i32 = 100_000;
+const BUILD_CPU_PERIOD: i64 = 100_000;
 
 /// The query of `POST /build` for one build: tag, Dockerfile and what `build` allows.
 ///
 /// A cap goes to Podman's Docker-compatible build endpoint as `memory`, `memswap`,
 /// `cpuperiod` and `cpuquota` (the query parameters of `ImageBuild` in
 /// <https://docs.podman.io/en/latest/_static/api.html#tag/images/operation/ImageBuildLibpod>).
-/// The memory parameter is a 32-bit number in the client library, so a cap above 2 GiB is
-/// sent as 2 GiB. Swap is the same size as memory, i.e. none on top of it.
+/// Swap is the same size as memory, i.e. none on top of it.
 #[must_use]
 #[allow(
 	clippy::cast_possible_truncation,
-	reason = "the quota is clamped into an i32 first"
+	reason = "the quota is a positive float far below i64::MAX"
 )]
 pub fn build_query(tag: &str, dockerfile: &str, build: &proto::BuildOptions) -> BuildImageOptions {
-	let memory = build
-		.memory_bytes
-		.filter(|b| *b > 0)
-		.map(|b| i32::try_from(b).unwrap_or(i32::MAX));
-	let cpuquota = build.cpu_cores.filter(|c| *c > 0.0).map(|c| {
-		(c * f64::from(BUILD_CPU_PERIOD))
-			.round()
-			.clamp(1000.0, f64::from(i32::MAX)) as i32
-	});
+	let memory = build.memory_bytes.filter(|b| *b > 0);
+	let cpuquota = build
+		.cpu_cores
+		.filter(|c| *c > 0.0)
+		.map(|c| (c * BUILD_CPU_PERIOD as f64).round().max(1000.0) as i64);
 	BuildImageOptions {
 		dockerfile: dockerfile.to_string(),
 		t: Some(tag.to_string()),
@@ -530,7 +526,8 @@ impl Podman {
 		let docker = self.docker.clone();
 		let (tx, rx) = tokio::sync::mpsc::channel(4);
 		tokio::spawn(async move {
-			let mut chunks = std::pin::pin!(docker.export_image(&reference));
+			let mut chunks =
+				std::pin::pin!(docker.export_image(&reference, None::<ExportImageOptions>));
 			while let Some(chunk) = chunks.next().await {
 				if tx.send(chunk.map_err(PodmanError::from)).await.is_err() {
 					break;
@@ -622,7 +619,11 @@ impl Podman {
 		&self,
 		reference: &str,
 	) -> Result<Option<ImageInspect>, PodmanError> {
-		match self.docker.inspect_image(reference).await {
+		match self
+			.docker
+			.inspect_image(reference, None::<InspectImageOptions>)
+			.await
+		{
 			Ok(image) => Ok(Some(image)),
 			Err(bollard::errors::Error::DockerResponseServerError {
 				status_code: 404, ..

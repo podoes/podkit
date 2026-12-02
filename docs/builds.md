@@ -48,8 +48,7 @@ what is serving.
 ## Limits
 
 - **CPU and memory caps** (Settings → Builds, team-wide) go to Podman's build as `cpuperiod` /
-  `cpuquota` and `memory` / `memswap` (no swap on top). Memory above 2 GiB is sent as 2 GiB
-  because of the client's 32-bit field. Both are empty by default.
+  `cpuquota` and `memory` / `memswap` (no swap on top). Both are empty by default.
 - **Builds at once** per server (default 2, 1 to 16). The rest wait in the order they came, and
   the deployment log says "waiting for a build place on <server>". The count is in the control
   plane's memory; after a restart it starts from zero (the interrupted deploys are failed or
