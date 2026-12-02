@@ -82,7 +82,7 @@ read after 20 s.
 | RSS after use | the cap | 60 MB (measured 29.2 MB) | 25 MB (measured 9.4 MB) | what a server in use holds |
 | peak RSS | the cap plus one password hash (64 MiB) for the server | 124 MB (measured 79.2 MB) | 25 MB (measured 9.5 MB) | a moment that costs more than a sign-in |
 | anonymous RSS after use | baseline + 20 % | 12.0 MB (measured 9.5 MB, with the catalog) | 1.5 MB (measured 1.2 MB) | a cache that fills and never empties |
-| binary size | baseline + 10 % | 25.6 MB (measured 23.0 MB) | 9.6 MB (measured 8.6 MB, 7.7 MB before the agent could age-encrypt a dump) | new code and dependencies |
+| binary size | baseline + 10 % | 25.6 MB (measured 23.0 MB) | 9.6 MB (measured 8.6 MB; 8.3 MB before the agent could age-encrypt a dump) | new code and dependencies |
 | shared libraries (`readelf -d`) | an allowlist | libc, libm, libgcc | the same | a second crypto or TLS stack |
 
 A baseline is the last measured value, rounded up. If a change legitimately costs memory or
