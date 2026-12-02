@@ -6,7 +6,7 @@ use axum::Router;
 use podkit_core::state::AppState;
 
 mod drills;
-mod history;
+pub(crate) mod history;
 mod targets;
 #[cfg(test)]
 mod tests;

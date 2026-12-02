@@ -80,7 +80,6 @@ async fn save(
 
 /// Queues a backup now.
 async fn run(State(s): State<AppState>, user: AuthUser) -> AppResult<Json<BackupView>> {
-	admin(&s, &user).await?;
-	let backup = super::queue(&s, Some(user.id)).await?;
+	let backup = super::run_now(&s, user.id).await?;
 	Ok(Json(BackupView::from(&backup)))
 }

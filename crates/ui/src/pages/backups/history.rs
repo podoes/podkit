@@ -54,7 +54,7 @@ pub fn router() -> Router<AppState> {
 
 /// `1.5 MB`: binary multiples, one decimal above a kilobyte.
 #[allow(clippy::cast_precision_loss)]
-pub(super) fn human_size(bytes: i64) -> String {
+pub(crate) fn human_size(bytes: i64) -> String {
 	const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
 	if bytes < 1024 {
 		return format!("{} B", bytes.max(0));
@@ -115,7 +115,7 @@ fn actions(ctx: &TeamCtx, entry: &Entry) -> Markup {
 }
 
 /// A backup's state as Quiet's shaped dot and the word.
-const fn shape(status: BackupStatus) -> Shape {
+pub(crate) const fn shape(status: BackupStatus) -> Shape {
 	match status {
 		BackupStatus::Queued => Shape::Pending,
 		BackupStatus::Running => Shape::Building,

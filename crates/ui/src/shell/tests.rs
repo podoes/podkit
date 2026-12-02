@@ -724,6 +724,104 @@ async fn the_registration_page_shows_the_instance_policy_read_only(db: PgPool) {
 	assert_not_contains(main, "<input");
 }
 
+fn backup_form(target: i64) -> serde_json::Value {
+	json!({
+		"cp_target": target.to_string(), "cp_container": "podkit-database-1", "cp_user": "postgres",
+		"cp_database": "podkit", "cp_schedule": "0 3 * * *", "cp_keep": "3",
+	})
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_instance_backup_is_offered_to_the_administrator_only(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, team) = ui_session(&app, "alice").await;
+	let (s, _, body) = get_html(
+		&app,
+		&format!("/teams/{team}/settings/registration"),
+		Some(&alice),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_contains(main, "Backup of podkit itself");
+	assert_contains(main, "id=\"cp-backup-settings\"");
+	assert_contains(main, "AGE_SECRET_KEY");
+	// The card for the history waits for a first save, but its place on the page is there for
+	// the save to patch.
+	assert_contains(main, "id=\"cp-backup-history\"");
+	assert_not_contains(main, "Backups of podkit");
+
+	let (bob, bob_team) = ui_session(&app, "bob").await;
+	let (_, _, body) = get_html(
+		&app,
+		&format!("/teams/{bob_team}/settings/registration"),
+		Some(&bob),
+	)
+	.await;
+	assert_not_contains(page_main(&body), "Backup of podkit itself");
+	let target = crate::tests::dbs::add_backup_target(&db, 900, bob_team, "offsite").await;
+	let (_, _, body) = post_signals(
+		&app,
+		&format!("/teams/{bob_team}/settings/registration/backup"),
+		Some(&bob),
+		&backup_form(target),
+	)
+	.await;
+	assert_contains(&body, "_error");
+	assert_eq!(
+		crate::tests::count(&db, "control_plane_backup_settings").await,
+		0,
+		"the second account is not the instance administrator"
+	);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_administrator_saves_the_instance_backup_and_starts_one(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, team) = ui_session(&app, "alice").await;
+	let target = crate::tests::dbs::add_backup_target(&db, 900, team, "offsite").await;
+	let path = format!("/teams/{team}/settings/registration/backup");
+
+	let mut bad = backup_form(target);
+	bad["cp_schedule"] = json!("every night");
+	let (_, _, body) = post_signals(&app, &path, Some(&alice), &bad).await;
+	assert_contains(&body, "invalid schedule");
+	let mut bad = backup_form(target);
+	bad["cp_container"] = json!("db; reboot");
+	let (_, _, body) = post_signals(&app, &path, Some(&alice), &bad).await;
+	assert_contains(&body, "That container isn't valid.");
+	assert_eq!(
+		crate::tests::count(&db, "control_plane_backup_settings").await,
+		0
+	);
+
+	let (s, _, body) = post_signals(&app, &path, Some(&alice), &backup_form(target)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "id=\"cp-backup-history\"");
+	assert_contains(&body, "Back up now");
+	assert_eq!(
+		crate::tests::count(&db, "control_plane_backup_settings").await,
+		1
+	);
+
+	let (s, _, body) = post_signals(&app, &format!("{path}/run"), Some(&alice), &json!({})).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "Queued");
+	assert_eq!(crate::tests::count(&db, "control_plane_backups").await, 1);
+
+	let (_, _, body) = get_html(
+		&app,
+		&format!("/teams/{team}/settings/registration"),
+		Some(&alice),
+	)
+	.await;
+	let main = page_main(&body);
+	assert_contains(main, "podkit-database-1");
+	assert_contains(main, "Next run:");
+	assert_contains(main, "id=\"cp-backup-table\"");
+	assert_not_contains(main, "access_key");
+}
+
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_appearance_page_marks_the_chosen_theme(db: PgPool) {
 	let app = app(db.clone()).await;
