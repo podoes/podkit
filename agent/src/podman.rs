@@ -780,6 +780,7 @@ impl Podman {
 								})
 								.collect()
 						}),
+						oom_score_adj: own_oom_score_adj(),
 						restart_policy: Some(RestartPolicy {
 							name: Some(RestartPolicyNameEnum::NO),
 							maximum_retry_count: None,
@@ -1169,6 +1170,22 @@ fn split_reference(reference: &str) -> (String, Option<String>) {
 		Some((image, tag)) if !tag.contains('/') => (image.to_string(), Some(tag.to_string())),
 		_ => (reference.to_string(), Some("latest".to_string())),
 	}
+}
+
+/// The agent's own `oom_score_adj`, or `None` when unreadable.
+///
+/// Podman's Docker-compatible create writes `oomScoreAdj: 0` into every container's spec
+/// when none is given. Its healthcheck timer runs under the systemd user manager, whose
+/// services start higher (200 here), so the check's exec tries to lower the score to 0 and
+/// crun fails with `write to /proc/self/oom_score_adj: permission denied`. An agent that
+/// runs as a user service inherits the timer's value, so passing it on avoids the write.
+// shortcut: remove once the oldest podman we support has podman-container-tools/podman#30243 (#30245).
+fn own_oom_score_adj() -> Option<i64> {
+	std::fs::read_to_string("/proc/self/oom_score_adj")
+		.ok()?
+		.trim()
+		.parse()
+		.ok()
 }
 
 /// Resolves the current user's default rootless podman socket path
