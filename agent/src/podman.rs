@@ -1179,6 +1179,7 @@ fn split_reference(reference: &str) -> (String, Option<String>) {
 /// services start higher (200 here), so the check's exec tries to lower the score to 0 and
 /// crun fails with `write to /proc/self/oom_score_adj: permission denied`. An agent that
 /// runs as a user service inherits the timer's value, so passing it on avoids the write.
+// shortcut: remove once the oldest podman we support has podman-container-tools/podman#30243 (#30245).
 fn own_oom_score_adj() -> Option<i64> {
 	std::fs::read_to_string("/proc/self/oom_score_adj")
 		.ok()?
