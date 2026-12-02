@@ -118,6 +118,7 @@ pub async fn run(state: AppState, shutdown: CancellationToken) {
 	loop {
 		sweep(&state).await;
 		super::drills::schedule::sweep(&state).await;
+		crate::control_plane_backup::sweep(&state).await;
 		tokio::select! {
 			() = shutdown.cancelled() => return,
 			() = tokio::time::sleep(INTERVAL) => {}

@@ -31,6 +31,7 @@ pub mod catalog;
 pub mod change;
 pub mod client_ip;
 pub mod config;
+pub mod control_plane_backup;
 pub mod cron;
 pub mod databases;
 pub mod db;

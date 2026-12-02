@@ -35,6 +35,9 @@ pub enum JobKind {
 	/// `target_id` is a restore drill id. Restores the drill's backup into a throwaway copy
 	/// of the database and counts its tables; the real database is never touched.
 	RestoreDrill,
+	/// `target_id` is a control plane backup id. Dumps podkit's own Postgres on one server's
+	/// agent, encrypted to the instance's age recipient, and uploads it.
+	ControlPlaneBackup,
 	/// `target_id` is a model file id.
 	ModelDownload,
 	/// `target_id` is a model id. Deploys the engine container and waits until it answers.
@@ -290,6 +293,9 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 		}
 		// The drill row says how it ended; the database and its backup are untouched.
 		JobKind::RestoreDrill => crate::backups::drills::fail(state, target_id, failure).await,
+		JobKind::ControlPlaneBackup => {
+			crate::control_plane_backup::fail(state, target_id, failure).await
+		}
 		// The volume keeps what was downloaded, so a retry resumes.
 		JobKind::ModelDownload => {
 			let message = match failure {

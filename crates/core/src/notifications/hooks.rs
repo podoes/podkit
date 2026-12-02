@@ -237,6 +237,23 @@ pub async fn job_finished(state: &AppState, job: &Job, result: &Result<(), JobFa
 					.link(link),
 			}
 		}
+		JobKind::ControlPlaneBackup => {
+			let Some(team) = crate::control_plane_backup::team_of(db, job.target_id).await else {
+				return;
+			};
+			let event = |kind, title: &str| Event::new(team, kind, "control-plane", title);
+			match result {
+				Ok(()) => event(
+					EventKind::BackupSucceeded,
+					"Backup of podkit's own database finished",
+				),
+				Err(e) => event(
+					EventKind::BackupFailed,
+					"Backup of podkit's own database failed",
+				)
+				.body(clip(failure_text(e), 500)),
+			}
+		}
 		JobKind::RestoreDrill => {
 			let Err(e) = result else { return };
 			let database_id = sqlx::query_scalar::<_, i64>(

@@ -297,7 +297,7 @@ fn rel_path(s: &str) -> bool {
 }
 
 /// Quotes `s` for `sh` (git runs `GIT_SSH_COMMAND` through a shell).
-fn sh_quote(s: &str) -> String {
+pub(crate) fn sh_quote(s: &str) -> String {
 	format!("'{}'", s.replace('\'', r"'\''"))
 }
 

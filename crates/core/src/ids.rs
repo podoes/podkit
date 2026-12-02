@@ -42,6 +42,7 @@ id!(
 	DatabaseId,
 	BackupTargetId,
 	BackupId,
+	ControlPlaneBackupId,
 	ModelFileId,
 	ModelId,
 	StackId,

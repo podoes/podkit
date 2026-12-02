@@ -31,6 +31,11 @@ pub struct Health {
 /// builds the branch tip.
 pub const FEATURE_COMMIT_PIN: &str = "commit-pin";
 
+/// A [`Health::features`] entry: the agent age-encrypts a dump to [`DumpRequest::age_recipient`].
+/// An older agent ignores the field and writes a plain dump, so a caller that needs encryption
+/// checks this before asking for one.
+pub const FEATURE_DUMP_AGE: &str = "dump-age";
+
 /// `GET /v1/hardware` response: a snapshot of what the host offers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Hardware {
@@ -1353,6 +1358,10 @@ pub enum Event {
 		size: u64,
 		/// Hex SHA-256 of the compressed file.
 		sha256: String,
+		/// The file is age-encrypted to the request's `age_recipient`. An agent that predates
+		/// the field leaves this `false`, so a caller that asked for encryption can refuse the file.
+		#[serde(default)]
+		encrypted: bool,
 	},
 	/// Terminal: a volume was archived to a gzip file on the agent host.
 	VolumeDumped {
@@ -1666,6 +1675,23 @@ pub struct DumpRequest {
 	pub container: String,
 	/// Engine of the database.
 	pub engine: Engine,
+	/// Postgres only: dump `access.database` as `access.user` instead of reading
+	/// `POSTGRES_USER` and `POSTGRES_DB` from the container's environment.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub access: Option<DumpAccess>,
+	/// Public age recipient the agent encrypts the gzip to, so the agent never holds a key that
+	/// opens it.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub age_recipient: Option<String>,
+}
+
+/// Who a Postgres dump runs as, and which database it reads.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DumpAccess {
+	/// Postgres role to connect as.
+	pub user: String,
+	/// Database to dump.
+	pub database: String,
 }
 
 /// `POST /v1/backups/upload` body.

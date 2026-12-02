@@ -39,6 +39,9 @@ fn main() -> AppResult<()> {
 	if let Some(code) = podkit_core::stacks::compose::contain::worker_cli() {
 		std::process::exit(code);
 	}
+	if let Some(code) = podkit_core::control_plane_backup::restore::cli() {
+		std::process::exit(code);
+	}
 	malloc::tune();
 	let mut runtime = tokio::runtime::Builder::new_multi_thread();
 	runtime.enable_all();

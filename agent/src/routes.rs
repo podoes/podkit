@@ -273,7 +273,10 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 	Ok(Json(Health {
 		version: env!("CARGO_PKG_VERSION").to_string(),
 		podman_version,
-		features: vec![proto::FEATURE_COMMIT_PIN.to_owned()],
+		features: vec![
+			proto::FEATURE_COMMIT_PIN.to_owned(),
+			proto::FEATURE_DUMP_AGE.to_owned(),
+		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),
 	}))
