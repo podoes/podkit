@@ -205,7 +205,7 @@ pub(crate) async fn full_spec(
 		model,
 		&file.volume_name,
 		vendor,
-		state.config.ingress(),
+		state.config.ingress_for(server),
 		instance_id,
 	)
 	.await?;

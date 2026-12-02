@@ -42,7 +42,7 @@ pub async fn run(
 
 	// A Traefik from before per-network routing is replaced first, so it
 	// reaches the containers once they leave `podkit`.
-	let ingress = state.config.ingress();
+	let ingress = state.config.ingress_for(&server);
 	client
 		.send_json(Method::POST, "/v1/ingress/ensure", &ingress)
 		.await?;

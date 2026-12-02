@@ -169,11 +169,14 @@ pub(crate) async fn plan(
 			})
 		})
 		.collect();
+	let ingress = servers::ingress_of(state, stack.server_id)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	let mut plan = translate::plan(
 		&compose,
 		&Settings {
 			stack: stack.id.0,
-			ingress: state.config.ingress(),
+			ingress,
 			domains: &domains,
 		},
 	)

@@ -57,8 +57,8 @@ pub struct ServerConfig {
 	#[config(env = "ACME_EMAIL")]
 	pub acme_email: Option<String>,
 
-	/// Which reverse proxy each server runs, `traefik` (default) or `podgate`
-	/// (experimental). A change reaches a server at its next routed deploy.
+	/// Which reverse proxy a server runs unless its own setting says otherwise, `traefik`
+	/// (default) or `podgate` (experimental). A change reaches a server at its next routed deploy.
 	#[config(env = "INGRESS_PROXY", default = "traefik")]
 	pub ingress_proxy: String,
 

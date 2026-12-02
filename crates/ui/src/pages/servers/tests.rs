@@ -632,6 +632,76 @@ async fn a_read_only_member_sees_no_form_or_actions_and_forged_posts_fail(db: Pg
 // ---- The redesign: cards, the stepped dialog, Monitoring ---------------------------------
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_server_runs_the_proxy_its_page_sets_and_the_default_without_one(db: PgPool) {
+	let (app, state) = app_and_state(db.clone()).await;
+	let (owner_token, team) = user_with_team(&app, "alice").await;
+	let owner = ui_login(&app, "alice").await;
+	let (_, _) = user_with_team(&app, "carol").await;
+	let (s, _) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/members"),
+		Some(&owner_token),
+		Some(json!({ "email": "carol@example.com", "role_id": 2 })),
+	)
+	.await;
+	assert!(s.is_success());
+	let carol = ui_login(&app, "carol").await;
+	let id = add(&app, &owner, team, "edge-1").await;
+	let uri = format!("/teams/{team}/servers/{id}/proxy");
+	let stored = || async {
+		podkit_core::servers::find(&db, ServerId(id))
+			.await
+			.unwrap()
+			.unwrap()
+	};
+
+	let (_, _, page) = get_html(&app, &format!("/teams/{team}/servers/{id}"), Some(&owner)).await;
+	assert_contains(&page, "Instance default (Traefik)");
+	assert_eq!(
+		state.config.ingress_for(&stored().await).proxy,
+		proto::Proxy::Traefik
+	);
+
+	let (_, _, out) = post_signals(
+		&app,
+		&uri,
+		Some(&owner),
+		&json!({ "ingress_proxy": "podgate" }),
+	)
+	.await;
+	assert_contains(&out, "Saved. The server picks it up at its next deploy.");
+	assert_eq!(stored().await.ingress_proxy.as_deref(), Some("podgate"));
+	assert_eq!(
+		state.config.ingress_for(&stored().await).proxy,
+		proto::Proxy::Podgate
+	);
+
+	let (_, _, out) = post_signals(
+		&app,
+		&uri,
+		Some(&owner),
+		&json!({ "ingress_proxy": "nginx" }),
+	)
+	.await;
+	assert_contains(&out, "invalid ingress proxy");
+	assert_eq!(stored().await.ingress_proxy.as_deref(), Some("podgate"));
+
+	let (_, _, out) = post_signals(
+		&app,
+		&uri,
+		Some(&carol),
+		&json!({ "ingress_proxy": "traefik" }),
+	)
+	.await;
+	assert_contains(&out, "You don't have permission to do that.");
+	assert_eq!(stored().await.ingress_proxy.as_deref(), Some("podgate"));
+
+	post_signals(&app, &uri, Some(&owner), &json!({ "ingress_proxy": "" })).await;
+	assert_eq!(stored().await.ingress_proxy, None);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_cards_show_os_arch_hardware_and_sparklines(db: PgPool) {
 	let (app, _) = app_and_state(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;

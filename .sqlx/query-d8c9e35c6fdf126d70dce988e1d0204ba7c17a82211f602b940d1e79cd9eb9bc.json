@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT id AS \"id: ServerId\", team_id AS \"team_id: TeamId\", name, hostname, ssh_port,\n\t\t\t\tssh_user, ssh_key_id AS \"ssh_key_id: SshKeyId\", podman_socket_path, is_local,\n\t\t\t\tstatus AS \"status: ServerStatus\", host_key, agent_socket_path, agent_version,\n\t\t\t\tarch, status_message,\n\t\t\t\thardware AS \"hardware?: sqlx::types::Json<proto::Hardware>\", hardware_at\n\t\t\tFROM servers\n\t\t\tWHERE team_id = $1\n\t\t",
+  "query": "\n\t\t\tSELECT id AS \"id: ServerId\", team_id AS \"team_id: TeamId\", name, hostname, ssh_port,\n\t\t\t\tssh_user, ssh_key_id AS \"ssh_key_id: SshKeyId\", podman_socket_path, is_local,\n\t\t\t\tstatus AS \"status: ServerStatus\", host_key, agent_socket_path, agent_version,\n\t\t\t\tarch, status_message, ingress_proxy,\n\t\t\t\thardware AS \"hardware?: sqlx::types::Json<proto::Hardware>\", hardware_at\n\t\t\tFROM servers\n\t\t\tWHERE id = $2 AND team_id = $1\n\t\t",
   "describe": {
     "columns": [
       {
@@ -170,6 +170,17 @@
       },
       {
         "ordinal": 15,
+        "name": "ingress_proxy",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "ingress_proxy"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
         "name": "hardware?: sqlx::types::Json<proto::Hardware>",
         "type_info": "Jsonb",
         "origin": {
@@ -180,7 +191,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "hardware_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -193,6 +204,7 @@
     ],
     "parameters": {
       "Left": [
+        "Int8",
         "Int8"
       ]
     },
@@ -213,8 +225,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "48608d3b4b3a3fdf5c58b7fe1d00ce9e4c8bc4db86f11f67e2575545e3b0648a"
+  "hash": "d8c9e35c6fdf126d70dce988e1d0204ba7c17a82211f602b940d1e79cd9eb9bc"
 }

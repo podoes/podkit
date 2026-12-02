@@ -68,7 +68,7 @@ pub struct Config {
 	pub https_port: u16,
 	/// Contact email for ACME certs; `None` disables HTTPS/custom domains.
 	pub acme_email: Option<String>,
-	/// Reverse proxy every server runs.
+	/// Reverse proxy a server runs unless its own setting says otherwise.
 	pub ingress_proxy: proto::Proxy,
 	/// ACME directory podgate uses instead of production; see `proto::Ingress`.
 	pub acme_directory: Option<String>,
@@ -134,7 +134,7 @@ pub fn check_acme_overrides(
 }
 
 impl Config {
-	/// The ingress settings sent with every deploy.
+	/// The instance's ingress settings, with the default proxy: for what is not sent to a server.
 	#[must_use]
 	pub fn ingress(&self) -> proto::Ingress {
 		proto::Ingress {
@@ -144,6 +144,15 @@ impl Config {
 			proxy: self.ingress_proxy,
 			acme_directory: self.acme_directory.clone(),
 			acme_ca_file: self.acme_ca_file.clone(),
+		}
+	}
+
+	/// The ingress settings sent with every deploy to `server`: its own proxy, else the instance's.
+	#[must_use]
+	pub fn ingress_for(&self, server: &crate::servers::Server) -> proto::Ingress {
+		proto::Ingress {
+			proxy: server.proxy_choice().unwrap_or(self.ingress_proxy),
+			..self.ingress()
 		}
 	}
 }

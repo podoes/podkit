@@ -19,7 +19,7 @@ use crate::networks::service as network_service;
 use crate::servers::{self, Server};
 use crate::state::AppState;
 
-/// How the reverse proxy is set up, the same on every server.
+/// How the reverse proxy is set up on every server; `proxy` is the default a server's own choice overrides.
 #[derive(Debug, Clone)]
 pub struct ProxyConfig {
 	pub proxy: proto::Proxy,

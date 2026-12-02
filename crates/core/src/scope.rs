@@ -133,7 +133,7 @@ pub async fn server(db: &PgPool, team: TeamId, id: ServerId) -> AppResult<Server
 			SELECT id AS "id: ServerId", team_id AS "team_id: TeamId", name, hostname, ssh_port,
 				ssh_user, ssh_key_id AS "ssh_key_id: SshKeyId", podman_socket_path, is_local,
 				status AS "status: ServerStatus", host_key, agent_socket_path, agent_version,
-				arch, status_message,
+				arch, status_message, ingress_proxy,
 				hardware AS "hardware?: sqlx::types::Json<proto::Hardware>", hardware_at
 			FROM servers
 			WHERE id = $2 AND team_id = $1

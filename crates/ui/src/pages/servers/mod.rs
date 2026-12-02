@@ -21,6 +21,7 @@ mod drain;
 mod key_picker;
 mod list;
 mod monitoring;
+mod proxy;
 #[cfg(test)]
 mod tests;
 
@@ -30,6 +31,7 @@ pub fn router() -> Router<AppState> {
 		.merge(detail::router())
 		.merge(drain::router())
 		.merge(monitoring::router())
+		.merge(proxy::router())
 }
 
 pub(crate) fn list_url(team: TeamId) -> String {

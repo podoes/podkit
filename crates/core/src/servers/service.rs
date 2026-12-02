@@ -175,6 +175,66 @@ pub async fn bootstrap(
 	Ok(server)
 }
 
+/// Chooses the reverse proxy a server runs; `None` follows the instance default
+/// (`INGRESS_PROXY`). An active server that already runs a proxy switches at once, replacing
+/// it (routing comes from container labels both proxies read); any other server picks it up
+/// when its first routed deploy starts one. Returns whether the server was switched now. Needs `update server`.
+pub async fn set_ingress_proxy(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	id: ServerId,
+	proxy: Option<proto::Proxy>,
+) -> AppResult<bool> {
+	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
+	let mut server = scope::server(&s.db, team, id).await?;
+	super::set_ingress_proxy(&s.db, server.id, proxy).await?;
+	server.ingress_proxy = proxy.map(|p| p.as_str().to_owned());
+	audit::log(
+		&s.db,
+		user,
+		team,
+		"server.ingress_proxy",
+		Target::new("server", server.id).named(&server.name),
+		Diff::new().set(
+			"ingress_proxy",
+			proxy.map_or("default", proto::Proxy::as_str),
+		),
+	)
+	.await;
+	if server.status != super::ServerStatus::Active {
+		return Ok(false);
+	}
+	let switched: AppResult<bool> = async {
+		let client = s.agents.client(s, &server).await?;
+		let containers: Vec<proto::ContainerInfo> = client
+			.json(axum::http::Method::GET, "/v1/containers", None::<&()>)
+			.await?;
+		if !containers
+			.iter()
+			.any(|c| c.name == proto::TRAEFIK_CONTAINER || c.name == proto::PODGATE_CONTAINER)
+		{
+			return Ok(false);
+		}
+		client
+			.send_json(
+				axum::http::Method::POST,
+				"/v1/ingress/ensure",
+				&s.config.ingress_for(&server),
+			)
+			.await
+			.map(|()| true)
+	}
+	.await;
+	match switched {
+		Ok(switched) => Ok(switched),
+		Err(e) => {
+			tracing::warn!(server = %server.id, "switching the reverse proxy failed: {e}");
+			Ok(false)
+		}
+	}
+}
+
 /// Deletes a remote server; needs `delete server`. The team's local server
 /// cannot be deleted, since that is the podkit host itself, and a server that
 /// still runs applications or databases is refused.

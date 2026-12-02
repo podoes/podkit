@@ -67,10 +67,21 @@ pub struct Server {
 	pub arch: Option<String>,
 	/// Why the server is not `active`, when known.
 	pub status_message: Option<String>,
+	/// The reverse proxy chosen for this server (`traefik` or `podgate`); `None` follows the
+	/// instance default.
+	pub ingress_proxy: Option<String>,
 	/// Latest hardware snapshot from the agent.
 	pub hardware: Option<sqlx::types::Json<proto::Hardware>>,
 	/// When `hardware` was taken.
 	pub hardware_at: Option<time::OffsetDateTime>,
+}
+
+impl Server {
+	/// The proxy chosen for this server, if any; the column's check constraint keeps it valid.
+	#[must_use]
+	pub fn proxy_choice(&self) -> Option<proto::Proxy> {
+		self.ingress_proxy.as_deref().and_then(|p| p.parse().ok())
+	}
 }
 
 /// AMD GPUs below this are integrated parts that cannot run an engine.
@@ -171,6 +182,7 @@ impl Server {
 			agent_version: None,
 			arch: None,
 			status_message: None,
+			ingress_proxy: None,
 			hardware: None,
 			hardware_at: None,
 		}
@@ -239,6 +251,17 @@ pub async fn insert(db: impl sqlx::PgExecutor<'_>, server: &Server) -> Result<()
 	Ok(())
 }
 
+/// The ingress settings for a deploy to server `id`: its own proxy, else the instance's.
+pub async fn ingress_of(
+	state: &crate::state::AppState,
+	id: ServerId,
+) -> Result<proto::Ingress, sqlx::Error> {
+	Ok(match find(&state.db, id).await? {
+		Some(server) => state.config.ingress_for(&server),
+		None => state.config.ingress(),
+	})
+}
+
 pub async fn find(
 	db: impl sqlx::PgExecutor<'_>,
 	id: ServerId,
@@ -249,7 +272,7 @@ pub async fn find(
 			SELECT id AS "id: ServerId", team_id AS "team_id: TeamId", name, hostname, ssh_port,
 				ssh_user, ssh_key_id AS "ssh_key_id: SshKeyId", podman_socket_path, is_local,
 				status AS "status: ServerStatus", host_key, agent_socket_path, agent_version,
-				arch, status_message,
+				arch, status_message, ingress_proxy,
 				hardware AS "hardware?: sqlx::types::Json<proto::Hardware>", hardware_at
 			FROM servers
 			WHERE id = $1
@@ -270,7 +293,7 @@ pub async fn list_by_team(
 			SELECT id AS "id: ServerId", team_id AS "team_id: TeamId", name, hostname, ssh_port,
 				ssh_user, ssh_key_id AS "ssh_key_id: SshKeyId", podman_socket_path, is_local,
 				status AS "status: ServerStatus", host_key, agent_socket_path, agent_version,
-				arch, status_message,
+				arch, status_message, ingress_proxy,
 				hardware AS "hardware?: sqlx::types::Json<proto::Hardware>", hardware_at
 			FROM servers
 			WHERE team_id = $1
@@ -289,7 +312,7 @@ pub async fn list_for_sync(db: impl sqlx::PgExecutor<'_>) -> Result<Vec<Server>,
 			SELECT id AS "id: ServerId", team_id AS "team_id: TeamId", name, hostname, ssh_port,
 				ssh_user, ssh_key_id AS "ssh_key_id: SshKeyId", podman_socket_path, is_local,
 				status AS "status: ServerStatus", host_key, agent_socket_path, agent_version,
-				arch, status_message,
+				arch, status_message, ingress_proxy,
 				hardware AS "hardware?: sqlx::types::Json<proto::Hardware>", hardware_at
 			FROM servers
 			WHERE status = 'active' OR is_local OR (status = 'unreachable' AND agent_version IS NOT NULL)
@@ -308,6 +331,21 @@ pub async fn set_host_key(
 		"UPDATE servers SET host_key = $2 WHERE id = $1",
 		id as ServerId,
 		host_key
+	)
+	.execute(db)
+	.await?;
+	Ok(())
+}
+
+pub async fn set_ingress_proxy(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+	proxy: Option<proto::Proxy>,
+) -> Result<(), sqlx::Error> {
+	sqlx::query!(
+		"UPDATE servers SET ingress_proxy = $2 WHERE id = $1",
+		id as ServerId,
+		proxy.map(proto::Proxy::as_str)
 	)
 	.execute(db)
 	.await?;

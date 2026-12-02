@@ -1230,6 +1230,11 @@ pub enum Strategy {
 	Recreate,
 }
 
+/// The name of Traefik's container on a server.
+pub const TRAEFIK_CONTAINER: &str = "podkit-traefik";
+/// The name of podgate's container on a server.
+pub const PODGATE_CONTAINER: &str = "podkit-podgate";
+
 /// The reverse proxy a server runs in front of routed containers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1246,6 +1251,15 @@ impl Proxy {
 	#[allow(clippy::trivially_copy_pass_by_ref)]
 	fn is_traefik(&self) -> bool {
 		*self == Self::Traefik
+	}
+
+	/// The proxy's name as stored and as `INGRESS_PROXY` spells it.
+	#[must_use]
+	pub fn as_str(self) -> &'static str {
+		match self {
+			Self::Traefik => "traefik",
+			Self::Podgate => "podgate",
+		}
 	}
 
 	/// The proxy's name as the UI shows it.

@@ -597,7 +597,7 @@ pub(crate) async fn build_spec(
 			tracing::error!("failed to resolve networks: {e}");
 			failed("failed to resolve the application's networks")
 		})?,
-		ingress: state.config.ingress(),
+		ingress: state.config.ingress_for(server),
 		health,
 		replicas: replica_config.map(|c| c.spec(routed)),
 		auto_update,

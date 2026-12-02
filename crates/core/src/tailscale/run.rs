@@ -135,6 +135,9 @@ async fn start(
 	}
 	let port = u16::try_from(app.container_port)
 		.map_err(|_| failed("the application's port is not valid"))?;
+	let ingress = servers::ingress_of(state, app.server_id)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	let spec = spec::build_spec(&Sidecar {
 		application: app.id,
 		hostname: &exposure.hostname,
@@ -147,7 +150,7 @@ async fn start(
 			aliases: Vec::new(),
 			internal: false,
 		},
-		ingress: state.config.ingress(),
+		ingress,
 		instance_id: job.id.0,
 	});
 	super::set_status(&state.db, app.id, ExposureStatus::Starting, None)

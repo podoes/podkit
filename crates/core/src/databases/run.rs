@@ -206,7 +206,10 @@ async fn spec_with_env(
 	instance_id: i64,
 	database: &Database,
 ) -> Result<DeploySpec, JobFailure> {
-	let mut spec = build_spec(state, instance_id, database)?;
+	let ingress = servers::ingress_of(state, database.server_id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let mut spec = build_spec(state, instance_id, database, ingress)?;
 	spec.env = crate::shared_env::resolve::inherited_env(
 		state,
 		database.project_id,
@@ -225,6 +228,7 @@ fn build_spec(
 	state: &AppState,
 	instance_id: i64,
 	database: &Database,
+	ingress: proto::Ingress,
 ) -> Result<DeploySpec, JobFailure> {
 	let credentials = databases::decrypt_credentials(&state.secrets, database).map_err(|e| {
 		tracing::error!(database = database.id.0, "{e}");
@@ -280,7 +284,7 @@ fn build_spec(
 		health: None,
 		replicas: None,
 		auto_update: false,
-		ingress: state.config.ingress(),
+		ingress,
 	})
 }
 

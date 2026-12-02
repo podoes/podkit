@@ -539,7 +539,7 @@ async fn deploy_app(
 			flat: true,
 		};
 		let rendered = render(t, &body.inputs, &place, &mut Os).map_err(invalid)?;
-		let plan = plan_of(s, loaded, &rendered)?;
+		let plan = plan_of(s, server, loaded, &rendered)?;
 		let spec = &plan.services[0].spec;
 		let Some(port) = spec
 			.container_port
@@ -690,7 +690,12 @@ async fn finish_app(
 }
 
 /// The translation of an application template, for the one service.
-fn plan_of(s: &AppState, loaded: &Loaded, rendered: &Rendered) -> AppResult<translate::Plan> {
+fn plan_of(
+	s: &AppState,
+	server: &Server,
+	loaded: &Loaded,
+	rendered: &Rendered,
+) -> AppResult<translate::Plan> {
 	let parsed = compose::parse_untrusted(
 		&loaded.compose,
 		&Inputs {
@@ -716,7 +721,7 @@ fn plan_of(s: &AppState, loaded: &Loaded, rendered: &Rendered) -> AppResult<tran
 		&parsed,
 		&Settings {
 			stack: 0,
-			ingress: s.config.ingress(),
+			ingress: s.config.ingress_for(server),
 			domains: &domains,
 		},
 	)

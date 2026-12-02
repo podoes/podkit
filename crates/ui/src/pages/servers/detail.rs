@@ -349,6 +349,7 @@ async fn detail(
 			(header(ctx.team.id, server, ServerTab::Overview, &actions(&ctx, server, can_update, can_delete)))
 			(form_error())
 			(status_region(&ctx, server, found.bootstrap.as_ref(), disk_forecast(&s, server).await))
+			(super::proxy::section(&ctx, server, s.config.ingress_proxy))
 			(super::drain::section(&ctx, server, draining_since, latest_drain.as_ref()))
 			@if let Some(settings) = scan_settings {
 				(security::settings_card(&ctx, server.id, settings))
