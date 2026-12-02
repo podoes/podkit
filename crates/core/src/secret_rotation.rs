@@ -1,4 +1,4 @@
-//! `server rotate-secrets [--dry-run]`: moves every value sealed with the age identities in
+//! `podkit rotate-secrets [--dry-run]`: moves every value sealed with the age identities in
 //! `AGE_SECRET_KEY` to the first one, after the operator has put a new identity first.
 //!
 //! Sealed values sit in `bytea` columns, written from many places, so the columns are read
@@ -112,7 +112,7 @@ pub async fn rotate(
 	Ok(reports)
 }
 
-/// `server rotate-secrets [--dry-run]`. `None` when that is not the command.
+/// `podkit rotate-secrets [--dry-run]`. `None` when that is not the command.
 ///
 /// The exit code is 0 when every sealed value now opens under the first identity, 1 when
 /// some value opens under none of the identities or changed while the job ran (so the old
@@ -126,7 +126,7 @@ pub async fn cli(database_url: &str, secrets: &SecretBox) -> Option<i32> {
 		None => false,
 		Some("--dry-run") if args.len() == 3 => true,
 		Some(_) => {
-			eprintln!("usage: server rotate-secrets [--dry-run]");
+			eprintln!("usage: podkit rotate-secrets [--dry-run]");
 			return Some(2);
 		}
 	};
