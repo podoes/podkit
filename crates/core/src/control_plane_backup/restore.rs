@@ -2,6 +2,7 @@
 //! It runs without the server, which cannot start against an empty database, and reads the key
 //! from `AGE_SECRET_KEY`. Download the object from the bucket first; the page lists its key.
 
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Seek};
 use std::path::Path;
@@ -10,12 +11,19 @@ use std::process::{Command, Stdio};
 use crypto::age::SecretBox;
 use flate2::read::GzDecoder;
 
+use crate::secret_rotation::AGE_HEADER;
+
 const USAGE: &str = "usage: podkit restore-control-plane --file <dump.sql.gz.age> --container <name> --user <role> --database <name> [--runtime podman]\n\
 The key is read from AGE_SECRET_KEY. A dump that cannot be read to its end, or whose sealed secrets open under none of the key's identities, is refused before anything is changed.";
 
-/// `age-encryption.org/v1` in hex: how a sealed value starts inside a `COPY` row, where a
-/// `bytea` is written `\\x<hex>`. Any column is covered, as in `rotate-secrets`.
-const SEALED_HEX: &str = "6167652d656e6372797074696f6e2e6f72672f7631";
+/// How a sealed value starts inside a `COPY` row: the age header in hex, after `\\x`, where
+/// `pg_dump` writes a `bytea`. Any column is covered, as in `rotate-secrets`.
+fn sealed_hex() -> String {
+	AGE_HEADER.iter().fold(String::new(), |mut hex, byte| {
+		let _ = write!(hex, "{byte:02x}");
+		hex
+	})
+}
 
 /// How many sealed values are tried: enough to tell a wrong key from one stray value, and a
 /// bound on the work for a large dump.
@@ -44,6 +52,7 @@ fn sample_sealed(secrets: &SecretBox, mut sql: impl BufRead) -> io::Result<Seale
 		found: 0,
 		opened: 0,
 	};
+	let needle = sealed_hex();
 	let mut line = Vec::new();
 	while sealed.found < SAMPLE {
 		line.clear();
@@ -51,7 +60,7 @@ fn sample_sealed(secrets: &SecretBox, mut sql: impl BufRead) -> io::Result<Seale
 			break;
 		}
 		let text = String::from_utf8_lossy(&line);
-		for (at, _) in text.match_indices(SEALED_HEX) {
+		for (at, _) in text.match_indices(&needle) {
 			if !text[..at].ends_with("\\\\x") {
 				continue;
 			}
@@ -60,7 +69,9 @@ fn sample_sealed(secrets: &SecretBox, mut sql: impl BufRead) -> io::Result<Seale
 				.take_while(char::is_ascii_hexdigit)
 				.collect();
 			sealed.found += 1;
-			if unhex(&hex).is_some_and(|bytes| secrets.decrypt(&bytes).is_ok()) {
+			// `reseal` is Ok whenever some identity opens the value, whatever its payload;
+			// `decrypt` would fail on one that is not UTF-8.
+			if unhex(&hex).is_some_and(|bytes| secrets.reseal(&bytes).is_ok()) {
 				sealed.opened += 1;
 			}
 			if sealed.found == SAMPLE {
@@ -403,6 +414,24 @@ mod tests {
 			}
 		);
 		assert!(rig.ran());
+	}
+
+	#[test]
+	fn a_sealed_value_that_is_not_text_still_counts_as_opened() {
+		let secrets = secrets();
+		let rig = Rig::new();
+		// Not UTF-8, so `SecretBox::decrypt` would refuse it; the key does open it.
+		let binary = seal(&secrets, &[0xff, 0xfe, 0x00, 0x80]);
+		let sql = copy_with(&[binary, secrets.encrypt("text").unwrap()]);
+		let file = rig.dump(&seal(&secrets, &gzip(&sql)));
+		let report = rig.run(&secrets, &file).unwrap();
+		assert_eq!(
+			report,
+			Sealed {
+				found: 2,
+				opened: 2
+			}
+		);
 	}
 
 	#[test]

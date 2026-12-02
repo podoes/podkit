@@ -48,10 +48,10 @@ podman cp podkit-bin:/bin/podkit ./podkit
 podman rm podkit-bin
 ```
 
-Download the object from the bucket with any S3 client (the settings page lists the key of each backup), then:
+Download the object from the bucket with any S3 client (the settings page lists the key of each backup), then give the command the key without typing it into the shell, so it stays out of the history. Paste every identity on one line, then Enter:
 
 ```sh
-export AGE_SECRET_KEY='AGE-SECRET-KEY-PQ-1... AGE-SECRET-KEY-1...'
+read -rs AGE_SECRET_KEY && export AGE_SECRET_KEY
 ./podkit restore-control-plane --file <dump.sql.gz.age> --container <postgres container> --user <role> --database <name>
 ```
 
