@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 
 use proto::{Protocol, Restart};
 
@@ -967,20 +968,6 @@ fn an_anchor_replayed_into_every_service_is_refused_by_the_parser() {
 			.contains("not valid YAML")
 	);
 
-	// Fifty services sharing two anchors: a small file, refused for how often it follows
-	// them, and told so.
-	let shared = "x-a: &a\n  restart: always\nx-b: &b\n  TZ: UTC\n";
-	let services = lines(50, |n| {
-		format!("  s{n}:\n    <<: *a\n    image: nginx\n    environment: *b\n")
-	});
-	let issues = refused(&format!("{shared}services:\n{services}"));
-	assert!(
-		issues[0]
-			.message
-			.contains("its 2 anchors (`&name`) 100 times"),
-		"{issues:#?}"
-	);
-
 	// Anchors as people use them still read: a shared block merged into each service.
 	let shared = "x-common: &common\n  restart: unless-stopped\n  environment:\n    TZ: UTC\n";
 	let services = lines(20, |n| {
@@ -991,6 +978,74 @@ fn an_anchor_replayed_into_every_service_is_refused_by_the_parser() {
 			.services
 			.len(),
 		20
+	);
+}
+
+#[test]
+fn services_sharing_a_few_anchors_are_read() {
+	// The parser's ratio of aliases to anchors refused this: a small, valid file with fifty
+	// services that each merge two shared blocks.
+	let shared = "x-a: &a\n  restart: always\nx-b: &b\n  TZ: UTC\n";
+	let services = lines(50, |n| {
+		format!("  s{n}:\n    <<: *a\n    image: nginx\n    environment: *b\n")
+	});
+	let compose = ok(&format!("{shared}services:\n{services}"), &[]);
+	assert_eq!(compose.services.len(), 50);
+	let seven = &compose.services["s7"];
+	assert_eq!(
+		seven.options.restart,
+		Restart::Always,
+		"merged from the first block"
+	);
+	assert_eq!(seven.env.get("TZ").map(String::as_str), Some("UTC"));
+}
+
+/// Each of `levels` anchors names the one above `fan` times, down to `leaf`, and the
+/// service's command is the last: `fan^levels` copies of the leaf from a small file.
+fn nested_aliases(levels: usize, fan: usize, leaf: &str) -> String {
+	let mut yaml = format!("x-l0: &l0 {leaf}\n");
+	for level in 1..levels {
+		let above = format!("*l{}", level - 1);
+		let names = vec![above; fan].join(",");
+		writeln!(yaml, "x-l{level}: &l{level} [{names}]").unwrap();
+	}
+	let last = levels - 1;
+	writeln!(
+		yaml,
+		"services:\n  x:\n    image: nginx\n    command: *l{last}"
+	)
+	.unwrap();
+	yaml
+}
+
+#[test]
+fn a_flood_of_aliases_stays_within_the_budgets() {
+	// As many aliases as a file of this size holds are cheap: each counts as a node.
+	let items = vec!["*a"; 40_000].join(",");
+	let flood =
+		format!("x-a: &a hello\nservices:\n  x:\n    image: nginx\n    command: [{items}]\n");
+	assert!(flood.len() <= MAX_BYTES);
+	assert_eq!(ok(&flood, &[]).services.len(), 1);
+
+	// Each level names the one above ten times: ten million scalars from a few hundred bytes.
+	// The node budget refuses it, and says why.
+	let issues = refused(&nested_aliases(8, 10, "[x,x,x,x,x,x,x,x,x,x]"));
+	assert!(
+		issues[0]
+			.message
+			.contains("too large, or nested too deeply"),
+		"{issues:#?}"
+	);
+
+	// The same with nothing in it: thirty levels of two, down to empty sequences, which is
+	// 2^29 of them and no scalar text for the scalar budget to count. Some budget still
+	// refuses it, and quickly (under a second here).
+	let issues = refused(&nested_aliases(30, 2, "[]"));
+	assert!(
+		issues[0]
+			.message
+			.contains("too large, or nested too deeply"),
+		"{issues:#?}"
 	);
 }
 
