@@ -65,7 +65,7 @@ pub(super) async fn page(
 					} @else {
 						ul class="flex flex-col" aria-label="Variables" {
 							@for key in &keys {
-								li class="flex items-center justify-between gap-3 border-b border-border py-2 last:border-b-0" data-env-key=(key) {
+								li class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-2 last:border-b-0" data-env-key=(key) {
 									span class="min-w-0 truncate font-mono text-sm" { (key) }
 									span class="text-sm text-muted-foreground" aria-label="value hidden" { "value hidden" }
 									@if can_update {
