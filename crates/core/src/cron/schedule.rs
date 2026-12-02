@@ -59,7 +59,7 @@ pub fn upcoming(
 	let zone = zone(timezone)?;
 	let mut at = Timestamp::from_second(after.unix_timestamp())
 		.map_err(|e| e.to_string())?
-		.to_zoned(zone);
+		.to_zoned_datetime(zone);
 	let mut runs = Vec::with_capacity(count);
 	for _ in 0..count {
 		at = cron
@@ -93,7 +93,10 @@ pub fn next_after(
 pub fn local_text(at: OffsetDateTime, timezone: &str) -> String {
 	let zone = zone(timezone).unwrap_or(TimeZone::UTC);
 	match Timestamp::from_second(at.unix_timestamp()) {
-		Ok(ts) => ts.to_zoned(zone).strftime("%Y-%m-%d %H:%M %Z").to_string(),
+		Ok(ts) => ts
+			.to_zoned_datetime(zone)
+			.strftime("%Y-%m-%d %H:%M %Z")
+			.to_string(),
 		Err(_) => String::new(),
 	}
 }

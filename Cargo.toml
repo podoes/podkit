@@ -82,9 +82,9 @@ tar = "=0.4.46"
 url = "=2.5.9"
 # The log search of the agent; no perf or unicode-heavy extras, to keep the binary small.
 regex = { version = "=1.13.2", default-features = false, features = ["std", "unicode"] }
-croner = { version = "=4.0.3", default-features = false, features = ["jiff"] }
+croner = { version = "=5.0.1", default-features = false, features = ["jiff"] }
 # The zone database is bundled: a minimal container has no /usr/share/zoneinfo.
-jiff = { version = "=0.2.46", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff = { version = "=1.1.0", default-features = false, features = ["std", "tzdb-bundle-always"] }
 ssh-key = { version = "=0.6.7", default-features = false, features = ["alloc", "std", "ed25519", "rsa", "ecdsa", "getrandom"] }
 rsa = { version = "=0.9.10", default-features = false, features = ["std", "pem"] }
 rusty-s3 = { version = "=0.12.0", default-features = false, features = ["rustcrypto", "xml"] }
