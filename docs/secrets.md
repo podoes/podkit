@@ -22,10 +22,34 @@ The first identity encrypts. Every identity decrypts. One classic identity works
 
    It reads the same configuration as the server (`DATABASE_URL`, `AGE_SECRET_KEY`). It finds the sealed values itself: every `bytea` column is searched for values that start with the age file header, so a column added later is covered, and other binary data (images, SBOMs, transcripts) is not read. A value is rewritten only when some identity opens it, and only if it still holds the value that was read, so running it beside a live server is safe. Running it again changes nothing.
 
-4. When it reports `unopenable 0` and `changed meanwhile 0`, the old identity can be removed from `AGE_SECRET_KEY`.
+4. When it reports `unopenable 0` and `changed meanwhile 0`, the old identity can be removed from `AGE_SECRET_KEY`, unless a backup of podkit itself (below) was made before the move and you may still restore it: that file is sealed to the old identity.
 
 The exit status is 0 when every sealed value opens under the first identity. It is 1 when some value opens under none of your identities, or changed while the job ran; keep every identity you have until that is explained. It is 2 for a usage or database error.
 
 The age file header does not say which key a value was sealed to, so the job tries the first identity on each value. That is why a move between two keys of the same kind is found too.
 
-Backups themselves are not age files. Only the storage credentials of a backup target are sealed, and they are in the database like every other secret.
+Backups of your own databases (a database's Backups tab) are plain dumps: only the storage credentials of a backup target are sealed, and they are in the database like every other secret. The backup of podkit's own database is different, and so is what you must keep.
+
+## Backing up podkit itself, and the key
+
+podkit's own database holds every project, secret and token, so its backup (Settings, Registration, "Backup of podkit itself") is an age file: the server's agent encrypts the dump to the public recipient of the first identity, so the agent never holds a key that opens it. The dump also contains the secrets above, still sealed. Opening it takes `AGE_SECRET_KEY`, and so does reading the secrets after a restore.
+
+Keep the key like this:
+
+- Store every identity of `AGE_SECRET_KEY` somewhere other than the backup bucket and other than the host that runs podkit: a password manager, a vault, a printed copy in a safe. A dump and its key kept together are as readable as no encryption; a dump without its key restores nothing.
+- After moving to a new identity, keep the old one until the dumps made before the move are gone. Those files are sealed to the old identity, and so are the secrets in them until `rotate-secrets` has moved the stored values. Take a backup after the move, check that it appears in the history, then delete the older ones.
+- Restore once on a throwaway Postgres before you need it. A key that was never tried is a guess.
+
+To restore, download the object from the bucket with any S3 client (the settings page lists the key of each backup), set `AGE_SECRET_KEY`, and point the command at the Postgres container of the new install:
+
+```sh
+server restore-control-plane --file <dump.sql.gz.age> --container <postgres container> --user <role> --database <name>
+```
+
+Nothing is changed until these checks pass:
+
+1. The file opens under one of the identities. A wrong or missing key stops here.
+2. The whole dump reads to its end: age's last chunk and gzip's checksum. A truncated download stops here.
+3. Up to 32 of the sealed secrets inside it are tried with the same key. When none opens, the file was readable but the restored podkit could read none of its secrets (the usual cause is a rotation after which the old identity was dropped), so it stops and says to add the older identity.
+
+Then `psql` applies the dump in one transaction, so a failing statement leaves the database as it was. When only some of the sampled secrets open, the restore goes ahead and prints how many do not, because recovering most of an instance beats refusing: those secrets stay unreadable until the identity that sealed them is added. The exit status is 0 when it restored, 1 when it refused or failed, and 2 for a usage error or a missing key.
