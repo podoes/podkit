@@ -769,8 +769,8 @@ impl Podman {
 						cap_drop: non_empty(&o.cap_drop),
 						dns: non_empty(&o.dns),
 						group_add: non_empty(&o.group_add),
-						sysctls: (!o.sysctls.is_empty())
-							.then(|| o.sysctls.iter().cloned().collect()),
+						sysctls: Some(container_sysctls(&o.sysctls, spec.no_network))
+							.filter(|s| !s.is_empty()),
 						ulimits: (!o.ulimits.is_empty()).then(|| {
 							o.ulimits
 								.iter()
@@ -1115,6 +1115,25 @@ impl Podman {
 	}
 }
 
+/// The kernel setting below which a port needs privileges.
+const UNPRIVILEGED_PORT_START: &str = "net.ipv4.ip_unprivileged_port_start";
+
+/// The sysctls a container is created with: the spec's own, plus the unprivileged port floor
+/// at 0 unless the spec sets it. Docker lowers that floor in every container, so images
+/// built for it run a non-root server on port 80 or 443; rootless podman leaves it at the
+/// host's 1024, where those images fail to start (`Permission denied` binding the port). The
+/// setting is per network namespace and stops nothing else, so it cannot reach the host. A
+/// container without a network has no ports to bind.
+fn container_sysctls(requested: &[(String, String)], no_network: bool) -> HashMap<String, String> {
+	let mut sysctls: HashMap<String, String> = requested.iter().cloned().collect();
+	if !no_network {
+		sysctls
+			.entry(UNPRIVILEGED_PORT_START.to_string())
+			.or_insert_with(|| "0".to_string());
+	}
+	sysctls
+}
+
 /// Docker's `HealthConfig`: durations are nanoseconds.
 fn health_config(check: &proto::Healthcheck) -> HealthConfig {
 	let ns = |ms: u64| i64::try_from(ms.saturating_mul(1_000_000)).unwrap_or(i64::MAX);
@@ -1244,6 +1263,33 @@ mod tests {
 			))
 			.unwrap(),
 			["nvidia.com/gpu=1", "nvidia.com/gpu=GPU-abc-123"]
+		);
+	}
+
+	#[test]
+	fn container_sysctls_lower_the_unprivileged_port_floor_unless_told_otherwise() {
+		let key = "net.ipv4.ip_unprivileged_port_start";
+		assert_eq!(
+			container_sysctls(&[], false),
+			HashMap::from([(key.to_string(), "0".to_string())])
+		);
+		let own = [(key.to_string(), "1024".to_string())];
+		assert_eq!(
+			container_sysctls(&own, false),
+			HashMap::from([(key.to_string(), "1024".to_string())]),
+			"a value the spec sets wins"
+		);
+		let other = [("net.core.somaxconn".to_string(), "1024".to_string())];
+		assert_eq!(
+			container_sysctls(&other, false),
+			HashMap::from([
+				("net.core.somaxconn".to_string(), "1024".to_string()),
+				(key.to_string(), "0".to_string()),
+			])
+		);
+		assert!(
+			!container_sysctls(&other, true).contains_key(key),
+			"a container with no network keeps the host's floor"
 		);
 	}
 
