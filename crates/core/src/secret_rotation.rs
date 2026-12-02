@@ -12,7 +12,7 @@ use futures_util::TryStreamExt;
 use sqlx::PgPool;
 
 /// The first bytes of every age file.
-const AGE_HEADER: &[u8] = b"age-encryption.org/v1\n";
+pub(crate) const AGE_HEADER: &[u8] = b"age-encryption.org/v1\n";
 
 /// What one run did to one column.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
