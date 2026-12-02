@@ -2,6 +2,8 @@
 
 ## Setup
 
+In the devenv shell, `dev` runs postgres, the agent and the server in one terminal (`scripts/dev.sh`). By hand:
+
 ```sh
 devenv up            # postgres + other services, see devenv.nix
 cargo run -p agent -- --data-dir /tmp/pk/agent

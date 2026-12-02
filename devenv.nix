@@ -12,6 +12,12 @@
   ];
 
   dotenv.enable = true;
+
+  # A dev podkit (postgres, agent, server) in one terminal: see scripts/dev.sh.
+  scripts.dev.exec = ''
+    exec "$DEVENV_ROOT/scripts/dev.sh" "$@"
+  '';
+
   languages.rust = {
     enable = true;
     # The version .github/workflows/ci.yml and the Dockerfile build with: rustfmt and clippy

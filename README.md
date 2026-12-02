@@ -60,6 +60,8 @@ are in [docs/footprint.md](docs/footprint.md).
 
 ## Running it (dev)
 
+In the devenv shell, `dev` builds and runs postgres, the agent and the server in one terminal (`dev --reset` wipes its state) and prints the URL and the setup token. By hand:
+
 ```sh
 devenv up           # postgres, etc. check devenv.nix
 cargo run -p agent -- --data-dir /tmp/pk/agent
