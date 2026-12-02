@@ -249,8 +249,9 @@ async fn put_all(
 
 /// Sends a server the providers it should hold and does not hold at the version it should: after
 /// it was offline when one was saved, after its data directory was wiped, and for the local
-/// server, whose bootstrap never runs. Part of the status sync, so it costs one `GET` per server
-/// per sweep, and nothing for an agent that predates the feature or a server with no providers.
+/// server, whose bootstrap never runs. It also drops what the server holds and no provider is:
+/// one deleted while it was offline. Part of the status sync, so it costs one `GET` per server per
+/// sweep, and nothing for an agent that predates the feature.
 pub async fn reconcile(
 	state: &AppState,
 	server: &Server,
@@ -265,8 +266,7 @@ pub async fn reconcile(
 		return;
 	}
 	let wanted = match for_server(&state.db, server).await {
-		Ok(wanted) if !wanted.is_empty() => wanted,
-		Ok(_) => return,
+		Ok(wanted) => wanted,
 		Err(e) => {
 			warn!(server = %server.id, "cannot list DNS providers to reconcile: {e}");
 			return;
@@ -282,6 +282,22 @@ pub async fn reconcile(
 			return;
 		}
 	};
+	for gone in held
+		.iter()
+		.filter(|h| !wanted.iter().any(|p| p.id.0 == h.id))
+	{
+		match client
+			.send(Method::DELETE, &format!("/v1/dns-providers/{}", gone.id))
+			.await
+		{
+			Ok(()) => tracing::info!(
+				server = %server.id,
+				provider = gone.id,
+				"dropped credentials of a DNS provider that no longer exists"
+			),
+			Err(e) => warn!(server = %server.id, "cannot drop a deleted DNS provider: {e}"),
+		}
+	}
 	let missing: Vec<DnsProvider> = wanted
 		.into_iter()
 		.filter(|p| {

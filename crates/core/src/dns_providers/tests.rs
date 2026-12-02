@@ -495,4 +495,27 @@ async fn reconcile_sends_what_the_server_lacks_or_holds_at_another_version(db: P
 	];
 	super::reconcile(&r.s, &server, &client, &health).await;
 	assert!(sent(&r).is_empty());
+	assert!(r.agent.deletes.lock().unwrap().is_empty());
+
+	// A provider deleted while the server was offline: its files are dropped, the rest stay.
+	let mut held = r.agent.held.lock().unwrap().clone();
+	held.push(DnsHeld {
+		id: 9_999,
+		version: 4,
+	});
+	*r.agent.held.lock().unwrap() = held;
+	super::reconcile(&r.s, &server, &client, &health).await;
+	assert_eq!(*r.agent.deletes.lock().unwrap(), [9_999]);
+	assert!(sent(&r).is_empty());
+}
+
+#[sqlx::test]
+async fn reconcile_drops_the_files_of_the_last_provider_that_was_deleted(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let server = local(&db, r.server).await;
+	let client = r.s.agents.client(&r.s, &server).await.unwrap();
+	let health = client.health().await.unwrap();
+	*r.agent.held.lock().unwrap() = vec![DnsHeld { id: 7, version: 1 }];
+	super::reconcile(&r.s, &server, &client, &health).await;
+	assert_eq!(*r.agent.deletes.lock().unwrap(), [7]);
 }

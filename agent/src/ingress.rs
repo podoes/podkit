@@ -80,7 +80,9 @@ fn traefik_command(ingress: &Ingress) -> Vec<String> {
 
 /// The flags of the certificate resolver `resolver` is: its own storage (resolvers must not share
 /// one), the lego solver its kind maps to, and the CA of `ingress.acme_directory` when there is
-/// one. A private test CA has no public DNS to ask, so the propagation check is off with it.
+/// one. A private root (`acme_ca_file`) means a private CA with its own DNS, which lego cannot
+/// ask, so the propagation check is off with it; a public directory such as Let's Encrypt
+/// staging keeps the check.
 fn dns_resolver_command(ingress: &Ingress, email: &str, resolver: &DnsResolver) -> Vec<String> {
 	let name = resolver.name();
 	let provider = match resolver.kind {
@@ -99,6 +101,8 @@ fn dns_resolver_command(ingress: &Ingress, email: &str, resolver: &DnsResolver) 
 		flags.push(format!(
 			"--certificatesresolvers.{name}.acme.caserver={directory}"
 		));
+	}
+	if ingress.acme_ca_file.is_some() {
 		flags.push(format!(
 			"--certificatesresolvers.{name}.acme.dnschallenge.propagation.disablechecks=true"
 		));
@@ -475,36 +479,72 @@ pub fn sticky_labels(service: &str) -> Vec<(String, String)> {
 	]
 }
 
-/// The Traefik rule for the host of a DNS-01 certificate: the host itself, or for `*.base`
-/// every single label under it (`HostRegexp`, which Traefik does not infer a certificate from;
-/// [`secure_routing_labels`] names the wildcard in `tls.domains`).
-fn dns_host_rule(hosts: &[&str]) -> String {
-	hosts
-		.iter()
-		.map(|host| match host.strip_prefix("*.") {
-			Some(base) => format!("HostRegexp(`^[^.]+\\.{}$`)", base.replace('.', "\\.")),
-			None => format!("Host(`{host}`)"),
-		})
-		.collect::<Vec<_>>()
-		.join(" || ")
+/// One router of DNS-01 hosts: the exact hosts of a provider, or its wildcards.
+struct DnsRouter<'a> {
+	name: String,
+	provider: i64,
+	wildcard: bool,
+	hosts: Vec<&'a str>,
 }
 
-/// The HTTPS routers of `service`: `{service}-secure` for hosts proven over HTTP-01, and one
-/// `{service}-secure-dns{id}` per DNS provider that proves some. Middlewares attach to each.
+impl DnsRouter<'_> {
+	/// The Traefik rule: `Host` per exact host, or per wildcard `*.base` the `HostRegexp` of
+	/// every single label under it. Traefik infers a certificate from `Host` only, so wildcard
+	/// routers name theirs in `tls.domains`.
+	fn rule(&self) -> String {
+		self.hosts
+			.iter()
+			.map(|host| match host.strip_prefix("*.") {
+				Some(base) => format!("HostRegexp(`^[^.]+\\.{}$`)", base.replace('.', "\\.")),
+				None => format!("Host(`{host}`)"),
+			})
+			.collect::<Vec<_>>()
+			.join(" || ")
+	}
+}
+
+/// The routers of `dns_hosts`: per provider, one for its exact hosts and one for its wildcards.
+/// They are apart because Traefik ranks routers by the length of their rule, and a wildcard's
+/// `HostRegexp` is longer than another application's `Host`: the wildcards get the lowest
+/// priority, so an exact host under the same zone always wins.
+fn dns_routers<'a>(service: &str, dns_hosts: &'a [DnsHost]) -> Vec<DnsRouter<'a>> {
+	let mut providers: Vec<i64> = dns_hosts.iter().map(|d| d.provider).collect();
+	providers.sort_unstable();
+	providers.dedup();
+	let mut routers = Vec::new();
+	for provider in providers {
+		for wildcard in [false, true] {
+			let hosts: Vec<&str> = dns_hosts
+				.iter()
+				.filter(|d| d.provider == provider && d.host.starts_with("*.") == wildcard)
+				.map(|d| d.host.as_str())
+				.collect();
+			if !hosts.is_empty() {
+				routers.push(DnsRouter {
+					name: format!(
+						"{service}-secure-dns{provider}{}",
+						if wildcard { "-wild" } else { "" }
+					),
+					provider,
+					wildcard,
+					hosts,
+				});
+			}
+		}
+	}
+	routers
+}
+
+/// The HTTPS routers of `service`: `{service}-secure` for hosts proven over HTTP-01, and per DNS
+/// provider `{service}-secure-dns{id}` (exact hosts) and `{service}-secure-dns{id}-wild`
+/// (wildcards). Middlewares attach to each.
 #[must_use]
 pub fn secure_routers(service: &str, https_hosts: &[String], dns_hosts: &[DnsHost]) -> Vec<String> {
 	let mut routers = Vec::new();
 	if !https_hosts.is_empty() {
 		routers.push(format!("{service}-secure"));
 	}
-	let mut providers: Vec<i64> = dns_hosts.iter().map(|d| d.provider).collect();
-	providers.sort_unstable();
-	providers.dedup();
-	routers.extend(
-		providers
-			.iter()
-			.map(|id| format!("{service}-secure-dns{id}")),
-	);
+	routers.extend(dns_routers(service, dns_hosts).into_iter().map(|r| r.name));
 	routers
 }
 
@@ -547,26 +587,23 @@ pub fn secure_routing_labels(
 			"le".to_string(),
 		));
 	}
-	let mut providers: Vec<i64> = dns_hosts.iter().map(|d| d.provider).collect();
-	providers.sort_unstable();
-	providers.dedup();
-	for id in providers {
-		let router = format!("{service}-secure-dns{id}");
-		let hosts: Vec<&str> = dns_hosts
-			.iter()
-			.filter(|d| d.provider == id)
-			.map(|d| d.host.as_str())
-			.collect();
+	for router in dns_routers(service, dns_hosts) {
 		labels.extend(router_labels(
-			&router,
-			dns_host_rule(&hosts),
-			format!("le-dns-{id}"),
+			&router.name,
+			router.rule(),
+			format!("le-dns-{}", router.provider),
 		));
-		for (i, wildcard) in hosts.iter().filter(|h| h.starts_with("*.")).enumerate() {
+		if router.wildcard {
 			labels.push((
-				format!("traefik.http.routers.{router}.tls.domains[{i}].main"),
-				(*wildcard).to_string(),
+				format!("traefik.http.routers.{}.priority", router.name),
+				"1".to_string(),
 			));
+			for (i, host) in router.hosts.iter().enumerate() {
+				labels.push((
+					format!("traefik.http.routers.{}.tls.domains[{i}].main", router.name),
+					(*host).to_string(),
+				));
+			}
 		}
 	}
 	labels
@@ -934,16 +971,37 @@ mod tests {
 		);
 		assert_eq!(
 			get("traefik.http.routers.app-7-secure-dns5.rule"),
-			Some(r"HostRegexp(`^[^.]+\.apps\.example\.com$`) || Host(`internal.example.com`)")
+			Some("Host(`internal.example.com`)")
 		);
 		assert_eq!(
 			get("traefik.http.routers.app-7-secure-dns5.tls.certresolver"),
 			Some("le-dns-5")
 		);
 		assert_eq!(
-			get("traefik.http.routers.app-7-secure-dns5.tls.domains[0].main"),
+			get("traefik.http.routers.app-7-secure-dns5-wild.rule"),
+			Some(r"HostRegexp(`^[^.]+\.apps\.example\.com$`)")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-wild.tls.certresolver"),
+			Some("le-dns-5")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-wild.tls.domains[0].main"),
 			Some("*.apps.example.com")
 		);
+		// A wildcard must lose to any exact host, whose rule is shorter: only wildcards are
+		// ranked, and the lowest.
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-wild.priority"),
+			Some("1")
+		);
+		for exact in ["app-7-secure", "app-7-secure-dns5", "app-7-secure-dns9"] {
+			assert_eq!(
+				get(&format!("traefik.http.routers.{exact}.priority")),
+				None,
+				"{exact}"
+			);
+		}
 		assert_eq!(
 			get("traefik.http.routers.app-7-secure-dns9.rule"),
 			Some("Host(`other.example.org`)")
@@ -962,7 +1020,12 @@ mod tests {
 					dns_host("c.example.com", 5)
 				]
 			),
-			["app-7-secure", "app-7-secure-dns5", "app-7-secure-dns9"]
+			[
+				"app-7-secure",
+				"app-7-secure-dns5",
+				"app-7-secure-dns5-wild",
+				"app-7-secure-dns9"
+			]
 		);
 	}
 
@@ -1003,8 +1066,24 @@ mod tests {
 			"--certificatesresolvers.le-dns-6.acme.storage=/letsencrypt/acme-dns-6.json"
 		));
 		assert!(!command.iter().any(|c| c.contains("caserver")));
+		// A public staging directory keeps lego's propagation check.
+		ingress.acme_directory =
+			Some("https://acme-staging-v02.api.letsencrypt.org/directory".to_string());
+		let staging = traefik_command(&ingress);
+		assert!(staging.iter().any(|c| {
+			c.starts_with("--certificatesresolvers.le-dns-5.acme.caserver=https://acme-staging")
+		}));
+		assert!(!staging.iter().any(|c| c.contains("disablechecks")));
+		// A private root means a private CA and DNS, where the check cannot work.
 		ingress.acme_directory = Some("https://pebble:14000/dir".to_string());
+		ingress.acme_ca_file = Some("/ca.pem".to_string());
 		let command = traefik_command(&ingress);
+		for id in [5, 6] {
+			assert!(command.contains(&format!(
+				"--certificatesresolvers.le-dns-{id}.acme.dnschallenge.propagation.disablechecks=true"
+			)));
+		}
+		assert!(!command.iter().any(|c| c.contains("le.acme.dnschallenge")));
 		for name in ["le", "le-dns-5", "le-dns-6"] {
 			assert!(
 				command.contains(&format!(

@@ -1789,7 +1789,11 @@ async fn a_domain_is_proven_over_dns_by_a_provider_whose_zones_hold_it(db: PgPoo
 			&add("b.example.org", &second.to_string()),
 		)
 		.await;
-	assert_contains(&body, "already answers challenges with DNS provider rfc");
+	assert_contains(
+		&body,
+		"another rfc2136 DNS provider already answers challenges",
+	);
+	assert_not_contains(&body, "rfc,");
 	f.post(&providers, &provider("hook", "webhook", "example.net"))
 		.await;
 	let hook = sqlx::query_scalar::<_, i64>("SELECT id FROM dns_providers WHERE name = 'hook'")
@@ -1807,6 +1811,23 @@ async fn a_domain_is_proven_over_dns_by_a_provider_whose_zones_hold_it(db: PgPoo
 			.dns
 			.len(),
 		2
+	);
+
+	// Nor can its zones shrink to leave a domain outside them.
+	let body = f
+		.post(
+			&format!("{providers}/{rfc}"),
+			&provider("rfc", "rfc2136", "example.net"),
+		)
+		.await;
+	assert_contains(&body, "outside the new zones (*.example.com");
+	assert_eq!(
+		sqlx::query_scalar::<_, Vec<String>>("SELECT zones FROM dns_providers WHERE id = $1")
+			.bind(rfc)
+			.fetch_one(&db)
+			.await
+			.unwrap(),
+		["example.com"]
 	);
 
 	// A provider that a domain uses cannot be deleted from under it.

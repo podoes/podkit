@@ -65,15 +65,15 @@ pub async fn create(
 		}
 		let server = scope::server(db, team, app.server_id).await?;
 		let kind = provider.config.0.kind();
-		if let Some(other) = dns_providers::in_use(db, &server)
+		// Not named: on the local server the other provider may be another team's.
+		if dns_providers::in_use(db, &server)
 			.await?
 			.iter()
-			.find(|p| p.id != provider.id && p.config.0.kind() == kind)
+			.any(|p| p.id != provider.id && p.config.0.kind() == kind)
 		{
 			return Err(ServerError::Conflict(format!(
-				"this server's proxy already answers challenges with DNS provider {} \
-				(one {} provider per server); use it, or move its domains first",
-				other.name,
+				"another {} DNS provider already answers challenges on this server, and only one \
+				of each kind can; use that one, or move its domains first",
 				kind.as_str()
 			)));
 		}

@@ -16,13 +16,15 @@ A wildcard covers one label (`a.example.com`, not `a.b.example.com`) and not the
 - **One provider per kind per server.** Traefik's DNS solvers read their credentials from the proxy's environment, so two RFC 2136 providers (or two webhooks) cannot serve one proxy. Adding a domain that would break this is refused. The local server's proxy is shared by every team on this podkit.
 - **Where the secret lives.** Sealed in the control-plane database, sent once per change to the servers that need it, and kept in a file (mode 0600) in the agent's data directory. Traefik reads it from a mounted file, so it never shows in `podman inspect`, a log or a configuration hash.
 - **Only used providers reach a proxy.** Saving or rotating a provider never restarts Traefik until a domain uses it. After that, rotating one replaces Traefik, which keeps its certificates in `<data dir>/traefik-acme/`.
-- **A server that missed a provider** (it was offline when you saved, or its data directory was wiped) gets it again within 30 seconds, or with **Send again** on the DNS providers page.
+- **A server that missed a provider** (it was offline when you saved, or its data directory was wiped) gets it again within 30 seconds, or with **Send again** on the DNS providers page. One deleted while a server was offline is dropped from it the same way.
+- **Zones.** A provider's zones cannot shrink to leave a domain that uses it outside them, and a provider a domain uses cannot be deleted.
+- **Wildcards lose to exact hosts.** A wildcard router has the lowest priority, so `api.example.com` on another application wins over `*.example.com`.
 - **Traefik only.** podgate does not render DNS resolvers yet.
 - **IaC** (`podkit iac`) manages domains as HTTP-01 only: it neither exports a provider nor creates a wildcard.
 
 ## Testing against your own CA
 
-`ACME_DIRECTORY_URL` and `ACME_CA_FILE` point the proxy at a CA such as pebble. With them set, Traefik also skips the DNS propagation check of DNS-01, because a private CA has no public DNS to ask. `agent/tests/traefik_dns.rs` runs a wildcard over each provider kind against pebble, challtestsrv and Knot:
+`ACME_DIRECTORY_URL` and `ACME_CA_FILE` point the proxy at a CA such as pebble. With `ACME_CA_FILE` set (a private root, so a private CA with its own DNS), Traefik also skips the DNS propagation check of DNS-01, which cannot work there. A public staging directory such as Let's Encrypt's keeps the check. `agent/tests/traefik_dns.rs` runs a wildcard over each provider kind against pebble, challtestsrv and Knot:
 
 ```sh
 cargo test -p agent --test traefik_dns -- --ignored --test-threads=1
