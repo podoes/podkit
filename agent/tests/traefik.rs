@@ -63,6 +63,7 @@ async fn traefik_routes_to_app_container_via_docker_labels() {
 		proxy: proto::Proxy::Traefik,
 		acme_directory: None,
 		acme_ca_file: None,
+		dns: Vec::new(),
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -137,6 +138,7 @@ async fn traefik_starts_cleanly_with_acme_configured() {
 		proxy: proto::Proxy::Traefik,
 		acme_directory: None,
 		acme_ca_file: None,
+		dns: Vec::new(),
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -218,6 +220,7 @@ async fn traefik_is_recreated_when_config_changes() {
 		proxy: proto::Proxy::Traefik,
 		acme_directory: None,
 		acme_ca_file: None,
+		dns: Vec::new(),
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,

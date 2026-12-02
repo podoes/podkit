@@ -173,6 +173,7 @@ async fn deploy_route_passes_the_gpu_through() {
 			proxy: proto::Proxy::Traefik,
 			acme_directory: None,
 			acme_ca_file: None,
+			dns: Vec::new(),
 		},
 		gpus: Some(GpuRequest {
 			vendor: GpuVendor::Nvidia,

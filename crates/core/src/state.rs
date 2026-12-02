@@ -144,6 +144,7 @@ impl Config {
 			proxy: self.ingress_proxy,
 			acme_directory: self.acme_directory.clone(),
 			acme_ca_file: self.acme_ca_file.clone(),
+			dns: Vec::new(),
 		}
 	}
 

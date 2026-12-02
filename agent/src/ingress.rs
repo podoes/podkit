@@ -154,6 +154,7 @@ pub async fn ensure(
 	podman_socket: &str,
 	data_dir: &Path,
 ) -> Result<(), PodmanError> {
+	crate::dns::check(data_dir, &ingress.dns).map_err(PodmanError::Invalid)?;
 	match ingress.proxy {
 		Proxy::Traefik => {
 			supervisor.remove(podgate::PODGATE_CONTAINER_NAME).await;
@@ -293,10 +294,22 @@ fn wanted_networks(labels: impl Iterator<Item = String>) -> Vec<String> {
 }
 
 fn config_hash(ingress: &Ingress, podman_socket: &str) -> String {
-	sha256_hex(&format!(
+	let mut input = format!(
 		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|{LATENCY_BUCKETS}",
 		ingress.http_port, ingress.https_port, ingress.acme_email
-	))
+	);
+	// Only with providers, so an install without any keeps its hash and its Traefik. The
+	// version moves with every change of a provider's credentials, never the credentials.
+	for resolver in &ingress.dns {
+		let _ = write!(
+			input,
+			"|dns:{}:{}:{}",
+			resolver.id,
+			resolver.version,
+			resolver.zones.join(",")
+		);
+	}
+	sha256_hex(&input)
 }
 
 /// Lowercase hex of `bytes`.
@@ -544,6 +557,7 @@ mod tests {
 			proxy: proto::Proxy::Traefik,
 			acme_directory: None,
 			acme_ca_file: None,
+			dns: Vec::new(),
 		}
 	}
 
@@ -777,5 +791,27 @@ mod tests {
 			..ingress(80)
 		};
 		assert_ne!(base, config_hash(&with_acme, "/run/podman.sock"));
+
+		let provider = |version| proto::DnsResolver {
+			id: 3,
+			kind: proto::DnsKind::Webhook,
+			zones: vec!["example.com".to_owned()],
+			version,
+		};
+		let with_dns = |version| Ingress {
+			dns: vec![provider(version)],
+			..ingress(80)
+		};
+		let socket = "/run/podman.sock";
+		assert_ne!(base, config_hash(&with_dns(1), socket));
+		assert_eq!(
+			config_hash(&with_dns(1), socket),
+			config_hash(&with_dns(1), socket)
+		);
+		assert_ne!(
+			config_hash(&with_dns(1), socket),
+			config_hash(&with_dns(2), socket),
+			"a rotated credential replaces the proxy"
+		);
 	}
 }

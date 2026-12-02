@@ -83,6 +83,13 @@ pub fn infra_items(ctx: &TeamCtx) -> Vec<NavItem> {
 			"cloud",
 		));
 	}
+	if can(Resource::Domain) {
+		items.push(item(
+			"DNS providers",
+			format!("{base}/dns-providers"),
+			"globe",
+		));
+	}
 	items
 }
 

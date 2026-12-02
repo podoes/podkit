@@ -318,6 +318,7 @@ mod tests {
 			proxy: Proxy::Podgate,
 			acme_directory: None,
 			acme_ca_file: None,
+			dns: Vec::new(),
 		}
 	}
 

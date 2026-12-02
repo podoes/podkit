@@ -200,12 +200,15 @@ pub(crate) async fn full_spec(
 			.or_else(|| servers::gpu_vendors(server).first().copied())
 			.unwrap_or(GpuVendor::Nvidia)
 	});
+	let ingress = crate::dns_providers::ingress_for(state, server)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	let mut spec = deploy_spec(
 		state,
 		model,
 		&file.volume_name,
 		vendor,
-		state.config.ingress_for(server),
+		ingress,
 		instance_id,
 	)
 	.await?;
@@ -572,6 +575,7 @@ mod tests {
 			proxy: proto::Proxy::Traefik,
 			acme_directory: None,
 			acme_ca_file: None,
+			dns: Vec::new(),
 		}
 	}
 

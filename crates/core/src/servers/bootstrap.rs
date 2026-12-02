@@ -373,6 +373,13 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failed(&e))?;
 	note(log, &format!("agent {version} is running")).await;
+	// Also after a reinstall, which leaves the agent without the files. Best effort: `resend`
+	// repeats it, and a deploy that needs a provider the agent lacks says so.
+	match crate::dns_providers::sync_server(state, &server).await {
+		Ok(0) => {}
+		Ok(sent) => note(log, &format!("sent {sent} DNS provider(s)")).await,
+		Err(why) => note(log, &format!("DNS providers were not sent: {why}")).await,
+	}
 	// Opt-in: the root helper of the server firewall. Its failure leaves the agent running.
 	if crate::firewall::settings(&state.db, server.id)
 		.await

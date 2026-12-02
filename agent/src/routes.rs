@@ -64,6 +64,10 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/backups/restore", post(backup_restore))
 		.route("/v1/backups/count", post(backup_count))
 		.route("/v1/backups/drill", post(backup_drill))
+		.route(
+			"/v1/dns-providers/{id}",
+			put(put_dns_provider).delete(delete_dns_provider),
+		)
 		.route("/v1/cron/run", post(cron_run))
 		.route("/v1/volume-backups/dump", post(volume_dump))
 		.route("/v1/volume-backups/upload", post(volume_upload))
@@ -276,10 +280,56 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 		features: vec![
 			proto::FEATURE_COMMIT_PIN.to_owned(),
 			proto::FEATURE_DUMP_AGE.to_owned(),
+			proto::FEATURE_DNS_PROVIDERS.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),
 	}))
+}
+
+/// Stores a DNS provider's credentials. The body's id must be the path's, and a change of
+/// `version` is how the control plane tells a rotation from a resend.
+async fn put_dns_provider(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<i64>,
+	Json(creds): Json<proto::DnsCredentials>,
+) -> Result<StatusCode, ApiError> {
+	if creds.id != id {
+		return Err(ApiError::new(
+			StatusCode::BAD_REQUEST,
+			"the id in the body is not the one in the path",
+		));
+	}
+	let data_dir = ctx.data_dir.clone();
+	tokio::task::spawn_blocking(move || crate::dns::put(&data_dir, &creds))
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(|()| StatusCode::NO_CONTENT)
+		.map_err(|e| {
+			let status = if e.kind() == std::io::ErrorKind::InvalidInput {
+				StatusCode::BAD_REQUEST
+			} else {
+				StatusCode::INTERNAL_SERVER_ERROR
+			};
+			ApiError::new(status, format!("dns provider {id}: {e}"))
+		})
+}
+
+async fn delete_dns_provider(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+	let data_dir = ctx.data_dir.clone();
+	tokio::task::spawn_blocking(move || crate::dns::remove(&data_dir, id))
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(|()| StatusCode::NO_CONTENT)
+		.map_err(|e| {
+			ApiError::new(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				format!("dns provider {id}: {e}"),
+			)
+		})
 }
 
 /// Never fails: parts the host cannot report are empty.
