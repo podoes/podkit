@@ -92,7 +92,7 @@ pub(super) fn parse(
 		ctx.issue(Some(name), &base, "a service must be a mapping");
 		return None;
 	};
-	let before = ctx.issues.len();
+	let before = ctx.issue_count;
 	let mut service = Service {
 		name: name.to_string(),
 		image: String::new(),
@@ -137,7 +137,7 @@ pub(super) fn parse(
 	}
 	service.env.extend(file_env);
 	service.env.extend(inline_env);
-	(b.ctx.issues.len() == before).then_some(service)
+	(b.ctx.issue_count == before).then_some(service)
 }
 
 struct Builder<'a, 'c> {
@@ -1005,12 +1005,13 @@ impl Builder<'_, '_> {
 			}
 		};
 		// Each file under the folder is a use, an empty one too.
-		let (count, size) = files
-			.iter()
-			.filter(|(k, _)| under(k).is_some())
-			.fold((0usize, 0usize), |(n, bytes), (_, v)| {
-				(n + 1, bytes + v.len())
-			});
+		let (count, size) = files.iter().filter(|(k, _)| under(k).is_some()).fold(
+			(0usize, 0usize),
+			|(n, bytes), (k, v)| {
+				// Each use copies the file's path into its target, so the path counts too.
+				(n + 1, bytes + v.len() + k.len())
+			},
+		);
 		if count > 0 && !self.take(path, size + count * 64) {
 			return;
 		}

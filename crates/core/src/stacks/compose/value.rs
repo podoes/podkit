@@ -72,18 +72,15 @@ fn expand_all(
 			Some(b'{') => {
 				let close = matching_brace(input, i + 2)
 					.ok_or_else(|| format!("unterminated \"${{\" in {input:?}"))?;
-				out.push_str(&expand(&input[i + 2..close], env, missing)?);
+				let piece = expand(&input[i + 2..close], env, missing)?;
+				push_within_limit(&mut out, &piece)?;
 				i = close + 1;
-				// A value named a thousand times is a thousand copies of it.
-				if out.len() > MAX_VALUE {
-					return Err(format!("a value comes to more than {MAX_VALUE} bytes"));
-				}
 			}
 			Some(&c) if is_name_start(c) => {
 				let end = name_end(bytes, i + 1);
 				let name = &input[i + 1..end];
 				match env.get(name) {
-					Some(value) => out.push_str(value),
+					Some(value) => push_within_limit(&mut out, value)?,
 					None => {
 						missing.insert(name.to_string());
 					}
@@ -98,6 +95,17 @@ fn expand_all(
 		}
 	}
 	Ok(out)
+}
+
+/// Appends `piece` to `out` unless the value would then pass [`MAX_VALUE`]. The check comes
+/// before the copy: a variable named ten thousand times must stop at the limit, not after
+/// building ten thousand copies.
+fn push_within_limit(out: &mut String, piece: &str) -> Result<(), String> {
+	if out.len().saturating_add(piece.len()) > MAX_VALUE {
+		return Err(format!("a value comes to more than {MAX_VALUE} bytes"));
+	}
+	out.push_str(piece);
+	Ok(())
 }
 
 fn is_name_start(b: u8) -> bool {
