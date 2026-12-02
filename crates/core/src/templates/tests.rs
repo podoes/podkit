@@ -991,7 +991,14 @@ async fn a_single_service_template_becomes_an_image_application(db: PgPool) {
 		.unwrap()
 		.unwrap();
 	assert_eq!(app.source_kind, crate::applications::SourceKind::Image);
-	assert_eq!(app.image.as_deref(), Some("gotify/server:2.9.1"));
+	// The tag is the template's own and Renovate bumps it; the repository is what this pins.
+	assert!(
+		app.image
+			.as_deref()
+			.is_some_and(|i| i.starts_with("gotify/server:")),
+		"{:?}",
+		app.image
+	);
 	assert_eq!(app.container_port, 80);
 	assert_eq!(app.slug, "gotify");
 	let volumes: Vec<String> =
