@@ -9,6 +9,7 @@ mod audit;
 mod authentication;
 mod builds;
 mod frame;
+mod instance_backup;
 mod members;
 mod registration;
 mod tailscale;
@@ -25,6 +26,7 @@ pub fn router() -> Router<AppState> {
 		.merge(team::router())
 		.merge(members::router())
 		.merge(registration::router())
+		.merge(instance_backup::router())
 		.merge(authentication::router())
 		.merge(appearance::router())
 		.merge(tokens::router())

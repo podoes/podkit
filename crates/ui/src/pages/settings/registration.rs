@@ -71,6 +71,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let admin = is_instance_admin(&s.db, ctx.user.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e.into()))?;
+	let backup = if admin {
+		super::instance_backup::load(&s, &ctx)
+			.await
+			.map_err(|e| error::page(&ctx, &e))?
+	} else {
+		None
+	};
 	let (name, tone, value, text) = describe(policy);
 	let content = html! {
 		div class="flex flex-col gap-6" {
@@ -96,6 +103,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				}))
 			}))
 			(outbound_card(&ctx, outbound, admin))
+			@if let Some(page) = &backup { (super::instance_backup::section(&ctx, page)) }
 		}
 	};
 	Ok(settings_page(&ctx, "Registration", &content))

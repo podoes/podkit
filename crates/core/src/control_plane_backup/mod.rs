@@ -301,6 +301,67 @@ pub async fn queue(
 	Ok(backup)
 }
 
+/// Queues a backup now for `user`, who must be an instance administrator.
+///
+/// # Errors
+/// `Forbidden`, or what [`queue`] says.
+pub async fn run_now(s: &AppState, user: UserId) -> AppResult<ControlPlaneBackup> {
+	if !is_instance_admin(&s.db, user).await? {
+		return Err(ServerError::Forbidden);
+	}
+	queue(s, Some(user)).await
+}
+
+/// What the settings card of the instance administrator shows.
+pub struct Page {
+	pub settings: Option<Settings>,
+	pub backups: Vec<ControlPlaneBackup>,
+	/// The team's destinations, as (id, name).
+	pub targets: Vec<(BackupTargetId, String)>,
+	/// The team's own server: podkit's database runs beside podkit, on a local one.
+	pub server: Option<ServerId>,
+}
+
+impl Page {
+	/// A backup is queued or running, so the list is worth re-reading.
+	#[must_use]
+	pub fn in_flight(&self) -> bool {
+		self.backups
+			.iter()
+			.any(|b| matches!(b.status, BackupStatus::Queued | BackupStatus::Running))
+	}
+}
+
+const RECENT_ON_PAGE: i64 = 10;
+
+/// The card's data, read for `user` in `team`: an instance administrator who may read the
+/// team's backups.
+///
+/// # Errors
+/// `Forbidden` for anyone else.
+pub async fn page(s: &AppState, user: UserId, team: crate::ids::TeamId) -> AppResult<Page> {
+	if !is_instance_admin(&s.db, user).await? {
+		return Err(ServerError::Forbidden);
+	}
+	authorize(&s.db, user, team, Action::Read, Resource::Backup).await?;
+	let targets = backups::targets::list_for_team(&s.db, team)
+		.await?
+		.into_iter()
+		.map(|t| (t.id, t.name))
+		.collect();
+	let server = servers::list_by_team(&s.db, team)
+		.await?
+		.into_iter()
+		.find(|server| server.is_local)
+		.map(|server| server.id);
+	Ok(Page {
+		settings: settings(&s.db).await?,
+		backups: list(&s.db, RECENT_ON_PAGE).await?,
+		targets,
+		server,
+	})
+}
+
 /// Queues the backup when the schedule is due. Advances `next_run_at` first, so a failure to
 /// queue skips one run instead of retrying every minute, and an unparsable schedule stops
 /// firing.
