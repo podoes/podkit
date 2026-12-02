@@ -53,7 +53,7 @@ axum = { version = "=0.8.9", features = ["multipart", "ws"] }
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 axum-extra = { version = "=0.12.6", features = ["typed-header"] }
-age = "=0.12.1"
+age = "=0.13.0"
 argon2 = "=0.6.0"
 bcrypt = { version = "=0.19.3", default-features = false, features = ["std"] }
 getrandom = "=0.4.3"
