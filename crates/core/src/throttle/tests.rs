@@ -443,6 +443,12 @@ async fn throttle_the_security_page_password_check_is_counted_too(db: PgPool) {
 			.unwrap_err();
 		assert!(matches!(e, ServerError::Validation(_)), "{e}");
 	}
+	// Reaching the limit locks for one second, counted from the last guess. A loaded run can take
+	// longer than that between here and the next call, so the stamps go a minute ahead.
+	sqlx::query("UPDATE auth_failures SET at = at + interval '1 minute'")
+		.execute(&db)
+		.await
+		.unwrap();
 	let e = two_factor::confirm_password(&st.db, ann, PASSWORD)
 		.await
 		.unwrap_err();
