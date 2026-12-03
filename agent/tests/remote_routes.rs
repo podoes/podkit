@@ -33,6 +33,8 @@ const TRAEFIK: &str = agent::ingress::TRAEFIK_CONTAINER_NAME;
 const HASH_LABEL: &str = "podkit.config-hash";
 /// bcrypt of `hunter2`.
 const HUNTER2: &str = "$2b$05$W.w34vrxTaQg9NH8RdDk5.fnP4W7gppwjkNuuVGKF/eIbgk2razzW";
+/// Containers that only make Traefik's provider inspect for a while.
+const DECOYS: u32 = 160;
 const HEALTH_INTERVAL: Duration = Duration::from_secs(5);
 
 const HOSTS: [&str; 5] = [
@@ -836,5 +838,99 @@ async fn an_app_on_server_b_is_served_through_the_traefik_of_server_a() {
 			"Traefik of {name} logged:\n{}",
 			errors.join("\n")
 		);
+	}
+}
+
+/// app-7 on B: with no private entrypoint it is served on B's HTTP port; with one, to the proxies
+/// of other servers, for `app7.edge.test`. A new `instance_id` is a new container.
+fn b_app(
+	instance_id: i64,
+	private_port: Option<u16>,
+	strategy: Strategy,
+	ip: IpAddr,
+) -> DeploySpec {
+	let mut spec = app_on_b("app-7", &["app7.edge.test"], ip);
+	spec.instance_id = instance_id;
+	spec.strategy = strategy;
+	spec.ingress.private = private_port.map(|port| PrivateEntry {
+		host_ip: ip.to_string(),
+		port,
+	});
+	if private_port.is_none() {
+		let routing = spec.routing.as_mut().unwrap();
+		routing.edge_hosts = vec![];
+		routing.http_hosts = vec!["app7.edge.test".to_string()];
+	}
+	spec
+}
+
+/// Turning an edge on redeploys the app with a private entrypoint, which replaces B's Traefik,
+/// and the container of the new revision starts right after it. Traefik's Docker provider lists
+/// the containers, inspects each one, and only then opens its event stream, so a container that
+/// is created after the list and starts before the stream opens is never routed (404 until some
+/// other container starts or dies). The deploy waits for the new Traefik to route the new
+/// container, so the first request after it returns is served.
+///
+/// To land in that window every time, not now and then: many containers on the server make
+/// the inspecting last for seconds, and a previous container that ignores SIGTERM (`sleep` as
+/// PID 1 does under `trap`) is retired for a second before the new one is created.
+#[tokio::test]
+#[ignore = "requires podman and local test ports"]
+async fn the_app_is_routed_when_a_deploy_that_replaces_traefik_returns() {
+	let _ = rustls::crypto::ring::default_provider().install_default();
+	let ip = private_ip();
+	let store = Store::start("race");
+	store.load(agent::ingress::TRAEFIK_IMAGE);
+	store.load(WHOAMI);
+	let agent = Agent::start(&store.dir.join("agent"), &store.socket()).await;
+
+	// The app is serving, without an edge: the first deploy of the sequence.
+	agent.deploy(&b_app(1, None, Strategy::Recreate, ip)).await;
+	let served = http_on(([127, 0, 0, 1], B_WEB).into(), "app7.edge.test", "/")
+		.await
+		.unwrap();
+	assert_eq!(served.status, 200, "{}", served.body);
+	for n in 0..DECOYS {
+		let name = format!("decoy-{n}");
+		let out = store.cli(&["create", "--name", name.as_str(), WHOAMI]);
+		assert!(out.status.success(), "{out:?}");
+	}
+
+	let mut port = B_PRIVATE;
+	for round in 2..=6 {
+		let slow = format!("podkit-app-7-slow-{round}");
+		let out = store.cli(&[
+			"run",
+			"-d",
+			"--name",
+			slow.as_str(),
+			"--label",
+			"podkit.service=app-7",
+			"--stop-timeout",
+			"1",
+			agent::ingress::TRAEFIK_IMAGE,
+			"sh",
+			"-c",
+			"trap '' TERM; while true; do sleep 1; done",
+		]);
+		assert!(out.status.success(), "{out:?}");
+		let before = traefik_of(&store).await.0;
+		agent
+			.deploy(&b_app(round, Some(port), Strategy::Recreate, ip))
+			.await;
+		assert_ne!(
+			traefik_of(&store).await.0,
+			before,
+			"round {round} replaces Traefik"
+		);
+		let first = http_on((ip, port).into(), "app7.edge.test", "/")
+			.await
+			.expect("the private port answers");
+		assert_eq!(first.status, 200, "round {round}: {}", first.body);
+		port = if port == B_PRIVATE {
+			B_PRIVATE + 1
+		} else {
+			B_PRIVATE
+		};
 	}
 }

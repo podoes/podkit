@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
+use std::time::Duration;
 
 use futures_util::StreamExt;
 use proto::cidr::{self, Cidr};
@@ -37,6 +38,9 @@ const CA_FILE_IN_CONTAINER: &str = "/run/podkit/acme-ca.pem";
 pub const METRICS_ADDRESS: &str = "127.0.0.1";
 /// Port of the `metrics` entrypoint.
 pub const METRICS_PORT: u16 = 8082;
+/// Where Traefik serves its API, inside its own container and on loopback like the metrics. The
+/// agent asks it with `wget` run in the container which containers its Docker provider routes.
+const API_PORT: u16 = 8083;
 /// Latency buckets in seconds; p50 and p95 are read off them, so they are finer than
 /// Traefik's default (0.1, 0.3, 1.2, 5).
 const LATENCY_BUCKETS: &str = "0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10";
@@ -69,6 +73,10 @@ fn traefik_command(ingress: &Ingress, file_provider: bool) -> Vec<String> {
 		// `--serverstransport.forwardingtimeouts.dialtimeout`).
 		"--providers.providersthrottleduration=200ms".to_string(),
 		"--serverstransport.forwardingtimeouts.dialtimeout=500ms".to_string(),
+		// The API on the entrypoint named `traefik`, loopback only (`--api.insecure` serves it
+		// on that entrypoint; `--help`: "Activate API directly on the entryPoint named traefik").
+		"--api.insecure=true".to_string(),
+		format!("--entrypoints.traefik.address={METRICS_ADDRESS}:{API_PORT}"),
 	];
 	if let Some(private) = &ingress.private {
 		command.push(format!(
@@ -170,7 +178,14 @@ pub(crate) fn validate_private(ingress: &Ingress) -> Result<(), String> {
 	if private.host_ip.parse::<std::net::IpAddr>().is_err() {
 		return Err(format!("invalid private address {:?}", private.host_ip));
 	}
-	let taken = [80, 443, METRICS_PORT, ingress.http_port, ingress.https_port];
+	let taken = [
+		80,
+		443,
+		METRICS_PORT,
+		API_PORT,
+		ingress.http_port,
+		ingress.https_port,
+	];
 	if private.port == 0 || taken.contains(&private.port) {
 		return Err(format!("invalid private port {}", private.port));
 	}
@@ -182,6 +197,11 @@ pub(crate) fn validate_private(ingress: &Ingress) -> Result<(), String> {
 /// Idempotent: safe to call on every deploy. A running Traefik whose
 /// `podkit.config-hash` label differs from the wanted configuration is replaced.
 ///
+/// Returns whether this call started a Traefik (a new one, or a stopped one). Such a proxy
+/// reads the containers that exist while it connects and hears of later ones only once its
+/// event stream is open, so a container that starts in between is not routed until some other
+/// container starts or dies ([`await_routes`]).
+///
 /// ACME state persists in `<data_dir>/traefik-acme`.
 ///
 /// # Errors
@@ -191,7 +211,7 @@ pub async fn ensure_traefik(
 	ingress: &Ingress,
 	podman_socket: &str,
 	data_dir: &Path,
-) -> Result<(), PodmanError> {
+) -> Result<bool, PodmanError> {
 	validate_private(ingress).map_err(PodmanError::Invalid)?;
 	podman.ensure_network(NETWORK).await?;
 
@@ -203,10 +223,12 @@ pub async fn ensure_traefik(
 			.and_then(|c| c.labels)
 			.and_then(|mut l| l.remove(CONFIG_HASH_LABEL));
 		if current.as_deref() == Some(hash.as_str()) {
-			if !info.state.and_then(|s| s.running).unwrap_or(false) {
+			let running = info.state.and_then(|s| s.running).unwrap_or(false);
+			if !running {
 				podman.start(TRAEFIK_CONTAINER_NAME).await?;
 			}
-			return sync_networks(podman).await;
+			sync_networks(podman).await?;
+			return Ok(!running);
 		}
 		// Best effort: `remove` kills it anyway.
 		let _ = podman.stop(TRAEFIK_CONTAINER_NAME).await;
@@ -263,10 +285,12 @@ pub async fn ensure_traefik(
 		})
 		.await?;
 	podman.start(TRAEFIK_CONTAINER_NAME).await?;
-	sync_networks(podman).await
+	sync_networks(podman).await?;
+	Ok(true)
 }
 
 /// Runs the proxy `ingress` names and removes the other one, so switching frees the host ports first.
+/// Returns whether a Traefik was started by this call (see [`ensure_traefik`]).
 ///
 /// # Errors
 /// The proxy to stop cannot be removed, or the wanted one cannot be started.
@@ -276,15 +300,17 @@ pub async fn ensure(
 	ingress: &Ingress,
 	podman_socket: &str,
 	data_dir: &Path,
-) -> Result<(), PodmanError> {
+) -> Result<bool, PodmanError> {
 	crate::dns::check(data_dir, &ingress.dns).map_err(PodmanError::Invalid)?;
 	match ingress.proxy {
 		Proxy::Traefik => {
 			supervisor.remove(podgate::PODGATE_CONTAINER_NAME).await;
 			supervisor.remove(podgate::PROVIDER_CONTAINER_NAME).await;
 			podgate::remove(podman).await?;
-			Box::pin(ensure_traefik(podman, ingress, podman_socket, data_dir)).await?;
+			let started =
+				Box::pin(ensure_traefik(podman, ingress, podman_socket, data_dir)).await?;
 			supervisor.add(TRAEFIK_CONTAINER_NAME).await;
+			Ok(started)
 		}
 		Proxy::Podgate => {
 			supervisor.remove(TRAEFIK_CONTAINER_NAME).await;
@@ -295,9 +321,112 @@ pub async fn ensure(
 			Box::pin(podgate::ensure(podman, ingress, podman_socket, data_dir)).await?;
 			supervisor.add(podgate::PODGATE_CONTAINER_NAME).await;
 			supervisor.add(podgate::PROVIDER_CONTAINER_NAME).await;
+			Ok(false)
 		}
 	}
-	Ok(())
+}
+
+/// How long a freshly started Traefik gets to route a container that started right after it.
+const ROUTES_TIMEOUT: Duration = Duration::from_secs(20);
+/// The pause between two looks at what Traefik routes, and between two nudges.
+const ROUTES_POLL: Duration = Duration::from_millis(500);
+/// How long one question to Traefik's API may take.
+const API_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// The URLs of the servers Traefik's Docker provider routes `service` to, `None` when Traefik
+/// does not answer or does not know the service.
+async fn routed_servers(podman: &Podman, service: &str) -> Option<Vec<String>> {
+	let url = format!("http://{METRICS_ADDRESS}:{API_PORT}/api/http/services/{service}@docker");
+	let argv = ["wget", "-q", "-O", "-", url.as_str()];
+	let run = podman.exec_output(TRAEFIK_CONTAINER_NAME, &argv);
+	let Ok(Ok((0, body))) = tokio::time::timeout(API_TIMEOUT, run).await else {
+		return None;
+	};
+	let service: serde_json::Value = serde_json::from_str(&body).ok()?;
+	let servers = service.get("loadBalancer")?.get("servers")?.as_array()?;
+	Some(
+		servers
+			.iter()
+			.filter_map(|s| s.get("url")?.as_str().map(str::to_owned))
+			.collect(),
+	)
+}
+
+/// Whether one of `servers` (`http://ip:port`) is `ip`.
+fn routes_to(servers: &[String], ip: &str) -> bool {
+	let ip = ip.trim();
+	let hosts = [format!("http://{ip}:"), format!("http://[{ip}]:")];
+	!ip.is_empty()
+		&& servers
+			.iter()
+			.any(|url| hosts.iter().any(|host| url.starts_with(host)))
+}
+
+/// The address of `container` on `network`, `None` while it has none.
+async fn address_on(
+	podman: &Podman,
+	container: &str,
+	network: &str,
+) -> Result<Option<String>, String> {
+	let info = podman
+		.inspect(container)
+		.await
+		.map_err(|e| format!("inspecting {container} failed: {e}"))?
+		.ok_or_else(|| format!("{container} is gone"))?;
+	Ok(info
+		.network_settings
+		.and_then(|n| n.networks)
+		.and_then(|mut n| n.remove(network))
+		.and_then(|e| e.ip_address)
+		.filter(|ip| !ip.is_empty()))
+}
+
+/// Waits until the Traefik that was just started routes `service` to every one of `containers`
+/// (started on `network`, the one their `traefik.docker.network` label names), and nudges it
+/// with [`refresh`] while it does not.
+///
+/// Traefik's Docker provider lists the containers once while it connects, then opens its event
+/// stream. A container that starts between the two is in neither, and Traefik leaves it unrouted
+/// until another container starts or dies (measured here: the window is the time it takes to
+/// inspect every container, and a started proxy that missed an app answered 404 for it for good).
+/// The nudge is such an event; the look at the API tells when it is no longer needed.
+///
+/// # Errors
+/// A message when Traefik still does not route them after [`ROUTES_TIMEOUT`], or a container
+/// cannot be inspected.
+pub(crate) async fn await_routes(
+	podman: &Podman,
+	service: &str,
+	network: &str,
+	containers: &[&str],
+) -> Result<(), String> {
+	let deadline = tokio::time::Instant::now() + ROUTES_TIMEOUT;
+	loop {
+		let servers = routed_servers(podman, service).await;
+		let mut missing = None;
+		for container in containers {
+			let routed = match (&servers, address_on(podman, container, network).await?) {
+				(Some(servers), Some(ip)) => routes_to(servers, &ip),
+				_ => false,
+			};
+			if !routed {
+				missing = Some(*container);
+				break;
+			}
+		}
+		let Some(missing) = missing else {
+			return Ok(());
+		};
+		if tokio::time::Instant::now() >= deadline {
+			return Err(format!(
+				"the proxy does not route {missing} after {}s",
+				ROUTES_TIMEOUT.as_secs()
+			));
+		}
+		// Best effort: the next look tells whether it worked.
+		let _ = refresh(podman).await;
+		tokio::time::sleep(ROUTES_POLL).await;
+	}
 }
 
 /// The networks that hold routed containers (those with a `traefik.docker.network`
@@ -418,7 +547,7 @@ fn wanted_networks(labels: impl Iterator<Item = String>) -> Vec<String> {
 
 fn config_hash(ingress: &Ingress, podman_socket: &str, file_provider: bool) -> String {
 	let mut input = format!(
-		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|{LATENCY_BUCKETS}",
+		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|api-v1|{LATENCY_BUCKETS}",
 		ingress.http_port, ingress.https_port, ingress.acme_email
 	);
 	// Only with a test CA, so an install without one keeps its hash and its Traefik.
@@ -1314,8 +1443,17 @@ mod tests {
 					.all(|p| matches!(p.container, 80 | 443) && p.container != METRICS_PORT),
 				"{ports:?}"
 			);
-			// The metrics entrypoint is not one of the public ones and the dashboard is off.
-			assert!(!command.iter().any(|a| a.starts_with("--api")));
+			// The metrics entrypoint is not one of the public ones. The API and dashboard are
+			// served on the entrypoint named `traefik` alone, which is bound to the loopback.
+			assert!(
+				command
+					.iter()
+					.filter(|a| a.starts_with("--api"))
+					.eq(["--api.insecure=true"])
+			);
+			assert!(command.contains(&format!(
+				"--entrypoints.traefik.address={METRICS_ADDRESS}:{API_PORT}"
+			)));
 			assert!(
 				command
 					.iter()
@@ -1757,6 +1895,35 @@ mod tests {
 				"{ip} {port}"
 			);
 		}
+	}
+
+	#[test]
+	fn traefik_serves_its_api_on_loopback_only_and_no_port_is_published_for_it() {
+		let command = traefik_command(&ingress(80), false);
+		assert!(command.contains(&"--api.insecure=true".to_string()));
+		assert!(command.contains(&format!(
+			"--entrypoints.traefik.address=127.0.0.1:{API_PORT}"
+		)));
+		assert!(
+			published_ports(&with_private("10.0.0.7", 8480))
+				.iter()
+				.all(|p| p.container != API_PORT)
+		);
+		assert!(validate_private(&with_private("10.0.0.7", API_PORT)).is_err());
+	}
+
+	#[test]
+	fn a_container_is_routed_when_a_server_has_its_address_and_not_a_longer_one() {
+		let servers = [
+			"http://10.89.0.5:80".to_string(),
+			"http://[fd00::7]:3000".to_string(),
+		];
+		assert!(routes_to(&servers, "10.89.0.5"));
+		assert!(routes_to(&servers, "fd00::7"));
+		assert!(!routes_to(&servers, "10.89.0.50"));
+		assert!(!routes_to(&servers, "10.89.0.6"));
+		assert!(!routes_to(&servers, ""));
+		assert!(!routes_to(&[], "10.89.0.5"));
 	}
 
 	#[test]

@@ -205,7 +205,7 @@ async fn execute(
 
 	phase(tx, Phase::Starting).await?;
 	ensure_networks(&podman, spec).await?;
-	if spec.routing.is_some() {
+	let proxy_started = if spec.routing.is_some() {
 		Box::pin(ingress::ensure(
 			&podman,
 			&ctx.supervisor,
@@ -214,8 +214,10 @@ async fn execute(
 			&ctx.data_dir,
 		))
 		.await
-		.map_err(|e| format!("ingress setup failed: {e}"))?;
-	}
+		.map_err(|e| format!("ingress setup failed: {e}"))?
+	} else {
+		false
+	};
 	for volume in &spec.volumes {
 		podman
 			.ensure_volume(&volume.name)
@@ -290,7 +292,19 @@ async fn execute(
 				.map(|name| wait_healthy(&podman, spec, name, tx)),
 		)
 		.await;
-		if let Some(message) = verdicts.into_iter().find_map(Result::err) {
+		let mut verdict = verdicts.into_iter().find_map(Result::err);
+		// A proxy this deploy started may have missed the containers that started while it
+		// connected. Not routed yet is not served: find out before an old container goes, and
+		// fail the deploy, which leaves it serving, when the proxy never routes the new one.
+		if verdict.is_none() && proxy_started && spec.container_port.is_some() {
+			sync_ingress_networks(&podman).await;
+			let network = spec.attach.first().map_or(NETWORK, |a| a.name.as_str());
+			let names: Vec<&str> = started.iter().map(|n| n.as_str()).collect();
+			verdict = ingress::await_routes(&podman, service, network, &names)
+				.await
+				.err();
+		}
+		if let Some(message) = verdict {
 			if let Some(name) = started.first() {
 				report_container_tail(&podman, name, tx).await;
 			}
