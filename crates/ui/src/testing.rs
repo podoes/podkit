@@ -8,6 +8,23 @@ use serde_json::json;
 
 use crate::tests::user_with_team;
 
+/// A webhook DNS provider of team 1 holding `zone`, as the stores return it.
+pub fn dns_provider(id: i64, name: &str, zone: &str) -> podkit_core::dns_providers::DnsProvider {
+	podkit_core::dns_providers::DnsProvider {
+		id: podkit_core::ids::DnsProviderId(id),
+		team_id: podkit_core::ids::TeamId(1),
+		name: name.to_owned(),
+		config: sqlx::types::Json(proto::DnsConfig::Webhook {
+			url: "https://dns.example.com/hook".to_owned(),
+		}),
+		zones: vec![zone.to_owned()],
+		secret: None,
+		version: 1,
+		created_at: time::OffsetDateTime::UNIX_EPOCH,
+		updated_at: time::OffsetDateTime::UNIX_EPOCH,
+	}
+}
+
 /// Registers `name`, creates their team through the API, then signs in
 /// through the UI. Returns the `session=...` cookie and the team id.
 pub async fn ui_session(app: &Router, name: &str) -> (String, i64) {

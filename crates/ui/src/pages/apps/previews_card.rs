@@ -322,21 +322,7 @@ mod tests {
 
 	#[test]
 	fn previews_card_offers_the_wildcard_domain_and_the_teams_providers() {
-		use podkit_core::dns_providers::DnsProvider;
-		use podkit_core::ids::DnsProviderId;
-		let provider = DnsProvider {
-			id: DnsProviderId(7),
-			team_id: TeamId(1),
-			name: "<b>edge</b>".to_owned(),
-			config: sqlx::types::Json(proto::DnsConfig::Webhook {
-				url: "https://dns.example.com/hook".to_owned(),
-			}),
-			zones: vec!["example.com".to_owned()],
-			secret: None,
-			version: 1,
-			created_at: time::OffsetDateTime::UNIX_EPOCH,
-			updated_at: time::OffsetDateTime::UNIX_EPOCH,
-		};
+		let provider = crate::testing::dns_provider(7, "<b>edge</b>", "example.com");
 		let settings = Settings {
 			enabled: true,
 			wildcard_domain: Some("preview.example.com".to_owned()),
