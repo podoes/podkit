@@ -641,3 +641,67 @@ async fn placement_the_migration_leaves_existing_resources_pinned_on_their_serve
 		);
 	}
 }
+
+#[crate::tests::db_test]
+async fn grants_a_revoked_server_is_no_longer_a_candidate_and_a_draining_lent_one_refuses_the_tenant(
+	db: PgPool,
+) {
+	let w = World::new(db).await;
+	let lent = w.server(&w.alice, "lent", 16384).await;
+	w.grant(&w.alice, lent, "bob").await;
+	let (s, _) = w.set_pool(&w.bob, w.bob.environment, &[lent]).await;
+	assert_eq!(s, StatusCode::OK);
+	let (s, placed) = w
+		.create_app(&w.bob, "first", json!({ "placement": "spread" }))
+		.await;
+	assert_eq!(s, StatusCode::OK, "{placed}");
+
+	w.set_server(lent, "draining_since = NOW()").await;
+	let (s, pinned) = w
+		.create_app(&w.bob, "pinned", json!({ "server_id": lent }))
+		.await;
+	assert_eq!(
+		s,
+		StatusCode::CONFLICT,
+		"the owner's drain holds for the tenant: {pinned}"
+	);
+	let (_, auto) = w
+		.create_app(&w.bob, "auto", json!({ "placement": "spread" }))
+		.await;
+	assert_eq!(
+		error(&auto),
+		"Every healthy server in the pool is being drained."
+	);
+	w.set_server(lent, "draining_since = NULL").await;
+
+	let revoke = format!(
+		"{}/servers/{lent}/grants/{}",
+		World::base(&w.alice),
+		w.bob.id
+	);
+	let (s, _) = call(&w.app, "DELETE", &revoke, Some(&w.alice.token), None).await;
+	assert_eq!(s, StatusCode::OK);
+	let (_, left) = call(
+		&w.app,
+		"GET",
+		&format!(
+			"{}/projects/{}/environments/{}/servers",
+			World::base(&w.bob),
+			w.bob.project,
+			w.bob.environment
+		),
+		Some(&w.bob.token),
+		None,
+	)
+	.await;
+	assert_eq!(
+		left,
+		json!([]),
+		"the pool row stays in the table but is not listed"
+	);
+	let (s, after) = w
+		.create_app(&w.bob, "late", json!({ "placement": "spread" }))
+		.await;
+	assert_eq!(s, StatusCode::CONFLICT, "{after}");
+	assert_eq!(error(&after), "The environment's pool has no servers.");
+}
