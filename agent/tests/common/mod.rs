@@ -61,6 +61,21 @@ pub async fn build_busybox_app_at(podman: &Podman, tag: &str, marker: &str, sub:
 	build(podman, tag, "Dockerfile", &context).await;
 }
 
+/// Builds `tag`: a busybox that serves `marker` on port 8080 and, at `/cgi-bin/env`, the
+/// environment of the request, where `HTTP_X_FOO` is the request header `X-Foo`.
+pub async fn build_busybox_env_app(podman: &Podman, tag: &str, marker: &str) {
+	let dir = tempfile::tempdir().unwrap();
+	let dockerfile = format!(
+		"FROM docker.io/library/busybox:1.36\n\
+		RUN mkdir -p /www/cgi-bin && echo {marker} > /www/index.html \\\n\
+		 && printf '#!/bin/sh\\necho \"Content-type: text/plain\"\\necho\\nenv\\n' > /www/cgi-bin/env \\\n\
+		 && chmod +x /www/cgi-bin/env\n\
+		CMD [\"httpd\", \"-f\", \"-p\", \"8080\", \"-h\", \"/www\"]\n"
+	);
+	let context = dockerfile_tar(dir.path(), dockerfile.as_bytes());
+	build(podman, tag, "Dockerfile", &context).await;
+}
+
 pub const PEBBLE: &str = "podkit-test-pebble-dns";
 pub const PEBBLE_IMAGE: &str = "ghcr.io/letsencrypt/pebble:latest";
 pub const KNOT: &str = "podkit-test-knot";

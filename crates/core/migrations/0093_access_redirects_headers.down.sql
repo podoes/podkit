@@ -1,0 +1,11 @@
+ALTER TABLE access_rules
+	DROP CONSTRAINT access_rules_response_headers_object,
+	DROP CONSTRAINT access_rules_request_headers_object,
+	DROP CONSTRAINT access_rules_redirect_rules_array,
+	DROP COLUMN raw_labels,
+	DROP COLUMN response_headers,
+	DROP COLUMN request_headers,
+	DROP COLUMN redirect_rules,
+	DROP COLUMN redirect_permanent,
+	DROP COLUMN redirect_www,
+	DROP COLUMN redirect_https;

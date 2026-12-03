@@ -589,11 +589,28 @@ pub(crate) async fn build_spec(
 			tracing::error!("failed to load access rules: {e}");
 			failed("failed to load the access rules")
 		})?;
+	// Hand-written labels are Traefik's. podgate translates its own, and leaves out a router
+	// whose label it cannot, so they are not sent to it.
+	let mut access = access;
+	if podgate
+		&& let Some(rules) = access.rules.as_mut()
+		&& !rules.raw_labels.is_empty()
+	{
+		warn!(
+			application = application.id.0,
+			"the server runs podgate: the hand-written Traefik labels of the application are not applied"
+		);
+		rules.raw_labels.clear();
+		if rules.is_empty() {
+			access.rules = None;
+		}
+	}
 	let routing = (mcp.is_none() && !access.internal_only).then(|| Routing {
 		http_hosts: vec![applications::public_hostname(&application.slug, server)],
 		https_hosts,
 		dns_hosts,
 		paths,
+		https_port: Some(state.config.ingress_for(server).https_port).filter(|p| *p != 443),
 		access: access.rules,
 	});
 	let routed = routing.is_some();

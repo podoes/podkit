@@ -132,8 +132,11 @@ fn access_rules_each_option_becomes_its_traefik_middleware() {
 		max_body_mb: Some(2),
 		security_headers: true,
 		internal_only: false,
+		..Rules::default()
 	};
-	let wire = rules.to_wire(vec!["ann:$2y$10$x".to_owned()]).unwrap();
+	let wire = rules
+		.to_wire(vec!["ann:$2y$10$x".to_owned()], vec![])
+		.unwrap();
 	assert_eq!(wire.max_body_bytes, Some(2 * 1024 * 1024));
 	let labels =
 		agent::ingress::access_labels("app-1", &wire, true, &["app-1-secure".to_owned()]).unwrap();
@@ -156,7 +159,9 @@ fn access_rules_each_option_becomes_its_traefik_middleware() {
 
 #[test]
 fn access_rules_a_denylist_is_sent_as_the_allowed_remainder() {
-	let wire = lists(&[], &["203.0.113.7"]).to_wire(vec![]).unwrap();
+	let wire = lists(&[], &["203.0.113.7"])
+		.to_wire(vec![], vec![])
+		.unwrap();
 	let labels = agent::ingress::access_labels("app-1", &wire, true, &[]).unwrap();
 	let range = label(
 		&labels,
@@ -174,7 +179,7 @@ fn access_rules_a_denylist_is_sent_as_the_allowed_remainder() {
 
 #[test]
 fn access_rules_the_defaults_are_only_the_security_headers() {
-	let wire = Rules::default().to_wire(vec![]).unwrap();
+	let wire = Rules::default().to_wire(vec![], vec![]).unwrap();
 	assert!(wire.security_headers);
 	assert!(wire.allow.is_empty() && wire.basic_auth.is_empty() && wire.rate_average.is_none());
 	let off = Rules {
@@ -182,7 +187,95 @@ fn access_rules_the_defaults_are_only_the_security_headers() {
 		..Rules::default()
 	};
 	assert!(
-		off.to_wire(vec![]).is_none(),
+		off.to_wire(vec![], vec![]).is_none(),
 		"nothing to write, no middleware"
 	);
+}
+
+// --- redirects, headers and raw labels ---------------------------------------------------------
+
+#[test]
+fn access_rules_redirects_and_headers_are_bounded_and_the_input_reads_their_lines() {
+	let input = RulesInput {
+		redirect_rules: "^https://a.example.com/(.*) => https://b.example.com/${1}\n\n".to_owned(),
+		request_headers: "X-One: 1\nX-Two:".to_owned(),
+		response_headers: "X-Three: a: b".to_owned(),
+		..RulesInput::default()
+	};
+	let rules = input.parse(false).unwrap();
+	assert_eq!(
+		rules.redirect_rules[0].replacement,
+		"https://b.example.com/${1}"
+	);
+	assert_eq!(
+		rules.request_headers["X-Two"], "",
+		"a name alone removes the header"
+	);
+	assert_eq!(
+		rules.response_headers["X-Three"], "a: b",
+		"only the first colon splits"
+	);
+
+	let refused = |edit: &dyn Fn(&mut RulesInput)| {
+		let mut input = RulesInput::default();
+		edit(&mut input);
+		input.parse(false).is_err()
+	};
+	let lines =
+		|n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<Vec<_>>().join("\n");
+	assert!(!refused(
+		&|i| i.redirect_rules = lines(10, &|n| format!("^{n} => /x"))
+	));
+	assert!(refused(
+		&|i| i.redirect_rules = lines(11, &|n| format!("^{n} => /x"))
+	));
+	assert!(!refused(
+		&|i| i.request_headers = lines(20, &|n| format!("X-{n}: v"))
+	));
+	assert!(refused(
+		&|i| i.request_headers = lines(21, &|n| format!("X-{n}: v"))
+	));
+	assert!(refused(&|i| i.redirect_rules = "( => /x".to_owned()));
+	assert!(refused(
+		&|i| i.response_headers = "X-A: 1\nX-A: 2".to_owned()
+	));
+	assert!(refused(
+		&|i| i.response_headers = "X-A: 1\nx-a: 2".to_owned()
+	));
+}
+
+#[test]
+fn access_rules_raw_labels_are_normalised_sorted_and_never_repeat() {
+	use super::check_raw_labels;
+	let list = |l: &[&str]| l.iter().map(ToString::to_string).collect::<Vec<_>>();
+	assert_eq!(
+		check_raw_labels(
+			"app-1",
+			&list(&[
+				"traefik.http.routers.app-1.middlewares=app-1-raw-a",
+				"Traefik.http.middlewares.app-1-raw-a.headers.framedeny=true",
+			])
+		)
+		.unwrap(),
+		[
+			"traefik.http.middlewares.app-1-raw-a.headers.framedeny=true",
+			"traefik.http.routers.app-1.middlewares=app-1-raw-a"
+		]
+	);
+	assert!(
+		check_raw_labels(
+			"app-1",
+			&list(&[
+				"traefik.http.middlewares.app-1-raw-a.headers.framedeny=true",
+				"TRAEFIK.http.middlewares.app-1-raw-a.headers.framedeny=false",
+			])
+		)
+		.is_err(),
+		"the same key in two cases is one key"
+	);
+	let many: Vec<String> = (0..51)
+		.map(|n| format!("traefik.http.middlewares.app-1-raw-m{n}.headers.framedeny=true"))
+		.collect();
+	assert!(check_raw_labels("app-1", &many).is_err());
+	assert!(check_raw_labels("app-1", &many[..50]).is_ok());
 }

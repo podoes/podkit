@@ -1,0 +1,59 @@
+# Redirects, custom headers and raw labels
+
+On the **Domains** tab, under Access rules. They are written as Traefik middlewares and routers at
+the next deploy, like the other access rules.
+
+## Redirects
+
+- **Send HTTP to HTTPS.** Plain HTTP requests for the custom domains (and the `www` counterparts
+  below) go to `https://`, on the ingress's HTTPS port. The generated `*.sslip.io` address has no
+  certificate and stays on HTTP.
+- **Canonical www.** For every custom domain proven over HTTP-01, its other spelling (`www.` added
+  or removed) goes to the domain, keeping the path and query. A certificate is ordered for the other
+  spelling, so it needs its own DNS record, or Let's Encrypt fails and retries. Domains proven over
+  DNS-01, wildcards and path routes are not covered.
+- **Permanent redirects.** 301 instead of 302, for the redirects here.
+- **Redirect by expression.** One per line, `expression => target`, at most 10. The expression is Go
+  (RE2) syntax over the whole URL (`https://host/path?query`); `${1}` is the first group. They run
+  first, on the default address and every domain.
+
+  ```
+  ^https://example.com/old/(.*) => https://example.com/new/${1}
+  ```
+
+## Custom headers
+
+`Name: value` per line, for requests (added on their way to the application) and responses, at most
+20 each. A name with no value removes the header: `Server:` removes the `Server` header of a
+response. A name is letters, digits and `-`. `Host`, `Content-Length`, `Transfer-Encoding`,
+`Connection`, `Upgrade` and the other headers the proxy owns are refused. Names are not told apart
+by case.
+
+## Raw Traefik labels
+
+For what the settings above do not cover. **Off by default**, shown and changed only by someone who
+may update servers, and every save is an audit entry that names the keys and never the values.
+
+One `key=value` per line, at most 50. A label is accepted only when it touches the application's own
+objects, where the application is `app-<id>`:
+
+| Accepted | Example |
+|---|---|
+| a middleware named `app-<id>-raw-<name>` of a type that acts on the request or response alone (`headers`, `redirectregex`, `redirectscheme`, `ratelimit`, `compress`, `buffering`, `ipallowlist`, `basicauth`, `retry`, `circuitbreaker`, `stripprefix`, `replacepath` and similar) | `traefik.http.middlewares.app-7-raw-cors.headers.accesscontrolalloworiginlist=https://a.example.com` |
+| the `middlewares` of a router of the application, naming its own middlewares | `traefik.http.routers.app-7.middlewares=app-7-raw-cors` |
+| an option of the application's load balancer, except its servers | `traefik.http.services.app-7.loadbalancer.passhostheader=false` |
+
+Everything else is refused: other applications' routers, services and middlewares, and the
+application's own rule, entrypoints, TLS and servers, which decide whose traffic it receives. So are
+the middleware types that name another object or an address (`chain`, `errors`, `forwardauth`,
+`mirroring`, plugins), and the options that do: `usersfile`, a Redis address, TLS files, a
+`serverstransport`. A `middlewares` label joins the chain after
+the other middlewares of that router. The control plane checks when you save and the agent again
+before it deploys.
+
+## podgate
+
+podgate's Traefik translation lists `redirectscheme`, `redirectregex` and the custom request and
+response headers as supported, so redirects and custom headers go to it unchanged. Hand-written
+labels do not: podgate leaves out a router whose label it cannot translate, so they are not sent to
+a podgate server, and the deploy logs a warning. None of this has been run against a live podgate.

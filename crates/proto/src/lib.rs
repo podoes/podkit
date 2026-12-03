@@ -4,8 +4,11 @@
 //! exactly one terminal event ([`Event::Deployed`], [`Event::DumpWritten`],
 //! [`Event::Done`] or [`Event::Failed`]).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
+pub mod access;
 pub mod cidr;
 pub mod quadlet;
 
@@ -1149,6 +1152,9 @@ pub struct Routing {
 	/// Hosts served only under a path prefix, each its own HTTPS router. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub paths: Vec<PathRoute>,
+	/// The HTTPS port of the ingress when it is not 443, for the redirects that name it.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub https_port: Option<u16>,
 	/// Who may reach the hosts and how; `None` adds no middleware. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub access: Option<AccessRules>,
@@ -1186,6 +1192,10 @@ pub struct DnsHost {
 /// What Traefik does to requests before they reach a service: the middlewares the agent
 /// writes as labels, in the order they run (IP lists, rate limit, basic auth, body size,
 /// security headers).
+#[allow(
+	clippy::struct_excessive_bools,
+	reason = "independent switches, each a middleware"
+)]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccessRules {
 	/// Source ranges that may connect (CIDR or single addresses); empty allows everyone.
@@ -1210,6 +1220,37 @@ pub struct AccessRules {
 	/// Largest request body in bytes; `None` has no limit.
 	#[serde(default)]
 	pub max_body_bytes: Option<u64>,
+	/// Send plain HTTP requests for the custom domains to HTTPS.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub redirect_https: bool,
+	/// Send the other spelling of each custom domain (`www.` added or removed) to the domain.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub redirect_www: bool,
+	/// 301 for the redirects above and below, 302 otherwise.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub redirect_permanent: bool,
+	/// Redirects by regular expression over the whole URL, in order.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub redirect_rules: Vec<RegexRedirect>,
+	/// Headers added to every request on its way to the application; an empty value removes it.
+	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+	pub request_headers: BTreeMap<String, String>,
+	/// Headers added to every response; an empty value removes it.
+	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+	pub response_headers: BTreeMap<String, String>,
+	/// Traefik labels (`key=value`) an administrator set by hand, checked by
+	/// [`access::check_raw_label`].
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub raw_labels: Vec<String>,
+}
+
+/// A redirect by regular expression: Traefik's `redirectregex` over the whole request URL.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegexRedirect {
+	/// Go (RE2) syntax, matched against `scheme://host/path?query`.
+	pub regex: String,
+	/// Where to send the request; `${1}` is the first group.
+	pub replacement: String,
 }
 
 impl AccessRules {
@@ -1222,6 +1263,12 @@ impl AccessRules {
 			&& self.basic_auth.is_empty()
 			&& !self.security_headers
 			&& self.max_body_bytes.is_none()
+			&& !self.redirect_https
+			&& !self.redirect_www
+			&& self.redirect_rules.is_empty()
+			&& self.request_headers.is_empty()
+			&& self.response_headers.is_empty()
+			&& self.raw_labels.is_empty()
 	}
 }
 

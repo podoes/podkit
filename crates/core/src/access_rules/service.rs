@@ -2,7 +2,11 @@
 //! touch the database. Reading needs `read domain`, every change needs `update domain`: the
 //! rules are part of how an application's hostnames are served.
 
+use std::collections::BTreeMap;
+
+use proto::RegexRedirect;
 use sqlx::PgPool;
+use sqlx::types::Json;
 
 use super::{MAX_USERS, Rules};
 use crate::audit::{self, Diff, Target};
@@ -16,10 +20,14 @@ use crate::scope;
 pub struct AccessView {
 	pub rules: Rules,
 	pub users: Vec<String>,
+	/// The hand-written Traefik labels, `key=value`; `None` when the user may not see or
+	/// change them (they need `update server`).
+	pub raw_labels: Option<Vec<String>>,
 }
 
 /// The form's text: lists as written (one per line, or separated by commas or spaces) and
 /// numbers as the browser sends them.
+#[allow(clippy::struct_excessive_bools, reason = "the form's switches")]
 #[derive(Debug, Clone, Default)]
 pub struct RulesInput {
 	pub allow: String,
@@ -28,6 +36,14 @@ pub struct RulesInput {
 	pub rate_burst: String,
 	pub max_body_mb: String,
 	pub security_headers: bool,
+	pub redirect_https: bool,
+	pub redirect_www: bool,
+	pub redirect_permanent: bool,
+	/// One redirect per line: `expression => target`.
+	pub redirect_rules: String,
+	/// One header per line: `Name: value`; a name alone removes the header.
+	pub request_headers: String,
+	pub response_headers: String,
 }
 
 fn list(raw: &str) -> Vec<String> {
@@ -47,6 +63,45 @@ fn number(raw: &str, what: &str) -> Result<Option<i32>, ServerError> {
 		.map_err(|_| ServerError::Validation(format!("{what} must be a whole number")))
 }
 
+/// `Name: value` lines. A name with a colon and no value removes the header.
+fn headers(raw: &str, what: &str) -> Result<BTreeMap<String, String>, ServerError> {
+	let mut out = BTreeMap::new();
+	for line in raw.lines().map(str::trim).filter(|l| !l.is_empty()) {
+		let (name, value) = line.split_once(':').ok_or_else(|| {
+			ServerError::Validation(format!("Write {what} headers as Name: value, not {line:?}"))
+		})?;
+		if out
+			.insert(name.trim().to_owned(), value.trim().to_owned())
+			.is_some()
+		{
+			return Err(ServerError::Validation(format!(
+				"The {} {what} header is listed twice",
+				name.trim()
+			)));
+		}
+	}
+	Ok(out)
+}
+
+/// `expression => target` lines.
+fn redirects(raw: &str) -> Result<Vec<RegexRedirect>, ServerError> {
+	raw.lines()
+		.map(str::trim)
+		.filter(|l| !l.is_empty())
+		.map(|line| {
+			let (regex, replacement) = line.split_once("=>").ok_or_else(|| {
+				ServerError::Validation(format!(
+					"Write a redirect as expression => target, not {line:?}"
+				))
+			})?;
+			Ok(RegexRedirect {
+				regex: regex.trim().to_owned(),
+				replacement: replacement.trim().to_owned(),
+			})
+		})
+		.collect()
+}
+
 impl RulesInput {
 	/// The rules the form describes, checked.
 	///
@@ -61,6 +116,12 @@ impl RulesInput {
 			max_body_mb: number(&self.max_body_mb, "The body size")?,
 			security_headers: self.security_headers,
 			internal_only,
+			redirect_https: self.redirect_https,
+			redirect_www: self.redirect_www,
+			redirect_permanent: self.redirect_permanent,
+			redirect_rules: Json(redirects(&self.redirect_rules)?),
+			request_headers: Json(headers(&self.request_headers, "request")?),
+			response_headers: Json(headers(&self.response_headers, "response")?),
 		};
 		rules.validate()?;
 		Ok(rules)
@@ -86,9 +147,18 @@ pub async fn get(
 ) -> AppResult<AccessView> {
 	authorize(db, user, team, Action::Read, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
+	let raw_labels = if authorize(db, user, team, Action::Update, Resource::Server)
+		.await
+		.is_ok()
+	{
+		Some(super::raw_labels(db, app.id).await?)
+	} else {
+		None
+	};
 	Ok(AccessView {
 		rules: super::rules(db, app.id).await?.unwrap_or_default(),
 		users: super::usernames(db, app.id).await?,
+		raw_labels,
 	})
 }
 
@@ -130,7 +200,74 @@ pub async fn save(
 				"security_headers",
 				current.security_headers,
 				new.security_headers,
+			)
+			.changed("redirect_https", current.redirect_https, new.redirect_https)
+			.changed("redirect_www", current.redirect_www, new.redirect_www)
+			.changed(
+				"redirect_permanent",
+				current.redirect_permanent,
+				new.redirect_permanent,
+			)
+			.changed(
+				"redirect_rules",
+				i64::try_from(current.redirect_rules.len()).unwrap_or(i64::MAX),
+				i64::try_from(new.redirect_rules.len()).unwrap_or(i64::MAX),
+			)
+			.changed(
+				"request_headers",
+				i64::try_from(current.request_headers.len()).unwrap_or(i64::MAX),
+				i64::try_from(new.request_headers.len()).unwrap_or(i64::MAX),
+			)
+			.changed(
+				"response_headers",
+				i64::try_from(current.response_headers.len()).unwrap_or(i64::MAX),
+				i64::try_from(new.response_headers.len()).unwrap_or(i64::MAX),
 			),
+	)
+	.await;
+	Ok(())
+}
+
+/// Replaces the hand-written Traefik labels (one `key=value` per line; none turns them off);
+/// needs `update server`, because a label can reach what the proxy does for every application.
+/// Each label may only touch the application's own middlewares, the middlewares of its routers
+/// and the options of its load balancer ([`proto::access::check_raw_label`]); anything else is
+/// refused. The audit entry names the keys and never the values, which can hold secrets.
+/// Applies from the next deploy, and not on a podgate server, which has its own labels.
+pub async fn set_raw_labels(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	app: ApplicationId,
+	text: &str,
+) -> AppResult<()> {
+	authorize(db, user, team, Action::Update, Resource::Server).await?;
+	let app = scope::application(db, team, project, app).await?;
+	let lines: Vec<String> = text
+		.lines()
+		.map(str::trim)
+		.filter(|l| !l.is_empty())
+		.map(str::to_owned)
+		.collect();
+	let labels = super::check_raw_labels(&format!("app-{}", app.id.0), &lines)?;
+	let before = super::raw_labels(db, app.id).await?;
+	super::set_raw_labels(db, app.id, &labels).await?;
+	let keys = |l: &[String]| {
+		l.iter()
+			.filter_map(|s| s.split_once('=').map(|(k, _)| k.to_owned()))
+			.collect::<Vec<_>>()
+			.join(", ")
+	};
+	audit::log(
+		db,
+		user,
+		team,
+		"app.raw_labels",
+		Target::new("application", app.id.0)
+			.named(&app.slug)
+			.in_project(project),
+		Diff::new().changed("keys", keys(&before), keys(&labels)),
 	)
 	.await;
 	Ok(())
