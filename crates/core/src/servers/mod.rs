@@ -2,6 +2,7 @@
 
 pub mod bootstrap;
 pub mod hardware;
+pub mod health;
 mod routes;
 pub mod service;
 pub mod sync;
@@ -550,6 +551,9 @@ pub async fn delete(
 	.await?;
 	Ok(())
 }
+
+#[cfg(test)]
+mod health_tests;
 
 #[cfg(test)]
 mod tests {

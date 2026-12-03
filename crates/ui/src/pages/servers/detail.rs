@@ -21,6 +21,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::live::{job_log, log_view};
+use crate::pages::projects::cards::relative_time;
 use crate::pages::security;
 use crate::status::{Status, poll, status_badge};
 use crate::{error, sse};
@@ -29,6 +30,7 @@ use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::jobs::{Job, JobStatus};
 use podkit_core::metrics::forecast::{self, DiskForecast};
+use podkit_core::servers::health::{self, Availability};
 use podkit_core::servers::service;
 use podkit_core::servers::{Server, host_key_fingerprint};
 use podkit_core::state::AppState;
@@ -174,10 +176,14 @@ fn status_region(
 	server: &Server,
 	job: Option<&Job>,
 	forecast: Option<DiskForecast>,
+	availability: &Availability,
 ) -> Markup {
 	let fingerprint = server.host_key.as_deref().and_then(host_key_fingerprint);
 	let url = format!("{}/status", detail_url(ctx.team.id, server.id));
-	let polling = server.status.in_flight() || job_in_flight(job);
+	let polling = server.status.in_flight()
+		|| job_in_flight(job)
+		|| availability.state.is_some_and(Status::in_flight);
+	let now = time::OffsetDateTime::now_utc();
 	html! {
 		div id="server-status" class="ui-stack" {
 			div class="ui-meta" {
@@ -191,6 +197,24 @@ fn status_region(
 			}
 			(hardware_strip(server, forecast))
 			dl class="ui-facts" {
+				@if let Some(state) = availability.state {
+					(fact("Availability", &html! {
+						(status_badge(state))
+						@if let Some(since) = availability.since { " since " (relative_time(since, now)) }
+						@if availability.held_since.is_some() {
+							br;
+							span class="text-xs text-muted-foreground" {
+								"Most of the team's servers are out of reach at once, so this one is not marked down yet."
+							}
+						}
+					}))
+				}
+				@if let Some(seen) = availability.last_seen_at {
+					(fact("Last answered", &html! { (relative_time(seen, now)) }))
+				}
+				@if let Some(address) = availability.private_address {
+					(fact("Private address", &html! { span class="font-mono" { (address) } }))
+				}
 				(fact("Address", &html! { (host_port(server)) }))
 				@if let Some(user) = &server.ssh_user {
 					(fact("SSH user", &html! { (user) }))
@@ -335,6 +359,12 @@ async fn detail(
 		None
 	};
 
+	let availability = load_availability(&s, id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let history = health::history(&s.db, ctx.team.id, server.id, super::availability::HISTORY)
+		.await
+		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
 	let draining_since = podkit_core::moves::draining_since(&s.db, server.id)
 		.await
 		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
@@ -348,7 +378,8 @@ async fn detail(
 		div class="ui-page-body" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}" {
 			(header(ctx.team.id, server, ServerTab::Overview, &actions(&ctx, server, can_update, can_delete)))
 			(form_error())
-			(status_region(&ctx, server, found.bootstrap.as_ref(), disk_forecast(&s, server).await))
+			(status_region(&ctx, server, found.bootstrap.as_ref(), disk_forecast(&s, server).await, &availability))
+			(super::availability::section(&ctx, server, &availability, &history))
 			(super::proxy::section(&ctx, server, s.config.ingress_proxy))
 			(super::drain::section(&ctx, server, draining_since, latest_drain.as_ref()))
 			@if let Some(settings) = scan_settings {
@@ -373,6 +404,12 @@ async fn detail(
 	Ok(app_page(&ctx, &server.name, &crumbs, &body))
 }
 
+async fn load_availability(s: &AppState, id: ServerId) -> Result<Availability, ServerError> {
+	health::get(&s.db, id)
+		.await?
+		.ok_or(ServerError::ServerNotFound)
+}
+
 /// The polled re-render of the status region.
 async fn status(
 	State(s): State<AppState>,
@@ -382,11 +419,16 @@ async fn status(
 	match service::get(&s.db, ctx.user.id, ctx.team.id, id).await {
 		Ok(found) => {
 			let forecast = disk_forecast(&s, &found.server).await;
+			let availability = match load_availability(&s, id).await {
+				Ok(availability) => availability,
+				Err(e) => return error::action(&e),
+			};
 			sse::patch(&status_region(
 				&ctx,
 				&found.server,
 				found.bootstrap.as_ref(),
 				forecast,
+				&availability,
 			))
 			.into_response()
 		}

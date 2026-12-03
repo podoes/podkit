@@ -16,6 +16,7 @@ use podkit_core::environments::clone::CloneStatus;
 use podkit_core::model_files::ModelFileStatus;
 use podkit_core::models::ModelStatus;
 use podkit_core::servers::ServerStatus;
+use podkit_core::servers::health::State as Health;
 use podkit_core::stacks::{ServiceStatus, StackStatus};
 
 pub trait Status: Copy {
@@ -98,6 +99,33 @@ impl Status for ServerStatus {
 		match self {
 			Self::Pending => true,
 			Self::Active | Self::Unreachable => false,
+		}
+	}
+}
+
+impl Status for Health {
+	fn label(self) -> &'static str {
+		match self {
+			Self::Healthy => "Healthy",
+			Self::Suspect => "Suspect",
+			Self::Down => "Down",
+			Self::Recovering => "Recovering",
+		}
+	}
+
+	fn tone(self) -> Tone {
+		match self {
+			Self::Healthy => Tone::Success,
+			Self::Suspect => Tone::Warning,
+			Self::Down => Tone::Danger,
+			Self::Recovering => Tone::Progress,
+		}
+	}
+
+	fn in_flight(self) -> bool {
+		match self {
+			Self::Suspect | Self::Recovering => true,
+			Self::Healthy | Self::Down => false,
 		}
 	}
 }

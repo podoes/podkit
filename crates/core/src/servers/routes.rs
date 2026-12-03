@@ -1,9 +1,10 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{delete, post};
+use axum::routing::{delete, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
+use super::health::{self, Availability};
 use super::service::{self, DEFAULT_PODMAN_SOCKET_PATH, DEFAULT_SSH_PORT, NewServer};
 use super::{Server, ServerStatus, host_key_fingerprint};
 use crate::auth::AuthUser;
@@ -17,6 +18,7 @@ pub fn router() -> Router<AppState> {
 		.route("/", post(create).get(list))
 		.route("/{server_id}", delete(remove))
 		.route("/{server_id}/bootstrap", post(bootstrap))
+		.route("/{server_id}/availability", put(set_availability))
 }
 
 fn default_ssh_port() -> i32 {
@@ -75,11 +77,53 @@ struct ServerResponse {
 	hardware: Option<proto::Hardware>,
 	/// RFC 3339 time of `hardware`.
 	hardware_at: Option<String>,
+	/// `healthy`, `suspect`, `down` or `recovering`; `None` until the server has answered once.
+	health: Option<health::State>,
+	/// RFC 3339 time the server entered `health`.
+	health_since: Option<String>,
+	/// RFC 3339 time of the last check that succeeded.
+	last_seen_at: Option<String>,
+	/// Set while most of the team is out of reach at once and this server is not marked down
+	/// for that reason.
+	health_held_since: Option<String>,
+	/// Seconds without an answer before a suspect server is down.
+	failover_grace_s: i32,
+	/// The address other servers reach this one at, when one was given.
+	private_address: Option<String>,
+}
+
+fn rfc3339(t: Option<time::OffsetDateTime>) -> Option<String> {
+	t.and_then(|t| {
+		t.format(&time::format_description::well_known::Rfc3339)
+			.ok()
+	})
+}
+
+impl ServerResponse {
+	fn new(server: &Server, availability: Option<&Availability>) -> Self {
+		Self {
+			health: availability.and_then(|a| a.state),
+			health_since: rfc3339(availability.and_then(|a| a.since)),
+			last_seen_at: rfc3339(availability.and_then(|a| a.last_seen_at)),
+			health_held_since: rfc3339(availability.and_then(|a| a.held_since)),
+			failover_grace_s: availability.map_or(health::DEFAULT_GRACE_S, |a| a.grace_s),
+			private_address: availability
+				.and_then(|a| a.private_address)
+				.map(|a| a.to_string()),
+			..Self::from(server)
+		}
+	}
 }
 
 impl From<&Server> for ServerResponse {
 	fn from(server: &Server) -> Self {
 		Self {
+			health: None,
+			health_since: None,
+			last_seen_at: None,
+			health_held_since: None,
+			failover_grace_s: health::DEFAULT_GRACE_S,
+			private_address: None,
 			id: server.id,
 			team_id: server.team_id,
 			name: server.name.clone(),
@@ -95,10 +139,7 @@ impl From<&Server> for ServerResponse {
 			arch: server.arch.clone(),
 			host_key_fingerprint: server.host_key.as_deref().and_then(host_key_fingerprint),
 			hardware: server.hardware.as_ref().map(|h| h.0.clone()),
-			hardware_at: server.hardware_at.and_then(|t| {
-				t.format(&time::format_description::well_known::Rfc3339)
-					.ok()
-			}),
+			hardware_at: rfc3339(server.hardware_at),
 		}
 	}
 }
@@ -139,7 +180,11 @@ async fn create(
 		},
 	)
 	.await?;
-	Ok((StatusCode::ACCEPTED, Json(ServerResponse::from(&server))))
+	let availability = health::get(&s.db, server.id).await?;
+	Ok((
+		StatusCode::ACCEPTED,
+		Json(ServerResponse::new(&server, availability.as_ref())),
+	))
 }
 
 /// Lists servers under a team; caller must hold `read server` on that team.
@@ -149,7 +194,13 @@ async fn list(
 	Path(team): Path<TeamId>,
 ) -> AppResult<Json<Vec<ServerResponse>>> {
 	let servers = service::list(&s.db, user.id, team).await?;
-	Ok(Json(servers.iter().map(ServerResponse::from).collect()))
+	let availability = health::for_team(&s.db, team).await?;
+	Ok(Json(
+		servers
+			.iter()
+			.map(|server| ServerResponse::new(server, availability.get(&server.id)))
+			.collect(),
+	))
 }
 
 /// Re-runs the bootstrap job: reinstalls the agent and refreshes the unit
@@ -161,7 +212,45 @@ async fn bootstrap(
 	Query(query): Query<BootstrapQuery>,
 ) -> AppResult<(StatusCode, Json<ServerResponse>)> {
 	let server = service::bootstrap(&s, user.id, team, id, query.reset_host_key).await?;
-	Ok((StatusCode::ACCEPTED, Json(ServerResponse::from(&server))))
+	let availability = health::get(&s.db, server.id).await?;
+	Ok((
+		StatusCode::ACCEPTED,
+		Json(ServerResponse::new(&server, availability.as_ref())),
+	))
+}
+
+#[derive(Deserialize)]
+struct AvailabilityRequest {
+	/// The address other servers reach this one at; `""` clears it, leaving it out keeps it.
+	#[serde(default)]
+	private_address: Option<String>,
+	/// Seconds, 60 to 1800; leaving it out keeps it.
+	#[serde(default)]
+	failover_grace_s: Option<i32>,
+}
+
+/// Sets a server's private address and its grace window.
+async fn set_availability(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, ServerId)>,
+	Json(body): Json<AvailabilityRequest>,
+) -> AppResult<Json<ServerResponse>> {
+	service::set_availability(
+		&s,
+		user.id,
+		team,
+		id,
+		body.private_address.as_deref(),
+		body.failover_grace_s,
+	)
+	.await?;
+	let found = service::get(&s.db, user.id, team, id).await?;
+	let availability = health::get(&s.db, id).await?;
+	Ok(Json(ServerResponse::new(
+		&found.server,
+		availability.as_ref(),
+	)))
 }
 
 /// Deletes a remote server. The team's local server (`is_local`) cannot be
