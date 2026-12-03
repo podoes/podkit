@@ -36,8 +36,9 @@ agent_used_anon_baseline_kb=1280
 # agent's share is the `age` crate with its post-quantum and X25519 recipients: the dump has to be
 # sealed where it is made, so the agent never holds a key that opens it. The agent had 197 KB
 # of room left, so its baseline moves; the server's still has room.
-# Server health states (#245) and pools, placement and lent servers (#246) add new pages, routes and
-# queries: on CI the server measured 26304 KB, 116 KB over the old budget, so its baseline moves too.
+# The 24300 KB above was already stale: the server health states (#245, #250) took it to 26144 KB on
+# CI, 48 KB under the budget. Pools, placement and lent servers (#246) added 160 KB (26304 KB), so
+# the baseline moves to 24320 KB (budget 26752 KB).
 server_bin_baseline_kb=24320
 agent_bin_baseline_kb=8896
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
