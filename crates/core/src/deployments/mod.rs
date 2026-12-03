@@ -6,6 +6,7 @@ pub mod promote;
 #[cfg(test)]
 mod promote_tests;
 mod routes;
+pub mod routing;
 pub mod run;
 pub mod service;
 

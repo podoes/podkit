@@ -74,6 +74,7 @@ pub(super) async fn sweep(state: &AppState) {
 			settle(state, &server, probe).await;
 		})
 		.await;
+	crate::edge::sweep(state).await;
 }
 
 /// What asking a server's agent found: the agent and what it reported, or why it did not answer.

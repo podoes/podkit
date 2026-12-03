@@ -192,6 +192,7 @@ fn translate(stack: i64, s: &Service, settings: &Settings<'_>) -> Result<DeployS
 		} else {
 			Vec::new()
 		},
+		edge_hosts: Vec::new(),
 	});
 	let routed = routing.is_some();
 

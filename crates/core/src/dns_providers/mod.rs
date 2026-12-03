@@ -188,6 +188,7 @@ pub async fn ingress_for(state: &AppState, server: &Server) -> Result<proto::Ing
 		.iter()
 		.map(DnsProvider::resolver)
 		.collect();
+	ingress.private = crate::edge::private_entry(&state.db, server).await?;
 	Ok(ingress)
 }
 

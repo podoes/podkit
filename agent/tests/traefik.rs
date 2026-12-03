@@ -64,6 +64,7 @@ async fn traefik_routes_to_app_container_via_docker_labels() {
 		acme_directory: None,
 		acme_ca_file: None,
 		dns: Vec::new(),
+		private: None,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -139,6 +140,7 @@ async fn traefik_starts_cleanly_with_acme_configured() {
 		acme_directory: None,
 		acme_ca_file: None,
 		dns: Vec::new(),
+		private: None,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -222,6 +224,7 @@ async fn traefik_is_recreated_when_config_changes() {
 		acme_directory: None,
 		acme_ca_file: None,
 		dns: Vec::new(),
+		private: None,
 	};
 	Box::pin(ingress::ensure_traefik(
 		&podman,
@@ -322,6 +325,7 @@ async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
 			paths: vec![],
 			www: vec![],
 			https_port: Some(port + 1),
+			edge_hosts: Vec::new(),
 			access: Some(AccessRules {
 				redirect_https: true,
 				redirect_permanent: true,
@@ -353,6 +357,7 @@ async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
 			acme_directory: None,
 			acme_ca_file: None,
 			dns: Vec::new(),
+			private: None,
 		},
 		gpus: None,
 		entrypoint: None,

@@ -40,6 +40,7 @@ mod create;
 mod cron_tab;
 mod deployments_tab;
 mod domains;
+mod edge;
 mod env;
 mod form;
 mod general;
@@ -80,6 +81,7 @@ pub fn router() -> Router<AppState> {
 		.merge(terminal_tab::router())
 		.merge(env::router())
 		.merge(domains::router())
+		.merge(edge::router())
 		.merge(access::router())
 		.merge(tailnet::router())
 		.merge(volumes::router())

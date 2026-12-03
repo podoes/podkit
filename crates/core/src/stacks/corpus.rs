@@ -26,6 +26,7 @@ fn ingress() -> Ingress {
 		acme_directory: None,
 		acme_ca_file: None,
 		dns: Vec::new(),
+		private: None,
 	}
 }
 

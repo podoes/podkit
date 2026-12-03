@@ -41,8 +41,15 @@ pub const METRICS_PORT: u16 = 8082;
 /// Traefik's default (0.1, 0.3, 1.2, 5).
 const LATENCY_BUCKETS: &str = "0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10";
 
-/// The Traefik command line for `ingress`.
-fn traefik_command(ingress: &Ingress) -> Vec<String> {
+/// Name of the entrypoint on the private address ([`Ingress::private`]).
+pub(crate) const PRIVATE_ENTRYPOINT: &str = "private";
+
+/// Where the directory of the file provider is mounted in Traefik.
+const DYNAMIC_DIR_IN_CONTAINER: &str = "/dynamic";
+
+/// The Traefik command line for `ingress`; `file_provider` adds the one that reads the routes
+/// other servers' applications are served by ([`crate::remote_routes`]).
+fn traefik_command(ingress: &Ingress, file_provider: bool) -> Vec<String> {
 	let mut command = vec![
 		"--providers.docker=true".to_string(),
 		"--providers.docker.endpoint=unix:///var/run/docker.sock".to_string(),
@@ -63,6 +70,18 @@ fn traefik_command(ingress: &Ingress) -> Vec<String> {
 		"--providers.providersthrottleduration=200ms".to_string(),
 		"--serverstransport.forwardingtimeouts.dialtimeout=500ms".to_string(),
 	];
+	if let Some(private) = &ingress.private {
+		command.push(format!(
+			"--entrypoints.{PRIVATE_ENTRYPOINT}.address=:{}",
+			private.port
+		));
+	}
+	if file_provider {
+		command.push(format!(
+			"--providers.file.directory={DYNAMIC_DIR_IN_CONTAINER}"
+		));
+		command.push("--providers.file.watch=true".to_string());
+	}
 	if let Some(email) = &ingress.acme_email {
 		command.push("--entrypoints.websecure.address=:443".to_string());
 		command.push(format!("--certificatesresolvers.le.acme.email={email}"));
@@ -113,14 +132,36 @@ fn dns_resolver_command(ingress: &Ingress, email: &str, resolver: &DnsResolver) 
 	flags
 }
 
-/// The host ports Traefik publishes: HTTP, and HTTPS with an ACME email. Never the metrics
-/// entrypoint.
+/// The host ports Traefik publishes: HTTP, HTTPS with an ACME email, and the private
+/// entrypoint on its address alone. Never the metrics entrypoint.
 fn published_ports(ingress: &Ingress) -> Vec<PublishedPort> {
 	let mut ports = vec![PublishedPort::tcp(ingress.http_port, 80)];
 	if ingress.acme_email.is_some() {
 		ports.push(PublishedPort::tcp(ingress.https_port, 443));
 	}
+	if let Some(private) = &ingress.private {
+		ports.push(PublishedPort {
+			host_ip: Some(private.host_ip.clone()),
+			..PublishedPort::tcp(private.port, private.port)
+		});
+	}
 	ports
+}
+
+/// The private entrypoint is bound to one address the server owns and listens on a port that
+/// is none of Traefik's others.
+pub(crate) fn validate_private(ingress: &Ingress) -> Result<(), String> {
+	let Some(private) = &ingress.private else {
+		return Ok(());
+	};
+	if private.host_ip.parse::<std::net::IpAddr>().is_err() {
+		return Err(format!("invalid private address {:?}", private.host_ip));
+	}
+	let taken = [80, 443, METRICS_PORT, ingress.http_port, ingress.https_port];
+	if private.port == 0 || taken.contains(&private.port) {
+		return Err(format!("invalid private port {}", private.port));
+	}
+	Ok(())
 }
 
 /// Ensures Traefik runs with the configuration `ingress` describes, using the
@@ -138,9 +179,11 @@ pub async fn ensure_traefik(
 	podman_socket: &str,
 	data_dir: &Path,
 ) -> Result<(), PodmanError> {
+	validate_private(ingress).map_err(PodmanError::Invalid)?;
 	podman.ensure_network(NETWORK).await?;
 
-	let hash = config_hash(ingress, podman_socket);
+	let file_provider = crate::remote_routes::present(data_dir).await?;
+	let hash = config_hash(ingress, podman_socket, file_provider);
 	if let Some(info) = podman.inspect(TRAEFIK_CONTAINER_NAME).await? {
 		let current = info
 			.config
@@ -164,9 +207,15 @@ pub async fn ensure_traefik(
 		}
 	}
 
-	let command = traefik_command(ingress);
+	let command = traefik_command(ingress, file_provider);
 	let published_ports = published_ports(ingress);
 	let mut binds = vec![format!("{podman_socket}:/var/run/docker.sock")];
+	if file_provider {
+		binds.push(format!(
+			"{}:{DYNAMIC_DIR_IN_CONTAINER}:ro",
+			crate::remote_routes::dir(data_dir).display()
+		));
+	}
 	let mut env = Vec::new();
 	if ingress.acme_email.is_some() {
 		let acme_dir = data_dir.join("traefik-acme");
@@ -354,7 +403,7 @@ fn wanted_networks(labels: impl Iterator<Item = String>) -> Vec<String> {
 	out
 }
 
-fn config_hash(ingress: &Ingress, podman_socket: &str) -> String {
+fn config_hash(ingress: &Ingress, podman_socket: &str, file_provider: bool) -> String {
 	let mut input = format!(
 		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|{LATENCY_BUCKETS}",
 		ingress.http_port, ingress.https_port, ingress.acme_email
@@ -362,6 +411,14 @@ fn config_hash(ingress: &Ingress, podman_socket: &str) -> String {
 	// Only with a test CA, so an install without one keeps its hash and its Traefik.
 	if let Some(directory) = &ingress.acme_directory {
 		let _ = write!(input, "|ca:{directory}:{:?}", ingress.acme_ca_file);
+	}
+	// Likewise only when set: the private entrypoint and the file provider each replace the
+	// proxy once, when they appear or go.
+	if let Some(private) = &ingress.private {
+		let _ = write!(input, "|private:{}:{}", private.host_ip, private.port);
+	}
+	if file_provider {
+		input.push_str("|file-provider");
 	}
 	// Only with providers, so an install without any keeps its hash and its Traefik. The
 	// version moves with every change of a provider's credentials, never the credentials.
@@ -440,28 +497,101 @@ pub fn routing_labels(
 /// restarting container refuses the connection until Traefik's provider notices it is gone,
 /// and the retry middleware sends such a request to another server of the service instead of
 /// failing it (<https://doc.traefik.io/traefik/middlewares/http/retry/>: the request is
-/// retried when no response came back, on the next server). `secure` are the HTTPS routers of
-/// the service ([`secure_routers`]), which it covers too.
+/// retried when no response came back, on the next server). `routers` are the routers of the
+/// service it covers: the plain one, the HTTPS ones ([`secure_routers`]), the private ones
+/// ([`edge_routers`]).
 #[must_use]
-pub fn retry_labels(service: &str, secure: &[String]) -> Vec<(String, String)> {
+pub fn retry_labels(service: &str, routers: &[String]) -> Vec<(String, String)> {
 	let middleware = format!("{service}-retry");
-	let mut labels = vec![
-		(
-			format!("traefik.http.middlewares.{middleware}.retry.attempts"),
-			REPLICA_RETRIES.to_string(),
-		),
-		(
-			format!("traefik.http.routers.{service}.middlewares"),
-			middleware.clone(),
-		),
-	];
-	for router in secure {
+	let mut labels = vec![(
+		format!("traefik.http.middlewares.{middleware}.retry.attempts"),
+		REPLICA_RETRIES.to_string(),
+	)];
+	for router in routers {
 		labels.push((
 			format!("traefik.http.routers.{router}.middlewares"),
 			middleware.clone(),
 		));
 	}
 	labels
+}
+
+/// The routers of `edge_hosts` on the private entrypoint: `{service}-edge` for the exact hosts
+/// and `{service}-edge-wild` for the wildcards.
+#[must_use]
+pub fn edge_routers(service: &str, edge_hosts: &[String]) -> Vec<String> {
+	let (wild, exact): (Vec<_>, Vec<_>) = edge_hosts.iter().partition(|h| h.starts_with("*."));
+	let mut routers = Vec::new();
+	if !exact.is_empty() {
+		routers.push(format!("{service}-edge"));
+	}
+	if !wild.is_empty() {
+		routers.push(format!("{service}-edge-wild"));
+	}
+	routers
+}
+
+/// Labels for the routers [`edge_routers`] names: the hosts the proxy of another server forwards
+/// here, on the private entrypoint, with no TLS and no certificate resolver (that proxy holds
+/// them) and none of the access rules (it applies them). They share the service of
+/// [`routing_labels`]. A wildcard router has the lowest priority, so it never outranks the exact
+/// host of another application under the same zone, whose rule is shorter.
+#[must_use]
+pub fn edge_labels(service: &str, edge_hosts: &[String]) -> Vec<(String, String)> {
+	let mut labels = Vec::new();
+	for (router, wild) in [
+		(format!("{service}-edge"), false),
+		(format!("{service}-edge-wild"), true),
+	] {
+		let hosts: Vec<&str> = edge_hosts
+			.iter()
+			.map(String::as_str)
+			.filter(|h| h.starts_with("*.") == wild)
+			.collect();
+		if hosts.is_empty() {
+			continue;
+		}
+		let rule = hosts
+			.iter()
+			.map(|h| host_matcher(h))
+			.collect::<Vec<_>>()
+			.join(" || ");
+		for (key, value) in [
+			("rule", rule),
+			("entrypoints", PRIVATE_ENTRYPOINT.to_string()),
+			("service", service.to_string()),
+		] {
+			labels.push((format!("traefik.http.routers.{router}.{key}"), value));
+		}
+		if wild {
+			labels.push((
+				format!("traefik.http.routers.{router}.priority"),
+				"1".to_string(),
+			));
+		}
+	}
+	labels
+}
+
+/// Whether `host` is a DNS name a router rule may name: dot-separated labels of letters, digits
+/// and hyphens, and with `wildcard` a leading `*.`.
+#[must_use]
+pub(crate) fn valid_host(host: &str, wildcard: bool) -> bool {
+	let name = if wildcard {
+		host.strip_prefix("*.").unwrap_or(host)
+	} else {
+		host
+	};
+	host.len() <= 253
+		&& name.split('.').all(|label| {
+			!label.is_empty()
+				&& label.len() <= 63
+				&& !label.starts_with('-')
+				&& !label.ends_with('-')
+				&& label
+					.bytes()
+					.all(|b| b.is_ascii_alphanumeric() || b == b'-')
+		})
 }
 
 /// Attempts per request over the replicas of a service (the first try included).
@@ -960,6 +1090,7 @@ mod tests {
 			acme_directory: None,
 			acme_ca_file: None,
 			dns: Vec::new(),
+			private: None,
 		}
 	}
 
@@ -1150,7 +1281,7 @@ mod tests {
 				acme_email: acme,
 				..ingress(80)
 			};
-			let command = traefik_command(&ingress);
+			let command = traefik_command(&ingress, false);
 			// Prometheus is on, on its own entrypoint, bound to the container's loopback.
 			assert!(command.contains(&"--metrics.prometheus=true".to_string()));
 			assert!(command.contains(&"--metrics.prometheus.entrypoint=metrics".to_string()));
@@ -1384,7 +1515,7 @@ mod tests {
 		let mut ingress = ingress(80);
 		ingress.acme_email = Some("ops@example.com".to_string());
 		ingress.dns = vec![resolver(5, DnsKind::Webhook), resolver(6, DnsKind::Rfc2136)];
-		let command = traefik_command(&ingress);
+		let command = traefik_command(&ingress, false);
 		let has = |flag: &str| command.iter().any(|c| c == flag);
 		assert!(has(
 			"--certificatesresolvers.le-dns-5.acme.dnschallenge.provider=httpreq"
@@ -1402,7 +1533,7 @@ mod tests {
 		// A public staging directory keeps lego's propagation check.
 		ingress.acme_directory =
 			Some("https://acme-staging-v02.api.letsencrypt.org/directory".to_string());
-		let staging = traefik_command(&ingress);
+		let staging = traefik_command(&ingress, false);
 		assert!(staging.iter().any(|c| {
 			c.starts_with("--certificatesresolvers.le-dns-5.acme.caserver=https://acme-staging")
 		}));
@@ -1410,7 +1541,7 @@ mod tests {
 		// A private root means a private CA and DNS, where the check cannot work.
 		ingress.acme_directory = Some("https://pebble:14000/dir".to_string());
 		ingress.acme_ca_file = Some("/ca.pem".to_string());
-		let command = traefik_command(&ingress);
+		let command = traefik_command(&ingress, false);
 		for id in [5, 6] {
 			assert!(command.contains(&format!(
 				"--certificatesresolvers.le-dns-{id}.acme.dnschallenge.propagation.disablechecks=true"
@@ -1428,7 +1559,7 @@ mod tests {
 		// No email, no HTTPS: nothing to resolve.
 		ingress.acme_email = None;
 		assert!(
-			!traefik_command(&ingress)
+			!traefik_command(&ingress, false)
 				.iter()
 				.any(|c| c.contains("certificatesresolvers"))
 		);
@@ -1436,10 +1567,10 @@ mod tests {
 
 	#[test]
 	fn the_test_ca_changes_the_hash_only_when_set() {
-		let base = config_hash(&ingress(80), "/run/podman.sock");
+		let base = config_hash(&ingress(80), "/run/podman.sock", false);
 		let mut with = ingress(80);
 		with.acme_directory = Some("https://pebble:14000/dir".to_string());
-		assert_ne!(base, config_hash(&with, "/run/podman.sock"));
+		assert_ne!(base, config_hash(&with, "/run/podman.sock", false));
 		with.acme_ca_file = Some("/ca.pem".to_string());
 		assert_ne!(
 			config_hash(
@@ -1447,9 +1578,10 @@ mod tests {
 					acme_ca_file: None,
 					..with.clone()
 				},
-				"/run/podman.sock"
+				"/run/podman.sock",
+				false
 			),
-			config_hash(&with, "/run/podman.sock")
+			config_hash(&with, "/run/podman.sock", false)
 		);
 	}
 
@@ -1465,16 +1597,16 @@ mod tests {
 
 	#[test]
 	fn config_hash_tracks_every_input() {
-		let base = config_hash(&ingress(80), "/run/podman.sock");
+		let base = config_hash(&ingress(80), "/run/podman.sock", false);
 		assert_eq!(base.len(), 64);
-		assert_eq!(base, config_hash(&ingress(80), "/run/podman.sock"));
-		assert_ne!(base, config_hash(&ingress(8080), "/run/podman.sock"));
-		assert_ne!(base, config_hash(&ingress(80), "/other.sock"));
+		assert_eq!(base, config_hash(&ingress(80), "/run/podman.sock", false));
+		assert_ne!(base, config_hash(&ingress(8080), "/run/podman.sock", false));
+		assert_ne!(base, config_hash(&ingress(80), "/other.sock", false));
 		let with_acme = Ingress {
 			acme_email: Some("ops@example.com".to_string()),
 			..ingress(80)
 		};
-		assert_ne!(base, config_hash(&with_acme, "/run/podman.sock"));
+		assert_ne!(base, config_hash(&with_acme, "/run/podman.sock", false));
 
 		let provider = |version| proto::DnsResolver {
 			id: 3,
@@ -1487,14 +1619,14 @@ mod tests {
 			..ingress(80)
 		};
 		let socket = "/run/podman.sock";
-		assert_ne!(base, config_hash(&with_dns(1), socket));
+		assert_ne!(base, config_hash(&with_dns(1), socket, false));
 		assert_eq!(
-			config_hash(&with_dns(1), socket),
-			config_hash(&with_dns(1), socket)
+			config_hash(&with_dns(1), socket, false),
+			config_hash(&with_dns(1), socket, false)
 		);
 		assert_ne!(
-			config_hash(&with_dns(1), socket),
-			config_hash(&with_dns(2), socket),
+			config_hash(&with_dns(1), socket, false),
+			config_hash(&with_dns(2), socket, false),
 			"a rotated credential replaces the proxy"
 		);
 
@@ -1509,9 +1641,178 @@ mod tests {
 			..ingress(80)
 		};
 		assert_eq!(
-			config_hash(&both(&provider(1), &other), socket),
-			config_hash(&both(&other, &provider(1)), socket),
+			config_hash(&both(&provider(1), &other), socket, false),
+			config_hash(&both(&other, &provider(1)), socket, false),
 			"the order the providers arrive in does not change the hash"
 		);
+	}
+
+	fn with_private(ip: &str, port: u16) -> Ingress {
+		Ingress {
+			private: Some(proto::PrivateEntry {
+				host_ip: ip.to_string(),
+				port,
+			}),
+			..ingress(80)
+		}
+	}
+
+	#[test]
+	fn the_private_entrypoint_is_one_more_entrypoint_published_on_its_address_only() {
+		let plain = traefik_command(&ingress(80), false);
+		assert!(!plain.iter().any(|c| c.contains("private")));
+		assert_eq!(published_ports(&ingress(80)).len(), 1);
+
+		let with = with_private("10.0.0.7", 9100);
+		assert!(
+			traefik_command(&with, false)
+				.contains(&"--entrypoints.private.address=:9100".to_string())
+		);
+		let ports = published_ports(&with);
+		assert_eq!(
+			ports.last().unwrap(),
+			&PublishedPort {
+				host: 9100,
+				container: 9100,
+				protocol: proto::Protocol::Tcp,
+				host_ip: Some("10.0.0.7".to_string()),
+			}
+		);
+		assert!(
+			ports[..ports.len() - 1].iter().all(|p| p.host_ip.is_none()),
+			"nothing else is bound to a chosen address"
+		);
+	}
+
+	#[test]
+	fn the_file_provider_is_a_flag_pair_that_only_a_routes_file_adds() {
+		let off = traefik_command(&ingress(80), false);
+		let on = traefik_command(&ingress(80), true);
+		assert!(!off.iter().any(|c| c.contains("providers.file")));
+		assert!(on.contains(&"--providers.file.directory=/dynamic".to_string()));
+		assert!(on.contains(&"--providers.file.watch=true".to_string()));
+		assert_eq!(on.len(), off.len() + 2);
+	}
+
+	#[test]
+	fn the_private_entrypoint_and_the_routes_file_each_replace_traefik_once() {
+		let socket = "/run/podman.sock";
+		let base = config_hash(&ingress(80), socket, false);
+		let private = config_hash(&with_private("10.0.0.7", 8480), socket, false);
+		let file = config_hash(&ingress(80), socket, true);
+		let both = config_hash(&with_private("10.0.0.7", 8480), socket, true);
+		let all = [&base, &private, &file, &both];
+		for (i, a) in all.iter().enumerate() {
+			for b in &all[i + 1..] {
+				assert_ne!(a, b);
+			}
+		}
+		assert_eq!(
+			private,
+			config_hash(&with_private("10.0.0.7", 8480), socket, false)
+		);
+		assert_ne!(
+			private,
+			config_hash(&with_private("10.0.0.8", 8480), socket, false)
+		);
+		assert_ne!(
+			private,
+			config_hash(&with_private("10.0.0.7", 8481), socket, false)
+		);
+	}
+
+	#[test]
+	fn the_private_entry_needs_an_address_and_a_port_no_other_listener_has() {
+		assert!(validate_private(&ingress(80)).is_ok());
+		assert!(validate_private(&with_private("10.0.0.7", 8480)).is_ok());
+		assert!(validate_private(&with_private("fd00::7", 8480)).is_ok());
+		for (ip, port) in [
+			("not-an-ip", 8480),
+			("", 8480),
+			("10.0.0.7:80", 8480),
+			("10.0.0.7", 0),
+			("10.0.0.7", 80),
+			("10.0.0.7", 443),
+			("10.0.0.7", METRICS_PORT),
+		] {
+			assert!(
+				validate_private(&with_private(ip, port)).is_err(),
+				"{ip} {port}"
+			);
+		}
+	}
+
+	#[test]
+	fn edge_labels_name_hosts_on_the_private_entrypoint_and_nothing_about_tls() {
+		let hosts = ["a.example.com".to_string(), "b.example.com".to_string()];
+		assert_eq!(
+			edge_labels("app-7", &hosts),
+			[
+				(
+					"traefik.http.routers.app-7-edge.rule".to_string(),
+					"Host(`a.example.com`) || Host(`b.example.com`)".to_string()
+				),
+				(
+					"traefik.http.routers.app-7-edge.entrypoints".to_string(),
+					"private".to_string()
+				),
+				(
+					"traefik.http.routers.app-7-edge.service".to_string(),
+					"app-7".to_string()
+				),
+			]
+		);
+		assert!(edge_labels("app-7", &[]).is_empty());
+		assert!(edge_routers("app-7", &[]).is_empty());
+	}
+
+	#[test]
+	fn a_wildcard_edge_host_is_its_own_low_priority_router() {
+		let hosts = ["*.example.com".to_string(), "www.example.com".to_string()];
+		let labels = edge_labels("app-7", &hosts);
+		assert_eq!(
+			get(&labels, "traefik.http.routers.app-7-edge.rule"),
+			Some("Host(`www.example.com`)")
+		);
+		assert_eq!(
+			get(&labels, "traefik.http.routers.app-7-edge-wild.rule"),
+			Some("HostRegexp(`^[^.]+\\.example\\.com$`)")
+		);
+		assert_eq!(
+			get(&labels, "traefik.http.routers.app-7-edge-wild.priority"),
+			Some("1")
+		);
+		assert_eq!(
+			get(&labels, "traefik.http.routers.app-7-edge.priority"),
+			None
+		);
+		assert_eq!(
+			edge_routers("app-7", &hosts),
+			["app-7-edge", "app-7-edge-wild"]
+		);
+		assert_eq!(edge_routers("app-7", &hosts[..1]), ["app-7-edge-wild"]);
+	}
+
+	#[test]
+	fn host_names_a_rule_can_hold() {
+		for ok in ["a.example.com", "a-b.c1.example.org", "localhost"] {
+			assert!(valid_host(ok, false), "{ok}");
+		}
+		for bad in [
+			"",
+			"a b",
+			"a`b",
+			"a..b",
+			"-a.com",
+			"a-.com",
+			"*.a.com",
+			"a.com.",
+			&"a".repeat(64),
+		] {
+			assert!(!valid_host(bad, false), "{bad}");
+		}
+		assert!(valid_host("*.example.com", true));
+		assert!(!valid_host("*", true));
+		assert!(!valid_host("*.*.example.com", true));
 	}
 }

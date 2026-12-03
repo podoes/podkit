@@ -76,6 +76,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/model-downloads", post(model_download_route))
 		.route("/v1/probes", post(probe_route))
 		.route("/v1/ingress/ensure", post(ensure_ingress))
+		.route("/v1/ingress/remote-routes", put(put_remote_routes))
 		.route("/v1/registry-login", post(registry_login_route))
 		.route("/v1/image-digest", post(image_digest_route))
 		.route("/v1/scan", post(scan_route))
@@ -876,6 +877,34 @@ async fn ensure_ingress(
 		&podman,
 		&ctx.supervisor,
 		&ingress,
+		&ctx.podman_socket,
+		&ctx.data_dir,
+	)
+	.await
+	.map_err(|e| ApiError::podman("ingress setup failed", &e))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Replaces the routes this server's Traefik serves for applications that run elsewhere. The
+/// whole table every time: a push that changes nothing leaves Traefik alone.
+async fn put_remote_routes(
+	State(ctx): State<Arc<Ctx>>,
+	Json(table): Json<proto::RemoteRoutes>,
+) -> Result<StatusCode, ApiError> {
+	let text = crate::remote_routes::render(&table)
+		.map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
+	crate::remote_routes::write(&ctx.data_dir, &text)
+		.await
+		.map_err(|e| {
+			ApiError::new(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				format!("writing the remote routes failed: {e}"),
+			)
+		})?;
+	crate::ingress::ensure(
+		&ctx.podman(),
+		&ctx.supervisor,
+		&table.ingress,
 		&ctx.podman_socket,
 		&ctx.data_dir,
 	)

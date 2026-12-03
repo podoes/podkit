@@ -25,6 +25,7 @@ pub mod probe;
 pub mod prometheus;
 pub mod railpack;
 pub mod registry;
+pub mod remote_routes;
 pub mod replicas;
 pub mod routes;
 pub mod scan;
