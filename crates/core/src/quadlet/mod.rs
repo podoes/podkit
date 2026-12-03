@@ -199,7 +199,7 @@ async fn of_model(
 	team: TeamId,
 	model: &models::Model,
 ) -> AppResult<Result<View, String>> {
-	let server = scope::server(&s.db, team, model.server_id).await?;
+	let server = scope::resource_server(&s.db, team, model.server_id).await?;
 	let Some(file) = model_files::find_by_id(&s.db, model.model_files_id).await? else {
 		return Ok(Err("the model's files are gone".to_owned()));
 	};

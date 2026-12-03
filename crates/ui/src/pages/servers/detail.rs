@@ -372,6 +372,10 @@ async fn detail(
 		.await
 		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
 
+	let lent = podkit_core::placement::grants::list(&s.db, ctx.user.id, ctx.team.id, server.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+
 	let mut crumbs = crumbs(&ctx);
 	crumbs.push((server.name.as_str(), None));
 	let body = html! {
@@ -382,6 +386,7 @@ async fn detail(
 			(super::availability::section(&ctx, server, &availability, &history))
 			(super::proxy::section(&ctx, server, s.config.ingress_proxy))
 			(super::drain::section(&ctx, server, draining_since, latest_drain.as_ref()))
+			(super::grants::section(&ctx, server, &lent))
 			@if let Some(settings) = scan_settings {
 				(security::settings_card(&ctx, server.id, settings))
 			}

@@ -24,11 +24,12 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::server_pick::{Picks, parse};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::databases::service::{self, CreateInput};
 use podkit_core::error::ServerError;
-use podkit_core::ids::{EnvironmentId, ProjectId, ServerId, TeamId};
+use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects;
 use podkit_core::servers::ServerStatus;
 use podkit_core::state::AppState;
@@ -69,8 +70,7 @@ impl CreateSignals {
 			name: self.name.trim().to_owned(),
 			engine: parse_engine(&self.engine)?,
 			version: (!version.is_empty()).then(|| version.to_owned()),
-			server_id: id(&self.server_id, "server", ServerId)?
-				.ok_or_else(|| ServerError::Validation("Pick a server.".to_owned()))?,
+			server: parse(&self.server_id)?,
 			public_port: number(&self.public_port, "Public port")?,
 			memory_limit_mb: number(&self.memory_limit_mb, "Memory limit")?,
 			cpu_limit: number(&self.cpu_limit, "CPU limit")?,
@@ -139,13 +139,15 @@ async fn new_page(
 	let project = projects::service::find(&s.db, ctx.user.id, ctx.team.id, project)
 		.await
 		.map_err(fail)?;
-	let servers = service::servers_for_create(&s.db, ctx.user.id, ctx.team.id)
+	let servers: Vec<_> = service::servers_for_create(&s.db, ctx.user.id, ctx.team.id)
 		.await
-		.map_err(fail)?;
-	let servers: Vec<_> = servers
+		.map_err(fail)?
 		.into_iter()
 		.filter(|server| server.status == ServerStatus::Active)
 		.collect();
+	let picks = Picks::load(&s, &ctx, project.id, q.environment, servers)
+		.await
+		.map_err(fail)?;
 	let options = service::engine_options();
 
 	let engine = q
@@ -162,7 +164,8 @@ async fn new_page(
 			project_url(ctx.team.id, project.id)
 		)
 	};
-	let first = servers
+	let first = picks
+		.servers()
 		.first()
 		.map(|server| server.id.to_string())
 		.unwrap_or_default();
@@ -183,7 +186,7 @@ async fn new_page(
 				h1 class="text-2xl font-semibold tracking-tight" { "New database" }
 				p class="text-sm text-muted-foreground" { "A container on one of your servers, with generated credentials." }
 			}
-			@if servers.is_empty() {
+			@if picks.servers().is_empty() {
 				(card(&html! {
 					(card_section("No active server yet", Some("A database runs on one of your servers. Add one first, then come back."), None))
 				}))
@@ -216,9 +219,7 @@ async fn new_page(
 									"Server"
 									select class=(SELECT) "data-bind:server_id" {
 										button { selectedcontent {} }
-										@for server in &servers {
-											option value=(server.id.0) { (server.name) }
-										}
+										(picks.options())
 									}
 								}
 							}

@@ -22,6 +22,7 @@ use super::replicas;
 use super::{AppPath, Tab, app_url, load, page, toast_ok};
 use crate::components::{card, card_content, card_section, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
+use crate::pages::server_pick::{placed, placed_note};
 use crate::{error, sse};
 use podkit_core::applications::service::{self, ApplicationView};
 use podkit_core::applications::{BuildStrategy, SourceKind};
@@ -29,6 +30,8 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::git_providers;
 use podkit_core::health_gate::{self, HealthConfig};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
+use podkit_core::placement::Policy;
+use podkit_core::placement::service::Kind;
 use podkit_core::registries::Registry;
 use podkit_core::replicas::ReplicaConfig;
 use podkit_core::replicas::service::Settings;
@@ -77,13 +80,14 @@ fn summary(
 	provider: Option<&str>,
 	health_config: Option<&HealthConfig>,
 	replica_config: &ReplicaConfig,
+	why: Option<&(Policy, String)>,
 ) -> Markup {
 	html! {
 		(card(&html! {
 			(card_section("Source", None, None))
 			(card_content(&html! {
 				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
-					(fact("Server", &html! { (app.server_name) }))
+					(fact("Server", &html! { (app.server_name) (placed_note(why)) }))
 					@match app.source_kind {
 						SourceKind::Image => {
 							(fact("Image", &html! { code class="font-mono" { (app.image.as_deref().unwrap_or_default()) } }))
@@ -183,6 +187,7 @@ fn edit_form(
 	provider: Option<&str>,
 	health_config: Option<&HealthConfig>,
 	replica_settings: &Settings,
+	why: Option<&(Policy, String)>,
 ) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
@@ -200,7 +205,7 @@ fn edit_form(
 				(section(
 					"Application",
 					Some(&format!("It runs on {}. The server can't be changed.", app.server_name)),
-					&identity_fields(None, false),
+					&html! { (identity_fields(None, false)) (placed_note(why)) },
 				))
 				@match app.source_kind {
 					SourceKind::Image => {
@@ -256,6 +261,7 @@ async fn general_page(
 			.await
 			.ok()
 			.flatten();
+	let why = placed(&s, Kind::Application, app.id.0).await;
 	let replica_settings = podkit_core::replicas::service::settings(
 		&s.db,
 		ctx.user.id,
@@ -283,9 +289,10 @@ async fn general_page(
 			provider.as_deref(),
 			health_config.as_ref(),
 			&replica_settings,
+			why.as_ref(),
 		)
 	} else {
-		html! { div class="flex flex-col gap-6" { (summary(&app, provider.as_deref(), health_config.as_ref(), &replica_settings.config)) } }
+		html! { div class="flex flex-col gap-6" { (summary(&app, provider.as_deref(), health_config.as_ref(), &replica_settings.config, why.as_ref())) } }
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Settings, &content).await)
 }

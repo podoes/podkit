@@ -51,7 +51,12 @@ fn default_build_strategy() -> String {
 pub struct CreateApplicationRequest {
 	pub name: String,
 	pub slug: String,
-	pub server_id: ServerId,
+	/// A server of the team (or lent to it), or leave out for `placement`.
+	#[serde(default)]
+	pub server_id: Option<ServerId>,
+	/// `spread` or `binpack`: a server of the environment's pool.
+	#[serde(default)]
+	pub placement: Option<crate::placement::Policy>,
 	/// Git source; mutually exclusive with `image`.
 	#[serde(default)]
 	pub repo_url: String,
@@ -241,7 +246,8 @@ pub async fn create(
 		user.id,
 		team,
 		project,
-		body.server_id,
+		crate::placement::Where::from_request(body.server_id, body.placement)
+			.map_err(ServerError::Validation)?,
 		AppInput {
 			name: body.name,
 			slug: body.slug,

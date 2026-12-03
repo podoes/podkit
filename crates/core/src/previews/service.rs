@@ -623,7 +623,7 @@ pub async fn save(
 		));
 	}
 	if let (Some(domain), Some(provider)) = (&settings.wildcard_domain, settings.dns_provider_id) {
-		let server = scope::server(&s.db, team, app.server_id).await?;
+		let server = scope::resource_server(&s.db, team, app.server_id).await?;
 		wildcard_possible(s, &server)?;
 		crate::domains::service::check_provider(
 			&s.db,

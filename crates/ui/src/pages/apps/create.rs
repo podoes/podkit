@@ -27,13 +27,14 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::git_providers::picker::provider_source_fields;
+use crate::pages::server_pick::{Picks, parse};
 use crate::{error, sse};
 use podkit_core::applications::SourceKind;
 use podkit_core::applications::service::{self, Created};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::git_providers;
-use podkit_core::ids::{EnvironmentId, ProjectId, ServerId, TeamId};
+use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects;
 use podkit_core::ssh_keys::service::{self as key_service, KeyView};
 use podkit_core::state::AppState;
@@ -76,6 +77,9 @@ async fn new_page(
 		.await
 		.map_err(fail)?;
 	let servers = service::servers_for_create(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.map_err(fail)?;
+	let picks = Picks::load(&s, &ctx, project.id, q.environment, servers)
 		.await
 		.map_err(fail)?;
 	let image = q.source == "image";
@@ -154,7 +158,7 @@ async fn new_page(
 		html! { (git_source_fields(None, &keys, can_create_key)) }
 	};
 	let body = html! {
-		div class="flex flex-col gap-6" data-signals=(blank_signals(&servers, source, &environment)) {
+		div class="flex flex-col gap-6" data-signals=(blank_signals(&picks, source, &environment)) {
 			div class="flex flex-col gap-1" {
 				h1 class="text-2xl font-semibold tracking-tight" { "New application" }
 				p class="text-sm text-muted-foreground" {
@@ -166,7 +170,7 @@ async fn new_page(
 			(source_tabs)
 			div id="app-form" {
 				form class="flex flex-col gap-6" "data-on:submit"=(post) {
-					(field_group("Application", None, &identity_fields(Some(&servers), true)))
+					(field_group("Application", None, &identity_fields(Some(&picks), true)))
 					@if image {
 						(field_group("Image", Some("What to run. podkit pulls it when you deploy."), &source_fields))
 					} @else if provider {
@@ -264,11 +268,7 @@ async fn create(
 	ReadSignals(sig): ReadSignals<AppSignals>,
 ) -> Response {
 	let result = async {
-		let server = sig
-			.server_id
-			.parse::<i64>()
-			.map(ServerId)
-			.map_err(|_| ServerError::Validation("Pick a server.".to_owned()))?;
+		let server = parse(&sig.server_id)?;
 		let mut input = sig.input(None)?;
 		input.environment_id = sig
 			.environment

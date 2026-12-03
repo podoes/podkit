@@ -22,12 +22,14 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::live::job_log;
+use crate::pages::server_pick::{placed, placed_note};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::databases::service::{self, SettingsInput};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{BackupTargetId, DatabaseId, ProjectId, TeamId};
+use podkit_core::placement::service::Kind;
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -57,6 +59,7 @@ async fn general_page(
 ) -> Result<Markup, Response> {
 	let (project, d) = load(&s, &ctx, project, database).await?;
 	let database = &d.database;
+	let why = placed(&s, Kind::Database, database.id.0).await;
 	let base = database_url(ctx.team.id, project.id, database.id);
 	let can_update = ctx.perms.can(Action::Update, Resource::Database);
 	let save = format!(
@@ -73,7 +76,10 @@ async fn general_page(
 					dl class="ui-facts ui-facts-col" {
 						(fact("Engine", engine_label(database.engine)))
 						(fact("Version", &database.version))
-						(fact("Server", &d.server_name))
+						div {
+							dt { "Server" }
+							dd { (d.server_name) (placed_note(why.as_ref())) }
+						}
 						(fact("Public port", &database.public_port.map_or_else(|| "Not published".to_owned(), |p| p.to_string())))
 						(fact("Memory limit", &database.memory_limit_mb.map_or_else(|| "No limit".to_owned(), |m| format!("{m} MB"))))
 						(fact("CPU limit", &database.cpu_limit.map_or_else(|| "No limit".to_owned(), |c| format!("{c} cores"))))

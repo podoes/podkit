@@ -139,7 +139,7 @@ pub async fn make(
 	let team = preview.team_id;
 	let project = app.project_id;
 	let number = i64::from(preview.number);
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	let environment = scope::environment(&s.db, team, project, app.environment_id).await?;
 
 	let (vars, dbs, inputs) = load(s, app).await?;

@@ -273,7 +273,7 @@ pub async fn before_app_removed(s: &AppState, team: TeamId, app: &Application) {
 			return;
 		}
 	};
-	let server = match scope::server(&s.db, team, app.server_id).await {
+	let server = match scope::resource_server(&s.db, team, app.server_id).await {
 		Ok(server) => server,
 		Err(e) => {
 			tracing::warn!(

@@ -146,6 +146,49 @@ pub async fn server(db: &PgPool, team: TeamId, id: ServerId) -> AppResult<Server
 	.ok_or(ServerError::ServerNotFound)
 }
 
+/// A server the team may place new resources on: its own, or one lent to it with a grant.
+/// For the server's own settings, shell and network use [`server`], which only takes the owner.
+pub async fn placeable_server(db: &PgPool, team: TeamId, id: ServerId) -> AppResult<Server> {
+	sqlx::query_as::<_, Server>(
+		"SELECT id, team_id, name, hostname, ssh_port, ssh_user, ssh_key_id,
+			podman_socket_path, is_local, status, host_key, agent_socket_path, agent_version, arch,
+			status_message, ingress_proxy, hardware, hardware_at FROM servers
+		WHERE id = $2 AND (team_id = $1
+			OR EXISTS (SELECT 1 FROM server_grants g WHERE g.server_id = servers.id AND g.team_id = $1))",
+	)
+	.bind(team)
+	.bind(id)
+	.fetch_optional(db)
+	.await?
+	.ok_or(ServerError::ServerNotFound)
+}
+
+/// The server one of the team's resources runs on: as [`placeable_server`], and also a server
+/// whose grant was revoked while the team still has something on it, so it can still run,
+/// stop and delete that.
+pub async fn resource_server(db: &PgPool, team: TeamId, id: ServerId) -> AppResult<Server> {
+	sqlx::query_as::<_, Server>(
+		"SELECT id, team_id, name, hostname, ssh_port, ssh_user, ssh_key_id,
+			podman_socket_path, is_local, status, host_key, agent_socket_path, agent_version, arch,
+			status_message, ingress_proxy, hardware, hardware_at FROM servers
+		WHERE id = $2 AND (team_id = $1
+			OR EXISTS (SELECT 1 FROM server_grants g WHERE g.server_id = servers.id AND g.team_id = $1)
+			OR EXISTS (SELECT 1 FROM applications a JOIN projects p ON p.id = a.project_id
+				WHERE a.server_id = servers.id AND p.team_id = $1)
+			OR EXISTS (SELECT 1 FROM databases d JOIN projects p ON p.id = d.project_id
+				WHERE d.server_id = servers.id AND p.team_id = $1)
+			OR EXISTS (SELECT 1 FROM models m JOIN projects p ON p.id = m.project_id
+				WHERE m.server_id = servers.id AND p.team_id = $1)
+			OR EXISTS (SELECT 1 FROM stacks k JOIN projects p ON p.id = k.project_id
+				WHERE k.server_id = servers.id AND p.team_id = $1))",
+	)
+	.bind(team)
+	.bind(id)
+	.fetch_optional(db)
+	.await?
+	.ok_or(ServerError::ServerNotFound)
+}
+
 pub async fn database(
 	db: &PgPool,
 	team: TeamId,

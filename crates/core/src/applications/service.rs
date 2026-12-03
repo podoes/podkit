@@ -433,11 +433,11 @@ fn slug_conflict(e: sqlx::Error) -> ServerError {
 	}
 }
 
-/// The team's servers that take new resources (not draining), for the create form's
+/// The servers the team may place on (its own and lent ones, not draining), for the create form's
 /// server select; needs `create application`.
 pub async fn servers_for_create(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Server>> {
 	authorize(db, user, team, Action::Create, Resource::Application).await?;
-	crate::moves::open_servers(db, servers::list_by_team(db, team).await?).await
+	crate::moves::open_servers(db, servers::list_placeable(db, team).await?).await
 }
 
 /// Creates an application under a project, deployed to one of the team's
@@ -452,17 +452,23 @@ pub async fn create(
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
-	server_id: ServerId,
+	place: impl Into<crate::placement::Where>,
 	body: AppInput,
 ) -> AppResult<Created> {
 	authorize(&s.db, user, team, Action::Create, Resource::Application).await?;
 	scope::project(&s.db, team, project).await?;
 	let environment =
 		environments::service::resolve(&s.db, team, project, body.environment_id).await?;
-	let server = scope::server(&s.db, team, server_id).await?;
-	crate::moves::ensure_open(&s.db, &server).await?;
-
 	validate_basics(&body)?;
+	let placed = crate::placement::service::resolve(
+		&s.db,
+		team,
+		environment,
+		place.into(),
+		crate::placement::service::need(body.memory_limit_mb, body.cpu_limit),
+	)
+	.await?;
+	let server = placed.server.clone();
 	crate::quotas::service::check_create(
 		s,
 		team,
@@ -559,6 +565,13 @@ pub async fn create(
 		}
 	};
 
+	crate::placement::service::remember(
+		&s.db,
+		crate::placement::service::Kind::Application,
+		app.id.0,
+		&placed,
+	)
+	.await?;
 	let notice = if app.git_provider_id.is_some() {
 		git_service::after_app_created(s, &app, &webhook_secret_plain)
 			.await
@@ -630,7 +643,7 @@ pub async fn get(
 ) -> AppResult<ApplicationView> {
 	authorize(db, user, team, Action::Read, Resource::Application).await?;
 	let app = scope::application(db, team, project, id).await?;
-	let server = scope::server(db, team, app.server_id).await?;
+	let server = scope::resource_server(db, team, app.server_id).await?;
 	let latest = deployments::list(db, app.id, None, 1)
 		.await?
 		.first()
@@ -655,7 +668,7 @@ pub async fn update(
 ) -> AppResult<ApplicationView> {
 	authorize(&s.db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(&s.db, team, project, id).await?;
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 
 	validate_basics(&body)?;
 	let source = if app.git_provider_id.is_some() {
@@ -828,7 +841,7 @@ pub async fn remove(
 }
 
 pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application) {
-	let server = match scope::server(&s.db, team, app.server_id).await {
+	let server = match scope::resource_server(&s.db, team, app.server_id).await {
 		Ok(server) => server,
 		Err(e) => {
 			warn!(

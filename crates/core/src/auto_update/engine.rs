@@ -124,7 +124,7 @@ async fn ask(
 	let team = team_of(s, app)
 		.await?
 		.ok_or(ServerError::ApplicationNotFound)?;
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let req = proto::ImageDigestRequest {
 		reference: image.to_owned(),

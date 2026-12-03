@@ -9,6 +9,7 @@ mod firewall;
 mod foreign_team_404;
 mod log_ui;
 mod mcp_servers;
+mod placement;
 mod routes;
 mod shared_env;
 mod sso;

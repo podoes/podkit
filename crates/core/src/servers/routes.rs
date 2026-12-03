@@ -19,6 +19,7 @@ pub fn router() -> Router<AppState> {
 		.route("/{server_id}", delete(remove))
 		.route("/{server_id}/bootstrap", post(bootstrap))
 		.route("/{server_id}/availability", put(set_availability))
+		.merge(crate::placement::routes::grants_router())
 }
 
 fn default_ssh_port() -> i32 {

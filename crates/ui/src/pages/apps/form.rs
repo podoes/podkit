@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::components::{INPUT, LABEL, SELECT, TEXTAREA, copy_field};
 use crate::extract::TeamCtx;
-use crate::status::Status;
+use crate::pages::server_pick::Picks;
 use podkit_core::applications::service::{AppInput, ApplicationView};
 use podkit_core::applications::{BuildStrategy, SourceKind};
 use podkit_core::auth::permission::{Action, Resource};
@@ -19,7 +19,7 @@ use podkit_core::change::Change;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{GitProviderId, RegistryId, SshKeyId, TeamId};
 use podkit_core::registries::Registry;
-use podkit_core::servers::{Server, ServerStatus};
+use podkit_core::servers::ServerStatus;
 use podkit_core::ssh_keys::service::{self as key_service, KeyView};
 use podkit_core::state::AppState;
 
@@ -224,8 +224,9 @@ pub(super) fn clear_credentials() -> serde_json::Value {
 }
 
 /// The signals of an empty create form.
-pub(super) fn blank_signals(servers: &[Server], source: &str, environment: &str) -> String {
-	let server = servers
+pub(super) fn blank_signals(picks: &Picks, source: &str, environment: &str) -> String {
+	let server = picks
+		.servers()
 		.iter()
 		.find(|s| s.status == ServerStatus::Active)
 		.map(|s| s.id.to_string())
@@ -311,7 +312,7 @@ pub(super) fn registry_hint(app: Option<&ApplicationView>) -> Markup {
 
 /// Name and slug; with `servers` also where to run (a created application cannot move).
 /// With `derive_slug` the slug follows the name until someone edits it.
-pub(super) fn identity_fields(servers: Option<&[Server]>, derive_slug: bool) -> Markup {
+pub(super) fn identity_fields(picks: Option<&Picks>, derive_slug: bool) -> Markup {
 	let derive = "if (!$_slugEdited) $slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
 	html! {
 		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
@@ -337,19 +338,14 @@ pub(super) fn identity_fields(servers: Option<&[Server]>, derive_slug: bool) -> 
 				span class=(HELP) { "Part of the public hostname. Lowercase letters, digits and hyphens; unique per server." }
 			}
 		}
-		@if let Some(servers) = servers {
+		@if let Some(picks) = picks {
 			label class=(LABEL) {
 				"Server"
 				select class=(SELECT) required "data-bind:server_id" {
 					button { selectedcontent {} }
-					@for server in servers {
-						option value=(server.id.0) disabled[server.status != ServerStatus::Active] {
-							(server.name)
-							@if server.status != ServerStatus::Active { " (" (server.status.label()) ")" }
-						}
-					}
+					(picks.options())
 				}
-				@if !servers.iter().any(|s| s.status == ServerStatus::Active) {
+				@if !picks.any_active() {
 					span class="text-xs font-normal text-destructive" { "No server is active, so nothing can be deployed yet. Check the Servers page." }
 				}
 			}

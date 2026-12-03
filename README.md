@@ -101,6 +101,7 @@ Running an instance:
 - [Networks](docs/networks.md): per-environment networks, attaching resources, migrating a server.
 - [Server firewall](docs/firewall.md) and [private access with Tailscale](docs/tailscale.md).
 - [Server health](docs/server-health.md): suspect, down and recovering, and the private address.
+- [Server pools and placement](docs/placement.md): Auto placement, what counts as room, and lending a server to another team.
 - [Footprint](docs/footprint.md).
 
 Deploying things:

@@ -16,8 +16,8 @@ use super::key_picker::key_picker;
 use super::{detail_url, hardware_parts, health_badge, host_port, list_url, local_badge};
 use crate::charts::sparkline;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, LogoSize, dialog, dialog_cancel, dialog_open_button,
-	icon, logo,
+	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, LogoSize, Tone, dialog, dialog_cancel,
+	dialog_open_button, icon, logo,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -29,6 +29,7 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, SshKeyId, TeamId};
 use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
+use podkit_core::placement::grants::{self, Lent};
 use podkit_core::servers::health::{self, Availability, State as Health};
 use podkit_core::servers::service::{
 	self, DEFAULT_PODMAN_SOCKET_PATH, DEFAULT_SSH_PORT, NewServer,
@@ -150,6 +151,22 @@ fn server_card(
 	}
 }
 
+/// A server another team lent to this one: no link and no actions, its owner manages it.
+fn lent_card(server: &Lent) -> Markup {
+	html! {
+		li class="ui-row" {
+			span class="ui-row-logo" { (logo(&server.server_name, LogoSize::Md)) }
+			div class="ui-row-main" {
+				h2 class="ui-row-name" { (server.server_name) }
+				p class="ui-row-sub" { "Lent by " (server.owner_name) }
+			}
+			div class="ui-row-end" {
+				span class=(Tone::Neutral.badge_class()) { "Lent" }
+			}
+		}
+	}
+}
+
 /// The rows. Re-fetched every few seconds while any server is pending, so its badge turns
 /// by itself, and every 30 seconds for the figures.
 fn server_list(
@@ -157,19 +174,21 @@ fn server_list(
 	servers: &[Server],
 	points: &[Vec<ServerPoint>],
 	health: &HashMap<ServerId, Availability>,
+	lent: &[Lent],
 ) -> Markup {
 	let pending = servers.iter().any(|s| s.status.in_flight());
 	let rows_url = format!("{}/rows", list_url(ctx.team.id));
 	let now = now();
 	html! {
 		div id="server-list" {
-			@if servers.is_empty() {
+			@if servers.is_empty() && lent.is_empty() {
 				p class="ui-lede" { "No servers yet." }
 			} @else {
 				ul class="ui-rows ui-reveal" aria-label="Servers" {
 					@for (server, points) in servers.iter().zip(points) {
 						(server_card(ctx, server, points, health.get(&server.id).and_then(|a| a.state), now))
 					}
+					@for server in lent { (lent_card(server)) }
 				}
 			}
 			@if pending {
@@ -200,6 +219,7 @@ type Loaded = (
 	Vec<Server>,
 	Vec<Vec<ServerPoint>>,
 	HashMap<ServerId, Availability>,
+	Vec<Lent>,
 );
 
 async fn load(s: &AppState, ctx: &TeamCtx) -> Result<Loaded, Response> {
@@ -211,7 +231,14 @@ async fn load(s: &AppState, ctx: &TeamCtx) -> Result<Loaded, Response> {
 		points.push(recent(s, ctx, server).await);
 	}
 	let health = availability(s, ctx).await?;
-	Ok((servers, points, health))
+	let lent = lent_to(s, ctx).await?;
+	Ok((servers, points, health, lent))
+}
+
+async fn lent_to(s: &AppState, ctx: &TeamCtx) -> Result<Vec<Lent>, Response> {
+	grants::lent_to(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.map_err(|e| error::page(ctx, &e))
 }
 
 async fn availability(
@@ -321,7 +348,7 @@ fn add_dialog(ctx: &TeamCtx, keys: &[KeyView], can_create_key: bool) -> Markup {
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
-	let (servers, points, health) = load(&s, &ctx).await?;
+	let (servers, points, health, lent) = load(&s, &ctx).await?;
 	let can_create = ctx.perms.can(Action::Create, Resource::Server);
 	// Without `read ssh_key` the picker is empty and only an import is possible.
 	let keys = if can_create && ctx.perms.can(Action::Read, Resource::SshKey) {
@@ -356,7 +383,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}
 				}
 			}
-			(server_list(&ctx, &servers, &points, &health))
+			(server_list(&ctx, &servers, &points, &health, &lent))
 			(rows_poll(&rows_url, "30s"))
 			@if can_create { (add_dialog(&ctx, &keys, can_create_key)) }
 		}
@@ -372,9 +399,12 @@ async fn rows(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 			for server in &servers {
 				points.push(recent(&s, &ctx, server).await);
 			}
-			match availability(&s, &ctx).await {
-				Ok(health) => {
-					sse::patch(&server_list(&ctx, &servers, &points, &health)).into_response()
+			let loaded =
+				async { Ok((availability(&s, &ctx).await?, lent_to(&s, &ctx).await?)) }.await;
+			match loaded {
+				Ok((health, lent)) => {
+					sse::patch(&server_list(&ctx, &servers, &points, &health, &lent))
+						.into_response()
 				}
 				Err(response) => response,
 			}

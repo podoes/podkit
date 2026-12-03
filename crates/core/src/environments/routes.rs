@@ -15,6 +15,7 @@ pub fn router() -> Router<AppState> {
 		.route("/order", put(reorder))
 		.route("/{environment_id}", get(show).patch(update).delete(remove))
 		.merge(super::clone::router())
+		.merge(crate::placement::routes::pool_router())
 }
 
 #[derive(Deserialize)]

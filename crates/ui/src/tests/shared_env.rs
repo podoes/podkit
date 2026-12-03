@@ -341,7 +341,7 @@ async fn shared_env_every_spec_builder_goes_through_the_resolver(db: PgPool) {
 			compose_yaml: "services:\n  api:\n    image: traefik/whoami:v1.10\n    environment:\n      TOKEN: ${STRIPE_KEY}\n      REGION: ${REGION}\n".to_owned(),
 			env: BTreeMap::from([("REGION".to_owned(), "eu-${{shared.STRIPE_KEY}}".to_owned())]),
 			files: BTreeMap::new(),
-			server_id: podkit_core::ids::ServerId(f.server),
+			server: podkit_core::ids::ServerId(f.server).into(),
 			environment_id: None,
 			source: None,
 			deploy: false,

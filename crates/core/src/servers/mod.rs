@@ -305,6 +305,25 @@ pub async fn list_by_team(
 	.await
 }
 
+/// The servers the team may place new resources on: its own and the ones lent to it.
+pub async fn list_placeable(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+) -> Result<Vec<Server>, sqlx::Error> {
+	sqlx::query_as::<_, Server>(
+		"SELECT id, team_id, name, hostname, ssh_port, ssh_user, ssh_key_id, podman_socket_path,
+			is_local, status, host_key, agent_socket_path, agent_version, arch, status_message,
+			ingress_proxy, hardware, hardware_at
+		FROM servers
+		WHERE team_id = $1
+			OR EXISTS (SELECT 1 FROM server_grants g WHERE g.server_id = servers.id AND g.team_id = $1)
+		ORDER BY team_id <> $1, name, id",
+	)
+	.bind(team)
+	.fetch_all(db)
+	.await
+}
+
 /// Servers the status sync checks: every active one plus all local ones.
 pub async fn list_for_sync(db: impl sqlx::PgExecutor<'_>) -> Result<Vec<Server>, sqlx::Error> {
 	sqlx::query_as!(

@@ -467,7 +467,7 @@ pub(crate) async fn resolve(state: &AppState, id: BackupId) -> Result<Resolved, 
 	if target.team_id != team {
 		return Err(failed("backup target belongs to another team"));
 	}
-	let server = scope::server(&state.db, team, database.server_id)
+	let server = scope::resource_server(&state.db, team, database.server_id)
 		.await
 		.map_err(|e| match e {
 			ServerError::ServerNotFound => failed("target server not found"),

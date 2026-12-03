@@ -31,6 +31,7 @@ pub mod quadlet;
 pub mod registries;
 pub mod search;
 pub mod security;
+pub mod server_pick;
 pub mod servers;
 pub mod settings;
 pub mod shared_env;

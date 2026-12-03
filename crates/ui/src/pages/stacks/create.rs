@@ -23,13 +23,14 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::server_pick::{Picks, parse};
 use crate::sse::{self, js_string};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
-use podkit_core::ids::{EnvironmentId, ProjectId, ServerId, TeamId};
+use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects;
 use podkit_core::registries;
-use podkit_core::servers::{self, ServerStatus};
+use podkit_core::servers::ServerStatus;
 use podkit_core::stacks::service::{self, CreateInput};
 use podkit_core::state::AppState;
 
@@ -41,6 +42,8 @@ pub(super) struct NewQuery {
 	environment: Option<i64>,
 }
 
+// A maud template reads best as one piece: the form, field by field.
+#[allow(clippy::too_many_lines)]
 pub(super) async fn new_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -51,12 +54,15 @@ pub(super) async fn new_page(
 	let project = projects::service::find(&s.db, ctx.user.id, ctx.team.id, project)
 		.await
 		.map_err(fail)?;
-	let servers: Vec<_> = servers::service::list(&s.db, ctx.user.id, ctx.team.id)
+	let servers: Vec<_> = service::servers_for_create(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.map_err(fail)?
 		.into_iter()
 		.filter(|x| x.status == ServerStatus::Active)
 		.collect();
+	let picks = Picks::load(&s, &ctx, project.id, q.environment, servers)
+		.await
+		.map_err(fail)?;
 	let can_pick = ctx.perms.can(Action::Read, Resource::Registry);
 	let saved = if can_pick {
 		registries::service::list(&s.db, ctx.user.id, ctx.team.id)
@@ -74,7 +80,7 @@ pub(super) async fn new_page(
 	};
 	let signals = json!({
 		"name": "",
-		"server": servers.first().map(|x| x.id.0.to_string()).unwrap_or_default(),
+		"server": picks.servers().first().map(|x| x.id.0.to_string()).unwrap_or_default(),
 		"compose": "",
 		"envText": "",
 		"deploy": true,
@@ -97,11 +103,11 @@ pub(super) async fn new_page(
 								"Server"
 								select class=(SELECT) required "data-bind:server" {
 									button { selectedcontent {} }
-									@for x in &servers { option value=(x.id.0) { (x.name) } }
+									(picks.options())
 								}
 							}
 						}
-						@if servers.is_empty() {
+						@if picks.servers().is_empty() {
 							p class="text-sm text-destructive" { "No server is active, so nothing can be deployed yet. Check the Servers page." }
 						}
 						@if can_pick {
@@ -127,7 +133,7 @@ pub(super) async fn new_page(
 						}
 						(form_error())
 						div class="flex flex-wrap items-center gap-2" {
-							button type="submit" class=(BUTTON) disabled[servers.is_empty()]
+							button type="submit" class=(BUTTON) disabled[picks.servers().is_empty()]
 								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create stack" }
 							button type="button" class=(button_class(Variant::Outline, Size::Md))
 								"data-on:click"=(post("/validate").replace("evt.preventDefault(); ", ""))
@@ -234,12 +240,7 @@ pub(super) async fn create(
 	ReadSignals(sig): ReadSignals<Signals>,
 ) -> Response {
 	let result = async {
-		let server = sig
-			.server
-			.trim()
-			.parse::<i64>()
-			.map(ServerId)
-			.map_err(|_| ServerError::Validation("Pick a server.".to_owned()))?;
+		let server = parse(&sig.server)?;
 		let environment = match sig.environment.trim() {
 			"" => None,
 			raw => Some(EnvironmentId(raw.parse::<i64>().map_err(|_| {
@@ -256,7 +257,7 @@ pub(super) async fn create(
 				compose_yaml: sig.compose.clone(),
 				env: parse_env(&sig.env_text)?,
 				files: BTreeMap::new(),
-				server_id: server,
+				server,
 				environment_id: environment,
 				source: None,
 				deploy: sig.deploy,

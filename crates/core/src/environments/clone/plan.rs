@@ -132,7 +132,7 @@ pub async fn load(s: &AppState, team: TeamId, environment: Environment) -> AppRe
 	let mut apps = Vec::new();
 	for app in applications::list_by_environment(db, environment.id).await? {
 		if let std::collections::hash_map::Entry::Vacant(e) = servers.entry(app.server_id) {
-			e.insert(scope::server(db, team, app.server_id).await?);
+			e.insert(scope::resource_server(db, team, app.server_id).await?);
 		}
 		apps.push(AppSnap {
 			env_vars: env_vars::list(db, app.id).await?,

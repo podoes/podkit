@@ -232,7 +232,7 @@ async fn clone_env_live_copies_a_postgres_with_its_rows_and_both_apps_answer(db:
 			name: "orders".to_owned(),
 			engine: EngineKind::Postgres,
 			version: None,
-			server_id: ServerId(f.server),
+			server: ServerId(f.server).into(),
 			public_port: None,
 			memory_limit_mb: None,
 			cpu_limit: None,

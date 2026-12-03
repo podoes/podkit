@@ -14,6 +14,7 @@ mod clone_tests;
 mod environment;
 mod list;
 mod picker;
+mod pool;
 #[cfg(test)]
 mod tests;
 
@@ -22,4 +23,5 @@ pub fn router() -> Router<AppState> {
 		.merge(list::router())
 		.merge(environment::router())
 		.merge(clone::router())
+		.merge(pool::router())
 }
