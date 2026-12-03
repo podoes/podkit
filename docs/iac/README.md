@@ -64,7 +64,9 @@ What an application, database, stack, model and network can say is in the
 [schema](podkit.schema.json). The things worth knowing:
 
 - **Applications** have exactly one of `repo` (built from git: `ref`, `build`, `dockerfile`) and
-  `image` (pulled). `port` is required. `domains` (custom hostnames) and `volumes` (mount paths) are
+  `image` (pulled). `build` is `dockerfile`, `nixpacks`, `railpack` or `static`; a static site
+  describes itself in an `[...apps.<name>.static]` table (`image`, `command`, `output`, `spa`). `port`
+  is required. `domains` (custom hostnames) and `volumes` (mount paths) are
   lists; `env` is a table. `models` links the application to models of the same project, by name.
 - **Databases** are made with a generated password, which is not in the file. Leave `version` out for
   the engine's default.

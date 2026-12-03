@@ -291,6 +291,17 @@ fn app_fields(flat: &Flat<'_>, app: &AppDoc) -> BTreeMap<String, Fv> {
 			"dockerfile",
 			app.dockerfile.as_deref().unwrap_or(DEFAULT_DOCKERFILE),
 		);
+		if app.build.as_deref() == Some("static") {
+			let site = app
+				.static_site
+				.as_ref()
+				.map(super::doc::StaticDoc::settings)
+				.unwrap_or_default();
+			val(&mut f, "static.image", site.builder_image.as_str());
+			val(&mut f, "static.command", site.build_command.as_str());
+			val(&mut f, "static.output", site.output_dir.as_str());
+			val(&mut f, "static.spa", site.spa);
+		}
 	} else {
 		opt(&mut f, "image", app.image.as_deref());
 	}

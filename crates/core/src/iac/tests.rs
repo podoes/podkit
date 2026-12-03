@@ -276,6 +276,102 @@ async fn iac_a_file_exported_and_planned_again_plans_nothing(db: PgPool) {
 	assert_eq!(plan["changes"].as_array().unwrap().len(), 0, "{plan}");
 }
 
+fn builds_file(server: &str, output: &str) -> String {
+	format!(
+		r#"version = 1
+
+[projects.shop]
+name = "Shop"
+
+[projects.shop.environments.production]
+name = "production"
+
+[projects.shop.environments.production.apps.api]
+server = "{server}"
+slug = "api"
+repo = "https://github.com/example/api.git"
+build = "railpack"
+port = 3000
+
+[projects.shop.environments.production.apps.site]
+server = "{server}"
+slug = "site"
+repo = "https://github.com/example/site.git"
+build = "static"
+port = 8080
+
+[projects.shop.environments.production.apps.site.static]
+image = "docker.io/library/node:22"
+command = "pnpm i && pnpm build"
+output = "{output}"
+spa = true
+"#
+	)
+}
+
+#[db_test]
+async fn iac_railpack_and_static_apps_apply_export_and_change(db: PgPool) {
+	let w = World::new(db, "alice").await;
+	let none = json!({});
+	let (s, applied) = w.apply(&builds_file(&w.server, "dist"), &none, false).await;
+	assert_eq!(s, StatusCode::OK, "{applied}");
+	assert!(applied["report"]["failed"].is_null(), "{applied}");
+	let strategies: Vec<(String, String)> =
+		sqlx::query_as("SELECT slug, build_strategy FROM applications ORDER BY slug")
+			.fetch_all(&w.db)
+			.await
+			.unwrap();
+	assert_eq!(
+		strategies,
+		[
+			("api".into(), "railpack".into()),
+			("site".into(), "static".into())
+		]
+	);
+	let site = |db: &PgPool| {
+		let db = db.clone();
+		async move {
+			sqlx::query_as::<_, (String, String, String, bool)>(
+				"SELECT builder_image, build_command, output_dir, spa FROM app_static_site",
+			)
+			.fetch_all(&db)
+			.await
+			.unwrap()
+		}
+	};
+	assert_eq!(
+		site(&w.db).await,
+		[(
+			"docker.io/library/node:22".into(),
+			"pnpm i && pnpm build".into(),
+			"dist".into(),
+			true
+		)]
+	);
+
+	// What was exported plans to nothing.
+	let exported = w.export().await;
+	assert!(exported.contains("build = \"static\""), "{exported}");
+	assert!(exported.contains("output = \"dist\""), "{exported}");
+	let plan = w.plan(&exported, &none, false).await;
+	assert_eq!(plan["changes"].as_array().unwrap().len(), 0, "{plan}");
+
+	// A new output directory is one change, and applying it reaches the settings.
+	let moved = builds_file(&w.server, "public");
+	let plan = w.plan(&moved, &none, false).await;
+	assert_eq!(count_of(&plan, "update"), 1, "{plan}");
+	let (s, applied) = w.apply(&moved, &none, false).await;
+	assert_eq!(s, StatusCode::OK, "{applied}");
+	assert_eq!(site(&w.db).await[0].2, "public");
+
+	// A directory outside the repository is a plan issue, and nothing changes.
+	let plan = w
+		.plan(&builds_file(&w.server, "../etc"), &none, false)
+		.await;
+	assert_eq!(plan["issues"].as_array().unwrap().len(), 1, "{plan}");
+	assert_eq!(site(&w.db).await[0].2, "public");
+}
+
 #[db_test]
 async fn iac_apply_twice_is_a_no_op(db: PgPool) {
 	let w = World::new(db, "alice").await;

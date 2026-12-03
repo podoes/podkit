@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use proto::BuildCachePruned;
 
-use super::{AppSettings, ServerSettings, TeamSettings};
+use super::{AppSettings, ServerSettings, StaticSettings, TeamSettings};
 use crate::applications::BuildStrategy;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
@@ -66,6 +66,9 @@ pub struct AppView {
 	pub settings: AppSettings,
 	pub strategy: BuildStrategy,
 	pub dockerfile_path: String,
+	/// What a static build does; shown whatever the strategy, so switching to it starts from
+	/// the last values.
+	pub static_site: StaticSettings,
 	/// Whether the application is built from a repository at all.
 	pub git: bool,
 	/// The team's default builder, so the page can say what "follow the team" means.
@@ -79,9 +82,12 @@ pub struct AppInput {
 	/// A server's id, or empty to follow the team.
 	pub build_server: String,
 	pub cache: bool,
-	/// `dockerfile` or `nixpacks`; empty keeps the stored strategy.
+	/// `dockerfile`, `nixpacks`, `railpack` or `static`; empty keeps the stored strategy.
 	pub strategy: String,
 	pub dockerfile_path: String,
+	/// The static site's settings; `None` keeps the stored ones, and so does any strategy but
+	/// `static`.
+	pub static_site: Option<StaticSettings>,
 }
 
 fn parse_optional<T: std::str::FromStr>(raw: &str, what: &str) -> AppResult<Option<T>> {
@@ -362,9 +368,26 @@ pub async fn app_view(
 		settings,
 		strategy: application.build_strategy,
 		dockerfile_path: application.dockerfile_path,
+		static_site: super::static_settings(&s.db, application.id).await?,
 		git: application.source_kind == crate::applications::SourceKind::Git,
 		team_server: team_settings.build_server_id,
 		servers,
+	})
+}
+
+/// The strategy a form named; `current` when it named none.
+fn parse_strategy(raw: &str, current: BuildStrategy) -> AppResult<BuildStrategy> {
+	Ok(match raw {
+		"" => current,
+		"dockerfile" => BuildStrategy::Dockerfile,
+		"nixpacks" => BuildStrategy::Nixpacks,
+		"railpack" => BuildStrategy::Railpack,
+		"static" => BuildStrategy::Static,
+		_ => {
+			return Err(ServerError::Validation(
+				"The build strategy must be dockerfile, nixpacks, railpack or static.".to_owned(),
+			));
+		}
 	})
 }
 
@@ -385,15 +408,19 @@ pub async fn save_app(
 	if let Some(id) = build_server_id {
 		builder(s, team, id).await?;
 	}
-	let strategy = match input.strategy.as_str() {
-		"" => application.build_strategy,
-		"dockerfile" => BuildStrategy::Dockerfile,
-		"nixpacks" => BuildStrategy::Nixpacks,
-		_ => {
-			return Err(ServerError::Validation(
-				"The build strategy must be dockerfile or nixpacks.".to_owned(),
-			));
+	let strategy = parse_strategy(&input.strategy, application.build_strategy)?;
+	let static_before = super::static_settings(&s.db, application.id).await?;
+	// Settings only count for a static site; any other strategy leaves them as they were.
+	let new_static = input
+		.static_site
+		.as_ref()
+		.filter(|_| strategy == BuildStrategy::Static);
+	let static_site = match new_static {
+		Some(site) => {
+			site.site().check().map_err(ServerError::Validation)?;
+			site.clone()
 		}
+		None => static_before.clone(),
 	};
 	let dockerfile_path = if input.dockerfile_path.trim().is_empty() {
 		application.dockerfile_path.clone()
@@ -412,6 +439,9 @@ pub async fn save_app(
 	};
 	let mut tx = s.db.begin().await?;
 	super::save_app_settings(&mut *tx, application.id, &settings).await?;
+	if new_static.is_some() {
+		super::save_static_settings(&mut *tx, application.id, &static_site).await?;
+	}
 	sqlx::query!(
 		"UPDATE applications SET build_strategy = $2, dockerfile_path = $3 WHERE id = $1",
 		application.id as ApplicationId,
@@ -445,7 +475,23 @@ pub async fn save_app(
 				"dockerfile_path",
 				application.dockerfile_path.as_str(),
 				dockerfile_path.as_str(),
-			),
+			)
+			.changed(
+				"static_builder_image",
+				static_before.builder_image.as_str(),
+				static_site.builder_image.as_str(),
+			)
+			.changed(
+				"static_build_command",
+				static_before.build_command.as_str(),
+				static_site.build_command.as_str(),
+			)
+			.changed(
+				"static_output_dir",
+				static_before.output_dir.as_str(),
+				static_site.output_dir.as_str(),
+			)
+			.changed("static_spa", static_before.spa, static_site.spa),
 	)
 	.await;
 	Ok(())

@@ -591,6 +591,7 @@ async fn build_cache_another_teams_member_gets_nothing(db: PgPool) {
 		cache: false,
 		strategy: "nixpacks".into(),
 		dockerfile_path: String::new(),
+		static_site: None,
 	};
 	assert!(
 		service::save_app(
@@ -618,6 +619,7 @@ async fn build_cache_an_app_saves_its_server_cache_and_strategy(db: PgPool) {
 		cache: false,
 		strategy: "nixpacks".into(),
 		dockerfile_path: String::new(),
+		static_site: None,
 	};
 	service::save_app(
 		&w.state,
@@ -671,6 +673,139 @@ async fn build_cache_an_app_saves_its_server_cache_and_strategy(db: PgPool) {
 			"{bad:?}"
 		);
 	}
+}
+
+#[test]
+fn build_modes_old_agents_and_rootful_forks_are_refused() {
+	use crate::deployments::run::build_refusal;
+	use proto::{Build, StaticSite};
+
+	let site = Build::Static(StaticSite {
+		builder_image: "node".into(),
+		build_command: String::new(),
+		output_dir: "dist".into(),
+		spa: false,
+	});
+	let (none, modes) = (vec![], vec!["build-modes".to_owned()]);
+	let (old, rootful, rootless) = ((None, "0.0.9"), (Some(false), "1"), (Some(true), "1"));
+	for build in [
+		Build::Dockerfile {
+			path: "Dockerfile".into(),
+		},
+		Build::Nixpacks,
+	] {
+		assert_eq!(build_refusal(&build, &none, old, true), None);
+	}
+	for build in [Build::Railpack, site.clone()] {
+		let why = build_refusal(&build, &none, old, false).unwrap();
+		assert!(
+			why.contains("update podkit-agent") && why.contains("0.0.9"),
+			"{why}"
+		);
+		assert_eq!(build_refusal(&build, &modes, rootless, false), None);
+	}
+	// Railpack's privileged BuildKit is root on a rootful agent, so a fork does not get it;
+	// the maintainer's own branch does, and a static site never needs it.
+	assert!(build_refusal(&Build::Railpack, &modes, rootful, true).is_some());
+	assert!(build_refusal(&Build::Railpack, &modes, (None, "1"), true).is_some());
+	assert_eq!(
+		build_refusal(&Build::Railpack, &modes, rootful, false),
+		None
+	);
+	assert_eq!(
+		build_refusal(&Build::Railpack, &modes, rootless, true),
+		None
+	);
+	assert_eq!(build_refusal(&site, &modes, rootful, true), None);
+}
+
+#[crate::tests::db_test]
+async fn build_modes_an_app_saves_railpack_and_a_static_site(db: PgPool) {
+	let w = World::new(db).await;
+	let save = |input: AppInput| {
+		let w = &w;
+		async move {
+			service::save_app(
+				&w.state,
+				w.alice,
+				w.alice_team,
+				w.alice_project,
+				w.alice_app,
+				&input,
+			)
+			.await
+		}
+	};
+	let view = || async {
+		service::app_view(
+			&w.state,
+			w.alice,
+			w.alice_team,
+			w.alice_project,
+			w.alice_app,
+		)
+		.await
+		.unwrap()
+	};
+	save(AppInput {
+		cache: true,
+		strategy: "railpack".into(),
+		..AppInput::default()
+	})
+	.await
+	.unwrap();
+	assert_eq!(
+		view().await.strategy,
+		crate::applications::BuildStrategy::Railpack
+	);
+
+	let site = super::StaticSettings {
+		builder_image: "docker.io/library/node:22".into(),
+		build_command: "pnpm i && pnpm build".into(),
+		output_dir: "public".into(),
+		spa: true,
+	};
+	save(AppInput {
+		cache: true,
+		strategy: "static".into(),
+		static_site: Some(site.clone()),
+		..AppInput::default()
+	})
+	.await
+	.unwrap();
+	let saved = view().await;
+	assert_eq!(saved.strategy, crate::applications::BuildStrategy::Static);
+	assert_eq!(saved.static_site, site);
+
+	// Saving again without the settings keeps them, and so does leaving the strategy.
+	save(AppInput {
+		cache: true,
+		strategy: "dockerfile".into(),
+		..AppInput::default()
+	})
+	.await
+	.unwrap();
+	assert_eq!(view().await.static_site, site);
+
+	// What the agent would refuse is refused here, and nothing is saved.
+	for (image, output) in [
+		("node AS x\nFROM y", "dist"),
+		("docker.io/library/node", "../etc"),
+		("docker.io/library/node", "/etc"),
+	] {
+		let bad = AppInput {
+			cache: true,
+			strategy: "static".into(),
+			static_site: Some(super::StaticSettings {
+				builder_image: image.into(),
+				output_dir: output.into(),
+				..site.clone()
+			}),
+			..AppInput::default()
+		};
+		assert!(save(bad).await.is_err(), "{image:?} {output:?}");
+	}
+	assert_eq!(view().await.static_site, site);
 }
 
 #[crate::tests::db_test]

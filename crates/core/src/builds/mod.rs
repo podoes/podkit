@@ -115,6 +115,82 @@ pub async fn save_team_settings(
 	Ok(())
 }
 
+/// How an application built as a static site is built and served. Read only while its build
+/// strategy is [`crate::applications::BuildStrategy::Static`].
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct StaticSettings {
+	/// The image the build command runs in.
+	pub builder_image: String,
+	/// What builds the site; empty when the repository already holds the files.
+	pub build_command: String,
+	/// The directory the build writes, relative to the repository.
+	pub output_dir: String,
+	/// An unknown path answers with `/index.html`.
+	pub spa: bool,
+}
+
+impl Default for StaticSettings {
+	/// The usual single-page app: Node, `npm ci && npm run build`, `dist`.
+	fn default() -> Self {
+		Self {
+			builder_image: "docker.io/library/node:lts-alpine".to_owned(),
+			build_command: "npm ci && npm run build".to_owned(),
+			output_dir: "dist".to_owned(),
+			spa: false,
+		}
+	}
+}
+
+impl StaticSettings {
+	/// What the agent is told to build.
+	#[must_use]
+	pub fn site(&self) -> proto::StaticSite {
+		proto::StaticSite {
+			builder_image: self.builder_image.clone(),
+			build_command: self.build_command.clone(),
+			output_dir: self.output_dir.clone(),
+			spa: self.spa,
+		}
+	}
+}
+
+/// An application's static site settings; the defaults when nothing was ever saved.
+pub async fn static_settings(
+	db: impl PgExecutor<'_>,
+	app: ApplicationId,
+) -> Result<StaticSettings, sqlx::Error> {
+	Ok(sqlx::query_as::<_, StaticSettings>(
+		"SELECT builder_image, build_command, output_dir, spa FROM app_static_site \
+		 WHERE application_id = $1",
+	)
+	.bind(app)
+	.fetch_optional(db)
+	.await?
+	.unwrap_or_default())
+}
+
+pub async fn save_static_settings(
+	db: impl PgExecutor<'_>,
+	app: ApplicationId,
+	settings: &StaticSettings,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"INSERT INTO app_static_site (application_id, builder_image, build_command, output_dir, spa) \
+		 VALUES ($1, $2, $3, $4, $5) \
+		 ON CONFLICT (application_id) DO UPDATE SET \
+			builder_image = EXCLUDED.builder_image, build_command = EXCLUDED.build_command, \
+			output_dir = EXCLUDED.output_dir, spa = EXCLUDED.spa",
+	)
+	.bind(app)
+	.bind(&settings.builder_image)
+	.bind(&settings.build_command)
+	.bind(&settings.output_dir)
+	.bind(settings.spa)
+	.execute(db)
+	.await?;
+	Ok(())
+}
+
 /// A server's builder settings; the defaults when nothing was ever saved.
 pub async fn server_settings(
 	db: impl PgExecutor<'_>,

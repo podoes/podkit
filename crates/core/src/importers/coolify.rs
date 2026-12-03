@@ -209,7 +209,6 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 		("install_command", "install command"),
 		("build_command", "build command"),
 		("start_command", "start command"),
-		("publish_directory", "publish directory"),
 		("ports_mappings", "host port mappings"),
 		("custom_network_aliases", "custom network aliases"),
 		("custom_nginx_configuration", "custom nginx configuration"),
@@ -220,6 +219,9 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 		if text(app, key).is_some() {
 			b.unmapped(at, format!("{label} is not supported"));
 		}
+	}
+	if text(app, "publish_directory").is_some() && text(app, "build_pack") != Some("static") {
+		b.unmapped(at, "publish directory is not supported");
 	}
 	if let Some(base) = text(app, "base_directory")
 		&& base != "/"
@@ -293,6 +295,7 @@ fn new_app(port: i32) -> AppDoc {
 		repo: None,
 		git_ref: None,
 		build: None,
+		static_site: None,
 		dockerfile: None,
 		image: None,
 		port,
@@ -504,6 +507,18 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 					.filter(|d| !d.is_empty());
 			}
 			"nixpacks" => doc.build = Some("nixpacks".to_owned()),
+			"static" => {
+				doc.build = Some("static".to_owned());
+				let dir = text(app, "publish_directory")
+					.map(|d| d.trim_start_matches("./").trim_matches('/'))
+					.filter(|d| !d.is_empty() && *d != ".");
+				doc.static_site = Some(crate::iac::doc::StaticDoc {
+					image: None,
+					command: Some(String::new()),
+					output: Some(dir.unwrap_or(".").to_owned()),
+					spa: Some(flag(app, "is_spa")),
+				});
+			}
 			other => {
 				b.check(
 					&shown,

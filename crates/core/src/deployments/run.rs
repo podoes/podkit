@@ -104,8 +104,9 @@ pub async fn run(
 			_ => failed("server agent unavailable"),
 		}
 	})?;
-	if let Source::Git { commit, .. } = &spec.source {
+	if let Source::Git { commit, build, .. } = &spec.source {
 		require_commit_pin(state, &application, &client, commit.as_deref()).await?;
+		require_build_modes(state, &application, &client, build).await?;
 	}
 	let mut events = client
 		.stream(Method::POST, "/v1/deploy", Some(&spec))
@@ -285,6 +286,7 @@ async fn build_elsewhere(
 		failed("the build server's agent is unavailable")
 	})?;
 	require_commit_pin(state, application, &builder_client, commit.as_deref()).await?;
+	require_build_modes(state, application, &builder_client, &build).await?;
 	let request = proto::BuildRequest {
 		service: format!("app-{}", application.id),
 		repo_url,
@@ -722,16 +724,88 @@ pub(crate) async fn current_spec(
 			git_ref: application.git_ref.clone(),
 			commit: None,
 			auth: GitAuth::None,
-			build: match application.build_strategy {
-				BuildStrategy::Dockerfile => Build::Dockerfile {
-					path: application.dockerfile_path.clone(),
-				},
-				BuildStrategy::Nixpacks => Build::Nixpacks,
-			},
+			build: build_for(state, application).await?,
 			options: proto::BuildOptions::default(),
 		};
 	}
 	Ok(spec)
+}
+
+/// How the agent builds `application`: its strategy, with the settings that belong to it.
+async fn build_for(state: &AppState, application: &Application) -> Result<Build, JobFailure> {
+	Ok(match application.build_strategy {
+		BuildStrategy::Dockerfile => Build::Dockerfile {
+			path: application.dockerfile_path.clone(),
+		},
+		BuildStrategy::Nixpacks => Build::Nixpacks,
+		BuildStrategy::Railpack => Build::Railpack,
+		BuildStrategy::Static => Build::Static(
+			builds::static_settings(&state.db, application.id)
+				.await
+				.map_err(|e| db_failure(&e))?
+				.site(),
+		),
+	})
+}
+
+/// Why an agent cannot build `build` for this deploy, or `Ok`. A Railpack or static build needs
+/// [`proto::FEATURE_BUILD_MODES`]; without it the agent would fail the request with an error
+/// about an unknown variant. Railpack runs `BuildKit` privileged, which is root on a rootful
+/// agent, so a fork's preview (code a maintainer only approved to build) is not built that way.
+pub(crate) fn build_refusal(
+	build: &Build,
+	features: &[String],
+	(rootless, version): (Option<bool>, &str),
+	fork_preview: bool,
+) -> Option<String> {
+	if matches!(build, Build::Dockerfile { .. } | Build::Nixpacks) {
+		return None;
+	}
+	if !features.iter().any(|f| f == proto::FEATURE_BUILD_MODES) {
+		return Some(format!(
+			"the agent (version {version}) cannot build with Railpack or as a static site; update podkit-agent"
+		));
+	}
+	(matches!(build, Build::Railpack) && fork_preview && rootless != Some(true)).then(|| {
+		"a fork's preview is not built with Railpack on a server whose Podman is not rootless; Railpack runs BuildKit as root there"
+			.to_owned()
+	})
+}
+
+/// Applies [`build_refusal`] to what the agent reports.
+pub(crate) async fn require_build_modes(
+	state: &AppState,
+	application: &Application,
+	client: &crate::agents::AgentClient,
+	build: &Build,
+) -> Result<(), JobFailure> {
+	if matches!(build, Build::Dockerfile { .. } | Build::Nixpacks) {
+		return Ok(());
+	}
+	let health = client
+		.health()
+		.await
+		.map_err(|_| failed("the agent did not answer"))?;
+	let fork = matches!(build, Build::Railpack) && fork_preview(state, application).await?;
+	match build_refusal(
+		build,
+		&health.features,
+		(health.rootless, &health.version),
+		fork,
+	) {
+		Some(why) => Err(failed(why)),
+		None => Ok(()),
+	}
+}
+
+/// Whether `application` is the preview of a fork's pull request.
+async fn fork_preview(state: &AppState, application: &Application) -> Result<bool, JobFailure> {
+	Ok(matches!(
+		previews::pin_for_application(&state.db, application.id)
+			.await
+			.map_err(|e| db_failure(&e))?,
+		Some(Pin::Commit { fork: true, .. })
+	))
 }
 
 /// The commit a build of `application` must check out: the one a preview is pinned to (a
@@ -766,13 +840,7 @@ pub(crate) async fn require_commit_pin(
 	if commit.is_none() {
 		return Ok(());
 	}
-	let fork = matches!(
-		previews::pin_for_application(&state.db, application.id)
-			.await
-			.map_err(|e| db_failure(&e))?,
-		Some(Pin::Commit { fork: true, .. })
-	);
-	if !fork {
+	if !fork_preview(state, application).await? {
 		return Ok(());
 	}
 	let health = client
@@ -826,12 +894,7 @@ pub(crate) async fn app_source(
 			git_ref: application.git_ref.clone(),
 			commit: preview_commit(state, application).await?,
 			auth: git_auth(state, application).await?,
-			build: match application.build_strategy {
-				BuildStrategy::Dockerfile => Build::Dockerfile {
-					path: application.dockerfile_path.clone(),
-				},
-				BuildStrategy::Nixpacks => Build::Nixpacks,
-			},
+			build: build_for(state, application).await?,
 			options: builds::options_for(&state.db, application)
 				.await
 				.map_err(|e| db_failure(&e))?,

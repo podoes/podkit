@@ -443,9 +443,24 @@ async fn clone_env_does_not_copy_custom_domains_webhooks_or_public_ports(db: PgP
 #[db_test]
 async fn clone_env_copies_configuration_links_networks_and_shared_variables(db: PgPool) {
 	let f = Fx::new(db).await;
+	let site = crate::builds::StaticSettings {
+		builder_image: "docker.io/library/node:22".into(),
+		build_command: "make site".into(),
+		output_dir: "public".into(),
+		spa: true,
+	};
+	crate::builds::save_static_settings(&f.db, ApplicationId(5001), &site)
+		.await
+		.unwrap();
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
 	let env = clone.environment_id.unwrap();
 	let app = Fx::cloned_app(&clone);
+
+	// A static site builds the same way in the clone.
+	assert_eq!(
+		crate::builds::static_settings(&f.db, app).await.unwrap(),
+		site
+	);
 
 	// Variables as written.
 	let vars = env_vars::list(&f.db, app).await.unwrap();

@@ -284,8 +284,8 @@ fn dokploy_maps_applications_compose_and_databases() {
 	assert_eq!(blog.git_ref.as_deref(), Some("main"));
 	assert_eq!(
 		blog.build.as_deref(),
-		Some("nixpacks"),
-		"railpack becomes nixpacks"
+		Some("railpack"),
+		"railpack stays railpack"
 	);
 	assert_eq!(blog.port, 3000);
 	assert_eq!(
@@ -391,7 +391,6 @@ fn dokploy_reports_what_podkit_has_no_field_for() {
 			Level::Skipped,
 			"1 line(s) of the variables could not be read",
 		),
-		(Level::Check, "railpack on Dokploy"),
 		(Level::Check, "edge-1"),
 		(Level::Check, "no domain to say its port"),
 		(Level::Check, "SSH key"),
