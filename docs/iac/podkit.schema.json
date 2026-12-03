@@ -159,7 +159,18 @@
 				},
 				"build": {
 					"description": "Git applications only; dockerfile by default.",
-					"enum": ["dockerfile", "nixpacks"]
+					"enum": ["dockerfile", "nixpacks", "railpack", "static"]
+				},
+				"static": {
+					"description": "With build = \"static\": what builds the site and what serves it. Left out, the Build tab's defaults apply (Node, npm ci && npm run build, dist).",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"image": { "description": "The image the build command runs in.", "type": "string", "minLength": 1 },
+						"command": { "description": "Run with sh in the repository root; empty when the repository already holds the files.", "type": "string" },
+						"output": { "description": "The directory the build writes, relative to the repository; . serves the repository itself.", "type": "string", "minLength": 1 },
+						"spa": { "description": "An unknown path answers with /index.html; false by default.", "type": "boolean" }
+					}
 				},
 				"dockerfile": {
 					"description": "Git applications only; Dockerfile by default.",

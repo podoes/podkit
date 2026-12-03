@@ -549,12 +549,32 @@ pub fn validate_doc(project: &ProjectDoc, refs: &Refs) -> Vec<Issue> {
 				));
 			}
 			if let Some(build) = &app.build
-				&& !matches!(build.as_str(), "dockerfile" | "nixpacks")
-			{
+				&& !matches!(
+					build.as_str(),
+					"dockerfile" | "nixpacks" | "railpack" | "static"
+				) {
 				issues.push(Issue::new(
 					format!("{at}.build"),
-					"build is dockerfile or nixpacks",
+					"build is dockerfile, nixpacks, railpack or static",
 				));
+			}
+			match (app.build.as_deref(), &app.static_site) {
+				(Some("static"), site) => {
+					if let Err(why) = site
+						.as_ref()
+						.map(super::doc::StaticDoc::settings)
+						.unwrap_or_default()
+						.site()
+						.check()
+					{
+						issues.push(Issue::new(format!("{at}.static"), why));
+					}
+				}
+				(_, Some(_)) => issues.push(Issue::new(
+					format!("{at}.static"),
+					"static settings need build = \"static\"",
+				)),
+				(_, None) => {}
 			}
 			if !(1..=65535).contains(&app.port) {
 				issues.push(Issue::new(format!("{at}.port"), "port is 1 to 65535"));

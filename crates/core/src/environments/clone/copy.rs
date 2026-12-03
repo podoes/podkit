@@ -96,6 +96,15 @@ pub async fn apply(
 			},
 		)
 		.await?;
+		sqlx::query(
+			"INSERT INTO app_static_site (application_id, builder_image, build_command, output_dir, spa) \
+			 SELECT $1, builder_image, build_command, output_dir, spa \
+			 FROM app_static_site WHERE application_id = $2",
+		)
+		.bind(new.id)
+		.bind(old.id)
+		.execute(&mut *conn)
+		.await?;
 		for v in &a.env_vars {
 			let value = empty.as_deref().unwrap_or(&v.value);
 			env_vars::upsert(&mut *conn, new.id, &v.key, value).await?;

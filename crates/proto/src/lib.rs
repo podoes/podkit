@@ -43,6 +43,11 @@ pub const FEATURE_DUMP_AGE: &str = "dump-age";
 /// and checks them against [`Ingress::dns`] before it sets an ingress up.
 pub const FEATURE_DNS_PROVIDERS: &str = "dns-providers";
 
+/// A [`Health::features`] entry: the agent builds [`Build::Railpack`] and [`Build::Static`]. An
+/// older agent cannot read those strategies and fails the request, so the control plane checks
+/// this first.
+pub const FEATURE_BUILD_MODES: &str = "build-modes";
+
 /// `GET /v1/hardware` response: a snapshot of what the host offers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Hardware {
@@ -1047,6 +1052,67 @@ pub enum Build {
 	},
 	/// Generate a Dockerfile with nixpacks.
 	Nixpacks,
+	/// Plan the build with Railpack and build the plan with `BuildKit`. Railpack writes no
+	/// Dockerfile, so this is the one strategy that does not go through Podman's own build.
+	Railpack,
+	/// Run `build_command`, then serve `output_dir` with a static file server.
+	Static(StaticSite),
+}
+
+/// A static site: a build step, then the directory it writes, served as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StaticSite {
+	/// The image the build command runs in, for example `docker.io/library/node:lts-alpine`.
+	pub builder_image: String,
+	/// What builds the site, run with `sh` in the repository root. Empty: the repository
+	/// already holds the files.
+	#[serde(default)]
+	pub build_command: String,
+	/// The directory the site is in once built, relative to the repository root. `.` serves
+	/// the whole repository.
+	pub output_dir: String,
+	/// An unknown path answers with `/index.html`, so a single-page app's own router can take
+	/// it. Off: an unknown path is a 404.
+	#[serde(default)]
+	pub spa: bool,
+}
+
+impl StaticSite {
+	/// The most a build command may hold.
+	pub const MAX_COMMAND_BYTES: usize = 16 * 1024;
+
+	/// Why this site cannot be built, in words for the person who configured it.
+	///
+	/// # Errors
+	/// The builder image is not a plain reference, the command is too long, or the output
+	/// directory is not inside the repository.
+	pub fn check(&self) -> Result<(), String> {
+		let image = &self.builder_image;
+		let plain = |b: u8| {
+			b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'/' | b':' | b'@')
+		};
+		if image.is_empty()
+			|| image.starts_with('-')
+			|| image.len() > 255
+			|| !image.bytes().all(plain)
+		{
+			return Err(format!("{image:?} is not an image reference"));
+		}
+		if self.build_command.len() > Self::MAX_COMMAND_BYTES {
+			return Err("the build command is too long".to_owned());
+		}
+		let dir = &self.output_dir;
+		if dir.is_empty()
+			|| dir.starts_with('/')
+			|| dir.contains(['\0', '\n', '\r'])
+			|| dir.split('/').any(|part| part == "..")
+		{
+			return Err(format!(
+				"the output directory {dir:?} must be inside the repository"
+			));
+		}
+		Ok(())
+	}
 }
 
 /// How one image build runs: whether it may reuse layers, what it may use, and how big the

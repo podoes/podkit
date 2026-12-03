@@ -241,7 +241,7 @@ pub fn application_mark(repo_url: Option<&str>, strategy: BuildStrategy) -> Opti
 	.map(|(_, mark)| mark)
 	.or(match strategy {
 		BuildStrategy::Dockerfile => Some("docker"),
-		BuildStrategy::Nixpacks => None,
+		BuildStrategy::Nixpacks | BuildStrategy::Railpack | BuildStrategy::Static => None,
 	})
 }
 

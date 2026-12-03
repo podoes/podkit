@@ -99,6 +99,19 @@ fn env_of(b: &mut Builder, at: &str, text_: Option<&str>) -> Vec<(String, String
 	entries.into_iter().map(|(_, k, v)| (k, v)).collect()
 }
 
+/// A static site as Dokploy serves it: the published directory as it is, no build command.
+fn static_site(publish: Option<&str>, spa: bool) -> crate::iac::doc::StaticDoc {
+	let dir = publish
+		.map(|d| d.trim_start_matches("./").trim_matches('/'))
+		.filter(|d| !d.is_empty() && *d != ".");
+	crate::iac::doc::StaticDoc {
+		image: None,
+		command: Some(String::new()),
+		output: Some(dir.unwrap_or(".").to_owned()),
+		spa: Some(spa),
+	}
+}
+
 fn new_app(port: i32) -> AppDoc {
 	AppDoc {
 		server: String::new(),
@@ -106,6 +119,7 @@ fn new_app(port: i32) -> AppDoc {
 		repo: None,
 		git_ref: None,
 		build: None,
+		static_site: None,
 		dockerfile: None,
 		image: None,
 		port,
@@ -244,7 +258,8 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 			"the Dockerfile build target is not supported",
 		),
 	] {
-		if text(app, key).is_some() {
+		let static_dir = key == "publishDirectory" && text(app, "buildType") == Some("static");
+		if text(app, key).is_some() && !static_dir {
 			b.unmapped(at, label);
 		}
 	}
@@ -445,6 +460,14 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 				}
 			}
 			"nixpacks" => doc.build = Some("nixpacks".to_owned()),
+			"railpack" => doc.build = Some("railpack".to_owned()),
+			"static" => {
+				doc.build = Some("static".to_owned());
+				doc.static_site = Some(static_site(
+					text(app, "publishDirectory"),
+					flag(app, "isStaticSpa"),
+				));
+			}
 			other => {
 				b.check(
 					&shown,

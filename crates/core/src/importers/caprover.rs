@@ -62,6 +62,7 @@ fn new_app(port: i32) -> AppDoc {
 		repo: None,
 		git_ref: None,
 		build: None,
+		static_site: None,
 		dockerfile: None,
 		image: None,
 		port,

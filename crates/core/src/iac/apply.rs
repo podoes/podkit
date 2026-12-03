@@ -26,8 +26,8 @@ use crate::ids::{
 use crate::networks::ResourceKind;
 use crate::state::AppState;
 use crate::{
-	applications, cron, databases, deployments, domains, env_vars, environments, links, models,
-	networks, stacks, volumes,
+	applications, builds, cron, databases, deployments, domains, env_vars, environments, links,
+	models, networks, stacks, volumes,
 };
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -783,6 +783,17 @@ impl Cx<'_> {
 			.apps
 			.get(&change.name)
 			.ok_or_else(|| invalid("the application is not in the file"))?;
+		if doc.build.as_deref() == Some("static")
+			&& (change.action == Action::Create
+				|| change.fields.iter().any(|f| f.field.starts_with("static.")))
+		{
+			let site = doc
+				.static_site
+				.as_ref()
+				.map(super::doc::StaticDoc::settings)
+				.unwrap_or_default();
+			builds::save_static_settings(&s.db, id, &site).await?;
+		}
 
 		for f in &change.fields {
 			if let Some(key) = f.field.strip_prefix("env.") {

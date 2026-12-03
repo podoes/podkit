@@ -488,6 +488,8 @@ pub(super) fn build_fields() -> Markup {
 				button { selectedcontent {} }
 				option value=(BuildStrategy::Dockerfile.as_str()) { "Dockerfile" }
 				option value=(BuildStrategy::Nixpacks.as_str()) { "Nixpacks (detect automatically)" }
+				option value=(BuildStrategy::Railpack.as_str()) { "Railpack (detect automatically)" }
+				option value=(BuildStrategy::Static.as_str()) { "Static site (set it up on the Build tab)" }
 			}
 		}
 		label class=(LABEL) "data-show"="$build_strategy === 'dockerfile'" {

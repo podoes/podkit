@@ -282,6 +282,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_COMMIT_PIN.to_owned(),
 			proto::FEATURE_DUMP_AGE.to_owned(),
 			proto::FEATURE_DNS_PROVIDERS.to_owned(),
+			proto::FEATURE_BUILD_MODES.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),

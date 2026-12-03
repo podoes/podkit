@@ -21,6 +21,7 @@ use tracing::warn;
 use crate::Ctx;
 use crate::ingress::{self, NETWORK};
 use crate::podman::{self, ContainerSpec, Podman};
+use crate::railpack;
 use crate::replicas;
 use crate::source;
 use crate::supervisor::Supervisor;
@@ -111,7 +112,7 @@ async fn emit(tx: &mpsc::Sender<Event>, event: Event) -> Result<(), String> {
 		.map_err(|_| "client disconnected".to_string())
 }
 
-async fn log(
+pub(crate) async fn log(
 	tx: &mpsc::Sender<Event>,
 	stream: Stream,
 	line: impl Into<String>,
@@ -886,6 +887,7 @@ fn container_spec(
 			.map(|(entrypoint, _)| entrypoint)
 			.or_else(|| spec.entrypoint.clone()),
 		shm_bytes: spec.shm_bytes,
+		privileged: false,
 		stop_timeout_s: spec.stop_timeout_s,
 		no_network: false,
 		options: {
@@ -986,15 +988,19 @@ pub(crate) async fn build_git_image(
 		)
 		.await?;
 	}
-	let build_output = podman
-		.build_image(&tag, &prepared.dockerfile, &prepared.context_tar, options)
-		.await
-		.map_err(|e| format!("image build failed: {e}"))?;
-	let mut build_output = std::pin::pin!(build_output);
-	while let Some(chunk) = build_output.next().await {
-		let chunk = chunk.map_err(|e| format!("image build failed: {e}"))?;
-		for line in chunk.lines().map(str::trim_end).filter(|l| !l.is_empty()) {
-			log(tx, Stream::Stdout, line).await?;
+	if prepared.railpack {
+		railpack::build(podman, work.path(), &prepared.src, &tag, options, tx).await?;
+	} else {
+		let build_output = podman
+			.build_image(&tag, &prepared.dockerfile, &prepared.context_tar, options)
+			.await
+			.map_err(|e| format!("image build failed: {e}"))?;
+		let mut build_output = std::pin::pin!(build_output);
+		while let Some(chunk) = build_output.next().await {
+			let chunk = chunk.map_err(|e| format!("image build failed: {e}"))?;
+			for line in chunk.lines().map(str::trim_end).filter(|l| !l.is_empty()) {
+				log(tx, Stream::Stdout, line).await?;
+			}
 		}
 	}
 	if let Some(max) = options.cache_max_bytes {

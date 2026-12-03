@@ -1,9 +1,71 @@
 # Builds: layer cache and build server
 
-Applications built from a repository (Dockerfile or Nixpacks) are built by the agent with
+Applications built from a repository (Dockerfile, Nixpacks, Railpack or a static site) are built by the agent with
 Podman. This page says what is kept between builds, where a build can run, and what it may use.
 Everything is optional: with nothing configured an application builds on the server it runs on,
 reuses layers, has no caps, and the cache is kept under 10 GB.
+
+## Build strategies
+
+App → Build → "Build strategy". The strategy applies from the next deploy.
+
+| Strategy | What it needs | How it builds |
+|---|---|---|
+| Dockerfile | a Dockerfile in the repository | Podman builds it |
+| Nixpacks | the `nixpacks` CLI on the agent's `PATH` | nixpacks writes `.nixpacks/Dockerfile`, Podman builds it |
+| Railpack | nothing on the host; two images, pulled on first use | Railpack plans the build, BuildKit builds the plan |
+| Static site | nothing on the host; a builder image and Caddy | a build command in the builder image, then Caddy serves the output directory |
+
+### Railpack
+
+[Railpack](https://railpack.com) detects the language and writes a build plan; it writes no Dockerfile,
+so Podman's own build cannot run it. The agent runs both steps as throwaway containers through the
+Podman socket, so the host needs no Railpack and no BuildKit:
+
+1. `railpack prepare` (image `ghcr.io/railwayapp/railpack-frontend`) reads the checked-out
+   repository and writes the plan.
+2. BuildKit (image `docker.io/moby/buildkit`, running `buildctl-daemonless.sh`) builds the plan with
+   the Railpack frontend and writes the image to a tar, which the agent loads into Podman as
+   `podkit-<service>:<commit>`, where a Dockerfile build puts it.
+
+Both versions are pinned in `agent/src/railpack.rs` and move together.
+
+- **BuildKit runs in a privileged container.** Under rootless Podman that is root inside the
+  agent user's own user namespace, not on the host. Under rootful Podman it is real root, and the
+  build runs the repository's code, so use Railpack there only for code you trust. Dockerfile and
+  Nixpacks builds do not need it.
+- **Cache.** BuildKit keeps its layers and the package caches in the volume
+  `podkit-railpack-cache`. "Reuse layers" off passes `--no-cache`. The cache size of the server
+  (Settings → Builds) is handed to BuildKit as its own garbage-collection budget
+  (`--oci-worker-gc-keepstorage`); how well that holds the volume to the size was not measured. It is not part of
+  the size the Builds page reports for Podman's layer cache, and "Clear the cache" does not touch it
+  (`podman volume rm podkit-railpack-cache` does).
+- **CPU and memory caps** apply to the BuildKit container.
+- **Environment variables** are not passed to the build, as with Nixpacks; they are set when the
+  container runs. Railpack settings that are read from the build environment (`RAILPACK_*`) are
+  therefore not available. A `railpack.json` in the repository is read.
+- The build needs the network: Railpack downloads its toolchains, and BuildKit pulls the frontend
+  image.
+- An agent older than this feature refuses a Railpack or static build with "update podkit-agent".
+
+### Static site
+
+For a site that is files once a command has run (a single-page app, a generator's output). The Build
+tab asks for:
+
+- **Build image**, the image the command runs in (`docker.io/library/node:lts-alpine` to start).
+- **Build command**, run with `sh` in the repository root. Empty when the repository already holds
+  the files.
+- **Output directory**, relative to the repository root; `.` serves the repository itself.
+- **Single-page app**, which answers an unknown path with `/index.html` instead of a 404.
+
+podkit writes a two-stage Dockerfile (`.podkit/static.Dockerfile`) and a Caddyfile into the checkout
+and builds it with Podman: the build image runs the command, and only the output directory is
+copied into `docker.io/library/caddy:2-alpine`. Caddy listens on port 8080 (or on `PORT` when the
+container is given one), so set the application's port to 8080. Caddy serves plain HTTP and
+compresses with zstd and gzip; TLS is the proxy's job, as for every application. The build command
+and the paths are put into the Dockerfile as JSON, so a quote or a newline in them cannot add an
+instruction.
 
 ## Layer cache
 
@@ -82,7 +144,7 @@ and a compile (one of them with a cache mount). The base image was already pulle
 These are the best case: nothing changed between the builds. A real application that changes
 its source but not its dependencies reuses the layers up to the first changed `COPY`, so the
 gain is the time of the steps before it. The numbers are one run, not an average. Not measured:
-a Nixpacks app, a build on a second server (the delivery steps are tested against stub agents;
+a Nixpacks app, what the cache saves on a Railpack build, a build on a second server (the delivery steps are tested against stub agents;
 the relay itself was not timed on a real network), and the cost of the prune after the build.
 
 ## Not done

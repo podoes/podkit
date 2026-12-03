@@ -686,6 +686,39 @@ async fn a_non_active_server_cannot_be_chosen_by_a_forged_post(db: PgPool) {
 
 // --- general, delete ------------------------------------------------------------------------------
 
+/// The Build tab offers Railpack and a static site, and saves a static site's settings.
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_build_tab_saves_a_static_site_and_refuses_one_outside_the_repository(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	f.create("web", json!({})).await;
+	let id = application_id(&db, "web").await;
+	let uri = format!("{}/{id}/build", f.base());
+	let (s, page) = f.get(&uri).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&page, "value=\"railpack\"");
+	assert_contains(&page, "value=\"static\"");
+	assert_contains(&page, "&quot;b_static_output&quot;:&quot;dist&quot;");
+	assert_contains(&page, "$b_strategy === 'static'");
+
+	let signals = |strategy: &str, output: &str| {
+		json!({
+			"b_server": "", "b_cache": true, "b_strategy": strategy, "b_dockerfile": "Dockerfile",
+			"b_static_image": "docker.io/library/node:22", "b_static_command": "npm run build",
+			"b_static_output": output, "b_static_spa": true,
+		})
+	};
+	let (_, _, body) =
+		post_signals(&f.app, &uri, Some(&f.cookie), &signals("static", "../etc")).await;
+	assert_contains(&body, "must be inside the repository");
+	let (_, _, body) =
+		post_signals(&f.app, &uri, Some(&f.cookie), &signals("static", "build")).await;
+	assert_contains(&body, "Build settings saved");
+	let (_, page) = f.get(&uri).await;
+	assert_contains(&page, "&quot;b_strategy&quot;:&quot;static&quot;");
+	assert_contains(&page, "&quot;b_static_output&quot;:&quot;build&quot;");
+	assert_contains(&page, "&quot;b_static_spa&quot;:true");
+}
+
 /// Was `settings_are_prefilled_and_saving_toasts`.
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_general_tab_is_prefilled_and_saving_toasts(db: PgPool) {

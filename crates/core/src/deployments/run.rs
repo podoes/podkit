@@ -104,8 +104,9 @@ pub async fn run(
 			_ => failed("server agent unavailable"),
 		}
 	})?;
-	if let Source::Git { commit, .. } = &spec.source {
+	if let Source::Git { commit, build, .. } = &spec.source {
 		require_commit_pin(state, &application, &client, commit.as_deref()).await?;
+		require_build_modes(&client, build).await?;
 	}
 	let mut events = client
 		.stream(Method::POST, "/v1/deploy", Some(&spec))
@@ -285,6 +286,7 @@ async fn build_elsewhere(
 		failed("the build server's agent is unavailable")
 	})?;
 	require_commit_pin(state, application, &builder_client, commit.as_deref()).await?;
+	require_build_modes(&builder_client, &build).await?;
 	let request = proto::BuildRequest {
 		service: format!("app-{}", application.id),
 		repo_url,
@@ -722,16 +724,55 @@ pub(crate) async fn current_spec(
 			git_ref: application.git_ref.clone(),
 			commit: None,
 			auth: GitAuth::None,
-			build: match application.build_strategy {
-				BuildStrategy::Dockerfile => Build::Dockerfile {
-					path: application.dockerfile_path.clone(),
-				},
-				BuildStrategy::Nixpacks => Build::Nixpacks,
-			},
+			build: build_for(state, application).await?,
 			options: proto::BuildOptions::default(),
 		};
 	}
 	Ok(spec)
+}
+
+/// How the agent builds `application`: its strategy, with the settings that belong to it.
+async fn build_for(state: &AppState, application: &Application) -> Result<Build, JobFailure> {
+	Ok(match application.build_strategy {
+		BuildStrategy::Dockerfile => Build::Dockerfile {
+			path: application.dockerfile_path.clone(),
+		},
+		BuildStrategy::Nixpacks => Build::Nixpacks,
+		BuildStrategy::Railpack => Build::Railpack,
+		BuildStrategy::Static => Build::Static(
+			builds::static_settings(&state.db, application.id)
+				.await
+				.map_err(|e| db_failure(&e))?
+				.site(),
+		),
+	})
+}
+
+/// Refuses a Railpack or static build on an agent that cannot read those strategies: one that
+/// does not list [`proto::FEATURE_BUILD_MODES`]. Without this it would fail the request with
+/// an error about an unknown variant.
+pub(crate) async fn require_build_modes(
+	client: &crate::agents::AgentClient,
+	build: &Build,
+) -> Result<(), JobFailure> {
+	if matches!(build, Build::Dockerfile { .. } | Build::Nixpacks) {
+		return Ok(());
+	}
+	let health = client
+		.health()
+		.await
+		.map_err(|_| failed("the agent did not answer"))?;
+	if health
+		.features
+		.iter()
+		.any(|f| f == proto::FEATURE_BUILD_MODES)
+	{
+		return Ok(());
+	}
+	Err(failed(format!(
+		"the agent (version {}) cannot build with Railpack or as a static site; update podkit-agent",
+		health.version
+	)))
 }
 
 /// The commit a build of `application` must check out: the one a preview is pinned to (a
@@ -826,12 +867,7 @@ pub(crate) async fn app_source(
 			git_ref: application.git_ref.clone(),
 			commit: preview_commit(state, application).await?,
 			auth: git_auth(state, application).await?,
-			build: match application.build_strategy {
-				BuildStrategy::Dockerfile => Build::Dockerfile {
-					path: application.dockerfile_path.clone(),
-				},
-				BuildStrategy::Nixpacks => Build::Nixpacks,
-			},
+			build: build_for(state, application).await?,
 			options: builds::options_for(&state.db, application)
 				.await
 				.map_err(|e| db_failure(&e))?,

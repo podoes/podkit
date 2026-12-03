@@ -115,6 +115,8 @@ fn summary(
 							@match app.build_strategy {
 								BuildStrategy::Dockerfile => { "Dockerfile (" (app.dockerfile_path) ")" }
 								BuildStrategy::Nixpacks => { "Nixpacks" }
+								BuildStrategy::Railpack => { "Railpack" }
+								BuildStrategy::Static => { "Static site" }
 							}
 						}))
 					}

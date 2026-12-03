@@ -9,7 +9,7 @@ use base64::engine::general_purpose::STANDARD;
 use proto::{Build, GitAuth};
 use tokio::process::Command;
 
-use crate::nixpacks;
+use crate::{nixpacks, static_site};
 
 /// Largest build context the agent accepts.
 pub const MAX_CONTEXT_BYTES: u64 = 1 << 30;
@@ -32,8 +32,12 @@ pub struct Prepared {
 	pub context_tar: PathBuf,
 	/// The commit that was checked out.
 	pub commit_sha: String,
-	/// Dockerfile path relative to the context.
+	/// Dockerfile path relative to the context. Empty for a Railpack build, which has none.
 	pub dockerfile: String,
+	/// The checked-out tree, which a Railpack build reads where it is.
+	pub src: PathBuf,
+	/// Built by [`crate::railpack`] from `src`; there is no context tar.
+	pub railpack: bool,
 }
 
 /// Clones `repo_url` at `git_ref` (a branch or tag) into `<work>/src`, or, with `commit`,
@@ -83,21 +87,44 @@ pub async fn prepare(
 			}
 			nixpacks::GENERATED_DOCKERFILE_PATH.to_string()
 		}
+		Build::Railpack => String::new(),
+		Build::Static(site) => static_site::write_context(&src, site)
+			.await
+			.map_err(SourceError::Failed)?,
 	};
 
 	tokio::fs::remove_dir_all(src.join(".git")).await?;
 
 	let context_tar = work.join("context.tar");
-	let (tar_src, tar_out) = (src, context_tar.clone());
-	tokio::task::spawn_blocking(move || tar_directory(&tar_src, &tar_out, MAX_CONTEXT_BYTES))
-		.await
-		.map_err(|e| SourceError::Failed(format!("tar task failed: {e}")))?
-		.map_err(|e| SourceError::Failed(format!("failed to tar build context: {e}")))?;
+	let railpack = matches!(build, Build::Railpack);
+	if railpack {
+		// Railpack reads the tree itself; a tar of it would only cost time and disk.
+		let size = {
+			let src = src.clone();
+			tokio::task::spawn_blocking(move || tree_size(&src))
+				.await
+				.map_err(|e| SourceError::Failed(format!("size task failed: {e}")))??
+		};
+		if size > MAX_CONTEXT_BYTES {
+			return Err(SourceError::Failed(format!(
+				"the repository is larger than {} MB",
+				MAX_CONTEXT_BYTES >> 20
+			)));
+		}
+	} else {
+		let (tar_src, tar_out) = (src.clone(), context_tar.clone());
+		tokio::task::spawn_blocking(move || tar_directory(&tar_src, &tar_out, MAX_CONTEXT_BYTES))
+			.await
+			.map_err(|e| SourceError::Failed(format!("tar task failed: {e}")))?
+			.map_err(|e| SourceError::Failed(format!("failed to tar build context: {e}")))?;
+	}
 
 	Ok(Prepared {
 		context_tar,
 		commit_sha,
 		dockerfile,
+		src,
+		railpack,
 	})
 }
 
@@ -332,6 +359,21 @@ impl<W: Write> Write for LimitWriter<W> {
 	fn flush(&mut self) -> io::Result<()> {
 		self.inner.flush()
 	}
+}
+
+/// Bytes of the files below `dir`. Symlinks count as themselves and are not followed.
+fn tree_size(dir: &Path) -> io::Result<u64> {
+	let mut total = 0;
+	for entry in std::fs::read_dir(dir)? {
+		let entry = entry?;
+		let meta = entry.metadata()?;
+		total += if meta.is_dir() {
+			tree_size(&entry.path())?
+		} else {
+			meta.len()
+		};
+	}
+	Ok(total)
 }
 
 /// Symlinks are archived as links, never followed: a repo must not be able to

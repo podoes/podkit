@@ -16,7 +16,8 @@ homelab or a small server: the control plane idles at about 13 MB of memory.
 
 ## What it does
 
-- **Apps.** Deploy from a Dockerfile or with nixpacks, with zero-downtime
+- **Apps.** Deploy from a Dockerfile, with nixpacks or Railpack, or as a static
+  site, with zero-downtime
   redeploys, rollback, env vars, resource limits and live build logs.
 - **Domains.** A working URL from the first deploy (`sslip.io`), or your own
   domain through Traefik and Let's Encrypt.
@@ -74,7 +75,8 @@ that the server prints to its log.
 
 You need `git`, `ssh` and a reachable Podman socket
 (`systemctl --user enable --now podman.socket` for rootless). Apps built with
-nixpacks also need the `nixpacks` CLI on the agent's `PATH`. See `.env.example`
+nixpacks also need the `nixpacks` CLI on the agent's `PATH`; Railpack builds need nothing
+extra (see [docs/builds.md](docs/builds.md)). See `.env.example`
 for the environment variables.
 
 ## Command line

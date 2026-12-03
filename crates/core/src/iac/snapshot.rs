@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::doc::{
 	AppDoc, CronDoc, DatabaseDoc, EnvironmentDoc, MemberDoc, ModelDoc, ModelLinkDoc, NetworkDoc,
-	ProjectDoc, StackDoc, StackDomainDoc,
+	ProjectDoc, StackDoc, StackDomainDoc, StaticDoc,
 };
 use super::objects::{
 	DEFAULT_CONCURRENCY, DEFAULT_ZONE, Key, Kind, Secrets, as_cpu, default_alias, names,
@@ -179,6 +179,19 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				repo: app.repo_url.clone().filter(|_| git),
 				git_ref: git.then(|| app.git_ref.clone()),
 				build: git.then(|| app.build_strategy.as_str().to_owned()),
+				static_site: if git
+					&& app.build_strategy == crate::applications::BuildStrategy::Static
+				{
+					let site = crate::builds::static_settings(db, app.id).await?;
+					Some(StaticDoc {
+						image: Some(site.builder_image),
+						command: Some(site.build_command),
+						output: Some(site.output_dir),
+						spa: Some(site.spa),
+					})
+				} else {
+					None
+				},
 				dockerfile: git.then(|| app.dockerfile_path.clone()),
 				image: app.image.clone().filter(|_| !git),
 				port: app.container_port,

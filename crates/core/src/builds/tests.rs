@@ -591,6 +591,7 @@ async fn build_cache_another_teams_member_gets_nothing(db: PgPool) {
 		cache: false,
 		strategy: "nixpacks".into(),
 		dockerfile_path: String::new(),
+		static_site: None,
 	};
 	assert!(
 		service::save_app(
@@ -618,6 +619,7 @@ async fn build_cache_an_app_saves_its_server_cache_and_strategy(db: PgPool) {
 		cache: false,
 		strategy: "nixpacks".into(),
 		dockerfile_path: String::new(),
+		static_site: None,
 	};
 	service::save_app(
 		&w.state,
@@ -671,6 +673,151 @@ async fn build_cache_an_app_saves_its_server_cache_and_strategy(db: PgPool) {
 			"{bad:?}"
 		);
 	}
+}
+
+/// An agent whose `/v1/health` lists `features`; `None` answers like the first release.
+fn health_agent(features: Option<Vec<&'static str>>) -> AgentClient {
+	let socket = tempfile::tempdir().unwrap().keep().join("agent.sock");
+	let app = axum::Router::new().route(
+		"/v1/health",
+		get(move || {
+			let features = features.clone();
+			async move {
+				let mut v = json!({ "version": "0.0.9", "podman_version": "5" });
+				if let Some(features) = features {
+					v["features"] = json!(features);
+				}
+				Json(v)
+			}
+		}),
+	);
+	let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+	AgentClient::at(socket)
+}
+
+#[tokio::test]
+async fn build_modes_an_old_agent_is_refused_for_railpack_and_static_only() {
+	use crate::deployments::run::require_build_modes;
+	use proto::{Build, StaticSite};
+
+	let site = Build::Static(StaticSite {
+		builder_image: "node".into(),
+		build_command: String::new(),
+		output_dir: "dist".into(),
+		spa: false,
+	});
+	let old = health_agent(None);
+	for build in [
+		Build::Dockerfile {
+			path: "Dockerfile".into(),
+		},
+		Build::Nixpacks,
+	] {
+		assert!(require_build_modes(&old, &build).await.is_ok());
+	}
+	for build in [Build::Railpack, site.clone()] {
+		let Err(crate::jobs::JobFailure::Failed(why)) = require_build_modes(&old, &build).await
+		else {
+			panic!("an agent without build-modes must be refused");
+		};
+		assert!(
+			why.contains("update podkit-agent") && why.contains("0.0.9"),
+			"{why}"
+		);
+	}
+	let new = health_agent(Some(vec!["build-modes"]));
+	assert!(require_build_modes(&new, &Build::Railpack).await.is_ok());
+	assert!(require_build_modes(&new, &site).await.is_ok());
+}
+
+#[crate::tests::db_test]
+async fn build_modes_an_app_saves_railpack_and_a_static_site(db: PgPool) {
+	let w = World::new(db).await;
+	let save = |input: AppInput| {
+		let w = &w;
+		async move {
+			service::save_app(
+				&w.state,
+				w.alice,
+				w.alice_team,
+				w.alice_project,
+				w.alice_app,
+				&input,
+			)
+			.await
+		}
+	};
+	let view = || async {
+		service::app_view(
+			&w.state,
+			w.alice,
+			w.alice_team,
+			w.alice_project,
+			w.alice_app,
+		)
+		.await
+		.unwrap()
+	};
+	save(AppInput {
+		cache: true,
+		strategy: "railpack".into(),
+		..AppInput::default()
+	})
+	.await
+	.unwrap();
+	assert_eq!(
+		view().await.strategy,
+		crate::applications::BuildStrategy::Railpack
+	);
+
+	let site = super::StaticSettings {
+		builder_image: "docker.io/library/node:22".into(),
+		build_command: "pnpm i && pnpm build".into(),
+		output_dir: "public".into(),
+		spa: true,
+	};
+	save(AppInput {
+		cache: true,
+		strategy: "static".into(),
+		static_site: Some(site.clone()),
+		..AppInput::default()
+	})
+	.await
+	.unwrap();
+	let saved = view().await;
+	assert_eq!(saved.strategy, crate::applications::BuildStrategy::Static);
+	assert_eq!(saved.static_site, site);
+
+	// Saving again without the settings keeps them, and so does leaving the strategy.
+	save(AppInput {
+		cache: true,
+		strategy: "dockerfile".into(),
+		..AppInput::default()
+	})
+	.await
+	.unwrap();
+	assert_eq!(view().await.static_site, site);
+
+	// What the agent would refuse is refused here, and nothing is saved.
+	for (image, output) in [
+		("node AS x\nFROM y", "dist"),
+		("docker.io/library/node", "../etc"),
+		("docker.io/library/node", "/etc"),
+	] {
+		let bad = AppInput {
+			cache: true,
+			strategy: "static".into(),
+			static_site: Some(super::StaticSettings {
+				builder_image: image.into(),
+				output_dir: output.into(),
+				..site.clone()
+			}),
+			..AppInput::default()
+		};
+		assert!(save(bad).await.is_err(), "{image:?} {output:?}");
+	}
+	assert_eq!(view().await.static_site, site);
 }
 
 #[crate::tests::db_test]

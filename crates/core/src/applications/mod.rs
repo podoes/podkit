@@ -22,6 +22,11 @@ pub enum BuildStrategy {
 	Dockerfile,
 	/// Auto-detected build (Nixpacks-style), no Dockerfile required.
 	Nixpacks,
+	/// Auto-detected build with Railpack, no Dockerfile required.
+	Railpack,
+	/// A build command, then a static file server for its output
+	/// ([`crate::builds::StaticSettings`]).
+	Static,
 }
 
 impl BuildStrategy {
@@ -30,6 +35,8 @@ impl BuildStrategy {
 		match self {
 			Self::Dockerfile => "dockerfile",
 			Self::Nixpacks => "nixpacks",
+			Self::Railpack => "railpack",
+			Self::Static => "static",
 		}
 	}
 
@@ -38,6 +45,8 @@ impl BuildStrategy {
 	pub fn parse(s: &str) -> Self {
 		match s {
 			"nixpacks" => Self::Nixpacks,
+			"railpack" => Self::Railpack,
+			"static" => Self::Static,
 			_ => Self::Dockerfile,
 		}
 	}
@@ -408,6 +417,8 @@ mod tests {
 	#[test]
 	fn build_strategy_parse_falls_back_to_dockerfile() {
 		assert_eq!(BuildStrategy::parse("nixpacks"), BuildStrategy::Nixpacks);
+		assert_eq!(BuildStrategy::parse("railpack"), BuildStrategy::Railpack);
+		assert_eq!(BuildStrategy::parse("static"), BuildStrategy::Static);
 		assert_eq!(BuildStrategy::parse("bogus"), BuildStrategy::Dockerfile);
 	}
 }

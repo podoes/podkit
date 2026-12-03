@@ -113,6 +113,38 @@ pub struct CronDoc {
 	pub enabled: Option<bool>,
 }
 
+/// How a static site is built; whatever is left out is what the Build tab starts with.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StaticDoc {
+	/// The image the build command runs in.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub image: Option<String>,
+	/// What builds the site; empty when the repository already holds the files.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub command: Option<String>,
+	/// The directory the build writes, relative to the repository.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub output: Option<String>,
+	/// An unknown path answers with `/index.html`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub spa: Option<bool>,
+}
+
+impl StaticDoc {
+	/// The settings this describes.
+	#[must_use]
+	pub fn settings(&self) -> crate::builds::StaticSettings {
+		let d = crate::builds::StaticSettings::default();
+		crate::builds::StaticSettings {
+			builder_image: self.image.clone().unwrap_or(d.builder_image),
+			build_command: self.command.clone().unwrap_or(d.build_command),
+			output_dir: self.output.clone().unwrap_or(d.output_dir),
+			spa: self.spa.unwrap_or(d.spa),
+		}
+	}
+}
+
 /// An application: a git repository that is built, or an image that is pulled. Exactly one of
 /// `repo` and `image` is set.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -126,9 +158,12 @@ pub struct AppDoc {
 	pub repo: Option<String>,
 	#[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
 	pub git_ref: Option<String>,
-	/// `dockerfile` (the default) or `nixpacks`. Git applications only.
+	/// `dockerfile` (the default), `nixpacks`, `railpack` or `static`. Git applications only.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub build: Option<String>,
+	/// With `build = "static"`: what builds the site and what serves it.
+	#[serde(default, rename = "static", skip_serializing_if = "Option::is_none")]
+	pub static_site: Option<StaticDoc>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub dockerfile: Option<String>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
@@ -328,6 +363,7 @@ mod tests {
 			repo: Some("https://example.com/r.git".into()),
 			git_ref: Some("main".into()),
 			build: Some("dockerfile".into()),
+			static_site: None,
 			dockerfile: Some("Dockerfile".into()),
 			image: None,
 			port: 8080,

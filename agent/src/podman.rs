@@ -128,6 +128,9 @@ pub struct ContainerSpec {
 	pub entrypoint: Option<Vec<String>>,
 	/// `/dev/shm` size in bytes.
 	pub shm_bytes: Option<i64>,
+	/// All capabilities and devices (`--privileged`). Only the agent's own build containers
+	/// ask for it; nothing a user writes reaches this field.
+	pub privileged: bool,
 	/// Seconds between SIGTERM and SIGKILL on stop.
 	pub stop_timeout_s: Option<u32>,
 	/// Networks joined after creation, with their DNS aliases.
@@ -754,6 +757,7 @@ impl Podman {
 					host_config: Some(HostConfig {
 						devices,
 						shm_size: spec.shm_bytes,
+						privileged: spec.privileged.then_some(true),
 						port_bindings,
 						binds: (!spec.binds.is_empty()).then_some(spec.binds),
 						memory: spec.memory_bytes,
