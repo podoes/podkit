@@ -154,8 +154,40 @@ fn read_meta(data_dir: &Path, id: i64) -> Option<Meta> {
 }
 
 /// Where the proxy container sees the secret of provider `id`.
-fn secret_mount(id: i64) -> String {
+#[must_use]
+pub fn secret_mount(id: i64) -> String {
 	format!("/run/podkit/dns/{id}/secret")
+}
+
+/// The read-only bind that puts the secret of provider `id` where [`secret_mount`] says.
+#[must_use]
+pub fn secret_bind(data_dir: &Path, id: i64) -> String {
+	format!(
+		"{}:{}:ro",
+		secret_path(data_dir, id).display(),
+		secret_mount(id)
+	)
+}
+
+/// A provider as its files describe it, for a proxy that renders the settings itself.
+pub struct Loaded {
+	/// Its settings.
+	pub config: DnsConfig,
+	/// Whether the secret file is there, at [`secret_mount`] once bound.
+	pub has_secret: bool,
+}
+
+/// The settings of provider `id`, from the files this server holds.
+///
+/// # Errors
+/// The provider has no readable `meta.json`.
+pub fn load(data_dir: &Path, id: i64) -> Result<Loaded, String> {
+	let meta = read_meta(data_dir, id)
+		.ok_or_else(|| format!("DNS provider {id} has no credentials on this server"))?;
+	Ok(Loaded {
+		config: meta.config,
+		has_secret: meta.has_secret,
+	})
 }
 
 /// What Traefik needs to answer challenges with one provider: lego's name for the solver, its
@@ -211,11 +243,7 @@ pub fn solver(data_dir: &Path, id: i64) -> Result<Solver, String> {
 	};
 	let bind = meta.has_secret.then(|| {
 		env.push(file(secret_name));
-		format!(
-			"{}:{}:ro",
-			secret_path(data_dir, id).display(),
-			secret_mount(id)
-		)
+		secret_bind(data_dir, id)
 	});
 	if provider == "httpreq" && !meta.has_secret {
 		env.retain(|(k, _)| k != "HTTPREQ_USERNAME");

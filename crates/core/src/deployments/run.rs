@@ -482,13 +482,14 @@ pub(crate) async fn build_spec(
 		}
 		(Vec::new(), Vec::new())
 	};
-	// podgate does not answer DNS challenges yet (#214): its hosts would only fail to be ordered.
+	// podgate's Docker labels cannot ask for the DNS-01 challenge yet (podoes/podgate#44): such a
+	// host would be ordered over HTTP-01 and fail. The solvers are in place (#214).
 	let dns_hosts = if state.config.ingress_for(server).proxy == proto::Proxy::Podgate
 		&& !dns_hosts.is_empty()
 	{
 		warn!(
 			application = application.id.0,
-			"the server runs podgate, which cannot prove DNS-01 domains yet: they are not routed"
+			"the server runs podgate, whose labels cannot ask for DNS-01 yet (podgate#44): the domains are not routed"
 		);
 		Vec::new()
 	} else {
