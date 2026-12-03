@@ -42,7 +42,7 @@ fn app<'a>(t: &'a Target<'_>) -> Result<(i64, &'a str), ServerError> {
 			private_key,
 			..
 		} => Ok((*app_id, private_key)),
-		Credentials::Token { .. } => Err(wrong_credentials()),
+		Credentials::Token { .. } | Credentials::Bitbucket { .. } => Err(wrong_credentials()),
 	}
 }
 

@@ -27,7 +27,8 @@ use crate::git_providers::stubs::{
 	self, GITEA_TOKEN, GITHUB_WEBHOOK_SECRET, GITLAB_TOKEN, PrStub, Pulls, Running,
 };
 use crate::git_providers::tests::{
-	Headers, connect_github, create_app, post_raw, project_and_server, sign, token_provider,
+	Headers, bitbucket_provider, connect_github, create_app, post_raw, project_and_server, sign,
+	token_provider,
 };
 use crate::git_providers::{Kind, service as providers};
 use crate::ids::{
@@ -46,8 +47,9 @@ const PROD_PASSWORD: &str = "prod-db-password-7f3a9c";
 const PROD_SECRET: &str = "prod-only-secret-91b2e0";
 const HOOK_SECRET: &str = "hook-secret-for-previews";
 
+/// A commit id whose first characters tell `n` apart: Bitbucket sends twelve of them.
 fn sha(n: u64) -> String {
-	format!("{n:040x}")
+	format!("{n:02x}{}", "a".repeat(38))
 }
 
 // ---- the events -------------------------------------------------------------------------
@@ -151,6 +153,93 @@ fn previews_event_gitlab_merge_requests() {
 		Some(Event::Closed { merged: true, .. })
 	));
 	assert_eq!(parse("approved", None), None);
+}
+
+#[test]
+fn previews_event_bitbucket_pull_requests() {
+	let pull = |state: &str| {
+		json!({
+			"pullrequest": {
+				"id": 12, "title": "Add things", "state": state,
+				"source": {
+					"branch": { "name": "feature" }, "commit": { "hash": "0123456789ab" },
+					"repository": { "full_name": "bob/fork" },
+				},
+				"destination": { "branch": { "name": "main" }, "repository": { "full_name": "acme/app" } },
+			},
+			"repository": { "full_name": "acme/app" },
+			"actor": { "account_id": "557058:abc", "uuid": "{u}" },
+			"comment": { "content": { "raw": "/preview" } },
+		})
+		.to_string()
+		.into_bytes()
+	};
+	let parse = |key: &str, state: &str| event::parse(Kind::Bitbucket, key, &pull(state));
+	let Some(Event::Opened(pr)) = parse("pullrequest:created", "OPEN") else {
+		panic!("opened");
+	};
+	assert_eq!(
+		(pr.repo.as_str(), pr.number, pr.title.as_str()),
+		("acme/app", 12, "Add things")
+	);
+	assert_eq!(
+		(
+			pr.head_sha.as_str(),
+			pr.head_ref.as_str(),
+			pr.head_repo.as_str(),
+			pr.base_ref.as_str()
+		),
+		("0123456789ab", "feature", "bob/fork", "main"),
+		"the head repository is the fork's"
+	);
+	assert!(pr.is_fork());
+	assert!(matches!(
+		parse("pullrequest:updated", "OPEN"),
+		Some(Event::Synced(_))
+	));
+	assert_eq!(
+		parse("pullrequest:updated", "DECLINED"),
+		None,
+		"an edit of a closed pull request"
+	);
+	assert!(matches!(
+		parse("pullrequest:rejected", "DECLINED"),
+		Some(Event::Closed { merged: false, .. })
+	));
+	assert!(matches!(
+		parse("pullrequest:fulfilled", "MERGED"),
+		Some(Event::Closed { merged: true, .. })
+	));
+	let Some(Event::Comment {
+		repo,
+		number,
+		body,
+		login,
+		user_id,
+	}) = parse("pullrequest:comment_created", "OPEN")
+	else {
+		panic!("comment");
+	};
+	assert_eq!(
+		(
+			repo.as_str(),
+			number,
+			body.as_str(),
+			login.as_str(),
+			user_id
+		),
+		("acme/app", 12, "/preview", "557058:abc", None)
+	);
+	assert_eq!(parse("pullrequest:approved", "OPEN"), None);
+	assert_eq!(parse("repo:push", "OPEN"), None);
+	assert_eq!(
+		event::parse(Kind::Bitbucket, "pullrequest:created", b"nope"),
+		None
+	);
+	assert_eq!(
+		event::parse(Kind::Bitbucket, "pullrequest:created", b"{}"),
+		None
+	);
 }
 
 #[test]
@@ -452,12 +541,14 @@ enum Prov {
 	Gitea,
 	Gitlab,
 	Github,
+	Bitbucket,
 }
 
 enum Stub {
 	Gitea(Running<stubs::Gitea>),
 	Gitlab(Running<stubs::Gitlab>),
 	Github(Running<stubs::Github>),
+	Bitbucket(Running<stubs::Bitbucket>),
 }
 
 /// An application cloned through a stubbed provider, with previews on, a Postgres and four
@@ -580,6 +671,11 @@ impl Rig {
 				let p = connect_github(&self.st, &gh.url, self.alice, TeamId(self.team)).await;
 				(Stub::Github(gh), p, "acme/repo-001", "hub-app")
 			}
+			Prov::Bitbucket => {
+				let bb = stubs::bitbucket().await;
+				let p = bitbucket_provider(&self.st, self.alice, self.team, &bb.url).await;
+				(Stub::Bitbucket(bb), p.id, "acme/app-02", "bb-app")
+			}
 		};
 		let app = self.app_on(provider, repo, slug).await;
 		sqlx::query("UPDATE applications SET webhook_secret = $2 WHERE id = $1")
@@ -633,6 +729,7 @@ impl Rig {
 			Prov::Gitea => "orders",
 			Prov::Gitlab => "orders-lab",
 			Prov::Github => "orders-hub",
+			Prov::Bitbucket => "orders-bb",
 		})
 		.execute(&self.db)
 		.await
@@ -736,6 +833,7 @@ impl World {
 			Stub::Gitea(s) => &s.state.pulls,
 			Stub::Gitlab(s) => &s.state.pulls,
 			Stub::Github(s) => &s.state.pulls,
+			Stub::Bitbucket(s) => &s.state.pulls,
 		}
 	}
 
@@ -745,6 +843,7 @@ impl World {
 			Stub::Gitea(s) => s.state.commits.posted.lock().unwrap().clone(),
 			Stub::Gitlab(s) => s.state.commits.posted.lock().unwrap().clone(),
 			Stub::Github(s) => s.state.commits.posted.lock().unwrap().clone(),
+			Stub::Bitbucket(s) => s.state.commits.posted.lock().unwrap().clone(),
 		};
 		posted
 			.into_iter()
@@ -753,11 +852,14 @@ impl World {
 					.as_str()
 					.or_else(|| v["name"].as_str())
 					.unwrap_or_default();
-				(
-					k,
-					v["state"].as_str().unwrap_or_default().to_owned(),
-					context.to_owned(),
-				)
+				// Bitbucket's states are its own words.
+				let state = match v["state"].as_str().unwrap_or_default() {
+					"INPROGRESS" => "pending",
+					"SUCCESSFUL" => "success",
+					"FAILED" => "failure",
+					other => other,
+				};
+				(k, state.to_owned(), context.to_owned())
 			})
 			.filter(|(_, _, c)| c == "podkit/preview")
 			.collect()
@@ -788,7 +890,35 @@ impl World {
 	) -> (StatusCode, Value) {
 		let head_repo = head_repo.unwrap_or(self.repo);
 		let delivery = format!("d{}", DELIVERY.fetch_add(1, Ordering::SeqCst));
+		if let Stub::Bitbucket(s) = &self.stub {
+			s.state.known.lock().unwrap().push(sha.to_owned());
+		}
 		let (body, event, extra): (Value, &str, &str) = match self.prov {
+			// Bitbucket's twelve-character hashes, and its own events.
+			Prov::Bitbucket => {
+				let event = match ev {
+					Ev::Open => "pullrequest:created",
+					Ev::Sync => "pullrequest:updated",
+					Ev::Close => "pullrequest:rejected",
+					Ev::Merge => "pullrequest:fulfilled",
+				};
+				let v = json!({
+					"pullrequest": {
+						"id": n, "title": "Add things", "state": "OPEN",
+						"source": {
+							"branch": { "name": "feature" },
+							"commit": { "hash": sha.chars().take(12).collect::<String>() },
+							"repository": { "full_name": head_repo },
+						},
+						"destination": {
+							"branch": { "name": "main" },
+							"repository": { "full_name": self.repo },
+						},
+					},
+					"repository": { "full_name": self.repo },
+				});
+				(v, event, "")
+			}
 			Prov::Gitlab => {
 				let action = match ev {
 					Ev::Open => "open",
@@ -838,6 +968,15 @@ impl World {
 	async fn comment(&self, r: &Rig, n: i64, text: &str, login: &str) -> (StatusCode, Value) {
 		let delivery = format!("d{}", DELIVERY.fetch_add(1, Ordering::SeqCst));
 		let (event, body) = match self.prov {
+			Prov::Bitbucket => (
+				"pullrequest:comment_created",
+				json!({
+					"actor": { "account_id": login, "nickname": login },
+					"comment": { "content": { "raw": text } },
+					"pullrequest": { "id": n },
+					"repository": { "full_name": self.repo },
+				}),
+			),
 			Prov::Gitlab => (
 				"Note Hook",
 				json!({
@@ -869,6 +1008,14 @@ impl World {
 	) -> (StatusCode, Value) {
 		let bytes = body.to_string().into_bytes();
 		let (uri, headers): (String, Headers) = match self.prov {
+			Prov::Bitbucket => (
+				format!("/webhooks/deploy/{}", self.app.id),
+				vec![
+					("x-event-key", event.to_owned()),
+					("x-request-uuid", delivery.to_owned()),
+					("x-hub-signature", sign(HOOK_SECRET, &bytes)),
+				],
+			),
 			Prov::Gitea => (
 				format!("/webhooks/deploy/{}", self.app.id),
 				vec![
@@ -1021,9 +1168,17 @@ async fn previews_events_github_open_sync_close_and_teardown(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn previews_events_bitbucket_open_sync_close_and_teardown(db: PgPool) {
+	lifecycle(db, Prov::Bitbucket).await;
+}
+
+#[sqlx::test]
 async fn previews_events_a_merge_takes_the_preview_down_and_other_events_do_nothing(db: PgPool) {
 	let r = rig(db).await;
-	for (i, prov) in [Prov::Gitea, Prov::Gitlab].into_iter().enumerate() {
+	for (i, prov) in [Prov::Gitea, Prov::Gitlab, Prov::Bitbucket]
+		.into_iter()
+		.enumerate()
+	{
 		let w = r.world(prov).await;
 		let n = 20 + i64::try_from(i).unwrap();
 		w.send(&r, Ev::Open, n, &sha(1), None).await;
@@ -1045,7 +1200,7 @@ async fn previews_events_a_merge_takes_the_preview_down_and_other_events_do_noth
 	}
 	assert_eq!(
 		r.jobs().await,
-		4,
+		6,
 		"an open and a merge for each application"
 	);
 }
@@ -1327,7 +1482,7 @@ async fn previews_shared_secrets_are_resolved_only_when_marked(db: PgPool) {
 #[sqlx::test]
 async fn previews_fork_policy_waits_for_a_maintainer_and_gets_no_variables(db: PgPool) {
 	let r = rig(db).await;
-	for prov in [Prov::Gitea, Prov::Gitlab, Prov::Github] {
+	for prov in [Prov::Gitea, Prov::Gitlab, Prov::Github, Prov::Bitbucket] {
 		let w = r.world(prov).await;
 		let envs = count(&r.db, "environments").await;
 		let head = "bob/fork";

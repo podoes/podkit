@@ -159,6 +159,29 @@ pub(crate) async fn create_app(
 	.await
 }
 
+/// A Bitbucket provider for the stub's workspace.
+pub(crate) async fn bitbucket_provider(
+	st: &AppState,
+	user: UserId,
+	team: i64,
+	base: &str,
+) -> service::ProviderView {
+	service::create_token(
+		st,
+		user,
+		TeamId(team),
+		NewTokenProvider {
+			kind: Kind::Bitbucket,
+			name: "bb".to_owned(),
+			base_url: Some(base.to_owned()),
+			token: stubs::BITBUCKET_TOKEN.to_owned(),
+			workspace: Some(stubs::BITBUCKET_WORKSPACE.to_owned()),
+		},
+	)
+	.await
+	.unwrap()
+}
+
 pub(crate) async fn token_provider(
 	st: &AppState,
 	user: UserId,
@@ -177,6 +200,7 @@ pub(crate) async fn token_provider(
 			name: name.to_owned(),
 			base_url: Some(base.to_owned()),
 			token: token.to_owned(),
+			workspace: None,
 		},
 	)
 	.await
@@ -1326,7 +1350,8 @@ async fn git_providers_a_wrong_kind_of_credential_is_not_used(db: PgPool) {
 	assert!(target.test().await.is_err());
 	assert!(
 		Kind::parse("github_app") == Some(Kind::GithubApp)
-			&& Kind::parse("bitbucket").is_none()
+			&& Kind::parse("bitbucket") == Some(Kind::Bitbucket)
+			&& Kind::parse("bitbucket_server").is_none()
 			&& Kind::Gitea.default_base_url().is_none()
 	);
 }

@@ -327,6 +327,25 @@ async fn commented(
 	Ok(outcome)
 }
 
+/// `pr` with the whole id of its head commit. Bitbucket sends 12 characters, which would not
+/// equal the whole id a later read of the pull request gives, so the head would seem to move.
+/// Best effort: a provider that cannot be asked leaves the id as it came.
+async fn whole_sha(s: &AppState, app: &Application, pr: &Pr) -> Pr {
+	let mut pr = pr.clone();
+	if pr.head_sha.len() < 40
+		&& !pr.head_sha.is_empty()
+		&& let (Some(provider), Some(repo)) = (app.git_provider_id, app.git_repo.as_deref())
+	{
+		match providers::full_sha(s, provider, repo, &pr.head_sha).await {
+			Ok(sha) => pr.head_sha = sha,
+			Err(e) => {
+				tracing::warn!(application = app.id.0, error = %e, "could not read the whole commit id");
+			}
+		}
+	}
+	pr
+}
+
 /// One delivery for one application. `Ignored` for an application whose previews are off,
 /// or a pull request that is not for it.
 ///
@@ -341,7 +360,8 @@ pub async fn handle(s: &AppState, app: &Application, event: &Event) -> AppResult
 			if !same_repo(&pr.repo, app.git_repo.as_deref()) {
 				return Ok(Outcome::Ignored);
 			}
-			changed(s, app, &settings, pr, matches!(event, Event::Opened(_))).await
+			let pr = whole_sha(s, app, pr).await;
+			changed(s, app, &settings, &pr, matches!(event, Event::Opened(_))).await
 		}
 		Event::Closed { pr, .. } => {
 			if !same_repo(&pr.repo, app.git_repo.as_deref()) {

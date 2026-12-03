@@ -97,7 +97,7 @@ pub struct ServerConfig {
 	#[config(env = "TEMPLATE_CATALOG_URL")]
 	pub template_catalog_url: Option<String>,
 
-	/// The address git providers (GitHub, GitLab, Gitea) reach podkit at, like
+	/// The address git providers (GitHub, GitLab, Gitea, Bitbucket) reach podkit at, like
 	/// `https://podkit.example.com`. Push webhooks need it; without it deploys are manual.
 	#[config(env = "PUBLIC_URL")]
 	pub public_url: Option<String>,

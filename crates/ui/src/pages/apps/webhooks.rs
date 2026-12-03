@@ -123,6 +123,7 @@ async fn webhooks_page(
 							@if git {
 								li { "GitHub: add a webhook with content type " code class="font-mono" { "application/json" } " and the secret below." }
 								li { "GitLab: add a webhook and put the secret in " code class="font-mono" { "Secret token" } " (sent as " code class="font-mono" { "X-Gitlab-Token" } ")." }
+								li { "Bitbucket: add a webhook with the secret (sent as a signature in " code class="font-mono" { "X-Hub-Signature" } ")." }
 								li { "Anything else: send the secret in an " code class="font-mono" { "X-Webhook-Secret" } " header." }
 							} @else {
 								li { "Send the secret in an " code class="font-mono" { "X-Webhook-Secret" } " header." }

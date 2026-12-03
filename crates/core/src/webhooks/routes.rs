@@ -86,7 +86,8 @@ async fn deploy(
 
 	let not_a_push = header(&headers, "x-github-event").is_some_and(|event| event != "push")
 		|| header(&headers, "x-gitea-event").is_some_and(|event| event != "push")
-		|| header(&headers, "x-gitlab-event").is_some_and(|event| event != "Push Hook");
+		|| header(&headers, "x-gitlab-event").is_some_and(|event| event != "Push Hook")
+		|| header(&headers, "x-event-key").is_some_and(|event| event != "repo:push");
 	if not_a_push {
 		return Ok(ignored(None));
 	}
@@ -95,6 +96,10 @@ async fn deploy(
 	// path filters, the commit's checks, freezes and skip markers. An image application is
 	// told to redeploy by whatever calls the URL.
 	if application.source_kind == SourceKind::Git {
+		// A Bitbucket delivery can move several refs: each is a push of its own.
+		if header(&headers, "x-event-key").is_some() {
+			return bitbucket_push(&s, &application, &body).await;
+		}
 		let push = Push::from_payload(&body);
 		return Ok(
 			match autodeploy::engine::handle(&s, &application, &push).await? {
@@ -113,6 +118,38 @@ async fn deploy(
 
 	deployments::queue(&s, &application, None, None).await?;
 	Ok(StatusCode::ACCEPTED.into_response())
+}
+
+/// The pushes of a Bitbucket `repo:push` delivery, one per branch or tag: a deployment of the
+/// first that deploys, else the first that is held, else the reason for the last.
+async fn bitbucket_push(
+	s: &AppState,
+	application: &crate::applications::Application,
+	body: &[u8],
+) -> AppResult<Response> {
+	let mut held_for = None;
+	let mut why = Outcome::Ignored;
+	for push in Push::from_bitbucket(body) {
+		match autodeploy::engine::handle(s, application, &push).await? {
+			Outcome::Deployed(d) => {
+				return Ok(
+					(StatusCode::ACCEPTED, Json(json!({ "deployment": d.id.0 }))).into_response(),
+				);
+			}
+			Outcome::Waiting => held_for = held_for.or(Some("waiting_ci")),
+			Outcome::Frozen => held_for = held_for.or(Some("frozen")),
+			other => why = other,
+		}
+	}
+	if let Some(state) = held_for {
+		return Ok(held(state));
+	}
+	Ok(match why {
+		Outcome::Skipped => ignored(Some("skipped")),
+		Outcome::Filtered => ignored(Some("filtered")),
+		Outcome::Failed => ignored(Some("checks")),
+		_ => ignored(None),
+	})
 }
 
 fn held(state: &'static str) -> Response {
@@ -136,6 +173,17 @@ fn pull_request_event(headers: &HeaderMap) -> Option<(crate::git_providers::Kind
 	}
 	if let Some(e) = header(headers, "x-gitea-event") {
 		return matches!(e, "pull_request" | "issue_comment").then_some((Kind::Gitea, e));
+	}
+	if let Some(e) = header(headers, "x-event-key") {
+		return matches!(
+			e,
+			"pullrequest:created"
+				| "pullrequest:updated"
+				| "pullrequest:fulfilled"
+				| "pullrequest:rejected"
+				| "pullrequest:comment_created"
+		)
+		.then_some((Kind::Bitbucket, e));
 	}
 	let e = header(headers, "x-github-event")?;
 	matches!(e, "pull_request" | "issue_comment").then_some((Kind::GithubApp, e))

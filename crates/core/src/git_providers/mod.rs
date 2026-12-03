@@ -1,4 +1,4 @@
-//! Git providers: a team connects a GitHub App, a GitLab or a Gitea once, and applications
+//! Git providers: a team connects a GitHub App, a GitLab, a Gitea or a Bitbucket workspace once, and applications
 //! pick a repository from it instead of carrying a token each. Deploys clone with a token
 //! that is minted or read when the clone starts; push webhooks start the deploys.
 //!
@@ -7,6 +7,7 @@
 //! only to talk to the provider and never reaches an API response, a page or a log.
 
 pub mod api;
+mod bitbucket;
 mod ci;
 pub mod flow;
 mod gitea;
@@ -38,6 +39,8 @@ pub enum Kind {
 	Gitlab,
 	/// A Gitea (or Forgejo), reached with an access token.
 	Gitea,
+	/// One workspace of Bitbucket Cloud, reached with an API token or an access token.
+	Bitbucket,
 }
 
 impl Kind {
@@ -48,6 +51,7 @@ impl Kind {
 			Self::GithubApp => "github_app",
 			Self::Gitlab => "gitlab",
 			Self::Gitea => "gitea",
+			Self::Bitbucket => "bitbucket",
 		}
 	}
 
@@ -58,6 +62,7 @@ impl Kind {
 			"github_app" => Some(Self::GithubApp),
 			"gitlab" => Some(Self::Gitlab),
 			"gitea" => Some(Self::Gitea),
+			"bitbucket" => Some(Self::Bitbucket),
 			_ => None,
 		}
 	}
@@ -69,6 +74,7 @@ impl Kind {
 			Self::GithubApp => "GitHub App",
 			Self::Gitlab => "GitLab",
 			Self::Gitea => "Gitea",
+			Self::Bitbucket => "Bitbucket",
 		}
 	}
 
@@ -78,6 +84,7 @@ impl Kind {
 		match self {
 			Self::GithubApp => Some("https://github.com"),
 			Self::Gitlab => Some("https://gitlab.com"),
+			Self::Bitbucket => Some(bitbucket::CLOUD),
 			Self::Gitea => None,
 		}
 	}
@@ -102,6 +109,13 @@ pub enum Credentials {
 	Token {
 		/// The token.
 		token: String,
+	},
+	/// A Bitbucket Cloud API token or access token, and the workspace it is used in.
+	Bitbucket {
+		/// The token, sent as a bearer token and in clone URLs.
+		token: String,
+		/// The workspace's slug: `acme` in `bitbucket.org/acme`.
+		workspace: String,
 	},
 }
 
@@ -294,6 +308,8 @@ pub async fn first_delivery(
 	Ok(done.rows_affected() > 0)
 }
 
+#[cfg(test)]
+mod bitbucket_tests;
 #[cfg(test)]
 pub(crate) mod live_tests;
 #[cfg(any(test, feature = "testing"))]

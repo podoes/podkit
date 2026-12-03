@@ -878,7 +878,7 @@ async fn git_auth(state: &AppState, application: &Application) -> Result<GitAuth
 		})
 	};
 	// A provider application clones with what the provider gives now: a token minted for this
-	// clone for a GitHub App, the stored access token for GitLab and Gitea.
+	// clone for a GitHub App, the stored access token for GitLab, Gitea and Bitbucket.
 	if let (Some(provider), Some(repo)) =
 		(application.git_provider_id, application.git_repo.as_deref())
 	{

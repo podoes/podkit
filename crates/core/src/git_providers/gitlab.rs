@@ -16,7 +16,7 @@ use crate::error::ServerError;
 fn token<'a>(t: &'a Target<'_>) -> Result<&'a str, ServerError> {
 	match t.credentials {
 		Credentials::Token { token } => Ok(token),
-		Credentials::GithubApp { .. } => Err(wrong_credentials()),
+		_ => Err(wrong_credentials()),
 	}
 }
 

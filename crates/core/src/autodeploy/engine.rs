@@ -38,7 +38,7 @@ const KEEP: i64 = 30;
 #[cfg_attr(test, allow(dead_code))]
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
-/// A push, as the three providers' payloads describe it.
+/// A push, as the providers' payloads describe it.
 #[derive(Debug, Clone, Default)]
 pub struct Push {
 	/// `refs/heads/main`, `refs/tags/v1`; empty when the sender gave none.
@@ -61,7 +61,7 @@ fn text(v: &Value, key: &str) -> Option<String> {
 }
 
 impl Push {
-	/// Reads GitHub's, Gitea's and GitLab's push payloads, which agree on `ref`, `before`,
+	/// Reads GitHub's, Gitea's and GitLab's push payloads (Bitbucket's is [`Self::from_bitbucket`]), which agree on `ref`, `before`,
 	/// `after` and `commits[]` (`id`, `message`, `added`, `modified`, `removed`). What is
 	/// missing stays empty.
 	#[must_use]
@@ -117,6 +117,56 @@ impl Push {
 			commits: commits.iter().filter_map(|c| text(c, "id")).collect(),
 			payload_files,
 		}
+	}
+
+	/// Reads a Bitbucket Cloud `repo:push` payload (`push.changes[]`): one push for each branch
+	/// or tag the delivery moved, none for a ref it removed (`new` is null) or for another kind
+	/// of ref. The commit lists are what Bitbucket sends (the newest few, `truncated` when
+	/// there are more), so the files come from the API.
+	/// <https://support.atlassian.com/bitbucket-cloud/docs/event-payloads/#Push>
+	#[must_use]
+	pub fn from_bitbucket(body: &[u8]) -> Vec<Self> {
+		let Ok(v) = serde_json::from_slice::<Value>(body) else {
+			return Vec::new();
+		};
+		let changes = v
+			.pointer("/push/changes")
+			.and_then(Value::as_array)
+			.map(|a| a.iter().collect::<Vec<_>>())
+			.unwrap_or_default();
+		changes
+			.into_iter()
+			.filter_map(|change| {
+				let new = change.get("new").filter(|n| !n.is_null())?;
+				let name = text(new, "name")?;
+				let git_ref = match text(new, "type")?.as_str() {
+					"branch" => format!("refs/heads/{name}"),
+					"tag" => format!("refs/tags/{name}"),
+					_ => return None,
+				};
+				let target = new.get("target")?;
+				let commits: Vec<String> = change
+					.get("commits")
+					.and_then(Value::as_array)
+					.into_iter()
+					.flatten()
+					.filter_map(|c| text(c, "hash"))
+					.collect();
+				Some(Self {
+					git_ref,
+					before: change
+						.get("old")
+						.filter(|o| !o.is_null())
+						.and_then(|o| o.pointer("/target/hash"))
+						.and_then(Value::as_str)
+						.map(str::to_owned),
+					after: text(target, "hash"),
+					message: text(target, "message").unwrap_or_default(),
+					commits,
+					payload_files: None,
+				})
+			})
+			.collect()
 	}
 
 	/// A push that removed its ref.
