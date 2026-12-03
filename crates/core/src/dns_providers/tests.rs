@@ -29,6 +29,9 @@ struct Agent {
 	deletes: Mutex<Vec<i64>>,
 	/// What `GET /v1/dns-providers` answers.
 	held: Mutex<Vec<DnsHeld>>,
+	/// What `POST /v1/dns-providers/{id}/test` was sent, and answers.
+	tests: Mutex<Vec<Value>>,
+	test_answer: Mutex<Option<(StatusCode, Value)>>,
 }
 
 /// An agent on the local socket that keeps what it is sent. `features` is what it says it can do.
@@ -40,12 +43,24 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
 	};
-	let (puts, deletes, held) = (agent.clone(), agent.clone(), agent.clone());
+	let (puts, deletes, held, tests) = (agent.clone(), agent.clone(), agent.clone(), agent.clone());
 	let app = Router::new()
 		.route("/v1/health", get(move || async move { Json(health) }))
 		.route(
 			"/v1/dns-providers",
 			get(move || async move { Json(held.held.lock().unwrap().clone()) }),
+		)
+		.route(
+			"/v1/dns-providers/{id}/test",
+			axum::routing::post(move |Path(_): Path<i64>, body: Bytes| async move {
+				tests
+					.tests
+					.lock()
+					.unwrap()
+					.push(serde_json::from_slice(&body).unwrap());
+				let (status, answer) = tests.test_answer.lock().unwrap().clone().unwrap();
+				(status, Json(answer))
+			}),
 		)
 		.route(
 			"/v1/dns-providers/{id}",
@@ -67,6 +82,7 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 }
 
 struct Rig {
+	token: String,
 	s: AppState,
 	agent: Arc<Agent>,
 	user: UserId,
@@ -78,8 +94,9 @@ async fn rig(db: PgPool) -> Rig {
 	let s = state(db.clone());
 	let agent = fake_agent(&s, &[proto::FEATURE_DNS_PROVIDERS]);
 	let app = crate::routes::routes(s.clone()).await.unwrap();
-	let (_, team) = user_with_team(&app, "alice").await;
+	let (token, team) = user_with_team(&app, "alice").await;
 	Rig {
+		token,
 		agent,
 		user: UserId(user_id(&db, "alice").await),
 		team: TeamId(team),
@@ -518,4 +535,191 @@ async fn reconcile_drops_the_files_of_the_last_provider_that_was_deleted(db: PgP
 	*r.agent.held.lock().unwrap() = vec![DnsHeld { id: 7, version: 1 }];
 	super::reconcile(&r.s, &server, &client, &health).await;
 	assert_eq!(*r.agent.deletes.lock().unwrap(), [7]);
+}
+
+fn step(kind: &str, status: &str, detail: &str) -> Value {
+	serde_json::json!({ "step": kind, "status": status, "detail": detail })
+}
+
+fn answer(agent: &Agent, status: StatusCode, body: Value) {
+	*agent.test_answer.lock().unwrap() = Some((status, body));
+}
+
+async fn tester(db: PgPool) -> (Rig, DnsProviderId) {
+	let mut r = rig(db).await;
+	r.agent = {
+		// The rig's agent does not know the test; start the one that does.
+		let _ = std::fs::remove_file(&r.s.config.local_agent_socket);
+		fake_agent(
+			&r.s,
+			&[proto::FEATURE_DNS_PROVIDERS, proto::FEATURE_DNS_TEST],
+		)
+	};
+	let id = service::create(&r.s, r.user, r.team, rfc2136("ns", Some(TSIG)))
+		.await
+		.unwrap()
+		.provider
+		.id;
+	(r, id)
+}
+
+#[sqlx::test]
+async fn a_test_runs_where_the_credentials_are_with_the_zone_and_the_proxy_and_never_the_secret(
+	db: PgPool,
+) {
+	let (r, id) = tester(db.clone()).await;
+	answer(
+		&r.agent,
+		StatusCode::OK,
+		serde_json::json!({
+			"record": "_acme-challenge-podkit-test.example.com", "value": "abc", "left_behind": false,
+			"steps": [
+				step("zone", "ok", "ns serves the zone example.com"),
+				step("publish", "ok", "accepted"),
+				step("visible", "ok", "seen"),
+				step("remove", "ok", "accepted"),
+				step("gone", "ok", "gone"),
+			],
+		}),
+	);
+
+	let tested = service::test(&r.s, r.user, r.team, id, service::TestInput::default())
+		.await
+		.unwrap();
+	assert!(tested.report.ok());
+	assert_eq!(tested.zone, "example.com");
+	assert_eq!(tested.report.steps.len(), 5);
+	let sent = r.agent.tests.lock().unwrap().clone();
+	assert_eq!(
+		sent,
+		[serde_json::json!({ "zone": "example.com", "proxy": "traefik" })],
+		"the request carries no secret"
+	);
+	let audited: (String, serde_json::Value) =
+		sqlx::query_as("SELECT action, diff FROM audit_events WHERE action = 'dns_provider.test'")
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_eq!(audited.1["ok"], true);
+	assert_eq!(audited.1["zone"], "example.com");
+}
+
+#[sqlx::test]
+async fn a_failed_step_and_a_record_left_behind_make_the_test_not_ok(db: PgPool) {
+	let (r, id) = tester(db).await;
+	answer(
+		&r.agent,
+		StatusCode::OK,
+		serde_json::json!({
+			"record": "r", "value": "v", "left_behind": true,
+			"steps": [
+				step("zone", "ok", ""), step("publish", "ok", ""), step("visible", "ok", ""),
+				step("remove", "failed", "ns refused the removal"), step("gone", "skipped", "the removal failed"),
+			],
+		}),
+	);
+	let tested = service::test(&r.s, r.user, r.team, id, service::TestInput::default())
+		.await
+		.unwrap();
+	assert!(!tested.report.ok());
+	assert!(tested.report.left_behind);
+	let (action, failure): (String, serde_json::Value) = sqlx::query_as(
+		"SELECT action, diff -> 'failure' FROM audit_events WHERE action = 'dns_provider.test'",
+	)
+	.fetch_one(&r.s.db)
+	.await
+	.unwrap();
+	assert_eq!(action, "dns_provider.test");
+	assert_eq!(failure, "ns refused the removal");
+}
+
+#[sqlx::test]
+async fn a_test_refuses_a_zone_the_provider_does_not_have_a_stranger_and_an_old_agent(db: PgPool) {
+	let (r, id) = tester(db.clone()).await;
+	let other = service::TestInput {
+		zone: Some("elsewhere.test".to_owned()),
+		..Default::default()
+	};
+	let refused = service::test(&r.s, r.user, r.team, id, other).await;
+	assert!(
+		matches!(&refused, Err(ServerError::Validation(m)) if m.contains("is not one of this provider's zones (example.com)")),
+		"{refused:?}"
+	);
+	assert!(r.agent.tests.lock().unwrap().is_empty());
+
+	// Case and a trailing dot name the same zone.
+	answer(
+		&r.agent,
+		StatusCode::OK,
+		serde_json::json!({
+			"record": "r", "value": "v", "left_behind": false, "steps": [step("publish", "ok", "")],
+		}),
+	);
+	let same = service::TestInput {
+		zone: Some("Example.COM.".to_owned()),
+		..Default::default()
+	};
+	assert!(service::test(&r.s, r.user, r.team, id, same).await.is_ok());
+
+	let app = crate::routes::routes(r.s.clone()).await.unwrap();
+	let (_, bob_team) = user_with_team(&app, "bob").await;
+	let bob = UserId(user_id(&db, "bob").await);
+	for team in [TeamId(bob_team), r.team] {
+		assert!(matches!(
+			service::test(&r.s, bob, team, id, service::TestInput::default()).await,
+			Err(ServerError::NotFound)
+		));
+	}
+
+	let _ = std::fs::remove_file(&r.s.config.local_agent_socket);
+	fake_agent(&r.s, &[proto::FEATURE_DNS_PROVIDERS]);
+	let old = service::test(&r.s, r.user, r.team, id, service::TestInput::default()).await;
+	assert!(
+		matches!(&old, Err(ServerError::Validation(m)) if m.contains("cannot test DNS providers; update podkit-agent")),
+		"{old:?}"
+	);
+}
+
+#[sqlx::test]
+async fn a_server_that_does_not_hold_the_provider_is_told_to_send_it_again(db: PgPool) {
+	let (r, id) = tester(db).await;
+	answer(
+		&r.agent,
+		StatusCode::NOT_FOUND,
+		serde_json::json!({ "error": "dns provider 1 has no credentials on this server" }),
+	);
+	let missing = service::test(&r.s, r.user, r.team, id, service::TestInput::default()).await;
+	assert!(
+		matches!(&missing, Err(ServerError::Conflict(m)) if m.contains("does not hold this provider yet; use Send again")),
+		"{missing:?}"
+	);
+}
+
+#[sqlx::test]
+async fn the_api_runs_a_test_and_names_the_server_zone_and_every_step(db: PgPool) {
+	let (r, id) = tester(db).await;
+	answer(
+		&r.agent,
+		StatusCode::OK,
+		serde_json::json!({
+			"record": "_acme-challenge-podkit-test.example.com", "value": "abc", "left_behind": false,
+			"steps": [step("zone", "failed", "ns does not serve this zone")],
+		}),
+	);
+	let app = crate::routes::routes(r.s.clone()).await.unwrap();
+	let (status, body) = crate::tests::call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{}/dns-providers/{}/test", r.team.0, id.0),
+		Some(&r.token),
+		None,
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(body["ok"], false);
+	assert_eq!(body["zone"], "example.com");
+	assert_eq!(body["steps"][0]["step"], "zone");
+	assert_eq!(body["steps"][0]["detail"], "ns does not serve this zone");
+	assert!(body["server"].is_string());
+	assert!(body.get("secret").is_none());
 }

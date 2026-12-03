@@ -69,6 +69,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 			put(put_dns_provider).delete(delete_dns_provider),
 		)
 		.route("/v1/dns-providers", get(list_dns_providers))
+		.route("/v1/dns-providers/{id}/test", post(test_dns_provider))
 		.route("/v1/cron/run", post(cron_run))
 		.route("/v1/volume-backups/dump", post(volume_dump))
 		.route("/v1/volume-backups/upload", post(volume_upload))
@@ -284,6 +285,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_COMMIT_PIN.to_owned(),
 			proto::FEATURE_DUMP_AGE.to_owned(),
 			proto::FEATURE_DNS_PROVIDERS.to_owned(),
+			proto::FEATURE_DNS_TEST.to_owned(),
 			proto::FEATURE_BUILD_MODES.to_owned(),
 			proto::FEATURE_LEASE.to_owned(),
 		],
@@ -350,6 +352,23 @@ async fn list_dns_providers(
 		.await
 		.map(Json)
 		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+}
+
+async fn test_dns_provider(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<i64>,
+	Json(req): Json<proto::DnsTestRequest>,
+) -> Result<Json<proto::DnsTestReport>, ApiError> {
+	crate::dns_test::run(&ctx.data_dir, &ctx.http, id, &req)
+		.await
+		.map(Json)
+		.map_err(|refused| match refused {
+			crate::dns_test::Refused::NotHeld => ApiError::new(
+				StatusCode::NOT_FOUND,
+				format!("dns provider {id} has no credentials on this server"),
+			),
+			crate::dns_test::Refused::Invalid(why) => ApiError::new(StatusCode::BAD_REQUEST, why),
+		})
 }
 
 async fn delete_dns_provider(

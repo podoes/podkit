@@ -168,6 +168,25 @@ pub fn start_pebble_with(dir: &Path, network: &str, dns_server: &str, env: &[&st
 /// dynamic updates signed with the TSIG key `acme.` (`hmac-sha256`, secret [`TSIG`]) and
 /// nothing else.
 pub fn start_knot(dir: &Path, network: &str) {
+	start_knot_with(dir, &["--network", network, "--network-alias", "knot"]);
+}
+
+/// [`start_knot`] with its port 53 (TCP and UDP) published on `127.0.0.1:port`, for a test that
+/// talks to it from the host.
+pub fn start_knot_published(dir: &Path, port: u16) {
+	let publish = format!("127.0.0.1:{port}:53");
+	start_knot_with(
+		dir,
+		&[
+			"-p",
+			&format!("{publish}/tcp"),
+			"-p",
+			&format!("{publish}/udp"),
+		],
+	);
+}
+
+fn start_knot_with(dir: &Path, place: &[&str]) {
 	podman_cli(&["pull", "-q", KNOT_IMAGE]);
 	let conf = dir.join("knot.conf");
 	std::fs::write(
@@ -188,19 +207,10 @@ pub fn start_knot(dir: &Path, network: &str) {
 		@ NS ns.wild.test.\nns A 127.0.0.1\n",
 	)
 	.unwrap();
-	podman_cli(&[
-		"create",
-		"--name",
-		KNOT,
-		"--network",
-		network,
-		"--network-alias",
-		"knot",
-		KNOT_IMAGE,
-		"knotd",
-		"-c",
-		"/config/knot.conf",
-	]);
+	let mut create = vec!["create", "--name", KNOT];
+	create.extend_from_slice(place);
+	create.extend_from_slice(&[KNOT_IMAGE, "knotd", "-c", "/config/knot.conf"]);
+	podman_cli(&create);
 	podman_cli(&[
 		"cp",
 		conf.to_str().unwrap(),

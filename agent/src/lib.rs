@@ -7,6 +7,8 @@ pub mod cron;
 pub mod dbstats;
 pub mod deploy;
 pub mod dns;
+pub mod dns_test;
+mod dns_wire;
 pub mod drill;
 pub mod events;
 pub mod firewall;

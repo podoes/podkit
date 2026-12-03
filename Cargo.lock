@@ -117,6 +117,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "getrandom 0.4.3",
+ "hmac 0.13.0",
  "outbound",
  "proto",
  "regex",

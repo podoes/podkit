@@ -43,6 +43,10 @@ pub const FEATURE_DUMP_AGE: &str = "dump-age";
 /// and checks them against [`Ingress::dns`] before it sets an ingress up.
 pub const FEATURE_DNS_PROVIDERS: &str = "dns-providers";
 
+/// A [`Health::features`] entry: the agent answers `POST /v1/dns-providers/{id}/test`, which
+/// publishes and removes a TXT record through a provider it holds.
+pub const FEATURE_DNS_TEST: &str = "dns-test";
+
 /// A [`Health::features`] entry: the agent builds [`Build::Railpack`] and [`Build::Static`]. An
 /// older agent cannot read those strategies and fails the request, so the control plane checks
 /// this first.
@@ -1689,6 +1693,76 @@ pub struct DnsHeld {
 	pub id: i64,
 	/// The version of the credentials the server holds.
 	pub version: i64,
+}
+
+/// `POST /v1/dns-providers/{id}/test`: what to publish a test record in, and for which proxy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsTestRequest {
+	/// One of the provider's zones: the record is `_acme-challenge-podkit-test.<zone>`.
+	pub zone: String,
+	/// The proxy the server runs, which decides how a webhook is called: Traefik sends basic
+	/// authentication (user `podkit`), podgate a bearer token.
+	pub proxy: Proxy,
+}
+
+/// The steps of a provider test, in the order they run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DnsTestStepKind {
+	/// Ask the name server which zone the record belongs to (RFC 2136).
+	Zone,
+	/// Add the TXT record.
+	Publish,
+	/// See the record on the name server.
+	Visible,
+	/// Remove the record.
+	Remove,
+	/// See that the record is gone.
+	Gone,
+}
+
+/// How a step of a provider test went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DnsTestStatus {
+	/// It worked.
+	Ok,
+	/// It did not; `detail` says why, in words.
+	Failed,
+	/// It could not be checked or an earlier step failed; `detail` says which.
+	Skipped,
+}
+
+/// One step of a provider test.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsTestStep {
+	/// Which step.
+	pub step: DnsTestStepKind,
+	/// How it went.
+	pub status: DnsTestStatus,
+	/// What happened, or why it failed.
+	pub detail: String,
+}
+
+/// The answer of a provider test.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsTestReport {
+	/// The record's name.
+	pub record: String,
+	/// Its value, so that a record left behind can be found.
+	pub value: String,
+	/// What ran.
+	pub steps: Vec<DnsTestStep>,
+	/// The record was published and its removal failed or could not be confirmed.
+	pub left_behind: bool,
+}
+
+impl DnsTestReport {
+	/// Whether every step that ran worked, and the record is not left behind.
+	#[must_use]
+	pub fn ok(&self) -> bool {
+		!self.left_behind && self.steps.iter().all(|s| s.status != DnsTestStatus::Failed)
+	}
 }
 
 /// One line of an agent stream.

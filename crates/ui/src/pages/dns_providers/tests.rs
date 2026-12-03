@@ -122,3 +122,102 @@ async fn a_stranger_gets_no_page_and_no_save(db: PgPool) {
 	assert_contains(&body, "_error");
 	assert_eq!(count(&db, "dns_providers").await, 0);
 }
+
+fn stub_agent(state: &podkit_core::state::AppState, answer: serde_json::Value) {
+	use axum::routing::{get, post};
+	let health = json!({
+		"version": "0.1.0", "podman_version": "6.0.0",
+		"features": ["dns-providers", "dns-test"],
+	});
+	let app = axum::Router::new()
+		.route("/v1/health", get(move || async move { axum::Json(health) }))
+		.route(
+			"/v1/dns-providers/{id}/test",
+			post(move || async move { axum::Json(answer) }),
+		)
+		.route(
+			"/v1/dns-providers/{id}",
+			axum::routing::put(|| async { StatusCode::NO_CONTENT }),
+		);
+	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
+	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_test_shows_each_step_in_words_and_what_to_remove_when_a_record_may_be_left(db: PgPool) {
+	let state = crate::tests::state(db.clone());
+	stub_agent(
+		&state,
+		json!({
+			"record": "_acme-challenge-podkit-test.example.com", "value": "v4lue",
+			"left_behind": true,
+			"steps": [
+				{ "step": "zone", "status": "ok", "detail": "ns.example.com:53 serves the zone example.com" },
+				{ "step": "publish", "status": "ok", "detail": "the name server accepted the update" },
+				{ "step": "visible", "status": "ok", "detail": "ns.example.com:53 answers with the record" },
+				{ "step": "remove", "status": "failed", "detail": "ns.example.com:53 refused the update: check the zone's update rule." },
+				{ "step": "gone", "status": "skipped", "detail": "the removal failed" },
+			],
+		}),
+	);
+	let app = crate::routes(state).await.unwrap();
+	let (alice, team) = ui_session(&app, "alice").await;
+	let path = format!("/teams/{team}/dns-providers");
+	let (_, _, body) =
+		post_signals(&app, &path, Some(&alice), &form("internal", "example.com")).await;
+	assert_not_contains(&body, "_error");
+	let id: i64 = sqlx::query_scalar("SELECT id FROM dns_providers")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+
+	let (_, _, page) = get_html(&app, &path, Some(&alice)).await;
+	assert_contains(page_main(&page), &format!("{path}/{id}/test"));
+
+	let (s, _, body) =
+		post_signals(&app, &format!("{path}/{id}/test"), Some(&alice), &json!({})).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "Test of internal: failed");
+	assert_contains(&body, "Find the zone: passed");
+	assert_contains(&body, "Remove the record: ");
+	assert_contains(&body, "failed");
+	assert_contains(&body, "See that it is gone: not checked");
+	assert_contains(&body, "refused the update: check the zone");
+	assert_contains(&body, "may still be in the zone");
+	assert_contains(&body, "v4lue");
+	assert_not_contains(&body, TSIG);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_test_that_cannot_run_says_why_and_a_stranger_cannot_run_one(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, team) = ui_session(&app, "alice").await;
+	let (bob, _) = ui_session(&app, "bob").await;
+	let path = format!("/teams/{team}/dns-providers");
+	post_signals(&app, &path, Some(&alice), &form("internal", "example.com")).await;
+	let id: i64 = sqlx::query_scalar("SELECT id FROM dns_providers")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+
+	// No agent answers: the note says so, and no result card is drawn.
+	let (s, _, body) =
+		post_signals(&app, &format!("{path}/{id}/test"), Some(&alice), &json!({})).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "_note");
+	assert_not_contains(&body, "Test of internal");
+
+	let (_, _, body) =
+		post_signals(&app, &format!("{path}/{id}/test"), Some(&bob), &json!({})).await;
+	assert_not_contains(&body, "Test of internal");
+	assert_eq!(
+		sqlx::query_scalar::<_, i64>(
+			"SELECT COUNT(*) FROM audit_events WHERE action = 'dns_provider.test'"
+		)
+		.fetch_one(&db)
+		.await
+		.unwrap(),
+		0,
+		"a test that did not run is not audited"
+	);
+}

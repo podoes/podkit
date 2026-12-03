@@ -23,6 +23,9 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
 const HARDWARE_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// A DNS provider test looks up the zone (10 s), calls the provider twice (8 s each) and waits up
+/// to 38 s twice for a name server to show and drop the record: 102 s at the worst.
+const DNS_TEST_TIMEOUT: Duration = Duration::from_secs(120);
 /// The helper runs `nft`, which takes a moment on a big ruleset.
 const FIREWALL_TIMEOUT: Duration = Duration::from_secs(25);
 /// A scan exports the image and runs two containers; the biggest images take minutes.
@@ -490,6 +493,24 @@ impl AgentClient {
 			_tunnel: self.tunnel.clone(),
 		};
 		Ok(futures_util::stream::unfold(state, next_event).boxed())
+	}
+
+	/// Publishes and removes a test TXT record through DNS provider `id`, which the agent holds.
+	///
+	/// # Errors
+	/// The agent does not hold the provider, cannot be reached, or took longer than 90 seconds.
+	pub async fn dns_test(
+		&self,
+		id: i64,
+		request: &proto::DnsTestRequest,
+	) -> Result<proto::DnsTestReport, ServerError> {
+		self.json_within(
+			DNS_TEST_TIMEOUT,
+			Method::POST,
+			&format!("/v1/dns-providers/{id}/test"),
+			Some(request),
+		)
+		.await
 	}
 
 	async fn json_within<T: DeserializeOwned>(
