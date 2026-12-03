@@ -6,11 +6,11 @@ use axum::{Json, Router};
 use proto::DnsConfig;
 use serde::{Deserialize, Serialize};
 
-use super::service::{self, Input, Saved};
+use super::service::{self, Input, Saved, TestInput};
 use super::{DnsProvider, PushFailure};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
-use crate::ids::{DnsProviderId, TeamId};
+use crate::ids::{DnsProviderId, ServerId, TeamId};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -18,6 +18,7 @@ pub fn router() -> Router<AppState> {
 		.route("/", post(create).get(list))
 		.route("/resend", post(resend))
 		.route("/{id}", put(update).delete(remove))
+		.route("/{id}/test", post(test))
 }
 
 #[derive(Deserialize)]
@@ -143,6 +144,47 @@ async fn remove(
 	let failed = service::remove(&s, user.id, team, id).await?;
 	Ok(Json(Pushed {
 		failed: failures(&failed),
+	}))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct TestBody {
+	/// Where to run it; default a server that uses the provider.
+	server_id: Option<ServerId>,
+	/// One of the provider's zones; default the first.
+	zone: Option<String>,
+}
+
+/// What a test found. Every step that ran says how it went; `ok` is false when one failed or the
+/// record may be left behind.
+#[derive(Serialize)]
+struct Tested {
+	server: String,
+	zone: String,
+	ok: bool,
+	#[serde(flatten)]
+	report: proto::DnsTestReport,
+}
+
+/// Publishes, looks for and removes a TXT record through the provider.
+async fn test(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, DnsProviderId)>,
+	body: Option<Json<TestBody>>,
+) -> AppResult<Json<Tested>> {
+	let body = body.map(|Json(b)| b).unwrap_or_default();
+	let input = TestInput {
+		server_id: body.server_id,
+		zone: body.zone,
+	};
+	let tested = service::test(&s, user.id, team, id, input).await?;
+	Ok(Json(Tested {
+		ok: tested.report.ok(),
+		server: tested.server,
+		zone: tested.zone,
+		report: tested.report,
 	}))
 }
 

@@ -11,6 +11,20 @@ A custom domain gets its Let's Encrypt certificate over HTTP-01 unless it names 
 
 A wildcard covers one label (`a.example.com`, not `a.b.example.com`) and not the apex; add `example.com` as its own domain.
 
+## Test a provider
+
+**Test** on the DNS providers page (or `POST /api/v1/teams/{team}/dns-providers/{id}/test`, body `{"server_id": ..., "zone": "..."}`, both optional) checks a provider before a certificate order depends on it. It publishes the TXT record `_acme-challenge-podkit-test.<zone>` with a random value, looks for it, removes it and looks again, on a server that holds the provider (one that uses it, else the first reachable). The agent does the work with the credentials it already holds, so the secret is not sent again. Each step that ran says how it went, in words, and the first that failed ends the test:
+
+| Step | RFC 2136 | Webhook |
+|---|---|---|
+| Find the zone | asks the name server for the zone of the record (a zone below the real one works) | not run |
+| Publish | a TSIG-signed UPDATE; the answer's signature is checked | `POST <url>/present` |
+| See it | a plain query to the same name server until the value shows (15 s at most) | *not checked*: a webhook names no name server |
+| Remove | a signed UPDATE that removes exactly that value | `POST <url>/cleanup` |
+| See that it is gone | the same query | not run |
+
+A wrong secret, an unknown key name, a server that is not authoritative for the zone, an unreachable server, a refused update and a webhook that answers 401 or 404 each get their own sentence. A webhook is called as the server's proxy would: basic authentication (user `podkit`) for Traefik, a bearer token for podgate, and the failure says which was sent. When the record was published and its removal failed or could not be confirmed, the result says so and names the record and its value, so that it can be removed by hand. A test is in the audit log as `dns_provider.test`. It needs the right to update domains, and an agent that has the `dns-test` feature.
+
 ## What to know
 
 - **One provider per kind per server.** Traefik's DNS solvers read their credentials from the proxy's environment, so two RFC 2136 providers (or two webhooks) cannot serve one proxy. Adding a domain that would break this is refused. The local server's proxy is shared by every team on this podkit.
