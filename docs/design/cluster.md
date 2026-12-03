@@ -20,15 +20,15 @@ the last.
 
 ## What is built
 
-Checked against `main` at `8d1dd88`, plus #246.
+Checked against `main` at `8af0ee2`, plus #248.
 
 | Card | State |
 |---|---|
-| CL1 health states and grace | Built (#250): `servers/health.rs`, `docs/server-health.md`. Nothing reacts to `down` yet. |
+| CL1 health states and grace | Built (#250): `servers/health.rs`, `docs/server-health.md`. `down` is what failover (CL5) reacts to. |
 | CL2 pools and placement | Built (#246): `placement/`, `docs/placement.md`. `requires_gpu` exists only as a model's `gpu`; the history of a placement is its stored reasons. |
 | CL3 remote routing | Built (#247): `edge/`, `docs/remote-routing.md`. The agent has a file provider and a private entrypoint instead of a published port per application (the application's server keeps its rolling deploys, replicas and retries behind one fixed address). |
 | CL4 move a stateless app | **Built** (`moves/`, migration 0084): an app moves by redeploy on the target with its image copied over, or by volume archive and restore, or by rebuild when the old server is down; a drain moves every movable app. Not measured with a request stream running through the move. |
-| CL5 automatic failover | Not built. A move is started by a person; nothing reacts to a server going down. |
+| CL5 automatic failover | Built (#248): `failover/`, `docs/failover.md`, agent `lease.rs`. Opt-in per application, refused with volumes, a lease on every agent that stops the application by itself, one decision per outage. |
 | CL6 image relay | **Built** without standby pre-seeding or zstd: `builds::delivery` relays `podman save` into `podman load` and checks the content id. Proven with two real agents in #244. |
 | CL7 replicas across servers | Not built. Replicas of one app on **one** server exist (`agent/src/replicas.rs`, migration 0065). |
 | CL8 move a database | Not built. A move refuses databases, stacks and models. Apps with volumes move. |

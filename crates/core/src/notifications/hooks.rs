@@ -364,6 +364,102 @@ pub async fn server_health_held(state: &AppState, team: TeamId, names: &[String]
 	.await;
 }
 
+/// A server went down. `moving` are the applications failover will try to start elsewhere,
+/// `staying` everything else on it, which a person moves.
+pub async fn server_down(
+	state: &AppState,
+	team: TeamId,
+	server: &crate::servers::Server,
+	moving: &[String],
+	staying: &[String],
+) {
+	if moving.is_empty() && staying.is_empty() {
+		return;
+	}
+	let id = server.id;
+	let mut parts = Vec::new();
+	if !moving.is_empty() {
+		parts.push(format!(
+			"Failover is starting these elsewhere: {}.",
+			moving.join(", ")
+		));
+	}
+	if !staying.is_empty() {
+		parts.push(format!(
+			"These stay until {} is back or you move them from its page: {}.",
+			server.name,
+			staying.join(", ")
+		));
+	}
+	let body = parts.join(" ");
+	super::emit(
+		state,
+		Event::new(
+			team,
+			EventKind::ServerDown,
+			format!("server:{id}"),
+			format!("Server {} is down", server.name),
+		)
+		.body(clip(&body, 300))
+		.link(format!("/teams/{team}/servers/{id}")),
+	)
+	.await;
+}
+
+/// Failover found no server for an application of a down server, and tries again.
+pub async fn failover_blocked(
+	state: &AppState,
+	team: TeamId,
+	app: &crate::applications::Application,
+	from: &str,
+	why: &str,
+) {
+	super::emit(
+		state,
+		Event::new(
+			team,
+			EventKind::FailoverFailed,
+			format!("app:{}", app.id),
+			format!("{} cannot move off {from} yet", app.name),
+		)
+		.scope(app.project_id, Some(app.environment_id))
+		.body(clip(
+			&format!("{why} Failover tries again every 30 seconds."),
+			300,
+		))
+		.link(format!("/teams/{team}/servers")),
+	)
+	.await;
+}
+
+/// A failover move ended without the application starting on the new server.
+pub async fn failover_failed(
+	state: &AppState,
+	team: TeamId,
+	app: &crate::applications::Application,
+	reason: &str,
+	why: &str,
+) {
+	super::emit(
+		state,
+		Event::new(
+			team,
+			EventKind::FailoverFailed,
+			format!("app:{}", app.id),
+			format!("Failover of {} failed", app.name),
+		)
+		.scope(app.project_id, Some(app.environment_id))
+		.body(clip(
+			&format!(
+				"It was {reason}, but the move failed: {why} It stays on the old server; move it by hand."
+			),
+			300,
+		))
+		.link(format!("/teams/{team}/servers")),
+	)
+	.await;
+}
+
 /// A firewall change was not confirmed and the helper took it back.
 pub async fn firewall_reverted(state: &AppState, id: i64, why: &str) {
 	let Some((team, name)) = server(&state.db, id).await else {

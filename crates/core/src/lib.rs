@@ -42,6 +42,7 @@ pub mod edge;
 pub mod env_vars;
 pub mod environments;
 pub mod error;
+pub mod failover;
 pub mod firewall;
 pub mod git_providers;
 pub mod health_gate;

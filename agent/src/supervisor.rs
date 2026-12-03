@@ -12,6 +12,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 use tracing::{info, warn};
 
+use crate::lease;
 use crate::podman::Podman;
 
 /// This many deaths inside [`FAILURE_WINDOW`] make the supervisor give up.
@@ -61,12 +62,16 @@ struct State {
 	gave_up: HashSet<String>,
 	/// Containers with a restart task already scheduled.
 	pending: HashSet<String>,
+	/// Containers a lapsed lease stopped: never started here until the lease releases them.
+	held: HashSet<String>,
 }
 
 struct Inner {
 	path: PathBuf,
+	lease_path: PathBuf,
 	podman: Podman,
 	state: Mutex<State>,
+	lease: Mutex<lease::State>,
 }
 
 /// Handle on the supervisor; cheap to clone.
@@ -74,24 +79,61 @@ struct Inner {
 pub struct Supervisor(Arc<Inner>);
 
 impl Supervisor {
-	/// Loads `<data_dir>/desired.json` and spawns the reconcile and event loop.
+	/// Loads `<data_dir>/desired.json` and `lease.json`, fences what a lapsed lease covers, and
+	/// spawns the reconcile, event and lease loops. The fence is in place before the first
+	/// reconcile, so a restart cannot revive a fenced application.
 	pub async fn start(podman: Podman, data_dir: &Path) -> Self {
 		let path = data_dir.join("desired.json");
+		let lease_path = data_dir.join("lease.json");
 		let desired = load_desired(&path).await;
+		let lease = lease::load(&lease_path).await;
 		info!(
 			count = desired.len(),
 			"supervisor loaded desired containers"
 		);
+		let held = lease::held(&lease).cloned().collect();
 		let supervisor = Self(Arc::new(Inner {
 			path,
+			lease_path,
 			podman,
 			state: Mutex::new(State {
 				desired,
+				held,
 				..State::default()
 			}),
+			lease: Mutex::new(lease),
 		}));
+		lease::tick(&supervisor, Instant::now()).await;
 		tokio::spawn(supervisor.clone().run());
+		tokio::spawn(lease::watch(supervisor.clone()));
 		supervisor
+	}
+
+	pub(crate) fn podman(&self) -> &Podman {
+		&self.0.podman
+	}
+
+	pub(crate) fn lease_state(&self) -> &Mutex<lease::State> {
+		&self.0.lease
+	}
+
+	pub(crate) fn lease_path(&self) -> &Path {
+		&self.0.lease_path
+	}
+
+	/// Keeps `name` from being started by the supervisor; only [`Self::release`] undoes it.
+	pub async fn hold(&self, name: &str) {
+		self.0.state.lock().await.held.insert(name.to_string());
+	}
+
+	/// Lets the supervisor start `name` again.
+	pub async fn release(&self, name: &str) {
+		self.0.state.lock().await.held.remove(name);
+	}
+
+	/// True while a lapsed lease holds `name` stopped.
+	pub async fn is_held(&self, name: &str) -> bool {
+		self.0.state.lock().await.held.contains(name)
 	}
 
 	/// Marks `name` desired, resets its failure history, and persists.
@@ -164,7 +206,7 @@ impl Supervisor {
 	async fn reconcile(&self) {
 		let names: Vec<String> = self.0.state.lock().await.desired.iter().cloned().collect();
 		for name in names {
-			if self.is_gave_up(&name).await {
+			if self.is_gave_up(&name).await || self.is_held(&name).await {
 				continue;
 			}
 			match self.0.podman.inspect(&name).await {
@@ -203,6 +245,7 @@ impl Supervisor {
 			let mut st = self.0.state.lock().await;
 			if !st.desired.contains(&name)
 				|| st.gave_up.contains(&name)
+				|| st.held.contains(&name)
 				|| !st.pending.insert(name.clone())
 			{
 				return;
@@ -216,7 +259,7 @@ impl Supervisor {
 		loop {
 			let delay = {
 				let mut st = self.0.state.lock().await;
-				if !st.desired.contains(name) {
+				if !st.desired.contains(name) || st.held.contains(name) {
 					st.pending.remove(name);
 					return;
 				}
@@ -235,7 +278,9 @@ impl Supervisor {
 
 			{
 				let mut st = self.0.state.lock().await;
-				let proceed = st.desired.contains(name) && !st.gave_up.contains(name);
+				let proceed = st.desired.contains(name)
+					&& !st.gave_up.contains(name)
+					&& !st.held.contains(name);
 				// Cleared before the start so a death right after it schedules again.
 				st.pending.remove(name);
 				if !proceed {
@@ -272,7 +317,7 @@ async fn load_desired(path: &Path) -> BTreeSet<String> {
 }
 
 /// Write-temp, fsync, rename: readers see the old or the new file, never a torn one.
-async fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) async fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 	let tmp = path.with_extension("json.tmp");
 	let mut file = tokio::fs::File::create(&tmp).await?;
 	file.write_all(bytes).await?;

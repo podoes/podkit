@@ -839,7 +839,11 @@ pub(crate) async fn app_source(
 				.clone()
 				.ok_or_else(|| failed("application has no repository"))?,
 			git_ref: application.git_ref.clone(),
-			commit: preview_commit(state, application).await?,
+			commit: match preview_commit(state, application).await? {
+				Some(pinned) => Some(pinned),
+				// Only a failover deploy has a commit before it has built anything.
+				None => deployment.commit_sha.clone(),
+			},
 			auth: git_auth(state, application).await?,
 			build: build_for(state, application).await?,
 			options: builds::options_for(&state.db, application)

@@ -6,6 +6,7 @@ mod access_rules;
 mod api_tokens;
 mod avatars;
 mod edge;
+mod failover;
 mod firewall;
 mod foreign_team_404;
 mod log_ui;

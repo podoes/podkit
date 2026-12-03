@@ -48,6 +48,16 @@ pub const FEATURE_DNS_PROVIDERS: &str = "dns-providers";
 /// this first.
 pub const FEATURE_BUILD_MODES: &str = "build-modes";
 
+/// A [`Health::features`] entry: the agent keeps a lease (`PUT /v1/lease`) and stops the services
+/// it names when the lease lapses. Failover only reschedules an application off a server that
+/// has proven it fences, so the control plane reads this before it extends a lease.
+pub const FEATURE_LEASE: &str = "lease";
+
+/// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
+/// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
+/// have passed since the last renewal it saw answered.
+pub const LEASE_TTL_S: u32 = 120;
+
 /// `GET /v1/hardware` response: a snapshot of what the host offers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Hardware {
@@ -1518,6 +1528,22 @@ pub struct RemoteRoute {
 	/// Path the proxy asks the backend, with the application's host; while it does not answer
 	/// 2xx or 3xx the proxy answers 503 itself.
 	pub health_path: String,
+}
+
+/// `PUT /v1/lease` body: the services that stop themselves when the control plane stops
+/// renewing. Each call replaces the previous one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lease {
+	/// Seconds from receipt, on the agent's clock, until the lease lapses.
+	pub ttl_s: u32,
+	/// Services (`app-<id>`) that may only run while the lease holds. Only these are ever
+	/// stopped by a lapse; databases and anything not listed are left alone.
+	pub services: Vec<String>,
+	/// Every application service that lives on this server, fenced or not. A held service that
+	/// is in neither list now lives elsewhere and stays stopped until it is deleted; one that is
+	/// here but no longer fenced (failover was turned off during the outage) is started again.
+	#[serde(default)]
+	pub resident: Vec<String>,
 }
 
 /// The whole table of one edge server: what its proxy routes to other servers. A push replaces

@@ -77,6 +77,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/probes", post(probe_route))
 		.route("/v1/ingress/ensure", post(ensure_ingress))
 		.route("/v1/ingress/remote-routes", put(put_remote_routes))
+		.route("/v1/lease", put(put_lease))
 		.route("/v1/registry-login", post(registry_login_route))
 		.route("/v1/image-digest", post(image_digest_route))
 		.route("/v1/scan", post(scan_route))
@@ -284,10 +285,31 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_DUMP_AGE.to_owned(),
 			proto::FEATURE_DNS_PROVIDERS.to_owned(),
 			proto::FEATURE_BUILD_MODES.to_owned(),
+			proto::FEATURE_LEASE.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),
 	}))
+}
+
+/// Renews the lease that keeps the listed services running (see [`crate::lease`]).
+async fn put_lease(
+	State(ctx): State<Arc<Ctx>>,
+	Json(lease): Json<proto::Lease>,
+) -> Result<StatusCode, ApiError> {
+	for service in lease.services.iter().chain(&lease.resident) {
+		check_ref(service)?;
+	}
+	crate::lease::validate(&lease).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
+	crate::lease::put(&ctx.supervisor, &lease)
+		.await
+		.map_err(|e| {
+			ApiError::new(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				format!("persisting the lease failed: {e}"),
+			)
+		})?;
+	Ok(StatusCode::NO_CONTENT)
 }
 
 /// Stores a DNS provider's credentials. The body's id must be the path's, and a change of

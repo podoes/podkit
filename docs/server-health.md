@@ -2,8 +2,8 @@
 
 A server's **status** (`pending`, `active`, `unreachable`) flips on one failed check. Its **health** does
 not: it says whether the server answers over time, so that something can later react to a server being
-down (placement and failover, `docs/design/cluster.md`). Nothing reacts to it yet; it is shown, audited and
-readable through the API.
+down. Placement reads it (`docs/placement.md`) and failover reacts to `down` (`docs/failover.md`); it is also
+shown, audited and readable through the API.
 
 ## The states
 

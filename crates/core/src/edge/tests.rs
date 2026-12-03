@@ -447,3 +447,36 @@ async fn edge_the_domains_help_points_dns_at_the_edge(db: PgPool) {
 	assert_eq!(w.set_edge(app, Some(w.edge)).await.0, StatusCode::OK);
 	assert_eq!(host().await, "203.0.113.50");
 }
+
+#[crate::tests::db_test]
+async fn edge_after_a_failover_the_edge_routes_to_the_new_server(db: PgPool) {
+	let w = World::new(db).await;
+	let app = w.create_app("shop", w.backend).await;
+	w.add_domain(app, "shop.example.com").await;
+	w.give_address(w.backend, "10.0.0.7").await;
+	let new = w.server("new").await;
+	w.give_address(new, "10.0.0.8").await;
+	let tables = w.agent_that_keeps_tables(w.edge);
+	let (s, set) = w.set_edge(app, Some(w.edge)).await;
+	assert_eq!(s, StatusCode::OK, "{set}");
+	assert_eq!(
+		tables.lock().unwrap().last().unwrap()["routes"][0]["backend"],
+		"10.0.0.7:8480"
+	);
+
+	// What a failover's move does to the application, then the next sweep.
+	let switched = crate::moves::switch(
+		&w.state.db,
+		crate::ids::MoveId(0),
+		ApplicationId(app),
+		ServerId(w.backend),
+		ServerId(new),
+	)
+	.await
+	.unwrap();
+	assert!(switched);
+	crate::edge::sweep(&w.state).await;
+	let sent = tables.lock().unwrap().last().cloned().unwrap();
+	assert_eq!(sent["routes"][0]["backend"], "10.0.0.8:8480");
+	assert_eq!(sent["routes"].as_array().unwrap().len(), 1);
+}

@@ -97,6 +97,8 @@ pub struct Move {
 	pub backup_target_id: Option<BackupTargetId>,
 	pub drain_id: Option<DrainId>,
 	pub requested_by: Option<UserId>,
+	/// Why the control plane started it, when it did because the server was down (#248).
+	pub failover_reason: Option<String>,
 	/// Set once the application points at the target.
 	pub switched_at: Option<OffsetDateTime>,
 	pub created_at: OffsetDateTime,
@@ -106,7 +108,7 @@ pub struct Move {
 
 const MOVE_COLUMNS: &str = "id, application_id, from_server_id, to_server_id, from_server_name, \
 	to_server_name, method, status, step, error, deployment_id, backup_target_id, drain_id, \
-	requested_by, switched_at, created_at, started_at, finished_at";
+	requested_by, failover_reason, switched_at, created_at, started_at, finished_at";
 
 /// Where a drain is. `Partial`: some things moved, some stayed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
@@ -335,6 +337,8 @@ pub struct NewMove<'a> {
 	pub backup_target: Option<BackupTargetId>,
 	pub drain: Option<DrainId>,
 	pub requested_by: Option<UserId>,
+	/// Set by failover: the sentence for the move's history.
+	pub failover_reason: Option<&'a str>,
 }
 
 /// Unique index that allows one queued or running move per application.
@@ -343,8 +347,9 @@ pub const ONE_ACTIVE_MOVE: &str = "application_moves_one_active";
 pub async fn insert_move(db: impl PgExecutor<'_>, new: &NewMove<'_>) -> Result<Move, sqlx::Error> {
 	sqlx::query_as::<_, Move>(sqlx::AssertSqlSafe(format!(
 		"INSERT INTO application_moves (id, application_id, from_server_id, to_server_id,
-			from_server_name, to_server_name, method, backup_target_id, drain_id, requested_by, step)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'waiting for its turn')
+			from_server_name, to_server_name, method, backup_target_id, drain_id, requested_by,
+			failover_reason, step)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'waiting for its turn')
 		RETURNING {MOVE_COLUMNS}"
 	)))
 	.bind(MoveId::generate())
@@ -357,6 +362,7 @@ pub async fn insert_move(db: impl PgExecutor<'_>, new: &NewMove<'_>) -> Result<M
 	.bind(new.backup_target)
 	.bind(new.drain)
 	.bind(new.requested_by)
+	.bind(new.failover_reason)
 	.fetch_one(db)
 	.await
 }
@@ -438,7 +444,9 @@ pub async fn switch(
 ) -> Result<bool, sqlx::Error> {
 	let mut tx = db.begin().await?;
 	let moved = sqlx::query(
-		"UPDATE applications SET server_id = $3, updated_at = NOW() WHERE id = $1 AND server_id = $2",
+		"UPDATE applications SET server_id = $3, updated_at = NOW(),
+			failover_since = CASE WHEN failover = 'auto' THEN NOW() ELSE failover_since END
+		WHERE id = $1 AND server_id = $2",
 	)
 	.bind(app)
 	.bind(from)
@@ -477,7 +485,9 @@ pub async fn switch_back(
 ) -> Result<bool, sqlx::Error> {
 	let mut tx = db.begin().await?;
 	let back = sqlx::query(
-		"UPDATE applications SET server_id = $2, updated_at = NOW() WHERE id = $1 AND server_id = $3",
+		"UPDATE applications SET server_id = $2, updated_at = NOW(),
+			failover_since = CASE WHEN failover = 'auto' THEN NOW() ELSE failover_since END
+		WHERE id = $1 AND server_id = $3",
 	)
 	.bind(app)
 	.bind(from)
@@ -526,7 +536,11 @@ pub async fn fail_move(state: &AppState, id: i64, failure: &JobFailure) -> Resul
 			mv.from_server_name
 		);
 	}
-	finish_move(&state.db, mv.id, status, &step, Some(&message)).await
+	finish_move(&state.db, mv.id, status, &step, Some(&message)).await?;
+	if let Some(reason) = &mv.failover_reason {
+		crate::failover::failed(state, &mv, reason, &message).await;
+	}
+	Ok(())
 }
 
 // --- drains -----------------------------------------------------------------------------------
