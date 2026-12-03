@@ -108,6 +108,11 @@ what is serving.
   control plane relays `podman save` from the build server into `podman load` on the target as
   one stream (never held in memory) and checks that the image on the target has the content id
   of the one sent. A mismatch fails the deploy. The deploy then runs the image without building.
+- **Rollback and restart need no build server.** A deployment keeps the name of its image, and
+  the image is on the server that runs it, so rolling back (or restarting) runs it there without
+  building or sending anything, even with the build server off.
+- **The layer cache stays on the build server.** The target receives the built image only, not
+  its base images.
 - The build server must be active (its agent running) and belong to the team; a server of
   another team is "not found".
 

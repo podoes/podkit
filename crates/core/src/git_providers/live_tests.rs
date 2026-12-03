@@ -43,7 +43,12 @@ pub(crate) struct Private {
 
 impl Private {
 	pub(crate) fn start() -> Self {
-		let root = PathBuf::from("/tmp/pk-k3").join(format!("live-{}", std::process::id()));
+		Self::start_as("live")
+	}
+
+	/// A service of its own under `name`, for a test that needs two image stores.
+	pub(crate) fn start_as(name: &str) -> Self {
+		let root = PathBuf::from("/tmp/pk-k3").join(format!("{name}-{}", std::process::id()));
 		std::fs::create_dir_all(&root).unwrap();
 		let service = Command::new(podman_bin())
 			.arg("--root")
@@ -57,6 +62,17 @@ impl Private {
 			.spawn()
 			.expect("podman system service");
 		Self { root, service }
+	}
+
+	/// Stops the service, as when a server goes away. The store stays until this is dropped.
+	pub(crate) fn stop(&self) {
+		let _ = Command::new("pkill")
+			.arg("-f")
+			.arg(format!(
+				"system service --time=0 unix://{}",
+				self.socket().display()
+			))
+			.status();
 	}
 
 	pub(crate) fn socket(&self) -> PathBuf {
@@ -167,7 +183,7 @@ impl Gitea {
 }
 
 /// Queues a deploy job the way a webhook does and runs it the way the worker does.
-async fn run_job(st: &AppState, deployment: &Deployment) -> Deployment {
+pub(crate) async fn run_job(st: &AppState, deployment: &Deployment) -> Deployment {
 	let job = jobs::latest_for(&st.db, JobKind::Deploy, deployment.id.0)
 		.await
 		.unwrap()

@@ -21,6 +21,9 @@ pub struct AgentPool {
 	local_socket: PathBuf,
 	// Never held across an await.
 	tunnels: Mutex<HashMap<ServerId, Arc<SshTunnel>>>,
+	/// Servers a test points at an agent's socket, so no tunnel is opened.
+	#[cfg(test)]
+	sockets: Mutex<HashMap<ServerId, PathBuf>>,
 }
 
 impl AgentPool {
@@ -29,7 +32,18 @@ impl AgentPool {
 		Self {
 			local_socket,
 			tunnels: Mutex::default(),
+			#[cfg(test)]
+			sockets: Mutex::default(),
 		}
+	}
+
+	/// Makes `server` reachable at `socket`, as an agent on another machine would be.
+	#[cfg(test)]
+	pub(crate) fn route_to(&self, server: ServerId, socket: PathBuf) {
+		self.sockets
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.insert(server, socket);
 	}
 
 	/// A client for the server's agent, opening or reusing its tunnel.
@@ -45,6 +59,15 @@ impl AgentPool {
 	) -> Result<AgentClient, ServerError> {
 		if server.is_local {
 			return Ok(AgentClient::new(self.local_socket.clone(), None));
+		}
+		#[cfg(test)]
+		if let Some(socket) = self
+			.sockets
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.get(&server.id)
+		{
+			return Ok(AgentClient::new(socket.clone(), None));
 		}
 		let (Some(_), Some(agent_socket)) = (&server.host_key, &server.agent_socket_path) else {
 			return Err(ServerError::ServerNotReady);
