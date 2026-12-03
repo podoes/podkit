@@ -1,6 +1,8 @@
 //! `/teams/{t}/servers`: the team's servers as cards (status, hardware, CPU and memory
 //! sparklines) and the stepped "Add a server" dialog.
 
+use std::collections::HashMap;
+
 use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
@@ -11,7 +13,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::key_picker::key_picker;
-use super::{detail_url, hardware_parts, host_port, list_url, local_badge};
+use super::{detail_url, hardware_parts, health_badge, host_port, list_url, local_badge};
 use crate::charts::sparkline;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, LogoSize, dialog, dialog_cancel, dialog_open_button,
@@ -24,8 +26,10 @@ use crate::live::log_view;
 use crate::sse::{self, js_string};
 use crate::status::{Status, status_badge};
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::ids::{SshKeyId, TeamId};
+use podkit_core::error::ServerError;
+use podkit_core::ids::{ServerId, SshKeyId, TeamId};
 use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
+use podkit_core::servers::health::{self, Availability, State as Health};
 use podkit_core::servers::service::{
 	self, DEFAULT_PODMAN_SOCKET_PATH, DEFAULT_SSH_PORT, NewServer,
 };
@@ -80,7 +84,13 @@ fn figure(label: &str, values: &[Option<f64>], xs: &[i64], from: i64, to: i64) -
 	}
 }
 
-fn server_card(ctx: &TeamCtx, server: &Server, points: &[ServerPoint], now: i64) -> Markup {
+fn server_card(
+	ctx: &TeamCtx,
+	server: &Server,
+	points: &[ServerPoint],
+	health: Option<Health>,
+	now: i64,
+) -> Markup {
 	let fingerprint = server.host_key.as_deref().and_then(host_key_fingerprint);
 	let hardware = hardware_parts(server);
 	let xs: Vec<i64> = points.iter().map(|p| p.at).collect();
@@ -125,6 +135,7 @@ fn server_card(ctx: &TeamCtx, server: &Server, points: &[ServerPoint], now: i64)
 			}
 			div class="ui-row-end" {
 				(status_badge(server.status))
+				(health_badge(health))
 				@if server.is_local { (local_badge()) }
 			}
 			@if points.is_empty() {
@@ -141,7 +152,12 @@ fn server_card(ctx: &TeamCtx, server: &Server, points: &[ServerPoint], now: i64)
 
 /// The rows. Re-fetched every few seconds while any server is pending, so its badge turns
 /// by itself, and every 30 seconds for the figures.
-fn server_list(ctx: &TeamCtx, servers: &[Server], points: &[Vec<ServerPoint>]) -> Markup {
+fn server_list(
+	ctx: &TeamCtx,
+	servers: &[Server],
+	points: &[Vec<ServerPoint>],
+	health: &HashMap<ServerId, Availability>,
+) -> Markup {
 	let pending = servers.iter().any(|s| s.status.in_flight());
 	let rows_url = format!("{}/rows", list_url(ctx.team.id));
 	let now = now();
@@ -152,7 +168,7 @@ fn server_list(ctx: &TeamCtx, servers: &[Server], points: &[Vec<ServerPoint>]) -
 			} @else {
 				ul class="ui-rows ui-reveal" aria-label="Servers" {
 					@for (server, points) in servers.iter().zip(points) {
-						(server_card(ctx, server, points, now))
+						(server_card(ctx, server, points, health.get(&server.id).and_then(|a| a.state), now))
 					}
 				}
 			}
@@ -180,10 +196,13 @@ fn rows_poll(url: &str, every: &str) -> Markup {
 	}
 }
 
-async fn load(
-	s: &AppState,
-	ctx: &TeamCtx,
-) -> Result<(Vec<Server>, Vec<Vec<ServerPoint>>), Response> {
+type Loaded = (
+	Vec<Server>,
+	Vec<Vec<ServerPoint>>,
+	HashMap<ServerId, Availability>,
+);
+
+async fn load(s: &AppState, ctx: &TeamCtx) -> Result<Loaded, Response> {
 	let servers = service::list(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.map_err(|e| error::page(ctx, &e))?;
@@ -191,7 +210,17 @@ async fn load(
 	for server in &servers {
 		points.push(recent(s, ctx, server).await);
 	}
-	Ok((servers, points))
+	let health = availability(s, ctx).await?;
+	Ok((servers, points, health))
+}
+
+async fn availability(
+	s: &AppState,
+	ctx: &TeamCtx,
+) -> Result<HashMap<ServerId, Availability>, Response> {
+	health::for_team(&s.db, ctx.team.id)
+		.await
+		.map_err(|e| error::page(ctx, &ServerError::from(e)))
 }
 
 fn step_label(n: u8, text: &str) -> Markup {
@@ -292,7 +321,7 @@ fn add_dialog(ctx: &TeamCtx, keys: &[KeyView], can_create_key: bool) -> Markup {
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
-	let (servers, points) = load(&s, &ctx).await?;
+	let (servers, points, health) = load(&s, &ctx).await?;
 	let can_create = ctx.perms.can(Action::Create, Resource::Server);
 	// Without `read ssh_key` the picker is empty and only an import is possible.
 	let keys = if can_create && ctx.perms.can(Action::Read, Resource::SshKey) {
@@ -327,7 +356,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}
 				}
 			}
-			(server_list(&ctx, &servers, &points))
+			(server_list(&ctx, &servers, &points, &health))
 			(rows_poll(&rows_url, "30s"))
 			@if can_create { (add_dialog(&ctx, &keys, can_create_key)) }
 		}
@@ -343,7 +372,12 @@ async fn rows(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 			for server in &servers {
 				points.push(recent(&s, &ctx, server).await);
 			}
-			sse::patch(&server_list(&ctx, &servers, &points)).into_response()
+			match availability(&s, &ctx).await {
+				Ok(health) => {
+					sse::patch(&server_list(&ctx, &servers, &points, &health)).into_response()
+				}
+				Err(response) => response,
+			}
 		}
 		Err(e) => error::action(&e),
 	}

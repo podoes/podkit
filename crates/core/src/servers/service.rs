@@ -235,6 +235,63 @@ pub async fn set_ingress_proxy(
 	}
 }
 
+/// Sets the address other servers reach this one at (`private_address`, empty clears it) and
+/// how long it may stay silent before it counts as down (`grace_s`). A value left `None` is
+/// kept. Needs `update server`. Two servers of a team cannot share an address.
+pub async fn set_availability(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	id: ServerId,
+	private_address: Option<&str>,
+	grace_s: Option<i32>,
+) -> AppResult<super::health::Availability> {
+	use super::health;
+	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
+	let server = scope::server(&s.db, team, id).await?;
+	let before = health::get(&s.db, server.id)
+		.await?
+		.ok_or(ServerError::ServerNotFound)?;
+	let address = match private_address {
+		Some(raw) => health::parse_private_address(raw).map_err(ServerError::Validation)?,
+		None => before.private_address,
+	};
+	let grace = match grace_s {
+		Some(seconds) => health::check_grace(seconds).map_err(ServerError::Validation)?,
+		None => before.grace_s,
+	};
+	health::save_settings(&s.db, server.id, address, grace)
+		.await
+		.map_err(|e| {
+			if crate::db::is_unique_violation(&e, "servers_team_private_address_key") {
+				ServerError::Conflict(
+					"Another server of this team already has that private address.".to_owned(),
+				)
+			} else {
+				e.into()
+			}
+		})?;
+	let text = |a: Option<std::net::IpAddr>| a.map_or_else(|| "none".to_owned(), |a| a.to_string());
+	audit::log(
+		&s.db,
+		user,
+		team,
+		"server.availability",
+		Target::new("server", server.id).named(&server.name),
+		Diff::new()
+			.changed(
+				"private_address",
+				text(before.private_address).as_str(),
+				text(address).as_str(),
+			)
+			.changed("failover_grace_s", before.grace_s, grace),
+	)
+	.await;
+	health::get(&s.db, server.id)
+		.await?
+		.ok_or(ServerError::ServerNotFound)
+}
+
 /// Deletes a remote server; needs `delete server`. The team's local server
 /// cannot be deleted, since that is the podkit host itself, and a server that
 /// still runs applications or databases is refused.

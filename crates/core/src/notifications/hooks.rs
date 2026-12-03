@@ -341,6 +341,29 @@ pub async fn server_unreachable(state: &AppState, id: i64, message: &str) {
 	.await;
 }
 
+/// Most of a team's servers failed their check in one sweep, so `names` were kept out of
+/// `down`: the fault may be between podkit and the servers, not in them.
+pub async fn server_health_held(state: &AppState, team: TeamId, names: &[String]) {
+	super::emit(
+		state,
+		Event::new(
+			team,
+			EventKind::ServerHealthHeld,
+			format!("team:{team}"),
+			"Servers are out of reach together".to_owned(),
+		)
+		.body(clip(
+			&format!(
+				"{} did not answer, along with most of the team's servers. podkit has not marked them down, because the problem may be its own network. They are marked down if they stay silent once the others answer.",
+				names.join(", ")
+			),
+			300,
+		))
+		.link(format!("/teams/{team}/servers")),
+	)
+	.await;
+}
+
 /// A firewall change was not confirmed and the helper took it back.
 pub async fn firewall_reverted(state: &AppState, id: i64, why: &str) {
 	let Some((team, name)) = server(&state.db, id).await else {

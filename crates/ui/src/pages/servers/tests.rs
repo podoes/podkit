@@ -1068,3 +1068,139 @@ async fn draining_lists_what_moves_and_keeps_the_server_out_of_create_forms(db: 
 		None
 	);
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_servers_page_shows_its_health_and_saves_the_private_address_and_grace(db: PgPool) {
+	use podkit_core::servers::health::{self, Probed};
+
+	let (app, state) = app_and_state(db.clone()).await;
+	let (owner_token, team) = user_with_team(&app, "alice").await;
+	let owner = ui_login(&app, "alice").await;
+	let (_, _) = user_with_team(&app, "carol").await;
+	let (s, _) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/members"),
+		Some(&owner_token),
+		Some(json!({ "email": "carol@example.com", "role_id": 2 })),
+	)
+	.await;
+	assert!(s.is_success());
+	let carol = ui_login(&app, "carol").await;
+	let (id, name) = local_server(&db, team).await;
+	let page_uri = format!("/teams/{team}/servers/{id}");
+	let uri = format!("{page_uri}/availability");
+	let now = OffsetDateTime::now_utc();
+	let check = |reached: bool| Probed {
+		server: ServerId(id),
+		team: podkit_core::ids::TeamId(team),
+		name: name.clone(),
+		reached,
+	};
+
+	// Before the first answer there is nothing to show but the form.
+	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	assert_contains(&page, "Availability");
+	assert_contains(&page, "Private address");
+	assert_not_contains(&page, "Last answered");
+
+	health::record(&state, &[check(true)], now).await;
+	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	assert_contains(&page, "Healthy");
+	assert_contains(&page, "Last answered");
+	assert_contains(&page, "unknown to <strong>healthy</strong>");
+	let (_, _, list) = get_html(&app, &format!("/teams/{team}/servers"), Some(&owner)).await;
+	assert_contains(page_main(&list), "Healthy");
+
+	health::record(&state, &[check(false)], now + time::Duration::seconds(30)).await;
+	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	assert_contains(&page, "Suspect");
+
+	let saved = |body: Value| {
+		let (app, uri, owner) = (app.clone(), uri.clone(), owner.clone());
+		async move { post_signals(&app, &uri, Some(&owner), &body).await }
+	};
+	let (_, _, out) = saved(json!({ "private_address": "10.0.0.12", "grace_min": 5 })).await;
+	assert_contains(&out, "Saved.");
+	let stored = health::get(&db, ServerId(id)).await.unwrap().unwrap();
+	assert_eq!(stored.private_address, Some("10.0.0.12".parse().unwrap()));
+	assert_eq!(stored.grace_s, 300);
+	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	assert_contains(&page, "10.0.0.12");
+
+	// The number input's signal is a string once the browser has not parsed it.
+	let (_, _, out) = saved(json!({ "private_address": "", "grace_min": "7" })).await;
+	assert_contains(&out, "Saved.");
+	let stored = health::get(&db, ServerId(id)).await.unwrap().unwrap();
+	assert_eq!((stored.private_address, stored.grace_s), (None, 420));
+
+	for (body, message) in [
+		(
+			json!({ "private_address": "node.example", "grace_min": 5 }),
+			"is an IP address",
+		),
+		(
+			json!({ "private_address": "0.0.0.0", "grace_min": 5 }),
+			"not an address a server can be reached at",
+		),
+		(
+			json!({ "private_address": "", "grace_min": 31 }),
+			"between 1 and 30 minutes",
+		),
+		(
+			json!({ "private_address": "", "grace_min": "soon" }),
+			"whole number of minutes",
+		),
+	] {
+		let (_, _, out) = saved(body).await;
+		assert_contains(&out, message);
+	}
+	assert_eq!(
+		health::get(&db, ServerId(id))
+			.await
+			.unwrap()
+			.unwrap()
+			.grace_s,
+		420,
+		"refusals change nothing"
+	);
+
+	let (_, _, out) = post_signals(
+		&app,
+		&uri,
+		Some(&carol),
+		&json!({ "private_address": "10.0.0.99", "grace_min": 5 }),
+	)
+	.await;
+	assert_contains(&out, "You don't have permission to do that.");
+	assert_eq!(
+		health::get(&db, ServerId(id))
+			.await
+			.unwrap()
+			.unwrap()
+			.private_address,
+		None
+	);
+
+	// Another team's member cannot reach this server's page or its form.
+	let (_, _) = user_with_team(&app, "bob").await;
+	let bob = ui_login(&app, "bob").await;
+	let (s, _, _) = get_html(&app, &page_uri, Some(&bob)).await;
+	assert_eq!(s, StatusCode::NOT_FOUND);
+	let (_, _, out) = post_signals(
+		&app,
+		&uri,
+		Some(&bob),
+		&json!({ "private_address": "10.6.6.6", "grace_min": 5 }),
+	)
+	.await;
+	assert_not_contains(&out, "Saved.");
+	assert_eq!(
+		health::get(&db, ServerId(id))
+			.await
+			.unwrap()
+			.unwrap()
+			.private_address,
+		None
+	);
+}

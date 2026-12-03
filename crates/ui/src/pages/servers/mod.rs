@@ -15,6 +15,7 @@ use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::servers::Server;
 use podkit_core::state::AppState;
 
+mod availability;
 mod detail;
 pub(crate) use detail::header;
 mod drain;
@@ -32,6 +33,7 @@ pub fn router() -> Router<AppState> {
 		.merge(drain::router())
 		.merge(monitoring::router())
 		.merge(proxy::router())
+		.merge(availability::router())
 }
 
 pub(crate) fn list_url(team: TeamId) -> String {
@@ -61,6 +63,13 @@ fn host_port(server: &Server) -> String {
 pub(crate) fn local_badge() -> Markup {
 	html! {
 		span class=(Tone::Neutral.badge_class()) { "Local" }
+	}
+}
+
+/// The badge for a server's health state; nothing before the server has answered once.
+pub(crate) fn health_badge(state: Option<podkit_core::servers::health::State>) -> Markup {
+	html! {
+		@if let Some(state) = state { (crate::status::status_badge(state)) }
 	}
 }
 

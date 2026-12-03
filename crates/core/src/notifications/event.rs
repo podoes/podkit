@@ -65,6 +65,9 @@ pub enum EventKind {
 	Rollback,
 	ServerUnreachable,
 	ServerRecovered,
+	/// Most of a team's servers stopped answering at once, so none was marked down: the fault
+	/// may be podkit's own network.
+	ServerHealthHeld,
 	BackupFailed,
 	BackupSucceeded,
 	/// A scheduled task failed on its last attempt.
@@ -107,12 +110,13 @@ pub enum EventKind {
 }
 
 impl EventKind {
-	pub const ALL: [Self; 28] = [
+	pub const ALL: [Self; 29] = [
 		Self::DeploySucceeded,
 		Self::DeployFailed,
 		Self::Rollback,
 		Self::ServerUnreachable,
 		Self::ServerRecovered,
+		Self::ServerHealthHeld,
 		Self::BackupFailed,
 		Self::BackupSucceeded,
 		Self::CronFailed,
@@ -145,6 +149,7 @@ impl EventKind {
 			Self::Rollback => "rollback",
 			Self::ServerUnreachable => "server_unreachable",
 			Self::ServerRecovered => "server_recovered",
+			Self::ServerHealthHeld => "server_health_held",
 			Self::BackupFailed => "backup_failed",
 			Self::BackupSucceeded => "backup_succeeded",
 			Self::CronFailed => "cron_failed",
@@ -182,6 +187,7 @@ impl EventKind {
 			Self::Rollback => "Rollback started",
 			Self::ServerUnreachable => "Server unreachable",
 			Self::ServerRecovered => "Server recovered",
+			Self::ServerHealthHeld => "Servers out of reach together",
 			Self::BackupFailed => "Backup failed",
 			Self::BackupSucceeded => "Backup succeeded",
 			Self::CronFailed => "Cron job failed",
@@ -216,6 +222,7 @@ impl EventKind {
 			}
 			Self::ServerUnreachable
 			| Self::ServerRecovered
+			| Self::ServerHealthHeld
 			| Self::DiskHigh
 			| Self::FirewallReverted => "Servers",
 			Self::BackupFailed
@@ -255,6 +262,7 @@ impl EventKind {
 			| Self::MetricAlert
 			| Self::PreviewFailed
 			| Self::FirewallReverted
+			| Self::ServerHealthHeld
 			| Self::LogExportFailing
 			| Self::TailnetFailed
 			| Self::ImportFailed

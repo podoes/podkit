@@ -100,6 +100,7 @@ Running an instance:
 - [Where podkit may send requests](docs/outbound.md): the policy for webhooks, imports and other outbound calls.
 - [Networks](docs/networks.md): per-environment networks, attaching resources, migrating a server.
 - [Server firewall](docs/firewall.md) and [private access with Tailscale](docs/tailscale.md).
+- [Server health](docs/server-health.md): suspect, down and recovering, and the private address.
 - [Footprint](docs/footprint.md).
 
 Deploying things:

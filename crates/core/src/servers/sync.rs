@@ -41,7 +41,7 @@ pub async fn run(state: AppState, shutdown: CancellationToken) {
 	}
 }
 
-async fn sweep(state: &AppState) {
+pub(super) async fn sweep(state: &AppState) {
 	let servers = match super::list_for_sync(&state.db).await {
 		Ok(servers) => servers,
 		Err(e) => {
@@ -49,21 +49,52 @@ async fn sweep(state: &AppState) {
 			return;
 		}
 	};
-	futures_util::stream::iter(servers)
-		.for_each_concurrent(CONCURRENT_SERVERS, |server| async move {
-			check(state, &server).await;
+	// Every agent is asked first, so a team's servers are judged on one sweep as a whole: when
+	// most of them miss it together, the fault may be podkit's own network (`super::health`).
+	let probed: Vec<(Server, Probe)> = futures_util::stream::iter(servers)
+		.map(|server| async move {
+			let probe = probe(state, &server).await;
+			(server, probe)
+		})
+		.buffer_unordered(CONCURRENT_SERVERS)
+		.collect()
+		.await;
+	let checks: Vec<super::health::Probed> = probed
+		.iter()
+		.map(|(server, probe)| super::health::Probed {
+			server: server.id,
+			team: server.team_id,
+			name: server.name.clone(),
+			reached: probe.is_ok(),
+		})
+		.collect();
+	super::health::record(state, &checks, time::OffsetDateTime::now_utc()).await;
+	futures_util::stream::iter(probed)
+		.for_each_concurrent(CONCURRENT_SERVERS, |(server, probe)| async move {
+			settle(state, &server, probe).await;
 		})
 		.await;
 }
 
-async fn check(state: &AppState, server: &Server) {
-	let client = match state.agents.client(state, server).await {
-		Ok(client) => client,
-		Err(e) => return mark_unreachable(state, server, &e.to_string()).await,
-	};
-	let health = match client.health().await {
-		Ok(health) => health,
-		Err(e) => return mark_unreachable(state, server, &e.to_string()).await,
+/// What asking a server's agent found: the agent and what it reported, or why it did not answer.
+type Probe = Result<(AgentClient, proto::Health), String>;
+
+async fn probe(state: &AppState, server: &Server) -> Probe {
+	let client = state
+		.agents
+		.client(state, server)
+		.await
+		.map_err(|e| e.to_string())?;
+	let health = client.health().await.map_err(|e| e.to_string())?;
+	Ok((client, health))
+}
+
+/// Everything that follows from a server's check: its status, then, when it answered, the
+/// work the agent's answer makes possible.
+async fn settle(state: &AppState, server: &Server, probe: Probe) {
+	let (client, health) = match probe {
+		Ok(answer) => answer,
+		Err(message) => return mark_unreachable(state, server, &message).await,
 	};
 	if let Err(e) = super::mark_active(&state.db, server.id).await {
 		tracing::warn!(server = %server.id, error = %e, "status sync could not mark server active");
