@@ -40,6 +40,9 @@ Both versions are pinned in `agent/src/railpack.rs` and move together.
   (`--oci-worker-gc-keepstorage`); how well that holds the volume to the size was not measured. It is not part of
   the size the Builds page reports for Podman's layer cache, and "Clear the cache" does not touch it
   (`podman volume rm podkit-railpack-cache` does).
+- **Railpack builds on one server take turns.** Each BuildKit locks the cache volume, so a second
+  one would exit; the agent runs one at a time and the deployment log says "waiting for another
+  Railpack build on this server to finish". Planning and the other strategies are not held up.
 - **CPU and memory caps** apply to the BuildKit container.
 - **Environment variables** are not passed to the build, as with Nixpacks; they are set when the
   container runs. Railpack settings that are read from the build environment (`RAILPACK_*`) are

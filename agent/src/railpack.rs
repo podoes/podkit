@@ -37,6 +37,10 @@ const STEP_TIMEOUT: Duration = Duration::from_mins(30);
 const EX_TEMPFAIL: i64 = 75;
 const PREPARE_TRIES: u32 = 3;
 static COUNTER: AtomicU64 = AtomicU64::new(0);
+/// One `BuildKit` at a time: each takes an exclusive lock on its state directory, which is the
+/// shared [`CACHE_VOLUME`], and a second one exits instead of waiting. Planning does not take
+/// the lock.
+static BUILDKIT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Plans and builds the repository at `src` into the image `tag` (`podkit-<service>:<sha>`),
 /// with the logs of both steps sent to the deployment log. `work` holds the plan and the image
@@ -91,8 +95,21 @@ pub async fn build(
 		));
 	}
 
+	let turn = if let Ok(turn) = BUILDKIT.try_lock() {
+		turn
+	} else {
+		log(
+			tx,
+			Stream::System,
+			"waiting for another Railpack build on this server to finish",
+		)
+		.await?;
+		BUILDKIT.lock().await
+	};
 	log(tx, Stream::System, "building the plan with buildkit").await?;
-	let step = run_step(podman, build_spec(src, &plan, &out, tag, options), tx).await?;
+	let step = run_step(podman, build_spec(src, &plan, &out, tag, options), tx).await;
+	drop(turn);
+	let step = step?;
 	if step.code != 0 {
 		return Err(if step.oom {
 			"the build ran out of memory; raise the build memory limit in Settings → Builds"

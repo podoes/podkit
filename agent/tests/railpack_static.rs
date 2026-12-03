@@ -148,6 +148,44 @@ async fn railpack_builds_a_node_app_from_git_without_a_dockerfile() {
 	assert_eq!(answer, (200, "railpack-ok".to_owned()));
 }
 
+#[tokio::test]
+#[ignore = "pulls the Railpack, `BuildKit` and Node images; runs two privileged BuildKits at once"]
+async fn railpack_two_builds_at_once_both_succeed() {
+	let podman = Podman::connect(&local_socket_path()).expect("connect to podman.sock");
+	let app = |word: &str| {
+		repo(&[
+			(
+				"package.json",
+				r#"{"name":"app","version":"1.0.0","scripts":{"start":"node server.js"}}"#,
+			),
+			(
+				"server.js",
+				&format!(
+					"require('http').createServer((q,r)=>r.end('{word}')).listen(process.env.PORT||3000)\n"
+				),
+			),
+		])
+	};
+	let (one, two) = (app("one"), app("two"));
+	let (tag_one, tag_two) = ("podkit-t219-twin-a:test", "podkit-t219-twin-b:test");
+	tokio::join!(
+		build(&podman, one.path(), &Build::Railpack, tag_one),
+		build(&podman, two.path(), &Build::Railpack, tag_two),
+	);
+	let found = (
+		podman.inspect_image(tag_one).await.unwrap().is_some(),
+		podman.inspect_image(tag_two).await.unwrap().is_some(),
+	);
+	cleanup(
+		&[],
+		&[
+			&format!("localhost/{tag_one}"),
+			&format!("localhost/{tag_two}"),
+		],
+	);
+	assert_eq!(found, (true, true));
+}
+
 fn spa(command: &str, spa: bool) -> Build {
 	Build::Static(StaticSite {
 		builder_image: "docker.io/library/node:lts-alpine".to_owned(),
