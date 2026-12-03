@@ -11,7 +11,10 @@ the next deploy, like the other access rules.
 - **Canonical www.** For every custom domain proven over HTTP-01, its other spelling (`www.` added
   or removed) goes to the domain, keeping the path and query. A certificate is ordered for the other
   spelling, so it needs its own DNS record, or Let's Encrypt fails and retries. Domains proven over
-  DNS-01, wildcards and path routes are not covered.
+  DNS-01, wildcards and path routes are not covered. A name that any route already holds (another
+  application's domain, a wildcard that covers it, a preview wildcard) is left alone, and while the
+  redirect has a name nobody else can add it: a router on someone else's name would take their
+  traffic.
 - **Permanent redirects.** 301 instead of 302, for the redirects here.
 - **Redirect by expression.** One per line, `expression => target`, at most 10. The expression is Go
   (RE2) syntax over the whole URL (`https://host/path?query`); `${1}` is the first group. They run

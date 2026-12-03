@@ -849,6 +849,104 @@ async fn access_rules_redirects_and_headers_are_saved_shown_back_and_become_labe
 	);
 }
 
+/// The `www` redirect makes a router and orders a certificate for the other spelling of a
+/// domain, so it never takes a name that another route, a wildcard or a preview setting holds,
+/// and nobody can add the name it has taken.
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn access_rules_the_www_redirect_never_takes_a_name_somebody_else_holds(db: PgPool) {
+	use podkit_core::dns_providers::service::{self as providers, Input};
+	use podkit_core::domains::service::{NewDomain, create, remove};
+
+	let mut state = state(db.clone());
+	state.config = Arc::new(podkit_core::state::Config {
+		acme_email: Some("ops@example.com".to_owned()),
+		..(*state.config).clone()
+	});
+	let agent = fake_agent(&state);
+	let s = Setup::with_state(db, state).await;
+	let (user, team, project) = (s.alice().await, TeamId(s.team), ProjectId(s.project));
+	let (apex, other) = (s.application("web16").await, s.application("web17").await);
+	let db = s.db.clone();
+	let add = |app: i64, host: &'static str, provider: Option<podkit_core::ids::DnsProviderId>| {
+		let db = db.clone();
+		async move {
+			create(
+				&db,
+				user,
+				team,
+				project,
+				ApplicationId(app),
+				&NewDomain {
+					hostname: host,
+					dns_provider: provider,
+					..Default::default()
+				},
+			)
+			.await
+		}
+	};
+	let www_of = |routing: Value| {
+		serde_json::from_value::<proto::Routing>(routing)
+			.unwrap()
+			.www
+			.into_iter()
+			.map(|w| (w.from, w.to))
+			.collect::<Vec<_>>()
+	};
+	let held = add(other, "www.example.com", None).await.unwrap();
+	add(apex, "example.com", None).await.unwrap();
+	s.save(
+		apex,
+		&RulesInput {
+			redirect_www: true,
+			redirect_permanent: true,
+			..RulesInput::default()
+		},
+	)
+	.await
+	.unwrap();
+
+	// Somebody else serves www.example.com: it is not taken.
+	assert!(www_of(s.routing_of_deploy(apex, &agent).await).is_empty());
+
+	// Once it is free, it is taken, and then nobody can add it.
+	remove(&s.db, user, team, project, ApplicationId(other), held.id)
+		.await
+		.unwrap();
+	assert_eq!(
+		www_of(s.routing_of_deploy(apex, &agent).await),
+		[("www.example.com".to_owned(), "example.com".to_owned())]
+	);
+	assert!(matches!(
+		add(other, "www.example.com", None).await,
+		Err(ServerError::DomainTaken)
+	));
+
+	// A wildcard that covers the name holds it too.
+	let provider = providers::create(
+		&s.state,
+		user,
+		team,
+		Input {
+			name: "ns".to_owned(),
+			zones: vec!["example.com".to_owned()],
+			config: proto::DnsConfig::Rfc2136 {
+				server: "ns.example.com:53".to_owned(),
+				key_name: "acme.".to_owned(),
+				algorithm: "hmac-sha256".to_owned(),
+			},
+			secret: Some("c2VjcmV0".to_owned()),
+		},
+	)
+	.await
+	.unwrap()
+	.provider;
+	add(other, "*.example.com", Some(provider.id))
+		.await
+		.unwrap();
+	assert!(www_of(s.routing_of_deploy(apex, &agent).await).is_empty());
+}
+
 #[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
 async fn access_rules_bad_redirects_and_headers_are_refused_and_nothing_is_stored(db: PgPool) {
 	let s = Setup::new(db).await;

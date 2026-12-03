@@ -5,7 +5,10 @@ use std::path::Path;
 
 use futures_util::StreamExt;
 use proto::cidr::{self, Cidr};
-use proto::{AccessRules, DnsHost, DnsKind, DnsResolver, Ingress, PathRoute, Proxy, PublishedPort};
+use proto::{
+	AccessRules, DnsHost, DnsKind, DnsResolver, Ingress, PathRoute, Proxy, PublishedPort,
+	WwwRedirect,
+};
 use sha2::{Digest, Sha256};
 
 use crate::podgate;
@@ -711,20 +714,16 @@ fn host_matcher(host: &str) -> String {
 	}
 }
 
-/// The other spelling of `host`: `www.` removed, or added.
-fn counterpart(host: &str) -> String {
-	host.strip_prefix("www.")
-		.map_or_else(|| format!("www.{host}"), str::to_owned)
-}
-
 /// Labels for the redirects that need routers of their own, when `routing.access` asks for them:
 /// - `redirect_https`: a router on `web` for every custom host (and the `www` counterparts when
 ///   those are redirected too) whose middleware sends the request to `https`;
-/// - `redirect_www`: for every HTTP-01 custom host, an HTTPS router on its counterpart whose
-///   middleware sends the request to the host, keeping the path and query.
+/// - `redirect_www`: for each of `routing.www`, an HTTPS router on the name whose middleware
+///   sends the request to the custom domain, keeping the path and query.
 ///
-/// A counterpart that is a custom host of the service already is left alone, and a certificate
-/// is ordered for each counterpart, so its DNS record has to exist.
+/// The names in `routing.www` are chosen by the control plane among those nobody else holds
+/// ([`proto::access::counterpart`]); the agent refuses any other, since a router on a name another
+/// application serves would take its traffic. A certificate is ordered for each, so its DNS
+/// record has to exist.
 #[must_use]
 pub fn redirect_labels(service: &str, routing: &proto::Routing) -> Vec<(String, String)> {
 	let Some(access) = &routing.access else {
@@ -744,18 +743,11 @@ pub fn redirect_labels(service: &str, routing: &proto::Routing) -> Vec<(String, 
 		.chain(routing.paths.iter().map(|p| p.host.clone()))
 		.collect();
 	if access.redirect_www {
-		let mut alternates: Vec<(usize, String, String)> = Vec::new();
-		for (i, host) in routing.https_hosts.iter().enumerate() {
-			let other = counterpart(host);
-			if !hosts.contains(&other) && !alternates.iter().any(|(_, o, _)| *o == other) {
-				alternates.push((i, other, host.clone()));
-			}
-		}
-		for (i, other, host) in &alternates {
+		for (i, WwwRedirect { from, to }) in routing.www.iter().enumerate() {
 			let router = format!("{service}-secure-alt{i}");
 			let middleware = format!("{service}-alt{i}");
 			for (key, value) in [
-				("rule", host_matcher(other)),
+				("rule", host_matcher(from)),
 				("entrypoints", "websecure".to_string()),
 				("tls", "true".to_string()),
 				("tls.certresolver", "le".to_string()),
@@ -766,7 +758,7 @@ pub fn redirect_labels(service: &str, routing: &proto::Routing) -> Vec<(String, 
 			}
 			for (key, value) in [
 				("regex", "^https?://[^/]+(.*)$".to_string()),
-				("replacement", format!("https://{host}{port}${{1}}")),
+				("replacement", format!("https://{to}{port}${{1}}")),
 				("permanent", permanent.clone()),
 			] {
 				labels.push((
@@ -775,7 +767,7 @@ pub fn redirect_labels(service: &str, routing: &proto::Routing) -> Vec<(String, 
 				));
 			}
 		}
-		hosts.extend(alternates.into_iter().map(|(_, other, _)| other));
+		hosts.extend(routing.www.iter().map(|w| w.from.clone()));
 	}
 	if access.redirect_https && !hosts.is_empty() {
 		let router = format!("{service}-redirect-https");

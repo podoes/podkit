@@ -75,6 +75,13 @@ fn plain(text: &str) -> bool {
 	text.len() <= MAX_TEXT && text.bytes().all(|b| b == b' ' || b.is_ascii_graphic())
 }
 
+/// The other spelling of `host`: `www.` removed, or added. It is its own inverse.
+#[must_use]
+pub fn counterpart(host: &str) -> String {
+	host.strip_prefix("www.")
+		.map_or_else(|| format!("www.{host}"), str::to_owned)
+}
+
 /// A custom header: a name of letters, digits and `-` (the name is part of a label key, where
 /// a `.` would start a new level) that the proxy does not own, and a plain value. An empty
 /// value removes the header.

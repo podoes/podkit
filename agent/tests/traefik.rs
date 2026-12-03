@@ -320,6 +320,7 @@ async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
 			https_hosts: vec!["shop.example.com".to_string()],
 			dns_hosts: vec![],
 			paths: vec![],
+			www: vec![],
 			https_port: Some(port + 1),
 			access: Some(AccessRules {
 				redirect_https: true,

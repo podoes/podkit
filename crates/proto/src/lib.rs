@@ -1152,6 +1152,10 @@ pub struct Routing {
 	/// Hosts served only under a path prefix, each its own HTTPS router. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub paths: Vec<PathRoute>,
+	/// The other spellings of custom domains that the `redirect_www` rule sends to the domain,
+	/// chosen by the control plane among the names nobody else holds.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub www: Vec<WwwRedirect>,
 	/// The HTTPS port of the ingress when it is not 443, for the redirects that name it.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub https_port: Option<u16>,
@@ -1242,6 +1246,15 @@ pub struct AccessRules {
 	/// [`access::check_raw_label`].
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub raw_labels: Vec<String>,
+}
+
+/// A name that is sent to a custom domain: the other spelling (`www.` added or removed).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WwwRedirect {
+	/// The name that is redirected; it gets a router and a certificate.
+	pub from: String,
+	/// The custom domain it goes to.
+	pub to: String,
 }
 
 /// A redirect by regular expression: Traefik's `redirectregex` over the whole request URL.

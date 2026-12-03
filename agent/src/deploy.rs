@@ -560,8 +560,11 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 	if spec.routing.is_some() && spec.container_port.is_none() {
 		return Err("routing requires container_port".to_string());
 	}
-	if let Some(access) = spec.routing.as_ref().and_then(|r| r.access.as_ref()) {
-		validate_access(&spec.service, access)?;
+	if let Some(routing) = &spec.routing {
+		if let Some(access) = &routing.access {
+			validate_access(&spec.service, access)?;
+		}
+		validate_www(routing)?;
 	}
 	validate_options(spec)?;
 	if let Some(replicas) = &spec.replicas {
@@ -606,6 +609,30 @@ fn validate_access(service: &str, access: &proto::AccessRules) -> Result<(), Str
 		});
 		if !ok {
 			return Err("basic auth needs `user:bcrypt-hash` entries".to_string());
+		}
+	}
+	Ok(())
+}
+
+/// The names the `www` redirect takes over must be the other spelling of a custom domain of the
+/// service that it is not serving itself, so no router is made for a name that is someone's else.
+fn validate_www(routing: &proto::Routing) -> Result<(), String> {
+	for w in &routing.www {
+		let serves = |host: &String| {
+			routing.http_hosts.contains(host)
+				|| routing.https_hosts.contains(host)
+				|| routing.dns_hosts.iter().any(|d| d.host == *host)
+				|| routing.paths.iter().any(|p| p.host == *host)
+		};
+		if !routing.https_hosts.contains(&w.to)
+			|| w.from != proto::access::counterpart(&w.to)
+			|| serves(&w.from)
+			|| w.from.starts_with("*.")
+		{
+			return Err(format!(
+				"{} is not the other spelling of a custom domain of the service",
+				w.from
+			));
 		}
 	}
 	Ok(())
@@ -1115,6 +1142,7 @@ mod tests {
 				https_hosts: vec![],
 				dns_hosts: vec![],
 				paths: vec![],
+				www: vec![],
 				https_port: None,
 				access: None,
 			}),
@@ -1446,6 +1474,16 @@ mod tests {
 			"www.shop.example.com".to_string(),
 		];
 		routing.https_port = Some(8443);
+		routing.www = vec![
+			proto::WwwRedirect {
+				from: "www.example.com".to_string(),
+				to: "example.com".to_string(),
+			},
+			proto::WwwRedirect {
+				from: "shop.example.com".to_string(),
+				to: "www.shop.example.com".to_string(),
+			},
+		];
 		routing.access = Some(proto::AccessRules {
 			redirect_https: true,
 			redirect_www: true,
@@ -1530,6 +1568,29 @@ mod tests {
 			),
 			Some("false")
 		);
+	}
+
+	#[test]
+	fn validate_refuses_a_www_name_that_is_not_the_other_spelling_of_a_custom_domain() {
+		let www = |from: &str, to: &str| {
+			let mut s = spec();
+			let routing = s.routing.as_mut().unwrap();
+			routing.https_hosts = vec!["example.com".to_string(), "www.other.com".to_string()];
+			routing.www = vec![proto::WwwRedirect {
+				from: from.to_string(),
+				to: to.to_string(),
+			}];
+			validate(&s)
+		};
+		assert!(www("www.example.com", "example.com").is_ok());
+		assert!(www("other.com", "www.other.com").is_ok());
+		// Somebody else's name, a name that is not its spelling, a destination that is not a
+		// custom domain, a name the service already serves, and a wildcard.
+		assert!(www("victim.example.org", "example.com").is_err());
+		assert!(www("www.example.com", "other.org").is_err());
+		assert!(www("www.example.com", "x.example.com").is_err());
+		assert!(www("x.example.com", "x.example.com").is_err());
+		assert!(www("*.example.com", "example.com").is_err());
 	}
 
 	#[test]
@@ -1975,6 +2036,7 @@ mod tests {
 					https_hosts: vec![],
 					dns_hosts: vec![],
 					paths: vec![],
+					www: vec![],
 					https_port: None,
 					access: None,
 				});
