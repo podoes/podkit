@@ -68,6 +68,7 @@ fn ingress_for(ca: &std::path::Path, kind: DnsKind) -> Ingress {
 			zones: vec!["wild.test".to_owned()],
 			version: 1,
 		}],
+		private: None,
 	}
 }
 
@@ -582,6 +583,7 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 				to: "shop.example.test".to_string(),
 			}],
 			https_port: Some(HTTPS_PORT),
+			edge_hosts: Vec::new(),
 			access: Some(AccessRules {
 				redirect_www: true,
 				redirect_permanent: true,
@@ -602,6 +604,7 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 			acme_directory: Some("https://pebble:14000/dir".to_string()),
 			acme_ca_file: Some(ca.to_str().unwrap().to_string()),
 			dns: Vec::new(),
+			private: None,
 		},
 		gpus: None,
 		entrypoint: None,

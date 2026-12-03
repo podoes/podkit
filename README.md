@@ -102,6 +102,7 @@ Running an instance:
 - [Server firewall](docs/firewall.md) and [private access with Tailscale](docs/tailscale.md).
 - [Server health](docs/server-health.md): suspect, down and recovering, and the private address.
 - [Server pools and placement](docs/placement.md): Auto placement, what counts as room, and lending a server to another team.
+- [Remote routing](docs/remote-routing.md): serve an application's domains from another server over a private address.
 - [Footprint](docs/footprint.md).
 
 Deploying things:

@@ -65,6 +65,7 @@ fn ingress_for(ca: &std::path::Path, creds: &DnsCredentials) -> Ingress {
 			zones: vec!["wild.test".to_owned()],
 			version: 1,
 		}],
+		private: None,
 	}
 }
 

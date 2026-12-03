@@ -967,6 +967,7 @@ mod tests {
 				acme_directory: None,
 				acme_ca_file: None,
 				dns: Vec::new(),
+				private: None,
 			},
 			gpus: None,
 			entrypoint: None,
@@ -1305,6 +1306,7 @@ mod tests {
 			paths: vec![],
 			www: vec![],
 			https_port: None,
+			edge_hosts: Vec::new(),
 			access: Some(AccessRules {
 				allow: vec!["10.0.0.0/8".into()],
 				..AccessRules::default()

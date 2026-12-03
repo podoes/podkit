@@ -209,10 +209,12 @@ pub async fn list(
 	authorize(db, user, team, Action::Read, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
 	let server = scope::resource_server(db, team, app.server_id).await?;
+	// The domains point at the edge when another server answers for the application.
+	let edge = crate::edge::edge_server(db, &app).await?;
 	Ok(DomainList {
 		domains: super::list(db, app.id).await?,
 		providers: dns_providers::list(db, team).await?,
-		server_host: server.hostname,
+		server_host: edge.unwrap_or(server).hostname,
 	})
 }
 

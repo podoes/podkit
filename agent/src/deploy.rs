@@ -205,7 +205,7 @@ async fn execute(
 
 	phase(tx, Phase::Starting).await?;
 	ensure_networks(&podman, spec).await?;
-	if spec.routing.is_some() {
+	let proxy_started = if spec.routing.is_some() {
 		Box::pin(ingress::ensure(
 			&podman,
 			&ctx.supervisor,
@@ -214,8 +214,10 @@ async fn execute(
 			&ctx.data_dir,
 		))
 		.await
-		.map_err(|e| format!("ingress setup failed: {e}"))?;
-	}
+		.map_err(|e| format!("ingress setup failed: {e}"))?
+	} else {
+		false
+	};
 	for volume in &spec.volumes {
 		podman
 			.ensure_volume(&volume.name)
@@ -290,7 +292,19 @@ async fn execute(
 				.map(|name| wait_healthy(&podman, spec, name, tx)),
 		)
 		.await;
-		if let Some(message) = verdicts.into_iter().find_map(Result::err) {
+		let mut verdict = verdicts.into_iter().find_map(Result::err);
+		// A proxy this deploy started may have missed the containers that started while it
+		// connected. Not routed yet is not served: find out before an old container goes, and
+		// fail the deploy, which leaves it serving, when the proxy never routes the new one.
+		if verdict.is_none() && proxy_started && spec.container_port.is_some() {
+			sync_ingress_networks(&podman).await;
+			let network = spec.attach.first().map_or(NETWORK, |a| a.name.as_str());
+			let names: Vec<&str> = started.iter().map(|n| n.as_str()).collect();
+			verdict = ingress::await_routes(&podman, service, network, &names)
+				.await
+				.err();
+		}
+		if let Some(message) = verdict {
 			if let Some(name) = started.first() {
 				report_container_tail(&podman, name, tx).await;
 			}
@@ -561,12 +575,14 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 	if spec.routing.is_some() && spec.container_port.is_none() {
 		return Err("routing requires container_port".to_string());
 	}
+	ingress::validate_private(&spec.ingress)?;
 	if let Some(routing) = &spec.routing {
 		if let Some(access) = &routing.access {
 			validate_access(&spec.service, access)?;
 		}
 		validate_www(routing)?;
 		validate_raw_routers(&spec.service, routing)?;
+		validate_edge_hosts(&spec.ingress, routing)?;
 	}
 	validate_options(spec)?;
 	if let Some(replicas) = &spec.replicas {
@@ -594,7 +610,7 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 
 /// Refuses access rules that would break Traefik's label syntax or fail open: ranges that do
 /// not parse, a basic-auth entry that is not `user:hash`, a value with a comma or newline.
-fn validate_access(service: &str, access: &proto::AccessRules) -> Result<(), String> {
+pub(crate) fn validate_access(service: &str, access: &proto::AccessRules) -> Result<(), String> {
 	proto::cidr::effective_allow(&access.allow, &access.deny)?;
 	if access.rate_average == Some(0) || access.max_body_bytes == Some(0) {
 		return Err("rate limit and body size must be above 0".to_string());
@@ -617,15 +633,17 @@ fn validate_access(service: &str, access: &proto::AccessRules) -> Result<(), Str
 }
 
 /// A hand-written `middlewares` label may only be on a router this deploy writes for the
-/// service (the plain one, the HTTPS ones and the path ones): one with any other name would be a
-/// new router, with the proxy's default rule.
-fn validate_raw_routers(service: &str, routing: &proto::Routing) -> Result<(), String> {
+/// service (the plain one when it has hosts, the HTTPS ones and the path ones): one with any
+/// other name would be a new router, with the proxy's default rule.
+pub(crate) fn validate_raw_routers(service: &str, routing: &proto::Routing) -> Result<(), String> {
 	let Some(access) = &routing.access else {
 		return Ok(());
 	};
 	let mut routers = ingress::secure_routers(service, &routing.https_hosts, &routing.dns_hosts);
 	routers.extend(ingress::path_routers(service, &routing.paths));
-	routers.push(service.to_string());
+	if !routing.http_hosts.is_empty() {
+		routers.push(service.to_string());
+	}
 	for label in &access.raw_labels {
 		let (key, _) = proto::access::check_raw_label(service, label)?;
 		let router = key
@@ -646,7 +664,7 @@ fn validate_raw_routers(service: &str, routing: &proto::Routing) -> Result<(), S
 
 /// The names the `www` redirect takes over must be the other spelling of a custom domain of the
 /// service that it is not serving itself, so no router is made for a name that is someone's else.
-fn validate_www(routing: &proto::Routing) -> Result<(), String> {
+pub(crate) fn validate_www(routing: &proto::Routing) -> Result<(), String> {
 	for w in &routing.www {
 		let serves = |host: &String| {
 			routing.http_hosts.contains(host)
@@ -663,6 +681,23 @@ fn validate_www(routing: &proto::Routing) -> Result<(), String> {
 				"{} is not the other spelling of a custom domain of the service",
 				w.from
 			));
+		}
+	}
+	Ok(())
+}
+
+/// The private routers need the private entrypoint, which only Traefik has, and names a rule
+/// can hold.
+fn validate_edge_hosts(ingress: &proto::Ingress, routing: &proto::Routing) -> Result<(), String> {
+	if routing.edge_hosts.is_empty() {
+		return Ok(());
+	}
+	if ingress.private.is_none() || ingress.proxy != proto::Proxy::Traefik {
+		return Err("edge hosts need Traefik with a private entrypoint".to_string());
+	}
+	for host in &routing.edge_hosts {
+		if !ingress::valid_host(host, true) {
+			return Err(format!("invalid edge host {host:?}"));
 		}
 	}
 	Ok(())
@@ -746,41 +781,55 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 		&routing.http_hosts,
 		port,
 	));
-	labels.extend(ingress::secure_routing_labels(
-		&spec.service,
-		&routing.https_hosts,
-		&routing.dns_hosts,
-	));
-	let mut secure =
-		ingress::secure_routers(&spec.service, &routing.https_hosts, &routing.dns_hosts);
-	secure.extend(ingress::path_routers(&spec.service, &routing.paths));
-	// Replicas: the sticky cookie and the retry middleware (B9). The retry middleware goes
-	// before the access chain, so it wraps the whole chain and the service.
 	if spec.replicas.is_some_and(|r| r.sticky) {
 		labels.extend(ingress::sticky_labels(&spec.service));
 	}
-	if spec.replicas.is_some() && !routing.http_hosts.is_empty() {
-		labels.extend(ingress::retry_labels(&spec.service, &secure));
+	labels.extend(domain_labels(
+		&spec.service,
+		routing,
+		spec.replicas.is_some(),
+	));
+	labels
+}
+
+/// The labels of the routers of `routing` and of the middlewares in front of them: the custom
+/// domains, their redirects, access rules and path routes, and the private routers for another
+/// server's proxy. The proxy that is the edge of a service whose containers run elsewhere gets
+/// the same ones, minus the routers of `edge_hosts` and the retries, as a file
+/// ([`crate::remote_routes`]). `retry` adds the replica retries.
+pub(crate) fn domain_labels(
+	service: &str,
+	routing: &proto::Routing,
+	retry: bool,
+) -> Vec<(String, String)> {
+	let http = !routing.http_hosts.is_empty();
+	let mut labels =
+		ingress::secure_routing_labels(service, &routing.https_hosts, &routing.dns_hosts);
+	let mut secure = ingress::secure_routers(service, &routing.https_hosts, &routing.dns_hosts);
+	secure.extend(ingress::path_routers(service, &routing.paths));
+	labels.extend(ingress::edge_labels(service, &routing.edge_hosts));
+	// The retry middleware goes before the access chain, so it wraps the whole chain and the
+	// service.
+	let mut retried = Vec::new();
+	if http {
+		retried.push(service.to_string());
+		retried.extend(secure.iter().cloned());
+	}
+	retried.extend(ingress::edge_routers(service, &routing.edge_hosts));
+	if retry && !retried.is_empty() {
+		labels.extend(ingress::retry_labels(service, &retried));
 	}
 	if routing.access.is_some() {
-		labels.extend(ingress::redirect_labels(&spec.service, routing));
+		labels.extend(ingress::redirect_labels(service, routing));
 	}
 	if let Some(access) = &routing.access {
 		// `validate` already refused rules that do not parse.
-		labels.extend(
-			ingress::access_labels(
-				&spec.service,
-				access,
-				!routing.http_hosts.is_empty(),
-				&secure,
-			)
-			.unwrap_or_default(),
-		);
+		labels.extend(ingress::access_labels(service, access, http, &secure).unwrap_or_default());
 	}
 	// Last, so the strip middleware ends each chain.
-	labels.extend(ingress::path_labels(&spec.service, &routing.paths));
+	labels.extend(ingress::path_labels(service, &routing.paths));
 	if let Some(access) = &routing.access {
-		labels.extend(ingress::raw_labels(&spec.service, access).unwrap_or_default());
+		labels.extend(ingress::raw_labels(service, access).unwrap_or_default());
 	}
 	merge_router_middlewares(labels)
 }
@@ -1180,6 +1229,7 @@ mod tests {
 				www: vec![],
 				https_port: None,
 				access: None,
+				edge_hosts: Vec::new(),
 			}),
 			network_aliases: vec!["db".to_string()],
 			volumes: vec![],
@@ -1195,6 +1245,7 @@ mod tests {
 				acme_directory: None,
 				acme_ca_file: None,
 				dns: Vec::new(),
+				private: None,
 			},
 			gpus: None,
 			entrypoint: None,
@@ -1245,6 +1296,136 @@ mod tests {
 			.map(|(_, v)| v)
 			.collect();
 		assert_eq!(chains, vec!["app-1-retry,app-1-headers"]);
+	}
+
+	fn edge_spec() -> DeploySpec {
+		let mut s = spec();
+		s.ingress.private = Some(proto::PrivateEntry {
+			host_ip: "10.0.0.7".to_string(),
+			port: 8480,
+		});
+		s.routing.as_mut().unwrap().edge_hosts = vec![
+			"shop.example.com".to_string(),
+			"*.shop.example.com".to_string(),
+		];
+		s
+	}
+
+	#[test]
+	fn edge_hosts_get_private_routers_without_tls_and_the_plain_router_stays() {
+		let labels = traefik_labels(&edge_spec());
+		let get = |k: &str| label(&labels, &format!("traefik.http.routers.app-1-edge{k}"));
+		assert_eq!(get(".rule"), Some("Host(`shop.example.com`)"));
+		assert_eq!(get(".entrypoints"), Some("private"));
+		assert_eq!(get(".service"), Some("app-1"));
+		assert_eq!(get(".tls"), None);
+		assert_eq!(get(".tls.certresolver"), None);
+		assert_eq!(get(".middlewares"), None, "one container, no retries");
+		assert_eq!(
+			get("-wild.rule"),
+			Some("HostRegexp(`^[^.]+\\.shop\\.example\\.com$`)")
+		);
+		assert_eq!(get("-wild.priority"), Some("1"));
+		assert_eq!(get("-wild.entrypoints"), Some("private"));
+		assert_eq!(
+			label(&labels, "traefik.http.routers.app-1.rule"),
+			Some("Host(`x.example.com`)")
+		);
+		assert_eq!(
+			label(
+				&labels,
+				"traefik.http.services.app-1.loadbalancer.server.port"
+			),
+			Some("8080")
+		);
+	}
+
+	#[test]
+	fn replicas_retry_on_the_private_routers_with_or_without_a_plain_one() {
+		for plain in [true, false] {
+			let mut s = edge_spec();
+			s.replicas = Some(proto::Replicas {
+				count: 2,
+				max_surge: 1,
+				max_unavailable: 0,
+				sticky: false,
+			});
+			if !plain {
+				s.routing.as_mut().unwrap().http_hosts.clear();
+			}
+			let labels = traefik_labels(&s);
+			for router in ["app-1-edge", "app-1-edge-wild"] {
+				assert_eq!(
+					label(
+						&labels,
+						&format!("traefik.http.routers.{router}.middlewares")
+					),
+					Some("app-1-retry"),
+					"{router} plain={plain}"
+				);
+			}
+			assert_eq!(
+				label(
+					&labels,
+					"traefik.http.middlewares.app-1-retry.retry.attempts"
+				),
+				Some("3")
+			);
+			assert_eq!(
+				label(&labels, "traefik.http.routers.app-1.middlewares").is_some(),
+				plain
+			);
+		}
+	}
+
+	#[test]
+	fn the_private_routers_skip_access_rules_and_redirects_which_the_edge_applies() {
+		let mut s = edge_spec();
+		let routing = s.routing.as_mut().unwrap();
+		routing.https_hosts = vec!["shop.example.com".to_string()];
+		routing.access = Some(proto::AccessRules {
+			security_headers: true,
+			redirect_https: true,
+			..proto::AccessRules::default()
+		});
+		let labels = traefik_labels(&s);
+		let options: Vec<&str> = labels
+			.iter()
+			.filter_map(|(k, _)| k.strip_prefix("traefik.http.routers.app-1-edge"))
+			.collect();
+		assert!(
+			options.iter().all(|k| matches!(
+				k.rsplit('.').next(),
+				Some("rule" | "entrypoints" | "service" | "priority")
+			)),
+			"{options:?}"
+		);
+		assert_eq!(
+			label(&labels, "traefik.http.routers.app-1-secure.middlewares"),
+			Some("app-1-headers")
+		);
+	}
+
+	#[test]
+	fn validate_refuses_edge_hosts_without_a_private_entrypoint_or_with_a_bad_name() {
+		assert!(validate(&edge_spec()).is_ok());
+		let mut s = edge_spec();
+		s.ingress.private = None;
+		assert!(validate(&s).unwrap_err().contains("private entrypoint"));
+		let mut s = edge_spec();
+		s.ingress.proxy = proto::Proxy::Podgate;
+		assert!(validate(&s).unwrap_err().contains("Traefik"));
+		for host in ["a`b.example.com", "a b.example.com", "*", "a..b", ""] {
+			let mut s = edge_spec();
+			s.routing.as_mut().unwrap().edge_hosts = vec![host.to_string()];
+			assert!(
+				validate(&s).unwrap_err().contains("invalid edge host"),
+				"{host:?}"
+			);
+		}
+		let mut s = edge_spec();
+		s.ingress.private.as_mut().unwrap().port = 443;
+		assert!(validate(&s).unwrap_err().contains("private port"));
 	}
 
 	fn nvidia_cdi() -> Cdi {
@@ -2089,6 +2270,7 @@ mod tests {
 					www: vec![],
 					https_port: None,
 					access: None,
+					edge_hosts: Vec::new(),
 				});
 				s.container_port = Some(80);
 			})

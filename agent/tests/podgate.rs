@@ -41,6 +41,7 @@ fn ingress(port: u16, proxy: Proxy) -> Ingress {
 		acme_directory: None,
 		acme_ca_file: None,
 		dns: Vec::new(),
+		private: None,
 	}
 }
 

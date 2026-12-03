@@ -222,6 +222,12 @@ async fn domains_page(
 	)
 	.await
 	.map_err(|e| error::page(&ctx, &e))?;
+	let edge = podkit_core::edge::get(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let team_servers = podkit_core::servers::service::list(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.unwrap_or_default();
 	let base = app_url(ctx.team.id, project.id, app.id);
 	let can_create = ctx.perms.can(Action::Create, Resource::Domain);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Domain);
@@ -239,6 +245,7 @@ async fn domains_page(
 	signals.insert("domain_provider".to_owned(), json!(""));
 	signals.insert("domain_path".to_owned(), json!(""));
 	signals.insert("domain_strip".to_owned(), json!(false));
+	signals.insert("edge_server".to_owned(), json!(super::edge::signal(&edge)));
 	signals.insert("_error".to_owned(), json!(""));
 	if let Some(from) = super::tailnet::signals(&tailnet).as_object() {
 		signals.extend(from.clone());
@@ -256,6 +263,13 @@ async fn domains_page(
 				}
 			}))
 			@if can_create { (add_domain_card(ctx.team.id, &list.providers, &add)) }
+			(super::edge::card_for(
+				&base,
+				&edge,
+				&team_servers,
+				&app.server_name,
+				ctx.perms.can(Action::Update, Resource::Application),
+			))
 			(access::section(&ctx, &base, &rules, access::client_ip(&parts)))
 			(super::tailnet::tailnet_card(
 				&base,

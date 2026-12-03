@@ -1205,7 +1205,7 @@ pub struct ImageImported {
 pub const IMAGE_ID_HEADER: &str = "x-podkit-image-id";
 
 /// Traefik hosts for a service.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Routing {
 	/// Hosts served on the HTTP entrypoint.
 	pub http_hosts: Vec<String>,
@@ -1228,6 +1228,11 @@ pub struct Routing {
 	/// Who may reach the hosts and how; `None` adds no middleware. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub access: Option<AccessRules>,
+	/// Hosts served on the proxy's private entrypoint ([`Ingress::private`]) to the proxy of
+	/// another server, which holds their certificates and access rules. A name `*.example.com`
+	/// is a wildcard. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub edge_hosts: Vec<String>,
 }
 
 /// A host served under a path prefix: `host` and the requests whose path is `prefix` or below it.
@@ -1481,6 +1486,49 @@ pub struct Ingress {
 	/// credentials travel once, as [`DnsCredentials`], and sit in files on the server.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub dns: Vec<DnsResolver>,
+	/// A second HTTP entrypoint on the server's private address, for the proxies of other
+	/// servers that route to it. Absent: none, and nothing listens there.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub private: Option<PrivateEntry>,
+}
+
+/// The entrypoint a proxy offers to the proxies of other servers: HTTP, bound to one address.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrivateEntry {
+	/// The server's private address (a LAN or VPC IP). Nothing is bound to another address.
+	pub host_ip: String,
+	/// The port, on the host and in the proxy's container ([`PRIVATE_ENTRY_PORT`] by default).
+	pub port: u16,
+}
+
+/// The port of [`PrivateEntry`] on every server.
+pub const PRIVATE_ENTRY_PORT: u16 = 8480;
+
+/// One routed service whose containers run on another server, as the proxy that is its edge
+/// serves it (`PUT /v1/ingress/remote-routes`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RemoteRoute {
+	/// `app-{application_id}`: the name of the routers and the service.
+	pub service: String,
+	/// The routers: the custom domains, their certificates and the access rules. `http_hosts`
+	/// and `edge_hosts` stay empty here: the first belongs to the server that runs the service.
+	pub routing: Routing,
+	/// `host:port` of the private entrypoint of the server that runs the service.
+	pub backend: String,
+	/// Path the proxy asks the backend, with the application's host; while it does not answer
+	/// 2xx or 3xx the proxy answers 503 itself.
+	pub health_path: String,
+}
+
+/// The whole table of one edge server: what its proxy routes to other servers. A push replaces
+/// the previous one; a route left out is removed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteRoutes {
+	/// The proxy's settings, as a deploy sends them, so a server that only edges for others
+	/// still has its certificate resolvers.
+	pub ingress: Ingress,
+	/// Every route this server is the edge of.
+	pub routes: Vec<RemoteRoute>,
 }
 
 /// One DNS provider of an [`Ingress`].
@@ -2466,6 +2514,7 @@ mod tests {
 			acme_directory: None,
 			acme_ca_file: None,
 			dns: Vec::new(),
+			private: None,
 		};
 		let json = serde_json::to_value(&ingress).unwrap();
 		assert_eq!(
@@ -2791,6 +2840,7 @@ mod dns_tests {
 			acme_directory: None,
 			acme_ca_file: None,
 			dns,
+			private: None,
 		}
 	}
 

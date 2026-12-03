@@ -174,6 +174,7 @@ async fn deploy_route_passes_the_gpu_through() {
 			acme_directory: None,
 			acme_ca_file: None,
 			dns: Vec::new(),
+			private: None,
 		},
 		gpus: Some(GpuRequest {
 			vendor: GpuVendor::Nvidia,

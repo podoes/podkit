@@ -38,6 +38,7 @@ pub mod db;
 pub mod deployments;
 pub mod dns_providers;
 pub mod domains;
+pub mod edge;
 pub mod env_vars;
 pub mod environments;
 pub mod error;

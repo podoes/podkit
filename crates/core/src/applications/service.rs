@@ -823,7 +823,11 @@ pub async fn remove(
 	remove_service(s, team, &app).await;
 	crate::tailscale::service::before_app_removed(s, team, &app).await;
 	git_service::before_app_removed(s, &app).await;
+	let edge = crate::edge::edge_server(&s.db, &app).await.ok().flatten();
 	super::delete(&s.db, app.id).await?;
+	if let Some(edge) = &edge {
+		crate::edge::refresh(s, edge).await;
+	}
 	audit::log(
 		&s.db,
 		user,

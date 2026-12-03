@@ -318,6 +318,7 @@ pub async fn start(
 	authorize(&s.db, user, team, Action::Read, Resource::Server).await?;
 	let application = scope::application(&s.db, team, project, app).await?;
 	let to = scope::server(&s.db, team, to).await?;
+	crate::edge::check_move(s, &application, &to).await?;
 	let from = scope::server(&s.db, team, application.server_id).await.ok();
 	let volumes = volumes::list(&s.db, application.id).await?.len();
 	// A destination is only used for volumes; one given without volumes is left out.
