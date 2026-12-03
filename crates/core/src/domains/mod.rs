@@ -119,6 +119,76 @@ pub async fn list(
 	.await
 }
 
+/// The names a `redirect_www` rule may take over for its application's HTTP-01 `hosts`:
+/// the other spelling of each ([`proto::access::counterpart`]), unless some route already holds
+/// it (any application's, or a wildcard that covers it, or the wildcard of a preview setting). A
+/// router on a name someone else serves would take their traffic, and a certificate for it would
+/// be ordered by someone who does not own it.
+///
+/// # Errors
+/// The database failed.
+pub async fn free_counterparts(
+	db: impl sqlx::PgExecutor<'_> + Copy,
+	hosts: &[String],
+) -> Result<Vec<proto::WwwRedirect>, sqlx::Error> {
+	let others: Vec<String> = hosts
+		.iter()
+		.map(|h| proto::access::counterpart(h))
+		.collect();
+	let held: Vec<String> = sqlx::query_scalar(
+		"SELECT hostname FROM custom_domains WHERE hostname = ANY($1) OR hostname LIKE '*.%'
+		UNION ALL
+		SELECT '*.' || wildcard_domain FROM preview_settings WHERE wildcard_domain IS NOT NULL",
+	)
+	.bind(&others)
+	.fetch_all(db)
+	.await?;
+	let covered = |name: &str| {
+		held.iter().any(|h| match h.strip_prefix("*.") {
+			Some(base) => name
+				.strip_suffix(base)
+				.and_then(|label| label.strip_suffix('.'))
+				.is_some_and(|label| !label.contains('.')),
+			None => h == name,
+		})
+	};
+	Ok(hosts
+		.iter()
+		.zip(&others)
+		.filter(|(host, other)| {
+			!hosts.contains(other) && !covered(other) && !host.starts_with("*.")
+		})
+		.map(|(host, other)| proto::WwwRedirect {
+			from: other.clone(),
+			to: host.clone(),
+		})
+		.collect())
+}
+
+/// Whether `host` is the other spelling that another application's `redirect_www` rule takes
+/// over: that application serves a root HTTP-01 route on its counterpart.
+///
+/// # Errors
+/// The database failed.
+pub async fn is_taken_by_www_redirect(
+	db: impl sqlx::PgExecutor<'_>,
+	application_id: ApplicationId,
+	host: &str,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT EXISTS (
+			SELECT 1 FROM custom_domains d
+			JOIN access_rules r ON r.application_id = d.application_id
+			WHERE d.hostname = $1 AND d.path_prefix = '' AND d.dns_provider_id IS NULL
+				AND r.redirect_www AND d.application_id <> $2
+		)",
+	)
+	.bind(proto::access::counterpart(host))
+	.bind(application_id)
+	.fetch_one(db)
+	.await
+}
+
 /// Whether `zones` hold `host` (a wildcard's base included): the host is a zone or under one.
 #[must_use]
 pub fn in_zones(host: &str, zones: &[String]) -> bool {

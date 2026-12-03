@@ -1303,6 +1303,8 @@ mod tests {
 			https_hosts: vec!["shop.example.com".into()],
 			dns_hosts: vec![],
 			paths: vec![],
+			www: vec![],
+			https_port: None,
 			access: Some(AccessRules {
 				allow: vec!["10.0.0.0/8".into()],
 				..AccessRules::default()

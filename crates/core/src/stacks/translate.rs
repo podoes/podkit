@@ -184,6 +184,8 @@ fn translate(stack: i64, s: &Service, settings: &Settings<'_>) -> Result<DeployS
 		access: None,
 		dns_hosts: Vec::new(),
 		paths: Vec::new(),
+		www: Vec::new(),
+		https_port: None,
 		http_hosts: vec![d.host.clone()],
 		https_hosts: if settings.ingress.acme_email.is_some() {
 			vec![d.host.clone()]

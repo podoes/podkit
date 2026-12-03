@@ -5,7 +5,10 @@ use std::path::Path;
 
 use futures_util::StreamExt;
 use proto::cidr::{self, Cidr};
-use proto::{AccessRules, DnsHost, DnsKind, DnsResolver, Ingress, PathRoute, Proxy, PublishedPort};
+use proto::{
+	AccessRules, DnsHost, DnsKind, DnsResolver, Ingress, PathRoute, Proxy, PublishedPort,
+	WwwRedirect,
+};
 use sha2::{Digest, Sha256};
 
 use crate::podgate;
@@ -508,10 +511,7 @@ impl DnsRouter<'_> {
 	fn rule(&self) -> String {
 		self.hosts
 			.iter()
-			.map(|host| match host.strip_prefix("*.") {
-				Some(base) => format!("HostRegexp(`^[^.]+\\.{}$`)", base.replace('.', "\\.")),
-				None => format!("Host(`{host}`)"),
-			})
+			.map(|host| host_matcher(host))
 			.collect::<Vec<_>>()
 			.join(" || ")
 	}
@@ -705,6 +705,117 @@ pub fn path_labels(service: &str, paths: &[PathRoute]) -> Vec<(String, String)> 
 	labels
 }
 
+/// The matcher of one host: `Host`, or for a wildcard `*.base` the `HostRegexp` of every single
+/// label under it.
+fn host_matcher(host: &str) -> String {
+	match host.strip_prefix("*.") {
+		Some(base) => format!("HostRegexp(`^[^.]+\\.{}$`)", base.replace('.', "\\.")),
+		None => format!("Host(`{host}`)"),
+	}
+}
+
+/// Labels for the redirects that need routers of their own, when `routing.access` asks for them:
+/// - `redirect_https`: a router on `web` for every custom host (and the `www` counterparts when
+///   those are redirected too) whose middleware sends the request to `https`;
+/// - `redirect_www`: for each of `routing.www`, an HTTPS router on the name whose middleware
+///   sends the request to the custom domain, keeping the path and query.
+///
+/// The names in `routing.www` are chosen by the control plane among those nobody else holds
+/// ([`proto::access::counterpart`]); the agent refuses any other, since a router on a name another
+/// application serves would take its traffic. A certificate is ordered for each, so its DNS
+/// record has to exist.
+#[must_use]
+pub fn redirect_labels(service: &str, routing: &proto::Routing) -> Vec<(String, String)> {
+	let Some(access) = &routing.access else {
+		return Vec::new();
+	};
+	let permanent = access.redirect_permanent.to_string();
+	let port = routing
+		.https_port
+		.filter(|p| *p != 443)
+		.map_or_else(String::new, |p| format!(":{p}"));
+	let mut labels = Vec::new();
+	let mut hosts: Vec<String> = routing
+		.https_hosts
+		.iter()
+		.cloned()
+		.chain(routing.dns_hosts.iter().map(|d| d.host.clone()))
+		.chain(routing.paths.iter().map(|p| p.host.clone()))
+		.collect();
+	if access.redirect_www {
+		for (i, WwwRedirect { from, to }) in routing.www.iter().enumerate() {
+			let router = format!("{service}-secure-alt{i}");
+			let middleware = format!("{service}-alt{i}");
+			for (key, value) in [
+				("rule", host_matcher(from)),
+				("entrypoints", "websecure".to_string()),
+				("tls", "true".to_string()),
+				("tls.certresolver", "le".to_string()),
+				("service", service.to_string()),
+				("middlewares", middleware.clone()),
+			] {
+				labels.push((format!("traefik.http.routers.{router}.{key}"), value));
+			}
+			for (key, value) in [
+				("regex", "^https?://[^/]+(.*)$".to_string()),
+				("replacement", format!("https://{to}{port}${{1}}")),
+				("permanent", permanent.clone()),
+			] {
+				labels.push((
+					format!("traefik.http.middlewares.{middleware}.redirectregex.{key}"),
+					value,
+				));
+			}
+		}
+		hosts.extend(routing.www.iter().map(|w| w.from.clone()));
+	}
+	if access.redirect_https && !hosts.is_empty() {
+		let router = format!("{service}-redirect-https");
+		let middleware = format!("{service}-https");
+		let rule = hosts
+			.iter()
+			.map(|h| host_matcher(h))
+			.collect::<Vec<_>>()
+			.join(" || ");
+		for (key, value) in [
+			("rule", rule),
+			("entrypoints", "web".to_string()),
+			("service", service.to_string()),
+			("middlewares", middleware.clone()),
+		] {
+			labels.push((format!("traefik.http.routers.{router}.{key}"), value));
+		}
+		labels.push((
+			format!("traefik.http.middlewares.{middleware}.redirectscheme.scheme"),
+			"https".to_string(),
+		));
+		labels.push((
+			format!("traefik.http.middlewares.{middleware}.redirectscheme.permanent"),
+			permanent,
+		));
+		if let Some(p) = routing.https_port.filter(|p| *p != 443) {
+			labels.push((
+				format!("traefik.http.middlewares.{middleware}.redirectscheme.port"),
+				p.to_string(),
+			));
+		}
+	}
+	labels
+}
+
+/// The hand-written labels of an administrator, checked by [`proto::access::check_raw_label`]
+/// and with keys in lower case, so a `middlewares` label joins the chain of the router it is on.
+///
+/// # Errors
+/// The first label that is not allowed.
+pub fn raw_labels(service: &str, access: &AccessRules) -> Result<Vec<(String, String)>, String> {
+	access
+		.raw_labels
+		.iter()
+		.map(|label| proto::access::check_raw_label(service, label))
+		.collect()
+}
+
 /// Sent when nobody may connect: a range no client address is in.
 const NOBODY: &str = "255.255.255.255/32";
 
@@ -723,6 +834,7 @@ const HSTS_SECONDS: u32 = 31_536_000;
 ///
 /// # Errors
 /// A range of the rules does not parse.
+#[allow(clippy::too_many_lines, reason = "one block per middleware")]
 pub fn access_labels(
 	service: &str,
 	access: &AccessRules,
@@ -737,6 +849,21 @@ pub fn access_labels(
 			value,
 		));
 	};
+	for (i, redirect) in access.redirect_rules.iter().enumerate() {
+		let name = format!("redir{i}");
+		add(&name, "redirectregex.regex", redirect.regex.clone());
+		add(
+			&name,
+			"redirectregex.replacement",
+			redirect.replacement.clone(),
+		);
+		add(
+			&name,
+			"redirectregex.permanent",
+			access.redirect_permanent.to_string(),
+		);
+		chain.push(format!("{service}-{name}"));
+	}
 	if !access.allow.is_empty() || !access.deny.is_empty() {
 		let ranges = cidr::effective_allow(&access.allow, &access.deny)?;
 		let range = if ranges.is_empty() {
@@ -783,6 +910,23 @@ pub fn access_labels(
 			"strict-origin-when-cross-origin".to_string(),
 		);
 		chain.push(format!("{service}-headers"));
+	}
+	if !access.request_headers.is_empty() || !access.response_headers.is_empty() {
+		for (name, value) in &access.request_headers {
+			add(
+				"custom",
+				&format!("headers.customrequestheaders.{name}"),
+				value.clone(),
+			);
+		}
+		for (name, value) in &access.response_headers {
+			add(
+				"custom",
+				&format!("headers.customresponseheaders.{name}"),
+				value.clone(),
+			);
+		}
+		chain.push(format!("{service}-custom"));
 	}
 	if chain.is_empty() {
 		return Ok(labels);

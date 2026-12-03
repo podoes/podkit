@@ -740,6 +740,369 @@ async fn access_rules_changing_them_needs_update_on_domains_and_a_forged_post_is
 	);
 }
 
+// --- redirects, headers and raw labels --------------------------------------------------------
+
+/// The Domains tab, saved with redirects and custom headers, stores them, shows them back, hands
+/// them to the agent, and the agent turns each into the labels Traefik reads.
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn access_rules_redirects_and_headers_are_saved_shown_back_and_become_labels(db: PgPool) {
+	let mut state = state(db.clone());
+	state.config = Arc::new(podkit_core::state::Config {
+		acme_email: Some("ops@example.com".to_owned()),
+		..(*state.config).clone()
+	});
+	let agent = fake_agent(&state);
+	let s = Setup::with_state(db, state).await;
+	let id = s.application("web12").await;
+	podkit_core::domains::service::create(
+		&s.db,
+		s.alice().await,
+		TeamId(s.team),
+		ProjectId(s.project),
+		ApplicationId(id),
+		&podkit_core::domains::service::NewDomain {
+			hostname: "shop.example.com",
+			..Default::default()
+		},
+	)
+	.await
+	.unwrap();
+	let base = s.base(id);
+	let (status, _, body) = post_signals(
+		&s.app,
+		&format!("{base}/access"),
+		Some(&s.cookie),
+		&form(&json!({
+			"acc_redirect_https": true, "acc_redirect_www": true, "acc_redirect_permanent": false,
+			"acc_redirects": "^https://shop.example.com/old/(.*) => https://shop.example.com/new/${1}\n",
+			"acc_req_headers": "X-Team: blue",
+			"acc_resp_headers": "X-Robots-Tag: noindex\nServer:",
+		})),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_contains(&body, "Saved. Changes apply on the next deploy.");
+	let rules = podkit_core::access_rules::rules(&s.db, ApplicationId(id))
+		.await
+		.unwrap()
+		.unwrap();
+	assert!(rules.redirect_https && rules.redirect_www && !rules.redirect_permanent);
+	assert_eq!(rules.redirect_rules.len(), 1);
+	assert_eq!(rules.request_headers["X-Team"], "blue");
+	assert_eq!(
+		rules.response_headers["Server"], "",
+		"a name alone removes the header"
+	);
+
+	let (_, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
+	assert_contains(&html, "Send HTTP to HTTPS");
+	assert_contains(&html, "https://shop.example.com/new/${1}");
+	assert_contains(&html, "X-Robots-Tag: noindex");
+
+	let routing = s.routing_of_deploy(id, &agent).await;
+	let wire: proto::Routing = serde_json::from_value(routing).unwrap();
+	let access = wire.access.clone().unwrap();
+	assert_eq!(wire.https_hosts, ["shop.example.com"]);
+	assert!(
+		access.raw_labels.is_empty(),
+		"off unless an administrator set some"
+	);
+	let mut labels = agent::ingress::access_labels("app-1", &access, true, &[]).unwrap();
+	labels.extend(agent::ingress::redirect_labels("app-1", &wire));
+	let m = |k: &str| label(&labels, &format!("traefik.http.{k}"));
+	assert_eq!(
+		m("middlewares.app-1-redir0.redirectregex.permanent"),
+		Some("false")
+	);
+	assert_eq!(
+		m("middlewares.app-1-redir0.redirectregex.replacement"),
+		Some("https://shop.example.com/new/${1}")
+	);
+	assert_eq!(
+		m("middlewares.app-1-custom.headers.customrequestheaders.X-Team"),
+		Some("blue")
+	);
+	assert_eq!(
+		m("middlewares.app-1-custom.headers.customresponseheaders.Server"),
+		Some("")
+	);
+	assert_eq!(
+		m("middlewares.app-1-https.redirectscheme.scheme"),
+		Some("https")
+	);
+	assert_eq!(
+		m("routers.app-1-secure-alt0.rule"),
+		Some("Host(`www.shop.example.com`)")
+	);
+
+	// The audit entry says what changed and holds no header values.
+	let diff: String = sqlx::query_scalar(
+		"SELECT COALESCE(diff::text, '') FROM audit_events WHERE action = 'app.access'",
+	)
+	.fetch_one(&s.db)
+	.await
+	.unwrap();
+	assert!(diff.contains("redirect_https"), "{diff}");
+	assert!(
+		!diff.contains("noindex") && !diff.contains("blue"),
+		"{diff}"
+	);
+}
+
+/// The `www` redirect makes a router and orders a certificate for the other spelling of a
+/// domain, so it never takes a name that another route, a wildcard or a preview setting holds,
+/// and nobody can add the name it has taken.
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn access_rules_the_www_redirect_never_takes_a_name_somebody_else_holds(db: PgPool) {
+	use podkit_core::dns_providers::service::{self as providers, Input};
+	use podkit_core::domains::service::{NewDomain, create, remove};
+
+	let mut state = state(db.clone());
+	state.config = Arc::new(podkit_core::state::Config {
+		acme_email: Some("ops@example.com".to_owned()),
+		..(*state.config).clone()
+	});
+	let agent = fake_agent(&state);
+	let s = Setup::with_state(db, state).await;
+	let (user, team, project) = (s.alice().await, TeamId(s.team), ProjectId(s.project));
+	let (apex, other) = (s.application("web16").await, s.application("web17").await);
+	let db = s.db.clone();
+	let add = |app: i64, host: &'static str, provider: Option<podkit_core::ids::DnsProviderId>| {
+		let db = db.clone();
+		async move {
+			create(
+				&db,
+				user,
+				team,
+				project,
+				ApplicationId(app),
+				&NewDomain {
+					hostname: host,
+					dns_provider: provider,
+					..Default::default()
+				},
+			)
+			.await
+		}
+	};
+	let www_of = |routing: Value| {
+		serde_json::from_value::<proto::Routing>(routing)
+			.unwrap()
+			.www
+			.into_iter()
+			.map(|w| (w.from, w.to))
+			.collect::<Vec<_>>()
+	};
+	let held = add(other, "www.example.com", None).await.unwrap();
+	add(apex, "example.com", None).await.unwrap();
+	s.save(
+		apex,
+		&RulesInput {
+			redirect_www: true,
+			redirect_permanent: true,
+			..RulesInput::default()
+		},
+	)
+	.await
+	.unwrap();
+
+	// Somebody else serves www.example.com: it is not taken.
+	assert!(www_of(s.routing_of_deploy(apex, &agent).await).is_empty());
+
+	// Once it is free, it is taken, and then nobody can add it.
+	remove(&s.db, user, team, project, ApplicationId(other), held.id)
+		.await
+		.unwrap();
+	assert_eq!(
+		www_of(s.routing_of_deploy(apex, &agent).await),
+		[("www.example.com".to_owned(), "example.com".to_owned())]
+	);
+	assert!(matches!(
+		add(other, "www.example.com", None).await,
+		Err(ServerError::DomainTaken)
+	));
+
+	// A wildcard that covers the name holds it too.
+	let provider = providers::create(
+		&s.state,
+		user,
+		team,
+		Input {
+			name: "ns".to_owned(),
+			zones: vec!["example.com".to_owned()],
+			config: proto::DnsConfig::Rfc2136 {
+				server: "ns.example.com:53".to_owned(),
+				key_name: "acme.".to_owned(),
+				algorithm: "hmac-sha256".to_owned(),
+			},
+			secret: Some("c2VjcmV0".to_owned()),
+		},
+	)
+	.await
+	.unwrap()
+	.provider;
+	add(other, "*.example.com", Some(provider.id))
+		.await
+		.unwrap();
+	assert!(www_of(s.routing_of_deploy(apex, &agent).await).is_empty());
+}
+
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn access_rules_bad_redirects_and_headers_are_refused_and_nothing_is_stored(db: PgPool) {
+	let s = Setup::new(db).await;
+	let id = s.application("web13").await;
+	let base = s.base(id);
+	for (field, value, said) in [
+		("acc_redirects", "no arrow here", "expression => target"),
+		(
+			"acc_redirects",
+			"( => https://x.example.com",
+			"does not compile",
+		),
+		("acc_req_headers", "no colon", "Name: value"),
+		(
+			"acc_req_headers",
+			"Host: evil.example.com",
+			"set by the proxy",
+		),
+		("acc_resp_headers", "X.Dotted: v", "header name"),
+		("acc_resp_headers", "X-A: 1\nx-a: 2", "listed twice"),
+	] {
+		let (_, _, body) = post_signals(
+			&s.app,
+			&format!("{base}/access"),
+			Some(&s.cookie),
+			&form(&json!({ field: value })),
+		)
+		.await;
+		assert_contains(&body, said);
+		assert_not_contains(&body, "Saved.");
+	}
+	assert!(
+		podkit_core::access_rules::rules(&s.db, ApplicationId(id))
+			.await
+			.unwrap()
+			.is_none()
+	);
+}
+
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn access_rules_raw_labels_are_off_by_default_admin_only_checked_and_audited(db: PgPool) {
+	let s = Setup::new(db).await;
+	let id = s.application("web14").await;
+	let base = s.base(id);
+	let agent = fake_agent(&s.state);
+	let secret = "Authorization-Secret-Value";
+	let raw = |text: String| {
+		let (app, cookie, url) = (
+			s.app.clone(),
+			s.cookie.clone(),
+			format!("{base}/access/raw"),
+		);
+		async move {
+			post_signals(&app, &url, Some(&cookie), &json!({ "acc_raw": text }))
+				.await
+				.2
+		}
+	};
+
+	// Off by default: nothing is sent.
+	assert!(s.routing_of_deploy(id, &agent).await["access"]["raw_labels"].is_null());
+
+	// An owner (who may update servers) sees the card, and sets labels that touch only the
+	// application's own middlewares and the middlewares of its routers.
+	let (_, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
+	assert_contains(&html, "Raw Traefik labels");
+	let ok = format!(
+		"Traefik.HTTP.Middlewares.app-{id}-raw-x.headers.customresponseheaders.X-Secret={secret}\n\
+		 traefik.http.routers.app-{id}.middlewares=app-{id}-raw-x"
+	);
+	assert_not_contains(&raw(ok).await, "not allowed");
+	let stored = podkit_core::access_rules::raw_labels(&s.db, ApplicationId(id))
+		.await
+		.unwrap();
+	assert_eq!(
+		stored[0],
+		format!(
+			"traefik.http.middlewares.app-{id}-raw-x.headers.customresponseheaders.x-secret={secret}"
+		),
+		"keys are stored in lower case"
+	);
+	assert_eq!(stored.len(), 2);
+	let routing = s.routing_of_deploy(id, &agent).await;
+	assert_eq!(routing["access"]["raw_labels"].as_array().unwrap().len(), 2);
+
+	// Another application's objects, and what decides whose traffic this one gets, are refused
+	// and the stored labels stay as they were.
+	for bad in [
+		"traefik.http.routers.app-999.middlewares=app-999-raw-x".to_owned(),
+		format!("traefik.http.routers.app-{id}.rule=Host(`other.example.com`)"),
+		format!("traefik.http.services.app-{id}.loadbalancer.server.url=http://169.254.169.254"),
+		"traefik.http.middlewares.app-999-raw-x.headers.frameDeny=true".to_owned(),
+		"traefik.enable=false".to_owned(),
+	] {
+		assert_contains(&raw(bad.clone()).await, "not allowed");
+		assert_eq!(
+			podkit_core::access_rules::raw_labels(&s.db, ApplicationId(id))
+				.await
+				.unwrap(),
+			stored,
+			"{bad}"
+		);
+	}
+
+	// The audit log names the keys, never the values.
+	let diffs: Vec<String> = sqlx::query_scalar(
+		"SELECT COALESCE(diff::text, '') FROM audit_events WHERE action = 'app.raw_labels'",
+	)
+	.fetch_all(&s.db)
+	.await
+	.unwrap();
+	assert_eq!(diffs.len(), 1, "only the accepted save is an entry");
+	assert!(diffs[0].contains("x-secret"), "{}", diffs[0]);
+	assert!(!diffs[0].contains(secret), "{}", diffs[0]);
+
+	// Without `update server` the card is gone and a forged post is refused.
+	let role = crate::tests::member_role(&s.db, s.team, "alice").await;
+	crate::tests::revoke_permission(&s.db, role, "update", "server").await;
+	let (_, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
+	assert_not_contains(&html, "Raw Traefik labels");
+	assert_contains(&raw(String::new()).await.to_lowercase(), "permission");
+	assert_eq!(
+		podkit_core::access_rules::raw_labels(&s.db, ApplicationId(id))
+			.await
+			.unwrap(),
+		stored
+	);
+}
+
+/// podgate leaves out a router whose label it cannot translate, so hand-written Traefik labels
+/// are not sent to it; the other rules still are.
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn access_rules_raw_labels_are_not_sent_to_a_podgate_server(db: PgPool) {
+	let mut state = state(db.clone());
+	state.config = Arc::new(podkit_core::state::Config {
+		ingress_proxy: proto::Proxy::Podgate,
+		..(*state.config).clone()
+	});
+	let agent = fake_agent(&state);
+	let s = Setup::with_state(db, state).await;
+	let id = s.application("web15").await;
+	service::set_raw_labels(
+		&s.db,
+		s.alice().await,
+		TeamId(s.team),
+		ProjectId(s.project),
+		ApplicationId(id),
+		&format!("traefik.http.middlewares.app-{id}-raw-x.headers.frameDeny=true"),
+	)
+	.await
+	.unwrap();
+	let routing = s.routing_of_deploy(id, &agent).await;
+	assert!(routing["access"]["raw_labels"].is_null(), "{routing}");
+	assert_eq!(routing["access"]["security_headers"], true);
+}
+
 // --- the warnings and the network policy -------------------------------------------------------
 
 async fn seed_database(s: &Setup, id: i64, name: &str, port: Option<i32>) {

@@ -40,6 +40,7 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(APP, post(rules_save))
 		.route(&format!("{APP}/internal/{{state}}"), post(internal_set))
+		.route(&format!("{APP}/raw"), post(raw_save))
 		.route(&format!("{APP}/users"), post(user_set))
 		.route(&format!("{APP}/users/{{name}}/delete"), post(user_remove))
 }
@@ -52,6 +53,12 @@ const FIELDS: &[&str] = &[
 	"acc_burst",
 	"acc_body",
 	"acc_headers",
+	"acc_redirect_https",
+	"acc_redirect_www",
+	"acc_redirect_permanent",
+	"acc_redirects",
+	"acc_req_headers",
+	"acc_resp_headers",
 ];
 
 /// The initial value of every signal the section uses.
@@ -65,12 +72,33 @@ pub(super) fn signals(view: &AccessView) -> Map<String, Value> {
 		"acc_burst": num(r.rate_burst),
 		"acc_body": num(r.max_body_mb),
 		"acc_headers": r.security_headers,
+		"acc_redirect_https": r.redirect_https,
+		"acc_redirect_www": r.redirect_www,
+		"acc_redirect_permanent": r.redirect_permanent,
+		"acc_redirects": r
+			.redirect_rules
+			.iter()
+			.map(|x| format!("{} => {}", x.regex, x.replacement))
+			.collect::<Vec<_>>()
+			.join("\n"),
+		"acc_req_headers": header_lines(&r.request_headers),
+		"acc_resp_headers": header_lines(&r.response_headers),
+		"acc_raw": view.raw_labels.as_ref().map_or_else(String::new, |l| l.join("\n")),
 		"acc_user": "",
 		"acc_pass": "",
 	}) else {
 		return Map::new();
 	};
 	map
+}
+
+/// `Name: value` per line, as the form takes them.
+fn header_lines(headers: &std::collections::BTreeMap<String, String>) -> String {
+	headers
+		.iter()
+		.map(|(name, value)| format!("{name}: {value}"))
+		.collect::<Vec<_>>()
+		.join("\n")
 }
 
 /// Where this request came from, for the "add my IP" button.
@@ -183,6 +211,27 @@ fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool) -> Markup {
 						}
 						span class=(HINT) { "The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate." }
 					}
+					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
+						legend class="mb-2 text-sm font-medium" { "Redirects" }
+						(check_row("acc-redirect-https", "acc_redirect_https", "Send HTTP to HTTPS",
+							"Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.", can_update))
+						(check_row("acc-redirect-www", "acc_redirect_www", "Canonical www",
+							"The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.", can_update))
+						(check_row("acc-redirect-permanent", "acc_redirect_permanent", "Permanent redirects",
+							"301 instead of 302, for the redirects here. Browsers remember a 301.", can_update))
+						(lines_field("Redirect by expression", "acc_redirects", "acc-redirects-help",
+							"One per line: expression => target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.",
+							"^https://example.com/old/(.*) => https://example.com/new/${1}"))
+					}
+					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
+						legend class="mb-2 text-sm font-medium" { "Headers" }
+						(lines_field("Request headers", "acc_req_headers", "acc-req-headers-help",
+							"One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.",
+							"X-Forwarded-Team: blue"))
+						(lines_field("Response headers", "acc_resp_headers", "acc-resp-headers-help",
+							"One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.",
+							"X-Robots-Tag: noindex"))
+					}
 					div class="ui-check-row" {
 						input id="acc-headers" type="checkbox" switch role="switch" class="ui-switch" "data-bind:acc_headers" disabled[!can_update];
 						div {
@@ -193,6 +242,47 @@ fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool) -> Markup {
 				}))
 			}))
 			@if can_update { (save_bar(FIELDS)) }
+		}
+	}
+}
+
+fn check_row(id: &str, signal: &str, title: &str, help: &str, can_update: bool) -> Markup {
+	html! {
+		div class="ui-check-row" {
+			input id=(id) type="checkbox" switch role="switch" class="ui-switch" "data-bind"=(signal) disabled[!can_update];
+			div {
+				label for=(id) class="ui-check-title" { (title) }
+				small { (help) }
+			}
+		}
+	}
+}
+
+/// The hand-written Traefik labels, for whoever may change servers: they reach what the proxy
+/// does for every application, so an administrator sets them. Off while empty.
+fn raw_card(base: &str) -> Markup {
+	let save = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/access/raw"))
+	);
+	html! {
+		div id="access-raw" {
+			form "data-on:submit"=(save) aria-labelledby="access-raw-title" {
+				(card(&html! {
+					(card_section("Raw Traefik labels", Some("For what the settings above do not cover. Only an administrator can set them; each save is in the audit log."), None))
+					(card_content(&html! {
+						div class="flex flex-col gap-4" {
+							(lines_field("Labels", "acc_raw", "acc-raw-help",
+								"One key=value per line. Only a middleware named app-<id>-raw-<name>, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.",
+								"traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com"))
+							(form_error())
+							div {
+								button type="submit" id="access-raw-title" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save labels" }
+							}
+						}
+					}))
+				}))
+			}
 		}
 	}
 }
@@ -265,6 +355,7 @@ pub(super) fn section(
 		(internal_card(base, view.rules.internal_only, can_update))
 		(rules_card(base, my_ip, can_update))
 		(users_card(base, &view.users, can_update))
+		@if view.raw_labels.is_some() { (raw_card(base)) }
 	}
 }
 
@@ -293,6 +384,8 @@ pub(super) fn security_card(base: &str, view: &AccessView) -> Markup {
 					(line(!view.users.is_empty(), "Basic auth"))
 					(line(r.max_body_mb.is_some(), "Request size limit"))
 					(line(r.security_headers, "Security headers"))
+					(line(r.redirect_https || r.redirect_www || !r.redirect_rules.is_empty(), "Redirects"))
+					(line(!r.request_headers.is_empty() || !r.response_headers.is_empty(), "Custom headers"))
 				}
 				p class="m-0 text-sm" { a class="hover:underline" href=(domains) { "Change access on the Domains tab" } }
 			}))
@@ -312,7 +405,11 @@ fn lenient<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-#[allow(clippy::struct_field_names)] // the names are the page's signals
+#[allow(
+	clippy::struct_field_names,
+	clippy::struct_excessive_bools,
+	reason = "the fields are the page's signals"
+)]
 struct RulesSignals {
 	acc_allow: String,
 	acc_deny: String,
@@ -323,6 +420,18 @@ struct RulesSignals {
 	#[serde(deserialize_with = "lenient")]
 	acc_body: String,
 	acc_headers: bool,
+	acc_redirect_https: bool,
+	acc_redirect_www: bool,
+	acc_redirect_permanent: bool,
+	acc_redirects: String,
+	acc_req_headers: String,
+	acc_resp_headers: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RawSignals {
+	acc_raw: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -351,6 +460,12 @@ async fn rules_save(
 		rate_burst: sig.acc_burst,
 		max_body_mb: sig.acc_body,
 		security_headers: sig.acc_headers,
+		redirect_https: sig.acc_redirect_https,
+		redirect_www: sig.acc_redirect_www,
+		redirect_permanent: sig.acc_redirect_permanent,
+		redirect_rules: sig.acc_redirects,
+		request_headers: sig.acc_req_headers,
+		response_headers: sig.acc_resp_headers,
 	};
 	let result = async {
 		access::save(&s.db, ctx.user.id, ctx.team.id, project, app, &input).await?;
@@ -367,6 +482,31 @@ async fn rules_save(
 				.and(saved(&ctx, &base))
 				.and(sse::toast("Access rules saved"))
 				.and(save_bar_saved())
+				.into_response()
+		}
+		Err(e) => error::action(&e),
+	}
+}
+
+async fn raw_save(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	path: AppPath,
+	ReadSignals(sig): ReadSignals<RawSignals>,
+) -> Response {
+	let Path((_, project, app)) = path;
+	let result = async {
+		access::set_raw_labels(&s.db, ctx.user.id, ctx.team.id, project, app, &sig.acc_raw).await?;
+		access::get(&s.db, ctx.user.id, ctx.team.id, project, app).await
+	}
+	.await;
+	match result {
+		Ok(view) => {
+			let base = app_url(ctx.team.id, project, app);
+			let labels = view.raw_labels.unwrap_or_default().join("\n");
+			sse::signals(&json!({ "acc_raw": labels, "_error": "" }))
+				.and(saved(&ctx, &base))
+				.and(sse::toast("Raw labels saved"))
 				.into_response()
 		}
 		Err(e) => error::action(&e),

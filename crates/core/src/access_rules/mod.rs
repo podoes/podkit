@@ -21,8 +21,15 @@ pub mod service;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
+
+use proto::RegexRedirect;
+use proto::access::{
+	MAX_HEADERS, MAX_RAW_LABELS, MAX_REDIRECTS, check_header, check_raw_label, check_redirect,
+};
 use proto::cidr::{self, Cidr};
 use sqlx::PgExecutor;
+use sqlx::types::Json;
 
 use crate::error::ServerError;
 use crate::ids::ApplicationId;
@@ -36,6 +43,10 @@ const MAX_RANGES: usize = 512;
 pub const MAX_USERS: i64 = 20;
 
 /// The access settings of one application.
+#[allow(
+	clippy::struct_excessive_bools,
+	reason = "independent switches, each a column"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct Rules {
 	pub allow_cidrs: Vec<String>,
@@ -46,6 +57,15 @@ pub struct Rules {
 	pub security_headers: bool,
 	/// No public router: reachable only on the application's networks.
 	pub internal_only: bool,
+	/// Send plain HTTP requests for the custom domains to HTTPS.
+	pub redirect_https: bool,
+	/// Send the other spelling of each custom domain (`www.` added or removed) to the domain.
+	pub redirect_www: bool,
+	/// 301 for the redirects, 302 otherwise.
+	pub redirect_permanent: bool,
+	pub redirect_rules: Json<Vec<RegexRedirect>>,
+	pub request_headers: Json<BTreeMap<String, String>>,
+	pub response_headers: Json<BTreeMap<String, String>>,
 }
 
 impl Default for Rules {
@@ -59,6 +79,12 @@ impl Default for Rules {
 			max_body_mb: None,
 			security_headers: true,
 			internal_only: false,
+			redirect_https: false,
+			redirect_www: false,
+			redirect_permanent: true,
+			redirect_rules: Json(Vec::new()),
+			request_headers: Json(BTreeMap::new()),
+			response_headers: Json(BTreeMap::new()),
 		}
 	}
 }
@@ -111,13 +137,51 @@ impl Rules {
 		if self.rate_burst.is_some() && self.rate_average.is_none() {
 			return bad("A burst needs a rate limit; set the requests per second too".to_owned());
 		}
+		self.validate_redirects_and_headers()
+	}
+
+	/// Redirects and custom headers: bounded, plain text, an expression that compiles, and no
+	/// header twice under different capitals (Traefik reads label keys without regard to case).
+	fn validate_redirects_and_headers(&self) -> Result<(), ServerError> {
+		let bad = |m: String| Err(ServerError::Validation(m));
+		if self.redirect_rules.len() > MAX_REDIRECTS {
+			return bad(format!("At most {MAX_REDIRECTS} redirects"));
+		}
+		for redirect in self.redirect_rules.iter() {
+			check_redirect(redirect).map_err(ServerError::Validation)?;
+			if let Err(e) = regex::Regex::new(&redirect.regex) {
+				return bad(format!(
+					"The expression {:?} does not compile: {e}",
+					redirect.regex
+				));
+			}
+		}
+		for (headers, what) in [
+			(&self.request_headers.0, "request"),
+			(&self.response_headers.0, "response"),
+		] {
+			if headers.len() > MAX_HEADERS {
+				return bad(format!("At most {MAX_HEADERS} {what} headers"));
+			}
+			let mut seen = std::collections::HashSet::new();
+			for (name, value) in headers {
+				check_header(name, value).map_err(ServerError::Validation)?;
+				if !seen.insert(name.to_ascii_lowercase()) {
+					return bad(format!("The {name} {what} header is listed twice"));
+				}
+			}
+		}
 		Ok(())
 	}
 
 	/// What the agent gets, or `None` when no middleware would be written. `users` are the
-	/// `user:hash` entries of the basic-auth users.
+	/// `user:hash` entries of the basic-auth users, `raw_labels` the administrator's labels.
 	#[must_use]
-	pub fn to_wire(&self, users: Vec<String>) -> Option<proto::AccessRules> {
+	pub fn to_wire(
+		&self,
+		users: Vec<String>,
+		raw_labels: Vec<String>,
+	) -> Option<proto::AccessRules> {
 		let count = |n: Option<i32>| n.and_then(|n| u32::try_from(n).ok());
 		let wire = proto::AccessRules {
 			allow: self.allow_cidrs.clone(),
@@ -130,6 +194,13 @@ impl Rules {
 				.max_body_mb
 				.and_then(|n| u64::try_from(n).ok())
 				.map(|mb| mb * 1024 * 1024),
+			redirect_https: self.redirect_https,
+			redirect_www: self.redirect_www,
+			redirect_permanent: self.redirect_permanent,
+			redirect_rules: self.redirect_rules.0.clone(),
+			request_headers: self.request_headers.0.clone(),
+			response_headers: self.response_headers.0.clone(),
+			raw_labels,
 		};
 		(!wire.is_empty()).then_some(wire)
 	}
@@ -151,7 +222,8 @@ pub async fn rules(
 ) -> Result<Option<Rules>, sqlx::Error> {
 	sqlx::query_as::<_, Rules>(
 		"SELECT allow_cidrs, deny_cidrs, rate_average, rate_burst, max_body_mb, security_headers, \
-		 internal_only FROM access_rules WHERE application_id = $1",
+		 internal_only, redirect_https, redirect_www, redirect_permanent, redirect_rules, \
+		 request_headers, response_headers FROM access_rules WHERE application_id = $1",
 	)
 	.bind(app.0)
 	.fetch_optional(db)
@@ -166,9 +238,13 @@ pub async fn save_rules(
 ) -> Result<(), sqlx::Error> {
 	sqlx::query(
 		"INSERT INTO access_rules (application_id, allow_cidrs, deny_cidrs, rate_average, rate_burst, \
-		 max_body_mb, security_headers) VALUES ($1, $2, $3, $4, $5, $6, $7) \
+		 max_body_mb, security_headers, redirect_https, redirect_www, redirect_permanent, \
+		 redirect_rules, request_headers, response_headers) \
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
 		 ON CONFLICT (application_id) DO UPDATE SET allow_cidrs = $2, deny_cidrs = $3, \
-		 rate_average = $4, rate_burst = $5, max_body_mb = $6, security_headers = $7, updated_at = NOW()",
+		 rate_average = $4, rate_burst = $5, max_body_mb = $6, security_headers = $7, \
+		 redirect_https = $8, redirect_www = $9, redirect_permanent = $10, redirect_rules = $11, \
+		 request_headers = $12, response_headers = $13, updated_at = NOW()",
 	)
 	.bind(app.0)
 	.bind(&r.allow_cidrs)
@@ -177,9 +253,68 @@ pub async fn save_rules(
 	.bind(r.rate_burst)
 	.bind(r.max_body_mb)
 	.bind(r.security_headers)
+	.bind(r.redirect_https)
+	.bind(r.redirect_www)
+	.bind(r.redirect_permanent)
+	.bind(&r.redirect_rules)
+	.bind(&r.request_headers)
+	.bind(&r.response_headers)
 	.execute(db)
 	.await?;
 	Ok(())
+}
+
+/// The hand-written Traefik labels (`key=value`) of the application: empty is off.
+pub async fn raw_labels(
+	db: impl PgExecutor<'_>,
+	app: ApplicationId,
+) -> Result<Vec<String>, sqlx::Error> {
+	Ok(
+		sqlx::query_scalar("SELECT raw_labels FROM access_rules WHERE application_id = $1")
+			.bind(app.0)
+			.fetch_optional(db)
+			.await?
+			.unwrap_or_default(),
+	)
+}
+
+/// Replaces the hand-written labels, keeping everything else.
+pub async fn set_raw_labels(
+	db: impl PgExecutor<'_>,
+	app: ApplicationId,
+	labels: &[String],
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"INSERT INTO access_rules (application_id, raw_labels) VALUES ($1, $2) \
+		 ON CONFLICT (application_id) DO UPDATE SET raw_labels = $2, updated_at = NOW()",
+	)
+	.bind(app.0)
+	.bind(labels)
+	.execute(db)
+	.await?;
+	Ok(())
+}
+
+/// Checks and normalises hand-written labels for `service` (`app-<id>`): at most
+/// [`MAX_RAW_LABELS`], each allowed by [`check_raw_label`], keys in lower case, sorted and
+/// without repeats. Stored as `key=value`.
+///
+/// # Errors
+/// [`ServerError::Validation`] with the first label that is refused and why.
+pub fn check_raw_labels(service: &str, labels: &[String]) -> Result<Vec<String>, ServerError> {
+	if labels.len() > MAX_RAW_LABELS {
+		return Err(ServerError::Validation(format!(
+			"At most {MAX_RAW_LABELS} labels"
+		)));
+	}
+	let mut keys = std::collections::BTreeMap::new();
+	for label in labels {
+		let (key, value) = check_raw_label(service, label).map_err(ServerError::Validation)?;
+		if keys.insert(key.clone(), value).is_some() {
+			return Err(ServerError::Validation(format!("{key} is listed twice")));
+		}
+	}
+	Ok(keys.into_iter().map(|(k, v)| format!("{k}={v}")).collect())
 }
 
 /// Flips the internal-only switch, keeping everything else.
@@ -272,8 +407,9 @@ async fn user_entries(
 pub async fn for_deploy(db: &sqlx::PgPool, app: ApplicationId) -> Result<ForDeploy, sqlx::Error> {
 	let rules = rules(db, app).await?.unwrap_or_default();
 	let users = user_entries(db, app).await?;
+	let raw = raw_labels(db, app).await?;
 	Ok(ForDeploy {
 		internal_only: rules.internal_only,
-		rules: rules.to_wire(users),
+		rules: rules.to_wire(users, raw),
 	})
 }

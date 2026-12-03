@@ -560,8 +560,12 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 	if spec.routing.is_some() && spec.container_port.is_none() {
 		return Err("routing requires container_port".to_string());
 	}
-	if let Some(access) = spec.routing.as_ref().and_then(|r| r.access.as_ref()) {
-		validate_access(access)?;
+	if let Some(routing) = &spec.routing {
+		if let Some(access) = &routing.access {
+			validate_access(&spec.service, access)?;
+		}
+		validate_www(routing)?;
+		validate_raw_routers(&spec.service, routing)?;
 	}
 	validate_options(spec)?;
 	if let Some(replicas) = &spec.replicas {
@@ -589,11 +593,12 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 
 /// Refuses access rules that would break Traefik's label syntax or fail open: ranges that do
 /// not parse, a basic-auth entry that is not `user:hash`, a value with a comma or newline.
-fn validate_access(access: &proto::AccessRules) -> Result<(), String> {
+fn validate_access(service: &str, access: &proto::AccessRules) -> Result<(), String> {
 	proto::cidr::effective_allow(&access.allow, &access.deny)?;
 	if access.rate_average == Some(0) || access.max_body_bytes == Some(0) {
 		return Err("rate limit and body size must be above 0".to_string());
 	}
+	validate_headers_and_redirects(service, access)?;
 	for entry in &access.basic_auth {
 		let ok = entry.split_once(':').is_some_and(|(user, hash)| {
 			!user.is_empty()
@@ -606,6 +611,95 @@ fn validate_access(access: &proto::AccessRules) -> Result<(), String> {
 		if !ok {
 			return Err("basic auth needs `user:bcrypt-hash` entries".to_string());
 		}
+	}
+	Ok(())
+}
+
+/// A hand-written `middlewares` label may only be on a router this deploy writes for the
+/// service (the plain one, the HTTPS ones and the path ones): one with any other name would be a
+/// new router, with the proxy's default rule.
+fn validate_raw_routers(service: &str, routing: &proto::Routing) -> Result<(), String> {
+	let Some(access) = &routing.access else {
+		return Ok(());
+	};
+	let mut routers = ingress::secure_routers(service, &routing.https_hosts, &routing.dns_hosts);
+	routers.extend(ingress::path_routers(service, &routing.paths));
+	routers.push(service.to_string());
+	for label in &access.raw_labels {
+		let (key, _) = proto::access::check_raw_label(service, label)?;
+		let router = key
+			.strip_prefix("traefik.http.routers.")
+			.and_then(|rest| rest.split_once('.'))
+			.map(|(router, _)| router);
+		if let Some(router) = router
+			&& !routers.iter().any(|r| r == router)
+		{
+			return Err(format!(
+				"{key}: the service has no router {router} (it has {})",
+				routers.join(", ")
+			));
+		}
+	}
+	Ok(())
+}
+
+/// The names the `www` redirect takes over must be the other spelling of a custom domain of the
+/// service that it is not serving itself, so no router is made for a name that is someone's else.
+fn validate_www(routing: &proto::Routing) -> Result<(), String> {
+	for w in &routing.www {
+		let serves = |host: &String| {
+			routing.http_hosts.contains(host)
+				|| routing.https_hosts.contains(host)
+				|| routing.dns_hosts.iter().any(|d| d.host == *host)
+				|| routing.paths.iter().any(|p| p.host == *host)
+		};
+		if !routing.https_hosts.contains(&w.to)
+			|| w.from != proto::access::counterpart(&w.to)
+			|| serves(&w.from)
+			|| w.from.starts_with("*.")
+		{
+			return Err(format!(
+				"{} is not the other spelling of a custom domain of the service",
+				w.from
+			));
+		}
+	}
+	Ok(())
+}
+
+/// Custom headers, redirects and raw labels: bounded in number, each checked by
+/// [`proto::access`], and a redirect expression has to compile.
+fn validate_headers_and_redirects(
+	service: &str,
+	access: &proto::AccessRules,
+) -> Result<(), String> {
+	use proto::access::{
+		MAX_HEADERS, MAX_RAW_LABELS, MAX_REDIRECTS, check_header, check_raw_label, check_redirect,
+	};
+	for (headers, what) in [
+		(&access.request_headers, "request"),
+		(&access.response_headers, "response"),
+	] {
+		if headers.len() > MAX_HEADERS {
+			return Err(format!("at most {MAX_HEADERS} {what} headers"));
+		}
+		for (name, value) in headers {
+			check_header(name, value)?;
+		}
+	}
+	if access.redirect_rules.len() > MAX_REDIRECTS {
+		return Err(format!("at most {MAX_REDIRECTS} redirects"));
+	}
+	for redirect in &access.redirect_rules {
+		check_redirect(redirect)?;
+		regex::Regex::new(&redirect.regex)
+			.map_err(|e| format!("redirect expression {:?}: {e}", redirect.regex))?;
+	}
+	if access.raw_labels.len() > MAX_RAW_LABELS {
+		return Err(format!("at most {MAX_RAW_LABELS} raw labels"));
+	}
+	for label in &access.raw_labels {
+		check_raw_label(service, label)?;
 	}
 	Ok(())
 }
@@ -667,6 +761,9 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	if spec.replicas.is_some() && !routing.http_hosts.is_empty() {
 		labels.extend(ingress::retry_labels(&spec.service, &secure));
 	}
+	if routing.access.is_some() {
+		labels.extend(ingress::redirect_labels(&spec.service, routing));
+	}
 	if let Some(access) = &routing.access {
 		// `validate` already refused rules that do not parse.
 		labels.extend(
@@ -681,6 +778,9 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	}
 	// Last, so the strip middleware ends each chain.
 	labels.extend(ingress::path_labels(&spec.service, &routing.paths));
+	if let Some(access) = &routing.access {
+		labels.extend(ingress::raw_labels(&spec.service, access).unwrap_or_default());
+	}
 	merge_router_middlewares(labels)
 }
 
@@ -1071,6 +1171,8 @@ mod tests {
 				https_hosts: vec![],
 				dns_hosts: vec![],
 				paths: vec![],
+				www: vec![],
+				https_port: None,
 				access: None,
 			}),
 			network_aliases: vec!["db".to_string()],
@@ -1380,6 +1482,282 @@ mod tests {
 			|a| a.rate_average = Some(0),
 		] {
 			let mut bad = s.clone();
+			edit(bad.routing.as_mut().unwrap().access.as_mut().unwrap());
+			assert!(validate(&bad).is_err());
+		}
+	}
+
+	fn label<'a>(labels: &'a [(String, String)], key: &str) -> Option<&'a str> {
+		labels
+			.iter()
+			.find(|(k, _)| k == key)
+			.map(|(_, v)| v.as_str())
+	}
+
+	#[test]
+	fn redirects_turn_into_regex_scheme_and_www_middlewares_and_routers() {
+		let mut s = spec();
+		let routing = s.routing.as_mut().unwrap();
+		routing.https_hosts = vec![
+			"example.com".to_string(),
+			"www.shop.example.com".to_string(),
+		];
+		routing.https_port = Some(8443);
+		routing.www = vec![
+			proto::WwwRedirect {
+				from: "www.example.com".to_string(),
+				to: "example.com".to_string(),
+			},
+			proto::WwwRedirect {
+				from: "shop.example.com".to_string(),
+				to: "www.shop.example.com".to_string(),
+			},
+		];
+		routing.access = Some(proto::AccessRules {
+			redirect_https: true,
+			redirect_www: true,
+			redirect_permanent: true,
+			redirect_rules: vec![proto::RegexRedirect {
+				regex: "^https://example.com/old/(.*)".to_string(),
+				replacement: "https://example.com/new/${1}".to_string(),
+			}],
+			..Default::default()
+		});
+		assert!(validate(&s).is_ok());
+		let labels = traefik_labels(&s);
+		let key = |k: &str| label(&labels, &format!("traefik.http.{k}"));
+		// A regex redirect runs first on every router that serves the application.
+		assert_eq!(
+			key("middlewares.app-1-redir0.redirectregex.regex"),
+			Some("^https://example.com/old/(.*)")
+		);
+		assert_eq!(
+			key("middlewares.app-1-redir0.redirectregex.permanent"),
+			Some("true")
+		);
+		assert_eq!(key("routers.app-1.middlewares"), Some("app-1-redir0"));
+		assert_eq!(
+			key("routers.app-1-secure.middlewares"),
+			Some("app-1-redir0")
+		);
+		// HTTP goes to HTTPS on the port the ingress listens on, for the hosts and their
+		// counterparts.
+		assert_eq!(key("routers.app-1-redirect-https.entrypoints"), Some("web"));
+		assert_eq!(
+			key("routers.app-1-redirect-https.rule"),
+			Some(
+				"Host(`example.com`) || Host(`www.shop.example.com`) || Host(`www.example.com`) || Host(`shop.example.com`)"
+			)
+		);
+		assert_eq!(
+			key("middlewares.app-1-https.redirectscheme.scheme"),
+			Some("https")
+		);
+		assert_eq!(
+			key("middlewares.app-1-https.redirectscheme.port"),
+			Some("8443")
+		);
+		// The other spelling of each host is a router that sends to the host.
+		assert_eq!(
+			key("routers.app-1-secure-alt0.rule"),
+			Some("Host(`www.example.com`)")
+		);
+		assert_eq!(
+			key("routers.app-1-secure-alt0.tls.certresolver"),
+			Some("le")
+		);
+		assert_eq!(
+			key("middlewares.app-1-alt0.redirectregex.replacement"),
+			Some("https://example.com:8443${1}")
+		);
+		assert_eq!(
+			key("routers.app-1-secure-alt1.rule"),
+			Some("Host(`shop.example.com`)")
+		);
+		assert_eq!(
+			key("middlewares.app-1-alt1.redirectregex.replacement"),
+			Some("https://www.shop.example.com:8443${1}")
+		);
+		// Without the switches there is none of it, and a temporary redirect says so.
+		let routing = s.routing.as_mut().unwrap();
+		let access = routing.access.as_mut().unwrap();
+		access.redirect_https = false;
+		access.redirect_www = false;
+		access.redirect_permanent = false;
+		let labels = traefik_labels(&s);
+		assert!(
+			!labels
+				.iter()
+				.any(|(k, _)| k.contains("-alt") || k.contains("redirect-https"))
+		);
+		assert_eq!(
+			label(
+				&labels,
+				"traefik.http.middlewares.app-1-redir0.redirectregex.permanent"
+			),
+			Some("false")
+		);
+	}
+
+	#[test]
+	fn validate_refuses_a_www_name_that_is_not_the_other_spelling_of_a_custom_domain() {
+		let www = |from: &str, to: &str| {
+			let mut s = spec();
+			let routing = s.routing.as_mut().unwrap();
+			routing.https_hosts = vec!["example.com".to_string(), "www.other.com".to_string()];
+			routing.www = vec![proto::WwwRedirect {
+				from: from.to_string(),
+				to: to.to_string(),
+			}];
+			validate(&s)
+		};
+		assert!(www("www.example.com", "example.com").is_ok());
+		assert!(www("other.com", "www.other.com").is_ok());
+		// Somebody else's name, a name that is not its spelling, a destination that is not a
+		// custom domain, a name the service already serves, and a wildcard.
+		assert!(www("victim.example.org", "example.com").is_err());
+		assert!(www("www.example.com", "other.org").is_err());
+		assert!(www("www.example.com", "x.example.com").is_err());
+		assert!(www("x.example.com", "x.example.com").is_err());
+		assert!(www("*.example.com", "example.com").is_err());
+	}
+
+	#[test]
+	fn custom_headers_are_one_middleware_after_the_security_headers() {
+		let mut s = spec();
+		s.routing.as_mut().unwrap().access = Some(proto::AccessRules {
+			security_headers: true,
+			request_headers: [("X-Forwarded-Team".to_string(), "blue".to_string())].into(),
+			response_headers: [
+				("X-Robots-Tag".to_string(), "noindex".to_string()),
+				("Server".to_string(), String::new()),
+			]
+			.into(),
+			..Default::default()
+		});
+		assert!(validate(&s).is_ok());
+		let labels = traefik_labels(&s);
+		let key = |k: &str| {
+			label(
+				&labels,
+				&format!("traefik.http.middlewares.app-1-custom.headers.{k}"),
+			)
+		};
+		assert_eq!(key("customrequestheaders.X-Forwarded-Team"), Some("blue"));
+		assert_eq!(key("customresponseheaders.X-Robots-Tag"), Some("noindex"));
+		assert_eq!(
+			key("customresponseheaders.Server"),
+			Some(""),
+			"an empty value removes it"
+		);
+		assert_eq!(
+			label(&labels, "traefik.http.routers.app-1.middlewares"),
+			Some("app-1-headers,app-1-custom")
+		);
+	}
+
+	#[test]
+	fn raw_labels_are_added_last_and_the_rules_that_break_out_are_refused() {
+		let mut s = spec();
+		s.routing.as_mut().unwrap().access = Some(proto::AccessRules {
+			security_headers: true,
+			raw_labels: vec![
+				"traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://a.example.com".to_string(),
+				"traefik.http.routers.app-1.middlewares=app-1-raw-cors".to_string(),
+			],
+			..Default::default()
+		});
+		assert!(validate(&s).is_ok());
+		let labels = traefik_labels(&s);
+		assert_eq!(
+			label(
+				&labels,
+				"traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist"
+			),
+			Some("https://a.example.com")
+		);
+		assert_eq!(
+			label(&labels, "traefik.http.routers.app-1.middlewares"),
+			Some("app-1-headers,app-1-raw-cors"),
+			"joins the chain, after the other middlewares"
+		);
+		// A router the deploy does not write, here the HTTPS one of a host the service lacks.
+		let mut unwritten = s.clone();
+		unwritten
+			.routing
+			.as_mut()
+			.unwrap()
+			.access
+			.as_mut()
+			.unwrap()
+			.raw_labels
+			.push("traefik.http.routers.app-1-secure.middlewares=app-1-raw-cors".to_string());
+		assert!(
+			validate(&unwritten).is_err(),
+			"no https_hosts, so no app-1-secure router"
+		);
+		for bad in [
+			"traefik.http.routers.app-2.middlewares=app-1-raw-cors",
+			"traefik.http.routers.app-1.rule=Host(`other.example.com`)",
+			"traefik.http.services.app-1.loadbalancer.server.url=http://10.0.0.1",
+			"traefik.http.middlewares.app-2-raw-x.headers.frameDeny=true",
+		] {
+			let mut worse = s.clone();
+			worse
+				.routing
+				.as_mut()
+				.unwrap()
+				.access
+				.as_mut()
+				.unwrap()
+				.raw_labels
+				.push(bad.to_string());
+			assert!(validate(&worse).is_err(), "{bad}");
+		}
+	}
+
+	#[test]
+	fn validate_refuses_bad_redirects_and_headers() {
+		let base = {
+			let mut s = spec();
+			s.routing.as_mut().unwrap().access = Some(proto::AccessRules::default());
+			s
+		};
+		let edits: [fn(&mut proto::AccessRules); 6] = [
+			|a| {
+				a.redirect_rules = vec![proto::RegexRedirect {
+					regex: "(".into(),
+					replacement: "x".into(),
+				}];
+			},
+			|a| {
+				a.redirect_rules = vec![proto::RegexRedirect {
+					regex: "a".into(),
+					replacement: String::new(),
+				}];
+			},
+			|a| {
+				a.redirect_rules = (0..11)
+					.map(|i| proto::RegexRedirect {
+						regex: format!("^{i}"),
+						replacement: "x".into(),
+					})
+					.collect();
+			},
+			|a| {
+				a.request_headers = [("Host".to_string(), "x".to_string())].into();
+			},
+			|a| {
+				a.response_headers = [("X.A".to_string(), "x".to_string())].into();
+			},
+			|a| {
+				a.response_headers = (0..21)
+					.map(|i| (format!("X-{i}"), "v".to_string()))
+					.collect();
+			},
+		];
+		for edit in edits {
+			let mut bad = base.clone();
 			edit(bad.routing.as_mut().unwrap().access.as_mut().unwrap());
 			assert!(validate(&bad).is_err());
 		}
@@ -1702,6 +2080,8 @@ mod tests {
 					https_hosts: vec![],
 					dns_hosts: vec![],
 					paths: vec![],
+					www: vec![],
+					https_port: None,
 					access: None,
 				});
 				s.container_port = Some(80);

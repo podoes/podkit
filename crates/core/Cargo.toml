@@ -21,6 +21,7 @@ image.workspace = true
 axum-extra.workspace = true
 tokio.workspace = true
 thiserror.workspace = true
+regex.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
 time.workspace = true

@@ -147,6 +147,10 @@ pub async fn create(
 	if others.iter().any(|o| o.0 != team.0 || o.3 == prefix) {
 		return Err(ServerError::DomainTaken);
 	}
+	// The other spelling of a domain whose application redirects it: that name is spoken for.
+	if !wildcard && super::is_taken_by_www_redirect(&mut *tx, app.id, &hostname).await? {
+		return Err(ServerError::DomainTaken);
+	}
 	if others
 		.iter()
 		.any(|o| o.1 != app.server_id.0 || o.2 != dns_provider.map(|p| p.0))

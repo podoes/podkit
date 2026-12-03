@@ -3844,6 +3844,7 @@ dependencies = [
  "podkit-firewall",
  "proto",
  "qrcode",
+ "regex",
  "reqwest",
  "rsa 0.9.10",
  "rustix",

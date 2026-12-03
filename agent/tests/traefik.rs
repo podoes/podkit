@@ -267,3 +267,165 @@ async fn traefik_is_recreated_when_config_changes() {
 
 	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
 }
+
+/// The access rules of #217 through a real Traefik, deployed by the agent's own route: a regex
+/// redirect, HTTP to HTTPS for a custom domain, a custom request header (seen by the
+/// application), custom response headers, and a hand-written middleware that joins the chain.
+#[allow(
+	clippy::too_many_lines,
+	reason = "one deploy and its requests, read top to bottom"
+)]
+#[tokio::test]
+#[ignore = "requires a live podman.sock and binds local test ports"]
+async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
+	use std::sync::Arc;
+
+	use agent::supervisor::Supervisor;
+	use agent::{Ctx, routes};
+	use proto::{AccessRules, DeploySpec, Event, RegexRedirect, Routing, Source, Strategy};
+
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	let port = TEST_INGRESS_PORT + 20;
+	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
+	podman.remove("podkit-app-77-1").await.unwrap();
+	common::build_busybox_env_app(&podman, "podkit-access-test:latest", "access-ok").await;
+
+	let supervisor = Supervisor::start(podman.clone(), data.path()).await;
+	let ctx = Arc::new(Ctx {
+		docker: podman.docker().clone(),
+		data_dir: data.path().to_path_buf(),
+		podman_socket: local_socket_path(),
+		supervisor,
+		http: reqwest::Client::new(),
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	tokio::spawn(async move { axum::serve(listener, routes::router(ctx)).await });
+
+	let spec = DeploySpec {
+		service: "app-77".to_string(),
+		instance_id: 1,
+		source: Source::Image {
+			reference: "podkit-access-test:latest".to_string(),
+			pull: false,
+			auth: None,
+		},
+		env: vec![],
+		command: None,
+		container_port: Some(8080),
+		routing: Some(Routing {
+			http_hosts: vec!["app.test".to_string()],
+			https_hosts: vec!["shop.example.com".to_string()],
+			dns_hosts: vec![],
+			paths: vec![],
+			www: vec![],
+			https_port: Some(port + 1),
+			access: Some(AccessRules {
+				redirect_https: true,
+				redirect_permanent: true,
+				redirect_rules: vec![RegexRedirect {
+					regex: "^http://app.test/old/(.*)".to_string(),
+					replacement: "http://app.test/new/${1}".to_string(),
+				}],
+				request_headers: [("X-Team".to_string(), "blue".to_string())].into(),
+				response_headers: [("X-Robots-Tag".to_string(), "noindex".to_string())].into(),
+				raw_labels: vec![
+					"traefik.http.middlewares.app-77-raw-extra.headers.customresponseheaders.X-Raw=yes"
+						.to_string(),
+					"traefik.http.routers.app-77.middlewares=app-77-raw-extra".to_string(),
+				],
+				..Default::default()
+			}),
+		}),
+		network_aliases: vec![],
+		volumes: vec![],
+		published_ports: vec![],
+		memory_bytes: None,
+		cpu_cores: None,
+		strategy: Strategy::Recreate,
+		ingress: Ingress {
+			http_port: port,
+			https_port: port + 1,
+			acme_email: None,
+			proxy: proto::Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
+			dns: Vec::new(),
+		},
+		gpus: None,
+		entrypoint: None,
+		shm_bytes: None,
+		stop_timeout_s: None,
+		networks: Vec::new(),
+		options: proto::ContainerOptions::default(),
+		attach: Vec::new(),
+		health: None,
+		replicas: None,
+		auto_update: false,
+	};
+	let body = reqwest::Client::new()
+		.post(format!("http://{addr}/v1/deploy"))
+		.header("content-type", "application/json")
+		.body(serde_json::to_vec(&spec).unwrap())
+		.send()
+		.await
+		.expect("post /v1/deploy")
+		.text()
+		.await
+		.unwrap();
+	let last: Event = serde_json::from_str(body.lines().last().expect("an event")).unwrap();
+	assert!(matches!(last, Event::Deployed { .. }), "{body}");
+
+	let client = reqwest::Client::builder()
+		.redirect(reqwest::redirect::Policy::none())
+		.build()
+		.unwrap();
+	let get = |host: &'static str, path: &'static str| {
+		let client = client.clone();
+		async move {
+			for _ in 0..30 {
+				tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+				if let Ok(r) = client
+					.get(format!("http://127.0.0.1:{port}{path}"))
+					.header("Host", host)
+					.send()
+					.await
+					&& r.status().as_u16() != 404
+				{
+					return r;
+				}
+			}
+			panic!("Traefik never routed {host}{path}");
+		}
+	};
+
+	let env = get("app.test", "/cgi-bin/env").await;
+	assert_eq!(env.status().as_u16(), 200);
+	assert_eq!(env.headers()["x-robots-tag"], "noindex");
+	assert_eq!(
+		env.headers()["x-raw"],
+		"yes",
+		"the raw middleware joined the chain"
+	);
+	let env = env.text().await.unwrap();
+	assert!(
+		env.contains("HTTP_X_TEAM=blue"),
+		"the application sees the header: {env}"
+	);
+
+	let old = get("app.test", "/old/page").await;
+	assert_eq!(old.status().as_u16(), 301);
+	assert_eq!(old.headers()["location"], "http://app.test/new/page");
+
+	let plain = get("shop.example.com", "/cart?x=1").await;
+	assert_eq!(plain.status().as_u16(), 301);
+	assert_eq!(
+		plain.headers()["location"],
+		format!("https://shop.example.com:{}/cart?x=1", port + 1)
+	);
+
+	podman.remove("podkit-app-77-1").await.unwrap();
+	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
+}
