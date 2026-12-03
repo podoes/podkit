@@ -14,12 +14,13 @@ use super::{Preview, Settings};
 use crate::applications::{self, Application, SourceKind, public_hostname};
 use crate::databases::engines;
 use crate::databases::{self, Database};
+use crate::domains;
 use crate::env_vars;
 use crate::environments::clone::copy;
 use crate::environments::clone::plan::{AppSnap, DbSnap, Snapshot};
 use crate::environments::clone::{Options, Secrets};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, DatabaseId, UserId};
+use crate::ids::{ApplicationId, DatabaseId, DnsProviderId, UserId};
 use crate::scope;
 use crate::servers::Server;
 use crate::state::AppState;
@@ -59,6 +60,32 @@ pub fn url_of(s: &AppState, server: &Server, slug: &str) -> String {
 	match s.config.ingress_port {
 		80 => format!("http://{host}"),
 		port => format!("http://{host}:{port}"),
+	}
+}
+
+/// Where a preview is served when its application has a wildcard domain: its host under the
+/// domain, the provider that proves the wildcard, and the wildcard certificate that covers the
+/// host. `None` when the settings name no wildcard, or this install or server cannot serve one
+/// (no ACME email, podgate): the preview then answers at its generated address, as before.
+fn wildcard_of(
+	s: &AppState,
+	server: &Server,
+	settings: &Settings,
+	slug: &str,
+) -> Option<(String, DnsProviderId, String)> {
+	let (domain, provider) = (
+		settings.wildcard_domain.as_deref()?,
+		settings.dns_provider_id?,
+	);
+	super::service::wildcard_possible(s, server).ok()?;
+	Some((format!("{slug}.{domain}"), provider, format!("*.{domain}")))
+}
+
+/// The address a preview with a wildcard host answers at.
+fn https_url(s: &AppState, host: &str) -> String {
+	match s.config.https_port {
+		443 => format!("https://{host}"),
+		port => format!("https://{host}:{port}"),
 	}
 }
 
@@ -203,6 +230,7 @@ pub async fn make(
 			e
 		}
 	})?;
+	let wildcard = wildcard_of(s, &server, settings, &plan.app_slug);
 	let new_app = copy::pair_of(
 		&pairs,
 		crate::environments::clone::Kind::Application,
@@ -231,6 +259,21 @@ pub async fn make(
 		}
 	})?;
 
+	// Under a wildcard the preview has a domain of its own, which names the wildcard certificate
+	// that covers it: the proxy orders no certificate for the host.
+	if let Some((host, provider, cert)) = &wildcard {
+		domains::insert(&mut *tx, new_app, host, Some(*provider), Some(cert))
+			.await
+			.map_err(|e| {
+				let e = ServerError::from(e);
+				if is_unique(&e) {
+					ServerError::Conflict("The preview's address is taken.".to_owned())
+				} else {
+					e
+				}
+			})?;
+	}
+
 	// Each new database, with the URL an application reaches it by.
 	let mut urls: HashMap<DatabaseId, String> = HashMap::new();
 	for d in &plan.databases {
@@ -253,7 +296,10 @@ pub async fn make(
 		urls.insert(d.source, connection(s, &row)?.url);
 	}
 
-	let url = url_of(s, &server, &plan.app_slug);
+	let url = match &wildcard {
+		Some((host, ..)) => https_url(s, host),
+		None => url_of(s, &server, &plan.app_slug),
+	};
 	let mut extra: Vec<(String, String)> = plan
 		.vars
 		.iter()

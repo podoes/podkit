@@ -225,15 +225,17 @@ pub async fn update(
 	let current = super::find(&s.db, team, id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
-	let uncovered: Vec<String> =
-		sqlx::query_scalar("SELECT hostname FROM custom_domains WHERE dns_provider_id = $1")
-			.bind(id)
-			.fetch_all(&s.db)
-			.await?
-			.into_iter()
-			.filter(|host: &String| !crate::domains::in_zones(host, &input.zones))
-			.take(3)
-			.collect();
+	let uncovered: Vec<String> = sqlx::query_scalar(
+		"SELECT hostname FROM custom_domains WHERE dns_provider_id = $1
+		UNION SELECT wildcard_domain FROM preview_settings WHERE dns_provider_id = $1",
+	)
+	.bind(id)
+	.fetch_all(&s.db)
+	.await?
+	.into_iter()
+	.filter(|host: &String| !crate::domains::in_zones(host, &input.zones))
+	.take(3)
+	.collect();
 	if !uncovered.is_empty() {
 		return Err(ServerError::Conflict(format!(
 			"domains that use this provider are outside the new zones ({}): remove them first",
@@ -302,7 +304,9 @@ pub async fn remove(
 		.await?
 		.ok_or(ServerError::NotFound)?;
 	let domains: Vec<String> = sqlx::query_scalar(
-		"SELECT hostname FROM custom_domains WHERE dns_provider_id = $1 ORDER BY hostname LIMIT 3",
+		"SELECT hostname FROM custom_domains WHERE dns_provider_id = $1
+		UNION SELECT '*.' || wildcard_domain FROM preview_settings WHERE dns_provider_id = $1
+		ORDER BY 1 LIMIT 3",
 	)
 	.bind(id)
 	.fetch_all(&s.db)

@@ -27,7 +27,7 @@ use crate::git_providers::stubs::{
 	self, GITEA_TOKEN, GITHUB_WEBHOOK_SECRET, GITLAB_TOKEN, PrStub, Pulls, Running,
 };
 use crate::git_providers::tests::{
-	Headers, connect_github, create_app, post_raw, project_and_server, sign, token_provider, world,
+	Headers, connect_github, create_app, post_raw, project_and_server, sign, token_provider,
 };
 use crate::git_providers::{Kind, service as providers};
 use crate::ids::{
@@ -37,7 +37,7 @@ use crate::ids::{
 use crate::jobs::{Job, JobKind, JobStatus};
 use crate::shared_env::{self, Scope, SharedVar};
 use crate::state::AppState;
-use crate::tests::{count, join_as_project_reader, user_id, user_with_team};
+use crate::tests::{count, join_as_project_reader, state, user_id, user_with_team};
 use crate::{env_vars, previews};
 
 /// A password that must never reach a preview.
@@ -490,7 +490,18 @@ struct Rig {
 }
 
 async fn rig(db: PgPool) -> Rig {
-	let (st, app) = world(db.clone(), true).await;
+	rig_on(db, None).await
+}
+
+/// As [`rig`], on an install whose ACME email is `acme_email`.
+async fn rig_on(db: PgPool, acme_email: Option<&str>) -> Rig {
+	let mut st = state(db.clone());
+	st.config = std::sync::Arc::new(crate::state::Config {
+		public_url: Some("https://podkit.test".to_owned()),
+		acme_email: acme_email.map(str::to_owned),
+		..(*st.config).clone()
+	});
+	let app = crate::routes::routes(st.clone()).await.unwrap();
 	let (token, team) = user_with_team(&app, "alice").await;
 	let alice = UserId(user_id(&db, "alice").await);
 	let place = project_and_server(&app, &token, team).await;
@@ -2337,5 +2348,246 @@ async fn previews_an_old_agent_cannot_build_a_fork_preview(db: PgPool) {
 	assert!(
 		check(fork).await.is_ok(),
 		"an agent that reports it may build"
+	);
+}
+
+// ---- wildcard previews ------------------------------------------------------------------
+
+async fn wildcard_provider(r: &Rig, zone: &str) -> crate::ids::DnsProviderId {
+	crate::dns_providers::service::create(
+		&r.st,
+		r.alice,
+		TeamId(r.team),
+		crate::dns_providers::service::Input {
+			name: format!("dns-{zone}"),
+			zones: vec![zone.to_owned()],
+			config: proto::DnsConfig::Rfc2136 {
+				server: "ns.example.com:53".to_owned(),
+				key_name: "acme.".to_owned(),
+				algorithm: "hmac-sha256".to_owned(),
+			},
+			secret: Some("c2VjcmV0".to_owned()),
+		},
+	)
+	.await
+	.unwrap()
+	.provider
+	.id
+}
+
+/// Previews of an application with a wildcard domain are served under it over HTTPS, each with a
+/// domain of its own that names the one wildcard certificate, so no certificate is ordered per
+/// pull request; the ingress names the provider once however many previews there are.
+#[sqlx::test]
+async fn previews_wildcard_each_preview_is_a_host_under_one_certificate(db: PgPool) {
+	let r = rig_on(db, Some("ops@example.com")).await;
+	let provider = wildcard_provider(&r, "example.com").await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				wildcard_domain: Some("preview.example.com".to_owned()),
+				dns_provider_id: Some(provider),
+				..Settings::default()
+			},
+		)
+		.await;
+	// The provider is in the ingress before the first preview, so the first preview (and the
+	// last one closing) does not replace the proxy of every application on the server.
+	let server = crate::servers::find(&r.db, w.app.server_id)
+		.await
+		.unwrap()
+		.unwrap();
+	let before = crate::dns_providers::ingress_for(&r.st, &server)
+		.await
+		.unwrap();
+	assert_eq!(before.dns.len(), 1);
+	for n in 1..=3 {
+		w.send(&r, Ev::Open, n, &sha(n.try_into().unwrap()), None)
+			.await;
+	}
+	for n in 1..=3 {
+		let p = r.preview(&w, n).await.unwrap();
+		let host = format!("pr-{n}-{}.preview.example.com", w.app.slug);
+		let port = r.st.config.https_port;
+		assert_eq!(
+			p.url,
+			if port == 443 {
+				format!("https://{host}")
+			} else {
+				format!("https://{host}:{port}")
+			}
+		);
+		let domains = crate::domains::list(&r.db, p.preview_application_id.unwrap())
+			.await
+			.unwrap();
+		assert_eq!(domains.len(), 1, "{domains:?}");
+		assert_eq!(domains[0].hostname, host);
+		assert_eq!(domains[0].dns_provider_id, Some(provider));
+		assert_eq!(
+			domains[0].wildcard.as_deref(),
+			Some("*.preview.example.com")
+		);
+	}
+	let ingress = crate::dns_providers::ingress_for(&r.st, &server)
+		.await
+		.unwrap();
+	assert_eq!(
+		serde_json::to_string(&ingress.dns).unwrap(),
+		serde_json::to_string(&before.dns).unwrap(),
+		"opening previews does not change the ingress"
+	);
+	// The production application has no domain of its own.
+	assert!(
+		crate::domains::list(&r.db, w.app.id)
+			.await
+			.unwrap()
+			.is_empty()
+	);
+}
+
+/// Without an ACME email there is no HTTPS to prove, so a preview answers at its generated
+/// address as it always did, and has no domain.
+#[sqlx::test]
+async fn previews_wildcard_needs_https_else_the_generated_address(db: PgPool) {
+	let r = rig(db).await;
+	let provider = wildcard_provider(&r, "example.com").await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				wildcard_domain: Some("preview.example.com".to_owned()),
+				dns_provider_id: Some(provider),
+				..Settings::default()
+			},
+		)
+		.await;
+	w.send(&r, Ev::Open, 1, &sha(1), None).await;
+	let p = r.preview(&w, 1).await.unwrap();
+	assert!(p.url.starts_with("http://pr-1-"), "{}", p.url);
+	assert!(!p.url.contains("preview.example.com"));
+	assert_eq!(count(&r.db, "custom_domains").await, 0);
+}
+
+#[sqlx::test]
+async fn previews_wildcard_settings_are_checked_when_saved(db: PgPool) {
+	let r = rig_on(db, Some("ops@example.com")).await;
+	let w = r.world_with(Prov::Gitea, Settings::default()).await;
+	let ok = wildcard_provider(&r, "example.com").await;
+	let other = wildcard_provider(&r, "example.org").await;
+	let (team, project) = (TeamId(r.team), r.project());
+	let save = |domain: &str, provider: String| {
+		let input = SettingsInput {
+			enabled: true,
+			max_concurrent: "3".to_owned(),
+			ttl_days: "7".to_owned(),
+			wildcard_domain: domain.to_owned(),
+			dns_provider: provider,
+			..SettingsInput::default()
+		};
+		let (st, alice, app) = (r.st.clone(), r.alice, w.app.id);
+		async move { service::save(&st, alice, team, project, app, &input).await }
+	};
+	let message = |e: Result<Settings, ServerError>| match e {
+		Err(ServerError::Validation(m) | ServerError::Conflict(m)) => m,
+		other => panic!("{other:?}"),
+	};
+	// Both or neither, and a real domain.
+	assert!(message(save("preview.example.com", String::new()).await).contains("go together"));
+	assert!(message(save("", ok.to_string()).await).contains("go together"));
+	assert!(message(save("not a domain", ok.to_string()).await).contains("not a valid domain"));
+	// The provider's zones must hold it, and it must be the team's.
+	assert!(message(save("preview.example.com", other.to_string()).await).contains("do not hold"));
+	assert!(
+		message(save("preview.example.com", "99999".to_owned()).await)
+			.contains("unknown DNS provider")
+	);
+	// A leading *. is dropped.
+	let saved = save("*.Preview.Example.com", ok.to_string()).await.unwrap();
+	assert_eq!(
+		saved.wildcard_domain.as_deref(),
+		Some("preview.example.com")
+	);
+	assert_eq!(saved.dns_provider_id, Some(ok));
+	// Clearing both is fine.
+	let cleared = save("", String::new()).await.unwrap();
+	assert_eq!(
+		(cleared.wildcard_domain, cleared.dns_provider_id),
+		(None, None)
+	);
+	// And no ACME email, no wildcard.
+	let bare = state(r.db.clone());
+	let err = service::save(
+		&bare,
+		r.alice,
+		team,
+		project,
+		w.app.id,
+		&SettingsInput {
+			enabled: true,
+			max_concurrent: "3".to_owned(),
+			ttl_days: "7".to_owned(),
+			wildcard_domain: "preview.example.com".to_owned(),
+			dns_provider: ok.to_string(),
+			..SettingsInput::default()
+		},
+	)
+	.await;
+	assert!(message(err).contains("ACME_EMAIL"));
+}
+
+/// A provider that previews use cannot be deleted, and its zones cannot shrink away from them.
+#[sqlx::test]
+async fn previews_wildcard_holds_its_provider_in_place(db: PgPool) {
+	let r = rig_on(db, Some("ops@example.com")).await;
+	let w = r.world_with(Prov::Gitea, Settings::default()).await;
+	let provider = wildcard_provider(&r, "example.com").await;
+	let input = SettingsInput {
+		enabled: true,
+		max_concurrent: "3".to_owned(),
+		ttl_days: "7".to_owned(),
+		wildcard_domain: "preview.example.com".to_owned(),
+		dns_provider: provider.to_string(),
+		..SettingsInput::default()
+	};
+	service::save(
+		&r.st,
+		r.alice,
+		TeamId(r.team),
+		r.project(),
+		w.app.id,
+		&input,
+	)
+	.await
+	.unwrap();
+	let removed =
+		crate::dns_providers::service::remove(&r.st, r.alice, TeamId(r.team), provider).await;
+	assert!(
+		matches!(&removed, Err(ServerError::Conflict(m)) if m.contains("*.preview.example.com")),
+		"{removed:?}"
+	);
+	let shrunk = crate::dns_providers::service::update(
+		&r.st,
+		r.alice,
+		TeamId(r.team),
+		provider,
+		crate::dns_providers::service::Input {
+			name: "dns-example.com".to_owned(),
+			zones: vec!["example.net".to_owned()],
+			config: proto::DnsConfig::Rfc2136 {
+				server: "ns.example.com:53".to_owned(),
+				key_name: "acme.".to_owned(),
+				algorithm: "hmac-sha256".to_owned(),
+			},
+			secret: None,
+		},
+	)
+	.await;
+	assert!(
+		matches!(&shrunk, Err(ServerError::Conflict(m)) if m.contains("preview.example.com")),
+		"{:?}",
+		shrunk.map(|_| ())
 	);
 }

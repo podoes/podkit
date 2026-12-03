@@ -32,7 +32,7 @@ use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
 pub use crate::ids::PreviewId;
-use crate::ids::{ApplicationId, EnvironmentId, ProjectId, TeamId};
+use crate::ids::{ApplicationId, DnsProviderId, EnvironmentId, ProjectId, TeamId};
 
 /// Open previews an application may have unless it says otherwise.
 pub const DEFAULT_MAX: i32 = 3;
@@ -112,6 +112,11 @@ pub struct Settings {
 	pub cpu_limit: Option<f32>,
 	/// Whether an approved pull request from a fork gets the variables marked for previews.
 	pub fork_variables: bool,
+	/// With `dns_provider_id`: previews are served at `<preview slug>.<wildcard_domain>` under one
+	/// wildcard certificate (`*.<wildcard_domain>`) that the provider proves, instead of one
+	/// order per pull request.
+	pub wildcard_domain: Option<String>,
+	pub dns_provider_id: Option<DnsProviderId>,
 }
 
 impl Default for Settings {
@@ -124,6 +129,8 @@ impl Default for Settings {
 			memory_limit_mb: None,
 			cpu_limit: None,
 			fork_variables: false,
+			wildcard_domain: None,
+			dns_provider_id: None,
 		}
 	}
 }
@@ -223,8 +230,7 @@ const COLUMNS: &str = "id, team_id, project_id, application_id, number, title, h
 	head_repo, from_fork, approved, approved_sha, state, detail, environment_id, preview_application_id, url,
 	comment_id, last_activity_at, created_at";
 
-const SETTINGS_COLUMNS: &str =
-	"enabled, command, max_concurrent, ttl_days, memory_limit_mb, cpu_limit, fork_variables";
+const SETTINGS_COLUMNS: &str = "enabled, command, max_concurrent, ttl_days, memory_limit_mb, cpu_limit, fork_variables, wildcard_domain, dns_provider_id";
 
 /// An application's settings; `None` when it never saved any.
 pub async fn settings(
@@ -247,13 +253,14 @@ pub async fn save_settings(
 	sqlx::query(
 		"INSERT INTO preview_settings
 			(application_id, enabled, command, max_concurrent, ttl_days, memory_limit_mb,
-			 cpu_limit, fork_variables)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			 cpu_limit, fork_variables, wildcard_domain, dns_provider_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (application_id) DO UPDATE SET
 			enabled = EXCLUDED.enabled, command = EXCLUDED.command,
 			max_concurrent = EXCLUDED.max_concurrent, ttl_days = EXCLUDED.ttl_days,
 			memory_limit_mb = EXCLUDED.memory_limit_mb, cpu_limit = EXCLUDED.cpu_limit,
-			fork_variables = EXCLUDED.fork_variables, updated_at = NOW()",
+			fork_variables = EXCLUDED.fork_variables, wildcard_domain = EXCLUDED.wildcard_domain,
+			dns_provider_id = EXCLUDED.dns_provider_id, updated_at = NOW()",
 	)
 	.bind(app)
 	.bind(s.enabled)
@@ -263,6 +270,8 @@ pub async fn save_settings(
 	.bind(s.memory_limit_mb)
 	.bind(s.cpu_limit)
 	.bind(s.fork_variables)
+	.bind(&s.wildcard_domain)
+	.bind(s.dns_provider_id)
 	.execute(db)
 	.await?;
 	Ok(())

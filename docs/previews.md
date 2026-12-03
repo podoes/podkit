@@ -27,3 +27,13 @@ The agent fetches the commit by SHA (`git fetch --depth 1 origin <sha>`). If the
 will not serve a bare SHA it clones the branch with its history and checks the commit out of
 it; if the branch no longer has the commit, the build fails with "the branch moved after
 approval". It then checks that `HEAD` is the commit before it builds.
+
+## A wildcard domain for previews
+
+By default a preview answers at its generated address (`pr-<number>-<name>.<server ip>.sslip.io`) over plain HTTP. An application can instead serve its previews under a domain of yours over HTTPS, with **one** wildcard certificate: on the application's Git tab, give a **wildcard domain** (`preview.example.com`) and a **DNS provider** (see `docs/dns-challenge.md`) whose zones hold it.
+
+- Each preview is then served at `pr-<number>-<name>.preview.example.com`, and its link in the pull request and `PODKIT_PREVIEW_URL` say so. Point `*.preview.example.com` at the server in DNS once; podkit does not manage DNS.
+- The wildcard certificate (`*.preview.example.com`) is ordered once, by the proxy, over DNS-01. Each preview's domain names that certificate, so opening a pull request orders nothing, and ten open previews are one certificate. It also works for servers that cannot be reached from the internet.
+- Needs `ACME_EMAIL`, and Traefik on the server (podgate cannot serve DNS-01 hosts yet). Without either, previews keep their generated address.
+- The provider cannot be deleted, nor its zones shrunk away from the domain, while an application uses it.
+- The name is `pr-<number>-<name>` rather than the bare pull request number, so two applications of a project with a pull request #7 do not collide.

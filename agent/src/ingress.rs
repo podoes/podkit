@@ -479,17 +479,31 @@ pub fn sticky_labels(service: &str) -> Vec<(String, String)> {
 	]
 }
 
-/// One router of DNS-01 hosts: the exact hosts of a provider, or its wildcards.
+/// How a DNS-01 host gets its certificate.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DnsCert {
+	/// A certificate of its own, named by the host.
+	Exact,
+	/// A wildcard certificate that exists apart from it (`DnsHost::cert`).
+	Covered,
+	/// The host is the wildcard.
+	Wildcard,
+}
+
+/// One router of DNS-01 hosts.
 struct DnsRouter<'a> {
 	name: String,
 	provider: i64,
-	wildcard: bool,
+	kind: DnsCert,
 	hosts: Vec<&'a str>,
+	/// The certificates the router names in `tls.domains`: the wildcards themselves, or the ones
+	/// that cover its hosts. None for an exact host, whose rule names its certificate.
+	certs: Vec<&'a str>,
 }
 
 impl DnsRouter<'_> {
 	/// The Traefik rule: `Host` per exact host, or per wildcard `*.base` the `HostRegexp` of
-	/// every single label under it. Traefik infers a certificate from `Host` only, so wildcard
+	/// every single label under it. Traefik infers a certificate from `Host` only, so the other
 	/// routers name theirs in `tls.domains`.
 	fn rule(&self) -> String {
 		self.hosts
@@ -503,41 +517,63 @@ impl DnsRouter<'_> {
 	}
 }
 
-/// The routers of `dns_hosts`: per provider, one for its exact hosts and one for its wildcards.
-/// They are apart because Traefik ranks routers by the length of their rule, and a wildcard's
-/// `HostRegexp` is longer than another application's `Host`: the wildcards get the lowest
-/// priority, so an exact host under the same zone always wins.
+/// The routers of `dns_hosts`: per provider, one for the exact hosts, one for those a wildcard
+/// certificate covers, and one for wildcards. They are apart because Traefik ranks routers by the
+/// length of their rule, and a wildcard's `HostRegexp` is longer than another application's
+/// `Host`: the wildcards get the lowest priority, so an exact host under the same zone always
+/// wins; and because a router's `tls.domains` apply to all its hosts.
 fn dns_routers<'a>(service: &str, dns_hosts: &'a [DnsHost]) -> Vec<DnsRouter<'a>> {
 	let mut providers: Vec<i64> = dns_hosts.iter().map(|d| d.provider).collect();
 	providers.sort_unstable();
 	providers.dedup();
+	let kind_of = |d: &DnsHost| {
+		if d.host.starts_with("*.") {
+			DnsCert::Wildcard
+		} else if d.cert.is_some() {
+			DnsCert::Covered
+		} else {
+			DnsCert::Exact
+		}
+	};
 	let mut routers = Vec::new();
 	for provider in providers {
-		for wildcard in [false, true] {
-			let hosts: Vec<&str> = dns_hosts
+		for (kind, suffix) in [
+			(DnsCert::Exact, ""),
+			(DnsCert::Covered, "-cert"),
+			(DnsCert::Wildcard, "-wild"),
+		] {
+			let members: Vec<&DnsHost> = dns_hosts
 				.iter()
-				.filter(|d| d.provider == provider && d.host.starts_with("*.") == wildcard)
-				.map(|d| d.host.as_str())
+				.filter(|d| d.provider == provider && kind_of(d) == kind)
 				.collect();
-			if !hosts.is_empty() {
-				routers.push(DnsRouter {
-					name: format!(
-						"{service}-secure-dns{provider}{}",
-						if wildcard { "-wild" } else { "" }
-					),
-					provider,
-					wildcard,
-					hosts,
-				});
+			if members.is_empty() {
+				continue;
 			}
+			let mut certs: Vec<&str> = members
+				.iter()
+				.filter_map(|d| match kind {
+					DnsCert::Exact => None,
+					DnsCert::Covered => d.cert.as_deref(),
+					DnsCert::Wildcard => Some(d.host.as_str()),
+				})
+				.collect();
+			certs.sort_unstable();
+			certs.dedup();
+			routers.push(DnsRouter {
+				name: format!("{service}-secure-dns{provider}{suffix}"),
+				provider,
+				kind,
+				hosts: members.iter().map(|d| d.host.as_str()).collect(),
+				certs,
+			});
 		}
 	}
 	routers
 }
 
 /// The HTTPS routers of `service`: `{service}-secure` for hosts proven over HTTP-01, and per DNS
-/// provider `{service}-secure-dns{id}` (exact hosts) and `{service}-secure-dns{id}-wild`
-/// (wildcards). Middlewares attach to each.
+/// provider `{service}-secure-dns{id}` (exact hosts), `-cert` (hosts a wildcard certificate
+/// covers) and `-wild` (wildcards). Middlewares attach to each.
 #[must_use]
 pub fn secure_routers(service: &str, https_hosts: &[String], dns_hosts: &[DnsHost]) -> Vec<String> {
 	let mut routers = Vec::new();
@@ -593,17 +629,17 @@ pub fn secure_routing_labels(
 			router.rule(),
 			format!("le-dns-{}", router.provider),
 		));
-		if router.wildcard {
+		if router.kind == DnsCert::Wildcard {
 			labels.push((
 				format!("traefik.http.routers.{}.priority", router.name),
 				"1".to_string(),
 			));
-			for (i, host) in router.hosts.iter().enumerate() {
-				labels.push((
-					format!("traefik.http.routers.{}.tls.domains[{i}].main", router.name),
-					(*host).to_string(),
-				));
-			}
+		}
+		for (i, cert) in router.certs.iter().enumerate() {
+			labels.push((
+				format!("traefik.http.routers.{}.tls.domains[{i}].main", router.name),
+				(*cert).to_string(),
+			));
 		}
 	}
 	labels
@@ -941,6 +977,7 @@ mod tests {
 		DnsHost {
 			host: host.to_string(),
 			provider,
+			cert: None,
 		}
 	}
 
@@ -1026,6 +1063,53 @@ mod tests {
 				"app-7-secure-dns5-wild",
 				"app-7-secure-dns9"
 			]
+		);
+	}
+
+	#[test]
+	fn previews_under_a_wildcard_share_its_certificate() {
+		let under = |host: &str| DnsHost {
+			host: host.to_string(),
+			provider: 5,
+			cert: Some("*.preview.example.com".to_string()),
+		};
+		let hosts = [
+			under("pr-1-web.preview.example.com"),
+			under("pr-1-api.preview.example.com"),
+			dns_host("exact.example.com", 5),
+		];
+		let labels = secure_routing_labels("app-7", &[], &hosts);
+		let get = |k: &str| get(&labels, k);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-cert.rule"),
+			Some("Host(`pr-1-web.preview.example.com`) || Host(`pr-1-api.preview.example.com`)")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-cert.tls.certresolver"),
+			Some("le-dns-5")
+		);
+		// The certificate it names is the wildcard, once for both hosts, so no order is made
+		// for either host.
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-cert.tls.domains[0].main"),
+			Some("*.preview.example.com")
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-cert.tls.domains[1].main"),
+			None
+		);
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5-cert.priority"),
+			None
+		);
+		// An exact host with no wildcard still names its own certificate.
+		assert_eq!(
+			get("traefik.http.routers.app-7-secure-dns5.tls.domains[0].main"),
+			None
+		);
+		assert_eq!(
+			secure_routers("app-7", &[], &hosts),
+			["app-7-secure-dns5", "app-7-secure-dns5-cert"]
 		);
 	}
 

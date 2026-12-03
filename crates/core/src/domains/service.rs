@@ -12,6 +12,46 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DnsProviderId, DomainId, ProjectId, TeamId, UserId};
 use crate::{scope, validate};
 
+/// Whether DNS provider `id` of `team` can prove `hostname` (a wildcard's `*.base` included) on
+/// `server`: its zones hold the host, and no other provider of its kind already serves that
+/// server's proxy, because the solvers read their credentials from the proxy's environment.
+///
+/// # Errors
+/// `Validation` for an unknown provider or zones that do not hold the host, `Conflict` for a
+/// second provider of one kind.
+pub(crate) async fn check_provider(
+	db: &PgPool,
+	team: TeamId,
+	server: &crate::servers::Server,
+	hostname: &str,
+	id: DnsProviderId,
+) -> AppResult<DnsProvider> {
+	let provider = dns_providers::find(db, team, id)
+		.await?
+		.ok_or_else(|| ServerError::Validation("unknown DNS provider".to_string()))?;
+	if !in_zones(hostname, &provider.zones) {
+		return Err(ServerError::Validation(format!(
+			"the zones of DNS provider {} ({}) do not hold {hostname}",
+			provider.name,
+			provider.zones.join(", ")
+		)));
+	}
+	let kind = provider.config.0.kind();
+	// Not named: on the local server the other provider may be another team's.
+	if dns_providers::in_use(db, server)
+		.await?
+		.iter()
+		.any(|p| p.id != provider.id && p.config.0.kind() == kind)
+	{
+		return Err(ServerError::Conflict(format!(
+			"another {} DNS provider already answers challenges on this server, and only one \
+			of each kind can; use that one, or move its domains first",
+			kind.as_str()
+		)));
+	}
+	Ok(provider)
+}
+
 /// An application's custom domains and what a user needs to point DNS at it.
 #[derive(Debug, Clone)]
 pub struct DomainList {
@@ -53,32 +93,10 @@ pub async fn create(
 		));
 	}
 	if let Some(id) = dns_provider {
-		let provider = dns_providers::find(db, team, id)
-			.await?
-			.ok_or_else(|| ServerError::Validation("unknown DNS provider".to_string()))?;
-		if !in_zones(&hostname, &provider.zones) {
-			return Err(ServerError::Validation(format!(
-				"the zones of DNS provider {} ({}) do not hold {hostname}",
-				provider.name,
-				provider.zones.join(", ")
-			)));
-		}
 		let server = scope::server(db, team, app.server_id).await?;
-		let kind = provider.config.0.kind();
-		// Not named: on the local server the other provider may be another team's.
-		if dns_providers::in_use(db, &server)
-			.await?
-			.iter()
-			.any(|p| p.id != provider.id && p.config.0.kind() == kind)
-		{
-			return Err(ServerError::Conflict(format!(
-				"another {} DNS provider already answers challenges on this server, and only one \
-				of each kind can; use that one, or move its domains first",
-				kind.as_str()
-			)));
-		}
+		check_provider(db, team, &server, &hostname, id).await?;
 	}
-	let domain = super::insert(db, app.id, &hostname, dns_provider)
+	let domain = super::insert(db, app.id, &hostname, dns_provider, None)
 		.await
 		.map_err(|e| {
 			if is_unique_violation(&e, HOSTNAME_CONSTRAINT) {

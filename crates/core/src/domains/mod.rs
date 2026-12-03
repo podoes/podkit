@@ -17,6 +17,9 @@ pub struct Domain {
 	pub hostname: String,
 	/// The DNS provider that answers its certificate challenge; `None` is HTTP-01.
 	pub dns_provider_id: Option<DnsProviderId>,
+	/// The wildcard certificate (`*.preview.example.com`) that already covers this host: set for
+	/// the domains previews make, so the proxy never orders a certificate for the host.
+	pub wildcard: Option<String>,
 }
 
 /// Unique constraint on `custom_domains.hostname`.
@@ -27,16 +30,18 @@ pub async fn insert(
 	application_id: ApplicationId,
 	hostname: &str,
 	dns_provider_id: Option<DnsProviderId>,
+	wildcard: Option<&str>,
 ) -> Result<Domain, sqlx::Error> {
 	sqlx::query_as(
-		"INSERT INTO custom_domains (id, application_id, hostname, dns_provider_id)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, application_id, hostname, dns_provider_id",
+		"INSERT INTO custom_domains (id, application_id, hostname, dns_provider_id, wildcard)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, application_id, hostname, dns_provider_id, wildcard",
 	)
 	.bind(DomainId::generate())
 	.bind(application_id)
 	.bind(hostname)
 	.bind(dns_provider_id)
+	.bind(wildcard)
 	.fetch_one(db)
 	.await
 }
@@ -47,7 +52,7 @@ pub async fn list(
 	application_id: ApplicationId,
 ) -> Result<Vec<Domain>, sqlx::Error> {
 	sqlx::query_as(
-		"SELECT id, application_id, hostname, dns_provider_id
+		"SELECT id, application_id, hostname, dns_provider_id, wildcard
 		FROM custom_domains WHERE application_id = $1 ORDER BY hostname",
 	)
 	.bind(application_id)
