@@ -3,7 +3,7 @@
 
 use sqlx::PgPool;
 
-use super::{Domain, HOSTNAME_CONSTRAINT, in_zones};
+use super::{Domain, HOSTNAME_CONSTRAINT, in_zones, normalize_prefix};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
@@ -62,28 +62,60 @@ pub struct DomainList {
 	pub server_host: String,
 }
 
-/// Routes a custom hostname to an application; needs `create domain`. The
-/// hostname is lower-cased. A hostname already routed anywhere on this
-/// install is `DomainTaken`.
+/// What a user asks to route to an application.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NewDomain<'a> {
+	/// `*.example.com` is a wildcard, which needs `dns_provider`.
+	pub hostname: &'a str,
+	/// The DNS provider that proves the certificate over DNS-01; `None` is HTTP-01.
+	pub dns_provider: Option<DnsProviderId>,
+	/// The path the application serves, as typed (`api`, `/api/`); empty is the whole host.
+	pub path_prefix: &'a str,
+	/// Whether the application sees the path without the prefix.
+	pub strip_prefix: bool,
+}
+
+/// Routes a custom hostname, or a path under it, to an application; needs `create domain`. The
+/// hostname is lower-cased. A hostname (and prefix) already routed anywhere on this install is
+/// `DomainTaken`.
 ///
 /// With `dns_provider` the certificate is proven over DNS-01 by that provider of the team, whose
 /// zones must hold the host; a wildcard (`*.example.com`) can only be proven that way. Only one
 /// provider of each kind can serve a server's proxy, because the solvers read their credentials
 /// from the proxy's environment.
+///
+/// With a path prefix several applications can share one host (`example.com/api` and
+/// `example.com/`), when they are the same team's, on the same server, and the host's
+/// certificate is proven the same way for all of them: another team's route on the host would
+/// otherwise let it take over a path of yours. The longest matching prefix serves a request, so
+/// `/api/v1` beside `/api` is not a conflict; the same host and prefix is.
 pub async fn create(
 	db: &PgPool,
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
 	app: ApplicationId,
-	hostname: &str,
-	dns_provider: Option<DnsProviderId>,
+	input: &NewDomain<'_>,
 ) -> AppResult<Domain> {
 	authorize(db, user, team, Action::Create, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
 
-	let hostname = hostname.to_ascii_lowercase();
+	let dns_provider = input.dns_provider;
+	let hostname = input.hostname.to_ascii_lowercase();
+	let prefix =
+		normalize_prefix(input.path_prefix).map_err(|e| ServerError::Validation(e.to_string()))?;
 	let wildcard = hostname.starts_with("*.");
+	if wildcard && !prefix.is_empty() {
+		return Err(ServerError::Validation(
+			"a wildcard hostname serves the whole host: a path prefix needs an exact host"
+				.to_string(),
+		));
+	}
+	if input.strip_prefix && prefix.is_empty() {
+		return Err(ServerError::Validation(
+			"strip prefix needs a path prefix".to_string(),
+		));
+	}
 	if !validate::hostname(hostname.strip_prefix("*.").unwrap_or(&hostname)) {
 		return Err(ServerError::Validation("invalid hostname".to_string()));
 	}
@@ -96,15 +128,52 @@ pub async fn create(
 		let server = scope::server(db, team, app.server_id).await?;
 		check_provider(db, team, &server, &hostname, id).await?;
 	}
-	let domain = super::insert(db, app.id, &hostname, dns_provider, None)
-		.await
-		.map_err(|e| {
-			if is_unique_violation(&e, HOSTNAME_CONSTRAINT) {
-				ServerError::DomainTaken
-			} else {
-				e.into()
-			}
-		})?;
+	let mut tx = db.begin().await?;
+	// Routes of one host are checked against each other: one at a time.
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
+		.bind(&hostname)
+		.execute(&mut *tx)
+		.await?;
+	let others: Vec<(i64, i64, Option<i64>, String)> = sqlx::query_as(
+		"SELECT p.team_id, a.server_id, d.dns_provider_id, d.path_prefix
+		FROM custom_domains d
+		JOIN applications a ON a.id = d.application_id
+		JOIN projects p ON p.id = a.project_id
+		WHERE d.hostname = $1",
+	)
+	.bind(&hostname)
+	.fetch_all(&mut *tx)
+	.await?;
+	if others.iter().any(|o| o.0 != team.0 || o.3 == prefix) {
+		return Err(ServerError::DomainTaken);
+	}
+	if others
+		.iter()
+		.any(|o| o.1 != app.server_id.0 || o.2 != dns_provider.map(|p| p.0))
+	{
+		return Err(ServerError::Conflict(
+			"the host has other routes: all of them must go to the same server and prove the \
+			certificate the same way"
+				.to_string(),
+		));
+	}
+	let domain = super::insert(
+		&mut *tx,
+		app.id,
+		&hostname,
+		dns_provider,
+		None,
+		(&prefix, input.strip_prefix),
+	)
+	.await
+	.map_err(|e| {
+		if is_unique_violation(&e, HOSTNAME_CONSTRAINT) {
+			ServerError::DomainTaken
+		} else {
+			e.into()
+		}
+	})?;
+	tx.commit().await?;
 	audit::log(
 		db,
 		user,
@@ -116,6 +185,8 @@ pub async fn create(
 		Diff::new()
 			.set("application_id", app.id.0)
 			.set("hostname", hostname.clone())
+			.set("path_prefix", prefix)
+			.set("strip_prefix", input.strip_prefix)
 			.set("dns_provider_id", dns_provider.map(|p| p.0)),
 	)
 	.await;

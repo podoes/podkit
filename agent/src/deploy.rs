@@ -656,7 +656,9 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 		&routing.https_hosts,
 		&routing.dns_hosts,
 	));
-	let secure = ingress::secure_routers(&spec.service, &routing.https_hosts, &routing.dns_hosts);
+	let mut secure =
+		ingress::secure_routers(&spec.service, &routing.https_hosts, &routing.dns_hosts);
+	secure.extend(ingress::path_routers(&spec.service, &routing.paths));
 	// Replicas: the sticky cookie and the retry middleware (B9). The retry middleware goes
 	// before the access chain, so it wraps the whole chain and the service.
 	if spec.replicas.is_some_and(|r| r.sticky) {
@@ -677,6 +679,8 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 			.unwrap_or_default(),
 		);
 	}
+	// Last, so the strip middleware ends each chain.
+	labels.extend(ingress::path_labels(&spec.service, &routing.paths));
 	merge_router_middlewares(labels)
 }
 
@@ -1066,6 +1070,7 @@ mod tests {
 				http_hosts: vec!["x.example.com".to_string()],
 				https_hosts: vec![],
 				dns_hosts: vec![],
+				paths: vec![],
 				access: None,
 			}),
 			network_aliases: vec!["db".to_string()],
@@ -1401,6 +1406,38 @@ mod tests {
 	}
 
 	#[test]
+	fn a_path_route_runs_the_retry_and_access_middlewares_before_stripping_the_prefix() {
+		let mut s = spec();
+		s.replicas = Some(proto::Replicas {
+			count: 2,
+			max_surge: 1,
+			max_unavailable: 0,
+			sticky: false,
+		});
+		s.routing.as_mut().unwrap().access = Some(proto::AccessRules {
+			security_headers: true,
+			..proto::AccessRules::default()
+		});
+		s.routing.as_mut().unwrap().paths = vec![proto::PathRoute {
+			host: "shop.example.com".to_string(),
+			prefix: "/api".to_string(),
+			strip: true,
+			provider: None,
+		}];
+		let labels = traefik_labels(&s);
+		let chain: Vec<&str> = labels
+			.iter()
+			.filter(|(k, _)| k == "traefik.http.routers.app-1-secure-path0.middlewares")
+			.map(|(_, v)| v.as_str())
+			.collect();
+		assert_eq!(
+			chain,
+			["app-1-retry,app-1-headers,app-1-secure-path0-strip"],
+			"one label, strip last"
+		);
+	}
+
+	#[test]
 	fn replicas_every_copy_carries_the_same_routing_labels() {
 		let mut s = spec();
 		s.replicas = Some(proto::Replicas {
@@ -1664,6 +1701,7 @@ mod tests {
 					http_hosts: vec!["a.example.com".into()],
 					https_hosts: vec![],
 					dns_hosts: vec![],
+					paths: vec![],
 					access: None,
 				});
 				s.container_port = Some(80);

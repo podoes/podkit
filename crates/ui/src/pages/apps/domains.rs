@@ -20,7 +20,7 @@ use serde_json::json;
 use super::access;
 use super::{AppPath, Tab, app_url, load, page, public_link, saved_slot};
 use crate::components::{
-	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
+	CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
 	card_section, empty_state, icon,
 };
 use crate::extract::TeamCtx;
@@ -80,8 +80,11 @@ fn domain_list(
 					@for domain in domains {
 						li class=(ROW) {
 							div class="flex min-w-0 flex-wrap items-center gap-3" {
-								span class="text-sm font-medium break-all" { (domain.hostname) }
+								span class="text-sm font-medium break-all" { (domain.address()) }
 								(https_badge(https))
+								@if domain.strip_prefix {
+									(badge(Tone::Neutral, "prefix stripped"))
+								}
 								@if let Some(id) = domain.dns_provider_id {
 									(badge(
 										Tone::Neutral,
@@ -93,7 +96,7 @@ fn domain_list(
 								}
 							}
 							@if can_delete {
-								button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Remove " (domain.hostname) }
+								button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Remove " (domain.address()) }
 									"data-on:click"={ "@post(" (js_string(&format!("{base}/domains/{}/delete", domain.id))) ")" } {
 									(icon("trash-2"))
 								}
@@ -155,6 +158,51 @@ fn default_address(s: &AppState, app: &ApplicationView) -> Markup {
 	}
 }
 
+/// The form that adds a domain: host, how its certificate is proven, and the path it serves.
+fn add_domain_card(team: TeamId, providers: &[DnsProvider], add: &str) -> Markup {
+	html! {
+		(card(&html! {
+			(card_section("Add a domain", None, None))
+			(card_content(&html! {
+				form class="flex flex-col gap-4" "data-on:submit"=(add) {
+					label class=(LABEL) {
+						"Hostname"
+						input class={ (INPUT) " font-mono" } type="text" required placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
+					}
+					label class=(LABEL) {
+						"Certificate"
+						select class=(SELECT) "data-bind:domain_provider" {
+							button { selectedcontent {} }
+							option value="" { "HTTP-01 (automatic)" }
+							@for p in providers {
+								option value=(p.id) { "DNS-01 via " (p.name) " (" (p.zones.join(", ")) ")" }
+							}
+						}
+						span class="ui-hint" {
+							"A wildcard such as *.example.com is only proven over DNS. "
+							a class="underline" href=(crate::pages::dns_providers::url(team)) { "DNS providers" }
+						}
+					}
+					label class=(LABEL) {
+						"Path prefix (optional)"
+						input class={ (INPUT) " font-mono" } type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_path";
+						span class="ui-hint" {
+							"Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it."
+						}
+					}
+					label class="flex items-center gap-2 text-sm" {
+						input type="checkbox" class=(CHECKBOX) "data-bind:domain_strip";
+						"Strip the prefix before the request reaches the application"
+					}
+					div {
+						button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add domain" }
+					}
+				}
+			}))
+		}))
+	}
+}
+
 async fn domains_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -189,6 +237,8 @@ async fn domains_page(
 	let mut signals = access::signals(&rules);
 	signals.insert("domain_hostname".to_owned(), json!(""));
 	signals.insert("domain_provider".to_owned(), json!(""));
+	signals.insert("domain_path".to_owned(), json!(""));
+	signals.insert("domain_strip".to_owned(), json!(false));
 	signals.insert("_error".to_owned(), json!(""));
 	if let Some(from) = super::tailnet::signals(&tailnet).as_object() {
 		signals.extend(from.clone());
@@ -205,36 +255,7 @@ async fn domains_page(
 					(domain_list(&base, &list.domains, &list.providers, can_delete, https))
 				}
 			}))
-			@if can_create {
-				(card(&html! {
-					(card_section("Add a domain", None, None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(add) {
-							label class=(LABEL) {
-								"Hostname"
-								input class={ (INPUT) " font-mono" } type="text" required placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
-							}
-							label class=(LABEL) {
-								"Certificate"
-								select class=(SELECT) "data-bind:domain_provider" {
-									button { selectedcontent {} }
-									option value="" { "HTTP-01 (automatic)" }
-									@for p in &list.providers {
-										option value=(p.id) { "DNS-01 via " (p.name) " (" (p.zones.join(", ")) ")" }
-									}
-								}
-								span class="ui-hint" {
-									"A wildcard such as *.example.com is only proven over DNS. "
-									a class="underline" href=(crate::pages::dns_providers::url(ctx.team.id)) { "DNS providers" }
-								}
-							}
-							div {
-								button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add domain" }
-							}
-						}
-					}))
-				}))
-			}
+			@if can_create { (add_domain_card(ctx.team.id, &list.providers, &add)) }
 			(access::section(&ctx, &base, &rules, access::client_ip(&parts)))
 			(super::tailnet::tailnet_card(
 				&base,
@@ -254,10 +275,16 @@ async fn domains_page(
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
+#[allow(
+	clippy::struct_field_names,
+	reason = "the names are the page's Datastar signals"
+)]
 struct DomainSignals {
 	domain_hostname: String,
 	/// A DNS provider id, or empty for HTTP-01.
 	domain_provider: String,
+	domain_path: String,
+	domain_strip: bool,
 }
 
 async fn domain_add(
@@ -283,8 +310,12 @@ async fn domain_add(
 			ctx.team.id,
 			project,
 			app,
-			sig.domain_hostname.trim(),
-			provider,
+			&domains::NewDomain {
+				hostname: sig.domain_hostname.trim(),
+				dns_provider: provider,
+				path_prefix: &sig.domain_path,
+				strip_prefix: sig.domain_strip,
+			},
 		)
 		.await?;
 		domains::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
@@ -303,9 +334,13 @@ async fn domain_add(
 				https,
 			))
 			.and(sse::patch(&saved_slot(&ctx, &base, true)))
-			.and(sse::signals(
-				&json!({ "domain_hostname": "", "domain_provider": "", "_error": "" }),
-			))
+			.and(sse::signals(&json!({
+				"domain_hostname": "",
+				"domain_provider": "",
+				"domain_path": "",
+				"domain_strip": false,
+				"_error": ""
+			})))
 			.into_response()
 		}
 		Err(e) => error::action(&e),

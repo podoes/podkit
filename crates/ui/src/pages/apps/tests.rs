@@ -1724,6 +1724,38 @@ async fn a_taken_hostname_is_a_conflict_shown_inline(db: PgPool) {
 	assert_eq!(count(&db, "custom_domains").await, 1);
 }
 
+/// A path prefix is normalised, shown after the host, and the same host and prefix is a conflict
+/// shown inline while another prefix on the host is not.
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_domain_can_serve_one_path_of_a_host(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let add = |host: &str, path: &str, strip: bool| json!({ "domain_hostname": host, "domain_path": path, "domain_strip": strip });
+	let page = f.page("domains").await;
+	assert_contains(&page, "data-bind:domain_path");
+	let body = f
+		.post(&f.url("domains"), &add("a.example.com", "", false))
+		.await;
+	assert_contains(&body, "Saved.");
+	let body = f
+		.post(&f.url("domains"), &add("a.example.com", "api/", true))
+		.await;
+	assert_contains(&body, "a.example.com/api");
+	assert_contains(&body, "prefix stripped");
+	let body = f
+		.post(&f.url("domains"), &add("a.example.com", "/api", false))
+		.await;
+	assert_contains(&body, "already routed to another application");
+	let body = f
+		.post(&f.url("domains"), &add("a.example.com", "/a b", false))
+		.await;
+	assert_contains(&body, "a path prefix is segments");
+	let body = f
+		.post(&f.url("domains"), &add("a.example.com", "", true))
+		.await;
+	assert_contains(&body, "strip prefix needs a path prefix");
+	assert_eq!(count(&db, "custom_domains").await, 2);
+}
+
 /// A domain is proven over HTTP-01 unless it names a DNS provider; a wildcard must.
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn a_domain_is_proven_over_dns_by_a_provider_whose_zones_hold_it(db: PgPool) {

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use futures_util::StreamExt;
 use proto::cidr::{self, Cidr};
-use proto::{AccessRules, DnsHost, DnsKind, DnsResolver, Ingress, Proxy, PublishedPort};
+use proto::{AccessRules, DnsHost, DnsKind, DnsResolver, Ingress, PathRoute, Proxy, PublishedPort};
 use sha2::{Digest, Sha256};
 
 use crate::podgate;
@@ -645,6 +645,66 @@ pub fn secure_routing_labels(
 	labels
 }
 
+/// Added to the length of a path router's rule for its priority. Traefik ranks routers by rule
+/// length, so a host's own router (`Host(a) || Host(b)`) could outrank a path under one of its
+/// hosts; a path router always wins over the routers that serve the whole host, and a longer
+/// prefix over a shorter one. shortcut: a host-only router with a rule over 10000 characters
+/// (about 300 hosts) would outrank a path router; no one has that many hosts on one application.
+const PATH_PRIORITY: usize = 10_000;
+
+/// The HTTPS routers of `paths`, one each: `{service}-secure-path{i}`.
+#[must_use]
+pub fn path_routers(service: &str, paths: &[PathRoute]) -> Vec<String> {
+	(0..paths.len())
+		.map(|i| format!("{service}-secure-path{i}"))
+		.collect()
+}
+
+/// Labels for the HTTPS router of each of `paths`: the host and the path (`/api` itself or
+/// anything below `/api/`, not `/apix`), at a priority above the host's own routers, with a
+/// strip-prefix middleware when the service should not see the prefix. The certificate comes
+/// from the resolver of its provider, or HTTP-01 (`le`).
+///
+/// The strip middleware is the last of a router's chain: [`merge_router_middlewares`] appends it
+/// after the retry and access middlewares, which then see the original path.
+#[must_use]
+pub fn path_labels(service: &str, paths: &[PathRoute]) -> Vec<(String, String)> {
+	let mut labels = Vec::new();
+	for (router, path) in path_routers(service, paths).iter().zip(paths) {
+		let rule = format!(
+			"Host(`{}`) && (Path(`{prefix}`) || PathPrefix(`{prefix}/`))",
+			path.host,
+			prefix = path.prefix
+		);
+		let resolver = path
+			.provider
+			.map_or_else(|| "le".to_string(), |id| format!("le-dns-{id}"));
+		let priority = (PATH_PRIORITY + rule.len()).to_string();
+		for (key, value) in [
+			("rule", rule),
+			("entrypoints", "websecure".to_string()),
+			("tls", "true".to_string()),
+			("tls.certresolver", resolver),
+			("service", service.to_string()),
+			("priority", priority),
+		] {
+			labels.push((format!("traefik.http.routers.{router}.{key}"), value));
+		}
+		if path.strip {
+			let middleware = format!("{router}-strip");
+			labels.push((
+				format!("traefik.http.middlewares.{middleware}.stripprefix.prefixes"),
+				path.prefix.clone(),
+			));
+			labels.push((
+				format!("traefik.http.routers.{router}.middlewares"),
+				middleware,
+			));
+		}
+	}
+	labels
+}
+
 /// Sent when nobody may connect: a range no client address is in.
 const NOBODY: &str = "255.255.255.255/32";
 
@@ -1064,6 +1124,51 @@ mod tests {
 				"app-7-secure-dns9"
 			]
 		);
+	}
+
+	#[test]
+	fn a_path_route_is_its_own_router_above_the_hosts_own_routers() {
+		let route = |prefix: &str, strip: bool, provider: Option<i64>| PathRoute {
+			host: "shop.example.com".to_string(),
+			prefix: prefix.to_string(),
+			strip,
+			provider,
+		};
+		let paths = [route("/api", true, None), route("/api/v1", false, Some(3))];
+		let labels = path_labels("app-1", &paths);
+		assert_eq!(
+			path_routers("app-1", &paths),
+			["app-1-secure-path0", "app-1-secure-path1"]
+		);
+		let router = |n: u8, key: &str| {
+			get(
+				&labels,
+				&format!("traefik.http.routers.app-1-secure-path{n}.{key}"),
+			)
+		};
+		// `/apix` is not under `/api`.
+		assert_eq!(
+			router(0, "rule"),
+			Some("Host(`shop.example.com`) && (Path(`/api`) || PathPrefix(`/api/`))")
+		);
+		assert_eq!(router(0, "tls.certresolver"), Some("le"));
+		assert_eq!(router(1, "tls.certresolver"), Some("le-dns-3"));
+		assert_eq!(router(0, "entrypoints"), Some("websecure"));
+		assert_eq!(router(0, "service"), Some("app-1"));
+		// A deeper prefix outranks a shallower one, and both outrank any host-only rule.
+		let priority = |n: u8| router(n, "priority").unwrap().parse::<usize>().unwrap();
+		assert!(priority(1) > priority(0) && priority(0) > PATH_PRIORITY);
+		// Only the stripped route has the middleware.
+		assert_eq!(
+			get(
+				&labels,
+				"traefik.http.middlewares.app-1-secure-path0-strip.stripprefix.prefixes"
+			),
+			Some("/api")
+		);
+		assert_eq!(router(0, "middlewares"), Some("app-1-secure-path0-strip"));
+		assert_eq!(router(1, "middlewares"), None);
+		assert!(path_labels("app-1", &[]).is_empty());
 	}
 
 	#[test]

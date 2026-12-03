@@ -825,15 +825,21 @@ impl Cx<'_> {
 						self.team,
 						self.project,
 						id,
-						host,
-						None,
+						&domains::service::NewDomain {
+							hostname: host,
+							..Default::default()
+						},
 					)
 					.await?;
 				} else {
 					let list =
 						domains::service::list(&s.db, self.user, self.team, self.project, id)
 							.await?;
-					if let Some(d) = list.domains.iter().find(|d| d.hostname == host) {
+					if let Some(d) = list
+						.domains
+						.iter()
+						.find(|d| d.hostname == host && d.path_prefix.is_empty())
+					{
 						domains::service::remove(
 							&s.db,
 							self.user,

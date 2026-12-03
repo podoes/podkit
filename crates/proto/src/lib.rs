@@ -1146,9 +1146,27 @@ pub struct Routing {
 	/// names. A host `*.example.com` is a wildcard. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub dns_hosts: Vec<DnsHost>,
+	/// Hosts served only under a path prefix, each its own HTTPS router. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub paths: Vec<PathRoute>,
 	/// Who may reach the hosts and how; `None` adds no middleware. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub access: Option<AccessRules>,
+}
+
+/// A host served under a path prefix: `host` and the requests whose path is `prefix` or below it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PathRoute {
+	/// An exact host, never a wildcard.
+	pub host: String,
+	/// `/api`: slash-led segments, no trailing slash.
+	pub prefix: String,
+	/// Whether the service sees the path without the prefix.
+	#[serde(default)]
+	pub strip: bool,
+	/// Id of the [`DnsResolver`] that proves the host's certificate; `None` is HTTP-01.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub provider: Option<i64>,
 }
 
 /// A host whose certificate a DNS provider proves.

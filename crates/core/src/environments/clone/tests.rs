@@ -134,7 +134,7 @@ impl Fx {
 		env_vars::upsert(db, app, "MODE", &self.enc("production"))
 			.await
 			.unwrap();
-		domains::insert(db, app, "shop.example.com", None, None)
+		domains::insert(db, app, "shop.example.com", None, None, ("", false))
 			.await
 			.unwrap();
 		volumes::insert(db, app, "/data").await.unwrap();

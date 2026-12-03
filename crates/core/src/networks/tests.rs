@@ -359,8 +359,11 @@ async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider
 			team,
 			project,
 			ApplicationId(web),
-			host,
-			provider,
+			&crate::domains::service::NewDomain {
+				hostname: host,
+				dns_provider: provider,
+				..Default::default()
+			},
 		)
 		.await
 		.unwrap();
@@ -379,6 +382,7 @@ async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider
 		"pr-1-web.example.com",
 		Some(provider.id),
 		Some("*.example.com"),
+		("", false),
 	)
 	.await
 	.unwrap();
@@ -395,6 +399,228 @@ async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider
 	assert!(
 		!spec.to_string().contains("c2VjcmV0"),
 		"the secret is not in the deploy"
+	);
+}
+
+/// Applications share a host by path: each route reaches the agent as its own path route, the
+/// host and prefix are unique, and nobody else's route may join a host.
+#[sqlx::test]
+async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
+	use crate::dns_providers::service::{self as providers, Input};
+	use crate::domains::service::{NewDomain, create};
+	use crate::error::ServerError;
+	use crate::ids::{ApplicationId, ProjectId, TeamId, UserId};
+
+	let mut state = state(db.clone());
+	state.config = Arc::new(crate::state::Config {
+		acme_email: Some("ops@example.com".to_owned()),
+		..(*state.config).clone()
+	});
+	let agent = fake_agent(&state);
+	let s = Setup::on(db.clone(), state, agent).await;
+	let user = UserId(crate::tests::user_id(&db, "alice").await);
+	let (team, project) = (TeamId(s.team), ProjectId(s.project));
+	let web = s.app_in("web", s.prod).await;
+	let api = s.app_in("api", s.prod).await;
+	let v1 = s.app_in("v1", s.prod).await;
+	let add = |app: i64, path: &'static str, strip: bool| {
+		let db = db.clone();
+		async move {
+			create(
+				&db,
+				user,
+				team,
+				project,
+				ApplicationId(app),
+				&NewDomain {
+					hostname: "Shop.example.com",
+					path_prefix: path,
+					strip_prefix: strip,
+					..Default::default()
+				},
+			)
+			.await
+		}
+	};
+
+	add(web, "", false).await.unwrap();
+	let made = add(api, "api/", true).await.unwrap();
+	assert_eq!(
+		(made.path_prefix.as_str(), made.strip_prefix),
+		("/api", true)
+	);
+	// Longest prefix wins, so a deeper one beside it is not a conflict; the same one is.
+	add(v1, "/api/v1", false).await.unwrap();
+	assert!(matches!(
+		add(v1, "/api", false).await,
+		Err(ServerError::DomainTaken)
+	));
+	assert!(matches!(
+		add(v1, "", false).await,
+		Err(ServerError::DomainTaken)
+	));
+	for (path, strip) in [("/a/../b", false), ("/a b", false), ("", true)] {
+		assert!(
+			matches!(add(v1, path, strip).await, Err(ServerError::Validation(_))),
+			"{path:?} strip={strip}"
+		);
+	}
+	let wildcard = create(
+		&db,
+		user,
+		team,
+		project,
+		ApplicationId(v1),
+		&NewDomain {
+			hostname: "*.example.com",
+			path_prefix: "/x",
+			..Default::default()
+		},
+	)
+	.await;
+	assert!(
+		matches!(wildcard, Err(ServerError::Validation(_))),
+		"{wildcard:?}"
+	);
+
+	// DNS points the host at one proxy: a route of an application on another server would never
+	// get a request.
+	let elsewhere = s.app_in("elsewhere", s.prod).await;
+	sqlx::query(
+		"INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key)
+		VALUES (900, $1, 'k', 'ed25519', '\\x00')",
+	)
+	.bind(s.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO servers
+			(id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path, is_local)
+		VALUES (901, $1, 'remote', 'remote.example.com', 'root', 900, '/run/podman.sock', FALSE)",
+	)
+	.bind(s.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query("UPDATE applications SET server_id = 901 WHERE id = $1")
+		.bind(elsewhere)
+		.execute(&db)
+		.await
+		.unwrap();
+	let other_server = add(elsewhere, "/elsewhere", false).await;
+	assert!(
+		matches!(other_server, Err(ServerError::Conflict(_))),
+		"{other_server:?}"
+	);
+
+	// The proof of the certificate must be the same for every route of the host.
+	let provider = providers::create(
+		&s.state,
+		user,
+		team,
+		Input {
+			name: "ns".to_owned(),
+			zones: vec!["example.com".to_owned()],
+			config: proto::DnsConfig::Rfc2136 {
+				server: "ns.example.com:53".to_owned(),
+				key_name: "acme.".to_owned(),
+				algorithm: "hmac-sha256".to_owned(),
+			},
+			secret: Some("c2VjcmV0".to_owned()),
+		},
+	)
+	.await
+	.unwrap()
+	.provider;
+	let other_proof = create(
+		&db,
+		user,
+		team,
+		project,
+		ApplicationId(v1),
+		&NewDomain {
+			hostname: "shop.example.com",
+			dns_provider: Some(provider.id),
+			path_prefix: "/other",
+			..Default::default()
+		},
+	)
+	.await;
+	assert!(
+		matches!(other_proof, Err(ServerError::Conflict(_))),
+		"{other_proof:?}"
+	);
+
+	// Another team cannot add a path to the host, whichever path.
+	let (bob_token, bob_team) = user_with_team(&s.app, "bob").await;
+	let bob = UserId(crate::tests::user_id(&db, "bob").await);
+	let (_, servers) = call(
+		&s.app,
+		"GET",
+		&format!("/api/v1/teams/{bob_team}/servers"),
+		Some(&bob_token),
+		None,
+	)
+	.await;
+	let (status, bob_project) = call(
+		&s.app,
+		"POST",
+		&format!("/api/v1/teams/{bob_team}/projects"),
+		Some(&bob_token),
+		Some(json!({ "name": "theirs", "slug": "theirs" })),
+	)
+	.await;
+	assert!(status.is_success(), "{bob_project}");
+	let bob_project = bob_project["id"].as_i64().unwrap();
+	let (status, bob_app) = call(
+		&s.app,
+		"POST",
+		&format!("/api/v1/teams/{bob_team}/projects/{bob_project}/applications"),
+		Some(&bob_token),
+		Some(json!({
+			"name": "theirs", "slug": "theirs", "server_id": servers[0]["id"],
+			"environment_id": bob_project,
+			"repo_url": "https://github.com/acme/theirs", "git_ref": "main",
+			"container_port": 3000,
+		})),
+	)
+	.await;
+	assert!(status.is_success(), "{bob_app}");
+	let theirs = create(
+		&db,
+		bob,
+		TeamId(bob_team),
+		ProjectId(bob_project),
+		ApplicationId(bob_app["id"].as_i64().unwrap()),
+		&NewDomain {
+			hostname: "shop.example.com",
+			path_prefix: "/z",
+			..Default::default()
+		},
+	)
+	.await;
+	assert!(
+		matches!(theirs, Err(ServerError::DomainTaken)),
+		"{theirs:?}"
+	);
+
+	assert_eq!(crate::tests::count(&db, "custom_domains").await, 3);
+	let deployed = s.deploy(api).await;
+	assert_eq!(
+		deployed["routing"]["paths"],
+		json!([{ "host": "shop.example.com", "prefix": "/api", "strip": true }])
+	);
+	assert_eq!(deployed["routing"]["https_hosts"], json!([]));
+	let deployed = s.deploy(web).await;
+	assert_eq!(
+		deployed["routing"]["https_hosts"],
+		json!(["shop.example.com"])
+	);
+	assert_eq!(
+		deployed["routing"].get("paths"),
+		None,
+		"the root route has no path"
 	);
 }
 

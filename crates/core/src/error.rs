@@ -167,7 +167,7 @@ pub enum ServerError {
 	#[error("could not reach Hugging Face")]
 	HuggingFaceUnavailable,
 
-	#[error("that hostname is already routed to another application")]
+	#[error("that hostname and path are already routed to another application")]
 	DomainTaken,
 
 	#[error("that slug is already used by another application on this server")]

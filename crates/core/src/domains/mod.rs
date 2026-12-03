@@ -20,10 +20,63 @@ pub struct Domain {
 	/// The wildcard certificate (`*.preview.example.com`) that already covers this host: set for
 	/// the domains previews make, so the proxy never orders a certificate for the host.
 	pub wildcard: Option<String>,
+	/// The path the host serves, `/api`; empty is the whole host.
+	pub path_prefix: String,
+	/// Whether the application sees the path without `path_prefix`.
+	pub strip_prefix: bool,
 }
 
-/// Unique constraint on `custom_domains.hostname`.
-pub const HOSTNAME_CONSTRAINT: &str = "custom_domains_hostname_key";
+impl Domain {
+	/// `host` or `host/prefix`, as people write it.
+	#[must_use]
+	pub fn address(&self) -> String {
+		format!("{}{}", self.hostname, self.path_prefix)
+	}
+}
+
+/// The columns of a [`Domain`], as a literal so that `concat!` can build the statements: sqlx
+/// takes only static strings.
+macro_rules! columns {
+	() => {
+		"id, application_id, hostname, dns_provider_id, wildcard, path_prefix, strip_prefix"
+	};
+}
+
+/// Unique constraint on `custom_domains (hostname, path_prefix)`.
+pub const HOSTNAME_CONSTRAINT: &str = "custom_domains_host_path_key";
+
+/// The most characters a prefix may have.
+const PREFIX_MAX: usize = 128;
+
+/// The stored form of a path prefix a user typed: slash-led segments without a trailing slash,
+/// `/` and an empty string meaning the whole host.
+///
+/// # Errors
+/// A segment that is empty, `.` or `..`, a character outside `A-Za-z0-9._~-`, or more than 128
+/// characters. Those characters are what Traefik's rule can carry without escaping.
+pub fn normalize_prefix(input: &str) -> Result<String, &'static str> {
+	let trimmed = input.trim().trim_end_matches('/');
+	if trimmed.is_empty() {
+		return Ok(String::new());
+	}
+	let prefix = if trimmed.starts_with('/') {
+		trimmed.to_owned()
+	} else {
+		format!("/{trimmed}")
+	};
+	let segments_ok = prefix[1..].split('/').all(|s| {
+		!matches!(s, "" | "." | "..")
+			&& s.chars()
+				.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '~' | '-'))
+	});
+	if !segments_ok {
+		return Err("a path prefix is segments of letters, digits and . _ ~ - between slashes");
+	}
+	if prefix.len() > PREFIX_MAX {
+		return Err("a path prefix is at most 128 characters");
+	}
+	Ok(prefix)
+}
 
 pub async fn insert(
 	db: impl sqlx::PgExecutor<'_>,
@@ -31,17 +84,22 @@ pub async fn insert(
 	hostname: &str,
 	dns_provider_id: Option<DnsProviderId>,
 	wildcard: Option<&str>,
+	path: (&str, bool),
 ) -> Result<Domain, sqlx::Error> {
-	sqlx::query_as(
-		"INSERT INTO custom_domains (id, application_id, hostname, dns_provider_id, wildcard)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id, application_id, hostname, dns_provider_id, wildcard",
-	)
+	sqlx::query_as(concat!(
+		"INSERT INTO custom_domains
+			(id, application_id, hostname, dns_provider_id, wildcard, path_prefix, strip_prefix)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING ",
+		columns!()
+	))
 	.bind(DomainId::generate())
 	.bind(application_id)
 	.bind(hostname)
 	.bind(dns_provider_id)
 	.bind(wildcard)
+	.bind(path.0)
+	.bind(path.1)
 	.fetch_one(db)
 	.await
 }
@@ -51,10 +109,11 @@ pub async fn list(
 	db: impl sqlx::PgExecutor<'_>,
 	application_id: ApplicationId,
 ) -> Result<Vec<Domain>, sqlx::Error> {
-	sqlx::query_as(
-		"SELECT id, application_id, hostname, dns_provider_id, wildcard
-		FROM custom_domains WHERE application_id = $1 ORDER BY hostname",
-	)
+	sqlx::query_as(concat!(
+		"SELECT ",
+		columns!(),
+		" FROM custom_domains WHERE application_id = $1 ORDER BY hostname, path_prefix"
+	))
 	.bind(application_id)
 	.fetch_all(db)
 	.await
@@ -86,4 +145,36 @@ pub async fn delete(
 	.execute(db)
 	.await?;
 	Ok(done.rows_affected() > 0)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::normalize_prefix;
+
+	#[test]
+	fn a_path_prefix_is_stored_slash_led_without_a_trailing_slash() {
+		for (typed, stored) in [
+			("", ""),
+			("/", ""),
+			("  ", ""),
+			("api", "/api"),
+			("/api/", "/api"),
+			("/api/v1", "/api/v1"),
+			("/.well-known", "/.well-known"),
+			("/a_b~c-d.e", "/a_b~c-d.e"),
+		] {
+			assert_eq!(normalize_prefix(typed).as_deref(), Ok(stored), "{typed:?}");
+		}
+	}
+
+	#[test]
+	fn a_path_prefix_that_traefik_would_read_differently_is_refused() {
+		for typed in [
+			"//api", "/a//b", "/a/./b", "/a/..", "/..", "/a b", "/a`b", "/a?b", "/a%2Fb", "/a|b",
+		] {
+			assert!(normalize_prefix(typed).is_err(), "{typed:?}");
+		}
+		assert!(normalize_prefix(&format!("/{}", "a".repeat(128))).is_err());
+		assert!(normalize_prefix(&format!("/{}", "a".repeat(127))).is_ok());
+	}
 }
