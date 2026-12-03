@@ -270,7 +270,7 @@ async fn post_deploy(
 		.ok_or_else(|| {
 			failed("the preview is not running, so there is nothing to run the command in")
 		})?;
-	let server = scope::server(&state.db, preview.team_id, app.server_id)
+	let server = scope::resource_server(&state.db, preview.team_id, app.server_id)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	let client = state

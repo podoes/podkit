@@ -772,6 +772,7 @@ async fn render(
 	let previews = podkit_core::previews::service::environment_ids(s, ctx.team.id, view.project.id)
 		.await
 		.unwrap_or_default();
+	let pool = super::pool::section(s, ctx, view.project.id, view.environment.id).await;
 	let body = html! {
 		div class="ui-wide ui-res-page" data-signals=(signals.to_string()) {
 			header class="ui-page-head" {
@@ -809,6 +810,7 @@ async fn render(
 				}
 				@if let Some(panel) = &activity { (panel) }
 			}
+			(pool)
 			@if can_create_env { (create_env_dialog(ctx.team.id, view.project.id)) }
 			@if let Some(dialog) = &clone_dialog { (dialog) }
 			@if can_update { (rename_env_dialog(ctx.team.id, view.project.id)) }

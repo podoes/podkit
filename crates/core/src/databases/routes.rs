@@ -12,7 +12,7 @@ use super::{Database, DatabaseStatus, EngineKind};
 use crate::applications::routes::log_events;
 use crate::auth::AuthUser;
 use crate::environments::EnvironmentFilter;
-use crate::error::AppResult;
+use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, ProjectId, ServerId, TeamId};
 use crate::state::AppState;
 
@@ -32,7 +32,12 @@ struct CreateDatabaseRequest {
 	name: String,
 	engine: EngineKind,
 	version: Option<String>,
-	server_id: ServerId,
+	/// A server of the team (or lent to it), or leave out for `placement`.
+	#[serde(default)]
+	server_id: Option<ServerId>,
+	/// `spread` or `binpack`: a server of the environment's pool.
+	#[serde(default)]
+	placement: Option<crate::placement::Policy>,
 	public_port: Option<i32>,
 	memory_limit_mb: Option<i32>,
 	cpu_limit: Option<f64>,
@@ -142,7 +147,8 @@ async fn create(
 		name: body.name,
 		engine: body.engine,
 		version: body.version,
-		server_id: body.server_id,
+		server: crate::placement::Where::from_request(body.server_id, body.placement)
+			.map_err(ServerError::Validation)?,
 		public_port: body.public_port,
 		memory_limit_mb: body.memory_limit_mb,
 		cpu_limit: body.cpu_limit,

@@ -20,7 +20,7 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::change::Change;
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{EnvironmentId, JobId, ProjectId, RegistryId, ServerId, StackId, TeamId, UserId};
+use crate::ids::{EnvironmentId, JobId, ProjectId, RegistryId, StackId, TeamId, UserId};
 use crate::jobs::{self, JobKind, JobStatus};
 use crate::state::AppState;
 use crate::{environments, registries, scope, servers, stacks, validate};
@@ -38,7 +38,8 @@ pub struct CreateInput {
 	pub env: BTreeMap<String, String>,
 	/// Files a template mounts, by path relative to the compose file.
 	pub files: BTreeMap<String, String>,
-	pub server_id: ServerId,
+	/// A server, or the pool of the environment.
+	pub server: crate::placement::Where,
 	/// The project's first environment when `None`.
 	pub environment_id: Option<EnvironmentId>,
 	/// `raw` when `None`.
@@ -276,6 +277,17 @@ async fn queue_or_fail(
 	}
 }
 
+/// The servers the team may place on (its own and lent ones, not draining), for the create
+/// form's server select; needs `create stack`.
+pub async fn servers_for_create(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+) -> AppResult<Vec<crate::servers::Server>> {
+	authorize(db, user, team, Action::Create, Resource::Stack).await?;
+	crate::moves::open_servers(db, crate::servers::list_placeable(db, team).await?).await
+}
+
 /// Creates a stack from a compose file and, with `deploy`, queues its first
 /// deploy. Caller must hold `create stack` on the team.
 pub async fn create(
@@ -289,8 +301,15 @@ pub async fn create(
 	scope::project(&s.db, team, project).await?;
 	let environment =
 		environments::service::resolve(&s.db, team, project, body.environment_id).await?;
-	let server = scope::server(&s.db, team, body.server_id).await?;
-	crate::moves::ensure_open(&s.db, &server).await?;
+	let placed = crate::placement::service::resolve(
+		&s.db,
+		team,
+		environment,
+		body.server,
+		crate::placement::service::need(None, None),
+	)
+	.await?;
+	let server = placed.server.clone();
 	let slug = validate_name(&body.name)?;
 	validate_env(&body.env)?;
 	crate::quotas::service::check_create(
@@ -342,6 +361,13 @@ pub async fn create(
 	)
 	.await
 	.map_err(unique_conflict)?;
+	crate::placement::service::remember(
+		&s.db,
+		crate::placement::service::Kind::Stack,
+		stack.id.0,
+		&placed,
+	)
+	.await?;
 	stacks::sync_services(&s.db, stack.id, &images_of(&compose)).await?;
 
 	let job = if body.deploy {
@@ -849,7 +875,7 @@ pub async fn service_logs(
 			"service is not running".to_string(),
 		));
 	};
-	let server = scope::server(&s.db, team, stack.server_id).await?;
+	let server = scope::resource_server(&s.db, team, stack.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let path = format!(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",

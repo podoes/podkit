@@ -17,7 +17,7 @@ use crate::applications::routes::log_events;
 use crate::auth::AuthUser;
 use crate::change::Change;
 use crate::environments::EnvironmentFilter;
-use crate::error::AppResult;
+use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	EnvironmentId, JobId, ProjectId, RegistryId, ServerId, StackId, StackServiceId, TeamId,
 };
@@ -44,7 +44,12 @@ pub fn router() -> Router<AppState> {
 struct CreateStackRequest {
 	name: String,
 	compose_yaml: String,
-	server_id: ServerId,
+	/// A server of the team (or lent to it), or leave out for `placement`.
+	#[serde(default)]
+	server_id: Option<ServerId>,
+	/// `spread` or `binpack`: a server of the environment's pool.
+	#[serde(default)]
+	placement: Option<crate::placement::Policy>,
 	/// Variables the compose file interpolates. Write-only.
 	#[serde(default)]
 	env: BTreeMap<String, String>,
@@ -227,7 +232,8 @@ async fn create(
 		compose_yaml: body.compose_yaml,
 		env: body.env,
 		files: std::collections::BTreeMap::new(),
-		server_id: body.server_id,
+		server: crate::placement::Where::from_request(body.server_id, body.placement)
+			.map_err(ServerError::Validation)?,
 		environment_id: body.environment_id,
 		source: None,
 		deploy: body.deploy,

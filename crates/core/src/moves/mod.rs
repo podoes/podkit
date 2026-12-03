@@ -282,10 +282,13 @@ pub async fn ensure_open(db: impl PgExecutor<'_>, server: &Server) -> AppResult<
 
 /// `servers` without the draining ones, for a create form's server select.
 pub async fn open_servers(db: impl PgExecutor<'_>, servers: Vec<Server>) -> AppResult<Vec<Server>> {
-	let Some(team) = servers.first().map(|s| s.team_id) else {
-		return Ok(servers);
-	};
-	let draining = draining_servers(db, team).await?;
+	let ids: Vec<i64> = servers.iter().map(|s| s.id.0).collect();
+	let draining: Vec<ServerId> = sqlx::query_scalar(
+		"SELECT id FROM servers WHERE id = ANY($1) AND draining_since IS NOT NULL",
+	)
+	.bind(ids)
+	.fetch_all(db)
+	.await?;
 	Ok(servers
 		.into_iter()
 		.filter(|s| !draining.contains(&s.id))

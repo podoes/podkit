@@ -305,7 +305,7 @@ pub async fn create(
 	let file = model_files::find(&s.db, team, req.model_files_id)
 		.await?
 		.ok_or(ServerError::ModelFileNotFound)?;
-	let server = scope::server(&s.db, team, file.server_id).await?;
+	let server = scope::resource_server(&s.db, team, file.server_id).await?;
 
 	validate_name(&req.name)?;
 	let engine = engines::spec(req.engine);
@@ -643,7 +643,7 @@ pub async fn logs(
 			"the model has no container yet".to_owned(),
 		));
 	};
-	let server = scope::server(&s.db, team, model.server_id).await?;
+	let server = scope::resource_server(&s.db, team, model.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let path = format!(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",

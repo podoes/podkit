@@ -224,7 +224,7 @@ pub async fn retry(
 			"only a failed download can be retried".to_owned(),
 		));
 	}
-	let server = scope::server(&s.db, team, file.server_id).await?;
+	let server = scope::resource_server(&s.db, team, file.server_id).await?;
 	let have = u64::try_from(file.downloaded_bytes).unwrap_or(0);
 	let plan = preflight(
 		s,
@@ -289,7 +289,7 @@ pub async fn remove(
 			"the model {model} serves these files; remove it first"
 		)));
 	}
-	let server = scope::server(&s.db, team, file.server_id).await?;
+	let server = scope::resource_server(&s.db, team, file.server_id).await?;
 	s.agents
 		.client(s, &server)
 		.await?

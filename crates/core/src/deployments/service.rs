@@ -418,7 +418,7 @@ pub async fn stop(
 		));
 	};
 
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	client
 		.send(Method::POST, &format!("/v1/containers/{container_id}/stop"))
@@ -535,7 +535,7 @@ pub async fn runtime_log(
 		));
 	};
 
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let path = format!(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",

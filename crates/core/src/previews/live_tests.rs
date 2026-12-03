@@ -261,7 +261,7 @@ async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_remov
 				name: "orders".to_owned(),
 				engine: EngineKind::Postgres,
 				version: None,
-				server_id: ServerId(servers[0]["id"].as_i64().unwrap()),
+				server: ServerId(servers[0]["id"].as_i64().unwrap()).into(),
 				public_port: None,
 				memory_limit_mb: None,
 				cpu_limit: None,

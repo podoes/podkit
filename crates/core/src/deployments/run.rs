@@ -64,7 +64,7 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("application not found"))?;
-	let server = load_server(state, &application).await?;
+	let (team, server) = load_server(state, &application).await?;
 
 	advance(state, &mut deployment, DeploymentStatus::Building).await?;
 
@@ -72,12 +72,13 @@ pub async fn run(
 	// its build places), or on a build server and moved over.
 	let mut build_slot = None;
 	if application.source_kind == SourceKind::Git && deployment.image_tag.is_none() {
-		let plan = builds::plan_for(&state.db, server.team_id, application.id, server.id)
+		let plan = builds::plan_for(&state.db, team, application.id, server.id)
 			.await
 			.map_err(|e| db_failure(&e))?;
 		if plan.remote {
 			build_elsewhere(
 				state,
+				team,
 				&application,
 				&mut deployment,
 				&server,
@@ -93,7 +94,7 @@ pub async fn run(
 
 	// A promotion runs the image of a deployment in another environment; when that one runs
 	// on another server, the image is moved here first, the way a remote build's is.
-	bring_promoted_image(state, &deployment, &server, cancel, log).await?;
+	bring_promoted_image(state, team, &deployment, &server, cancel, log).await?;
 
 	let spec = build_spec(state, &application, &deployment, &server).await?;
 
@@ -246,8 +247,13 @@ async fn take_slot(
 
 /// Builds a git application on its build server and moves the image to `server`. On return
 /// the deployment names the image, so the deploy that follows runs it without building.
+#[allow(
+	clippy::too_many_arguments,
+	reason = "the team is the application's, which for a lent server is not the server's"
+)]
 async fn build_elsewhere(
 	state: &AppState,
+	team: TeamId,
 	application: &Application,
 	deployment: &mut Deployment,
 	server: &Server,
@@ -255,7 +261,7 @@ async fn build_elsewhere(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 ) -> Result<(), JobFailure> {
-	let builder = scope::server(&state.db, server.team_id, plan.server)
+	let builder = scope::server(&state.db, team, plan.server)
 		.await
 		.map_err(|_| failed("the build server no longer exists"))?;
 	if builder.status != crate::servers::ServerStatus::Active {
@@ -318,6 +324,7 @@ async fn build_elsewhere(
 /// fails ([`builds::delivery::deliver`]).
 async fn bring_promoted_image(
 	state: &AppState,
+	team: TeamId,
 	deployment: &Deployment,
 	server: &Server,
 	cancel: &CancellationToken,
@@ -333,7 +340,7 @@ async fn bring_promoted_image(
 	let Some(image) = deployment.image_tag.as_deref() else {
 		return Err(failed("the promoted deployment has no image"));
 	};
-	let source = scope::server(&state.db, server.team_id, from)
+	let source = scope::resource_server(&state.db, team, from)
 		.await
 		.map_err(|_| failed("the server the image was promoted from no longer exists"))?;
 	if source.status != crate::servers::ServerStatus::Active {
@@ -399,9 +406,13 @@ async fn settle_health(state: &AppState, deployment: &Deployment, detail: Option
 	}
 }
 
-/// The job runs without a team context, so the server is resolved through
-/// the application's project.
-async fn load_server(state: &AppState, application: &Application) -> Result<Server, JobFailure> {
+/// The job runs without a team context, so the server is resolved through the application's
+/// project. The team returned is the application's, which for a lent server is not the
+/// server's own.
+pub(crate) async fn load_server(
+	state: &AppState,
+	application: &Application,
+) -> Result<(TeamId, Server), JobFailure> {
 	let team = sqlx::query_scalar!(
 		r#"SELECT team_id AS "team_id!: TeamId" FROM projects WHERE id = $1"#,
 		application.project_id.0,
@@ -411,13 +422,14 @@ async fn load_server(state: &AppState, application: &Application) -> Result<Serv
 	.map_err(|e| db_failure(&e))?
 	.ok_or_else(|| failed("project not found"))?;
 
-	scope::server(&state.db, team, application.server_id)
+	let server = scope::resource_server(&state.db, team, application.server_id)
 		.await
 		.map_err(|e| match e {
 			ServerError::ServerNotFound => failed("target server not found"),
 			ServerError::Sqlx(e) => db_failure(&e),
 			_ => failed("failed to look up target server"),
-		})
+		})?;
+	Ok((team, server))
 }
 
 #[allow(
@@ -716,7 +728,7 @@ pub(crate) async fn current_spec(
 		promoted_from: None,
 		promoted_from_environment: None,
 	});
-	let server = load_server(state, application).await?;
+	let (_, server) = load_server(state, application).await?;
 	let mut spec = build_spec(state, application, &deployment, &server).await?;
 	if unbuilt_git {
 		spec.source = Source::Git {

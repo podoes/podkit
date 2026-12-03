@@ -84,7 +84,7 @@ pub async fn remove(
 		.await?
 		.ok_or(ServerError::VolumeNotFound)?;
 
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	s.agents
 		.client(s, &server)
 		.await?

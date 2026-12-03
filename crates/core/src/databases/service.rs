@@ -14,9 +14,7 @@ use super::{
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{
-	BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, ServerId, TeamId, UserId,
-};
+use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, TeamId, UserId};
 use crate::jobs::{self, JobKind, JobStatus};
 use crate::servers::{self, Server};
 use crate::state::AppState;
@@ -29,7 +27,8 @@ pub struct CreateInput {
 	pub name: String,
 	pub engine: EngineKind,
 	pub version: Option<String>,
-	pub server_id: ServerId,
+	/// A server, or the pool of the environment.
+	pub server: crate::placement::Where,
 	pub public_port: Option<i32>,
 	pub memory_limit_mb: Option<i32>,
 	pub cpu_limit: Option<f64>,
@@ -203,11 +202,11 @@ async fn queue_or_fail(
 	Ok(())
 }
 
-/// The team's servers that take new resources (not draining), for the create form's
+/// The servers the team may place on (its own and lent ones, not draining), for the create form's
 /// server select; needs `create database`.
 pub async fn servers_for_create(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Server>> {
 	authorize(db, user, team, Action::Create, Resource::Database).await?;
-	crate::moves::open_servers(db, servers::list_by_team(db, team).await?).await
+	crate::moves::open_servers(db, servers::list_placeable(db, team).await?).await
 }
 
 /// The team's backup targets as (id, name), for the settings form; needs
@@ -238,8 +237,15 @@ pub async fn create(
 	scope::project(&s.db, team, project).await?;
 	let environment =
 		environments::service::resolve(&s.db, team, project, body.environment_id).await?;
-	let server = scope::server(&s.db, team, body.server_id).await?;
-	crate::moves::ensure_open(&s.db, &server).await?;
+	let placed = crate::placement::service::resolve(
+		&s.db,
+		team,
+		environment,
+		body.server,
+		crate::placement::service::need(body.memory_limit_mb, body.cpu_limit),
+	)
+	.await?;
+	let server = placed.server.clone();
 
 	if body.name.trim().is_empty() || body.name.len() > 60 {
 		return Err(ServerError::Validation(
@@ -288,6 +294,13 @@ pub async fn create(
 	)
 	.await
 	.map_err(unique_conflict)?;
+	crate::placement::service::remember(
+		&s.db,
+		crate::placement::service::Kind::Database,
+		database.id.0,
+		&placed,
+	)
+	.await?;
 
 	queue_or_fail(
 		s,
@@ -353,7 +366,7 @@ pub async fn detail(
 	id: DatabaseId,
 ) -> AppResult<DatabaseDetail> {
 	let database = find(db, user, team, project, id).await?;
-	let server = scope::server(db, team, database.server_id).await?;
+	let server = scope::resource_server(db, team, database.server_id).await?;
 	let job = jobs::latest_for_database(db, database.id.0).await?;
 	Ok(DatabaseDetail {
 		database,
@@ -416,7 +429,7 @@ pub async fn get_with_connection(
 	let database = find(&s.db, user, team, project, id).await?;
 	match authorize(&s.db, user, team, Action::Update, Resource::Database).await {
 		Ok(()) => {
-			let server = scope::server(&s.db, team, database.server_id).await?;
+			let server = scope::resource_server(&s.db, team, database.server_id).await?;
 			let credentials = credentials_of(s, &database)?;
 			let (connection, _) = connection_of(&database, &server, credentials);
 			Ok((database, Some(connection)))
@@ -439,7 +452,7 @@ pub async fn connection_info(
 	match get_with_connection(s, user, team, project, id).await? {
 		(_, None) => Ok(None),
 		(database, Some(_)) => {
-			let server = scope::server(&s.db, team, database.server_id).await?;
+			let server = scope::resource_server(&s.db, team, database.server_id).await?;
 			let credentials = credentials_of(s, &database)?;
 			Ok(Some(connection_of(&database, &server, credentials).1))
 		}
@@ -733,7 +746,7 @@ pub async fn container_logs(
 		));
 	};
 
-	let server = scope::server(&s.db, team, database.server_id).await?;
+	let server = scope::resource_server(&s.db, team, database.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let path = format!(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",

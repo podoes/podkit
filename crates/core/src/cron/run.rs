@@ -183,7 +183,7 @@ pub async fn run(
 /// The job has no team context, so the server is resolved through the task's project.
 async fn load_server(state: &AppState, task: &CronTask) -> Result<Server, JobFailure> {
 	let team = team_of(state, task).await?;
-	scope::server(&state.db, team, task.server_id)
+	scope::resource_server(&state.db, team, task.server_id)
 		.await
 		.map_err(|e| match e {
 			ServerError::ServerNotFound => failed("the task's server no longer exists"),

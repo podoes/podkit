@@ -182,7 +182,7 @@ async fn fetch(
 	app: &crate::applications::Application,
 	deployment: i64,
 ) -> Result<Vec<ReplicaRow>, ServerError> {
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let listed = names(&client, app.id.0, deployment).await?;
 	let mut reports = Vec::with_capacity(listed.len());

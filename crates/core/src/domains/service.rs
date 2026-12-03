@@ -125,7 +125,7 @@ pub async fn create(
 		));
 	}
 	if let Some(id) = dns_provider {
-		let server = scope::server(db, team, app.server_id).await?;
+		let server = scope::resource_server(db, team, app.server_id).await?;
 		check_provider(db, team, &server, &hostname, id).await?;
 	}
 	let mut tx = db.begin().await?;
@@ -208,7 +208,7 @@ pub async fn list(
 ) -> AppResult<DomainList> {
 	authorize(db, user, team, Action::Read, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
-	let server = scope::server(db, team, app.server_id).await?;
+	let server = scope::resource_server(db, team, app.server_id).await?;
 	Ok(DomainList {
 		domains: super::list(db, app.id).await?,
 		providers: dns_providers::list(db, team).await?,

@@ -70,7 +70,7 @@ async fn scan(
 	store::mark_scanning(&state.db, id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	let server = scope::server(&state.db, scan.team_id, scan.server_id)
+	let server = scope::resource_server(&state.db, scan.team_id, scan.server_id)
 		.await
 		.map_err(|e| agent_failure(&e))?;
 	let client = state

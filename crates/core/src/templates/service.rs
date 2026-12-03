@@ -435,7 +435,7 @@ async fn deploy_stack(
 			compose_yaml: loaded.compose.to_string(),
 			env: rendered.env.clone(),
 			files: rendered.files.clone(),
-			server_id: server.id,
+			server: server.id.into(),
 			environment_id: Some(environment),
 			source: Some(source.to_owned()),
 			deploy: false,

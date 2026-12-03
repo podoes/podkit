@@ -129,7 +129,7 @@ pub async fn chat(
 	}
 	check(messages)?;
 
-	let server = scope::server(&s.db, team, model.server_id).await?;
+	let server = scope::resource_server(&s.db, team, model.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let (key, issued) = ensure_key(s, &model).await?;
 	if issued {

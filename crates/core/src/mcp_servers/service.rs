@@ -672,7 +672,7 @@ pub async fn tools(
 			"the MCP server is not running; deploy it first".to_owned(),
 		));
 	}
-	let server = scope::server(&s.db, team, app.server_id).await?;
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
 	let (key, issued) = probe_key(s, app.id).await?;
 	if issued {

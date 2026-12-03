@@ -19,6 +19,7 @@ mod availability;
 mod detail;
 pub(crate) use detail::header;
 mod drain;
+mod grants;
 mod key_picker;
 mod list;
 mod monitoring;
@@ -31,6 +32,7 @@ pub fn router() -> Router<AppState> {
 		.merge(list::router())
 		.merge(detail::router())
 		.merge(drain::router())
+		.merge(grants::router())
 		.merge(monitoring::router())
 		.merge(proxy::router())
 		.merge(availability::router())
