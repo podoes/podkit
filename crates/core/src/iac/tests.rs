@@ -304,6 +304,58 @@ async fn iac_apply_twice_is_a_no_op(db: PgPool) {
 	);
 }
 
+/// A path route of a host (`shop.example.com/api`) is not in the file: an export does not list the
+/// host twice, and taking the host out of the file removes its root route and not the path route.
+#[db_test]
+async fn iac_path_routes_are_left_alone(db: PgPool) {
+	let w = World::new(db, "alice").await;
+	let text = file(&w.server);
+	let (s, _) = w.apply(&text, &secrets(), false).await;
+	assert_eq!(s, StatusCode::OK);
+	let web: i64 = sqlx::query_scalar("SELECT id FROM applications WHERE slug = 'web'")
+		.fetch_one(&w.db)
+		.await
+		.unwrap();
+	crate::domains::insert(
+		&w.db,
+		crate::ids::ApplicationId(web),
+		"shop.example.com",
+		None,
+		None,
+		("/api", true),
+	)
+	.await
+	.unwrap();
+	assert_eq!(count(&w.db, "custom_domains").await, 3);
+	let exported = w.export().await;
+	assert_eq!(
+		exported.matches("shop.example.com").count(),
+		1,
+		"{exported}"
+	);
+
+	let edited = text.replace(
+		"domains = [\"shop.example.com\", \"www.example.com\"]",
+		"domains = [\"www.example.com\"]",
+	);
+	// Taking a host out of the file removes it only with prune.
+	let (s, applied) = w.apply(&edited, &secrets(), true).await;
+	assert_eq!(s, StatusCode::OK, "{applied}");
+	let left: Vec<(String, String)> = sqlx::query_as(
+		"SELECT hostname, path_prefix FROM custom_domains ORDER BY hostname, path_prefix",
+	)
+	.fetch_all(&w.db)
+	.await
+	.unwrap();
+	assert_eq!(
+		left,
+		[
+			("shop.example.com".to_owned(), "/api".to_owned()),
+			("www.example.com".to_owned(), String::new()),
+		]
+	);
+}
+
 #[db_test]
 async fn iac_a_plan_names_update_and_delete_and_changes_nothing(db: PgPool) {
 	let w = World::new(db, "alice").await;

@@ -483,6 +483,37 @@ async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 		"{wildcard:?}"
 	);
 
+	// DNS points the host at one proxy: a route of an application on another server would never
+	// get a request.
+	let elsewhere = s.app_in("elsewhere", s.prod).await;
+	sqlx::query(
+		"INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key)
+		VALUES (900, $1, 'k', 'ed25519', '\\x00')",
+	)
+	.bind(s.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO servers
+			(id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path, is_local)
+		VALUES (901, $1, 'remote', 'remote.example.com', 'root', 900, '/run/podman.sock', FALSE)",
+	)
+	.bind(s.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query("UPDATE applications SET server_id = 901 WHERE id = $1")
+		.bind(elsewhere)
+		.execute(&db)
+		.await
+		.unwrap();
+	let other_server = add(elsewhere, "/elsewhere", false).await;
+	assert!(
+		matches!(other_server, Err(ServerError::Conflict(_))),
+		"{other_server:?}"
+	);
+
 	// The proof of the certificate must be the same for every route of the host.
 	let provider = providers::create(
 		&s.state,
