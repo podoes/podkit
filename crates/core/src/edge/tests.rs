@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::ids::{ApplicationId, ServerId};
+use crate::ids::{ApplicationId, ServerId, TeamId};
 use crate::state::AppState;
 use crate::tests::{call, seed_key, state, user_with_team};
 
@@ -307,7 +307,7 @@ async fn edge_the_applications_own_server_answers_only_the_edge_on_its_private_e
 		spec.ingress.private,
 		Some(proto::PrivateEntry {
 			host_ip: "10.0.0.7".to_owned(),
-			port: proto::PRIVATE_ENTRY_PORT
+			port: proto::PRIVATE_ENTRY_PORT,
 		})
 	);
 }
@@ -346,4 +346,104 @@ async fn edge_a_server_without_a_private_address_cannot_take_an_edge_served_appl
 	crate::edge::check_move(&w.state, &application, &edge)
 		.await
 		.expect("moving to the edge itself needs nothing");
+}
+
+#[crate::tests::db_test]
+async fn edge_a_server_that_holds_routes_is_told_to_drop_them_even_when_no_application_names_it(
+	db: PgPool,
+) {
+	let w = World::new(db).await;
+	let app = w.create_app("shop", w.backend).await;
+	w.add_domain(app, "shop.example.com").await;
+	w.give_address(w.backend, "10.0.0.7").await;
+	let tables = w.agent_that_keeps_tables(w.edge);
+	assert_eq!(w.set_edge(app, Some(w.edge)).await.0, StatusCode::OK);
+	let held = |w: &World| {
+		let id = w.edge;
+		let db = w.state.db.clone();
+		async move {
+			sqlx::query_scalar::<_, bool>("SELECT remote_routes_pushed FROM servers WHERE id = $1")
+				.bind(id)
+				.fetch_one(&db)
+				.await
+				.unwrap()
+		}
+	};
+	assert!(held(&w).await, "the edge holds a route");
+
+	sqlx::query("UPDATE applications SET edge_server_id = NULL WHERE id = $1")
+		.bind(app)
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	crate::edge::sweep(&w.state).await;
+	assert_eq!(
+		tables.lock().unwrap().last().unwrap()["routes"],
+		json!([]),
+		"nothing names the edge any more, and it is still told"
+	);
+	assert!(
+		!held(&w).await,
+		"once the empty table landed it is left alone"
+	);
+	let sent = tables.lock().unwrap().len();
+	crate::edge::sweep(&w.state).await;
+	assert_eq!(tables.lock().unwrap().len(), sent);
+}
+
+#[crate::tests::db_test]
+async fn edge_deleting_an_edge_served_application_drops_its_route_at_once(db: PgPool) {
+	let w = World::new(db).await;
+	let app = w.create_app("shop", w.backend).await;
+	w.add_domain(app, "shop.example.com").await;
+	w.give_address(w.backend, "10.0.0.7").await;
+	let tables = w.agent_that_keeps_tables(w.edge);
+	assert_eq!(w.set_edge(app, Some(w.edge)).await.0, StatusCode::OK);
+	assert_eq!(
+		tables.lock().unwrap().last().unwrap()["routes"]
+			.as_array()
+			.unwrap()
+			.len(),
+		1
+	);
+
+	let (s, _) = call(
+		&w.app,
+		"DELETE",
+		&format!("{}/applications/{app}", w.base()),
+		Some(&w.token),
+		None,
+	)
+	.await;
+	assert!(s.is_success(), "{s}");
+	assert_eq!(tables.lock().unwrap().last().unwrap()["routes"], json!([]));
+}
+
+#[crate::tests::db_test]
+async fn edge_the_domains_help_points_dns_at_the_edge(db: PgPool) {
+	let w = World::new(db).await;
+	let app = w.create_app("shop", w.backend).await;
+	w.give_address(w.backend, "10.0.0.7").await;
+	sqlx::query("UPDATE servers SET hostname = '203.0.113.50' WHERE id = $1")
+		.bind(w.edge)
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	let user = crate::ids::UserId(crate::tests::user_id(&w.state.db, "alice").await);
+	let host = || async {
+		crate::domains::service::list(
+			&w.state.db,
+			user,
+			TeamId(w.team),
+			crate::ids::ProjectId(w.project),
+			ApplicationId(app),
+		)
+		.await
+		.unwrap()
+		.server_host
+	};
+	assert_eq!(host().await, "203.0.113.7");
+	w.agent_that_keeps_tables(w.edge);
+	assert_eq!(w.set_edge(app, Some(w.edge)).await.0, StatusCode::OK);
+	assert_eq!(host().await, "203.0.113.50");
 }

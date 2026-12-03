@@ -35,7 +35,8 @@ const HASH_LABEL: &str = "podkit.config-hash";
 const HUNTER2: &str = "$2b$05$W.w34vrxTaQg9NH8RdDk5.fnP4W7gppwjkNuuVGKF/eIbgk2razzW";
 const HEALTH_INTERVAL: Duration = Duration::from_secs(5);
 
-const HOSTS: [&str; 4] = [
+const HOSTS: [&str; 5] = [
+	"local.edge.test",
 	"app7.edge.test",
 	"sub.wild7.edge.test",
 	"app8.edge.test",
@@ -404,6 +405,24 @@ fn custom(hosts: &[&str]) -> Routing {
 	}
 }
 
+/// The header lines `whoami` echoes for `name`.
+fn echoed<'a>(reply: &'a Reply, name: &str) -> Vec<&'a str> {
+	let prefix = format!("{name}: ");
+	reply
+		.body
+		.lines()
+		.filter_map(|l| l.strip_prefix(&prefix))
+		.collect()
+}
+
+/// A whoami on A itself, so what it echoes is the request as A's Traefik forwards it.
+fn local_app_on_a(ip: IpAddr) -> DeploySpec {
+	let mut spec = app_on_b("app-3", &[], ip);
+	spec.ingress = a_ingress();
+	spec.routing = Some(custom(&["local.edge.test"]));
+	spec
+}
+
 fn route(service: &str, routing: Routing, ip: IpAddr) -> RemoteRoute {
 	RemoteRoute {
 		service: service.to_string(),
@@ -658,6 +677,39 @@ async fn an_app_on_server_b_is_served_through_the_traefik_of_server_a() {
 			.status,
 		404
 	);
+
+	// (h) B's private entrypoint trusts what the edge forwards. A rootless store's port forward
+	// hides the real source: A's Traefik sees its own bridge as the client. So "the client" is
+	// the address A's Traefik reports, read off an app served by A itself, and the app behind B
+	// must see exactly that, over `https`, once.
+	store_a.load(WHOAMI);
+	agent_a.deploy(&local_app_on_a(ip)).await;
+	let on_a = up("local.edge.test", "/").await;
+	let [client_seen_by_a] = echoed(&on_a, "X-Forwarded-For")[..] else {
+		panic!("one client address: {}", on_a.body);
+	};
+	assert_eq!(
+		echoed(&on_a, "X-Forwarded-Proto"),
+		["https"],
+		"{}",
+		on_a.body
+	);
+	for host in ["app7.edge.test", "sub.wild7.edge.test"] {
+		let reply = https(&client, host, "/").await.unwrap();
+		assert_eq!(reply.status, 200, "{host}: {}", reply.body);
+		assert_eq!(
+			echoed(&reply, "X-Forwarded-Proto"),
+			["https"],
+			"{host}: {}",
+			reply.body
+		);
+		assert_eq!(
+			echoed(&reply, "X-Forwarded-For"),
+			[client_seen_by_a],
+			"{host}: the client A saw, with no edge hop appended: {}",
+			reply.body
+		);
+	}
 
 	// a route left out of the table is removed, with no new Traefik
 	let (status, body) = agent_a

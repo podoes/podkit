@@ -75,6 +75,19 @@ fn traefik_command(ingress: &Ingress, file_provider: bool) -> Vec<String> {
 			"--entrypoints.{PRIVATE_ENTRYPOINT}.address=:{}",
 			private.port
 		));
+		// Everything that arrives here is an edge's request: the entrypoint is bound to the
+		// private address only (and meant to be firewalled to the edges). Rootless port
+		// forwarding hides the edge's address, so there is no list to trust; trust all of it, so
+		// the application sees the client and `https` the edge saw, and do not append the edge's
+		// own address to `X-Forwarded-For`, so it is the single address it is without an edge.
+		// Flags: `--entrypoints.<name>.forwardedheaders.{insecure,notappendxforwardedfor}` in
+		// `traefik --help` (v3.8.0).
+		command.push(format!(
+			"--entrypoints.{PRIVATE_ENTRYPOINT}.forwardedheaders.insecure=true"
+		));
+		command.push(format!(
+			"--entrypoints.{PRIVATE_ENTRYPOINT}.forwardedheaders.notappendxforwardedfor=true"
+		));
 	}
 	if file_provider {
 		command.push(format!(
@@ -415,7 +428,11 @@ fn config_hash(ingress: &Ingress, podman_socket: &str, file_provider: bool) -> S
 	// Likewise only when set: the private entrypoint and the file provider each replace the
 	// proxy once, when they appear or go.
 	if let Some(private) = &ingress.private {
-		let _ = write!(input, "|private:{}:{}", private.host_ip, private.port);
+		let _ = write!(
+			input,
+			"|private:{}:{}|private-forwarded-v1",
+			private.host_ip, private.port
+		);
 	}
 	if file_provider {
 		input.push_str("|file-provider");
@@ -1740,6 +1757,23 @@ mod tests {
 				"{ip} {port}"
 			);
 		}
+	}
+
+	#[test]
+	fn the_private_entrypoint_trusts_forwarded_headers_and_only_that_entrypoint() {
+		let flags = [
+			"--entrypoints.private.forwardedheaders.insecure=true",
+			"--entrypoints.private.forwardedheaders.notappendxforwardedfor=true",
+		];
+		let with = traefik_command(&with_private("10.0.0.7", 8480), false);
+		for flag in flags {
+			assert!(with.contains(&flag.to_string()), "{flag}");
+		}
+		let without = traefik_command(&ingress(80), false);
+		assert!(
+			!without.iter().any(|c| c.contains("forwardedheaders")),
+			"no private entrypoint, no forwarded headers settings: {without:?}"
+		);
 	}
 
 	#[test]

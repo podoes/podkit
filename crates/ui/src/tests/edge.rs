@@ -81,17 +81,27 @@ async fn the_domains_tab_offers_another_server_as_the_edge_and_refuses_one_that_
 	.await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&body, "Unknown server.");
-	let (_, edge) = call(
-		&app,
-		"GET",
-		&format!("/api/v1/teams/{team}/projects/{project}/applications/{application}/edge"),
-		Some(&token),
-		None,
-	)
-	.await;
+	let api = format!("/api/v1/teams/{team}/projects/{project}/applications/{application}/edge");
+	let (_, edge) = call(&app, "GET", &api, Some(&token), None).await;
 	assert_eq!(
 		edge["edge_server_id"],
 		serde_json::Value::Null,
 		"a refused save changes nothing"
 	);
+	let (_, _, page) = get_html(&app, &format!("{base}/domains"), Some(&cookie)).await;
+	assert_not_contains(&page, "203.0.113.9");
+
+	let (s, _, body) = post_signals(
+		&app,
+		&format!("{base}/edge"),
+		Some(&cookie),
+		&json!({ "edge_server": other.to_string() }),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "Saved");
+	let (_, edge) = call(&app, "GET", &api, Some(&token), None).await;
+	assert_eq!(edge["edge_server_id"], other);
+	let (_, _, page) = get_html(&app, &format!("{base}/domains"), Some(&cookie)).await;
+	assert_contains(&page, "203.0.113.9");
 }

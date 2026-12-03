@@ -45,6 +45,10 @@ sequenceDiagram
   access rules, and rolls, scales and retries as before. Its custom hosts are served on a second
   Traefik entrypoint that is bound to the private address only. Port 8480 is not open on any other
   address, and the public port 80 has no router for those hosts.
+- The private entrypoint **trusts `X-Forwarded-*`**: the application sees the client's address and
+  `X-Forwarded-Proto: https`, as without an edge, so apps that force HTTPS do not loop. That also means
+  anyone who can reach port 8480 can set the client address the application sees. Firewall it to the
+  edge (Limits).
 - The edge asks the application's server for the application's health path (the Health card's
   path, `/` without one) with the application's host every 5 seconds. While it does not answer 2xx
   or 3xx, the edge answers **503**. An application that answers `/` with a 4xx or 5xx needs a health
@@ -52,10 +56,6 @@ sequenceDiagram
 
 ## Limits
 
-- The application sees the edge as the client: `X-Forwarded-For` is the edge's address and `X-Forwarded-Proto`
-  is `http`, because the private entrypoint does not trust the edge's `X-Forwarded-*` headers (it would need the
-  edge's address on the application's server). An application that builds absolute URLs or logs client
-  addresses from them needs `X-Forwarded-Proto` and the client address set another way for now.
 - The port carries plain HTTP between the servers. On a LAN or in a VPC that is what people already
   run; across the internet use a VPN and the VPN's addresses. Firewall 8480 to the edge.
 - The **edge is one server per domain**. If it goes down, the domain is down until DNS points
@@ -69,6 +69,5 @@ sequenceDiagram
   domains stay with the edge.
 - Turning it on replaces the Traefik of the application's server once (a second entrypoint), as
   adding a certificate resolver does, and the Traefik of the edge once (a file provider).
-- A server that is the edge of nothing is never touched. An edge whose last application is cleared
-  gets an empty table at that moment; if that push fails, the stale route stays until the
-  application is given an edge again.
+- A server that never was an edge is never touched. An edge whose last application is cleared or deleted
+  gets an empty table at that moment, and the sweep repeats it until it lands.

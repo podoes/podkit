@@ -51,12 +51,12 @@ pub async fn edge_of(
 ///
 /// # Errors
 /// The query fails.
-pub async fn remote_edge(
-	state: &AppState,
+pub async fn edge_server(
+	db: &PgPool,
 	application: &Application,
 ) -> Result<Option<Server>, sqlx::Error> {
-	match edge_of(&state.db, application.id).await? {
-		Some(edge) if edge != application.server_id => servers::find(&state.db, edge).await,
+	match edge_of(db, application.id).await? {
+		Some(edge) if edge != application.server_id => servers::find(db, edge).await,
 		_ => Ok(None),
 	}
 }
@@ -87,12 +87,13 @@ pub async fn private_entry(
 	if !has_remote_apps {
 		return Ok(None);
 	}
-	Ok(private_address(db, server.id)
-		.await?
-		.map(|ip| PrivateEntry {
-			host_ip: ip.to_string(),
-			port: PRIVATE_ENTRY_PORT,
-		}))
+	let Some(ip) = private_address(db, server.id).await? else {
+		return Ok(None);
+	};
+	Ok(Some(PrivateEntry {
+		host_ip: ip.to_string(),
+		port: PRIVATE_ENTRY_PORT,
+	}))
 }
 
 /// What the edge's proxy routes to other servers: every application that names `edge` as its
@@ -161,15 +162,30 @@ pub async fn push(state: &AppState, edge: &Server) -> Result<(), ServerError> {
 	let client = state.agents.client(state, edge).await?;
 	client
 		.send_json(Method::PUT, "/v1/ingress/remote-routes", &table)
-		.await
+		.await?;
+	sqlx::query("UPDATE servers SET remote_routes_pushed = $2 WHERE id = $1")
+		.bind(edge.id)
+		.bind(!table.routes.is_empty())
+		.execute(&state.db)
+		.await?;
+	Ok(())
 }
 
-/// Pushes the table of every edge that has an application to serve, so a push that was lost
-/// (an agent that was down, a restart) is repeated within one sweep.
+/// [`push`], leaving a failure to the next sweep.
+pub async fn refresh(state: &AppState, edge: &Server) {
+	if let Err(e) = push(state, edge).await {
+		tracing::warn!(server = %edge.id, error = %e, "the remote routes could not be pushed; the next sweep repeats it");
+	}
+}
+
+/// Pushes the table of every edge that has an application to serve, and of every server that
+/// still holds routes from an earlier push, so a push that was lost (an agent that was down, a
+/// restart, the last application gone) is repeated within one sweep.
 pub async fn sweep(state: &AppState) {
 	let edges: Vec<ServerId> = match sqlx::query_scalar(
-		"SELECT DISTINCT edge_server_id FROM applications
-		WHERE edge_server_id IS NOT NULL AND edge_server_id <> server_id",
+		"SELECT edge_server_id FROM applications
+			WHERE edge_server_id IS NOT NULL AND edge_server_id <> server_id
+		UNION SELECT id FROM servers WHERE remote_routes_pushed",
 	)
 	.fetch_all(&state.db)
 	.await
@@ -187,9 +203,7 @@ pub async fn sweep(state: &AppState) {
 		if edge.status != ServerStatus::Active {
 			continue;
 		}
-		if let Err(e) = push(state, &edge).await {
-			tracing::warn!(server = %edge.id, error = %e, "the remote routes could not be pushed");
-		}
+		refresh(state, &edge).await;
 	}
 }
 
@@ -344,9 +358,7 @@ pub async fn set(
 		deployments::queue(s, &application, Some(user), None).await?;
 	}
 	for server in edge_server.iter().chain(old_server.iter()) {
-		if let Err(e) = push(s, server).await {
-			tracing::warn!(server = %server.id, error = %e, "the remote routes could not be pushed; the next sweep repeats it");
-		}
+		refresh(s, server).await;
 	}
 	Ok(EdgeView {
 		server_id: application.server_id,

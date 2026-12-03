@@ -465,7 +465,7 @@ pub(crate) async fn build_spec(
 
 	// Served by the proxy of another server (its edge): this server answers the edge's
 	// requests on its private entrypoint, and the edge holds certificates and access rules.
-	let edge = crate::edge::remote_edge(state, application)
+	let edge = crate::edge::edge_server(&state.db, application)
 		.await
 		.map_err(|e| db_failure(&e))?;
 	let custom =
