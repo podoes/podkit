@@ -15,7 +15,7 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::git_providers::Kind;
 use crate::git_providers::service as providers;
-use crate::ids::{ApplicationId, ProjectId, TeamId, UserId};
+use crate::ids::{ApplicationId, DnsProviderId, ProjectId, TeamId, UserId};
 use crate::jobs::{self, JobKind};
 use crate::notifications::{self, Event as Notice, EventKind};
 use crate::scope;
@@ -406,6 +406,9 @@ pub struct View {
 	pub has_provider: bool,
 	/// Variables of the application marked "available to previews".
 	pub shared_variables: usize,
+	/// The team's DNS providers, for the wildcard domain's select.
+	pub providers: Vec<crate::dns_providers::DnsProvider>,
+	pub team: TeamId,
 }
 
 /// The settings and the previews of an application; needs `read application`.
@@ -426,6 +429,8 @@ pub async fn get(
 		previews: super::list_for_app(&s.db, app.id).await?,
 		has_provider: app.git_provider_id.is_some() && app.git_repo.is_some(),
 		shared_variables: super::preview_keys(&s.db, app.id).await?.len(),
+		providers: crate::dns_providers::list(&s.db, team).await?,
+		team,
 	})
 }
 
@@ -468,6 +473,10 @@ pub struct SettingsInput {
 	pub memory_limit_mb: String,
 	pub cpu_limit: String,
 	pub fork_variables: bool,
+	/// `preview.example.com` (a leading `*.` is dropped), or empty.
+	pub wildcard_domain: String,
+	/// A DNS provider id, or empty. Both or neither.
+	pub dns_provider: String,
 }
 
 fn number<T: std::str::FromStr + PartialOrd + Copy>(
@@ -500,6 +509,29 @@ impl SettingsInput {
 				"The command is too long (500 characters at most).".to_owned(),
 			));
 		}
+		let domain = self.wildcard_domain.trim().to_ascii_lowercase();
+		let domain = domain.strip_prefix("*.").unwrap_or(&domain);
+		let provider = self.dns_provider.trim();
+		let (wildcard_domain, dns_provider_id) = match (domain.is_empty(), provider.is_empty()) {
+			(true, true) => (None, None),
+			(false, false) => {
+				if !crate::validate::hostname(domain) {
+					return Err(ServerError::Validation(
+						"The wildcard domain is not a valid domain name.".to_owned(),
+					));
+				}
+				let id = provider.parse::<i64>().map_err(|_| {
+					ServerError::Validation("That DNS provider does not exist.".to_owned())
+				})?;
+				(Some(domain.to_owned()), Some(DnsProviderId(id)))
+			}
+			_ => {
+				return Err(ServerError::Validation(
+					"A wildcard domain and a DNS provider go together: give both, or neither."
+						.to_owned(),
+				));
+			}
+		};
 		Ok(Settings {
 			enabled: self.enabled,
 			command,
@@ -520,8 +552,31 @@ impl SettingsInput {
 			memory_limit_mb: number(&self.memory_limit_mb, "Memory", 64..=1_048_576, None)?,
 			cpu_limit: number(&self.cpu_limit, "CPU", 0.1..=256.0, None)?,
 			fork_variables: self.fork_variables,
+			wildcard_domain,
+			dns_provider_id,
 		})
 	}
+}
+
+/// Whether `server` can serve previews under a wildcard certificate: the install has an ACME
+/// email (certificates need one), and the server's proxy can prove a DNS-01 host (podgate cannot
+/// until podoes/podgate#44).
+///
+/// # Errors
+/// `Validation` saying which.
+pub(super) fn wildcard_possible(s: &AppState, server: &crate::servers::Server) -> AppResult<()> {
+	if s.config.acme_email.is_none() {
+		return Err(ServerError::Validation(
+			"Wildcard previews need HTTPS: set ACME_EMAIL in podkit's configuration.".to_owned(),
+		));
+	}
+	if s.config.ingress_for(server).proxy == proto::Proxy::Podgate {
+		return Err(ServerError::Validation(
+			"This server runs podgate, which cannot serve DNS-01 certificates yet. Use Traefik for wildcard previews."
+				.to_owned(),
+		));
+	}
+	Ok(())
 }
 
 /// Saves the settings; needs `update application`. Turning previews on makes sure the
@@ -546,6 +601,18 @@ pub async fn save(
 			"Previews need an application cloned through a git provider, so podkit can comment on the pull request."
 				.to_owned(),
 		));
+	}
+	if let (Some(domain), Some(provider)) = (&settings.wildcard_domain, settings.dns_provider_id) {
+		let server = scope::server(&s.db, team, app.server_id).await?;
+		wildcard_possible(s, &server)?;
+		crate::domains::service::check_provider(
+			&s.db,
+			team,
+			&server,
+			&format!("*.{domain}"),
+			provider,
+		)
+		.await?;
 	}
 	let before = super::settings(&s.db, app.id).await?.unwrap_or_default();
 	super::save_settings(&s.db, app.id, &settings).await?;
@@ -573,7 +640,12 @@ pub async fn save(
 				before.fork_variables,
 				settings.fork_variables,
 			)
-			.changed("command", before.command.clone(), settings.command.clone()),
+			.changed("command", before.command.clone(), settings.command.clone())
+			.changed(
+				"wildcard_domain",
+				before.wildcard_domain.clone().unwrap_or_default(),
+				settings.wildcard_domain.clone().unwrap_or_default(),
+			),
 	)
 	.await;
 	Ok(settings)

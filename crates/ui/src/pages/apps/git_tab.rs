@@ -109,6 +109,8 @@ struct RuleSignals {
 	#[serde(deserialize_with = "text_or_number")]
 	pv_cpu: String,
 	pv_fork: bool,
+	pv_domain: String,
+	pv_provider: String,
 }
 
 impl RuleSignals {
@@ -121,6 +123,8 @@ impl RuleSignals {
 			memory_limit_mb: self.pv_mem.clone(),
 			cpu_limit: self.pv_cpu.clone(),
 			fork_variables: self.pv_fork,
+			wildcard_domain: self.pv_domain.clone(),
+			dns_provider: self.pv_provider.clone(),
 		}
 	}
 

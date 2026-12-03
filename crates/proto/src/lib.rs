@@ -1158,6 +1158,11 @@ pub struct DnsHost {
 	pub host: String,
 	/// Id of the [`DnsResolver`] in the [`Ingress`] that answers its challenge.
 	pub provider: i64,
+	/// The wildcard certificate (`*.example.com`) that already covers this host. The proxy asks
+	/// for that one and never orders a certificate for the host, so any number of hosts under
+	/// the wildcard share one order. Absent: the host gets a certificate of its own.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub cert: Option<String>,
 }
 
 /// What Traefik does to requests before they reach a service: the middlewares the agent

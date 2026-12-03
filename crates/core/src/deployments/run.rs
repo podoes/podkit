@@ -469,6 +469,7 @@ pub(crate) async fn build_spec(
 					Some(DnsHost {
 						host: d.hostname,
 						provider: d.dns_provider_id?.0,
+						cert: d.wildcard,
 					})
 				})
 				.collect(),

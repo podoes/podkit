@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use super::chrome::dot;
 use super::git_tab::{check, stamp};
 use crate::components::{
-	INPUT, LABEL, Size, Status as Shape, Tone, Variant, badge, button_class, card, card_content,
-	card_section, empty_state, table,
+	INPUT, LABEL, SELECT, Size, Status as Shape, Tone, Variant, badge, button_class, card,
+	card_content, card_section, empty_state, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -38,6 +38,8 @@ pub const FIELDS: &[&str] = &[
 	"pv_mem",
 	"pv_cpu",
 	"pv_fork",
+	"pv_domain",
+	"pv_provider",
 ];
 
 /// The fields' starting values.
@@ -50,6 +52,8 @@ pub fn signals(s: &Settings) -> Value {
 		"pv_mem": s.memory_limit_mb.map(|n| n.to_string()).unwrap_or_default(),
 		"pv_cpu": s.cpu_limit.map(|n| n.to_string()).unwrap_or_default(),
 		"pv_fork": s.fork_variables,
+		"pv_domain": s.wildcard_domain.clone().unwrap_or_default(),
+		"pv_provider": s.dns_provider_id.map(|p| p.to_string()).unwrap_or_default(),
 	})
 }
 
@@ -64,7 +68,37 @@ fn number_field(label: &str, signal: &str, help: &str, placeholder: &str) -> Mar
 	}
 }
 
-fn fields() -> Markup {
+/// The wildcard domain and the DNS provider that proves its certificate.
+fn wildcard_fields(view: &View) -> Markup {
+	html! {
+		div class="ui-pair" {
+			label class=(LABEL) {
+				"Wildcard domain"
+				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" autocapitalize="none" autocorrect="off"
+					spellcheck="false" placeholder="preview.example.com" "data-bind"="pv_domain";
+				span class=(HELP) {
+					"Empty: previews answer at their generated address over plain HTTP. With a domain, each is served at pr-<number>-<name>.<domain> over HTTPS, all under one wildcard certificate, so opening pull requests orders none. Point *.<domain> at this server in DNS."
+				}
+			}
+			label class=(LABEL) {
+				"DNS provider"
+				select class=(SELECT) "data-bind"="pv_provider" {
+					button { selectedcontent {} }
+					option value="" { "None" }
+					@for p in &view.providers {
+						option value=(p.id) { (p.name) " (" (p.zones.join(", ")) ")" }
+					}
+				}
+				span class=(HELP) {
+					"Proves the wildcard certificate over DNS-01. Its zones must hold the domain. "
+					a class="underline" href=(crate::pages::dns_providers::url(view.team)) { "DNS providers" }
+				}
+			}
+		}
+	}
+}
+
+fn fields(view: &View) -> Markup {
 	html! {
 		(check("pv-enabled", "pv_enabled", "Make a preview of every pull request", Some("Each pull request gets its own copy of this application at pr-<number>-<name> on your domain, with a fresh empty database. podkit comments the link on the pull request and removes everything when it closes.")))
 		div class="flex flex-col gap-4" "data-show"="$pv_enabled" {
@@ -82,6 +116,7 @@ fn fields() -> Markup {
 				(number_field("Memory (MB)", "pv_mem", "Empty: half of this application's limit, or 512.", "512"))
 				(number_field("CPU cores", "pv_cpu", "Empty: half of this application's limit, or 0.5.", "0.5"))
 			}
+			(wildcard_fields(view))
 			(check("pv-fork", "pv_fork", "Give approved pull requests from forks the preview variables too", Some("Off: a fork gets no variables at all. Either way a fork waits until someone with write access comments /preview.")))
 		}
 	}
@@ -115,7 +150,7 @@ pub fn settings_card(view: &View, can_edit: bool) -> Markup {
 						"This application is not cloned through a git provider, so podkit can't see pull requests or comment on them."
 					}
 				} @else if can_edit {
-					(fields())
+					(fields(view))
 					p class=(HELP) {
 						"Only variables marked \u{201c}available to previews\u{201d} on the Environment tab are copied"
 						@if view.shared_variables > 0 { " (" (view.shared_variables) " now)" }
@@ -283,5 +318,49 @@ mod tests {
 		);
 		assert_eq!(map["pv_max"], "3");
 		assert_eq!(map["pv_ttl"], "7");
+	}
+
+	#[test]
+	fn previews_card_offers_the_wildcard_domain_and_the_teams_providers() {
+		use podkit_core::dns_providers::DnsProvider;
+		use podkit_core::ids::DnsProviderId;
+		let provider = DnsProvider {
+			id: DnsProviderId(7),
+			team_id: TeamId(1),
+			name: "<b>edge</b>".to_owned(),
+			config: sqlx::types::Json(proto::DnsConfig::Webhook {
+				url: "https://dns.example.com/hook".to_owned(),
+			}),
+			zones: vec!["example.com".to_owned()],
+			secret: None,
+			version: 1,
+			created_at: time::OffsetDateTime::UNIX_EPOCH,
+			updated_at: time::OffsetDateTime::UNIX_EPOCH,
+		};
+		let settings = Settings {
+			enabled: true,
+			wildcard_domain: Some("preview.example.com".to_owned()),
+			dns_provider_id: Some(provider.id),
+			..Settings::default()
+		};
+		let map = signals(&settings);
+		assert_eq!(map["pv_domain"], "preview.example.com");
+		assert_eq!(map["pv_provider"], "7");
+		let view = View {
+			settings,
+			previews: Vec::new(),
+			has_provider: true,
+			shared_variables: 0,
+			providers: vec![provider],
+			team: TeamId(1),
+		};
+		let html = settings_card(&view, true).into_string();
+		assert!(html.contains(r#"data-bind="pv_domain""#), "{html}");
+		assert!(html.contains(r#"data-bind="pv_provider""#), "{html}");
+		assert!(
+			html.contains(r#"<option value="7">&lt;b&gt;edge&lt;/b&gt; (example.com)</option>"#),
+			"{html}"
+		);
+		assert!(html.contains("/teams/1/dns-providers"), "{html}");
 	}
 }

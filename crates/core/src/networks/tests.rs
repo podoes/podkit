@@ -372,6 +372,24 @@ async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider
 		spec["routing"]["dns_hosts"],
 		json!([{ "host": "*.example.com", "provider": provider.id.0 }])
 	);
+	// A domain a preview made names the wildcard certificate that covers it.
+	crate::domains::insert(
+		&db,
+		ApplicationId(web),
+		"pr-1-web.example.com",
+		Some(provider.id),
+		Some("*.example.com"),
+	)
+	.await
+	.unwrap();
+	let spec = s.deploy(web).await;
+	let covered = spec["routing"]["dns_hosts"]
+		.as_array()
+		.unwrap()
+		.iter()
+		.find(|h| h["host"] == "pr-1-web.example.com")
+		.unwrap();
+	assert_eq!(covered["cert"], "*.example.com");
 	assert_eq!(spec["ingress"]["dns"][0]["id"], provider.id.0);
 	assert_eq!(spec["ingress"]["dns"][0]["kind"], "rfc2136");
 	assert!(

@@ -87,6 +87,7 @@ async fn expect_wildcard(podman: &Podman, data: &std::path::Path, config: &Ingre
 		&[DnsHost {
 			host: "*.wild.test".to_owned(),
 			provider: 1,
+			cert: None,
 		}],
 	));
 	podman
@@ -155,19 +156,14 @@ async fn expect_wildcard(podman: &Podman, data: &std::path::Path, config: &Ingre
 	);
 }
 
-#[tokio::test]
-#[ignore = "requires a live podman.sock, the traefik and pebble images, openssl and local test ports"]
-async fn traefik_issues_a_wildcard_over_dns_from_a_webhook_provider() {
-	let _guard = TRAEFIK.lock().await;
-	let podman = connect();
-	let data = tempfile::tempdir().unwrap();
+/// Starts challtestsrv, pebble validating against it, and a webhook (basic auth) in front of it,
+/// and stores provider 1 for `wild.test` pointing at the webhook. Returns pebble's CA file.
+async fn start_webhook_infra(podman: &Podman, dir: &std::path::Path) -> std::path::PathBuf {
 	clean();
 	podman.ensure_network(NETWORK).await.unwrap();
-
 	start_challtestsrv(NETWORK);
-	let ca = start_pebble(data.path(), NETWORK, "challtestsrv:8053");
-
-	build_hook(&podman, data.path(), HookAuth::Basic).await;
+	let ca = start_pebble(dir, NETWORK, "challtestsrv:8053");
+	build_hook(podman, dir, HookAuth::Basic).await;
 	podman_cli(&[
 		"run",
 		"-d",
@@ -180,7 +176,7 @@ async fn traefik_issues_a_wildcard_over_dns_from_a_webhook_provider() {
 		"podkit-dns-hook:latest",
 	]);
 	agent::dns::put(
-		data.path(),
+		dir,
 		&DnsCredentials {
 			id: 1,
 			version: 1,
@@ -192,6 +188,16 @@ async fn traefik_issues_a_wildcard_over_dns_from_a_webhook_provider() {
 		},
 	)
 	.unwrap();
+	ca
+}
+
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the traefik and pebble images, openssl and local test ports"]
+async fn traefik_issues_a_wildcard_over_dns_from_a_webhook_provider() {
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	let ca = start_webhook_infra(&podman, data.path()).await;
 
 	expect_wildcard(&podman, data.path(), &ingress_for(&ca, DnsKind::Webhook)).await;
 
@@ -237,5 +243,135 @@ async fn traefik_issues_a_wildcard_over_dns_from_an_rfc2136_provider() {
 	.unwrap();
 
 	expect_wildcard(&podman, data.path(), &ingress_for(&ca, DnsKind::Rfc2136)).await;
+	clean();
+}
+
+/// Ten applications, each routed at `pr-<n>-web.wild.test` under the wildcard certificate that
+/// covers it, as the previews of one application are. Returns the container names.
+async fn start_previews(podman: &Podman) -> Vec<String> {
+	common::build_busybox_app(podman, "podkit-dns-test:latest", "hello-preview").await;
+	let names: Vec<String> = (1..=10).map(|n| format!("podkit-dns-pr-{n}")).collect();
+	for (n, name) in (1..=10).zip(&names) {
+		let service = format!("pr-{n}-web");
+		let mut labels =
+			ingress::routing_labels(&service, &[format!("{service}.127-0-0-1.sslip.io")], 8080);
+		labels.extend(ingress::secure_routing_labels(
+			&service,
+			&[],
+			&[DnsHost {
+				host: format!("{service}.wild.test"),
+				provider: 1,
+				cert: Some("*.wild.test".to_owned()),
+			}],
+		));
+		podman
+			.create_container(ContainerSpec {
+				name: name.clone(),
+				image: "podkit-dns-test:latest".to_string(),
+				network: NETWORK.to_string(),
+				labels,
+				..Default::default()
+			})
+			.await
+			.expect("create preview container");
+		podman.start(name).await.expect("start preview container");
+	}
+	names
+}
+
+/// Ten previews under one wildcard: each application has its own router, all of them name the
+/// wildcard certificate, and Traefik orders it once. No order is made per host.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the traefik and pebble images, openssl and local test ports"]
+async fn ten_previews_under_a_wildcard_cost_one_certificate() {
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	let ca = start_webhook_infra(&podman, data.path()).await;
+	let config = ingress_for(&ca, DnsKind::Webhook);
+	Box::pin(ingress::ensure_traefik(
+		&podman,
+		&config,
+		&local_socket_path(),
+		data.path(),
+	))
+	.await
+	.expect("ensure_traefik");
+
+	let names = start_previews(&podman).await;
+
+	let state = data.path().join("traefik-acme/acme-dns-1.json");
+	let mut issued = false;
+	for _ in 0..90 {
+		tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+		if std::fs::read_to_string(&state).is_ok_and(|s| s.contains("*.wild.test")) {
+			issued = true;
+			break;
+		}
+	}
+	assert!(
+		issued,
+		"no wildcard issued. Traefik says:\n{}",
+		container_logs(TRAEFIK_CONTAINER_NAME)
+	);
+	// Give a second order, were there going to be one, time to start.
+	tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+
+	let stored: serde_json::Value =
+		serde_json::from_str(&std::fs::read_to_string(&state).unwrap()).unwrap();
+	let certificates = stored["le-dns-1"]["Certificates"].as_array().unwrap();
+	assert_eq!(
+		certificates.len(),
+		1,
+		"one certificate for ten previews: {stored}"
+	);
+	assert_eq!(certificates[0]["domain"]["main"], "*.wild.test");
+	let calls = podman_cli(&["exec", HOOK, "cat", "/tmp/calls"]);
+	assert_eq!(
+		calls.lines().filter(|l| l.starts_with("present ")).count(),
+		1,
+		"the challenge is published once, for the one order: {calls}"
+	);
+
+	let client = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.resolve(
+			"pr-1-web.wild.test",
+			std::net::SocketAddr::from(([127, 0, 0, 1], HTTPS_PORT)),
+		)
+		.resolve(
+			"pr-10-web.wild.test",
+			std::net::SocketAddr::from(([127, 0, 0, 1], HTTPS_PORT)),
+		)
+		.build()
+		.unwrap();
+	for host in ["pr-1-web.wild.test", "pr-10-web.wild.test"] {
+		let body = client
+			.get(format!("https://{host}:{HTTPS_PORT}/"))
+			.send()
+			.await
+			.expect("HTTPS request to a preview")
+			.text()
+			.await
+			.unwrap();
+		assert!(body.contains("hello-preview"), "{host}: {body:?}");
+		let shown = std::process::Command::new("sh")
+			.arg("-c")
+			.arg(format!(
+				"echo | openssl s_client -connect 127.0.0.1:{HTTPS_PORT} -servername {host} 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
+			))
+			.output()
+			.unwrap();
+		let shown = String::from_utf8_lossy(&shown.stdout).to_string();
+		assert!(
+			shown.contains("*.wild.test") && shown.contains("Pebble"),
+			"{host}: {shown}"
+		);
+	}
+	for name in &names {
+		let _ = std::process::Command::new("podman")
+			.args(["rm", "-f", "-t", "0", name])
+			.output();
+	}
 	clean();
 }
