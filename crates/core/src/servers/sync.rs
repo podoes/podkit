@@ -41,7 +41,7 @@ pub async fn run(state: AppState, shutdown: CancellationToken) {
 	}
 }
 
-pub(super) async fn sweep(state: &AppState) {
+pub(crate) async fn sweep(state: &AppState) {
 	let servers = match super::list_for_sync(&state.db).await {
 		Ok(servers) => servers,
 		Err(e) => {
@@ -68,13 +68,14 @@ pub(super) async fn sweep(state: &AppState) {
 			reached: probe.is_ok(),
 		})
 		.collect();
-	super::health::record(state, &checks, time::OffsetDateTime::now_utc()).await;
+	let changes = super::health::record(state, &checks, time::OffsetDateTime::now_utc()).await;
 	futures_util::stream::iter(probed)
 		.for_each_concurrent(CONCURRENT_SERVERS, |(server, probe)| async move {
 			settle(state, &server, probe).await;
 		})
 		.await;
 	crate::edge::sweep(state).await;
+	crate::failover::sweep(state, &changes).await;
 }
 
 /// What asking a server's agent found: the agent and what it reported, or why it did not answer.
@@ -108,6 +109,8 @@ async fn settle(state: &AppState, server: &Server, probe: Probe) {
 	}
 	// Best effort: a failure here says nothing about reachability.
 	super::hardware::refresh(&state.db, server.id, &client).await;
+
+	crate::failover::renew(state, server, &client, &health).await;
 
 	crate::links::sync(state, server.id, &client).await;
 

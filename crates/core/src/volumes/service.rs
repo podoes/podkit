@@ -25,6 +25,12 @@ pub async fn create(
 ) -> AppResult<Volume> {
 	authorize(db, user, team, Action::Create, Resource::Volume).await?;
 	let app = scope::application(db, team, project, app).await?;
+	if crate::failover::is_auto(db, app.id).await? {
+		return Err(ServerError::Validation(
+			"This application is set to fail over to another server, which a volume prevents: its data stays on one server. Turn failover off first."
+				.to_string(),
+		));
+	}
 
 	if !validate::abs_path(mount_path) {
 		return Err(ServerError::Validation(

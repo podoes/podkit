@@ -258,7 +258,7 @@ pub fn decide(f: &Facts) -> Verdict {
 	}
 	if method == Method::Rebuild {
 		warnings.push(format!(
-			"{from_name} does not answer: the image cannot be copied, so the target builds the branch again (git) or pulls the image reference again (registry). The result may differ from what ran. If {from_name} comes back, remove the old container there."
+			"{from_name} does not answer: the image cannot be copied, so the target builds the branch again (git) or pulls the image reference again (registry). The result may differ from what ran. podkit removes the old container there once {from_name} is back."
 		));
 	}
 	if let (Some(old), Some(new)) = (&f.hostname_from, &f.hostname_to)

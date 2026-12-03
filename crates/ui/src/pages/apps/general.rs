@@ -294,6 +294,15 @@ async fn general_page(
 	} else {
 		html! { div class="flex flex-col gap-6" { (summary(&app, provider.as_deref(), health_config.as_ref(), &replica_settings.config, why.as_ref())) } }
 	};
+	let failover = podkit_core::failover::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let content = html! {
+		div class="flex flex-col gap-6" {
+			(content)
+			(super::failover::card_for(&base, &failover, ctx.perms.can(Action::Update, Resource::Application)))
+		}
+	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Settings, &content).await)
 }
 

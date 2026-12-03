@@ -68,6 +68,10 @@ pub enum EventKind {
 	/// Most of a team's servers stopped answering at once, so none was marked down: the fault
 	/// may be podkit's own network.
 	ServerHealthHeld,
+	/// A server was marked down: what is moved off it and what stays.
+	ServerDown,
+	/// Failover could not move an application off a down server, or its move failed.
+	FailoverFailed,
 	BackupFailed,
 	BackupSucceeded,
 	/// A scheduled task failed on its last attempt.
@@ -110,13 +114,15 @@ pub enum EventKind {
 }
 
 impl EventKind {
-	pub const ALL: [Self; 29] = [
+	pub const ALL: [Self; 31] = [
 		Self::DeploySucceeded,
 		Self::DeployFailed,
 		Self::Rollback,
 		Self::ServerUnreachable,
 		Self::ServerRecovered,
 		Self::ServerHealthHeld,
+		Self::ServerDown,
+		Self::FailoverFailed,
 		Self::BackupFailed,
 		Self::BackupSucceeded,
 		Self::CronFailed,
@@ -150,6 +156,8 @@ impl EventKind {
 			Self::ServerUnreachable => "server_unreachable",
 			Self::ServerRecovered => "server_recovered",
 			Self::ServerHealthHeld => "server_health_held",
+			Self::ServerDown => "server_down",
+			Self::FailoverFailed => "failover_failed",
 			Self::BackupFailed => "backup_failed",
 			Self::BackupSucceeded => "backup_succeeded",
 			Self::CronFailed => "cron_failed",
@@ -188,6 +196,8 @@ impl EventKind {
 			Self::ServerUnreachable => "Server unreachable",
 			Self::ServerRecovered => "Server recovered",
 			Self::ServerHealthHeld => "Servers out of reach together",
+			Self::ServerDown => "Server down",
+			Self::FailoverFailed => "Failover failed",
 			Self::BackupFailed => "Backup failed",
 			Self::BackupSucceeded => "Backup succeeded",
 			Self::CronFailed => "Cron job failed",
@@ -223,6 +233,8 @@ impl EventKind {
 			Self::ServerUnreachable
 			| Self::ServerRecovered
 			| Self::ServerHealthHeld
+			| Self::ServerDown
+			| Self::FailoverFailed
 			| Self::DiskHigh
 			| Self::FirewallReverted => "Servers",
 			Self::BackupFailed
@@ -263,15 +275,18 @@ impl EventKind {
 			| Self::PreviewFailed
 			| Self::FirewallReverted
 			| Self::ServerHealthHeld
+			| Self::FailoverFailed
 			| Self::LogExportFailing
 			| Self::TailnetFailed
 			| Self::ImportFailed
 			| Self::QuotaWarning
 			| Self::QuotaExceeded
 			| Self::SignInLocked => Severity::Warning,
-			Self::ServerUnreachable | Self::Vulnerability | Self::CrashLoop | Self::UptimeDown => {
-				Severity::Critical
-			}
+			Self::ServerUnreachable
+			| Self::ServerDown
+			| Self::Vulnerability
+			| Self::CrashLoop
+			| Self::UptimeDown => Severity::Critical,
 		}
 	}
 

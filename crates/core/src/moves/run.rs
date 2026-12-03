@@ -311,9 +311,12 @@ async fn on_target(
 		return Ok(());
 	}
 	step(state, mv.id, log, &format!("starting it on {}", to.name)).await;
-	let deployment = deployments::queue_for_move(state, &app, mv.requested_by, reuse)
-		.await
-		.map_err(|e| failed(e.to_string()))?;
+	let deployment = if mv.failover_reason.is_some() {
+		deployments::queue_for_failover(state, &app).await
+	} else {
+		deployments::queue_for_move(state, &app, mv.requested_by, reuse).await
+	}
+	.map_err(|e| failed(e.to_string()))?;
 	if let Err(e) = sqlx::query("UPDATE application_moves SET deployment_id = $2 WHERE id = $1")
 		.bind(mv.id)
 		.bind(deployment.id)
@@ -347,7 +350,7 @@ async fn clean_up(state: &AppState, app: ApplicationId, from: &Server) -> Option
 	}
 	if from.status != ServerStatus::Active {
 		return Some(format!(
-			"{} did not answer, so its old container may still be there: remove it once the server is back",
+			"{} did not answer, so its old container may still be there: podkit removes it once the server is back",
 			from.name
 		));
 	}
@@ -676,6 +679,7 @@ async fn move_one(
 			backup_target: drain.backup_target_id.filter(|_| facts.volumes > 0),
 			drain: Some(drain.id),
 			requested_by: drain.requested_by,
+			failover_reason: None,
 		},
 	)
 	.await

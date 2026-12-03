@@ -11,10 +11,10 @@ use crate::error::AppResult;
 use crate::state::AppState;
 use crate::{
 	applications, audit, auth, auto_update, avatars, backups, catalog, control_plane_backup, cron,
-	databases, deployments, dns_providers, domains, edge, env_vars, environments, git_providers,
-	iac, importers, links, log_search, logos, mcp, mcp_servers, members, metrics, model_files,
-	models, moves, networks, notifications, presets, projects, quadlet, quotas, registries,
-	scanning, servers, ssh_keys, stacks, tailscale, teams, templates, terminal, uptime,
+	databases, deployments, dns_providers, domains, edge, env_vars, environments, failover,
+	git_providers, iac, importers, links, log_search, logos, mcp, mcp_servers, members, metrics,
+	model_files, models, moves, networks, notifications, presets, projects, quadlet, quotas,
+	registries, scanning, servers, ssh_keys, stacks, tailscale, teams, templates, terminal, uptime,
 	volume_backups, volumes, webhooks,
 };
 
@@ -136,6 +136,7 @@ pub async fn routes_with(
 		.nest(&format!("{APP}/env-vars"), env_vars::router())
 		.nest(&format!("{APP}/domains"), domains::router())
 		.nest(&format!("{APP}/edge"), edge::router())
+		.nest(&format!("{APP}/failover"), failover::router())
 		.nest(&format!("{APP}/volumes"), volumes::router())
 		.nest(
 			&format!("{APP}/volumes/{{volume_id}}/backups"),

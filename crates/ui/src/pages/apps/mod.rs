@@ -42,6 +42,7 @@ mod deployments_tab;
 mod domains;
 mod edge;
 mod env;
+mod failover;
 mod form;
 mod general;
 mod git_tab;
@@ -82,6 +83,7 @@ pub fn router() -> Router<AppState> {
 		.merge(env::router())
 		.merge(domains::router())
 		.merge(edge::router())
+		.merge(failover::router())
 		.merge(access::router())
 		.merge(tailnet::router())
 		.merge(volumes::router())

@@ -356,6 +356,7 @@ pub async fn start(
 			backup_target,
 			drain: None,
 			requested_by: Some(user),
+			failover_reason: None,
 		},
 	)
 	.await?;

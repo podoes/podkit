@@ -103,6 +103,7 @@ Running an instance:
 - [Server health](docs/server-health.md): suspect, down and recovering, and the private address.
 - [Server pools and placement](docs/placement.md): Auto placement, what counts as room, and lending a server to another team.
 - [Remote routing](docs/remote-routing.md): serve an application's domains from another server over a private address.
+- [Failover](docs/failover.md): start a stateless application on another server when its server is down, and why two copies never run.
 - [Footprint](docs/footprint.md).
 
 Deploying things:

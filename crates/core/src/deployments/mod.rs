@@ -331,6 +331,47 @@ pub async fn queue_for_move(
 	Ok(deployment)
 }
 
+/// A deployment for an application that failover put on a new server: it builds the commit
+/// that was live (a git source) or pulls the image reference again, since the old server's
+/// image cannot be copied. The deploy job reads the commit from the row.
+///
+/// # Errors
+/// The database fails.
+pub async fn queue_for_failover(
+	state: &AppState,
+	app: &Application,
+) -> Result<Deployment, ServerError> {
+	let live = latest_running(&state.db, app.id).await?;
+	let deployment = insert_from(
+		&state.db,
+		app.id,
+		None,
+		live.as_ref().and_then(|d| d.commit_sha.as_deref()),
+		None,
+		None,
+	)
+	.await?;
+	if let Err(e) = jobs::enqueue(
+		state,
+		JobKind::Deploy,
+		app.server_id,
+		deployment.id.0,
+		format!("app:{}", app.id),
+	)
+	.await
+	{
+		let _ = set_status(
+			&state.db,
+			deployment.id,
+			DeploymentStatus::Failed,
+			Some("failed to queue deploy job"),
+		)
+		.await;
+		return Err(e.into());
+	}
+	Ok(deployment)
+}
+
 async fn queue_from(
 	state: &AppState,
 	app: &Application,
