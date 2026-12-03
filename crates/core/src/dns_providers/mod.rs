@@ -148,10 +148,12 @@ pub async fn for_server(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>
 	}
 }
 
-/// The providers some custom domain on the agent behind `server` is proven by: the only ones an
-/// ingress names, so that a provider nobody uses never changes (or restarts) a proxy. Domains of
-/// every application on the agent count, whoever deploys, so the proxy gets the same list from
-/// every sender. Ordered by id.
+/// The providers some custom domain on the agent behind `server` is proven by, or that an
+/// application there with previews on will prove its previews' wildcard with: the only ones an
+/// ingress names, so that a provider nobody uses never changes (or restarts) a proxy. Previews
+/// count before the first one exists, or the proxy would restart for every application each
+/// time previews go from none to one and back. Applications of the whole agent count, whoever
+/// deploys, so the proxy gets the same list from every sender. Ordered by id.
 pub async fn in_use(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>, sqlx::Error> {
 	sqlx::query_as(concat!(
 		"SELECT ",
@@ -161,6 +163,12 @@ pub async fn in_use(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>, sq
 			JOIN applications a ON a.id = d.application_id
 			JOIN servers s ON s.id = a.server_id
 			WHERE d.dns_provider_id IS NOT NULL AND (s.id = $1 OR (s.is_local AND $2))
+			UNION
+			SELECT p.dns_provider_id FROM preview_settings p
+			JOIN applications a ON a.id = p.application_id
+			JOIN servers s ON s.id = a.server_id
+			WHERE p.enabled AND p.dns_provider_id IS NOT NULL
+				AND (s.id = $1 OR (s.is_local AND $2))
 		) ORDER BY id"
 	))
 	.bind(server.id)

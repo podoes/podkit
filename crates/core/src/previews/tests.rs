@@ -2393,6 +2393,16 @@ async fn previews_wildcard_each_preview_is_a_host_under_one_certificate(db: PgPo
 			},
 		)
 		.await;
+	// The provider is in the ingress before the first preview, so the first preview (and the
+	// last one closing) does not replace the proxy of every application on the server.
+	let server = crate::servers::find(&r.db, w.app.server_id)
+		.await
+		.unwrap()
+		.unwrap();
+	let before = crate::dns_providers::ingress_for(&r.st, &server)
+		.await
+		.unwrap();
+	assert_eq!(before.dns.len(), 1);
 	for n in 1..=3 {
 		w.send(&r, Ev::Open, n, &sha(n.try_into().unwrap()), None)
 			.await;
@@ -2420,14 +2430,14 @@ async fn previews_wildcard_each_preview_is_a_host_under_one_certificate(db: PgPo
 			Some("*.preview.example.com")
 		);
 	}
-	let server = crate::servers::find(&r.db, w.app.server_id)
-		.await
-		.unwrap()
-		.unwrap();
 	let ingress = crate::dns_providers::ingress_for(&r.st, &server)
 		.await
 		.unwrap();
-	assert_eq!(ingress.dns.len(), 1, "one provider, not one per preview");
+	assert_eq!(
+		serde_json::to_string(&ingress.dns).unwrap(),
+		serde_json::to_string(&before.dns).unwrap(),
+		"opening previews does not change the ingress"
+	);
 	// The production application has no domain of its own.
 	assert!(
 		crate::domains::list(&r.db, w.app.id)
