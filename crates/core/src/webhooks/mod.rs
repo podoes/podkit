@@ -1,6 +1,6 @@
 //! Push-to-deploy webhooks: authenticates an inbound request against the
-//! per-application secret. Supports GitHub's HMAC signature, GitLab's token
-//! header, and a plain `X-Webhook-Secret` header for everything else.
+//! per-application secret. Supports GitHub's HMAC signature, Bitbucket's `X-Hub-Signature`,
+//! GitLab's token header, and a plain `X-Webhook-Secret` header for everything else.
 
 mod routes;
 
@@ -45,6 +45,7 @@ pub(crate) fn delivery_id(headers: &HeaderMap) -> Option<&str> {
 		"x-github-delivery",
 		"x-gitea-delivery",
 		"x-gitlab-event-uuid",
+		"x-request-uuid",
 	]
 	.into_iter()
 	.find_map(|name| header(headers, name))
@@ -70,7 +71,7 @@ pub(crate) fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> 
 }
 
 /// True when the request carries any one valid credential for `secret`:
-/// a matching `X-Hub-Signature-256` or `X-Gitea-Signature`, `X-Gitlab-Token`, or
+/// a matching `X-Hub-Signature-256`, `X-Hub-Signature` or `X-Gitea-Signature`, `X-Gitlab-Token`, or
 /// `X-Webhook-Secret`.
 fn is_authorized(headers: &HeaderMap, body: &[u8], secret: &str) -> bool {
 	let signed = header(headers, "x-hub-signature-256")
@@ -80,8 +81,15 @@ fn is_authorized(headers: &HeaderMap, body: &[u8], secret: &str) -> bool {
 
 	let gitea_signed = header(headers, "x-gitea-signature")
 		.is_some_and(|sig| verify_hex_signature(secret, body, sig));
+	// Bitbucket Cloud signs as `sha256=<hex>` in `X-Hub-Signature`, without the `-256`.
+	let bitbucket_signed = header(headers, "x-hub-signature")
+		.is_some_and(|sig| verify_github_signature(secret, body, sig));
 
-	signed || gitea_signed || token("x-gitlab-token") || token("x-webhook-secret")
+	signed
+		|| gitea_signed
+		|| bitbucket_signed
+		|| token("x-gitlab-token")
+		|| token("x-webhook-secret")
 }
 
 #[cfg(test)]

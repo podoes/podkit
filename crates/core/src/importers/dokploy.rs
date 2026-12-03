@@ -375,7 +375,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			);
 			b.check(
 				&shown,
-				"taken to be on bitbucket.org: connect a git provider if it is private",
+				"taken to be on bitbucket.org: connect a Bitbucket git provider if it is private",
 			);
 		}
 		"gitea" => {

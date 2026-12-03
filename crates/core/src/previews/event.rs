@@ -1,4 +1,4 @@
-//! Pull request events as the three providers send them, read into one shape.
+//! Pull request events as the four providers send them, read into one shape.
 //!
 //! The payloads are the providers' documented ones:
 //! - GitHub: <https://docs.github.com/en/webhooks/webhook-events-and-payloads#pull_request>
@@ -10,6 +10,9 @@
 //! - Gitea: `modules/structs/hook.go` (`PullRequestPayload` with `action` opened, reopened,
 //!   synchronized, closed, and `IssueCommentPayload` with `is_pull`); the header
 //!   `X-Gitea-Event` is `pull_request` or `issue_comment`.
+//! - Bitbucket Cloud: <https://support.atlassian.com/bitbucket-cloud/docs/event-payloads/#Pull-request-events>
+//!   (`X-Event-Key` `pullrequest:created`, `:updated`, `:fulfilled` (merged), `:rejected`
+//!   (declined) and `:comment_created`; `pullrequest.source.commit.hash` is 12 characters).
 
 use serde_json::Value;
 
@@ -206,8 +209,54 @@ fn gitlab(event: &str, v: &Value) -> Option<Event> {
 	}
 }
 
+/// `event` is the `X-Event-Key` header. `updated` is every change of the pull request, its
+/// title as well as new commits: whether the head moved is for the preview to find out.
+fn bitbucket(event: &str, v: &Value) -> Option<Event> {
+	let repo = text(v, "/repository/full_name");
+	if repo.is_empty() {
+		return None;
+	}
+	let pull = || {
+		Some(Pr {
+			repo: repo.clone(),
+			number: int(v, "/pullrequest/id")?,
+			title: text(v, "/pullrequest/title"),
+			head_sha: text(v, "/pullrequest/source/commit/hash"),
+			head_ref: text(v, "/pullrequest/source/branch/name"),
+			head_repo: text(v, "/pullrequest/source/repository/full_name"),
+			base_ref: text(v, "/pullrequest/destination/branch/name"),
+		})
+	};
+	match event {
+		"pullrequest:created" => pull().map(Event::Opened),
+		"pullrequest:updated" if text(v, "/pullrequest/state") == "OPEN" => {
+			pull().map(Event::Synced)
+		}
+		"pullrequest:fulfilled" => pull().map(|pr| Event::Closed { pr, merged: true }),
+		"pullrequest:rejected" => pull().map(|pr| Event::Closed { pr, merged: false }),
+		"pullrequest:comment_created" => {
+			let login = {
+				let account = text(v, "/actor/account_id");
+				if account.is_empty() {
+					text(v, "/actor/uuid")
+				} else {
+					account
+				}
+			};
+			Some(Event::Comment {
+				repo,
+				number: int(v, "/pullrequest/id")?,
+				body: text(v, "/comment/content/raw"),
+				login,
+				user_id: None,
+			})
+		}
+		_ => None,
+	}
+}
+
 /// Reads a webhook delivery: `kind` is who sent it, `event` the header that names the event
-/// (`X-GitHub-Event`, `X-Gitea-Event`, `X-Gitlab-Event`). `None` for an event previews do not
+/// (`X-GitHub-Event`, `X-Gitea-Event`, `X-Gitlab-Event`, `X-Event-Key`). `None` for an event previews do not
 /// follow and for a payload that is not what the event says.
 #[must_use]
 pub fn parse(kind: Kind, event: &str, body: &[u8]) -> Option<Event> {
@@ -216,6 +265,7 @@ pub fn parse(kind: Kind, event: &str, body: &[u8]) -> Option<Event> {
 		Kind::GithubApp => github(event, &v),
 		Kind::Gitea => gitea(event, &v),
 		Kind::Gitlab => gitlab(event, &v),
+		Kind::Bitbucket => bitbucket(event, &v),
 	}
 }
 

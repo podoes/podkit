@@ -51,6 +51,10 @@ pub fn router() -> Router<AppState> {
 			post(actions::connect_gitea),
 		)
 		.route(
+			"/teams/{team_id}/git-providers/bitbucket",
+			post(actions::connect_bitbucket),
+		)
+		.route(
 			"/teams/{team_id}/git-providers/{provider_id}/test",
 			post(actions::test),
 		)
@@ -197,12 +201,14 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		"gh_name": "", "gh_org": "", "gh_url": "",
 		"gl_name": "", "gl_url": "", "gl_token": "",
 		"ge_name": "", "ge_url": "", "ge_token": "",
+		"bb_name": "", "bb_url": "", "bb_workspace": "", "bb_token": "",
 		"_p_id": "", "_p_name": "", "_p_uses": "",
 		"_gh_ready": false, "_error": "", "_delete_error": "",
 	})
 	.to_string();
 	// Tokens never outlive the dialog they were typed in.
-	let on_close = "$gl_token = ''; $ge_token = ''; $_error = ''; $_gh_ready = false";
+	let on_close =
+		"$gl_token = ''; $ge_token = ''; $bb_token = ''; $_error = ''; $_gh_ready = false";
 
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) "data-on:close__capture"=(on_close) {
@@ -210,7 +216,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				div class="ui-page-title" {
 					h1 { "Git providers" }
 					p class="ui-lede" {
-						"Connect GitHub, GitLab or Gitea once, then pick a repository from it when you create an application. Private repositories need no token or deploy key of their own."
+						"Connect GitHub, GitLab, Gitea or Bitbucket once, then pick a repository from it when you create an application. Private repositories need no token or deploy key of their own."
 					}
 				}
 				@if can_create {
@@ -218,6 +224,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						(dialogs::open_button(dialogs::GITHUB, BUTTON, &html! { (icon("plus")) "Connect GitHub" }))
 						(dialogs::open_button(dialogs::GITLAB, BUTTON_OUTLINE, &html! { "GitLab" }))
 						(dialogs::open_button(dialogs::GITEA, BUTTON_OUTLINE, &html! { "Gitea" }))
+						(dialogs::open_button(dialogs::BITBUCKET, BUTTON_OUTLINE, &html! { "Bitbucket" }))
 					}
 				}
 			}
@@ -225,7 +232,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				(banner(
 					BannerKind::Warning,
 					Some("podkit has no public address."),
-					"Browsers can still connect a provider, but GitHub, GitLab and Gitea cannot call podkit, so a push will not deploy by itself. Deploy from an application's page, or set PUBLIC_URL to the address your providers can reach.",
+					"Browsers can still connect a provider, but GitHub, GitLab, Gitea and Bitbucket cannot call podkit, so a push will not deploy by itself. Deploy from an application's page, or set PUBLIC_URL to the address your providers can reach.",
 					None,
 				))
 			}
@@ -234,7 +241,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					"git-branch",
 					"No git providers yet.",
 					Some(if can_create {
-						"Connect a GitHub App, a GitLab or a Gitea. Applications then clone private repositories through it, and a push can deploy them."
+						"Connect a GitHub App, a GitLab, a Gitea or a Bitbucket workspace. Applications then clone private repositories through it, and a push can deploy them."
 					} else {
 						"Ask someone who can manage git providers to connect one."
 					}),
@@ -247,6 +254,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				(dialogs::github_dialog(ctx.team.id, public))
 				(dialogs::token_dialog(ctx.team.id, Kind::Gitlab))
 				(dialogs::token_dialog(ctx.team.id, Kind::Gitea))
+				(dialogs::token_dialog(ctx.team.id, Kind::Bitbucket))
 			}
 			@if can_delete { (dialogs::delete_dialog(ctx.team.id)) }
 		}

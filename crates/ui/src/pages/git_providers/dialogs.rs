@@ -18,6 +18,7 @@ use podkit_core::ids::TeamId;
 pub(super) const GITHUB: &str = "connect-github";
 pub(super) const GITLAB: &str = "connect-gitlab";
 pub(super) const GITEA: &str = "connect-gitea";
+pub(super) const BITBUCKET: &str = "connect-bitbucket";
 pub(super) const DELETE: &str = "delete-provider";
 
 const FOOT: &str = "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end";
@@ -96,10 +97,11 @@ pub(super) fn github_go(action: &str, manifest: &str) -> Markup {
 	}
 }
 
-/// Connect a GitLab or a Gitea with an access token.
+/// Connect a GitLab, a Gitea or a Bitbucket workspace with an access token.
 pub(super) fn token_dialog(team: TeamId, kind: Kind) -> Markup {
 	let (id, prefix, slug) = match kind {
 		Kind::Gitlab => (GITLAB, "gl", "gitlab"),
+		Kind::Bitbucket => (BITBUCKET, "bb", "bitbucket"),
 		_ => (GITEA, "ge", "gitea"),
 	};
 	let post = format!(
@@ -113,6 +115,12 @@ pub(super) fn token_dialog(team: TeamId, kind: Kind) -> Markup {
 			"A personal or group access token with the read_repository and api scopes. api lets podkit create the push webhook.",
 			"https://gitlab.com",
 		)
+	} else if kind == Kind::Bitbucket {
+		(
+			"Leave empty for Bitbucket Cloud. Another address is taken to serve Bitbucket's 2.0 API under /2.0, like a proxy in front of it.",
+			"An API token (Atlassian account settings, Security) or a workspace access token, with scopes to read repositories, read and write pull requests and webhooks, and write commit statuses.",
+			"",
+		)
 	} else {
 		(
 			"The address of your Gitea or Forgejo, like https://git.example.com.",
@@ -125,7 +133,15 @@ pub(super) fn token_dialog(team: TeamId, kind: Kind) -> Markup {
 			label class=(LABEL) {
 				"Name"
 				input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus
-					placeholder=(if kind == Kind::Gitlab { "gitlab.com" } else { "home" }) "data-bind"=(format!("{prefix}_name"));
+					placeholder=(match kind { Kind::Gitlab => "gitlab.com", Kind::Bitbucket => "acme", _ => "home" }) "data-bind"=(format!("{prefix}_name"));
+			}
+			@if kind == Kind::Bitbucket {
+				label class=(LABEL) {
+					"Workspace"
+					input class={ (INPUT) " font-mono" } type="text" required maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off"
+						placeholder="acme" "data-bind"=(format!("{prefix}_workspace"));
+					span class=(HELP) { "The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace." }
+				}
 			}
 			label class=(LABEL) {
 				"Address"
@@ -150,7 +166,7 @@ pub(super) fn token_dialog(team: TeamId, kind: Kind) -> Markup {
 	dialog(
 		id,
 		&format!("Connect {}", kind.label()),
-		Some("podkit checks the token against the server before it keeps it."),
+		Some("podkit checks the token against the provider before it keeps it."),
 		&body,
 		&footer,
 	)

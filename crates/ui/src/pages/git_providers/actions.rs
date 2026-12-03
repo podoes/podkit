@@ -83,6 +83,19 @@ pub(super) struct GiteaSignals {
 	ge_token: String,
 }
 
+#[derive(Deserialize, Default)]
+#[serde(default)]
+#[allow(
+	clippy::struct_field_names,
+	reason = "the names are the signals the dialogs bind"
+)]
+pub(super) struct BitbucketSignals {
+	bb_name: String,
+	bb_url: String,
+	bb_workspace: String,
+	bb_token: String,
+}
+
 async fn connect(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -92,11 +105,26 @@ async fn connect(
 	base_url: String,
 	token: String,
 ) -> Response {
+	connect_in(s, ctx, cookies, kind, name, base_url, token, None).await
+}
+
+#[allow(clippy::too_many_arguments, reason = "what the dialog's fields say")]
+async fn connect_in(
+	s: &AppState,
+	ctx: &TeamCtx,
+	cookies: &Cookies,
+	kind: Kind,
+	name: String,
+	base_url: String,
+	token: String,
+	workspace: Option<String>,
+) -> Response {
 	let new = NewTokenProvider {
 		kind,
 		name,
 		base_url: Some(base_url),
 		token,
+		workspace,
 	};
 	match service::create_token(s, ctx.user.id, ctx.team.id, new).await {
 		Ok(provider) => {
@@ -106,7 +134,7 @@ async fn connect(
 				&format!("Connected {}", provider.name),
 			);
 			// The token has done its job; the page reloads without it.
-			sse::signals(&json!({ "gl_token": "", "ge_token": "" }))
+			sse::signals(&json!({ "gl_token": "", "ge_token": "", "bb_token": "" }))
 				.and(sse::redirect(&providers_url(ctx.team.id)))
 				.into_response()
 		}
@@ -128,6 +156,25 @@ pub(super) async fn connect_gitlab(
 		sig.gl_name,
 		sig.gl_url,
 		sig.gl_token,
+	)
+	.await
+}
+
+pub(super) async fn connect_bitbucket(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	cookies: Cookies,
+	ReadSignals(sig): ReadSignals<BitbucketSignals>,
+) -> Response {
+	connect_in(
+		&s,
+		&ctx,
+		&cookies,
+		Kind::Bitbucket,
+		sig.bb_name,
+		sig.bb_url,
+		sig.bb_token,
+		Some(sig.bb_workspace),
 	)
 	.await
 }

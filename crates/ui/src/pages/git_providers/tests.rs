@@ -10,7 +10,7 @@ use crate::testing::{
 use crate::tests::{
 	PgPool, application_id, count, db_test, local_server_id, project_id, state, user_with_team,
 };
-use podkit_core::git_providers::stubs::{self, GITEA_TOKEN};
+use podkit_core::git_providers::stubs::{self, BITBUCKET_TOKEN, BITBUCKET_WORKSPACE, GITEA_TOKEN};
 use podkit_core::state::AppState;
 
 struct World {
@@ -117,6 +117,54 @@ async fn git_providers_page_lists_providers_without_secrets_and_escapes_names(db
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&body, "rejected the credentials");
 	assert_eq!(count(&db, "git_providers").await, 1);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn git_providers_connect_a_bitbucket_workspace_with_a_token_that_is_never_shown(db: PgPool) {
+	let bb = stubs::bitbucket().await;
+	let w = world(&db).await;
+	let (_, _, page) = get_html(&w.app, &w.url(""), Some(&w.cookie)).await;
+	assert_contains(&page, "connect-bitbucket");
+	assert_contains(&page, "bb_workspace");
+	assert_contains(&page, "bb_token");
+
+	let connect = |workspace: &'static str, token: &'static str| {
+		let (app, cookie, url, base) = (
+			w.app.clone(),
+			w.cookie.clone(),
+			w.url("/bitbucket"),
+			bb.url.clone(),
+		);
+		async move {
+			post_signals(
+				&app,
+				&url,
+				Some(&cookie),
+				&json!({
+					"bb_name": "acme cloud", "bb_url": base,
+					"bb_workspace": workspace, "bb_token": token,
+				}),
+			)
+			.await
+		}
+	};
+	// Without a workspace, or with one that is not a short name, nothing is asked of Bitbucket.
+	let (_, _, body) = connect("", BITBUCKET_TOKEN).await;
+	assert_contains(&body, "short name");
+	let (_, _, body) = connect("ac me", BITBUCKET_TOKEN).await;
+	assert_contains(&body, "short name");
+	let (_, _, body) = connect(BITBUCKET_WORKSPACE, "nope").await;
+	assert_contains(&body, "rejected the credentials");
+	assert_eq!(count(&db, "git_providers").await, 0);
+
+	let (s, _, body) = connect(BITBUCKET_WORKSPACE, BITBUCKET_TOKEN).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	assert_eq!(count(&db, "git_providers").await, 1);
+	let (_, _, page) = get_html(&w.app, &w.url(""), Some(&w.cookie)).await;
+	let main = page_main(&page);
+	assert_contains(main, "acme cloud");
+	assert_contains(main, "Bitbucket");
+	assert_not_contains(&page, BITBUCKET_TOKEN);
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

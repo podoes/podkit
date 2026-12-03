@@ -35,11 +35,14 @@ pub fn public_router() -> Router<AppState> {
 struct CreateRequest {
 	kind: Kind,
 	name: String,
-	/// Required for Gitea; GitLab defaults to gitlab.com.
+	/// Required for Gitea; GitLab defaults to gitlab.com, Bitbucket to bitbucket.org.
 	#[serde(default)]
 	base_url: Option<String>,
 	/// Write-only: no response repeats it.
 	token: String,
+	/// Required for Bitbucket: the workspace, `acme` in `bitbucket.org/acme`.
+	#[serde(default)]
+	workspace: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -98,7 +101,7 @@ impl From<&ProviderView> for ProviderResponse {
 	}
 }
 
-/// Connects a GitLab or Gitea. The token is tried against the provider first.
+/// Connects a GitLab, Gitea or Bitbucket workspace. The token is tried against the provider first.
 async fn create(
 	State(s): State<AppState>,
 	user: AuthUser,
@@ -114,6 +117,7 @@ async fn create(
 			name: body.name,
 			base_url: body.base_url,
 			token: body.token,
+			workspace: body.workspace,
 		},
 	)
 	.await?;

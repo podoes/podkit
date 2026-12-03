@@ -312,7 +312,7 @@ fn access_step(f: &Facts, v: Visible, p: &Progress) -> StepView {
 		f.git_providers,
 		"provider",
 		"providers",
-		"Connect GitHub, GitLab or Gitea to pick repositories.",
+		"Connect GitHub, GitLab, Gitea or Bitbucket to pick repositories.",
 	);
 	line(
 		v.registry,

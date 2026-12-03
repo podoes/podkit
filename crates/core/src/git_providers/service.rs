@@ -47,9 +47,12 @@ impl ProviderView {
 pub struct NewTokenProvider {
 	pub kind: Kind,
 	pub name: String,
-	/// Required for Gitea; GitLab defaults to gitlab.com.
+	/// Required for Gitea; GitLab defaults to gitlab.com, Bitbucket to bitbucket.org.
 	pub base_url: Option<String>,
 	pub token: String,
+	/// The Bitbucket workspace, like `acme` in `bitbucket.org/acme`. Required for Bitbucket and
+	/// ignored by the other kinds.
+	pub workspace: Option<String>,
 }
 
 fn validate_name(name: &str) -> AppResult<String> {
@@ -122,7 +125,9 @@ fn view(s: &AppState, p: &GitProvider, used_by: Vec<UsedBy>) -> AppResult<Provid
 			Some(slug.clone()),
 			!webhook_secret.is_empty() && s.config.public_url.is_some(),
 		),
-		Credentials::Token { .. } => (None, s.config.public_url.is_some()),
+		Credentials::Token { .. } | Credentials::Bitbucket { .. } => {
+			(None, s.config.public_url.is_some())
+		}
 	};
 	Ok(ProviderView {
 		id: p.id,
@@ -163,7 +168,7 @@ pub async fn get(
 	view(s, &p, apps_using)
 }
 
-/// Connects a GitLab or Gitea with an access token; needs `create git_provider`. The token
+/// Connects a GitLab, Gitea or Bitbucket workspace with an access token; needs `create git_provider`. The token
 /// is tried first, so a wrong one or a wrong address is refused with the reason and nothing
 /// is stored.
 pub async fn create_token(
@@ -203,8 +208,17 @@ pub async fn create_token(
 		.vet_url(&base_url)
 		.await
 		.map_err(|_| crate::net::outbound::refused())?;
-	let credentials = Credentials::Token {
-		token: token.to_owned(),
+	let credentials = if new.kind == Kind::Bitbucket {
+		let workspace = new.workspace.as_deref().map(str::trim).unwrap_or_default();
+		super::bitbucket::checked_workspace(workspace)?;
+		Credentials::Bitbucket {
+			token: token.to_owned(),
+			workspace: workspace.to_owned(),
+		}
+	} else {
+		Credentials::Token {
+			token: token.to_owned(),
+		}
 	};
 	Target {
 		kind: new.kind,
@@ -629,6 +643,25 @@ pub async fn post_status(
 	target(s, &p, kind, &credentials)
 		.await?
 		.post_status(repo, sha, post)
+		.await
+}
+
+/// The whole id of commit `sha` of `repo`: a provider that gives them shorter (Bitbucket's pull
+/// requests) is asked, the others' ids are returned as they are. No team check, like
+/// [`pull_request`].
+pub async fn full_sha(
+	s: &AppState,
+	provider: GitProviderId,
+	repo: &str,
+	sha: &str,
+) -> AppResult<String> {
+	let p = super::find_by_id(&s.db, provider)
+		.await?
+		.ok_or(ServerError::GitProviderNotFound)?;
+	let (kind, credentials) = open(s, &p)?;
+	target(s, &p, kind, &credentials)
+		.await?
+		.full_sha(repo, sha)
 		.await
 }
 

@@ -282,7 +282,7 @@ fn rules_fields(has_provider: bool) -> Markup {
 			fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" {
 				legend class="mb-2 text-sm font-medium" { "Commit checks" }
 				@if has_provider {
-					(check("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea statuses. A failed check means nothing deploys and the team is told.")))
+					(check("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea and Bitbucket statuses. A failed check means nothing deploys and the team is told.")))
 					div class="flex flex-col gap-3" "data-show"="$ad_wait" {
 						label class=(LABEL) {
 							"Wait up to (minutes)"

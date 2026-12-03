@@ -1,4 +1,4 @@
-//! Stand-ins for the GitHub, GitLab and Gitea APIs: real axum servers on a loopback port, so
+//! Stand-ins for the GitHub, GitLab, Gitea and Bitbucket APIs: real axum servers on a loopback port, so
 //! the clients run their real HTTP against them. Each records what it was asked.
 
 use std::collections::HashMap;
@@ -25,6 +25,9 @@ pub const APP_KEY: &str = include_str!("../ssh_keys/fixtures/rsa_pkcs1");
 pub const GITHUB_WEBHOOK_SECRET: &str = "whsec-stub";
 pub const GITLAB_TOKEN: &str = "glpat-good";
 pub const GITEA_TOKEN: &str = "gitea-good";
+pub const BITBUCKET_TOKEN: &str = "bb-good";
+/// The workspace the stubbed Bitbucket has repositories in.
+pub const BITBUCKET_WORKSPACE: &str = "acme";
 
 /// A stub that is listening.
 pub struct Running<T> {
@@ -850,6 +853,253 @@ pub async fn gitea() -> Running<Gitea> {
 	serve(app, state).await
 }
 
+// ---- Bitbucket ------------------------------------------------------------------------------
+
+#[derive(Default)]
+pub struct Bitbucket {
+	pub commits: Commits,
+	pub pulls: Pulls,
+	pub hooks_made: Mutex<Vec<(String, Value)>>,
+	pub hooks_deleted: Mutex<Vec<(String, String)>>,
+	/// Every request path and query, in order, for what a test wants to see asked.
+	pub asked: Mutex<Vec<String>>,
+	/// Whole commit ids that shorter ones are resolved against.
+	pub known: Mutex<Vec<String>>,
+}
+
+impl Bitbucket {
+	/// The whole id a short one stands for: a known commit, the stubbed pull request's head,
+	/// or the short id padded with zeros.
+	fn full(&self, short: &str) -> String {
+		let mut candidates = self.known.lock().unwrap().clone();
+		candidates.extend(self.pulls.pr.lock().unwrap().iter().map(|p| p.sha.clone()));
+		candidates
+			.into_iter()
+			.find(|k| k.starts_with(short))
+			.unwrap_or_else(|| whole(short))
+	}
+}
+
+fn bitbucket_ok(h: &HeaderMap) -> bool {
+	h.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok())
+		== Some(format!("Bearer {BITBUCKET_TOKEN}").as_str())
+}
+
+/// A short commit hash made whole: 40 characters, as Bitbucket's commit endpoint answers.
+fn whole(sha: &str) -> String {
+	format!("{sha:0<40}")
+}
+
+#[allow(clippy::too_many_lines, reason = "one arm per stubbed endpoint")]
+pub async fn bitbucket() -> Running<Bitbucket> {
+	let state = Arc::new(Bitbucket::default());
+	let app = Router::new()
+		.route(
+			"/2.0/repositories/{ws}",
+			get(
+				|State(s): State<Arc<Bitbucket>>,
+				 h: HeaderMap,
+				 Path(ws): Path<String>,
+				 Query(q): Query<HashMap<String, String>>| async move {
+					if !bitbucket_ok(&h) {
+						return unauthorized();
+					}
+					s.asked
+						.lock()
+						.unwrap()
+						.push(format!("repositories/{ws} {q:?}"));
+					if ws != BITBUCKET_WORKSPACE {
+						return StatusCode::NOT_FOUND.into_response();
+					}
+					let (page, limit) = (page_of(&q, "page", 1), page_of(&q, "pagelen", 10));
+					// `name ~ "app-31"`
+					let needle = q
+						.get("q")
+						.and_then(|q| q.split('"').nth(1))
+						.unwrap_or_default()
+						.to_owned();
+					let all: Vec<String> = (1..=45)
+						.map(|i| format!("{ws}/app-{i:02}"))
+						.filter(|n| n.contains(&needle))
+						.collect();
+					let more = all.len() > page * limit;
+					let rows: Vec<Value> = all
+						.into_iter()
+						.skip((page - 1) * limit)
+						.take(limit)
+						.map(
+							|n| json!({ "full_name": n, "is_private": true, "mainbranch": { "name": "master" } }),
+						)
+						.collect();
+					let mut page = json!({ "pagelen": limit, "values": rows });
+					if more {
+						page["next"] = "http://example.invalid/next".into();
+					}
+					Json(page).into_response()
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}",
+			get(|Path((ws, r)): Path<(String, String)>| async move {
+				Json(
+					json!({ "full_name": format!("{ws}/{r}"), "mainbranch": { "name": "master" } }),
+				)
+			}),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/refs/branches",
+			get(|| async {
+				Json(json!({ "values": [{ "name": "feature" }, { "name": "master" }] }))
+			}),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/hooks",
+			post(
+				|State(s): State<Arc<Bitbucket>>,
+				 h: HeaderMap,
+				 Path((ws, r)): Path<(String, String)>,
+				 body: String| async move {
+					if !bitbucket_ok(&h) {
+						return unauthorized();
+					}
+					let body: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+					s.hooks_made
+						.lock()
+						.unwrap()
+						.push((format!("{ws}/{r}"), body));
+					(
+						StatusCode::CREATED,
+						Json(json!({ "uuid": "{7c1e4f6a-0000-4000-8000-000000000005}" })),
+					)
+						.into_response()
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/hooks/{uuid}",
+			delete(
+				|State(s): State<Arc<Bitbucket>>,
+				 Path((ws, r, uuid)): Path<(String, String, String)>| async move {
+					s.hooks_deleted
+						.lock()
+						.unwrap()
+						.push((format!("{ws}/{r}"), uuid));
+					StatusCode::NO_CONTENT
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/commit/{sha}/statuses",
+			get(|State(s): State<Arc<Bitbucket>>, h: HeaderMap| async move {
+				if !bitbucket_ok(&h) {
+					return unauthorized();
+				}
+				s.commits.checks_answer(|| json!({ "values": [] }))
+			}),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/commit/{sha}/statuses/build",
+			post(
+				|State(s): State<Arc<Bitbucket>>,
+				 h: HeaderMap,
+				 Path((ws, r, sha)): Path<(String, String, String)>,
+				 body: String| async move {
+					if !bitbucket_ok(&h) {
+						return unauthorized();
+					}
+					s.commits.record_post(
+						format!("{ws}/{r}@{sha}"),
+						serde_json::from_str(&body).unwrap_or(Value::Null),
+					)
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/commit/{sha}",
+			get(
+				|State(s): State<Arc<Bitbucket>>,
+				 Path((_, _, sha)): Path<(String, String, String)>| async move {
+					Json(json!({ "hash": s.full(&sha) }))
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/diffstat/{spec}",
+			get(
+				|State(s): State<Arc<Bitbucket>>,
+				 h: HeaderMap,
+				 Path((_, _, spec)): Path<(String, String, String)>| async move {
+					if !bitbucket_ok(&h) {
+						return unauthorized();
+					}
+					s.commits.file_reads.lock().unwrap().push(spec);
+					s.commits.files_answer(|files| {
+						json!({
+							"values": files
+								.iter()
+								.map(|f| json!({ "status": "modified", "new": { "path": f }, "old": { "path": f } }))
+								.collect::<Vec<_>>()
+						})
+					})
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/pullrequests/{n}",
+			get(|State(s): State<Arc<Bitbucket>>, h: HeaderMap| async move {
+				if !bitbucket_ok(&h) {
+					return unauthorized();
+				}
+				s.pulls.bitbucket_pr()
+			}),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/pullrequests/{n}/comments",
+			post(
+				|State(s): State<Arc<Bitbucket>>,
+				 h: HeaderMap,
+				 Path((ws, r, n)): Path<(String, String, i64)>,
+				 body: String| async move {
+					if !bitbucket_ok(&h) {
+						return unauthorized();
+					}
+					s.pulls
+						.create_text(format!("{ws}/{r}"), n, &body, "/content/raw")
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/pullrequests/{n}/comments/{id}",
+			axum::routing::put(
+				|State(s): State<Arc<Bitbucket>>,
+				 h: HeaderMap,
+				 Path((_, _, _, id)): Path<(String, String, i64, i64)>,
+				 body: String| async move {
+					if !bitbucket_ok(&h) {
+						return unauthorized();
+					}
+					s.pulls.edit_text(id, &body, "/content/raw")
+				},
+			),
+		)
+		.route(
+			"/2.0/repositories/{ws}/{repo}/permissions-config/users/{user}",
+			get(
+				|State(s): State<Arc<Bitbucket>>,
+				 h: HeaderMap,
+				 Path((_, _, user)): Path<(String, String, String)>| async move {
+					if !bitbucket_ok(&h) {
+						return unauthorized();
+					}
+					s.pulls.permission(&user)
+				},
+			),
+		)
+		.with_state(state.clone());
+	serve(app, state).await
+}
+
 // ---- Pull requests --------------------------------------------------------------------------
 
 /// The pull request a stub answers about.
@@ -923,30 +1173,65 @@ impl Pulls {
 	}
 
 	fn create(&self, repo: String, number: i64, body: &str) -> Response {
+		self.create_text(repo, number, body, "/body")
+	}
+
+	/// Makes a comment whose text is at `pointer` in the JSON body.
+	fn create_text(&self, repo: String, number: i64, body: &str, pointer: &str) -> Response {
 		let id = self.next.fetch_add(1, Ordering::SeqCst) + 100;
 		let body: Value = serde_json::from_str(body).unwrap_or(Value::Null);
 		self.comments.lock().unwrap().push(StubComment {
 			id,
 			repo,
 			number,
-			body: body["body"].as_str().unwrap_or_default().to_owned(),
+			body: body
+				.pointer(pointer)
+				.and_then(Value::as_str)
+				.unwrap_or_default()
+				.to_owned(),
 			deleted: false,
 		});
 		(StatusCode::CREATED, Json(json!({ "id": id }))).into_response()
 	}
 
 	fn edit(&self, id: i64, body: &str) -> Response {
+		self.edit_text(id, body, "/body")
+	}
+
+	fn edit_text(&self, id: i64, body: &str, pointer: &str) -> Response {
 		let body: Value = serde_json::from_str(body).unwrap_or(Value::Null);
 		let mut all = self.comments.lock().unwrap();
 		match all.iter_mut().find(|c| c.id == id && !c.deleted) {
 			None => StatusCode::NOT_FOUND.into_response(),
 			Some(c) => {
-				body["body"]
-					.as_str()
+				body.pointer(pointer)
+					.and_then(Value::as_str)
 					.unwrap_or_default()
 					.clone_into(&mut c.body);
 				Json(json!({ "id": id })).into_response()
 			}
+		}
+	}
+
+	fn bitbucket_pr(&self) -> Response {
+		match self.pr.lock().unwrap().clone() {
+			None => StatusCode::NOT_FOUND.into_response(),
+			Some(p) => Json(json!({
+				"id": p.number,
+				"title": p.title,
+				"state": if p.open { "OPEN" } else if p.merged { "MERGED" } else { "DECLINED" },
+				// Twelve characters, as Bitbucket gives them.
+				"source": {
+					"branch": { "name": p.head_ref },
+					"commit": { "hash": p.sha.chars().take(12).collect::<String>() },
+					"repository": { "full_name": p.head_repo },
+				},
+				"destination": {
+					"branch": { "name": p.base_ref },
+					"repository": { "full_name": p.base_repo },
+				},
+			}))
+			.into_response(),
 		}
 	}
 

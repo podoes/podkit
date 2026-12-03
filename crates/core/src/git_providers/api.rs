@@ -9,7 +9,7 @@ use std::time::Duration;
 use reqwest::{RequestBuilder, Response, StatusCode};
 use serde::Deserialize;
 
-use super::{Credentials, Kind, ci, gitea, github, gitlab};
+use super::{Credentials, Kind, bitbucket, ci, gitea, github, gitlab};
 use crate::autodeploy::rules::Ci;
 use crate::error::ServerError;
 
@@ -51,7 +51,8 @@ pub struct CloneAccess {
 	pub repo_url: String,
 	/// Short-lived for a GitHub App; the stored token for the others.
 	pub token: String,
-	/// The user name to send with it, when the host wants the account's own (Gitea).
+	/// The user name to send with it, when the host wants the account's own (Gitea) or a fixed
+	/// one (Bitbucket).
 	pub username: Option<String>,
 }
 
@@ -141,6 +142,7 @@ impl Target<'_> {
 			Kind::GithubApp => github::test(self).await,
 			Kind::Gitlab => gitlab::test(self).await,
 			Kind::Gitea => gitea::test(self).await,
+			Kind::Bitbucket => bitbucket::test(self).await,
 		}
 	}
 
@@ -152,6 +154,7 @@ impl Target<'_> {
 			Kind::GithubApp => github::repos(self, query, page).await,
 			Kind::Gitlab => gitlab::repos(self, query, page).await,
 			Kind::Gitea => gitea::repos(self, query, page).await,
+			Kind::Bitbucket => bitbucket::repos(self, query, page).await,
 		}
 	}
 
@@ -161,6 +164,7 @@ impl Target<'_> {
 			Kind::GithubApp => github::branches(self, repo).await,
 			Kind::Gitlab => gitlab::branches(self, repo).await,
 			Kind::Gitea => gitea::branches(self, repo).await,
+			Kind::Bitbucket => bitbucket::branches(self, repo).await,
 		}
 	}
 
@@ -169,13 +173,18 @@ impl Target<'_> {
 		let repo_url = format!("{}/{repo}.git", self.base_url);
 		let username = match self.kind {
 			Kind::Gitea => Some(gitea::test(self).await?.login),
+			Kind::Bitbucket => Some(bitbucket::CLONE_USER.to_owned()),
 			_ => None,
 		};
 		let token = match self.kind {
 			Kind::GithubApp => github::installation_token(self, repo).await?,
 			Kind::Gitlab | Kind::Gitea => match self.credentials {
 				Credentials::Token { token } => token.clone(),
-				Credentials::GithubApp { .. } => return Err(wrong_credentials()),
+				_ => return Err(wrong_credentials()),
+			},
+			Kind::Bitbucket => match self.credentials {
+				Credentials::Bitbucket { token, .. } => token.clone(),
+				_ => return Err(wrong_credentials()),
 			},
 		};
 		Ok(CloneAccess {
@@ -185,13 +194,23 @@ impl Target<'_> {
 		})
 	}
 
+	/// The whole id of a commit a provider gave shorter (Bitbucket's pull requests); any other
+	/// id is returned as it is.
+	pub async fn full_sha(&self, repo: &str, sha: &str) -> Result<String, ServerError> {
+		match self.kind {
+			Kind::Bitbucket => bitbucket::full_sha(self, repo, sha).await,
+			_ => Ok(sha.to_owned()),
+		}
+	}
+
 	/// What the checks of commit `sha` add up to: GitHub check suites and commit statuses,
-	/// GitLab pipelines, Gitea commit statuses.
+	/// GitLab pipelines, Gitea and Bitbucket commit statuses.
 	pub async fn ci(&self, repo: &str, sha: &str) -> Result<Ci, ServerError> {
 		match self.kind {
 			Kind::GithubApp => ci::github_ci(self, repo, sha).await,
 			Kind::Gitlab => ci::gitlab_ci(self, repo, sha).await,
 			Kind::Gitea => ci::gitea_ci(self, repo, sha).await,
+			Kind::Bitbucket => bitbucket::ci(self, repo, sha).await,
 		}
 	}
 
@@ -208,6 +227,7 @@ impl Target<'_> {
 			Kind::GithubApp => ci::github_changed_files(self, repo, before, after).await,
 			Kind::Gitlab => ci::gitlab_changed_files(self, repo, before, after).await,
 			Kind::Gitea => ci::gitea_changed_files(self, repo, after, commits).await,
+			Kind::Bitbucket => bitbucket::changed_files(self, repo, before, after, commits).await,
 		}
 	}
 
@@ -222,6 +242,7 @@ impl Target<'_> {
 			Kind::GithubApp => ci::github_post_status(self, repo, sha, post).await,
 			Kind::Gitlab => ci::gitlab_post_status(self, repo, sha, post).await,
 			Kind::Gitea => ci::gitea_post_status(self, repo, sha, post).await,
+			Kind::Bitbucket => bitbucket::post_status(self, repo, sha, post).await,
 		}
 	}
 
@@ -237,6 +258,9 @@ impl Target<'_> {
 			Kind::GithubApp => Ok(None),
 			Kind::Gitlab => gitlab::create_hook(self, repo, url, secret).await.map(Some),
 			Kind::Gitea => gitea::create_hook(self, repo, url, secret).await.map(Some),
+			Kind::Bitbucket => bitbucket::create_hook(self, repo, url, secret)
+				.await
+				.map(Some),
 		}
 	}
 
@@ -246,6 +270,7 @@ impl Target<'_> {
 			Kind::GithubApp => Ok(()),
 			Kind::Gitlab => gitlab::delete_hook(self, repo, hook).await,
 			Kind::Gitea => gitea::delete_hook(self, repo, hook).await,
+			Kind::Bitbucket => bitbucket::delete_hook(self, repo, hook).await,
 		}
 	}
 }

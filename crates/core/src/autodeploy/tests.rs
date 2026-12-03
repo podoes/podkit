@@ -242,6 +242,38 @@ fn once_input(from: &str, to: &str) -> FreezeInput {
 // ---- the payloads and the forms ------------------------------------------------------------
 
 #[test]
+fn autodeploy_reads_a_bitbucket_push_one_ref_at_a_time() {
+	let body = json!({
+		"push": { "changes": [
+			{
+				"old": { "type": "branch", "name": "main", "target": { "hash": sha(1) } },
+				"new": { "type": "branch", "name": "main", "target": { "hash": sha(3), "message": "newest\n" } },
+				"commits": [{ "hash": sha(3) }, { "hash": sha(2) }],
+			},
+			// A new tag has no old; a removed branch has no new; a bookmark is not a ref podkit follows.
+			{ "old": null, "new": { "type": "tag", "name": "v1", "target": { "hash": sha(3), "message": "tag" } }, "commits": [] },
+			{ "old": { "type": "branch", "name": "gone", "target": { "hash": sha(1) } }, "new": null, "commits": [] },
+			{ "old": null, "new": { "type": "bookmark", "name": "b", "target": { "hash": sha(3) } }, "commits": [] },
+		] },
+	});
+	let pushes = Push::from_bitbucket(body.to_string().as_bytes());
+	assert_eq!(pushes.len(), 2);
+	assert_eq!(pushes[0].git_ref, "refs/heads/main");
+	assert_eq!(pushes[0].before.as_deref(), Some(sha(1).as_str()));
+	assert_eq!(pushes[0].after.as_deref(), Some(sha(3).as_str()));
+	assert_eq!(pushes[0].message, "newest\n");
+	assert_eq!(pushes[0].commits, vec![sha(3), sha(2)]);
+	assert!(
+		pushes[0].payload_files.is_none(),
+		"the files come from the API"
+	);
+	assert_eq!(pushes[1].git_ref, "refs/tags/v1");
+	assert_eq!(pushes[1].before, None);
+	assert!(Push::from_bitbucket(b"not json").is_empty());
+	assert!(Push::from_bitbucket(b"{}").is_empty());
+}
+
+#[test]
 fn autodeploy_reads_what_the_three_providers_send() {
 	// GitHub and Gitea: head_commit and commits with file lists.
 	let p = Push::from_payload(

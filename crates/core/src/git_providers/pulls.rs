@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::api::{Target, json as read_json, send, with_json};
-use super::{Kind, gitea, github, gitlab};
+use super::{Kind, bitbucket, gitea, github, gitlab};
 use crate::error::ServerError;
 
 /// A pull request (a merge request on GitLab) as the previews need it.
@@ -183,6 +183,7 @@ impl Target<'_> {
 				.await?;
 				Ok(pull.into_request())
 			}
+			Kind::Bitbucket => bitbucket::pull_request(self, repo, number).await,
 			Kind::Gitlab => {
 				let id = gitlab::project(repo)?;
 				let req = gitlab::req(
@@ -268,6 +269,7 @@ impl Target<'_> {
 				.await?;
 				Ok(writes(&p))
 			}
+			Kind::Bitbucket => bitbucket::can_write(self, repo, login).await,
 			Kind::Gitlab => {
 				let Some(user) = user_id.filter(|u| *u > 0) else {
 					return Ok(false);
@@ -324,6 +326,7 @@ impl Target<'_> {
 	) -> Result<String, ServerError> {
 		let payload = json!({ "body": body });
 		let made: Made = match self.kind {
+			Kind::Bitbucket => return bitbucket::make_comment(self, repo, number, body).await,
 			Kind::GithubApp => {
 				let token = github::installation_token(self, repo).await?;
 				let url = format!(
@@ -391,6 +394,7 @@ impl Target<'_> {
 	) -> Result<(), ServerError> {
 		let payload = json!({ "body": body });
 		match self.kind {
+			Kind::Bitbucket => return bitbucket::edit_comment(self, repo, number, id, body).await,
 			Kind::GithubApp => {
 				let token = github::installation_token(self, repo).await?;
 				let url = format!(
