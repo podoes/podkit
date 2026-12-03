@@ -6,6 +6,9 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 fn main() {
+	// `sqlx::migrate!` embeds the directory when the crate compiles; cargo does not watch it, so
+	// a migration that was added would otherwise be missing from the next test binary.
+	println!("cargo::rerun-if-changed=migrations");
 	embed_templates();
 }
 
