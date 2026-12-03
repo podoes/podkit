@@ -14,6 +14,8 @@ pub mod service;
 pub mod slots;
 
 #[cfg(test)]
+mod live_tests;
+#[cfg(test)]
 mod tests;
 
 use proto::BuildOptions;
