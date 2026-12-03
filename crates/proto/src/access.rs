@@ -179,7 +179,6 @@ pub fn check_raw_label(service: &str, label: &str) -> Result<(String, String), S
 				format!("{key}: {part} points at a file, an address or another object of the proxy")
 			})
 	};
-	let own = |name: &str| name == service || name.starts_with(&format!("{service}-"));
 	if let Some(rest) = key.strip_prefix("traefik.http.middlewares.") {
 		let Some((name, option)) = rest.split_once('.') else {
 			return refuse();
@@ -202,7 +201,10 @@ pub fn check_raw_label(service: &str, label: &str) -> Result<(String, String), S
 		let Some((router, option)) = rest.split_once('.') else {
 			return refuse();
 		};
-		if !own(router) || option != "middlewares" {
+		// Only the routers the deploy writes for the service: a router named anything else
+		// would be a new one, with the proxy's default rule.
+		let writes = router == service || router.starts_with(&format!("{service}-secure"));
+		if !writes || option != "middlewares" {
 			return refuse();
 		}
 		for name in value.split(',') {
@@ -299,6 +301,8 @@ mod tests {
 			"traefik.http.routers.app-1.middlewares=app-2-raw-a",
 			"traefik.http.routers.app-1.middlewares=app-1-raw-a@file",
 			"traefik.http.routers.app-1.middlewares=app-1-raw-a,api@internal",
+			"traefik.http.routers.app-1-foo.middlewares=app-1-raw-a",
+			"traefik.http.routers.app-1-redirect-https.middlewares=app-1-raw-a",
 			"traefik.http.middlewares.app-1-raw-a.basicauth.usersfile=/letsencrypt/acme.json",
 			// Middleware types that name another object or an address.
 			"traefik.http.middlewares.app-1-raw-x.chain.middlewares=app-2-auth@docker",

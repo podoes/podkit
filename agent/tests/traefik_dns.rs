@@ -15,7 +15,7 @@ use agent::ingress::{self, NETWORK, TRAEFIK_CONTAINER_NAME};
 use agent::podman::{ContainerSpec, Podman, local_socket_path};
 use common::{
 	CHALLTESTSRV, HOOK, HookAuth, KNOT, PASSWORD, PEBBLE, TSIG, build_hook, container_logs,
-	podman_cli, start_challtestsrv, start_knot, start_pebble,
+	podman_cli, start_challtestsrv, start_knot, start_pebble, start_pebble_with,
 };
 use proto::{
 	DnsConfig, DnsCredentials, DnsHost, DnsKind, DnsResolver, DnsSecret, Ingress, PathRoute, Proxy,
@@ -39,6 +39,7 @@ fn clean() {
 		"podkit-path-root",
 		"podkit-path-api",
 		"podkit-path-raw",
+		"podkit-app-78-1",
 	] {
 		let _ = std::process::Command::new("podman")
 			.args(["rm", "-f", "-t", "0", name])
@@ -82,6 +83,7 @@ async fn expect_wildcard(podman: &Podman, data: &std::path::Path, config: &Ingre
 	))
 	.await
 	.expect("ensure_traefik");
+	common::wait_for_traefik(HTTP_PORT).await;
 
 	common::build_busybox_app(podman, "podkit-dns-test:latest", "hello-over-dns").await;
 	let mut labels =
@@ -302,6 +304,7 @@ async fn ten_previews_under_a_wildcard_cost_one_certificate() {
 	))
 	.await
 	.expect("ensure_traefik");
+	common::wait_for_traefik(HTTP_PORT).await;
 
 	let names = start_previews(&podman).await;
 
@@ -449,6 +452,7 @@ async fn applications_share_a_host_by_path() {
 	))
 	.await
 	.expect("ensure_traefik");
+	common::wait_for_traefik(HTTP_PORT).await;
 
 	let host = "shared.wild.test";
 	let names = start_path_apps(&podman, host).await;
@@ -511,5 +515,178 @@ async fn applications_share_a_host_by_path() {
 			.args(["rm", "-f", "-t", "0", name])
 			.output();
 	}
+	clean();
+}
+
+/// The `www` redirect over TLS: Traefik gets a certificate for the other spelling of a custom
+/// domain (pebble, with its validation off: this is about what is served, the proofs are tested
+/// above), and a request to it is sent to the domain with its path and query, on the HTTPS port.
+/// Deployed through the agent's own route, like an application.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the traefik and pebble images and local test ports"]
+#[allow(
+	clippy::too_many_lines,
+	reason = "one deploy and its requests, read top to bottom"
+)]
+async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
+	use std::sync::Arc;
+
+	use agent::supervisor::Supervisor;
+	use agent::{Ctx, routes};
+	use proto::{AccessRules, DeploySpec, Event, Routing, Source, Strategy, WwwRedirect};
+
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	clean();
+	podman.ensure_network(NETWORK).await.unwrap();
+	start_challtestsrv(NETWORK);
+	let ca = start_pebble_with(
+		data.path(),
+		NETWORK,
+		"challtestsrv:8053",
+		&["PEBBLE_VA_ALWAYS_VALID=1"],
+	);
+	common::build_busybox_app(&podman, "podkit-www-test:latest", "www-app").await;
+
+	let supervisor = Supervisor::start(podman.clone(), data.path()).await;
+	let ctx = Arc::new(Ctx {
+		docker: podman.docker().clone(),
+		data_dir: data.path().to_path_buf(),
+		podman_socket: local_socket_path(),
+		supervisor,
+		http: reqwest::Client::new(),
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	tokio::spawn(async move { axum::serve(listener, routes::router(ctx)).await });
+
+	let spec = DeploySpec {
+		service: "app-78".to_string(),
+		instance_id: 1,
+		source: Source::Image {
+			reference: "podkit-www-test:latest".to_string(),
+			pull: false,
+			auth: None,
+		},
+		env: vec![],
+		command: None,
+		container_port: Some(8080),
+		routing: Some(Routing {
+			http_hosts: vec![],
+			https_hosts: vec!["shop.example.test".to_string()],
+			dns_hosts: vec![],
+			paths: vec![],
+			www: vec![WwwRedirect {
+				from: "www.shop.example.test".to_string(),
+				to: "shop.example.test".to_string(),
+			}],
+			https_port: Some(HTTPS_PORT),
+			access: Some(AccessRules {
+				redirect_www: true,
+				redirect_permanent: true,
+				..Default::default()
+			}),
+		}),
+		network_aliases: vec![],
+		volumes: vec![],
+		published_ports: vec![],
+		memory_bytes: None,
+		cpu_cores: None,
+		strategy: Strategy::Recreate,
+		ingress: Ingress {
+			http_port: HTTP_PORT,
+			https_port: HTTPS_PORT,
+			acme_email: Some("test@podkit.dev".to_string()),
+			proxy: Proxy::Traefik,
+			acme_directory: Some("https://pebble:14000/dir".to_string()),
+			acme_ca_file: Some(ca.to_str().unwrap().to_string()),
+			dns: Vec::new(),
+		},
+		gpus: None,
+		entrypoint: None,
+		shm_bytes: None,
+		stop_timeout_s: None,
+		networks: Vec::new(),
+		options: proto::ContainerOptions::default(),
+		attach: Vec::new(),
+		health: None,
+		replicas: None,
+		auto_update: false,
+	};
+	let body = reqwest::Client::new()
+		.post(format!("http://{addr}/v1/deploy"))
+		.header("content-type", "application/json")
+		.body(serde_json::to_vec(&spec).unwrap())
+		.send()
+		.await
+		.expect("post /v1/deploy")
+		.text()
+		.await
+		.unwrap();
+	let last: Event = serde_json::from_str(body.lines().last().expect("an event")).unwrap();
+	assert!(matches!(last, Event::Deployed { .. }), "{body}");
+
+	let mut builder = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.redirect(reqwest::redirect::Policy::none());
+	for host in ["shop.example.test", "www.shop.example.test"] {
+		builder = builder.resolve(
+			host,
+			std::net::SocketAddr::from(([127, 0, 0, 1], HTTPS_PORT)),
+		);
+	}
+	let client = builder.build().unwrap();
+	let mut redirected = None;
+	for _ in 0..90 {
+		tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+		if let Ok(r) = client
+			.get(format!(
+				"https://www.shop.example.test:{HTTPS_PORT}/cart?x=1"
+			))
+			.send()
+			.await
+			&& r.status().as_u16() != 404
+		{
+			redirected = Some(r);
+			break;
+		}
+	}
+	let redirected = redirected.unwrap_or_else(|| {
+		panic!(
+			"no answer on the other spelling. Traefik says:\n{}",
+			container_logs(TRAEFIK_CONTAINER_NAME)
+		)
+	});
+	assert_eq!(redirected.status().as_u16(), 301);
+	assert_eq!(
+		redirected.headers()["location"],
+		format!("https://shop.example.test:{HTTPS_PORT}/cart?x=1")
+	);
+	// The domain itself serves the application, with a certificate from the same CA.
+	let served = client
+		.get(format!("https://shop.example.test:{HTTPS_PORT}/"))
+		.send()
+		.await
+		.expect("the domain answers over TLS")
+		.text()
+		.await
+		.unwrap();
+	assert!(served.contains("www-app"), "{served:?}");
+	let shown = std::process::Command::new("sh")
+		.arg("-c")
+		.arg(format!(
+			"echo | openssl s_client -connect 127.0.0.1:{HTTPS_PORT} -servername www.shop.example.test 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
+		))
+		.output()
+		.unwrap();
+	let shown = String::from_utf8_lossy(&shown.stdout).to_string();
+	assert!(
+		shown.contains("www.shop.example.test") && shown.contains("Pebble"),
+		"a certificate of its own for the other spelling: {shown}"
+	);
+	let _ = std::process::Command::new("podman")
+		.args(["rm", "-f", "-t", "0", "podkit-app-78-1"])
+		.output();
 	clean();
 }

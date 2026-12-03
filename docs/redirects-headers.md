@@ -43,7 +43,7 @@ objects, where the application is `app-<id>`:
 | Accepted | Example |
 |---|---|
 | a middleware named `app-<id>-raw-<name>` of a type that acts on the request or response alone (`headers`, `redirectregex`, `redirectscheme`, `ratelimit`, `compress`, `buffering`, `ipallowlist`, `basicauth`, `retry`, `circuitbreaker`, `stripprefix`, `replacepath` and similar) | `traefik.http.middlewares.app-7-raw-cors.headers.accesscontrolalloworiginlist=https://a.example.com` |
-| the `middlewares` of a router of the application, naming its own middlewares | `traefik.http.routers.app-7.middlewares=app-7-raw-cors` |
+| the `middlewares` of a router podkit writes for the application (`app-<id>`, `app-<id>-secure…`; the agent refuses a name it does not write), naming its own middlewares | `traefik.http.routers.app-7.middlewares=app-7-raw-cors` |
 | an option of the application's load balancer, except its servers | `traefik.http.services.app-7.loadbalancer.passhostheader=false` |
 
 Everything else is refused: other applications' routers, services and middlewares, and the

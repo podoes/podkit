@@ -76,6 +76,21 @@ pub async fn build_busybox_env_app(podman: &Podman, tag: &str, marker: &str) {
 	build(podman, tag, "Dockerfile", &context).await;
 }
 
+/// Waits until Traefik accepts connections on `port`, then a moment more for its Docker provider
+/// to be listening for containers: one started in between has been seen to go unrouted for good.
+pub async fn wait_for_traefik(port: u16) {
+	for _ in 0..150 {
+		if tokio::net::TcpStream::connect(("127.0.0.1", port))
+			.await
+			.is_ok()
+		{
+			break;
+		}
+		tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+	}
+	tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+}
+
 pub const PEBBLE: &str = "podkit-test-pebble-dns";
 pub const PEBBLE_IMAGE: &str = "ghcr.io/letsencrypt/pebble:latest";
 pub const KNOT: &str = "podkit-test-knot";
@@ -113,6 +128,13 @@ pub fn container_logs(name: &str) -> String {
 /// Starts pebble on `network` as `pebble`, validating DNS-01 against `dns_server`, and returns
 /// the path of its root CA file under `dir`.
 pub fn start_pebble(dir: &Path, network: &str, dns_server: &str) -> PathBuf {
+	start_pebble_with(dir, network, dns_server, &[])
+}
+
+/// [`start_pebble`] with `env` (`KEY=value`) given to pebble. `PEBBLE_VA_ALWAYS_VALID=1` skips
+/// the validation of every challenge, for a test of what is served and not of how a certificate
+/// is proven.
+pub fn start_pebble_with(dir: &Path, network: &str, dns_server: &str, env: &[&str]) -> PathBuf {
 	podman_cli(&["pull", "-q", PEBBLE_IMAGE]);
 	let ca = dir.join("pebble-ca.pem");
 	let holder = podman_cli(&["create", PEBBLE_IMAGE]);
@@ -122,7 +144,7 @@ pub fn start_pebble(dir: &Path, network: &str, dns_server: &str) -> PathBuf {
 		ca.to_str().unwrap(),
 	]);
 	podman_cli(&["rm", &holder]);
-	podman_cli(&[
+	let mut args = vec![
 		"run",
 		"-d",
 		"--name",
@@ -133,10 +155,12 @@ pub fn start_pebble(dir: &Path, network: &str, dns_server: &str) -> PathBuf {
 		"pebble",
 		"-e",
 		"PEBBLE_VA_NOSLEEP=1",
-		PEBBLE_IMAGE,
-		"-dnsserver",
-		dns_server,
-	]);
+	];
+	for e in env {
+		args.extend(["-e", e]);
+	}
+	args.extend([PEBBLE_IMAGE, "-dnsserver", dns_server]);
+	podman_cli(&args);
 	ca
 }
 

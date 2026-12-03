@@ -565,6 +565,7 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 			validate_access(&spec.service, access)?;
 		}
 		validate_www(routing)?;
+		validate_raw_routers(&spec.service, routing)?;
 	}
 	validate_options(spec)?;
 	if let Some(replicas) = &spec.replicas {
@@ -609,6 +610,34 @@ fn validate_access(service: &str, access: &proto::AccessRules) -> Result<(), Str
 		});
 		if !ok {
 			return Err("basic auth needs `user:bcrypt-hash` entries".to_string());
+		}
+	}
+	Ok(())
+}
+
+/// A hand-written `middlewares` label may only be on a router this deploy writes for the
+/// service (the plain one, the HTTPS ones and the path ones): one with any other name would be a
+/// new router, with the proxy's default rule.
+fn validate_raw_routers(service: &str, routing: &proto::Routing) -> Result<(), String> {
+	let Some(access) = &routing.access else {
+		return Ok(());
+	};
+	let mut routers = ingress::secure_routers(service, &routing.https_hosts, &routing.dns_hosts);
+	routers.extend(ingress::path_routers(service, &routing.paths));
+	routers.push(service.to_string());
+	for label in &access.raw_labels {
+		let (key, _) = proto::access::check_raw_label(service, label)?;
+		let router = key
+			.strip_prefix("traefik.http.routers.")
+			.and_then(|rest| rest.split_once('.'))
+			.map(|(router, _)| router);
+		if let Some(router) = router
+			&& !routers.iter().any(|r| r == router)
+		{
+			return Err(format!(
+				"{key}: the service has no router {router} (it has {})",
+				routers.join(", ")
+			));
 		}
 	}
 	Ok(())
@@ -1651,6 +1680,21 @@ mod tests {
 			label(&labels, "traefik.http.routers.app-1.middlewares"),
 			Some("app-1-headers,app-1-raw-cors"),
 			"joins the chain, after the other middlewares"
+		);
+		// A router the deploy does not write, here the HTTPS one of a host the service lacks.
+		let mut unwritten = s.clone();
+		unwritten
+			.routing
+			.as_mut()
+			.unwrap()
+			.access
+			.as_mut()
+			.unwrap()
+			.raw_labels
+			.push("traefik.http.routers.app-1-secure.middlewares=app-1-raw-cors".to_string());
+		assert!(
+			validate(&unwritten).is_err(),
+			"no https_hosts, so no app-1-secure router"
 		);
 		for bad in [
 			"traefik.http.routers.app-2.middlewares=app-1-raw-cors",
