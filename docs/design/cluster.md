@@ -1,8 +1,38 @@
 # Cluster design (spike M1)
 
-Status: **proposal, for chiko to decide the v1 scope.** Nothing here is built. The
+Status: **v1 scope decided (see "Scope decided"); v1a is split into issues.** The design
+below was written before several of its pieces were built; "What is built" says which. The
 throwaway experiments are in `spikes/cluster/` (not workspace members) and their raw
 output sits next to the scripts.
+
+## Scope decided
+
+Decided on 2026-12-03 (issue #221). Every choice is the one this document recommended, except
+the last.
+
+| Decision | Choice |
+|---|---|
+| Scope | **v1a**: health states and grace (CL1, #245), pools and placement (CL2, #246), remote routing (CL3, #247), automatic failover of stateless apps (CL5, #248). Replicas across servers (CL7), cross-server links (CL9) and moving a database (CL8) are decided after v1a has been used. |
+| Cross-server traffic | The user gives each server a `private_address` (LAN or VPC IP); the edge Traefik routes to it. No root, no overlay. |
+| Failover default | `off`, an explicit opt-in per app, refused when the app has a volume. |
+| Edges | **One edge per domain.** Several A records need DNS-01 (#213, #214). |
+| `server_grants` | **Designed now, in the pool card (CL2)**: the candidate list is "the team's servers plus granted ones" from the first version of the scheduler. Cloud billing and quotas stay out. |
+
+## What is built
+
+Checked against `main` at `c59387f`.
+
+| Card | State |
+|---|---|
+| CL1 health states and grace | Not built. The sweep marks a server `unreachable` on one failed check and `active` on one success (`servers/sync.rs`), with no grace and no reaction. |
+| CL2 pools and placement | Not built. `servers.draining_since` (0084) keeps new resources off a draining server, which is the only placement rule. |
+| CL3 remote routing | Not built. No `private_address`, no file provider. |
+| CL4 move a stateless app | **Built** (`moves/`, migration 0084): an app moves by redeploy on the target with its image copied over, or by volume archive and restore, or by rebuild when the old server is down; a drain moves every movable app. Not measured with a request stream running through the move. |
+| CL5 automatic failover | Not built. A move is started by a person; nothing reacts to a server going down. |
+| CL6 image relay | **Built** without standby pre-seeding or zstd: `builds::delivery` relays `podman save` into `podman load` and checks the content id. Proven with two real agents in #244. |
+| CL7 replicas across servers | Not built. Replicas of one app on **one** server exist (`agent/src/replicas.rs`, migration 0065). |
+| CL8 move a database | Not built. A move refuses databases, stacks and models. Apps with volumes move. |
+| CL9 cross-server links | Not built. |
 
 Question: how does podkit run as a multi-server cluster with placement and failover,
 without Swarm or Kubernetes, inside the existing architecture: one control plane
@@ -357,11 +387,13 @@ change in behaviour for single-server installs.
 `environment_servers`; `placement` and `requires_gpu` on application/database/model/stack
 (backfilled `pinned`); `placement::decide` as a pure module with the candidate/requirements
 types; "Auto" option in the create forms (pool of the environment); a read-only "why this
-server" explanation on the resource page.
+server" explanation on the resource page. `server_grants (server_id, team_id)` (decided
+2026-12-03): the candidate list is the team's own servers plus the ones granted to it; no
+quota or billing yet, and a grant is made by the server's owning team only.
 *Accept:* unit and property tests: never overcommits reserved memory, same inputs same
 output, GPU filter, `spread` vs `binpack` on a fixed fixture, `NoFit` errors name the
 constraint; a resource with `pinned` is unchanged by the migration (a snapshot test over
-the old rows); cross-team servers are never candidates (404 semantics kept).
+the old rows); a server of another team is a candidate only with a grant, and an ungranted one is a 404 as before.
 
 **CL3: Remote routing through private addresses (M).** Depends on CL1.
 Agent: Traefik file provider (+ one-time replace), `PUT /v1/ingress/remote-routes`
@@ -458,16 +490,11 @@ public address.
 | **Scope**: replicas touch deploy, sync, domains and metrics | Regression across a wide surface | Own card (CL7) after the scheduler is proven; `server_id` kept so earlier cards change no query |
 | **Measured numbers are local** | Real servers are slower | Table gives size and formulae; CL6 acceptance re-measures on a real pair of servers |
 
-## Decisions I need from chiko
+## Decisions
 
-1. **Scope:** v1a only, or v1a + v1b? My advice is v1a first, then decide with real use.
-2. **Private address:** are you happy with the user supplying `private_address` per server
-   (LAN or VPC IP) rather than podkit creating a network? This is the choice that avoids root.
-3. **Failover default:** `off` with an explicit opt-in per app (my advice), or on for
-   volume-less apps?
-4. **One edge per domain in v1** (no multi-A with ACME): acceptable?
-5. **Cloud:** should `server_grants` be designed now (schema only, in CL2) or left for the
-   cloud card?
+Answered; see "Scope decided" at the top. The questions were: scope (v1a or v1a plus v1b),
+a user-supplied `private_address`, the failover default, one edge per domain, and whether
+`server_grants` is designed in CL2.
 
 ## What was run
 
