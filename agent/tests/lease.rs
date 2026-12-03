@@ -68,6 +68,47 @@ async fn put_lease(client: &reqwest::Client, addr: std::net::SocketAddr, body: &
 		.as_u16()
 }
 
+async fn serve(
+	podman: &Podman,
+	data: &std::path::Path,
+	supervisor: &Supervisor,
+) -> std::net::SocketAddr {
+	let ctx = Arc::new(Ctx {
+		docker: podman.docker().clone(),
+		data_dir: data.to_path_buf(),
+		podman_socket: local_socket_path(),
+		supervisor: supervisor.clone(),
+		http: reqwest::Client::new(),
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	tokio::spawn(async move { axum::serve(listener, routes::router(ctx)).await });
+	addr
+}
+
+async fn rejects_bad_leases(client: &reqwest::Client, addr: std::net::SocketAddr) {
+	assert_eq!(
+		put_lease(client, addr, r#"{"ttl_s":5,"services":["app-9248"]}"#).await,
+		400,
+		"a ttl below the minimum"
+	);
+	assert_eq!(
+		put_lease(client, addr, r#"{"ttl_s":30,"services":["db-1"]}"#).await,
+		400,
+		"a service that is not an application"
+	);
+	assert_eq!(
+		put_lease(
+			client,
+			addr,
+			r#"{"ttl_s":30,"services":[],"resident":["db-1"]}"#
+		)
+		.await,
+		400,
+		"a resident service that is not an application"
+	);
+}
+
 #[tokio::test]
 #[ignore = "requires a live podman.sock and takes about a minute"]
 async fn lapsed_lease_fences_the_listed_service_only() {
@@ -79,28 +120,10 @@ async fn lapsed_lease_fences_the_listed_service_only() {
 	let supervisor = Supervisor::start(podman.clone(), data.path()).await;
 	supervisor.add(APP).await;
 	supervisor.add(DATABASE).await;
-	let ctx = Arc::new(Ctx {
-		docker: podman.docker().clone(),
-		data_dir: data.path().to_path_buf(),
-		podman_socket: local_socket_path(),
-		supervisor: supervisor.clone(),
-		http: reqwest::Client::new(),
-	});
-	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-	let addr = listener.local_addr().unwrap();
-	tokio::spawn(async move { axum::serve(listener, routes::router(ctx)).await });
+	let addr = serve(&podman, data.path(), &supervisor).await;
 	let client = reqwest::Client::new();
 
-	assert_eq!(
-		put_lease(&client, addr, r#"{"ttl_s":5,"services":["app-9248"]}"#).await,
-		400,
-		"a ttl below the minimum"
-	);
-	assert_eq!(
-		put_lease(&client, addr, r#"{"ttl_s":30,"services":["db-1"]}"#).await,
-		400,
-		"a service that is not an application"
-	);
+	rejects_bad_leases(&client, addr).await;
 	assert!(
 		running(&podman, APP).await,
 		"nothing is fenced before a lease was accepted"
@@ -139,7 +162,7 @@ async fn lapsed_lease_fences_the_listed_service_only() {
 		"the second lapse stopped it again"
 	);
 	assert_eq!(
-		put_lease(&client, addr, r#"{"ttl_s":10,"services":[]}"#).await,
+		put_lease(&client, addr, r#"{"ttl_s":10,"services":[],"resident":[]}"#).await,
 		204
 	);
 	tokio::time::sleep(Duration::from_secs(3)).await;
@@ -157,6 +180,29 @@ async fn lapsed_lease_fences_the_listed_service_only() {
 
 	podman.start(APP).await.expect("start app by hand");
 	supervisor.add(APP).await;
+	assert_eq!(put_lease(&client, addr, lease).await, 204);
+	assert!(wait_for(&podman, APP, false, Duration::from_secs(15)).await);
+
+	// Failover was turned off during the outage: resident but no longer fenced.
+	assert_eq!(
+		put_lease(
+			&client,
+			addr,
+			r#"{"ttl_s":10,"services":[],"resident":["app-9248"]}"#
+		)
+		.await,
+		204
+	);
+	assert!(
+		wait_for(&podman, APP, true, Duration::from_secs(5)).await,
+		"a resident service is started again although it is not fenced"
+	);
+	assert!(!supervisor.is_held(APP).await);
+	tokio::time::sleep(Duration::from_secs(12)).await;
+	assert!(
+		running(&podman, APP).await,
+		"an unfenced app is not stopped by the next deadline"
+	);
 	assert_eq!(put_lease(&client, addr, lease).await, 204);
 	assert!(wait_for(&podman, APP, false, Duration::from_secs(15)).await);
 	let restarted = Supervisor::start(podman.clone(), data.path()).await;

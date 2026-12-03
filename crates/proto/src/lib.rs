@@ -1539,6 +1539,11 @@ pub struct Lease {
 	/// Services (`app-<id>`) that may only run while the lease holds. Only these are ever
 	/// stopped by a lapse; databases and anything not listed are left alone.
 	pub services: Vec<String>,
+	/// Every application service that lives on this server, fenced or not. A held service that
+	/// is in neither list now lives elsewhere and stays stopped until it is deleted; one that is
+	/// here but no longer fenced (failover was turned off during the outage) is started again.
+	#[serde(default)]
+	pub resident: Vec<String>,
 }
 
 /// The whole table of one edge server: what its proxy routes to other servers. A push replaces

@@ -98,9 +98,18 @@ pub async fn renew(
 	let lease = proto::Lease {
 		ttl_s: proto::LEASE_TTL_S,
 		services: listed.services,
+		resident: listed.resident,
 	};
 	if let Err(e) = client.send_json(Method::PUT, "/v1/lease", &lease).await {
 		tracing::warn!(server = %server.id, error = %e, "the lease was not renewed");
+		// The agent may have applied it before the call failed, so its deadline can be later
+		// than the last answered renewal. Only ever later: nothing is fenced wrongly by it.
+		let _ = sqlx::query(
+			"UPDATE servers SET lease_renewed_at = NOW() WHERE id = $1 AND lease_renewed_at IS NOT NULL",
+		)
+		.bind(server.id)
+		.execute(&state.db)
+		.await;
 		return;
 	}
 	// The clock of the database for both: the lease is compared with it, never with an agent's.
@@ -119,6 +128,7 @@ pub async fn renew(
 struct RenewalInputs {
 	at: OffsetDateTime,
 	services: Vec<String>,
+	resident: Vec<String>,
 }
 
 async fn renewal_inputs(db: &PgPool, server: ServerId) -> Result<RenewalInputs, sqlx::Error> {
@@ -127,6 +137,12 @@ async fn renewal_inputs(db: &PgPool, server: ServerId) -> Result<RenewalInputs, 
 		services: sqlx::query_scalar(
 			"SELECT 'app-' || id FROM applications
 			WHERE server_id = $1 AND failover = 'auto' ORDER BY id",
+		)
+		.bind(server)
+		.fetch_all(db)
+		.await?,
+		resident: sqlx::query_scalar(
+			"SELECT 'app-' || id FROM applications WHERE server_id = $1 ORDER BY id",
 		)
 		.bind(server)
 		.fetch_all(db)

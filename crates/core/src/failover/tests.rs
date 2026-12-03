@@ -41,6 +41,8 @@ struct World {
 struct Seen {
 	leases: Vec<Value>,
 	deleted: Vec<String>,
+	/// Answer the lease with a 500, as a tunnel that drops after the agent applied it would.
+	fail_lease: bool,
 }
 
 impl World {
@@ -265,8 +267,13 @@ impl World {
 				axum::routing::put(move |axum::Json(body): axum::Json<Value>| {
 					let seen = Arc::clone(&lease);
 					async move {
-						seen.lock().unwrap().leases.push(body);
-						StatusCode::NO_CONTENT
+						let mut seen = seen.lock().unwrap();
+						seen.leases.push(body);
+						if seen.fail_lease {
+							StatusCode::INTERNAL_SERVER_ERROR
+						} else {
+							StatusCode::NO_CONTENT
+						}
 					}
 				}),
 			)
@@ -313,10 +320,12 @@ async fn failover_a_lease_names_the_auto_applications_and_an_agent_that_cannot_f
 
 	let health = client.health().await.unwrap();
 	super::renew(&w.state, &server, &client, &health).await;
+	let mut resident = [format!("app-{app}"), format!("app-{other}")];
+	resident.sort();
 	assert_eq!(
 		seen.lock().unwrap().leases,
-		[json!({ "ttl_s": 120, "services": [format!("app-{app}")] })],
-		"only the application that opted in, not `plain` ({other})"
+		[json!({ "ttl_s": 120, "services": [format!("app-{app}")], "resident": resident })],
+		"only the application that opted in is fenced, `plain` ({other}) is only resident"
 	);
 	let marked: (bool, bool) = sqlx::query_as(
 		"SELECT lease_renewed_at IS NOT NULL, lease_listed_at <= lease_renewed_at FROM servers WHERE id = $1",
@@ -709,7 +718,7 @@ async fn failover_the_real_sweep_renews_leases_then_moves_the_application_once_i
 	let leases = seen_a.lock().unwrap().leases.clone();
 	assert_eq!(
 		leases.last().unwrap(),
-		&json!({ "ttl_s": 120, "services": [format!("app-{app}")] })
+		&json!({ "ttl_s": 120, "services": [format!("app-{app}")], "resident": [format!("app-{app}")] })
 	);
 
 	// Alpha stops answering: it has been silent past its grace window and its lease has lapsed.
@@ -835,4 +844,94 @@ fn failover_a_mode_is_what_the_api_spells() {
 		Mode::Off
 	);
 	assert!(serde_json::from_value::<Mode>(json!("on")).is_err());
+}
+
+#[crate::tests::db_test]
+async fn failover_a_renewal_that_fails_may_still_have_reached_the_agent_so_the_wait_starts_over(
+	db: PgPool,
+) {
+	let w = World::new(db).await;
+	let seen = w.agent(w.a, &[proto::FEATURE_LEASE]);
+	let app = w.auto_app("shop", w.a).await;
+	w.down(w.a, 5).await;
+	let now = w.db_now().await;
+	assert_eq!(due(&w.state.db, now).await.unwrap().len(), 1);
+	let listed_before: OffsetDateTime =
+		sqlx::query_scalar("SELECT lease_listed_at FROM servers WHERE id = $1")
+			.bind(w.a)
+			.fetch_one(&w.state.db)
+			.await
+			.unwrap();
+
+	seen.lock().unwrap().fail_lease = true;
+	let server = crate::servers::find(&w.state.db, ServerId(w.a))
+		.await
+		.unwrap()
+		.unwrap();
+	let client = w.state.agents.client(&w.state, &server).await.unwrap();
+	let health = proto::Health {
+		version: String::new(),
+		podman_version: String::new(),
+		features: vec![proto::FEATURE_LEASE.to_owned()],
+		rootless: None,
+	};
+	super::renew(&w.state, &server, &client, &health).await;
+
+	let renewed_at = w.db_now().await;
+	assert!(
+		due(&w.state.db, renewed_at).await.unwrap().is_empty(),
+		"the agent may have applied it just now, so the wait starts again ({app})"
+	);
+	assert_eq!(
+		due(&w.state.db, renewed_at + Duration::seconds(151))
+			.await
+			.unwrap()
+			.len(),
+		1
+	);
+	let listed: OffsetDateTime =
+		sqlx::query_scalar("SELECT lease_listed_at FROM servers WHERE id = $1")
+			.bind(w.a)
+			.fetch_one(&w.state.db)
+			.await
+			.unwrap();
+	assert_eq!(listed, listed_before, "a failed renewal listed nothing new");
+}
+
+#[crate::tests::db_test]
+async fn failover_a_target_without_a_private_address_is_passed_over_for_an_edge_served_application(
+	db: PgPool,
+) {
+	let w = World::new(db).await;
+	let app = w.auto_app("shop", w.a).await;
+	let edge = w.server("edge", Some(State::Healthy)).await;
+	sqlx::query("UPDATE applications SET edge_server_id = $2 WHERE id = $1")
+		.bind(app)
+		.bind(edge)
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	w.down(w.a, 5).await;
+	let now = w.db_now().await;
+
+	reschedule_due(&w.state, now).await;
+	assert!(w.moves(app).await.is_empty());
+	let detail: String =
+		sqlx::query_scalar("SELECT detail FROM failover_attempts WHERE application_id = $1")
+			.bind(app)
+			.fetch_one(&w.state.db)
+			.await
+			.unwrap();
+	assert!(
+		detail.starts_with("beta: beta has no private address, so edge cannot reach it."),
+		"{detail}"
+	);
+
+	sqlx::query("UPDATE servers SET private_address = '10.0.0.8' WHERE id = $1")
+		.bind(w.b)
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	reschedule_due(&w.state, now).await;
+	assert_eq!(w.moves(app).await.len(), 1);
 }

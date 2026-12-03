@@ -297,7 +297,7 @@ async fn put_lease(
 	State(ctx): State<Arc<Ctx>>,
 	Json(lease): Json<proto::Lease>,
 ) -> Result<StatusCode, ApiError> {
-	for service in &lease.services {
+	for service in lease.services.iter().chain(&lease.resident) {
 		check_ref(service)?;
 	}
 	crate::lease::validate(&lease).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;

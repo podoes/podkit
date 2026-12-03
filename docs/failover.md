@@ -41,7 +41,11 @@ sequenceDiagram
    the applications on that server that fail over. An agent that is not renewed stops those
    containers itself, by its own clock, and does not start them again (not after a crash of the
    container, and not after the agent restarts, because the deadline is on its disk). Databases and
-   everything not named are never touched.
+   everything not named are never touched. Each renewal also lists every application that lives on
+   the server. When the control plane is back, a fenced container is started again if it is named or
+   still lives there (failover was turned off meanwhile); one that lives elsewhere now stays stopped
+   until podkit removes it. A renewal that fails is counted as if it had reached the agent, so the
+   wait for a server starts over.
 2. **Waiting.** A server is rescheduled only when it is `down` (`docs/server-health.md`: silent for
    its grace window, 3 minutes by default, and not held back by the team-wide guard) **and** at
    least 2 minutes 30 seconds have passed since the last renewal the agent answered, **and** a

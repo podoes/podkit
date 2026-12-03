@@ -51,7 +51,12 @@ pub fn validate(lease: &proto::Lease) -> Result<(), String> {
 	if !(MIN_TTL_S..=MAX_TTL_S).contains(&lease.ttl_s) {
 		return Err(format!("ttl_s must be between {MIN_TTL_S} and {MAX_TTL_S}"));
 	}
-	match lease.services.iter().find(|s| !is_app_service(s)) {
+	match lease
+		.services
+		.iter()
+		.chain(&lease.resident)
+		.find(|s| !is_app_service(s))
+	{
 		Some(s) => Err(format!("{s:?} is not an application service (app-<id>)")),
 		None => Ok(()),
 	}
@@ -72,16 +77,19 @@ impl State {
 	}
 
 	/// Replaces the lease and sorts the held containers into those to restart (their service
-	/// is still listed) and those to drop (the application lives elsewhere now).
+	/// is listed, or still lives here unfenced) and those to drop (the application lives
+	/// elsewhere now).
 	fn renew(&mut self, now: Instant, lease: &proto::Lease) -> (Vec<String>, Vec<String>) {
 		self.deadline = Some(now + Duration::from_secs(u64::from(lease.ttl_s)));
 		self.services = lease.services.iter().cloned().collect();
 		self.lapsed = false;
-		let (release, drop) = self
-			.held
-			.iter()
-			.cloned()
-			.partition(|name| self.services.iter().any(|s| belongs_to(name, s)));
+		let (release, drop) = self.held.iter().cloned().partition(|name| {
+			lease
+				.services
+				.iter()
+				.chain(&lease.resident)
+				.any(|s| belongs_to(name, s))
+		});
 		(release, drop)
 	}
 
@@ -254,6 +262,7 @@ mod tests {
 		proto::Lease {
 			ttl_s,
 			services: services.iter().map(|s| (*s).to_owned()).collect(),
+			resident: Vec::new(),
 		}
 	}
 
@@ -321,6 +330,43 @@ mod tests {
 		assert_eq!(drop, ["podkit-app-2-7"]);
 		assert!(!st.lapsed);
 		assert_eq!(st.deadline, Some(t0 + Duration::from_secs(120)));
+	}
+
+	#[test]
+	fn renewal_restarts_a_resident_service_that_is_no_longer_fenced() {
+		let t0 = Instant::now();
+		let mut st = state(
+			&["app-1", "app-2"],
+			&["podkit-app-1-5", "podkit-app-2-7"],
+			Some(t0),
+		);
+		st.lapsed = true;
+		let mut renewal = lease(120, &[]);
+		renewal.resident = vec!["app-1".to_owned()];
+		let (release, drop) = st.renew(t0, &renewal);
+		assert_eq!(release, ["podkit-app-1-5"]);
+		assert_eq!(drop, ["podkit-app-2-7"]);
+		assert!(!st.due(t0 + Duration::from_secs(3600)), "no longer fenced");
+	}
+
+	#[test]
+	fn renewal_in_neither_list_drops_the_container() {
+		let t0 = Instant::now();
+		let mut st = state(&["app-1"], &["podkit-app-1-5"], Some(t0));
+		let mut renewal = lease(120, &["app-3"]);
+		renewal.resident = vec!["app-4".to_owned(), "app-12".to_owned()];
+		let (release, drop) = st.renew(t0, &renewal);
+		assert!(release.is_empty());
+		assert_eq!(drop, ["podkit-app-1-5"]);
+	}
+
+	#[test]
+	fn resident_names_are_validated_like_services() {
+		let mut renewal = lease(30, &["app-1"]);
+		renewal.resident = vec!["app-2".to_owned()];
+		assert!(validate(&renewal).is_ok());
+		renewal.resident = vec!["app-2".to_owned(), "db-2".to_owned()];
+		assert!(validate(&renewal).is_err());
 	}
 
 	#[test]
