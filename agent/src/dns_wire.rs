@@ -8,8 +8,11 @@
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Sha256, Sha384, Sha512};
 
+pub const TYPE_A: u16 = 1;
+pub const TYPE_NS: u16 = 2;
 pub const TYPE_SOA: u16 = 6;
 pub const TYPE_TXT: u16 = 16;
+pub const TYPE_AAAA: u16 = 28;
 const TYPE_TSIG: u16 = 250;
 const CLASS_IN: u16 = 1;
 const CLASS_NONE: u16 = 254;
@@ -139,12 +142,12 @@ fn header(id: u16, flags: u16, counts: [u16; 4]) -> Vec<u8> {
 	out
 }
 
-/// A query for `name`, recursion off: what an authoritative server answers from its zone.
+/// A query for `name`. Recursion off asks an authoritative server what it holds; on, a resolver.
 ///
 /// # Errors
 /// `name` is not a DNS name.
-pub fn query(id: u16, name: &str, qtype: u16) -> Result<Vec<u8>, String> {
-	let mut out = header(id, 0, [1, 0, 0, 0]);
+pub fn query(id: u16, name: &str, qtype: u16, recursion: bool) -> Result<Vec<u8>, String> {
+	let mut out = header(id, if recursion { 0x0100 } else { 0 }, [1, 0, 0, 0]);
 	out.extend(encode_name(name)?);
 	put_u16(&mut out, qtype);
 	put_u16(&mut out, CLASS_IN);
@@ -247,9 +250,25 @@ pub struct Record {
 	pub owner: String,
 	pub rtype: u16,
 	pub rdata: Vec<u8>,
+	/// The name an NS record points to, or an SOA's primary server, resolved.
+	pub target: Option<String>,
 }
 
 impl Record {
+	/// The address of an A or AAAA record.
+	#[must_use]
+	pub fn address(&self) -> Option<std::net::IpAddr> {
+		match (self.rtype, self.rdata.len()) {
+			(TYPE_A, 4) => <[u8; 4]>::try_from(self.rdata.as_slice())
+				.ok()
+				.map(Into::into),
+			(TYPE_AAAA, 16) => <[u8; 16]>::try_from(self.rdata.as_slice())
+				.ok()
+				.map(Into::into),
+			_ => None,
+		}
+	}
+
 	/// The strings of a TXT record, joined.
 	#[must_use]
 	pub fn txt(&self) -> Option<String> {
@@ -289,6 +308,7 @@ pub struct Answer {
 	pub rcode: u8,
 	pub answers: Vec<Record>,
 	pub authority: Vec<Record>,
+	pub additional: Vec<Record>,
 	pub tsig: Option<TsigRecord>,
 }
 
@@ -382,6 +402,7 @@ pub fn parse(msg: &[u8]) -> Result<Answer, String> {
 	}
 	let mut answers = Vec::new();
 	let mut authority = Vec::new();
+	let mut additional = Vec::new();
 	let mut tsig = None;
 	for index in 0..u32::from(an) + u32::from(ns) + u32::from(ar) {
 		let start = r.at;
@@ -397,18 +418,23 @@ pub fn parse(msg: &[u8]) -> Result<Answer, String> {
 				return Err("the answer has a signature that is not the last record".to_owned());
 			}
 			tsig = Some(read_tsig(msg, start, owner_wire, rdata_at, len)?);
-		} else if index < u32::from(an) {
-			answers.push(Record {
+		} else {
+			let target = (rtype == TYPE_NS || rtype == TYPE_SOA)
+				.then(|| name_at(msg, rdata_at).ok().map(|(text, _, _)| text))
+				.flatten();
+			let record = Record {
 				owner,
 				rtype,
 				rdata,
-			});
-		} else if index < u32::from(an) + u32::from(ns) {
-			authority.push(Record {
-				owner,
-				rtype,
-				rdata,
-			});
+				target,
+			};
+			if index < u32::from(an) {
+				answers.push(record);
+			} else if index < u32::from(an) + u32::from(ns) {
+				authority.push(record);
+			} else {
+				additional.push(record);
+			}
 		}
 	}
 	Ok(Answer {
@@ -416,6 +442,7 @@ pub fn parse(msg: &[u8]) -> Result<Answer, String> {
 		rcode: u8::try_from(flags & 0xF).unwrap_or(0),
 		answers,
 		authority,
+		additional,
 		tsig,
 	})
 }
@@ -683,6 +710,40 @@ mod tests {
 		assert_eq!(parsed.answers[0].txt().as_deref(), Some("abcde"));
 		assert_eq!(parsed.authority[0].owner, "z.test.");
 		assert_eq!(parsed.authority[0].rtype, TYPE_SOA);
+	}
+
+	#[test]
+	fn an_ns_answer_gives_the_server_names_and_the_glue_addresses() {
+		let mut m = header(9, 0x8100, [1, 1, 0, 1]);
+		m.extend(encode_name("z.test").unwrap());
+		put_u16(&mut m, TYPE_NS);
+		put_u16(&mut m, CLASS_IN);
+		m.extend_from_slice(&[0xC0, 12]);
+		put_u16(&mut m, TYPE_NS);
+		put_u16(&mut m, CLASS_IN);
+		m.extend_from_slice(&60u32.to_be_bytes());
+		let target = [3, b'n', b's', b'1', 0xC0, 12];
+		put_u16(&mut m, u16::try_from(target.len()).unwrap());
+		let target_at = m.len();
+		m.extend_from_slice(&target);
+		// Glue for ns1.z.test: the owner points at the NS record's target.
+		let glue_owner = u16::try_from(target_at).unwrap() | 0xC000;
+		m.extend_from_slice(&glue_owner.to_be_bytes());
+		put_u16(&mut m, TYPE_A);
+		put_u16(&mut m, CLASS_IN);
+		m.extend_from_slice(&60u32.to_be_bytes());
+		put_u16(&mut m, 4);
+		m.extend_from_slice(&[192, 0, 2, 7]);
+		let parsed = parse(&m).unwrap();
+		assert_eq!(parsed.answers[0].target.as_deref(), Some("ns1.z.test."));
+		assert_eq!(parsed.additional[0].owner, "ns1.z.test.");
+		assert_eq!(
+			parsed.additional[0].address(),
+			Some("192.0.2.7".parse().unwrap())
+		);
+		let q = query(1, "z.test", TYPE_NS, true).unwrap();
+		assert_eq!(q[2] & 1, 1, "recursion desired");
+		assert_eq!(query(1, "z.test", TYPE_NS, false).unwrap()[2] & 1, 0);
 	}
 
 	#[test]

@@ -23,9 +23,9 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
 const HARDWARE_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// A DNS provider test makes up to five calls, two of which wait up to 15 seconds for a name
-/// server.
-const DNS_TEST_TIMEOUT: Duration = Duration::from_secs(90);
+/// A DNS provider test looks up the zone (10 s), calls the provider twice (8 s each) and waits up
+/// to 38 s twice for a name server to show and drop the record: 102 s at the worst.
+const DNS_TEST_TIMEOUT: Duration = Duration::from_secs(120);
 /// The helper runs `nft`, which takes a moment on a big ruleset.
 const FIREWALL_TIMEOUT: Duration = Duration::from_secs(25);
 /// A scan exports the image and runs two containers; the biggest images take minutes.

@@ -29,8 +29,12 @@ use crate::dns_wire::{self as wire, Algorithm, Answer, Key};
 const LABEL: &str = "_acme-challenge-podkit-test";
 /// One call to a name server or a webhook.
 const CALL: Duration = Duration::from_secs(8);
-/// How long a record may take to show on, or leave, the name server.
+/// How long a record may take to show on, or leave, the name server of an RFC 2136 update.
 const SETTLE: Duration = Duration::from_secs(15);
+/// Finding a zone's name servers through the host's resolvers.
+const LOOKUP: Duration = Duration::from_secs(10);
+/// The same after a webhook, whose provider publishes behind an API and may be slower.
+const WEBHOOK_SETTLE: Duration = Duration::from_secs(30);
 const MAX_ANSWER: usize = 65_535;
 
 /// What to say about a provider the test cannot start for.
@@ -85,6 +89,20 @@ pub async fn run(
 	id: i64,
 	req: &DnsTestRequest,
 ) -> Result<DnsTestReport, Refused> {
+	run_in(&Env::system(), data_dir, http, id, req).await
+}
+
+/// [`run`] with the lookups of `env`.
+///
+/// # Errors
+/// See [`run`].
+pub async fn run_in(
+	env: &Env,
+	data_dir: &Path,
+	http: &reqwest::Client,
+	id: i64,
+	req: &DnsTestRequest,
+) -> Result<DnsTestReport, Refused> {
 	let loaded = dns::load(data_dir, id).map_err(|_| Refused::NotHeld)?;
 	let zone = req.zone.trim().trim_end_matches('.').to_ascii_lowercase();
 	if zone.is_empty() || wire::encode_name(&zone).is_err() {
@@ -110,6 +128,7 @@ pub async fn run(
 		}
 		DnsConfig::Webhook { url } => {
 			Webhook {
+				env,
 				http,
 				url,
 				secret: loaded.has_secret.then_some(secret.as_str()),
@@ -142,8 +161,13 @@ fn finish(
 	let did = |kind| steps.iter().find(|s| s.step == kind).map(|s| s.status);
 	let published = did(DnsTestStepKind::Publish) == Some(DnsTestStatus::Ok);
 	let removed = did(DnsTestStepKind::Remove) == Some(DnsTestStatus::Ok);
-	let gone = !matches!(loaded.config, DnsConfig::Rfc2136 { .. })
-		|| did(DnsTestStepKind::Gone) == Some(DnsTestStatus::Ok);
+	// An RFC 2136 test must see the record gone. A webhook's is looked for only when its name
+	// servers could be asked, and a step that was not run does not say it stayed.
+	let gone = if matches!(loaded.config, DnsConfig::Rfc2136 { .. }) {
+		did(DnsTestStepKind::Gone) == Some(DnsTestStatus::Ok)
+	} else {
+		did(DnsTestStepKind::Gone) != Some(DnsTestStatus::Failed)
+	};
 	DnsTestReport {
 		record,
 		value,
@@ -201,52 +225,11 @@ impl Rfc2136<'_> {
 	}
 
 	async fn exchange(&self, message: &[u8]) -> Result<Vec<u8>, String> {
-		let call = async {
-			let mut stream = TcpStream::connect(address(self.server))
-				.await
-				.map_err(|e| format!("cannot connect to {} ({e})", self.server))?;
-			let length = u16::try_from(message.len()).map_err(|_| "the message is too long")?;
-			let mut frame = length.to_be_bytes().to_vec();
-			frame.extend_from_slice(message);
-			stream
-				.write_all(&frame)
-				.await
-				.map_err(|e| format!("cannot send to {} ({e})", self.server))?;
-			let mut prefix = [0u8; 2];
-			stream.read_exact(&mut prefix).await.map_err(|e| {
-				format!(
-					"{} closed the connection without an answer ({e})",
-					self.server
-				)
-			})?;
-			let size = usize::from(u16::from_be_bytes(prefix));
-			if size > MAX_ANSWER {
-				return Err("the answer is too long".to_owned());
-			}
-			let mut answer = vec![0u8; size];
-			stream
-				.read_exact(&mut answer)
-				.await
-				.map_err(|e| format!("{} sent a short answer ({e})", self.server))?;
-			Ok(answer)
-		};
-		timeout(CALL, call).await.map_err(|_| {
-			format!(
-				"{} did not answer within {} seconds",
-				self.server,
-				CALL.as_secs()
-			)
-		})?
+		exchange(self.server, message).await
 	}
 
 	async fn ask(&self, name: &str, qtype: u16) -> Result<Answer, String> {
-		let id = id();
-		let answer = self.exchange(&wire::query(id, name, qtype)?).await?;
-		let parsed = wire::parse(&answer)?;
-		if parsed.id != id {
-			return Err("the answer does not belong to the question".to_owned());
-		}
-		Ok(parsed)
+		ask(self.server, name, qtype, false).await
 	}
 
 	/// The zone the name server holds `record` in: the owner of the SOA in its answer.
@@ -325,33 +308,179 @@ impl Rfc2136<'_> {
 
 	/// Polls until the name server's TXT answer contains (`present`) or lacks `value`.
 	async fn wait_for(&self, record: &str, value: &str, present: bool) -> Result<(), String> {
-		let until = Instant::now() + SETTLE;
-		loop {
-			let answer = self.ask(record, wire::TYPE_TXT).await?;
-			let has = answer
-				.answers
-				.iter()
-				.filter_map(wire::Record::txt)
-				.any(|t| t == value);
-			if has == present {
-				return Ok(());
+		let server = Nameserver {
+			name: self.server.to_owned(),
+			address: self.server.to_owned(),
+		};
+		match wait_txt(&[server], record, value, present, SETTLE).await {
+			Ok(_) => Ok(()),
+			Err(Wait::Unreachable(why)) => Err(why),
+			Err(Wait::Disagree(_)) if present => Err(format!(
+				"{} still does not answer with the record after {} seconds. The update was accepted: check that this is the server the zone's resolvers ask, and that it is not behind a slower primary.",
+				self.server,
+				SETTLE.as_secs()
+			)),
+			Err(Wait::Disagree(_)) => Err(format!(
+				"{} still answers with the record after {} seconds. Remove `{record}` by hand.",
+				self.server,
+				SETTLE.as_secs()
+			)),
+		}
+	}
+}
+
+/// A name server a test asks directly.
+#[derive(Clone)]
+struct Nameserver {
+	/// What a person calls it.
+	name: String,
+	/// `host:port`.
+	address: String,
+}
+
+/// Why a poll of name servers ended without the state it waited for.
+enum Wait {
+	/// No server could be asked.
+	Unreachable(String),
+	/// Servers answered, and these (by name) did not have the state.
+	Disagree(String),
+}
+
+/// One framed message to `server` over TCP, and its answer.
+async fn exchange(server: &str, message: &[u8]) -> Result<Vec<u8>, String> {
+	let call = async {
+		let mut stream = TcpStream::connect(address(server))
+			.await
+			.map_err(|e| format!("cannot connect to {server} ({e})"))?;
+		let length = u16::try_from(message.len()).map_err(|_| "the message is too long")?;
+		let mut frame = length.to_be_bytes().to_vec();
+		frame.extend_from_slice(message);
+		stream
+			.write_all(&frame)
+			.await
+			.map_err(|e| format!("cannot send to {server} ({e})"))?;
+		let mut prefix = [0u8; 2];
+		stream
+			.read_exact(&mut prefix)
+			.await
+			.map_err(|e| format!("{server} closed the connection without an answer ({e})"))?;
+		let size = usize::from(u16::from_be_bytes(prefix));
+		if size > MAX_ANSWER {
+			return Err("the answer is too long".to_owned());
+		}
+		let mut answer = vec![0u8; size];
+		stream
+			.read_exact(&mut answer)
+			.await
+			.map_err(|e| format!("{server} sent a short answer ({e})"))?;
+		Ok(answer)
+	};
+	timeout(CALL, call)
+		.await
+		.map_err(|_| format!("{server} did not answer within {} seconds", CALL.as_secs()))?
+}
+
+/// A question to `server`. `recursion` asks a resolver, not an authoritative server.
+async fn ask(server: &str, name: &str, qtype: u16, recursion: bool) -> Result<Answer, String> {
+	let id = id();
+	let answer = exchange(server, &wire::query(id, name, qtype, recursion)?).await?;
+	let parsed = wire::parse(&answer)?;
+	if parsed.id != id {
+		return Err("the answer does not belong to the question".to_owned());
+	}
+	Ok(parsed)
+}
+
+/// Polls every server until each one that answers has `value` in its TXT answer for `record`
+/// (`present`) or lacks it, for at most `settle`.
+async fn wait_txt(
+	servers: &[Nameserver],
+	record: &str,
+	value: &str,
+	present: bool,
+	settle: Duration,
+) -> Result<Vec<String>, Wait> {
+	// An unreachable server costs a call's time on every round: the whole poll has a cap.
+	timeout(
+		settle + CALL,
+		poll_txt(servers, record, value, present, settle),
+	)
+	.await
+	.unwrap_or_else(|_| {
+		Err(Wait::Unreachable(
+			"the name servers did not answer in time".to_owned(),
+		))
+	})
+}
+
+async fn poll_txt(
+	servers: &[Nameserver],
+	record: &str,
+	value: &str,
+	present: bool,
+	settle: Duration,
+) -> Result<Vec<String>, Wait> {
+	let until = Instant::now() + settle;
+	loop {
+		let mut answered = Vec::new();
+		let mut behind = Vec::new();
+		let mut last_error = String::new();
+		for server in servers {
+			match ask(&server.address, record, wire::TYPE_TXT, false).await {
+				Ok(answer) => {
+					let has = answer
+						.answers
+						.iter()
+						.filter_map(wire::Record::txt)
+						.any(|t| t == value);
+					if has == present {
+						answered.push(server.name.clone());
+					} else {
+						behind.push(server.name.clone());
+					}
+				}
+				Err(why) => last_error = why,
 			}
-			if Instant::now() >= until {
-				return Err(if present {
-					format!(
-						"{} still does not answer with the record after {} seconds. The update was accepted: check that this is the server the zone's resolvers ask, and that it is not behind a slower primary.",
-						self.server,
-						SETTLE.as_secs()
-					)
-				} else {
-					format!(
-						"{} still answers with the record after {} seconds. Remove `{record}` by hand.",
-						self.server,
-						SETTLE.as_secs()
-					)
-				});
-			}
-			tokio::time::sleep(Duration::from_millis(500)).await;
+		}
+		if behind.is_empty() {
+			return if answered.is_empty() {
+				Err(Wait::Unreachable(last_error))
+			} else {
+				Ok(answered)
+			};
+		}
+		if Instant::now() >= until {
+			return Err(Wait::Disagree(behind.join(", ")));
+		}
+		tokio::time::sleep(Duration::from_millis(500)).await;
+	}
+}
+
+/// Where a test looks things up, apart from the provider itself.
+pub struct Env {
+	/// The recursive resolvers to ask for a zone's name servers (`host:port`).
+	pub resolvers: Vec<String>,
+	/// The port the zone's name servers are asked on.
+	pub ns_port: u16,
+	/// How long a webhook's record may take to show on, or leave, the name servers.
+	pub webhook_settle: Duration,
+}
+
+impl Env {
+	/// The resolvers of this host's `/etc/resolv.conf`, and port 53.
+	#[must_use]
+	pub fn system() -> Self {
+		let text = std::fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
+		Self {
+			resolvers: text
+				.lines()
+				.filter_map(|l| l.trim().strip_prefix("nameserver"))
+				.map(|a| a.trim().to_owned())
+				.filter(|a| !a.is_empty())
+				.take(3)
+				.collect(),
+			ns_port: 53,
+			webhook_settle: WEBHOOK_SETTLE,
 		}
 	}
 }
@@ -385,6 +514,7 @@ fn id() -> u16 {
 }
 
 struct Webhook<'a> {
+	env: &'a Env,
 	http: &'a reqwest::Client,
 	url: &'a str,
 	secret: Option<&'a str>,
@@ -393,25 +523,157 @@ struct Webhook<'a> {
 
 impl Webhook<'_> {
 	async fn run(&self, record: &str, value: &str) -> Vec<DnsTestStep> {
-		use DnsTestStepKind::{Publish, Remove, Visible};
+		use DnsTestStepKind::{Gone, Publish, Remove, Visible, Zone};
 		let mut steps = Vec::new();
+		let found = timeout(LOOKUP, self.nameservers(record))
+			.await
+			.unwrap_or_else(|_| Err("the resolvers did not answer in time".to_owned()));
+		let servers = match found {
+			Ok(servers) => {
+				let names: Vec<_> = servers.iter().map(|s| s.name.as_str()).collect();
+				steps.push(ok(
+					Zone,
+					format!("the zone's name servers: {}", names.join(", ")),
+				));
+				Some(servers)
+			}
+			Err(why) => {
+				steps.push(skipped(
+					Zone,
+					format!("{why}; the record will not be looked for on a name server"),
+				));
+				None
+			}
+		};
 		match self.call("present", record, value).await {
 			Ok(()) => steps.push(ok(Publish, "the webhook accepted /present")),
 			Err(why) => {
 				steps.push(failed(Publish, why));
-				steps.push(skipped(Remove, "the record was not published"));
+				steps.extend(
+					[Visible, Remove, Gone].map(|k| skipped(k, "the record was not published")),
+				);
 				return steps;
 			}
 		}
-		steps.push(skipped(
-			Visible,
-			"a webhook names no name server to ask, so the record was not looked for",
-		));
-		steps.push(match self.call("cleanup", record, value).await {
+		steps.push(self.look(servers.as_deref(), record, value, true).await);
+		let removed = self.call("cleanup", record, value).await;
+		steps.push(match &removed {
 			Ok(()) => ok(Remove, "the webhook accepted /cleanup"),
-			Err(why) => failed(Remove, why),
+			Err(why) => failed(Remove, why.clone()),
+		});
+		steps.push(if removed.is_err() {
+			skipped(Gone, "the removal failed")
+		} else {
+			self.look(servers.as_deref(), record, value, false).await
 		});
 		steps
+	}
+
+	/// The Visible (`present`) or Gone step: ask the zone's name servers, if they were found.
+	async fn look(
+		&self,
+		servers: Option<&[Nameserver]>,
+		record: &str,
+		value: &str,
+		present: bool,
+	) -> DnsTestStep {
+		let kind = if present {
+			DnsTestStepKind::Visible
+		} else {
+			DnsTestStepKind::Gone
+		};
+		let Some(servers) = servers else {
+			return skipped(
+				kind,
+				"the zone's name servers were not found, so it was not looked for",
+			);
+		};
+		match wait_txt(servers, record, value, present, self.env.webhook_settle).await {
+			Ok(names) if present => {
+				ok(kind, format!("{} answer with the record", names.join(", ")))
+			}
+			Ok(_) => ok(kind, "the record is gone from the name servers"),
+			Err(Wait::Unreachable(why)) => skipped(
+				kind,
+				format!("the name servers could not be asked ({why}), so it was not looked for"),
+			),
+			Err(Wait::Disagree(names)) if present => failed(
+				kind,
+				format!(
+					"the webhook answered 2xx, but {names} still did not answer with the record after {} seconds. Nothing was published there, or the provider is slow to publish.",
+					self.env.webhook_settle.as_secs()
+				),
+			),
+			Err(Wait::Disagree(names)) => failed(
+				kind,
+				format!(
+					"the webhook answered 2xx to /cleanup, but {names} still answers with the record after {} seconds. Remove `{record}` by hand.",
+					self.env.webhook_settle.as_secs()
+				),
+			),
+		}
+	}
+
+	/// The name servers of the zone `record` is in, as the host's resolvers see them: a webhook
+	/// names none. Glue is used when the answer has it.
+	async fn nameservers(&self, record: &str) -> Result<Vec<Nameserver>, String> {
+		if self.env.resolvers.is_empty() {
+			return Err("this server has no DNS resolver configured".to_owned());
+		}
+		let mut last = String::new();
+		for resolver in &self.env.resolvers {
+			match self.discover(resolver, record).await {
+				Ok(found) => return Ok(found),
+				Err(why) => last = why,
+			}
+		}
+		Err(last)
+	}
+
+	async fn discover(&self, resolver: &str, record: &str) -> Result<Vec<Nameserver>, String> {
+		let soa = ask(resolver, record, wire::TYPE_SOA, true).await?;
+		let apex = soa
+			.answers
+			.iter()
+			.chain(&soa.authority)
+			.find(|r| r.rtype == wire::TYPE_SOA)
+			.map(|r| r.owner.clone())
+			.ok_or_else(|| format!("{resolver} did not say which zone {record} is in"))?;
+		let ns = ask(resolver, &apex, wire::TYPE_NS, true).await?;
+		let mut out = Vec::new();
+		for target in ns
+			.answers
+			.iter()
+			.filter(|r| r.rtype == wire::TYPE_NS)
+			.filter_map(|r| r.target.as_deref())
+		{
+			let glue = ns
+				.additional
+				.iter()
+				.filter(|r| r.owner == target)
+				.find_map(wire::Record::address);
+			let ip = match glue {
+				Some(ip) => Some(ip),
+				None => tokio::net::lookup_host((target.trim_end_matches('.'), self.env.ns_port))
+					.await
+					.ok()
+					.and_then(|mut found| found.next())
+					.map(|a| a.ip()),
+			};
+			if let Some(ip) = ip {
+				out.push(Nameserver {
+					name: target.trim_end_matches('.').to_owned(),
+					address: std::net::SocketAddr::new(ip, self.env.ns_port).to_string(),
+				});
+			}
+		}
+		if out.is_empty() {
+			return Err(format!(
+				"{resolver} gave no name server address for the zone {}",
+				apex.trim_end_matches('.')
+			));
+		}
+		Ok(out)
 	}
 
 	async fn call(&self, action: &str, record: &str, value: &str) -> Result<(), String> {
@@ -532,8 +794,15 @@ mod tests {
 		let r = report(hook, false);
 		assert!(
 			!r.left_behind && r.ok(),
-			"a webhook has no read-back to wait for"
+			"a webhook whose name servers could not be asked has no read-back to wait for"
 		);
+		let stays = vec![
+			ok(Publish, ""),
+			ok(Visible, ""),
+			ok(Remove, ""),
+			failed(Gone, ""),
+		];
+		assert!(report(stays, false).left_behind);
 	}
 
 	#[test]

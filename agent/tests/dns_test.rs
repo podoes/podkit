@@ -245,15 +245,57 @@ async fn the_test_publishes_reads_and_removes_a_record_on_a_real_name_server() {
 	clean();
 }
 
-/// A webhook that answers `present` and `cleanup` only for the credential `expect`, and keeps
-/// what it was asked.
-async fn hook(expect: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+/// What the webhook of the tests does with a call whose credential is right.
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+	/// Answers 200 and writes nothing.
+	Nothing,
+	/// Writes the record to Knot on `present` and removes it on `cleanup`.
+	Real,
+	/// Writes on `present`, and answers 200 to `cleanup` without removing.
+	KeepOnCleanup,
+}
+
+/// Adds or removes a TXT record in Knot with Knot's own `knsupdate`.
+fn knsupdate(add: bool, fqdn: &str, value: &str) {
+	use std::io::Write;
+	let line = if add {
+		format!("update add {fqdn} 60 TXT \"{value}\"")
+	} else {
+		format!("update delete {fqdn} TXT \"{value}\"")
+	};
+	let mut child = std::process::Command::new("podman")
+		.args([
+			"exec",
+			"-i",
+			KNOT,
+			"knsupdate",
+			"-y",
+			&format!("hmac-sha256:acme.:{TSIG}"),
+		])
+		.stdin(std::process::Stdio::piped())
+		.spawn()
+		.expect("run knsupdate");
+	child
+		.stdin
+		.take()
+		.unwrap()
+		.write_all(format!("server 127.0.0.1 53\nzone wild.test\n{line}\nsend\n").as_bytes())
+		.unwrap();
+	assert!(child.wait().unwrap().success(), "knsupdate {line}");
+}
+
+type Calls = Arc<Mutex<Vec<String>>>;
+
+/// A webhook that answers `present` and `cleanup` only for the credential `expect`, acts on them
+/// as `mode` says, and keeps what it was asked.
+async fn hook(expect: &'static str, mode: Arc<Mutex<Mode>>) -> (String, Calls) {
 	let calls = Arc::new(Mutex::new(Vec::new()));
 	let seen = Arc::clone(&calls);
 	let handler = move |axum::extract::Path(action): axum::extract::Path<String>,
 	                    headers: HeaderMap,
 	                    axum::Json(body): axum::Json<serde_json::Value>| {
-		let seen = Arc::clone(&seen);
+		let (seen, mode) = (Arc::clone(&seen), Arc::clone(&mode));
 		async move {
 			let auth = headers
 				.get("authorization")
@@ -264,10 +306,20 @@ async fn hook(expect: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
 				seen.lock().unwrap().push(format!("{action} denied"));
 				return StatusCode::UNAUTHORIZED;
 			}
-			seen.lock().unwrap().push(format!(
-				"{action} {}",
-				body["fqdn"].as_str().unwrap_or_default()
-			));
+			let fqdn = body["fqdn"].as_str().unwrap_or_default().to_owned();
+			let value = body["value"].as_str().unwrap_or_default().to_owned();
+			seen.lock().unwrap().push(format!("{action} {fqdn}"));
+			let mode = *mode.lock().unwrap();
+			let write = match (mode, action.as_str()) {
+				(Mode::Nothing, _) | (Mode::KeepOnCleanup, "cleanup") => None,
+				(_, "present") => Some(true),
+				(_, _) => Some(false),
+			};
+			if let Some(add) = write {
+				tokio::task::spawn_blocking(move || knsupdate(add, &fqdn, &value))
+					.await
+					.unwrap();
+			}
 			StatusCode::OK
 		}
 	};
@@ -278,40 +330,138 @@ async fn hook(expect: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
 	(url, calls)
 }
 
+async fn test_in(
+	env: &agent::dns_test::Env,
+	dir: &std::path::Path,
+	zone: &str,
+	proxy: Proxy,
+) -> DnsTestReport {
+	agent::dns_test::run_in(
+		env,
+		dir,
+		&client(),
+		1,
+		&DnsTestRequest {
+			zone: zone.to_owned(),
+			proxy,
+		},
+	)
+	.await
+	.expect("the provider is held")
+}
+
 #[tokio::test]
-#[ignore = "binds a local port; kept with the Knot test so the DNS provider tests run together"]
-async fn the_test_calls_a_webhook_as_the_proxy_of_the_server_does() {
+#[allow(clippy::too_many_lines, reason = "one Knot start serves every case")]
+#[ignore = "requires a live podman.sock, the Knot image and local port 15353"]
+async fn the_test_calls_a_webhook_as_the_proxy_does_and_looks_for_what_it_wrote() {
 	use base64::Engine as _;
+	use std::time::Duration;
+	clean();
+	let data = tempfile::tempdir().unwrap();
+	start_knot_published(data.path(), PORT);
+	let server = format!("127.0.0.1:{PORT}");
+	let wait = std::time::Instant::now();
+	while std::net::TcpStream::connect(&server).is_err() {
+		assert!(wait.elapsed().as_secs() < 30, "knot did not start");
+		std::thread::sleep(Duration::from_millis(250));
+	}
+	std::thread::sleep(Duration::from_secs(1));
 	let dir = tempfile::tempdir().unwrap();
 	let basic = format!(
 		"Basic {}",
 		base64::engine::general_purpose::STANDARD.encode("podkit:hunter2")
 	);
-	let (url, calls) = hook(Box::leak(basic.into_boxed_str())).await;
-
+	let mode = Arc::new(Mutex::new(Mode::Real));
+	let (url, calls) = hook(Box::leak(basic.into_boxed_str()), Arc::clone(&mode)).await;
+	// Knot stands in for the resolver, which answers for its own zone, and for the zone's name
+	// server, which the NS record and its glue name.
+	let env = agent::dns_test::Env {
+		resolvers: vec![server.clone()],
+		ns_port: PORT,
+		webhook_settle: Duration::from_secs(3),
+	};
 	provider(
 		dir.path(),
 		DnsConfig::Webhook { url: url.clone() },
 		Some("hunter2"),
-		"example.com",
+		"wild.test",
 	);
-	let report = test(dir.path(), "example.com", Proxy::Traefik).await;
+
+	// A webhook that writes the record: it is found on the name server, and gone after cleanup.
+	let report = test_in(&env, dir.path(), "wild.test", Proxy::Traefik).await;
 	assert!(report.ok() && !report.left_behind, "{report:#?}");
+	assert_eq!(report.steps.len(), 5, "{report:#?}");
+	assert!(report.steps.iter().all(|s| s.status == DnsTestStatus::Ok));
+	assert!(
+		detail(&report, DnsTestStepKind::Zone).contains("ns.wild.test"),
+		"{report:#?}"
+	);
+	assert_eq!(
+		*calls.lock().unwrap(),
+		[
+			"present _acme-challenge-podkit-test.wild.test.",
+			"cleanup _acme-challenge-podkit-test.wild.test."
+		]
+	);
+	assert_eq!(kdig(), "");
+
+	// A webhook that answers 200 and writes nothing: the 2xx is not taken for a record.
+	*mode.lock().unwrap() = Mode::Nothing;
+	let report = test_in(&env, dir.path(), "wild.test", Proxy::Traefik).await;
+	assert!(!report.ok() && !report.left_behind, "{report:#?}");
+	assert_eq!(status(&report, DnsTestStepKind::Publish), DnsTestStatus::Ok);
+	assert_eq!(
+		status(&report, DnsTestStepKind::Visible),
+		DnsTestStatus::Failed
+	);
+	assert!(
+		detail(&report, DnsTestStepKind::Visible).contains("Nothing was published there"),
+		"{report:#?}"
+	);
+
+	// A webhook whose cleanup does nothing: the record is left behind, and the result names it.
+	*mode.lock().unwrap() = Mode::KeepOnCleanup;
+	let report = test_in(&env, dir.path(), "wild.test", Proxy::Traefik).await;
+	assert!(report.left_behind && !report.ok(), "{report:#?}");
+	assert_eq!(
+		status(&report, DnsTestStepKind::Gone),
+		DnsTestStatus::Failed
+	);
+	assert!(
+		kdig().contains(&report.value),
+		"Knot holds the record the test said it left"
+	);
+	knsupdate(false, &format!("{}.", report.record), &report.value);
+	assert_eq!(kdig(), "");
+
+	// Without a resolver the zone's name servers are not found: the hook is still called, and the
+	// read-back is reported as not made, not as passed.
+	let blind = agent::dns_test::Env {
+		resolvers: vec![],
+		ns_port: PORT,
+		webhook_settle: Duration::from_secs(3),
+	};
+	*mode.lock().unwrap() = Mode::Nothing;
+	calls.lock().unwrap().clear();
+	let report = test_in(&blind, dir.path(), "example.com", Proxy::Traefik).await;
+	assert!(report.ok() && !report.left_behind, "{report:#?}");
+	assert_eq!(
+		status(&report, DnsTestStepKind::Zone),
+		DnsTestStatus::Skipped
+	);
 	assert_eq!(
 		status(&report, DnsTestStepKind::Visible),
 		DnsTestStatus::Skipped
 	);
 	assert_eq!(
-		*calls.lock().unwrap(),
-		[
-			"present _acme-challenge-podkit-test.example.com.",
-			"cleanup _acme-challenge-podkit-test.example.com."
-		]
+		status(&report, DnsTestStepKind::Gone),
+		DnsTestStatus::Skipped
 	);
+	assert_eq!(calls.lock().unwrap().len(), 2);
 
 	// podgate sends a bearer token, which this webhook does not accept: the test says what it sent.
 	calls.lock().unwrap().clear();
-	let report = test(dir.path(), "example.com", Proxy::Podgate).await;
+	let report = test_in(&blind, dir.path(), "example.com", Proxy::Podgate).await;
 	assert_eq!(
 		status(&report, DnsTestStepKind::Publish),
 		DnsTestStatus::Failed
@@ -330,7 +480,7 @@ async fn the_test_calls_a_webhook_as_the_proxy_of_the_server_does() {
 		Some("wrong"),
 		"example.com",
 	);
-	let report = test(dir.path(), "example.com", Proxy::Traefik).await;
+	let report = test_in(&blind, dir.path(), "example.com", Proxy::Traefik).await;
 	assert!(
 		detail(&report, DnsTestStepKind::Publish).contains("basic authentication, user podkit"),
 		"{report:#?}"
@@ -345,7 +495,7 @@ async fn the_test_calls_a_webhook_as_the_proxy_of_the_server_does() {
 		Some("hunter2"),
 		"example.com",
 	);
-	let report = test(dir.path(), "example.com", Proxy::Traefik).await;
+	let report = test_in(&blind, dir.path(), "example.com", Proxy::Traefik).await;
 	assert!(
 		detail(&report, DnsTestStepKind::Publish).contains("has no /present"),
 		"{report:#?}"
@@ -358,10 +508,11 @@ async fn the_test_calls_a_webhook_as_the_proxy_of_the_server_does() {
 		None,
 		"example.com",
 	);
-	let report = test(dir.path(), "example.com", Proxy::Traefik).await;
+	let report = test_in(&blind, dir.path(), "example.com", Proxy::Traefik).await;
 	assert!(
 		detail(&report, DnsTestStepKind::Publish)
 			.starts_with("cannot reach the webhook for /present"),
 		"{report:#?}"
 	);
+	clean();
 }

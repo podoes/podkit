@@ -17,11 +17,13 @@ A wildcard covers one label (`a.example.com`, not `a.b.example.com`) and not the
 
 | Step | RFC 2136 | Webhook |
 |---|---|---|
-| Find the zone | asks the name server for the zone of the record (a zone below the real one works) | not run |
+| Find the zone | asks the provider's name server for the zone of the record (a zone below the real one works) | asks this host's resolvers (`/etc/resolv.conf`) for the zone and its name servers; *not checked* when they cannot be found |
 | Publish | a TSIG-signed UPDATE; the answer's signature is checked | `POST <url>/present` |
-| See it | a plain query to the same name server until the value shows (15 s at most) | *not checked*: a webhook names no name server |
+| See it | a plain query to the same name server until the value shows (15 s at most) | a plain query to every name server of the zone until each shows the value (30 s at most): a 2xx with nothing written fails here |
 | Remove | a signed UPDATE that removes exactly that value | `POST <url>/cleanup` |
-| See that it is gone | the same query | not run |
+| See that it is gone | the same query | the same query; a record that stays is reported as left behind |
+
+For a webhook the read-back depends on this host being able to ask the zone's public name servers. A zone only an internal resolver knows, or name servers this host cannot reach, are reported as *not checked*, never as failed.
 
 A wrong secret, an unknown key name, a server that is not authoritative for the zone, an unreachable server, a refused update and a webhook that answers 401 or 404 each get their own sentence. A webhook is called as the server's proxy would: basic authentication (user `podkit`) for Traefik, a bearer token for podgate, and the failure says which was sent. When the record was published and its removal failed or could not be confirmed, the result says so and names the record and its value, so that it can be removed by hand. A test is in the audit log as `dns_provider.test`. It needs the right to update domains, and an agent that has the `dns-test` feature.
 
