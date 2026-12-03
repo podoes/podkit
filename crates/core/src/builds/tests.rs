@@ -675,30 +675,9 @@ async fn build_cache_an_app_saves_its_server_cache_and_strategy(db: PgPool) {
 	}
 }
 
-/// An agent whose `/v1/health` lists `features`; `None` answers like the first release.
-fn health_agent(features: Option<Vec<&'static str>>) -> AgentClient {
-	let socket = tempfile::tempdir().unwrap().keep().join("agent.sock");
-	let app = axum::Router::new().route(
-		"/v1/health",
-		get(move || {
-			let features = features.clone();
-			async move {
-				let mut v = json!({ "version": "0.0.9", "podman_version": "5" });
-				if let Some(features) = features {
-					v["features"] = json!(features);
-				}
-				Json(v)
-			}
-		}),
-	);
-	let listener = tokio::net::UnixListener::bind(&socket).unwrap();
-	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-	AgentClient::at(socket)
-}
-
-#[tokio::test]
-async fn build_modes_an_old_agent_is_refused_for_railpack_and_static_only() {
-	use crate::deployments::run::require_build_modes;
+#[test]
+fn build_modes_old_agents_and_rootful_forks_are_refused() {
+	use crate::deployments::run::build_refusal;
 	use proto::{Build, StaticSite};
 
 	let site = Build::Static(StaticSite {
@@ -707,28 +686,37 @@ async fn build_modes_an_old_agent_is_refused_for_railpack_and_static_only() {
 		output_dir: "dist".into(),
 		spa: false,
 	});
-	let old = health_agent(None);
+	let (none, modes) = (vec![], vec!["build-modes".to_owned()]);
+	let (old, rootful, rootless) = ((None, "0.0.9"), (Some(false), "1"), (Some(true), "1"));
 	for build in [
 		Build::Dockerfile {
 			path: "Dockerfile".into(),
 		},
 		Build::Nixpacks,
 	] {
-		assert!(require_build_modes(&old, &build).await.is_ok());
+		assert_eq!(build_refusal(&build, &none, old, true), None);
 	}
 	for build in [Build::Railpack, site.clone()] {
-		let Err(crate::jobs::JobFailure::Failed(why)) = require_build_modes(&old, &build).await
-		else {
-			panic!("an agent without build-modes must be refused");
-		};
+		let why = build_refusal(&build, &none, old, false).unwrap();
 		assert!(
 			why.contains("update podkit-agent") && why.contains("0.0.9"),
 			"{why}"
 		);
+		assert_eq!(build_refusal(&build, &modes, rootless, false), None);
 	}
-	let new = health_agent(Some(vec!["build-modes"]));
-	assert!(require_build_modes(&new, &Build::Railpack).await.is_ok());
-	assert!(require_build_modes(&new, &site).await.is_ok());
+	// Railpack's privileged BuildKit is root on a rootful agent, so a fork does not get it;
+	// the maintainer's own branch does, and a static site never needs it.
+	assert!(build_refusal(&Build::Railpack, &modes, rootful, true).is_some());
+	assert!(build_refusal(&Build::Railpack, &modes, (None, "1"), true).is_some());
+	assert_eq!(
+		build_refusal(&Build::Railpack, &modes, rootful, false),
+		None
+	);
+	assert_eq!(
+		build_refusal(&Build::Railpack, &modes, rootless, true),
+		None
+	);
+	assert_eq!(build_refusal(&site, &modes, rootful, true), None);
 }
 
 #[crate::tests::db_test]

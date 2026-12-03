@@ -32,8 +32,9 @@ Both versions are pinned in `agent/src/railpack.rs` and move together.
 
 - **BuildKit runs in a privileged container.** Under rootless Podman that is root inside the
   agent user's own user namespace, not on the host. Under rootful Podman it is real root, and the
-  build runs the repository's code, so use Railpack there only for code you trust. Dockerfile and
-  Nixpacks builds do not need it.
+  build runs the repository's code, so use Railpack there only for code you trust. For that
+  reason a fork's preview is not built with Railpack unless Podman is rootless; the deployment
+  fails with a message saying so. Dockerfile and Nixpacks builds do not need privilege.
 - **Cache.** BuildKit keeps its layers and the package caches in the volume
   `podkit-railpack-cache`. "Reuse layers" off passes `--no-cache`. The cache size of the server
   (Settings → Builds) is handed to BuildKit as its own garbage-collection budget

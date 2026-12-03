@@ -19,7 +19,7 @@ pub const DEFAULT_PORT: u16 = 8080;
 /// the proxy in front.
 fn caddyfile(spa: bool) -> String {
 	let fallback = if spa {
-		"\ttry_files {path} /index.html\n"
+		"\ttry_files {path} {path}/ /index.html\n"
 	} else {
 		""
 	};
@@ -116,7 +116,7 @@ mod tests {
 
 	#[test]
 	fn static_spa_falls_back_to_the_index_and_otherwise_does_not() {
-		assert!(caddyfile(true).contains("try_files {path} /index.html"));
+		assert!(caddyfile(true).contains("try_files {path} {path}/ /index.html"));
 		assert!(!caddyfile(false).contains("try_files"));
 		assert!(caddyfile(false).contains(":{$PORT:8080}"));
 	}

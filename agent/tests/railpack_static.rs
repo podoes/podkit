@@ -99,6 +99,7 @@ fn get(port: u16, path: &str) -> (u16, String) {
 		let out = Command::new("curl")
 			.args([
 				"-s",
+				"-L",
 				"-w",
 				"\n%{http_code}",
 				&format!("http://127.0.0.1:{port}{path}"),
@@ -203,7 +204,7 @@ async fn static_site_serves_the_output_dir_and_falls_back_only_when_asked() {
 		("src/index.html", "<h1>single page</h1>\n"),
 		("secret.txt", "not in dist\n"),
 	]);
-	let command = "mkdir dist && cp src/index.html dist/ && echo about > dist/about.html";
+	let command = "mkdir dist && cp src/index.html dist/ && echo about > dist/about.html && mkdir dist/docs && echo docs > dist/docs/index.html";
 	let (with, without) = ("podkit-t219-spa:on", "podkit-t219-spa:off");
 	build(&podman, repo.path(), &spa(command, true), with).await;
 	build(&podman, repo.path(), &spa(command, false), without).await;
@@ -214,6 +215,7 @@ async fn static_site_serves_the_output_dir_and_falls_back_only_when_asked() {
 		get(18411, "/about.html"),
 		get(18411, "/deep/route"),
 		get(18411, "/secret.txt"),
+		get(18411, "/docs"),
 		get(18412, "/deep/route").0,
 	);
 	cleanup(
@@ -235,5 +237,10 @@ async fn static_site_serves_the_output_dir_and_falls_back_only_when_asked() {
 		"the router's own page answers, not the repository's file"
 	);
 	assert_eq!(seen.3.1, "<h1>single page</h1>");
-	assert_eq!(seen.4, 404, "without the fallback an unknown path is a 404");
+	assert_eq!(
+		seen.4,
+		(200, "docs".to_owned()),
+		"a pre-rendered page beats the fallback"
+	);
+	assert_eq!(seen.5, 404, "without the fallback an unknown path is a 404");
 }
