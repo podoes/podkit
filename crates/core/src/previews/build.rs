@@ -262,16 +262,23 @@ pub async fn make(
 	// Under a wildcard the preview has a domain of its own, which names the wildcard certificate
 	// that covers it: the proxy orders no certificate for the host.
 	if let Some((host, provider, cert)) = &wildcard {
-		domains::insert(&mut *tx, new_app, host, Some(*provider), Some(cert))
-			.await
-			.map_err(|e| {
-				let e = ServerError::from(e);
-				if is_unique(&e) {
-					ServerError::Conflict("The preview's address is taken.".to_owned())
-				} else {
-					e
-				}
-			})?;
+		domains::insert(
+			&mut *tx,
+			new_app,
+			host,
+			Some(*provider),
+			Some(cert),
+			("", false),
+		)
+		.await
+		.map_err(|e| {
+			let e = ServerError::from(e);
+			if is_unique(&e) {
+				ServerError::Conflict("The preview's address is taken.".to_owned())
+			} else {
+				e
+			}
+		})?;
 	}
 
 	// Each new database, with the URL an application reaches it by.

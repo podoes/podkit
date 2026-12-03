@@ -662,7 +662,18 @@ async fn finish_app(
 	let own = public_hostname(slug, server);
 	for d in &rendered.domains {
 		if d.host != own {
-			crate::domains::service::create(&s.db, user, team, project, app, &d.host, None).await?;
+			crate::domains::service::create(
+				&s.db,
+				user,
+				team,
+				project,
+				app,
+				&crate::domains::service::NewDomain {
+					hostname: &d.host,
+					..Default::default()
+				},
+			)
+			.await?;
 		}
 	}
 	if let Some(model) = model {

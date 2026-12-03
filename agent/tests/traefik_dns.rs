@@ -17,7 +17,9 @@ use common::{
 	CHALLTESTSRV, HOOK, HookAuth, KNOT, PASSWORD, PEBBLE, TSIG, build_hook, container_logs,
 	podman_cli, start_challtestsrv, start_knot, start_pebble,
 };
-use proto::{DnsConfig, DnsCredentials, DnsHost, DnsKind, DnsResolver, DnsSecret, Ingress, Proxy};
+use proto::{
+	DnsConfig, DnsCredentials, DnsHost, DnsKind, DnsResolver, DnsSecret, Ingress, PathRoute, Proxy,
+};
 
 const HTTP_PORT: u16 = 18280;
 const HTTPS_PORT: u16 = 18281;
@@ -34,6 +36,9 @@ fn clean() {
 		CHALLTESTSRV,
 		HOOK,
 		KNOT,
+		"podkit-path-root",
+		"podkit-path-api",
+		"podkit-path-raw",
 	] {
 		let _ = std::process::Command::new("podman")
 			.args(["rm", "-f", "-t", "0", name])
@@ -368,6 +373,139 @@ async fn ten_previews_under_a_wildcard_cost_one_certificate() {
 			"{host}: {shown}"
 		);
 	}
+	for name in &names {
+		let _ = std::process::Command::new("podman")
+			.args(["rm", "-f", "-t", "0", name])
+			.output();
+	}
+	clean();
+}
+
+/// The root, `/api` (prefix stripped) and `/raw` (prefix kept) applications of `host`, proven by
+/// provider 1. Returns the container names.
+async fn start_path_apps(podman: &Podman, host: &str) -> Vec<String> {
+	let route = |prefix: &str, strip: bool| PathRoute {
+		host: host.to_owned(),
+		prefix: prefix.to_owned(),
+		strip,
+		provider: Some(1),
+	};
+	common::build_busybox_app(podman, "podkit-path-root:latest", "root").await;
+	common::build_busybox_app(podman, "podkit-path-api:latest", "api").await;
+	common::build_busybox_app_at(podman, "podkit-path-raw:latest", "raw", "/raw").await;
+	let apps = [
+		("root", vec![]),
+		("api", vec![route("/api", true)]),
+		("raw", vec![route("/raw", false)]),
+	];
+	let mut names = Vec::new();
+	for (service, paths) in &apps {
+		let mut labels = ingress::routing_labels(service, &[], 8080);
+		if *service == "root" {
+			labels.extend(ingress::secure_routing_labels(
+				service,
+				&[],
+				&[DnsHost {
+					host: host.to_owned(),
+					provider: 1,
+					cert: None,
+				}],
+			));
+		}
+		labels.extend(ingress::path_labels(service, paths));
+		let name = format!("podkit-path-{service}");
+		podman
+			.create_container(ContainerSpec {
+				name: name.clone(),
+				image: format!("podkit-path-{service}:latest"),
+				network: NETWORK.to_string(),
+				labels,
+				..Default::default()
+			})
+			.await
+			.expect("create app container");
+		podman.start(&name).await.expect("start app container");
+		names.push(name);
+	}
+	names
+}
+
+/// Three applications on one host: the root, `/api` (prefix stripped) and `/raw` (prefix kept).
+/// The longest prefix answers, `/apix` is not under `/api`, and the stripped application sees
+/// the path without its prefix.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the traefik and pebble images, openssl and local test ports"]
+async fn applications_share_a_host_by_path() {
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	let ca = start_webhook_infra(&podman, data.path()).await;
+	let config = ingress_for(&ca, DnsKind::Webhook);
+	Box::pin(ingress::ensure_traefik(
+		&podman,
+		&config,
+		&local_socket_path(),
+		data.path(),
+	))
+	.await
+	.expect("ensure_traefik");
+
+	let host = "shared.wild.test";
+	let names = start_path_apps(&podman, host).await;
+
+	let client = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.resolve(
+			host,
+			std::net::SocketAddr::from(([127, 0, 0, 1], HTTPS_PORT)),
+		)
+		.build()
+		.unwrap();
+	let get = |path: &'static str| {
+		let client = client.clone();
+		async move {
+			let response = client
+				.get(format!("https://{host}:{HTTPS_PORT}{path}"))
+				.send()
+				.await
+				.expect("HTTPS request");
+			let status = response.status().as_u16();
+			(status, response.text().await.unwrap().trim().to_owned())
+		}
+	};
+	// The certificate takes a moment: wait for the first answer.
+	let mut first = None;
+	for _ in 0..90 {
+		tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+		if let Ok(r) = client
+			.get(format!("https://{host}:{HTTPS_PORT}/probe.txt"))
+			.send()
+			.await
+			&& r.status().is_success()
+		{
+			first = Some(r.text().await.unwrap());
+			break;
+		}
+	}
+	assert_eq!(
+		first.as_deref().map(str::trim),
+		Some("root"),
+		"no answer. Traefik says:\n{}\npebble says:\n{}\nthe hook was called:\n{}\ncontainers:\n{}",
+		container_logs(TRAEFIK_CONTAINER_NAME),
+		container_logs(PEBBLE),
+		podman_cli(&["exec", HOOK, "sh", "-c", "cat /tmp/calls || true"]),
+		podman_cli(&["ps", "-a", "--format", "{{.Names}} {{.Status}}"])
+	);
+	assert_eq!(get("/api/probe.txt").await, (200, "api".to_owned()));
+	assert_eq!(
+		get("/api").await,
+		(200, "api".to_owned()),
+		"the prefix itself, stripped to /"
+	);
+	assert_eq!(get("/raw/probe.txt").await, (200, "raw".to_owned()), "kept");
+	let (status, body) = get("/apix/probe.txt").await;
+	assert_eq!(status, 404, "/apix is not under /api");
+	assert_ne!(body, "api");
 	for name in &names {
 		let _ = std::process::Command::new("podman")
 			.args(["rm", "-f", "-t", "0", name])

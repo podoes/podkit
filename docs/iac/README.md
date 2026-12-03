@@ -209,6 +209,9 @@ A project whose slug already exists is an issue: open that project and apply the
 new project starts with its `production` environment; the import renames or removes it to match
 the file.
 
+Path routes (a domain that serves one path of a host, see [path routing](../path-routing.md)) are not
+in the file: an export leaves them out and applying a file leaves them as they are.
+
 A hostname (`domains`) and an application's `slug` on a server are unique across the whole
 install. Copying a project within one install means changing them.
 

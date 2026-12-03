@@ -6,8 +6,8 @@
 use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{
-	Build, DeploySpec, DnsHost, Event, GitAuth, Phase, RegistryAuth, Routing, Source, Strategy,
-	VolumeMount,
+	Build, DeploySpec, DnsHost, Event, GitAuth, PathRoute, Phase, RegistryAuth, Routing, Source,
+	Strategy, VolumeMount,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -458,10 +458,12 @@ pub(crate) async fn build_spec(
 			tracing::error!("failed to load custom domains: {e}");
 			failed("failed to load custom domains")
 		})?;
-	let (https_hosts, dns_hosts) = if state.config.acme_email.is_some() {
-		let (dns, http): (Vec<_>, Vec<_>) = custom_domains
+	let (https_hosts, dns_hosts, paths) = if state.config.acme_email.is_some() {
+		let (under_path, whole): (Vec<_>, Vec<_>) = custom_domains
 			.into_iter()
-			.partition(|d| d.dns_provider_id.is_some());
+			.partition(|d| !d.path_prefix.is_empty());
+		let (dns, http): (Vec<_>, Vec<_>) =
+			whole.into_iter().partition(|d| d.dns_provider_id.is_some());
 		(
 			http.into_iter().map(|d| d.hostname).collect(),
 			dns.into_iter()
@@ -473,6 +475,15 @@ pub(crate) async fn build_spec(
 					})
 				})
 				.collect(),
+			under_path
+				.into_iter()
+				.map(|d| PathRoute {
+					host: d.hostname,
+					prefix: d.path_prefix,
+					strip: d.strip_prefix,
+					provider: d.dns_provider_id.map(|p| p.0),
+				})
+				.collect::<Vec<_>>(),
 		)
 	} else {
 		if !custom_domains.is_empty() {
@@ -481,20 +492,24 @@ pub(crate) async fn build_spec(
 				"application has custom domains but no ACME_EMAIL configured, serving HTTP only"
 			);
 		}
-		(Vec::new(), Vec::new())
+		(Vec::new(), Vec::new(), Vec::new())
 	};
 	// podgate's Docker labels cannot ask for the DNS-01 challenge yet (podoes/podgate#44): such a
 	// host would be ordered over HTTP-01 and fail. The solvers are in place (#214).
-	let dns_hosts = if state.config.ingress_for(server).proxy == proto::Proxy::Podgate
-		&& !dns_hosts.is_empty()
+	let podgate = state.config.ingress_for(server).proxy == proto::Proxy::Podgate;
+	let (dns_hosts, paths) = if podgate
+		&& (!dns_hosts.is_empty() || paths.iter().any(|p| p.provider.is_some()))
 	{
 		warn!(
 			application = application.id.0,
 			"the server runs podgate, whose labels cannot ask for DNS-01 yet (podgate#44): the domains are not routed"
 		);
-		Vec::new()
+		(
+			Vec::new(),
+			paths.into_iter().filter(|p| p.provider.is_none()).collect(),
+		)
 	} else {
-		dns_hosts
+		(dns_hosts, paths)
 	};
 	let volumes = volumes::list(&state.db, application.id)
 		.await
@@ -578,6 +593,7 @@ pub(crate) async fn build_spec(
 		http_hosts: vec![applications::public_hostname(&application.slug, server)],
 		https_hosts,
 		dns_hosts,
+		paths,
 		access: access.rules,
 	});
 	let routed = routing.is_some();

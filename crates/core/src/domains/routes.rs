@@ -22,6 +22,13 @@ pub struct CreateDomainRequest {
 	/// The DNS provider that proves the certificate over DNS-01; absent is HTTP-01.
 	#[serde(default)]
 	pub dns_provider_id: Option<DnsProviderId>,
+	/// Serve only this path of the host (`/api`: the path itself and below), so applications can
+	/// share a host. Absent is the whole host.
+	#[serde(default)]
+	pub path_prefix: String,
+	/// The application sees the path without `path_prefix`.
+	#[serde(default)]
+	pub strip_prefix: bool,
 }
 
 #[derive(Serialize)]
@@ -30,6 +37,8 @@ pub struct DomainResponse {
 	pub application_id: ApplicationId,
 	pub hostname: String,
 	pub dns_provider_id: Option<DnsProviderId>,
+	pub path_prefix: String,
+	pub strip_prefix: bool,
 }
 
 impl From<&Domain> for DomainResponse {
@@ -39,6 +48,8 @@ impl From<&Domain> for DomainResponse {
 			application_id: d.application_id,
 			hostname: d.hostname.clone(),
 			dns_provider_id: d.dns_provider_id,
+			path_prefix: d.path_prefix.clone(),
+			strip_prefix: d.strip_prefix,
 		}
 	}
 }
@@ -66,8 +77,12 @@ pub async fn create(
 		team,
 		project,
 		app,
-		&body.hostname,
-		body.dns_provider_id,
+		&service::NewDomain {
+			hostname: &body.hostname,
+			dns_provider: body.dns_provider_id,
+			path_prefix: &body.path_prefix,
+			strip_prefix: body.strip_prefix,
+		},
 	)
 	.await?;
 	Ok(Json(DomainResponse::from(&domain)))

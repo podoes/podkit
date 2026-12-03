@@ -71,7 +71,7 @@ webhook secret), and nowhere else.
 - Anything else, including one service with a health check or a command: a
   **stack** (B4). Its mounted files are stored in `stacks.files` (migration 0037),
   encrypted, and handed to the compose parser at every deploy.
-- A template is one domain per service. Routing by path is not supported.
+- A template is one domain per service. Routing by path is not supported in templates; applications can have it ([path routing](path-routing.md)).
 
 `GET /api/v1/templates?q=&category=` and `GET /api/v1/templates/{id}` list and
 describe (variables, services, translation warnings); no generated value.

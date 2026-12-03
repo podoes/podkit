@@ -215,6 +215,9 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 			let mut hosts: Vec<String> = domains::list(db, app.id)
 				.await?
 				.into_iter()
+				// A path route has no place in the document yet: left out, so applying it
+				// neither changes nor deletes them.
+				.filter(|d| d.path_prefix.is_empty())
 				.map(|d| d.hostname)
 				.collect();
 			hosts.sort();

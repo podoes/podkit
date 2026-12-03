@@ -45,10 +45,16 @@ pub async fn build(podman: &Podman, tag: &str, dockerfile: &str, context_tar: &P
 
 /// Builds `tag`: a busybox that serves `marker` on port 8080.
 pub async fn build_busybox_app(podman: &Podman, tag: &str, marker: &str) {
+	build_busybox_app_at(podman, tag, marker, "").await;
+}
+
+/// Like [`build_busybox_app`], and `marker` is also the content of `<sub>/probe.txt`, where
+/// `sub` is `""` or a path such as `/raw`.
+pub async fn build_busybox_app_at(podman: &Podman, tag: &str, marker: &str, sub: &str) {
 	let dir = tempfile::tempdir().unwrap();
 	let dockerfile = format!(
 		"FROM docker.io/library/busybox:1.36\n\
-		RUN mkdir -p /www && echo {marker} > /www/index.html\n\
+		RUN mkdir -p /www{sub} && echo {marker} > /www/index.html && echo {marker} > /www{sub}/probe.txt\n\
 		CMD [\"httpd\", \"-f\", \"-p\", \"8080\", \"-h\", \"/www\"]\n"
 	);
 	let context = dockerfile_tar(dir.path(), dockerfile.as_bytes());
