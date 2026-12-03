@@ -310,6 +310,32 @@ async fn health_a_lone_server_has_nobody_to_compare_with_and_goes_down(db: PgPoo
 	assert_eq!(w.alerts().await, 0);
 }
 
+/// What the migration leaves for a server that was unreachable: suspect since the upgrade,
+/// with no last answer to count the grace window from.
+#[crate::tests::db_test]
+async fn health_a_suspect_server_with_no_last_answer_counts_from_when_it_became_suspect(
+	db: PgPool,
+) {
+	let w = World::new(db).await;
+	let id = w
+		.remote(w.team, "node-2", Some(State::Suspect), at(&w, 0))
+		.await;
+	sqlx::query("UPDATE servers SET last_seen_at = NULL WHERE id = $1")
+		.bind(id)
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	assert_eq!(w.record(&[w.probed(id, false)], at(&w, 179)).await, vec![]);
+	assert_eq!(
+		w.record(&[w.probed(id, false)], at(&w, 180)).await,
+		vec![Change {
+			server: id,
+			from: Some(State::Suspect),
+			to: State::Down
+		}]
+	);
+}
+
 #[crate::tests::db_test]
 async fn health_the_grace_window_is_per_server(db: PgPool) {
 	let w = World::new(db).await;
