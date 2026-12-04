@@ -1,0 +1,319 @@
+# Install on one Linux host
+
+This installs podkit, its database and its own agent on a single Debian host, as an ordinary user with
+rootless Podman, behind Traefik with Let's Encrypt certificates. There is no installer yet: these are the steps, in
+the order they were run on a VPS (Debian 13, Podman 5.4.2, 4 vCPU, 8 GB), with what each one is for.
+
+What this was run on and what it proved:
+
+| Checked on that VPS | Result |
+|---|---|
+| server, agent and database from `ghcr.io/podoes/podkit:main` | running as systemd user units |
+| first deploy of an image on a fresh Traefik | deployed; routed once a domain was added |
+| a certificate for one host over HTTP-01 | issued by Let's Encrypt, validates without `-k` |
+| a wildcard `*.example.com` over DNS-01 with an RFC 2136 name server | issued by Let's Encrypt, validates |
+| **Test** on that DNS provider | five steps passed, nothing left in the zone |
+
+Not covered: a second server, podgate, backups to a remote target, running as root, a reboot. Upgrading was done
+once, by hand (see the end).
+
+## 1. The host
+
+Run as root, once.
+
+```sh
+# A server that is not a workstation: no LLMNR (it listens on 5355 on every address).
+mkdir -p /etc/systemd/resolved.conf.d
+printf '[Resolve]\nLLMNR=no\nMulticastDNS=no\n' > /etc/systemd/resolved.conf.d/no-llmnr.conf
+systemctl restart systemd-resolved
+
+# Packages. iptables-persistent keeps the rules over a reboot.
+apt-get install -y podman uidmap passt curl ca-certificates git openssh-client iptables-persistent
+
+# The user podkit runs as. Linger lets its services run without a login and start at boot.
+useradd -m -s /bin/bash podkit
+loginctl enable-linger podkit
+
+# An unprivileged user may bind 80 and 443 (and 53, if you run a name server below).
+printf 'net.ipv4.ip_unprivileged_port_start=53\n' > /etc/sysctl.d/50-podkit.conf
+sysctl --system
+```
+
+Default-deny the inbound side, for IPv4 and IPv6. A fresh VPS usually has every chain on `ACCEPT`. Apply it with a
+timer that undoes it, and confirm with a second SSH connection before you cancel the timer: a rule set that drops
+your own session cannot be fixed from that session.
+
+```sh
+nohup sh -c 'sleep 150; iptables -P INPUT ACCEPT; iptables -F; ip6tables -P INPUT ACCEPT; ip6tables -F' >/dev/null 2>&1 &
+echo $! > /run/fw-revert.pid
+for t in iptables ip6tables; do
+  $t -F INPUT
+  $t -A INPUT -i lo -j ACCEPT
+  $t -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  $t -A INPUT -p tcp --dport 22 -j ACCEPT
+  $t -A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
+  $t -A INPUT -p udp --dport 443 -j ACCEPT
+done
+iptables  -A INPUT -p icmp -j ACCEPT
+ip6tables -A INPUT -p ipv6-icmp -j ACCEPT   # without it IPv6 neighbour discovery stops
+iptables -P INPUT DROP; ip6tables -P INPUT DROP
+# From another terminal: ssh in again. Then:
+kill "$(cat /run/fw-revert.pid)"; pkill -f 'sleep 150'
+iptables -S INPUT; ip6tables -S INPUT      # look before you save
+netfilter-persistent save
+```
+
+Every command below runs as `podkit`. From root, use `runuser` from the user's home, and give it the user's session,
+or Podman falls back to a different cgroup manager and runtime directory than the one systemd uses:
+
+```sh
+cd /home/podkit
+pk() { runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u podkit)/bus HOME=/home/podkit "$@"; }
+ls /run/user/$(id -u podkit)      # empty or missing: linger is not active
+```
+
+## 2. The binaries
+
+The image holds the server and the agents. Copy them out; the host does not need the image to run them.
+
+```sh
+pk podman pull ghcr.io/podoes/podkit:main
+pk bash -c 'mkdir -p ~/podkit/agents ~/.podkit/bin ~/.config/podkit ~/.local/share/podkit
+  c=$(podman create ghcr.io/podoes/podkit:main)
+  podman cp $c:/bin/podkit ~/podkit/podkit
+  podman cp $c:/usr/lib/podkit/agents/. ~/podkit/agents/
+  podman rm $c
+  cp ~/podkit/agents/podkit-agent-x86_64 ~/.podkit/bin/podkit-agent'
+```
+
+## 3. Secrets and settings
+
+`~/.config/podkit/db.env` and `server.env`, both mode `0600`:
+
+```sh
+# db.env
+POSTGRES_PASSWORD=<random>
+DATABASE_URL=postgres://postgres:<the same>@127.0.0.1:5432/podkit
+
+# server.env: the DATABASE_URL line from db.env, and
+AGE_SECRET_KEY=AGE-SECRET-KEY-PQ-1...      # see below
+HOST=127.0.0.1                             # reach the dashboard over an SSH tunnel until the admin exists
+PORT=8080
+DATA_DIR=/home/podkit/.local/share/podkit
+LOCAL_AGENT_SOCKET=/home/podkit/.podkit/agent.sock
+AGENT_BINARIES_DIR=/home/podkit/podkit/agents
+ACME_EMAIL=you@example.com                 # without it custom-domain HTTPS is off
+SETUP_TOKEN=<random, 32+ characters>       # the first account needs it; unset, a random one is in the log
+```
+
+`PUBLIC_URL` is left unset on purpose. It is the address git providers (push webhooks) and emailed invite links use to reach the
+dashboard, and nothing here routes a domain to it: the dashboard listens on `127.0.0.1` only. Until you serve it
+on a domain, deploys are manual and an invite's link is shown once for you to send yourself
+([registration](registration.md), `public_url` in [config.default.toml](../config.default.toml)).
+
+`AGE_SECRET_KEY` encrypts every secret podkit stores (see [secrets](secrets.md)). **Keep a copy of it somewhere
+else.** Without it every secret in the database is unreadable. There is no tool in the image that makes one; use an age
+tool with post-quantum support (`AGE-SECRET-KEY-PQ-1...`), or a classic `AGE-SECRET-KEY-1...` from `age-keygen`.
+Remove the temporary file you made it in.
+
+## 4. The services
+
+Postgres as a Quadlet, in `~/.config/containers/systemd/podkit-db.container` (and an empty
+`podkit-db.volume` holding `[Volume]`):
+
+```ini
+[Unit]
+Description=podkit database
+
+[Container]
+Image=docker.io/library/postgres:18-alpine
+ContainerName=podkit-db
+EnvironmentFile=%h/.config/podkit/db.env
+Environment=POSTGRES_DB=podkit
+Volume=podkit-db.volume:/var/lib/postgresql
+PublishPort=127.0.0.1:5432:5432
+HealthCmd=pg_isready -U postgres
+HealthInterval=10s
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
+```
+
+The agent and the server, in `~/.config/systemd/user/`:
+
+```ini
+# podkit-agent.service  (the same unit podkit writes when it bootstraps a remote server)
+[Unit]
+Description=podkit agent
+Wants=podman.socket
+After=podman.socket
+
+[Service]
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.podkit/bin/podkit-agent --data-dir %h/.podkit --podman-socket /run/user/1001/podman/podman.sock
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
+```
+
+```ini
+# podkit-server.service
+[Unit]
+Description=podkit server
+Wants=podkit-agent.service podkit-db.service
+After=podkit-agent.service podkit-db.service
+
+[Service]
+EnvironmentFile=%h/.config/podkit/server.env
+ExecStart=%h/podkit/podkit
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+```
+
+Replace `1001` with the uid of `podkit`. Then:
+
+```sh
+pk systemctl --user daemon-reload
+pk systemctl --user enable --now podman.socket
+pk systemctl --user start podkit-db.service podkit-agent.service podkit-server.service
+pk systemctl --user enable podkit-agent.service podkit-server.service
+```
+
+## 5. The first account
+
+```sh
+ssh -L 18080:127.0.0.1:8080 you@host         # then open http://127.0.0.1:18080
+```
+
+Register with the `SETUP_TOKEN` (see [registration](registration.md)); create a team, and the host appears as the
+server `local`. Deploy anything. With no custom domain nothing is on 80 or 443 yet except Traefik, which answers
+404 to a host it does not know. Serving the dashboard itself on a domain was not done here
+([Tailscale](tailscale.md) covers putting it on a tailnet).
+
+The address podkit generates for an application on `local` is built from `127.0.0.1`
+(`<app>.127-0-0-1.sslip.io`), so it cannot work from outside, and the uptime check that comes with it fails every
+minute with `that address cannot be reached from here`. Use a domain.
+
+## 6. A host over HTTP-01
+
+Point an A record at the host (DNS only, not a proxy), add the domain to the application and deploy. The certificate
+was issued within seconds of the deploy that added the route. Plain HTTP answers 404 until you turn on
+**Send HTTP to HTTPS** in the application's access rules: it is off by default.
+
+## 7. A wildcard over DNS-01
+
+A wildcard needs a name server podkit can write TXT records to ([DNS challenge](dns-challenge.md)). If your DNS
+host does not do RFC 2136 (Cloudflare does not), run a small authoritative server for one subdomain and delegate it.
+This is what ran on the VPS, with Knot:
+
+At the DNS host, for `podkit.example.com`: an `NS` record `podkit` pointing at `ns.example.com`, and an `A` record
+`ns` pointing at the host, **DNS only**. A name inside the delegated zone would need glue; this one does not. Remove
+any record named `podkit` that was there before: the delegation replaces them.
+
+`~/knot/conf/knot.conf` (0600) and `~/knot/zones/podkit.example.com.zone`. **Mount the two directories, not the
+files**: Knot replaces the zone file on every update, which a single-file mount refuses, and a replaced config
+file leaves the container reading the old one.
+
+```yaml
+server:
+    listen: 0.0.0.0@53
+log:
+  - target: stdout
+    any: info
+key:
+  - id: acme.
+    algorithm: hmac-sha256
+    secret: <base64, 32 random bytes>
+acl:
+  - id: acme_update
+    key: acme.
+    action: update
+    update-type: [TXT]
+    update-owner: name
+    update-owner-match: pattern
+    update-owner-name: ["_acme-challenge", "_acme-challenge.*", "_acme-challenge-podkit-test"]
+zone:
+  - domain: podkit.example.com
+    storage: /storage
+    file: podkit.example.com.zone
+    acl: acme_update
+```
+
+The key can then write challenge TXT records and nothing else: not an `A`, not an `NS`, not another name. A
+leaked secret (it is stored in podkit's database and on every agent) cannot move your site. In Knot's `pattern`
+match a `*` is a whole label, so `_acme-challenge*` matches nothing; the list above passes the apex and
+`_acme-challenge.<label>` (a wildcard for a subdomain) and the test name of the Test button, and refuses
+`other` and `x._acme-challenge`.
+
+```text
+$ORIGIN podkit.example.com.
+$TTL 300
+@ IN SOA ns.example.com. hostmaster.example.com. 1 7200 1800 1209600 300
+@ IN NS ns.example.com.
+@ IN A <the host>
+* IN A <the host>
+```
+
+`~/.config/containers/systemd/podkit-knot.container`:
+
+```ini
+[Container]
+Image=docker.io/cznic/knot:latest
+ContainerName=podkit-knot
+Network=podkit
+NetworkAlias=ns.example.com
+Exec=knotd -c /config/knot.conf
+Volume=%h/knot/conf:/config:ro,Z
+Volume=%h/knot/zones:/storage:Z
+PublishPort=<the host's address>:53:53/tcp
+PublishPort=<the host's address>:53:53/udp
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
+```
+
+Open 53 (TCP and UDP) in the firewall. Bind to the host's address, not `0.0.0.0`: `systemd-resolved` already holds
+`127.0.0.53:53`. In podkit add a DNS provider: RFC 2136, server `ns.example.com:53`, the key name `acme.`,
+`hmac-sha256` and the secret, for the zone `podkit.example.com`; use **Test** on the provider; then add the domain
+`*.podkit.example.com` with that provider.
+
+### A name server on the same host
+
+With rootless Podman (measured on 5.4.2, bridge networks), **a container cannot reach the host's own address**, not
+even `sshd` on port 22, and not a published port. The cause is how rootless networking is set up: its network
+command is `pasta`, which copies the host's addresses into the rootless network namespace
+(`podman unshare --rootless-netns ip -4 addr` lists the VPS's public address on its `eth0`), so a connection to that
+address from a container is answered inside the namespace, where nothing listens. Traefik runs in a container, and
+writes the TXT record through the provider's server address. With the name server on the same host that failed
+(`could not find the start of authority … connection refused`). Traefik's check that the record propagated asks the
+zone's name servers at their public addresses, which a container cannot reach either; that second failure was not
+observed on its own. Options for `pasta` that change which addresses it copies were not tried. Giving Knot the **network alias of its own
+public name** on the `podkit` network, as above, fixes both: a container resolves `ns.example.com` to Knot's
+address on that network, while the host, and the agent, and everything else resolve it publicly. Use that same name as
+the provider's server. Traefik is on two networks (`podkit` and the environment's); a container attached to both
+resolved `ns.example.com` to Knot's address in either order, and Knot answered authoritatively. A name server on
+another host needs none of this.
+
+## 8. What to keep
+
+- `server.env` (above all `AGE_SECRET_KEY`), `db.env`, the TSIG secret and `~/knot/`.
+- The database: the `podkit-db` volume. podkit can also dump its own database on a schedule to a backup target;
+  the dump is sealed with the age key and useless without `AGE_SECRET_KEY`, which is never part of it. `podkit
+  restore-control-plane` puts a dump back into an empty database. Neither was exercised here.
+
+## Limits of this page
+
+It was run once, by hand, on one host. Nothing here updates podkit: to move to a newer image, pull it, copy the
+binaries out again as in step 2 and restart the units; upgrading was not exercised.
