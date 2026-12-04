@@ -12,8 +12,10 @@ What this was run on and what it proved:
 | first deploy of an image on a fresh Traefik | deployed; routed once a domain was added |
 | a certificate for one host over HTTP-01 | issued by Let's Encrypt, validates without `-k` |
 | a wildcard `*.example.com` over DNS-01 with an RFC 2136 name server | issued by Let's Encrypt, validates |
+| **Test** on that DNS provider | five steps passed, nothing left in the zone |
 
-Not covered: upgrading, a second server, podgate, backups to a remote target, running as root.
+Not covered: a second server, podgate, backups to a remote target, running as root, a reboot. Upgrading was done
+once, by hand (see the end).
 
 ## 1. The host
 
@@ -101,10 +103,14 @@ PORT=8080
 DATA_DIR=/home/podkit/.local/share/podkit
 LOCAL_AGENT_SOCKET=/home/podkit/.podkit/agent.sock
 AGENT_BINARIES_DIR=/home/podkit/podkit/agents
-PUBLIC_URL=https://podkit.example.com
 ACME_EMAIL=you@example.com                 # without it custom-domain HTTPS is off
 SETUP_TOKEN=<random, 32+ characters>       # the first account needs it; unset, a random one is in the log
 ```
+
+`PUBLIC_URL` is left unset on purpose. It is the address git providers (push webhooks) and emailed invite links use to reach the
+dashboard, and nothing here routes a domain to it: the dashboard listens on `127.0.0.1` only. Until you serve it
+on a domain, deploys are manual and an invite's link is shown once for you to send yourself
+([registration](registration.md), `public_url` in [config.default.toml](../config.default.toml)).
 
 `AGE_SECRET_KEY` encrypts every secret podkit stores (see [secrets](secrets.md)). **Keep a copy of it somewhere
 else.** Without it every secret in the database is unreadable. There is no tool in the image that makes one; use an age
@@ -190,7 +196,12 @@ ssh -L 18080:127.0.0.1:8080 you@host         # then open http://127.0.0.1:18080
 
 Register with the `SETUP_TOKEN` (see [registration](registration.md)); create a team, and the host appears as the
 server `local`. Deploy anything. With no custom domain nothing is on 80 or 443 yet except Traefik, which answers
-404 to a host it does not know.
+404 to a host it does not know. Serving the dashboard itself on a domain was not done here
+([Tailscale](tailscale.md) covers putting it on a tailnet).
+
+The address podkit generates for an application on `local` is built from `127.0.0.1`
+(`<app>.127-0-0-1.sslip.io`), so it cannot work from outside, and the uptime check that comes with it fails every
+minute with `that address cannot be reached from here`. Use a domain.
 
 ## 6. A host over HTTP-01
 
@@ -281,13 +292,19 @@ Open 53 (TCP and UDP) in the firewall. Bind to the host's address, not `0.0.0.0`
 ### A name server on the same host
 
 With rootless Podman (measured on 5.4.2, bridge networks), **a container cannot reach the host's own address**, not
-even `sshd` on port 22, and not a published port. Traefik runs in a container, and writes the TXT record through
-the provider's server address. With the name server on the same host that failed (`could not find the start of
-authority … connection refused`). Traefik's check that the record propagated asks the zone's name servers at their
-public addresses, which a container cannot reach either; that second failure was not observed on its own. Giving Knot the **network alias of its own
+even `sshd` on port 22, and not a published port. The cause is how rootless networking is set up: its network
+command is `pasta`, which copies the host's addresses into the rootless network namespace
+(`podman unshare --rootless-netns ip -4 addr` lists the VPS's public address on its `eth0`), so a connection to that
+address from a container is answered inside the namespace, where nothing listens. Traefik runs in a container, and
+writes the TXT record through the provider's server address. With the name server on the same host that failed
+(`could not find the start of authority … connection refused`). Traefik's check that the record propagated asks the
+zone's name servers at their public addresses, which a container cannot reach either; that second failure was not
+observed on its own. Options for `pasta` that change which addresses it copies were not tried. Giving Knot the **network alias of its own
 public name** on the `podkit` network, as above, fixes both: a container resolves `ns.example.com` to Knot's
 address on that network, while the host, and the agent, and everything else resolve it publicly. Use that same name as
-the provider's server. A name server on another host needs none of this.
+the provider's server. Traefik is on two networks (`podkit` and the environment's); a container attached to both
+resolved `ns.example.com` to Knot's address in either order, and Knot answered authoritatively. A name server on
+another host needs none of this.
 
 ## 8. What to keep
 
