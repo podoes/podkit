@@ -16,7 +16,9 @@
 //! * **Status page.** A team may switch on a public `/status/<team slug>` that lists the checks
 //!   it picked under the names it chose. It never shows a URL, host or port.
 //! * **Auto checks.** Unless a team opted out, every application domain gets a check of its own
-//!   ([`service::reconcile_auto`]). Deleting one remembers it, so it does not come back.
+//!   ([`service::reconcile_auto`]), except a wildcard domain (not a host) and the generated name
+//!   of a local server that has no address set (loopback, which outbound requests never reach).
+//!   Deleting one remembers it, so it does not come back.
 
 pub mod probe;
 mod routes;

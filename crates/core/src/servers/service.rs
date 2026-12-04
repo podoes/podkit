@@ -235,6 +235,71 @@ pub async fn set_ingress_proxy(
 	}
 }
 
+/// The address the local server is reached at from outside, as a person typed it.
+fn parse_local_address(raw: &str) -> Result<std::net::Ipv4Addr, String> {
+	let ip: std::net::Ipv4Addr = raw.parse().map_err(|_| {
+		"An address is an IPv4 address such as 203.0.113.7 (the generated names use sslip.io, which is IPv4)."
+			.to_owned()
+	})?;
+	if ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() {
+		return Err(format!(
+			"{ip} is not an address anything outside this machine can reach it at."
+		));
+	}
+	Ok(ip)
+}
+
+/// Sets the address the local server is reached at from outside, which the generated
+/// `<app>.<address>.sslip.io` names, the DNS help and a database's public URL use. Empty puts
+/// back `localhost`, and the generated names then point at loopback. Only the local server has
+/// one to set: a remote server's address is its hostname. Needs `update server`.
+///
+/// # Errors
+/// `Forbidden`; `Validation` for a server that is not local or an address that is not one.
+pub async fn set_local_address(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	id: ServerId,
+	raw: &str,
+) -> AppResult<Server> {
+	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
+	let server = scope::server(&s.db, team, id).await?;
+	if !server.is_local {
+		return Err(ServerError::Validation(
+			"Only the local server has an address to set here; a remote server's address is its hostname."
+				.to_owned(),
+		));
+	}
+	let raw = raw.trim();
+	let hostname = if raw.is_empty() {
+		"localhost".to_owned()
+	} else {
+		parse_local_address(raw)
+			.map_err(ServerError::Validation)?
+			.to_string()
+	};
+	sqlx::query("UPDATE servers SET hostname = $2 WHERE id = $1 AND is_local")
+		.bind(server.id)
+		.bind(&hostname)
+		.execute(&s.db)
+		.await?;
+	if hostname != server.hostname {
+		audit::log(
+			&s.db,
+			user,
+			team,
+			"server.address",
+			Target::new("server", server.id).named(&server.name),
+			Diff::new()
+				.set("from", server.hostname.clone())
+				.set("to", hostname.clone()),
+		)
+		.await;
+	}
+	Ok(Server { hostname, ..server })
+}
+
 /// Sets the address other servers reach this one at (`private_address`, empty clears it) and
 /// how long it may stay silent before it counts as down (`grace_s`). A value left `None` is
 /// kept. Needs `update server`. Two servers of a team cannot share an address.

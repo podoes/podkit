@@ -15,7 +15,7 @@ use super::{
 	CHECK_COLUMNS, Check, DayStat, Kind, LatencyPoint, MAX_POINTS, MIN_INTERVAL_SECS, State,
 	day_stats, uptime_percent,
 };
-use crate::applications::dashed_ip;
+use crate::applications::{dashed_ip, external_ipv4};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
@@ -751,6 +751,11 @@ fn domain_url(s: &AppState, host: &str, custom: bool) -> String {
 /// not opt out, and drops the checks of domains that no longer exist. A check someone deleted
 /// is not made again.
 ///
+/// Two kinds of host get none, because no request to them could ever work: a wildcard domain
+/// (`*.example.com` is not a host), and the generated name of a local server that has no
+/// address yet (it resolves to loopback, which the outbound guard never allows). A check made
+/// for either by an earlier version is dropped with the rest.
+///
 /// # Errors
 /// The database rejects a read or a write.
 pub async fn reconcile_auto(s: &AppState) -> Result<(), sqlx::Error> {
@@ -778,14 +783,17 @@ pub async fn reconcile_auto(s: &AppState) -> Result<(), sqlx::Error> {
 	.await?;
 	let mut wanted: HashSet<String> = HashSet::new();
 	for (id, name, slug, team, server_host, is_local, running) in &apps {
-		let mut hosts = vec![(
-			format!("{slug}.{}.sslip.io", dashed_ip(*is_local, server_host)),
-			false,
-		)];
+		let mut hosts = Vec::new();
+		if !*is_local || external_ipv4(server_host).is_some() {
+			hosts.push((
+				format!("{slug}.{}.sslip.io", dashed_ip(*is_local, server_host)),
+				false,
+			));
+		}
 		hosts.extend(
 			custom
 				.iter()
-				.filter(|(app, _)| app == id)
+				.filter(|(app, host)| app == id && !host.starts_with("*."))
 				.map(|(_, h)| (h.clone(), true)),
 		);
 		for (host, is_custom) in hosts {
