@@ -747,14 +747,38 @@ fn domain_url(s: &AppState, host: &str, custom: bool) -> String {
 	}
 }
 
+/// Whether a request to the generated `<app>.<address>.sslip.io` name of a server could be sent:
+/// the address it names is one the outbound guard allows. A local server names loopback until it
+/// is given an address; a private address is allowed only while private networks are on; the
+/// documentation and other reserved ranges never are. A remote server whose hostname is not an
+/// IPv4 address (the gap in [`crate::applications::public_hostname`]) keeps its check.
+fn generated_name_is_reachable(s: &AppState, is_local: bool, host: &str) -> bool {
+	use outbound::Class;
+	let address = if is_local {
+		external_ipv4(host)
+	} else {
+		match host.parse::<std::net::Ipv4Addr>() {
+			Ok(ip) => Some(ip),
+			Err(_) => return true,
+		}
+	};
+	match address.map(|ip| outbound::classify(std::net::IpAddr::V4(ip))) {
+		None | Some(Class::Blocked) => false,
+		Some(Class::Private) => s.outbound.allow_private(),
+		Some(Class::Public) => true,
+	}
+}
+
 /// Makes a check for every domain of every application that is running, for teams that did
 /// not opt out, and drops the checks of domains that no longer exist. A check someone deleted
 /// is not made again.
 ///
 /// Two kinds of host get none, because no request to them could ever work: a wildcard domain
-/// (`*.example.com` is not a host), and the generated name of a local server that has no
-/// address yet (it resolves to loopback, which the outbound guard never allows). A check made
-/// for either by an earlier version is dropped with the rest.
+/// (`*.example.com` is not a host), and a generated name whose address the outbound guard
+/// refuses (see [`generated_name_is_reachable`]: a local server with no address yet resolves to
+/// loopback, a LAN address is private while private networks are off). The guard's setting can
+/// change while the server runs, so this is judged on every pass: a check made for either by an
+/// earlier version, or while the setting was different, is dropped with the rest.
 ///
 /// # Errors
 /// The database rejects a read or a write.
@@ -784,7 +808,7 @@ pub async fn reconcile_auto(s: &AppState) -> Result<(), sqlx::Error> {
 	let mut wanted: HashSet<String> = HashSet::new();
 	for (id, name, slug, team, server_host, is_local, running) in &apps {
 		let mut hosts = Vec::new();
-		if !*is_local || external_ipv4(server_host).is_some() {
+		if generated_name_is_reachable(s, *is_local, server_host) {
 			hosts.push((
 				format!("{slug}.{}.sslip.io", dashed_ip(*is_local, server_host)),
 				false,

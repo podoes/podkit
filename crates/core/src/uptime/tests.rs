@@ -1001,7 +1001,7 @@ async fn uptime_every_domain_of_a_running_app_gets_a_check_and_a_deleted_one_sta
 ) {
 	let w = world(db).await;
 	let app = app_with_domain(&w).await;
-	give_local_address(&w, "203.0.113.7").await;
+	give_local_address(&w, "93.184.216.34").await;
 	service::reconcile_auto(&w.s).await.unwrap();
 	service::reconcile_auto(&w.s).await.unwrap();
 	let checks = service::checks(w.db(), w.user, w.team).await.unwrap();
@@ -1017,7 +1017,7 @@ async fn uptime_every_domain_of_a_running_app_gets_a_check_and_a_deleted_one_sta
 	assert!(
 		generated
 			.target()
-			.starts_with("http://pinned.203-0-113-7.sslip.io")
+			.starts_with("http://pinned.93-184-216-34.sslip.io")
 	);
 	assert_eq!(generated.expected_status, 0);
 	assert_eq!(generated.application_id.map(|a| a.0), Some(app));
@@ -1056,7 +1056,7 @@ async fn uptime_every_domain_of_a_running_app_gets_a_check_and_a_deleted_one_sta
 async fn uptime_a_team_can_opt_out_of_automatic_checks(db: PgPool) {
 	let w = world(db).await;
 	app_with_domain(&w).await;
-	give_local_address(&w, "203.0.113.7").await;
+	give_local_address(&w, "93.184.216.34").await;
 	service::set_auto_checks(w.db(), w.user, w.team, false)
 		.await
 		.unwrap();
@@ -1094,7 +1094,7 @@ async fn uptime_a_local_server_without_an_address_gets_no_check_for_its_generate
 	assert!(checks[0].target().contains("app.example.com"));
 
 	// Once the server has an address its generated name is worth checking.
-	give_local_address(&w, "203.0.113.7").await;
+	give_local_address(&w, "93.184.216.34").await;
 	service::reconcile_auto(&w.s).await.unwrap();
 	let targets: Vec<String> = service::checks(w.db(), w.user, w.team)
 		.await
@@ -1106,7 +1106,7 @@ async fn uptime_a_local_server_without_an_address_gets_no_check_for_its_generate
 	assert!(
 		targets
 			.iter()
-			.any(|t| t.contains("pinned.203-0-113-7.sslip.io"))
+			.any(|t| t.contains("pinned.93-184-216-34.sslip.io"))
 	);
 
 	// Taking it away again takes that check along.
@@ -1119,10 +1119,80 @@ async fn uptime_a_local_server_without_an_address_gets_no_check_for_its_generate
 }
 
 #[sqlx::test]
+async fn uptime_a_generated_name_the_outbound_guard_would_refuse_gets_no_check(db: PgPool) {
+	let w = world(db).await;
+	app_with_domain(&w).await;
+	let generated = |checks: &[crate::uptime::Check]| {
+		checks
+			.iter()
+			.filter(|c| c.target().contains("sslip.io"))
+			.count()
+	};
+	let count_generated =
+		|| async { generated(&service::checks(w.db(), w.user, w.team).await.unwrap()) };
+	assert!(!w.s.outbound.allow_private(), "the default of the instance");
+
+	// A LAN address, a documentation address and a reserved one: refused by the guard, so no check.
+	for refused in ["192.168.1.40", "100.64.0.9", "203.0.113.7", "169.254.1.1"] {
+		give_local_address(&w, refused).await;
+		service::reconcile_auto(&w.s).await.unwrap();
+		assert_eq!(count_generated().await, 0, "{refused}");
+	}
+
+	// A public address is checked, and a LAN one is once private networks are allowed.
+	give_local_address(&w, "93.184.216.34").await;
+	service::reconcile_auto(&w.s).await.unwrap();
+	assert_eq!(count_generated().await, 1);
+	give_local_address(&w, "192.168.1.40").await;
+	service::reconcile_auto(&w.s).await.unwrap();
+	assert_eq!(
+		count_generated().await,
+		0,
+		"the public one is dropped with the address"
+	);
+	w.s.outbound.set_allow_private(true);
+	service::reconcile_auto(&w.s).await.unwrap();
+	assert_eq!(count_generated().await, 1, "private networks are on");
+	// The setting changes while the server runs: the check goes again.
+	w.s.outbound.set_allow_private(false);
+	service::reconcile_auto(&w.s).await.unwrap();
+	assert_eq!(count_generated().await, 0, "private networks are off again");
+
+	// The same for a remote server: a literal private address is judged, a name is left alone.
+	let key = crate::tests::seed_key(w.db(), w.team.0, "remote key").await;
+	sqlx::query(
+		"UPDATE servers SET is_local = FALSE, hostname = '10.0.0.5', ssh_user = 'root', ssh_key_id = $2
+		WHERE team_id = $1",
+	)
+	.bind(w.team)
+	.bind(key)
+	.execute(w.db())
+	.await
+	.unwrap();
+	service::reconcile_auto(&w.s).await.unwrap();
+	assert_eq!(
+		count_generated().await,
+		0,
+		"a remote server on a private address"
+	);
+	sqlx::query("UPDATE servers SET hostname = 'node.example.com' WHERE team_id = $1")
+		.bind(w.team)
+		.execute(w.db())
+		.await
+		.unwrap();
+	service::reconcile_auto(&w.s).await.unwrap();
+	assert_eq!(
+		count_generated().await,
+		1,
+		"a hostname that is not an address keeps its check"
+	);
+}
+
+#[sqlx::test]
 async fn uptime_a_wildcard_domain_gets_no_check_and_one_made_before_is_dropped(db: PgPool) {
 	let w = world(db).await;
 	let app = app_with_domain(&w).await;
-	give_local_address(&w, "203.0.113.7").await;
+	give_local_address(&w, "93.184.216.34").await;
 	sqlx::query(
 		"INSERT INTO dns_providers (id, team_id, name, config, zones)
 		VALUES (7, $1, 'knot', '{\"kind\": \"rfc2136\"}'::JSONB, ARRAY['example.com'])",
