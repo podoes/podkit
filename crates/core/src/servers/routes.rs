@@ -19,6 +19,7 @@ pub fn router() -> Router<AppState> {
 		.route("/{server_id}", delete(remove))
 		.route("/{server_id}/bootstrap", post(bootstrap))
 		.route("/{server_id}/availability", put(set_availability))
+		.route("/{server_id}/address", put(set_address))
 		.merge(crate::placement::routes::grants_router())
 }
 
@@ -252,6 +253,25 @@ async fn set_availability(
 		&found.server,
 		availability.as_ref(),
 	)))
+}
+
+#[derive(Deserialize)]
+struct AddressRequest {
+	/// The IPv4 address the local server is reached at from outside; `""` puts back `localhost`.
+	address: String,
+}
+
+/// Sets the address the local server is reached at from outside, which its generated
+/// `sslip.io` names use. Refused for a remote server, whose address is its hostname.
+async fn set_address(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, ServerId)>,
+	Json(body): Json<AddressRequest>,
+) -> AppResult<Json<ServerResponse>> {
+	let server = service::set_local_address(&s, user.id, team, id, &body.address).await?;
+	let availability = health::get(&s.db, id).await?;
+	Ok(Json(ServerResponse::new(&server, availability.as_ref())))
 }
 
 /// Deletes a remote server. The team's local server (`is_local`) cannot be

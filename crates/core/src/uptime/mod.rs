@@ -16,7 +16,11 @@
 //! * **Status page.** A team may switch on a public `/status/<team slug>` that lists the checks
 //!   it picked under the names it chose. It never shows a URL, host or port.
 //! * **Auto checks.** Unless a team opted out, every application domain gets a check of its own
-//!   ([`service::reconcile_auto`]). Deleting one remembers it, so it does not come back.
+//!   ([`service::reconcile_auto`]), except a wildcard domain (not a host) and a generated
+//!   `sslip.io` name whose address the outbound guard refuses (loopback, a private address
+//!   while private networks are off, a reserved range). The guard's setting can change while the
+//!   server runs, so that is judged on every pass. Deleting one remembers it, so it does not
+//!   come back.
 
 pub mod probe;
 mod routes;

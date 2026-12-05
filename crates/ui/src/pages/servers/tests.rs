@@ -1204,3 +1204,128 @@ async fn a_servers_page_shows_its_health_and_saves_the_private_address_and_grace
 		None
 	);
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_local_servers_page_saves_its_public_address_and_a_remote_one_has_no_such_section(
+	db: PgPool,
+) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (owner_token, team) = user_with_team(&app, "alice").await;
+	let owner = ui_login(&app, "alice").await;
+	let (_, _) = user_with_team(&app, "carol").await;
+	let (s, _) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/members"),
+		Some(&owner_token),
+		Some(json!({ "email": "carol@example.com", "role_id": 2 })),
+	)
+	.await;
+	assert!(s.is_success());
+	let carol = ui_login(&app, "carol").await;
+	let (id, _) = local_server(&db, team).await;
+	let page_uri = format!("/teams/{team}/servers/{id}");
+	let uri = format!("{page_uri}/address");
+	let stored = || async {
+		sqlx::query_scalar::<_, String>("SELECT hostname FROM servers WHERE id = $1")
+			.bind(id)
+			.fetch_one(&db)
+			.await
+			.unwrap()
+	};
+
+	// Unset, the section says where the generated names point.
+	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	assert_contains(&page, "Public address");
+	assert_contains(&page, "point at this machine itself (127.0.0.1)");
+
+	let (_, _, out) = post_signals(
+		&app,
+		&uri,
+		Some(&owner),
+		&json!({ "public_address": "203.0.113.7" }),
+	)
+	.await;
+	assert_contains(&out, "Saved.");
+	assert_eq!(stored().await, "203.0.113.7");
+	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	assert_contains(&page, "app.203-0-113-7.sslip.io");
+	assert_not_contains(&page, "point at this machine itself");
+
+	for (value, message) in [
+		(
+			"127.0.0.1",
+			"not an address anything outside this machine can reach",
+		),
+		("app.example.com", "An address is an IPv4 address"),
+	] {
+		let (_, _, out) = post_signals(
+			&app,
+			&uri,
+			Some(&owner),
+			&json!({ "public_address": value }),
+		)
+		.await;
+		assert_contains(&out, message);
+		assert_not_contains(&out, "Saved.");
+	}
+	assert_eq!(stored().await, "203.0.113.7", "a refusal changes nothing");
+
+	// A member who may not update servers sees the value and cannot change it.
+	let (_, _, page) = get_html(&app, &page_uri, Some(&carol)).await;
+	assert_contains(&page, "Only people who can update servers may change this.");
+	let (_, _, out) = post_signals(
+		&app,
+		&uri,
+		Some(&carol),
+		&json!({ "public_address": "198.51.100.1" }),
+	)
+	.await;
+	assert_contains(&out, "You don't have permission to do that.");
+	assert_eq!(stored().await, "203.0.113.7");
+
+	let (_, _, out) =
+		post_signals(&app, &uri, Some(&owner), &json!({ "public_address": "" })).await;
+	assert_contains(&out, "Saved.");
+	assert_eq!(stored().await, "localhost");
+
+	// A remote server has no section and refuses the post.
+	let (s, _) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/servers"),
+		Some(&owner_token),
+		Some(json!({
+			"name": "remote", "hostname": "198.51.100.9", "ssh_user": "root", "ssh_private_key": KEY,
+		})),
+	)
+	.await;
+	assert!(s.is_success());
+	let remote: i64 =
+		sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1 AND NOT is_local")
+			.bind(team)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	let (_, _, page) = get_html(
+		&app,
+		&format!("/teams/{team}/servers/{remote}"),
+		Some(&owner),
+	)
+	.await;
+	assert_not_contains(&page, "Public address");
+	let (_, _, out) = post_signals(
+		&app,
+		&format!("/teams/{team}/servers/{remote}/address"),
+		Some(&owner),
+		&json!({ "public_address": "203.0.113.7" }),
+	)
+	.await;
+	assert_contains(&out, "Only the local server has an address to set here");
+	let host: String = sqlx::query_scalar("SELECT hostname FROM servers WHERE id = $1")
+		.bind(remote)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	assert_eq!(host, "198.51.100.9");
+}

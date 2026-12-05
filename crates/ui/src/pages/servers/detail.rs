@@ -385,6 +385,9 @@ async fn detail(
 			(status_region(&ctx, server, found.bootstrap.as_ref(), disk_forecast(&s, server).await, &availability))
 			(super::availability::section(&ctx, server, &availability, &history))
 			(super::proxy::section(&ctx, server, s.config.ingress_proxy))
+			@if server.is_local {
+				(super::address::section(&ctx, server))
+			}
 			(super::drain::section(&ctx, server, draining_since, latest_drain.as_ref()))
 			(super::grants::section(&ctx, server, &lent))
 			@if let Some(settings) = scan_settings {

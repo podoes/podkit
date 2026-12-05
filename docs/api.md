@@ -155,6 +155,8 @@ curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" $S/undrain   # take the mar
 
 Each report item has an `outcome`: `pending`, `moving`, `moved`, `failed`, `kept` (stays, `detail` says why) or `skipped` (the drain was stopped first). The drain ends `succeeded` (everything moved), `partial`, `failed` or `cancelled`. Stopping a drain lets the move in flight finish and starts no other. Reading needs `read server`, draining and undraining `update server` (and `create backup` with a destination). The events are `server.drain` and `server.undrain`.
 
+The **local** server has an address it is reached at from outside, which the generated `<app>.<address>.sslip.io` names use (until it is set they name `127.0.0.1`, which only works on the machine itself). `PUT $S/address` with `{"address": "203.0.113.7"}` sets it (an IPv4 address that is not loopback; a private one is fine) and `{"address": ""}` puts `localhost` back; the answer is the server. The generated names are made either way, but an uptime check is made for one only if podkit's own requests may reach that address ([outbound](outbound.md)): a documentation or reserved address never gets one, and a private address gets one only while `outbound_private` is `allow`. It is refused for a remote server, whose address is its hostname, and needs `update server`. The event is `server.address`. The same field is on the local server's page, under **Public address**.
+
 ## Registries
 
 A saved registry is a login for a private container registry. Image applications, stacks and templates pick one with `registry_id` instead of carrying credentials. The password is write-only: no response ever contains it.

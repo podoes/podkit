@@ -200,8 +200,13 @@ server `local`. Deploy anything. With no custom domain nothing is on 80 or 443 y
 ([Tailscale](tailscale.md) covers putting it on a tailnet).
 
 The address podkit generates for an application on `local` is built from `127.0.0.1`
-(`<app>.127-0-0-1.sslip.io`), so it cannot work from outside, and the uptime check that comes with it fails every
-minute with `that address cannot be reached from here`. Use a domain.
+(`<app>.127-0-0-1.sslip.io`) until the server is told the address it is reached at from outside, so it cannot work
+from anywhere else. Set it on the server's page (**Public address**) or with
+`PUT /api/v1/teams/{team}/servers/{server}/address` and `{"address": "203.0.113.7"}`; the generated names then use it
+(`<app>.<address>.sslip.io`). No uptime check is made for a generated name that podkit's own requests would be
+refused ([outbound](outbound.md)): the loopback name, a private (LAN) address while `outbound_private` is `deny`
+(it is `allow` by default on a single-owner install, so a homelab's LAN address keeps its check), or a reserved range
+such as the documentation addresses. Use a domain for anything real.
 
 ## 6. A host over HTTP-01
 
