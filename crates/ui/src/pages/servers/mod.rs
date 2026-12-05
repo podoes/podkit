@@ -15,6 +15,7 @@ use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::servers::Server;
 use podkit_core::state::AppState;
 
+mod address;
 mod availability;
 mod detail;
 pub(crate) use detail::header;
@@ -36,6 +37,7 @@ pub fn router() -> Router<AppState> {
 		.merge(monitoring::router())
 		.merge(proxy::router())
 		.merge(availability::router())
+		.merge(address::router())
 }
 
 pub(crate) fn list_url(team: TeamId) -> String {

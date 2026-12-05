@@ -334,7 +334,11 @@ impl Resolve for Vetting {
 		let shared = Arc::clone(&self.0);
 		Box::pin(async move {
 			let ips = shared.resolve(name.as_str()).await.map_err(|d| {
-				tracing::warn!(reason = d.reason(), "outbound: a name was refused");
+				tracing::warn!(
+					reason = d.reason(),
+					host = name.as_str(),
+					"outbound: a name was refused"
+				);
 				Box::new(d) as Box<dyn std::error::Error + Send + Sync>
 			})?;
 			let addrs: Addrs = Box::new(ips.into_iter().map(|ip| SocketAddr::new(ip, 0)));

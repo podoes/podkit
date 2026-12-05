@@ -373,17 +373,28 @@ pub async fn set_webhook_secret(
 /// sslip.io wildcard DNS. We don't own a wildcard domain ourselves in v1,
 /// so this is the workaround.
 ///
-/// For a local server this resolves to `127.0.0.1`, genuinely reachable
-/// and testable on the same machine, not just a placeholder. For a remote
+/// For a local server this resolves to `127.0.0.1`, reachable and testable on the same
+/// machine, until the server is given the address it is reached at from outside (its
+/// `hostname`, set on the server's page): then that address is named. For a remote
 /// server, `server.hostname` is assumed to already be a bare IPv4 address.
 /// Resolving DNS-name servers to an IP is a known gap for a later version.
 pub fn public_hostname(slug: &str, server: &Server) -> String {
 	sslip_hostname(slug, server.is_local, &server.hostname)
 }
 
-/// The server's address as sslip.io writes it: `203-0-113-7`.
+/// The IPv4 address `hostname` is, when it is one something outside the machine can reach:
+/// not loopback, not unspecified.
+pub fn external_ipv4(hostname: &str) -> Option<std::net::Ipv4Addr> {
+	hostname
+		.parse::<std::net::Ipv4Addr>()
+		.ok()
+		.filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
+/// The server's address as sslip.io writes it: `203-0-113-7`. A local server's hostname is
+/// `localhost` until someone sets its address, and then it is loopback.
 pub fn dashed_ip(is_local: bool, hostname: &str) -> String {
-	if is_local {
+	if is_local && external_ipv4(hostname).is_none() {
 		"127-0-0-1".to_string()
 	} else {
 		hostname.replace('.', "-")
@@ -404,6 +415,26 @@ mod tests {
 			sslip_hostname("my-app", true, "localhost"),
 			"my-app.127-0-0-1.sslip.io"
 		);
+	}
+
+	#[test]
+	fn local_server_with_an_address_names_it_and_a_loopback_one_is_not_an_address() {
+		assert_eq!(
+			sslip_hostname("my-app", true, "203.0.113.7"),
+			"my-app.203-0-113-7.sslip.io"
+		);
+		for not_an_address in ["localhost", "127.0.0.1", "0.0.0.0", "", "app.example.com"] {
+			assert_eq!(
+				sslip_hostname("my-app", true, not_an_address),
+				"my-app.127-0-0-1.sslip.io",
+				"{not_an_address:?}"
+			);
+		}
+		assert_eq!(
+			external_ipv4("192.168.1.40"),
+			Some("192.168.1.40".parse().unwrap())
+		);
+		assert_eq!(external_ipv4("localhost"), None);
 	}
 
 	#[test]
