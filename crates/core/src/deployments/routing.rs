@@ -18,6 +18,8 @@ pub(crate) struct CustomRouting {
 	pub https_hosts: Vec<String>,
 	pub dns_hosts: Vec<DnsHost>,
 	pub paths: Vec<PathRoute>,
+	/// Hosts served through the server's Cloudflare Tunnel; Cloudflare holds their certificates.
+	pub tunnel_hosts: Vec<String>,
 	pub www: Vec<WwwRedirect>,
 	pub access: Option<AccessRules>,
 	/// The application is reachable only from inside: nothing is routed.
@@ -44,6 +46,29 @@ impl CustomRouting {
 	}
 }
 
+/// The hosts served through the Cloudflare Tunnel, and the domains left to the certificates. Only
+/// the application's own server has the tunnel (an edge serves the hosts over HTTPS), and
+/// podgate has no tunnel entrypoint yet.
+fn split_tunneled(
+	domains: Vec<domains::Domain>,
+	application: &Application,
+	proxy: &Server,
+	podgate: bool,
+) -> (Vec<String>, Vec<domains::Domain>) {
+	let (tunneled, rest): (Vec<_>, Vec<_>) = domains.into_iter().partition(|d| d.via_tunnel);
+	if proxy.id != application.server_id || tunneled.is_empty() {
+		return (Vec::new(), rest);
+	}
+	if podgate {
+		warn!(
+			application = application.id.0,
+			"the server runs podgate, which has no tunnel entrypoint yet: the tunneled domains are not routed"
+		);
+		return (Vec::new(), rest);
+	}
+	(tunneled.into_iter().map(|d| d.hostname).collect(), rest)
+}
+
 /// Loads the custom routing of `application` as the proxy of `proxy` serves it.
 pub(crate) async fn custom_routing(
 	state: &AppState,
@@ -56,6 +81,9 @@ pub(crate) async fn custom_routing(
 			tracing::error!("failed to load custom domains: {e}");
 			failed("failed to load custom domains")
 		})?;
+	let podgate = state.config.ingress_for(proxy).proxy == proto::Proxy::Podgate;
+	let (tunnel_hosts, custom_domains) =
+		split_tunneled(custom_domains, application, proxy, podgate);
 	let (https_hosts, dns_hosts, paths) = if state.config.acme_email.is_some() {
 		let (under_path, whole): (Vec<_>, Vec<_>) = custom_domains
 			.into_iter()
@@ -94,7 +122,6 @@ pub(crate) async fn custom_routing(
 	};
 	// podgate's Docker labels cannot ask for the DNS-01 challenge yet (podoes/podgate#44): such a
 	// host would be ordered over HTTP-01 and fail. The solvers are in place (#214).
-	let podgate = state.config.ingress_for(proxy).proxy == proto::Proxy::Podgate;
 	let (dns_hosts, paths) = if podgate
 		&& (!dns_hosts.is_empty() || paths.iter().any(|p| p.provider.is_some()))
 	{
@@ -146,6 +173,7 @@ pub(crate) async fn custom_routing(
 		https_hosts,
 		dns_hosts,
 		paths,
+		tunnel_hosts,
 		www,
 		access: access.rules,
 		internal_only: access.internal_only,

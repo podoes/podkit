@@ -9,9 +9,10 @@ use bollard::auth::DockerCredentials;
 use bollard::container::LogOutput;
 use bollard::models::{
 	ContainerCreateBody, ContainerInspectResponse, ContainerSummary, CreateImageInfo,
-	DeviceMapping, EndpointSettings, EventMessage, HealthConfig, HostConfig, HostConfigLogConfig,
-	ImageInspect, ImageSummary, NetworkConnectRequest, NetworkCreateRequest, NetworkingConfig,
-	PortBinding, ResourcesUlimits, RestartPolicy, RestartPolicyNameEnum, VolumeCreateRequest,
+	DeviceMapping, EndpointIpamConfig, EndpointSettings, EventMessage, HealthConfig, HostConfig,
+	HostConfigLogConfig, ImageInspect, ImageSummary, NetworkConnectRequest, NetworkCreateRequest,
+	NetworkingConfig, PortBinding, ResourcesUlimits, RestartPolicy, RestartPolicyNameEnum,
+	VolumeCreateRequest,
 };
 use bollard::query_parameters::{
 	BuildImageOptions, CreateContainerOptions, CreateImageOptions, EventsOptions,
@@ -114,6 +115,8 @@ pub struct ContainerSpec {
 	pub network: String,
 	/// DNS aliases on `network`.
 	pub aliases: Vec<String>,
+	/// A fixed IPv4 address on `network`.
+	pub ipv4: Option<String>,
 	/// Container labels.
 	pub labels: Vec<(String, String)>,
 	/// Volume or bind mounts as `source:destination`.
@@ -362,6 +365,33 @@ impl Podman {
 					containers,
 				}))
 			}
+			Err(bollard::errors::Error::DockerResponseServerError {
+				status_code: 404, ..
+			}) => Ok(None),
+			Err(e) => Err(e.into()),
+		}
+	}
+
+	/// The IPv4 subnet of a network (`10.89.0.0/24`); `None` when it does not exist or has none.
+	///
+	/// # Errors
+	/// Podman is unreachable.
+	pub async fn network_subnet(&self, name: &str) -> Result<Option<String>, PodmanError> {
+		match self
+			.docker
+			.inspect_network(
+				name,
+				None::<bollard::query_parameters::InspectNetworkOptions>,
+			)
+			.await
+		{
+			Ok(n) => Ok(n
+				.ipam
+				.and_then(|ipam| ipam.config)
+				.into_iter()
+				.flatten()
+				.filter_map(|c| c.subnet)
+				.find(|subnet| !subnet.contains(':'))),
 			Err(bollard::errors::Error::DockerResponseServerError {
 				status_code: 404, ..
 			}) => Ok(None),
@@ -710,6 +740,10 @@ impl Podman {
 				spec.network.clone(),
 				EndpointSettings {
 					aliases: (!spec.aliases.is_empty()).then(|| spec.aliases.clone()),
+					ipam_config: spec.ipv4.clone().map(|ip| EndpointIpamConfig {
+						ipv4_address: Some(ip),
+						..Default::default()
+					}),
 					..Default::default()
 				},
 			)])),

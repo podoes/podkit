@@ -82,6 +82,8 @@ pub struct Config {
 	pub agent_binaries_dir: PathBuf,
 	/// Base URL of the Hugging Face hub; tests point it at a local stub.
 	pub hf_endpoint: String,
+	/// Base URL of the Cloudflare API, without a trailing slash; tests point it at a stub.
+	pub cloudflare_api: String,
 	/// Where the template catalog is published (`index.json` and its archive).
 	pub template_catalog_url: String,
 	/// Replaces the per-engine readiness timeout of model starts; tests shorten it.

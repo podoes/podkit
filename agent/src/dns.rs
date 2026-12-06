@@ -75,7 +75,7 @@ fn validate(creds: &DnsCredentials) -> io::Result<()> {
 
 /// Writes `bytes` to `path` with mode 0600, atomically: a reader sees the old file or the new
 /// one, never half of it.
-fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
 	let tmp = path.with_extension("tmp");
 	let mut file = std::fs::OpenOptions::new()
 		.write(true)

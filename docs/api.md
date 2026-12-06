@@ -167,6 +167,10 @@ curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicatio
 
 `switched` is `true` when the server ran a proxy and it was replaced at once (routed applications may be briefly unreachable); otherwise the server starts the chosen proxy at its next routed deploy. An unknown name answers `422`. It needs `update server` and, for a token, the `write` scope. The event is `server.ingress_proxy`. Applications that use raw Traefik labels need a redeploy after switching.
 
+## Cloudflare Tunnel
+
+Accounts (`/api/v1/teams/{team}/cloudflare-accounts`: `POST {"name", "account_id", "api_token"}`, `GET`, `DELETE /{id}`) hold the API token a tunnel is made with; it is checked with Cloudflare on `POST` and never returned. A server's tunnel is `GET`, `PUT {"cloudflare_account_id"}` and `DELETE` on `/api/v1/teams/{team}/servers/{server}/tunnel`, and a custom domain asks for it with `"via_tunnel": true`. See [Cloudflare Tunnel](cloudflare-tunnel.md).
+
 ## Registries
 
 A saved registry is a login for a private container registry. Image applications, stacks and templates pick one with `registry_id` instead of carrying credentials. The password is write-only: no response ever contains it.

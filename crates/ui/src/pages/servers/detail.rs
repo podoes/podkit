@@ -376,6 +376,12 @@ async fn detail(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 
+	let tunnel = podkit_core::cloudflare::service::tunnel(&s, ctx.user.id, ctx.team.id, server.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let accounts = podkit_core::cloudflare::service::list_accounts(&s, ctx.user.id, ctx.team.id)
+		.await
+		.unwrap_or_default();
 	let mut crumbs = crumbs(&ctx);
 	crumbs.push((server.name.as_str(), None));
 	let body = html! {
@@ -385,6 +391,7 @@ async fn detail(
 			(status_region(&ctx, server, found.bootstrap.as_ref(), disk_forecast(&s, server).await, &availability))
 			(super::availability::section(&ctx, server, &availability, &history))
 			(super::proxy::section(&ctx, server, s.config.ingress_proxy))
+			(super::tunnel::section(&ctx, server, tunnel.as_ref(), &accounts))
 			@if server.is_local {
 				(super::address::section(&ctx, server))
 			}

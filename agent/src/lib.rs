@@ -37,6 +37,7 @@ pub mod static_site;
 pub mod stats;
 pub mod supervisor;
 pub mod terminal;
+pub mod tunnel;
 pub mod volume_backup;
 
 use std::path::PathBuf;

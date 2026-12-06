@@ -554,6 +554,7 @@ pub(crate) async fn build_spec(
 				https_port: None,
 				access: custom.access.clone(),
 				edge_hosts: custom.hosts(),
+				tunnel_hosts: Vec::new(),
 			},
 			None => Routing {
 				http_hosts,
@@ -564,6 +565,7 @@ pub(crate) async fn build_spec(
 				https_port: Some(state.config.ingress_for(server).https_port).filter(|p| *p != 443),
 				access: custom.access.clone(),
 				edge_hosts: Vec::new(),
+				tunnel_hosts: custom.tunnel_hosts.clone(),
 			},
 		}
 	});

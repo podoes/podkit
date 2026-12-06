@@ -57,6 +57,10 @@ pub const FEATURE_BUILD_MODES: &str = "build-modes";
 /// has proven it fences, so the control plane reads this before it extends a lease.
 pub const FEATURE_LEASE: &str = "lease";
 
+/// A [`Health::features`] entry: the agent keeps a Cloudflare Tunnel (`PUT /v1/tunnel`) and
+/// routes [`Routing::tunnel_hosts`] to it.
+pub const FEATURE_TUNNEL: &str = "tunnel";
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.
@@ -1247,6 +1251,10 @@ pub struct Routing {
 	/// is a wildcard. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub edge_hosts: Vec<String>,
+	/// Hosts served through the server's Cloudflare Tunnel: a router on the tunnel entrypoint
+	/// with no TLS, since Cloudflare serves HTTPS. Exact names only. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub tunnel_hosts: Vec<String>,
 }
 
 /// A host served under a path prefix: `host` and the requests whose path is `prefix` or below it.
@@ -1424,6 +1432,9 @@ pub enum Strategy {
 pub const TRAEFIK_CONTAINER: &str = "podkit-traefik";
 /// The name of podgate's container on a server.
 pub const PODGATE_CONTAINER: &str = "podkit-podgate";
+/// The port of Traefik's `tunnel` entrypoint, which `cloudflared` forwards to over the `podkit`
+/// network. It is never published on the host.
+pub const TUNNEL_PORT: u16 = 8081;
 
 /// The reverse proxy a server runs in front of routed containers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1666,6 +1677,39 @@ impl std::fmt::Debug for DnsSecret {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		f.write_str("DnsSecret(<redacted>)")
 	}
+}
+
+/// The run token of a Cloudflare Tunnel. `Debug` never shows it.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TunnelSecret(String);
+
+impl TunnelSecret {
+	/// Wraps a token as Cloudflare issued it.
+	#[must_use]
+	pub fn new(token: String) -> Self {
+		Self(token)
+	}
+
+	/// The token itself. Only where it is written to its file.
+	#[must_use]
+	pub fn expose(&self) -> &str {
+		&self.0
+	}
+}
+
+impl std::fmt::Debug for TunnelSecret {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str("TunnelSecret(<redacted>)")
+	}
+}
+
+/// `PUT /v1/tunnel`: the token `cloudflared` runs with. The agent keeps it in a file and runs
+/// the `podkit-cloudflared` container; `DELETE /v1/tunnel` removes both.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TunnelCredentials {
+	/// The tunnel's run token.
+	pub token: TunnelSecret,
 }
 
 /// `PUT /v1/dns-providers/{id}`: a provider's settings and secret, sent when they are saved and

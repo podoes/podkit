@@ -354,7 +354,7 @@ async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider
 		("*.example.com", Some(provider.id)),
 	] {
 		crate::domains::service::create(
-			&db,
+			&s.state,
 			user,
 			team,
 			project,
@@ -424,10 +424,10 @@ async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 	let api = s.app_in("api", s.prod).await;
 	let v1 = s.app_in("v1", s.prod).await;
 	let add = |app: i64, path: &'static str, strip: bool| {
-		let db = db.clone();
+		let state = s.state.clone();
 		async move {
 			create(
-				&db,
+				&state,
 				user,
 				team,
 				project,
@@ -466,7 +466,7 @@ async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 		);
 	}
 	let wildcard = create(
-		&db,
+		&s.state,
 		user,
 		team,
 		project,
@@ -534,7 +534,7 @@ async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 	.unwrap()
 	.provider;
 	let other_proof = create(
-		&db,
+		&s.state,
 		user,
 		team,
 		project,
@@ -588,7 +588,7 @@ async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 	.await;
 	assert!(status.is_success(), "{bob_app}");
 	let theirs = create(
-		&db,
+		&s.state,
 		bob,
 		TeamId(bob_team),
 		ProjectId(bob_project),

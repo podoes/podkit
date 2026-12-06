@@ -127,6 +127,7 @@ pub fn router() -> Router<AppState> {
 		.merge(pages::firewall::router())
 		.merge(pages::keys::router())
 		.merge(pages::dns_providers::router())
+		.merge(pages::cloudflare::router())
 		.merge(pages::infrastructure::router())
 		.merge(pages::git_providers::router())
 		.merge(pages::iac::router())

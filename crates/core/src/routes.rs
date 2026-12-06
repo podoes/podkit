@@ -10,12 +10,12 @@ use crate::billing;
 use crate::error::AppResult;
 use crate::state::AppState;
 use crate::{
-	applications, audit, auth, auto_update, avatars, backups, catalog, control_plane_backup, cron,
-	databases, deployments, dns_providers, domains, edge, env_vars, environments, failover,
-	git_providers, iac, importers, links, log_search, logos, mcp, mcp_servers, members, metrics,
-	model_files, models, moves, networks, notifications, presets, projects, quadlet, quotas,
-	registries, scanning, servers, ssh_keys, stacks, tailscale, teams, templates, terminal, uptime,
-	volume_backups, volumes, webhooks,
+	applications, audit, auth, auto_update, avatars, backups, catalog, cloudflare,
+	control_plane_backup, cron, databases, deployments, dns_providers, domains, edge, env_vars,
+	environments, failover, git_providers, iac, importers, links, log_search, logos, mcp,
+	mcp_servers, members, metrics, model_files, models, moves, networks, notifications, presets,
+	projects, quadlet, quotas, registries, scanning, servers, ssh_keys, stacks, tailscale, teams,
+	templates, terminal, uptime, volume_backups, volumes, webhooks,
 };
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/applications/{application_id}";
@@ -157,6 +157,14 @@ pub async fn routes_with(
 			backups::targets::router(),
 		)
 		.nest("/teams/{team_id}/dns-providers", dns_providers::router())
+		.nest(
+			"/teams/{team_id}/cloudflare-accounts",
+			cloudflare::accounts_router(),
+		)
+		.nest(
+			"/teams/{team_id}/servers/{server_id}/tunnel",
+			cloudflare::tunnel_router(),
+		)
 		.nest(DB, databases::router())
 		.nest(MODELS, models::router())
 		.nest(STACKS, stacks::router())

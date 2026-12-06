@@ -310,6 +310,7 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 			.as_deref()
 			.map_or("https://huggingface.co", |e| e.trim_end_matches('/'))
 			.to_owned(),
+		cloudflare_api: "https://api.cloudflare.com/client/v4".to_owned(),
 		template_catalog_url: config
 			.template_catalog_url
 			.clone()

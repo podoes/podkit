@@ -90,6 +90,12 @@ impl Default for Rules {
 }
 
 impl Rules {
+	/// Whether a rule decides on the caller's address: an allow or deny list, or a rate limit.
+	#[must_use]
+	pub fn keyed_on_address(&self) -> bool {
+		!self.allow_cidrs.is_empty() || !self.deny_cidrs.is_empty() || self.rate_average.is_some()
+	}
+
 	/// Checks what the table cannot: every range parses (and is stored in its normal form),
 	/// the lists are short, nobody is locked out entirely, a burst has a rate to go with.
 	///

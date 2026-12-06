@@ -10,6 +10,7 @@ pub mod accounts;
 pub mod apps;
 pub mod backups;
 pub mod canvas;
+pub mod cloudflare;
 pub mod cron;
 pub mod databases;
 pub mod dns_providers;

@@ -29,6 +29,9 @@ pub struct CreateDomainRequest {
 	/// The application sees the path without `path_prefix`.
 	#[serde(default)]
 	pub strip_prefix: bool,
+	/// Serve the host through the Cloudflare Tunnel of the application's server.
+	#[serde(default)]
+	pub via_tunnel: bool,
 }
 
 #[derive(Serialize)]
@@ -39,6 +42,7 @@ pub struct DomainResponse {
 	pub dns_provider_id: Option<DnsProviderId>,
 	pub path_prefix: String,
 	pub strip_prefix: bool,
+	pub via_tunnel: bool,
 }
 
 impl From<&Domain> for DomainResponse {
@@ -50,6 +54,7 @@ impl From<&Domain> for DomainResponse {
 			dns_provider_id: d.dns_provider_id,
 			path_prefix: d.path_prefix.clone(),
 			strip_prefix: d.strip_prefix,
+			via_tunnel: d.via_tunnel,
 		}
 	}
 }
@@ -72,7 +77,7 @@ pub async fn create(
 	Json(body): Json<CreateDomainRequest>,
 ) -> AppResult<Json<DomainResponse>> {
 	let domain = service::create(
-		&s.db,
+		&s,
 		user.id,
 		team,
 		project,
@@ -82,6 +87,7 @@ pub async fn create(
 			dns_provider: body.dns_provider_id,
 			path_prefix: &body.path_prefix,
 			strip_prefix: body.strip_prefix,
+			via_tunnel: body.via_tunnel,
 		},
 	)
 	.await?;
@@ -108,6 +114,6 @@ pub async fn remove(
 	user: AuthUser,
 	Path((team, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, DomainId)>,
 ) -> AppResult<Json<DeleteDomainResponse>> {
-	let id = service::remove(&s.db, user.id, team, project, app, id).await?;
+	let id = service::remove(&s, user.id, team, project, app, id).await?;
 	Ok(Json(DeleteDomainResponse { id }))
 }

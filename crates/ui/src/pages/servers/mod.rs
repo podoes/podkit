@@ -27,6 +27,7 @@ mod monitoring;
 mod proxy;
 #[cfg(test)]
 mod tests;
+mod tunnel;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -36,6 +37,7 @@ pub fn router() -> Router<AppState> {
 		.merge(grants::router())
 		.merge(monitoring::router())
 		.merge(proxy::router())
+		.merge(tunnel::router())
 		.merge(availability::router())
 		.merge(address::router())
 }
