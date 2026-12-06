@@ -44,7 +44,7 @@ pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy) -> Markup 
 			p class="ui-lede" {
 				"Routes web traffic to the applications on this server by hostname. Saving switches a running server "
 				"at once: the old proxy is removed and the new one takes the ports, so routed apps may be briefly unreachable. "
-				"Applications that use raw Traefik labels need a redeploy after switching."
+				"After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read."
 			}
 			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
