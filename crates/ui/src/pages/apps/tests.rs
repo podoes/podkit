@@ -2817,9 +2817,23 @@ async fn canary_card_says_why_it_cannot_be_turned_on_while_the_server_runs_traef
 	assert_eq!(stored_canary(&db, f.application).await, None);
 }
 
+/// An agent on the local socket that says it can run canaries.
+fn canary_agent(state: &AppState) {
+	let health = json!({
+		"version": "0.1.0", "podman_version": "6.0.0", "features": ["canary"],
+	});
+	let agent = Router::new().route(
+		"/v1/health",
+		axum::routing::get(move || async move { axum::Json(health) }),
+	);
+	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
+	tokio::spawn(async move { axum::serve(listener, agent).await.unwrap() });
+}
+
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn canary_card_saves_and_the_switch_turns_it_off(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
+	canary_agent(&f.state);
 	sqlx::query("UPDATE servers SET ingress_proxy = 'podgate'")
 		.execute(&db)
 		.await

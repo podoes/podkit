@@ -20,7 +20,7 @@ use crate::deployments::{self, Deployment, DeploymentStatus};
 use crate::ids::{ApplicationId, ProjectId, ServerId, TeamId, UserId};
 use crate::jobs::{self, JobFailure, JobKind};
 use crate::state::AppState;
-use crate::tests::{call, state, user_id, user_with_team};
+use crate::tests::{call, seed_key, state, user_id, user_with_team};
 
 fn policy(step_percent: u32, interval_secs: u32, max_error_permille: u32) -> Policy {
 	Policy {
@@ -111,6 +111,8 @@ struct World {
 	server: i64,
 	script: Script,
 	seen: Arc<Mutex<Vec<Value>>>,
+	/// The features the fake agent reports.
+	features: Arc<Mutex<Vec<String>>>,
 }
 
 fn deployed(container: &str) -> Vec<Value> {
@@ -165,22 +167,36 @@ impl World {
 		let script: Script = Arc::default();
 		let seen = Arc::new(Mutex::new(Vec::new()));
 		let (plays, recorder) = (script.clone(), seen.clone());
-		let agent = Router::new().route(
-			"/v1/deploy",
-			post(move |body: Bytes| async move {
-				recorder
-					.lock()
-					.unwrap()
-					.push(serde_json::from_slice(&body).unwrap());
-				let events = plays.lock().unwrap().pop_front().unwrap_or_default();
-				let body = events.iter().fold(String::new(), |mut out, e| {
-					out.push_str(&e.to_string());
-					out.push('\n');
-					out
-				});
-				([(header::CONTENT_TYPE, "application/x-ndjson")], body).into_response()
-			}),
-		);
+		let features = Arc::new(Mutex::new(vec![proto::FEATURE_CANARY.to_owned()]));
+		let reported = features.clone();
+		let agent = Router::new()
+			.route(
+				"/v1/health",
+				axum::routing::get(move || async move {
+					axum::Json(proto::Health {
+						version: "0.1.0".to_owned(),
+						podman_version: "6.0.0".to_owned(),
+						features: reported.lock().unwrap().clone(),
+						rootless: None,
+					})
+				}),
+			)
+			.route(
+				"/v1/deploy",
+				post(move |body: Bytes| async move {
+					recorder
+						.lock()
+						.unwrap()
+						.push(serde_json::from_slice(&body).unwrap());
+					let events = plays.lock().unwrap().pop_front().unwrap_or_default();
+					let body = events.iter().fold(String::new(), |mut out, e| {
+						out.push_str(&e.to_string());
+						out.push('\n');
+						out
+					});
+					([(header::CONTENT_TYPE, "application/x-ndjson")], body).into_response()
+				}),
+			);
 		let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
 		tokio::spawn(async move { axum::serve(listener, agent).await.unwrap() });
 		Self {
@@ -193,6 +209,7 @@ impl World {
 			server,
 			script,
 			seen,
+			features,
 		}
 	}
 
@@ -784,4 +801,226 @@ async fn the_diff_is_the_teams_alone(db: PgPool) {
 	)
 	.await;
 	assert!(!status.is_success(), "{status}");
+}
+
+#[crate::tests::db_test]
+async fn a_canary_needs_an_agent_that_runs_it(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	let app = w.create_app("shop").await;
+	w.features.lock().unwrap().clear();
+	let (status, body) = w.canary(app, json!({ "canary": {} })).await;
+	assert!(!status.is_success(), "{body}");
+	assert_eq!(message(&body), super::NEEDS_NEWER_AGENT);
+	assert_eq!(w.get(app).await["canary"], Value::Null);
+
+	// An application whose agent was replaced by an older one is not deployed with it: the old
+	// agent would ignore the policy and promote at once.
+	w.features
+		.lock()
+		.unwrap()
+		.push(proto::FEATURE_CANARY.to_owned());
+	assert_eq!(
+		w.canary(app, json!({ "canary": {} })).await.0,
+		StatusCode::OK
+	);
+	w.features.lock().unwrap().clear();
+	let (deployment, result) = w.deploy(app, deployed("c-1")).await;
+	assert!(
+		matches!(&result, Err(JobFailure::Failed(m)) if m == super::NEEDS_NEWER_AGENT),
+		"{result:?}"
+	);
+	assert_eq!(deployment.status, DeploymentStatus::Failed);
+	assert!(
+		w.seen.lock().unwrap().is_empty(),
+		"no deploy was sent to the old agent"
+	);
+}
+
+#[crate::tests::db_test]
+async fn a_canary_application_cannot_gain_a_volume_it_cannot_share(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	let app = w.create_app("shop").await;
+	assert_eq!(
+		w.canary(app, json!({ "canary": {} })).await.0,
+		StatusCode::OK
+	);
+	let add = |path: &'static str| {
+		call(
+			&w.app,
+			"POST",
+			format!("{}/applications/{app}/volumes", w.base()).leak(),
+			Some(&w.token),
+			Some(json!({ "mount_path": path })),
+		)
+	};
+	let (status, body) = add("/data").await;
+	assert!(!status.is_success(), "{body}");
+	assert_eq!(message(&body), super::SIDE_BY_SIDE);
+	let volumes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM volumes WHERE application_id = $1")
+		.bind(app)
+		.fetch_one(&w.db)
+		.await
+		.unwrap();
+	assert_eq!(volumes, 0);
+
+	// Copies that share their volumes roll side by side: the volume is fine, and dropping to one
+	// copy is then refused, because the volume would be the only container's.
+	sqlx::query("INSERT INTO application_replicas (application_id, replicas, shared_volumes) VALUES ($1, 2, TRUE)")
+		.bind(app)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let (status, body) = add("/data").await;
+	assert!(status.is_success(), "{body}");
+	let user = w.user().await;
+	let one = crate::replicas::ReplicaConfig {
+		replicas: 1,
+		shared_volumes: true,
+		..crate::replicas::ReplicaConfig::default()
+	};
+	let err = crate::replicas::service::save(
+		&w.db,
+		user,
+		TeamId(w.team),
+		ProjectId(w.project),
+		ApplicationId(app),
+		&one,
+	)
+	.await
+	.unwrap_err();
+	assert_eq!(err.to_string(), super::SIDE_BY_SIDE);
+	w.canary(app, json!({ "canary": null })).await;
+	crate::replicas::service::save(
+		&w.db,
+		user,
+		TeamId(w.team),
+		ProjectId(w.project),
+		ApplicationId(app),
+		&one,
+	)
+	.await
+	.unwrap();
+}
+
+#[crate::tests::db_test]
+async fn a_canary_is_refused_with_automatic_failover_or_an_edge(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	let app = w.create_app("shop").await;
+	sqlx::query("UPDATE applications SET failover = 'auto' WHERE id = $1")
+		.bind(app)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let (status, body) = w.canary(app, json!({ "canary": {} })).await;
+	assert!(!status.is_success());
+	assert_eq!(
+		message(&body),
+		"Canary rollouts and automatic failover cannot be combined."
+	);
+	sqlx::query("UPDATE applications SET failover = 'off' WHERE id = $1")
+		.bind(app)
+		.execute(&w.db)
+		.await
+		.unwrap();
+
+	let edge = crypto::generate_id();
+	let key = seed_key(&w.db, w.team, "edge-key").await;
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path,
+			is_local, status, agent_version)
+		VALUES ($1, $2, 'edge', '203.0.113.9', 'root', $3, '/run/podman.sock', FALSE, 'active', '0.0.9')",
+	)
+	.bind(edge)
+	.bind(w.team)
+	.bind(key)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	sqlx::query("UPDATE applications SET edge_server_id = $2 WHERE id = $1")
+		.bind(app)
+		.bind(edge)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let (status, body) = w.canary(app, json!({ "canary": {} })).await;
+	assert!(!status.is_success());
+	assert_eq!(
+		message(&body),
+		"Canary rollouts need the application to be served by its own server's proxy."
+	);
+}
+
+#[crate::tests::db_test]
+async fn the_diff_reads_the_source_from_the_application_not_from_what_the_agent_reported(
+	db: PgPool,
+) {
+	let w = World::new(db, "podgate").await;
+	let app = w.create_app("shop").await;
+	// A pull makes the agent report the digest reference, not the tag the owner configured.
+	let digest = "docker.io/traefik/whoami@sha256:0000000000000000000000000000000000000000000000000000000000000001";
+	let events = vec![
+		json!({ "type": "phase", "phase": "starting" }),
+		json!({ "type": "deployed", "container_id": "c-1", "image": digest, "commit_sha": null }),
+	];
+	let (first, result) = w.deploy(app, events).await;
+	result.unwrap();
+	assert_eq!(first.image_tag.as_deref(), Some(digest));
+	let (_, quiet) = w.diff(app).await;
+	assert_eq!(quiet["source"], "docker.io/traefik/whoami:v1.10");
+	assert_eq!(quiet["source_was"], Value::Null, "{quiet}");
+
+	// Changing the configured image is a change.
+	sqlx::query("UPDATE applications SET image = 'docker.io/traefik/whoami:v1.11' WHERE id = $1")
+		.bind(app)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let (_, moved) = w.diff(app).await;
+	assert_eq!(moved["source"], "docker.io/traefik/whoami:v1.11");
+	assert_eq!(moved["source_was"], "docker.io/traefik/whoami:v1.10");
+}
+
+#[crate::tests::db_test]
+async fn the_diff_of_a_git_application_is_quiet_after_its_build_and_names_a_new_branch(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	let (s, body) = call(
+		&w.app,
+		"POST",
+		&format!("{}/applications", w.base()),
+		Some(&w.token),
+		Some(json!({
+			"name": "api", "slug": "api", "server_id": w.server, "container_port": 8080,
+			"repo_url": "https://example.com/acme/api.git", "git_ref": "main",
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	let app = body["id"].as_i64().unwrap();
+	// The agent reports the tag it built and the commit.
+	let events = vec![
+		json!({ "type": "phase", "phase": "starting" }),
+		json!({ "type": "deployed", "container_id": "c-1", "image": "podkit-app-1:abc1234",
+			"commit_sha": "abc1234abc1234abc1234abc1234abc1234abc12" }),
+	];
+	let (_, result) = w.deploy(app, events).await;
+	result.unwrap();
+	let (status, quiet) = w.diff(app).await;
+	assert_eq!(status, StatusCode::OK, "{quiet}");
+	assert_eq!(quiet["source"], "https://example.com/acme/api.git at main");
+	assert_eq!(quiet["source_was"], Value::Null, "{quiet}");
+
+	sqlx::query("UPDATE applications SET git_ref = 'release' WHERE id = $1")
+		.bind(app)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let (_, moved) = w.diff(app).await;
+	assert_eq!(
+		moved["source"],
+		"https://example.com/acme/api.git at release"
+	);
+	assert_eq!(
+		moved["source_was"],
+		"https://example.com/acme/api.git at main"
+	);
 }

@@ -39,6 +39,9 @@ pub const DEFAULT: Policy = Policy {
 	max_error_permille: 20,
 };
 
+/// Why an application with a volume of its own cannot have a canary.
+pub const SIDE_BY_SIDE: &str = "Canary rollouts need the old and the new container side by side, which an application with a volume of its own cannot have.";
+
 /// Seconds a rollout may run on top of the ramp itself.
 const SLACK_S: u64 = 300;
 
@@ -164,6 +167,40 @@ pub async fn any_on_server(db: impl PgExecutor<'_>, server: ServerId) -> Result<
 	.await
 }
 
+/// Refuses a change that would leave an application with a canary and a volume it cannot share
+/// between two containers: `volumes` volumes and `scaled` (more than one replica, which the
+/// replica settings only allow with shared volumes).
+///
+/// # Errors
+/// [`ServerError::Validation`] with [`SIDE_BY_SIDE`].
+pub async fn check_volumes(
+	db: impl PgExecutor<'_>,
+	app: ApplicationId,
+	volumes: usize,
+	scaled: bool,
+) -> AppResult<()> {
+	if volumes > 0 && !scaled && settings(db, app).await?.is_some() {
+		return Err(ServerError::Validation(SIDE_BY_SIDE.to_owned()));
+	}
+	Ok(())
+}
+
+/// Refuses a canary on a server whose agent predates it: it would promote the new release at once.
+///
+/// # Errors
+/// [`ServerError::Validation`]; the agent cannot be reached.
+pub async fn check_agent(s: &AppState, server: &Server) -> AppResult<()> {
+	let health = s.agents.client(s, server).await?.health().await?;
+	if health.features.iter().any(|f| f == proto::FEATURE_CANARY) {
+		return Ok(());
+	}
+	Err(ServerError::Validation(NEEDS_NEWER_AGENT.to_owned()))
+}
+
+/// What a server whose agent predates canary rollouts is told.
+pub const NEEDS_NEWER_AGENT: &str =
+	"The agent on this server is too old for canary rollouts; update podkit-agent";
+
 /// Why `app` on `server` cannot have a canary, one sentence each.
 ///
 /// # Errors
@@ -177,10 +214,7 @@ pub async fn refusals(s: &AppState, app: &Application, server: &Server) -> AppRe
 		.await?
 		.is_some_and(|c| c.is_scaled());
 	if !scaled && !crate::volumes::list(&s.db, app.id).await?.is_empty() {
-		out.push(
-			"Canary rollouts need the old and the new container side by side, which an application with a volume of its own cannot have."
-				.to_owned(),
-		);
+		out.push(SIDE_BY_SIDE.to_owned());
 	}
 	if crate::sleep::settings(&s.db, app.id)
 		.await?
@@ -268,6 +302,7 @@ pub async fn set(
 		if !refused.is_empty() {
 			return Err(ServerError::Validation(refused.join(" ")));
 		}
+		check_agent(s, &server).await?;
 	}
 	sqlx::query("UPDATE applications SET canary = $2, updated_at = NOW() WHERE id = $1")
 		.bind(application.id)

@@ -97,7 +97,9 @@ pub async fn save(
 	authorize(db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(db, team, project, app).await?;
 	new.validate()?;
-	new.check_volumes(crate::volumes::list(db, app.id).await?.len())?;
+	let volumes = crate::volumes::list(db, app.id).await?.len();
+	new.check_volumes(volumes)?;
+	crate::canary::check_volumes(db, app.id, volumes, new.is_scaled()).await?;
 	if new.is_scaled()
 		&& crate::sleep::settings(db, app.id)
 			.await?

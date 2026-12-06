@@ -105,6 +105,15 @@ pub async fn run(
 			_ => failed("server agent unavailable"),
 		}
 	})?;
+	if spec.canary.is_some() {
+		let health = client
+			.health()
+			.await
+			.map_err(|_| failed("the agent did not answer"))?;
+		if !health.features.iter().any(|f| f == proto::FEATURE_CANARY) {
+			return Err(failed(crate::canary::NEEDS_NEWER_AGENT));
+		}
+	}
 	if let Source::Git { commit, build, .. } = &spec.source {
 		require_commit_pin(state, &application, &client, commit.as_deref()).await?;
 		require_build_modes(state, &application, &client, build).await?;
@@ -163,7 +172,7 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
-				let ran = deployments::diff::Fingerprint::of(&spec, &state.secrets);
+				let ran = deployments::diff::Fingerprint::of(&spec, &application, &state.secrets);
 				if let Err(e) = deployments::diff::store(&state.db, deployment.id, &ran).await {
 					warn!(
 						deployment = deployment.id.0,

@@ -12,9 +12,10 @@
 use std::collections::BTreeMap;
 
 use crypto::age::SecretBox;
-use proto::{DeploySpec, Source};
+use proto::DeploySpec;
 use serde::{Deserialize, Serialize};
 
+use crate::applications::{Application, SourceKind};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::canary::Policy;
 use crate::error::{AppResult, ServerError};
@@ -59,22 +60,26 @@ fn domains(spec: &DeploySpec) -> String {
 	names.join(", ")
 }
 
+/// What the application is set to run: its image reference, or its repository and branch. Read
+/// from the application, not from a deployment: what the agent reports after a pull (a digest)
+/// or a build (a tag) is not what the owner configured, and would show as a change every time.
+#[must_use]
+pub fn source_of(application: &Application) -> String {
+	match application.source_kind {
+		SourceKind::Image => application.image.clone().unwrap_or_default(),
+		SourceKind::Git => format!(
+			"{} at {}",
+			application.repo_url.as_deref().unwrap_or_default(),
+			application.git_ref
+		),
+	}
+}
+
 impl Fingerprint {
-	/// The fingerprint of `spec`; `secrets` tags the variables' values.
+	/// The fingerprint of `spec`, run for `application`; `secrets` tags the variables' values.
 	#[must_use]
-	pub fn of(spec: &DeploySpec, secrets: &SecretBox) -> Self {
-		let source = match &spec.source {
-			Source::Image { reference, .. } => reference.clone(),
-			Source::Git {
-				repo_url,
-				git_ref,
-				commit,
-				..
-			} => match commit {
-				Some(commit) => format!("{repo_url} at {git_ref}, pinned to {commit}"),
-				None => format!("{repo_url} at {git_ref}"),
-			},
-		};
+	pub fn of(spec: &DeploySpec, application: &Application, secrets: &SecretBox) -> Self {
+		let source = source_of(application);
 		let env = spec
 			.env
 			.iter()
@@ -275,7 +280,7 @@ pub async fn get(
 	.bind(application.id)
 	.fetch_optional(&s.db)
 	.await?;
-	let now = Fingerprint::of(&spec, &s.secrets);
+	let now = Fingerprint::of(&spec, &application, &s.secrets);
 	let was = last.as_ref().map(|l| &l.deployed_config.0);
 	let (source_was, env, settings) = between(was, &now);
 	Ok(DeployDiff {

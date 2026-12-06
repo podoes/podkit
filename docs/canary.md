@@ -22,7 +22,11 @@ New canaries start at 20 percent, every 30 seconds, limit 20 per thousand. The s
 
 While a rollout runs, a new deploy of the same application waits for it: deploys of one application never run at the same time.
 
+Capacity: with N replicas, a rollout runs 2N containers while the canary ramps (the old N and the canary N), and 3N for the few seconds the final N take to become healthy, before the canary and the old ones go. Memory and CPU limits apply to each.
+
 Promotion has one visible moment: while the final containers start, there are three revisions and podgate shares new sessions evenly between them. The old release takes a third of them for the few seconds the health check takes.
+
+A canary needs requests to judge. An application that gets no traffic during the ramp never reaches 100 percent, so its canary always ends in `Canary did not finish in time`; send it traffic, or turn the canary off for it. With `step_percent` 100 the canary starts with every session and is promoted at once, without being judged.
 
 The first deploy of an application, or a deploy where nothing of the application runs, has nothing to roll out beside and goes out directly (the log says so).
 
@@ -34,15 +38,16 @@ Turning it on is refused, with every reason, when:
 - the application has a **volume** of its own and one replica, which cannot be mounted by two containers at once: `Canary rollouts need the old and the new container side by side, ...`. Replicas that share their volumes roll side by side and can use it;
 - it **sleeps when idle**: `Canary rollouts and sleeping when idle cannot be combined.`;
 - it has **automatic failover**: `Canary rollouts and automatic failover cannot be combined.`;
+- its server's **agent is too old** (it would ignore the policy and promote at once): `The agent on this server is too old for canary rollouts; update podkit-agent`. A canary deploy to such a server fails with the same message before anything starts;
 - it is served by **another server's proxy** (an edge, [remote-routing.md](remote-routing.md)).
 
-The same rules refuse turning sleeping or failover on later for an application that has a canary. Replicas work: every replica of the canary revision starts together, and the ramp is about the revision.
+The same rules refuse turning sleeping or failover on later for an application that has a canary, and adding a volume (or dropping to one replica) while it has volumes that cannot be shared. Replicas work: every replica of the canary revision starts together, and the ramp is about the revision.
 
 ## If the control plane or the agent restarts
 
 The agent holds the deploy, the control plane only watches its stream.
 
-- **The control plane restarts** (or the stream breaks): the agent notices the closed stream, removes the canary containers and the old release keeps serving. The job is marked failed (`lost connection to server agent`); deploy again.
+- **The control plane restarts** (or the stream breaks): the agent notices the closed stream, removes the canary containers and the old release keeps serving. When the control plane starts again it marks the job failed (`interrupted: podkit restarted`); deploy again.
 - **The agent restarts**: containers called `podkit-<service>-canary-*` that it finds at start are removed, because the deploy that judged them is gone, and podgate would keep ramping a revision nobody watches. The old release keeps serving.
 - **podgate restarts** during a rollout: its ramp starts over from the first step with the same policy, and the deploy goes on.
 
@@ -52,7 +57,7 @@ Events are handled idempotently and are harmless when they concern nothing runni
 
 The Deploy button opens a confirmation that shows what the deploy would change compared with the last deployment that **succeeded**:
 
-- the image, or the repository and branch, and what it was;
+- the image, or the repository and branch, as the application is configured, and what it was. Not the digest or the build tag the agent reports, so a deploy that changed nothing shows no change;
 - the environment variables that were **added**, **changed** or **removed**, by name. A value is never shown: podkit keeps, per deployment, a keyed tag of each value (HMAC of the value under the instance's secret key), enough to tell that one changed and nothing else. The names are shown only to someone who may read the application's variables;
 - the settings that differ: replicas, memory and CPU limits, domains, health check, canary, sleeping when idle.
 

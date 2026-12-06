@@ -36,6 +36,8 @@ const EVENT_WITHIN: Duration = Duration::from_secs(5);
 /// The label that makes a revision a canary; a container that carries it outside a deploy is
 /// left over.
 pub const LABEL: &str = "podgate.canary";
+/// The label every container podkit runs carries; the sweep only touches those.
+const SERVICE_LABEL: &str = "podkit.service";
 
 /// The canary revision of a deployment: the revision of its final containers with a `c`.
 #[must_use]
@@ -347,10 +349,13 @@ pub async fn wait(
 	}
 }
 
-/// Removes the canary containers a restart left behind: the deploy that waited on them died
+/// Removes the canary containers of podkit's services that a restart left behind: the deploy that waited on them died
 /// with the agent, and podgate would keep ramping a revision nobody judges.
 pub async fn sweep(podman: &Podman, supervisor: &Supervisor) {
-	let left = match podman.containers_with_labels(&[LABEL.to_owned()]).await {
+	let left = match podman
+		.containers_with_labels(&[LABEL.to_owned(), SERVICE_LABEL.to_owned()])
+		.await
+	{
 		Ok(left) => left,
 		Err(e) => {
 			tracing::warn!(error = %e, "listing canary containers failed");

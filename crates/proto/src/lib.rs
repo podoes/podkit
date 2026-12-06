@@ -65,6 +65,10 @@ pub const FEATURE_TUNNEL: &str = "tunnel";
 /// when idle) and serves it on `GET /v1/podgate/events`, and reports [`ContainerInfo::sleeping`].
 pub const FEATURE_PODGATE_EVENTS: &str = "podgate-events";
 
+/// A [`Health::features`] entry: the agent runs [`DeploySpec::canary`] rollouts. One that lacks it
+/// ignores the field and promotes the new release at once.
+pub const FEATURE_CANARY: &str = "canary";
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.

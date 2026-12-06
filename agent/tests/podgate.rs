@@ -995,3 +995,53 @@ async fn podgate_pulls_back_a_failing_canary_and_promotes_a_healthy_one() {
 	remove_releases(&podman).await;
 	clean(&podman).await;
 }
+
+/// The agent's start-up sweep removes leftover canary containers of podkit's services and never a
+/// container that merely carries the label.
+#[tokio::test]
+#[ignore = "requires a live podman.sock and a local image"]
+async fn the_canary_sweep_leaves_foreign_containers_alone() {
+	let _guard = PROXY.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	common::build_busybox_app(&podman, "podkit-podgate-test:latest", "sweep").await;
+	let supervisor = Supervisor::start(podman.clone(), data.path()).await;
+	let make = |name: &str, extra: Option<(&str, &str)>| {
+		let mut labels = vec![(agent::canary::LABEL.to_string(), "{}".to_string())];
+		labels.extend(extra.map(|(k, v)| (k.to_string(), v.to_string())));
+		ContainerSpec {
+			name: name.to_string(),
+			image: "podkit-podgate-test:latest".to_string(),
+			labels,
+			..Default::default()
+		}
+	};
+	for name in ["podkit-sweep-ours", "podkit-sweep-foreign"] {
+		podman.remove(name).await.unwrap();
+	}
+	podman
+		.create_container(make(
+			"podkit-sweep-ours",
+			Some(("podkit.service", "app-9002")),
+		))
+		.await
+		.unwrap();
+	podman
+		.create_container(make("podkit-sweep-foreign", None))
+		.await
+		.unwrap();
+	agent::canary::sweep(&podman, &supervisor).await;
+	assert!(
+		podman.inspect("podkit-sweep-ours").await.unwrap().is_none(),
+		"a leftover canary of a podkit service is removed"
+	);
+	assert!(
+		podman
+			.inspect("podkit-sweep-foreign")
+			.await
+			.unwrap()
+			.is_some(),
+		"a container that only carries the label is not podkit's to remove"
+	);
+	podman.remove("podkit-sweep-foreign").await.unwrap();
+}
