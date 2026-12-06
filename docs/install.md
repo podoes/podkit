@@ -81,7 +81,7 @@ Pick the release to install. Each `vX.Y.Z` tag publishes `ghcr.io/podoes/podkit:
 release and `:main` is the unreleased tip, which this guide does not use.
 
 ```sh
-PODKIT_VERSION=0.1.0
+PODKIT_VERSION=0.1.1
 pk podman pull ghcr.io/podoes/podkit:$PODKIT_VERSION
 pk env PODKIT_VERSION=$PODKIT_VERSION bash -c 'mkdir -p ~/podkit/agents ~/.podkit/bin ~/.config/podkit ~/.local/share/podkit
   c=$(podman create ghcr.io/podoes/podkit:$PODKIT_VERSION)
