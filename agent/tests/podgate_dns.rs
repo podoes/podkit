@@ -119,6 +119,7 @@ fn wildcard_labels() -> Vec<(String, String)> {
 		https_port: None,
 		access: None,
 		edge_hosts: Vec::new(),
+		tunnel_hosts: Vec::new(),
 	};
 	let mut labels = ingress::routing_labels("app-1", &["app.127-0-0-1.sslip.io".to_owned()], 8080);
 	labels.extend(ingress::secure_routing_labels(
