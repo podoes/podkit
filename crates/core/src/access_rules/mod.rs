@@ -69,7 +69,7 @@ pub struct Rules {
 }
 
 impl Default for Rules {
-	/// What an application without a row has: open, the headers on, routed.
+	/// What an application without a row has: open, the headers on, HTTP sent to HTTPS, routed.
 	fn default() -> Self {
 		Self {
 			allow_cidrs: Vec::new(),
@@ -79,7 +79,7 @@ impl Default for Rules {
 			max_body_mb: None,
 			security_headers: true,
 			internal_only: false,
-			redirect_https: false,
+			redirect_https: true,
 			redirect_www: false,
 			redirect_permanent: true,
 			redirect_rules: Json(Vec::new()),
@@ -403,7 +403,7 @@ async fn user_entries(
 }
 
 /// What a deploy of `app` writes: whether it is on the ingress and the middlewares of its
-/// routers. An application without a row gets the security headers only.
+/// routers. An application without a row gets the security headers and the HTTP to HTTPS redirect.
 pub async fn for_deploy(db: &sqlx::PgPool, app: ApplicationId) -> Result<ForDeploy, sqlx::Error> {
 	let rules = rules(db, app).await?.unwrap_or_default();
 	let users = user_entries(db, app).await?;

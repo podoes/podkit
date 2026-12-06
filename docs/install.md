@@ -218,8 +218,9 @@ such as the documentation addresses. Use a domain for anything real.
 ## 6. A host over HTTP-01
 
 Point an A record at the host (DNS only, not a proxy), add the domain to the application and deploy. The certificate
-was issued within seconds of the deploy that added the route. Plain HTTP answers 404 until you turn on
-**Send HTTP to HTTPS** in the application's access rules: it is off by default.
+was issued within seconds of the deploy that added the route. Plain HTTP requests for the domain are
+sent to HTTPS (`301`): **Send HTTP to HTTPS** in the application's access rules is on by default and can be turned
+off there. The generated `sslip.io` name has no certificate and stays on HTTP.
 
 ## 7. A wildcard over DNS-01
 
