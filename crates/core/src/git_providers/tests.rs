@@ -213,7 +213,7 @@ pub(crate) async fn token_provider(
 fn git_providers_jwt_is_rs256_ten_minutes_at_most_and_verifies() {
 	use base64::Engine;
 	use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-	use rsa::{Pkcs1v15Sign, RsaPublicKey};
+	use rsa::{Pkcs1v15Sign, PublicKey};
 
 	let now = 1_800_000_000;
 	let token = jwt::app_token(APP_KEY, 4242, now).unwrap();
@@ -229,7 +229,7 @@ fn git_providers_jwt_is_rs256_ten_minutes_at_most_and_verifies() {
 		"back-dated for clock drift"
 	);
 
-	let public = RsaPublicKey::from(&jwt::parse_key(APP_KEY).unwrap());
+	let public = PublicKey::from(&jwt::parse_key(APP_KEY).unwrap());
 	let signature = URL_SAFE_NO_PAD.decode(parts[2]).unwrap();
 	public
 		.verify(

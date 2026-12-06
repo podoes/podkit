@@ -1274,7 +1274,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7c1832837b905bbfb5101e07cc24c8deddf52f93225eee6ead5f4d63d53ddcb"
 dependencies = [
  "const-oid 0.9.6",
- "pem-rfc7468 0.7.0",
  "zeroize",
 ]
 
@@ -3837,7 +3836,7 @@ dependencies = [
  "qrcode",
  "regex",
  "reqwest",
- "rsa 0.9.10",
+ "rsa 0.10.0",
  "rustix",
  "rustls",
  "rusty-s3",
@@ -3902,7 +3901,7 @@ dependencies = [
  "podkit-firewall",
  "proto",
  "reqwest",
- "rsa 0.9.10",
+ "rsa 0.10.0",
  "rustls",
  "serde",
  "serde_json",

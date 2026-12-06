@@ -192,15 +192,15 @@ async fn discovery(State(s): Shared) -> Json<Value> {
 }
 
 async fn jwks() -> Json<Value> {
-	let key = rsa::RsaPrivateKey::from_pkcs1_pem(GOOD_KEY).unwrap();
+	let key = rsa::PrivateKey::from_pkcs1_pem(GOOD_KEY).unwrap();
 	let public = key.to_public_key();
 	Json(json!({ "keys": [{
 		"kty": "RSA",
 		"use": "sig",
 		"alg": "RS256",
 		"kid": KID,
-		"n": URL_SAFE_NO_PAD.encode(public.n().to_bytes_be()),
-		"e": URL_SAFE_NO_PAD.encode(public.e().to_bytes_be()),
+		"n": URL_SAFE_NO_PAD.encode(public.n_bytes()),
+		"e": URL_SAFE_NO_PAD.encode(public.e_bytes()),
 	}]}))
 }
 
@@ -261,8 +261,8 @@ fn sign(b: &Behaviour, claims: &Value) -> String {
 	} else {
 		OTHER_KEY
 	};
-	let key = rsa::RsaPrivateKey::from_pkcs1_pem(pem)
-		.or_else(|_| rsa::RsaPrivateKey::from_pkcs8_pem(pem))
+	let key = rsa::PrivateKey::from_pkcs1_pem(pem)
+		.or_else(|_| rsa::PrivateKey::from_pkcs8_pem(pem))
 		.unwrap();
 	let header =
 		URL_SAFE_NO_PAD.encode(json!({ "alg": "RS256", "typ": "JWT", "kid": KID }).to_string());

@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use rsa::{Pkcs1v15Sign, RsaPublicKey};
+use rsa::{Pkcs1v15Sign, PublicKey};
 use serde_json::{Value, json};
 
 use super::jwt;
@@ -156,7 +156,7 @@ fn verify_jwt(s: &Github, headers: &HeaderMap) -> bool {
 		if exp - iat > 10 * 60 || exp < now || iat > now {
 			return None;
 		}
-		let key = RsaPublicKey::from(&jwt::parse_key(APP_KEY).ok()?);
+		let key = PublicKey::from(&jwt::parse_key(APP_KEY).ok()?);
 		key.verify(
 			Pkcs1v15Sign::new_unprefixed(),
 			&jwt::digest_info(&format!("{h}.{c}")),

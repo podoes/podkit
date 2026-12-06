@@ -8,7 +8,10 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs8::DecodePrivateKey;
-use ssh_key::private::{Ed25519Keypair, KeypairData, RsaKeypair};
+use rsa::traits::{PrivateKeyParts, PublicKeyParts};
+use ssh_key::Mpint;
+use ssh_key::private::{Ed25519Keypair, KeypairData, RsaKeypair, RsaPrivateKey};
+use ssh_key::public::RsaPublicKey;
 use ssh_key::rand_core::OsRng;
 use ssh_key::{Algorithm, HashAlg, LineEnding, PrivateKey};
 use zeroize::Zeroizing;
@@ -150,7 +153,7 @@ pub fn import(text: &str) -> Result<Material, KeyError> {
 		}
 		key
 	} else if text.contains("BEGIN RSA PRIVATE KEY") {
-		let rsa = rsa::RsaPrivateKey::from_pkcs1_pem(text).map_err(|_| KeyError::Unreadable)?;
+		let rsa = rsa::PrivateKey::from_pkcs1_pem(text).map_err(|_| KeyError::Unreadable)?;
 		from_rsa(&rsa)?
 	} else if text.contains("BEGIN PRIVATE KEY") {
 		pkcs8(text)?
@@ -164,8 +167,28 @@ pub fn import(text: &str) -> Result<Material, KeyError> {
 	material(&key)
 }
 
-fn from_rsa(rsa: &rsa::RsaPrivateKey) -> Result<PrivateKey, KeyError> {
-	let pair = RsaKeypair::try_from(rsa).map_err(|_| KeyError::Unreadable)?;
+/// ssh-key 0.6 converts only from rsa 0.9 keys, so the components cross as bytes.
+fn from_rsa(rsa: &rsa::PrivateKey) -> Result<PrivateKey, KeyError> {
+	fn mpint(bytes: &[u8]) -> Result<Mpint, KeyError> {
+		Mpint::from_positive_bytes(bytes).map_err(|_| KeyError::Unreadable)
+	}
+	let secret = |n: &rsa::BoxedUint| Zeroizing::new(n.to_be_bytes());
+	let [p, q] = rsa.primes() else {
+		return Err(KeyError::Unreadable);
+	};
+	let iqmp = rsa.crt_coefficient().ok_or(KeyError::Unreadable)?;
+	let pair = RsaKeypair {
+		public: RsaPublicKey {
+			e: mpint(&rsa.e_bytes())?,
+			n: mpint(&rsa.n_bytes())?,
+		},
+		private: RsaPrivateKey {
+			d: mpint(&secret(rsa.d()))?,
+			iqmp: mpint(&secret(&iqmp))?,
+			p: mpint(&secret(p))?,
+			q: mpint(&secret(q))?,
+		},
+	};
 	PrivateKey::new(KeypairData::Rsa(pair), COMMENT).map_err(|_| KeyError::Unreadable)
 }
 
@@ -193,7 +216,7 @@ fn pkcs8(text: &str) -> Result<PrivateKey, KeyError> {
 		return PrivateKey::new(KeypairData::Ed25519(pair), COMMENT)
 			.map_err(|_| KeyError::Unreadable);
 	}
-	match rsa::RsaPrivateKey::from_pkcs8_pem(text) {
+	match rsa::PrivateKey::from_pkcs8_pem(text) {
 		Ok(rsa) => from_rsa(&rsa),
 		Err(_) => Err(KeyError::Unsupported("This kind of PKCS#8".to_owned())),
 	}
