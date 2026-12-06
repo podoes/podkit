@@ -55,6 +55,14 @@ fn cloudflare(message: impl Into<String>) -> ServerError {
 	ServerError::Cloudflare(message.into())
 }
 
+fn active(status: &str) -> Result<(), ServerError> {
+	if status == "active" {
+		Ok(())
+	} else {
+		Err(cloudflare(format!("the token is {status}")))
+	}
+}
+
 /// Every name `host` can be a record in the zone of, longest first: `a.b.example.com`,
 /// `b.example.com`, `example.com`. The bare top-level domain is never a zone.
 fn suffixes(host: &str) -> impl Iterator<Item = &str> {
@@ -123,20 +131,32 @@ impl Client<'_> {
 			.map_err(|_| cloudflare("Cloudflare's answer was not what was expected."))
 	}
 
-	/// Whether the token is an active API token.
-	pub async fn verify(&self) -> Result<(), ServerError> {
+	/// Whether the token is an active API token. An account-owned token verifies at the account's
+	/// endpoint and a user-owned one at `/user/tokens/verify`; each is refused by the other's.
+	pub async fn verify(&self, account: &str) -> Result<(), ServerError> {
+		let first = match self
+			.token_status(&format!("/accounts/{account}/tokens/verify"))
+			.await
+		{
+			Ok(status) => return active(&status),
+			Err(ServerError::Cloudflare(message)) => message,
+			Err(e) => return Err(e),
+		};
+		match self.token_status("/user/tokens/verify").await {
+			Ok(status) => active(&status),
+			Err(ServerError::Cloudflare(second)) if second == first => Err(cloudflare(second)),
+			Err(ServerError::Cloudflare(second)) => Err(cloudflare(format!("{first}; {second}"))),
+			Err(e) => Err(e),
+		}
+	}
+
+	async fn token_status(&self, path: &str) -> Result<String, ServerError> {
 		#[derive(Deserialize)]
 		struct Verified {
 			status: String,
 		}
-		let verified: Verified = self
-			.typed(Method::GET, "/user/tokens/verify", &[], None)
-			.await?;
-		if verified.status == "active" {
-			Ok(())
-		} else {
-			Err(cloudflare(format!("the token is {}", verified.status)))
-		}
+		let verified: Verified = self.typed(Method::GET, path, &[], None).await?;
+		Ok(verified.status)
 	}
 
 	/// Makes a tunnel whose routes Cloudflare keeps (`config_src: cloudflare`), returns its id.

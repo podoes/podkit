@@ -6,12 +6,12 @@ This works on servers that run **Traefik**. A podgate server refuses it with `Cl
 
 ## Set up
 
-1. **Make an API token** in Cloudflare (My Profile, API Tokens) with these permissions:
+1. **Make an API token** in Cloudflare, an account-owned one (Manage Account, Account API Tokens) or a user-owned one (My Profile, API Tokens), with these permissions:
    - *Account* › *Cloudflare Tunnel* › *Edit*
    - *Zone* › *DNS* › *Edit*
    - *Zone* › *Zone* › *Read*
 
-   Scope it to the account and to the zones you will serve. podkit checks it with `GET /user/tokens/verify` when you save it.
+   Scope it to the account and to the zones you will serve. podkit checks it when you save it, with `GET /accounts/<account id>/tokens/verify` and, if Cloudflare refuses that, `GET /user/tokens/verify`.
 2. **Cloudflare** (team page): add the account with its 32-character account id (it is in the dashboard's address) and the token. The token is stored encrypted and is never shown again.
 3. **Server settings**: under *Cloudflare Tunnel*, turn it on with that account. podkit makes a tunnel named `podkit-<server name>-<server id>`, hands its run token to the server's agent, and the agent starts `podkit-cloudflared`.
 4. **Domains** tab of an application: add the hostname and tick *Serve through the Cloudflare Tunnel*. podkit adds the route to the tunnel and a proxied `CNAME` to `<tunnel id>.cfargotunnel.com` in the host's zone. Deploy the application: that adds the router to Traefik.

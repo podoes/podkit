@@ -69,7 +69,7 @@ pub async fn create_account(
 	if token.is_empty() || token.len() > MAX_TOKEN || !token.bytes().all(|b| b.is_ascii_graphic()) {
 		return Err(ServerError::Validation("invalid API token".to_owned()));
 	}
-	client(s, token).verify().await?;
+	client(s, token).verify(&account_id).await?;
 	let sealed = s.secrets.encrypt(token).map_err(|e| {
 		tracing::error!("cannot encrypt a Cloudflare API token: {e}");
 		ServerError::Internal

@@ -19,7 +19,12 @@ use crate::ids::{ApplicationId, ServerId, TeamId};
 use crate::state::AppState;
 use crate::tests::{call, server_id, state, user_with_team};
 
+/// An account-owned token: it verifies at the account's endpoint only.
 const API_TOKEN: &str = "cf-api-token-1234";
+/// A user-owned token: it verifies at `/user/tokens/verify` only.
+const USER_TOKEN: &str = "cf-user-token-5678";
+/// A token the account endpoint knows and reports as expired.
+const EXPIRED_TOKEN: &str = "cf-expired-token-9012";
 const ACCOUNT: &str = "0123456789abcdef0123456789abcdef";
 const RUN_TOKEN: &str = "eyJhIjoicnVuLXRva2VuIn0=";
 
@@ -102,17 +107,34 @@ async fn handle(
 		body: body.clone(),
 		bearer: bearer.clone(),
 	});
+	let parts: Vec<&str> = uri.path().trim_matches('/').split('/').collect();
+	match (method.as_str(), parts.as_slice()) {
+		("GET", ["accounts", account, "tokens", "verify"]) => {
+			return match bearer.as_str() {
+				_ if *account != ACCOUNT => refuse(StatusCode::FORBIDDEN, "Authentication error"),
+				API_TOKEN => answer(json!({ "status": "active" })),
+				EXPIRED_TOKEN => answer(json!({ "status": "expired" })),
+				_ => refuse(StatusCode::UNAUTHORIZED, "Invalid API Token"),
+			};
+		}
+		("GET", ["user", "tokens", "verify"]) => {
+			return if bearer == USER_TOKEN {
+				answer(json!({ "status": "active" }))
+			} else {
+				refuse(StatusCode::UNAUTHORIZED, "Invalid API Token")
+			};
+		}
+		_ => {}
+	}
 	if bearer != API_TOKEN {
 		return refuse(StatusCode::FORBIDDEN, "Invalid API Token");
 	}
-	let parts: Vec<&str> = uri.path().trim_matches('/').split('/').collect();
 	let name_param = query
 		.split('&')
 		.find_map(|p| p.strip_prefix("name="))
 		.unwrap_or_default()
 		.to_owned();
 	match (method.as_str(), parts.as_slice()) {
-		("GET", ["user", "tokens", "verify"]) => answer(json!({ "status": "active" })),
 		("POST", ["accounts", _, "cfd_tunnel"]) => {
 			let mut tunnels = cf.tunnels.lock().unwrap();
 			let id = format!("tun-{}", tunnels.len() + 1);
@@ -362,7 +384,11 @@ async fn an_account_is_checked_with_cloudflare_sealed_and_never_returned(db: PgP
 			verify.path.as_str(),
 			verify.bearer.as_str()
 		),
-		("GET", "/user/tokens/verify", API_TOKEN)
+		(
+			"GET",
+			format!("/accounts/{ACCOUNT}/tokens/verify").as_str(),
+			API_TOKEN
+		)
 	);
 	let stored: Vec<u8> = sqlx::query_scalar("SELECT api_token FROM cloudflare_accounts")
 		.fetch_one(&db)
@@ -388,6 +414,66 @@ async fn an_account_is_checked_with_cloudflare_sealed_and_never_returned(db: PgP
 	.await
 	.unwrap();
 	assert_eq!(audit, 1);
+}
+
+async fn add(r: &Rig, account_id: &str, api_token: &str) -> (StatusCode, Value) {
+	r.call(
+		"POST",
+		"/cloudflare-accounts",
+		Some(json!({ "name": "prod", "account_id": account_id, "api_token": api_token })),
+	)
+	.await
+}
+
+#[sqlx::test]
+async fn a_user_owned_token_is_accepted_after_the_account_endpoint_refuses_it(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let (status, body) = add(&r, ACCOUNT, USER_TOKEN).await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	let paths: Vec<_> = r.cf.seen().into_iter().map(|c| c.path).collect();
+	assert_eq!(
+		paths,
+		[
+			format!("/accounts/{ACCOUNT}/tokens/verify"),
+			"/user/tokens/verify".to_owned()
+		]
+	);
+	assert_eq!(crate::tests::count(&db, "cloudflare_accounts").await, 1);
+	assert!(!body.to_string().contains(USER_TOKEN), "{body}");
+}
+
+#[sqlx::test]
+async fn an_account_owned_token_is_accepted_without_asking_the_user_endpoint(db: PgPool) {
+	let r = Rig::new(db).await;
+	r.account("prod").await;
+	assert_eq!(r.cf.seen().len(), 1, "{:?}", r.cf.seen());
+}
+
+#[sqlx::test]
+async fn a_token_neither_endpoint_accepts_is_refused_with_cloudflares_words(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let (status, body) = add(&r, ACCOUNT, "wrong-token-0000").await;
+	assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+	assert_eq!(body["error"], "Invalid API Token");
+	assert!(!body.to_string().contains("wrong-token-0000"), "{body}");
+
+	let other = "f".repeat(32);
+	let (status, body) = add(&r, &other, API_TOKEN).await;
+	assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+	assert_eq!(body["error"], "Authentication error; Invalid API Token");
+	assert!(!body.to_string().contains(API_TOKEN), "{body}");
+	assert_eq!(crate::tests::count(&db, "cloudflare_accounts").await, 0);
+}
+
+#[sqlx::test]
+async fn an_expired_token_is_refused_without_trying_the_user_endpoint(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let (status, body) = add(&r, ACCOUNT, EXPIRED_TOKEN).await;
+	assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+	assert_eq!(body["error"], "the token is expired");
+	assert!(!body.to_string().contains(EXPIRED_TOKEN), "{body}");
+	assert_eq!(r.cf.seen().len(), 1);
+	assert_eq!(crate::tests::count(&db, "cloudflare_accounts").await, 0);
 }
 
 #[sqlx::test]
