@@ -384,7 +384,7 @@ async fn handle(
 
 // --- the feed ------------------------------------------------------------------------------
 
-async fn get(socket: &Path, target: &str) -> io::Result<(u16, Vec<u8>)> {
+pub(crate) async fn get(socket: &Path, target: &str) -> io::Result<(u16, Vec<u8>)> {
 	let ask = async {
 		let mut stream = UnixStream::connect(socket).await?;
 		stream

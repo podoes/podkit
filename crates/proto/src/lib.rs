@@ -65,6 +65,10 @@ pub const FEATURE_TUNNEL: &str = "tunnel";
 /// when idle) and serves it on `GET /v1/podgate/events`, and reports [`ContainerInfo::sleeping`].
 pub const FEATURE_PODGATE_EVENTS: &str = "podgate-events";
 
+/// A [`Health::features`] entry: the agent runs [`DeploySpec::canary`] rollouts. One that lacks it
+/// ignores the field and promotes the new release at once.
+pub const FEATURE_CANARY: &str = "canary";
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.
@@ -604,6 +608,22 @@ pub struct DeploySpec {
 	/// wakes. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub sleep: Option<Sleep>,
+	/// Roll the new revision out beside the old one and promote it only while it stays healthy
+	/// (`podgate.canary`). Only podgate splits traffic by revision. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub canary: Option<Canary>,
+}
+
+/// How a canary rollout ramps up and when it is pulled back. The fields are podgate's own
+/// (`podgate.canary`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Canary {
+	/// Percent of new sessions the canary gets first, and what is added each interval, `1..=100`.
+	pub step_percent: u32,
+	/// Seconds between two judgments, at least `1`.
+	pub interval_secs: u32,
+	/// Pulled back when its `5xx` per thousand requests reach this, `1..=1000`.
+	pub max_error_permille: u32,
 }
 
 /// When an idle application sleeps and how long a request waits for it to wake.
@@ -1981,6 +2001,8 @@ pub enum Phase {
 	HealthCheck,
 	/// Retiring old containers.
 	Swapping,
+	/// A canary revision serves a share of the traffic while podgate judges it.
+	Canary,
 }
 
 /// `GET /v1/containers` item.

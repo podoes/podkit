@@ -31,6 +31,7 @@ pub mod avatars;
 pub mod backups;
 pub mod billing;
 pub mod builds;
+pub mod canary;
 pub mod catalog;
 pub mod change;
 pub mod client_ip;

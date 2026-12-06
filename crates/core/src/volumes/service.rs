@@ -32,6 +32,11 @@ pub async fn create(
 		));
 	}
 
+	let scaled = crate::replicas::config(db, app.id)
+		.await?
+		.is_some_and(|c| c.is_scaled());
+	crate::canary::check_volumes(db, app.id, 1, scaled).await?;
+
 	if !validate::abs_path(mount_path) {
 		return Err(ServerError::Validation(
 			"mount_path must be an absolute path other than /".to_string(),

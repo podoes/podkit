@@ -205,6 +205,14 @@ pub async fn set_ingress_proxy(
 				.to_owned(),
 		));
 	}
+	if proxy.unwrap_or(s.config.ingress_proxy) == proto::Proxy::Traefik
+		&& crate::canary::any_on_server(&s.db, server.id).await?
+	{
+		return Err(ServerError::Validation(
+			"Turn off canary rollouts on this server's applications before switching it to Traefik."
+				.to_owned(),
+		));
+	}
 	super::set_ingress_proxy(&s.db, server.id, proxy).await?;
 	server.ingress_proxy = proxy.map(|p| p.as_str().to_owned());
 	audit::log(

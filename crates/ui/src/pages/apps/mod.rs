@@ -35,9 +35,11 @@ mod access;
 mod advanced;
 mod auto_update_card;
 mod build_tab;
+mod canary;
 pub mod chrome;
 mod create;
 mod cron_tab;
+mod deploy_diff;
 mod deployments_tab;
 mod domains;
 mod edge;
@@ -86,6 +88,8 @@ pub fn router() -> Router<AppState> {
 		.merge(edge::router())
 		.merge(failover::router())
 		.merge(sleep::router())
+		.merge(canary::router())
+		.merge(deploy_diff::router())
 		.merge(access::router())
 		.merge(tailnet::router())
 		.merge(volumes::router())

@@ -105,6 +105,15 @@ pub async fn run(
 			_ => failed("server agent unavailable"),
 		}
 	})?;
+	if spec.canary.is_some() {
+		let health = client
+			.health()
+			.await
+			.map_err(|_| failed("the agent did not answer"))?;
+		if !health.features.iter().any(|f| f == proto::FEATURE_CANARY) {
+			return Err(failed(crate::canary::NEEDS_NEWER_AGENT));
+		}
+	}
 	if let Source::Git { commit, build, .. } = &spec.source {
 		require_commit_pin(state, &application, &client, commit.as_deref()).await?;
 		require_build_modes(state, &application, &client, build).await?;
@@ -140,7 +149,7 @@ pub async fn run(
 				if !deploying
 					&& matches!(
 						phase,
-						Phase::Starting | Phase::HealthCheck | Phase::Swapping
+						Phase::Starting | Phase::HealthCheck | Phase::Swapping | Phase::Canary
 					) {
 					// The build is over: the next one may take its place.
 					drop(build_slot.take());
@@ -163,6 +172,13 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
+				let ran = deployments::diff::Fingerprint::of(&spec, &application, &state.secrets);
+				if let Err(e) = deployments::diff::store(&state.db, deployment.id, &ran).await {
+					warn!(
+						deployment = deployment.id.0,
+						"failed to keep what the deployment ran with: {e}"
+					);
+				}
 				if let Err(e) = crate::sleep::mark_awake(&state.db, application.id).await {
 					warn!(
 						deployment = deployment.id.0,
@@ -601,6 +617,16 @@ pub(crate) async fn build_spec(
 			"Sleeping when idle needs the application to be served by its own server's proxy.",
 		));
 	}
+	let canary = crate::canary::settings(&state.db, application.id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.filter(|_| routed)
+		.map(|policy| policy.spec());
+	if canary.is_some() && edge.is_some() {
+		return Err(failed(
+			"Canary rollouts need the application to be served by its own server's proxy.",
+		));
+	}
 	// Only a label: the check that redeploys runs in the control plane.
 	let auto_update = application.source_kind == SourceKind::Image
 		&& crate::auto_update::enabled(&state.db, application.id)
@@ -650,6 +676,7 @@ pub(crate) async fn build_spec(
 			replicas: replica_config.map(|c| c.spec(routed)),
 			auto_update,
 			sleep,
+			canary,
 		},
 		custom.notes,
 	))

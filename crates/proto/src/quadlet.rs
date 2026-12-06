@@ -980,6 +980,7 @@ mod tests {
 			replicas: None,
 			auto_update: false,
 			sleep: None,
+			canary: None,
 		}
 	}
 

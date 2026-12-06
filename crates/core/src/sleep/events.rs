@@ -3,8 +3,10 @@
 //! The agent follows podgate's feed, starts and stops the containers, and keeps what a control
 //! plane should hear of in a log (`GET /v1/podgate/events`). Every 30 s sweep reads that log from
 //! the position stored on the server's row ([`pull`]) and hands each event to [`dispatch`]:
-//! `app_idle` and `wake_requested` flip the application's `sleeping` flag, and the canary events
-//! go to [`canary`], where the canary rollout (#223) listens.
+//! `app_idle` and `wake_requested` flip the application's `sleeping` flag. The canary events go
+//! to [`canary`], which only records them: the agent that holds a canary deploy's stream reads
+//! them from its own log the moment they arrive and ends the deploy, so the control plane has
+//! nothing to wake (`docs/canary.md`).
 //!
 //! A server seen for the first time, an agent that restarted (another `boot_id`) and a position
 //! older than the agent's log all start from the newest event instead of replaying what is left.
@@ -127,14 +129,29 @@ pub async fn dispatch(state: &AppState, server: &Server, event: &PodgateEvent) -
 	}
 }
 
-/// Where `canary_regressed` and `revision_drained` arrive. Nothing listens yet: the canary
-/// rollout (#223) takes them from here.
+/// Where `canary_regressed` and `revision_drained` arrive. Logged and done, so a repeated or late
+/// event, or one for a deployment that is long over, is harmless.
 #[allow(
 	clippy::unused_async,
-	reason = "the canary rollout awaits the job it wakes here"
+	reason = "dispatch awaits every handler; this one has nothing to wait for"
 )]
 async fn canary(_state: &AppState, server: &Server, event: &PodgateEvent) -> AppResult<()> {
-	tracing::debug!(server = %server.id, ?event, "podgate canary event");
+	if let PodgateEvent::CanaryRegressed {
+		app,
+		revision,
+		error_permille,
+	} = event
+	{
+		tracing::warn!(
+			server = %server.id,
+			app,
+			revision,
+			error_permille,
+			"podgate pulled a canary back"
+		);
+	} else {
+		tracing::debug!(server = %server.id, ?event, "podgate revision event");
+	}
 	Ok(())
 }
 

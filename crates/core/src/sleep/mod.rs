@@ -175,6 +175,9 @@ pub async fn refusals(s: &AppState, app: &Application, server: &Server) -> AppRe
 	if crate::failover::mode_of(&s.db, app.id).await? == crate::failover::Mode::Auto {
 		out.push("Sleeping when idle and automatic failover cannot be combined.".to_owned());
 	}
+	if crate::canary::settings(&s.db, app.id).await?.is_some() {
+		out.push("Sleeping when idle and canary rollouts cannot be combined.".to_owned());
+	}
 	if crate::edge::edge_server(&s.db, app).await?.is_some() {
 		out.push(
 			"Sleeping when idle needs the application to be served by its own server's proxy."

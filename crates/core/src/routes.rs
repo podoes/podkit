@@ -10,7 +10,7 @@ use crate::billing;
 use crate::error::AppResult;
 use crate::state::AppState;
 use crate::{
-	applications, audit, auth, auto_update, avatars, backups, catalog, cloudflare,
+	applications, audit, auth, auto_update, avatars, backups, canary, catalog, cloudflare,
 	control_plane_backup, cron, databases, deployments, dns_providers, domains, edge, env_vars,
 	environments, failover, git_providers, iac, importers, links, log_search, logos, mcp,
 	mcp_servers, members, metrics, model_files, models, moves, networks, notifications, presets,
@@ -138,6 +138,8 @@ pub async fn routes_with(
 		.nest(&format!("{APP}/edge"), edge::router())
 		.nest(&format!("{APP}/failover"), failover::router())
 		.nest(&format!("{APP}/sleep"), sleep::router())
+		.nest(&format!("{APP}/canary"), canary::router())
+		.nest(&format!("{APP}/deploy-diff"), deployments::diff_router())
 		.nest(&format!("{APP}/volumes"), volumes::router())
 		.nest(
 			&format!("{APP}/volumes/{{volume_id}}/backups"),

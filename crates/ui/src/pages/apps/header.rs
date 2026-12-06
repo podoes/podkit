@@ -88,8 +88,8 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 	html! {
 		div class="ui-app-actions" {
 			@if can_create {
-				button type="button" class=(BUTTON) "data-on:click"=(post("deploy"))
-					"data-indicator:_acting" "data-attr:disabled"="$_acting" {
+				button type="button" class=(BUTTON) command="show-modal" commandfor=(super::deploy_diff::DIALOG)
+					"data-on:click"=(super::deploy_diff::open_action(&base)) {
 					(icon("rocket")) "Deploy"
 				}
 				@if can_restart {
@@ -375,6 +375,7 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 	html! {
 		(super::promote::dialog_for(ctx))
 		(super::move_app::dialog_for(ctx))
+		(super::deploy_diff::dialog_for(ctx, &base))
 		@if can_create {
 			(dialog(
 				"rollback-dialog",

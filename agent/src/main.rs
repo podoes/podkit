@@ -237,6 +237,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	});
 
 	agent::podgate_events::spawn(ctx.podman(), ctx.supervisor.clone(), ctx.data_dir.clone());
+	agent::canary::sweep(&ctx.podman(), &ctx.supervisor).await;
 
 	// Follows the containers' logs into the log store (retention, search, export).
 	agent::logstore::collector::spawn(ctx.podman(), agent::logstore::for_dir(&ctx.data_dir));
