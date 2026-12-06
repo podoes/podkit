@@ -25,6 +25,21 @@ pub fn router() -> Router<AppState> {
 		.route("/{deployment_id}/build-logs", get(build_logs))
 }
 
+/// `GET .../deploy-diff`: what deploying now changes against the last deployment that succeeded.
+pub fn diff_router() -> Router<AppState> {
+	Router::new().route("/", get(deploy_diff))
+}
+
+async fn deploy_diff(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
+) -> AppResult<Json<super::diff::DeployDiff>> {
+	Ok(Json(
+		super::diff::get(&s, user.id, team, project, app).await?,
+	))
+}
+
 #[derive(Serialize)]
 pub struct DeploymentResponse {
 	pub id: DeploymentId,

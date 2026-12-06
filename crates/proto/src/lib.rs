@@ -604,6 +604,22 @@ pub struct DeploySpec {
 	/// wakes. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub sleep: Option<Sleep>,
+	/// Roll the new revision out beside the old one and promote it only while it stays healthy
+	/// (`podgate.canary`). Only podgate splits traffic by revision. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub canary: Option<Canary>,
+}
+
+/// How a canary rollout ramps up and when it is pulled back. The fields are podgate's own
+/// (`podgate.canary`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Canary {
+	/// Percent of new sessions the canary gets first, and what is added each interval, `1..=100`.
+	pub step_percent: u32,
+	/// Seconds between two judgments, at least `1`.
+	pub interval_secs: u32,
+	/// Pulled back when its `5xx` per thousand requests reach this, `1..=1000`.
+	pub max_error_permille: u32,
 }
 
 /// When an idle application sleeps and how long a request waits for it to wake.
@@ -1981,6 +1997,8 @@ pub enum Phase {
 	HealthCheck,
 	/// Retiring old containers.
 	Swapping,
+	/// A canary revision serves a share of the traffic while podgate judges it.
+	Canary,
 }
 
 /// `GET /v1/containers` item.

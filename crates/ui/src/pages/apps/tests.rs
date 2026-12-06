@@ -2787,3 +2787,87 @@ async fn sleep_card_saves_and_the_header_says_sleeping_once_the_agent_reported_i
 		.await;
 	assert_contains(&bad, "The idle time must be between 60 and 86400 seconds");
 }
+
+// --- canary rollouts and the deploy diff --------------------------------------------------------
+
+async fn stored_canary(db: &PgPool, app: i64) -> Option<(u32, u32, u32)> {
+	podkit_core::canary::settings(db, podkit_core::ids::ApplicationId(app))
+		.await
+		.unwrap()
+		.map(|p| (p.step_percent, p.interval_secs, p.max_error_permille))
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canary_card_says_why_it_cannot_be_turned_on_while_the_server_runs_traefik(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	sqlx::query("UPDATE servers SET ingress_proxy = 'traefik'")
+		.execute(&db)
+		.await
+		.unwrap();
+	let page = f.page("settings").await;
+	assert_contains(&page, "Canary rollout");
+	assert_contains(&page, "Canary rollouts need podgate on this server.");
+	let saved = f
+		.post(
+			&format!("{}/canary", f.url("")),
+			&json!({ "cn_on": true, "cn_step": "20", "cn_interval": "30", "cn_limit": "20" }),
+		)
+		.await;
+	assert_contains(&saved, "Canary rollouts need podgate on this server.");
+	assert_eq!(stored_canary(&db, f.application).await, None);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canary_card_saves_and_the_switch_turns_it_off(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	sqlx::query("UPDATE servers SET ingress_proxy = 'podgate'")
+		.execute(&db)
+		.await
+		.unwrap();
+	let uri = format!("{}/canary", f.url(""));
+	assert_contains(
+		&f.post(
+			&uri,
+			&json!({ "cn_on": true, "cn_step": "25", "cn_interval": "10", "cn_limit": "30" }),
+		)
+		.await,
+		"Saved",
+	);
+	assert_eq!(stored_canary(&db, f.application).await, Some((25, 10, 30)));
+	let page = f.page("settings").await;
+	assert_contains(&page, "&quot;cn_step&quot;:&quot;25&quot;");
+	assert_contains(&page, "&quot;cn_on&quot;:true");
+	assert_not_contains(&page, "Canary rollouts need");
+
+	let bad = f
+		.post(
+			&uri,
+			&json!({ "cn_on": true, "cn_step": "0", "cn_interval": "10", "cn_limit": "30" }),
+		)
+		.await;
+	assert_contains(&bad, "The step must be between 1 and 100 percent");
+	assert_eq!(stored_canary(&db, f.application).await, Some((25, 10, 30)));
+
+	f.post(&uri, &json!({ "cn_on": false })).await;
+	assert_eq!(stored_canary(&db, f.application).await, None);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn deploy_asks_for_what_would_change_and_shows_names_never_values(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let base = f.url("");
+	let page = f.page("").await;
+	assert_contains(&page, "id=\"deploy-dialog\"");
+	assert_contains(&page, &format!("@get('{base}/deploy-diff')"));
+	assert_contains(&page, &format!("@post('{base}/deploy')"));
+
+	f.set_env("DATABASE_URL", "postgres://user:hunter2@db/app")
+		.await;
+	let (s, body) = f.get(&format!("{base}/deploy-diff")).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	assert_contains(&body, "Nothing has been deployed successfully yet");
+	assert_contains(&body, "DATABASE_URL");
+	assert_contains(&body, "Names only; values are never shown.");
+	assert_not_contains(&body, "hunter2");
+	assert_not_contains(&body, "postgres://");
+}

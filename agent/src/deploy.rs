@@ -256,6 +256,33 @@ async fn execute(
 	old.sort_by_key(|n| n.strip_prefix(&prefix).and_then(replicas::order_key));
 	let mut old: VecDeque<String> = old.into();
 
+	if let Some(canary) = &spec.canary {
+		if old.is_empty() {
+			log(
+				tx,
+				Stream::System,
+				"nothing runs yet, so there is no earlier revision to roll out beside",
+			)
+			.await?;
+		} else {
+			return Box::pin(rollout(
+				ctx,
+				spec,
+				canary,
+				Image {
+					reference: image,
+					commit_sha,
+				},
+				&names,
+				old,
+				&file_binds,
+				proxy_started,
+				(tx, cleanup),
+			))
+			.await;
+		}
+	}
+
 	let (surge, unavailable) = spec.replicas.map_or((1, 0), |r| {
 		(r.max_surge as usize, r.max_unavailable as usize)
 	});
@@ -296,24 +323,7 @@ async fn execute(
 
 		phase(tx, Phase::HealthCheck).await?;
 		let started: Vec<&String> = step.start.iter().map(|&i| &names[i]).collect();
-		let verdicts = futures_util::future::join_all(
-			started
-				.iter()
-				.map(|name| wait_healthy(&podman, spec, name, tx)),
-		)
-		.await;
-		let mut verdict = verdicts.into_iter().find_map(Result::err);
-		// A proxy this deploy started may have missed the containers that started while it
-		// connected. Not routed yet is not served: find out before an old container goes, and
-		// fail the deploy, which leaves it serving, when the proxy never routes the new one.
-		if verdict.is_none() && proxy_started && spec.container_port.is_some() {
-			sync_ingress_networks(&podman).await;
-			let network = spec.attach.first().map_or(NETWORK, |a| a.name.as_str());
-			let names: Vec<&str> = started.iter().map(|n| n.as_str()).collect();
-			verdict = ingress::await_routes(&podman, service, network, &names)
-				.await
-				.err();
-		}
+		let verdict = check_started(&podman, spec, &started, proxy_started, tx).await;
 		if let Some(message) = verdict {
 			if let Some(name) = started.first() {
 				report_container_tail(&podman, name, tx).await;
@@ -388,6 +398,202 @@ async fn wait_healthy(
 			.map_err(|why| format!("the new container did not become healthy: {why}")),
 		None => health_check(podman, name).await,
 	}
+}
+
+/// The health verdict of containers just started: the first message of one that did not stay
+/// up, or that the proxy does not route.
+async fn check_started(
+	podman: &Podman,
+	spec: &DeploySpec,
+	started: &[&String],
+	proxy_started: bool,
+	tx: &mpsc::Sender<Event>,
+) -> Option<String> {
+	let verdicts = futures_util::future::join_all(
+		started
+			.iter()
+			.map(|name| wait_healthy(podman, spec, name, tx)),
+	)
+	.await;
+	let mut verdict = verdicts.into_iter().find_map(Result::err);
+	// A proxy this deploy started may have missed the containers that started while it
+	// connected. Not routed yet is not served: find out before an old container goes, and
+	// fail the deploy, which leaves it serving, when the proxy never routes the new one.
+	if verdict.is_none() && proxy_started && spec.container_port.is_some() {
+		sync_ingress_networks(podman).await;
+		let network = spec.attach.first().map_or(NETWORK, |a| a.name.as_str());
+		let names: Vec<&str> = started.iter().map(|n| n.as_str()).collect();
+		verdict = ingress::await_routes(podman, &spec.service, network, &names)
+			.await
+			.err();
+	}
+	verdict
+}
+
+/// The image a deploy runs, and the commit it was built from.
+struct Image {
+	reference: String,
+	commit_sha: Option<String>,
+}
+
+/// Creates and starts `names`, arming `cleanup` for each. With `canary` they are the canary
+/// revision. Returns the id of the first.
+async fn start_all(
+	ctx: &Ctx,
+	spec: &DeploySpec,
+	image: &str,
+	names: &[String],
+	file_binds: &[String],
+	canary: Option<&proto::Canary>,
+	(tx, cleanup): (&mpsc::Sender<Event>, &mut Cleanup),
+) -> Result<String, String> {
+	let podman = ctx.podman();
+	let mut first = None;
+	for (index, name) in names.iter().enumerate() {
+		if names.len() > 1 {
+			log(
+				tx,
+				Stream::System,
+				format!("starting replica {} of {}", index + 1, names.len()),
+			)
+			.await?;
+		}
+		let mut container = container_spec(spec, image, name, file_binds);
+		if let Some(policy) = canary {
+			crate::canary::relabel(
+				&mut container.labels,
+				&crate::canary::revision(spec.instance_id),
+				policy,
+			);
+		}
+		let id = podman
+			.create_container(container)
+			.await
+			.map_err(|e| format!("container create failed: {e}"))?;
+		first.get_or_insert(id);
+		cleanup.arm(name.clone());
+		podman
+			.start(name)
+			.await
+			.map_err(|e| format!("container start failed: {e}"))?;
+		if spec.options.restart == Restart::Always {
+			ctx.supervisor.add(name).await;
+		}
+	}
+	first.ok_or_else(|| "no container was started".to_string())
+}
+
+/// A deploy with a canary: the new revision starts beside every old container and podgate sends
+/// it a growing share of the sessions. When it reaches all of them the final containers start
+/// without the canary label (podgate refuses a canary with nothing to share traffic with, so
+/// the label must go before the old revision does) and everything else is retired. A canary that
+/// regresses, or does not finish in time, is removed and the old containers keep serving.
+#[allow(
+	clippy::too_many_arguments,
+	reason = "one rollout is one flow over the pieces `execute` has already prepared"
+)]
+async fn rollout(
+	ctx: &Ctx,
+	spec: &DeploySpec,
+	policy: &proto::Canary,
+	image: Image,
+	names: &[String],
+	old: VecDeque<String>,
+	file_binds: &[String],
+	proxy_started: bool,
+	(tx, cleanup): (&mpsc::Sender<Event>, &mut Cleanup),
+) -> Result<Event, String> {
+	let podman = ctx.podman();
+	let revision = crate::canary::revision(spec.instance_id);
+	let beside: Vec<String> = (0..names.len())
+		.map(|i| crate::canary::name(&spec.service, spec.instance_id, i))
+		.collect();
+	let mark = crate::canary::mark();
+	log(
+		tx,
+		Stream::System,
+		format!(
+			"starting canary {revision} beside {} running container(s)",
+			old.len()
+		),
+	)
+	.await?;
+	start_all(
+		ctx,
+		spec,
+		&image.reference,
+		&beside,
+		file_binds,
+		Some(policy),
+		(tx, cleanup),
+	)
+	.await?;
+	phase(tx, Phase::HealthCheck).await?;
+	let started: Vec<&String> = beside.iter().collect();
+	if let Some(message) = check_started(&podman, spec, &started, proxy_started, tx).await {
+		report_container_tail(&podman, &beside[0], tx).await;
+		log(
+			tx,
+			Stream::System,
+			"the previous containers are still serving",
+		)
+		.await?;
+		return Err(message);
+	}
+	sync_ingress_networks(&podman).await;
+
+	phase(tx, Phase::Canary).await?;
+	log(tx, Stream::System, crate::canary::summary(policy)).await?;
+	if let Err(message) = crate::canary::wait(&ctx.data_dir, spec, policy, mark, tx).await {
+		log(
+			tx,
+			Stream::System,
+			"removing the canary: the previous containers keep serving",
+		)
+		.await?;
+		return Err(message);
+	}
+
+	log(
+		tx,
+		Stream::System,
+		"the canary serves every new session: promoting it",
+	)
+	.await?;
+	let container_id = start_all(
+		ctx,
+		spec,
+		&image.reference,
+		names,
+		file_binds,
+		None,
+		(tx, cleanup),
+	)
+	.await?;
+	phase(tx, Phase::HealthCheck).await?;
+	let promoted: Vec<&String> = names.iter().collect();
+	if let Some(message) = check_started(&podman, spec, &promoted, proxy_started, tx).await {
+		report_container_tail(&podman, &names[0], tx).await;
+		return Err(format!("promoting the canary failed: {message}"));
+	}
+	phase(tx, Phase::Swapping).await?;
+	sync_ingress_networks(&podman).await;
+	tokio::time::sleep(drain_delay(spec)).await;
+	for (turn, name) in beside.iter().chain(&old).enumerate() {
+		if turn > 0 {
+			tokio::time::sleep(RETIRE_GAP).await;
+		}
+		retire(&podman, &ctx.supervisor, name, true).await;
+	}
+	cleanup.disarm();
+	if matches!(spec.source, Source::Git { .. }) {
+		prune_images(&podman, &spec.service).await;
+	}
+	Ok(Event::Deployed {
+		container_id,
+		image: image.reference,
+		commit_sha: image.commit_sha,
+	})
 }
 
 /// Whether an existing container of the service goes before the new one starts. Recreate
@@ -598,6 +804,7 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 	}
 	validate_options(spec)?;
 	ingress::validate_sleep(spec)?;
+	crate::canary::validate(spec)?;
 	if let Some(replicas) = &spec.replicas {
 		replicas::validate(replicas)?;
 		if replicas.sticky && spec.routing.is_none() {
@@ -1297,6 +1504,7 @@ mod tests {
 			replicas: None,
 			auto_update: false,
 			sleep: None,
+			canary: None,
 		}
 	}
 
@@ -1363,6 +1571,84 @@ mod tests {
 			wake_timeout_secs: 30,
 		});
 		assert!(validate(&impatient).is_err());
+	}
+
+	fn canary_spec() -> DeploySpec {
+		let mut s = spec();
+		s.ingress.proxy = proto::Proxy::Podgate;
+		s.canary = Some(proto::Canary {
+			step_percent: 25,
+			interval_secs: 10,
+			max_error_permille: 30,
+		});
+		s
+	}
+
+	#[test]
+	fn a_canary_container_is_its_own_revision_with_the_policy_and_the_final_one_has_neither() {
+		let s = canary_spec();
+		let policy = s.canary.unwrap();
+		let mut beside = container_spec(&s, "img", "podkit-app-1-canary-9", &[]);
+		crate::canary::relabel(&mut beside.labels, &crate::canary::revision(9), &policy);
+		assert_eq!(label(&beside.labels, "podgate.revision"), Some("d-9c"));
+		let policy_json: serde_json::Value =
+			serde_json::from_str(label(&beside.labels, "podgate.canary").unwrap()).unwrap();
+		assert_eq!(
+			policy_json,
+			serde_json::json!({
+				"revision": "d-9c", "step_percent": 25, "interval_secs": 10, "max_error_permille": 30
+			})
+		);
+		let last = container_spec(&s, "img", "podkit-app-1-9", &[]);
+		assert_eq!(label(&last.labels, "podgate.revision"), Some("d-9"));
+		assert_eq!(label(&last.labels, "podgate.canary"), None);
+		assert_eq!(validate(&s), Ok(()));
+	}
+
+	#[test]
+	fn a_canary_is_refused_where_it_cannot_work() {
+		let mut traefik = canary_spec();
+		traefik.ingress.proxy = proto::Proxy::Traefik;
+		assert_eq!(
+			validate(&traefik),
+			Err("Canary rollouts need podgate on this server.".to_string())
+		);
+		let mut unrouted = canary_spec();
+		unrouted.routing = None;
+		assert_eq!(
+			validate(&unrouted),
+			Err("Canary rollouts need a routed service.".to_string())
+		);
+		let mut recreated = canary_spec();
+		recreated.strategy = Strategy::Recreate;
+		assert!(validate(&recreated).unwrap_err().contains("side by side"));
+		let mut asleep = canary_spec();
+		asleep.sleep = Some(proto::Sleep {
+			idle_secs: 300,
+			wake_timeout_secs: 20,
+		});
+		assert_eq!(
+			validate(&asleep),
+			Err("Canary rollouts and sleeping when idle cannot be combined.".to_string())
+		);
+		for (step_percent, interval_secs, max_error_permille) in [
+			(0, 10, 30),
+			(101, 10, 30),
+			(25, 0, 30),
+			(25, 10, 0),
+			(25, 10, 1001),
+		] {
+			let mut bad = canary_spec();
+			bad.canary = Some(proto::Canary {
+				step_percent,
+				interval_secs,
+				max_error_permille,
+			});
+			assert!(
+				validate(&bad).is_err(),
+				"{step_percent} {interval_secs} {max_error_permille}"
+			);
+		}
 	}
 
 	fn dns_podgate_spec(hosts: &[&str]) -> DeploySpec {

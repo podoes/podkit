@@ -2,6 +2,7 @@
 //! application, its status state machine, and the queries over the
 //! `deployments` table.
 
+pub mod diff;
 pub mod promote;
 #[cfg(test)]
 mod promote_tests;
@@ -19,7 +20,7 @@ use crate::ids::{ApplicationId, DeploymentId, UserId};
 use crate::jobs::{self, JobKind};
 use crate::state::AppState;
 
-pub use routes::{DeploymentResponse, router};
+pub use routes::{DeploymentResponse, diff_router, router};
 
 /// Lifecycle state of a single deployment attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]

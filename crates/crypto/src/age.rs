@@ -117,6 +117,40 @@ impl SecretBox {
 		}
 	}
 
+	/// A stable tag of `value` that only this instance can compute: HMAC-SHA256 under the first
+	/// identity, scoped to `purpose`, cut to 128 bits, in hex. Equal values give equal tags, so a
+	/// changed value can be told from an unchanged one without keeping it. A new first identity
+	/// (a key rotation) changes every tag.
+	///
+	/// # Panics
+	/// Never: HMAC takes a key of any length.
+	#[must_use]
+	#[allow(
+		deprecated,
+		reason = "an X25519 identity listed first keeps working until the operator puts a post-quantum one first"
+	)]
+	pub fn tag(&self, purpose: &str, value: &str) -> String {
+		use hmac::{Hmac, KeyInit, Mac};
+		use std::fmt::Write as _;
+		let secret = match &self.keys[0] {
+			Key::Pq(key) => key.to_string(),
+			Key::X25519(key) => key.to_string(),
+		};
+		let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.expose_secret().as_bytes())
+			.expect("HMAC takes a key of any length");
+		mac.update(purpose.as_bytes());
+		mac.update(&[0]);
+		mac.update(value.as_bytes());
+		mac.finalize()
+			.into_bytes()
+			.iter()
+			.take(16)
+			.fold(String::new(), |mut out, byte| {
+				let _ = write!(out, "{byte:02x}");
+				out
+			})
+	}
+
 	/// Opens an age file under any of the identities as a stream, so a dump larger than memory
 	/// is read chunk by chunk. Whether the payload is intact is only known once the reader has
 	/// been read to its end: a truncated file fails there.
@@ -200,6 +234,19 @@ mod tests {
 			.to_string()
 			.expose_secret()
 			.to_string()
+	}
+
+	#[test]
+	fn a_tag_is_stable_per_key_purpose_and_value() {
+		let secrets = SecretBox::from_identity_str(&generate_identity()).unwrap();
+		let tag = secrets.tag("env", "hunter2");
+		assert_eq!(tag.len(), 32);
+		assert_eq!(tag, secrets.tag("env", "hunter2"));
+		assert_ne!(tag, secrets.tag("env", "hunter3"));
+		assert_ne!(tag, secrets.tag("other", "hunter2"));
+		let other = SecretBox::from_identity_str(&generate_identity()).unwrap();
+		assert_ne!(tag, other.tag("env", "hunter2"));
+		assert!(!tag.contains("hunter2"));
 	}
 
 	#[test]

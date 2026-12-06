@@ -300,11 +300,15 @@ async fn general_page(
 	let sleep = podkit_core::sleep::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
+	let canary = podkit_core::canary::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
 	let content = html! {
 		div class="flex flex-col gap-6" {
 			(content)
 			(super::failover::card_for(&base, &failover, ctx.perms.can(Action::Update, Resource::Application)))
 			(super::sleep::card_for(&base, &sleep, ctx.perms.can(Action::Update, Resource::Application)))
+			(super::canary::card_for(&base, &canary, ctx.perms.can(Action::Update, Resource::Application)))
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Settings, &content).await)

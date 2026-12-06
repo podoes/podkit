@@ -597,6 +597,7 @@ async fn podgate_orders_a_custom_domain_from_the_configured_directory() {
 
 	let ca = start_pebble(data.path());
 
+	remove_releases(&podman).await;
 	let port = TEST_INGRESS_PORT + 40;
 	let mut config = ingress(port, Proxy::Podgate);
 	config.acme_email = Some("test@podkit.dev".to_string());
@@ -701,4 +702,296 @@ async fn podgate_takes_two_apps_that_share_a_host_by_path_with_the_redirect_on()
 		TEST_INGRESS_PORT + 51,
 	)
 	.await;
+}
+
+// --- canary rollouts ------------------------------------------------------------------------
+
+/// A busybox that answers every request `500`, so a canary of it must be pulled back.
+async fn build_failing_app(podman: &Podman, tag: &str) {
+	let dir = tempfile::tempdir().unwrap();
+	let dockerfile = "FROM docker.io/library/busybox:1.36\n\
+		CMD [\"sh\", \"-c\", \"while true; do printf 'HTTP/1.1 500 Internal Server Error\\\\r\\\\nContent-Length: 4\\\\r\\\\nConnection: close\\\\r\\\\n\\\\r\\\\nboom' | nc -l -p 8080 >/dev/null; done\"]\n";
+	let context = common::dockerfile_tar(dir.path(), dockerfile.as_bytes());
+	common::build(podman, tag, "Dockerfile", &context).await;
+}
+
+fn canary_spec(
+	image: &str,
+	instance: i64,
+	host: &str,
+	port: u16,
+	canary: Option<proto::Canary>,
+) -> proto::DeploySpec {
+	proto::DeploySpec {
+		service: "app-9001".to_string(),
+		instance_id: instance,
+		source: proto::Source::Image {
+			reference: image.to_string(),
+			pull: false,
+			auth: None,
+		},
+		env: vec![],
+		command: None,
+		container_port: Some(8080),
+		routing: Some(proto::Routing {
+			http_hosts: vec![host.to_string()],
+			https_hosts: vec![],
+			dns_hosts: vec![],
+			paths: vec![],
+			www: vec![],
+			https_port: None,
+			access: None,
+			edge_hosts: vec![],
+			tunnel_hosts: vec![],
+		}),
+		network_aliases: vec![],
+		volumes: vec![],
+		published_ports: vec![],
+		memory_bytes: None,
+		cpu_cores: None,
+		strategy: proto::Strategy::Rolling,
+		ingress: ingress(port, Proxy::Podgate),
+		gpus: None,
+		entrypoint: None,
+		shm_bytes: None,
+		stop_timeout_s: Some(1),
+		networks: vec![],
+		options: proto::ContainerOptions::default(),
+		attach: vec![],
+		health: None,
+		replicas: None,
+		auto_update: false,
+		sleep: None,
+		canary,
+	}
+}
+
+/// Runs a deploy the way the route does and returns the log lines and the last event.
+async fn deploy(
+	ctx: &std::sync::Arc<agent::Ctx>,
+	spec: proto::DeploySpec,
+) -> (Vec<String>, proto::Event) {
+	let (tx, mut rx) = tokio::sync::mpsc::channel(64);
+	let ctx = ctx.clone();
+	let run = tokio::spawn(async move { agent::deploy::run(ctx, spec, tx).await });
+	let mut lines = Vec::new();
+	let mut last = None;
+	while let Some(event) = rx.recv().await {
+		if let proto::Event::Log { line, .. } = &event {
+			lines.push(line.clone());
+		}
+		last = Some(event);
+	}
+	run.await.unwrap();
+	(lines, last.expect("the deploy said nothing"))
+}
+
+/// Sends requests to `host` until dropped, so the canary has traffic to be judged by.
+struct Load(tokio::task::JoinHandle<()>);
+
+impl Load {
+	fn start(port: u16, host: &'static str) -> Self {
+		Self(tokio::spawn(async move {
+			let client = reqwest::Client::new();
+			loop {
+				let _ = client
+					.get(format!("http://127.0.0.1:{port}/"))
+					.header("Host", host)
+					.send()
+					.await;
+				tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+			}
+		}))
+	}
+}
+
+impl Drop for Load {
+	fn drop(&mut self) {
+		self.0.abort();
+	}
+}
+
+/// The names of the containers of the canary test's service.
+async fn release_names(podman: &Podman) -> Vec<String> {
+	podman
+		.containers_with_labels(&["podkit.service=app-9001".to_string()])
+		.await
+		.unwrap()
+		.iter()
+		.filter_map(|c| agent::podman::summary_name(c).map(str::to_owned))
+		.collect()
+}
+
+/// Removes every container the canary test deploys, whatever release it was.
+async fn remove_releases(podman: &Podman) {
+	for container in podman
+		.containers_with_labels(&["podkit.service=app-9001".to_string()])
+		.await
+		.unwrap()
+	{
+		if let Some(name) = agent::podman::summary_name(&container) {
+			podman.remove(name).await.unwrap();
+		}
+	}
+}
+
+async fn body_of(port: u16, host: &str) -> (u16, String) {
+	let response = reqwest::Client::new()
+		.get(format!("http://127.0.0.1:{port}/"))
+		.header("Host", host)
+		.send()
+		.await
+		.expect("request");
+	(response.status().as_u16(), response.text().await.unwrap())
+}
+
+async fn podgate_apps(data: &std::path::Path) -> serde_json::Value {
+	admin_get(
+		&data.join("podgate/run/admin.sock"),
+		"/v1/overview?section=apps&app=podkit-app-9001",
+	)
+	.await
+}
+
+/// A deploy with a canary: the revision that answers `500` is pulled back, the deployment fails
+/// with the figure, and the running release still answers `200`. A healthy revision is promoted,
+/// replaces the running one, and keeps no canary label.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the podgate image and a local test port"]
+#[allow(
+	clippy::too_many_lines,
+	reason = "one scenario: a failing canary, then a healthy one, on the same proxy"
+)]
+async fn podgate_pulls_back_a_failing_canary_and_promotes_a_healthy_one() {
+	let _guard = PROXY.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	clean(&podman).await;
+	let port = TEST_INGRESS_PORT + 40;
+	let host = "pg-canary.127-0-0-1.sslip.io";
+	common::build_busybox_app(&podman, "podkit-canary-test:v1", "release-one").await;
+	common::build_busybox_app(&podman, "podkit-canary-test:v3", "release-three").await;
+	build_failing_app(&podman, "podkit-canary-test:bad").await;
+
+	let supervisor = Supervisor::start(podman.clone(), data.path()).await;
+	agent::podgate_events::spawn(
+		podman.clone(),
+		supervisor.clone(),
+		data.path().to_path_buf(),
+	);
+	let ctx = std::sync::Arc::new(agent::Ctx {
+		docker: podman.docker().clone(),
+		data_dir: data.path().to_path_buf(),
+		podman_socket: local_socket_path(),
+		supervisor: supervisor.clone(),
+		http: reqwest::Client::new(),
+	});
+	let canary = proto::Canary {
+		step_percent: 50,
+		interval_secs: 2,
+		max_error_permille: 100,
+	};
+
+	// Nothing runs yet: the first release goes out directly, the canary has nothing to roll out beside.
+	let (lines, last) = deploy(
+		&ctx,
+		canary_spec("podkit-canary-test:v1", 1, host, port, Some(canary)),
+	)
+	.await;
+	assert!(
+		matches!(last, proto::Event::Deployed { .. }),
+		"{last:?} {lines:?}"
+	);
+	assert_eq!(body_of(port, host).await.1.trim(), "release-one");
+
+	// A failing canary under traffic is pulled back.
+	let load = Load::start(port, host);
+	let (lines, last) = deploy(
+		&ctx,
+		canary_spec("podkit-canary-test:bad", 2, host, port, Some(canary)),
+	)
+	.await;
+	drop(load);
+	let proto::Event::Failed { message } = &last else {
+		panic!("a failing canary must fail the deploy: {last:?} {lines:?}");
+	};
+	assert!(
+		message.starts_with("Canary rolled back: ")
+			&& message.ends_with("\u{2030} errors, limit 100\u{2030}"),
+		"{message}"
+	);
+	let permille: u64 = message
+		.trim_start_matches("Canary rolled back: ")
+		.split('\u{2030}')
+		.next()
+		.unwrap()
+		.parse()
+		.unwrap();
+	assert!(
+		permille >= 100,
+		"the reported rate is over the limit: {message}"
+	);
+	assert!(
+		lines.iter().any(|l| l.contains("removing the canary")),
+		"{lines:?}"
+	);
+	let names = release_names(&podman).await;
+	assert_eq!(
+		names,
+		["podkit-app-9001-1"],
+		"only the running release is left"
+	);
+	assert_eq!(
+		body_of(port, host).await,
+		(200, "release-one\n".to_string())
+	);
+	assert!(
+		agent::podgate_events::log()
+			.after(0)
+			.unwrap()
+			.events
+			.iter()
+			.any(
+				|e| matches!(&e.event, proto::PodgateEvent::CanaryRegressed { app, revision, .. }
+				if app == "podkit-app-9001" && revision == "d-2c")
+			),
+		"podgate's canary_regressed reached the agent's log"
+	);
+
+	// A healthy canary under traffic is promoted: it is the only release in the end.
+	let load = Load::start(port, host);
+	let (lines, last) = deploy(
+		&ctx,
+		canary_spec("podkit-canary-test:v3", 3, host, port, Some(canary)),
+	)
+	.await;
+	drop(load);
+	assert!(
+		matches!(last, proto::Event::Deployed { .. }),
+		"{last:?} {lines:?}"
+	);
+	let names = release_names(&podman).await;
+	assert_eq!(
+		names,
+		["podkit-app-9001-3"],
+		"the canary and the old release are gone"
+	);
+	// podgate drops the removed containers on its next list; a request in between may still
+	// meet one, as in any deploy.
+	assert_eq!(
+		get_body(port, host)
+			.await
+			.expect("release three answers")
+			.trim(),
+		"release-three"
+	);
+	let shown = podgate_apps(data.path()).await;
+	assert!(
+		shown["apps"]["items"][0].get("canary").is_none(),
+		"no canary label is left: {shown}"
+	);
+
+	supervisor.remove("podkit-app-9001-3").await;
+	remove_releases(&podman).await;
+	clean(&podman).await;
 }

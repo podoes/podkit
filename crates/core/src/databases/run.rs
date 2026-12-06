@@ -314,6 +314,7 @@ fn build_spec(
 		replicas: None,
 		auto_update: false,
 		sleep: None,
+		canary: None,
 		ingress,
 	})
 }

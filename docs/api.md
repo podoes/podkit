@@ -297,6 +297,29 @@ curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicatio
 
 `sleep_after_s` is 60 to 86400 seconds, `null` for off. `wake_timeout_s` is how long a request waits for the container to start, 1 to 3600 seconds, 30 by default. A field left out of the request keeps its value. `sleeping` is what the agent last reported. `refusals` lists why it cannot be turned on yet. A save is `422` with the reason when the server runs Traefik (`Sleeping when idle needs podgate on this server.`), the application runs more than one replica (`Sleeping when idle needs one replica.`) or has automatic failover (`Sleeping when idle and automatic failover cannot be combined.`), and the same rules refuse turning replicas or failover on later. The settings apply from the next deploy. Reading needs `read application`, changing `update application`; a change is audited as `app.sleep`. Switching a server back to Traefik is refused while an application on it sleeps when idle.
 
+## Canary rollouts and the deploy diff
+
+An application on a podgate server can roll a release out as a canary and be pulled back automatically; see [canary.md](canary.md).
+
+```sh
+curl -s -H "Authorization: Bearer $PK_TOKEN" $APP/canary
+# → {"canary":null,"defaults":{"step_percent":20,"interval_secs":30,"max_error_permille":20},"timeout_secs":null,"refusals":[]}
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"canary":{"step_percent":10,"max_error_permille":50}}' $APP/canary   # turn it on; fields left out start from the defaults
+# → {"canary":{"step_percent":10,"interval_secs":30,"max_error_permille":50},"timeout_secs":600,...}
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"canary":null}' $APP/canary                                       # off again
+curl -s -H "Authorization: Bearer $PK_TOKEN" $APP/deploy-diff
+# → {"previous":{"deployment":41,"commit_sha":null,"image_tag":"traefik/whoami:v1.10"},
+#    "source":"traefik/whoami:v1.10","source_was":null,
+#    "env":{"added":["NEW_TOKEN"],"removed":["OLD_FLAG"],"changed":["DATABASE_URL"]},
+#    "settings":[{"name":"replicas","from":"1","to":"3 (surge 1, unavailable 0)"}],"canary":null}
+```
+
+`step_percent` is 1 to 100, `interval_secs` 1 to 86400, `max_error_permille` 1 to 1000. A field left out of an object keeps the stored value (or the default for a canary that was off), `{}` changes nothing, a field that is not one of the three is `422`, and `null` turns the canary off. A save is `422` with the reason when the server runs Traefik (`Canary rollouts need podgate on this server.`), the application sleeps when idle or has automatic failover, or has a volume it cannot share between two containers; the same rules refuse turning those on later, and switching the server back to Traefik. `refusals` lists the reasons while it is off. The settings apply from the next deploy. Reading needs `read application`, changing `update application`.
+
+`deploy-diff` compares what a deploy now would run with the last deployment that succeeded: `previous` is that deployment (absent before the first), `source_was` what the source was when it differs, `env` the variable **names** added, removed and changed (never a value; absent for a caller without `read env_var`), `settings` only the settings that differ with their old and new reading, and `canary` the policy the deploy would roll out with. Reading needs `read application`.
+
 ## Quadlet
 
 The Podman Quadlet units that would run a resource under systemd, without podkit; see [quadlet.md](quadlet.md). The view never contains a secret: the environment goes into an env file the unit names, and only its variable names are listed.

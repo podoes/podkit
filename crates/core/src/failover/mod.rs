@@ -639,6 +639,9 @@ pub async fn refusals(
 	{
 		out.push("Sleeping when idle and automatic failover cannot be combined.".to_owned());
 	}
+	if crate::canary::settings(&state.db, app.id).await?.is_some() {
+		out.push("Canary rollouts and automatic failover cannot be combined.".to_owned());
+	}
 	let fences: bool =
 		sqlx::query_scalar("SELECT lease_renewed_at IS NOT NULL FROM servers WHERE id = $1")
 			.bind(server.id)
