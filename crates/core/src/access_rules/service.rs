@@ -23,6 +23,9 @@ pub struct AccessView {
 	/// The hand-written Traefik labels, `key=value`; `None` when the user may not see or
 	/// change them (they need `update server`).
 	pub raw_labels: Option<Vec<String>>,
+	/// The application's server runs rootless Podman, where the proxy cannot see the caller's
+	/// address.
+	pub rootless: bool,
 }
 
 /// The form's text: lists as written (one per line, or separated by commas or spaces) and
@@ -155,10 +158,17 @@ pub async fn get(
 	} else {
 		None
 	};
+	let rootless =
+		sqlx::query_scalar::<_, Option<bool>>("SELECT podman_rootless FROM servers WHERE id = $1")
+			.bind(app.server_id)
+			.fetch_one(db)
+			.await?
+			.unwrap_or(false);
 	Ok(AccessView {
 		rules: super::rules(db, app.id).await?.unwrap_or_default(),
 		users: super::usernames(db, app.id).await?,
 		raw_labels,
+		rootless,
 	})
 }
 

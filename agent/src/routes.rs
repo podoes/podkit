@@ -364,7 +364,8 @@ async fn test_dns_provider(
 	Path(id): Path<i64>,
 	Json(req): Json<proto::DnsTestRequest>,
 ) -> Result<Json<proto::DnsTestReport>, ApiError> {
-	crate::dns_test::run(&ctx.data_dir, &ctx.http, id, &req)
+	let rootless = ctx.podman().rootless().await.unwrap_or(false);
+	crate::dns_test::run(&ctx.data_dir, &ctx.http, id, &req, rootless)
 		.await
 		.map(Json)
 		.map_err(|refused| match refused {

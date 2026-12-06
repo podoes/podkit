@@ -64,6 +64,7 @@ async fn test(dir: &std::path::Path, zone: &str, proxy: Proxy) -> DnsTestReport 
 			zone: zone.to_owned(),
 			proxy,
 		},
+		false,
 	)
 	.await
 	.expect("the provider is held")
@@ -379,6 +380,7 @@ async fn the_test_calls_a_webhook_as_the_proxy_does_and_looks_for_what_it_wrote(
 		resolvers: vec![server.clone()],
 		ns_port: PORT,
 		webhook_settle: Duration::from_secs(3),
+		rootless: false,
 	};
 	provider(
 		dir.path(),
@@ -440,6 +442,7 @@ async fn the_test_calls_a_webhook_as_the_proxy_does_and_looks_for_what_it_wrote(
 		resolvers: vec![],
 		ns_port: PORT,
 		webhook_settle: Duration::from_secs(3),
+		rootless: false,
 	};
 	*mode.lock().unwrap() = Mode::Nothing;
 	calls.lock().unwrap().clear();

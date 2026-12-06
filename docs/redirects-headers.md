@@ -27,6 +27,13 @@ the next deploy, like the other access rules.
   ^https://example.com/old/(.*) => https://example.com/new/${1}
   ```
 
+## Rootless Podman and the caller's address
+
+Allow and refuse lists and the rate limit work on the address Traefik sees. Under rootless Podman
+that is the proxy's own address on the `podkit` network, not the visitor's: an allow list matches
+nobody and every caller shares one rate limit. The access rules form warns about this on a rootless
+server. Use rootful Podman for these rules; `docs/install.md` has the measurements and what was tried.
+
 ## Custom headers
 
 `Name: value` per line, for requests (added on their way to the application) and responses, at most
