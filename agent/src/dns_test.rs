@@ -11,6 +11,7 @@
 //! - **Webhook** calls `<url>/present` and `<url>/cleanup` as the proxy of the server would. A
 //!   webhook names no name server, so what it published is not looked for.
 
+use std::net::IpAddr;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -88,8 +89,9 @@ pub async fn run(
 	http: &reqwest::Client,
 	id: i64,
 	req: &DnsTestRequest,
+	rootless: bool,
 ) -> Result<DnsTestReport, Refused> {
-	run_in(&Env::system(), data_dir, http, id, req).await
+	run_in(&Env::system(rootless), data_dir, http, id, req).await
 }
 
 /// [`run`] with the lookups of `env`.
@@ -124,7 +126,12 @@ pub async fn run_in(
 			algorithm,
 		} => {
 			let key = rfc2136_key(key_name, algorithm, &secret).map_err(Refused::Invalid)?;
-			Rfc2136 { server, key }.run(&record, &value).await
+			let mut steps: Vec<DnsTestStep> = reachability(server, env.rootless)
+				.await
+				.into_iter()
+				.collect();
+			steps.extend(Rfc2136 { server, key }.run(&record, &value).await);
+			steps
 		}
 		DnsConfig::Webhook { url } => {
 			Webhook {
@@ -139,6 +146,34 @@ pub async fn run_in(
 		}
 	};
 	Ok(finish(&loaded, record, value, steps))
+}
+
+/// Under rootless Podman a container cannot reach an address its host owns, so Traefik cannot
+/// use a name server that is on the host by that address, while the agent can.
+const SAME_HOST: &str = "The name server is on this host. Under rootless Podman, containers (Traefik included) cannot reach this host's own addresses. Give the name server a network alias of its public name on the podkit network; see docs/dns-challenge.md.";
+
+/// Whether `ip` belongs to this host: a socket can be bound to it.
+fn is_local(ip: IpAddr) -> bool {
+	std::net::UdpSocket::bind((ip, 0)).is_ok()
+}
+
+/// The warning step when `server` is on this host and Podman is rootless.
+async fn reachability(server: &str, rootless: bool) -> Option<DnsTestStep> {
+	(rootless && on_this_host(server).await).then(|| {
+		step(
+			DnsTestStepKind::Reachable,
+			DnsTestStatus::Warning,
+			SAME_HOST,
+		)
+	})
+}
+
+/// Whether any address `server` resolves to is this host's own.
+async fn on_this_host(server: &str) -> bool {
+	let Ok(Ok(addrs)) = timeout(LOOKUP, tokio::net::lookup_host(address(server))).await else {
+		return false;
+	};
+	addrs.into_iter().any(|a| is_local(a.ip()))
 }
 
 fn rfc2136_key(name: &str, algorithm: &str, secret: &str) -> Result<Key, String> {
@@ -464,12 +499,14 @@ pub struct Env {
 	pub ns_port: u16,
 	/// How long a webhook's record may take to show on, or leave, the name servers.
 	pub webhook_settle: Duration,
+	/// Whether Podman on this host is rootless.
+	pub rootless: bool,
 }
 
 impl Env {
 	/// The resolvers of this host's `/etc/resolv.conf`, and port 53.
 	#[must_use]
-	pub fn system() -> Self {
+	pub fn system(rootless: bool) -> Self {
 		let text = std::fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
 		Self {
 			resolvers: text
@@ -481,6 +518,7 @@ impl Env {
 				.collect(),
 			ns_port: 53,
 			webhook_settle: WEBHOOK_SETTLE,
+			rootless,
 		}
 	}
 }
@@ -745,6 +783,26 @@ mod tests {
 		assert_eq!(address("10.0.0.2"), "10.0.0.2:53");
 		assert_eq!(address("[2001:db8::1]:53"), "[2001:db8::1]:53");
 		assert_eq!(address("2001:db8::1"), "[2001:db8::1]:53");
+	}
+
+	#[test]
+	fn an_address_is_local_when_the_host_can_bind_it() {
+		assert!(is_local("127.0.0.1".parse().unwrap()));
+		assert!(!is_local("192.0.2.1".parse().unwrap()));
+	}
+
+	#[tokio::test]
+	async fn a_name_server_on_this_host_is_a_warning_under_rootless_podman_only() {
+		let warned = reachability("127.0.0.1:53", true).await.unwrap();
+		assert_eq!(warned.step, DnsTestStepKind::Reachable);
+		assert_eq!(warned.status, DnsTestStatus::Warning);
+		assert!(
+			warned
+				.detail
+				.starts_with("The name server is on this host.")
+		);
+		assert!(reachability("127.0.0.1", false).await.is_none());
+		assert!(reachability("192.0.2.1:53", true).await.is_none());
 	}
 
 	fn report(steps: Vec<DnsTestStep>, rfc2136: bool) -> DnsTestReport {

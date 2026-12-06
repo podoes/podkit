@@ -166,7 +166,9 @@ fn number_field(label: &str, signal: &str, placeholder: &str) -> Markup {
 	}
 }
 
-fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool) -> Markup {
+const ROOTLESS_WARNING: &str = "This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman for these rules.";
+
+fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool, rootless: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/access"))
@@ -188,6 +190,11 @@ fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool) -> Markup {
 					}
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 						legend class="mb-2 text-sm font-medium" id="access-rules-title" { "Who may connect" }
+						@if rootless {
+							div "data-show"="$acc_allow.trim() || $acc_deny.trim() || $acc_rate.trim()" style="display: none" {
+								(banner(BannerKind::Warning, None, ROOTLESS_WARNING, None))
+							}
+						}
 						(lines_field("Allow only these addresses", "acc_allow", "acc-allow-help",
 							"One address or range (10.0.0.0/8) per line. Empty allows everyone.", "203.0.113.7\n10.0.0.0/8"))
 						@if let Some((_, expr)) = &add_ip {
@@ -353,7 +360,7 @@ pub(super) fn section(
 	let can_update = ctx.perms.can(Action::Update, Resource::Domain);
 	html! {
 		(internal_card(base, view.rules.internal_only, can_update))
-		(rules_card(base, my_ip, can_update))
+		(rules_card(base, my_ip, can_update, view.rootless))
 		(users_card(base, &view.users, can_update))
 		@if view.raw_labels.is_some() { (raw_card(base)) }
 	}
@@ -595,19 +602,33 @@ mod tests {
 	#[test]
 	fn the_my_ip_button_names_the_address_and_only_exists_when_it_is_known() {
 		let ip: IpAddr = "203.0.113.7".parse().unwrap();
-		let with = rules_card("/x", Some(ip), true).into_string();
+		let with = rules_card("/x", Some(ip), true, false).into_string();
 		assert!(with.contains("Add my IP (203.0.113.7)"), "{with}");
 		assert!(
 			with.contains("type=\"button\""),
 			"a helper must not submit the form: {with}"
 		);
-		let without = rules_card("/x", None, true).into_string();
+		let without = rules_card("/x", None, true, false).into_string();
 		assert!(!without.contains("Add my IP"), "{without}");
 	}
 
 	#[test]
+	fn the_address_warning_is_for_rootless_servers_and_shows_once_a_rule_needs_the_address() {
+		let rootless = rules_card("/x", None, true, true).into_string();
+		assert!(rootless.contains(ROOTLESS_WARNING), "{rootless}");
+		assert!(
+			rootless.contains(
+				"data-show=\"$acc_allow.trim() || $acc_deny.trim() || $acc_rate.trim()\""
+			),
+			"{rootless}"
+		);
+		let rootful = rules_card("/x", None, true, false).into_string();
+		assert!(!rootful.contains("rootless Podman"), "{rootful}");
+	}
+
+	#[test]
 	fn a_reader_gets_a_disabled_form_and_no_save_bar() {
-		let html = rules_card("/x", None, false).into_string();
+		let html = rules_card("/x", None, false, false).into_string();
 		assert!(
 			html.contains("You can read these rules but not change them."),
 			"{html}"

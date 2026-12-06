@@ -312,12 +312,38 @@ address from a container is answered inside the namespace, where nothing listens
 writes the TXT record through the provider's server address. With the name server on the same host that failed
 (`could not find the start of authority … connection refused`). Traefik's check that the record propagated asks the
 zone's name servers at their public addresses, which a container cannot reach either; that second failure was not
-observed on its own. Options for `pasta` that change which addresses it copies were not tried. Giving Knot the **network alias of its own
+observed on its own. Giving Knot the **network alias of its own
 public name** on the `podkit` network, as above, fixes both: a container resolves `ns.example.com` to Knot's
 address on that network, while the host, and the agent, and everything else resolve it publicly. Use that same name as
 the provider's server. Traefik is on two networks (`podkit` and the environment's); a container attached to both
 resolved `ns.example.com` to Knot's address in either order, and Knot answered authoritatively. A name server on
 another host needs none of this.
+
+### The caller's address, rootless
+
+With rootless Podman (measured on 5.4.2, Debian 13), a container on a network podkit creates sees **its own
+address** as the caller of every published port, not the visitor's: rootless port forwarding hands the connection to
+the network namespace from inside. Traefik and podgate then forward `X-Forwarded-For` and `X-Real-Ip` set to their
+own address. Everything keyed on the caller is affected: the `ipallowlist` middleware matches nobody, the rate limit is
+one bucket for all callers, and the application's own logs show one address. podkit does not work around this. The
+dashboard warns where it matters (Access rules of an application on a rootless server), and **rootful Podman has no
+such problem**: use it for allowlists and per-address rate limits.
+
+What changes it, measured with scratch containers on spare ports (a `traefik/whoami` behind a Traefik, reached from
+another host), not on the production proxy ports: a `pasta_options` entry in the user's `containers.conf` that
+forwards a host port straight into the rootless namespace, for example `-t 8080:18080` with the proxy published as
+`-p 18080:80`, kept the visitor's address (`X-Forwarded-For` was the real one). It was not made automatic because it
+only takes effect when the rootless network namespace is created, so every container has to stop first; the forwarded
+host ports have to be known in advance; and the proxy is then also reachable on the unforwarded port, without the
+address. Running the proxy with `--network pasta` in place of, or next to, the `podkit` network is not possible:
+Podman refuses `pasta` together with a bridge network.
+
+Another `pasta_options` set,
+`["--address", "10.77.0.2", "--netmask", "24", "--gateway", "10.77.0.1", "--no-copy-addrs", "--no-copy-routes"]`, makes
+the host's own addresses reachable from a container (`sshd`, port 80 and 53 on the public address answered;
+outbound HTTPS still worked), which is what the same-host name server above needs. It does not keep the caller's
+address on its own, it applies to the whole rootless namespace only after a restart of every container, and a
+`PublishPort` bound to the host's public address was not tried under it. It is a choice for whoever runs the host.
 
 ## 8. What to keep
 

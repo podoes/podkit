@@ -448,6 +448,7 @@ async fn remove(
 /// One step of a test, in words a person can act on.
 fn step_label(kind: proto::DnsTestStepKind) -> &'static str {
 	match kind {
+		proto::DnsTestStepKind::Reachable => "Reachable from containers",
 		proto::DnsTestStepKind::Zone => "Find the zone",
 		proto::DnsTestStepKind::Publish => "Publish the record",
 		proto::DnsTestStepKind::Visible => "See it on the name server",
@@ -475,6 +476,7 @@ fn result_card(name: &str, tested: &Tested) -> Markup {
 									(step_label(step.step)) ": "
 									@match step.status {
 										proto::DnsTestStatus::Ok => { "passed" }
+										proto::DnsTestStatus::Warning => { span class="text-warning" { "warning" } }
 										proto::DnsTestStatus::Failed => { span class="text-destructive" { "failed" } }
 										proto::DnsTestStatus::Skipped => { "not checked" }
 									}

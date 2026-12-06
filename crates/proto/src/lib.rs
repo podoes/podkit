@@ -1760,6 +1760,8 @@ pub struct DnsTestRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DnsTestStepKind {
+	/// The name server is not on this host (RFC 2136, rootless Podman only).
+	Reachable,
 	/// Ask the name server which zone the record belongs to (RFC 2136).
 	Zone,
 	/// Add the TXT record.
@@ -1778,6 +1780,8 @@ pub enum DnsTestStepKind {
 pub enum DnsTestStatus {
 	/// It worked.
 	Ok,
+	/// It worked, with a limit `detail` explains; the test is not failed by it.
+	Warning,
 	/// It did not; `detail` says why, in words.
 	Failed,
 	/// It could not be checked or an earlier step failed; `detail` says which.
