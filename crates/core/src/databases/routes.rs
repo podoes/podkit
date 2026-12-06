@@ -55,10 +55,11 @@ struct SettingsRequest {
 	backup_target_id: Option<BackupTargetId>,
 	backup_schedule: Option<String>,
 	backup_keep: Option<i32>,
-	/// Postgres only; needs `backup_target_id`. Recreates the container.
-	#[serde(default)]
-	pitr_enabled: bool,
-	/// 5-field UTC cron of the base backups; daily at 03:00 when omitted.
+	/// Postgres only; needs `backup_target_id`. Recreates the container. Left as it is when
+	/// omitted, unlike the fields above.
+	pitr_enabled: Option<bool>,
+	/// 5-field UTC cron of the base backups (daily at 03:00 until set). Left as it is when
+	/// omitted.
 	pitr_base_schedule: Option<String>,
 }
 

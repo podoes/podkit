@@ -192,7 +192,7 @@ impl SettingsSignals {
 			backup_target_id: id(&self.backup_target_id, "backup target", BackupTargetId)?,
 			backup_schedule: self.schedule().map(str::to_owned),
 			backup_keep: number(&self.backup_keep, "Backups to keep")?,
-			pitr_enabled: self.pitr_enabled,
+			pitr_enabled: Some(self.pitr_enabled),
 			pitr_base_schedule: Some(self.pitr_base_schedule.trim().to_owned())
 				.filter(|schedule| !schedule.is_empty()),
 		})

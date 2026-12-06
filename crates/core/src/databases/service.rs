@@ -47,9 +47,10 @@ pub struct SettingsInput {
 	pub backup_target_id: Option<BackupTargetId>,
 	pub backup_schedule: Option<String>,
 	pub backup_keep: Option<i32>,
-	/// Postgres only; needs a backup target. Changing it recreates the container.
-	pub pitr_enabled: bool,
-	/// 5-field UTC cron of the base backups; `0 3 * * *` when `None`.
+	/// Postgres only; needs a backup target. Changing it recreates the container. `None` leaves
+	/// it as it is.
+	pub pitr_enabled: Option<bool>,
+	/// 5-field UTC cron of the base backups. `None` leaves it as it is.
 	pub pitr_base_schedule: Option<String>,
 }
 
@@ -509,25 +510,22 @@ pub async fn preview_schedule(
 	Ok(upcoming_runs(schedule, PREVIEW_RUNS))
 }
 
-/// The base backup schedule to store, after checking that point-in-time recovery, when asked
-/// for, can work: Postgres, with a backup target.
-fn validate_pitr(database: &Database, body: &SettingsInput) -> AppResult<String> {
+/// The base backup schedule to store, after checking that point-in-time recovery, when it is
+/// to be on, can work: Postgres, with a backup target. `enabled` is what the database will have.
+fn validate_pitr(database: &Database, body: &SettingsInput, enabled: bool) -> AppResult<String> {
 	let schedule = body
 		.pitr_base_schedule
 		.clone()
-		.unwrap_or_else(|| DEFAULT_PITR_BASE_SCHEDULE.to_owned());
+		.unwrap_or_else(|| database.pitr_base_schedule.clone());
 	backups::parse_schedule(&schedule)
 		.map_err(|e| ServerError::Validation(format!("invalid pitr_base_schedule: {e}")))?;
-	if body.pitr_enabled
-		&& database.pitr_enabled
-		&& database.backup_target_id != body.backup_target_id
-	{
+	if enabled && database.pitr_enabled && database.backup_target_id != body.backup_target_id {
 		return Err(ServerError::Validation(
 			"turn point-in-time recovery off before changing the backup target: its archive is in the old one"
 				.to_owned(),
 		));
 	}
-	if body.pitr_enabled {
+	if enabled {
 		if !engines::supports_pitr(database.engine()) {
 			return Err(ServerError::Validation(
 				"point-in-time recovery is for Postgres only".to_owned(),
@@ -566,7 +564,8 @@ pub async fn update_settings(
 	if let Some(target) = body.backup_target_id {
 		scope::backup_target(&s.db, team, target).await?;
 	}
-	let pitr_base_schedule = validate_pitr(&database, &body)?;
+	let pitr_enabled = body.pitr_enabled.unwrap_or(database.pitr_enabled);
+	let pitr_base_schedule = validate_pitr(&database, &body, pitr_enabled)?;
 	let backup_next_run_at = match body.backup_schedule.as_deref() {
 		Some(schedule) => {
 			backups::parse_schedule(schedule)
@@ -584,7 +583,7 @@ pub async fn update_settings(
 	let reprovision = database.public_port != body.public_port
 		|| database.memory_limit_mb != body.memory_limit_mb
 		|| database.cpu_limit != cpu_limit
-		|| database.pitr_enabled != body.pitr_enabled;
+		|| database.pitr_enabled != pitr_enabled;
 
 	let updated = databases::update_settings(
 		&s.db,
@@ -597,7 +596,7 @@ pub async fn update_settings(
 			backup_schedule: body.backup_schedule,
 			backup_keep,
 			backup_next_run_at,
-			pitr_enabled: body.pitr_enabled,
+			pitr_enabled,
 			pitr_base_schedule,
 		},
 	)

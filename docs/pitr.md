@@ -8,6 +8,8 @@ the daily-dump backups described in `docs/api.md`.
 
 Turn it on in the database's Backups tab ("Point-in-time recovery"), or with
 `PUT /api/v1/teams/{team}/projects/{project}/databases/{db}/settings` and `"pitr_enabled": true`.
+Unlike the other fields of that request, which a missing field resets, `pitr_enabled` and
+`pitr_base_schedule` stay as they are when left out; send `"pitr_enabled": false` to turn it off.
 It needs a backup target (an S3 destination) and **recreates the container** (the data is kept), so
 the database restarts once when it is turned on or off.
 
@@ -113,7 +115,7 @@ archive. Nothing committed after the target, so the result is the state at the t
 
 A database with point-in-time recovery on is drilled differently from the others (see "Restore
 drills" in `docs/api.md`): the drill rebuilds the newest base backup and all the WAL after it, replays
-to the end of the archive in a throwaway container with no network, counts the tables, and compares
+to the end of the archive as it is when the drill runs, in a throwaway container with no network, counts the tables, and compares
 them with the count taken when that base backup started, as for a dump. It tests the whole archive,
 base and WAL, not only the dump. The drill's `pitr_target` is the time the archive reaches.
 

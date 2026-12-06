@@ -495,7 +495,7 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?;
 	let (client, body, what) = if let Some(target) = drill.pitr_target {
-		let (client, body, name) = super::pitr::drill_request(state, id, &drill, target).await?;
+		let (client, body, name) = super::pitr::drill_request(state, id, &drill).await?;
 		(
 			client,
 			body,

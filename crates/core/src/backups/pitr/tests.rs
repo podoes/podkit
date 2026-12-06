@@ -301,6 +301,23 @@ fn a_drill_replays_the_whole_archive() {
 }
 
 #[test]
+fn a_drill_reads_the_archive_as_it_is_when_it_runs_not_as_it_was_when_queued() {
+	let bases = [base(1, "000000010000000000000010", at(6, 3, 2))];
+	let archive = segments(0x10, 0x1A, at(6, 3, 0));
+	// Queued when the archive reached 05:00 (drill row: 05:00); by the time it runs the last
+	// segment, 0x1A, completed at 08:00 and was shipped.
+	let queued = drill_target(&bases, Some(at(6, 5, 0))).unwrap();
+	assert_eq!(queued, at(6, 5, 0));
+	let run = drill_plan(&bases, &archive, Some(at(6, 8, 0))).unwrap();
+	assert!(
+		run.to_end,
+		"no target time, so no commit has to be found after it"
+	);
+	assert_eq!(run.wal.last().unwrap().name, "00000001000000000000001A");
+	assert_eq!(run.wal.len(), 11);
+}
+
+#[test]
 fn a_target_at_the_end_of_the_archive_has_no_target_time_and_one_before_it_does() {
 	let bases = [base(1, "000000010000000000000010", at(1, 3, 2))];
 	let archive = segments(0x10, 0x14, at(1, 3, 0));
@@ -746,7 +763,9 @@ mod api {
 		assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
 		assert!(body.to_string().contains("off before changing"), "{body}");
 
-		let (status, body) = f.settings(json!({ "backup_target_id": f.target })).await;
+		let (status, body) = f
+			.settings(json!({ "backup_target_id": f.target, "pitr_enabled": false }))
+			.await;
 		assert_eq!(status, StatusCode::ACCEPTED, "{body}");
 		let cleared: bool =
 			sqlx::query_scalar("SELECT pitr_enabled_at IS NULL FROM databases WHERE id = $1")
@@ -757,5 +776,32 @@ mod api {
 		assert!(cleared);
 		let (status, body) = call(&f.app, "DELETE", &url, Some(&f.token), None).await;
 		assert_eq!(status, StatusCode::OK, "{body}");
+	}
+
+	#[db_test]
+	async fn a_settings_update_that_omits_pitr_leaves_it_on_without_recreating_the_container(
+		db: PgPool,
+	) {
+		let f = Fx::new(db.clone(), "postgres").await;
+		let (status, body) = f
+			.settings(json!({
+				"pitr_enabled": true, "backup_target_id": f.target, "pitr_base_schedule": "0 5 * * *",
+			}))
+			.await;
+		assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+		sqlx::query("DELETE FROM jobs").execute(&db).await.unwrap();
+
+		let (status, body) = f
+			.settings(json!({ "backup_target_id": f.target, "backup_keep": 3 }))
+			.await;
+		assert_eq!(status, StatusCode::OK, "nothing to recreate: {body}");
+		assert_eq!(body["pitr_enabled"], true);
+		assert_eq!(body["pitr_base_schedule"], "0 5 * * *");
+		assert_eq!(body["backup_keep"], 3);
+		assert!(
+			crate::tests::dbs::job_kinds(&db, f.database)
+				.await
+				.is_empty()
+		);
 	}
 }

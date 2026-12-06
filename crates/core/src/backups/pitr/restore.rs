@@ -57,13 +57,12 @@ pub async fn set_recovered(
 }
 
 /// What the agent is asked for a drill of a point-in-time database: its image and environment
-/// in a copy with limits, rebuilt from the base backup and WAL as a restore to `target` would
-/// be. Also returns the agent of the database's server and the database's name.
+/// in a copy with limits, rebuilt from the newest base backup and all the WAL after it
+/// ([`super::drill_plan`]), whatever the archive reached when the drill was queued. Also returns the agent of the database's server and the database's name.
 pub(crate) async fn drill_request(
 	state: &AppState,
 	id: RestoreDrillId,
 	drill: &Drill,
-	target: OffsetDateTime,
 ) -> Result<(AgentClient, DrillRequest, String), JobFailure> {
 	let database = databases::find_by_id(&state.db, drill.database_id)
 		.await
@@ -76,12 +75,12 @@ pub(crate) async fn drill_request(
 		tracing::error!(database = database.id.0, "{e}");
 		failed("failed to read database credentials")
 	})?;
-	let (chosen, spec) = read_plan(state, &database, &access, target).await?;
+	let (chosen, spec) = read_archive(state, &database, &access, super::drill_plan).await?;
 	let mut body = drills::request(id, &database, &credentials, String::new());
 	body.pitr = Some(PitrPlan {
 		base_url: presign(&access, &chosen.base.key)?,
 		wal: wal_urls(&access, &chosen)?,
-		target_time: (!chosen.to_end).then(|| target_time_setting(target)),
+		target_time: None,
 		data_path: spec.data_path(&database.version).to_owned(),
 	});
 	Ok((access.client, body, database.name))
@@ -93,6 +92,23 @@ async fn read_plan(
 	database: &Database,
 	access: &super::service::Access,
 	target: OffsetDateTime,
+) -> Result<(Plan, &'static engines::EngineSpec), JobFailure> {
+	read_archive(state, database, access, |bases, wal, until| {
+		plan(bases, wal, until, target)
+	})
+	.await
+}
+
+/// Lists what the target holds of the database's archive and has `choose` pick from it.
+async fn read_archive(
+	state: &AppState,
+	database: &Database,
+	access: &super::service::Access,
+	choose: impl FnOnce(
+		&[super::Base],
+		&[super::WalObjectInfo],
+		Option<OffsetDateTime>,
+	) -> Result<Plan, super::PlanError>,
 ) -> Result<(Plan, &'static engines::EngineSpec), JobFailure> {
 	let prefix = wal_prefix(&access.target, database.id);
 	let listed = s3::list(&state.outbound, &access.target, &access.secret, &prefix)
@@ -107,11 +123,10 @@ async fn read_plan(
 			.fetch_all(&state.db)
 			.await
 			.map_err(|e| db_failure(&e))?;
-	let chosen = plan(
+	let chosen = choose(
 		&bases,
 		&wal_objects(&prefix, &listed, &completed.into_iter().collect()),
 		database.pitr_archived_until,
-		target,
 	)
 	.map_err(|e| failed(e.to_string()))?;
 	Ok((chosen, engines::spec(database.engine())))

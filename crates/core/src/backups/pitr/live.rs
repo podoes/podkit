@@ -130,6 +130,7 @@ async fn wait_running(db: &PgPool, id: DatabaseId) -> String {
 #[sqlx::test]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET, the network and a free local port"]
 async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let version = std::env::var("PODKIT_LIVE_PG_VERSION").unwrap_or_else(|_| "17".to_owned());
 	let garage = "pk-pitr-garage";
@@ -290,7 +291,7 @@ async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 			backup_target_id: Some(target),
 			backup_schedule: None,
 			backup_keep: Some(2),
-			pitr_enabled: true,
+			pitr_enabled: Some(true),
 			pitr_base_schedule: None,
 		},
 	)

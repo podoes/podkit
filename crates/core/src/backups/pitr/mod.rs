@@ -536,6 +536,21 @@ pub fn drill_target(
 	Ok(until)
 }
 
+/// What a drill reads: the newest base backup and all the WAL after it, up to the end of the
+/// archive as it is now. The drill row's own target was the end when it was queued, and the
+/// archive may have moved on since, which would make a time that is no longer the end.
+///
+/// # Errors
+/// [`PlanError`] as for [`drill_target`] and [`plan`].
+pub fn drill_plan(
+	bases: &[Base],
+	wal: &[WalObjectInfo],
+	archived_until: Option<OffsetDateTime>,
+) -> Result<Plan, PlanError> {
+	let end = drill_target(bases, archived_until)?;
+	plan(bases, wal, archived_until, end)
+}
+
 #[cfg(test)]
 mod live;
 #[cfg(test)]
