@@ -186,6 +186,10 @@ pub(crate) async fn plan(
 		.await
 		.map_err(|e| db_failure(&e))?;
 	translate::link_networks(&mut plan, &linked);
+	let required = crate::quotas::required::required_in_project(&state.db, stack.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	translate::require(&mut plan, &required);
 	Ok(plan)
 }
 

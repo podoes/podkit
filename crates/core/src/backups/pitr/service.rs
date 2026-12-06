@@ -155,6 +155,10 @@ pub struct RestoreInput {
 /// Queues a new database on the same server, built from the newest base backup before
 /// `target_time` and the WAL after it. The source is not touched. Caller must hold `create
 /// database` and `update database` on the team: the copy has the source's credentials.
+#[allow(
+	clippy::too_many_lines,
+	reason = "one sequence of checks, then the copy and its job"
+)]
 pub async fn restore(
 	s: &AppState,
 	user: UserId,
@@ -180,14 +184,16 @@ pub async fn restore(
 	let bases = usable_bases(&s.db, source.id).await?;
 	check_window(&bases, source.pitr_archived_until, input.target_time)
 		.map_err(|e| ServerError::Validation(format!("target_time: {e}")))?;
+	let required = crate::quotas::required::required(&s.db, team).await?;
+	let (memory_limit_mb, cpu_limit) = required.inherit(source.memory_limit_mb, source.cpu_limit);
 	crate::quotas::service::check_create(
 		s,
 		team,
 		"database",
 		&crate::quotas::service::reserved(
 			crate::quotas::QuotaKind::Databases,
-			source.memory_limit_mb,
-			source.cpu_limit.map(f64::from),
+			memory_limit_mb,
+			cpu_limit.map(f64::from),
 			false,
 		),
 	)
@@ -207,8 +213,8 @@ pub async fn restore(
 			// The same password, sealed the same way: the copy answers to what the source did.
 			credentials: source.credentials.clone(),
 			public_port: None,
-			memory_limit_mb: source.memory_limit_mb,
-			cpu_limit: source.cpu_limit,
+			memory_limit_mb,
+			cpu_limit,
 		},
 	)
 	.await

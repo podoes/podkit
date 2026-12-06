@@ -41,9 +41,10 @@ pub async fn list_for_user(
 	.await
 }
 
-/// Creates a team and assigns `owner` the global `Owner` role, in one transaction. `host`
-/// gives the team the `local` server (this host's Podman); only the instance administrator's
-/// teams get it, anyone else's team is lent a server or adds its own.
+/// Creates a team and assigns `owner` the global `Owner` role, in one transaction. `admin` says
+/// `owner` is the instance administrator: the team gets the `local` server (this host's
+/// Podman) and no limits. Anyone else's team is lent a server or adds its own, and starts with
+/// the instance's default limits.
 ///
 /// # Errors
 /// Fails if the transaction can't be committed, or if the `Owner` role is missing
@@ -54,7 +55,7 @@ pub async fn create_with_owner(
 	slug: &str,
 	logo: &str,
 	owner: UserId,
-	host: bool,
+	admin: bool,
 ) -> Result<Team, sqlx::Error> {
 	let mut tx = db.begin().await?;
 
@@ -92,7 +93,7 @@ pub async fn create_with_owner(
 
 	// Local servers hold no ssh credentials and are active immediately,
 	// no connectivity probe needed.
-	if host {
+	if admin {
 		sqlx::query!(
 			r#"
 				INSERT INTO servers (id, team_id, name, hostname, podman_socket_path, is_local, status)
@@ -104,6 +105,8 @@ pub async fn create_with_owner(
 		)
 		.execute(&mut *tx)
 		.await?;
+	} else {
+		crate::quotas::defaults::apply(&mut tx, team.id).await?;
 	}
 
 	tx.commit().await?;

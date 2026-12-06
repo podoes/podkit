@@ -21,34 +21,34 @@ use crate::tests::{
 	user_with_team,
 };
 
-struct Fx {
-	state: AppState,
-	app: Router,
-	db: PgPool,
-	token: String,
-	team: i64,
-	user: UserId,
-	project: i64,
-	server: i64,
+pub(super) struct Fx {
+	pub(super) state: AppState,
+	pub(super) app: Router,
+	pub(super) db: PgPool,
+	pub(super) token: String,
+	pub(super) team: i64,
+	pub(super) user: UserId,
+	pub(super) project: i64,
+	pub(super) server: i64,
 }
 
 impl Fx {
-	fn team(&self) -> TeamId {
+	pub(super) fn team(&self) -> TeamId {
 		TeamId(self.team)
 	}
 
-	fn base(&self) -> String {
+	pub(super) fn base(&self) -> String {
 		format!("/api/v1/teams/{}", self.team)
 	}
 
 	/// Sets limits as alice, the instance administrator, straight through the service.
-	async fn limit(&self, changes: &[(QuotaKind, Option<i64>)]) {
+	pub(super) async fn limit(&self, changes: &[(QuotaKind, Option<i64>)]) {
 		service::set_limits(&self.state, self.user, self.team(), changes)
 			.await
 			.expect("alice is the instance administrator");
 	}
 
-	async fn create_app(&self, slug: &str, extra: Value) -> (StatusCode, Value) {
+	pub(super) async fn create_app(&self, slug: &str, extra: Value) -> (StatusCode, Value) {
 		let mut body = json!({
 			"name": slug, "slug": slug, "server_id": self.server,
 			"repo_url": "https://github.com/traefik/whoami", "git_ref": "master",
@@ -68,7 +68,7 @@ impl Fx {
 	}
 }
 
-async fn fx(db: PgPool) -> Fx {
+pub(super) async fn fx(db: PgPool) -> Fx {
 	let state = state(db.clone());
 	let app = crate::routes::routes(state.clone()).await.unwrap();
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -175,7 +175,9 @@ async fn quotas_refuse_memory_and_cpu_that_would_pass_the_limit(db: PgPool) {
 		message.contains("768 MB in use, 1 GB allowed, and this needs 512 MB more"),
 		"{message}"
 	);
-	let (s, body) = f.create_app("c", json!({ "cpu_limit": 1.0 })).await;
+	let (s, body) = f
+		.create_app("c", json!({ "memory_limit_mb": 100, "cpu_limit": 1.0 }))
+		.await;
 	assert_eq!(s, StatusCode::PAYMENT_REQUIRED, "{body}");
 	assert!(
 		body["error"]
@@ -184,9 +186,16 @@ async fn quotas_refuse_memory_and_cpu_that_would_pass_the_limit(db: PgPool) {
 			.contains("CPU limit reached"),
 		"{body}"
 	);
-	// A resource that sets neither limit reserves nothing, so it still fits.
+	// A resource that sets neither limit is given the default (512 MB), not a free pass.
 	let (s, body) = f.create_app("d", json!({})).await;
-	assert_eq!(s, StatusCode::OK, "{body}");
+	assert_eq!(s, StatusCode::PAYMENT_REQUIRED, "{body}");
+	assert!(
+		body["error"]
+			.as_str()
+			.unwrap()
+			.contains("768 MB in use, 1 GB allowed, and this needs 512 MB more"),
+		"{body}"
+	);
 }
 
 #[db_test]
@@ -650,11 +659,13 @@ async fn quotas_another_teams_usage_is_not_found(db: PgPool) {
 		let (s, _) = call(&f.app, method, &path, Some(&bob), body).await;
 		assert_eq!(s, StatusCode::NOT_FOUND, "{method} {path}");
 	}
-	let limit: i64 =
-		sqlx::query_scalar("SELECT hard_limit FROM team_quotas WHERE kind = 'applications'")
-			.fetch_one(&f.db)
-			.await
-			.unwrap();
+	let limit: i64 = sqlx::query_scalar(
+		"SELECT hard_limit FROM team_quotas WHERE kind = 'applications' AND team_id = $1",
+	)
+	.bind(f.team)
+	.fetch_one(&f.db)
+	.await
+	.unwrap();
 	assert_eq!(limit, 3);
 
 	// The limits of one team never count for another.

@@ -1,7 +1,9 @@
 //! Quotas, usage metering and where a billing provider plugs in.
 //!
-//! A team may have a hard limit on each [`QuotaKind`]. A team with no limit set has none, so
-//! nothing changes for a homelab that never sets one. Limits are checked where something is
+//! A team may have a hard limit on each [`QuotaKind`]. A team with no limit set has none. A team
+//! made by anyone but the instance administrator starts with the instance's default limits
+//! ([`defaults`]), so a homelab's own teams stay unlimited and a shared host's do not. Limits
+//! are checked where something is
 //! created or deployed ([`service::check_create`], [`service::check_deploy`]); a refusal says
 //! which limit, how much is in use and where to raise it. Passing 80% of a limit sends one
 //! notification (`quota_warning`), reaching it one more (`quota_exceeded`), each once per level
@@ -13,8 +15,8 @@
 //!   made by a clone) are counted rows.
 //! - **CPU, memory and GPUs** are what the team has *reserved*: the CPU and memory limits set
 //!   on its applications, databases and models, and one GPU per model that asks for one. A
-//!   resource without a limit reserves nothing, which is why a team with a memory quota should
-//!   set a memory limit on what it runs.
+//!   resource without a limit would reserve nothing, so a team that has a CPU or memory limit
+//!   gets the instance's default container limit on what it makes without one ([`required`]).
 //! - **Disk** is what the agents last measured on the team's volumes. Images are shared by all
 //!   teams on a server and are not counted.
 //! - **Model tokens** and **build minutes** are used up each calendar month (UTC) and start
@@ -24,14 +26,18 @@
 //! to the billing provider (`cloud` feature only). The provider and its hooks are in
 //! [`crate::billing`].
 
+pub mod defaults;
 pub mod metering;
+pub mod required;
 mod routes;
 pub mod service;
 
 #[cfg(test)]
+mod defaults_tests;
+#[cfg(test)]
 mod tests;
 
-pub use routes::router;
+pub use routes::{defaults_router, router};
 
 /// Where a limit is raised, for an error message to point at.
 pub const WHERE_TO_RAISE: &str =
@@ -65,6 +71,47 @@ pub enum QuotaKind {
 	ModelTokens,
 	/// Minutes of builds this month.
 	BuildMinutes,
+}
+
+/// Where a team's limit came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+	/// Copied from the instance's defaults when the team was made.
+	Default,
+	/// Set by the instance administrator.
+	Admin,
+	/// Set by a billing plan.
+	Billing,
+}
+
+impl Source {
+	/// The stored and API name.
+	#[must_use]
+	pub const fn key(self) -> &'static str {
+		match self {
+			Self::Default => "default",
+			Self::Admin => "admin",
+			Self::Billing => "billing",
+		}
+	}
+
+	/// From the stored name.
+	#[must_use]
+	pub fn parse(key: &str) -> Option<Self> {
+		[Self::Default, Self::Admin, Self::Billing]
+			.into_iter()
+			.find(|s| s.key() == key)
+	}
+
+	/// What the usage page says.
+	#[must_use]
+	pub const fn label(self) -> &'static str {
+		match self {
+			Self::Default => "Default for new teams",
+			Self::Admin => "Set by the administrator",
+			Self::Billing => "Set by the plan",
+		}
+	}
 }
 
 /// The heading a kind sits under on the usage page.

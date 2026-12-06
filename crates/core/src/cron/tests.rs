@@ -1057,6 +1057,57 @@ async fn cron_a_container_task_sends_the_image_networks_and_no_aliases(db: PgPoo
 	stop.cancel();
 }
 
+/// A team with a CPU or memory limit runs its tasks under one: an application's own when it
+/// has them, else the instance's default container limit.
+#[sqlx::test]
+async fn cron_a_limited_teams_task_runs_under_a_limit(db: PgPool) {
+	let fx = Fx::new(db).await;
+	fx.deploy().await;
+	let stop = fx.dispatch();
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 8192)",
+	)
+	.bind(fx.team)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let bare = fx.create(fx.container_body("date")).await;
+	let of_app = fx
+		.create(json!({
+			"environment_id": fx.env, "name": "report", "kind": "container",
+			"application_id": fx.application, "command": "php artisan report", "schedule": "0 6 * * *",
+		}))
+		.await;
+	sqlx::query("UPDATE applications SET memory_limit_mb = 256, cpu_limit = 1.5 WHERE id = $1")
+		.bind(fx.application)
+		.execute(&fx.db)
+		.await
+		.unwrap();
+	for task in [bare, of_app] {
+		fx.call("POST", &format!("{}/{task}/run", fx.base()), None)
+			.await;
+		fx.wait_for(task, "a finished run", |r| {
+			r.first().is_some_and(|r| !r.status.is_active())
+		})
+		.await;
+	}
+	let sent = fx.agent.requests();
+	let target = |command: &str| {
+		sent.iter()
+			.find(|r| r["target"]["command"] == command)
+			.unwrap()["target"]
+			.clone()
+	};
+	assert_eq!(target("date")["memory_bytes"], 512 * 1024 * 1024);
+	assert_eq!(target("date")["cpu_cores"], 0.5);
+	assert_eq!(
+		target("php artisan report")["memory_bytes"],
+		256 * 1024 * 1024
+	);
+	assert_eq!(target("php artisan report")["cpu_cores"], 1.5);
+	stop.cancel();
+}
+
 #[sqlx::test]
 async fn cron_a_failed_run_says_so_once_and_recovery_is_announced(db: PgPool) {
 	let fx = Fx::new(db).await;

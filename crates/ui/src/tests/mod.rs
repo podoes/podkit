@@ -12,6 +12,7 @@ mod foreign_team_404;
 mod log_ui;
 mod mcp_servers;
 mod placement;
+mod quota_defaults;
 mod routes;
 mod shared_env;
 mod sso;

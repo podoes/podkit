@@ -453,13 +453,16 @@ pub async fn create(
 	team: TeamId,
 	project: ProjectId,
 	place: impl Into<crate::placement::Where>,
-	body: AppInput,
+	mut body: AppInput,
 ) -> AppResult<Created> {
 	authorize(&s.db, user, team, Action::Create, Resource::Application).await?;
 	scope::project(&s.db, team, project).await?;
 	let environment =
 		environments::service::resolve(&s.db, team, project, body.environment_id).await?;
 	validate_basics(&body)?;
+	crate::quotas::required::required(&s.db, team)
+		.await?
+		.fill(&mut body.memory_limit_mb, &mut body.cpu_limit);
 	let placed = crate::placement::service::resolve(
 		&s.db,
 		team,
@@ -664,13 +667,19 @@ pub async fn update(
 	team: TeamId,
 	project: ProjectId,
 	id: ApplicationId,
-	body: AppInput,
+	mut body: AppInput,
 ) -> AppResult<ApplicationView> {
 	authorize(&s.db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(&s.db, team, project, id).await?;
 	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 
 	validate_basics(&body)?;
+	crate::quotas::required::required(&s.db, team).await?.keep(
+		"application",
+		(app.memory_limit_mb, app.cpu_limit),
+		&mut body.memory_limit_mb,
+		&mut body.cpu_limit,
+	)?;
 	let source = if app.git_provider_id.is_some() {
 		// The provider and repository are fixed; the form's URL is only a display of them.
 		provider_source(&body, app.repo_url.clone().unwrap_or_default())?

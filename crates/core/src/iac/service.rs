@@ -110,7 +110,8 @@ async fn prepare(
 ) -> AppResult<Prepared> {
 	authorize_reads(state, user, team).await?;
 	let project = scope::project(&state.db, team, project).await?;
-	let desired = single(doc::parse(&input.text).map_err(bad)?)?;
+	let mut desired = single(doc::parse(&input.text).map_err(bad)?)?;
+	fill_limits(state, team, &mut desired).await?;
 	let lookup = Lookup::load(state, user, team).await?;
 	let snapshot = snapshot::read(state, &project, &lookup).await?;
 	let plan = compare(
@@ -127,6 +128,22 @@ async fn prepare(
 		snapshot,
 		plan,
 	})
+}
+
+/// Gives what the file leaves without a CPU or memory limit the instance's default, when the
+/// team has such a limit, so the plan shows what an apply will make and a second run plans
+/// nothing.
+async fn fill_limits(state: &AppState, team: TeamId, project: &mut ProjectDoc) -> AppResult<()> {
+	let required = crate::quotas::required::required(&state.db, team).await?;
+	for environment in project.environments.values_mut() {
+		for app in environment.apps.values_mut() {
+			required.fill(&mut app.memory_mb, &mut app.cpu);
+		}
+		for database in environment.databases.values_mut() {
+			required.fill(&mut database.memory_mb, &mut database.cpu);
+		}
+	}
+	Ok(())
 }
 
 fn compare(
@@ -384,14 +401,15 @@ pub async fn import_plan(
 ) -> AppResult<Vec<ProjectPlan>> {
 	authorize_reads(state, user, team).await?;
 	authorize(&state.db, user, team, Do::Create, Resource::Project).await?;
-	let doc = doc::parse(&input.text).map_err(bad)?;
+	let mut doc = doc::parse(&input.text).map_err(bad)?;
 	if doc.projects.is_empty() {
 		return Err(bad("the file describes no project"));
 	}
 	let lookup = Lookup::load(state, user, team).await?;
 	let taken = existing_slugs(state, team).await?;
 	let mut plans = Vec::new();
-	for (slug, desired) in &doc.projects {
+	for (slug, desired) in &mut doc.projects {
+		fill_limits(state, team, desired).await?;
 		let mut forced = input.clone();
 		forced.prune = true;
 		let mut plan = compare_docs(

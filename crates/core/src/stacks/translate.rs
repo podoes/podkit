@@ -316,6 +316,16 @@ pub fn link_networks(plan: &mut Plan, linked: &[crate::networks::attach::Linked]
 	}
 }
 
+/// Gives every service that names no limit the default the team's quota demands. The hashes
+/// change with the limits, so a service that ran without one is redeployed with it.
+pub fn require(plan: &mut Plan, required: &crate::quotas::required::Required) {
+	for planned in &mut plan.services {
+		let spec = &mut planned.spec;
+		required.fill_container(&mut spec.memory_bytes, &mut spec.cpu_cores);
+		planned.hash = hash(spec);
+	}
+}
+
 /// SHA-256 of the spec as JSON, without the per-deploy instance id.
 fn hash(spec: &DeploySpec) -> String {
 	let mut spec = spec.clone();

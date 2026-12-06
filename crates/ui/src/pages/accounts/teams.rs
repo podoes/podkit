@@ -88,6 +88,21 @@ async fn new_page(State(s): State<AppState>, user: UiUser) -> Response {
 	}
 }
 
+/// "Team X created.", and where to see the limits it starts with when the instance set any.
+async fn created_message(s: &AppState, team: &podkit_core::teams::Team) -> String {
+	let limited = podkit_core::quotas::service::limits(&s.db, team.id)
+		.await
+		.is_ok_and(|l| !l.is_empty());
+	if limited {
+		format!(
+			"Team {} created with this instance's default limits. See Settings, Usage & limits.",
+			team.name
+		)
+	} else {
+		format!("Team {} created.", team.name)
+	}
+}
+
 #[derive(Deserialize)]
 struct CreateSignals {
 	name: String,
@@ -115,7 +130,7 @@ async fn create(
 			shell::flash(
 				&cookies,
 				crate::components::Tone::Success,
-				&format!("Team {} created.", team.name),
+				&created_message(&s, &team).await,
 			);
 			sse::redirect(&format!("/teams/{}/projects", team.id)).into_response()
 		}

@@ -23,6 +23,11 @@ account, through `/register` and `POST /api/v1/auth/register` alike:
 Only the administrator's teams get the `local` server, this host's Podman. A team made by anyone else has no
 server: it adds a remote server or the administrator [lends it one](placement.md#lending-a-server).
 
+A team made by anyone else also starts with the instance's [default limits](quotas.md#defaults-for-new-teams): 10
+applications, 3 databases, no models or GPUs, 2 cores, 4 GB of memory and 20 GB of disk on a fresh install, until
+the administrator changes them. The administrator's own teams have no limits. A hosted instance
+(`REGISTRATION=open`, `TEAM_CREATION=anyone`) should set these defaults first.
+
 `REGISTRATION=open` with `TEAM_CREATION=admin` is a sound pairing for an instance that people join by sign-up and
 then are invited into teams: a new account is made, signs in, and has no team and no host until someone invites
 it. An invite joins the inviting team as before. Existing instances: the upgrade removes the `local` server of a

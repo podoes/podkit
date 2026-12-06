@@ -328,6 +328,9 @@ pub async fn create(
 		.validate_extra_args(&req.extra_args)
 		.map_err(ServerError::Validation)?;
 	let context = checked_context(&req)?;
+	crate::quotas::required::required(&s.db, team)
+		.await?
+		.need_memory("model", req.memory_limit_mb)?;
 	let vendor = place(engine, &server, req.gpu)?;
 	crate::quotas::service::check_create(
 		s,

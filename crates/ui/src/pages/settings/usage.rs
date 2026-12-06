@@ -13,7 +13,7 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -32,6 +32,7 @@ use crate::sse::{self, js_string};
 use crate::{error, shell};
 use podkit_core::error::ServerError;
 use podkit_core::ids::TeamId;
+use podkit_core::quotas::defaults::{self, Change, Defaults};
 use podkit_core::quotas::service::{self, Bucket, Grain, Row};
 use podkit_core::quotas::{Group, Level, QuotaKind};
 use podkit_core::state::AppState;
@@ -47,6 +48,10 @@ pub fn router() -> Router<AppState> {
 			get(page).post(set_limits),
 		)
 		.route("/teams/{team_id}/settings/usage/export", get(export))
+		.route(
+			"/teams/{team_id}/settings/usage/defaults",
+			post(set_defaults),
+		)
 }
 
 fn url(team: TeamId) -> String {
@@ -76,6 +81,9 @@ fn group_block(group: Group, rows: &[Row]) -> Markup {
 						r.percent(),
 						meter_level(r.level()),
 					))
+					@if let Some(source) = r.source {
+						p class="-mt-1 text-xs text-muted-foreground" { (source.label()) }
+					}
 				}
 			}
 		}
@@ -107,6 +115,14 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 	let admin = service::is_instance_admin(&s.db, ctx.user.id)
 		.await
 		.unwrap_or(false);
+	let defaults = if admin {
+		match defaults::load(&s.db).await {
+			Ok(d) => Some(d),
+			Err(e) => return error::page(&ctx, &e.into()),
+		}
+	} else {
+		None
+	};
 	let now = OffsetDateTime::now_utc();
 	let first_day = day_floor(now) - Duration::days(DAYS - 1);
 	let buckets = service::history(
@@ -135,7 +151,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 					}
 					@if !admin {
 						p class="mt-4 text-sm text-muted-foreground" {
-							"Limits are set by the administrator of this podkit instance."
+							"Limits are set by the administrator of this podkit instance. A team starts with the instance's defaults for new teams."
 						}
 					}
 				}))
@@ -143,6 +159,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 			(history_card(&base, &buckets, first_day, now))
 			@if admin {
 				(limits_card(&base, &rows))
+				@if let Some(defaults) = &defaults { (defaults_card(&base, defaults)) }
 			}
 		}
 	};
@@ -341,6 +358,145 @@ async fn set_limits(
 	match service::set_limits(&s, ctx.user.id, ctx.team.id, &changes).await {
 		Ok(()) => {
 			shell::flash(&cookies, Tone::Success, "Limits saved.");
+			sse::signals(&serde_json::json!({ "_error": "" }))
+				.and(save_bar_saved())
+				.and(sse::redirect(&url(ctx.team.id)))
+				.into_response()
+		}
+		Err(e) => error::action(&e),
+	}
+}
+
+// --- defaults for new teams ----------------------------------------------------------------
+
+fn default_signal(kind: QuotaKind) -> String {
+	format!("d_{}", kind.key())
+}
+
+const CPU_SIGNAL: &str = "d_container_cpu";
+const MEMORY_SIGNAL: &str = "d_container_memory";
+
+fn defaults_card(base: &str, defaults: &Defaults) -> Markup {
+	let mut initial: Vec<String> = QuotaKind::ALL
+		.iter()
+		.map(|&k| {
+			let value = defaults
+				.limits
+				.get(&k)
+				.map(|&l| k.input_value(l))
+				.unwrap_or_default();
+			format!("{}: {}", default_signal(k), js_string(&value))
+		})
+		.collect();
+	initial.push(format!(
+		"{CPU_SIGNAL}: {}",
+		js_string(&QuotaKind::CpuMillis.input_value(defaults.container.cpu_millis))
+	));
+	initial.push(format!(
+		"{MEMORY_SIGNAL}: {}",
+		js_string(&QuotaKind::MemoryMb.input_value(defaults.container.memory_mb))
+	));
+	let signals = format!("{{{}, _error: ''}}", initial.join(", "));
+	let mut names: Vec<String> = QuotaKind::ALL.iter().map(|k| default_signal(*k)).collect();
+	names.push(CPU_SIGNAL.to_owned());
+	names.push(MEMORY_SIGNAL.to_owned());
+	let names: Vec<&str> = names.iter().map(String::as_str).collect();
+	let action = format!("{base}/defaults");
+	card(&html! {
+		(card_heading(
+			"Defaults for new teams",
+			Some("Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit."),
+		))
+		(card_content(&html! {
+			form class="flex flex-col gap-6" data-signals=(signals)
+				"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&action)) ")" } {
+				@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
+					div class="ui-usage-group" {
+						h3 { (group.label()) }
+						div class="ui-quota-grid" {
+							@for kind in QuotaKind::ALL.into_iter().filter(|k| k.group() == group) {
+								label class=(LABEL) {
+									(kind.label())
+									@if !kind.input_unit().is_empty() {
+										" " span class="ui-quota-unit" { "(" (kind.input_unit()) ")" }
+									}
+									input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
+										maxlength="18" placeholder="No limit"
+										"data-bind"=(default_signal(kind));
+								}
+							}
+						}
+					}
+				}
+				div class="ui-usage-group" {
+					h3 { "Container limits" }
+					p class="mb-2 text-sm text-muted-foreground" {
+						"A team that has a CPU or memory limit must run everything with one. What is made without one gets these."
+					}
+					div class="ui-quota-grid" {
+						label class=(LABEL) {
+							"CPU " span class="ui-quota-unit" { "(cores)" }
+							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
+								maxlength="18" "data-bind"=(CPU_SIGNAL);
+						}
+						label class=(LABEL) {
+							"Memory " span class="ui-quota-unit" { "(GB)" }
+							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
+								maxlength="18" "data-bind"=(MEMORY_SIGNAL);
+						}
+					}
+				}
+				(save_bar(&names))
+			}
+		}))
+	})
+}
+
+/// A required container limit as typed: it cannot be empty.
+fn container_limit(kind: QuotaKind, raw: &str) -> Result<i64, ServerError> {
+	kind.parse_input(raw)
+		.map_err(ServerError::Validation)?
+		.ok_or_else(|| {
+			ServerError::Validation(format!(
+				"The default {} limit cannot be empty.",
+				kind.noun()
+			))
+		})
+}
+
+async fn set_defaults(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	cookies: tower_cookies::Cookies,
+	ReadSignals(sig): ReadSignals<HashMap<String, Value>>,
+) -> Response {
+	let change = (|| {
+		let mut limits = BTreeMap::new();
+		for kind in QuotaKind::ALL {
+			let limit = kind
+				.parse_input(&text_of(sig.get(&default_signal(kind))))
+				.map_err(ServerError::Validation)?;
+			limits.insert(kind, limit);
+		}
+		Ok::<_, ServerError>(Change {
+			limits,
+			cpu_millis: Some(container_limit(
+				QuotaKind::CpuMillis,
+				&text_of(sig.get(CPU_SIGNAL)),
+			)?),
+			memory_mb: Some(container_limit(
+				QuotaKind::MemoryMb,
+				&text_of(sig.get(MEMORY_SIGNAL)),
+			)?),
+		})
+	})();
+	let change = match change {
+		Ok(c) => c,
+		Err(e) => return error::action(&e),
+	};
+	match defaults::save(&s, ctx.user.id, change).await {
+		Ok(_) => {
+			shell::flash(&cookies, Tone::Success, "Defaults saved.");
 			sse::signals(&serde_json::json!({ "_error": "" }))
 				.and(save_bar_saved())
 				.and(sse::redirect(&url(ctx.team.id)))

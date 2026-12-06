@@ -13,7 +13,7 @@ use sqlx::PgPool;
 use time::format_description::well_known::Rfc3339;
 use time::{Date, Duration, OffsetDateTime, Time};
 
-use super::{Level, QuotaKind, WHERE_TO_RAISE, month_of};
+use super::{Level, QuotaKind, Source, WHERE_TO_RAISE, month_of};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{self, Action, Resource, authorize};
 use crate::billing::Op;
@@ -100,6 +100,40 @@ pub async fn limits(db: &PgPool, team: TeamId) -> Result<Limits, sqlx::Error> {
 		.into_iter()
 		.filter_map(|(kind, limit)| QuotaKind::parse(&kind).map(|k| (k, limit)))
 		.collect())
+}
+
+/// Where each of `team`'s limits came from.
+///
+/// # Errors
+/// Database failures only.
+pub async fn sources(
+	db: &PgPool,
+	team: TeamId,
+) -> Result<BTreeMap<QuotaKind, Source>, sqlx::Error> {
+	let rows: Vec<(String, String)> =
+		sqlx::query_as("SELECT kind, source FROM team_quotas WHERE team_id = $1")
+			.bind(team.0)
+			.fetch_all(db)
+			.await?;
+	Ok(rows
+		.into_iter()
+		.filter_map(|(kind, source)| Some((QuotaKind::parse(&kind)?, Source::parse(&source)?)))
+		.collect())
+}
+
+/// The team of `user` the audit log files an instance-wide change under: the oldest they are a
+/// member of.
+///
+/// # Errors
+/// Database failures only.
+pub async fn home_team(db: &PgPool, user: UserId) -> Result<Option<TeamId>, sqlx::Error> {
+	let team: Option<i64> = sqlx::query_scalar(
+		"SELECT team_id FROM team_members WHERE user_id = $1 ORDER BY team_id LIMIT 1",
+	)
+	.bind(user.0)
+	.fetch_optional(db)
+	.await?;
+	Ok(team.map(TeamId))
 }
 
 fn month_start(now: OffsetDateTime) -> OffsetDateTime {
@@ -199,6 +233,8 @@ pub struct Row {
 	pub used: i64,
 	/// The hard limit, if the team has one.
 	pub limit: Option<i64>,
+	/// Where the limit came from; `None` without one.
+	pub source: Option<Source>,
 }
 
 impl Row {
@@ -256,6 +292,7 @@ pub async fn is_instance_admin(db: &PgPool, user: UserId) -> Result<bool, sqlx::
 pub async fn overview(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Row>> {
 	allow_read(db, user, team).await?;
 	let limits = limits(db, team).await?;
+	let sources = sources(db, team).await?;
 	let now = OffsetDateTime::now_utc();
 	let mut rows = Vec::with_capacity(QuotaKind::ALL.len());
 	for kind in QuotaKind::ALL {
@@ -263,6 +300,7 @@ pub async fn overview(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<
 			kind,
 			used: used(db, team, kind, now).await?,
 			limit: limits.get(&kind).copied(),
+			source: sources.get(&kind).copied(),
 		});
 	}
 	Ok(rows)
@@ -284,7 +322,7 @@ pub async fn set_limits(
 	if !is_instance_admin(&s.db, user).await? {
 		return Err(ServerError::Forbidden);
 	}
-	let diff = write_limits(&s.db, team, changes).await?;
+	let diff = write_limits(&s.db, team, changes, Source::Admin).await?;
 	audit::log(
 		&s.db,
 		user,
@@ -303,6 +341,7 @@ async fn write_limits(
 	db: &PgPool,
 	team: TeamId,
 	changes: &[(QuotaKind, Option<i64>)],
+	source: Source,
 ) -> AppResult<Diff> {
 	let mut tx = db.begin().await?;
 	let mut diff = Diff::new();
@@ -316,12 +355,13 @@ async fn write_limits(
 		.await?;
 		if let Some(limit) = new {
 			sqlx::query(
-				"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, $2, $3)
-				ON CONFLICT (team_id, kind) DO UPDATE SET hard_limit = $3, updated_at = NOW()",
+				"INSERT INTO team_quotas (team_id, kind, hard_limit, source) VALUES ($1, $2, $3, $4)
+				ON CONFLICT (team_id, kind) DO UPDATE SET hard_limit = $3, source = $4, updated_at = NOW()",
 			)
 			.bind(team.0)
 			.bind(kind.key())
 			.bind(limit)
+			.bind(source.key())
 			.execute(&mut *tx)
 			.await?;
 		} else {
@@ -354,7 +394,7 @@ pub async fn apply_from_provider(
 	team: TeamId,
 	changes: &[(QuotaKind, Option<i64>)],
 ) -> AppResult<()> {
-	let diff = write_limits(&s.db, team, changes).await?;
+	let diff = write_limits(&s.db, team, changes, Source::Billing).await?;
 	audit::record(
 		&s.db,
 		&audit::system(team),

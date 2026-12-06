@@ -79,6 +79,7 @@ pub async fn routes_with(
 		)
 		.nest("/teams/{team_id}/import", iac::import_router())
 		.nest("/teams/{team_id}/presets", presets::router())
+		.nest("/instance/quota-defaults", quotas::defaults_router())
 		.nest(
 			"/instance/control-plane-backup",
 			control_plane_backup::router(),

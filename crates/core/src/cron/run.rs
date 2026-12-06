@@ -263,6 +263,7 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 			tracing::error!(task = task.id.0, "shared variables: {e}");
 			failed(e.to_string())
 		})?;
+		let (memory_bytes, cpu_cores) = limited(state, task, None, None).await?;
 		return Ok(CronTarget::Container {
 			image,
 			auth: None,
@@ -273,8 +274,8 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 				aliases: Vec::new(),
 				internal: network.internal,
 			}],
-			memory_bytes: None,
-			cpu_cores: None,
+			memory_bytes,
+			cpu_cores,
 			volumes: Vec::new(),
 		});
 	};
@@ -319,16 +320,38 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 			read_only: false,
 		})
 		.collect();
+	let (memory_bytes, cpu_cores) = limited(
+		state,
+		task,
+		app.memory_limit_mb.map(|mb| i64::from(mb) * 1024 * 1024),
+		app.cpu_limit.map(f64::from),
+	)
+	.await?;
 	Ok(CronTarget::Container {
 		image,
 		auth,
 		command: task.command.clone(),
 		env: deployments::run::load_env(state, &app).await?,
 		attach,
-		memory_bytes: app.memory_limit_mb.map(|mb| i64::from(mb) * 1024 * 1024),
-		cpu_cores: app.cpu_limit.map(f64::from),
+		memory_bytes,
+		cpu_cores,
 		volumes,
 	})
+}
+
+/// The limits a task's container runs under: its application's, or the default its team's
+/// quota demands when it has none.
+async fn limited(
+	state: &AppState,
+	task: &CronTask,
+	mut memory_bytes: Option<i64>,
+	mut cpu_cores: Option<f64>,
+) -> Result<(Option<i64>, Option<f64>), JobFailure> {
+	crate::quotas::required::required_in_project(&state.db, task.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.fill_container(&mut memory_bytes, &mut cpu_cores);
+	Ok((memory_bytes, cpu_cores))
 }
 
 /// The image the application runs now: what its newest deployment built or pulled.

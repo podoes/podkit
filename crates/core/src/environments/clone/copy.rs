@@ -58,6 +58,7 @@ pub async fn apply(
 	} else {
 		None
 	};
+	let required = crate::quotas::required::required(&s.db, team).await?;
 	let env = environments::insert(&mut *conn, project, name, slug).await?;
 	let mut pairs = Vec::new();
 
@@ -89,8 +90,8 @@ pub async fn apply(
 				container_port: old.container_port,
 				// The source's webhook would deploy the clone too; a clone starts without one.
 				webhook_secret: None,
-				memory_limit_mb: old.memory_limit_mb,
-				cpu_limit: old.cpu_limit,
+				memory_limit_mb: required.inherit(old.memory_limit_mb, old.cpu_limit).0,
+				cpu_limit: required.inherit(old.memory_limit_mb, old.cpu_limit).1,
 				git_provider_id: old.git_provider_id,
 				git_repo: old.git_repo.clone(),
 			},
@@ -143,8 +144,8 @@ pub async fn apply(
 					.map_err(|e| internal("encrypt", e))?,
 				// A public port is unique per server and belongs to the source.
 				public_port: None,
-				memory_limit_mb: old.memory_limit_mb,
-				cpu_limit: old.cpu_limit,
+				memory_limit_mb: required.inherit(old.memory_limit_mb, old.cpu_limit).0,
+				cpu_limit: required.inherit(old.memory_limit_mb, old.cpu_limit).1,
 			},
 		)
 		.await?;

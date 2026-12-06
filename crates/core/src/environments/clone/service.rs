@@ -266,6 +266,11 @@ pub async fn clone(
 	if !plan.conflicts.is_empty() {
 		return Err(ServerError::Conflict(plan.conflicts.join(" ")));
 	}
+	// A copy that kept no limit would reserve nothing, and a model has no default to give.
+	let required = crate::quotas::required::required(&s.db, team).await?;
+	for m in &snap.models {
+		required.need_memory("model", m.model.memory_limit_mb)?;
+	}
 	// A clone is a preview and makes a copy of every resource of the source.
 	let mut needs = vec![crate::quotas::service::Need::one(
 		crate::quotas::QuotaKind::Previews,

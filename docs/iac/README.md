@@ -194,6 +194,10 @@ use, so every permission and every rule of those applies.
   are kept. A token needs the `delete` scope to prune and the `deploy` scope to deploy, besides
   `write`.
 - **A project keeps at least one environment**, and an environment goes after what is in it.
+- **Limits in a limited team.** When the team has a CPU or memory [quota](../quotas.md), an
+  application or database that leaves `cpu` or `memory_mb` out is planned and made with the
+  instance's default container limit, so the plan shows the value and a second apply is empty. A
+  model without `memory_mb` is an error.
 
 An apply with issues answers `422` with the plan and changes nothing.
 
