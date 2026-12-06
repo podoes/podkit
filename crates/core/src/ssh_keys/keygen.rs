@@ -176,7 +176,7 @@ fn from_rsa(rsa: &rsa::PrivateKey) -> Result<PrivateKey, KeyError> {
 	let [p, q] = rsa.primes() else {
 		return Err(KeyError::Unreadable);
 	};
-	let iqmp = rsa.crt_coefficient().ok_or(KeyError::Unreadable)?;
+	let iqmp = Zeroizing::new(rsa.crt_coefficient().ok_or(KeyError::Unreadable)?);
 	let pair = RsaKeypair {
 		public: RsaPublicKey {
 			e: mpint(&rsa.e_bytes())?,
