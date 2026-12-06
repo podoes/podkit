@@ -28,6 +28,7 @@ static PROXY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn connect() -> Podman {
 	// reqwest is built with `rustls-no-provider`.
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	Podman::connect(&local_socket_path()).expect("connect to podman.sock")
 }

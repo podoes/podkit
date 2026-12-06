@@ -255,6 +255,7 @@ pub async fn tls_expiry(
 	port: u16,
 	timeout: Duration,
 ) -> Result<OffsetDateTime, String> {
+	#[allow(deprecated)]
 	let provider = Arc::new(ring::default_provider());
 	let config = ClientConfig::builder_with_provider(provider.clone())
 		.with_safe_default_protocol_versions()

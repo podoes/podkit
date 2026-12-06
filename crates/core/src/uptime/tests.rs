@@ -88,6 +88,7 @@ async fn web() -> Web {
 }
 
 fn install_crypto() {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
@@ -491,6 +492,7 @@ fn uptime_both_time_formats_of_a_certificate_are_read() {
 }
 
 /// A TLS server with the 2030 certificate, which is not signed by anybody the client trusts.
+#[allow(deprecated)]
 fn tls_acceptor() -> tokio_rustls::TlsAcceptor {
 	use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 	install_crypto();

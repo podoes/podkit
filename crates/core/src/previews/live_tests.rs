@@ -49,6 +49,7 @@ fn containers(private: &Private) -> Vec<String> {
 async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_removes_everything(
 	db: PgPool,
 ) {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let private = Private::start();
 	wait_for("the private podman service", 30, || async {
@@ -561,6 +562,7 @@ async fn page_once(http: &reqwest::Client, url: &str) -> Option<String> {
 async fn previews_live_fork_push_after_approval_serves_the_approved_commit_until_reapproved(
 	db: PgPool,
 ) {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let private = Private::start();
 	wait_for("the private podman service", 30, || async {

@@ -397,6 +397,7 @@ pub mod tests {
 
 	/// A client for the stub; `state()` installs the TLS provider reqwest needs.
 	fn client() -> reqwest::Client {
+		#[allow(deprecated)]
 		let _ = rustls::crypto::ring::default_provider().install_default();
 		reqwest::Client::new()
 	}

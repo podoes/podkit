@@ -113,6 +113,7 @@ async fn through_dex(start: &str) -> String {
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 #[ignore = "needs Podman and the network (a Dex container)"]
 async fn oidc_live_dex_round_trip(db: PgPool) {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let dir = std::env::temp_dir().join("pk-t_712cc5ef-dex");
 	let _clean = Cleanup(dir.clone());

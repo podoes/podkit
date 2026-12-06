@@ -20,6 +20,7 @@ const FILE: &str = "stories260K.gguf";
 const FILE_BYTES: u64 = 1_185_376;
 
 async fn ctx() -> Arc<Ctx> {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let socket = local_socket_path();
 	let podman = Podman::connect(&socket).expect("connect to podman.sock");

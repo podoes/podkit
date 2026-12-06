@@ -47,6 +47,7 @@ impl Target {
 #[must_use]
 pub fn client() -> reqwest::Client {
 	// Already installed by an earlier call is fine.
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	reqwest::Client::new()
 }
