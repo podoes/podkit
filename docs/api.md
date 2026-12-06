@@ -165,7 +165,7 @@ curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicatio
 # → {"proxy": "podgate", "switched": true}
 ```
 
-`switched` is `true` when the server ran a proxy and it was replaced at once (routed applications may be briefly unreachable); otherwise the server starts the chosen proxy at its next routed deploy. An unknown name answers `422`. It needs `update server` and, for a token, the `write` scope. The event is `server.ingress_proxy`. Applications that use raw Traefik labels need a redeploy after switching.
+`switched` is `true` when the server ran a proxy and it was replaced at once (routed applications may be briefly unreachable); otherwise the server starts the chosen proxy at its next routed deploy. An unknown name answers `422`. It needs `update server` and, for a token, the `write` scope. The event is `server.ingress_proxy`. After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read.
 
 ## Cloudflare Tunnel
 
