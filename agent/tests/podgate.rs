@@ -438,3 +438,18 @@ async fn podgate_orders_a_custom_domain_from_the_configured_directory() {
 	podman.remove(PEBBLE).await.unwrap();
 	clean(&podman).await;
 }
+
+/// Two applications share a host by path with HTTP sent to HTTPS (the default): podgate takes
+/// both, instead of refusing the second with `host_conflict` over their identical path-less
+/// redirect routers.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the podgate and pebble images and local test ports"]
+async fn podgate_takes_two_apps_that_share_a_host_by_path_with_the_redirect_on() {
+	let _guard = PROXY.lock().await;
+	common::two_apps_share_a_host_by_path(
+		Proxy::Podgate,
+		TEST_INGRESS_PORT + 50,
+		TEST_INGRESS_PORT + 51,
+	)
+	.await;
+}

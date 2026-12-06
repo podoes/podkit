@@ -1,5 +1,6 @@
 //! The per-server reverse proxy (Traefik, or podgate) that routes public traffic to containers.
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
@@ -1089,6 +1090,19 @@ pub fn path_routers(service: &str, paths: &[PathRoute]) -> Vec<String> {
 		.collect()
 }
 
+/// The rule and priority of the router of `path`, on `websecure` and for its redirect on `web`
+/// alike: the same on both, so they are disjoint from the routers of other applications on the
+/// host exactly when the HTTPS ones are.
+fn path_rule(path: &PathRoute) -> (String, String) {
+	let rule = format!(
+		"Host(`{}`) && (Path(`{prefix}`) || PathPrefix(`{prefix}/`))",
+		path.host,
+		prefix = path.prefix
+	);
+	let priority = (PATH_PRIORITY + rule.len()).to_string();
+	(rule, priority)
+}
+
 /// Labels for the HTTPS router of each of `paths`: the host and the path (`/api` itself or
 /// anything below `/api/`, not `/apix`), at a priority above the host's own routers, with a
 /// strip-prefix middleware when the service should not see the prefix. The certificate comes
@@ -1100,15 +1114,10 @@ pub fn path_routers(service: &str, paths: &[PathRoute]) -> Vec<String> {
 pub fn path_labels(service: &str, paths: &[PathRoute]) -> Vec<(String, String)> {
 	let mut labels = Vec::new();
 	for (router, path) in path_routers(service, paths).iter().zip(paths) {
-		let rule = format!(
-			"Host(`{}`) && (Path(`{prefix}`) || PathPrefix(`{prefix}/`))",
-			path.host,
-			prefix = path.prefix
-		);
+		let (rule, priority) = path_rule(path);
 		let resolver = path
 			.provider
 			.map_or_else(|| "le".to_string(), |id| format!("le-dns-{id}"));
-		let priority = (PATH_PRIORITY + rule.len()).to_string();
 		for (key, value) in [
 			("rule", rule),
 			("entrypoints", "websecure".to_string()),
@@ -1145,7 +1154,10 @@ fn host_matcher(host: &str) -> String {
 
 /// Labels for the redirects that need routers of their own, when `routing.access` asks for them:
 /// - `redirect_https`: a router on `web` for every custom host (and the `www` counterparts when
-///   those are redirected too) whose middleware sends the request to `https`;
+///   those are redirected too) whose middleware sends the request to `https`. A host served
+///   under path prefixes gets a router per prefix instead, with the rule and priority of the
+///   HTTPS one: applications that share the host by path then have disjoint redirect routers too,
+///   which podgate needs (two path-less routers on one host are a `host_conflict`);
 /// - `redirect_www`: for each of `routing.www`, an HTTPS router on the name whose middleware
 ///   sends the request to the custom domain, keeping the path and query.
 ///
@@ -1169,7 +1181,6 @@ pub fn redirect_labels(service: &str, routing: &proto::Routing) -> Vec<(String, 
 		.iter()
 		.cloned()
 		.chain(routing.dns_hosts.iter().map(|d| d.host.clone()))
-		.chain(routing.paths.iter().map(|p| p.host.clone()))
 		.collect();
 	if access.redirect_www {
 		for (i, WwwRedirect { from, to }) in routing.www.iter().enumerate() {
@@ -1198,21 +1209,34 @@ pub fn redirect_labels(service: &str, routing: &proto::Routing) -> Vec<(String, 
 		}
 		hosts.extend(routing.www.iter().map(|w| w.from.clone()));
 	}
-	if access.redirect_https && !hosts.is_empty() {
-		let router = format!("{service}-redirect-https");
+	if access.redirect_https && !(hosts.is_empty() && routing.paths.is_empty()) {
 		let middleware = format!("{service}-https");
-		let rule = hosts
-			.iter()
-			.map(|h| host_matcher(h))
-			.collect::<Vec<_>>()
-			.join(" || ");
-		for (key, value) in [
-			("rule", rule),
-			("entrypoints", "web".to_string()),
-			("service", service.to_string()),
-			("middlewares", middleware.clone()),
-		] {
-			labels.push((format!("traefik.http.routers.{router}.{key}"), value));
+		let mut routers = Vec::new();
+		if !hosts.is_empty() {
+			let mut seen = HashSet::new();
+			let rule = hosts
+				.iter()
+				.filter(|h| seen.insert(*h))
+				.map(|h| host_matcher(h))
+				.collect::<Vec<_>>()
+				.join(" || ");
+			routers.push((format!("{service}-redirect-https"), rule, None));
+		}
+		for (i, path) in routing.paths.iter().enumerate() {
+			let (rule, priority) = path_rule(path);
+			routers.push((format!("{service}-redirect-path{i}"), rule, Some(priority)));
+		}
+		for (router, rule, priority) in routers {
+			let mut keys = vec![
+				("rule", rule),
+				("entrypoints", "web".to_string()),
+				("service", service.to_string()),
+				("middlewares", middleware.clone()),
+			];
+			keys.extend(priority.map(|p| ("priority", p)));
+			for (key, value) in keys {
+				labels.push((format!("traefik.http.routers.{router}.{key}"), value));
+			}
 		}
 		labels.push((
 			format!("traefik.http.middlewares.{middleware}.redirectscheme.scheme"),
@@ -1706,6 +1730,148 @@ mod tests {
 				"app-7-secure-dns5-wild",
 				"app-7-secure-dns9"
 			]
+		);
+	}
+
+	fn redirect_routing(
+		https_hosts: &[&str],
+		paths: &[(&str, &str)],
+		redirect_https: bool,
+	) -> proto::Routing {
+		proto::Routing {
+			https_hosts: https_hosts.iter().map(ToString::to_string).collect(),
+			paths: paths
+				.iter()
+				.map(|(host, prefix)| PathRoute {
+					host: (*host).to_string(),
+					prefix: (*prefix).to_string(),
+					strip: false,
+					provider: None,
+				})
+				.collect(),
+			access: Some(AccessRules {
+				redirect_https,
+				..AccessRules::default()
+			}),
+			http_hosts: Vec::new(),
+			dns_hosts: Vec::new(),
+			www: Vec::new(),
+			https_port: None,
+			edge_hosts: Vec::new(),
+			tunnel_hosts: Vec::new(),
+		}
+	}
+
+	fn router_labels(labels: &[(String, String)]) -> Vec<(&str, &str)> {
+		labels
+			.iter()
+			.filter(|(k, _)| k.starts_with("traefik.http.routers."))
+			.map(|(k, v)| (k.as_str(), v.as_str()))
+			.collect()
+	}
+
+	#[test]
+	fn a_host_shared_by_path_gets_a_redirect_router_per_path_and_none_that_repeat() {
+		// App 1 owns `/a`; app 2 owns the rest of the host and `/b`.
+		let first = redirect_labels(
+			"app-1",
+			&redirect_routing(&[], &[("shop.example.com", "/a")], true),
+		);
+		let second = redirect_labels(
+			"app-2",
+			&redirect_routing(&["shop.example.com"], &[("shop.example.com", "/b")], true),
+		);
+		let path_rule =
+			|p: &str| format!("Host(`shop.example.com`) && (Path(`{p}`) || PathPrefix(`{p}/`))");
+		assert_eq!(
+			router_labels(&first),
+			[
+				(
+					"traefik.http.routers.app-1-redirect-path0.rule",
+					path_rule("/a").as_str()
+				),
+				(
+					"traefik.http.routers.app-1-redirect-path0.entrypoints",
+					"web"
+				),
+				("traefik.http.routers.app-1-redirect-path0.service", "app-1"),
+				(
+					"traefik.http.routers.app-1-redirect-path0.middlewares",
+					"app-1-https"
+				),
+				(
+					"traefik.http.routers.app-1-redirect-path0.priority",
+					"10061"
+				),
+			]
+		);
+		assert_eq!(
+			router_labels(&second),
+			[
+				(
+					"traefik.http.routers.app-2-redirect-https.rule",
+					"Host(`shop.example.com`)"
+				),
+				(
+					"traefik.http.routers.app-2-redirect-https.entrypoints",
+					"web"
+				),
+				("traefik.http.routers.app-2-redirect-https.service", "app-2"),
+				(
+					"traefik.http.routers.app-2-redirect-https.middlewares",
+					"app-2-https"
+				),
+				(
+					"traefik.http.routers.app-2-redirect-path0.rule",
+					path_rule("/b").as_str()
+				),
+				(
+					"traefik.http.routers.app-2-redirect-path0.entrypoints",
+					"web"
+				),
+				("traefik.http.routers.app-2-redirect-path0.service", "app-2"),
+				(
+					"traefik.http.routers.app-2-redirect-path0.middlewares",
+					"app-2-https"
+				),
+				(
+					"traefik.http.routers.app-2-redirect-path0.priority",
+					"10061"
+				),
+			]
+		);
+		// No rule is declared twice across the applications.
+		let mut rules: Vec<&str> = [&first, &second]
+			.into_iter()
+			.flat_map(|l| l.iter())
+			.filter(|(k, _)| k.rsplit('.').next() == Some("rule"))
+			.map(|(_, v)| v.as_str())
+			.collect();
+		rules.sort_unstable();
+		rules.dedup();
+		assert_eq!(rules.len(), 3);
+	}
+
+	#[test]
+	fn a_host_in_two_places_is_matched_once_and_without_redirect_nothing_is_written() {
+		let labels = redirect_labels(
+			"app-1",
+			&redirect_routing(
+				&["shop.example.com", "shop.example.com"],
+				&[("shop.example.com", "/a")],
+				true,
+			),
+		);
+		assert_eq!(
+			get(&labels, "traefik.http.routers.app-1-redirect-https.rule"),
+			Some("Host(`shop.example.com`)")
+		);
+		assert!(
+			redirect_labels(
+				"app-1",
+				&redirect_routing(&["shop.example.com"], &[("shop.example.com", "/a")], false)
+			)
+			.is_empty()
 		);
 	}
 
