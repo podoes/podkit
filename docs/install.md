@@ -85,11 +85,17 @@ PODKIT_VERSION=0.1.0
 pk podman pull ghcr.io/podoes/podkit:$PODKIT_VERSION
 pk env PODKIT_VERSION=$PODKIT_VERSION bash -c 'mkdir -p ~/podkit/agents ~/.podkit/bin ~/.config/podkit ~/.local/share/podkit
   c=$(podman create ghcr.io/podoes/podkit:$PODKIT_VERSION)
-  podman cp $c:/bin/podkit ~/podkit/podkit
+  podman cp $c:/bin/podkit ~/podkit/podkit.new
   podman cp $c:/usr/lib/podkit/agents/. ~/podkit/agents/
   podman rm $c
-  cp ~/podkit/agents/podkit-agent-x86_64 ~/.podkit/bin/podkit-agent'
+  cp ~/podkit/agents/podkit-agent-x86_64 ~/.podkit/bin/podkit-agent.new
+  mv ~/podkit/podkit.new ~/podkit/podkit
+  mv ~/.podkit/bin/podkit-agent.new ~/.podkit/bin/podkit-agent'
 ```
+
+Both binaries go in under a temporary name and are renamed into place. Copying straight over a running binary
+fails with `Text file busy`; a rename works while the old one runs, so this block is the same for a first install
+and an upgrade.
 
 ## 3. Secrets and settings
 
@@ -360,4 +366,5 @@ address on its own, it applies to the whole rootless namespace only after a rest
 ## Limits of this page
 
 It was run once, by hand, on one host. Nothing here updates podkit: to move to a newer release, set `PODKIT_VERSION` to it, repeat
-step 2 and restart the units; upgrading was not exercised.
+step 2 (pull, then the copy-and-rename block) and restart the units, agent first, then the server, as in step 4
+(`pk systemctl --user restart podkit-agent.service podkit-server.service`); upgrading was not exercised.
