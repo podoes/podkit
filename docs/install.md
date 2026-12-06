@@ -113,9 +113,14 @@ on a domain, deploys are manual and an invite's link is shown once for you to se
 ([registration](registration.md), `public_url` in [config.default.toml](../config.default.toml)).
 
 `AGE_SECRET_KEY` encrypts every secret podkit stores (see [secrets](secrets.md)). **Keep a copy of it somewhere
-else.** Without it every secret in the database is unreadable. There is no tool in the image that makes one; use an age
-tool with post-quantum support (`AGE-SECRET-KEY-PQ-1...`), or a classic `AGE-SECRET-KEY-1...` from `age-keygen`.
-Remove the temporary file you made it in.
+else.** Without it every secret in the database is unreadable. Make one with the binary from step 2; it needs no
+configuration, and prints the key on stdout:
+
+```sh
+~/podkit/podkit generate-key
+```
+
+A classic `AGE-SECRET-KEY-1...` from `age-keygen` works too.
 
 ## 4. The services
 

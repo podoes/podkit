@@ -51,6 +51,7 @@ pub mod ids;
 pub mod importers;
 pub mod infrastructure;
 pub mod jobs;
+pub mod keygen;
 pub mod links;
 pub mod log_search;
 pub mod logos;
