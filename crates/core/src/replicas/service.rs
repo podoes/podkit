@@ -98,6 +98,16 @@ pub async fn save(
 	let app = scope::application(db, team, project, app).await?;
 	new.validate()?;
 	new.check_volumes(crate::volumes::list(db, app.id).await?.len())?;
+	if new.is_scaled()
+		&& crate::sleep::settings(db, app.id)
+			.await?
+			.sleep_after_s
+			.is_some()
+	{
+		return Err(ServerError::Validation(
+			"Sleeping when idle needs one replica.".to_owned(),
+		));
+	}
 	let before = config(db, app.id).await?;
 	// An application that never had a setting and keeps the defaults stays without one: its
 	// containers keep the labels they have, and its next deploy swaps them without a gap.

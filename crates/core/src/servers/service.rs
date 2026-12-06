@@ -197,6 +197,14 @@ pub async fn set_ingress_proxy(
 			"Turn off the Cloudflare Tunnel before switching this server to podgate.".to_owned(),
 		));
 	}
+	if proxy.unwrap_or(s.config.ingress_proxy) == proto::Proxy::Traefik
+		&& crate::sleep::any_on_server(&s.db, server.id).await?
+	{
+		return Err(ServerError::Validation(
+			"Turn off sleeping when idle on this server's applications before switching it to Traefik."
+				.to_owned(),
+		));
+	}
 	super::set_ingress_proxy(&s.db, server.id, proxy).await?;
 	server.ingress_proxy = proxy.map(|p| p.as_str().to_owned());
 	audit::log(

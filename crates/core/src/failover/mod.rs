@@ -398,7 +398,7 @@ pub async fn is_auto(db: &PgPool, app: ApplicationId) -> Result<bool, sqlx::Erro
 	Ok(mode_of(db, app).await? == Mode::Auto)
 }
 
-async fn mode_of(db: &PgPool, app: ApplicationId) -> Result<Mode, sqlx::Error> {
+pub(crate) async fn mode_of(db: &PgPool, app: ApplicationId) -> Result<Mode, sqlx::Error> {
 	sqlx::query_scalar("SELECT failover FROM applications WHERE id = $1")
 		.bind(app)
 		.fetch_one(db)
@@ -632,6 +632,13 @@ pub async fn refusals(
 	server: &Server,
 ) -> AppResult<Vec<String>> {
 	let mut out = Vec::new();
+	if crate::sleep::settings(&state.db, app.id)
+		.await?
+		.sleep_after_s
+		.is_some()
+	{
+		out.push("Sleeping when idle and automatic failover cannot be combined.".to_owned());
+	}
 	let fences: bool =
 		sqlx::query_scalar("SELECT lease_renewed_at IS NOT NULL FROM servers WHERE id = $1")
 			.bind(server.id)

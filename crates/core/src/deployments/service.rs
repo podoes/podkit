@@ -434,6 +434,7 @@ pub async fn stop(
 
 	let stopped =
 		deployments::set_status(&s.db, current.id, DeploymentStatus::Stopped, None).await?;
+	crate::sleep::mark_awake(&s.db, app.id).await?;
 	log(s, user, team, &app, "app.stop", &stopped).await;
 	Ok(stopped)
 }

@@ -44,6 +44,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/logs/status", get(logs_status))
 		.route("/v1/deploy", post(deploy_route))
 		.route("/v1/containers", get(list_containers))
+		.route("/v1/podgate/events", get(podgate_events))
 		.route("/v1/containers/{id}/start", post(start_container))
 		.route("/v1/containers/{id}/stop", post(stop_container))
 		.route("/v1/containers/{id}/logs", get(container_logs))
@@ -299,6 +300,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_BUILD_MODES.to_owned(),
 			proto::FEATURE_LEASE.to_owned(),
 			proto::FEATURE_TUNNEL.to_owned(),
+			proto::FEATURE_PODGATE_EVENTS.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),
@@ -512,6 +514,7 @@ async fn list_containers(
 		.await
 		.map_err(|e| ApiError::podman("listing containers failed", &e))?;
 
+	let asleep = crate::podgate_events::sleeping(&ctx.data_dir).await;
 	let mut containers = Vec::with_capacity(summaries.len());
 	for summary in &summaries {
 		let (Some(id), Some(name)) = (&summary.id, summary_name(summary)) else {
@@ -535,9 +538,25 @@ async fn list_containers(
 			state,
 			exit_code,
 			gave_up: ctx.supervisor.is_gave_up(name).await,
+			sleeping: state != ContainerState::Running && asleep.contains(name),
 		});
 	}
 	Ok(Json(containers))
+}
+
+#[derive(Deserialize)]
+struct PodgateEventsQuery {
+	#[serde(default)]
+	after: u64,
+}
+
+/// What podgate's event feed made this agent do, after `after` (`docs/sleep.md`). `410` when
+/// `after` is older than the log keeps: read from the newest event instead.
+async fn podgate_events(Query(query): Query<PodgateEventsQuery>) -> Response {
+	match crate::podgate_events::log().after(query.after) {
+		Ok(events) => Json(events).into_response(),
+		Err(gone) => (StatusCode::GONE, Json(gone)).into_response(),
+	}
 }
 
 /// The container's name for a name-or-id; `None` when it does not exist.
@@ -566,6 +585,7 @@ async fn start_container(
 		.start(&name)
 		.await
 		.map_err(|e| ApiError::podman("container start failed", &e))?;
+	crate::podgate_events::woke(&ctx.data_dir, &name).await;
 	Ok(StatusCode::NO_CONTENT)
 }
 

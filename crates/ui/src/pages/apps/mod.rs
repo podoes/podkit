@@ -61,6 +61,7 @@ mod quadlet_tab;
 mod replica_list;
 mod replicas;
 mod security;
+mod sleep;
 mod tailnet;
 mod terminal_tab;
 mod volumes;
@@ -84,6 +85,7 @@ pub fn router() -> Router<AppState> {
 		.merge(domains::router())
 		.merge(edge::router())
 		.merge(failover::router())
+		.merge(sleep::router())
 		.merge(access::router())
 		.merge(tailnet::router())
 		.merge(volumes::router())

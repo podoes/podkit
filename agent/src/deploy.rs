@@ -597,6 +597,7 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 		ingress::validate_podgate_dns01(&spec.ingress, routing)?;
 	}
 	validate_options(spec)?;
+	ingress::validate_sleep(spec)?;
 	if let Some(replicas) = &spec.replicas {
 		replicas::validate(replicas)?;
 		if replicas.sticky && spec.routing.is_none() {
@@ -821,6 +822,7 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	));
 	if spec.ingress.proxy == proto::Proxy::Podgate {
 		ingress::adapt_labels_for_podgate(&mut labels, routing);
+		labels.extend(spec.sleep.map(ingress::sleep_labels).into_iter().flatten());
 	}
 	labels
 }
@@ -1294,6 +1296,7 @@ mod tests {
 			health: None,
 			replicas: None,
 			auto_update: false,
+			sleep: None,
 		}
 	}
 
@@ -1301,6 +1304,65 @@ mod tests {
 	fn routed_labels_name_the_podgate_revision_of_a_deployment() {
 		let labels = traefik_labels(&spec());
 		assert!(labels.contains(&("podgate.revision".to_string(), "d-9".to_string())));
+	}
+
+	fn sleeping_spec() -> DeploySpec {
+		let mut s = spec();
+		s.ingress.proxy = proto::Proxy::Podgate;
+		s.sleep = Some(proto::Sleep {
+			idle_secs: 300,
+			wake_timeout_secs: 20,
+		});
+		s
+	}
+
+	#[test]
+	fn a_sleeping_application_on_podgate_carries_the_scale_to_zero_labels() {
+		let labels = traefik_labels(&sleeping_spec());
+		assert_eq!(
+			label(&labels, "podgate.scale_to_zero.idle_secs"),
+			Some("300")
+		);
+		assert_eq!(
+			label(&labels, "podgate.scale_to_zero.wake_timeout_secs"),
+			Some("20")
+		);
+		assert_eq!(validate(&sleeping_spec()), Ok(()));
+		let awake = traefik_labels(&spec());
+		assert!(awake.iter().all(|(k, _)| !k.contains("scale_to_zero")));
+	}
+
+	#[test]
+	fn sleeping_is_refused_where_it_cannot_work() {
+		let mut traefik = sleeping_spec();
+		traefik.ingress.proxy = proto::Proxy::Traefik;
+		assert_eq!(
+			validate(&traefik),
+			Err("Sleeping when idle needs podgate on this server.".to_string())
+		);
+		let mut copies = sleeping_spec();
+		copies.replicas = Some(proto::Replicas {
+			count: 2,
+			max_surge: 1,
+			max_unavailable: 0,
+			sticky: false,
+		});
+		assert_eq!(
+			validate(&copies),
+			Err("Sleeping when idle needs one replica.".to_string())
+		);
+		let mut unrouted = sleeping_spec();
+		unrouted.routing = None;
+		assert_eq!(
+			validate(&unrouted),
+			Err("Sleeping when idle needs a routed service.".to_string())
+		);
+		let mut impatient = sleeping_spec();
+		impatient.sleep = Some(proto::Sleep {
+			idle_secs: 0,
+			wake_timeout_secs: 30,
+		});
+		assert!(validate(&impatient).is_err());
 	}
 
 	fn dns_podgate_spec(hosts: &[&str]) -> DeploySpec {

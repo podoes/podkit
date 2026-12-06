@@ -290,6 +290,11 @@ pub async fn header(
 		(None, Some(d)) => (d.label().to_owned(), chrome::deployment_shape(d)),
 		(None, None) => ("Not deployed".to_owned(), Shape::Pending),
 	};
+	let (word, shape) = if running && podkit_core::sleep::is_sleeping(&s.db, app.id).await {
+		("Sleeping".to_owned(), Shape::Stopped)
+	} else {
+		(word, shape)
+	};
 	let health = live_health(rows);
 	// Only an application set to run several copies has a list; the others pay nothing here.
 	let replicas = replica_status(s, ctx, app, running).await;

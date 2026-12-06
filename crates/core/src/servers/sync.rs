@@ -118,6 +118,8 @@ async fn settle(state: &AppState, server: &Server, probe: Probe) {
 
 	crate::cloudflare::service::reconcile(state, server, &client, &health).await;
 
+	crate::sleep::events::pull(state, server, &client, &health).await;
+
 	// Before the crash sweep: a release that died inside its rollback window is put back
 	// rather than only marked crashed.
 	crate::health_gate::watch::sweep(state, server.id, &client).await;
@@ -268,7 +270,7 @@ fn crash_message(
 		ContainerState::Dead => "dead",
 		_ => return None,
 	};
-	if !container.gave_up {
+	if container.sleeping || !container.gave_up {
 		return None;
 	}
 	let exit_code = container
@@ -291,6 +293,7 @@ mod tests {
 			state,
 			exit_code,
 			gave_up,
+			sleeping: false,
 		}
 	}
 
@@ -344,6 +347,7 @@ mod tests {
 			state,
 			exit_code: None,
 			gave_up: false,
+			sleeping: false,
 		};
 		let others = [
 			info("podkit-app-3-7-r2", "b", ContainerState::Running),

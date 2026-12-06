@@ -163,6 +163,12 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
+				if let Err(e) = crate::sleep::mark_awake(&state.db, application.id).await {
+					warn!(
+						deployment = deployment.id.0,
+						"failed to mark the application awake: {e}"
+					);
+				}
 				// Queued, never awaited: the deploy is done whether or not the scan ever runs.
 				if let Some(image) = deployment.image_tag.as_deref() {
 					crate::scanning::queue(
@@ -585,6 +591,16 @@ pub(crate) async fn build_spec(
 		));
 	}
 	let routed = routing.is_some();
+	let sleep = crate::sleep::settings(&state.db, application.id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.spec()
+		.filter(|_| routed);
+	if sleep.is_some() && edge.is_some() {
+		return Err(failed(
+			"Sleeping when idle needs the application to be served by its own server's proxy.",
+		));
+	}
 	// Only a label: the check that redeploys runs in the control plane.
 	let auto_update = application.source_kind == SourceKind::Image
 		&& crate::auto_update::enabled(&state.db, application.id)
@@ -633,6 +649,7 @@ pub(crate) async fn build_spec(
 			health,
 			replicas: replica_config.map(|c| c.spec(routed)),
 			auto_update,
+			sleep,
 		},
 		custom.notes,
 	))

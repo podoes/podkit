@@ -994,6 +994,25 @@ impl Podman {
 			.await?)
 	}
 
+	/// Containers in any state carrying every one of `labels` (`key` or `key=value`).
+	///
+	/// # Errors
+	/// Podman is unreachable.
+	pub async fn containers_with_labels(
+		&self,
+		labels: &[String],
+	) -> Result<Vec<ContainerSummary>, PodmanError> {
+		let filters = HashMap::from([("label".to_string(), labels.to_vec())]);
+		Ok(self
+			.docker
+			.list_containers(Some(ListContainersOptions {
+				all: true,
+				filters: Some(filters),
+				..Default::default()
+			}))
+			.await?)
+	}
+
 	/// Containers named `podkit-{service}-{instance_id}`, or `…-r{n}` for the replicas after
 	/// the first.
 	///

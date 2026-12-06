@@ -1003,6 +1003,50 @@ pub fn adapt_labels_for_podgate(labels: &mut Vec<(String, String)>, routing: &pr
 	}
 }
 
+/// The labels that make podgate hold requests for an application that sleeps when idle, and
+/// tell the agent which containers it may stop (`podgate_events`).
+#[must_use]
+pub fn sleep_labels(sleep: proto::Sleep) -> Vec<(String, String)> {
+	vec![
+		(
+			crate::podgate_events::IDLE_LABEL.to_string(),
+			sleep.idle_secs.to_string(),
+		),
+		(
+			"podgate.scale_to_zero.wake_timeout_secs".to_string(),
+			sleep.wake_timeout_secs.to_string(),
+		),
+	]
+}
+
+/// Refuses sleeping where it cannot work: only podgate holds a request while the container
+/// starts, a service with no route has no request to wake it, and the copies of a replicated
+/// service are woken together or not at all.
+///
+/// # Errors
+/// The spec asks for sleep and something above is not so.
+pub fn validate_sleep(spec: &proto::DeploySpec) -> Result<(), String> {
+	let Some(sleep) = spec.sleep else {
+		return Ok(());
+	};
+	if spec.ingress.proxy != Proxy::Podgate {
+		return Err("Sleeping when idle needs podgate on this server.".to_string());
+	}
+	if spec.routing.is_none() {
+		return Err("Sleeping when idle needs a routed service.".to_string());
+	}
+	if spec.replicas.is_some_and(|r| r.count > 1) {
+		return Err("Sleeping when idle needs one replica.".to_string());
+	}
+	if sleep.idle_secs == 0 || !(1..=3600).contains(&sleep.wake_timeout_secs) {
+		return Err(
+			"The idle time is at least 1 second and the wake timeout 1 to 3600 seconds."
+				.to_string(),
+		);
+	}
+	Ok(())
+}
+
 /// `rule` with each [`host_matcher`] wildcard (`HostRegexp(`^[^.]+\.example\.com$`)`) written as
 /// podgate's `Host(`*.example.com`)`: it takes a regular expression for a rule that matches every
 /// host nobody claims, and refuses it.

@@ -4,7 +4,7 @@
 mod client;
 pub mod tunnel;
 
-pub use client::{AgentClient, AgentTerminal};
+pub use client::{AgentClient, AgentTerminal, PodgateEventsAnswer};
 
 use std::collections::HashMap;
 use std::path::PathBuf;

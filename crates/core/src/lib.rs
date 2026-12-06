@@ -87,6 +87,7 @@ pub mod search;
 pub mod secret_rotation;
 pub mod servers;
 pub mod shared_env;
+pub mod sleep;
 pub mod ssh_keys;
 pub mod sso;
 pub mod stacks;

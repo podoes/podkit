@@ -61,6 +61,10 @@ pub const FEATURE_LEASE: &str = "lease";
 /// routes [`Routing::tunnel_hosts`] to it.
 pub const FEATURE_TUNNEL: &str = "tunnel";
 
+/// A [`Health::features`] entry: the agent consumes podgate's event feed (wake on request, sleep
+/// when idle) and serves it on `GET /v1/podgate/events`, and reports [`ContainerInfo::sleeping`].
+pub const FEATURE_PODGATE_EVENTS: &str = "podgate-events";
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.
@@ -595,6 +599,20 @@ pub struct DeploySpec {
 	/// Absent in older payloads.
 	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
 	pub auto_update: bool,
+	/// Stop the container when podgate sees no request for a while and start it on the next
+	/// one (`podgate.scale_to_zero.*`). Only podgate can hold a request while the container
+	/// wakes. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub sleep: Option<Sleep>,
+}
+
+/// When an idle application sleeps and how long a request waits for it to wake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sleep {
+	/// Seconds without a request after which the container is stopped.
+	pub idle_secs: u32,
+	/// Seconds a request waits for the container to start before it gets a `503`.
+	pub wake_timeout_secs: u32,
 }
 
 /// How many copies of a service run, and how a deploy replaces them. The copies are
@@ -1978,6 +1996,80 @@ pub struct ContainerInfo {
 	pub exit_code: Option<i64>,
 	/// The supervisor stopped restarting it.
 	pub gave_up: bool,
+	/// The agent stopped it because its application sleeps when idle, and it starts again on the
+	/// next request. Absent from an older agent.
+	#[serde(default)]
+	pub sleeping: bool,
+}
+
+/// What podgate told the agent that a control plane may act on. Unknown kinds of a newer agent
+/// read as [`Self::Other`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PodgateEvent {
+	/// A request reached a sleeping application and the agent started its containers.
+	WakeRequested {
+		/// podgate's app id (`podkit-app-7`).
+		app: String,
+	},
+	/// An application had no request for its idle time and the agent stopped its containers.
+	AppIdle {
+		/// podgate's app id.
+		app: String,
+	},
+	/// A canary revision breached its error budget and podgate pulled it back.
+	CanaryRegressed {
+		/// podgate's app id.
+		app: String,
+		/// The canary revision (`d-<deployment id>`).
+		revision: String,
+		/// Its `5xx` per thousand requests over the judged window.
+		error_permille: u64,
+	},
+	/// A draining revision has no request in flight any more.
+	RevisionDrained {
+		/// podgate's app id.
+		app: String,
+		/// The drained revision.
+		revision: String,
+	},
+	/// A kind this build does not know.
+	#[serde(other)]
+	Other,
+}
+
+/// One entry of the agent's podgate event log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PodgateEventRecord {
+	/// Position in this boot's log, from 1.
+	pub seq: u64,
+	/// When the agent handled it, Unix seconds.
+	pub at: u64,
+	/// What happened.
+	pub event: PodgateEvent,
+}
+
+/// `GET /v1/podgate/events?after=<seq>` answers `200` with this.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PodgateEvents {
+	/// Changes whenever the agent restarts, which also restarts `seq`.
+	pub boot_id: String,
+	/// The newest `seq` in the log, `0` when it holds nothing yet. Ask `after` beyond it to read
+	/// only this and start from now.
+	#[serde(default)]
+	pub latest: u64,
+	/// The events with `seq` above `after`, oldest first.
+	pub events: Vec<PodgateEventRecord>,
+}
+
+/// The `410` body of `GET /v1/podgate/events`: `after` is older than the log keeps, or from
+/// another boot. Start again from the newest event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PodgateEventsGone {
+	/// The agent's current boot.
+	pub boot_id: String,
+	/// The oldest `seq` still kept.
+	pub oldest: u64,
 }
 
 /// Container state.
