@@ -191,6 +191,8 @@ async fn fake_cloudflare() -> (Arc<Cloudflare>, String) {
 struct Agent {
 	tokens: Mutex<Vec<Value>>,
 	deletes: Mutex<u32>,
+	/// Its data directory was wiped: `GET /v1/tunnel` says no token is held.
+	wiped: Mutex<bool>,
 	/// The ingresses it was told to ensure, as JSON.
 	ensures: Mutex<Vec<Value>>,
 }
@@ -204,7 +206,8 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
 	};
-	let (puts, deletes, ensures) = (agent.clone(), agent.clone(), agent.clone());
+	let (puts, deletes, ensures, wiped) =
+		(agent.clone(), agent.clone(), agent.clone(), agent.clone());
 	let app = Router::new()
 		.route("/v1/health", get(move || async move { Json(health) }))
 		.route(
@@ -236,6 +239,7 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 					.push(serde_json::from_slice(&body).unwrap());
 				StatusCode::NO_CONTENT
 			})
+			.get(move || async move { Json(json!({ "held": !*wiped.wiped.lock().unwrap() })) })
 			.delete(move || async move {
 				*deletes.deletes.lock().unwrap() += 1;
 				StatusCode::NO_CONTENT
@@ -867,4 +871,64 @@ async fn another_team_cannot_use_an_account_or_a_server_it_does_not_own(db: PgPo
 	)
 	.await;
 	assert_ne!(status, StatusCode::OK, "not his team");
+}
+
+#[sqlx::test]
+async fn a_server_is_not_switched_to_podgate_while_it_has_a_tunnel(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	r.enable(account).await;
+	let (status, body) = r
+		.call(
+			"PUT",
+			&format!("/servers/{}/proxy", r.server),
+			Some(json!({ "proxy": "podgate" })),
+		)
+		.await;
+	assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+	assert_eq!(
+		body["error"],
+		"Turn off the Cloudflare Tunnel before switching this server to podgate."
+	);
+	let stored: Option<String> =
+		sqlx::query_scalar("SELECT ingress_proxy FROM servers WHERE id = $1")
+			.bind(r.server)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_ne!(stored.as_deref(), Some("podgate"));
+	let (status, _) = r
+		.call(
+			"PUT",
+			&format!("/servers/{}/proxy", r.server),
+			Some(json!({ "proxy": "traefik" })),
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK, "Traefik is fine");
+}
+
+#[sqlx::test]
+async fn a_server_that_lost_its_token_is_sent_it_again(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	r.enable(account).await;
+	let server = crate::servers::find(&db, ServerId(r.server))
+		.await
+		.unwrap()
+		.unwrap();
+	let client = r.s.agents.client(&r.s, &server).await.unwrap();
+	let health = client.health().await.unwrap();
+
+	crate::cloudflare::service::reconcile(&r.s, &server, &client, &health).await;
+	assert_eq!(
+		r.agent.tokens.lock().unwrap().len(),
+		1,
+		"it holds one: nothing is sent"
+	);
+
+	*r.agent.wiped.lock().unwrap() = true;
+	crate::cloudflare::service::reconcile(&r.s, &server, &client, &health).await;
+	let sent = r.agent.tokens.lock().unwrap().clone();
+	assert_eq!(sent.len(), 2);
+	assert_eq!(sent[1], json!({ "token": RUN_TOKEN }));
 }

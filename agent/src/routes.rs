@@ -78,7 +78,10 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/probes", post(probe_route))
 		.route("/v1/ingress/ensure", post(ensure_ingress))
 		.route("/v1/ingress/remote-routes", put(put_remote_routes))
-		.route("/v1/tunnel", put(put_tunnel).delete(delete_tunnel))
+		.route(
+			"/v1/tunnel",
+			get(get_tunnel).put(put_tunnel).delete(delete_tunnel),
+		)
 		.route("/v1/lease", put(put_lease))
 		.route("/v1/registry-login", post(registry_login_route))
 		.route("/v1/image-digest", post(image_digest_route))
@@ -978,6 +981,14 @@ async fn put_tunnel(
 		.await
 		.map_err(|m| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m))?;
 	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Whether this server holds a tunnel token, for the control plane to send it again when not.
+async fn get_tunnel(State(ctx): State<Arc<Ctx>>) -> Result<Json<proto::TunnelHeld>, ApiError> {
+	crate::tunnel::present(&ctx.data_dir)
+		.await
+		.map(|held| Json(proto::TunnelHeld { held }))
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 async fn delete_tunnel(State(ctx): State<Arc<Ctx>>) -> Result<StatusCode, ApiError> {

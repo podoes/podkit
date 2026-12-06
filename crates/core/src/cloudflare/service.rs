@@ -460,3 +460,41 @@ pub async fn before_app_removed(s: &AppState, app: &crate::applications::Applica
 		);
 	}
 }
+
+/// Sends a server its tunnel token again when it has a tunnel and the agent holds none (its data
+/// directory was wiped, or the agent was reinstalled). Part of the status sync: one `GET` per
+/// sweep for a server with a tunnel, nothing for the rest or for an agent that predates it.
+pub async fn reconcile(
+	s: &AppState,
+	server: &Server,
+	client: &crate::agents::AgentClient,
+	health: &proto::Health,
+) {
+	if !health.features.iter().any(|f| f == proto::FEATURE_TUNNEL) {
+		return;
+	}
+	let result: AppResult<()> = async {
+		let Some((tunnel, _)) = tunnel_of(&s.db, server.id).await? else {
+			return Ok(());
+		};
+		let held: proto::TunnelHeld = client.json(Method::GET, "/v1/tunnel", None::<&()>).await?;
+		if held.held {
+			return Ok(());
+		}
+		let token = s.secrets.decrypt(&tunnel.tunnel_token).map_err(|e| {
+			tracing::error!(server = %server.id, "cannot decrypt a tunnel token: {e}");
+			ServerError::Internal
+		})?;
+		client
+			.put_tunnel(&proto::TunnelCredentials {
+				token: proto::TunnelSecret::new(token),
+			})
+			.await?;
+		tracing::info!(server = %server.id, "sent the tunnel token the server did not hold");
+		Ok(())
+	}
+	.await;
+	if let Err(e) = result {
+		tracing::warn!(server = %server.id, "cannot send the tunnel token: {e}");
+	}
+}

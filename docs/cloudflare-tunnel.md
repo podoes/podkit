@@ -53,6 +53,11 @@ Traefik trusts the forwarded headers of one address on this entrypoint, `cloudfl
 
 ## Limits
 
+- A server with a tunnel cannot be switched to podgate: turn the tunnel off first.
+- A server whose data directory was wiped is sent its token again within 30 seconds, like a DNS provider's credentials.
+- Two tunneled domains added at the same moment can race on the tunnel's routes (the last write of the configuration wins); adding one again repairs it.
+- Removing a tunneled domain deletes the `CNAME` of that host in its zone, whatever it pointed at. The zone is the first the account has for the longest matching name.
+- Deleting a server does not delete its tunnel at Cloudflare: turn the tunnel off first.
 - Needs an agent that reports the `tunnel` feature; update `podkit-agent` otherwise.
 - The `cloudflared` image is pinned in `agent/src/tunnel.rs` and updated by Renovate.
 - The live path against Cloudflare itself is covered by the test suite only against a stand-in API.

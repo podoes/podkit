@@ -1712,6 +1712,13 @@ pub struct TunnelCredentials {
 	pub token: TunnelSecret,
 }
 
+/// `GET /v1/tunnel`: whether the server holds a tunnel token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TunnelHeld {
+	/// A token is in the data directory.
+	pub held: bool,
+}
+
 /// `PUT /v1/dns-providers/{id}`: a provider's settings and secret, sent when they are saved and
 /// when a server needs them again. Never part of an [`Ingress`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
