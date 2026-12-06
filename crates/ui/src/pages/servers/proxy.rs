@@ -43,7 +43,8 @@ pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy) -> Markup 
 			h2 id="proxy-title" class="ui-sec-h" { "Reverse proxy" }
 			p class="ui-lede" {
 				"Routes web traffic to the applications on this server by hostname. Saving switches a running server "
-				"at once: the old proxy is removed and the new one takes the ports, so routed apps may be briefly unreachable."
+				"at once: the old proxy is removed and the new one takes the ports, so routed apps may be briefly unreachable. "
+				"Applications that use raw Traefik labels need a redeploy after switching."
 			}
 			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {

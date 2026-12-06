@@ -20,6 +20,7 @@ pub fn router() -> Router<AppState> {
 		.route("/{server_id}/bootstrap", post(bootstrap))
 		.route("/{server_id}/availability", put(set_availability))
 		.route("/{server_id}/address", put(set_address))
+		.route("/{server_id}/proxy", put(set_proxy))
 		.merge(crate::placement::routes::grants_router())
 }
 
@@ -272,6 +273,41 @@ async fn set_address(
 	let server = service::set_local_address(&s, user.id, team, id, &body.address).await?;
 	let availability = health::get(&s.db, id).await?;
 	Ok(Json(ServerResponse::new(&server, availability.as_ref())))
+}
+
+#[derive(Deserialize)]
+struct ProxyRequest {
+	/// `traefik` or `podgate`; `null` or `""` follows the instance default.
+	proxy: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ProxyResponse {
+	proxy: Option<proto::Proxy>,
+	/// Whether the running proxy was replaced now; otherwise the server picks the choice up at
+	/// its next routed deploy.
+	switched: bool,
+}
+
+/// Chooses the reverse proxy the server runs.
+async fn set_proxy(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, ServerId)>,
+	Json(body): Json<ProxyRequest>,
+) -> AppResult<Json<ProxyResponse>> {
+	let proxy =
+		match body.proxy.as_deref() {
+			None | Some("") => None,
+			Some(other) => Some(other.parse::<proto::Proxy>().map_err(|message| {
+				ServerError::Unprocessable {
+					message,
+					issues: serde_json::json!([]),
+				}
+			})?),
+		};
+	let switched = service::set_ingress_proxy(&s, user.id, team, id, proxy).await?;
+	Ok(Json(ProxyResponse { proxy, switched }))
 }
 
 /// Deletes a remote server. The team's local server (`is_local`) cannot be
