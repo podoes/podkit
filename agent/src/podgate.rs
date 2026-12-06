@@ -19,7 +19,7 @@ use crate::ingress::{self, CONFIG_HASH_LABEL, sha256_hex};
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
 /// Pinned podgate image holding `podgate` and `podgate-provider` (podoes/podgate#14); renovate rewrites it.
-pub const PODGATE_IMAGE: &str = "ghcr.io/podoes/podgate:0.2.6";
+pub const PODGATE_IMAGE: &str = "ghcr.io/podoes/podgate:0.3.0";
 /// Name of the podgate daemon container.
 pub const PODGATE_CONTAINER_NAME: &str = proto::PODGATE_CONTAINER;
 /// Name of the provider container.
