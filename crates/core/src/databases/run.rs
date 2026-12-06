@@ -79,13 +79,17 @@ pub async fn run(
 		}
 		JobKind::DatabaseStart => set_running(state, log, &database, &client, true).await,
 		JobKind::DatabaseStop => set_running(state, log, &database, &client, false).await,
+		JobKind::PitrRestore => {
+			crate::backups::pitr::run_restore(state, job, cancel, log, &database, &server, &client)
+				.await
+		}
 		JobKind::DatabaseRemove => remove_database(state, log, &database, &client, false).await,
 		JobKind::DatabasePurge => remove_database(state, log, &database, &client, true).await,
 		_ => Err(failed("not a database job")),
 	}
 }
 
-async fn provision(
+pub(crate) async fn provision(
 	state: &AppState,
 	job: &Job,
 	cancel: &CancellationToken,
@@ -150,6 +154,7 @@ async fn provision(
 				| Event::Exited { .. }
 				| Event::VolumeDumped { .. }
 				| Event::PartsUploaded { .. }
+				| Event::BaseBackedUp { .. }
 				| Event::TablesCounted { .. }
 				| Event::Built { .. }
 				| Event::Done,
@@ -209,7 +214,10 @@ async fn spec_with_env(
 	let ingress = servers::ingress_of(state, database.server_id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	let mut spec = build_spec(state, instance_id, database, ingress)?;
+	let recovering = crate::backups::pitr::recovering(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let mut spec = build_spec(state, instance_id, database, ingress, recovering)?;
 	spec.env = crate::shared_env::resolve::inherited_env(
 		state,
 		database.project_id,
@@ -229,6 +237,7 @@ fn build_spec(
 	instance_id: i64,
 	database: &Database,
 	ingress: proto::Ingress,
+	recovering: bool,
 ) -> Result<DeploySpec, JobFailure> {
 	let credentials = databases::decrypt_credentials(&state.secrets, database).map_err(|e| {
 		tracing::error!(database = database.id.0, "{e}");
@@ -246,6 +255,32 @@ fn build_spec(
 		.into_iter()
 		.collect();
 
+	let mut volumes = vec![VolumeMount {
+		name: data_volume(database.id),
+		path: engine.data_path(&database.version).to_owned(),
+		read_only: false,
+	}];
+	let mut command: Option<Vec<String>> = engine
+		.command
+		.map(|c| c.iter().map(|part| (*part).to_owned()).collect());
+	let mut entrypoint = None;
+	if database.pitr_enabled {
+		volumes.push(VolumeMount {
+			name: wal_volume(database.id),
+			path: engines::WAL_SPOOL.to_owned(),
+			read_only: false,
+		});
+		command = Some(engines::pitr_command());
+		entrypoint = Some(engines::pitr_entrypoint());
+	}
+	if recovering {
+		volumes.push(VolumeMount {
+			name: wal_restore_volume(database.id),
+			path: engines::WAL_RESTORE.to_owned(),
+			read_only: false,
+		});
+	}
+
 	let service = format!("db-{}", database.id);
 	Ok(DeploySpec {
 		network_aliases: vec![format!("podkit-{service}")],
@@ -258,16 +293,10 @@ fn build_spec(
 			auth: None,
 		},
 		env: engine.env(&credentials),
-		command: engine
-			.command
-			.map(|c| c.iter().map(|part| (*part).to_owned()).collect()),
+		command,
 		container_port: None,
 		routing: None,
-		volumes: vec![VolumeMount {
-			name: data_volume(database.id),
-			path: engine.data_path(&database.version).to_owned(),
-			read_only: false,
-		}],
+		volumes,
 		published_ports,
 		memory_bytes: database
 			.memory_limit_mb
@@ -275,7 +304,7 @@ fn build_spec(
 		cpu_cores: database.cpu_limit.map(f64::from),
 		strategy: Strategy::Recreate,
 		gpus: None,
-		entrypoint: None,
+		entrypoint,
 		shm_bytes: None,
 		stop_timeout_s: None,
 		networks: Vec::new(),
@@ -288,8 +317,18 @@ fn build_spec(
 	})
 }
 
-fn data_volume(id: DatabaseId) -> String {
+pub(crate) fn data_volume(id: DatabaseId) -> String {
 	format!("podkit-db-{id}-data")
+}
+
+/// The spool the server archives its WAL into until it is shipped.
+pub(crate) fn wal_volume(id: DatabaseId) -> String {
+	format!("podkit-db-{id}-wal")
+}
+
+/// The WAL a server recovering to a time replays; gone once it has promoted.
+pub(crate) fn wal_restore_volume(id: DatabaseId) -> String {
+	format!("podkit-db-{id}-walrestore")
 }
 
 async fn set_running(
@@ -340,13 +379,16 @@ async fn remove_database(
 		.map_err(agent_failure)?;
 	if purge {
 		log.push(Stream::System, "removing data volume").await;
-		client
-			.send(
-				Method::DELETE,
-				&format!("/v1/volumes/{}", data_volume(database.id)),
-			)
-			.await
-			.map_err(agent_failure)?;
+		for volume in [
+			data_volume(database.id),
+			wal_volume(database.id),
+			wal_restore_volume(database.id),
+		] {
+			client
+				.send(Method::DELETE, &format!("/v1/volumes/{volume}"))
+				.await
+				.map_err(agent_failure)?;
+		}
 	}
 	databases::delete(&state.db, database.id)
 		.await

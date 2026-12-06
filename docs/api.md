@@ -259,7 +259,7 @@ curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicatio
   -d '{"schedule":"0 4 * * 0"}' $D/schedule                          # weekly, Sunday 04:00 UTC; null or "" turns it off
 ```
 
-A drill: `id`, `database_id`, `backup_id` (null once retention removed the backup), `backup_taken_at`, `status` (`queued`, `running`, `passed`, `failed`), `tables_found`, `source_tables`, `error` (why it failed), `triggered_by` (null when scheduled), `created_at`, `started_at`, `finished_at`, `duration_ms`.
+A drill: `id`, `database_id`, `backup_id` (null once retention removed the backup), `backup_taken_at`, `status` (`queued`, `running`, `passed`, `failed`), `tables_found`, `source_tables`, `error` (why it failed), `triggered_by` (null when scheduled), `created_at`, `started_at`, `finished_at`, `duration_ms`, `pitr_target` (set when the database has point-in-time recovery on: the drill then replays a base backup and WAL to that time instead of restoring a dump; see `docs/pitr.md`).
 
 Scheduled drills are off by default; the schedule is a five-field cron in UTC like the backup schedule. Reading drills needs `read backup`, starting one `create backup`, and changing the schedule `update database`. Starting a drill answers `400` when there is no succeeded backup yet and `409` while another drill of the same database is queued or running; a scheduled drill that finds no backup is recorded as failed and notified. Starting a drill is audited as `backup.drill`, a schedule change as `database.drill_schedule`.
 

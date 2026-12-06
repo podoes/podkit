@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id!: RestoreDrillId\", database_id AS \"database_id!: DatabaseId\",\n\t\t\t\tbackup_id AS \"backup_id: BackupId\", backup_taken_at,\n\t\t\t\tstatus AS \"status!: DrillStatus\", tables_found, source_tables, error,\n\t\t\t\ttriggered_by AS \"triggered_by: UserId\", created_at, started_at, finished_at,\n\t\t\t\tduration_ms\n\t\t\tFROM restore_drills WHERE id = $1\n\t\t",
+  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id!: RestoreDrillId\", database_id AS \"database_id!: DatabaseId\",\n\t\t\t\tbackup_id AS \"backup_id: BackupId\", backup_taken_at,\n\t\t\t\tstatus AS \"status!: DrillStatus\", tables_found, source_tables, error,\n\t\t\t\ttriggered_by AS \"triggered_by: UserId\", created_at, started_at, finished_at,\n\t\t\t\tduration_ms, pitr_target\n\t\t\tFROM restore_drills WHERE id = $1\n\t\t",
   "describe": {
     "columns": [
       {
@@ -145,6 +145,17 @@
             "name": "duration_ms"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "pitr_target",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "restore_drills",
+            "name": "pitr_target"
+          }
+        }
       }
     ],
     "parameters": {
@@ -165,8 +176,9 @@
       false,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "fd60a43e4fd38aaa20e69549d47974760413e816dd10c798accbc826b9591c6f"
+  "hash": "0d87fcc6bca5cef0ed68b3cff54205200979dfac6e47aacce83de0aae7f32386"
 }

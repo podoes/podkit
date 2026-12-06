@@ -34,6 +34,8 @@ const SCAN_TIMEOUT: Duration = Duration::from_mins(25);
 const PRUNE_TIMEOUT: Duration = Duration::from_mins(5);
 /// The agent pulls the `cloudflared` image before it answers.
 const TUNNEL_TIMEOUT: Duration = Duration::from_mins(3);
+/// Shipping WAL compresses and uploads a few dozen segments of 16 MiB in one call.
+const WAL_SHIP_TIMEOUT: Duration = Duration::from_mins(10);
 const MAX_LINE_BYTES: usize = 1024 * 1024;
 const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
@@ -341,6 +343,38 @@ impl AgentClient {
 	pub async fn scan(&self, req: &proto::ScanRequest) -> Result<proto::ScanResult, ServerError> {
 		self.json_within_messages(SCAN_TIMEOUT, Method::POST, "/v1/scan", Some(req))
 			.await
+	}
+
+	/// The complete WAL files waiting in the spool of a point-in-time database.
+	///
+	/// # Errors
+	/// See [`AgentClient::health`].
+	pub async fn wal_list(&self, container: &str) -> Result<proto::WalList, ServerError> {
+		self.json(
+			Method::GET,
+			&format!("/v1/pitr/{container}/wal"),
+			None::<&()>,
+		)
+		.await
+	}
+
+	/// Has the agent upload `req`'s segments through their presigned urls and remove the ones
+	/// that arrived from the spool.
+	///
+	/// # Errors
+	/// See [`AgentClient::json_within_messages`].
+	pub async fn wal_ship(
+		&self,
+		container: &str,
+		req: &proto::WalShipRequest,
+	) -> Result<proto::WalShipped, ServerError> {
+		self.json_within_messages(
+			WAL_SHIP_TIMEOUT,
+			Method::POST,
+			&format!("/v1/pitr/{container}/wal/ship"),
+			Some(req),
+		)
+		.await
 	}
 
 	/// Like `json_within`, but a non-2xx answer keeps the agent's message.

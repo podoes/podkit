@@ -167,9 +167,9 @@ fn parse_size(field: &[u8]) -> u64 {
 // --- helper container ---
 
 /// Force-removes the helper container when the call ends or is cancelled.
-struct Helper {
-	podman: Podman,
-	name: String,
+pub(crate) struct Helper {
+	pub(crate) podman: Podman,
+	pub(crate) name: String,
 }
 
 impl Drop for Helper {

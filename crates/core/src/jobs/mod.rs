@@ -35,6 +35,12 @@ pub enum JobKind {
 	/// `target_id` is a restore drill id. Restores the drill's backup into a throwaway copy
 	/// of the database and counts its tables; the real database is never touched.
 	RestoreDrill,
+	/// `target_id` is a `pitr_base_backups` id. Runs `pg_basebackup` in the database's container
+	/// and uploads it to the backup target.
+	PitrBase,
+	/// `target_id` is the id of a new database that is being built from a base backup and WAL
+	/// of another, to the time it was asked for.
+	PitrRestore,
 	/// `target_id` is a control plane backup id. Dumps podkit's own Postgres on one server's
 	/// agent, encrypted to the instance's age recipient, and uploads it.
 	ControlPlaneBackup,
@@ -165,7 +171,7 @@ pub async fn latest_for_database(
 	sqlx::query_as::<_, Job>(
 		"SELECT id, kind, server_id, target_id, lock_key, status, error FROM jobs
 		WHERE kind IN ('database_provision', 'database_start', 'database_stop',
-			'database_remove', 'database_purge') AND target_id = $1
+			'database_remove', 'database_purge', 'pitr_restore') AND target_id = $1
 		ORDER BY id DESC LIMIT 1",
 	)
 	.bind(database)
@@ -240,7 +246,10 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 			.execute(&state.db)
 			.await
 		}
-		JobKind::DatabaseProvision | JobKind::DatabaseStart | JobKind::DatabaseStop => {
+		JobKind::DatabaseProvision
+		| JobKind::DatabaseStart
+		| JobKind::DatabaseStop
+		| JobKind::PitrRestore => {
 			let message = match failure {
 				JobFailure::Cancelled => "cancelled",
 				JobFailure::Failed(m) => m.as_str(),
@@ -293,6 +302,13 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 		}
 		// The drill row says how it ended; the database and its backup are untouched.
 		JobKind::RestoreDrill => crate::backups::drills::fail(state, target_id, failure).await,
+		JobKind::PitrBase => {
+			let message = match failure {
+				JobFailure::Cancelled => "cancelled",
+				JobFailure::Failed(m) => m.as_str(),
+			};
+			crate::backups::pitr::fail_base(&state.db, target_id, message).await
+		}
 		JobKind::ControlPlaneBackup => {
 			crate::control_plane_backup::fail(state, target_id, failure).await
 		}

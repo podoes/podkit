@@ -42,7 +42,10 @@ agent_used_anon_baseline_kb=1280
 # The Cloudflare Tunnel (#225: the API client, its routes and pages, the tunnel section) took the
 # server to about 26.2 MB on CI, a little over that budget, so the baseline moves to 24576 KB
 # (budget 27033 KB). It adds no dependency.
-server_bin_baseline_kb=24576
+# Point-in-time recovery (#222: the WAL shipper, the base backup and restore jobs, the S3 listing,
+# the API and the Backups tab card) took the server to 27128 KB on CI, a little over that budget,
+# so the baseline moves to 24704 KB (budget 27174 KB). It adds no dependency.
+server_bin_baseline_kb=24704
 agent_bin_baseline_kb=8896
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").

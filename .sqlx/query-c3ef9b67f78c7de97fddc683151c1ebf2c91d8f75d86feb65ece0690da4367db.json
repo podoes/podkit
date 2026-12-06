@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id!: RestoreDrillId\", database_id AS \"database_id!: DatabaseId\",\n\t\t\t\tbackup_id AS \"backup_id: BackupId\", backup_taken_at,\n\t\t\t\tstatus AS \"status!: DrillStatus\", tables_found, source_tables, error,\n\t\t\t\ttriggered_by AS \"triggered_by: UserId\", created_at, started_at, finished_at,\n\t\t\t\tduration_ms\n\t\t\tFROM restore_drills\n\t\t\tWHERE database_id = $1 AND ($2::BIGINT IS NULL OR id < $2)\n\t\t\tORDER BY id DESC\n\t\t\tLIMIT $3\n\t\t",
+  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id!: RestoreDrillId\", database_id AS \"database_id!: DatabaseId\",\n\t\t\t\tbackup_id AS \"backup_id: BackupId\", backup_taken_at,\n\t\t\t\tstatus AS \"status!: DrillStatus\", tables_found, source_tables, error,\n\t\t\t\ttriggered_by AS \"triggered_by: UserId\", created_at, started_at, finished_at,\n\t\t\t\tduration_ms, pitr_target\n\t\t\tFROM restore_drills\n\t\t\tWHERE database_id = $1 AND ($2::BIGINT IS NULL OR id < $2)\n\t\t\tORDER BY id DESC\n\t\t\tLIMIT $3\n\t\t",
   "describe": {
     "columns": [
       {
@@ -145,6 +145,17 @@
             "name": "duration_ms"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "pitr_target",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "restore_drills",
+            "name": "pitr_target"
+          }
+        }
       }
     ],
     "parameters": {
@@ -167,8 +178,9 @@
       false,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "b79d31e30175acfbd3219ad638b49ae630e3b1ac5a5a0758f1d44ef1c316cc76"
+  "hash": "c3ef9b67f78c7de97fddc683151c1ebf2c91d8f75d86feb65ece0690da4367db"
 }

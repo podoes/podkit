@@ -31,7 +31,7 @@ use crate::source::sh_quote;
 use proto::{DumpRequest, Engine, Event, RestoreRequest, UploadRequest};
 
 // shortcut: single PUT caps at 5 GiB, add multipart upload when users need larger dumps
-const MAX_DUMP_BYTES: u64 = 5 << 30;
+pub(crate) const MAX_DUMP_BYTES: u64 = 5 << 30;
 pub(crate) const RESTORE_CHUNK: usize = 64 * 1024;
 const STDERR_TAIL_LINES: usize = 20;
 const MAX_STDERR_LINE: usize = 8 * 1024;
@@ -287,10 +287,10 @@ pub(crate) async fn drain_output(
 
 // --- dump ---
 
-struct DumpSink {
-	file: std::fs::File,
-	hasher: Sha256,
-	bytes: u64,
+pub(crate) struct DumpSink {
+	pub(crate) file: std::fs::File,
+	pub(crate) hasher: Sha256,
+	pub(crate) bytes: u64,
 }
 
 impl Write for DumpSink {
@@ -467,7 +467,7 @@ async fn dump_inner(
 
 // --- upload ---
 
-async fn upload_inner(ctx: &Ctx, req: &UploadRequest) -> Result<(), String> {
+pub(crate) async fn upload_inner(ctx: &Ctx, req: &UploadRequest) -> Result<(), String> {
 	let backups = ctx.data_dir.join("backups");
 	let path = PathBuf::from(&req.path);
 	if !path.starts_with(&backups) || path.components().any(|c| matches!(c, Component::ParentDir)) {
@@ -603,7 +603,10 @@ fn decode_gzip(
 	(chunk_rx, drive)
 }
 
-async fn download(http: &reqwest::Client, url: &str) -> Result<reqwest::Response, String> {
+pub(crate) async fn download(
+	http: &reqwest::Client,
+	url: &str,
+) -> Result<reqwest::Response, String> {
 	let resp = http
 		.get(url)
 		.send()

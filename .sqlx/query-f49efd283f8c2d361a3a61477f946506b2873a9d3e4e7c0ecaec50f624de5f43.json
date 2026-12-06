@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tINSERT INTO databases\n\t\t\t\t(id, project_id, environment_id, server_id, name, engine, version, credentials,\n\t\t\t\t public_port, memory_limit_mb, cpu_limit)\n\t\t\tVALUES ($1, $2, $11, $3, $4, $5, $6, $7, $8, $9, $10)\n\t\t\tRETURNING\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at\n\t\t",
+  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until\n\t\t\tFROM databases WHERE id = $1\n\t\t",
   "describe": {
     "columns": [
       {
@@ -200,20 +200,43 @@
             "name": "backup_next_run_at"
           }
         }
+      },
+      {
+        "ordinal": 18,
+        "name": "pitr_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "pitr_base_schedule",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_base_schedule"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "pitr_archived_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_archived_until"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Int8",
-        "Int8",
-        "Int8",
-        "Varchar",
-        "Varchar",
-        "Varchar",
-        "Bytea",
-        "Int4",
-        "Int4",
-        "Float4",
         "Int8"
       ]
     },
@@ -235,8 +258,11 @@
       true,
       true,
       false,
+      true,
+      false,
+      false,
       true
     ]
   },
-  "hash": "bf0fe45f7ad0acd4e1d31f1a2752b6bdceae75fd21edab5686a23308df082a34"
+  "hash": "f49efd283f8c2d361a3a61477f946506b2873a9d3e4e7c0ecaec50f624de5f43"
 }

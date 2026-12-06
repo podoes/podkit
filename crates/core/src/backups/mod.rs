@@ -3,6 +3,7 @@
 //! the target bucket.
 
 pub mod drills;
+pub mod pitr;
 mod routes;
 pub mod s3;
 pub mod schedule;

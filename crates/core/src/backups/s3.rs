@@ -3,8 +3,10 @@
 
 use std::time::Duration;
 
+use time::OffsetDateTime;
+
 use reqwest::StatusCode;
-use rusty_s3::actions::{CompleteMultipartUploadResponse, CreateMultipartUpload};
+use rusty_s3::actions::{CompleteMultipartUploadResponse, CreateMultipartUpload, ListObjectsV2};
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 use url::Url;
 
@@ -295,10 +297,84 @@ pub async fn abort_multipart(
 	}
 }
 
+/// An object found by [`list`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+	pub key: String,
+	/// When the target stored it.
+	pub last_modified: OffsetDateTime,
+}
+
+/// A listing stops here: a million objects is a prefix that is not what it should be.
+const MAX_LIST_PAGES: usize = 1000;
+
+/// S3 answers keys URL-encoded (`+` is a space) because the request asks it to.
+fn decode_key(key: &str) -> String {
+	url::form_urlencoded::parse(format!("k={key}").as_bytes())
+		.next()
+		.map(|(_, v)| v.into_owned())
+		.unwrap_or_default()
+}
+
+/// Every object under `prefix`, in the order the target lists them (by key).
+///
+/// # Errors
+/// [`S3Error`] when a request cannot be sent, storage refuses it or answers something that
+/// is not a listing.
+pub async fn list(
+	http: &Outbound,
+	target: &BackupTarget,
+	secret: &str,
+	prefix: &str,
+) -> Result<Vec<Listed>, S3Error> {
+	let (bucket, credentials) = actions(target, secret)?;
+	let mut found = Vec::new();
+	let mut token: Option<String> = None;
+	for _ in 0..MAX_LIST_PAGES {
+		let mut action = bucket.list_objects_v2(Some(&credentials));
+		action.with_prefix(prefix);
+		if let Some(token) = &token {
+			action.with_continuation_token(token.as_str());
+		}
+		let url = action.sign(SIGNATURE_TTL);
+		let response = http
+			.request(reqwest::Method::GET, url.as_str())
+			.await
+			.map_err(denied)?
+			.timeout(Duration::from_secs(60))
+			.send()
+			.await
+			.map_err(|e| S3Error::Request(e.without_url().to_string()))?;
+		let body = body_text(response).await?;
+		let page = ListObjectsV2::parse_response(&body)
+			.map_err(|_| S3Error::Request("storage did not answer with a listing".to_owned()))?;
+		for object in page.contents {
+			let modified = object
+				.last_modified
+				.as_deref()
+				.and_then(|t| {
+					OffsetDateTime::parse(t, &time::format_description::well_known::Rfc3339).ok()
+				})
+				.ok_or_else(|| {
+					S3Error::Request("storage listed an object without a time".to_owned())
+				})?;
+			found.push(Listed {
+				key: decode_key(&object.key),
+				last_modified: modified,
+			});
+		}
+		match page.next_continuation_token {
+			Some(next) => token = Some(next),
+			None => return Ok(found),
+		}
+	}
+	Err(S3Error::Request(
+		"storage listed too many objects".to_owned(),
+	))
+}
+
 #[cfg(test)]
 mod tests {
-	use time::OffsetDateTime;
-
 	use super::*;
 	use crate::ids::{BackupTargetId, TeamId};
 
@@ -344,6 +420,12 @@ mod tests {
 		.unwrap();
 		assert_eq!(url.host_str(), Some("podkit.s3.example.com"));
 		assert_eq!(url.path(), "/a.sql.gz");
+	}
+
+	#[test]
+	fn listed_keys_are_url_decoded() {
+		assert_eq!(decode_key("a%20b/c+d.gz"), "a b/c d.gz");
+		assert_eq!(decode_key("pitr/db-1/wal/0000.gz"), "pitr/db-1/wal/0000.gz");
 	}
 
 	#[test]

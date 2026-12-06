@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at\n\t\t\tFROM databases WHERE id = $1\n\t\t",
+  "query": "\n\t\t\tSELECT d.id AS \"id: DatabaseId\", d.project_id AS \"project_id: ProjectId\", d.environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\td.server_id AS \"server_id: ServerId\", d.name, d.engine AS \"engine: EngineKind\",\n\t\t\t\td.version, d.credentials, d.public_port, d.memory_limit_mb, d.cpu_limit,\n\t\t\t\td.status AS \"status: DatabaseStatus\", d.status_message, d.container_id,\n\t\t\t\td.backup_target_id AS \"backup_target_id: BackupTargetId\", d.backup_schedule,\n\t\t\t\td.backup_keep, d.backup_next_run_at, d.pitr_enabled, d.pitr_base_schedule,\n\t\t\t\td.pitr_archived_until\n\t\t\tFROM databases d\n\t\t\tJOIN projects p ON p.id = d.project_id\n\t\t\tWHERE d.id = $3 AND d.project_id = $2 AND p.team_id = $1\n\t\t",
   "describe": {
     "columns": [
       {
@@ -200,10 +200,45 @@
             "name": "backup_next_run_at"
           }
         }
+      },
+      {
+        "ordinal": 18,
+        "name": "pitr_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "pitr_base_schedule",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_base_schedule"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "pitr_archived_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_archived_until"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
+        "Int8",
+        "Int8",
         "Int8"
       ]
     },
@@ -225,8 +260,11 @@
       true,
       true,
       false,
+      true,
+      false,
+      false,
       true
     ]
   },
-  "hash": "ce91c6896c858a1d344381eb241ea68dc46bf153897d0303eea6c3be392bd438"
+  "hash": "75a47475556a5adc541e3a5190d12c6c1852d550306247d282248553eaa5738a"
 }

@@ -1888,6 +1888,15 @@ pub enum Event {
 		/// The `ETag` response header of each part, in part order.
 		etags: Vec<String>,
 	},
+	/// Terminal: a `pg_basebackup` was written and uploaded (`POST /v1/pitr/{container}/base`).
+	BaseBackedUp {
+		/// Compressed size in bytes.
+		size: u64,
+		/// Hex SHA-256 of the compressed file.
+		sha256: String,
+		/// The first WAL segment a restore from it needs, from its `backup_label`.
+		start_segment: String,
+	},
 	/// Terminal: success without payload.
 	Done,
 	/// Terminal: the user tables of a database were counted (`POST /v1/backups/count`), or a
@@ -1921,6 +1930,7 @@ impl Event {
 				| Self::Exited { .. }
 				| Self::VolumeDumped { .. }
 				| Self::PartsUploaded { .. }
+				| Self::BaseBackedUp { .. }
 				| Self::TablesCounted { .. }
 				| Self::Failed { .. }
 		)
@@ -2253,8 +2263,133 @@ pub struct DrillRequest {
 	pub cpu_cores: f64,
 	/// Seconds to wait for the engine to accept connections.
 	pub ready_timeout_s: u32,
-	/// Presigned GET url of the gzip dump.
+	/// Presigned GET url of the gzip dump. Empty for a point-in-time drill, which restores
+	/// [`DrillRequest::pitr`] instead.
 	pub url: String,
+	/// Restore a base backup and WAL to a time into the copy's own volumes.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub pitr: Option<PitrPlan>,
+}
+
+/// One WAL object a point-in-time restore replays.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WalObject {
+	/// The segment's file name, as Postgres archived it.
+	pub name: String,
+	/// Presigned GET url of the gzip object.
+	pub url: String,
+}
+
+/// What a point-in-time restore needs: the base backup, the WAL after it and the time.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PitrPlan {
+	/// Presigned GET url of the gzip tar `pg_basebackup` wrote.
+	pub base_url: String,
+	/// The WAL segments, in order.
+	pub wal: Vec<WalObject>,
+	/// Where recovery stops, as `YYYY-MM-DD HH:MM:SS.ffffff+00`. `None` replays the whole
+	/// archive and promotes at its end.
+	#[serde(default)]
+	pub target_time: Option<String>,
+	/// Where the image keeps the data directory's mount, as for the database.
+	pub data_path: String,
+}
+
+/// `POST /v1/pitr/restore` body: builds the data volume of a database from a base backup and
+/// WAL, and leaves it set to recover to `plan.target_time` when its container starts. The WAL
+/// goes into `wal_volume`, which the container mounts at `/wal-restore` while it recovers.
+/// Streams [`Event::Log`], then [`Event::Done`] or [`Event::Failed`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PitrRestoreRequest {
+	/// The database's image, which has the `tar` and the `postgres` user the data needs.
+	pub image: String,
+	/// Podman volume that becomes the data directory.
+	pub data_volume: String,
+	/// Podman volume that receives the WAL.
+	pub wal_volume: String,
+	/// The base backup, the WAL and the time.
+	pub plan: PitrPlan,
+}
+
+/// `POST /v1/pitr/relax` body: after a server stopped because its archive ends before the
+/// target time, drop the target from its data directory so that the next start replays the
+/// archive to its end and promotes. Refused unless the server's log says that is why it
+/// stopped. Streams [`Event::Log`], then [`Event::Done`] or [`Event::Failed`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PitrRelaxRequest {
+	/// The database's service name, such as `db-12`.
+	pub service: String,
+	/// The database's image.
+	pub image: String,
+	/// Podman volume of the data directory.
+	pub data_volume: String,
+	/// Where the image mounts it.
+	pub data_path: String,
+}
+
+/// `POST /v1/pitr/{container}/base` body. Streams [`Event::Log`], then
+/// [`Event::BaseBackedUp`] or [`Event::Failed`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PitrBaseRequest {
+	/// Presigned PUT url of the gzip tar.
+	pub url: String,
+}
+
+/// `POST /v1/pitr/{container}/finish` body: wait until the server has replayed its WAL and
+/// promoted, then drop the settings of the recovery. Streams [`Event::Log`], then
+/// [`Event::Done`] or [`Event::Failed`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PitrFinishRequest {
+	/// Seconds to wait.
+	pub timeout_s: u32,
+}
+
+/// A WAL file in a database's spool.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WalSegment {
+	/// File name, as Postgres archived it.
+	pub name: String,
+	/// Unix seconds the file was written, which is when Postgres finished the segment.
+	pub modified: i64,
+}
+
+/// `GET /v1/pitr/{container}/wal`: the complete files waiting in the spool, by name.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct WalList {
+	/// Segments in name order.
+	pub segments: Vec<WalSegment>,
+}
+
+/// One segment to ship.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WalShip {
+	/// File name in the spool.
+	pub name: String,
+	/// Presigned PUT url of the gzip object.
+	pub url: String,
+}
+
+/// `POST /v1/pitr/{container}/wal/ship` body.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WalShipRequest {
+	/// The segments to compress, upload and remove from the spool.
+	pub segments: Vec<WalShip>,
+}
+
+/// How shipping one segment went.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WalShipResult {
+	/// File name in the spool.
+	pub name: String,
+	/// Why it was not shipped; `None` when it is stored and gone from the spool.
+	pub error: Option<String>,
+}
+
+/// The answer to [`WalShipRequest`], one result per segment.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct WalShipped {
+	/// In request order.
+	pub results: Vec<WalShipResult>,
 }
 
 /// `POST /v1/volume-backups/dump` body. Streams [`Event::Log`], then

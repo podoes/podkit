@@ -203,7 +203,8 @@ pub async fn database(
 				d.version, d.credentials, d.public_port, d.memory_limit_mb, d.cpu_limit,
 				d.status AS "status: DatabaseStatus", d.status_message, d.container_id,
 				d.backup_target_id AS "backup_target_id: BackupTargetId", d.backup_schedule,
-				d.backup_keep, d.backup_next_run_at
+				d.backup_keep, d.backup_next_run_at, d.pitr_enabled, d.pitr_base_schedule,
+				d.pitr_archived_until
 			FROM databases d
 			JOIN projects p ON p.id = d.project_id
 			WHERE d.id = $3 AND d.project_id = $2 AND p.team_id = $1

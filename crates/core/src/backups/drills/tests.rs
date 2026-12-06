@@ -96,6 +96,9 @@ fn database(engine: EngineKind, version: &str) -> Database {
 		backup_schedule: None,
 		backup_keep: 7,
 		backup_next_run_at: None,
+		pitr_enabled: false,
+		pitr_base_schedule: "0 3 * * *".to_owned(),
+		pitr_archived_until: None,
 	}
 }
 

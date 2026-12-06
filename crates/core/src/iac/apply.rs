@@ -485,6 +485,8 @@ impl Cx<'_> {
 				backup_target_id: current.backup_target_id,
 				backup_schedule: current.backup_schedule.clone(),
 				backup_keep: Some(current.backup_keep),
+				pitr_enabled: None,
+				pitr_base_schedule: None,
 			},
 		)
 		.await?;

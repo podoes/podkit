@@ -111,10 +111,13 @@ pub enum EventKind {
 	SignInLocked,
 	/// A restore drill could not restore a database's backup, or found it empty or short.
 	RestoreDrillFailed,
+	/// The WAL of a point-in-time database is piling up in its spool instead of reaching the
+	/// backup target.
+	PitrArchiveBehind,
 }
 
 impl EventKind {
-	pub const ALL: [Self; 31] = [
+	pub const ALL: [Self; 32] = [
 		Self::DeploySucceeded,
 		Self::DeployFailed,
 		Self::Rollback,
@@ -146,6 +149,7 @@ impl EventKind {
 		Self::QuotaExceeded,
 		Self::SignInLocked,
 		Self::RestoreDrillFailed,
+		Self::PitrArchiveBehind,
 	];
 
 	pub fn as_str(self) -> &'static str {
@@ -181,6 +185,7 @@ impl EventKind {
 			Self::QuotaExceeded => "quota_exceeded",
 			Self::SignInLocked => "sign_in_locked",
 			Self::RestoreDrillFailed => "restore_drill_failed",
+			Self::PitrArchiveBehind => "pitr_archive_behind",
 		}
 	}
 
@@ -221,6 +226,7 @@ impl EventKind {
 			Self::QuotaExceeded => "Quota reached",
 			Self::SignInLocked => "Sign-in locked",
 			Self::RestoreDrillFailed => "Restore drill failed",
+			Self::PitrArchiveBehind => "WAL archive behind",
 		}
 	}
 
@@ -240,6 +246,7 @@ impl EventKind {
 			Self::BackupFailed
 			| Self::BackupSucceeded
 			| Self::RestoreDrillFailed
+			| Self::PitrArchiveBehind
 			| Self::CronFailed
 			| Self::CronRecovered => "Backups and jobs",
 			Self::Vulnerability | Self::CertExpiring | Self::SignInLocked => "Security",
@@ -266,6 +273,7 @@ impl EventKind {
 			| Self::Rollback
 			| Self::BackupFailed
 			| Self::RestoreDrillFailed
+			| Self::PitrArchiveBehind
 			| Self::CronFailed
 			| Self::DiskHigh
 			| Self::CertExpiring

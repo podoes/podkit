@@ -335,6 +335,7 @@ impl Ctx<'_> {
 					| Event::Exited { .. }
 					| Event::VolumeDumped { .. }
 					| Event::PartsUploaded { .. }
+					| Event::BaseBackedUp { .. }
 					| Event::TablesCounted { .. }
 					| Event::Built { .. }
 					| Event::Done,

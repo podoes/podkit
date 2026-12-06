@@ -22,6 +22,7 @@ pub mod mcp_bridge;
 pub mod model_download;
 pub mod networks;
 pub mod nixpacks;
+pub mod pitr;
 pub mod podgate;
 pub mod podman;
 pub mod probe;

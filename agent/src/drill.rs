@@ -10,7 +10,9 @@
 //! on the same server once it is older than [`STALE_AFTER_SECS`].
 //!
 //! The restore itself is the same code as a real restore ([`crate::backup::restore_inner`]),
-//! pointed at the copy instead of the database.
+//! pointed at the copy instead of the database. A drill of a database with point-in-time
+//! recovery instead rebuilds its base backup and WAL into two named volumes of the drill's
+//! own, which are removed with the container.
 //!
 //! Each entry point sends exactly one terminal event on `tx`.
 
@@ -158,20 +160,30 @@ pub fn container_spec(req: &DrillRequest, name: &str) -> ContainerSpec {
 	}
 }
 
-/// Force-removes the drill container, with its anonymous volumes, when the drill ends.
+/// Force-removes the drill container, with its anonymous volumes and the named ones a
+/// point-in-time drill made, when the drill ends.
 struct Cleanup {
 	podman: Podman,
 	name: String,
+	volumes: Vec<String>,
 }
 
 impl Drop for Cleanup {
 	fn drop(&mut self) {
 		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
+		let volumes = std::mem::take(&mut self.volumes);
 		tokio::spawn(async move {
 			match podman.remove(&name).await {
 				Ok(()) => tracing::debug!(container = %name, "drill container removed"),
 				Err(e) => {
 					tracing::warn!(container = %name, error = %e, "removing drill container failed");
+				}
+			}
+			for volume in volumes {
+				if let Err(e) = podman.remove_volume(&volume).await
+					&& !e.is_not_found()
+				{
+					tracing::warn!(%volume, error = %e, "removing drill volume failed");
 				}
 			}
 		});
@@ -288,6 +300,9 @@ async fn drill_inner(
 	let podman = ctx.podman();
 	let name = container_name(req.drill_id);
 	sweep_stale(&podman, &name, tx).await;
+	if let Some(plan) = &req.pitr {
+		return pitr_drill(ctx, req, plan, &name, tx).await;
+	}
 	ensure_image(&podman, &req.image, tx).await?;
 	// A drill of the same id left by a crashed agent would hold the name.
 	podman
@@ -307,6 +322,7 @@ async fn drill_inner(
 	let _cleanup = Cleanup {
 		podman: podman.clone(),
 		name: name.clone(),
+		volumes: Vec::new(),
 	};
 	podman
 		.start(&name)
@@ -339,6 +355,90 @@ async fn drill_inner(
 	Ok(tables)
 }
 
+/// The drill of a database with point-in-time recovery: its base backup and WAL are rebuilt
+/// into volumes of the drill's own, and the copy replays them to the plan's time before its
+/// tables are counted.
+async fn pitr_drill(
+	ctx: &Ctx,
+	req: &DrillRequest,
+	plan: &proto::PitrPlan,
+	name: &str,
+	tx: &mpsc::Sender<Event>,
+) -> Result<u64, String> {
+	let podman = ctx.podman();
+	let ready = req
+		.engine
+		.ready_cmd()
+		.ok_or("only postgres can be drilled to a time")?;
+	let count = req
+		.engine
+		.count_cmd()
+		.ok_or("only postgres can be drilled to a time")?;
+	let (data, wal) = (format!("{name}-data"), format!("{name}-wal"));
+	// A drill of the same id left by a crashed agent would hold the name and the volumes.
+	podman
+		.remove(name)
+		.await
+		.map_err(|e| format!("removing a leftover drill container failed: {e}"))?;
+	for volume in [&data, &wal] {
+		if let Err(e) = podman.remove_volume(volume).await
+			&& !e.is_not_found()
+		{
+			return Err(format!("removing a leftover drill volume failed: {e}"));
+		}
+	}
+	let cleanup = Cleanup {
+		podman: podman.clone(),
+		name: name.to_owned(),
+		volumes: vec![data.clone(), wal.clone()],
+	};
+	log(tx, "rebuilding the base backup and its WAL".to_owned()).await?;
+	crate::pitr::prepare(ctx, &req.image, &data, &wal, plan, tx).await?;
+
+	let mut spec = container_spec(req, name);
+	spec.binds = vec![
+		format!("{data}:{}", plan.data_path),
+		format!("{wal}:{}", crate::pitr::RESTORE_DIR),
+	];
+	log(
+		tx,
+		format!("starting {name} from {} with no network", req.image),
+	)
+	.await?;
+	podman
+		.create_container(spec)
+		.await
+		.map_err(|e| format!("drill container create failed: {e}"))?;
+	podman
+		.start(name)
+		.await
+		.map_err(|e| format!("drill container start failed: {e}"))?;
+	crate::pitr::wait_recovered(
+		&podman,
+		name,
+		Duration::from_secs(u64::from(req.ready_timeout_s)),
+		tx,
+	)
+	.await?;
+	// Replaying is done; the engine must also answer ordinary connections before it is read.
+	wait_ready(
+		&podman,
+		name,
+		ready,
+		Duration::from_secs(u64::from(req.ready_timeout_s)),
+		tx,
+	)
+	.await?;
+
+	log(tx, "counting the restored tables".to_owned()).await?;
+	let tables = count_tables(&podman, name, count)
+		.await
+		.map_err(|e| format!("check failed: {e}"))?;
+	log(tx, format!("found {tables} tables; removing {name}")).await?;
+	drop(cleanup);
+	Ok(tables)
+}
+
 async fn count_inner(ctx: &Ctx, req: &CountRequest) -> Result<u64, String> {
 	if !valid_ref(&req.container, false) {
 		return Err(format!("invalid container {:?}", req.container));
@@ -365,6 +465,7 @@ mod tests {
 			cpu_cores: 1.0,
 			ready_timeout_s: 300,
 			url: "https://s3.example.com/b/1.sql.gz?X-Amz-Signature=x".to_owned(),
+			pitr: None,
 		}
 	}
 

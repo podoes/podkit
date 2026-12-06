@@ -55,6 +55,12 @@ struct SettingsRequest {
 	backup_target_id: Option<BackupTargetId>,
 	backup_schedule: Option<String>,
 	backup_keep: Option<i32>,
+	/// Postgres only; needs `backup_target_id`. Recreates the container. Left as it is when
+	/// omitted, unlike the fields above.
+	pitr_enabled: Option<bool>,
+	/// 5-field UTC cron of the base backups (daily at 03:00 until set). Left as it is when
+	/// omitted.
+	pitr_base_schedule: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -101,6 +107,10 @@ struct DatabaseResponse {
 	backup_keep: i32,
 	/// Unix seconds.
 	backup_next_run_at: Option<i64>,
+	pitr_enabled: bool,
+	pitr_base_schedule: String,
+	/// Unix seconds: a restore to a time up to here has its WAL.
+	pitr_archived_until: Option<i64>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	connection: Option<Connection>,
 }
@@ -125,6 +135,9 @@ impl From<&Database> for DatabaseResponse {
 			backup_schedule: d.backup_schedule.clone(),
 			backup_keep: d.backup_keep,
 			backup_next_run_at: d.backup_next_run_at.map(OffsetDateTime::unix_timestamp),
+			pitr_enabled: d.pitr_enabled,
+			pitr_base_schedule: d.pitr_base_schedule.clone(),
+			pitr_archived_until: d.pitr_archived_until.map(OffsetDateTime::unix_timestamp),
 			connection: None,
 		}
 	}
@@ -214,6 +227,8 @@ async fn update_settings(
 		backup_target_id: body.backup_target_id,
 		backup_schedule: body.backup_schedule,
 		backup_keep: body.backup_keep,
+		pitr_enabled: body.pitr_enabled,
+		pitr_base_schedule: body.pitr_base_schedule,
 	};
 	let (database, reprovisioned) =
 		service::update_settings(&s, user.id, team, project, id, input).await?;
