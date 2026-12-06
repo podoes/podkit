@@ -66,7 +66,7 @@ fn form_card(team: TeamId) -> Markup {
 		form "data-on:submit"=(save) {
 			(card_section(
 				"Cloudflare account",
-				Some("Lets podkit make a tunnel and the DNS records of the domains served through it. The token is checked, stored encrypted and never shown again."),
+				Some("Lets podkit make a tunnel and the DNS records of the domains served through it. The token, account-owned or user-owned, is checked, stored encrypted and never shown again."),
 				None,
 			))
 			(card_content(&html! {
