@@ -93,7 +93,10 @@ pub async fn run(
 	// on another server, the image is moved here first, the way a remote build's is.
 	bring_promoted_image(state, team, &deployment, &server, cancel, log).await?;
 
-	let spec = build_spec(state, &application, &deployment, &server).await?;
+	let (spec, notes) = build_spec(state, &application, &deployment, &server).await?;
+	for note in &notes {
+		log.push(proto::Stream::System, note).await;
+	}
 
 	let client = state.agents.client(state, &server).await.map_err(|e| {
 		warn!(server = %server.id, "cannot reach server agent: {e}");
@@ -438,7 +441,7 @@ pub(crate) async fn build_spec(
 	application: &Application,
 	deployment: &Deployment,
 	server: &Server,
-) -> Result<DeploySpec, JobFailure> {
+) -> Result<(DeploySpec, Vec<String>), JobFailure> {
 	let container_port = u16::try_from(application.container_port)
 		.map_err(|_| failed("application container_port is out of range"))?;
 
@@ -587,48 +590,51 @@ pub(crate) async fn build_spec(
 			.await
 			.map_err(|e| db_failure(&e))?;
 
-	Ok(DeploySpec {
-		service: format!("app-{}", application.id),
-		instance_id: deployment.id.0,
-		source,
-		env: load_env(state, application).await?,
-		command: None,
-		container_port: Some(container_port),
-		routing,
-		network_aliases: Vec::new(),
-		volumes,
-		published_ports: Vec::new(),
-		memory_bytes: application
-			.memory_limit_mb
-			.map(|mb| i64::from(mb) * 1024 * 1024),
-		cpu_cores: application.cpu_limit.map(f64::from),
-		strategy,
-		gpus: None,
-		entrypoint: None,
-		shm_bytes: None,
-		stop_timeout_s: None,
-		networks: Vec::new(),
-		options,
-		attach: networks::attach::for_resource(
-			&state.db,
-			networks::attach::Home {
-				kind: networks::ResourceKind::Application,
-				id: application.id.0,
-				environment: application.environment_id,
-				server: application.server_id,
-			},
-			&aliases,
-		)
-		.await
-		.map_err(|e| {
-			tracing::error!("failed to resolve networks: {e}");
-			failed("failed to resolve the application's networks")
-		})?,
-		ingress,
-		health,
-		replicas: replica_config.map(|c| c.spec(routed)),
-		auto_update,
-	})
+	Ok((
+		DeploySpec {
+			service: format!("app-{}", application.id),
+			instance_id: deployment.id.0,
+			source,
+			env: load_env(state, application).await?,
+			command: None,
+			container_port: Some(container_port),
+			routing,
+			network_aliases: Vec::new(),
+			volumes,
+			published_ports: Vec::new(),
+			memory_bytes: application
+				.memory_limit_mb
+				.map(|mb| i64::from(mb) * 1024 * 1024),
+			cpu_cores: application.cpu_limit.map(f64::from),
+			strategy,
+			gpus: None,
+			entrypoint: None,
+			shm_bytes: None,
+			stop_timeout_s: None,
+			networks: Vec::new(),
+			options,
+			attach: networks::attach::for_resource(
+				&state.db,
+				networks::attach::Home {
+					kind: networks::ResourceKind::Application,
+					id: application.id.0,
+					environment: application.environment_id,
+					server: application.server_id,
+				},
+				&aliases,
+			)
+			.await
+			.map_err(|e| {
+				tracing::error!("failed to resolve networks: {e}");
+				failed("failed to resolve the application's networks")
+			})?,
+			ingress,
+			health,
+			replicas: replica_config.map(|c| c.spec(routed)),
+			auto_update,
+		},
+		custom.notes,
+	))
 }
 
 /// What runs for `application` now, as the Quadlet view shows it: [`build_spec`] for the
@@ -666,7 +672,7 @@ pub(crate) async fn current_spec(
 		promoted_from_environment: None,
 	});
 	let (_, server) = load_server(state, application).await?;
-	let mut spec = build_spec(state, application, &deployment, &server).await?;
+	let (mut spec, _) = build_spec(state, application, &deployment, &server).await?;
 	if unbuilt_git {
 		spec.source = Source::Git {
 			repo_url: application.repo_url.clone().unwrap_or_default(),

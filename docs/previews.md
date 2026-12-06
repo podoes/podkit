@@ -34,6 +34,6 @@ By default a preview answers at its generated address (`pr-<number>-<name>.<serv
 
 - Each preview is then served at `pr-<number>-<name>.preview.example.com`, and its link in the pull request and `PODKIT_PREVIEW_URL` say so. Point `*.preview.example.com` at the server in DNS once; podkit does not manage DNS.
 - The wildcard certificate (`*.preview.example.com`) is ordered once, by the proxy, over DNS-01. Each preview's domain names that certificate, so opening a pull request orders nothing, and ten open previews are one certificate. It also works for servers that cannot be reached from the internet.
-- Needs `ACME_EMAIL`, and Traefik on the server (podgate cannot serve DNS-01 hosts yet). Without either, previews keep their generated address.
+- Needs `ACME_EMAIL`; without it previews keep their generated address. On a podgate server (0.3.0 or later, which podkit pins) the limits of DNS-01 on podgate in `docs/dns-challenge.md` apply.
 - The provider cannot be deleted, nor its zones shrunk away from the domain, while an application uses it.
 - The name is `pr-<number>-<name>` rather than the bare pull request number, so two applications of a project with a pull request #7 do not collide.

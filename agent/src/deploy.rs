@@ -594,6 +594,7 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 		validate_raw_routers(&spec.service, routing)?;
 		validate_edge_hosts(&spec.ingress, routing)?;
 		validate_tunnel_hosts(&spec.ingress, routing)?;
+		ingress::validate_podgate_dns01(&spec.ingress, routing)?;
 	}
 	validate_options(spec)?;
 	if let Some(replicas) = &spec.replicas {
@@ -818,6 +819,9 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 		routing,
 		spec.replicas.is_some(),
 	));
+	if spec.ingress.proxy == proto::Proxy::Podgate {
+		ingress::adapt_labels_for_podgate(&mut labels, routing);
+	}
 	labels
 }
 
@@ -1297,6 +1301,99 @@ mod tests {
 	fn routed_labels_name_the_podgate_revision_of_a_deployment() {
 		let labels = traefik_labels(&spec());
 		assert!(labels.contains(&("podgate.revision".to_string(), "d-9".to_string())));
+	}
+
+	fn dns_podgate_spec(hosts: &[&str]) -> DeploySpec {
+		let mut s = spec();
+		s.ingress.proxy = proto::Proxy::Podgate;
+		s.ingress.acme_email = Some("a@example.com".to_string());
+		s.ingress.dns = vec![proto::DnsResolver {
+			id: 5,
+			kind: proto::DnsKind::Webhook,
+			zones: vec!["example.com".to_string()],
+			version: 1,
+		}];
+		let routing = s.routing.as_mut().unwrap();
+		routing.http_hosts.clear();
+		routing.dns_hosts = hosts
+			.iter()
+			.map(|h| proto::DnsHost {
+				host: (*h).to_string(),
+				provider: 5,
+				cert: None,
+			})
+			.collect();
+		s
+	}
+
+	#[test]
+	fn podgate_is_asked_for_dns01_only_when_a_host_needs_it() {
+		let challenge =
+			|s: &DeploySpec| label(&traefik_labels(s), "podgate.tls.challenge").map(str::to_string);
+		let wildcard = dns_podgate_spec(&["*.example.com"]);
+		assert_eq!(challenge(&wildcard).as_deref(), Some("dns-01"));
+		let labels = traefik_labels(&wildcard);
+		assert!(
+			labels.iter().all(|(k, _)| !k.contains(".tls.domains[")),
+			"podgate has no equivalent of tls.domains"
+		);
+		assert_eq!(
+			label(&labels, "traefik.http.routers.app-1-secure-dns5-wild.rule"),
+			Some("Host(`*.example.com`)"),
+			"podgate matches a wildcard with Host, and refuses the regular expression as a catch-all"
+		);
+		assert_eq!(
+			label(&traefik_labels(&wildcard), "podgate.tls"),
+			Some("acme")
+		);
+
+		let mut http01 = dns_podgate_spec(&[]);
+		http01.routing.as_mut().unwrap().https_hosts = vec!["a.example.com".to_string()];
+		assert_eq!(challenge(&http01), None);
+
+		let mut path = dns_podgate_spec(&[]);
+		path.routing.as_mut().unwrap().paths = vec![proto::PathRoute {
+			host: "a.example.com".to_string(),
+			prefix: "/api".to_string(),
+			strip: false,
+			provider: Some(5),
+		}];
+		assert_eq!(challenge(&path).as_deref(), Some("dns-01"));
+
+		let mut traefik = dns_podgate_spec(&["*.example.com"]);
+		traefik.ingress.proxy = proto::Proxy::Traefik;
+		assert_eq!(challenge(&traefik), None);
+	}
+
+	#[test]
+	fn a_podgate_dns01_application_may_route_only_hosts_inside_the_zones_and_at_most_four() {
+		assert_eq!(validate(&dns_podgate_spec(&["*.example.com"])), Ok(()));
+		let mut s = dns_podgate_spec(&["*.example.com"]);
+		s.routing.as_mut().unwrap().http_hosts = vec!["x.1-2-3-4.sslip.io".to_string()];
+		assert_eq!(
+			validate(&s),
+			Ok(()),
+			"the generated address is only claimed over HTTP"
+		);
+		s.routing.as_mut().unwrap().https_hosts = vec!["x.other.org".to_string()];
+		let err = validate(&s).unwrap_err();
+		assert!(
+			err.contains("x.other.org") && err.contains("outside the zones"),
+			"{err}"
+		);
+
+		let hosts = ["a", "b", "c", "d", "e"].map(|l| format!("{l}.example.com"));
+		let hosts: Vec<&str> = hosts.iter().map(String::as_str).collect();
+		assert!(
+			validate(&dns_podgate_spec(&hosts))
+				.unwrap_err()
+				.contains("at most 4")
+		);
+		assert_eq!(validate(&dns_podgate_spec(&hosts[..4])), Ok(()));
+
+		let mut traefik = dns_podgate_spec(&["*.other.org"]);
+		traefik.ingress.proxy = proto::Proxy::Traefik;
+		assert_eq!(validate(&traefik), Ok(()));
 	}
 
 	#[test]
