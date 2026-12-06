@@ -34,4 +34,4 @@ Needs `ACME_EMAIL`, like every custom domain: without it only the generated addr
 - **Redirects, headers and the generated address.** The generated `*.sslip.io` address has no path.
 - **podgate.** The labels are the same Traefik ones (`Path`, `PathPrefix`, `priority`,
   `stripprefix`), which podgate reads. Not yet run against a live podgate. A path route proven over
-  DNS-01 is not routed on podgate until podoes/podgate#44, like any DNS-01 host.
+  DNS-01 makes the application a DNS-01 one on podgate, with the limits in `docs/dns-challenge.md`.

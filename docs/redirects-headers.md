@@ -69,4 +69,4 @@ before it deploys.
 podgate's Traefik translation lists `redirectscheme`, `redirectregex` and the custom request and
 response headers as supported, so redirects and custom headers go to it unchanged. Hand-written
 labels do not: podgate leaves out a router whose label it cannot translate, so they are not sent to
-a podgate server, and the deploy logs a warning. None of this has been run against a live podgate.
+a podgate server, and the deploy log says so. None of this has been run against a live podgate.

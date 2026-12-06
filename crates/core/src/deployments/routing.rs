@@ -24,7 +24,12 @@ pub(crate) struct CustomRouting {
 	pub access: Option<AccessRules>,
 	/// The application is reachable only from inside: nothing is routed.
 	pub internal_only: bool,
+	/// What the deploy log says about routing that was left out.
+	pub notes: Vec<String>,
 }
+
+const PODGATE_RAW_LABELS_NOTE: &str =
+	"This server runs podgate, which does not read raw Traefik labels: they were not applied.";
 
 impl CustomRouting {
 	/// Every custom host, once, in the order they are served: what the server that runs an
@@ -120,22 +125,6 @@ pub(crate) async fn custom_routing(
 		}
 		(Vec::new(), Vec::new(), Vec::new())
 	};
-	// podgate's Docker labels cannot ask for the DNS-01 challenge yet (podoes/podgate#44): such a
-	// host would be ordered over HTTP-01 and fail. The solvers are in place (#214).
-	let (dns_hosts, paths) = if podgate
-		&& (!dns_hosts.is_empty() || paths.iter().any(|p| p.provider.is_some()))
-	{
-		warn!(
-			application = application.id.0,
-			"the server runs podgate, whose labels cannot ask for DNS-01 yet (podgate#44): the domains are not routed"
-		);
-		(
-			Vec::new(),
-			paths.into_iter().filter(|p| p.provider.is_none()).collect(),
-		)
-	} else {
-		(dns_hosts, paths)
-	};
 	// Internal-only takes the application off the ingress, the way an MCP server is.
 	let access = crate::access_rules::for_deploy(&state.db, application.id)
 		.await
@@ -146,6 +135,7 @@ pub(crate) async fn custom_routing(
 	// Hand-written labels are Traefik's. podgate translates its own, and leaves out a router
 	// whose label it cannot, so they are not sent to it.
 	let mut access = access;
+	let mut notes = Vec::new();
 	let www = if access.rules.as_ref().is_some_and(|r| r.redirect_www) {
 		domains::free_counterparts(&state.db, &https_hosts)
 			.await
@@ -160,10 +150,7 @@ pub(crate) async fn custom_routing(
 		&& let Some(rules) = access.rules.as_mut()
 		&& !rules.raw_labels.is_empty()
 	{
-		warn!(
-			application = application.id.0,
-			"the server runs podgate: the hand-written Traefik labels of the application are not applied"
-		);
+		notes.push(PODGATE_RAW_LABELS_NOTE.to_string());
 		rules.raw_labels.clear();
 		if rules.is_empty() {
 			access.rules = None;
@@ -177,5 +164,6 @@ pub(crate) async fn custom_routing(
 		www,
 		access: access.rules,
 		internal_only: access.internal_only,
+		notes,
 	})
 }

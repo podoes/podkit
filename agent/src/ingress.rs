@@ -980,6 +980,100 @@ pub fn secure_routing_labels(
 	labels
 }
 
+/// Whether `routing` has a host whose certificate a DNS provider proves. podgate's challenge is
+/// one setting per application, so one such host makes it DNS-01 for the whole application.
+fn needs_dns01(routing: &proto::Routing) -> bool {
+	!routing.dns_hosts.is_empty() || routing.paths.iter().any(|p| p.provider.is_some())
+}
+
+/// Turns the Traefik labels of `routing` into ones podgate takes: it reads no `tls.domains`
+/// (it orders the hosts of the application it routes), and it needs `podgate.tls.challenge` to
+/// order over DNS-01, which one host proven by a DNS provider asks for the whole application.
+pub fn adapt_labels_for_podgate(labels: &mut Vec<(String, String)>, routing: &proto::Routing) {
+	labels.retain(|(key, _)| !key.contains(".tls.domains["));
+	for (key, value) in labels.iter_mut() {
+		if key.rsplit('.').next() == Some("rule") {
+			*value = wildcards_as_hosts(value);
+		}
+	}
+	if needs_dns01(routing) {
+		labels.push(("podgate.tls".to_string(), "acme".to_string()));
+		labels.push(("podgate.tls.challenge".to_string(), "dns-01".to_string()));
+	}
+}
+
+/// `rule` with each [`host_matcher`] wildcard (`HostRegexp(`^[^.]+\.example\.com$`)`) written as
+/// podgate's `Host(`*.example.com`)`: it takes a regular expression for a rule that matches every
+/// host nobody claims, and refuses it.
+fn wildcards_as_hosts(rule: &str) -> String {
+	const OPEN: &str = "HostRegexp(`^[^.]+\\.";
+	const CLOSE: &str = "$`)";
+	let mut out = String::new();
+	let mut rest = rule;
+	while let Some(start) = rest.find(OPEN) {
+		let after = &rest[start + OPEN.len()..];
+		let Some(end) = after.find(CLOSE) else { break };
+		out.push_str(&rest[..start]);
+		let base = after[..end].replace("\\.", ".");
+		let _ = write!(out, "Host(`*.{base}`)");
+		rest = &after[end + CLOSE.len()..];
+	}
+	out.push_str(rest);
+	out
+}
+
+/// How many hosts podgate lets a DNS-01 application order in one certificate (one pending
+/// challenge each).
+const PODGATE_DNS01_MAX_HOSTS: usize = 4;
+
+/// podgate quarantines a DNS-01 application whose hosts lie outside the zones of the DNS
+/// providers, or are more than four: it would route nothing. Refuse such a deployment here instead,
+/// naming the host. The application orders every host it routes over DNS-01 (the generated
+/// address is only claimed, over HTTP: `podgate::acme_dns_zones` lists its zone).
+///
+/// # Errors
+/// `ingress` runs podgate and `routing` asks for DNS-01 with a host outside every zone, or with
+/// too many hosts.
+pub fn validate_podgate_dns01(ingress: &Ingress, routing: &proto::Routing) -> Result<(), String> {
+	if ingress.proxy != Proxy::Podgate || !needs_dns01(routing) {
+		return Ok(());
+	}
+	let ordered: Vec<&str> = routing
+		.https_hosts
+		.iter()
+		.chain(routing.dns_hosts.iter().map(|d| &d.host))
+		.chain(routing.paths.iter().map(|p| &p.host))
+		.chain(routing.www.iter().map(|w| &w.from))
+		.map(String::as_str)
+		.collect();
+	let in_zone = |host: &str| {
+		let name = host.strip_prefix("*.").unwrap_or(host).to_ascii_lowercase();
+		ingress
+			.dns
+			.iter()
+			.flat_map(|r| &r.zones)
+			.any(|z| name == *z || name.ends_with(&format!(".{z}")))
+	};
+	if let Some(host) = ordered.iter().find(|h| !in_zone(h)) {
+		return Err(format!(
+			"podgate orders every host of an application over DNS-01 once one host needs it, and {host} is outside the zones of the DNS providers"
+		));
+	}
+	let mut hosts: Vec<&str> = ordered
+		.into_iter()
+		.chain(routing.http_hosts.iter().map(String::as_str))
+		.collect();
+	hosts.sort_unstable();
+	hosts.dedup();
+	if hosts.len() > PODGATE_DNS01_MAX_HOSTS {
+		return Err(format!(
+			"podgate orders at most {PODGATE_DNS01_MAX_HOSTS} hosts of an application over DNS-01, and this one routes {}",
+			hosts.len()
+		));
+	}
+	Ok(())
+}
+
 /// Added to the length of a path router's rule for its priority. Traefik ranks routers by rule
 /// length, so a host's own router (`Host(a) || Host(b)`) could outrank a path under one of its
 /// hosts; a path router always wins over the routers that serve the whole host, and a longer

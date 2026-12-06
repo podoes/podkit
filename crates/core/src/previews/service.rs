@@ -578,27 +578,6 @@ impl SettingsInput {
 	}
 }
 
-/// Whether `server` can serve previews under a wildcard certificate: the install has an ACME
-/// email (certificates need one), and the server's proxy can prove a DNS-01 host (podgate cannot
-/// until podoes/podgate#44).
-///
-/// # Errors
-/// `Validation` saying which.
-pub(super) fn wildcard_possible(s: &AppState, server: &crate::servers::Server) -> AppResult<()> {
-	if s.config.acme_email.is_none() {
-		return Err(ServerError::Validation(
-			"Wildcard previews need HTTPS: set ACME_EMAIL in podkit's configuration.".to_owned(),
-		));
-	}
-	if s.config.ingress_for(server).proxy == proto::Proxy::Podgate {
-		return Err(ServerError::Validation(
-			"This server runs podgate, which cannot serve DNS-01 certificates yet. Use Traefik for wildcard previews."
-				.to_owned(),
-		));
-	}
-	Ok(())
-}
-
 /// Saves the settings; needs `update application`. Turning previews on makes sure the
 /// application's webhook at the provider also sends pull request events.
 ///
@@ -624,7 +603,12 @@ pub async fn save(
 	}
 	if let (Some(domain), Some(provider)) = (&settings.wildcard_domain, settings.dns_provider_id) {
 		let server = scope::resource_server(&s.db, team, app.server_id).await?;
-		wildcard_possible(s, &server)?;
+		if s.config.acme_email.is_none() {
+			return Err(ServerError::Validation(
+				"Wildcard previews need HTTPS: set ACME_EMAIL in podkit's configuration."
+					.to_owned(),
+			));
+		}
 		crate::domains::service::check_provider(
 			&s.db,
 			team,

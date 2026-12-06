@@ -4,9 +4,9 @@
 //! that server, and the daemon serve the wildcard.
 //!
 //! The daemon and the provider are started here with the settings `agent::podgate` renders, under
-//! names and a network of their own, so that a running podkit-podgate is never touched. Routes
-//! come from a `file` source, not from labels: the Docker label source cannot ask for `dns-01`
-//! until podoes/podgate#44, which is the part of podoes/podkit#214 still waiting on podgate.
+//! names and a network of their own, so that a running podkit-podgate is never touched. The
+//! route is the Docker labels the deployer renders for a wildcard (`podgate.tls.challenge=dns-01`
+//! among them), read by the provider's Docker source.
 //!
 //! Nothing reaches Let's Encrypt: the ingress names pebble as the ACME directory. Binds local
 //! test ports and needs the podgate, pebble and Knot images and `openssl`.
@@ -15,6 +15,7 @@
 
 mod common;
 
+use agent::ingress;
 use agent::podgate::{self, PODGATE_IMAGE};
 use agent::podman::local_socket_path;
 use common::{
@@ -69,9 +70,8 @@ fn ingress_for(ca: &std::path::Path, creds: &DnsCredentials) -> Ingress {
 	}
 }
 
-/// Writes what the provider reads under `root`: the configuration podkit renders for `ingress`,
-/// a file source with one app that claims `*.wild.test` with the DNS-01 challenge and a backend
-/// at `backend`, and the skew key. `check_resolver` is the DNS server (`ip:port`) the provider
+/// Writes what the provider reads under `root`: the configuration podkit renders for `ingress`
+/// and the skew key. `check_resolver` is the DNS server (`ip:port`) the provider
 /// asks to confirm a record: a private zone has no NS records to find, a public one needs
 /// nothing.
 fn write_settings(
@@ -80,7 +80,6 @@ fn write_settings(
 	ingress: &Ingress,
 	kind: &str,
 	check_resolver: &str,
-	backend: &str,
 ) {
 	agent::dns::check(data, &ingress.dns).expect("the files match the resolver");
 	let dns = podgate::resolve_dns(data, ingress).expect("podgate takes the provider");
@@ -92,11 +91,8 @@ fn write_settings(
 		"zone = \"wild.test\"\n",
 		&format!("zone = \"wild.test\"\ncheck_resolvers = [\"{check_resolver}\"]\n"),
 	);
-	config.push_str(
-		"\n[[source]]\nkind = \"file\"\nname = \"files\"\npath = \"/var/lib/podgate-provider/apps.d\"\npoll_ms = 200\n",
-	);
 	std::fs::create_dir_all(root.join("run")).unwrap();
-	std::fs::create_dir_all(root.join("provider/apps.d")).unwrap();
+	std::fs::create_dir_all(root.join("provider")).unwrap();
 	let skew = root.join("provider/skew.key");
 	std::fs::write(
 		&skew,
@@ -105,13 +101,35 @@ fn write_settings(
 	.unwrap();
 	std::fs::set_permissions(&skew, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
 	std::fs::write(root.join("provider.toml"), &config).unwrap();
-	std::fs::write(
-		root.join("provider/apps.d/wild.yaml"),
-		format!(
-			"apps:\n  - id: wild\n    tls: {{mode: acme, challenge: dns-01}}\n    routers:\n      - name: main\n        match: {{host: [\"*.wild.test\"]}}\n        service: web\n    services:\n      - name: web\n        type: loadbalancer\n        servers:\n          - url: http://{backend}:8080\n    revisions:\n      - {{id: r1, state: serving, weight: 1}}\n"
-		),
-	)
-	.unwrap();
+}
+
+/// The labels the deployer puts on a container whose application has the wildcard `*.wild.test`
+/// proven by provider 1, on a podgate server.
+fn wildcard_labels() -> Vec<(String, String)> {
+	let routing = proto::Routing {
+		http_hosts: Vec::new(),
+		https_hosts: Vec::new(),
+		dns_hosts: vec![proto::DnsHost {
+			host: "*.wild.test".to_owned(),
+			provider: 1,
+			cert: None,
+		}],
+		paths: Vec::new(),
+		www: Vec::new(),
+		https_port: None,
+		access: None,
+		edge_hosts: Vec::new(),
+		tunnel_hosts: Vec::new(),
+	};
+	let mut labels = ingress::routing_labels("app-1", &["app.127-0-0-1.sslip.io".to_owned()], 8080);
+	labels.extend(ingress::secure_routing_labels(
+		"app-1",
+		&routing.https_hosts,
+		&routing.dns_hosts,
+	));
+	ingress::adapt_labels_for_podgate(&mut labels, &routing);
+	labels.push(("podgate.revision".to_owned(), "d-1".to_owned()));
+	labels
 }
 
 /// Starts the daemon and the provider the way `agent::podgate` does, from what it renders.
@@ -220,29 +238,27 @@ async fn expect_wildcard(
 		"hello-over-dns",
 	)
 	.await;
-	podman_cli(&[
-		"run",
-		"-d",
-		"--name",
-		APP,
-		"--network",
-		NETWORK,
-		"podkit-dns-test:latest",
-	]);
+	let mut run = vec![
+		"run".to_owned(),
+		"-d".to_owned(),
+		"--name".to_owned(),
+		APP.to_owned(),
+		"--network".to_owned(),
+		NETWORK.to_owned(),
+	];
+	for (key, value) in wildcard_labels() {
+		run.push("-l".to_owned());
+		run.push(format!("{key}={value}"));
+	}
+	run.push("podkit-dns-test:latest".to_owned());
+	podman_cli(&run.iter().map(String::as_str).collect::<Vec<_>>());
 	agent::dns::put(data.path(), &creds).unwrap();
 	let ingress = ingress_for(ca, &creds);
 	let kind = match creds.config.kind() {
 		proto::DnsKind::Rfc2136 => "rfc2136",
 		proto::DnsKind::Webhook => "webhook",
 	};
-	write_settings(
-		&root,
-		data.path(),
-		&ingress,
-		kind,
-		check_resolver,
-		&ip_of(APP),
-	);
+	write_settings(&root, data.path(), &ingress, kind, check_resolver);
 	start_podgate(&root, data.path(), ca, &ingress);
 
 	let shown = wait_for_wildcard().await;

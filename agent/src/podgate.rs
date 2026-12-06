@@ -19,7 +19,7 @@ use crate::ingress::{self, CONFIG_HASH_LABEL, sha256_hex};
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
 /// Pinned podgate image holding `podgate` and `podgate-provider` (podoes/podgate#14); renovate rewrites it.
-pub const PODGATE_IMAGE: &str = "ghcr.io/podoes/podgate:0.2.6";
+pub const PODGATE_IMAGE: &str = "ghcr.io/podoes/podgate:0.3.0";
 /// Name of the podgate daemon container.
 pub const PODGATE_CONTAINER_NAME: &str = proto::PODGATE_CONTAINER;
 /// Name of the provider container.
@@ -134,17 +134,27 @@ fn dns_tables(dns: &[ResolvedDns]) -> String {
 	out
 }
 
+/// The zone of the generated addresses (`app.203-0-113-7.sslip.io`, `applications::public_hostname`).
+const GENERATED_ZONE: &str = "sslip.io";
+
 /// The `ACME_DNS_ZONES` of the daemon: the zones `dns-01` may be used for. Unset, the daemon
 /// rejects an app that asks for it. `None` without providers.
+///
+/// It also lists [`GENERATED_ZONE`]: podgate checks every host an app claims against the zones,
+/// plain-HTTP ones included, and the generated address of a DNS-01 application is one. It is only
+/// claimed, never ordered, because only a router on the HTTPS entrypoint needs a certificate.
 #[must_use]
 pub fn acme_dns_zones(ingress: &Ingress) -> Option<String> {
-	let zones: std::collections::BTreeSet<&str> = ingress
+	let mut zones: std::collections::BTreeSet<&str> = ingress
 		.dns
 		.iter()
 		.flat_map(|r| r.zones.iter().map(String::as_str))
 		.collect();
-	(!zones.is_empty() && ingress.acme_email.is_some())
-		.then(|| zones.into_iter().collect::<Vec<_>>().join(","))
+	if zones.is_empty() || ingress.acme_email.is_none() {
+		return None;
+	}
+	zones.insert(GENERATED_ZONE);
+	Some(zones.into_iter().collect::<Vec<_>>().join(","))
 }
 
 /// The provider's TOML configuration for `ingress`, with the DNS providers `dns` it names.
@@ -612,7 +622,7 @@ bearer_token_file = "/run/podkit/dns/4/secret"
 		);
 		assert_eq!(
 			acme_dns_zones(&config).as_deref(),
-			Some("example.com,example.net,example.org")
+			Some("example.com,example.net,example.org,sslip.io")
 		);
 	}
 

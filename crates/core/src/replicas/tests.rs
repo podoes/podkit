@@ -393,6 +393,7 @@ impl Setup {
 			.unwrap();
 		crate::deployments::run::build_spec(&self.state, &application, &deployment, &server)
 			.await
+			.map(|(spec, _)| spec)
 			.map_err(|e| format!("{e:?}"))
 	}
 }

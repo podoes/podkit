@@ -435,6 +435,7 @@ async fn health_gate_deploy_spec_carries_the_health_config(db: PgPool) {
 		)
 		.await
 		.unwrap_or_else(|_| panic!("spec"))
+		.0
 	};
 
 	// No setting, no gate: the agent keeps its plain check.
@@ -476,7 +477,8 @@ async fn health_gate_recreate_keeps_the_volume_and_still_gates(db: PgPool) {
 		&s.server().await,
 	)
 	.await
-	.unwrap_or_else(|_| panic!("spec"));
+	.unwrap_or_else(|_| panic!("spec"))
+	.0;
 	// A volume can only be mounted by one container: the old one goes first, the volume stays
 	// mounted at the same path, and the new container still waits for its check.
 	assert_eq!(spec.strategy, Strategy::Recreate);
@@ -528,6 +530,71 @@ async fn health_gate_deploy_without_a_gate_leaves_no_health_row(db: PgPool) {
 	let (d, result) = s.deploy(id).await;
 	result.unwrap_or_else(|e| panic!("{e:?}"));
 	assert!(s.health_of(d.id.0).await.is_none());
+}
+
+#[sqlx::test]
+async fn deploy_on_podgate_keeps_dns01_hosts_and_logs_the_raw_labels_it_dropped(db: PgPool) {
+	let mut state = state(db.clone());
+	let mut config = (*state.config).clone();
+	config.acme_email = Some("ops@example.com".to_owned());
+	state.config = Arc::new(config);
+	let s = Setup::with_state(db, state).await;
+	let seen = fake_agent(&s.state, Arc::new(Mutex::new(Script::Healthy)));
+	let id = s.application("web6").await;
+	sqlx::query("UPDATE servers SET ingress_proxy = 'podgate' WHERE id = $1")
+		.bind(s.server)
+		.execute(&s.db)
+		.await
+		.unwrap();
+	sqlx::query(
+		"INSERT INTO dns_providers (id, team_id, name, config, zones)
+		VALUES (7, $1, 'knot',
+			'{\"kind\": \"rfc2136\", \"server\": \"ns.example.com\", \"key_name\": \"acme.\", \"algorithm\": \"hmac-sha256\"}'::JSONB,
+			ARRAY['example.com'])",
+	)
+	.bind(s.team)
+	.execute(&s.db)
+	.await
+	.unwrap();
+	crate::domains::insert(
+		&s.db,
+		ApplicationId(id),
+		"*.example.com",
+		Some(crate::ids::DnsProviderId(7)),
+		None,
+		("", false),
+	)
+	.await
+	.unwrap();
+	let raw = ["traefik.http.routers.app-1-secure.middlewares=x@docker".to_owned()];
+	crate::access_rules::set_raw_labels(&s.db, ApplicationId(id), &raw)
+		.await
+		.unwrap();
+
+	let queued = deployments::queue(&s.state, &s.stored(id).await, None, None)
+		.await
+		.unwrap();
+	let job = jobs::latest_for(&s.db, JobKind::Deploy, queued.id.0)
+		.await
+		.unwrap()
+		.unwrap();
+	let mut log = s.state.logs.open(job.id).await.unwrap();
+	deployments::run::run(&s.state, &job, &CancellationToken::new(), &mut log)
+		.await
+		.unwrap_or_else(|e| panic!("{e:?}"));
+	log.finish().await;
+
+	let written = std::fs::read_to_string(s.state.logs.path(job.id)).unwrap();
+	assert!(
+		written.contains(
+			"This server runs podgate, which does not read raw Traefik labels: they were not applied."
+		),
+		"{written}"
+	);
+	let sent = seen.lock().unwrap()[0].clone();
+	assert_eq!(sent["ingress"]["proxy"], "podgate");
+	assert_eq!(sent["routing"]["dns_hosts"][0]["host"], "*.example.com");
+	assert!(sent["routing"]["access"]["raw_labels"].is_null(), "{sent}");
 }
 
 /// A live release `bad` and the earlier one `good` it replaced, inside a gate with a window.

@@ -65,11 +65,10 @@ pub fn url_of(s: &AppState, server: &Server, slug: &str) -> String {
 
 /// Where a preview is served when its application has a wildcard domain: its host under the
 /// domain, the provider that proves the wildcard, and the wildcard certificate that covers the
-/// host. `None` when the settings name no wildcard, or this install or server cannot serve one
-/// (no ACME email, podgate): the preview then answers at its generated address, as before.
+/// host. `None` when the settings name no wildcard, or this install has no ACME email (certificates
+/// need one): the preview then answers at its generated address, as before.
 fn wildcard_of(
 	s: &AppState,
-	server: &Server,
 	settings: &Settings,
 	slug: &str,
 ) -> Option<(String, DnsProviderId, String)> {
@@ -77,7 +76,7 @@ fn wildcard_of(
 		settings.wildcard_domain.as_deref()?,
 		settings.dns_provider_id?,
 	);
-	super::service::wildcard_possible(s, server).ok()?;
+	s.config.acme_email.as_ref()?;
 	Some((format!("{slug}.{domain}"), provider, format!("*.{domain}")))
 }
 
@@ -230,7 +229,7 @@ pub async fn make(
 			e
 		}
 	})?;
-	let wildcard = wildcard_of(s, &server, settings, &plan.app_slug);
+	let wildcard = wildcard_of(s, settings, &plan.app_slug);
 	let new_app = copy::pair_of(
 		&pairs,
 		crate::environments::clone::Kind::Application,
