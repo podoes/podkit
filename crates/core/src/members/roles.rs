@@ -256,8 +256,12 @@ async fn ensure_not_builtin_name(db: &PgPool, name: &str) -> AppResult<()> {
 	Ok(())
 }
 
-fn name_taken(name: &str) -> ServerError {
-	ServerError::Conflict(format!("This team already has a role called {name}."))
+fn name_error(e: sqlx::Error, name: &str) -> ServerError {
+	if is_unique_violation(&e, NAME_INDEX) || is_unique_violation(&e, "roles_team_id_name_key") {
+		ServerError::Conflict(format!("This team already has a role called {name}."))
+	} else {
+		e.into()
+	}
 }
 
 async fn write_permissions(
@@ -311,14 +315,7 @@ pub async fn create(
 	)
 	.execute(&mut *tx)
 	.await
-	.map_err(|e| {
-		if is_unique_violation(&e, NAME_INDEX) || is_unique_violation(&e, "roles_team_id_name_key")
-		{
-			name_taken(&name)
-		} else {
-			e.into()
-		}
-	})?;
+	.map_err(|e| name_error(e, &name))?;
 	write_permissions(&mut tx, id, &perms).await?;
 	tx.commit().await?;
 
@@ -342,9 +339,9 @@ async fn detail(db: &PgPool, team: TeamId, id: RoleId) -> AppResult<RoleDetail> 
 		.ok_or(ServerError::NotFound)
 }
 
-/// Renames a team role and sets what it allows; needs `update role`. Changing the
-/// permissions also needs the caller to hold everything the role has now and everything it
-/// is to have: nobody edits a role that can do more than they can. Takes effect at once for
+/// Renames a team role and sets what it allows; needs `update role`. The caller must
+/// hold everything the role has now and everything it is to have: nobody edits a role that
+/// can do more than they can. Takes effect at once for
 /// everyone who holds the role.
 pub async fn update(
 	db: &PgPool,
@@ -359,10 +356,7 @@ pub async fn update(
 	ensure_not_builtin_name(db, &name).await?;
 	let perms = resolve(db, user, team, &input.permissions).await?;
 
-	let before = detail(db, team, role).await?;
-	let old: BTreeSet<String> = before.permissions.iter().map(key).collect();
-	let new: BTreeSet<String> = perms.iter().map(|p| key(&p.grant)).collect();
-	if old != new && !super::role_within(db, user, team, role).await? {
+	if !super::role_within(db, user, team, role).await? {
 		return Err(ServerError::CannotGrant(
 			"You can't change a role that can do more than yours.".to_owned(),
 		));
@@ -376,14 +370,7 @@ pub async fn update(
 	)
 	.execute(&mut *tx)
 	.await
-	.map_err(|e| {
-		if is_unique_violation(&e, NAME_INDEX) || is_unique_violation(&e, "roles_team_id_name_key")
-		{
-			name_taken(&name)
-		} else {
-			e.into()
-		}
-	})?;
+	.map_err(|e| name_error(e, &name))?;
 	sqlx::query!(
 		"DELETE FROM role_permissions WHERE role_id = $1",
 		role as RoleId
@@ -393,22 +380,15 @@ pub async fn update(
 	write_permissions(&mut tx, role, &perms).await?;
 	tx.commit().await?;
 
-	let mut diff = Diff::new().changed("name", before.name.clone(), name.clone());
-	let added: Vec<String> = new.difference(&old).cloned().collect();
-	let removed: Vec<String> = old.difference(&new).cloned().collect();
-	if !added.is_empty() {
-		diff = diff.set("added", added);
-	}
-	if !removed.is_empty() {
-		diff = diff.set("removed", removed);
-	}
 	audit::log(
 		db,
 		user,
 		team,
 		"role.update",
-		Target::new("role", role).named(name),
-		diff,
+		Target::new("role", role).named(name.clone()),
+		Diff::new()
+			.set("name", name)
+			.set("permissions", names(perms.iter().map(|p| key(&p.grant)))),
 	)
 	.await;
 	detail(db, team, role).await

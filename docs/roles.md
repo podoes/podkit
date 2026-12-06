@@ -64,7 +64,7 @@ Rules:
 - **`create team` can't be given.** It is not in the list of permissions a role may hold.
 - **Built-in roles are fixed.** Editing or deleting one answers `409`.
 - **A role in use is not deleted.** While members hold it, or an open invite names it, or a single sign-on group maps to it, deleting answers `409` with the count. Give those members another role first (Members page, or `PATCH /api/v1/teams/{team}/members/{user_id}`).
-- **Everything is audited.** `role.create`, `role.update` (with the permissions added and removed) and `role.delete` are in the audit log, next to `member.add`, `member.update` and `invite.create` for who got which role.
+- **Everything is audited.** `role.create`, `role.update` (with its name and permissions) and `role.delete` are in the audit log, next to `member.add`, `member.update` and `invite.create` for who got which role.
 - **API tokens** act as their user, limited to their scopes, so a change to a role reaches them too. Changing roles over the API needs the `root` scope, like members and invites.
 - **Single sign-on** group mappings name roles by name and work with the team's own roles.
 
