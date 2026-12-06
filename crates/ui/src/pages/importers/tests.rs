@@ -28,6 +28,7 @@ impl World {
 	async fn new(db: PgPool, name: &str) -> Self {
 		let app = app(db.clone()).await;
 		let (token, team) = user_with_team(&app, name).await;
+		crate::tests::server_id(&db, team).await;
 		let cookie = ui_login(&app, name).await;
 		let (_, servers) = call(
 			&app,

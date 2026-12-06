@@ -45,13 +45,22 @@ impl From<&Team> for TeamResponse {
 	}
 }
 
-/// Creates a team; the caller is unconditionally assigned the global `Owner` role.
+/// Creates a team; the caller is assigned the global `Owner` role. 403 unless the caller
+/// may create teams (`TEAM_CREATION`).
 async fn create(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Json(body): Json<CreateTeamRequest>,
 ) -> AppResult<Json<TeamResponse>> {
-	let team = service::create(&s.db, user.id, &body.name, &body.slug, &body.logo).await?;
+	let team = service::create(
+		&s.db,
+		s.config.team_creation,
+		user.id,
+		&body.name,
+		&body.slug,
+		&body.logo,
+	)
+	.await?;
 	crate::billing::team_created(&s, &team).await;
 	Ok(Json(TeamResponse::from(&team)))
 }

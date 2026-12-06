@@ -22,7 +22,7 @@ mod ui;
 mod volume_backups;
 
 use axum::Router;
-use podkit_core::state::Registration;
+use podkit_core::state::{Registration, TeamCreation};
 pub use podkit_core::tests::*;
 
 /// The whole application over a test [`state`]: the API and the web UI.
@@ -34,6 +34,13 @@ pub async fn app(db: PgPool) -> Router {
 /// the first account needs [`SETUP_TOKEN`], as on a freshly started instance.
 pub async fn app_with_registration(db: PgPool, registration: Registration) -> Router {
 	crate::routes(state_with_registration(db, registration))
+		.await
+		.unwrap()
+}
+
+/// Like [`app`], with another team creation policy (tests default to `Anyone`).
+pub async fn app_with_team_creation(db: PgPool, team_creation: TeamCreation) -> Router {
+	crate::routes(state_with_team_creation(db, team_creation))
 		.await
 		.unwrap()
 }

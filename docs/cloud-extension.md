@@ -3,6 +3,10 @@
 podkit has quotas and usage metering for everyone. **Billing is not in this repository.** A hosted
 offering plugs a payment provider in through one trait; the self-hosted build never compiles it.
 
+A hosted instance sets `TEAM_CREATION=anyone`, so customers can create their own teams. The default `admin`
+would refuse them. A team made by anyone but the instance administrator has no server until it adds a remote one
+or is lent one, so a hosted offering does not hand out the host's Podman.
+
 ## What is here
 
 | Piece | Where |

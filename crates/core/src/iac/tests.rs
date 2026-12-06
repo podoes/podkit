@@ -50,6 +50,7 @@ impl World {
 	async fn new(db: PgPool, name: &str) -> Self {
 		let app = app(db.clone()).await;
 		let (token, team) = user_with_team(&app, name).await;
+		crate::tests::server_id(&db, team).await;
 		let (s, project) = call(
 			&app,
 			"POST",
@@ -867,6 +868,7 @@ impl World {
 	async fn new_empty(db: PgPool, name: &str) -> Self {
 		let app = app(db.clone()).await;
 		let (token, team) = user_with_team(&app, name).await;
+		crate::tests::server_id(&db, team).await;
 		let (_, servers) = call(
 			&app,
 			"GET",

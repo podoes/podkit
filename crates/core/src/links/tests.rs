@@ -402,6 +402,7 @@ async fn links_refuse_what_cannot_work(db: PgPool) {
 
 	// A model of another team is a miss, and so is the application.
 	let (bob_token, bob_team) = user_with_team(&s.app, "bob").await;
+	crate::tests::server_id(&s.db, bob_team).await;
 	let (bob_project, bob_server) = Setup::project_and_server(&s.app, &bob_token, bob_team).await;
 	let theirs = s
 		.add_model(bob_team, bob_project, bob_server, "theirs")

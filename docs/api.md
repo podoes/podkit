@@ -17,6 +17,8 @@ export PK_TOKEN=pk_1a2b3c4d_…            # shown once when made
 curl -s -H "Authorization: Bearer $PK_TOKEN" $PODKIT/api/v1/teams | jq .
 ```
 
+`POST /api/v1/teams` with `{"name": "..", "slug": ".."}` makes a team and makes the caller its Owner. With `TEAM_CREATION=admin` (the default) only the instance administrator may; anyone else gets `403` with `Only the instance administrator can create teams. Ask them to invite you to a team.` Only the administrator's teams get the `local` server ([registration](registration.md#who-creates-teams)).
+
 `GET /api/v1/me` says who the caller is: `id`, `name`, `email`, and for an API token `token` (`id`, `team_id`, `scopes`, `project_ids`; `null` for a session). It never carries the secret, and needs only `read`, also for a project-limited token. The [command line](cli.md)'s `podkit whoami` shows it.
 
 ## API tokens

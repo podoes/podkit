@@ -108,6 +108,8 @@ pub struct TeamCtx {
 	/// The team's servers at a glance, for the sidebar's agent card. Read on page loads
 	/// only, and only for someone who may read servers.
 	pub agents: Option<AgentSummary>,
+	/// Whether the user may create a team (`TEAM_CREATION`); the switcher offers it only then.
+	pub can_create_team: bool,
 }
 
 /// A project page's place in the hierarchy: the project, its siblings, and the
@@ -223,6 +225,13 @@ impl ProjectScope {
 	}
 }
 
+/// Whether the switcher offers "New team"; a failed lookup hides it.
+async fn may_create_team(state: &AppState, user: &UiUser) -> bool {
+	teams::service::can_create(&state.db, state.config.team_creation, user.id)
+		.await
+		.unwrap_or(false)
+}
+
 impl FromRequestParts<AppState> for TeamCtx {
 	type Rejection = Response;
 
@@ -328,6 +337,7 @@ impl FromRequestParts<AppState> for TeamCtx {
 		};
 
 		Ok(Self {
+			can_create_team: is_navigation(&parts.method) && may_create_team(state, &user).await,
 			user,
 			team,
 			perms,

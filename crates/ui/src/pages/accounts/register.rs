@@ -158,7 +158,7 @@ async fn register(
 		code: None,
 	};
 	match auth::log_in(&s, &cookies, &headers, credentials).await {
-		Ok(_) => sse::redirect("/teams/new").into_response(),
+		Ok(_) => sse::redirect("/").into_response(),
 		Err(ServerError::InvalidCredentials) => sse::redirect("/login").into_response(),
 		Err(e) => refusal(&error::message(&e)),
 	}
@@ -199,7 +199,7 @@ mod tests {
 	}
 
 	#[db_test(migrator = "podkit_core::db::MIGRATOR")]
-	async fn registration_first_user_via_ui_signs_in_and_goes_to_create_team(db: PgPool) {
+	async fn registration_first_user_via_ui_signs_in_and_lands_on_the_index(db: PgPool) {
 		let app = app_with_registration(db.clone(), Registration::FirstUser).await;
 
 		let (s, _, page) = get_html(&app, "/register", None).await;
@@ -215,7 +215,7 @@ mod tests {
 		)
 		.await;
 		assert_eq!(s, StatusCode::OK);
-		assert_contains(&body, "window.location.assign('/teams/new')");
+		assert_contains(&body, "window.location.assign('/')");
 		let cookie = h[header::SET_COOKIE]
 			.to_str()
 			.unwrap()
@@ -288,7 +288,7 @@ mod tests {
 		let (s, _, body) =
 			post_signals(&app, "/register", None, &form("Dee", "dee@example.com")).await;
 		assert_eq!(s, StatusCode::OK);
-		assert_contains(&body, "window.location.assign('/teams/new')");
+		assert_contains(&body, "window.location.assign('/')");
 		assert_eq!(count(&db, "users").await, 4);
 
 		let (_, _, login) = get_html(&app, "/login", None).await;

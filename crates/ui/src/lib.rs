@@ -208,14 +208,7 @@ async fn index(State(s): State<AppState>, user: UiUser) -> Response {
 	match podkit_core::teams::list_for_user(&s.db, user.id).await {
 		Ok(teams) => match teams.first() {
 			Some(team) => Redirect::to(&format!("/teams/{}/projects", team.id)).into_response(),
-			None => layout::bare_page(
-				Some(&user.name),
-				"Create a team",
-				&pages::accounts::create_form(
-					"You aren't in a team yet. Create one to get started.",
-				),
-			)
-			.into_response(),
+			None => pages::accounts::no_team_page(&s, &user).await,
 		},
 		Err(e) => error::bare(Some(&user), &e.into()),
 	}

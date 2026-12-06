@@ -9,7 +9,7 @@ mod register;
 mod teams;
 
 /// The create-team form, as a page body; also shown to a user with no team.
-pub use teams::create_form;
+pub use teams::no_team_page;
 
 pub fn router() -> Router<AppState> {
 	Router::new()

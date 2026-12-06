@@ -114,6 +114,11 @@ pub struct ServerConfig {
 	#[config(env = "REGISTRATION", default = "first-user")]
 	pub registration: String,
 
+	/// Who may create a team: `admin` (only the instance administrator, the oldest account;
+	/// the default) or `anyone` (every signed-in user; for a hosted instance).
+	#[config(env = "TEAM_CREATION", default = "admin")]
+	pub team_creation: String,
+
 	/// The first-run setup token, for an automated install that creates the first account
 	/// itself. Unset, podkit makes a random one at every start while no account exists and
 	/// prints it to its log. At least 32 characters; ignored once an account exists.

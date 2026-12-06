@@ -1060,6 +1060,7 @@ async fn git_providers_are_invisible_to_other_teams(db: PgPool) {
 	let (_, app) = world(db.clone(), false).await;
 	let (alice, a_team) = user_with_team(&app, "alice").await;
 	let (mallory, m_team) = user_with_team(&app, "mallory").await;
+	crate::tests::server_id(&db, m_team).await;
 	let (s, made) = call(
 		&app,
 		"POST",
