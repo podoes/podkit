@@ -11,7 +11,7 @@ The first identity encrypts. Every identity decrypts. One classic identity works
 
 ## Moving to a new identity
 
-1. Make a post-quantum identity, a string that starts with `AGE-SECRET-KEY-PQ-1`. podkit's `crypto::age::generate_identity` makes one; so does any age tool with post-quantum support.
+1. Make a post-quantum identity, a string that starts with `AGE-SECRET-KEY-PQ-1`: `podkit generate-key` prints one and needs no configuration. Any age tool with post-quantum support makes one too.
 2. Put it first and keep the old one after it: `AGE_SECRET_KEY="AGE-SECRET-KEY-PQ-1... AGE-SECRET-KEY-1..."`, then restart. Nothing is lost: what was sealed under the old identity still opens, and new values use the new one.
 3. Move the values already stored:
 

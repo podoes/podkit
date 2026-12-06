@@ -177,9 +177,8 @@ impl SecretBox {
 	}
 }
 
-/// Generates a new hybrid post-quantum age identity string, e.g. for provisioning
-/// `AGE_SECRET_KEY` in a fresh deployment. Not wired to any CLI yet, so call
-/// it manually (this exists so no external binary is required).
+/// Generates a new hybrid post-quantum age identity string, the value for `AGE_SECRET_KEY`
+/// in a fresh deployment. `podkit generate-key` prints one.
 #[must_use]
 pub fn generate_identity() -> String {
 	pq::Identity::generate()
