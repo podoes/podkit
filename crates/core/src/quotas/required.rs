@@ -33,12 +33,8 @@ pub async fn required_in_project(
 	db: &PgPool,
 	project: crate::ids::ProjectId,
 ) -> Result<Required, sqlx::Error> {
-	let team: Option<i64> = sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-		.bind(project.0)
-		.fetch_optional(db)
-		.await?;
-	match team {
-		Some(team) => required(db, TeamId(team)).await,
+	match crate::quotas::service::team_of_project(db, project).await? {
+		Some(team) => required(db, team).await,
 		None => Ok(Required::NONE),
 	}
 }

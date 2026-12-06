@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use sqlx::{PgConnection, PgExecutor};
 
-use super::service::{Limits, home_team, is_instance_admin};
+use super::service::{Limits, is_instance_admin};
 use super::{QuotaKind, Source};
 use crate::audit::{self, Diff, Target};
 use crate::error::{AppResult, ServerError};
@@ -46,7 +46,7 @@ const MAX_CPU_MILLIS: i64 = 256_000;
 const MEMORY_RANGE: std::ops::RangeInclusive<i64> = 64..=4_194_304;
 
 /// The limits a container gets when it names none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Container {
 	/// In thousandths of a core.
 	pub cpu_millis: i64,
@@ -185,11 +185,11 @@ pub async fn save(s: &AppState, user: UserId, change: Change) -> AppResult<Defau
 		diff = diff.changed("container_memory_mb", before.container.memory_mb, memory);
 	}
 	tx.commit().await?;
-	if let Some(team) = home_team(&s.db, user).await? {
+	if let Some(team) = crate::teams::list_for_user(&s.db, user).await?.first() {
 		audit::log(
 			&s.db,
 			user,
-			team,
+			team.id,
 			"quota.defaults",
 			Target::none("instance"),
 			diff,

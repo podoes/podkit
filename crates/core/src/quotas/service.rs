@@ -86,53 +86,48 @@ pub fn reserved(
 
 // --- reading ---------------------------------------------------------------------------------
 
+/// Every limit of `team` with its kind and where it came from.
+async fn limit_rows(
+	db: &PgPool,
+	team: TeamId,
+) -> Result<Vec<(QuotaKind, i64, Option<Source>)>, sqlx::Error> {
+	let rows: Vec<(String, i64, String)> =
+		sqlx::query_as("SELECT kind, hard_limit, source FROM team_quotas WHERE team_id = $1")
+			.bind(team.0)
+			.fetch_all(db)
+			.await?;
+	Ok(rows
+		.into_iter()
+		.filter_map(|(kind, limit, source)| {
+			QuotaKind::parse(&kind).map(|k| (k, limit, Source::parse(&source)))
+		})
+		.collect())
+}
+
 /// The limits of `team`.
 ///
 /// # Errors
 /// Database failures only.
 pub async fn limits(db: &PgPool, team: TeamId) -> Result<Limits, sqlx::Error> {
-	let rows: Vec<(String, i64)> =
-		sqlx::query_as("SELECT kind, hard_limit FROM team_quotas WHERE team_id = $1")
-			.bind(team.0)
-			.fetch_all(db)
-			.await?;
-	Ok(rows
+	Ok(limit_rows(db, team)
+		.await?
 		.into_iter()
-		.filter_map(|(kind, limit)| QuotaKind::parse(&kind).map(|k| (k, limit)))
+		.map(|(kind, limit, _)| (kind, limit))
 		.collect())
 }
 
-/// Where each of `team`'s limits came from.
+/// The team that owns `project`.
 ///
 /// # Errors
 /// Database failures only.
-pub async fn sources(
+pub async fn team_of_project(
 	db: &PgPool,
-	team: TeamId,
-) -> Result<BTreeMap<QuotaKind, Source>, sqlx::Error> {
-	let rows: Vec<(String, String)> =
-		sqlx::query_as("SELECT kind, source FROM team_quotas WHERE team_id = $1")
-			.bind(team.0)
-			.fetch_all(db)
-			.await?;
-	Ok(rows
-		.into_iter()
-		.filter_map(|(kind, source)| Some((QuotaKind::parse(&kind)?, Source::parse(&source)?)))
-		.collect())
-}
-
-/// The team of `user` the audit log files an instance-wide change under: the oldest they are a
-/// member of.
-///
-/// # Errors
-/// Database failures only.
-pub async fn home_team(db: &PgPool, user: UserId) -> Result<Option<TeamId>, sqlx::Error> {
-	let team: Option<i64> = sqlx::query_scalar(
-		"SELECT team_id FROM team_members WHERE user_id = $1 ORDER BY team_id LIMIT 1",
-	)
-	.bind(user.0)
-	.fetch_optional(db)
-	.await?;
+	project: crate::ids::ProjectId,
+) -> Result<Option<TeamId>, sqlx::Error> {
+	let team: Option<i64> = sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
+		.bind(project.0)
+		.fetch_optional(db)
+		.await?;
 	Ok(team.map(TeamId))
 }
 
@@ -291,16 +286,16 @@ pub async fn is_instance_admin(db: &PgPool, user: UserId) -> Result<bool, sqlx::
 /// `NotFound` outside the team, `Forbidden` without the permission.
 pub async fn overview(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Row>> {
 	allow_read(db, user, team).await?;
-	let limits = limits(db, team).await?;
-	let sources = sources(db, team).await?;
+	let limits = limit_rows(db, team).await?;
 	let now = OffsetDateTime::now_utc();
 	let mut rows = Vec::with_capacity(QuotaKind::ALL.len());
 	for kind in QuotaKind::ALL {
+		let set = limits.iter().find(|(k, ..)| *k == kind);
 		rows.push(Row {
 			kind,
 			used: used(db, team, kind, now).await?,
-			limit: limits.get(&kind).copied(),
-			source: sources.get(&kind).copied(),
+			limit: set.map(|&(_, limit, _)| limit),
+			source: set.and_then(|&(.., source)| source),
 		});
 	}
 	Ok(rows)
@@ -488,12 +483,8 @@ pub async fn check_deploy_in_project(
 	project: crate::ids::ProjectId,
 	resource: &str,
 ) -> AppResult<()> {
-	let team: Option<i64> = sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-		.bind(project.0)
-		.fetch_optional(&s.db)
-		.await?;
-	match team {
-		Some(team) => check_deploy(s, TeamId(team), resource).await,
+	match team_of_project(&s.db, project).await? {
+		Some(team) => check_deploy(s, team, resource).await,
 		None => Ok(()),
 	}
 }
