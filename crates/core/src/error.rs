@@ -59,6 +59,10 @@ pub enum ServerError {
 	#[error("registration is closed")]
 	RegistrationClosed,
 
+	/// `TEAM_CREATION=admin` and the caller is not the instance administrator.
+	#[error("Only the instance administrator can create teams. Ask them to invite you to a team.")]
+	TeamCreationRestricted,
+
 	/// The first account of an instance needs the setup token (`auth::setup`).
 	#[error(
 		"a setup token is required to create the first account; podkit printed it in its log when it started"
@@ -260,7 +264,8 @@ impl ServerError {
 			| Self::MissingScope(_)
 			| Self::SetupTokenRequired
 			| Self::InvalidSetupToken
-			| Self::RegistrationClosed => StatusCode::FORBIDDEN,
+			| Self::RegistrationClosed
+			| Self::TeamCreationRestricted => StatusCode::FORBIDDEN,
 			Self::AgentUnavailable
 			| Self::HuggingFaceUnavailable
 			| Self::GitProvider(_)

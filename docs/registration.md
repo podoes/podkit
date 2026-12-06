@@ -9,6 +9,32 @@ account, through `/register` and `POST /api/v1/auth/register` alike:
 - `open`: anyone may sign up. Set this for a hosted instance.
 - `closed`: nobody may, except with an invite.
 
+## Who creates teams
+
+`TEAM_CREATION` (or `team_creation` in `config.toml`) decides who may create a team, through the dashboard,
+`POST /api/v1/teams` and any other path that makes one. Any other value stops podkit at start.
+
+- `admin` (the default): only the instance administrator, the oldest account. Everyone else joins a team by
+  invite or is added to one. Anyone else gets `403 Only the instance administrator can create teams. Ask them to
+  invite you to a team.`, the dashboard hides "New team" from them, and an account with no team sees "You are not
+  in a team yet. Ask the administrator for an invite." The first account can always make its first team.
+- `anyone`: every signed-in user may. Set this for a hosted instance ([cloud-extension](cloud-extension.md)).
+
+Only the administrator's teams get the `local` server, this host's Podman. A team made by anyone else has no
+server: it adds a remote server or the administrator [lends it one](placement.md#lending-a-server).
+
+`REGISTRATION=open` with `TEAM_CREATION=admin` is a sound pairing for an instance that people join by sign-up and
+then are invited into teams: a new account is made, signs in, and has no team and no host until someone invites
+it. An invite joins the inviting team as before. Existing instances: the upgrade removes the `local` server of a
+team the administrator is not a member of when nothing refers to it (no application, database, model, stack,
+network, cron task, pool, grant, firewall or other row). A `local` server that is in use stays; list those with
+
+```sql
+SELECT s.id, s.team_id FROM servers s WHERE s.is_local AND NOT EXISTS (
+  SELECT 1 FROM team_members m WHERE m.team_id = s.team_id
+    AND m.user_id = (SELECT id FROM users ORDER BY created_at, id LIMIT 1));
+```
+
 **The first account needs the setup token.** The first account becomes the
 instance administrator, so while no account exists podkit makes a random
 one-time setup token at start and prints it to its log, with the address to

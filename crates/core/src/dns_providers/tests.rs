@@ -407,6 +407,7 @@ async fn a_remote_server_gets_only_its_own_teams_providers(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let app = crate::routes::routes(r.s.clone()).await.unwrap();
 	let (_, bob_team) = user_with_team(&app, "bob").await;
+	server_id(&db, bob_team).await;
 	let bob = UserId(user_id(&db, "bob").await);
 	let bob_team = TeamId(bob_team);
 

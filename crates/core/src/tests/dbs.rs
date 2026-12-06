@@ -5,11 +5,7 @@ use sqlx::PgPool;
 
 /// The id of `team`'s local server.
 pub async fn local_server(db: &PgPool, team: i64) -> i64 {
-	sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1")
-		.bind(team)
-		.fetch_one(db)
-		.await
-		.unwrap()
+	super::server_id(db, team).await
 }
 
 /// The id of the database called `name`.

@@ -172,7 +172,9 @@ fn static_actions(ctx: &TeamCtx) -> Vec<Entry> {
 			format!("{base}/models/catalog"),
 		);
 	}
-	action("plus", "Create team", "/teams/new".to_owned());
+	if ctx.can_create_team {
+		action("plus", "Create team", "/teams/new".to_owned());
+	}
 	out
 }
 

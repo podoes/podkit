@@ -56,6 +56,12 @@ Revoking a grant (`DELETE .../servers/{server}/grants/{team_id}`) does not move 
 team already runs there keeps running and stays theirs to manage; they cannot place anything new. The answer
 says how many resources that is.
 
+The host itself, the `local` server, belongs to the instance administrator's teams only. A team made by anyone
+else has no server until it adds a remote one or the administrator lends it `local` this way. A team the host is
+lent to runs on the lender's host capacity, shares its proxy, and the lender can read what runs there. Lend it
+only to teams you trust ([registration](registration.md#who-creates-teams)). A team with no server sees "Add a
+server, or ask the administrator to lend you one."
+
 **Lending is trust.** The owning team operates the host. It can read what runs there, and the settings that
 belong to a server apply to everything on it: its DNS providers (DNS-01 certificates and wildcards use the
 owner's credentials), its log settings (the agent forwards every container's lines to the owner's backend and

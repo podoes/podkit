@@ -556,7 +556,11 @@ async fn another_teams_server_is_the_404_page_and_cannot_be_touched(db: PgPool) 
 		let (_, _, out) = post_signals(&app, &uri, Some(&bob), &body).await;
 		assert_contains(&out, "That no longer exists.");
 	}
-	assert_eq!(count(&db, "servers").await, 3);
+	assert_eq!(
+		count(&db, "servers").await,
+		2,
+		"alice's local and secret-box"
+	);
 	assert_eq!(count(&db, "jobs").await, 1);
 }
 
@@ -623,8 +627,8 @@ async fn a_read_only_member_sees_no_form_or_actions_and_forged_posts_fail(db: Pg
 	}
 	assert_eq!(
 		count(&db, "servers").await,
-		3,
-		"two local servers and edge-1"
+		2,
+		"alice's local server and edge-1"
 	);
 	assert_eq!(count(&db, "jobs").await, jobs_before);
 }

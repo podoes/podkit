@@ -59,6 +59,30 @@ impl std::str::FromStr for Registration {
 	}
 }
 
+/// Who may create a team through the API, the dashboard and any other path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TeamCreation {
+	/// Only the instance administrator.
+	#[default]
+	Admin,
+	/// Every signed-in user.
+	Anyone,
+}
+
+impl std::str::FromStr for TeamCreation {
+	type Err = String;
+
+	fn from_str(s: &str) -> Result<Self, Self::Err> {
+		match s.trim().to_ascii_lowercase().as_str() {
+			"admin" => Ok(Self::Admin),
+			"anyone" => Ok(Self::Anyone),
+			other => Err(format!(
+				"invalid team creation policy {other:?}; use admin or anyone"
+			)),
+		}
+	}
+}
+
 /// Resolved runtime configuration routes and background tasks need.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -92,6 +116,8 @@ pub struct Config {
 	pub model_ready_interval: std::time::Duration,
 	/// Who may create an account.
 	pub registration: Registration,
+	/// Who may create a team.
+	pub team_creation: TeamCreation,
 	/// `OUTBOUND_PRIVATE`: `Some` pins whether private addresses are reachable, over the
 	/// instance setting. `None` leaves it to the setting and the registration default.
 	pub outbound_private: Option<bool>,

@@ -8,14 +8,35 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UserId};
+use crate::quotas::service::is_instance_admin;
+use crate::state::TeamCreation;
 use crate::validate;
 
 /// Constraint violated when a slug is taken.
 const SLUG_UNIQUE: &str = "teams_slug_key";
 
-/// Creates a team and makes `owner` its Owner. Any signed-in user may do this.
+/// Whether `user` may create a team under `policy`: anyone with `anyone`, else only the
+/// instance administrator.
+///
+/// # Errors
+/// Database failures only.
+pub async fn can_create(
+	db: &PgPool,
+	policy: TeamCreation,
+	user: UserId,
+) -> Result<bool, sqlx::Error> {
+	Ok(policy == TeamCreation::Anyone || is_instance_admin(db, user).await?)
+}
+
+/// Creates a team and makes `owner` its Owner. With `TEAM_CREATION=admin` only the instance
+/// administrator may; only its teams get the `local` server.
+///
+/// # Errors
+/// `TeamCreationRestricted` for anyone else when only the administrator may,
+/// `Validation` for a bad name or slug, `Conflict` for a taken slug.
 pub async fn create(
 	db: &PgPool,
+	policy: TeamCreation,
 	owner: UserId,
 	name: &str,
 	slug: &str,
@@ -34,7 +55,12 @@ pub async fn create(
 		));
 	}
 
-	let team = super::create_with_owner(db, name, slug, logo, owner)
+	let admin = is_instance_admin(db, owner).await?;
+	if !admin && policy == TeamCreation::Admin {
+		return Err(ServerError::TeamCreationRestricted);
+	}
+
+	let team = super::create_with_owner(db, name, slug, logo, owner, admin)
 		.await
 		.map_err(|e| {
 			if is_unique_violation(&e, SLUG_UNIQUE) {

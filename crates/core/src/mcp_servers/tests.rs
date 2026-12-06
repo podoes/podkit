@@ -421,6 +421,7 @@ async fn mcp_resource_other_teams_and_anonymous_callers_get_nothing(db: PgPool) 
 	s.link(files).await;
 
 	let (bob_token, bob_team) = user_with_team(&s.app, "bob").await;
+	crate::tests::server_id(&s.db, bob_team).await;
 	let (bob_project, bob_server) = Setup::project_and_server(&s.app, &bob_token, bob_team).await;
 	let bob = |path: String| format!("/api/v1/teams/{bob_team}/projects/{bob_project}{path}");
 	let theirs = format!("/api/v1/teams/{}/projects/{}", s.team, s.project);

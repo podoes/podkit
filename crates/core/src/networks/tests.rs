@@ -554,6 +554,7 @@ async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 
 	// Another team cannot add a path to the host, whichever path.
 	let (bob_token, bob_team) = user_with_team(&s.app, "bob").await;
+	crate::tests::server_id(&db, bob_team).await;
 	let bob = UserId(crate::tests::user_id(&db, "bob").await);
 	let (_, servers) = call(
 		&s.app,

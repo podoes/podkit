@@ -114,7 +114,9 @@ pub fn team_items(ctx: &TeamCtx) -> Markup {
 		}
 		(menu_separator())
 		(menu_link(&format!("/teams/{}/settings", ctx.team.id), &html! { (icon("settings")) "Team settings" }))
-		(menu_link("/teams/new", &html! { (icon("plus")) "New team" }))
+		@if ctx.can_create_team {
+			(menu_link("/teams/new", &html! { (icon("plus")) "New team" }))
+		}
 	}
 }
 

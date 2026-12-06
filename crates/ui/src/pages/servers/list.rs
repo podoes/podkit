@@ -182,7 +182,7 @@ fn server_list(
 	html! {
 		div id="server-list" {
 			@if servers.is_empty() && lent.is_empty() {
-				p class="ui-lede" { "No servers yet." }
+				p class="ui-lede" { "Add a server, or ask the administrator to lend you one." }
 			} @else {
 				ul class="ui-rows ui-reveal" aria-label="Servers" {
 					@for (server, points) in servers.iter().zip(points) {

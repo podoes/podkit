@@ -103,6 +103,7 @@ async fn tailscale_other_teams_get_a_404_and_change_nothing(db: PgPool) {
 	s.enable(json!({})).await;
 
 	let (bob_token, bob_team) = user_with_team(&s.app, "bob").await;
+	crate::tests::server_id(&s.db, bob_team).await;
 	let (bob_project, _) = Setup::project_and_app(&s.app, &bob_token, bob_team, "mine").await;
 	let id = s.application;
 

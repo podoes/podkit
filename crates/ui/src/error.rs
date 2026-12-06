@@ -70,7 +70,10 @@ fn view(err: &ServerError) -> View {
 			status,
 			title: "Not allowed",
 			heading: "You don’t have access to this",
-			message: "You don't have permission to do that.".to_owned(),
+			message: match err {
+				ServerError::TeamCreationRestricted => err.to_string(),
+				_ => "You don't have permission to do that.".to_owned(),
+			},
 		},
 		s if s.is_server_error() && s != StatusCode::BAD_GATEWAY => {
 			tracing::error!(error = %err, "ui request failed");

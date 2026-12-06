@@ -40,7 +40,7 @@ use tower::ServiceExt;
 use crate::agents::AgentPool;
 use crate::jobs::worker::Jobs;
 use crate::logs::LogHub;
-use crate::state::{AppState, Config, Registration};
+use crate::state::{AppState, Config, Registration, TeamCreation};
 
 /// The router of this crate over a test [`state`]: the API, without the web UI. A test of
 /// a page, or of anything else that needs the pages, lives in `podkit-ui`, whose `app` has both.
@@ -114,6 +114,15 @@ pub fn state_with_registration(db: PgPool, registration: Registration) -> AppSta
 	state
 }
 
+/// The state of [`state`] with another team creation policy (tests default to `Anyone`).
+pub fn state_with_team_creation(db: PgPool, team_creation: TeamCreation) -> AppState {
+	let mut state = state(db);
+	let mut config = (*state.config).clone();
+	config.team_creation = team_creation;
+	state.config = Arc::new(config);
+	state
+}
+
 /// The state of [`app_with_setup_token`]; `podkit-ui` builds its own router over it.
 pub fn state_with_setup_token(db: PgPool, registration: Registration) -> AppState {
 	let mut state = state(db);
@@ -183,6 +192,7 @@ pub fn state(db: PgPool) -> AppState {
 			local_agent_socket,
 			data_dir,
 			registration: Registration::Open,
+			team_creation: TeamCreation::Anyone,
 			outbound_private: None,
 			public_url: None,
 		}),
@@ -216,8 +226,8 @@ pub async fn call(
 	(status, json)
 }
 
-/// Registers a user, logs in, creates a team; returns (token, team id).
-pub async fn user_with_team(app: &Router, name: &str) -> (String, i64) {
+/// Registers a user and logs in, with no team; returns the token.
+pub async fn signup(app: &Router, name: &str) -> String {
 	let email = format!("{name}@example.com");
 	let creds =
 		serde_json::json!({ "name": name, "email": email, "password": "correct horse battery" });
@@ -232,7 +242,12 @@ pub async fn user_with_team(app: &Router, name: &str) -> (String, i64) {
 	assert!(s.is_success(), "register {name}: {s}");
 	let (s, login) = call(app, "POST", "/api/v1/auth/login", None, Some(creds)).await;
 	assert_eq!(s, StatusCode::OK, "login {name}");
-	let token = login["token"].as_str().unwrap().to_owned();
+	login["token"].as_str().unwrap().to_owned()
+}
+
+/// Registers a user, logs in, creates a team; returns (token, team id).
+pub async fn user_with_team(app: &Router, name: &str) -> (String, i64) {
+	let token = signup(app, name).await;
 	let (s, team) = call(
 		app,
 		"POST",
@@ -361,9 +376,20 @@ pub async fn set_hardware(db: &PgPool, team: i64, hardware: &proto::Hardware) {
 		.unwrap();
 }
 
-/// The id of the team's (local) server.
+/// The id of the team's (local) server. Only the instance administrator's teams get one when
+/// they are created, so a team made by anyone else is given it here, as a fixture.
 pub async fn server_id(db: &PgPool, team: i64) -> i64 {
-	sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1")
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, podman_socket_path, is_local, status)
+		SELECT $2, $1, 'local', 'localhost', '/run/podman.sock', TRUE, 'active'
+		WHERE NOT EXISTS (SELECT 1 FROM servers WHERE team_id = $1)",
+	)
+	.bind(team)
+	.bind(crate::ids::ServerId::generate())
+	.execute(db)
+	.await
+	.unwrap();
+	sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1 ORDER BY id LIMIT 1")
 		.bind(team)
 		.fetch_one(db)
 		.await
@@ -506,11 +532,7 @@ pub async fn playground_hash(db: &PgPool, model: i64) -> String {
 
 /// The id of `team`'s local server.
 pub async fn local_server_id(db: &PgPool, team: i64) -> i64 {
-	sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1")
-		.bind(team)
-		.fetch_one(db)
-		.await
-		.unwrap()
+	server_id(db, team).await
 }
 
 /// A real, unencrypted Ed25519 key, for what is sent through the API and the forms.

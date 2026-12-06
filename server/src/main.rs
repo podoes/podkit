@@ -276,6 +276,10 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 		.registration
 		.parse()
 		.map_err(ServerError::Validation)?;
+	let team_creation = config
+		.team_creation
+		.parse()
+		.map_err(ServerError::Validation)?;
 	let ingress_proxy = config
 		.ingress_proxy
 		.parse()
@@ -289,6 +293,7 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 	.map_err(ServerError::Validation)?;
 	Ok(Config {
 		registration,
+		team_creation,
 		ingress_proxy,
 		acme_directory: config.acme_directory_url.clone(),
 		acme_ca_file: config.acme_ca_file.clone(),

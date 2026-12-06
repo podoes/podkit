@@ -754,6 +754,7 @@ impl World {
 		let _ = rustls::crypto::ring::default_provider().install_default();
 		let app = app(db.clone()).await;
 		let (token, team) = user_with_team(&app, name).await;
+		crate::tests::server_id(&db, team).await;
 		let (_, servers) = call(
 			&app,
 			"GET",

@@ -10,6 +10,10 @@ ingress_proxy = "traefik"
 # Who may create an account: "first-user" (only while no account exists, so the
 # first user is the admin), "open" (anyone, for a hosted instance) or "closed".
 registration = "first-user"
+# Who may create a team: "admin" (only the instance administrator, the oldest account; the
+# default) or "anyone" (every signed-in user, for a hosted instance). Only the administrator's
+# teams get the local server (this host's Podman).
+team_creation = "admin"
 # While no account exists, the first sign-up needs a one-time setup token. podkit makes a random
 # one at every start and prints it to its log; set this (32+ characters) for an automated install
 # that creates the first account itself. Ignored once an account exists.
