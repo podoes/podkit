@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT d.id AS \"id: DatabaseId\", d.project_id AS \"project_id: ProjectId\", d.environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\td.server_id AS \"server_id: ServerId\", d.name, d.engine AS \"engine: EngineKind\",\n\t\t\t\td.version, d.credentials, d.public_port, d.memory_limit_mb, d.cpu_limit,\n\t\t\t\td.status AS \"status: DatabaseStatus\", d.status_message, d.container_id,\n\t\t\t\td.backup_target_id AS \"backup_target_id: BackupTargetId\", d.backup_schedule,\n\t\t\t\td.backup_keep, d.backup_next_run_at\n\t\t\tFROM databases d\n\t\t\tJOIN projects p ON p.id = d.project_id\n\t\t\tWHERE d.id = $3 AND d.project_id = $2 AND p.team_id = $1\n\t\t",
+  "query": "\n\t\t\tUPDATE databases\n\t\t\tSET public_port = $2, memory_limit_mb = $3, cpu_limit = $4, backup_target_id = $5,\n\t\t\t\tbackup_schedule = $6, backup_keep = $7, backup_next_run_at = $8, pitr_enabled = $9,\n\t\t\t\tpitr_base_schedule = $10, updated_at = NOW()\n\t\t\tWHERE id = $1\n\t\t\tRETURNING\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until\n\t\t",
   "describe": {
     "columns": [
       {
@@ -200,13 +200,53 @@
             "name": "backup_next_run_at"
           }
         }
+      },
+      {
+        "ordinal": 18,
+        "name": "pitr_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "pitr_base_schedule",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_base_schedule"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "pitr_archived_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_archived_until"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Int8",
+        "Int4",
+        "Int4",
+        "Float4",
         "Int8",
-        "Int8"
+        "Varchar",
+        "Int4",
+        "Timestamptz",
+        "Bool",
+        "Varchar"
       ]
     },
     "nullable": [
@@ -227,8 +267,11 @@
       true,
       true,
       false,
+      true,
+      false,
+      false,
       true
     ]
   },
-  "hash": "8a079fa458bb6e74e23c482f34cd9b1a2e1b4e104080c87e5862a01c1658bebd"
+  "hash": "67c6b1c03b3eb73200394a57acdcd734c6dde8b7fc24570c27a076641c58c6fa"
 }

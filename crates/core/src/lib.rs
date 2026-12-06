@@ -9,6 +9,7 @@
 // what a crate exports, so they said nothing while this code was part of `server`; allowing
 // them here keeps the same lint surface as before the split.
 #![allow(missing_docs)]
+#![cfg_attr(test, allow(clippy::large_stack_arrays))]
 #![allow(
 	clippy::implicit_hasher,
 	clippy::missing_errors_doc,

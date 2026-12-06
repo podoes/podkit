@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at\n\t\t\tFROM databases WHERE environment_id = $1 ORDER BY id\n\t\t",
+  "query": "\n\t\t\tSELECT\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until\n\t\t\tFROM databases WHERE environment_id = $1 ORDER BY id\n\t\t",
   "describe": {
     "columns": [
       {
@@ -200,6 +200,39 @@
             "name": "backup_next_run_at"
           }
         }
+      },
+      {
+        "ordinal": 18,
+        "name": "pitr_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "pitr_base_schedule",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_base_schedule"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "pitr_archived_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_archived_until"
+          }
+        }
       }
     ],
     "parameters": {
@@ -225,8 +258,11 @@
       true,
       true,
       false,
+      true,
+      false,
+      false,
       true
     ]
   },
-  "hash": "fb4e1c344d1272ba9ee64947bbbbb4b1c41f103f0dd507c14c26b6378002e023"
+  "hash": "ab9e3a2641ab1375565f63b1fd65e728146aa8753ead9105222e9bacf68dab98"
 }

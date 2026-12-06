@@ -182,6 +182,10 @@ pub async fn routes_with(
 		)
 		.nest(&format!("{DB}/{{database_id}}/backups"), backups::router())
 		.nest(
+			&format!("{DB}/{{database_id}}/pitr"),
+			backups::pitr::router(),
+		)
+		.nest(
 			&format!("{DB}/{{database_id}}/drills"),
 			backups::drills::router(),
 		)

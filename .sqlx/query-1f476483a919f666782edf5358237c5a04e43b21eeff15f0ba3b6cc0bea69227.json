@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tUPDATE databases\n\t\t\tSET public_port = $2, memory_limit_mb = $3, cpu_limit = $4, backup_target_id = $5,\n\t\t\t\tbackup_schedule = $6, backup_keep = $7, backup_next_run_at = $8, updated_at = NOW()\n\t\t\tWHERE id = $1\n\t\t\tRETURNING\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at\n\t\t",
+  "query": "\n\t\t\tINSERT INTO databases\n\t\t\t\t(id, project_id, environment_id, server_id, name, engine, version, credentials,\n\t\t\t\t public_port, memory_limit_mb, cpu_limit)\n\t\t\tVALUES ($1, $2, $11, $3, $4, $5, $6, $7, $8, $9, $10)\n\t\t\tRETURNING\n\t\t\t\tid AS \"id: DatabaseId\", project_id AS \"project_id: ProjectId\", environment_id AS \"environment_id: EnvironmentId\",\n\t\t\t\tserver_id AS \"server_id: ServerId\", name, engine AS \"engine: EngineKind\", version,\n\t\t\t\tcredentials, public_port, memory_limit_mb, cpu_limit,\n\t\t\t\tstatus AS \"status: DatabaseStatus\", status_message, container_id,\n\t\t\t\tbackup_target_id AS \"backup_target_id: BackupTargetId\", backup_schedule,\n\t\t\t\tbackup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until\n\t\t",
   "describe": {
     "columns": [
       {
@@ -200,18 +200,54 @@
             "name": "backup_next_run_at"
           }
         }
+      },
+      {
+        "ordinal": 18,
+        "name": "pitr_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "pitr_base_schedule",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_base_schedule"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "pitr_archived_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "databases",
+            "name": "pitr_archived_until"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Int8",
+        "Int8",
+        "Int8",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Bytea",
         "Int4",
         "Int4",
         "Float4",
-        "Int8",
-        "Varchar",
-        "Int4",
-        "Timestamptz"
+        "Int8"
       ]
     },
     "nullable": [
@@ -232,8 +268,11 @@
       true,
       true,
       false,
+      true,
+      false,
+      false,
       true
     ]
   },
-  "hash": "367a9ac575e84136ba6faaf015a901a014bcbcbff48dd178c4755a3e9fe1834e"
+  "hash": "1f476483a919f666782edf5358237c5a04e43b21eeff15f0ba3b6cc0bea69227"
 }

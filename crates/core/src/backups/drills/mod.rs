@@ -75,6 +75,16 @@ pub struct Drill {
 	pub started_at: Option<OffsetDateTime>,
 	pub finished_at: Option<OffsetDateTime>,
 	pub duration_ms: Option<i64>,
+	/// Set on a drill of a database with point-in-time recovery: the time its base backup and
+	/// WAL were replayed to, instead of a dump being restored.
+	pub pitr_target: Option<OffsetDateTime>,
+}
+
+/// The time a point-in-time drill replays to, and the tables its base backup was taken from.
+#[derive(Debug, Clone, Copy)]
+pub struct PitrPick {
+	pub target: OffsetDateTime,
+	pub source_tables: Option<i64>,
 }
 
 /// The backup a drill would use now.
@@ -163,6 +173,7 @@ async fn insert(
 	db: impl PgExecutor<'_>,
 	database: DatabaseId,
 	backup: Option<&Candidate>,
+	pitr: Option<PitrPick>,
 	status: DrillStatus,
 	error: Option<&str>,
 	triggered_by: Option<UserId>,
@@ -172,24 +183,27 @@ async fn insert(
 		r#"
 			INSERT INTO restore_drills
 				(id, database_id, backup_id, backup_taken_at, source_tables, status, error,
-				 triggered_by, finished_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				 triggered_by, finished_at, pitr_target)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			RETURNING
 				id AS "id!: RestoreDrillId", database_id AS "database_id!: DatabaseId",
 				backup_id AS "backup_id: BackupId", backup_taken_at,
 				status AS "status!: DrillStatus", tables_found, source_tables, error,
 				triggered_by AS "triggered_by: UserId", created_at AS "created_at!",
-				started_at, finished_at, duration_ms
+				started_at, finished_at, duration_ms, pitr_target
 		"#,
 		RestoreDrillId::generate() as RestoreDrillId,
 		database as DatabaseId,
 		backup.map(|b| b.id) as Option<BackupId>,
-		backup.map(|b| b.taken_at),
-		backup.and_then(|b| b.source_tables),
+		backup.map(|b| b.taken_at).or(pitr.map(|p| p.target)),
+		backup
+			.and_then(|b| b.source_tables)
+			.or(pitr.and_then(|p| p.source_tables)),
 		status as DrillStatus,
 		error,
 		triggered_by as Option<UserId>,
 		matches!(status, DrillStatus::Passed | DrillStatus::Failed).then(OffsetDateTime::now_utc),
+		pitr.map(|p| p.target),
 	)
 	.fetch_one(db)
 	.await
@@ -208,7 +222,7 @@ pub async fn find_by_id(
 				backup_id AS "backup_id: BackupId", backup_taken_at,
 				status AS "status!: DrillStatus", tables_found, source_tables, error,
 				triggered_by AS "triggered_by: UserId", created_at, started_at, finished_at,
-				duration_ms
+				duration_ms, pitr_target
 			FROM restore_drills WHERE id = $1
 		"#,
 		id as RestoreDrillId,
@@ -232,7 +246,7 @@ pub async fn list(
 				backup_id AS "backup_id: BackupId", backup_taken_at,
 				status AS "status!: DrillStatus", tables_found, source_tables, error,
 				triggered_by AS "triggered_by: UserId", created_at, started_at, finished_at,
-				duration_ms
+				duration_ms, pitr_target
 			FROM restore_drills
 			WHERE database_id = $1 AND ($2::BIGINT IS NULL OR id < $2)
 			ORDER BY id DESC
@@ -339,13 +353,19 @@ pub async fn queue(
 			"a restore drill of this database is already queued or running".to_owned(),
 		));
 	}
-	let backup = candidate(&state.db, database.id)
-		.await?
-		.ok_or_else(|| ServerError::Validation(NO_BACKUP.to_owned()))?;
+	let (backup, pitr) = if database.pitr_enabled && engines::supports_pitr(database.engine()) {
+		(None, Some(pitr_pick(&state.db, database).await?))
+	} else {
+		let backup = candidate(&state.db, database.id)
+			.await?
+			.ok_or_else(|| ServerError::Validation(NO_BACKUP.to_owned()))?;
+		(Some(backup), None)
+	};
 	let drill = insert(
 		&state.db,
 		database.id,
-		Some(&backup),
+		backup.as_ref(),
+		pitr,
 		DrillStatus::Queued,
 		None,
 		triggered_by,
@@ -372,6 +392,32 @@ pub async fn queue(
 	Ok(drill)
 }
 
+/// The time a drill of a point-in-time database replays to, and the table count of the base
+/// backup it starts from.
+///
+/// # Errors
+/// [`ServerError::Validation`] saying why the archive cannot be drilled yet; with no base
+/// backup, [`NO_BACKUP`].
+pub async fn pitr_pick(db: &sqlx::PgPool, database: &Database) -> Result<PitrPick, ServerError> {
+	use super::pitr::{self, PlanError};
+	let bases = pitr::usable_bases(db, database.id).await?;
+	let now = OffsetDateTime::now_utc();
+	let target = pitr::drill_target(&bases, database.pitr_archived_until, now).map_err(|e| {
+		ServerError::Validation(match e {
+			PlanError::NoBase => NO_BACKUP.to_owned(),
+			e => e.to_string(),
+		})
+	})?;
+	let base = bases
+		.iter()
+		.filter(|b| b.finished_at <= target)
+		.max_by_key(|b| b.finished_at);
+	Ok(PitrPick {
+		target,
+		source_tables: base.and_then(|b| b.source_tables),
+	})
+}
+
 /// What a scheduled drill says when there is nothing to restore.
 pub const NO_BACKUP: &str = "there is no succeeded backup to drill yet";
 
@@ -382,6 +428,7 @@ async fn record_without_backup(state: &AppState, database: &Database) {
 	match insert(
 		&state.db,
 		database.id,
+		None,
 		None,
 		DrillStatus::Failed,
 		Some(NO_BACKUP),
@@ -425,6 +472,7 @@ pub fn request(
 		cpu_cores,
 		ready_timeout_s: READY_TIMEOUT_S,
 		url,
+		pitr: None,
 	}
 }
 
@@ -447,39 +495,55 @@ pub async fn run(
 	mark_running(&state.db, id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	let backup = drill
-		.backup_id
-		.ok_or_else(|| failed("the backup was removed before the drill ran"))?;
-	let r = super::resolve(state, backup).await?;
-	if r.backup.status != BackupStatus::Succeeded {
-		return Err(failed("only a succeeded backup can be drilled"));
-	}
-	let key = r
-		.backup
-		.object_key
-		.as_deref()
-		.ok_or_else(|| failed("backup has no stored dump"))?;
-	let credentials = databases::decrypt_credentials(&state.secrets, &r.database).map_err(|e| {
-		tracing::error!(database = r.database.id.0, "{e}");
-		failed("failed to read database credentials")
-	})?;
-	let url = s3::presign(&r.target, &r.secret, s3::Method::Get, key)
-		.map_err(|e| failed(e.to_string()))?;
-	let body = request(id, &r.database, &credentials, url.to_string());
+	let (client, body, what) = if let Some(target) = drill.pitr_target {
+		let (client, body, name) = super::pitr::drill_request(state, id, &drill, target).await?;
+		(
+			client,
+			body,
+			format!(
+				"{name} restored to {}",
+				super::pitr::target_time_setting(target)
+			),
+		)
+	} else {
+		let backup = drill
+			.backup_id
+			.ok_or_else(|| failed("the backup was removed before the drill ran"))?;
+		let r = super::resolve(state, backup).await?;
+		if r.backup.status != BackupStatus::Succeeded {
+			return Err(failed("only a succeeded backup can be drilled"));
+		}
+		let key = r
+			.backup
+			.object_key
+			.as_deref()
+			.ok_or_else(|| failed("backup has no stored dump"))?;
+		let credentials =
+			databases::decrypt_credentials(&state.secrets, &r.database).map_err(|e| {
+				tracing::error!(database = r.database.id.0, "{e}");
+				failed("failed to read database credentials")
+			})?;
+		let url = s3::presign(&r.target, &r.secret, s3::Method::Get, key)
+			.map_err(|e| failed(e.to_string()))?;
+		let body = request(id, &r.database, &credentials, url.to_string());
+		(
+			r.client,
+			body,
+			format!("backup {} of {}", r.backup.id, r.database.name),
+		)
+	};
 
 	log.push(
 		LogStream::System,
 		&format!(
-			"drilling backup {} of {} in a throwaway copy ({} MiB, {} CPU)",
-			r.backup.id,
-			r.database.name,
+			"drilling {what} in a throwaway copy ({} MiB, {} CPU)",
 			body.memory_bytes >> 20,
 			body.cpu_cores
 		),
 	)
 	.await;
 	let Event::TablesCounted { tables } =
-		call(&r.client, "/v1/backups/drill", &body, cancel, log).await?
+		call(&client, "/v1/backups/drill", &body, cancel, log).await?
 	else {
 		return Err(failed("server agent finished the drill without a result"));
 	};

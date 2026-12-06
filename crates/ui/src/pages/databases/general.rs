@@ -174,6 +174,8 @@ pub(crate) struct SettingsSignals {
 	backup_schedule: String,
 	#[serde(deserialize_with = "lenient")]
 	backup_keep: String,
+	pitr_enabled: bool,
+	pitr_base_schedule: String,
 }
 
 impl SettingsSignals {
@@ -190,6 +192,9 @@ impl SettingsSignals {
 			backup_target_id: id(&self.backup_target_id, "backup target", BackupTargetId)?,
 			backup_schedule: self.schedule().map(str::to_owned),
 			backup_keep: number(&self.backup_keep, "Backups to keep")?,
+			pitr_enabled: self.pitr_enabled,
+			pitr_base_schedule: Some(self.pitr_base_schedule.trim().to_owned())
+				.filter(|schedule| !schedule.is_empty()),
 		})
 	}
 }

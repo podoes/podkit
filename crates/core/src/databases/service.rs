@@ -22,6 +22,8 @@ use crate::{backups, databases, db, environments, scope};
 
 const MAX_TAIL: u32 = 5000;
 const DEFAULT_BACKUP_KEEP: i32 = 7;
+/// Base backups of a database with point-in-time recovery, daily at 03:00 UTC.
+pub const DEFAULT_PITR_BASE_SCHEDULE: &str = "0 3 * * *";
 
 pub struct CreateInput {
 	pub name: String,
@@ -45,6 +47,10 @@ pub struct SettingsInput {
 	pub backup_target_id: Option<BackupTargetId>,
 	pub backup_schedule: Option<String>,
 	pub backup_keep: Option<i32>,
+	/// Postgres only; needs a backup target. Changing it recreates the container.
+	pub pitr_enabled: bool,
+	/// 5-field UTC cron of the base backups; `0 3 * * *` when `None`.
+	pub pitr_base_schedule: Option<String>,
 }
 
 /// How to reach a database, password included. Only for callers who may
@@ -114,7 +120,7 @@ fn cpu_to_f32(cpu: Option<f64>) -> Option<f32> {
 	cpu.map(|c| c as f32)
 }
 
-fn unique_conflict(e: sqlx::Error) -> ServerError {
+pub(crate) fn unique_conflict(e: sqlx::Error) -> ServerError {
 	if db::is_unique_violation(&e, PORT_CONSTRAINT) {
 		ServerError::Conflict("public port is already used on this server".to_string())
 	} else if db::is_unique_violation(&e, NAME_CONSTRAINT) {
@@ -503,6 +509,30 @@ pub async fn preview_schedule(
 	Ok(upcoming_runs(schedule, PREVIEW_RUNS))
 }
 
+/// The base backup schedule to store, after checking that point-in-time recovery, when asked
+/// for, can work: Postgres, with a backup target.
+fn validate_pitr(database: &Database, body: &SettingsInput) -> AppResult<String> {
+	let schedule = body
+		.pitr_base_schedule
+		.clone()
+		.unwrap_or_else(|| DEFAULT_PITR_BASE_SCHEDULE.to_owned());
+	backups::parse_schedule(&schedule)
+		.map_err(|e| ServerError::Validation(format!("invalid pitr_base_schedule: {e}")))?;
+	if body.pitr_enabled {
+		if !engines::supports_pitr(database.engine()) {
+			return Err(ServerError::Validation(
+				"point-in-time recovery is for Postgres only".to_owned(),
+			));
+		}
+		if body.backup_target_id.is_none() {
+			return Err(ServerError::Validation(
+				"point-in-time recovery needs a backup target".to_owned(),
+			));
+		}
+	}
+	Ok(schedule)
+}
+
 /// Replaces the database's settings. A changed public port or resource limit
 /// reprovisions the container; the flag says whether it was queued. Caller
 /// must hold `update database`.
@@ -527,6 +557,7 @@ pub async fn update_settings(
 	if let Some(target) = body.backup_target_id {
 		scope::backup_target(&s.db, team, target).await?;
 	}
+	let pitr_base_schedule = validate_pitr(&database, &body)?;
 	let backup_next_run_at = match body.backup_schedule.as_deref() {
 		Some(schedule) => {
 			backups::parse_schedule(schedule)
@@ -543,7 +574,8 @@ pub async fn update_settings(
 	let cpu_limit = cpu_to_f32(body.cpu_limit);
 	let reprovision = database.public_port != body.public_port
 		|| database.memory_limit_mb != body.memory_limit_mb
-		|| database.cpu_limit != cpu_limit;
+		|| database.cpu_limit != cpu_limit
+		|| database.pitr_enabled != body.pitr_enabled;
 
 	let updated = databases::update_settings(
 		&s.db,
@@ -556,6 +588,8 @@ pub async fn update_settings(
 			backup_schedule: body.backup_schedule,
 			backup_keep,
 			backup_next_run_at,
+			pitr_enabled: body.pitr_enabled,
+			pitr_base_schedule,
 		},
 	)
 	.await
@@ -591,6 +625,12 @@ pub async fn update_settings(
 				updated.backup_schedule.clone(),
 			)
 			.changed("backup_keep", database.backup_keep, updated.backup_keep)
+			.changed("pitr_enabled", database.pitr_enabled, updated.pitr_enabled)
+			.changed(
+				"pitr_base_schedule",
+				database.pitr_base_schedule.clone(),
+				updated.pitr_base_schedule.clone(),
+			)
 			.set("reprovisioned", reprovision),
 	)
 	.await;

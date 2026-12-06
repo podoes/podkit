@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tINSERT INTO restore_drills\n\t\t\t\t(id, database_id, backup_id, backup_taken_at, source_tables, status, error,\n\t\t\t\t triggered_by, finished_at)\n\t\t\tVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n\t\t\tRETURNING\n\t\t\t\tid AS \"id!: RestoreDrillId\", database_id AS \"database_id!: DatabaseId\",\n\t\t\t\tbackup_id AS \"backup_id: BackupId\", backup_taken_at,\n\t\t\t\tstatus AS \"status!: DrillStatus\", tables_found, source_tables, error,\n\t\t\t\ttriggered_by AS \"triggered_by: UserId\", created_at AS \"created_at!\",\n\t\t\t\tstarted_at, finished_at, duration_ms\n\t\t",
+  "query": "\n\t\t\tINSERT INTO restore_drills\n\t\t\t\t(id, database_id, backup_id, backup_taken_at, source_tables, status, error,\n\t\t\t\t triggered_by, finished_at, pitr_target)\n\t\t\tVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n\t\t\tRETURNING\n\t\t\t\tid AS \"id!: RestoreDrillId\", database_id AS \"database_id!: DatabaseId\",\n\t\t\t\tbackup_id AS \"backup_id: BackupId\", backup_taken_at,\n\t\t\t\tstatus AS \"status!: DrillStatus\", tables_found, source_tables, error,\n\t\t\t\ttriggered_by AS \"triggered_by: UserId\", created_at AS \"created_at!\",\n\t\t\t\tstarted_at, finished_at, duration_ms, pitr_target\n\t\t",
   "describe": {
     "columns": [
       {
@@ -145,6 +145,17 @@
             "name": "duration_ms"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "pitr_target",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "restore_drills",
+            "name": "pitr_target"
+          }
+        }
       }
     ],
     "parameters": {
@@ -157,6 +168,7 @@
         "Varchar",
         "Text",
         "Int8",
+        "Timestamptz",
         "Timestamptz"
       ]
     },
@@ -173,8 +185,9 @@
       false,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "033f6039bd05268d79909271da3ebdb105f74aed39af6f1a3c3da492281c4b1a"
+  "hash": "fda4c39153e7be29c930df982d75ae2e1f57d2627d6638b3e75e07dd67bbf2b2"
 }

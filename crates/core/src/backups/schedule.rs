@@ -1,6 +1,7 @@
 //! Scheduled backups: the 5-field UTC cron helpers and the loop that queues
 //! a backup for every database whose schedule is due, and then the due restore
-//! drills ([`super::drills::schedule`]).
+//! drills ([`super::drills::schedule`]). It also starts the loop that ships the WAL of
+//! point-in-time databases ([`super::pitr`]).
 
 use std::cmp::Ordering;
 use std::time::Duration;
@@ -115,6 +116,7 @@ struct Due {
 
 /// Queues the due backups and restore drills once a minute until `shutdown`.
 pub async fn run(state: AppState, shutdown: CancellationToken) {
+	tokio::spawn(super::pitr::run_shipping(state.clone(), shutdown.clone()));
 	loop {
 		sweep(&state).await;
 		super::drills::schedule::sweep(&state).await;

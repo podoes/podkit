@@ -1,0 +1,240 @@
+//! The `PitrRestore` job: builds a new database from a base backup and the WAL after it.
+//!
+//! The agent unpacks the base into the new database's data volume and the WAL into a volume
+//! of its own, and leaves the data directory set to recover to the target time. The database
+//! is then provisioned like any other, with that volume mounted at `/wal-restore`; the server
+//! replays the WAL and promotes. Once it has, the container is recreated without the WAL
+//! volume, which is removed.
+
+use axum::http::Method;
+use proto::{
+	DrillRequest, Event, PitrFinishRequest, PitrPlan, PitrRestoreRequest, Stream as LogStream,
+	WalObject,
+};
+use sqlx::PgExecutor;
+use time::OffsetDateTime;
+use tokio_util::sync::CancellationToken;
+
+use super::{Plan, plan, target_time_setting, usable_bases, wal_objects, wal_prefix};
+use crate::agents::AgentClient;
+use crate::backups::drills::{self, Drill};
+use crate::backups::{call, db_failure, failed, s3};
+use crate::databases::run::{data_volume, provision, wal_restore_volume};
+use crate::databases::{self, Database, engines};
+use crate::ids::{DatabaseId, RestoreDrillId};
+use crate::jobs::{Job, JobFailure};
+use crate::logs::JobLog;
+use crate::servers::Server;
+use crate::state::AppState;
+
+/// How long the new server may take to replay the WAL.
+const RECOVERY_TIMEOUT_S: u32 = 3600;
+
+/// Whether `database` was made by a restore to a time and is still replaying its WAL, so its
+/// container must mount the WAL volume.
+pub async fn recovering(
+	db: impl PgExecutor<'_>,
+	database: DatabaseId,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM pitr_restores WHERE database_id = $1 AND state = 'recovering')",
+	)
+	.bind(database)
+	.fetch_one(db)
+	.await
+}
+
+/// Records that the server has replayed the WAL and promoted.
+pub async fn set_recovered(
+	db: impl PgExecutor<'_>,
+	database: DatabaseId,
+) -> Result<(), sqlx::Error> {
+	sqlx::query("UPDATE pitr_restores SET state = 'done' WHERE database_id = $1")
+		.bind(database)
+		.execute(db)
+		.await?;
+	Ok(())
+}
+
+/// What the agent is asked for a drill of a point-in-time database: its image and environment
+/// in a copy with limits, rebuilt from the base backup and WAL as a restore to `target` would
+/// be. Also returns the agent of the database's server and the database's name.
+pub(crate) async fn drill_request(
+	state: &AppState,
+	id: RestoreDrillId,
+	drill: &Drill,
+	target: OffsetDateTime,
+) -> Result<(AgentClient, DrillRequest, String), JobFailure> {
+	let database = databases::find_by_id(&state.db, drill.database_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("database not found"))?;
+	let access = super::service::access(state, &database)
+		.await
+		.map_err(failed)?;
+	let credentials = databases::decrypt_credentials(&state.secrets, &database).map_err(|e| {
+		tracing::error!(database = database.id.0, "{e}");
+		failed("failed to read database credentials")
+	})?;
+	let (chosen, spec) = read_plan(state, &database, &access, target).await?;
+	let mut body = drills::request(id, &database, &credentials, String::new());
+	body.pitr = Some(PitrPlan {
+		base_url: presign(&access, &chosen.base.key)?,
+		wal: wal_urls(&access, &chosen)?,
+		target_time: target_time_setting(target),
+		data_path: spec.data_path(&database.version).to_owned(),
+	});
+	Ok((access.client, body, database.name))
+}
+
+/// The base backup and WAL a restore of `database` to `target` reads, and the engine's spec.
+async fn read_plan(
+	state: &AppState,
+	database: &Database,
+	access: &super::service::Access,
+	target: OffsetDateTime,
+) -> Result<(Plan, &'static engines::EngineSpec), JobFailure> {
+	let prefix = wal_prefix(&access.target, database.id);
+	let listed = s3::list(&state.outbound, &access.target, &access.secret, &prefix)
+		.await
+		.map_err(|e| failed(format!("cannot list the WAL archive: {e}")))?;
+	let bases = usable_bases(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let chosen = plan(
+		&bases,
+		&wal_objects(&prefix, &listed),
+		database.pitr_archived_until,
+		target,
+	)
+	.map_err(|e| failed(e.to_string()))?;
+	Ok((chosen, engines::spec(database.engine())))
+}
+
+fn presign(access: &super::service::Access, key: &str) -> Result<String, JobFailure> {
+	s3::presign(&access.target, &access.secret, s3::Method::Get, key)
+		.map(|url| url.to_string())
+		.map_err(|e| failed(e.to_string()))
+}
+
+fn wal_urls(access: &super::service::Access, chosen: &Plan) -> Result<Vec<WalObject>, JobFailure> {
+	chosen
+		.wal
+		.iter()
+		.map(|w| {
+			Ok(WalObject {
+				name: w.name.clone(),
+				url: presign(access, &w.key)?,
+			})
+		})
+		.collect()
+}
+
+/// Runs one `PitrRestore` job for `database`, the new one.
+///
+/// # Errors
+/// [`JobFailure::Cancelled`] when `cancel` fires, otherwise [`JobFailure::Failed`]; the worker
+/// reports it on the database.
+pub async fn run(
+	state: &AppState,
+	job: &Job,
+	cancel: &CancellationToken,
+	log: &mut JobLog,
+	database: &Database,
+	server: &Server,
+	client: &AgentClient,
+) -> Result<(), JobFailure> {
+	let (source_id, target_time): (DatabaseId, OffsetDateTime) = sqlx::query_as(
+		"SELECT source_database_id, target_time FROM pitr_restores WHERE database_id = $1",
+	)
+	.bind(database.id)
+	.fetch_optional(&state.db)
+	.await
+	.map_err(|e| db_failure(&e))?
+	.ok_or_else(|| failed("this database was not made by a restore to a time"))?;
+	let source = databases::find_by_id(&state.db, source_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("the database this one is restored from was deleted"))?;
+	let access = super::service::access(state, &source)
+		.await
+		.map_err(failed)?;
+
+	let (chosen, spec) = read_plan(state, &source, &access, target_time).await?;
+	log.push(
+		LogStream::System,
+		&format!(
+			"restoring {} to {}: base backup {} and {} WAL files",
+			source.name,
+			target_time_setting(target_time),
+			chosen.base.key,
+			chosen.wal.len()
+		),
+	)
+	.await;
+
+	let request = PitrRestoreRequest {
+		image: spec.image(&database.version),
+		data_volume: data_volume(database.id),
+		wal_volume: wal_restore_volume(database.id),
+		plan: PitrPlan {
+			base_url: presign(&access, &chosen.base.key)?,
+			wal: wal_urls(&access, &chosen)?,
+			target_time: target_time_setting(target_time),
+			data_path: spec.data_path(&database.version).to_owned(),
+		},
+	};
+	let Event::Done = call(client, "/v1/pitr/restore", &request, cancel, log).await? else {
+		return Err(failed(
+			"server agent finished the restore without confirming it",
+		));
+	};
+
+	log.push(LogStream::System, "starting the server to replay the WAL")
+		.await;
+	provision(state, job, cancel, log, database, server, client).await?;
+	let container = databases::find_by_id(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.and_then(|d| d.container_id)
+		.ok_or_else(|| failed("database has no container"))?;
+	let Event::Done = call(
+		client,
+		&format!("/v1/pitr/{container}/finish"),
+		&PitrFinishRequest {
+			timeout_s: RECOVERY_TIMEOUT_S,
+		},
+		cancel,
+		log,
+	)
+	.await?
+	else {
+		return Err(failed(
+			"server agent finished the recovery without confirming it",
+		));
+	};
+
+	// The server is out of recovery: it no longer needs the WAL volume mounted.
+	set_recovered(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	log.push(
+		LogStream::System,
+		"recovery finished; recreating the container",
+	)
+	.await;
+	provision(state, job, cancel, log, database, server, client).await?;
+	client
+		.send(
+			Method::DELETE,
+			&format!("/v1/volumes/{}", wal_restore_volume(database.id)),
+		)
+		.await
+		.map_err(|e| {
+			tracing::warn!(
+				database = database.id.0,
+				"cannot remove the WAL volume: {e}"
+			);
+			failed("server agent unavailable")
+		})
+}

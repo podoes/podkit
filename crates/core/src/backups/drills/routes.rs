@@ -36,6 +36,8 @@ pub struct DrillResponse {
 	pub started_at: Option<String>,
 	pub finished_at: Option<String>,
 	pub duration_ms: Option<i64>,
+	/// RFC 3339; set when the drill replayed a base backup and WAL to this time.
+	pub pitr_target: Option<String>,
 }
 
 impl From<&Drill> for DrillResponse {
@@ -54,6 +56,7 @@ impl From<&Drill> for DrillResponse {
 			started_at: d.started_at.map(|t| t.to_string()),
 			finished_at: d.finished_at.map(|t| t.to_string()),
 			duration_ms: d.duration_ms,
+			pitr_target: d.pitr_target.map(|t| t.to_string()),
 		}
 	}
 }

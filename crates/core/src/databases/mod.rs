@@ -83,6 +83,13 @@ pub struct Database {
 	pub backup_schedule: Option<String>,
 	pub backup_keep: i32,
 	pub backup_next_run_at: Option<OffsetDateTime>,
+	/// Postgres only: WAL is archived to the backup target and base backups are taken, so
+	/// the database can be restored to a time (see [`crate::backups::pitr`]).
+	pub pitr_enabled: bool,
+	/// 5-field UTC cron expression of the base backups.
+	pub pitr_base_schedule: String,
+	/// When the newest WAL segment shipped to the target was completed.
+	pub pitr_archived_until: Option<OffsetDateTime>,
 }
 
 impl Database {
@@ -156,6 +163,8 @@ pub struct SettingsUpdate {
 	pub backup_schedule: Option<String>,
 	pub backup_keep: i32,
 	pub backup_next_run_at: Option<OffsetDateTime>,
+	pub pitr_enabled: bool,
+	pub pitr_base_schedule: String,
 }
 
 pub async fn insert(db: impl PgExecutor<'_>, new: NewDatabase) -> Result<Database, sqlx::Error> {
@@ -172,7 +181,7 @@ pub async fn insert(db: impl PgExecutor<'_>, new: NewDatabase) -> Result<Databas
 				credentials, public_port, memory_limit_mb, cpu_limit,
 				status AS "status: DatabaseStatus", status_message, container_id,
 				backup_target_id AS "backup_target_id: BackupTargetId", backup_schedule,
-				backup_keep, backup_next_run_at
+				backup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until
 		"#,
 		new.id as DatabaseId,
 		new.project_id as ProjectId,
@@ -205,7 +214,7 @@ pub async fn find_by_id(
 				credentials, public_port, memory_limit_mb, cpu_limit,
 				status AS "status: DatabaseStatus", status_message, container_id,
 				backup_target_id AS "backup_target_id: BackupTargetId", backup_schedule,
-				backup_keep, backup_next_run_at
+				backup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until
 			FROM databases WHERE id = $1
 		"#,
 		id as DatabaseId,
@@ -227,7 +236,7 @@ pub async fn list_by_environment(
 				credentials, public_port, memory_limit_mb, cpu_limit,
 				status AS "status: DatabaseStatus", status_message, container_id,
 				backup_target_id AS "backup_target_id: BackupTargetId", backup_schedule,
-				backup_keep, backup_next_run_at
+				backup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until
 			FROM databases WHERE environment_id = $1 ORDER BY id
 		"#,
 		environment as EnvironmentId,
@@ -247,7 +256,8 @@ pub async fn update_settings(
 		r#"
 			UPDATE databases
 			SET public_port = $2, memory_limit_mb = $3, cpu_limit = $4, backup_target_id = $5,
-				backup_schedule = $6, backup_keep = $7, backup_next_run_at = $8, updated_at = NOW()
+				backup_schedule = $6, backup_keep = $7, backup_next_run_at = $8, pitr_enabled = $9,
+				pitr_base_schedule = $10, updated_at = NOW()
 			WHERE id = $1
 			RETURNING
 				id AS "id: DatabaseId", project_id AS "project_id: ProjectId", environment_id AS "environment_id: EnvironmentId",
@@ -255,7 +265,7 @@ pub async fn update_settings(
 				credentials, public_port, memory_limit_mb, cpu_limit,
 				status AS "status: DatabaseStatus", status_message, container_id,
 				backup_target_id AS "backup_target_id: BackupTargetId", backup_schedule,
-				backup_keep, backup_next_run_at
+				backup_keep, backup_next_run_at, pitr_enabled, pitr_base_schedule, pitr_archived_until
 		"#,
 		id as DatabaseId,
 		u.public_port,
@@ -265,6 +275,8 @@ pub async fn update_settings(
 		u.backup_schedule,
 		u.backup_keep,
 		u.backup_next_run_at,
+		u.pitr_enabled,
+		u.pitr_base_schedule,
 	)
 	.fetch_one(db)
 	.await

@@ -105,9 +105,11 @@ pub(super) fn tables(drill: &Drill) -> String {
 }
 
 fn backup_used(drill: &Drill) -> String {
-	drill
-		.backup_taken_at
-		.map_or_else(|| "\u{2014}".to_owned(), when)
+	match (drill.pitr_target, drill.backup_taken_at) {
+		(Some(target), _) => format!("WAL to {}", when(target)),
+		(None, Some(taken)) => when(taken),
+		(None, None) => "\u{2014}".to_owned(),
+	}
 }
 
 fn trigger(entry: &Entry) -> String {
@@ -135,7 +137,7 @@ fn last_result(drill: &Drill) -> Markup {
 		dl class="ui-facts ui-facts-col" id="drill-last" {
 			div { dt { "Last drill" } dd { (status_cell(drill)) } }
 			div { dt { "Ran" } dd { (when(drill.started_at.unwrap_or(drill.created_at))) } }
-			div { dt { "Backup used" } dd { (backup_used(drill)) } }
+			div { dt { @if drill.pitr_target.is_some() { "Restored" } @else { "Backup used" } } dd { (backup_used(drill)) } }
 			div { dt { "Tables restored" } dd { (tables(drill)) } }
 			@if let Some(ms) = drill.duration_ms {
 				div { dt { "Took" } dd { (human_duration(ms)) } }

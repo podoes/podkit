@@ -254,6 +254,28 @@ pub async fn job_finished(state: &AppState, job: &Job, result: &Result<(), JobFa
 				.body(clip(failure_text(e), 500)),
 			}
 		}
+		JobKind::PitrBase => {
+			let Err(e) = result else { return };
+			let database_id = sqlx::query_scalar::<_, i64>(
+				"SELECT database_id FROM pitr_base_backups WHERE id = $1",
+			)
+			.bind(job.target_id)
+			.fetch_optional(db)
+			.await
+			.ok()
+			.flatten();
+			let Some(target) = database(db, database_id.unwrap_or_default()).await else {
+				return;
+			};
+			let link = format!("{}/backups", target.link);
+			target
+				.event(
+					EventKind::BackupFailed,
+					format!("Base backup of {} failed", target.name),
+				)
+				.body(clip(failure_text(e), 500))
+				.link(link)
+		}
 		JobKind::RestoreDrill => {
 			let Err(e) = result else { return };
 			let database_id = sqlx::query_scalar::<_, i64>(
@@ -318,6 +340,26 @@ pub async fn restore_drill_failed(state: &AppState, database_id: i64, why: &str)
 			format!("Restore drill of {} failed", target.name),
 		)
 		.body(clip(why, 500))
+		.link(link);
+	super::emit(state, event).await;
+}
+
+/// The WAL of a point-in-time database is piling up in its spool: it is not reaching the
+/// backup target.
+pub async fn pitr_archive_behind(state: &AppState, database_id: i64, waiting: usize) {
+	let Some(target) = database(&state.db, database_id).await else {
+		return;
+	};
+	let link = format!("{}/backups", target.link);
+	let event = target
+		.event(
+			EventKind::PitrArchiveBehind,
+			format!("The WAL archive of {} is behind", target.name),
+		)
+		.body(format!(
+			"{waiting} WAL segments are waiting on the server. Past the spool's limit, Postgres \
+			keeps its WAL on the disk until they ship."
+		))
 		.link(link);
 	super::emit(state, event).await;
 }

@@ -34,7 +34,9 @@ use crate::status::{Status, poll};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
+use podkit_core::backups::pitr::service as pitr;
 use podkit_core::backups::service::{self as backups, Entry, Overview};
+use podkit_core::databases::engines::supports_pitr;
 use podkit_core::databases::service as databases;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{BackupId, DatabaseId, ProjectId, TeamId};
@@ -48,6 +50,7 @@ pub fn router() -> Router<AppState> {
 		.route(&at("/backups"), get(backups_page).post(back_up_now))
 		.route(&at("/backups/list"), get(backups_poll))
 		.route(&at("/backups/settings"), post(save_settings))
+		.route(&at("/backups/pitr/restore"), post(pitr_restore))
 		.route(&at("/backups/{backup_id}/restore"), post(restore))
 		.route(&at("/backups/{backup_id}/delete"), post(remove_backup))
 }
@@ -242,6 +245,7 @@ async fn schedule_card(
 		js_string(&format!("{db_base}/backups/settings"))
 	);
 	let preview_call = format!("@post({})", js_string(&format!("{db_base}/schedule")));
+	let pitr = supports_pitr(database.engine());
 	Ok(card(&html! {
 		form id="schedule" "data-on:submit"=(save) {
 			(card_section("Schedule", Some("Backups run on this cron schedule (UTC) and the oldest are removed past the retention."), None))
@@ -274,11 +278,153 @@ async fn schedule_card(
 					"Backups to keep"
 					input class=(INPUT) type="text" inputmode="numeric" placeholder="7" "data-bind:backup_keep";
 				}
+				@if pitr {
+					div class="flex flex-col gap-2 border-t pt-3" {
+						label class="flex items-center gap-2 text-sm font-medium" {
+							input type="checkbox" class="ui-checkbox" "data-bind:pitr_enabled";
+							"Point-in-time recovery"
+						}
+						p class="ui-hint" {
+							"Archives the WAL to the destination every minute and takes a base backup on the schedule below, so the database can be restored to any moment in between. Needs a destination, and turning it on or off recreates the container (its data is kept)."
+						}
+						label class=(LABEL) {
+							"Base backups (cron, UTC)"
+							input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *"
+								"data-bind:pitr_base_schedule";
+						}
+					}
+				}
 				(form_error())
 				button type="submit" class={ (BUTTON) " ui-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("save")) "Save schedule" }
 			}))
 		}
 	}))
+}
+
+// --- point in time ------------------------------------------------------------------------
+
+/// The window a restore to a time can pick, the base backups behind it and the form that
+/// makes a new database at a chosen time.
+fn pitr_card(
+	ctx: &TeamCtx,
+	base: &str,
+	database: &podkit_core::databases::Database,
+	o: &pitr::Overview,
+) -> Markup {
+	let can_restore = ctx.perms.can(Action::Update, Resource::Database)
+		&& ctx.perms.can(Action::Create, Resource::Database);
+	let rows: Vec<Vec<Markup>> = o
+		.bases
+		.iter()
+		.map(|b| {
+			vec![
+				html! { span class="whitespace-nowrap" { (when(b.started_at)) } },
+				html! { span class="whitespace-nowrap" { (b.size.map_or_else(|| "\u{2014}".to_owned(), human_size)) } },
+				html! { (format!("{:?}", b.status).to_lowercase()) @if let Some(e) = &b.error { p class="ui-cell-err" { (e) } } },
+			]
+		})
+		.collect();
+	let restore = format!("@post({})", js_string(&format!("{base}/pitr/restore")));
+	card(&html! {
+		(card_section(
+			"Point-in-time recovery",
+			Some("Restore to a moment as a new database on the same server, with this database's credentials. This database is not touched."),
+			None,
+		))
+		(card_content(&html! {
+			@if !o.enabled {
+				p class="ui-hint" { "Off. Turn it on in the schedule to archive the WAL and take base backups." }
+			}
+			@if database.pitr_enabled && let Some(message) = &database.status_message {
+				p class="ui-hint" { (message) }
+			}
+			dl class="ui-facts ui-facts-col" {
+				div { dt { "Base backups (cron, UTC)" } dd { code { (o.base_schedule) } } }
+				div {
+					dt { "Restorable" }
+					dd {
+						@match o.window {
+							Some((from, until)) => { (when(from)) " to " (when(until)) },
+							None => "Not yet",
+						}
+					}
+				}
+			}
+			@if !rows.is_empty() {
+				(table("pitr-base-table", "Base backups of this database", &["Started", "Size", "Status"], &rows))
+			}
+			@if can_restore {
+				@match &o.can_restore {
+					Ok(()) => div class="flex flex-col gap-2 border-t pt-3" {
+						label class=(LABEL) {
+							"Restore to (UTC)"
+							input class=(INPUT) type="datetime-local" "data-bind:pitr_time";
+						}
+						label class=(LABEL) {
+							"Name of the new database"
+							input class=(INPUT) type="text" autocomplete="off" maxlength="60" "data-bind:pitr_name";
+						}
+						p class="text-sm text-destructive" role="alert" "data-show"="$_pitr_error" "data-text"="$_pitr_error" style="display: none" {}
+						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(restore)
+							"data-indicator:_pitr_restoring" "data-attr:disabled"="$_pitr_restoring" {
+							(icon("rotate-ccw")) "Restore to a new database"
+						}
+					},
+					Err(why) => p class="ui-hint" { (why) "." },
+				}
+			}
+		}))
+	})
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PitrRestoreSignals {
+	pitr_time: String,
+	pitr_name: String,
+}
+
+/// A `datetime-local` value (`2026-12-06T10:15`, seconds optional), read as UTC.
+fn parse_local(value: &str) -> Result<time::OffsetDateTime, ServerError> {
+	let value = value.trim();
+	let seconds = if value.len() == 16 { ":00" } else { "" };
+	time::OffsetDateTime::parse(
+		&format!("{value}{seconds}Z"),
+		&time::format_description::well_known::Rfc3339,
+	)
+	.map_err(|_| ServerError::Validation("Pick the time to restore to.".to_owned()))
+}
+
+async fn pitr_restore(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
+	ReadSignals(sig): ReadSignals<PitrRestoreSignals>,
+) -> Response {
+	let result = async {
+		pitr::restore(
+			&s,
+			ctx.user.id,
+			ctx.team.id,
+			project,
+			database,
+			pitr::RestoreInput {
+				target_time: parse_local(&sig.pitr_time)?,
+				name: sig.pitr_name,
+			},
+		)
+		.await
+	}
+	.await;
+	match result {
+		Ok(copy) => sse::signals(&json!({ "_pitr_error": "", "pitr_time": "", "pitr_name": "" }))
+			.and(sse::toast(
+				"Restore queued. The new database appears when it has replayed the WAL.",
+			))
+			.and(sse::redirect(&database_url(ctx.team.id, project, copy.id)))
+			.into_response(),
+		Err(e) => sse::signals(&json!({ "_pitr_error": error::message(&e) })).into_response(),
+	}
 }
 
 // --- dialogs ------------------------------------------------------------------------------
@@ -389,6 +535,14 @@ async fn backups_page(
 	let drills = super::drills::overview_of(&s, &ctx, project.id, d.database.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
+	let pitr_card = if supports_pitr(d.database.engine()) {
+		let archive = pitr::overview(&s.db, ctx.user.id, ctx.team.id, project.id, d.database.id)
+			.await
+			.map_err(|e| error::page(&ctx, &e))?;
+		Some(pitr_card(&ctx, &base, &d.database, &archive))
+	} else {
+		None
+	};
 
 	let content = html! {
 		div class="ui-two ui-two-wide" {
@@ -397,6 +551,7 @@ async fn backups_page(
 			@if can_restore { (restore_dialog(&base, &d.database.name)) }
 			@if can_delete { (delete_dialog(&base)) }
 		}
+		@if let Some(card) = &pitr_card { (card) }
 		(super::drills::block(&ctx, project.id, d.database.id, &drills))
 	};
 	Ok(page(&s, &ctx, &project, &d, Tab::Backups, &content).await)

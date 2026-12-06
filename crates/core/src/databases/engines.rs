@@ -169,6 +169,61 @@ const REDIS: EngineSpec = EngineSpec {
 	]),
 };
 
+/// Where a point-in-time database's server archives its WAL, inside the container.
+pub const WAL_SPOOL: &str = "/wal-spool";
+/// Where a server recovering to a time reads its WAL from, inside the container.
+pub const WAL_RESTORE: &str = "/wal-restore";
+/// Files the spool may hold before archiving fails. Postgres then keeps the WAL in
+/// `pg_wal` until the spool drains, so nothing is lost; the disk of the server is what fills.
+pub const WAL_SPOOL_LIMIT: u32 = 256;
+/// A segment is archived at least this often while the database is written to, which is the
+/// worst case of what a restore can miss.
+pub const ARCHIVE_TIMEOUT_S: u32 = 60;
+
+/// The server's arguments with WAL archiving on. The image's own entrypoint still starts it.
+#[must_use]
+pub fn pitr_command() -> Vec<String> {
+	let archive = format!(
+		"archive_command=[ $(ls {WAL_SPOOL} | wc -l) -lt {WAL_SPOOL_LIMIT} ] && cp %p {WAL_SPOOL}/%f.tmp && mv {WAL_SPOOL}/%f.tmp {WAL_SPOOL}/%f"
+	);
+	[
+		"postgres",
+		"-c",
+		"wal_level=replica",
+		"-c",
+		"archive_mode=on",
+	]
+	.into_iter()
+	.map(str::to_owned)
+	.chain([
+		"-c".to_owned(),
+		format!("archive_timeout={ARCHIVE_TIMEOUT_S}"),
+		"-c".to_owned(),
+		archive,
+	])
+	.collect()
+}
+
+/// Gives the server's user the spool, which a new volume makes root's, then runs the image's
+/// own entrypoint on [`pitr_command`].
+#[must_use]
+pub fn pitr_entrypoint() -> Vec<String> {
+	vec![
+		"sh".to_owned(),
+		"-c".to_owned(),
+		format!(
+			"chown postgres:postgres {WAL_SPOOL} && chmod 700 {WAL_SPOOL}; exec docker-entrypoint.sh \"$@\""
+		),
+		"pitr".to_owned(),
+	]
+}
+
+/// Whether point-in-time recovery is offered for the engine.
+#[must_use]
+pub fn supports_pitr(engine: Engine) -> bool {
+	engine == Engine::Postgres
+}
+
 #[must_use]
 pub fn spec(engine: Engine) -> &'static EngineSpec {
 	match engine {
@@ -216,6 +271,21 @@ mod tests {
 		let postgres = spec(Engine::Postgres);
 		assert_eq!(postgres.data_path("18"), "/var/lib/postgresql");
 		assert_eq!(postgres.data_path("17"), "/var/lib/postgresql/data");
+	}
+
+	#[test]
+	fn point_in_time_postgres_archives_into_the_spool_through_the_image_entrypoint() {
+		let command = pitr_command();
+		assert_eq!(command[0], "postgres");
+		assert!(command.contains(&"archive_mode=on".to_owned()));
+		assert!(command.contains(&"archive_timeout=60".to_owned()));
+		assert_eq!(
+			command.last().unwrap(),
+			"archive_command=[ $(ls /wal-spool | wc -l) -lt 256 ] && cp %p /wal-spool/%f.tmp && mv /wal-spool/%f.tmp /wal-spool/%f"
+		);
+		let entrypoint = pitr_entrypoint();
+		assert!(entrypoint[2].ends_with("exec docker-entrypoint.sh \"$@\""));
+		assert!(supports_pitr(Engine::Postgres) && !supports_pitr(Engine::Mysql));
 	}
 
 	#[test]

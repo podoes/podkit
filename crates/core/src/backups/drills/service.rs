@@ -13,6 +13,7 @@ use super::{Drill, drillable};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::auth::users;
+use crate::databases::engines;
 use crate::error::AppResult;
 use crate::ids::{DatabaseId, ProjectId, RestoreDrillId, TeamId, UserId};
 use crate::scope;
@@ -103,6 +104,12 @@ pub async fn overview(
 	let settings = schedule::settings(db, database.id).await?;
 	let can_run = match drillable(&database) {
 		Err(e) => Err(e.to_string()),
+		Ok(()) if database.pitr_enabled && engines::supports_pitr(database.engine()) => {
+			super::pitr_pick(db, &database)
+				.await
+				.map(drop)
+				.map_err(|e| capitalized(&e.to_string()))
+		}
 		Ok(()) if super::candidate(db, database.id).await?.is_none() => {
 			Err(capitalized(super::NO_BACKUP))
 		}

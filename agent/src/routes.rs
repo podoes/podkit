@@ -64,6 +64,11 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/backups/restore", post(backup_restore))
 		.route("/v1/backups/count", post(backup_count))
 		.route("/v1/backups/drill", post(backup_drill))
+		.route("/v1/pitr/{container}/wal", get(pitr_wal))
+		.route("/v1/pitr/{container}/wal/ship", post(pitr_ship))
+		.route("/v1/pitr/{container}/base", post(pitr_base))
+		.route("/v1/pitr/{container}/finish", post(pitr_finish))
+		.route("/v1/pitr/restore", post(pitr_restore))
 		.route(
 			"/v1/dns-providers/{id}",
 			put(put_dns_provider).delete(delete_dns_provider),
@@ -1118,6 +1123,53 @@ async fn backup_count(
 	Json(req): Json<proto::CountRequest>,
 ) -> Response {
 	ndjson(move |tx| crate::drill::count(ctx, req, tx))
+}
+
+async fn pitr_wal(
+	State(ctx): State<Arc<Ctx>>,
+	Path(container): Path<String>,
+) -> Result<Json<proto::WalList>, ApiError> {
+	check_ref(&container)?;
+	crate::pitr::wal_list(&ctx, &container)
+		.await
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::BAD_GATEWAY, e))
+}
+
+async fn pitr_ship(
+	State(ctx): State<Arc<Ctx>>,
+	Path(container): Path<String>,
+	Json(req): Json<proto::WalShipRequest>,
+) -> Result<Json<proto::WalShipped>, ApiError> {
+	check_ref(&container)?;
+	Ok(Json(crate::pitr::wal_ship(&ctx, &container, req).await))
+}
+
+async fn pitr_base(
+	State(ctx): State<Arc<Ctx>>,
+	Path(container): Path<String>,
+	Json(req): Json<proto::PitrBaseRequest>,
+) -> Result<Response, ApiError> {
+	check_ref(&container)?;
+	Ok(ndjson(move |tx| crate::pitr::base(ctx, container, req, tx)))
+}
+
+async fn pitr_finish(
+	State(ctx): State<Arc<Ctx>>,
+	Path(container): Path<String>,
+	Json(req): Json<proto::PitrFinishRequest>,
+) -> Result<Response, ApiError> {
+	check_ref(&container)?;
+	Ok(ndjson(move |tx| {
+		crate::pitr::finish(ctx, container, req, tx)
+	}))
+}
+
+async fn pitr_restore(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::PitrRestoreRequest>,
+) -> Response {
+	ndjson(move |tx| crate::pitr::restore(ctx, req, tx))
 }
 
 async fn backup_drill(
