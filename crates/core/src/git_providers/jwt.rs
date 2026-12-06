@@ -5,7 +5,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs8::DecodePrivateKey;
-use rsa::{Pkcs1v15Sign, RsaPrivateKey};
+use rsa::{Pkcs1v15Sign, PrivateKey};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -26,9 +26,9 @@ pub enum JwtError {
 }
 
 /// Reads an RSA private key in PEM, the way GitHub hands it out (PKCS#1) or PKCS#8.
-pub fn parse_key(pem: &str) -> Result<RsaPrivateKey, JwtError> {
-	RsaPrivateKey::from_pkcs1_pem(pem)
-		.or_else(|_| RsaPrivateKey::from_pkcs8_pem(pem))
+pub fn parse_key(pem: &str) -> Result<PrivateKey, JwtError> {
+	PrivateKey::from_pkcs1_pem(pem)
+		.or_else(|_| PrivateKey::from_pkcs8_pem(pem))
 		.map_err(|_| JwtError::BadKey)
 }
 
@@ -48,14 +48,10 @@ pub fn app_token(pem: &str, app_id: i64, now: i64) -> Result<String, JwtError> {
 		json!({ "iat": now - 60, "exp": now + 9 * 60, "iss": app_id.to_string() }).to_string(),
 	);
 	let input = format!("{header}.{claims}");
-	// With an RNG the private-key operation is blinded: its timing says nothing about the key
-	// (RUSTSEC-2023-0071, ignored in .cargo/audit.toml on that ground).
+	// `sign` blinds the private-key operation with the system RNG, so its timing says nothing
+	// about the key (RUSTSEC-2023-0071, ignored in .cargo/audit.toml on that ground).
 	let signature = key
-		.sign_with_rng(
-			&mut rsa::rand_core::OsRng,
-			Pkcs1v15Sign::new_unprefixed(),
-			&digest_info(&input),
-		)
+		.sign(Pkcs1v15Sign::new_unprefixed(), &digest_info(&input))
 		.map_err(|_| JwtError::Sign)?;
 	Ok(format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature)))
 }
