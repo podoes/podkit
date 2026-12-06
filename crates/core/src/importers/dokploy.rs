@@ -23,8 +23,8 @@ use serde_json::Value;
 
 use super::http::Client;
 use super::{
-	AppSpec, Builder, Imported, Options, Place, Snapshot, Source, StackSpec, array, flag,
-	managed_database, megabytes, port_of, repo_url, text,
+	AppSpec, Builder, Imported, ObjectKind, Options, Place, Snapshot, Source, StackSpec, array,
+	flag, managed_database, megabytes, port_of, repo_url, text,
 };
 use crate::env_vars::service::parse_dotenv;
 use crate::error::ServerError;
@@ -89,6 +89,7 @@ fn env_of(b: &mut Builder, at: &str, text_: Option<&str>) -> Vec<(String, String
 	let (entries, errors) = parse_dotenv(text_);
 	if !errors.is_empty() {
 		b.skipped(
+			ObjectKind::Variable,
 			at,
 			format!(
 				"{} line(s) of the variables could not be read and were left out",
@@ -173,10 +174,15 @@ fn routes(b: &mut Builder, at: &str, row: &Value) -> Routes {
 			continue;
 		}
 		if text(d, "path").is_some_and(|p| p != "/") {
-			b.unmapped(at, "a domain with a path is routed by hostname only");
+			b.unmapped(
+				ObjectKind::Domain,
+				at,
+				"a domain with a path is routed by hostname only",
+			);
 		}
 		if text(d, "customCertResolver").is_some() || text(d, "customEntrypoint").is_some() {
 			b.unmapped(
+				ObjectKind::Domain,
 				at,
 				"custom certificate resolvers and entrypoints are not supported",
 			);
@@ -184,7 +190,11 @@ fn routes(b: &mut Builder, at: &str, row: &Value) -> Routes {
 		if flag(d, "forwardAuthEnabled")
 			|| array(d, "middlewares").iter().any(|m| m.as_str().is_some())
 		{
-			b.unmapped(at, "domain middlewares are not supported");
+			b.unmapped(
+				ObjectKind::Domain,
+				at,
+				"domain middlewares are not supported",
+			);
 		}
 		let port = d.get("port").and_then(port_of);
 		match (out.port, port) {
@@ -206,10 +216,15 @@ fn mounts(b: &mut Builder, at: &str, row: &Value) -> Vec<String> {
 		match text(m, "type").unwrap_or("volume") {
 			"volume" => volumes.push(path.to_owned()),
 			"bind" => b.unmapped(
+				ObjectKind::Volume,
 				at,
 				format!("bind mount {path} is not supported; only named volumes are"),
 			),
-			_ => b.unmapped(at, format!("file mount {path} is not supported")),
+			_ => b.unmapped(
+				ObjectKind::Volume,
+				at,
+				format!("file mount {path} is not supported"),
+			),
 		}
 	}
 	volumes
@@ -218,33 +233,39 @@ fn mounts(b: &mut Builder, at: &str, row: &Value) -> Vec<String> {
 /// Settings of an application that podkit has no field for. Reported when they are set.
 fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 	if text(app, "command").is_some() || !array(app, "args").is_empty() {
-		b.unmapped(at, "a custom start command is not supported");
+		b.unmapped(
+			ObjectKind::App,
+			at,
+			"a custom start command is not supported",
+		);
 	}
 	if app
 		.get("replicas")
 		.and_then(Value::as_i64)
 		.is_some_and(|n| n > 1)
 	{
-		b.unmapped(at, "replicas are not part of the file");
+		b.unmapped(ObjectKind::App, at, "replicas are not part of the file");
 	}
 	if !array(app, "redirects").is_empty() {
-		b.unmapped(at, "redirects are not supported");
+		b.unmapped(ObjectKind::App, at, "redirects are not supported");
 	}
 	if !array(app, "security").is_empty() {
-		b.unmapped(at, "basic auth is not supported");
+		b.unmapped(ObjectKind::App, at, "basic auth is not supported");
 	}
 	let published = array(app, "ports").len();
 	if published > 0 {
 		b.unmapped(
+			ObjectKind::App,
 			at,
 			format!("{published} published port(s) are not supported"),
 		);
 	}
 	if flag(app, "isPreviewDeploymentsActive") {
-		b.unmapped(at, "preview deployments are not supported");
+		b.unmapped(ObjectKind::App, at, "preview deployments are not supported");
 	}
 	if app.get("autoDeploy") == Some(&Value::Bool(true)) {
 		b.unmapped(
+			ObjectKind::App,
 			at,
 			"auto deploy on push is not part of the file; set up a webhook",
 		);
@@ -260,7 +281,7 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 	] {
 		let static_dir = key == "publishDirectory" && text(app, "buildType") == Some("static");
 		if text(app, key).is_some() && !static_dir {
-			b.unmapped(at, label);
+			b.unmapped(ObjectKind::App, at, label);
 		}
 	}
 	for key in [
@@ -276,12 +297,17 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 		"ulimitsSwarm",
 	] {
 		if app.get(key).is_some_and(|v| !v.is_null()) {
-			b.unmapped(at, "Docker Swarm service settings are not supported");
+			b.unmapped(
+				ObjectKind::App,
+				at,
+				"Docker Swarm service settings are not supported",
+			);
 			break;
 		}
 	}
 	if let Some(server) = app.get("server").filter(|s| !s.is_null()) {
 		b.check(
+			ObjectKind::App,
 			at,
 			format!(
 				"ran on the Dokploy server \"{}\"; it goes to the podkit server you chose",
@@ -294,18 +320,23 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 #[allow(clippy::too_many_lines, reason = "one block per setting of an app")]
 fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	let Some(app) = snap.get(&one("application", "applicationId", id)) else {
-		b.skipped(id, "the application could not be read");
+		b.skipped(ObjectKind::App, id, "the application could not be read");
 		return;
 	};
 	let name = text(app, "name").unwrap_or("application").to_owned();
 	let shown = at.path(&name);
 	let route = routes(b, &shown, app);
 	let port = route.port.unwrap_or_else(|| {
-		b.check(&shown, "it has no domain to say its port; 3000 is assumed");
+		b.check(
+			ObjectKind::App,
+			&shown,
+			"it has no domain to say its port; 3000 is assumed",
+		);
 		3000
 	});
 	if route.extra_ports {
 		b.unmapped(
+			ObjectKind::Domain,
 			&shown,
 			"domains for more than one container port: only the first port is kept",
 		);
@@ -325,7 +356,11 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	match source {
 		"docker" => {
 			let Some(image) = text(app, "dockerImage") else {
-				b.skipped(&shown, "an image application without an image");
+				b.skipped(
+					ObjectKind::App,
+					&shown,
+					"an image application without an image",
+				);
 				return;
 			};
 			doc.image = Some(image.to_owned());
@@ -335,6 +370,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			}
 			if text(app, "registryUrl").is_some() {
 				b.check(
+					ObjectKind::App,
 					&shown,
 					"pulled from a registry with its own address: it is taken from the image name",
 				);
@@ -342,7 +378,11 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 		}
 		"github" => {
 			let (Some(owner), Some(repo)) = (text(app, "owner"), text(app, "repository")) else {
-				b.skipped(&shown, "a GitHub application without a repository");
+				b.skipped(
+					ObjectKind::App,
+					&shown,
+					"a GitHub application without a repository",
+				);
 				return;
 			};
 			git(
@@ -352,6 +392,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 				&mut doc,
 			);
 			b.check(
+				ObjectKind::App,
 				&shown,
 				"from a GitHub App on Dokploy: connect a git provider in podkit if the repository is private",
 			);
@@ -360,7 +401,11 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			let (Some(owner), Some(repo)) =
 				(text(app, "gitlabOwner"), text(app, "gitlabRepository"))
 			else {
-				b.skipped(&shown, "a GitLab application without a repository");
+				b.skipped(
+					ObjectKind::App,
+					&shown,
+					"a GitLab application without a repository",
+				);
 				return;
 			};
 			git(
@@ -370,6 +415,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 				&mut doc,
 			);
 			b.check(
+				ObjectKind::App,
 				&shown,
 				"taken to be on gitlab.com: check the address, and connect a git provider if it is private",
 			);
@@ -379,7 +425,11 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 				text(app, "bitbucketOwner"),
 				text(app, "bitbucketRepository"),
 			) else {
-				b.skipped(&shown, "a Bitbucket application without a repository");
+				b.skipped(
+					ObjectKind::App,
+					&shown,
+					"a Bitbucket application without a repository",
+				);
 				return;
 			};
 			git(
@@ -389,12 +439,14 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 				&mut doc,
 			);
 			b.check(
+				ObjectKind::App,
 				&shown,
 				"taken to be on bitbucket.org: connect a Bitbucket git provider if it is private",
 			);
 		}
 		"gitea" => {
 			b.skipped(
+				ObjectKind::App,
 				&shown,
 				"a Gitea application: Dokploy does not say which Gitea host it is on, add it by hand",
 			);
@@ -402,12 +454,17 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 		}
 		"git" => {
 			let Some(url) = text(app, "customGitUrl") else {
-				b.skipped(&shown, "a git application without an address");
+				b.skipped(
+					ObjectKind::App,
+					&shown,
+					"a git application without an address",
+				);
 				return;
 			};
 			git(b, url.to_owned(), text(app, "customGitBranch"), &mut doc);
 			if text(app, "customGitSSHKeyId").is_some() {
 				b.check(
+					ObjectKind::App,
 					&shown,
 					"clones with an SSH key: add the key to podkit's SSH keys and name it in deploy_key",
 				);
@@ -415,6 +472,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 		}
 		other => {
 			b.skipped(
+				ObjectKind::App,
 				&shown,
 				format!("its source is {other} (an uploaded archive), which podkit cannot clone"),
 			);
@@ -424,6 +482,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	if source != "docker" {
 		if doc.repo.is_none() {
 			b.skipped(
+				ObjectKind::App,
 				&shown,
 				"a git application whose repository podkit cannot clone",
 			);
@@ -438,6 +497,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 		};
 		if build_path.is_some_and(|p| p != "/") {
 			b.unmapped(
+				ObjectKind::App,
 				&shown,
 				"a build path inside the repository is not supported",
 			);
@@ -454,6 +514,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 					.filter(|d| d != "Dockerfile");
 				if text(app, "dockerContextPath").is_some_and(|c| c != "/" && c != ".") {
 					b.unmapped(
+						ObjectKind::App,
 						&shown,
 						"a Docker build context other than the repository root is not supported",
 					);
@@ -470,6 +531,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			}
 			other => {
 				b.check(
+					ObjectKind::App,
 					&shown,
 					format!(
 						"built with {other} on Dokploy; podkit builds it with nixpacks, check the build"
@@ -494,13 +556,18 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 
 fn compose(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	let Some(row) = snap.get(&one("compose", "composeId", id)) else {
-		b.skipped(id, "the compose application could not be read");
+		b.skipped(
+			ObjectKind::Stack,
+			id,
+			"the compose application could not be read",
+		);
 		return;
 	};
 	let name = text(row, "name").unwrap_or("compose").to_owned();
 	let shown = at.path(&name);
 	let Some(file) = text(row, "composeFile") else {
 		b.skipped(
+			ObjectKind::Stack,
 			&shown,
 			"a compose application from a repository: Dokploy stores no compose file for it, add it by hand",
 		);
@@ -508,18 +575,21 @@ fn compose(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	};
 	if text(row, "composeType") == Some("stack") {
 		b.check(
+			ObjectKind::Stack,
 			&shown,
 			"deployed as a Docker Swarm stack on Dokploy; podkit runs it as a plain compose stack",
 		);
 	}
 	if flag(row, "randomize") || flag(row, "isolatedDeployment") {
 		b.unmapped(
+			ObjectKind::Stack,
 			&shown,
 			"Dokploy's randomized names and isolated deployments are not supported",
 		);
 	}
 	if let Some(src) = text(row, "sourceType").filter(|s| *s != "raw") {
 		b.check(
+			ObjectKind::Stack,
 			&shown,
 			format!(
 				"its compose file comes from a {src} repository; the copy Dokploy stored is imported"
@@ -545,6 +615,7 @@ fn compose(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	let volumes = mounts(b, &shown, row);
 	if !volumes.is_empty() {
 		b.check(
+			ObjectKind::Stack,
 			&shown,
 			"its named volumes are in the compose file; the mounts listed in Dokploy are not copied",
 		);
@@ -570,7 +641,7 @@ fn compose(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 
 fn database(b: &mut Builder, snap: &Snapshot, at: &Place, router: &str, id_name: &str, id: &str) {
 	let Some(row) = snap.get(&one(router, id_name, id)) else {
-		b.skipped(id, "the database could not be read");
+		b.skipped(ObjectKind::Database, id, "the database could not be read");
 		return;
 	};
 	let name = text(row, "name").unwrap_or("database").to_owned();
@@ -579,6 +650,7 @@ fn database(b: &mut Builder, snap: &Snapshot, at: &Place, router: &str, id_name:
 	let public = row.get("externalPort").and_then(port_of);
 	let Some(mut doc) = managed_database(b, &shown, image, public) else {
 		b.skipped(
+			ObjectKind::Database,
 			&shown,
 			format!(
 				"{router} databases are not supported; podkit manages postgres, mysql, mongodb and redis"
@@ -590,11 +662,13 @@ fn database(b: &mut Builder, snap: &Snapshot, at: &Place, router: &str, id_name:
 	doc.cpu = text(row, "cpuLimit").and_then(cpus);
 	if text(row, "env").is_some() || text(row, "command").is_some() {
 		b.unmapped(
+			ObjectKind::Database,
 			&shown,
 			"custom environment and start command of a database are not supported",
 		);
 	}
 	b.check(
+		ObjectKind::Database,
 		&shown,
 		"podkit generates the credentials, and the data is not copied: dump it on Dokploy and restore it here",
 	);
@@ -631,7 +705,11 @@ pub fn map(snap: &Snapshot, options: &Options) -> Imported {
 				}
 			}
 			if !array(env, "libsql").is_empty() {
-				b.skipped(&at.path("libsql"), "libSQL databases are not supported");
+				b.skipped(
+					ObjectKind::Database,
+					&at.path("libsql"),
+					"libSQL databases are not supported",
+				);
 			}
 		}
 	}

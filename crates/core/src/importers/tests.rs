@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::http::Client;
-use super::{Credentials, Imported, Level, Options, Snapshot, Source};
+use super::{Credentials, Imported, Level, ObjectKind, Options, Snapshot, Source};
 use super::{caprover, coolify, dokploy};
 use crate::iac::doc::{self, ProjectDoc};
 use crate::net::outbound::Outbound;
@@ -1055,4 +1055,91 @@ async fn importers_a_preview_belongs_to_its_user_and_team(db: PgPool) {
 	let (s, out) = a.post("dokploy", "apply", json!({ "id": id })).await;
 	assert_eq!(s, StatusCode::OK, "{out}");
 	assert_eq!(count(&db, "projects").await, 1);
+}
+
+// ----- parity
+
+/// `(kind, mapped, skipped, unsupported)` of a report, as the rows read.
+fn rows(imported: &Imported) -> Vec<(ObjectKind, usize, usize, usize)> {
+	imported
+		.report
+		.parity()
+		.iter()
+		.map(|p| (p.kind, p.mapped, p.skipped, p.unsupported))
+		.collect()
+}
+
+#[test]
+fn coolify_parity_counts_what_mapped_was_left_out_and_has_no_field() {
+	use ObjectKind::*;
+	let imported = coolify::map(&fixture(COOLIFY), &options());
+	assert_eq!(
+		rows(&imported),
+		[
+			(Project, 1, 0, 0),
+			(Environment, 2, 0, 0),
+			(App, 3, 1, 8),
+			(Database, 2, 1, 2),
+			(Stack, 2, 1, 0),
+			(Variable, 6, 2, 1),
+			(Domain, 5, 0, 1),
+			(Volume, 1, 0, 2),
+			(Other, 0, 1, 0),
+		]
+	);
+	assert_eq!(imported.report.score_percent(), 52);
+}
+
+#[test]
+fn dokploy_parity_counts_what_mapped_was_left_out_and_has_no_field() {
+	use ObjectKind::*;
+	let imported = dokploy::map(&fixture(DOKPLOY), &options());
+	assert_eq!(
+		rows(&imported),
+		[
+			(Project, 1, 0, 0),
+			(Environment, 1, 0, 0),
+			(App, 3, 1, 10),
+			(Database, 2, 1, 1),
+			(Stack, 1, 0, 1),
+			(Variable, 4, 1, 0),
+			(Domain, 4, 0, 3),
+			(Volume, 1, 0, 3),
+		]
+	);
+	assert_eq!(imported.report.score_percent(), 44);
+}
+
+#[test]
+fn caprover_parity_counts_what_mapped_was_left_out_and_has_no_field() {
+	use ObjectKind::*;
+	let imported = caprover::map(&fixture(CAPROVER), &options());
+	assert_eq!(
+		rows(&imported),
+		[
+			(Project, 1, 0, 0),
+			(Environment, 1, 0, 0),
+			(App, 2, 2, 6),
+			(Variable, 2, 0, 0),
+			(Domain, 1, 0, 0),
+			(Volume, 2, 0, 1),
+		]
+	);
+	assert_eq!(imported.report.score_percent(), 50);
+}
+
+#[test]
+fn parity_is_in_the_report_json_and_an_empty_import_scores_full() {
+	let imported = caprover::map(&fixture(CAPROVER), &options());
+	let json = serde_json::to_value(&imported.report).unwrap();
+	assert_eq!(json["score_percent"], 50);
+	assert_eq!(
+		json["parity"][2],
+		json!({"kind": "app", "mapped": 2, "skipped": 2, "unsupported": 6})
+	);
+	assert_eq!(json["notes"][0]["kind"], "app");
+
+	let empty = super::Report::default();
+	assert!(empty.parity().is_empty());
+	assert_eq!(empty.score_percent(), 100);
 }

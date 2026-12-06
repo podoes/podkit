@@ -1,5 +1,5 @@
-//! How an import's report looks: what was read, then what did not map, grouped by how much it
-//! matters. The plan and the apply report under it are [`crate::pages::iac`]'s views.
+//! How an import's report looks: what was read, how much of it mapped, then what did not map,
+//! grouped by how much it matters. The plan and the apply report under it are [`crate::pages::iac`]'s views.
 //!
 //! Everything in a note (a name, a message) came from another platform's API, so all of it goes
 //! through maud's escaping. Nothing here is `PreEscaped`, and a secret is not in a report.
@@ -7,7 +7,7 @@
 use maud::{Markup, html};
 
 use crate::components::Tone;
-use podkit_core::importers::{Counts, Level, Note, Report, Source};
+use podkit_core::importers::{Counts, Level, Note, Parity, Report, Source};
 
 pub const RESULT: &str = "import-result";
 
@@ -59,6 +59,36 @@ fn counts(c: &Counts) -> Markup {
 	}
 }
 
+/// Per kind of object: imported, left out, and settings without a field; the score above it.
+fn parity(score: usize, rows: &[Parity]) -> Markup {
+	html! {
+		section class="ui-import-group" aria-label="Parity" {
+			h3 class="ui-iac-sub" { "Parity " span class="ui-hint" { (score) "% imported" } }
+			table class="ui-table" {
+				caption class="ui-visually-hidden" { "What was imported, left out and not supported, by type" }
+				thead {
+					tr {
+						th scope="col" { "Type" }
+						th scope="col" { "Imported" }
+						th scope="col" { "Left out" }
+						th scope="col" { "Not supported" }
+					}
+				}
+				tbody {
+					@for p in rows {
+						tr {
+							th scope="row" { (p.kind.label()) }
+							td data-label="Imported" { (p.mapped) }
+							td data-label="Left out" { (p.skipped) }
+							td data-label="Not supported" { (p.unsupported) }
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 fn group(level: Level, notes: &[&Note]) -> Markup {
 	html! {
 		section class="ui-import-group" aria-label=(level_name(level)) {
@@ -89,6 +119,8 @@ pub fn report(source: Source, r: &Report) -> Markup {
 				span class="ui-hint" { "Nothing has been made yet." }
 			}
 			(counts(&r.counts))
+			@let rows = r.parity();
+			@if !rows.is_empty() { (parity(r.score_percent(), &rows)) }
 			@for level in [Level::Skipped, Level::Unmapped, Level::Check] {
 				@let notes = of(level);
 				@if !notes.is_empty() { (group(level, &notes)) }

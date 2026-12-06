@@ -4,6 +4,9 @@ Moving over is: read the source, get a `podkit.toml` plus a report of what did n
 plan, apply. The importers only read the source (every request is a `GET`; CapRover's login is a
 `POST` that changes nothing).
 
+Step by step, with what maps and what does not, for each platform:
+[Coolify](importers/coolify.md), [Dokploy](importers/dokploy.md), [CapRover](importers/caprover.md).
+
 ## Use
 
 - **UI:** Settings → Import. Pick the platform, enter its address and credential, *Read and plan*,
@@ -35,6 +38,21 @@ Projects, environments, applications (git and image), variables, domains, databa
 services, volumes and scheduled tasks map to the objects of `podkit.toml`. Anything podkit has no
 field for is listed in the report as `not supported`, `skipped` or `check`; the report is never empty
 by accident, so read it before applying.
+
+## Parity
+
+Every report starts with a parity table. For each kind of object (projects, environments,
+applications, databases, stacks, variables, domains, volumes, other) it counts what was
+**imported**, what was **left out** whole, and what is **not supported**: a setting podkit has no
+field for, dropped from an object that was otherwise imported. Notes marked *check* are imported
+objects and add nothing to either count. The score is `imported * 100 / (imported + left out + not
+supported)`, rounded down, and 100 when there was nothing to read. It is a measure of how much of
+what the source held needed no hand work, not of how much of the source's data was copied: the
+contents of databases and volumes are never copied.
+
+The dashboard shows the table above the notes, `podkit import` prints it, and the JSON answer
+carries it as `report.parity` (`[{kind, mapped, skipped, unsupported}]`) and
+`report.score_percent`. Every note has a `kind`.
 
 ## Secrets
 

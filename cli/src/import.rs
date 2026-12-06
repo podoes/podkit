@@ -227,6 +227,23 @@ pub fn render(source: &str, answer: &Answer) -> String {
 			counts["volumes"],
 		);
 	}
+	if let Some(rows) = b["report"]["parity"].as_array().filter(|r| !r.is_empty()) {
+		let _ = writeln!(
+			out,
+			"\nParity {}% (imported / left out / not supported):",
+			b["report"]["score_percent"]
+		);
+		for r in rows {
+			let _ = writeln!(
+				out,
+				"  {:<13} {} / {} / {}",
+				text(&r["kind"]),
+				r["mapped"],
+				r["skipped"],
+				r["unsupported"]
+			);
+		}
+	}
 	if !notes.is_empty() {
 		let _ = writeln!(out, "\nNot carried over:");
 		for n in notes {
@@ -338,6 +355,8 @@ mod tests {
 				"report": {
 					"counts": {"projects": 1, "apps": 1, "databases": 0, "stacks": 0,
 						"variables": 2, "domains": 1, "volumes": 0},
+					"score_percent": 75,
+					"parity": [{"kind": "app", "mapped": 3, "skipped": 0, "unsupported": 1}],
 					"notes": [{"level": "unmapped", "at": "shop/production/web",
 						"message": "custom labels are not supported"}],
 				},
@@ -352,6 +371,8 @@ mod tests {
 		assert!(out.contains(
 			"Coolify: custom labels are not supported [not supported] (shop/production/web)"
 		));
+		assert!(out.contains("Parity 75%"));
+		assert!(out.contains("app           3 / 0 / 1"));
 		assert!(out.contains("create application production/web"));
 		assert!(out.contains("Nothing was made"));
 		assert!(!out.contains("secret"));
