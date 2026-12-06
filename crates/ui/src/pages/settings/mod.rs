@@ -12,6 +12,7 @@ mod frame;
 mod instance_backup;
 mod members;
 mod registration;
+mod roles;
 mod tailscale;
 mod team;
 mod tokens;
@@ -25,6 +26,7 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.merge(team::router())
 		.merge(members::router())
+		.merge(roles::router())
 		.merge(registration::router())
 		.merge(instance_backup::router())
 		.merge(authentication::router())

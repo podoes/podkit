@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT id AS \"id: RoleId\", team_id AS \"team_id?: TeamId\", name\n\t\t\tFROM roles\n\t\t\tWHERE team_id IS NULL OR team_id = $1\n\t\t",
+  "query": "\n\t\t\tSELECT id AS \"id: RoleId\", team_id AS \"team_id?: TeamId\", name\n\t\t\tFROM roles\n\t\t\tWHERE team_id IS NULL OR team_id = $1\n\t\t\tORDER BY team_id IS NOT NULL, id\n\t\t",
   "describe": {
     "columns": [
       {
@@ -48,5 +48,5 @@
       false
     ]
   },
-  "hash": "16ba61db63918b68a8b1d7dba6e0868b82de3362b33ef1d1cb45300bcd67b3b2"
+  "hash": "ffcca2a58e11d1eb9f8668d9f630c6525ae29f97ce40124c6e0922ac63ac2c18"
 }

@@ -60,6 +60,7 @@ pub async fn routes_with(
 		.merge(avatars::api_router())
 		.merge(auth::me_router())
 		.nest("/teams", teams::router())
+		.merge(members::permissions_router())
 		.nest("/teams/{team_id}", members::router())
 		.nest("/teams/{team_id}/audit", audit::router())
 		.nest("/teams/{team_id}/projects", projects::router())

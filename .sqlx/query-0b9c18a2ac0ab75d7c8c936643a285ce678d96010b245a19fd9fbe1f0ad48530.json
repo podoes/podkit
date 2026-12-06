@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n\t\t\tSELECT r.id AS \"id: RoleId\", r.team_id AS \"team_id?: TeamId\", r.name,\n\t\t\t\t(SELECT COUNT(*) FROM team_members m WHERE m.role_id = r.id AND m.team_id = $1)\n\t\t\t\t\tAS \"members!\"\n\t\t\tFROM roles r\n\t\t\tWHERE (r.team_id IS NULL OR r.team_id = $1) AND ($2::BIGINT IS NULL OR r.id = $2)\n\t\t\tORDER BY r.team_id IS NOT NULL, r.id\n\t\t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: RoleId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "roles",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id?: TeamId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "roles",
+            "name": "team_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "roles",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "members!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "0b9c18a2ac0ab75d7c8c936643a285ce678d96010b245a19fd9fbe1f0ad48530"
+}

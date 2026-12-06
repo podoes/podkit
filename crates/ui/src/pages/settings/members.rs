@@ -1,6 +1,6 @@
 //! Members page: who is in the team and with which role, adding an existing
 //! user by email, inviting an address by email (with the open invites, resend and
-//! revoke), changing a role, and the roles a team can assign.
+//! revoke) and changing a role. The roles themselves are on the Roles page.
 
 use std::collections::HashMap;
 
@@ -327,31 +327,6 @@ fn invite_list(ctx: &TeamCtx, data: &Data) -> Markup {
 	}
 }
 
-fn roles_card(data: &Data) -> Markup {
-	card(&html! {
-		(card_heading("Roles", Some("What each role is called and who owns it. Roles are read-only here.")))
-		table class="ui-table" {
-			caption class="ui-visually-hidden" { "Roles" }
-			thead {
-				tr {
-					th scope="col" { "Role" }
-					th scope="col" { "Kind" }
-				}
-			}
-			tbody {
-				@for r in &data.roles {
-					tr {
-						th scope="row" { (r.name) }
-						td data-label="Kind" {
-							@if r.is_builtin() { "Built-in" } @else { "This team" }
-						}
-					}
-				}
-			}
-		}
-	})
-}
-
 /// The role a new member starts with: `Member` when there is one.
 fn default_role(roles: &[Role]) -> String {
 	roles
@@ -376,7 +351,14 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				div class="ui-card-h" {
 					div {
 						h2 class="ui-card-title" { "Members" span class="ui-count" { (data.members.len()) } }
-						p class="ui-card-sub" { "Everyone who can work in this team." }
+						p class="ui-card-sub" {
+							"Everyone who can work in this team."
+							@if ctx.perms.can(Action::Read, Resource::Role) {
+								" What each role allows is under "
+								a class="ui-link" href={ "/teams/" (ctx.team.id) "/settings/roles" } { "Roles" }
+								"."
+							}
+						}
 					}
 				}
 				(member_list(&ctx, &data))
@@ -385,7 +367,6 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 			@if can_add { (add_card(&ctx, &data)) }
 			@if can_add { (invite_card(&ctx, &data)) }
 			(invite_list(&ctx, &data))
-			@if !data.roles.is_empty() { (roles_card(&data)) }
 		}
 	};
 	Ok(app_page(
@@ -652,7 +633,7 @@ mod tests {
 		assert_contains(&body, "bob@example.com");
 		assert_contains(&body, "Add a member");
 		assert_contains(&body, "<select");
-		assert_contains(&body, "Built-in");
+		assert_contains(&body, "/settings/roles");
 
 		// A plain member sees names and roles but no controls.
 		let (s, _, body) = get_html(&app, &page, Some(&bob)).await;
@@ -660,7 +641,7 @@ mod tests {
 		assert_contains(&body, "bob@example.com");
 		assert_not_contains(&body, "<select");
 		assert_not_contains(&body, "Add a member");
-		assert_contains(&body, "Roles");
+		assert_contains(&body, "/settings/roles");
 	}
 
 	#[db_test(migrator = "podkit_core::db::MIGRATOR")]

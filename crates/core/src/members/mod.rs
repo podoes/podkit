@@ -1,10 +1,11 @@
 //! Team membership and roles. Which role a member holds decides what they may do.
 
 pub mod invites;
+pub mod roles;
 mod routes;
 pub mod service;
 
-pub use routes::router;
+pub use routes::{permissions_router, router};
 
 use time::OffsetDateTime;
 
@@ -23,13 +24,6 @@ pub struct Role {
 	/// `None` for a built-in role, shared across every team.
 	pub team_id: Option<TeamId>,
 	pub name: String,
-}
-
-impl Role {
-	/// True for built-in roles, shared across every team.
-	pub fn is_builtin(&self) -> bool {
-		self.team_id.is_none()
-	}
 }
 
 /// A membership joined with the user and role it references.
@@ -189,6 +183,7 @@ pub async fn list_roles(
 			SELECT id AS "id: RoleId", team_id AS "team_id?: TeamId", name
 			FROM roles
 			WHERE team_id IS NULL OR team_id = $1
+			ORDER BY team_id IS NOT NULL, id
 		"#,
 		team as TeamId
 	)

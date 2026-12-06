@@ -629,6 +629,13 @@ fn api_tokens_gate_table() {
 		(&all, M::POST, "/teams".into(), None),
 		(&read, M::POST, "/teams/7/members".into(), Some(403)),
 		(&all, M::POST, "/teams/7/members".into(), None),
+		// Roles decide what people may do: changing them needs `root`, like members.
+		(&read, M::GET, "/teams/7/roles".into(), None),
+		(&read, M::GET, "/permissions".into(), None),
+		(&read, M::POST, "/teams/7/roles".into(), Some(403)),
+		(&deployer, M::PUT, "/teams/7/roles/9".into(), Some(403)),
+		(&deployer, M::DELETE, "/teams/7/roles/9".into(), Some(403)),
+		(&all, M::DELETE, "/teams/7/roles/9".into(), None),
 	];
 	for (grant, method, path, want) in cases {
 		let got = super::gate::check(grant, &method, &path)

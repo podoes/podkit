@@ -82,7 +82,9 @@ compared without case, and an invite never makes a second account for an
 address that has one in another case. With `REGISTRATION=open` there is no
 email verification, so someone who learns an invited address can register it
 first; the invite then only lets that account join after signing in, which
-needs the link, but use `first-user` or `closed` where that matters. You can
+needs the link, but use `first-user` or `closed` where that matters. The role can
+be a built-in one (Owner, Admin, Developer, Member, Viewer) or one the team made
+itself: see [roles.md](roles.md). You can
 still add someone who has an account from the same page; there too, and when
 changing a role, nobody can give a role that can do more than their own or
 change the role of someone who can do more than they can.

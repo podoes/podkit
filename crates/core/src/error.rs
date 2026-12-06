@@ -53,6 +53,10 @@ pub enum ServerError {
 	#[error("that role does not belong to this team")]
 	RoleNotAllowed,
 
+	/// A role would hold permissions its author does not hold.
+	#[error("{0}")]
+	CannotGrant(String),
+
 	#[error("{0}")]
 	Conflict(String),
 
@@ -265,6 +269,7 @@ impl ServerError {
 			| Self::SetupTokenRequired
 			| Self::InvalidSetupToken
 			| Self::RegistrationClosed
+			| Self::CannotGrant(_)
 			| Self::TeamCreationRestricted => StatusCode::FORBIDDEN,
 			Self::AgentUnavailable
 			| Self::HuggingFaceUnavailable

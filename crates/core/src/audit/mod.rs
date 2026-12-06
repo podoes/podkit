@@ -303,6 +303,7 @@ into_i64!(
 	GitProviderId,
 	ScanId,
 	ScanIgnoreId,
+	RoleId,
 );
 
 // --- what changed --------------------------------------------------------------

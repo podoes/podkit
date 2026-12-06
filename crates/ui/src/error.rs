@@ -71,7 +71,9 @@ fn view(err: &ServerError) -> View {
 			title: "Not allowed",
 			heading: "You don’t have access to this",
 			message: match err {
-				ServerError::TeamCreationRestricted => err.to_string(),
+				ServerError::TeamCreationRestricted | ServerError::CannotGrant(_) => {
+					err.to_string()
+				}
 				_ => "You don't have permission to do that.".to_owned(),
 			},
 		},

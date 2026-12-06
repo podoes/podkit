@@ -1,0 +1,71 @@
+# Roles
+
+A role is a set of permissions. Every member of a team has one role in it, and what they may do is decided by that role alone, read from the database on each request: changing a role reaches its members on their next click or API call.
+
+podkit ships five built-in roles, the same in every team and never editable, and each team may define its own.
+
+| Role | For |
+| --- | --- |
+| **Owner** | Everything, including deleting the team. |
+| **Admin** | Everything an Owner can do except ending the team. See below. |
+| **Developer** | Builds and runs what the team deploys. Reads the rest. |
+| **Member** | Reads. The role an invite or an added member gets unless you pick another. |
+| **Viewer** | The same permissions as Member, named for intent. A test keeps the two identical. |
+
+## What each built-in role holds
+
+Each cell lists the actions the role has on the resource, as `CRUD`: **C**reate, **R**ead (view), **U**pdate (change), **D**elete. A dash is an action it lacks. The table is generated from the database by a test (`UPDATE_ROLES_DOC=1 cargo test -p podkit-core -- the_roles_doc`), so it cannot drift from the migrations.
+
+<!-- matrix:start -->
+| Resource | Owner | Admin | Developer | Member | Viewer |
+| --- | --- | --- | --- | --- | --- |
+| Team settings | `CRUD` | `-RU-` | `-R--` | `-R--` | `-R--` |
+| Projects | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Members and invites | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
+| Roles | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
+| Servers | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
+| Applications | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Deployments | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Environment variables | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Domains | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Databases | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Volumes | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Backups | `CRUD` | `CRUD` | `CR--` | `-R--` | `-R--` |
+| Model files | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Models | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Stacks | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| SSH keys | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
+| Registries | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
+| Git providers | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
+| Image scans | `CRUD` | `CRUD` | `CRU-` | `-R--` | `-R--` |
+| Notifications | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
+| Scheduled tasks | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Audit log | `-R--` | `-R--` | `----` | `----` | `----` |
+| Uptime checks | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Terminal | `C---` | `C---` | `C---` | `----` | `----` |
+| Log search | `-RU-` | `-RU-` | `-RU-` | `-R--` | `-R--` |
+| Usage and limits | `-R--` | `-R--` | `-R--` | `-R--` | `-R--` |
+<!-- matrix:end -->
+
+Choices behind the table:
+
+- **Admin** is Owner without `delete team` and without `create team`. Only the instance administrator creates teams (see `TEAM_CREATION`), so `create team` is in no role a team can hand out. An Admin can still invite, add and change members, but never grants or changes a role that can do more than their own, so an Admin can't make an Owner or touch one.
+- **Developer** reads what Member reads and works with what a team deploys: projects, applications, deployments, environment variables, domains, databases, volumes, models, stacks, scheduled tasks and uptime checks in full. It creates backups and backup destinations but can't delete them, runs image scans, ignores their findings and changes their settings, and saves log searches. It opens a terminal: that is one permission, `create terminal`, which reaches the team's own applications, databases and stacks and never the host. Servers, SSH keys, registries, git providers and notification channels are read only. It can't manage members, invites or roles, change team settings, read the audit log or change limits.
+- **Viewer** and **Member** are the same set. A later migration that gives Member a permission must give it to Viewer too; the test fails otherwise.
+- Nobody holds `update quota`: a team's limits are the instance administrator's to change, not a role's.
+
+## Your own roles
+
+Settings → Roles lists the built-in roles and the team's own, with how many members hold each, and makes new ones. A role has a name (1 to 30 characters, unique in the team in any letter case, and never a built-in role's name) and at least one permission, picked in a matrix of resources and actions. The same is in the API: see [api.md](api.md#roles).
+
+Rules:
+
+- **Nobody gives more than they hold.** A role can only contain permissions its author holds in the team. The form greys out the rest, and the API answers `403` naming them. Editing a role needs the same, and also that the role does not already do more than yours: you can read such a role but not change it. The rule for giving a role to a person (invite, add, change) is the same one that applied before: the role can't do more than yours, and you can't change the role of someone who can do more than you.
+- **`create team` can't be given.** It is not in the list of permissions a role may hold.
+- **Built-in roles are fixed.** Editing or deleting one answers `409`.
+- **A role in use is not deleted.** While members hold it, or an open invite names it, or a single sign-on group maps to it, deleting answers `409` with the count. Give those members another role first (Members page, or `PATCH /api/v1/teams/{team}/members/{user_id}`).
+- **Everything is audited.** `role.create`, `role.update` (with the permissions added and removed) and `role.delete` are in the audit log, next to `member.add`, `member.update` and `invite.create` for who got which role.
+- **API tokens** act as their user, limited to their scopes, so a change to a role reaches them too. Changing roles over the API needs the `root` scope, like members and invites.
+- **Single sign-on** group mappings name roles by name and work with the team's own roles.
+
+`podkit iac` describes a project's resources and does not export or apply members or roles, so custom roles are not part of it.
