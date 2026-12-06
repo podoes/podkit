@@ -575,6 +575,8 @@ pub async fn delete(
 mod address_tests;
 #[cfg(test)]
 mod health_tests;
+#[cfg(test)]
+mod proxy_tests;
 
 #[cfg(test)]
 mod tests {

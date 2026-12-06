@@ -157,6 +157,16 @@ Each report item has an `outcome`: `pending`, `moving`, `moved`, `failed`, `kept
 
 The **local** server has an address it is reached at from outside, which the generated `<app>.<address>.sslip.io` names use (until it is set they name `127.0.0.1`, which only works on the machine itself). `PUT $S/address` with `{"address": "203.0.113.7"}` sets it (an IPv4 address that is not loopback; a private one is fine) and `{"address": ""}` puts `localhost` back; the answer is the server. The generated names are made either way, but an uptime check is made for one only if podkit's own requests may reach that address ([outbound](outbound.md)): a documentation or reserved address never gets one, and a private address gets one only while `outbound_private` is `allow`. It is refused for a remote server, whose address is its hostname, and needs `update server`. The event is `server.address`. The same field is on the local server's page, under **Public address**.
 
+A server's **reverse proxy** (Traefik or podgate) is chosen with `PUT $S/proxy`:
+
+```sh
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"proxy": "podgate"}' $S/proxy      # "traefik", "podgate", or null / "" for the instance default
+# → {"proxy": "podgate", "switched": true}
+```
+
+`switched` is `true` when the server ran a proxy and it was replaced at once (routed applications may be briefly unreachable); otherwise the server starts the chosen proxy at its next routed deploy. An unknown name answers `422`. It needs `update server` and, for a token, the `write` scope. The event is `server.ingress_proxy`. Applications that use raw Traefik labels need a redeploy after switching.
+
 ## Registries
 
 A saved registry is a login for a private container registry. Image applications, stacks and templates pick one with `registry_id` instead of carrying credentials. The password is write-only: no response ever contains it.
