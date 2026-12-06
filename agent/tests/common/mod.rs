@@ -374,3 +374,211 @@ pub async fn build_hook(podman: &Podman, dir: &Path, auth: HookAuth) {
 	directory_tar(&src, &tar);
 	build(podman, "podkit-dns-hook:latest", "Dockerfile", &tar).await;
 }
+
+/// Two applications each own one path of `shared.example.test` (and nothing else of it), both
+/// with HTTP sent to HTTPS, so their redirect routers would be the same rule if they were not per
+/// path. Deployed through the agent to the real `proxy` and a pebble that accepts every challenge: the proxy
+/// must take both (podgate refuses two identical path-less redirect routers with `host_conflict`),
+/// redirect `/a` and `/b` to HTTPS keeping path and query, and serve each path from its own
+/// application.
+#[allow(clippy::too_many_lines, reason = "one scenario, read top to bottom")]
+pub async fn two_apps_share_a_host_by_path(proxy: proto::Proxy, plain_port: u16, secure_port: u16) {
+	use std::sync::Arc;
+
+	use agent::supervisor::Supervisor;
+	use agent::{Ctx, routes};
+	use proto::{AccessRules, DeploySpec, Event, PathRoute, Routing, Source, Strategy};
+
+	const HOST: &str = "shared.example.test";
+	let apps = ["podkit-app-81-1", "podkit-app-82-1"];
+	let clean = || {
+		for name in apps.into_iter().chain([
+			PEBBLE,
+			agent::ingress::TRAEFIK_CONTAINER_NAME,
+			agent::podgate::PODGATE_CONTAINER_NAME,
+			agent::podgate::PROVIDER_CONTAINER_NAME,
+		]) {
+			let _ = std::process::Command::new("podman")
+				.args(["rm", "-f", "-t", "0", name])
+				.output();
+		}
+	};
+	#[allow(deprecated)]
+	let _ = rustls::crypto::ring::default_provider().install_default();
+	let podman = Podman::connect(&agent::podman::local_socket_path()).expect("connect to podman");
+	let data = tempfile::tempdir().unwrap();
+	clean();
+	podman
+		.ensure_network(agent::ingress::NETWORK)
+		.await
+		.unwrap();
+	let ca = start_pebble_with(
+		data.path(),
+		agent::ingress::NETWORK,
+		"127.0.0.1:53",
+		&["PEBBLE_VA_ALWAYS_VALID=1"],
+	);
+	build_busybox_app(&podman, "podkit-shared-a:latest", "app-a").await;
+	build_busybox_app(&podman, "podkit-shared-b:latest", "app-b").await;
+
+	let ingress = proto::Ingress {
+		http_port: plain_port,
+		https_port: secure_port,
+		acme_email: Some("test@podkit.dev".to_string()),
+		proxy,
+		acme_directory: Some("https://pebble:14000/dir".to_string()),
+		acme_ca_file: Some(ca.to_str().unwrap().to_string()),
+		dns: Vec::new(),
+		private: None,
+	};
+	let spec = |id: u8, image: &str, root: bool, prefix: &str| DeploySpec {
+		service: format!("app-{id}"),
+		instance_id: 1,
+		source: Source::Image {
+			reference: image.to_string(),
+			pull: false,
+			auth: None,
+		},
+		env: vec![],
+		command: None,
+		container_port: Some(8080),
+		routing: Some(Routing {
+			http_hosts: vec![],
+			https_hosts: if root { vec![HOST.to_string()] } else { vec![] },
+			dns_hosts: vec![],
+			paths: vec![PathRoute {
+				host: HOST.to_string(),
+				prefix: prefix.to_string(),
+				strip: true,
+				provider: None,
+			}],
+			www: vec![],
+			https_port: Some(secure_port),
+			edge_hosts: Vec::new(),
+			tunnel_hosts: Vec::new(),
+			access: Some(AccessRules {
+				redirect_https: true,
+				redirect_permanent: true,
+				..Default::default()
+			}),
+		}),
+		network_aliases: vec![],
+		volumes: vec![],
+		published_ports: vec![],
+		memory_bytes: None,
+		cpu_cores: None,
+		strategy: Strategy::Recreate,
+		ingress: ingress.clone(),
+		gpus: None,
+		entrypoint: None,
+		shm_bytes: None,
+		stop_timeout_s: None,
+		networks: Vec::new(),
+		options: proto::ContainerOptions::default(),
+		attach: Vec::new(),
+		health: None,
+		replicas: None,
+		auto_update: false,
+	};
+
+	let supervisor = Supervisor::start(podman.clone(), data.path()).await;
+	let ctx = Arc::new(Ctx {
+		docker: podman.docker().clone(),
+		data_dir: data.path().to_path_buf(),
+		podman_socket: agent::podman::local_socket_path(),
+		supervisor,
+		http: reqwest::Client::new(),
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	tokio::spawn(async move { axum::serve(listener, routes::router(ctx)).await });
+	for spec in [
+		spec(81, "podkit-shared-a:latest", false, "/a"),
+		spec(82, "podkit-shared-b:latest", false, "/b"),
+	] {
+		let body = reqwest::Client::new()
+			.post(format!("http://{addr}/v1/deploy"))
+			.header("content-type", "application/json")
+			.body(serde_json::to_vec(&spec).unwrap())
+			.send()
+			.await
+			.expect("post /v1/deploy")
+			.text()
+			.await
+			.unwrap();
+		let last: Event = serde_json::from_str(body.lines().last().expect("an event")).unwrap();
+		assert!(matches!(last, Event::Deployed { .. }), "{body}");
+	}
+
+	let at = |port: u16| std::net::SocketAddr::from(([127, 0, 0, 1], port));
+	let plain = reqwest::Client::builder()
+		.redirect(reqwest::redirect::Policy::none())
+		.resolve(HOST, at(plain_port))
+		.build()
+		.unwrap();
+	for path in ["/a", "/b", "/a/deep?x=1", "/b/deep?x=1"] {
+		let mut seen = None;
+		for _ in 0..60 {
+			tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+			if let Ok(r) = plain
+				.get(format!("http://{HOST}:{plain_port}{path}"))
+				.send()
+				.await
+				&& r.status().as_u16() != 404
+			{
+				seen = Some(r);
+				break;
+			}
+		}
+		let seen = seen.unwrap_or_else(|| panic!("no redirect for {path}\n{}", proxy_logs()));
+		assert_eq!(seen.status().as_u16(), 301, "{path}");
+		assert_eq!(
+			seen.headers()["location"],
+			format!("https://{HOST}:{secure_port}{path}"),
+			"{path}"
+		);
+	}
+
+	let tls = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.resolve(HOST, at(secure_port))
+		.build()
+		.unwrap();
+	for (path, marker) in [("/a", "app-a"), ("/b", "app-b")] {
+		let mut body = String::new();
+		for _ in 0..90 {
+			tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+			if let Ok(r) = tls
+				.get(format!("https://{HOST}:{secure_port}{path}"))
+				.send()
+				.await
+				&& r.status().is_success()
+			{
+				body = r.text().await.unwrap();
+				break;
+			}
+		}
+		assert!(
+			body.contains(marker),
+			"https {path}: {body:?}\n{}",
+			proxy_logs()
+		);
+	}
+	let logs = proxy_logs();
+	assert!(
+		!logs.contains("host_conflict") && !logs.contains("quarantined"),
+		"{logs}"
+	);
+	clean();
+}
+
+fn proxy_logs() -> String {
+	[
+		agent::ingress::TRAEFIK_CONTAINER_NAME,
+		agent::podgate::PODGATE_CONTAINER_NAME,
+		agent::podgate::PROVIDER_CONTAINER_NAME,
+	]
+	.into_iter()
+	.map(container_logs)
+	.collect()
+}

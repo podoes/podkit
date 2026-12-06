@@ -661,3 +661,17 @@ async fn http_01_is_issued_while_plain_http_redirects_to_https() {
 
 	clean();
 }
+
+/// The same two applications on Traefik: a redirect router per path, each answered by its own
+/// application.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the traefik and pebble images and local test ports"]
+async fn traefik_serves_two_apps_that_share_a_host_by_path_with_the_redirect_on() {
+	let _guard = TRAEFIK.lock().await;
+	common::two_apps_share_a_host_by_path(
+		proto::Proxy::Traefik,
+		TEST_INGRESS_PORT + 50,
+		TEST_INGRESS_PORT + 51,
+	)
+	.await;
+}

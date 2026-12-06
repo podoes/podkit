@@ -6,8 +6,12 @@ the next deploy, like the other access rules.
 ## Redirects
 
 - **Send HTTP to HTTPS.** **On by default**, for every application, including those that never saved
-  their access rules; switch it off here to keep a domain on plain HTTP. Plain HTTP requests for the
-  custom domains (and the `www` counterparts below) go to `https://`, on the ingress's HTTPS port.
+  their access rules. Plain HTTP requests for the custom domains (and the `www` counterparts
+  below) go to `https://`, on the ingress's HTTPS port, with the path and query. A host that
+  applications share by path is redirected by one router per path, so each application still
+  has its own. Switching it off does not serve the domain over HTTP: a custom domain has no router
+  on plain HTTP, so its HTTP requests answer `404` (the proxy answers HTTP-01 challenges on its
+  own).
   The generated `*.sslip.io` address has no certificate and stays on HTTP. The redirect does not get
   in the way of HTTP-01: Traefik answers the challenge on port 80 before any router. Applications
   whose rules were saved before this default keep what they saved.
@@ -67,6 +71,9 @@ before it deploys.
 ## podgate
 
 podgate's Traefik translation lists `redirectscheme`, `redirectregex` and the custom request and
-response headers as supported, so redirects and custom headers go to it unchanged. Hand-written
-labels do not: podgate leaves out a router whose label it cannot translate, so they are not sent to
-a podgate server, and the deploy log says so. None of this has been run against a live podgate.
+response headers as supported, so redirects and custom headers go to it unchanged. Run live against
+podgate 0.3.0: the HTTP to HTTPS redirect, security and custom headers, redirect by expression and
+the canonical `www` on HTTP-01 hosts. Not served on podgate: the `www` redirect of a DNS-01 host
+(HTTP answers `404`, HTTPS a TLS alert). Hand-written labels are not translated: podgate leaves out
+a router whose label it cannot translate, so they are not sent to a podgate server, and the deploy
+log says so.

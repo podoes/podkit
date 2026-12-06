@@ -2156,6 +2156,63 @@ mod tests {
 		);
 	}
 
+	/// An application that routes `/{prefix}` of `shop.example.com`, and the whole host when
+	/// `root`, with HTTP sent to HTTPS.
+	fn shared_host_spec(id: u8, prefix: &str, root: bool, proxy: proto::Proxy) -> DeploySpec {
+		let mut s = spec();
+		s.service = format!("app-{id}");
+		s.ingress.proxy = proxy;
+		s.ingress.acme_email = Some("a@example.com".to_string());
+		let routing = s.routing.as_mut().unwrap();
+		routing.http_hosts.clear();
+		if root {
+			routing.https_hosts = vec!["shop.example.com".to_string()];
+		}
+		routing.paths = vec![proto::PathRoute {
+			host: "shop.example.com".to_string(),
+			prefix: prefix.to_string(),
+			strip: false,
+			provider: None,
+		}];
+		routing.access = Some(proto::AccessRules {
+			redirect_https: true,
+			..proto::AccessRules::default()
+		});
+		s
+	}
+
+	#[test]
+	fn applications_sharing_a_host_by_path_have_no_redirect_router_in_common_on_either_proxy() {
+		for proxy in [proto::Proxy::Traefik, proto::Proxy::Podgate] {
+			let mut web_rules: Vec<String> = Vec::new();
+			for s in [
+				shared_host_spec(1, "/a", false, proxy),
+				shared_host_spec(2, "/b", false, proxy),
+				shared_host_spec(3, "/c", true, proxy),
+			] {
+				assert!(validate(&s).is_ok());
+				for (k, v) in traefik_labels(&s) {
+					if k.starts_with("traefik.http.routers.")
+						&& k.rsplit('.').next() == Some("rule")
+						&& k.contains("-redirect-")
+					{
+						web_rules.push(v);
+					}
+				}
+			}
+			assert_eq!(
+				web_rules,
+				[
+					"Host(`shop.example.com`) && (Path(`/a`) || PathPrefix(`/a/`))",
+					"Host(`shop.example.com`) && (Path(`/b`) || PathPrefix(`/b/`))",
+					"Host(`shop.example.com`)",
+					"Host(`shop.example.com`) && (Path(`/c`) || PathPrefix(`/c/`))",
+				],
+				"{proxy:?}: every path has its own redirect router and the root of the host one, once"
+			);
+		}
+	}
+
 	#[test]
 	fn a_path_route_runs_the_retry_and_access_middlewares_before_stripping_the_prefix() {
 		let mut s = spec();
