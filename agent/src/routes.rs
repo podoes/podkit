@@ -585,7 +585,7 @@ async fn start_container(
 		.start(&name)
 		.await
 		.map_err(|e| ApiError::podman("container start failed", &e))?;
-	crate::podgate_events::woke(&ctx.data_dir, &name).await;
+	crate::podgate_events::forget(&ctx.data_dir, &name).await;
 	Ok(StatusCode::NO_CONTENT)
 }
 
@@ -601,6 +601,8 @@ async fn stop_container(
 	};
 	// Out of the desired set first, or the supervisor would restart it.
 	ctx.supervisor.remove(&name).await;
+	// Stopped on purpose, even when it already sleeps: a request must not wake it.
+	crate::podgate_events::forget(&ctx.data_dir, &name).await;
 	podman
 		.stop(&name)
 		.await
@@ -902,6 +904,7 @@ async fn delete_service(
 		.map_err(|e| ApiError::podman("listing containers failed", &e))?;
 	for name in containers.iter().filter_map(summary_name) {
 		ctx.supervisor.remove(name).await;
+		crate::podgate_events::forget(&ctx.data_dir, name).await;
 		podman
 			.remove(name)
 			.await

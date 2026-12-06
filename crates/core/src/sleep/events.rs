@@ -103,11 +103,15 @@ pub fn effect(event: &PodgateEvent) -> Effect {
 	}
 }
 
-/// Acts on one event of `server`'s agent.
-pub async fn dispatch(state: &AppState, server: &Server, event: &PodgateEvent) {
+/// Acts on one event of `server`'s agent. Idempotent, because a batch that failed is read again
+/// from the same position: [`pull`] moves the position only past events that were applied.
+///
+/// # Errors
+/// The event could not be applied.
+pub async fn dispatch(state: &AppState, server: &Server, event: &PodgateEvent) -> AppResult<()> {
 	match effect(event) {
 		Effect::Sleeping { app, asleep } => {
-			let done = sqlx::query(
+			sqlx::query(
 				"UPDATE applications SET sleeping = $3
 				WHERE id = $1 AND server_id = $2 AND sleep_after_s IS NOT NULL",
 			)
@@ -115,13 +119,11 @@ pub async fn dispatch(state: &AppState, server: &Server, event: &PodgateEvent) {
 			.bind(server.id)
 			.bind(asleep)
 			.execute(&state.db)
-			.await;
-			if let Err(e) = done {
-				tracing::warn!(application = %app, error = %e, "cannot record that the application sleeps or woke");
-			}
+			.await?;
+			Ok(())
 		}
 		Effect::Canary => canary(state, server, event).await,
-		Effect::Nothing => {}
+		Effect::Nothing => Ok(()),
 	}
 }
 
@@ -131,8 +133,9 @@ pub async fn dispatch(state: &AppState, server: &Server, event: &PodgateEvent) {
 	clippy::unused_async,
 	reason = "the canary rollout awaits the job it wakes here"
 )]
-async fn canary(_state: &AppState, server: &Server, event: &PodgateEvent) {
+async fn canary(_state: &AppState, server: &Server, event: &PodgateEvent) -> AppResult<()> {
 	tracing::debug!(server = %server.id, ?event, "podgate canary event");
+	Ok(())
 }
 
 async fn load(state: &AppState, server: ServerId) -> AppResult<Option<Cursor>> {
@@ -198,7 +201,8 @@ async fn reconcile(state: &AppState, server: ServerId, client: &AgentClient) -> 
 }
 
 /// Reads the agent's log from where the last sweep stopped and dispatches it. Best effort: a
-/// failure is tried again next sweep from the same position. A server that does not run podgate,
+/// failure, including an event that could not be applied, is tried again next sweep from the
+/// same position. A server that does not run podgate,
 /// or an agent that does not follow its feed, has nothing to read.
 pub async fn pull(state: &AppState, server: &Server, client: &AgentClient, health: &proto::Health) {
 	let podgate =
@@ -242,7 +246,7 @@ async fn follow(state: &AppState, server: &Server, client: &AgentClient) -> AppR
 		Plan::Resync(to) => resync(state, server, client, &to).await,
 		Plan::Handle(events, to) => {
 			for event in &events {
-				dispatch(state, server, event).await;
+				dispatch(state, server, event).await?;
 			}
 			if Some(&to) != cursor.as_ref() {
 				store(state, server.id, &to).await?;

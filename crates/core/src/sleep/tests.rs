@@ -723,3 +723,63 @@ async fn a_server_on_traefik_is_not_asked_for_events(db: PgPool) {
 	w.pull().await;
 	assert!(seen.lock().unwrap().asked.is_empty());
 }
+
+#[crate::tests::db_test]
+async fn an_event_that_cannot_be_applied_keeps_the_position_and_is_read_again(db: PgPool) {
+	let w = World::new(db, Some("podgate")).await;
+	let app = w.create_app("shop").await;
+	assert_eq!(
+		w.sleep(app, json!({ "sleep_after_s": 300 })).await.0,
+		StatusCode::OK
+	);
+	let seen = w.agent();
+	sqlx::query(
+		"UPDATE servers SET podgate_events_boot_id = 'b1', podgate_events_seq = 4 WHERE id = $1",
+	)
+	.bind(w.server)
+	.execute(&w.state.db)
+	.await
+	.unwrap();
+	let batch = json!({ "boot_id": "b1", "latest": 5, "events": [
+		{ "seq": 5, "at": 0, "event": { "kind": "app_idle", "app": format!("podkit-app-{app}") } },
+	]});
+	{
+		let mut seen = seen.lock().unwrap();
+		seen.answers.push((200, batch.clone()));
+		seen.answers.push((200, batch));
+	}
+	// The database refuses the update, as it would while it is down.
+	sqlx::query(
+		"CREATE FUNCTION refuse_sleep() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'no'; END $$ LANGUAGE plpgsql",
+	)
+	.execute(&w.state.db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"CREATE TRIGGER refuse_sleep BEFORE UPDATE OF sleeping ON applications
+		FOR EACH ROW EXECUTE FUNCTION refuse_sleep()",
+	)
+	.execute(&w.state.db)
+	.await
+	.unwrap();
+	w.pull().await;
+	assert_eq!(
+		w.cursor().await,
+		(Some("b1".to_owned()), Some(4)),
+		"the failed event is not skipped"
+	);
+	assert!(!w.sleeping(app).await);
+
+	sqlx::query("DROP TRIGGER refuse_sleep ON applications")
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	w.pull().await;
+	assert_eq!(
+		seen.lock().unwrap().asked,
+		[4, 4],
+		"read again from the same position"
+	);
+	assert!(w.sleeping(app).await);
+	assert_eq!(w.cursor().await.1, Some(5));
+}

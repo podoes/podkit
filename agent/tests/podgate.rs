@@ -298,7 +298,7 @@ async fn start_sleeper(podman: &Podman, supervisor: &Supervisor, host: &str) {
 	labels.push(("podkit.service".to_string(), "app-9001".to_string()));
 	labels.extend(ingress::sleep_labels(proto::Sleep {
 		idle_secs: 5,
-		wake_timeout_secs: 30,
+		wake_timeout_secs: 10,
 	}));
 	podman.remove(APP).await.unwrap();
 	podman.create_network(ENV_NETWORK, false).await.unwrap();
@@ -344,27 +344,75 @@ async fn wait_until_asleep(podman: &Podman, data: &std::path::Path) {
 		tokio::time::sleep(std::time::Duration::from_millis(250)).await;
 	}
 	assert!(listed, "sleeping.json does not list the stopped container");
+	wait_until_serverless(data).await;
+}
 
-	// podgate's snapshot lags the stop by a few seconds (the provider lists while Podman still
-	// reports the address); a request in that window goes to the stopped container.
-	let server_less = async {
-		for _ in 0..40 {
-			let overview = admin_get(
-				&data.join("podgate/run/admin.sock"),
-				"/v1/overview?app=podkit-app-9001&section=apps",
-			)
-			.await;
-			if overview["apps"]["items"][0]["services"][0]["servers"] == serde_json::json!([]) {
-				return true;
-			}
-			tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+/// podgate's snapshot lags a stop by a few seconds (the provider lists while Podman still
+/// reports the address); a request in that window goes to the stopped container.
+async fn wait_until_serverless(data: &std::path::Path) {
+	for _ in 0..40 {
+		let overview = admin_get(
+			&data.join("podgate/run/admin.sock"),
+			"/v1/overview?app=podkit-app-9001&section=apps",
+		)
+		.await;
+		if overview["apps"]["items"][0]["services"][0]["servers"] == serde_json::json!([]) {
+			return;
 		}
-		false
-	};
-	assert!(
-		server_less.await,
-		"podgate still lists the stopped container as a server"
+		tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+	}
+	panic!("podgate still lists the stopped container as a server");
+}
+
+/// What the control plane's Stop does (`POST /v1/containers/{id}/stop`): the container keeps its
+/// idle label, but a request must not start it again.
+async fn a_stopped_app_stays_stopped(
+	podman: &Podman,
+	supervisor: &Supervisor,
+	data: &std::path::Path,
+	port: u16,
+	host: &str,
+) {
+	use agent::podgate_events;
+	let ctx = std::sync::Arc::new(agent::Ctx {
+		docker: podman.docker().clone(),
+		data_dir: data.to_path_buf(),
+		podman_socket: local_socket_path(),
+		supervisor: supervisor.clone(),
+		http: reqwest::Client::new(),
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	tokio::spawn(async move { axum::serve(listener, agent::routes::router(ctx)).await });
+	let stopped = reqwest::Client::new()
+		.post(format!("http://{addr}/v1/containers/{APP}/stop"))
+		.send()
+		.await
+		.unwrap();
+	assert_eq!(stopped.status().as_u16(), 204);
+	assert!(!running(podman, APP).await);
+	wait_until_serverless(data).await;
+
+	let response = reqwest::Client::builder()
+		.timeout(std::time::Duration::from_secs(40))
+		.build()
+		.unwrap()
+		.get(format!("http://127.0.0.1:{port}/"))
+		.header("Host", host)
+		.send()
+		.await
+		.expect("request to the stopped app");
+	assert_ne!(
+		response.status().as_u16(),
+		200,
+		"nothing serves a stopped app"
 	);
+	tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+	assert!(
+		!running(podman, APP).await,
+		"a request started a container that was stopped on purpose"
+	);
+	assert!(!podgate_events::sleeping(data).await.contains(APP));
 }
 
 /// podgate counts an app's idle time, the agent stops its container when podgate says so, and a
@@ -470,6 +518,8 @@ async fn podgate_sleeps_an_idle_app_and_wakes_it_with_one_start() {
 			.any(|e| matches!(&e.event, PodgateEvent::AppIdle { app } if app == "podkit-app-9001")),
 		"the idle event reaches the control plane's log"
 	);
+
+	a_stopped_app_stays_stopped(&podman, &supervisor, data.path(), port, host).await;
 
 	supervisor.remove(APP).await;
 	clean(&podman).await;

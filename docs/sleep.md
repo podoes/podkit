@@ -44,8 +44,8 @@ sequenceDiagram
 The agent follows podgate's event feed (`GET /v1/events` on `<data_dir>/podgate/run/admin.sock`) and keeps its place in `<data_dir>/podgate/events.cursor`. When podgate restarted or the place fell out of its ring (`410`), the agent starts from the newest event and replays nothing. A stopped container that still has the label stays in podgate's snapshot, which is how a request for a sleeping application is held instead of answered with a `503`.
 
 - **One start per wake.** podgate sends `wake_requested` once per wake cycle, however many requests wait. Starting a container that already runs does nothing.
-- **Only containers with the label sleep.** The agent stops a container only when it carries `podgate.scale_to_zero.idle_secs`, and removes it from the supervisor's list first, so it is not started again. A container stopped by hand stays stopped; a request does not wake it unless it is labelled.
-- **`sleeping.json`** (`<data_dir>/podgate/sleeping.json`) lists the containers the agent stopped for being idle. The control plane never counts one of them as a crash.
+- **Only what the agent put to sleep wakes.** The agent stops a container only when it carries `podgate.scale_to_zero.idle_secs`, and removes it from the supervisor's list first, so it is not started again. A wake starts only the containers listed in `sleeping.json`. An application you **stop** (Stop in the header) keeps its label but is taken off that list, so a request does not start it: it answers `503` until you deploy or restart it.
+- **`sleeping.json`** (`<data_dir>/podgate/sleeping.json`) lists the containers the agent stopped for being idle. A start, a stop by hand and removing the service take a container off it. The control plane never counts a listed container as a crash.
 - **The control plane** reads what the agent did (`GET /v1/podgate/events`, a log of 1024 entries) on its 30 second sweep and shows **Sleeping** in the application's header. A restart of the agent starts a new log; the control plane then reads the state back from the containers.
 
 ## Good to know

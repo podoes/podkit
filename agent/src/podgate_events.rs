@@ -266,8 +266,9 @@ async fn mark_asleep(data_dir: &Path, prefix: &str, live: &BTreeSet<String>, nam
 	write_sleeping(data_dir, &names).await;
 }
 
-/// A container started: it no longer sleeps.
-pub async fn woke(data_dir: &Path, name: &str) {
+/// `name` no longer sleeps: it started, or someone stopped or removed it on purpose. Its idle
+/// label stays, so only this list tells a wake which stopped containers are the agent's to start.
+pub async fn forget(data_dir: &Path, name: &str) {
 	let _guard = SLEEPING_FILE.lock().await;
 	let mut names = read_sleeping(data_dir).await;
 	if names.remove(name) {
@@ -281,6 +282,21 @@ trait Sleepers {
 	async fn wake(&self, service: &str) -> Result<usize, PodmanError>;
 	/// Stops the running containers of `service` that sleep when idle. Returns how many.
 	async fn sleep(&self, service: &str) -> Result<usize, PodmanError>;
+}
+
+/// The name of `summary` when a wake may start it: the agent stopped it for being idle. A
+/// container someone stopped (it keeps its idle label) stays stopped.
+fn wakeable<'a>(
+	summary: &'a bollard::models::ContainerSummary,
+	asleep: &BTreeSet<String>,
+) -> Option<&'a str> {
+	if !matches!(
+		summary.state,
+		Some(ContainerSummaryStateEnum::EXITED | ContainerSummaryStateEnum::CREATED)
+	) {
+		return None;
+	}
+	summary_name(summary).filter(|name| asleep.contains(*name))
 }
 
 struct Host {
@@ -303,19 +319,14 @@ impl Host {
 impl Sleepers for Host {
 	async fn wake(&self, service: &str) -> Result<usize, PodmanError> {
 		let mut started = 0;
+		let asleep = sleeping(&self.data_dir).await;
 		for summary in self.sleepers(service).await? {
-			if !matches!(
-				summary.state,
-				Some(ContainerSummaryStateEnum::EXITED | ContainerSummaryStateEnum::CREATED)
-			) {
-				continue;
-			}
-			let Some(name) = summary_name(&summary) else {
+			let Some(name) = wakeable(&summary, &asleep) else {
 				continue;
 			};
 			self.supervisor.add(name).await;
 			self.podman.start(name).await?;
-			woke(&self.data_dir, name).await;
+			forget(&self.data_dir, name).await;
 			started += 1;
 		}
 		Ok(started)
@@ -769,6 +780,36 @@ mod tests {
 		assert!(log.after(0).unwrap().events.is_empty());
 	}
 
+	fn summary(name: &str, state: ContainerSummaryStateEnum) -> bollard::models::ContainerSummary {
+		bollard::models::ContainerSummary {
+			names: Some(vec![format!("/{name}")]),
+			state: Some(state),
+			..Default::default()
+		}
+	}
+
+	#[test]
+	fn a_wake_starts_only_the_containers_the_agent_put_to_sleep() {
+		let asleep = BTreeSet::from(["podkit-app-7-12".to_owned()]);
+		let exited = ContainerSummaryStateEnum::EXITED;
+		assert_eq!(
+			wakeable(&summary("podkit-app-7-12", exited), &asleep),
+			Some("podkit-app-7-12")
+		);
+		assert_eq!(
+			wakeable(&summary("podkit-app-7-13", exited), &asleep),
+			None,
+			"stopped by someone: it keeps its idle label and stays stopped"
+		);
+		assert_eq!(
+			wakeable(
+				&summary("podkit-app-7-12", ContainerSummaryStateEnum::RUNNING),
+				&asleep
+			),
+			None
+		);
+	}
+
 	#[tokio::test]
 	async fn sleeping_containers_are_remembered_until_they_start() {
 		let dir = tempfile::tempdir().unwrap();
@@ -812,8 +853,8 @@ mod tests {
 			sleeping(dir.path()).await,
 			BTreeSet::from(["podkit-app-7-14".to_owned(), "podkit-app-8-13".to_owned()])
 		);
-		woke(dir.path(), "podkit-app-7-14").await;
-		woke(dir.path(), "podkit-app-7-12").await;
+		forget(dir.path(), "podkit-app-7-14").await;
+		forget(dir.path(), "podkit-app-7-12").await;
 		assert_eq!(
 			sleeping(dir.path()).await,
 			BTreeSet::from(["podkit-app-8-13".to_owned()])
