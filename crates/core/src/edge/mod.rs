@@ -145,6 +145,7 @@ pub async fn table(state: &AppState, edge: &Server) -> Result<RemoteRoutes, Serv
 				https_port: Some(ingress.https_port).filter(|p| *p != 443),
 				access: custom.access,
 				edge_hosts: Vec::new(),
+				tunnel_hosts: Vec::new(),
 			},
 			backend: SocketAddr::new(ip, PRIVATE_ENTRY_PORT).to_string(),
 			health_path,
@@ -306,6 +307,16 @@ pub async fn set(
 		.await?
 		.filter(|e| *e != application.server_id);
 	let edge = edge.filter(|e| *e != application.server_id);
+	if edge.is_some()
+		&& !crate::cloudflare::application_tunnel_hosts(&s.db, application.id)
+			.await?
+			.is_empty()
+	{
+		return Err(ServerError::Validation(
+			"Its domains are served through its server's Cloudflare Tunnel: turn that off for them before another server answers for it."
+				.to_owned(),
+		));
+	}
 	let edge_server = match edge {
 		Some(id) => {
 			let edge_server = scope::placeable_server(&s.db, team, id).await?;

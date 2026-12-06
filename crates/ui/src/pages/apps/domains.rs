@@ -81,7 +81,11 @@ fn domain_list(
 						li class=(ROW) {
 							div class="flex min-w-0 flex-wrap items-center gap-3" {
 								span class="text-sm font-medium break-all" { (domain.address()) }
-								(https_badge(https))
+								@if domain.via_tunnel {
+									(badge(Tone::Success, "Cloudflare Tunnel"))
+								} @else {
+									(https_badge(https))
+								}
 								@if domain.strip_prefix {
 									(badge(Tone::Neutral, "prefix stripped"))
 								}
@@ -159,7 +163,7 @@ fn default_address(s: &AppState, app: &ApplicationView) -> Markup {
 }
 
 /// The form that adds a domain: host, how its certificate is proven, and the path it serves.
-fn add_domain_card(team: TeamId, providers: &[DnsProvider], add: &str) -> Markup {
+fn add_domain_card(team: TeamId, providers: &[DnsProvider], tunnel: bool, add: &str) -> Markup {
 	html! {
 		(card(&html! {
 			(card_section("Add a domain", None, None))
@@ -193,6 +197,17 @@ fn add_domain_card(team: TeamId, providers: &[DnsProvider], add: &str) -> Markup
 					label class="flex items-center gap-2 text-sm" {
 						input type="checkbox" class=(CHECKBOX) "data-bind:domain_strip";
 						"Strip the prefix before the request reaches the application"
+					}
+					@if tunnel {
+						label class="flex flex-col gap-1 text-sm" {
+							span class="flex items-center gap-2" {
+								input type="checkbox" class=(CHECKBOX) "data-bind:domain_tunnel";
+								"Serve through the Cloudflare Tunnel"
+							}
+							span class="ui-hint" {
+								"A whole host in a zone of the tunnel's Cloudflare account, with no DNS provider and no path. Cloudflare serves its HTTPS and podkit makes the DNS record. Rules on the caller's address do not work through the tunnel."
+							}
+						}
 					}
 					div {
 						button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add domain" }
@@ -245,6 +260,7 @@ async fn domains_page(
 	signals.insert("domain_provider".to_owned(), json!(""));
 	signals.insert("domain_path".to_owned(), json!(""));
 	signals.insert("domain_strip".to_owned(), json!(false));
+	signals.insert("domain_tunnel".to_owned(), json!(false));
 	signals.insert("edge_server".to_owned(), json!(super::edge::signal(&edge)));
 	signals.insert("_error".to_owned(), json!(""));
 	if let Some(from) = super::tailnet::signals(&tailnet).as_object() {
@@ -262,7 +278,7 @@ async fn domains_page(
 					(domain_list(&base, &list.domains, &list.providers, can_delete, https))
 				}
 			}))
-			@if can_create { (add_domain_card(ctx.team.id, &list.providers, &add)) }
+			@if can_create { (add_domain_card(ctx.team.id, &list.providers, list.tunnel, &add)) }
 			(super::edge::card_for(
 				&base,
 				&edge,
@@ -299,6 +315,7 @@ struct DomainSignals {
 	domain_provider: String,
 	domain_path: String,
 	domain_strip: bool,
+	domain_tunnel: bool,
 }
 
 async fn domain_add(
@@ -319,7 +336,7 @@ async fn domain_add(
 	};
 	let result = async {
 		domains::create(
-			&s.db,
+			&s,
 			ctx.user.id,
 			ctx.team.id,
 			project,
@@ -329,6 +346,7 @@ async fn domain_add(
 				dns_provider: provider,
 				path_prefix: &sig.domain_path,
 				strip_prefix: sig.domain_strip,
+				via_tunnel: sig.domain_tunnel,
 			},
 		)
 		.await?;
@@ -353,6 +371,7 @@ async fn domain_add(
 				"domain_provider": "",
 				"domain_path": "",
 				"domain_strip": false,
+				"domain_tunnel": false,
 				"_error": ""
 			})))
 			.into_response()
@@ -367,7 +386,7 @@ async fn domain_remove(
 	Path((_, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, DomainId)>,
 ) -> Response {
 	let result = async {
-		domains::remove(&s.db, ctx.user.id, ctx.team.id, project, app, id).await?;
+		domains::remove(&s, ctx.user.id, ctx.team.id, project, app, id).await?;
 		domains::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
 	}
 	.await;

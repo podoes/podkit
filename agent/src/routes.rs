@@ -78,6 +78,10 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/probes", post(probe_route))
 		.route("/v1/ingress/ensure", post(ensure_ingress))
 		.route("/v1/ingress/remote-routes", put(put_remote_routes))
+		.route(
+			"/v1/tunnel",
+			get(get_tunnel).put(put_tunnel).delete(delete_tunnel),
+		)
 		.route("/v1/lease", put(put_lease))
 		.route("/v1/registry-login", post(registry_login_route))
 		.route("/v1/image-digest", post(image_digest_route))
@@ -288,6 +292,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_DNS_TEST.to_owned(),
 			proto::FEATURE_BUILD_MODES.to_owned(),
 			proto::FEATURE_LEASE.to_owned(),
+			proto::FEATURE_TUNNEL.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),
@@ -952,6 +957,45 @@ async fn put_remote_routes(
 	.await
 	.map_err(|e| ApiError::podman("ingress setup failed", &e))?;
 	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Keeps the tunnel token and runs `cloudflared` with it. Traefik gets its `tunnel` entrypoint
+/// with the next deploy that routes a tunnel host.
+async fn put_tunnel(
+	State(ctx): State<Arc<Ctx>>,
+	Json(creds): Json<proto::TunnelCredentials>,
+) -> Result<StatusCode, ApiError> {
+	let data_dir = ctx.data_dir.clone();
+	tokio::task::spawn_blocking(move || crate::tunnel::put(&data_dir, &creds))
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map_err(|e| {
+			let status = if e.kind() == std::io::ErrorKind::InvalidInput {
+				StatusCode::BAD_REQUEST
+			} else {
+				StatusCode::INTERNAL_SERVER_ERROR
+			};
+			ApiError::new(status, format!("tunnel: {e}"))
+		})?;
+	crate::tunnel::ensure_running(&ctx.podman(), &ctx.supervisor, &ctx.data_dir)
+		.await
+		.map_err(|m| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Whether this server holds a tunnel token, for the control plane to send it again when not.
+async fn get_tunnel(State(ctx): State<Arc<Ctx>>) -> Result<Json<proto::TunnelHeld>, ApiError> {
+	crate::tunnel::present(&ctx.data_dir)
+		.await
+		.map(|held| Json(proto::TunnelHeld { held }))
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+}
+
+async fn delete_tunnel(State(ctx): State<Arc<Ctx>>) -> Result<StatusCode, ApiError> {
+	crate::tunnel::stop(&ctx.podman(), &ctx.supervisor, &ctx.data_dir)
+		.await
+		.map(|()| StatusCode::NO_CONTENT)
+		.map_err(|m| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m))
 }
 
 async fn probe_route(

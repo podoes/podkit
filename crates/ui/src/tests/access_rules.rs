@@ -760,7 +760,7 @@ async fn access_rules_redirects_and_headers_are_saved_shown_back_and_become_labe
 	let s = Setup::with_state(db, state).await;
 	let id = s.application("web12").await;
 	podkit_core::domains::service::create(
-		&s.db,
+		&s.state,
 		s.alice().await,
 		TeamId(s.team),
 		ProjectId(s.project),
@@ -871,12 +871,12 @@ async fn access_rules_the_www_redirect_never_takes_a_name_somebody_else_holds(db
 	let s = Setup::with_state(db, state).await;
 	let (user, team, project) = (s.alice().await, TeamId(s.team), ProjectId(s.project));
 	let (apex, other) = (s.application("web16").await, s.application("web17").await);
-	let db = s.db.clone();
+	let state = s.state.clone();
 	let add = |app: i64, host: &'static str, provider: Option<podkit_core::ids::DnsProviderId>| {
-		let db = db.clone();
+		let state = state.clone();
 		async move {
 			create(
-				&db,
+				&state,
 				user,
 				team,
 				project,
@@ -915,7 +915,7 @@ async fn access_rules_the_www_redirect_never_takes_a_name_somebody_else_holds(db
 	assert!(www_of(s.routing_of_deploy(apex, &agent).await).is_empty());
 
 	// Once it is free, it is taken, and then nobody can add it.
-	remove(&s.db, user, team, project, ApplicationId(other), held.id)
+	remove(&s.state, user, team, project, ApplicationId(other), held.id)
 		.await
 		.unwrap();
 	assert_eq!(

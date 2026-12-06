@@ -205,6 +205,16 @@ async fn execute(
 
 	phase(tx, Phase::Starting).await?;
 	ensure_networks(&podman, spec).await?;
+	if spec
+		.routing
+		.as_ref()
+		.is_some_and(|r| !r.tunnel_hosts.is_empty())
+		&& !crate::tunnel::present(&ctx.data_dir)
+			.await
+			.map_err(|e| format!("cannot read the tunnel: {e}"))?
+	{
+		return Err("this server holds no Cloudflare Tunnel for the tunnel hosts".to_string());
+	}
 	let proxy_started = if spec.routing.is_some() {
 		Box::pin(ingress::ensure(
 			&podman,
@@ -583,6 +593,7 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 		validate_www(routing)?;
 		validate_raw_routers(&spec.service, routing)?;
 		validate_edge_hosts(&spec.ingress, routing)?;
+		validate_tunnel_hosts(&spec.ingress, routing)?;
 	}
 	validate_options(spec)?;
 	if let Some(replicas) = &spec.replicas {
@@ -641,6 +652,7 @@ pub(crate) fn validate_raw_routers(service: &str, routing: &proto::Routing) -> R
 	};
 	let mut routers = ingress::secure_routers(service, &routing.https_hosts, &routing.dns_hosts);
 	routers.extend(ingress::path_routers(service, &routing.paths));
+	routers.extend(ingress::tunnel_routers(service, &routing.tunnel_hosts));
 	if !routing.http_hosts.is_empty() {
 		routers.push(service.to_string());
 	}
@@ -698,6 +710,23 @@ fn validate_edge_hosts(ingress: &proto::Ingress, routing: &proto::Routing) -> Re
 	for host in &routing.edge_hosts {
 		if !ingress::valid_host(host, true) {
 			return Err(format!("invalid edge host {host:?}"));
+		}
+	}
+	Ok(())
+}
+
+/// The tunnel router needs the tunnel entrypoint, which only Traefik has, and exact names a
+/// rule can hold.
+fn validate_tunnel_hosts(ingress: &proto::Ingress, routing: &proto::Routing) -> Result<(), String> {
+	if routing.tunnel_hosts.is_empty() {
+		return Ok(());
+	}
+	if ingress.proxy != proto::Proxy::Traefik {
+		return Err("tunnel hosts need Traefik".to_string());
+	}
+	for host in &routing.tunnel_hosts {
+		if !ingress::valid_host(host, false) {
+			return Err(format!("invalid tunnel host {host:?}"));
 		}
 	}
 	Ok(())
@@ -807,6 +836,8 @@ pub(crate) fn domain_labels(
 		ingress::secure_routing_labels(service, &routing.https_hosts, &routing.dns_hosts);
 	let mut secure = ingress::secure_routers(service, &routing.https_hosts, &routing.dns_hosts);
 	secure.extend(ingress::path_routers(service, &routing.paths));
+	secure.extend(ingress::tunnel_routers(service, &routing.tunnel_hosts));
+	labels.extend(ingress::tunnel_labels(service, &routing.tunnel_hosts));
 	labels.extend(ingress::edge_labels(service, &routing.edge_hosts));
 	// The retry middleware goes before the access chain, so it wraps the whole chain and the
 	// service.
@@ -917,6 +948,7 @@ fn container_spec(
 		published_ports: spec.published_ports.clone(),
 		network,
 		aliases,
+		ipv4: None,
 		extra_networks,
 		labels,
 		binds: spec
@@ -1230,6 +1262,7 @@ mod tests {
 				https_port: None,
 				access: None,
 				edge_hosts: Vec::new(),
+				tunnel_hosts: Vec::new(),
 			}),
 			network_aliases: vec!["db".to_string()],
 			volumes: vec![],
@@ -1426,6 +1459,62 @@ mod tests {
 		let mut s = edge_spec();
 		s.ingress.private.as_mut().unwrap().port = 443;
 		assert!(validate(&s).unwrap_err().contains("private port"));
+	}
+
+	fn tunnel_spec() -> DeploySpec {
+		let mut s = spec();
+		let routing = s.routing.as_mut().unwrap();
+		routing.https_hosts = vec!["shop.example.com".to_string()];
+		routing.tunnel_hosts = vec!["tunnel.example.com".to_string()];
+		routing.access = Some(proto::AccessRules {
+			security_headers: true,
+			redirect_https: true,
+			..proto::AccessRules::default()
+		});
+		s
+	}
+
+	#[test]
+	fn a_tunnel_host_is_a_router_on_the_tunnel_entrypoint_with_no_tls_and_no_redirect() {
+		let labels = traefik_labels(&tunnel_spec());
+		let tunnel = |k: &str| label(&labels, &format!("traefik.http.routers.app-1-tunnel{k}"));
+		assert_eq!(tunnel(".rule"), Some("Host(`tunnel.example.com`)"));
+		assert_eq!(tunnel(".entrypoints"), Some("tunnel"));
+		assert_eq!(tunnel(".service"), Some("app-1"));
+		for tls in [".tls", ".tls.certresolver"] {
+			assert_eq!(tunnel(tls), None, "Cloudflare serves https: {tls}");
+		}
+		assert_eq!(
+			tunnel(".middlewares"),
+			Some("app-1-headers"),
+			"the access rules still apply"
+		);
+		let redirect = label(&labels, "traefik.http.routers.app-1-redirect-https.rule").unwrap();
+		assert!(
+			redirect.contains("shop.example.com") && !redirect.contains("tunnel.example.com"),
+			"{redirect}"
+		);
+		assert_eq!(
+			label(&labels, "traefik.http.routers.app-1-secure.rule"),
+			Some("Host(`shop.example.com`)"),
+			"no certificate is ordered for the tunnel host"
+		);
+	}
+
+	#[test]
+	fn validate_refuses_tunnel_hosts_on_podgate_or_with_a_bad_name() {
+		assert!(validate(&tunnel_spec()).is_ok());
+		let mut s = tunnel_spec();
+		s.ingress.proxy = proto::Proxy::Podgate;
+		assert!(validate(&s).unwrap_err().contains("Traefik"));
+		for host in ["a`b.example.com", "a b.example.com", "*.example.com", ""] {
+			let mut s = tunnel_spec();
+			s.routing.as_mut().unwrap().tunnel_hosts = vec![host.to_string()];
+			assert!(
+				validate(&s).unwrap_err().contains("invalid tunnel host"),
+				"{host:?}"
+			);
+		}
 	}
 
 	fn nvidia_cdi() -> Cdi {
@@ -2271,6 +2360,7 @@ mod tests {
 					https_port: None,
 					access: None,
 					edge_hosts: Vec::new(),
+					tunnel_hosts: Vec::new(),
 				});
 				s.container_port = Some(80);
 			})

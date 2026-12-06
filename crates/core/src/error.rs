@@ -155,6 +155,11 @@ pub enum ServerError {
 	#[error("{0}")]
 	Import(String),
 
+	/// Cloudflare refused or could not be reached. The message is Cloudflare's, or ours when it
+	/// said nothing, and never carries the token.
+	#[error("{0}")]
+	Cloudflare(String),
+
 	/// The request is well-formed but names something podkit does not run,
 	/// e.g. a compose key outside the supported subset. `issues` is shown to
 	/// the caller next to the message.
@@ -259,6 +264,7 @@ impl ServerError {
 			Self::AgentUnavailable
 			| Self::HuggingFaceUnavailable
 			| Self::GitProvider(_)
+			| Self::Cloudflare(_)
 			| Self::Import(_) => StatusCode::BAD_GATEWAY,
 		}
 	}

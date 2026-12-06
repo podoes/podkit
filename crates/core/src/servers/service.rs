@@ -188,6 +188,15 @@ pub async fn set_ingress_proxy(
 ) -> AppResult<bool> {
 	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
 	let mut server = scope::server(&s.db, team, id).await?;
+	if proxy.unwrap_or(s.config.ingress_proxy) == proto::Proxy::Podgate
+		&& crate::cloudflare::tunnel_of(&s.db, server.id)
+			.await?
+			.is_some()
+	{
+		return Err(ServerError::Validation(
+			"Turn off the Cloudflare Tunnel before switching this server to podgate.".to_owned(),
+		));
+	}
 	super::set_ingress_proxy(&s.db, server.id, proxy).await?;
 	server.ingress_proxy = proxy.map(|p| p.as_str().to_owned());
 	audit::log(

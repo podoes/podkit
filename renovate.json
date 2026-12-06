@@ -15,6 +15,13 @@
 			"matchStrings": ["\"ghcr\\.io/podoes/podgate:(?<currentValue>[0-9.]+)\""],
 			"depNameTemplate": "ghcr.io/podoes/podgate",
 			"datasourceTemplate": "docker"
+		},
+		{
+			"customType": "regex",
+			"managerFilePatterns": ["/^agent/src/tunnel\\.rs$/"],
+			"matchStrings": ["\"docker\\.io/cloudflare/cloudflared:(?<currentValue>[0-9.]+)\""],
+			"depNameTemplate": "cloudflare/cloudflared",
+			"datasourceTemplate": "docker"
 		}
 	]
 }

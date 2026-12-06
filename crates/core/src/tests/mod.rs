@@ -176,6 +176,7 @@ pub fn state(db: PgPool) -> AppState {
 			agent_binaries_dir: data_dir.clone(),
 			hf_endpoint: "http://127.0.0.1:1".to_owned(),
 			template_catalog_url: "http://127.0.0.1:1".to_owned(),
+			cloudflare_api: "http://127.0.0.1:1".to_owned(),
 			model_ready_timeout: None,
 			model_ready_interval: std::time::Duration::from_millis(20),
 			local_agent_socket,

@@ -255,6 +255,18 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 		}
 	}
 
+	// A container of an older image is replaced by the pinned one. In the background: it may
+	// have to pull the image.
+	if agent::tunnel::present(&ctx.data_dir).await.unwrap_or(false) {
+		let (podman, supervisor, data_dir) =
+			(ctx.podman(), ctx.supervisor.clone(), ctx.data_dir.clone());
+		tokio::spawn(async move {
+			if let Err(e) = agent::tunnel::ensure_running(&podman, &supervisor, &data_dir).await {
+				warn!(error = %e, "starting cloudflared failed");
+			}
+		});
+	}
+
 	match std::fs::remove_file(&args.socket) {
 		Ok(()) => {}
 		Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}

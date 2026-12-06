@@ -831,7 +831,7 @@ impl Cx<'_> {
 			} else if let Some(host) = f.field.strip_prefix("domain.") {
 				if f.to.is_some() {
 					domains::service::create(
-						&s.db,
+						s,
 						self.user,
 						self.team,
 						self.project,
@@ -851,15 +851,8 @@ impl Cx<'_> {
 						.iter()
 						.find(|d| d.hostname == host && d.path_prefix.is_empty())
 					{
-						domains::service::remove(
-							&s.db,
-							self.user,
-							self.team,
-							self.project,
-							id,
-							d.id,
-						)
-						.await?;
+						domains::service::remove(s, self.user, self.team, self.project, id, d.id)
+							.await?;
 					}
 				}
 			} else if let Some(path) = f.field.strip_prefix("volume.") {

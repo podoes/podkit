@@ -32,6 +32,8 @@ const FIREWALL_TIMEOUT: Duration = Duration::from_secs(25);
 const SCAN_TIMEOUT: Duration = Duration::from_mins(25);
 /// Removing layers one by one on a big cache takes a while.
 const PRUNE_TIMEOUT: Duration = Duration::from_mins(5);
+/// The agent pulls the `cloudflared` image before it answers.
+const TUNNEL_TIMEOUT: Duration = Duration::from_mins(3);
 const MAX_LINE_BYTES: usize = 1024 * 1024;
 const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
@@ -510,6 +512,23 @@ impl AgentClient {
 			&format!("/v1/dns-providers/{id}/test"),
 			Some(request),
 		)
+		.await
+	}
+
+	/// Gives the agent a tunnel's run token and has it run `cloudflared` (`PUT /v1/tunnel`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn put_tunnel(
+		&self,
+		credentials: &proto::TunnelCredentials,
+	) -> Result<(), ServerError> {
+		let body = encode(Some(credentials))?;
+		let request = self.request(Method::PUT, "/v1/tunnel", body);
+		with_timeout(TUNNEL_TIMEOUT, async {
+			let resp = ok_or_error(request?.await?).await?;
+			drain(resp).await
+		})
 		.await
 	}
 

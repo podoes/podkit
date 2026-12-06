@@ -584,6 +584,7 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 			}],
 			https_port: Some(HTTPS_PORT),
 			edge_hosts: Vec::new(),
+			tunnel_hosts: Vec::new(),
 			access: Some(AccessRules {
 				redirect_www: true,
 				redirect_permanent: true,

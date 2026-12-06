@@ -176,6 +176,15 @@ pub async fn save(
 	let app = scope::application(db, team, project, app).await?;
 	let current = super::rules(db, app.id).await?.unwrap_or_default();
 	let new = input.parse(current.internal_only)?;
+	if new.keyed_on_address()
+		&& !crate::cloudflare::application_tunnel_hosts(db, app.id)
+			.await?
+			.is_empty()
+	{
+		return Err(ServerError::Validation(
+			crate::cloudflare::ADDRESS_RULES_REFUSED.to_owned(),
+		));
+	}
 	super::save_rules(db, app.id, &new).await?;
 	let count = |l: &[String]| i64::try_from(l.len()).unwrap_or(i64::MAX);
 	audit::log(

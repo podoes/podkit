@@ -514,6 +514,7 @@ mod tests {
 			https_port: None,
 			access: None,
 			edge_hosts: Vec::new(),
+			tunnel_hosts: Vec::new(),
 		}
 	}
 

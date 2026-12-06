@@ -44,6 +44,7 @@ id!(
 	BackupId,
 	ControlPlaneBackupId,
 	DnsProviderId,
+	CloudflareAccountId,
 	ModelFileId,
 	ModelId,
 	StackId,

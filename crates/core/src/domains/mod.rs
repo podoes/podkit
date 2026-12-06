@@ -24,6 +24,8 @@ pub struct Domain {
 	pub path_prefix: String,
 	/// Whether the application sees the path without `path_prefix`.
 	pub strip_prefix: bool,
+	/// Served through the tunnel of the application's server: Cloudflare terminates TLS.
+	pub via_tunnel: bool,
 }
 
 impl Domain {
@@ -38,7 +40,7 @@ impl Domain {
 /// takes only static strings.
 macro_rules! columns {
 	() => {
-		"id, application_id, hostname, dns_provider_id, wildcard, path_prefix, strip_prefix"
+		"id, application_id, hostname, dns_provider_id, wildcard, path_prefix, strip_prefix, via_tunnel"
 	};
 }
 
@@ -86,10 +88,33 @@ pub async fn insert(
 	wildcard: Option<&str>,
 	path: (&str, bool),
 ) -> Result<Domain, sqlx::Error> {
+	insert_routed(
+		db,
+		application_id,
+		hostname,
+		dns_provider_id,
+		wildcard,
+		path,
+		false,
+	)
+	.await
+}
+
+/// [`insert`], with whether the domain is served through the server's Cloudflare Tunnel.
+pub async fn insert_routed(
+	db: impl sqlx::PgExecutor<'_>,
+	application_id: ApplicationId,
+	hostname: &str,
+	dns_provider_id: Option<DnsProviderId>,
+	wildcard: Option<&str>,
+	path: (&str, bool),
+	via_tunnel: bool,
+) -> Result<Domain, sqlx::Error> {
 	sqlx::query_as(concat!(
 		"INSERT INTO custom_domains
-			(id, application_id, hostname, dns_provider_id, wildcard, path_prefix, strip_prefix)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+			(id, application_id, hostname, dns_provider_id, wildcard, path_prefix, strip_prefix,
+			via_tunnel)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING ",
 		columns!()
 	))
@@ -100,6 +125,7 @@ pub async fn insert(
 	.bind(wildcard)
 	.bind(path.0)
 	.bind(path.1)
+	.bind(via_tunnel)
 	.fetch_one(db)
 	.await
 }

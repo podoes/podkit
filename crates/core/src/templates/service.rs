@@ -663,7 +663,7 @@ async fn finish_app(
 	for d in &rendered.domains {
 		if d.host != own {
 			crate::domains::service::create(
-				&s.db,
+				s,
 				user,
 				team,
 				project,

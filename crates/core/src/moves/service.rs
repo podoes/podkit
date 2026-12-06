@@ -258,6 +258,15 @@ pub async fn plan(
 /// [`ServerError::Conflict`] when a move of the application is already queued or running; the
 /// database fails.
 pub async fn queue(s: &AppState, new: &NewMove<'_>) -> AppResult<Move> {
+	if !crate::cloudflare::application_tunnel_hosts(&s.db, new.application)
+		.await?
+		.is_empty()
+	{
+		return Err(ServerError::Validation(
+			"Its domains are served through this server's Cloudflare Tunnel: turn that off for them before moving it."
+				.to_owned(),
+		));
+	}
 	let mv = super::insert_move(&s.db, new).await.map_err(|e| {
 		if db::is_unique_violation(&e, ONE_ACTIVE_MOVE) {
 			ServerError::Conflict("This application is already being moved.".to_owned())

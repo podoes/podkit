@@ -4,12 +4,15 @@
 use sqlx::PgPool;
 
 use super::{Domain, HOSTNAME_CONSTRAINT, in_zones, normalize_prefix};
+use crate::applications::Application;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
+use crate::cloudflare;
 use crate::db::is_unique_violation;
 use crate::dns_providers::{self, DnsProvider};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DnsProviderId, DomainId, ProjectId, TeamId, UserId};
+use crate::state::AppState;
 use crate::{scope, validate};
 
 /// Whether DNS provider `id` of `team` can prove `hostname` (a wildcard's `*.base` included) on
@@ -60,6 +63,8 @@ pub struct DomainList {
 	pub providers: Vec<DnsProvider>,
 	/// Where a record for the hostname must point: the application's server.
 	pub server_host: String,
+	/// The application's server has a Cloudflare Tunnel a domain can be served through.
+	pub tunnel: bool,
 }
 
 /// What a user asks to route to an application.
@@ -73,6 +78,48 @@ pub struct NewDomain<'a> {
 	pub path_prefix: &'a str,
 	/// Whether the application sees the path without the prefix.
 	pub strip_prefix: bool,
+	/// Serve the host through the Cloudflare Tunnel of the application's server: a whole host
+	/// with no DNS provider, in a zone of the tunnel's account. Cloudflare serves its HTTPS.
+	pub via_tunnel: bool,
+}
+
+/// The tunnel a domain of `app` may be served through: the server has one, the domain is a whole
+/// host with no DNS provider, the application is not served from another server's edge, and no
+/// access rule is keyed on the caller's address, which is `cloudflared`'s from where Traefik sits.
+async fn tunnel_route(
+	s: &AppState,
+	app: &Application,
+	whole_host: bool,
+) -> AppResult<cloudflare::service::Route> {
+	if !whole_host {
+		return Err(ServerError::Validation(
+			"A domain served through the tunnel is a whole host with no DNS provider and no path: Cloudflare serves its certificate."
+				.to_string(),
+		));
+	}
+	if crate::edge::edge_server(&s.db, app).await?.is_some() {
+		return Err(ServerError::Validation(
+			"An application served from another server's edge cannot use the tunnel of its own server."
+				.to_string(),
+		));
+	}
+	let route = cloudflare::service::route(s, &s.db, app.server_id)
+		.await?
+		.ok_or_else(|| {
+			ServerError::Validation(
+				"The application's server has no Cloudflare Tunnel; turn it on in the server's settings."
+					.to_string(),
+			)
+		})?;
+	if crate::access_rules::rules(&s.db, app.id)
+		.await?
+		.is_some_and(|r| r.keyed_on_address())
+	{
+		return Err(ServerError::Validation(
+			cloudflare::ADDRESS_RULES_REFUSED.to_string(),
+		));
+	}
+	Ok(route)
 }
 
 /// Routes a custom hostname, or a path under it, to an application; needs `create domain`. The
@@ -89,14 +136,19 @@ pub struct NewDomain<'a> {
 /// certificate is proven the same way for all of them: another team's route on the host would
 /// otherwise let it take over a path of yours. The longest matching prefix serves a request, so
 /// `/api/v1` beside `/api` is not a conflict; the same host and prefix is.
+#[allow(
+	clippy::too_many_lines,
+	reason = "one block per step of the transaction"
+)]
 pub async fn create(
-	db: &PgPool,
+	s: &AppState,
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
 	app: ApplicationId,
 	input: &NewDomain<'_>,
 ) -> AppResult<Domain> {
+	let db = &s.db;
 	authorize(db, user, team, Action::Create, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
 
@@ -128,14 +180,26 @@ pub async fn create(
 		let server = scope::resource_server(db, team, app.server_id).await?;
 		check_provider(db, team, &server, &hostname, id).await?;
 	}
+	let tunnel = if input.via_tunnel {
+		Some(
+			tunnel_route(
+				s,
+				&app,
+				!wildcard && dns_provider.is_none() && prefix.is_empty(),
+			)
+			.await?,
+		)
+	} else {
+		None
+	};
 	let mut tx = db.begin().await?;
 	// Routes of one host are checked against each other: one at a time.
 	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
 		.bind(&hostname)
 		.execute(&mut *tx)
 		.await?;
-	let others: Vec<(i64, i64, Option<i64>, String)> = sqlx::query_as(
-		"SELECT p.team_id, a.server_id, d.dns_provider_id, d.path_prefix
+	let others: Vec<(i64, i64, Option<i64>, String, bool)> = sqlx::query_as(
+		"SELECT p.team_id, a.server_id, d.dns_provider_id, d.path_prefix, d.via_tunnel
 		FROM custom_domains d
 		JOIN applications a ON a.id = d.application_id
 		JOIN projects p ON p.id = a.project_id
@@ -154,6 +218,8 @@ pub async fn create(
 	if others
 		.iter()
 		.any(|o| o.1 != app.server_id.0 || o.2 != dns_provider.map(|p| p.0))
+		|| others.iter().any(|o| o.4 != input.via_tunnel)
+		|| (input.via_tunnel && !others.is_empty())
 	{
 		return Err(ServerError::Conflict(
 			"the host has other routes: all of them must go to the same server and prove the \
@@ -161,13 +227,22 @@ pub async fn create(
 				.to_string(),
 		));
 	}
-	let domain = super::insert(
+	// Before the row, so a Cloudflare failure stores nothing.
+	if let Some(route) = &tunnel {
+		let mut hosts = cloudflare::tunnel_hosts(&mut *tx, app.server_id).await?;
+		hosts.push(hostname.clone());
+		hosts.sort();
+		hosts.dedup();
+		route.add(s, &hostname, &hosts).await?;
+	}
+	let domain = super::insert_routed(
 		&mut *tx,
 		app.id,
 		&hostname,
 		dns_provider,
 		None,
 		(&prefix, input.strip_prefix),
+		input.via_tunnel,
 	)
 	.await
 	.map_err(|e| {
@@ -191,7 +266,8 @@ pub async fn create(
 			.set("hostname", hostname.clone())
 			.set("path_prefix", prefix)
 			.set("strip_prefix", input.strip_prefix)
-			.set("dns_provider_id", dns_provider.map(|p| p.0)),
+			.set("dns_provider_id", dns_provider.map(|p| p.0))
+			.set("via_tunnel", input.via_tunnel),
 	)
 	.await;
 	Ok(domain)
@@ -214,21 +290,41 @@ pub async fn list(
 	Ok(DomainList {
 		domains: super::list(db, app.id).await?,
 		providers: dns_providers::list(db, team).await?,
+		tunnel: edge.is_none() && cloudflare::tunnel_of(db, server.id).await?.is_some(),
 		server_host: edge.unwrap_or(server).hostname,
 	})
 }
 
 /// Unroutes a custom domain of the application; needs `delete domain`.
 pub async fn remove(
-	db: &PgPool,
+	s: &AppState,
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
 	app: ApplicationId,
 	id: DomainId,
 ) -> AppResult<DomainId> {
+	let db = &s.db;
 	authorize(db, user, team, Action::Delete, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
+	let tunneled: Option<String> = sqlx::query_scalar(
+		"SELECT hostname FROM custom_domains WHERE id = $1 AND application_id = $2 AND via_tunnel",
+	)
+	.bind(id)
+	.bind(app.id)
+	.fetch_optional(db)
+	.await?;
+	// Cloudflare first: when it refuses, the domain stays and can be removed again.
+	if let Some(host) = tunneled
+		&& let Some(route) = cloudflare::service::route(s, db, app.server_id).await?
+	{
+		let hosts: Vec<String> = cloudflare::tunnel_hosts(db, app.server_id)
+			.await?
+			.into_iter()
+			.filter(|h| *h != host)
+			.collect();
+		route.remove(s, &host, &hosts).await?;
+	}
 	if !super::delete(db, app.id, id).await? {
 		return Err(ServerError::DomainNotFound);
 	}
