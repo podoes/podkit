@@ -63,10 +63,10 @@ async fn run() -> AppResult<()> {
 	dotenvy::dotenv().ok(); // I wasn’t really sure whether we should use dotenv_override() or not
 
 	better_tracing::fmt().init();
-	if rustls::crypto::ring::default_provider()
-		.install_default()
-		.is_err()
-	{
+	// rustls deprecates its ring provider for lacking post-quantum kx; aws-lc-rs would add a C build.
+	#[allow(deprecated)]
+	let installed = rustls::crypto::ring::default_provider().install_default();
+	if installed.is_err() {
 		warn!("a rustls crypto provider was already installed");
 	}
 

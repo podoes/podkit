@@ -516,6 +516,7 @@ mod tests {
 	}
 
 	fn client() -> Outbound {
+		#[allow(deprecated)]
 		let _ = rustls::crypto::ring::default_provider().install_default();
 		let out = Outbound::new(false, Vec::new()).unwrap();
 		out.loopback_ok(true);

@@ -735,6 +735,7 @@ mod tests {
 		}
 
 		fn client() -> Client {
+			#[allow(deprecated)]
 			let _ = rustls::crypto::ring::default_provider().install_default();
 			Client::builder().no_proxy().build().unwrap()
 		}

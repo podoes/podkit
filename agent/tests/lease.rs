@@ -16,6 +16,7 @@ const APP: &str = "podkit-app-9248-1";
 const DATABASE: &str = "podkit-lease-test-db-9248";
 
 fn connect() -> Podman {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	Podman::connect(&local_socket_path()).expect("connect to podman.sock")
 }

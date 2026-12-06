@@ -89,6 +89,7 @@ fn in_volume(volume: &str, script: &str) -> String {
 #[sqlx::test]
 #[ignore = "needs a live podman.sock, the network and a free local port"]
 async fn volume_backup_live_restores_a_file_with_the_same_sha256(db: PgPool) {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let garage = format!("pk-{TASK}-garage");
 	let port = 20_000 + u16::from_str_radix(&TASK[TASK.len() - 3..], 16).unwrap() % 1000;

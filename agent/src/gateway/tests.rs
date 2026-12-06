@@ -156,6 +156,7 @@ fn model(id: i64, name: &str, port: u16, stream_usage: bool) -> GatewayModel {
 /// `qwen` (with `stream_usage`) and `plain` (without), and which knows
 /// of a model `secret` the key may not use.
 async fn harness() -> Harness {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let seen: Stub = Stub::default();
 	let engine = Router::new()

@@ -115,6 +115,7 @@ fn psql(container: &str, sql: &str) -> String {
 #[sqlx::test]
 #[ignore = "needs a live podman.sock, the network and free local ports"]
 async fn clone_env_live_copies_a_postgres_with_its_rows_and_both_apps_answer(db: PgPool) {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let garage = format!("pk-{TASK}-garage");
 	let base_port = 20_000 + u16::from_str_radix(&TASK[TASK.len() - 3..], 16).unwrap() % 1000;

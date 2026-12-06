@@ -9,6 +9,7 @@ use axum::routing::any;
 use super::*;
 
 fn provider() {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 }
 

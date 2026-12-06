@@ -1943,6 +1943,7 @@ fn podman() -> String {
 #[sqlx::test]
 #[ignore = "needs podman and pulls binwiederhier/ntfy"]
 async fn notifications_live_a_failed_deploy_sends_exactly_one_ntfy_message(db: PgPool) {
+	#[allow(deprecated)]
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	let _cleanup = Container;
 	let out = std::process::Command::new(podman())
