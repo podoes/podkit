@@ -2718,3 +2718,72 @@ async fn move_lists_the_other_servers_and_queues_the_move(db: PgPool) {
 	let body = f.post_empty(&f.url("deploy")).await;
 	assert_contains(&body, "being moved");
 }
+
+// --- sleep when idle ----------------------------------------------------------------------------
+
+async fn stored_sleep(db: &PgPool, app: i64) -> (Option<i32>, i32) {
+	let settings = podkit_core::sleep::settings(db, podkit_core::ids::ApplicationId(app))
+		.await
+		.unwrap();
+	(settings.sleep_after_s, settings.wake_timeout_s)
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn sleep_card_says_why_it_cannot_be_turned_on_while_the_server_runs_traefik(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	sqlx::query("UPDATE servers SET ingress_proxy = 'traefik'")
+		.execute(&db)
+		.await
+		.unwrap();
+	let page = f.page("settings").await;
+	assert_contains(&page, "Sleep when idle");
+	assert_contains(&page, "Sleeping when idle needs podgate on this server.");
+	let saved = f
+		.post(
+			&format!("{}/sleep", f.url("")),
+			&json!({ "sl_idle": "300", "sl_wake": "30" }),
+		)
+		.await;
+	assert_contains(&saved, "Sleeping when idle needs podgate on this server.");
+	assert_eq!(stored_sleep(&db, f.application).await, (None, 30));
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn sleep_card_saves_and_the_header_says_sleeping_once_the_agent_reported_it(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	sqlx::query("UPDATE servers SET ingress_proxy = 'podgate'")
+		.execute(&db)
+		.await
+		.unwrap();
+	let uri = format!("{}/sleep", f.url(""));
+	assert_contains(
+		&f.post(&uri, &json!({ "sl_idle": "300", "sl_wake": "45" }))
+			.await,
+		"Saved",
+	);
+	assert_eq!(stored_sleep(&db, f.application).await, (Some(300), 45));
+	let page = f.page("settings").await;
+	assert_contains(&page, "&quot;sl_idle&quot;:&quot;300&quot;");
+	assert_contains(&page, "&quot;sl_wake&quot;:&quot;45&quot;");
+	assert_not_contains(&page, "Sleeping when idle needs");
+
+	let header = format!("{}/header", f.url(""));
+	seed_deployment(&db, f.application, "running").await;
+	assert_not_contains(&f.page("").await, "Sleeping</span>");
+	sqlx::query("UPDATE applications SET sleeping = TRUE")
+		.execute(&db)
+		.await
+		.unwrap();
+	let (_, html) = f.get(&header).await;
+	assert_contains(&html, "Sleeping");
+	assert_not_contains(&html, ">Running<");
+
+	// Empty turns it off again.
+	f.post(&uri, &json!({ "sl_idle": "", "sl_wake": "45" }))
+		.await;
+	assert_eq!(stored_sleep(&db, f.application).await, (None, 45));
+	let bad = f
+		.post(&uri, &json!({ "sl_idle": "5", "sl_wake": "45" }))
+		.await;
+	assert_contains(&bad, "The idle time must be between 60 and 86400 seconds");
+}

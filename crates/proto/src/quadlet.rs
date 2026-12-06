@@ -979,6 +979,7 @@ mod tests {
 			health: None,
 			replicas: None,
 			auto_update: false,
+			sleep: None,
 		}
 	}
 

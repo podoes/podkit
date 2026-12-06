@@ -282,6 +282,7 @@ fn translate(stack: i64, s: &Service, settings: &Settings<'_>) -> Result<DeployS
 		health: None,
 		replicas: None,
 		auto_update: false,
+		sleep: None,
 	})
 }
 

@@ -280,6 +280,23 @@ A deployment has `status` (`queued`, `building`, `deploying`, `running`, `failed
 
 `POST …/env-vars/bulk` sets every good line of a `.env` text in one transaction, the same rules as the Environment tab's paste box: blank lines and `#` comments are skipped, `export ` is allowed, a value in matching quotes is taken as is, an unquoted one loses a trailing ` # comment`. At most 500 lines. Variables not in the text are left alone. Lines that do not parse are skipped and listed in `errors` by `line` and `message`, never by content. It needs `create env_var` (scope `write`) and is audit-logged as `env_var.bulk_set` with the names only. Values are write-only: no endpoint returns one.
 
+## Sleep when idle
+
+An application on a podgate server can stop after a quiet spell and start on the next request; see [sleep.md](sleep.md).
+
+```sh
+APP=$PODKIT/api/v1/teams/$TEAM/projects/$PROJECT/applications/$APP_ID
+curl -s -H "Authorization: Bearer $PK_TOKEN" $APP/sleep
+# → {"sleep_after_s":null,"wake_timeout_s":30,"sleeping":false,"refusals":[]}
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"sleep_after_s":300}' $APP/sleep                      # sleep after 5 minutes without a request
+# → {"sleep_after_s":300,"wake_timeout_s":30,"sleeping":false,"refusals":[]}
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"sleep_after_s":null}' $APP/sleep                     # keep it awake again
+```
+
+`sleep_after_s` is 60 to 86400 seconds, `null` for off. `wake_timeout_s` is how long a request waits for the container to start, 1 to 3600 seconds, 30 by default. A field left out of the request keeps its value. `sleeping` is what the agent last reported. `refusals` lists why it cannot be turned on yet. A save is `422` with the reason when the server runs Traefik (`Sleeping when idle needs podgate on this server.`), the application runs more than one replica (`Sleeping when idle needs one replica.`) or has automatic failover (`Sleeping when idle and automatic failover cannot be combined.`), and the same rules refuse turning replicas or failover on later. The settings apply from the next deploy. Reading needs `read application`, changing `update application`; a change is audited as `app.sleep`. Switching a server back to Traefik is refused while an application on it sleeps when idle.
+
 ## Quadlet
 
 The Podman Quadlet units that would run a resource under systemd, without podkit; see [quadlet.md](quadlet.md). The view never contains a secret: the environment goes into an env file the unit names, and only its variable names are listed.

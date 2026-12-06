@@ -620,6 +620,7 @@ fn fake_agent(
 						state: c.state,
 						exit_code: None,
 						gave_up: c.gave_up,
+						sleeping: false,
 					})
 					.collect();
 				async move { axum::Json(all) }

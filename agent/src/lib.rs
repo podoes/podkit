@@ -24,6 +24,7 @@ pub mod networks;
 pub mod nixpacks;
 pub mod pitr;
 pub mod podgate;
+pub mod podgate_events;
 pub mod podman;
 pub mod probe;
 pub mod prometheus;

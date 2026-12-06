@@ -19,6 +19,14 @@ use tokio::net::UnixStream;
 use super::tunnel::SshTunnel;
 use crate::error::ServerError;
 
+/// What `GET /v1/podgate/events` answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PodgateEventsAnswer {
+	Events(proto::PodgateEvents),
+	/// `after` is older than the agent keeps, or from another boot.
+	Gone(proto::PodgateEventsGone),
+}
+
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
 const HARDWARE_TIMEOUT: Duration = Duration::from_secs(20);
@@ -374,6 +382,41 @@ impl AgentClient {
 			&format!("/v1/pitr/{container}/wal/ship"),
 			Some(req),
 		)
+		.await
+	}
+
+	/// What podgate's event feed made the agent do since `after` (`GET /v1/podgate/events`).
+	///
+	/// # Errors
+	/// See [`AgentClient::health`].
+	pub async fn podgate_events(&self, after: u64) -> Result<PodgateEventsAnswer, ServerError> {
+		let request = self.request(
+			Method::GET,
+			&format!("/v1/podgate/events?after={after}"),
+			None,
+		);
+		with_timeout(REQUEST_TIMEOUT, async {
+			let resp = request?.await?;
+			let status = resp.status();
+			let bytes = resp
+				.into_body()
+				.collect()
+				.await
+				.map_err(unavailable("read agent response"))?
+				.to_bytes();
+			if status == StatusCode::GONE {
+				return serde_json::from_slice(&bytes)
+					.map(PodgateEventsAnswer::Gone)
+					.map_err(unavailable("decode agent response"));
+			}
+			if !status.is_success() {
+				tracing::warn!(%status, "agent returned an error");
+				return Err(ServerError::AgentUnavailable);
+			}
+			serde_json::from_slice(&bytes)
+				.map(PodgateEventsAnswer::Events)
+				.map_err(unavailable("decode agent response"))
+		})
 		.await
 	}
 
