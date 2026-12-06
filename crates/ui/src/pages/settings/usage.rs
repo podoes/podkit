@@ -285,149 +285,68 @@ async fn export(
 
 // --- limits ----------------------------------------------------------------------------------
 
-fn signal(kind: QuotaKind) -> String {
-	format!("q_{}", kind.key())
-}
-
-fn limits_card(base: &str, rows: &[Row]) -> Markup {
-	let initial = rows
-		.iter()
-		.map(|r| {
-			let value = r.limit.map(|l| r.kind.input_value(l)).unwrap_or_default();
-			format!("{}: {}", signal(r.kind), js_string(&value))
-		})
-		.collect::<Vec<_>>()
-		.join(", ");
-	let signals = format!("{{{initial}, _error: ''}}");
-	let names: Vec<String> = QuotaKind::ALL.iter().map(|k| signal(*k)).collect();
-	let names: Vec<&str> = names.iter().map(String::as_str).collect();
-	card(&html! {
-		(card_heading(
-			"Team limits",
-			Some("Only you, as the instance administrator, see this. Leave a field empty for no limit. The limits apply to this team only."),
-		))
-		(card_content(&html! {
-			form class="flex flex-col gap-6" data-signals=(signals)
-				"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(base)) ")" } {
-				@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
-					div class="ui-usage-group" {
-						h3 { (group.label()) }
-						div class="ui-quota-grid" {
-							@for kind in QuotaKind::ALL.into_iter().filter(|k| k.group() == group) {
-								label class=(LABEL) {
-									(kind.label())
-									@if !kind.input_unit().is_empty() {
-										" " span class="ui-quota-unit" { "(" (kind.input_unit()) ")" }
-									}
-									input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
-										maxlength="18" placeholder="No limit"
-										"data-bind"=(signal(kind));
-								}
-							}
-						}
-					}
-				}
-				(save_bar(&names))
-			}
-		}))
-	})
-}
-
-/// The value of a signal as text: a string as it is, a number as written, null as empty.
-fn text_of(v: Option<&Value>) -> String {
-	match v {
-		Some(Value::String(s)) => s.clone(),
-		Some(Value::Number(n)) => n.to_string(),
-		_ => String::new(),
-	}
-}
-
-async fn set_limits(
-	State(s): State<AppState>,
-	ctx: TeamCtx,
-	cookies: tower_cookies::Cookies,
-	ReadSignals(sig): ReadSignals<HashMap<String, Value>>,
-) -> Response {
-	let mut changes = Vec::with_capacity(QuotaKind::ALL.len());
-	for kind in QuotaKind::ALL {
-		match kind.parse_input(&text_of(sig.get(&signal(kind)))) {
-			Ok(limit) => changes.push((kind, limit)),
-			Err(message) => return error::action(&ServerError::Validation(message)),
-		}
-	}
-	match service::set_limits(&s, ctx.user.id, ctx.team.id, &changes).await {
-		Ok(()) => {
-			shell::flash(&cookies, Tone::Success, "Limits saved.");
-			sse::signals(&serde_json::json!({ "_error": "" }))
-				.and(save_bar_saved())
-				.and(sse::redirect(&url(ctx.team.id)))
-				.into_response()
-		}
-		Err(e) => error::action(&e),
-	}
-}
-
-// --- defaults for new teams ----------------------------------------------------------------
-
-fn default_signal(kind: QuotaKind) -> String {
-	format!("d_{}", kind.key())
+/// The signal of a kind's field: `q_` for a team's limits, `d_` for the defaults.
+fn signal(prefix: &str, kind: QuotaKind) -> String {
+	format!("{prefix}{}", kind.key())
 }
 
 const CPU_SIGNAL: &str = "d_container_cpu";
 const MEMORY_SIGNAL: &str = "d_container_memory";
 
-fn defaults_card(base: &str, defaults: &Defaults) -> Markup {
-	let mut initial: Vec<String> = QuotaKind::ALL
+/// One field per kind, an empty one meaning no limit, and the save bar. `container` adds the
+/// two fields of the default container limit.
+fn limits_form(
+	prefix: &str,
+	action: &str,
+	values: &[(QuotaKind, Option<i64>)],
+	container: Option<defaults::Container>,
+) -> Markup {
+	let mut initial: Vec<(String, String)> = values
 		.iter()
-		.map(|&k| {
-			let value = defaults
-				.limits
-				.get(&k)
-				.map(|&l| k.input_value(l))
-				.unwrap_or_default();
-			format!("{}: {}", default_signal(k), js_string(&value))
+		.map(|&(kind, limit)| {
+			let value = limit.map(|l| kind.input_value(l)).unwrap_or_default();
+			(signal(prefix, kind), value)
 		})
 		.collect();
-	initial.push(format!(
-		"{CPU_SIGNAL}: {}",
-		js_string(&QuotaKind::CpuMillis.input_value(defaults.container.cpu_millis))
-	));
-	initial.push(format!(
-		"{MEMORY_SIGNAL}: {}",
-		js_string(&QuotaKind::MemoryMb.input_value(defaults.container.memory_mb))
-	));
-	let signals = format!("{{{}, _error: ''}}", initial.join(", "));
-	let mut names: Vec<String> = QuotaKind::ALL.iter().map(|k| default_signal(*k)).collect();
-	names.push(CPU_SIGNAL.to_owned());
-	names.push(MEMORY_SIGNAL.to_owned());
-	let names: Vec<&str> = names.iter().map(String::as_str).collect();
-	let action = format!("{base}/defaults");
-	card(&html! {
-		(card_heading(
-			"Defaults for new teams",
-			Some("Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit."),
-		))
-		(card_content(&html! {
-			form class="flex flex-col gap-6" data-signals=(signals)
-				"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&action)) ")" } {
-				@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
-					div class="ui-usage-group" {
-						h3 { (group.label()) }
-						div class="ui-quota-grid" {
-							@for kind in QuotaKind::ALL.into_iter().filter(|k| k.group() == group) {
-								label class=(LABEL) {
-									(kind.label())
-									@if !kind.input_unit().is_empty() {
-										" " span class="ui-quota-unit" { "(" (kind.input_unit()) ")" }
-									}
-									input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
-										maxlength="18" placeholder="No limit"
-										"data-bind"=(default_signal(kind));
+	if let Some(c) = container {
+		initial.push((
+			CPU_SIGNAL.to_owned(),
+			QuotaKind::CpuMillis.input_value(c.cpu_millis),
+		));
+		initial.push((
+			MEMORY_SIGNAL.to_owned(),
+			QuotaKind::MemoryMb.input_value(c.memory_mb),
+		));
+	}
+	let signals = initial
+		.iter()
+		.map(|(name, value)| format!("{name}: {}", js_string(value)))
+		.collect::<Vec<_>>()
+		.join(", ");
+	let signals = format!("{{{signals}, _error: ''}}");
+	let names: Vec<&str> = initial.iter().map(|(name, _)| name.as_str()).collect();
+	html! {
+		form class="flex flex-col gap-6" data-signals=(signals)
+			"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(action)) ")" } {
+			@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
+				div class="ui-usage-group" {
+					h3 { (group.label()) }
+					div class="ui-quota-grid" {
+						@for kind in QuotaKind::ALL.into_iter().filter(|k| k.group() == group) {
+							label class=(LABEL) {
+								(kind.label())
+								@if !kind.input_unit().is_empty() {
+									" " span class="ui-quota-unit" { "(" (kind.input_unit()) ")" }
 								}
+								input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
+									maxlength="18" placeholder="No limit"
+									"data-bind"=(signal(prefix, kind));
 							}
 						}
 					}
 				}
+			}
+			@if container.is_some() {
 				div class="ui-usage-group" {
 					h3 { "Container limits" }
 					p class="mb-2 text-sm text-muted-foreground" {
@@ -446,15 +365,99 @@ fn defaults_card(base: &str, defaults: &Defaults) -> Markup {
 						}
 					}
 				}
-				(save_bar(&names))
 			}
-		}))
+			(save_bar(&names))
+		}
+	}
+}
+
+fn limits_card(base: &str, rows: &[Row]) -> Markup {
+	let values: Vec<_> = rows.iter().map(|r| (r.kind, r.limit)).collect();
+	card(&html! {
+		(card_heading(
+			"Team limits",
+			Some("Only you, as the instance administrator, see this. Leave a field empty for no limit. The limits apply to this team only."),
+		))
+		(card_content(&limits_form("q_", base, &values, None)))
 	})
 }
 
-/// A required container limit as typed: it cannot be empty.
-fn container_limit(kind: QuotaKind, raw: &str) -> Result<i64, ServerError> {
-	kind.parse_input(raw)
+fn defaults_card(base: &str, defaults: &Defaults) -> Markup {
+	let values: Vec<_> = QuotaKind::ALL
+		.iter()
+		.map(|&k| (k, defaults.limits.get(&k).copied()))
+		.collect();
+	card(&html! {
+		(card_heading(
+			"Defaults for new teams",
+			Some("Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit."),
+		))
+		(card_content(&limits_form(
+			"d_",
+			&format!("{base}/defaults"),
+			&values,
+			Some(defaults.container),
+		)))
+	})
+}
+
+/// The value of a signal as text: a string as it is, a number as written, null as empty.
+fn text_of(v: Option<&Value>) -> String {
+	match v {
+		Some(Value::String(s)) => s.clone(),
+		Some(Value::Number(n)) => n.to_string(),
+		_ => String::new(),
+	}
+}
+
+/// What every kind's field holds.
+fn read_limits(
+	sig: &HashMap<String, Value>,
+	prefix: &str,
+) -> Result<Vec<(QuotaKind, Option<i64>)>, ServerError> {
+	QuotaKind::ALL
+		.into_iter()
+		.map(|kind| {
+			let raw = text_of(sig.get(&signal(prefix, kind)));
+			Ok((
+				kind,
+				kind.parse_input(&raw).map_err(ServerError::Validation)?,
+			))
+		})
+		.collect()
+}
+
+fn saved(cookies: &tower_cookies::Cookies, team: TeamId, what: &str) -> Response {
+	shell::flash(cookies, Tone::Success, what);
+	sse::signals(&serde_json::json!({ "_error": "" }))
+		.and(save_bar_saved())
+		.and(sse::redirect(&url(team)))
+		.into_response()
+}
+
+async fn set_limits(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	cookies: tower_cookies::Cookies,
+	ReadSignals(sig): ReadSignals<HashMap<String, Value>>,
+) -> Response {
+	let changes = match read_limits(&sig, "q_") {
+		Ok(c) => c,
+		Err(e) => return error::action(&e),
+	};
+	match service::set_limits(&s, ctx.user.id, ctx.team.id, &changes).await {
+		Ok(()) => saved(&cookies, ctx.team.id, "Limits saved."),
+		Err(e) => error::action(&e),
+	}
+}
+
+/// What a container field holds; it cannot be empty.
+fn container_limit(
+	sig: &HashMap<String, Value>,
+	name: &str,
+	kind: QuotaKind,
+) -> Result<i64, ServerError> {
+	kind.parse_input(&text_of(sig.get(name)))
 		.map_err(ServerError::Validation)?
 		.ok_or_else(|| {
 			ServerError::Validation(format!(
@@ -471,23 +474,10 @@ async fn set_defaults(
 	ReadSignals(sig): ReadSignals<HashMap<String, Value>>,
 ) -> Response {
 	let change = (|| {
-		let mut limits = BTreeMap::new();
-		for kind in QuotaKind::ALL {
-			let limit = kind
-				.parse_input(&text_of(sig.get(&default_signal(kind))))
-				.map_err(ServerError::Validation)?;
-			limits.insert(kind, limit);
-		}
 		Ok::<_, ServerError>(Change {
-			limits,
-			cpu_millis: Some(container_limit(
-				QuotaKind::CpuMillis,
-				&text_of(sig.get(CPU_SIGNAL)),
-			)?),
-			memory_mb: Some(container_limit(
-				QuotaKind::MemoryMb,
-				&text_of(sig.get(MEMORY_SIGNAL)),
-			)?),
+			limits: read_limits(&sig, "d_")?.into_iter().collect(),
+			cpu_millis: Some(container_limit(&sig, CPU_SIGNAL, QuotaKind::CpuMillis)?),
+			memory_mb: Some(container_limit(&sig, MEMORY_SIGNAL, QuotaKind::MemoryMb)?),
 		})
 	})();
 	let change = match change {
@@ -495,13 +485,7 @@ async fn set_defaults(
 		Err(e) => return error::action(&e),
 	};
 	match defaults::save(&s, ctx.user.id, change).await {
-		Ok(_) => {
-			shell::flash(&cookies, Tone::Success, "Defaults saved.");
-			sse::signals(&serde_json::json!({ "_error": "" }))
-				.and(save_bar_saved())
-				.and(sse::redirect(&url(ctx.team.id)))
-				.into_response()
-		}
+		Ok(_) => saved(&cookies, ctx.team.id, "Defaults saved."),
 		Err(e) => error::action(&e),
 	}
 }
