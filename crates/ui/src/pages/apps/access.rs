@@ -214,7 +214,7 @@ fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool) -> Markup {
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 						legend class="mb-2 text-sm font-medium" { "Redirects" }
 						(check_row("acc-redirect-https", "acc_redirect_https", "Send HTTP to HTTPS",
-							"Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.", can_update))
+							"On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.", can_update))
 						(check_row("acc-redirect-www", "acc_redirect_www", "Canonical www",
 							"The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.", can_update))
 						(check_row("acc-redirect-permanent", "acc_redirect_permanent", "Permanent redirects",

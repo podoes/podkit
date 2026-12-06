@@ -5,9 +5,12 @@ the next deploy, like the other access rules.
 
 ## Redirects
 
-- **Send HTTP to HTTPS.** Plain HTTP requests for the custom domains (and the `www` counterparts
-  below) go to `https://`, on the ingress's HTTPS port. The generated `*.sslip.io` address has no
-  certificate and stays on HTTP.
+- **Send HTTP to HTTPS.** **On by default**, for every application, including those that never saved
+  their access rules; switch it off here to keep a domain on plain HTTP. Plain HTTP requests for the
+  custom domains (and the `www` counterparts below) go to `https://`, on the ingress's HTTPS port.
+  The generated `*.sslip.io` address has no certificate and stays on HTTP. The redirect does not get
+  in the way of HTTP-01: Traefik answers the challenge on port 80 before any router. Applications
+  whose rules were saved before this default keep what they saved.
 - **Canonical www.** For every custom domain proven over HTTP-01, its other spelling (`www.` added
   or removed) goes to the domain, keeping the path and query. A certificate is ordered for the other
   spelling, so it needs its own DNS record, or Let's Encrypt fails and retries. Domains proven over

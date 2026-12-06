@@ -234,13 +234,16 @@ fn form(extra: &Value) -> Value {
 // --- deploys -----------------------------------------------------------------------------------
 
 #[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
-async fn access_rules_a_new_application_gets_the_security_headers_and_nothing_else(db: PgPool) {
+async fn access_rules_a_new_application_gets_the_security_headers_and_the_https_redirect(
+	db: PgPool,
+) {
 	let s = Setup::new(db).await;
 	let id = s.application("web1").await;
 	let agent = fake_agent(&s.state);
 	let routing = s.routing_of_deploy(id, &agent).await;
 	let access = &routing["access"];
 	assert_eq!(access["security_headers"], true, "{routing}");
+	assert_eq!(access["redirect_https"], true, "{routing}");
 	assert_eq!(access["allow"], json!([]));
 	assert_eq!(access["basic_auth"], json!([]));
 	assert!(access["rate_average"].is_null());
@@ -251,8 +254,10 @@ async fn access_rules_a_new_application_gets_the_security_headers_and_nothing_el
 async fn access_rules_an_application_from_before_the_feature_deploys_unchanged(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("old1").await;
-	// What the migration did for every application that existed: a row, headers off.
-	sqlx::query("INSERT INTO access_rules (application_id, security_headers) VALUES ($1, FALSE)")
+	// What the migration did for every application that existed: a row, headers off, no redirect.
+	sqlx::query(
+		"INSERT INTO access_rules (application_id, security_headers, redirect_https) VALUES ($1, FALSE, FALSE)",
+	)
 		.bind(id)
 		.execute(&s.db)
 		.await
@@ -842,7 +847,7 @@ async fn access_rules_redirects_and_headers_are_saved_shown_back_and_become_labe
 	.fetch_one(&s.db)
 	.await
 	.unwrap();
-	assert!(diff.contains("redirect_https"), "{diff}");
+	assert!(diff.contains("redirect_www"), "{diff}");
 	assert!(
 		!diff.contains("noindex") && !diff.contains("blue"),
 		"{diff}"

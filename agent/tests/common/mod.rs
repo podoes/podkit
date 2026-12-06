@@ -164,6 +164,54 @@ pub fn start_pebble_with(dir: &Path, network: &str, dns_server: &str, env: &[&st
 	ca
 }
 
+/// [`start_pebble`] validating HTTP-01 for real, on port 80 of the name it resolves through
+/// `dns_server` (pebble asks for port 5002 by default, which no proxy listens on).
+pub fn start_pebble_http01(dir: &Path, network: &str, dns_server: &str) -> PathBuf {
+	podman_cli(&["pull", "-q", PEBBLE_IMAGE]);
+	let ca = dir.join("pebble-ca.pem");
+	let config = dir.join("pebble-http80.json");
+	let holder = podman_cli(&["create", PEBBLE_IMAGE]);
+	podman_cli(&[
+		"cp",
+		&format!("{holder}:/test/certs/pebble.minica.pem"),
+		ca.to_str().unwrap(),
+	]);
+	podman_cli(&[
+		"cp",
+		&format!("{holder}:/test/config/pebble-config.json"),
+		config.to_str().unwrap(),
+	]);
+	podman_cli(&["rm", &holder]);
+	let text = std::fs::read_to_string(&config)
+		.unwrap()
+		.replace("\"httpPort\": 5002", "\"httpPort\": 80");
+	assert!(text.contains("\"httpPort\": 80"), "pebble config: {text}");
+	std::fs::write(&config, text).unwrap();
+	podman_cli(&[
+		"create",
+		"--name",
+		PEBBLE,
+		"--network",
+		network,
+		"--network-alias",
+		"pebble",
+		"-e",
+		"PEBBLE_VA_NOSLEEP=1",
+		PEBBLE_IMAGE,
+		"-config",
+		"/test/config/pebble-http80.json",
+		"-dnsserver",
+		dns_server,
+	]);
+	podman_cli(&[
+		"cp",
+		config.to_str().unwrap(),
+		&format!("{PEBBLE}:/test/config/pebble-http80.json"),
+	]);
+	podman_cli(&["start", PEBBLE]);
+	ca
+}
+
 /// Starts a Knot name server on `network` as `knot` for the zone `wild.test`, which takes
 /// dynamic updates signed with the TSIG key `acme.` (`hmac-sha256`, secret [`TSIG`]) and
 /// nothing else.
@@ -250,6 +298,8 @@ pub fn start_challtestsrv(network: &str) {
 		"-tlsalpn01",
 		"",
 		"-doh",
+		"",
+		"-defaultIPv6",
 		"",
 	]);
 }

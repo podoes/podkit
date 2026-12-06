@@ -178,12 +178,14 @@ fn access_rules_a_denylist_is_sent_as_the_allowed_remainder() {
 }
 
 #[test]
-fn access_rules_the_defaults_are_only_the_security_headers() {
+fn access_rules_the_defaults_are_the_security_headers_and_the_https_redirect() {
 	let wire = Rules::default().to_wire(vec![], vec![]).unwrap();
-	assert!(wire.security_headers);
+	assert!(wire.security_headers && wire.redirect_https);
+	assert!(!wire.redirect_www && wire.redirect_rules.is_empty());
 	assert!(wire.allow.is_empty() && wire.basic_auth.is_empty() && wire.rate_average.is_none());
 	let off = Rules {
 		security_headers: false,
+		redirect_https: false,
 		..Rules::default()
 	};
 	assert!(

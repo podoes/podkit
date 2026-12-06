@@ -434,3 +434,227 @@ async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
 	podman.remove("podkit-app-77-1").await.unwrap();
 	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
 }
+
+/// HTTP-01 with the redirect on: Traefik must still answer pebble's challenge on port 80 while a
+/// router on `web` sends every other plain-HTTP request for the host to HTTPS. pebble validates
+/// for real (the host resolves to Traefik through challtestsrv, validation goes to port 80), so
+/// the certificate only exists when the challenge won over the redirect router.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the traefik, pebble and challtestsrv images, openssl and local test ports"]
+#[allow(
+	clippy::too_many_lines,
+	reason = "one deploy and its requests, read top to bottom"
+)]
+async fn http_01_is_issued_while_plain_http_redirects_to_https() {
+	use std::sync::Arc;
+
+	use agent::supervisor::Supervisor;
+	use agent::{Ctx, routes};
+	use common::{CHALLTESTSRV, PEBBLE, podman_cli, start_challtestsrv, start_pebble_http01};
+	use proto::{AccessRules, DeploySpec, Event, Routing, Source, Strategy};
+
+	const HOST: &str = "redirect.example.test";
+	const APP: &str = "podkit-app-79-1";
+
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	let plain_port = TEST_INGRESS_PORT + 30;
+	let secure_port = TEST_INGRESS_PORT + 31;
+	let clean = || {
+		for name in [APP, TRAEFIK_CONTAINER_NAME, PEBBLE, CHALLTESTSRV] {
+			let _ = std::process::Command::new("podman")
+				.args(["rm", "-f", "-t", "0", name])
+				.output();
+		}
+	};
+	clean();
+	podman.ensure_network(NETWORK).await.unwrap();
+	start_challtestsrv(NETWORK);
+	let ca = start_pebble_http01(data.path(), NETWORK, "challtestsrv:8053");
+	common::build_busybox_app(&podman, "podkit-redirect-test:latest", "redirect-app").await;
+
+	let config = Ingress {
+		http_port: plain_port,
+		https_port: secure_port,
+		acme_email: Some("test@podkit.dev".to_string()),
+		proxy: proto::Proxy::Traefik,
+		acme_directory: Some("https://pebble:14000/dir".to_string()),
+		acme_ca_file: Some(ca.to_str().unwrap().to_string()),
+		dns: Vec::new(),
+		private: None,
+	};
+	Box::pin(ingress::ensure_traefik(
+		&podman,
+		&config,
+		&local_socket_path(),
+		data.path(),
+	))
+	.await
+	.expect("ensure_traefik");
+	common::wait_for_traefik(plain_port).await;
+	let traefik_ip = podman_cli(&[
+		"inspect",
+		"-f",
+		&format!("{{{{(index .NetworkSettings.Networks \"{NETWORK}\").IPAddress}}}}"),
+		TRAEFIK_CONTAINER_NAME,
+	]);
+	assert!(
+		!traefik_ip.is_empty(),
+		"Traefik has an address on {NETWORK}"
+	);
+	// challtestsrv's management API is only on the network: ask from a container on it.
+	let record = format!(r#"{{"host":"{HOST}","addresses":["{traefik_ip}"]}}"#);
+	podman_cli(&[
+		"run",
+		"--rm",
+		"--network",
+		NETWORK,
+		"podkit-redirect-test:latest",
+		"wget",
+		"-q",
+		"-O",
+		"-",
+		&format!("--post-data={record}"),
+		"http://challtestsrv:8055/add-a",
+	]);
+
+	let supervisor = Supervisor::start(podman.clone(), data.path()).await;
+	let ctx = Arc::new(Ctx {
+		docker: podman.docker().clone(),
+		data_dir: data.path().to_path_buf(),
+		podman_socket: local_socket_path(),
+		supervisor,
+		http: reqwest::Client::new(),
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	tokio::spawn(async move { axum::serve(listener, routes::router(ctx)).await });
+
+	let spec = DeploySpec {
+		service: "app-79".to_string(),
+		instance_id: 1,
+		source: Source::Image {
+			reference: "podkit-redirect-test:latest".to_string(),
+			pull: false,
+			auth: None,
+		},
+		env: vec![],
+		command: None,
+		container_port: Some(8080),
+		routing: Some(Routing {
+			http_hosts: vec![],
+			https_hosts: vec![HOST.to_string()],
+			dns_hosts: vec![],
+			paths: vec![],
+			www: vec![],
+			https_port: Some(secure_port),
+			edge_hosts: Vec::new(),
+			access: Some(AccessRules {
+				redirect_https: true,
+				redirect_permanent: true,
+				..Default::default()
+			}),
+		}),
+		network_aliases: vec![],
+		volumes: vec![],
+		published_ports: vec![],
+		memory_bytes: None,
+		cpu_cores: None,
+		strategy: Strategy::Recreate,
+		ingress: config,
+		gpus: None,
+		entrypoint: None,
+		shm_bytes: None,
+		stop_timeout_s: None,
+		networks: Vec::new(),
+		options: proto::ContainerOptions::default(),
+		attach: Vec::new(),
+		health: None,
+		replicas: None,
+		auto_update: false,
+	};
+	let body = reqwest::Client::new()
+		.post(format!("http://{addr}/v1/deploy"))
+		.header("content-type", "application/json")
+		.body(serde_json::to_vec(&spec).unwrap())
+		.send()
+		.await
+		.expect("post /v1/deploy")
+		.text()
+		.await
+		.unwrap();
+	let last: Event = serde_json::from_str(body.lines().last().expect("an event")).unwrap();
+	assert!(matches!(last, Event::Deployed { .. }), "{body}");
+
+	let client = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.redirect(reqwest::redirect::Policy::none())
+		.resolve(
+			HOST,
+			std::net::SocketAddr::from(([127, 0, 0, 1], plain_port)),
+		)
+		.build()
+		.unwrap();
+	let mut plain = None;
+	for _ in 0..60 {
+		tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+		if let Ok(r) = client
+			.get(format!("http://{HOST}:{plain_port}/cart?x=1"))
+			.send()
+			.await
+			&& r.status().as_u16() != 404
+		{
+			plain = Some(r);
+			break;
+		}
+	}
+	let plain = plain.expect("the redirect router never came up");
+	assert_eq!(plain.status().as_u16(), 301);
+	assert_eq!(
+		plain.headers()["location"],
+		format!("https://{HOST}:{secure_port}/cart?x=1")
+	);
+
+	let mut shown = String::new();
+	for _ in 0..90 {
+		tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+		let out = std::process::Command::new("sh")
+			.arg("-c")
+			.arg(format!(
+				"echo | openssl s_client -connect 127.0.0.1:{secure_port} -servername {HOST} 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
+			))
+			.output()
+			.unwrap();
+		shown = String::from_utf8_lossy(&out.stdout).to_string();
+		if shown.contains("Pebble") {
+			break;
+		}
+	}
+	assert!(
+		shown.contains("Pebble") && shown.contains(HOST),
+		"no certificate from pebble for {HOST} with the redirect on: {shown}\nTraefik says:\n{}\npebble says:\n{}",
+		common::container_logs(TRAEFIK_CONTAINER_NAME),
+		common::container_logs(PEBBLE)
+	);
+
+	let tls = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.resolve(
+			HOST,
+			std::net::SocketAddr::from(([127, 0, 0, 1], secure_port)),
+		)
+		.build()
+		.unwrap();
+	let served = tls
+		.get(format!("https://{HOST}:{secure_port}/"))
+		.send()
+		.await
+		.expect("the domain answers over TLS")
+		.text()
+		.await
+		.unwrap();
+	assert!(served.contains("redirect-app"), "{served:?}");
+
+	clean();
+}
