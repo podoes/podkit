@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
 
@@ -131,8 +132,10 @@ jobs:
           push: false
           target: final
 
-  # A commit on main is published only once every other job has passed on it, so
-  # podkit-templates' CI can run `podkit check-templates` from an image that is known good.
+  # A commit on main, or a version tag, is published only once every other job has passed on it,
+  # so podkit-templates' CI can run `podkit check-templates` from an image that is known good.
+  # Main gets :main and :<sha>. A tag vX.Y.Z gets :X.Y.Z, :latest and :<sha>, and a pre-release
+  # tag (vX.Y.Z-rc1) gets no :latest. See scripts/image-tags.sh.
   publish:
     name: docker / publish
     if: github.event_name == 'push'
@@ -143,6 +146,14 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+      - name: image tags
+        id: tags
+        run: |
+          {
+            echo 'list<<EOF'
+            scripts/image-tags.sh "$GITHUB_REF_TYPE" "$GITHUB_REF_NAME" "$GITHUB_SHA"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -154,8 +165,29 @@ jobs:
           context: .
           push: true
           target: final
-          tags: |
-            ghcr.io/podoes/podkit:main
-            ghcr.io/podoes/podkit:${{ github.sha }}
+          tags: ${{ steps.tags.outputs.list }}
           # Links the package to this repository on GHCR.
           labels: org.opencontainers.image.source=https://github.com/podoes/podkit
+
+  # A tag's image is up, so the release can point at it. A re-run of a tag that already has a
+  # release leaves it alone: its notes may have been edited by hand.
+  release:
+    name: github / release
+    if: github.ref_type == 'tag'
+    needs: [publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: create the release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME already exists, leaving it as it is"
+            exit 0
+          fi
+          flags=()
+          [[ $GITHUB_REF_NAME == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag "${flags[@]}"

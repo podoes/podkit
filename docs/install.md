@@ -8,7 +8,7 @@ What this was run on and what it proved:
 
 | Checked on that VPS | Result |
 |---|---|
-| server, agent and database from `ghcr.io/podoes/podkit:main` | running as systemd user units |
+| server, agent and database from the `ghcr.io/podoes/podkit` image | running as systemd user units |
 | first deploy of an image on a fresh Traefik | deployed; routed once a domain was added |
 | a certificate for one host over HTTP-01 | issued by Let's Encrypt, validates without `-k` |
 | a wildcard `*.example.com` over DNS-01 with an RFC 2136 name server | issued by Let's Encrypt, validates |
@@ -77,10 +77,14 @@ ls /run/user/$(id -u podkit)      # empty or missing: linger is not active
 
 The image holds the server and the agents. Copy them out; the host does not need the image to run them.
 
+Pick the release to install. Each `vX.Y.Z` tag publishes `ghcr.io/podoes/podkit:X.Y.Z`; `:latest` is the newest
+release and `:main` is the unreleased tip, which this guide does not use.
+
 ```sh
-pk podman pull ghcr.io/podoes/podkit:main
-pk bash -c 'mkdir -p ~/podkit/agents ~/.podkit/bin ~/.config/podkit ~/.local/share/podkit
-  c=$(podman create ghcr.io/podoes/podkit:main)
+PODKIT_VERSION=0.1.0
+pk podman pull ghcr.io/podoes/podkit:$PODKIT_VERSION
+pk env PODKIT_VERSION=$PODKIT_VERSION bash -c 'mkdir -p ~/podkit/agents ~/.podkit/bin ~/.config/podkit ~/.local/share/podkit
+  c=$(podman create ghcr.io/podoes/podkit:$PODKIT_VERSION)
   podman cp $c:/bin/podkit ~/podkit/podkit
   podman cp $c:/usr/lib/podkit/agents/. ~/podkit/agents/
   podman rm $c
@@ -355,5 +359,5 @@ address on its own, it applies to the whole rootless namespace only after a rest
 
 ## Limits of this page
 
-It was run once, by hand, on one host. Nothing here updates podkit: to move to a newer image, pull it, copy the
-binaries out again as in step 2 and restart the units; upgrading was not exercised.
+It was run once, by hand, on one host. Nothing here updates podkit: to move to a newer release, set `PODKIT_VERSION` to it, repeat
+step 2 and restart the units; upgrading was not exercised.
