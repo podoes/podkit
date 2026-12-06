@@ -81,7 +81,7 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 				}
 				@if view.settings.sleep_after_s.is_none() && !view.refusals.is_empty() {
 					div class="flex flex-col gap-1" {
-						p class="text-sm font-medium" { "It cannot be turned on yet" }
+						p class="text-sm font-medium" { "Sleeping cannot be turned on yet" }
 						ul class="list-disc pl-5 text-sm text-muted-foreground" {
 							@for why in &view.refusals { li { (why) } }
 						}
