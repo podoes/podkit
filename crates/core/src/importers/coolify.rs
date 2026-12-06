@@ -23,8 +23,8 @@ use serde_json::Value;
 
 use super::http::Client;
 use super::{
-	AppSpec, Builder, Imported, Options, Place, Snapshot, Source, StackSpec, array, flag,
-	managed_database, megabytes, port_of, repo_url, text,
+	AppSpec, Builder, Imported, ObjectKind, Options, Place, Snapshot, Source, StackSpec, array,
+	flag, managed_database, megabytes, port_of, repo_url, text,
 };
 use crate::error::ServerError;
 use crate::iac::doc::{AppDoc, CronDoc, StackDoc, StackDomainDoc};
@@ -173,6 +173,7 @@ fn vars(envs: &[Value]) -> Vars {
 fn report_vars(b: &mut Builder, at: &str, v: &Vars) {
 	if v.hidden > 0 {
 		b.skipped(
+			ObjectKind::Variable,
 			at,
 			format!(
 				"{} variable(s) have no readable value (locked, or the token lacks read:sensitive) and were left out",
@@ -182,6 +183,7 @@ fn report_vars(b: &mut Builder, at: &str, v: &Vars) {
 	}
 	if v.preview > 0 {
 		b.unmapped(
+			ObjectKind::Variable,
 			at,
 			format!(
 				"{} preview-deployment variable(s): preview deployments are not supported",
@@ -191,6 +193,7 @@ fn report_vars(b: &mut Builder, at: &str, v: &Vars) {
 	}
 	if v.build_only > 0 {
 		b.check(
+			ObjectKind::Variable,
 			at,
 			format!(
 				"{} build-time variable(s) are set at runtime too: podkit has one set of variables",
@@ -201,7 +204,7 @@ fn report_vars(b: &mut Builder, at: &str, v: &Vars) {
 }
 
 /// Settings of an application that podkit has no field for. Reported when they are set.
-fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
+fn unmapped_settings(b: &mut Builder, kind: ObjectKind, at: &str, app: &Value) {
 	let labels = [
 		("custom_docker_run_options", "custom docker run options"),
 		("pre_deployment_command", "pre-deployment command"),
@@ -217,31 +220,32 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 	];
 	for (key, label) in labels {
 		if text(app, key).is_some() {
-			b.unmapped(at, format!("{label} is not supported"));
+			b.unmapped(kind, at, format!("{label} is not supported"));
 		}
 	}
 	if text(app, "publish_directory").is_some() && text(app, "build_pack") != Some("static") {
-		b.unmapped(at, "publish directory is not supported");
+		b.unmapped(kind, at, "publish directory is not supported");
 	}
 	if let Some(base) = text(app, "base_directory")
 		&& base != "/"
 	{
-		b.unmapped(at, "base directory is not supported");
+		b.unmapped(kind, at, "base directory is not supported");
 	}
 	for (key, label) in [
 		("is_http_basic_auth_enabled", "HTTP basic auth"),
 		("health_check_enabled", "custom health check"),
 	] {
 		if flag(app, key) {
-			b.unmapped(at, format!("{label} is not supported"));
+			b.unmapped(kind, at, format!("{label} is not supported"));
 		}
 	}
 	let settings = app.get("settings").unwrap_or(&Value::Null);
 	if flag(settings, "is_preview_deployments_enabled") {
-		b.unmapped(at, "preview deployments are not supported");
+		b.unmapped(kind, at, "preview deployments are not supported");
 	}
 	if flag(settings, "is_auto_deploy_enabled") {
 		b.unmapped(
+			kind,
 			at,
 			"auto deploy on push is not part of the file; set up a webhook",
 		);
@@ -249,23 +253,25 @@ fn unmapped_settings(b: &mut Builder, at: &str, app: &Value) {
 	if settings.get("is_container_label_readonly_enabled") == Some(&Value::Bool(false))
 		&& text(app, "custom_labels").is_some()
 	{
-		b.unmapped(at, "custom labels are not supported");
+		b.unmapped(kind, at, "custom labels are not supported");
 	}
 	if app
 		.get("swarm_replicas")
 		.and_then(Value::as_i64)
 		.is_some_and(|n| n > 1)
 	{
-		b.unmapped(at, "replicas are not part of the file");
+		b.unmapped(kind, at, "replicas are not part of the file");
 	}
 	if app.get("private_key_id").is_some_and(|v| !v.is_null()) {
 		b.check(
+			kind,
 			at,
 			"clones with a deploy key: add the key to podkit's SSH keys and name it in deploy_key",
 		);
 	}
 	if text(app, "git_https_username").is_some() {
 		b.check(
+			kind,
 			at,
 			"clones over https with a username and token: the token is not readable through the API, add it as git_token",
 		);
@@ -339,6 +345,7 @@ fn stack_domains(
 		let (found, port, _) = hosts(domains);
 		if found.len() > 1 {
 			b.unmapped(
+				ObjectKind::Domain,
 				at,
 				format!(
 					"service {service} has {} domains; only the first is imported",
@@ -370,6 +377,7 @@ fn cron_of(b: &mut Builder, at: &Place, app_key: &str, shown: &str, tasks: &[Val
 		};
 		let Some(cron) = schedule(frequency) else {
 			b.skipped(
+				ObjectKind::Other,
 				shown,
 				format!(
 					"scheduled task \"{name}\" runs on \"{frequency}\", which is not a five-field cron schedule"
@@ -379,6 +387,7 @@ fn cron_of(b: &mut Builder, at: &Place, app_key: &str, shown: &str, tasks: &[Val
 		};
 		if text(task, "container").is_some() {
 			b.unmapped(
+				ObjectKind::Other,
 				shown,
 				format!(
 					"scheduled task \"{name}\" names a container; it runs in the application's"
@@ -415,6 +424,7 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 	let name = text(app, "name").unwrap_or("application").to_owned();
 	let Some(at) = place_of(places, &app["environment_id"]).cloned() else {
 		b.skipped(
+			ObjectKind::App,
 			&name,
 			"its environment is not in a project this token can read",
 		);
@@ -430,18 +440,20 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 		let compose = text(app, "docker_compose_raw").or_else(|| text(app, "docker_compose"));
 		let Some(compose) = compose else {
 			b.skipped(
+				ObjectKind::Stack,
 				&shown,
 				"a Docker Compose application without a compose file the API returns",
 			);
 			return;
 		};
 		b.check(
+			ObjectKind::Stack,
 			&shown,
 			"imported as a stack with the compose file Coolify has stored; it is not rebuilt from the repository",
 		);
 		let list = compose_domains(app.get("docker_compose_domains").unwrap_or(&Value::Null));
 		let domains = stack_domains(b, &shown, &list);
-		unmapped_settings(b, &shown, app);
+		unmapped_settings(b, ObjectKind::Stack, &shown, app);
 		report_vars(b, &shown, &v);
 		b.stack(
 			&at,
@@ -464,13 +476,21 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 
 	let (list, fqdn_port, path) = hosts(text(app, "fqdn").unwrap_or_default());
 	if path {
-		b.unmapped(&shown, "a domain with a path is routed by hostname only");
+		b.unmapped(
+			ObjectKind::Domain,
+			&shown,
+			"a domain with a path is routed by hostname only",
+		);
 	}
 	let exposes = text(app, "ports_exposes")
 		.and_then(|p| p.split(',').next())
 		.and_then(|p| port_of(&Value::String(p.to_owned())));
 	let port = exposes.or(fqdn_port).unwrap_or_else(|| {
-		b.check(&shown, "no exposed port is set; 3000 is assumed");
+		b.check(
+			ObjectKind::App,
+			&shown,
+			"no exposed port is set; 3000 is assumed",
+		);
 		3000
 	});
 	let mut doc = new_app(port);
@@ -482,7 +502,11 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 
 	if build_pack == "dockerimage" {
 		let Some(image) = text(app, "docker_registry_image_name") else {
-			b.skipped(&shown, "an image application without an image");
+			b.skipped(
+				ObjectKind::App,
+				&shown,
+				"an image application without an image",
+			);
 			return;
 		};
 		doc.image = Some(image_ref(image, text(app, "docker_registry_image_tag")));
@@ -492,6 +516,7 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 			.or_else(|| text(app, "git_repository"));
 		let Some(url) = repo.and_then(|r| repo_url(b, &shown, r)) else {
 			b.skipped(
+				ObjectKind::App,
 				&shown,
 				"a git application whose repository podkit cannot clone",
 			);
@@ -521,6 +546,7 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 			}
 			other => {
 				b.check(
+					ObjectKind::App,
 					&shown,
 					format!(
 						"built with {other} on Coolify; podkit builds it with nixpacks, check the build"
@@ -536,6 +562,7 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 			if let Some(path) = text(s, "mount_path") {
 				if text(s, "host_path").is_some() {
 					b.unmapped(
+						ObjectKind::Volume,
 						&shown,
 						format!("bind mount {path} is not supported; only named volumes are"),
 					);
@@ -545,10 +572,14 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 			}
 		}
 		if !array(storages, "file_storages").is_empty() {
-			b.unmapped(&shown, "file mounts are not supported on applications");
+			b.unmapped(
+				ObjectKind::Volume,
+				&shown,
+				"file mounts are not supported on applications",
+			);
 		}
 	}
-	unmapped_settings(b, &shown, app);
+	unmapped_settings(b, ObjectKind::App, &shown, app);
 	report_vars(b, &shown, &v);
 	let key = b.app(
 		&at,
@@ -569,6 +600,7 @@ fn database(b: &mut Builder, places: &[(i64, Place)], db: &Value) {
 	let name = text(db, "name").unwrap_or("database").to_owned();
 	let Some(at) = place_of(places, &db["environment_id"]).cloned() else {
 		b.skipped(
+			ObjectKind::Database,
 			&name,
 			"its environment is not in a project this token can read",
 		);
@@ -585,6 +617,7 @@ fn database(b: &mut Builder, places: &[(i64, Place)], db: &Value) {
 		.flatten();
 	let Some(doc) = managed_database(b, &shown, probe, public_port) else {
 		b.skipped(
+			ObjectKind::Database,
 			&shown,
 			format!(
 				"{engine_hint} databases are not supported; podkit manages postgres, mysql, mongodb and redis"
@@ -598,17 +631,29 @@ fn database(b: &mut Builder, places: &[(i64, Place)], db: &Value) {
 		|| text(db, "mysql_conf").is_some()
 		|| text(db, "mongo_conf").is_some()
 	{
-		b.unmapped(&shown, "custom database configuration is not supported");
+		b.unmapped(
+			ObjectKind::Database,
+			&shown,
+			"custom database configuration is not supported",
+		);
 	}
 	if db
 		.get("init_scripts")
 		.and_then(Value::as_array)
 		.is_some_and(|a| !a.is_empty())
 	{
-		b.unmapped(&shown, "init scripts are not supported");
+		b.unmapped(
+			ObjectKind::Database,
+			&shown,
+			"init scripts are not supported",
+		);
 	}
 	if flag(db, "enable_ssl") {
-		b.unmapped(&shown, "database SSL is not supported");
+		b.unmapped(
+			ObjectKind::Database,
+			&shown,
+			"database SSL is not supported",
+		);
 	}
 	let mut doc = doc;
 	doc.memory_mb = text(db, "limits_memory").and_then(megabytes);
@@ -616,6 +661,7 @@ fn database(b: &mut Builder, places: &[(i64, Place)], db: &Value) {
 		.and_then(|c| c.parse::<f64>().ok())
 		.filter(|c| *c > 0.0);
 	b.check(
+		ObjectKind::Database,
 		&shown,
 		"podkit generates the credentials, and the data is not copied: dump it on Coolify and restore it here",
 	);
@@ -626,6 +672,7 @@ fn service(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], svc: &Valu
 	let name = text(svc, "name").unwrap_or("service").to_owned();
 	let Some(at) = place_of(places, &svc["environment_id"]).cloned() else {
 		b.skipped(
+			ObjectKind::Stack,
 			&name,
 			"its environment is not in a project this token can read",
 		);
@@ -633,7 +680,11 @@ fn service(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], svc: &Valu
 	};
 	let shown = at.path(&name);
 	let Some(compose) = text(svc, "docker_compose_raw") else {
-		b.skipped(&shown, "a service without a compose file the API returns");
+		b.skipped(
+			ObjectKind::Stack,
+			&shown,
+			"a service without a compose file the API returns",
+		);
 		return;
 	};
 	if compose.contains("SERVICE_FQDN_")
@@ -643,11 +694,13 @@ fn service(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], svc: &Valu
 		|| compose.contains("SERVICE_BASE64_")
 	{
 		b.check(
+			ObjectKind::Stack,
 			&shown,
 			"the compose file uses Coolify's magic variables (SERVICE_FQDN_*, SERVICE_PASSWORD_* …); podkit does not make them, set them as variables",
 		);
 	}
 	b.check(
+		ObjectKind::Stack,
 		&shown,
 		"domains of a service are not imported; add them to the stack",
 	);

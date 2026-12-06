@@ -116,20 +116,90 @@ pub enum Level {
 	Check,
 }
 
+/// What kind of thing a note, or a row of the parity table, is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ObjectKind {
+	Project,
+	Environment,
+	App,
+	Database,
+	Stack,
+	Variable,
+	Domain,
+	Volume,
+	/// Anything else: scheduled tasks, and the import as a whole.
+	Other,
+}
+
+impl ObjectKind {
+	pub const ALL: [Self; 9] = [
+		Self::Project,
+		Self::Environment,
+		Self::App,
+		Self::Database,
+		Self::Stack,
+		Self::Variable,
+		Self::Domain,
+		Self::Volume,
+		Self::Other,
+	];
+
+	#[must_use]
+	pub fn label(self) -> &'static str {
+		match self {
+			Self::Project => "Projects",
+			Self::Environment => "Environments",
+			Self::App => "Applications",
+			Self::Database => "Databases",
+			Self::Stack => "Stacks",
+			Self::Variable => "Variables",
+			Self::Domain => "Domains",
+			Self::Volume => "Volumes",
+			Self::Other => "Other",
+		}
+	}
+}
+
 /// One line of the report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Note {
 	pub level: Level,
+	/// What the note is about.
+	pub kind: ObjectKind,
 	/// Where: `project/environment/name`, or empty for the import as a whole.
 	pub at: String,
 	pub message: String,
 }
 
 /// Everything that did not map, and the counts of what did.
-#[derive(Debug, Clone, Default, Serialize)]
+///
+/// Serializes with two computed fields besides its own: `parity` and `score_percent`.
+#[derive(Debug, Clone, Default)]
 pub struct Report {
 	pub notes: Vec<Note>,
 	pub counts: Counts,
+}
+
+/// How one kind of object fared: made, left out whole, or imported without some setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Parity {
+	pub kind: ObjectKind,
+	pub mapped: usize,
+	pub skipped: usize,
+	pub unsupported: usize,
+}
+
+impl Serialize for Report {
+	fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+		use serde::ser::SerializeStruct;
+		let mut out = serializer.serialize_struct("Report", 4)?;
+		out.serialize_field("notes", &self.notes)?;
+		out.serialize_field("counts", &self.counts)?;
+		out.serialize_field("parity", &self.parity())?;
+		out.serialize_field("score_percent", &self.score_percent())?;
+		out.end()
+	}
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -145,6 +215,52 @@ pub struct Counts {
 }
 
 impl Report {
+	/// Per kind of object: how many were imported, how many were left out whole, and how
+	/// many settings had no field. A `check` note is an imported object, so it adds nothing.
+	/// Kinds with nothing to say are not listed.
+	#[must_use]
+	pub fn parity(&self) -> Vec<Parity> {
+		let c = &self.counts;
+		ObjectKind::ALL
+			.into_iter()
+			.map(|kind| {
+				let of = |level| {
+					self.notes
+						.iter()
+						.filter(|n| n.kind == kind && n.level == level)
+						.count()
+				};
+				Parity {
+					kind,
+					mapped: match kind {
+						ObjectKind::Project => c.projects,
+						ObjectKind::Environment => c.environments,
+						ObjectKind::App => c.apps,
+						ObjectKind::Database => c.databases,
+						ObjectKind::Stack => c.stacks,
+						ObjectKind::Variable => c.variables,
+						ObjectKind::Domain => c.domains,
+						ObjectKind::Volume => c.volumes,
+						ObjectKind::Other => 0,
+					},
+					skipped: of(Level::Skipped),
+					unsupported: of(Level::Unmapped),
+				}
+			})
+			.filter(|p| p.mapped + p.skipped + p.unsupported > 0)
+			.collect()
+	}
+
+	/// What share of everything read was imported whole: `mapped * 100 / (mapped + skipped +
+	/// unsupported)`, rounded down, and 100 when there was nothing.
+	#[must_use]
+	pub fn score_percent(&self) -> usize {
+		let (mapped, total) = self.parity().iter().fold((0, 0), |(m, t), p| {
+			(m + p.mapped, t + p.mapped + p.skipped + p.unsupported)
+		});
+		(mapped * 100).checked_div(total).unwrap_or(100)
+	}
+
 	/// The report as lines of text, for the command line: `Coolify: custom labels are not
 	/// supported (shop/production/web)`.
 	#[cfg(test)]
@@ -296,9 +412,10 @@ impl Builder {
 		}
 	}
 
-	pub fn note(&mut self, level: Level, at: &str, message: impl Into<String>) {
+	pub fn note(&mut self, level: Level, kind: ObjectKind, at: &str, message: impl Into<String>) {
 		let note = Note {
 			level,
+			kind,
 			at: at.to_owned(),
 			message: message.into(),
 		};
@@ -308,18 +425,18 @@ impl Builder {
 	}
 
 	/// A setting the source has and podkit has not.
-	pub fn unmapped(&mut self, at: &str, message: impl Into<String>) {
-		self.note(Level::Unmapped, at, message);
+	pub fn unmapped(&mut self, kind: ObjectKind, at: &str, message: impl Into<String>) {
+		self.note(Level::Unmapped, kind, at, message);
 	}
 
 	/// An object that was left out.
-	pub fn skipped(&mut self, at: &str, message: impl Into<String>) {
-		self.note(Level::Skipped, at, message);
+	pub fn skipped(&mut self, kind: ObjectKind, at: &str, message: impl Into<String>) {
+		self.note(Level::Skipped, kind, at, message);
 	}
 
 	/// Imported, but see to it.
-	pub fn check(&mut self, at: &str, message: impl Into<String>) {
-		self.note(Level::Check, at, message);
+	pub fn check(&mut self, kind: ObjectKind, at: &str, message: impl Into<String>) {
+		self.note(Level::Check, kind, at, message);
 	}
 
 	/// A project, by the name it had. Returns its slug in the document.
@@ -385,6 +502,7 @@ impl Builder {
 		for (key, value) in vars {
 			if !crate::validate::env_key(&key) {
 				self.skipped(
+					ObjectKind::Variable,
 					shown_at,
 					format!("the variable \"{key}\" is not a valid name and was left out"),
 				);
@@ -405,6 +523,7 @@ impl Builder {
 			let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
 			if !crate::validate::hostname(&host) {
 				self.skipped(
+					ObjectKind::Domain,
 					shown_at,
 					format!("\"{host}\" is not a hostname podkit can route"),
 				);
@@ -412,6 +531,7 @@ impl Builder {
 			}
 			if !self.hosts.insert(host.clone()) {
 				self.skipped(
+					ObjectKind::Domain,
 					shown_at,
 					format!("\"{host}\" is already used by another imported application"),
 				);
@@ -658,6 +778,7 @@ pub fn managed_database(
 		&& version.is_none()
 	{
 		builder.check(
+			ObjectKind::Database,
 			shown_at,
 			format!(
 				"runs {engine} {tag}; podkit offers other versions of {engine} only, so the default one is used"
@@ -701,6 +822,7 @@ pub fn repo_url(builder: &mut Builder, shown_at: &str, raw: &str) -> Option<Stri
 	}
 	let url = if let Some(rest) = raw.strip_prefix("http://") {
 		builder.check(
+			ObjectKind::App,
 			shown_at,
 			"the repository was on plain http; it is cloned over https here",
 		);
@@ -712,6 +834,7 @@ pub fn repo_url(builder: &mut Builder, shown_at: &str, raw: &str) -> Option<Stri
 		format!("https://{raw}")
 	} else if raw.matches('/').count() == 1 && !raw.starts_with('/') {
 		builder.check(
+			ObjectKind::App,
 			shown_at,
 			format!("the repository is \"{raw}\": taken to be on github.com, check the address"),
 		);

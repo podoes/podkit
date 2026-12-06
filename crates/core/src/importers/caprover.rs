@@ -26,8 +26,8 @@ use serde_json::Value;
 
 use super::http::Client;
 use super::{
-	AppSpec, Builder, Imported, Options, Place, Snapshot, Source, array, flag, port_of, repo_url,
-	text,
+	AppSpec, Builder, Imported, ObjectKind, Options, Place, Snapshot, Source, array, flag, port_of,
+	repo_url, text,
 };
 use crate::error::ServerError;
 use crate::iac::doc::AppDoc;
@@ -108,7 +108,11 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 	if let Some(info) = repo {
 		let url = text(info, "repo").unwrap_or_default();
 		let Some(url) = repo_url(b, &shown, url) else {
-			b.skipped(&shown, "its repository is not an address podkit can clone");
+			b.skipped(
+				ObjectKind::App,
+				&shown,
+				"its repository is not an address podkit can clone",
+			);
 			return;
 		};
 		let https = url.starts_with("https://");
@@ -116,6 +120,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 		doc.git_ref = text(info, "branch").map(str::to_owned);
 		doc.build = Some("dockerfile".to_owned());
 		b.check(
+			ObjectKind::App,
 			&shown,
 			"CapRover builds from the captain-definition file; podkit builds the Dockerfile at the repository root (set dockerfile if it is elsewhere)",
 		);
@@ -124,6 +129,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 				credentials.push(("git_token", password.to_owned()));
 			} else {
 				b.check(
+					ObjectKind::App,
 					&shown,
 					"has a password for an ssh repository, which podkit does not use",
 				);
@@ -131,6 +137,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 		}
 		if text(info, "sshKey").is_some() {
 			b.check(
+				ObjectKind::App,
 				&shown,
 				"clones with an SSH key: add the key to podkit's SSH keys and name it in deploy_key",
 			);
@@ -139,6 +146,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 		doc.image = Some(image);
 	} else {
 		b.skipped(
+			ObjectKind::App,
 			&shown,
 			"it was deployed from uploaded source or the CLI, and the image CapRover built is only in its own registry: deploy it from git or an image first",
 		);
@@ -152,6 +160,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 	}
 	if flag(app, "notExposeAsWebApp") {
 		b.check(
+			ObjectKind::App,
 			&shown,
 			"was not exposed as a web app; podkit gives every application its own subdomain",
 		);
@@ -164,6 +173,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 			doc.volumes.push(path.to_owned());
 		} else {
 			b.unmapped(
+				ObjectKind::Volume,
 				&shown,
 				format!("bind mount {path} is not supported; only named volumes are"),
 			);
@@ -185,6 +195,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 	let ports = array(app, "ports").len();
 	if ports > 0 {
 		b.unmapped(
+			ObjectKind::App,
 			&shown,
 			format!("{ports} published port(s) are not supported"),
 		);
@@ -194,7 +205,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 		.and_then(Value::as_i64)
 		.is_some_and(|n| n > 1)
 	{
-		b.unmapped(&shown, "replicas are not part of the file");
+		b.unmapped(ObjectKind::App, &shown, "replicas are not part of the file");
 	}
 	for (key, label) in [
 		("customNginxConfig", "a custom nginx configuration"),
@@ -203,17 +214,18 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 		("redirectDomain", "a redirect domain"),
 	] {
 		if text(app, key).is_some() {
-			b.unmapped(&shown, format!("{label} is not supported"));
+			b.unmapped(ObjectKind::App, &shown, format!("{label} is not supported"));
 		}
 	}
 	if app.get("httpAuth").is_some_and(|v| !v.is_null()) {
-		b.unmapped(&shown, "HTTP basic auth is not supported");
+		b.unmapped(ObjectKind::App, &shown, "HTTP basic auth is not supported");
 	}
 	if array(app, "networks")
 		.iter()
 		.any(|n| n.as_str().is_some_and(|n| n != "captain-overlay-network"))
 	{
 		b.unmapped(
+			ObjectKind::App,
 			&shown,
 			"attached networks are not supported here; add them under Networks",
 		);
@@ -223,6 +235,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 		.is_some_and(|c| flag(c, "enabled"))
 	{
 		b.unmapped(
+			ObjectKind::App,
 			&shown,
 			"the app deploy token is not supported; use a podkit deploy webhook",
 		);
