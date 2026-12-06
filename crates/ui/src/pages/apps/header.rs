@@ -89,7 +89,7 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 		div class="ui-app-actions" {
 			@if can_create {
 				button type="button" class=(BUTTON) command="show-modal" commandfor=(super::deploy_diff::DIALOG)
-					aria-haspopup="dialog" "data-on:click"=(super::deploy_diff::open_action(&base)) {
+					"data-on:click"=(super::deploy_diff::open_action(&base)) {
 					(icon("rocket")) "Deploy"
 				}
 				@if can_restart {
