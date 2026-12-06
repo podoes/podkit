@@ -2287,8 +2287,10 @@ pub struct PitrPlan {
 	pub base_url: String,
 	/// The WAL segments, in order.
 	pub wal: Vec<WalObject>,
-	/// Where recovery stops, as `YYYY-MM-DD HH:MM:SS.ffffff+00`.
-	pub target_time: String,
+	/// Where recovery stops, as `YYYY-MM-DD HH:MM:SS.ffffff+00`. `None` replays the whole
+	/// archive and promotes at its end.
+	#[serde(default)]
+	pub target_time: Option<String>,
 	/// Where the image keeps the data directory's mount, as for the database.
 	pub data_path: String,
 }
@@ -2307,6 +2309,22 @@ pub struct PitrRestoreRequest {
 	pub wal_volume: String,
 	/// The base backup, the WAL and the time.
 	pub plan: PitrPlan,
+}
+
+/// `POST /v1/pitr/relax` body: after a server stopped because its archive ends before the
+/// target time, drop the target from its data directory so that the next start replays the
+/// archive to its end and promotes. Refused unless the server's log says that is why it
+/// stopped. Streams [`Event::Log`], then [`Event::Done`] or [`Event::Failed`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PitrRelaxRequest {
+	/// The database's service name, such as `db-12`.
+	pub service: String,
+	/// The database's image.
+	pub image: String,
+	/// Podman volume of the data directory.
+	pub data_volume: String,
+	/// Where the image mounts it.
+	pub data_path: String,
 }
 
 /// `POST /v1/pitr/{container}/base` body. Streams [`Event::Log`], then

@@ -230,9 +230,9 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Back
 	Ok(list_for_team(db, team).await?)
 }
 
-/// Deletes a target. Databases using it lose their target and backups made
-/// to it keep their rows but can no longer be restored. Caller must hold
-/// `delete backup` on the team.
+/// Deletes a target, unless a database archives its WAL there. Other databases using it lose
+/// their target and backups made to it keep their rows but can no longer be restored. Caller
+/// must hold `delete backup` on the team.
 pub async fn remove(
 	db: &PgPool,
 	user: UserId,
@@ -241,6 +241,18 @@ pub async fn remove(
 ) -> AppResult<BackupTargetId> {
 	authorize(db, user, team, Action::Delete, Resource::Backup).await?;
 	let target = scope::backup_target(db, team, id).await?;
+	let archiving: Vec<String> = sqlx::query_scalar(
+		"SELECT name FROM databases WHERE backup_target_id = $1 AND pitr_enabled ORDER BY name",
+	)
+	.bind(target.id)
+	.fetch_all(db)
+	.await?;
+	if !archiving.is_empty() {
+		return Err(ServerError::Conflict(format!(
+			"This destination holds the WAL archive of {}. Turn off point-in-time recovery there first.",
+			archiving.join(", ")
+		)));
+	}
 	sqlx::query!(
 		"DELETE FROM backup_targets WHERE id = $1",
 		target.id as BackupTargetId,

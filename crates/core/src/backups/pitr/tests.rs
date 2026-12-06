@@ -1,5 +1,7 @@
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time};
 
+use std::collections::HashMap;
+
 use super::*;
 use crate::backups::s3::Listed;
 use crate::ids::BackupTargetId;
@@ -39,15 +41,15 @@ fn base(id: i64, start: &str, finished: OffsetDateTime) -> Base {
 	}
 }
 
-fn wal(name: &str, stored_at: OffsetDateTime) -> WalObjectInfo {
+fn wal(name: &str, completed_at: OffsetDateTime) -> WalObjectInfo {
 	WalObjectInfo {
 		name: name.to_owned(),
 		key: format!("pitr/db-7/wal/{name}.gz"),
-		stored_at,
+		completed_at: Some(completed_at),
 	}
 }
 
-/// Segments `from..=to` (hex, timeline 1), stored one every half hour from `first`.
+/// Segments `from..=to` (hex, timeline 1), completed one every half hour from `first`.
 fn segments(from: u32, to: u32, first: OffsetDateTime) -> Vec<WalObjectInfo> {
 	(from..=to)
 		.map(|n| {
@@ -104,7 +106,7 @@ fn listed_objects_become_segments_labels_and_never_history_or_junk() {
 		last_modified: at(1, 0, 0),
 	})
 	.collect();
-	let names: Vec<String> = wal_objects(prefix, &listed)
+	let names: Vec<String> = wal_objects(prefix, &listed, &HashMap::new())
 		.into_iter()
 		.map(|w| w.name)
 		.collect();
@@ -129,9 +131,10 @@ fn a_restore_starts_from_the_newest_base_before_the_time() {
 	let chosen = plan(&bases, &archive, Some(at(3, 20, 0)), at(2, 12, 0)).unwrap();
 	assert_eq!(chosen.base.id, 2);
 	assert_eq!(chosen.wal.first().unwrap().name, "000000010000000000000040");
-	// Stored every half hour from 01 Dec 03:00: segment 0x40 is the 48th, at 2 Dec 03:00, and
-	// the last one read is the last stored by 12:10, the target plus ten minutes.
-	assert_eq!(chosen.wal.last().unwrap().name, "000000010000000000000052");
+	// Completed every half hour from 01 Dec 03:00: segment 0x52 completes at 12:00 sharp, so
+	// 0x53 is the first to complete after the target, and 0x54 follows it.
+	assert_eq!(chosen.wal.last().unwrap().name, "000000010000000000000054");
+	assert!(!chosen.to_end);
 	assert!(
 		chosen
 			.wal
@@ -244,38 +247,172 @@ fn retention_with_fewer_bases_than_kept_removes_no_base_and_the_wal_before_the_o
 #[test]
 fn a_database_without_a_base_backup_gets_one_at_once_and_retries_a_failure_after_a_while() {
 	let daily = "0 3 * * *";
-	assert!(base_due(daily, None, false, at(6, 10, 0)));
+	assert!(base_due(daily, None, None, false, at(6, 10, 0)));
 	// Started yesterday at 03:00 and succeeded: next is today 03:00.
-	assert!(base_due(daily, Some(at(5, 3, 0)), true, at(6, 3, 0)));
-	assert!(!base_due(daily, Some(at(5, 3, 0)), true, at(6, 2, 59)));
+	assert!(base_due(daily, Some(at(5, 3, 0)), None, true, at(6, 3, 0)));
+	assert!(!base_due(
+		daily,
+		Some(at(5, 3, 0)),
+		None,
+		true,
+		at(6, 2, 59)
+	));
 	// Never succeeded: 15 minutes between tries, whatever the schedule.
-	assert!(!base_due(daily, Some(at(6, 10, 0)), false, at(6, 10, 14)));
-	assert!(base_due(daily, Some(at(6, 10, 0)), false, at(6, 10, 15)));
+	assert!(!base_due(
+		daily,
+		Some(at(6, 10, 0)),
+		None,
+		false,
+		at(6, 10, 14)
+	));
+	assert!(base_due(
+		daily,
+		Some(at(6, 10, 0)),
+		None,
+		false,
+		at(6, 10, 15)
+	));
 }
 
 #[test]
-fn a_drill_replays_to_five_minutes_ago_but_never_past_the_archive() {
+fn a_drill_replays_the_whole_archive() {
 	let bases = [base(1, "000000010000000000000010", at(6, 3, 2))];
 	assert_eq!(
-		drill_target(&bases, Some(at(6, 11, 59)), at(6, 12, 0)).unwrap(),
-		at(6, 11, 55)
+		drill_target(&bases, Some(at(6, 11, 59))).unwrap(),
+		at(6, 11, 59),
+		"to the end, so it never asks for a time after the last commit"
 	);
+	let archive = segments(0x10, 0x20, at(6, 3, 0));
+	let chosen = plan(&bases, &archive, Some(at(6, 11, 59)), at(6, 11, 59)).unwrap();
+	assert!(chosen.to_end, "the drill's server gets no target time");
+	assert_eq!(chosen.wal.len(), 17);
 	assert_eq!(
-		drill_target(&bases, Some(at(6, 11, 0)), at(6, 12, 0)).unwrap(),
-		at(6, 11, 0)
-	);
-	assert_eq!(
-		drill_target(&bases, Some(at(6, 11, 0)), at(6, 3, 5)).unwrap_err(),
+		drill_target(&bases, Some(at(6, 3, 1))).unwrap_err(),
 		PlanError::NotYet("2026-12-06T03:02:00Z".to_owned())
 	);
 	assert_eq!(
-		drill_target(&bases, None, at(6, 12, 0)).unwrap_err(),
+		drill_target(&bases, None).unwrap_err(),
 		PlanError::NothingArchived
 	);
 	assert_eq!(
-		drill_target(&[], Some(at(6, 11, 0)), at(6, 12, 0)).unwrap_err(),
+		drill_target(&[], Some(at(6, 11, 0))).unwrap_err(),
 		PlanError::NoBase
 	);
+}
+
+#[test]
+fn a_target_at_the_end_of_the_archive_has_no_target_time_and_one_before_it_does() {
+	let bases = [base(1, "000000010000000000000010", at(1, 3, 2))];
+	let archive = segments(0x10, 0x14, at(1, 3, 0));
+	let until = at(1, 5, 0);
+	assert!(plan(&bases, &archive, Some(until), until).unwrap().to_end);
+	assert!(
+		!plan(
+			&bases,
+			&archive,
+			Some(until),
+			until - time::Duration::seconds(1)
+		)
+		.unwrap()
+		.to_end
+	);
+}
+
+#[test]
+fn an_outage_that_uploaded_late_segments_does_not_drop_the_one_the_target_needs() {
+	let bases = [base(1, "000000010000000000000010", at(1, 3, 2))];
+	// Completed every half hour, all uploaded after the target on the 2nd.
+	let archive = segments(0x10, 0x20, at(1, 3, 0));
+	let chosen = plan(&bases, &archive, Some(at(1, 11, 0)), at(1, 5, 10)).unwrap();
+	// 0x15 completes at 05:30, the first after 05:10; 0x16 follows it.
+	assert_eq!(chosen.wal.last().unwrap().name, "000000010000000000000016");
+	assert_eq!(chosen.wal.len(), 7);
+}
+
+#[test]
+fn a_missing_segment_in_the_middle_is_a_gap_with_its_predecessor_named() {
+	let bases = [base(1, "0000000100000000000000FD", at(1, 3, 2))];
+	let mut archive: Vec<WalObjectInfo> = [
+		"0000000100000000000000FD",
+		"0000000100000000000000FE",
+		"000000010000000100000000",
+		"000000010000000100000002",
+	]
+	.iter()
+	.enumerate()
+	.map(|(n, name)| {
+		wal(
+			name,
+			at(1, 3, 0) + time::Duration::minutes(30 * i64::try_from(n).unwrap()),
+		)
+	})
+	.collect();
+	// 0xFF is skipped by the numbering: FE is followed by the next high word's 0.
+	assert_eq!(
+		plan(&bases, &archive, Some(at(1, 9, 0)), at(1, 4, 0)).unwrap_err(),
+		PlanError::Gap("0000000100000000000000FE".to_owned())
+	);
+	archive.insert(2, wal("0000000100000000000000FF", at(1, 3, 45)));
+	assert_eq!(
+		plan(&bases, &archive, Some(at(1, 9, 0)), at(1, 9, 0)).unwrap_err(),
+		PlanError::Gap("000000010000000100000000".to_owned()),
+		"the roll over to the next high word is not a gap, a missing 1 is"
+	);
+	assert_eq!(
+		next_segment("0000000100000000000000FF").as_deref(),
+		Some("000000010000000100000000")
+	);
+	assert_eq!(
+		next_segment("00000001000000000000000F").as_deref(),
+		Some("000000010000000000000010")
+	);
+	assert_eq!(next_segment("000000010000000000000010.backup"), None);
+}
+
+#[test]
+fn a_timeline_change_in_the_archive_is_a_gap() {
+	let bases = [base(1, "000000010000000000000010", at(1, 3, 2))];
+	let mut archive = segments(0x10, 0x11, at(1, 3, 0));
+	archive.push(wal("000000020000000000000012", at(1, 4, 0)));
+	assert_eq!(
+		plan(&bases, &archive, Some(at(1, 9, 0)), at(1, 9, 0)).unwrap_err(),
+		PlanError::Gap("000000010000000000000011".to_owned())
+	);
+}
+
+#[test]
+fn a_base_taken_before_pitr_was_turned_on_again_is_due_again_at_once() {
+	let daily = "0 3 * * *";
+	// Turned back on at 10:00; the newest base started yesterday and succeeded.
+	assert!(base_due(
+		daily,
+		Some(at(5, 3, 0)),
+		Some(at(6, 10, 0)),
+		false,
+		at(6, 10, 1)
+	));
+	// The new base started after it was turned on, and has not succeeded: retry after 15 min.
+	assert!(!base_due(
+		daily,
+		Some(at(6, 10, 1)),
+		Some(at(6, 10, 0)),
+		false,
+		at(6, 10, 5)
+	));
+	assert!(base_due(
+		daily,
+		Some(at(6, 10, 1)),
+		Some(at(6, 10, 0)),
+		false,
+		at(6, 10, 16)
+	));
+	assert!(!base_due(
+		daily,
+		Some(at(6, 10, 1)),
+		Some(at(6, 10, 0)),
+		true,
+		at(6, 10, 16)
+	));
 }
 
 // --- through the API ---------------------------------------------------------------------
@@ -566,5 +703,59 @@ mod api {
 			body["base_backups"][0]["start_segment"],
 			"000000010000000000000010"
 		);
+	}
+
+	#[db_test]
+	async fn a_destination_that_holds_a_wal_archive_cannot_be_deleted_or_swapped(db: PgPool) {
+		let f = Fx::new(db.clone(), "postgres").await;
+		let other = 9902;
+		crate::tests::dbs::add_backup_target(&db, other, f.team, "other").await;
+		let (status, body) = f
+			.settings(json!({ "pitr_enabled": true, "backup_target_id": f.target }))
+			.await;
+		assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+		let enabled: bool =
+			sqlx::query_scalar("SELECT pitr_enabled_at IS NOT NULL FROM databases WHERE id = $1")
+				.bind(f.database)
+				.fetch_one(&db)
+				.await
+				.unwrap();
+		assert!(
+			enabled,
+			"turning it on is recorded, so a new base backup is due"
+		);
+
+		let url = format!("/api/v1/teams/{}/backup-targets/{}", f.team, f.target);
+		let (status, body) = call(&f.app, "DELETE", &url, Some(&f.token), None).await;
+		assert_eq!(status, StatusCode::CONFLICT, "{body}");
+		assert!(
+			body.to_string().contains("orders"),
+			"names the database: {body}"
+		);
+		assert!(body.to_string().contains("point-in-time"), "{body}");
+		let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM backup_targets WHERE id = $1")
+			.bind(f.target)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+		assert_eq!(kept, 1);
+
+		let (status, body) = f
+			.settings(json!({ "pitr_enabled": true, "backup_target_id": other }))
+			.await;
+		assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+		assert!(body.to_string().contains("off before changing"), "{body}");
+
+		let (status, body) = f.settings(json!({ "backup_target_id": f.target })).await;
+		assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+		let cleared: bool =
+			sqlx::query_scalar("SELECT pitr_enabled_at IS NULL FROM databases WHERE id = $1")
+				.bind(f.database)
+				.fetch_one(&db)
+				.await
+				.unwrap();
+		assert!(cleared);
+		let (status, body) = call(&f.app, "DELETE", &url, Some(&f.token), None).await;
+		assert_eq!(status, StatusCode::OK, "{body}");
 	}
 }

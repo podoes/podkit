@@ -19,6 +19,8 @@ mod routes;
 pub mod service;
 mod ship;
 
+use std::collections::HashMap;
+
 use sqlx::PgExecutor;
 use time::{Duration, OffsetDateTime, UtcOffset};
 
@@ -31,12 +33,6 @@ pub use restore::{recovering, run as run_restore, set_recovered};
 pub use routes::router;
 pub use ship::run as run_shipping;
 
-/// A segment is shipped and listed some time after Postgres completes it, and the listing
-/// only knows when it was stored. A restore reads the segments stored up to this long after
-/// the target, so the one the target falls in is among them.
-pub const STORED_LATER: Duration = Duration::minutes(10);
-/// A restore drill replays to this long before now, so the WAL it needs has been shipped.
-pub const DRILL_BEHIND: Duration = Duration::minutes(5);
 /// Postgres 17 and 18 name a segment by its timeline and position: 24 hex digits.
 const SEGMENT_LEN: usize = 24;
 
@@ -112,13 +108,19 @@ pub struct WalObjectInfo {
 	/// The file name Postgres archived it as.
 	pub name: String,
 	pub key: String,
-	/// When the target stored it.
-	pub stored_at: OffsetDateTime,
+	/// When Postgres completed the segment, as the shipper recorded it. `None` for an object
+	/// that was not recorded, such as a label or one shipped by a restored control plane.
+	pub completed_at: Option<OffsetDateTime>,
 }
 
-/// The WAL objects among `listed`, which is everything under [`wal_prefix`].
+/// The WAL objects among `listed`, which is everything under [`wal_prefix`], with the
+/// completion time of each that `completed` knows.
 #[must_use]
-pub fn wal_objects(prefix: &str, listed: &[super::s3::Listed]) -> Vec<WalObjectInfo> {
+pub fn wal_objects(
+	prefix: &str,
+	listed: &[super::s3::Listed],
+	completed: &HashMap<String, OffsetDateTime>,
+) -> Vec<WalObjectInfo> {
 	let mut wal: Vec<WalObjectInfo> = listed
 		.iter()
 		.filter_map(|o| {
@@ -127,7 +129,7 @@ pub fn wal_objects(prefix: &str, listed: &[super::s3::Listed]) -> Vec<WalObjectI
 			Some(WalObjectInfo {
 				name: name.to_owned(),
 				key: o.key.clone(),
-				stored_at: o.last_modified,
+				completed_at: completed.get(name).copied(),
 			})
 		})
 		.collect();
@@ -339,6 +341,8 @@ pub enum PlanError {
 	NotYet(String),
 	#[error("the WAL archive is missing {0}, which the base backup starts at")]
 	MissingWal(String),
+	#[error("the WAL archive has a gap after {0}")]
+	Gap(String),
 }
 
 fn show(t: OffsetDateTime) -> String {
@@ -351,6 +355,25 @@ fn show(t: OffsetDateTime) -> String {
 pub struct Plan {
 	pub base: Base,
 	pub wal: Vec<WalObjectInfo>,
+	/// The target is at or past the end of the archive: the server replays all of it and
+	/// promotes, with no target time to reach.
+	pub to_end: bool,
+}
+
+/// The segment after `name` with 16 MiB segments: the last digits count up to `FF`, then the
+/// middle ones do. `None` for a name that is not a plain segment.
+fn next_segment(name: &str) -> Option<String> {
+	if name.len() != SEGMENT_LEN {
+		return None;
+	}
+	let part = |range: std::ops::Range<usize>| u32::from_str_radix(name.get(range)?, 16).ok();
+	let (timeline, high, low) = (part(0..8)?, part(8..16)?, part(16..24)?);
+	let (high, low) = if low >= 0xFF {
+		(high.checked_add(1)?, 0)
+	} else {
+		(high, low + 1)
+	};
+	Some(format!("{timeline:08X}{high:08X}{low:08X}"))
 }
 
 /// Checks that `target` lies in the window the archive covers: not before the oldest base
@@ -378,13 +401,15 @@ pub fn check_window(
 	}
 }
 
-/// The newest base backup that finished by `target` and every WAL segment from its start on
-/// that was stored up to [`STORED_LATER`] after `target`. `wal` is sorted by name, as
-/// [`wal_objects`] gives it. Segments after the target are harmless: the server stops at the
-/// time.
+/// The newest base backup that finished by `target`, and the WAL from its start segment up to
+/// the segment the target falls in: through the first one completed after `target`, and the
+/// next, which holds the commit that tells the server it got there. `wal` is sorted by name, as
+/// [`wal_objects`] gives it. Segments are chosen by sequence and completion time, never by
+/// when they reached the target, which an outage can put long after.
 ///
 /// # Errors
-/// [`PlanError`] when the target is outside the archive or the WAL after the base is gone.
+/// [`PlanError`] when the target is outside the archive, the WAL after the base is gone or
+/// has a gap.
 pub fn plan(
 	bases: &[Base],
 	wal: &[WalObjectInfo],
@@ -398,20 +423,32 @@ pub fn plan(
 		.max_by_key(|b| b.finished_at)
 		.ok_or(PlanError::NoBase)?;
 	let start = base.start_segment.as_str();
-	let wal: Vec<WalObjectInfo> = wal
+	let mut chosen: Vec<WalObjectInfo> = Vec::new();
+	let mut past = false;
+	for w in wal
 		.iter()
-		.filter(|w| {
-			segment_head(&w.name).is_some_and(|head| w.name == head && head >= start)
-				&& w.stored_at <= target + STORED_LATER
-		})
-		.cloned()
-		.collect();
-	if wal.first().is_none_or(|w| w.name != start) {
+		.filter(|w| w.name.len() == SEGMENT_LEN && w.name.as_str() >= start)
+	{
+		match chosen.last() {
+			None if w.name != start => return Err(PlanError::MissingWal(start.to_owned())),
+			Some(last) if next_segment(&last.name).as_deref() != Some(w.name.as_str()) => {
+				return Err(PlanError::Gap(last.name.clone()));
+			}
+			_ => {}
+		}
+		chosen.push(w.clone());
+		if past {
+			break;
+		}
+		past = w.completed_at.is_some_and(|c| c > target);
+	}
+	if chosen.is_empty() {
 		return Err(PlanError::MissingWal(start.to_owned()));
 	}
 	Ok(Plan {
 		base: base.clone(),
-		wal,
+		wal: chosen,
+		to_end: archived_until.is_some_and(|until| target >= until),
 	})
 }
 
@@ -420,6 +457,8 @@ pub fn plan(
 pub struct Expired {
 	pub bases: Vec<Base>,
 	pub wal_keys: Vec<String>,
+	/// The start segment of the oldest kept base: what orders before it is expired.
+	pub before: Option<String>,
 }
 
 /// Keeps the newest `keep` base backups of `bases` and the WAL they need: the objects that
@@ -445,23 +484,29 @@ pub fn expired(bases: &[Base], keep: usize, wal: &[WalObjectInfo]) -> Expired {
 			.filter(|w| segment_head(&w.name).is_some_and(|head| head < start))
 			.map(|w| w.key.clone())
 			.collect(),
+		before: Some(start.to_owned()),
 	}
 }
 
-/// When the base backups of a database are next due: it has none yet, or its schedule has come
-/// round since the newest started. A database that never had one to show retries a failed first
-/// attempt after [`FIRST_RETRY`].
+/// When a base backup of a database is due: it has none yet, it was turned on after the newest
+/// started (the WAL in between is missing, so the old ones do not reach it), or its schedule
+/// has come round since the newest started. A database whose base backups since it was turned
+/// on all failed retries after [`FIRST_RETRY`].
 #[must_use]
 pub fn base_due(
 	schedule: &str,
 	newest_started: Option<OffsetDateTime>,
-	any_succeeded: bool,
+	enabled_at: Option<OffsetDateTime>,
+	any_succeeded_since: bool,
 	now: OffsetDateTime,
 ) -> bool {
 	let Some(started) = newest_started else {
 		return true;
 	};
-	if !any_succeeded {
+	if enabled_at.is_some_and(|enabled| started < enabled) {
+		return true;
+	}
+	if !any_succeeded_since {
 		return now - started >= FIRST_RETRY;
 	}
 	super::next_run(schedule, started).is_ok_and(|next| next <= now)
@@ -470,15 +515,14 @@ pub fn base_due(
 /// How long to wait before a database that has no base backup yet tries again.
 pub const FIRST_RETRY: Duration = Duration::minutes(15);
 
-/// The time a drill replays to: [`DRILL_BEHIND`] before `now`, and never after the WAL that
-/// was archived.
+/// The time a drill replays to: the end of the archive, so that it does not stop short of what
+/// was committed and cannot ask for a time after the last commit.
 ///
 /// # Errors
-/// [`PlanError`] when no base backup finished by then yet, or no WAL was archived.
+/// [`PlanError`] when no WAL was archived, or none since the oldest base backup finished.
 pub fn drill_target(
 	bases: &[Base],
 	archived_until: Option<OffsetDateTime>,
-	now: OffsetDateTime,
 ) -> Result<OffsetDateTime, PlanError> {
 	let oldest = bases
 		.iter()
@@ -486,11 +530,10 @@ pub fn drill_target(
 		.min()
 		.ok_or(PlanError::NoBase)?;
 	let until = archived_until.ok_or(PlanError::NothingArchived)?;
-	let target = (now - DRILL_BEHIND).min(until);
-	if target < oldest {
+	if until < oldest {
 		return Err(PlanError::NotYet(show(oldest)));
 	}
-	Ok(target)
+	Ok(until)
 }
 
 #[cfg(test)]

@@ -19,8 +19,8 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use futures_util::StreamExt;
 use proto::{
-	Event, PitrBaseRequest, PitrFinishRequest, PitrPlan, PitrRestoreRequest, Stream, UploadRequest,
-	WalList, WalSegment, WalShip, WalShipRequest, WalShipResult, WalShipped,
+	Event, PitrBaseRequest, PitrFinishRequest, PitrPlan, PitrRelaxRequest, PitrRestoreRequest,
+	Stream, UploadRequest, WalList, WalSegment, WalShip, WalShipRequest, WalShipResult, WalShipped,
 };
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
@@ -33,7 +33,7 @@ use crate::backup::{
 	next_restore_seq,
 };
 use crate::model_download::{ensure_image, valid_ref};
-use crate::podman::{ContainerSpec, Podman};
+use crate::podman::{ContainerSpec, Podman, summary_name};
 use crate::volume_backup::Helper;
 
 /// Where Postgres archives its WAL, inside the container.
@@ -458,13 +458,58 @@ async fn exec_run(
 	}
 }
 
+/// A throwaway container of the database's image with its data volume at `data_path` and, when
+/// given, the WAL volume at [`RESTORE_DIR`]. It is removed when the guard is dropped.
+async fn start_helper(
+	_ctx: &Ctx,
+	podman: &Podman,
+	image: &str,
+	data_volume: &str,
+	wal_volume: Option<&str>,
+	data_path: &str,
+) -> Result<(String, Helper), String> {
+	let name = format!("podkit-pitr-{}", next_restore_seq());
+	// A helper left by a crashed agent would hold the name.
+	podman
+		.remove(&name)
+		.await
+		.map_err(|e| format!("removing stale helper failed: {e}"))?;
+	let mut binds = vec![format!("{data_volume}:{data_path}")];
+	binds.extend(wal_volume.map(|w| format!("{w}:{RESTORE_DIR}")));
+	podman
+		.create_container(ContainerSpec {
+			name: name.clone(),
+			image: image.to_owned(),
+			command: Some(vec!["sleep".to_owned(), "86400".to_owned()]),
+			labels: vec![("podkit.pitr-helper".to_owned(), data_volume.to_owned())],
+			binds,
+			stop_timeout_s: Some(0),
+			..Default::default()
+		})
+		.await
+		.map_err(|e| format!("helper create failed: {e}"))?;
+	let guard = Helper {
+		podman: podman.clone(),
+		name: name.clone(),
+	};
+	podman
+		.start(&name)
+		.await
+		.map_err(|e| format!("helper start failed: {e}"))?;
+	Ok((name, guard))
+}
+
 /// Checks a plan before it reaches a shell or a path.
 ///
 /// # Errors
 /// What is wrong with it.
 pub fn validate_plan(plan: &PitrPlan) -> Result<(), String> {
-	if !valid_target_time(&plan.target_time) {
-		return Err(format!("invalid target time {:?}", plan.target_time));
+	if let Some(t) = plan
+		.target_time
+		.as_deref()
+		.filter(|t| !valid_target_time(t))
+	{
+		return Err(format!("invalid target time {t:?}"));
 	}
 	if !plan.data_path.starts_with('/') || plan.data_path.contains("..") {
 		return Err(format!("invalid data path {:?}", plan.data_path));
@@ -504,35 +549,15 @@ pub async fn prepare(
 			.map_err(|e| format!("creating volume {volume} failed: {e}"))?;
 	}
 
-	let name = format!("podkit-pitr-{}", next_restore_seq());
-	// A helper left by a crashed agent would hold the name.
-	podman
-		.remove(&name)
-		.await
-		.map_err(|e| format!("removing stale helper failed: {e}"))?;
-	podman
-		.create_container(ContainerSpec {
-			name: name.clone(),
-			image: image.to_owned(),
-			command: Some(vec!["sleep".to_owned(), "86400".to_owned()]),
-			labels: vec![("podkit.pitr-helper".to_owned(), data_volume.to_owned())],
-			binds: vec![
-				format!("{data_volume}:{}", plan.data_path),
-				format!("{wal_volume}:{RESTORE_DIR}"),
-			],
-			stop_timeout_s: Some(0),
-			..Default::default()
-		})
-		.await
-		.map_err(|e| format!("helper create failed: {e}"))?;
-	let _helper = Helper {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
-	podman
-		.start(&name)
-		.await
-		.map_err(|e| format!("helper start failed: {e}"))?;
+	let (name, _helper) = start_helper(
+		ctx,
+		&podman,
+		image,
+		data_volume,
+		Some(wal_volume),
+		&plan.data_path,
+	)
+	.await?;
 
 	log(tx, "unpacking the base backup".to_owned()).await?;
 	let base = download(&ctx.http, &plan.base_url).await?;
@@ -558,21 +583,94 @@ pub async fn prepare(
 		.await?;
 	}
 
-	exec_run(
-		ctx,
-		&name,
-		format!(
-			r#"set -e
+	exec_run(ctx, &name, recovery_script(plan.target_time.as_deref()), tx).await
+}
+
+/// Shell that arms recovery in `$PGDATA`: from the WAL volume, to `target` or, without one, to
+/// the end of the archive, where the server promotes by itself.
+fn recovery_script(target: Option<&str>) -> String {
+	let target = target.map_or_else(String::new, |t| {
+		format!("recovery_target_time = '{t}'\nrecovery_target_action = 'promote'\n")
+	});
+	format!(
+		r#"set -e
 touch "$PGDATA/recovery.signal"
 cat >> "$PGDATA/postgresql.auto.conf" <<'PGCONF'
 
 restore_command = 'cp {RESTORE_DIR}/%f %p'
-recovery_target_time = '{}'
-recovery_target_action = 'promote'
-PGCONF
-chown postgres:postgres "$PGDATA/recovery.signal" "$PGDATA/postgresql.auto.conf""#,
-			plan.target_time
-		),
+{target}PGCONF
+chown postgres:postgres "$PGDATA/recovery.signal" "$PGDATA/postgresql.auto.conf""#
+	)
+}
+
+/// What Postgres says when the WAL ends before the target time: nothing in the archive
+/// committed after it.
+const ENDED_EARLY: &str = "recovery ended before configured recovery target was reached";
+
+/// Drops the recovery target of a server that stopped because the archive ends before it, so
+/// that it replays everything there is and promotes. Nothing committed after the target, so
+/// that is the state at the target.
+pub async fn relax(ctx: Arc<Ctx>, req: PitrRelaxRequest, tx: mpsc::Sender<Event>) {
+	let event = match relax_inner(&ctx, &req, &tx).await {
+		Ok(()) => Event::Done,
+		Err(message) => Event::Failed { message },
+	};
+	let _ = tx.send(event).await;
+}
+
+async fn relax_inner(
+	ctx: &Ctx,
+	req: &PitrRelaxRequest,
+	tx: &mpsc::Sender<Event>,
+) -> Result<(), String> {
+	for value in [&req.service, &req.data_volume] {
+		if !valid_ref(value, false) {
+			return Err(format!("invalid name {value:?}"));
+		}
+	}
+	if !req.data_path.starts_with('/') || req.data_path.contains("..") {
+		return Err(format!("invalid data path {:?}", req.data_path));
+	}
+	let podman = ctx.podman();
+	let prefix = format!("podkit-{}-", req.service);
+	let newest = podman
+		.list(&prefix)
+		.await
+		.map_err(|e| format!("listing the database's containers failed: {e}"))?
+		.into_iter()
+		.max_by_key(|c| c.created)
+		.and_then(|c| summary_name(&c).map(str::to_owned));
+	if let Some(name) = newest {
+		let mut tail = String::new();
+		let mut logs = std::pin::pin!(podman.logs(&name, Some(200), false));
+		while let Some(item) = logs.next().await {
+			if let Ok(chunk) = item {
+				tail.push_str(&String::from_utf8_lossy(&chunk.into_bytes()));
+			}
+		}
+		if !tail.contains(ENDED_EARLY) {
+			return Err("the server did not stop for want of WAL after the target".to_owned());
+		}
+	}
+	log(
+		tx,
+		"the archive ends before the target time; replaying to its end".to_owned(),
+	)
+	.await?;
+	ensure_image(&podman, &req.image, tx).await?;
+	let (name, _helper) = start_helper(
+		ctx,
+		&podman,
+		&req.image,
+		&req.data_volume,
+		None,
+		&req.data_path,
+	)
+	.await?;
+	exec_run(
+		ctx,
+		&name,
+		r#"set -e; sed -i -e '/^recovery_target_time = /d' -e '/^recovery_target_action = /d' "$PGDATA/postgresql.auto.conf""#.to_owned(),
 		tx,
 	)
 	.await
@@ -766,6 +864,17 @@ mod tests {
 	}
 
 	#[test]
+	fn recovery_stops_at_the_target_or_runs_to_the_end_of_the_archive() {
+		let with = recovery_script(Some("2026-12-06 10:00:00.000000+00"));
+		assert!(with.contains("recovery_target_time = '2026-12-06 10:00:00.000000+00'"));
+		assert!(with.contains("recovery_target_action = 'promote'"));
+		let without = recovery_script(None);
+		assert!(without.contains("restore_command = 'cp /wal-restore/%f %p'"));
+		assert!(!without.contains("recovery_target"));
+		assert!(without.contains("recovery.signal"));
+	}
+
+	#[test]
 	fn plans_that_could_reach_a_shell_are_refused() {
 		let plan = || PitrPlan {
 			base_url: "https://s3.example.com/b".to_owned(),
@@ -773,12 +882,12 @@ mod tests {
 				name: "000000010000000000000003".to_owned(),
 				url: "https://s3.example.com/w".to_owned(),
 			}],
-			target_time: "2026-12-06 10:00:00.000000+00".to_owned(),
+			target_time: Some("2026-12-06 10:00:00.000000+00".to_owned()),
 			data_path: "/var/lib/postgresql".to_owned(),
 		};
 		assert_eq!(validate_plan(&plan()), Ok(()));
 		let mut bad = plan();
-		bad.target_time = "2026-12-06'; rm -rf /; echo '".to_owned();
+		bad.target_time = Some("2026-12-06'; rm -rf /; echo '".to_owned());
 		assert!(validate_plan(&bad).unwrap_err().contains("target time"));
 		let mut bad = plan();
 		bad.wal[0].name = "x; reboot".to_owned();

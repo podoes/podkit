@@ -7,7 +7,19 @@
 ALTER TABLE databases
 	ADD COLUMN pitr_enabled BOOLEAN NOT NULL DEFAULT FALSE,
 	ADD COLUMN pitr_base_schedule VARCHAR(100) NOT NULL DEFAULT '0 3 * * *',
-	ADD COLUMN pitr_archived_until TIMESTAMPTZ;
+	ADD COLUMN pitr_archived_until TIMESTAMPTZ,
+	-- When it was last turned on. Base backups from before are not enough: the WAL between is
+	-- missing, so a new one is taken at once.
+	ADD COLUMN pitr_enabled_at TIMESTAMPTZ;
+
+-- When each WAL segment shipped to the target was completed (the time the spool saw it), so a
+-- restore reads the segments up to its time by sequence, not by when an outage let them upload.
+CREATE TABLE pitr_wal_segments (
+	database_id BIGINT NOT NULL REFERENCES databases(id) ON DELETE CASCADE,
+	name VARCHAR(64) NOT NULL,
+	completed_at TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (database_id, name)
+);
 
 -- One `pg_basebackup` of a database. `start_segment` is the first WAL segment a restore from
 -- it needs; `source_tables` is what the database held when it started, for restore drills.

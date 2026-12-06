@@ -8,8 +8,8 @@
 
 use axum::http::Method;
 use proto::{
-	DrillRequest, Event, PitrFinishRequest, PitrPlan, PitrRestoreRequest, Stream as LogStream,
-	WalObject,
+	DrillRequest, Event, PitrFinishRequest, PitrPlan, PitrRelaxRequest, PitrRestoreRequest,
+	Stream as LogStream, WalObject,
 };
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
@@ -81,7 +81,7 @@ pub(crate) async fn drill_request(
 	body.pitr = Some(PitrPlan {
 		base_url: presign(&access, &chosen.base.key)?,
 		wal: wal_urls(&access, &chosen)?,
-		target_time: target_time_setting(target),
+		target_time: (!chosen.to_end).then(|| target_time_setting(target)),
 		data_path: spec.data_path(&database.version).to_owned(),
 	});
 	Ok((access.client, body, database.name))
@@ -101,9 +101,15 @@ async fn read_plan(
 	let bases = usable_bases(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
+	let completed: Vec<(String, OffsetDateTime)> =
+		sqlx::query_as("SELECT name, completed_at FROM pitr_wal_segments WHERE database_id = $1")
+			.bind(database.id)
+			.fetch_all(&state.db)
+			.await
+			.map_err(|e| db_failure(&e))?;
 	let chosen = plan(
 		&bases,
-		&wal_objects(&prefix, &listed),
+		&wal_objects(&prefix, &listed, &completed.into_iter().collect()),
 		database.pitr_archived_until,
 		target,
 	)
@@ -128,6 +134,43 @@ fn wal_urls(access: &super::service::Access, chosen: &Plan) -> Result<Vec<WalObj
 			})
 		})
 		.collect()
+}
+
+/// Starts the new database's server with the WAL volume and waits until it has replayed the WAL
+/// and promoted.
+async fn replay(
+	state: &AppState,
+	job: &Job,
+	cancel: &CancellationToken,
+	log: &mut JobLog,
+	database: &Database,
+	server: &Server,
+	client: &AgentClient,
+) -> Result<(), JobFailure> {
+	log.push(LogStream::System, "starting the server to replay the WAL")
+		.await;
+	provision(state, job, cancel, log, database, server, client).await?;
+	let container = databases::find_by_id(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.and_then(|d| d.container_id)
+		.ok_or_else(|| failed("database has no container"))?;
+	let Event::Done = call(
+		client,
+		&format!("/v1/pitr/{container}/finish"),
+		&PitrFinishRequest {
+			timeout_s: RECOVERY_TIMEOUT_S,
+		},
+		cancel,
+		log,
+	)
+	.await?
+	else {
+		return Err(failed(
+			"server agent finished the recovery without confirming it",
+		));
+	};
+	Ok(())
 }
 
 /// Runs one `PitrRestore` job for `database`, the new one.
@@ -180,7 +223,7 @@ pub async fn run(
 		plan: PitrPlan {
 			base_url: presign(&access, &chosen.base.key)?,
 			wal: wal_urls(&access, &chosen)?,
-			target_time: target_time_setting(target_time),
+			target_time: (!chosen.to_end).then(|| target_time_setting(target_time)),
 			data_path: spec.data_path(&database.version).to_owned(),
 		},
 	};
@@ -190,29 +233,23 @@ pub async fn run(
 		));
 	};
 
-	log.push(LogStream::System, "starting the server to replay the WAL")
-		.await;
-	provision(state, job, cancel, log, database, server, client).await?;
-	let container = databases::find_by_id(&state.db, database.id)
-		.await
-		.map_err(|e| db_failure(&e))?
-		.and_then(|d| d.container_id)
-		.ok_or_else(|| failed("database has no container"))?;
-	let Event::Done = call(
-		client,
-		&format!("/v1/pitr/{container}/finish"),
-		&PitrFinishRequest {
-			timeout_s: RECOVERY_TIMEOUT_S,
-		},
-		cancel,
-		log,
-	)
-	.await?
-	else {
-		return Err(failed(
-			"server agent finished the recovery without confirming it",
-		));
-	};
+	let mut replayed = replay(state, job, cancel, log, database, server, client).await;
+	if let (Err(JobFailure::Failed(why)), true) = (&replayed, request.plan.target_time.is_some()) {
+		// The target can lie after the last commit in the archive, which Postgres treats as a
+		// failure. The agent only lets it through when the server's log says that is why.
+		log.push(LogStream::System, &format!("recovery stopped: {why}"))
+			.await;
+		let relax = PitrRelaxRequest {
+			service: format!("db-{}", database.id),
+			image: request.image.clone(),
+			data_volume: request.data_volume.clone(),
+			data_path: request.plan.data_path.clone(),
+		};
+		if let Ok(Event::Done) = call(client, "/v1/pitr/relax", &relax, cancel, log).await {
+			replayed = replay(state, job, cancel, log, database, server, client).await;
+		}
+	}
+	replayed?;
 
 	// The server is out of recovery: it no longer needs the WAL volume mounted.
 	set_recovered(&state.db, database.id)

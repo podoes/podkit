@@ -1,6 +1,8 @@
 //! The `PitrBase` job: `pg_basebackup` in the database's container, uploaded to the target
 //! through a presigned PUT, then retention.
 
+use std::collections::HashMap;
+
 use proto::{CountRequest, Event, PitrBaseRequest, Stream as LogStream};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -167,7 +169,11 @@ async fn remove_expired(
 	let listed = s3::list(&state.outbound, &access.target, &access.secret, &prefix)
 		.await
 		.map_err(|e| format!("cannot list the WAL archive: {e}"))?;
-	let gone = expired(&bases, keep, &wal_objects(&prefix, &listed));
+	let gone = expired(
+		&bases,
+		keep,
+		&wal_objects(&prefix, &listed, &HashMap::new()),
+	);
 
 	for old in &gone.bases {
 		s3::delete(&state.outbound, &access.target, &access.secret, &old.key)
@@ -188,6 +194,14 @@ async fn remove_expired(
 		s3::delete(&state.outbound, &access.target, &access.secret, key)
 			.await
 			.map_err(|e| format!("cannot delete {key}: {e}"))?;
+	}
+	if let Some(before) = &gone.before {
+		sqlx::query("DELETE FROM pitr_wal_segments WHERE database_id = $1 AND left(name, 24) < $2")
+			.bind(database)
+			.bind(before)
+			.execute(&state.db)
+			.await
+			.map_err(|e| e.to_string())?;
 	}
 	if !gone.wal_keys.is_empty() {
 		log.push(

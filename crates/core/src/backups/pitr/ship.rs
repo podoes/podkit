@@ -141,6 +141,24 @@ async fn ship(state: &AppState, database: &Database) -> Result<(), String> {
 		.await
 		.map_err(|e| format!("the agent could not ship WAL: {e}"))?;
 
+	for (segment, result) in segments.iter().zip(&shipped.results) {
+		if result.error.is_some() {
+			continue;
+		}
+		let Ok(completed) = OffsetDateTime::from_unix_timestamp(segment.modified) else {
+			continue;
+		};
+		sqlx::query(
+			"INSERT INTO pitr_wal_segments (database_id, name, completed_at) VALUES ($1, $2, $3)
+			ON CONFLICT DO NOTHING",
+		)
+		.bind(database.id)
+		.bind(&segment.name)
+		.bind(completed)
+		.execute(&state.db)
+		.await
+		.map_err(|e| format!("cannot record a shipped segment: {e}"))?;
+	}
 	if let Some(until) = archived_until(segments, &shipped.results) {
 		sqlx::query(
 			"UPDATE databases SET pitr_archived_until = GREATEST(pitr_archived_until, $2)
@@ -212,13 +230,21 @@ async fn queue_base(state: &AppState, database: &Database) -> Result<(), String>
 	let newest = list_bases(&state.db, database.id, 1)
 		.await
 		.map_err(|e| e.to_string())?;
-	let any_succeeded = !super::usable_bases(&state.db, database.id)
+	let enabled_at: Option<OffsetDateTime> =
+		sqlx::query_scalar("SELECT pitr_enabled_at FROM databases WHERE id = $1")
+			.bind(database.id)
+			.fetch_one(&state.db)
+			.await
+			.map_err(|e| e.to_string())?;
+	let any_succeeded = super::usable_bases(&state.db, database.id)
 		.await
 		.map_err(|e| e.to_string())?
-		.is_empty();
+		.iter()
+		.any(|b| enabled_at.is_none_or(|enabled| b.finished_at >= enabled));
 	if !base_due(
 		&database.pitr_base_schedule,
 		newest.first().map(|b| b.started_at),
+		enabled_at,
 		any_succeeded,
 		OffsetDateTime::now_utc(),
 	) {

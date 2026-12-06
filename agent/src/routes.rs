@@ -69,6 +69,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/pitr/{container}/base", post(pitr_base))
 		.route("/v1/pitr/{container}/finish", post(pitr_finish))
 		.route("/v1/pitr/restore", post(pitr_restore))
+		.route("/v1/pitr/relax", post(pitr_relax))
 		.route(
 			"/v1/dns-providers/{id}",
 			put(put_dns_provider).delete(delete_dns_provider),
@@ -1170,6 +1171,13 @@ async fn pitr_restore(
 	Json(req): Json<proto::PitrRestoreRequest>,
 ) -> Response {
 	ndjson(move |tx| crate::pitr::restore(ctx, req, tx))
+}
+
+async fn pitr_relax(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::PitrRelaxRequest>,
+) -> Response {
+	ndjson(move |tx| crate::pitr::relax(ctx, req, tx))
 }
 
 async fn backup_drill(

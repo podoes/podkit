@@ -3,7 +3,9 @@
 //! A Postgres with point-in-time recovery on gets a base backup, a table with rows A, a note
 //! of the time, 70 seconds (longer than `archive_timeout`, so the WAL of the rows is archived
 //! on its own), rows B and a forced segment switch. The WAL is shipped, and a restore to the
-//! noted time must make a new database with rows A and without rows B.
+//! noted time must make a new database with rows A and without rows B. It also restores at
+//! the end of the archive and a second before it (after the last commit, where the archive
+//! ends before the target), which must both have rows A and B.
 //!
 //! Needs a Podman API socket of its own, named by `PODKIT_LIVE_PODMAN_SOCKET`, so it never
 //! touches the Podman of the person running it (start one with `podman --root R --runroot X
@@ -14,6 +16,8 @@
 //! PODKIT_LIVE_PODMAN_SOCKET=/path/podman.sock \
 //!   cargo test -p podkit-core --lib -- --ignored pitr_live
 //! ```
+//!
+//! `PODKIT_LIVE_PG_VERSION=18` runs it on Postgres 18 (17 by default).
 //!
 //! Garage as in `environments::clone::tests::live` (single-node start with a default key and
 //! bucket from the environment, path-style requests). `MinIO`'s community images are no longer
@@ -127,6 +131,7 @@ async fn wait_running(db: &PgPool, id: DatabaseId) -> String {
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET, the network and a free local port"]
 async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 	let _ = rustls::crypto::ring::default_provider().install_default();
+	let version = std::env::var("PODKIT_LIVE_PG_VERSION").unwrap_or_else(|_| "17".to_owned());
 	let garage = "pk-pitr-garage";
 	let dir = tempfile::tempdir().unwrap();
 	let config = dir.path().join("garage.toml");
@@ -261,7 +266,7 @@ async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 		CreateInput {
 			name: "orders".to_owned(),
 			engine: EngineKind::Postgres,
-			version: Some("17".to_owned()),
+			version: Some(version.clone()),
 			server: server.into(),
 			public_port: None,
 			memory_limit_mb: None,
@@ -352,8 +357,12 @@ async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 	tokio::time::sleep(Duration::from_secs(70)).await;
 	psql(
 		&container,
-		"INSERT INTO orders SELECT g, 'b' FROM generate_series(1, 300) g; SELECT pg_switch_wal()",
+		"INSERT INTO orders SELECT g, 'b' FROM generate_series(1, 300) g",
 	);
+	// Idle for a while before the segment is closed, so that the end of the archive is later
+	// than the last commit in it.
+	tokio::time::sleep(Duration::from_secs(3)).await;
+	psql(&container, "SELECT pg_switch_wal()");
 
 	// The spool drains into the target, and the archive reaches past the noted time.
 	let mut reaches = false;
@@ -371,15 +380,87 @@ async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 	}
 	assert!(reaches, "the archive never passed the noted time");
 
-	let copy = service::restore(
+	// To the time between the two batches.
+	let copy = restore_at(
 		&state,
+		&db,
+		&mut cleanup,
+		(user, team, project, source.id),
+		noted,
+		"orders-before-b",
+	)
+	.await;
+	assert_eq!(count(&copy, "a"), "500", "rows A are in the copy");
+	assert_eq!(count(&copy, "b"), "0", "rows B are not");
+	assert_eq!(
+		psql(&container, "SELECT count(*) FROM orders"),
+		"800",
+		"the source is untouched"
+	);
+
+	let until = databases::find_by_id(&db, source.id)
+		.await
+		.unwrap()
+		.unwrap()
+		.pitr_archived_until
+		.unwrap();
+	// Exactly the end of the archive: no target time, the server replays all of it.
+	let at_end = restore_at(
+		&state,
+		&db,
+		&mut cleanup,
+		(user, team, project, source.id),
+		until,
+		"orders-at-end",
+	)
+	.await;
+	assert_eq!(count(&at_end, "a"), "500");
+	assert_eq!(
+		count(&at_end, "b"),
+		"300",
+		"the end of the archive has rows B"
+	);
+	// A second before it: after the last commit, so the archive ends before the target is
+	// reached. The restore still ends with everything that was committed by then.
+	let near_end = restore_at(
+		&state,
+		&db,
+		&mut cleanup,
+		(user, team, project, source.id),
+		until - time::Duration::seconds(1),
+		"orders-near-end",
+	)
+	.await;
+	assert_eq!(count(&near_end, "a"), "500");
+	assert_eq!(count(&near_end, "b"), "300");
+}
+
+fn count(container: &str, batch: &str) -> String {
+	psql(
+		container,
+		&format!("SELECT count(*) FROM orders WHERE batch = '{batch}'"),
+	)
+}
+
+/// Restores `source` to `at` as a new database, waits for it to run, and checks that it has
+/// promoted and that its WAL volume is gone. Returns its container.
+async fn restore_at(
+	state: &crate::state::AppState,
+	db: &PgPool,
+	cleanup: &mut Cleanup,
+	(user, team, project, source): (UserId, TeamId, ProjectId, DatabaseId),
+	at: OffsetDateTime,
+	name: &str,
+) -> String {
+	let copy = service::restore(
+		state,
 		user,
 		team,
 		project,
-		source.id,
+		source,
 		RestoreInput {
-			target_time: noted,
-			name: "orders-before-b".to_owned(),
+			target_time: at,
+			name: name.to_owned(),
 		},
 	)
 	.await
@@ -388,39 +469,17 @@ async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 	cleanup
 		.volumes
 		.push(format!("podkit-db-{}-walrestore", copy.id));
-	let copy_container = wait_running(&db, copy.id).await;
-	cleanup.containers.push(copy_container.clone());
-
+	let container = wait_running(db, copy.id).await;
+	cleanup.containers.push(container.clone());
 	assert_eq!(
-		psql(&copy_container, "SELECT pg_is_in_recovery()"),
+		psql(&container, "SELECT pg_is_in_recovery()"),
 		"f",
-		"the copy has promoted"
-	);
-	assert_eq!(
-		psql(
-			&copy_container,
-			"SELECT count(*) FROM orders WHERE batch = 'a'"
-		),
-		"500",
-		"rows A are in the copy"
-	);
-	assert_eq!(
-		psql(
-			&copy_container,
-			"SELECT count(*) FROM orders WHERE batch = 'b'"
-		),
-		"0",
-		"rows B are not"
-	);
-	assert_eq!(
-		psql(&container, "SELECT count(*) FROM orders"),
-		"800",
-		"the source is untouched"
+		"{name} has promoted"
 	);
 	let recovering: bool =
 		sqlx::query_scalar("SELECT state = 'recovering' FROM pitr_restores WHERE database_id = $1")
 			.bind(copy.id)
-			.fetch_one(&db)
+			.fetch_one(db)
 			.await
 			.unwrap();
 	assert!(!recovering);
@@ -431,6 +490,7 @@ async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 			&format!("podkit-db-{}-walrestore", copy.id)
 		])
 		.is_err(),
-		"the WAL volume of the copy is gone"
+		"the WAL volume of {name} is gone"
 	);
+	container
 }

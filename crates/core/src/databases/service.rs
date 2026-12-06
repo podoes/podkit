@@ -518,6 +518,15 @@ fn validate_pitr(database: &Database, body: &SettingsInput) -> AppResult<String>
 		.unwrap_or_else(|| DEFAULT_PITR_BASE_SCHEDULE.to_owned());
 	backups::parse_schedule(&schedule)
 		.map_err(|e| ServerError::Validation(format!("invalid pitr_base_schedule: {e}")))?;
+	if body.pitr_enabled
+		&& database.pitr_enabled
+		&& database.backup_target_id != body.backup_target_id
+	{
+		return Err(ServerError::Validation(
+			"turn point-in-time recovery off before changing the backup target: its archive is in the old one"
+				.to_owned(),
+		));
+	}
 	if body.pitr_enabled {
 		if !engines::supports_pitr(database.engine()) {
 			return Err(ServerError::Validation(
@@ -595,6 +604,16 @@ pub async fn update_settings(
 	.await
 	.map_err(unique_conflict)?;
 
+	if database.pitr_enabled != updated.pitr_enabled {
+		// A base backup from before it was off does not reach the WAL since it came on again.
+		sqlx::query(
+			"UPDATE databases SET pitr_enabled_at = CASE WHEN $2 THEN NOW() END WHERE id = $1",
+		)
+		.bind(updated.id)
+		.bind(updated.pitr_enabled)
+		.execute(&s.db)
+		.await?;
+	}
 	if reprovision {
 		queue(s, JobKind::DatabaseProvision, &updated).await?;
 	}

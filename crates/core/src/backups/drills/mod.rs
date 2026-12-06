@@ -401,8 +401,7 @@ pub async fn queue(
 pub async fn pitr_pick(db: &sqlx::PgPool, database: &Database) -> Result<PitrPick, ServerError> {
 	use super::pitr::{self, PlanError};
 	let bases = pitr::usable_bases(db, database.id).await?;
-	let now = OffsetDateTime::now_utc();
-	let target = pitr::drill_target(&bases, database.pitr_archived_until, now).map_err(|e| {
+	let target = pitr::drill_target(&bases, database.pitr_archived_until).map_err(|e| {
 		ServerError::Validation(match e {
 			PlanError::NoBase => NO_BACKUP.to_owned(),
 			e => e.to_string(),

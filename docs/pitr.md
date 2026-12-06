@@ -21,8 +21,11 @@ While it is on:
   target's credentials: the control plane gives it a presigned url per segment.
 - Once a day at 03:00 UTC (`pitr_base_schedule`, a five-field cron in UTC), a **base backup**
   (`pg_basebackup`, gzip) goes to `<prefix>/pitr/db-<id>/base/<start>.tar.gz`. A database with no
-  base backup gets one on the first minute after it is turned on, and a failed first one is tried
-  again every 15 minutes.
+  base backup gets one on the first minute after it is turned on, and so does one that is turned on
+  again after being off: the WAL in between was never archived, so the older base backups do not reach
+  the new WAL. Until the new base backup finishes, a restore to a time after the gap is refused with
+  `the WAL archive has a gap after <segment>`. A failed base backup is tried again every 15 minutes
+  until one succeeds.
 
 So a restore to a time can miss up to about **60 seconds plus the shipping tick of one minute** of
 the newest writes: those are in a segment that is not complete or not shipped yet. Writes that are
@@ -43,6 +46,9 @@ older than that are restorable.
   target, as the dumps of a deleted database do; remove them there. Purging the data also removes the
   WAL spool volume.
 - **The WAL needs the same Postgres.** A restore uses the database's own image and major version.
+- **The destination is fixed while it is on.** Its archive lives in the destination, so changing a
+  database's destination is refused until point-in-time recovery is off, and a destination cannot be
+  deleted while a database archives its WAL there (the message names the databases).
 - **One timeline.** Restoring to a time creates a new database; it does not rewind the source, so
   there are no branching timelines to follow.
 
@@ -78,30 +84,42 @@ which edge it hit. Poll the new database until its `status` leaves `pending`.
 
 What the job does:
 
-1. Picks the newest base backup that finished by `target_time`, and every WAL object from its start
-   segment on that was stored up to ten minutes after `target_time` (the segment `target_time` falls
-   in is completed and stored a little later). A missing start segment fails the restore with its name.
+1. Picks the newest base backup that finished by `target_time`, and the WAL from its start segment
+   through the segment the target falls in (the first one Postgres completed after `target_time`) and
+   the one after it. Segments are chosen by their sequence and the completion time recorded when they
+   were shipped, never by when they reached the destination, so an outage that uploaded them late does
+   not drop one. A missing start segment fails the restore with its name, and a missing segment in the
+   middle fails it with `the WAL archive has a gap after <segment>`.
 2. Has the agent unpack the base into the new database's data volume, put the WAL in a temporary
    volume mounted at `/wal-restore`, and write `recovery.signal` and, in `postgresql.auto.conf`,
    `restore_command = 'cp /wal-restore/%f %p'`, `recovery_target_time = '<t>'` and
-   `recovery_target_action = 'promote'`.
+   `recovery_target_action = 'promote'`. When `target_time` is at or past the end of the archive
+   (`restorable_until`), no target time is written: the server replays all of the archive and promotes
+   at its end.
 3. Starts the container, waits until `pg_is_in_recovery()` is false, and resets those settings.
 4. Recreates the container without the WAL volume and removes the volume.
 
 The server stops replaying at `target_time`: a transaction that committed at or before it is in the
 copy and a later one is not.
 
+**A time after the last commit.** `restorable_until` is when the last segment was completed, which
+is later than the last commit in it on a quiet database. A `target_time` between the two is not
+"reached" for Postgres, which stops with `recovery ended before configured recovery target was
+reached`. The job then removes the target from the new database's configuration, but only when the
+server's log says that is the reason it stopped, and starts it again to replay to the end of the
+archive. Nothing committed after the target, so the result is the state at the target.
+
 ## Restore drills
 
 A database with point-in-time recovery on is drilled differently from the others (see "Restore
-drills" in `docs/api.md`): the drill rebuilds the newest base backup and the WAL after it, replays to
-five minutes ago (or to the newest shipped WAL, whichever is earlier) in a throwaway container with no
-network, counts the tables, and compares them with the count taken when that base backup started, as
-for a dump. It tests the whole archive, base and WAL, not only the dump. The drill's `pitr_target` is
-the time it replayed to.
+drills" in `docs/api.md`): the drill rebuilds the newest base backup and all the WAL after it, replays
+to the end of the archive in a throwaway container with no network, counts the tables, and compares
+them with the count taken when that base backup started, as for a dump. It tests the whole archive,
+base and WAL, not only the dump. The drill's `pitr_target` is the time the archive reaches.
 
 ## Where it is not proven
 
-- The live test (`cargo test -p podkit-core -- --ignored pitr_live`) runs on rootless Podman with
-  Garage as the S3 server and Postgres 17. Other S3 servers and Postgres 18 are not covered by it.
+- The live test (`PODKIT_LIVE_PODMAN_SOCKET=… cargo test -p podkit-core --lib -- --ignored
+  pitr_live`, with `PODKIT_LIVE_PG_VERSION=18` for Postgres 18) runs on rootless Podman with Garage as
+  the S3 server. Other S3 servers are not covered by it.
 - It was not run on a remote server, through the SSH tunnel to its agent.
