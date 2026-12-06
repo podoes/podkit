@@ -43,7 +43,7 @@ Keep the key like this:
 To restore, you need three things on the host that runs the new install's Postgres container: the dump, `AGE_SECRET_KEY`, and the `podkit` binary. The command starts `psql` with `podman exec`, so it runs on that host and not inside the podkit container, which has no `podman`. The binary is in the image:
 
 ```sh
-podman create --name podkit-bin ghcr.io/podoes/podkit:0.1.0   # or the release you run
+podman create --name podkit-bin ghcr.io/podoes/podkit:0.1.1   # or the release you run
 podman cp podkit-bin:/bin/podkit ./podkit
 podman rm podkit-bin
 ```
