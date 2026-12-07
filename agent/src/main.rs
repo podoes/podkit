@@ -222,6 +222,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	sweep_backups(&args.data_dir.join("backups"));
 
 	let podman = Podman::connect(&args.podman_socket)?;
+	agent::egress::install(
+		&args.data_dir,
+		podman.rootless().await.ok(),
+		agent::egress::Tools::detect(),
+	)
+	.await;
+	agent::egress::spawn(podman.clone());
 	agent::scan::sweep(&podman, &args.data_dir).await;
 	agent::railpack::sweep(&podman).await;
 	let supervisor = Supervisor::start(podman.clone(), &args.data_dir).await;

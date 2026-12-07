@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 
 pub mod access;
 pub mod cidr;
+pub mod egress;
 pub mod quadlet;
+
+pub use egress::{Egress, EgressRules, EgressState, EgressStatus};
 
 /// `GET /v1/health` response.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,6 +30,10 @@ pub struct Health {
 	/// say.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub rootless: Option<bool>,
+	/// Whether the agent enforces the egress limits of limited teams. Absent from an older
+	/// agent.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub egress: Option<EgressStatus>,
 }
 
 /// A [`Health::features`] entry: the agent checks out the exact `commit` of a [`Source::Git`]
@@ -68,6 +75,11 @@ pub const FEATURE_PODGATE_EVENTS: &str = "podgate-events";
 /// A [`Health::features`] entry: the agent runs [`DeploySpec::canary`] rollouts. One that lacks it
 /// ignores the field and promotes the new release at once.
 pub const FEATURE_CANARY: &str = "canary";
+
+/// A [`Health::features`] entry: the agent applies the egress limits of [`DeploySpec::egress`] and
+/// reports [`Health::egress`], and `PUT /v1/egress` changes the rules in force. An older agent
+/// ignores the stamp and starts the container unlimited, so the control plane checks this first.
+pub const FEATURE_EGRESS: &str = "egress";
 
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
@@ -619,6 +631,10 @@ pub struct DeploySpec {
 	/// (`podgate.canary`). Only podgate splits traffic by revision. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub canary: Option<Canary>,
+	/// Outbound limits of a limited team's container; `None` for any other team. Set by the
+	/// control plane's quota guard. Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub egress: Option<Egress>,
 }
 
 /// How a canary rollout ramps up and when it is pulled back. The fields are podgate's own
@@ -2638,6 +2654,9 @@ pub enum CronTarget {
 		/// Volumes to mount, as the application has them.
 		#[serde(default, skip_serializing_if = "Vec::is_empty")]
 		volumes: Vec<VolumeMount>,
+		/// Outbound limits of a limited team's container; `None` for any other team.
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		egress: Option<Box<Egress>>,
 	},
 }
 

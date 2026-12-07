@@ -141,9 +141,25 @@ pub struct ContainerSpec {
 	/// No network at all, loopback only (`--network none`); `network` and
 	/// `extra_networks` must then be empty.
 	pub no_network: bool,
+	/// Outbound limits of a limited team's container; see [`crate::egress`].
+	pub egress: Option<proto::Egress>,
 	/// Settings only compose stacks use. `restart`, `isolated`, `net_aliases`
 	/// and `files` are the deployer's business, not applied here.
 	pub options: proto::ContainerOptions,
+}
+
+/// The capabilities a container drops: its own list, and for a limited container also the two
+/// that let it pick another source address, whatever the engine's default set is.
+fn cap_drop(limited: bool, own: &[String]) -> Option<Vec<String>> {
+	let mut drop = own.to_vec();
+	if limited {
+		for cap in ["NET_RAW", "NET_ADMIN"] {
+			if !drop.iter().any(|c| c == cap) {
+				drop.push(cap.to_owned());
+			}
+		}
+	}
+	(!drop.is_empty()).then_some(drop)
 }
 
 /// Podman reads a zero limit as none, so a zero, negative or non-finite one is an error here,
@@ -767,6 +783,9 @@ impl Podman {
 			)])),
 		});
 		check_limits(spec.memory_bytes, spec.cpu_cores).map_err(PodmanError::Build)?;
+		crate::egress::admit(spec.egress.as_ref(), &spec.name)
+			.await
+			.map_err(PodmanError::Build)?;
 		// podman only accepts whole nano-cpus, so truncation is exact enough.
 		#[allow(clippy::cast_possible_truncation)]
 		let nano_cpus = spec
@@ -801,11 +820,19 @@ impl Podman {
 					env: (!spec.env.is_empty())
 						.then(|| spec.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
 					exposed_ports,
-					labels: (!spec.labels.is_empty() || !o.labels.is_empty()).then(|| {
+					labels: (!spec.labels.is_empty()
+						|| !o.labels.is_empty()
+						|| spec.egress.is_some())
+					.then(|| {
 						spec.labels
 							.iter()
 							.chain(&o.labels)
 							.cloned()
+							.chain(
+								spec.egress
+									.iter()
+									.map(|_| ("podkit.egress".to_owned(), "limited".to_owned())),
+							)
 							.collect::<HashMap<_, _>>()
 					}),
 					networking_config,
@@ -828,7 +855,7 @@ impl Podman {
 						}),
 						extra_hosts: non_empty(&o.extra_hosts),
 						cap_add: non_empty(&o.cap_add),
-						cap_drop: non_empty(&o.cap_drop),
+						cap_drop: cap_drop(spec.egress.is_some(), &o.cap_drop),
 						dns: non_empty(&o.dns),
 						group_add: non_empty(&o.group_add),
 						sysctls: Some(container_sysctls(&o.sysctls, spec.no_network))
@@ -892,6 +919,10 @@ impl Podman {
 		self.docker
 			.start_container(name, None::<StartContainerOptions>)
 			.await?;
+		if let Err(message) = crate::egress::after_start(self, name).await {
+			let _ = self.stop(name).await;
+			return Err(PodmanError::Build(message));
+		}
 		Ok(())
 	}
 
@@ -926,7 +957,10 @@ impl Podman {
 			Ok(())
 			| Err(bollard::errors::Error::DockerResponseServerError {
 				status_code: 404, ..
-			}) => Ok(()),
+			}) => {
+				crate::egress::forget(name).await;
+				Ok(())
+			}
 			Err(e) => Err(e.into()),
 		}
 	}
@@ -1318,6 +1352,19 @@ fn lists_rootless(options: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn a_limited_container_drops_the_capabilities_that_change_its_address() {
+		assert_eq!(cap_drop(false, &[]), None);
+		assert_eq!(
+			cap_drop(false, &["MKNOD".to_owned()]),
+			Some(vec!["MKNOD".to_owned()])
+		);
+		assert_eq!(
+			cap_drop(true, &["NET_RAW".to_owned()]),
+			Some(vec!["NET_RAW".to_owned(), "NET_ADMIN".to_owned()])
+		);
+	}
 
 	#[test]
 	fn a_zero_negative_or_non_finite_limit_is_an_error_and_none_is_fine() {

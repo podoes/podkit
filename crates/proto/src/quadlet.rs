@@ -981,6 +981,7 @@ mod tests {
 			auto_update: false,
 			sleep: None,
 			canary: None,
+			egress: None,
 		}
 	}
 

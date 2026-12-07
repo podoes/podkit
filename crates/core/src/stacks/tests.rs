@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use axum::Json;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
@@ -101,10 +102,22 @@ fn ndjson(events: &[proto::Event]) -> axum::response::Response {
 	([(header::CONTENT_TYPE, "application/x-ndjson")], body).into_response()
 }
 
+/// An agent new enough to apply the outbound limits of a limited team.
+async fn egress_health() -> Json<proto::Health> {
+	Json(proto::Health {
+		version: "0.1.3".to_owned(),
+		podman_version: "6".to_owned(),
+		features: vec![proto::FEATURE_EGRESS.to_owned()],
+		rootless: None,
+		egress: None,
+	})
+}
+
 /// Serves the agent routes stacks use on the local server's socket.
 fn fake_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
 	let app = Router::new()
+		.route("/v1/health", get(egress_health))
 		.route(
 			"/v1/deploy",
 			post(|State(a): State<Arc<Agent>>, body: Bytes| async move {

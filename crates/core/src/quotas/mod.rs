@@ -36,6 +36,8 @@ pub mod service;
 #[cfg(test)]
 mod defaults_tests;
 #[cfg(test)]
+mod egress_tests;
+#[cfg(test)]
 mod guard_tests;
 #[cfg(test)]
 mod reserve_tests;

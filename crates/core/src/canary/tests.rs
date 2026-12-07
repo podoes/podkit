@@ -178,6 +178,7 @@ impl World {
 						podman_version: "6.0.0".to_owned(),
 						features: reported.lock().unwrap().clone(),
 						rootless: None,
+						egress: None,
 					})
 				}),
 			)

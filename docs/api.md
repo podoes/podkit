@@ -216,6 +216,10 @@ team has a CPU limit, so set a CPU limit on the application.` See [quotas](quota
 people and teams and hand the administrator role over. Administrator's session only: a token gets `403`, anyone else
 `404`. See [administration](administration.md).
 
+## Outbound limits
+
+`GET` and `PUT /api/v1/instance/egress` read and change what the containers of limited teams (a CPU or memory limit) may not reach. Instance administrator only, and only with a signed-in session: anyone else, and every API token whatever its scopes, gets `403`. `PUT` takes any of `enabled`, `enforcement` (`required` or `best_effort`), `blocked_ports`, `blocked_cidrs`, `max_connections` and `new_per_second` (`0` is no limit); left out stays, an unknown field or a bad port or range answers `400`/`422` and stores nothing. The answer also has `servers`, each with `state` (`enforced`, `not_enforced`, `idle` or `unknown`), `reason`, `backend`, `containers` and `builds` (always `false`), and `exempt_teams`. `PUT /api/v1/instance/egress/teams/{team}` with `{"exempt": true}` exempts a team. The events are `egress.settings` and `egress.exempt`. See [abuse limits](abuse-limits.md).
+
 ## Cloudflare Tunnel
 
 Accounts (`/api/v1/teams/{team}/cloudflare-accounts`: `POST {"name", "account_id", "api_token"}`, `GET`, `DELETE /{id}`) hold the API token a tunnel is made with; it is checked with Cloudflare on `POST` and never returned. A server's tunnel is `GET`, `PUT {"cloudflare_account_id"}` and `DELETE` on `/api/v1/teams/{team}/servers/{server}/tunnel`, and a custom domain asks for it with `"via_tunnel": true`. See [Cloudflare Tunnel](cloudflare-tunnel.md).

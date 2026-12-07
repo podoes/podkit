@@ -356,6 +356,7 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 			memory_bytes,
 			cpu_cores,
 			volumes: Vec::new(),
+			egress: None,
 		});
 	};
 	let app = application_of(state, task).await?;
@@ -415,6 +416,7 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 		memory_bytes,
 		cpu_cores,
 		volumes,
+		egress: None,
 	})
 }
 
