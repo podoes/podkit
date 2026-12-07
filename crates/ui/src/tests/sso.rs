@@ -957,3 +957,117 @@ async fn sec_cleanup_oidc_a_team_provider_cannot_claim_a_domain_nobody_approved(
 		.unwrap();
 	assert!(domains::list(&db, p.id).await.unwrap().is_empty());
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn oidc_a_group_mapping_is_authority_only_its_savers_role_may_hand_out(db: PgPool) {
+	use podkit_core::members::{roles, service};
+
+	let (w, app) = world(db.clone()).await;
+	let team = TeamId(w.admin_team);
+	let scope = Scope::Team(team);
+	let owner = w.admin;
+	crate::tests::signup(&app, "adam").await;
+	crate::tests::signup(&app, "edie").await;
+	let adam = UserId(crate::tests::user_id(&db, "adam").await);
+	let edie = UserId(crate::tests::user_id(&db, "edie").await);
+	// Admin is role 3, Owner 1. Edie's role can change the team and read it, nothing more.
+	service::add(
+		&db,
+		owner,
+		team,
+		"adam@example.com",
+		podkit_core::ids::RoleId(3),
+	)
+	.await
+	.unwrap();
+	let grants = ["read", "update"].map(|a| roles::Grant {
+		action: a.to_owned(),
+		resource: "team".to_owned(),
+	});
+	let editor = roles::create(
+		&db,
+		owner,
+		team,
+		roles::RoleInput {
+			name: "Editor".to_owned(),
+			permissions: grants.to_vec(),
+		},
+	)
+	.await
+	.unwrap();
+	service::add(&db, owner, team, "edie@example.com", editor.id)
+		.await
+		.unwrap();
+
+	let mapped = |role: &str| {
+		let mut i = input(&w.stub, "mapped");
+		i.group_claim = "groups".to_owned();
+		i.group_roles = format!("admins = {role}");
+		i
+	};
+	let refused = "This provider maps a role that can do more than yours.";
+
+	// Nobody maps a role stronger than their own; the Owner may map any.
+	for who in [adam, edie] {
+		let e = providers::create(&w.st, who, scope, &mapped("Owner"))
+			.await
+			.unwrap_err();
+		assert_eq!(e.to_string(), refused);
+	}
+	// Edie's role holds less than Member does, so Member is stronger than hers too.
+	let e = providers::create(&w.st, edie, scope, &mapped("Member"))
+		.await
+		.unwrap_err();
+	assert_eq!(e.to_string(), refused);
+	let owned = providers::create(&w.st, owner, scope, &mapped("Owner"))
+		.await
+		.unwrap();
+
+	// An Owner-written mapping can't be edited, switched off, re-pointed or deleted by an
+	// Admin or by Edie, even by an edit that leaves the mapping alone.
+	let mut edit = mapped("Owner");
+	edit.name = "Hijacked".to_owned();
+	edit.enabled = false;
+	edit.client_secret = String::new();
+	for who in [adam, edie] {
+		let e = providers::update(&w.st, who, scope, owned.id, &edit)
+			.await
+			.unwrap_err();
+		assert_eq!(e.to_string(), refused);
+		let mut weaker = mapped("Member");
+		weaker.issuer = "https://evil.test".to_owned();
+		let e = providers::update(&w.st, who, scope, owned.id, &weaker)
+			.await
+			.unwrap_err();
+		assert_eq!(e.to_string(), refused);
+		let e = providers::delete(&w.st, who, scope, owned.id)
+			.await
+			.unwrap_err();
+		assert_eq!(e.to_string(), refused);
+	}
+	let kept = providers::find(&db, owner, scope, owned.id).await.unwrap();
+	assert_eq!(kept.name, "Corp mapped");
+	assert!(kept.enabled);
+	assert_eq!(kept.issuer.as_deref(), Some(w.stub.url.as_str()));
+
+	// A provider whose mappings are within the Admin's role is the Admin's to edit.
+	let mut within = input(&w.stub, "within");
+	within.group_claim = "groups".to_owned();
+	within.group_roles = "devs = Developer".to_owned();
+	let p = providers::create(&w.st, adam, scope, &within)
+		.await
+		.unwrap();
+	within.name = "Renamed".to_owned();
+	providers::update(&w.st, adam, scope, p.id, &within)
+		.await
+		.unwrap();
+	providers::delete(&w.st, adam, scope, p.id).await.unwrap();
+
+	// The Owner does everything.
+	providers::update(&w.st, owner, scope, owned.id, &edit)
+		.await
+		.unwrap();
+	providers::delete(&w.st, owner, scope, owned.id)
+		.await
+		.unwrap();
+}

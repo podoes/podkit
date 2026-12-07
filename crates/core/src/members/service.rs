@@ -84,6 +84,12 @@ pub async fn update_role(
 		));
 	}
 	super::ensure_within(db, user, team, role).await?;
+	if role != member.role_id && super::last_owner(db, team, member.role_id).await? {
+		return Err(ServerError::Validation(
+			"The team's only Owner can't be given another role. Make someone else Owner first."
+				.to_owned(),
+		));
+	}
 
 	let dropped = super::set_role(db, team, member.user_id, role).await?;
 	let mut diff = Diff::new().change("role_id", member.role_id.0, role.0);

@@ -694,3 +694,64 @@ async fn managing_roles_needs_the_permission(db: PgPool) {
 		0
 	);
 }
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_role_that_does_more_than_yours_is_not_deleted_by_you(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, team) = user_with_team(&app, "alice").await;
+	let (_, keeper) = make_role(
+		&app,
+		&alice,
+		team,
+		"Keeper",
+		&["read role", "delete role", "read project"],
+	)
+	.await;
+	let (_, strong) = make_role(&app, &alice, team, "Strong", &["delete project"]).await;
+	let bob = join(&app, &alice, team, "bob", keeper["id"].as_i64().unwrap()).await;
+
+	let url = format!("{}/{}", role_path(team), strong["id"]);
+	let (s, body) = call(&app, "DELETE", &url, Some(&bob), None).await;
+	assert_eq!(s, StatusCode::FORBIDDEN);
+	assert_eq!(
+		body["error"],
+		"You can't delete a role that can do more than yours."
+	);
+	let (s, _) = call(&app, "DELETE", &url, Some(&alice), None).await;
+	assert_eq!(s, StatusCode::NO_CONTENT);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_only_owner_cannot_demote_themselves_but_one_of_two_can(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, team) = user_with_team(&app, "alice").await;
+	let alice_id = user_id(&db, "alice").await;
+	let url = format!("/api/v1/teams/{team}/members/{alice_id}");
+
+	let (s, body) = call(
+		&app,
+		"PATCH",
+		&url,
+		Some(&alice),
+		Some(json!({ "role_id": MEMBER })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::BAD_REQUEST);
+	assert_eq!(
+		body["error"],
+		"The team's only Owner can't be given another role. Make someone else Owner first."
+	);
+	assert_eq!(crate::tests::member_role(&db, team, "alice").await, OWNER);
+
+	join(&app, &alice, team, "bob", OWNER).await;
+	let (s, _) = call(
+		&app,
+		"PATCH",
+		&url,
+		Some(&alice),
+		Some(json!({ "role_id": MEMBER })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::NO_CONTENT);
+	assert_eq!(crate::tests::member_role(&db, team, "alice").await, MEMBER);
+}

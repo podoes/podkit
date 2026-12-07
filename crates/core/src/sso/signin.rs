@@ -20,7 +20,7 @@ use crate::auth::flow::{self, Kind as FlowKind, MAX_ATTEMPTS};
 use crate::auth::session::Method;
 use crate::auth::{open_session, record_everywhere, service, users};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{AuthProviderId, IdentityId, RoleId, TeamId, UserId};
+use crate::ids::{AuthProviderId, IdentityId, RoleId, UserId};
 use crate::state::{AppState, Registration};
 
 /// Ties the browser to the OIDC flow it started. `Lax`, not `Strict`: the provider
@@ -493,7 +493,7 @@ pub async fn apply_groups(
 			.await;
 		}
 		(Some(member), Some(role)) if member.role_id != role => {
-			if last_owner(&s.db, team, member.role_id).await? {
+			if crate::members::last_owner(&s.db, team, member.role_id).await? {
 				return Ok(());
 			}
 			crate::members::ensure_assignable(&s.db, team, role).await?;
@@ -510,22 +510,6 @@ pub async fn apply_groups(
 		_ => {}
 	}
 	Ok(())
-}
-
-/// Whether `role` is Owner and the team has no other Owner.
-async fn last_owner(db: &sqlx::PgPool, team: TeamId, role: RoleId) -> Result<bool, sqlx::Error> {
-	sqlx::query_scalar!(
-		r#"
-			SELECT (
-				EXISTS (SELECT 1 FROM roles WHERE id = $2 AND team_id IS NULL AND name = 'Owner')
-				AND (SELECT COUNT(*) FROM team_members WHERE team_id = $1 AND role_id = $2) <= 1
-			) AS "last!"
-		"#,
-		team.0,
-		role.0
-	)
-	.fetch_one(db)
-	.await
 }
 
 /// The provider and email a waiting link is about, for the page that asks for the password.

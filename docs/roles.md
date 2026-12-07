@@ -66,6 +66,8 @@ Rules:
 - **A role in use is not deleted.** While members hold it, or an open invite names it, or a single sign-on group maps to it, deleting answers `409` with the count. Give those members another role first (Members page, or `PATCH /api/v1/teams/{team}/members/{user_id}`).
 - **Everything is audited.** `role.create`, `role.update` (with its name and permissions) and `role.delete` are in the audit log, next to `member.add`, `member.update` and `invite.create` for who got which role.
 - **API tokens** act as their user, limited to their scopes, so a change to a role reaches them too. Changing roles over the API needs the `root` scope, like members and invites.
-- **Single sign-on** group mappings name roles by name and work with the team's own roles.
+- **The only Owner stays Owner.** The last Owner of a team can't be given another role (by the Members page, the API or a single sign-on group); make someone else Owner first.
+- **Deleting a role** needs the same standing as editing it: you can't delete a role that can do more than yours.
+- **Single sign-on** group mappings name roles by name and work with the team's own roles. A mapping gives its role to whoever the identity provider puts in the group, so it is authority delegated by whoever saves it: to create, change (any field, including switching it off or replacing its secret), or delete a team's provider you must be able to hand out every role it maps, both as it is stored and as it will be (`403 This provider maps a role that can do more than yours.`). An Admin therefore can't touch a provider an Owner mapped to Owner, and nobody can map a role stronger than their own. At sign-in a mapped role is applied only if it is a built-in role or one of the team's own.
 
 `podkit iac` describes a project's resources and does not export or apply members or roles, so custom roles are not part of it.

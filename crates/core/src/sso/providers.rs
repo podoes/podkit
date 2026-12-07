@@ -167,6 +167,28 @@ pub async fn is_instance_admin(db: &PgPool, user: UserId) -> Result<bool, sqlx::
 	Ok(first == Some(user.0))
 }
 
+const MAPS_STRONGER: &str = "This provider maps a role that can do more than yours.";
+
+/// A group mapping is authority handed to whoever the provider says is in the group, so
+/// whoever changes a provider (or the mapping) must be able to hand out every role it maps,
+/// as stored now and as it will be: an Admin can't edit a provider an Owner mapped to Owner.
+async fn ensure_mapped_within(
+	db: &PgPool,
+	user: UserId,
+	scope: Scope,
+	mapping: &[GroupRole],
+) -> AppResult<()> {
+	let Scope::Team(team) = scope else {
+		return Ok(());
+	};
+	for line in mapping {
+		if !crate::members::role_within(db, user, team, line.role_id).await? {
+			return Err(ServerError::CannotGrant(MAPS_STRONGER.to_owned()));
+		}
+	}
+	Ok(())
+}
+
 /// Refuses anyone who may not manage the providers of `scope`.
 async fn manage(db: &PgPool, user: UserId, scope: Scope) -> AppResult<()> {
 	match scope {
@@ -338,9 +360,13 @@ fn http_url(raw: &str) -> Option<String> {
 		.then(|| url.as_str().trim_end_matches('/').to_owned())
 }
 
-/// Reads `group = Role name` lines against the roles `team` can assign.
+/// Reads `group = Role name` lines against the roles `team` can assign. Every mapped role
+/// must be one `user` could hand out themselves: a mapping gives the role to whoever the
+/// provider says is in the group, so saving one is giving the role. Lines already saved are
+/// checked again, since a changed issuer or client would send them somewhere new.
 async fn parse_group_roles(
 	db: &PgPool,
+	user: UserId,
 	team: Option<TeamId>,
 	text: &str,
 ) -> AppResult<Vec<GroupRole>> {
@@ -371,6 +397,9 @@ async fn parse_group_roles(
 			.ok_or_else(|| {
 				ServerError::Validation(format!("This team has no role named {role}."))
 			})?;
+		if !crate::members::role_within(db, user, team, role.id).await? {
+			return Err(ServerError::CannotGrant(MAPS_STRONGER.to_owned()));
+		}
 		out.push(GroupRole {
 			group: group.to_owned(),
 			role_id: role.id,
@@ -407,7 +436,7 @@ struct Clean {
 	group_roles: Vec<GroupRole>,
 }
 
-async fn clean(db: &PgPool, scope: Scope, input: &Input) -> AppResult<Clean> {
+async fn clean(db: &PgPool, user: UserId, scope: Scope, input: &Input) -> AppResult<Clean> {
 	let name = input.name.trim();
 	if name.is_empty() || name.chars().count() > MAX_NAME {
 		return Err(ServerError::Validation(format!(
@@ -457,6 +486,7 @@ async fn clean(db: &PgPool, scope: Scope, input: &Input) -> AppResult<Clean> {
 	let group_claim = input.group_claim.trim();
 	let group_roles = parse_group_roles(
 		db,
+		user,
 		match scope {
 			Scope::Team(t) => Some(t),
 			Scope::Instance => None,
@@ -521,7 +551,7 @@ pub async fn create(
 	input: &Input,
 ) -> AppResult<Provider> {
 	manage(&s.db, user, scope).await?;
-	let c = clean(&s.db, scope, input).await?;
+	let c = clean(&s.db, user, scope, input).await?;
 	let unverified = input.allow_unverified_email && scope.team().is_none();
 	super::domains::parse(&input.domains)?;
 	if input.client_secret.trim().is_empty() {
@@ -583,7 +613,8 @@ pub async fn update(
 		.await?
 		.ok_or(ServerError::NotFound)?
 		.provider;
-	let c = clean(&s.db, scope, input).await?;
+	ensure_mapped_within(&s.db, user, scope, &before.group_roles).await?;
+	let c = clean(&s.db, user, scope, input).await?;
 	if c.kind != before.kind {
 		return Err(bad("A provider keeps its kind. Add a new one instead."));
 	}
@@ -643,6 +674,7 @@ pub async fn delete(s: &AppState, user: UserId, scope: Scope, id: AuthProviderId
 		.await?
 		.ok_or(ServerError::NotFound)?
 		.provider;
+	ensure_mapped_within(&s.db, user, scope, &before.group_roles).await?;
 	sqlx::query!("DELETE FROM auth_providers WHERE id = $1", id.0)
 		.execute(&s.db)
 		.await?;

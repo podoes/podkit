@@ -149,6 +149,27 @@ pub async fn ensure_within(
 	}
 }
 
+/// Whether `role` is Owner and the team has no other Owner: the one member who can't be
+/// moved off it, or the team is left with nobody who can end it.
+pub async fn last_owner(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+	role: RoleId,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar!(
+		r#"
+			SELECT (
+				EXISTS (SELECT 1 FROM roles WHERE id = $2 AND team_id IS NULL AND name = 'Owner')
+				AND (SELECT COUNT(*) FROM team_members WHERE team_id = $1 AND role_id = $2) <= 1
+			) AS "last!"
+		"#,
+		team.0,
+		role.0
+	)
+	.fetch_one(db)
+	.await
+}
+
 pub async fn list_details(
 	db: impl sqlx::PgExecutor<'_>,
 	team: TeamId,

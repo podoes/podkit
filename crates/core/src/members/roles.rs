@@ -399,6 +399,11 @@ pub async fn update(
 pub async fn delete(db: &PgPool, user: UserId, team: TeamId, role: RoleId) -> AppResult<()> {
 	authorize(db, user, team, Action::Delete, Resource::Role).await?;
 	ensure_team_role(db, team, role).await?;
+	if !super::role_within(db, user, team, role).await? {
+		return Err(ServerError::CannotGrant(
+			"You can't delete a role that can do more than yours.".to_owned(),
+		));
+	}
 	let current = detail(db, team, role).await?;
 
 	if current.members > 0 {
