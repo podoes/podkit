@@ -15,6 +15,7 @@ fn defaults_form(over: &Value) -> Value {
 		"d_cpu_millis": "2", "d_memory_mb": "4", "d_disk_mb": "20", "d_gpus": "0",
 		"d_model_tokens": "0", "d_build_minutes": "300",
 		"d_container_cpu": "0.5", "d_container_memory": "0.5",
+		"d_build_cpu": "2", "d_build_memory": "4",
 	});
 	form.as_object_mut()
 		.unwrap()

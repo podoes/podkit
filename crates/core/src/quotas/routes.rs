@@ -248,6 +248,10 @@ struct ContainerBody {
 	cpu_millis: Option<i64>,
 	/// MB.
 	memory_mb: Option<i64>,
+	/// The most CPU a limited team's build may use, thousandths of a core.
+	build_cpu_millis: Option<i64>,
+	/// The most memory a limited team's build may use, MB.
+	build_memory_mb: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -278,6 +282,8 @@ async fn put_defaults(
 			limits,
 			cpu_millis: body.container.cpu_millis,
 			memory_mb: body.container.memory_mb,
+			build_cpu_millis: body.container.build_cpu_millis,
+			build_memory_mb: body.container.build_memory_mb,
 		},
 	)
 	.await?;

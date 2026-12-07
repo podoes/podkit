@@ -345,7 +345,7 @@ async fn save(
 		service::update(&s, ctx.user.id, ctx.team.id, project, app, input).await?;
 		if let Some(parsed) = replicas {
 			podkit_core::replicas::service::save(
-				&s.db,
+				&s,
 				ctx.user.id,
 				ctx.team.id,
 				project,

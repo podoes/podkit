@@ -292,6 +292,8 @@ fn signal(prefix: &str, kind: QuotaKind) -> String {
 
 const CPU_SIGNAL: &str = "d_container_cpu";
 const MEMORY_SIGNAL: &str = "d_container_memory";
+const BUILD_CPU_SIGNAL: &str = "d_build_cpu";
+const BUILD_MEMORY_SIGNAL: &str = "d_build_memory";
 
 /// One field per kind, an empty one meaning no limit, and the save bar. `container` adds the
 /// two fields of the default container limit.
@@ -350,7 +352,7 @@ fn limits_form(
 				div class="ui-usage-group" {
 					h3 { "Container limits" }
 					p class="mb-2 text-sm text-muted-foreground" {
-						"A team that has a CPU or memory limit must run everything with one. What is made without one gets these."
+						"A team that has a CPU or memory limit must run everything with one. What is made without one gets the first two; the build caps limit every build of such a team."
 					}
 					div class="ui-quota-grid" {
 						label class=(LABEL) {
@@ -362,6 +364,16 @@ fn limits_form(
 							"Memory " span class="ui-quota-unit" { "(GB)" }
 							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
 								maxlength="18" "data-bind"=(MEMORY_SIGNAL);
+						}
+						label class=(LABEL) {
+							"Build CPU cap " span class="ui-quota-unit" { "(cores)" }
+							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
+								maxlength="18" "data-bind"=(BUILD_CPU_SIGNAL);
+						}
+						label class=(LABEL) {
+							"Build memory cap " span class="ui-quota-unit" { "(GB)" }
+							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
+								maxlength="18" "data-bind"=(BUILD_MEMORY_SIGNAL);
 						}
 					}
 				}
@@ -478,6 +490,16 @@ async fn set_defaults(
 			limits: read_limits(&sig, "d_")?.into_iter().collect(),
 			cpu_millis: Some(container_limit(&sig, CPU_SIGNAL, QuotaKind::CpuMillis)?),
 			memory_mb: Some(container_limit(&sig, MEMORY_SIGNAL, QuotaKind::MemoryMb)?),
+			build_cpu_millis: Some(container_limit(
+				&sig,
+				BUILD_CPU_SIGNAL,
+				QuotaKind::CpuMillis,
+			)?),
+			build_memory_mb: Some(container_limit(
+				&sig,
+				BUILD_MEMORY_SIGNAL,
+				QuotaKind::MemoryMb,
+			)?),
 		})
 	})();
 	let change = match change {

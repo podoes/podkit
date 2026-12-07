@@ -5,3 +5,10 @@
 ALTER TABLE team_quotas
 	ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT 'admin'
 	CHECK (source IN ('default', 'admin', 'billing'));
+
+-- What a stack's services reserve, as the compose file last planned them: CPU in thousandths of
+-- a core and memory in MB, per service (a service runs one container). They count toward the
+-- team's CPU and memory limits like an application's do. NULL: the service names no limit.
+ALTER TABLE stack_services
+	ADD COLUMN cpu_millis BIGINT,
+	ADD COLUMN memory_mb BIGINT;

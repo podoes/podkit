@@ -171,18 +171,30 @@ pub async fn used(
 		}
 		QuotaKind::CpuMillis => {
 			"SELECT COALESCE(SUM(ROUND(x.cpu * 1000.0)), 0)::BIGINT FROM (
-				SELECT a.cpu_limit::float8 AS cpu FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
+				SELECT a.cpu_limit::float8 * COALESCE(r.replicas, 1) AS cpu FROM applications a
+					JOIN projects p ON p.id = a.project_id
+					LEFT JOIN application_replicas r ON r.application_id = a.id WHERE p.team_id = $1
 				UNION ALL
 				SELECT d.cpu_limit::float8 FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
+				UNION ALL
+				SELECT ss.cpu_millis / 1000.0 FROM stack_services ss
+					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
+					WHERE p.team_id = $1 AND ss.status <> 'removing'
 			) x"
 		}
 		QuotaKind::MemoryMb => {
 			"SELECT COALESCE(SUM(x.mb), 0)::BIGINT FROM (
-				SELECT a.memory_limit_mb::bigint AS mb FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
+				SELECT a.memory_limit_mb::bigint * COALESCE(r.replicas, 1) AS mb FROM applications a
+					JOIN projects p ON p.id = a.project_id
+					LEFT JOIN application_replicas r ON r.application_id = a.id WHERE p.team_id = $1
 				UNION ALL
 				SELECT d.memory_limit_mb::bigint FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL
 				SELECT m.memory_limit_mb::bigint FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
+				UNION ALL
+				SELECT ss.memory_mb FROM stack_services ss
+					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
+					WHERE p.team_id = $1 AND ss.status <> 'removing'
 			) x"
 		}
 		QuotaKind::DiskMb => {
@@ -262,7 +274,21 @@ async fn member(db: &PgPool, user: UserId, team: TeamId) -> AppResult<()> {
 	}
 }
 
+/// `NotFound` for a team that does not exist.
+async fn exists(db: &PgPool, team: TeamId) -> AppResult<()> {
+	let found: Option<i64> = sqlx::query_scalar("SELECT id FROM teams WHERE id = $1")
+		.bind(team.0)
+		.fetch_optional(db)
+		.await?;
+	found.map(|_| ()).ok_or(ServerError::NotFound)
+}
+
+/// Reading usage: a member with `read quota`, or the instance administrator, who sets the
+/// limits of every team and so sees what they are measured against.
 async fn allow_read(db: &PgPool, user: UserId, team: TeamId) -> AppResult<()> {
+	if is_instance_admin(db, user).await? {
+		return exists(db, team).await;
+	}
 	member(db, user, team).await?;
 	authorize(db, user, team, Action::Read, Resource::Quota).await
 }
@@ -313,11 +339,18 @@ pub async fn set_limits(
 	team: TeamId,
 	changes: &[(QuotaKind, Option<i64>)],
 ) -> AppResult<()> {
-	member(&s.db, user, team).await?;
-	if !is_instance_admin(&s.db, user).await? {
+	let admin = is_instance_admin(&s.db, user).await?;
+	if admin {
+		exists(&s.db, team).await?;
+	} else {
+		member(&s.db, user, team).await?;
 		return Err(ServerError::Forbidden);
 	}
-	let diff = write_limits(&s.db, team, changes, Source::Admin).await?;
+	let is_member = permission::granted(&s.db, user, team).await?.is_member();
+	let mut diff = write_limits(&s.db, team, changes, Source::Admin).await?;
+	if !is_member {
+		diff = diff.set("administrator_not_member", true);
+	}
 	audit::log(
 		&s.db,
 		user,
@@ -474,19 +507,106 @@ pub async fn check_deploy(s: &AppState, team: TeamId, resource: &str) -> AppResu
 	check(s, team, Op::Deploy, resource, &DEPLOY).await
 }
 
-/// [`check_deploy`] for something in a project, whose team is looked up.
+/// [`check_deploy`] for an application: besides what it reserves now, a rollout needs room for
+/// the containers that run next to the old ones. With replica settings that is the surge; with a
+/// canary the new revision runs beside all of them (and the final one beside both for a moment),
+/// so two more copies.
 ///
 /// # Errors
 /// As [`check_deploy`].
-pub async fn check_deploy_in_project(
+pub async fn check_deploy_app(
 	s: &AppState,
-	project: crate::ids::ProjectId,
+	app: &crate::applications::Application,
 	resource: &str,
 ) -> AppResult<()> {
-	match team_of_project(&s.db, project).await? {
-		Some(team) => check_deploy(s, team, resource).await,
-		None => Ok(()),
+	let Some(team) = team_of_project(&s.db, app.project_id).await? else {
+		return Ok(());
+	};
+	let config = crate::replicas::config(&s.db, app.id).await?;
+	let canary = crate::canary::settings(&s.db, app.id).await?.is_some();
+	let copies = crate::replicas::peak_extra(config.as_ref(), canary);
+	let mut needs = vec![
+		Need::of(QuotaKind::DiskMb, 0),
+		Need::of(QuotaKind::Gpus, 0),
+		Need::of(QuotaKind::BuildMinutes, 0),
+	];
+	needs.extend(reserved_copies(
+		app.memory_limit_mb,
+		app.cpu_limit.map(f64::from),
+		copies,
+	));
+	check(s, team, Op::Deploy, resource, &needs).await
+}
+
+/// What changing a resource's limits from `old` to `new` adds to what the team reserves, times
+/// `copies` containers: only the kinds that grow.
+#[must_use]
+pub fn growth(
+	old: (Option<i32>, Option<f64>),
+	new: (Option<i32>, Option<f64>),
+	copies: i64,
+) -> Vec<Need> {
+	let was = reserved_copies(old.0, old.1, copies);
+	reserved_copies(new.0, new.1, copies)
+		.into_iter()
+		.zip(was)
+		.map(|(now, was)| Need::of(now.kind, now.add - was.add))
+		.filter(|n| n.add > 0)
+		.collect()
+}
+
+/// Refuses a build that would be more than [`crate::builds::MAX_TEAM_BUILDS`] queued or running
+/// builds of a team with a CPU or memory limit. Each build is capped by
+/// [`super::required::build_cap`], so this keeps what builds can use at once finite.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] saying to wait.
+pub async fn check_builds(s: &AppState, app: &crate::applications::Application) -> AppResult<()> {
+	let Some(team) = team_of_project(&s.db, app.project_id).await? else {
+		return Ok(());
+	};
+	if super::required::build_cap(&s.db, team).await?.is_none() {
+		return Ok(());
 	}
+	let running: i64 = sqlx::query_scalar(
+		"SELECT COUNT(*) FROM deployments d
+		JOIN applications a ON a.id = d.application_id
+		JOIN projects p ON p.id = a.project_id
+		WHERE p.team_id = $1 AND a.source_kind = 'git' AND d.status IN ('queued', 'building')",
+	)
+	.bind(team.0)
+	.fetch_one(&s.db)
+	.await?;
+	if running >= crate::builds::MAX_TEAM_BUILDS {
+		return Err(ServerError::QuotaExceeded(format!(
+			"Build limit reached: this team already has {running} builds queued or running, and a team with a CPU or memory limit has at most {} at once. Wait for one to finish.",
+			crate::builds::MAX_TEAM_BUILDS
+		)));
+	}
+	Ok(())
+}
+
+/// The CPU and memory of `copies` containers with these limits; both even at 0 copies, so a
+/// deploy of a team that is over still refuses.
+#[must_use]
+pub fn reserved_copies(memory_mb: Option<i32>, cpu_cores: Option<f64>, copies: i64) -> [Need; 2] {
+	let cpu = cpu_cores
+		.filter(|c| c.is_finite() && *c > 0.0)
+		.map_or(0, |c| {
+			#[allow(
+				clippy::cast_possible_truncation,
+				reason = "a core count in thousandths"
+			)]
+			let millis = (c * 1000.0).round() as i64;
+			millis
+		});
+	[
+		Need::of(QuotaKind::CpuMillis, cpu.saturating_mul(copies)),
+		Need::of(
+			QuotaKind::MemoryMb,
+			i64::from(memory_mb.unwrap_or(0).max(0)).saturating_mul(copies),
+		),
+	]
 }
 
 async fn check(
@@ -496,12 +616,27 @@ async fn check(
 	resource: &str,
 	needs: &[Need],
 ) -> AppResult<()> {
+	check_reserved(s, team, needs).await?;
+	crate::billing::entitlement(s, team, op, resource).await
+}
+
+/// Checks `needs` against the team's limits without asking the billing provider: for a change
+/// to something that exists (more replicas, a bigger limit, a stack's services), whose
+/// creation was already asked about. A need below 0 is skipped, so a change that frees
+/// something is never refused; a need of 0 refuses a team that is already over.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] naming the limit.
+pub async fn check_reserved(s: &AppState, team: TeamId, needs: &[Need]) -> AppResult<()> {
 	let limits = limits(&s.db, team).await?;
 	let now = OffsetDateTime::now_utc();
 	for &need in needs {
 		let Some(&limit) = limits.get(&need.kind) else {
 			continue;
 		};
+		if need.add < 0 {
+			continue;
+		}
 		let used = used(&s.db, team, need.kind, now).await?;
 		if refused(need, used, limit) {
 			announce(s, team, need.kind, Level::Full, used, limit, now).await;
@@ -519,7 +654,7 @@ async fn check(
 			announce(s, team, need.kind, level, after, limit, now).await;
 		}
 	}
-	crate::billing::entitlement(s, team, op, resource).await
+	Ok(())
 }
 
 // --- announcing --------------------------------------------------------------------------------

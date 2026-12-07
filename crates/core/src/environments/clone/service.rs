@@ -288,6 +288,37 @@ pub async fn clone(
 			));
 		}
 	}
+	// The copies reserve CPU and memory too: what each one will have, one container each.
+	let (mut cpu, mut memory) = (0_i64, 0_i64);
+	let mut add = |mem: Option<i32>, cores: Option<f64>| {
+		let [c, m] = crate::quotas::service::reserved_copies(mem, cores, 1);
+		cpu += c.add;
+		memory += m.add;
+	};
+	for a in &snap.apps {
+		let (mem, c) = required.inherit(a.app.memory_limit_mb, a.app.cpu_limit);
+		add(mem, c.map(f64::from));
+	}
+	for d in &snap.databases {
+		let (mem, c) = required.inherit(d.db.memory_limit_mb, d.db.cpu_limit);
+		add(mem, c.map(f64::from));
+	}
+	for m in &snap.models {
+		add(m.model.memory_limit_mb, None);
+	}
+	for st in &snap.stacks {
+		let (c, m) = crate::stacks::reserved(&s.db, st.stack.id).await?;
+		cpu += c;
+		memory += m;
+	}
+	for (kind, n) in [
+		(crate::quotas::QuotaKind::CpuMillis, cpu),
+		(crate::quotas::QuotaKind::MemoryMb, memory),
+	] {
+		if n > 0 {
+			needs.push(crate::quotas::service::Need::of(kind, n));
+		}
+	}
 	crate::quotas::service::check_create(s, team, "preview", &needs).await?;
 
 	let id = CloneId::generate();

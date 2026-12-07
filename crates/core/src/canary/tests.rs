@@ -879,7 +879,7 @@ async fn a_canary_application_cannot_gain_a_volume_it_cannot_share(db: PgPool) {
 		..crate::replicas::ReplicaConfig::default()
 	};
 	let err = crate::replicas::service::save(
-		&w.db,
+		&w.state,
 		user,
 		TeamId(w.team),
 		ProjectId(w.project),
@@ -891,7 +891,7 @@ async fn a_canary_application_cannot_gain_a_volume_it_cannot_share(db: PgPool) {
 	assert_eq!(err.to_string(), super::SIDE_BY_SIDE);
 	w.canary(app, json!({ "canary": null })).await;
 	crate::replicas::service::save(
-		&w.db,
+		&w.state,
 		user,
 		TeamId(w.team),
 		ProjectId(w.project),

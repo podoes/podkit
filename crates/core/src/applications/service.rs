@@ -680,6 +680,19 @@ pub async fn update(
 		&mut body.memory_limit_mb,
 		&mut body.cpu_limit,
 	)?;
+	let copies = crate::replicas::config(&s.db, app.id)
+		.await?
+		.map_or(1, |c| i64::from(c.replicas));
+	crate::quotas::service::check_reserved(
+		s,
+		team,
+		&crate::quotas::service::growth(
+			(app.memory_limit_mb, app.cpu_limit.map(f64::from)),
+			(body.memory_limit_mb, body.cpu_limit),
+			copies,
+		),
+	)
+	.await?;
 	let source = if app.git_provider_id.is_some() {
 		// The provider and repository are fixed; the form's URL is only a display of them.
 		provider_source(&body, app.repo_url.clone().unwrap_or_default())?

@@ -567,6 +567,16 @@ pub async fn update_settings(
 		&mut body.cpu_limit,
 	)?;
 
+	crate::quotas::service::check_reserved(
+		s,
+		team,
+		&crate::quotas::service::growth(
+			(database.memory_limit_mb, database.cpu_limit.map(f64::from)),
+			(body.memory_limit_mb, body.cpu_limit),
+			1,
+		),
+	)
+	.await?;
 	validate_public_port(s, body.public_port)?;
 	let backup_keep = body.backup_keep.unwrap_or(DEFAULT_BACKUP_KEEP);
 	if !(1..=365).contains(&backup_keep) {

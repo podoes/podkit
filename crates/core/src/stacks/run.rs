@@ -218,7 +218,19 @@ impl Ctx<'_> {
 			.await
 			.map_err(|e| db_failure(&e))?;
 		let rows = self.services().await?;
-		let plan = self.plan(&rows).await?;
+		let mut plan = self.plan(&rows).await?;
+		// What the plan reserves counts against the team before anything starts: shared
+		// variables and the services' own limits may have changed since the deploy was queued.
+		let team = crate::quotas::service::team_of_project(&self.state.db, self.stack.project_id)
+			.await
+			.map_err(|e| db_failure(&e))?
+			.ok_or_else(|| failed("the stack's project no longer exists"))?;
+		let reserved = super::service::reserve_check(self.state, team, self.stack.id, &mut plan)
+			.await
+			.map_err(|e| failed(e.to_string()))?;
+		stacks::set_reserved(&self.state.db, self.stack.id, &reserved)
+			.await
+			.map_err(|e| db_failure(&e))?;
 
 		// Services dropped from the compose file go first.
 		for row in rows.iter().filter(|r| r.status == ServiceStatus::Removing) {

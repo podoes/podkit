@@ -121,6 +121,18 @@ impl ReplicaConfig {
 	}
 }
 
+/// How many copies of an application run beside the steady ones while a deploy swaps them: the
+/// surge of its replica settings (none without a surge, or without settings), or two more with
+/// a canary, where the new release runs beside the old and then the final one beside both.
+#[must_use]
+pub fn peak_extra(config: Option<&ReplicaConfig>, canary: bool) -> i64 {
+	let count = config.map_or(1, |c| i64::from(c.replicas));
+	if canary {
+		return 2 * count;
+	}
+	config.map_or(0, |c| i64::from(c.max_surge))
+}
+
 /// The application's replica settings, if it has any.
 pub async fn config(
 	db: impl PgExecutor<'_>,

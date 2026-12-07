@@ -198,13 +198,14 @@ curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicatio
 ## Quotas and default limits
 
 `GET /api/v1/teams/{team}/usage` lists every kind with `used`, `limit`, `percent`, `level` and `source` (`default`,
-`admin`, `billing`, or `null` without a limit). `PUT .../usage/limits` (administrator only) sets or, with `null`,
+`admin`, `billing`, or `null` without a limit). `PUT .../usage/limits` (instance administrator only, member of the team or not; owners get `403`) sets or, with `null`,
 removes limits.
 
 `GET` and `PUT /api/v1/instance/quota-defaults` read and change what a team made by anyone but the administrator
 starts with. Administrator only: anyone else gets `403`. `PUT` takes `{"limits": {"applications": 5, "models":
 null}, "container": {"cpu_millis": 500, "memory_mb": 512}}`: a kind to its default (`null` for none), and the
-container limit given to what a limited team makes without one. Left out stays; the answer has every kind. It
+container limit given to what a limited team makes without one. `container` also takes `build_cpu_millis` and
+`build_memory_mb`, the cap on the builds of a team with a CPU or memory limit. Left out stays; the answer has every kind. It
 changes no team that exists, and is audited as `quota.defaults`. A team with a CPU or memory limit must set one on
 what it makes: it is filled in with that container limit, and an update that removes it answers `400` with `This
 team has a CPU limit, so set a CPU limit on the application.` See [quotas](quotas.md).

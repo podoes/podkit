@@ -27,6 +27,18 @@ fn team_of(path: &str) -> Option<TeamId> {
 	segments.next()?.parse().ok().map(TeamId)
 }
 
+/// Whether a path under `/api/v1` is a team's usage page or its limits: the two the instance
+/// administrator reaches in a team they are not in, to lower the limits of one that abuses its
+/// defaults.
+fn is_limits_path(path: &str) -> bool {
+	let path = path.strip_prefix("/api/v1").unwrap_or(path);
+	let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+	matches!(
+		segments.as_slice(),
+		["teams", _, "usage"] | ["teams", _, "usage", "limits"]
+	)
+}
+
 /// Whether `user` belongs to `team`.
 ///
 /// # Errors
@@ -60,6 +72,13 @@ pub async fn gate(State(state): State<AppState>, req: Request, next: Next) -> Re
 	};
 	match is_member(&state.db, user.id, team).await {
 		Ok(true) => next.run(req).await,
+		Ok(false) if is_limits_path(&path) => {
+			match crate::quotas::service::is_instance_admin(&state.db, user.id).await {
+				Ok(true) => next.run(req).await,
+				Ok(false) => ServerError::NotFound.into_response(),
+				Err(e) => ServerError::from(e).into_response(),
+			}
+		}
 		Ok(false) => ServerError::NotFound.into_response(),
 		Err(e) => ServerError::from(e).into_response(),
 	}
@@ -79,5 +98,13 @@ mod tests {
 		assert_eq!(team_of("/api/v1/teams/abc/x"), None);
 		assert_eq!(team_of("/api/v1/templates"), None);
 		assert_eq!(team_of("/api/v1/auth/login"), None);
+	}
+
+	#[test]
+	fn only_the_usage_page_and_its_limits_are_open_to_the_administrator() {
+		assert!(is_limits_path("/api/v1/teams/7/usage"));
+		assert!(is_limits_path("/api/v1/teams/7/usage/limits"));
+		assert!(!is_limits_path("/api/v1/teams/7/usage/export"));
+		assert!(!is_limits_path("/api/v1/teams/7/projects"));
 	}
 }

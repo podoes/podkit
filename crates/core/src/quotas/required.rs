@@ -39,6 +39,33 @@ pub async fn required_in_project(
 	}
 }
 
+/// The most a build of a limited team may use.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BuildCap {
+	/// Cores.
+	pub cpu_cores: f64,
+	/// Megabytes.
+	pub memory_mb: i64,
+}
+
+/// The instance's build cap when `team` has a CPU or memory limit, else `None`: a team with
+/// no such limit builds as it always did.
+///
+/// # Errors
+/// Database failures only.
+pub async fn build_cap(db: &PgPool, team: TeamId) -> Result<Option<BuildCap>, sqlx::Error> {
+	let limits = limits(db, team).await?;
+	if !limits.contains_key(&QuotaKind::CpuMillis) && !limits.contains_key(&QuotaKind::MemoryMb) {
+		return Ok(None);
+	}
+	let container = defaults::load(db).await?.container;
+	#[allow(clippy::cast_precision_loss, reason = "a few thousand millicores")]
+	Ok(Some(BuildCap {
+		cpu_cores: container.build_cpu_millis as f64 / 1000.0,
+		memory_mb: container.build_memory_mb,
+	}))
+}
+
 /// What `team`'s CPU and memory limits demand.
 ///
 /// # Errors

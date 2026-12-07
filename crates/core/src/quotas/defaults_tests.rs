@@ -31,7 +31,7 @@ const FACTORY: [(&str, i64); 9] = [
 type Stored = BTreeMap<String, (i64, String)>;
 
 /// A second user, and a team of theirs in the same instance, with a project and a server.
-async fn bob(f: &Fx) -> Fx {
+pub(super) async fn bob(f: &Fx) -> Fx {
 	let (token, team) = user_with_team(&f.app, "bob").await;
 	let (s, project) = call(
 		&f.app,
@@ -54,18 +54,8 @@ async fn bob(f: &Fx) -> Fx {
 	}
 }
 
-/// The administrator (`admin`) sets limits on `team`. Only a member of a team may, so they join it.
-async fn limit(admin: &Fx, team: &Fx, changes: &[(QuotaKind, Option<i64>)]) {
-	sqlx::query(
-		"INSERT INTO team_members (id, team_id, user_id, role_id) VALUES ($1, $2, $3, 1)
-		ON CONFLICT DO NOTHING",
-	)
-	.bind(crypto::generate_id())
-	.bind(team.team)
-	.bind(admin.user.0)
-	.execute(&admin.db)
-	.await
-	.unwrap();
+/// The administrator (`admin`) sets limits on `team`, a team they are not a member of.
+pub(super) async fn limit(admin: &Fx, team: &Fx, changes: &[(QuotaKind, Option<i64>)]) {
 	service::set_limits(&admin.state, admin.user, team.team(), changes)
 		.await
 		.expect("the administrator may");
@@ -81,7 +71,7 @@ async fn stored(db: &PgPool, team: i64) -> Stored {
 	rows.into_iter().map(|(k, l, s)| (k, (l, s))).collect()
 }
 
-async fn limits_of(f: &Fx, id: i64, table: &str) -> (Option<i32>, Option<f32>) {
+pub(super) async fn limits_of(f: &Fx, id: i64, table: &str) -> (Option<i32>, Option<f32>) {
 	let sql = match table {
 		"applications" => "SELECT memory_limit_mb, cpu_limit FROM applications WHERE id = $1",
 		"databases" => "SELECT memory_limit_mb, cpu_limit FROM databases WHERE id = $1",
@@ -143,7 +133,9 @@ async fn quotas_changing_the_defaults_reaches_only_teams_made_after(db: PgPool) 
 	assert_eq!(body["limits"]["databases"], 3, "what was left out stays");
 	assert_eq!(
 		body["container"],
-		json!({ "cpu_millis": 250, "memory_mb": 256 })
+		json!({
+			"cpu_millis": 250, "memory_mb": 256, "build_cpu_millis": 2000, "build_memory_mb": 4096,
+		})
 	);
 
 	assert_eq!(

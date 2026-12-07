@@ -35,6 +35,8 @@ pub mod service;
 #[cfg(test)]
 mod defaults_tests;
 #[cfg(test)]
+mod reserve_tests;
+#[cfg(test)]
 mod tests;
 
 pub use routes::{defaults_router, router};

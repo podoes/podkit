@@ -51,9 +51,9 @@ billing provider set each team's limits when the team is made.
 
 ## A CPU and memory limit on every container
 
-CPU and memory are counted as what a team *reserves*: the limits on its applications, databases and models. A
-resource with no limit would reserve nothing and let a team run past its quota. So when a team has a CPU limit,
-or a memory limit, what it makes must carry one:
+CPU and memory are counted as what a team *reserves*, not what it uses at the moment. A resource with no
+limit would reserve nothing and let a team run past its quota, so when a team has a CPU limit, or a memory
+limit, what it makes must carry one:
 
 - An application or a database made without a CPU or memory limit gets the instance's **default container
   limit**: 0.5 cores and 512 MB on a fresh install, editable by the administrator next to the defaults above
@@ -69,3 +69,43 @@ or a memory limit, what it makes must carry one:
 This lives in the services every path uses, so the dashboard, the API, `podkit apply` and the importers, the
 templates, environment clones and PITR restores are all covered. A team without a CPU or memory limit, the
 administrator's own among them, is not touched.
+
+### What is counted
+
+A limit is checked when something that reserves CPU or memory is made, changed or deployed, and the team's
+usage is the sum of:
+
+- **Applications:** the limit of each, times its **replicas**. Saving more replicas, or a bigger surge, is
+  refused when the copies would not fit.
+- **Databases:** their limits. Changing a database's limits, or an application's, is refused when the
+  increase does not fit, so a raised limit cannot take a team past its quota; lowering one is never refused.
+- **Models:** their memory.
+- **Stack services:** the limit of each service of a stack, as its compose file sets it (or the default
+  container limit). A stack is still not counted as a stack unless the team has a `stacks` limit, but its
+  containers are counted: creating, updating or deploying a stack whose services would not fit is refused, and
+  a stack's services are measured again when its deploy job starts.
+
+A deploy also needs room for the containers that run next to the old ones while it swaps them: the **surge** of
+an application with replica settings (`(replicas + surge)` copies at the peak), and, with a canary, two more
+copies of the whole set ([canary](canary.md#what-happens-in-a-deploy)). A deploy is refused when the peak would
+pass the limit, even though the steady state fits. An application without replica settings swaps one container
+for one and reserves no extra.
+
+Environment clones count the CPU and memory of every copy they make.
+
+### Builds
+
+A team that has a CPU or memory limit has its builds capped: every build runs with at most the instance's
+**build cap** (2 cores and 4 GB on a fresh install, editable by the administrator next to the container limits
+above), and a team's own Builds settings can lower the cap but not raise it (the form refuses it, and a cap
+stored before the instance's was lowered is lowered too). The cap is the same on a remote build server, which
+gets the same options as the application's own server. A team with such a limit may also have **2 builds
+queued or running at once**, over all its servers: another deploy that would build is refused with `Build limit
+reached` until one finishes. A team with neither limit builds as it always did.
+
+## Who changes a team's limits
+
+Only the instance administrator, and no membership is needed: `PUT /api/v1/teams/{team}/usage/limits` works on
+any team, and reading its usage does too, so a team that abuses its defaults can be lowered without joining it.
+The audit entry says the administrator was not a member. The web pages of a team are for its members, so the
+administrator uses the API for a team they are not in, or joins it. Owners of a team get `403`.

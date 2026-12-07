@@ -22,6 +22,8 @@ use crate::state::AppState;
 const LIMIT_PREFIX: &str = "quota_default.";
 const CPU_KEY: &str = "container_default.cpu_millis";
 const MEMORY_KEY: &str = "container_default.memory_mb";
+const BUILD_CPU_KEY: &str = "container_default.build_cpu_millis";
+const BUILD_MEMORY_KEY: &str = "container_default.build_memory_mb";
 const UNLIMITED: &str = "unlimited";
 
 /// What a fresh install gives a new team. `None` is no limit: stacks and previews start
@@ -52,12 +54,18 @@ pub struct Container {
 	pub cpu_millis: i64,
 	/// In MB.
 	pub memory_mb: i64,
+	/// The most CPU a build of a limited team may use, in thousandths of a core.
+	pub build_cpu_millis: i64,
+	/// The most memory a build of a limited team may use, in MB.
+	pub build_memory_mb: i64,
 }
 
-/// A container limit of half a core and 512 MB.
+/// A container limit of half a core and 512 MB, and builds capped at 2 cores and 4 GB.
 pub const FACTORY_CONTAINER: Container = Container {
 	cpu_millis: 500,
 	memory_mb: 512,
+	build_cpu_millis: 2_000,
+	build_memory_mb: 4_096,
 };
 
 /// Everything the administrator can set.
@@ -78,6 +86,10 @@ pub struct Change {
 	pub cpu_millis: Option<i64>,
 	/// In MB.
 	pub memory_mb: Option<i64>,
+	/// In thousandths of a core.
+	pub build_cpu_millis: Option<i64>,
+	/// In MB.
+	pub build_memory_mb: Option<i64>,
 }
 
 /// The defaults now: the factory values with what the administrator saved on top.
@@ -107,6 +119,8 @@ pub async fn load(db: impl PgExecutor<'_>) -> Result<Defaults, sqlx::Error> {
 			match key.as_str() {
 				CPU_KEY => container.cpu_millis = n,
 				MEMORY_KEY => container.memory_mb = n,
+				BUILD_CPU_KEY => container.build_cpu_millis = n,
+				BUILD_MEMORY_KEY => container.build_memory_mb = n,
 				_ => {}
 			}
 		}
@@ -151,18 +165,25 @@ pub async fn save(s: &AppState, user: UserId, change: Change) -> AppResult<Defau
 			kind.noun()
 		)));
 	}
-	if change
-		.cpu_millis
-		.is_some_and(|c| !(1..=MAX_CPU_MILLIS).contains(&c))
+	for cpu in [change.cpu_millis, change.build_cpu_millis]
+		.into_iter()
+		.flatten()
 	{
-		return Err(ServerError::Validation(
-			"The default CPU limit must be between 0.001 and 256 cores.".to_owned(),
-		));
+		if !(1..=MAX_CPU_MILLIS).contains(&cpu) {
+			return Err(ServerError::Validation(
+				"A default CPU limit must be between 0.001 and 256 cores.".to_owned(),
+			));
+		}
 	}
-	if change.memory_mb.is_some_and(|m| !MEMORY_RANGE.contains(&m)) {
-		return Err(ServerError::Validation(
-			"The default memory limit must be between 64 MB and 4 TB.".to_owned(),
-		));
+	for memory in [change.memory_mb, change.build_memory_mb]
+		.into_iter()
+		.flatten()
+	{
+		if !MEMORY_RANGE.contains(&memory) {
+			return Err(ServerError::Validation(
+				"A default memory limit must be between 64 MB and 4 TB.".to_owned(),
+			));
+		}
 	}
 	let before = load(&s.db).await?;
 	let mut tx = s.db.begin().await?;
@@ -183,6 +204,14 @@ pub async fn save(s: &AppState, user: UserId, change: Change) -> AppResult<Defau
 	if let Some(memory) = change.memory_mb {
 		put(&mut tx, MEMORY_KEY, &memory.to_string()).await?;
 		diff = diff.changed("container_memory_mb", before.container.memory_mb, memory);
+	}
+	if let Some(cpu) = change.build_cpu_millis {
+		put(&mut tx, BUILD_CPU_KEY, &cpu.to_string()).await?;
+		diff = diff.changed("build_cpu_millis", before.container.build_cpu_millis, cpu);
+	}
+	if let Some(memory) = change.build_memory_mb {
+		put(&mut tx, BUILD_MEMORY_KEY, &memory.to_string()).await?;
+		diff = diff.changed("build_memory_mb", before.container.build_memory_mb, memory);
 	}
 	tx.commit().await?;
 	if let Some(team) = crate::teams::list_for_user(&s.db, user).await?.first() {
