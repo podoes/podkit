@@ -186,6 +186,10 @@ pub(crate) async fn plan(
 		.await
 		.map_err(|e| db_failure(&e))?;
 	translate::link_networks(&mut plan, &linked);
+	let required = crate::quotas::required::required_in_project(&state.db, stack.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	translate::require(&mut plan, &required);
 	Ok(plan)
 }
 
@@ -214,7 +218,19 @@ impl Ctx<'_> {
 			.await
 			.map_err(|e| db_failure(&e))?;
 		let rows = self.services().await?;
-		let plan = self.plan(&rows).await?;
+		let mut plan = self.plan(&rows).await?;
+		// What the plan reserves counts against the team before anything starts: shared
+		// variables and the services' own limits may have changed since the deploy was queued.
+		let team = crate::quotas::service::team_of_project(&self.state.db, self.stack.project_id)
+			.await
+			.map_err(|e| db_failure(&e))?
+			.ok_or_else(|| failed("the stack's project no longer exists"))?;
+		let reserved = super::service::reserve_check(self.state, team, self.stack.id, &mut plan)
+			.await
+			.map_err(|e| failed(e.to_string()))?;
+		stacks::set_reserved(&self.state.db, self.stack.id, &reserved)
+			.await
+			.map_err(|e| db_failure(&e))?;
 
 		// Services dropped from the compose file go first.
 		for row in rows.iter().filter(|r| r.status == ServiceStatus::Removing) {
@@ -301,17 +317,20 @@ impl Ctx<'_> {
 				*auth = Some(login);
 			}
 		}
-		let mut events = self
-			.client
-			.stream(Method::POST, "/v1/deploy", Some(&spec))
+		let team = crate::quotas::service::team_of_project(&self.state.db, self.stack.project_id)
 			.await
-			.map_err(|e| {
-				warn!(
-					stack = self.stack.id.0,
-					"failed to start service deploy stream: {e}"
-				);
-				failed("server agent unavailable")
-			})?;
+			.map_err(|e| db_failure(&e))?
+			.ok_or_else(|| failed("the stack's project no longer exists"))?;
+		let admitted = crate::quotas::guard::deploy(&self.state.db, team, &spec)
+			.await
+			.map_err(|e| failed(e.to_string()))?;
+		let mut events = self.client.deploy(admitted).await.map_err(|e| {
+			warn!(
+				stack = self.stack.id.0,
+				"failed to start service deploy stream: {e}"
+			);
+			failed("server agent unavailable")
+		})?;
 
 		let outcome = loop {
 			let event = tokio::select! {

@@ -193,7 +193,7 @@ impl Builder<'_, '_> {
 			"depends_on" => s.depends_on = self.depends_on(value, path),
 			"healthcheck" => s.options.healthcheck = self.healthcheck(value, path),
 			"deploy" => self.deploy(s, value, path),
-			"mem_limit" => s.memory_bytes = self.parsed(path, value::bytes(value)),
+			"mem_limit" => s.memory_bytes = self.memory(value, path),
 			"cpus" => s.cpu_cores = self.cpus(value, path),
 			"shm_size" => s.shm_bytes = self.parsed(path, value::bytes(value)),
 			"stop_grace_period" => {
@@ -277,11 +277,25 @@ impl Builder<'_, '_> {
 		})
 	}
 
+	/// A memory limit: a size of at least one byte. Zero would run the container unlimited.
+	fn memory(&mut self, value: &Value, path: &str) -> Option<i64> {
+		match self.parsed(path, value::bytes(value))? {
+			bytes if bytes > 0 => Some(bytes),
+			_ => {
+				self.issue(
+					path,
+					"a memory limit must be more than 0; leave it out for none",
+				);
+				None
+			}
+		}
+	}
+
 	fn cpus(&mut self, value: &Value, path: &str) -> Option<f64> {
 		match value::float(value) {
-			Some(c) if c > 0.0 => Some(c),
+			Some(c) if c >= proto::MIN_CPU_CORES => Some(c),
 			_ => {
-				self.issue(path, "cpus must be a positive number");
+				self.issue(path, "cpus must be at least 0.001; leave it out for none");
 				None
 			}
 		}
@@ -628,7 +642,7 @@ impl Builder<'_, '_> {
 					for (limit, lv) in limits {
 						let limit_path = format!("{key_path}.{limit}");
 						match limit.as_str() {
-							"memory" => s.memory_bytes = self.parsed(&limit_path, value::bytes(lv)),
+							"memory" => s.memory_bytes = self.memory(lv, &limit_path),
 							"cpus" => s.cpu_cores = self.cpus(lv, &limit_path),
 							"pids" => self.warn(&limit_path, "ignored"),
 							_ => self.issue(&limit_path, "unsupported key"),

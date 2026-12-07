@@ -9,6 +9,7 @@ use axum::routing::get;
 use serde::{Deserialize, Serialize};
 use time::{Duration, OffsetDateTime};
 
+use super::defaults::{self, Change, Container, Defaults};
 use super::service::{self, Grain, MAX_EXPORT};
 use super::{Level, QuotaKind};
 use crate::auth::AuthUser;
@@ -25,6 +26,11 @@ pub fn router() -> Router<AppState> {
 		.route("/limits", axum::routing::put(set_limits))
 }
 
+/// Mounted at `/api/v1/instance/quota-defaults`.
+pub fn defaults_router() -> Router<AppState> {
+	Router::new().route("/", get(get_defaults).put(put_defaults))
+}
+
 #[derive(Serialize)]
 struct QuotaResponse {
 	/// `applications`, `memory_mb`, ...
@@ -34,6 +40,9 @@ struct QuotaResponse {
 	used: i64,
 	/// `null` when the team has no limit on it.
 	limit: Option<i64>,
+	/// `default` (copied from the instance's defaults when the team was made), `admin` or
+	/// `billing`; `null` without a limit.
+	source: Option<&'static str>,
 	/// 0 to 100; 0 without a limit.
 	percent: u64,
 	/// `ok`, `warning` (80% or more) or `full`.
@@ -74,6 +83,7 @@ async fn usage(
 				label: r.kind.label(),
 				used: r.used,
 				limit: r.limit,
+				source: r.source.map(super::Source::key),
 				percent: r.percent(),
 				level: level_name(r.level()),
 			})
@@ -199,4 +209,83 @@ async fn set_limits(
 	}
 	service::set_limits(&s, user.id, team, &changes).await?;
 	usage(State(s), user, Path(team)).await
+}
+
+#[derive(Serialize)]
+struct DefaultsResponse {
+	/// Every kind: the limit a new team starts with, `null` for none.
+	limits: BTreeMap<&'static str, Option<i64>>,
+	/// What a container gets when its team is limited and it names no limit.
+	container: Container,
+}
+
+impl From<&Defaults> for DefaultsResponse {
+	fn from(d: &Defaults) -> Self {
+		Self {
+			limits: QuotaKind::ALL
+				.into_iter()
+				.map(|k| (k.key(), d.limits.get(&k).copied()))
+				.collect(),
+			container: d.container,
+		}
+	}
+}
+
+/// The defaults new teams start with. Only the instance's administrator may.
+async fn get_defaults(
+	State(s): State<AppState>,
+	user: AuthUser,
+) -> AppResult<Json<DefaultsResponse>> {
+	if !service::is_instance_admin(&s.db, user.id).await? {
+		return Err(ServerError::Forbidden);
+	}
+	Ok(Json(DefaultsResponse::from(&defaults::load(&s.db).await?)))
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ContainerBody {
+	/// Thousandths of a core.
+	cpu_millis: Option<i64>,
+	/// MB.
+	memory_mb: Option<i64>,
+	/// The most CPU a limited team's build may use, thousandths of a core.
+	build_cpu_millis: Option<i64>,
+	/// The most memory a limited team's build may use, MB.
+	build_memory_mb: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DefaultsBody {
+	/// A kind's key and its new default; `null` is no limit. Kinds left out stay as they are.
+	#[serde(default)]
+	limits: BTreeMap<String, Option<i64>>,
+	#[serde(default)]
+	container: ContainerBody,
+}
+
+/// Changes the defaults. They apply to teams made from now on; existing teams keep theirs.
+async fn put_defaults(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Json(body): Json<DefaultsBody>,
+) -> AppResult<Json<DefaultsResponse>> {
+	let mut limits = BTreeMap::new();
+	for (key, limit) in body.limits {
+		let kind = QuotaKind::parse(&key)
+			.ok_or_else(|| ServerError::Validation(format!("{key} is not a quota.")))?;
+		limits.insert(kind, limit);
+	}
+	let saved = defaults::save(
+		&s,
+		user.id,
+		Change {
+			limits,
+			cpu_millis: body.container.cpu_millis,
+			memory_mb: body.container.memory_mb,
+			build_cpu_millis: body.container.build_cpu_millis,
+			build_memory_mb: body.container.build_memory_mb,
+		},
+	)
+	.await?;
+	Ok(Json(DefaultsResponse::from(&saved)))
 }

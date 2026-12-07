@@ -161,6 +161,33 @@ impl ServerInput {
 	}
 }
 
+/// Refuses build caps above what the instance allows a team that has a CPU or memory limit. A
+/// team may lower them; leaving them empty means the instance's cap.
+async fn check_cap(s: &AppState, team: TeamId, settings: &TeamSettings) -> AppResult<()> {
+	let Some(cap) = crate::quotas::required::build_cap(&s.db, team).await? else {
+		return Ok(());
+	};
+	if settings
+		.cpu_limit
+		.is_some_and(|c| f64::from(c) > cap.cpu_cores)
+	{
+		return Err(ServerError::Validation(format!(
+			"This team has a CPU or memory limit, so a build may use at most {} cores.",
+			cap.cpu_cores
+		)));
+	}
+	if settings
+		.memory_limit_mb
+		.is_some_and(|m| i64::from(m) > cap.memory_mb)
+	{
+		return Err(ServerError::Validation(format!(
+			"This team has a CPU or memory limit, so a build may use at most {} MB.",
+			cap.memory_mb
+		)));
+	}
+	Ok(())
+}
+
 /// The server a form named, if it is one of this team's and can build.
 async fn builder(s: &AppState, team: TeamId, id: ServerId) -> AppResult<Server> {
 	let server = scope::server(&s.db, team, id).await?;
@@ -221,6 +248,7 @@ pub async fn save_team(
 ) -> AppResult<TeamSettings> {
 	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
 	let settings = input.parse()?;
+	check_cap(s, team, &settings).await?;
 	if let Some(id) = settings.build_server_id {
 		builder(s, team, id).await?;
 	}

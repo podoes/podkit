@@ -522,7 +522,7 @@ async fn sleeping_and_replicas_or_failover_exclude_each_other(db: PgPool) {
 	);
 	let user = crate::tests::user_id(&w.state.db, "alice").await;
 	let err = crate::replicas::service::save(
-		&w.state.db,
+		&w.state,
 		crate::ids::UserId(user),
 		crate::ids::TeamId(w.team),
 		crate::ids::ProjectId(w.project),

@@ -199,6 +199,29 @@ pub async fn make(
 		env_networks: Vec::new(),
 	};
 
+	// The preview's application and databases count against the team like any other: a pull
+	// request cannot take the team past its limits.
+	let (mut cpu, mut memory) = (0_i64, 0_i64);
+	for (mem, cores) in std::iter::once((plan.memory_mb, plan.cpu))
+		.chain(plan.databases.iter().map(|d| (d.memory_mb, d.cpu)))
+	{
+		let [c, m] = crate::quotas::service::reserved_copies(Some(mem), Some(f64::from(cores)), 1);
+		cpu = cpu.saturating_add(c.add);
+		memory = memory.saturating_add(m.add);
+	}
+	let mut needs = vec![
+		crate::quotas::service::Need::one(crate::quotas::QuotaKind::Applications),
+		crate::quotas::service::Need::of(crate::quotas::QuotaKind::CpuMillis, cpu),
+		crate::quotas::service::Need::of(crate::quotas::QuotaKind::MemoryMb, memory),
+	];
+	if !plan.databases.is_empty() {
+		needs.push(crate::quotas::service::Need::of(
+			crate::quotas::QuotaKind::Databases,
+			i64::try_from(plan.databases.len()).unwrap_or(i64::MAX),
+		));
+	}
+	crate::quotas::service::check_create(s, team, "preview", &needs).await?;
+
 	let options = Options {
 		secrets: Secrets::Copy,
 		data: false,

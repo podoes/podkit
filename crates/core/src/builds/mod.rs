@@ -331,6 +331,23 @@ pub fn plan(
 	}
 }
 
+/// Builds one limited team may have queued or running at once, whatever servers they use.
+pub const MAX_TEAM_BUILDS: i64 = 2;
+
+/// Lowers the caps of a plan to what a team with a CPU or memory limit may use: its own caps
+/// when lower, else the instance's build cap. A team without such a limit keeps its own.
+fn capped(mut plan: Plan, cap: Option<crate::quotas::required::BuildCap>) -> Plan {
+	if let Some(cap) = cap {
+		plan.cpu_cores = Some(
+			plan.cpu_cores
+				.map_or(cap.cpu_cores, |c| c.min(cap.cpu_cores)),
+		);
+		let bytes = cap.memory_mb.saturating_mul(1024 * 1024);
+		plan.memory_bytes = Some(plan.memory_bytes.map_or(bytes, |b| b.min(bytes)));
+	}
+	plan
+}
+
 /// The plan for an application, read from the database. A build server that is being
 /// drained takes no new builds: the application then builds where it runs.
 pub async fn plan_for(
@@ -348,7 +365,11 @@ pub async fn plan_for(
 		server = runs_on;
 	}
 	let builder = server_settings(db, server).await?;
-	Ok(plan(runs_on, &app_settings, &team_settings, builder))
+	let cap = crate::quotas::required::build_cap(db, team).await?;
+	Ok(capped(
+		plan(runs_on, &app_settings, &team_settings, builder),
+		cap,
+	))
 }
 
 /// What the agent is told for a build that runs on the application's own server (a deploy

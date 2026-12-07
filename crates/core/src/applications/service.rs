@@ -319,6 +319,38 @@ fn validate_source(
 	Ok(())
 }
 
+/// A memory limit is at least 1 MB and a CPU limit more than 0 and finite, or absent. The same
+/// bounds apply to a database's limits.
+///
+/// # Errors
+/// [`ServerError::Validation`] saying which.
+pub fn validate_limits(memory_mb: Option<i32>, cpu: Option<f64>) -> AppResult<()> {
+	if memory_mb.is_some_and(|m| m < 1) {
+		return Err(ServerError::Validation(
+			"Memory limit must be at least 1 MB.".to_owned(),
+		));
+	}
+	if memory_mb.is_some_and(|m| i64::from(m) * 1024 * 1024 > crate::quotas::guard::MAX_LIMIT_BYTES)
+	{
+		return Err(ServerError::Validation(
+			"Memory limit must be at most 1 PiB.".to_owned(),
+		));
+	}
+	if cpu.is_some_and(|c| !c.is_finite() || c < proto::MIN_CPU_CORES) {
+		return Err(ServerError::Validation(format!(
+			"CPU limit must be at least {} core.",
+			proto::MIN_CPU_CORES
+		)));
+	}
+	if cpu.is_some_and(|c| c > proto::MAX_CPU_CORES) {
+		return Err(ServerError::Validation(format!(
+			"CPU limit must be at most {} cores.",
+			proto::MAX_CPU_CORES
+		)));
+	}
+	Ok(())
+}
+
 fn validate_basics(body: &AppInput) -> AppResult<()> {
 	let (name, slug) = (&body.name, &body.slug);
 	if !(1..=65535).contains(&body.container_port) {
@@ -326,16 +358,7 @@ fn validate_basics(body: &AppInput) -> AppResult<()> {
 			"Container port must be between 1 and 65535.".to_owned(),
 		));
 	}
-	if body.memory_limit_mb.is_some_and(|m| m < 1) {
-		return Err(ServerError::Validation(
-			"Memory limit must be at least 1 MB.".to_owned(),
-		));
-	}
-	if body.cpu_limit.is_some_and(|c| !c.is_finite() || c <= 0.0) {
-		return Err(ServerError::Validation(
-			"CPU limit must be greater than 0.".to_owned(),
-		));
-	}
+	validate_limits(body.memory_limit_mb, body.cpu_limit)?;
 	if name.trim().is_empty() || name.chars().count() > MAX_NAME_LEN {
 		return Err(ServerError::Validation(format!(
 			"Name must be 1 to {MAX_NAME_LEN} characters."
@@ -453,13 +476,16 @@ pub async fn create(
 	team: TeamId,
 	project: ProjectId,
 	place: impl Into<crate::placement::Where>,
-	body: AppInput,
+	mut body: AppInput,
 ) -> AppResult<Created> {
 	authorize(&s.db, user, team, Action::Create, Resource::Application).await?;
 	scope::project(&s.db, team, project).await?;
 	let environment =
 		environments::service::resolve(&s.db, team, project, body.environment_id).await?;
 	validate_basics(&body)?;
+	crate::quotas::required::required(&s.db, team)
+		.await?
+		.fill(&mut body.memory_limit_mb, &mut body.cpu_limit);
 	let placed = crate::placement::service::resolve(
 		&s.db,
 		team,
@@ -664,13 +690,32 @@ pub async fn update(
 	team: TeamId,
 	project: ProjectId,
 	id: ApplicationId,
-	body: AppInput,
+	mut body: AppInput,
 ) -> AppResult<ApplicationView> {
 	authorize(&s.db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(&s.db, team, project, id).await?;
 	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 
 	validate_basics(&body)?;
+	crate::quotas::required::required(&s.db, team).await?.keep(
+		"application",
+		(app.memory_limit_mb, app.cpu_limit),
+		&mut body.memory_limit_mb,
+		&mut body.cpu_limit,
+	)?;
+	let copies = crate::replicas::config(&s.db, app.id)
+		.await?
+		.map_or(1, |c| i64::from(c.replicas));
+	crate::quotas::service::check_reserved(
+		s,
+		team,
+		&crate::quotas::service::growth(
+			(app.memory_limit_mb, app.cpu_limit.map(f64::from)),
+			(body.memory_limit_mb, body.cpu_limit),
+			copies,
+		),
+	)
+	.await?;
 	let source = if app.git_provider_id.is_some() {
 		// The provider and repository are fixed; the form's URL is only a display of them.
 		provider_source(&body, app.repo_url.clone().unwrap_or_default())?

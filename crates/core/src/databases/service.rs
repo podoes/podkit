@@ -238,10 +238,14 @@ pub async fn create(
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
-	body: CreateInput,
+	mut body: CreateInput,
 ) -> AppResult<Database> {
 	authorize(&s.db, user, team, Action::Create, Resource::Database).await?;
 	scope::project(&s.db, team, project).await?;
+	crate::applications::service::validate_limits(body.memory_limit_mb, body.cpu_limit)?;
+	crate::quotas::required::required(&s.db, team)
+		.await?
+		.fill(&mut body.memory_limit_mb, &mut body.cpu_limit);
 	let environment =
 		environments::service::resolve(&s.db, team, project, body.environment_id).await?;
 	let placed = crate::placement::service::resolve(
@@ -543,17 +547,38 @@ fn validate_pitr(database: &Database, body: &SettingsInput, enabled: bool) -> Ap
 /// Replaces the database's settings. A changed public port or resource limit
 /// reprovisions the container; the flag says whether it was queued. Caller
 /// must hold `update database`.
+#[allow(
+	clippy::too_many_lines,
+	reason = "the audit diff lists each field that can change"
+)]
 pub async fn update_settings(
 	s: &AppState,
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
 	id: DatabaseId,
-	body: SettingsInput,
+	mut body: SettingsInput,
 ) -> AppResult<(Database, bool)> {
 	authorize(&s.db, user, team, Action::Update, Resource::Database).await?;
 	let database = scope::database(&s.db, team, project, id).await?;
+	crate::applications::service::validate_limits(body.memory_limit_mb, body.cpu_limit)?;
+	crate::quotas::required::required(&s.db, team).await?.keep(
+		"database",
+		(database.memory_limit_mb, database.cpu_limit),
+		&mut body.memory_limit_mb,
+		&mut body.cpu_limit,
+	)?;
 
+	crate::quotas::service::check_reserved(
+		s,
+		team,
+		&crate::quotas::service::growth(
+			(database.memory_limit_mb, database.cpu_limit.map(f64::from)),
+			(body.memory_limit_mb, body.cpu_limit),
+			1,
+		),
+	)
+	.await?;
 	validate_public_port(s, body.public_port)?;
 	let backup_keep = body.backup_keep.unwrap_or(DEFAULT_BACKUP_KEEP);
 	if !(1..=365).contains(&backup_keep) {

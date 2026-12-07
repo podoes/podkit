@@ -47,7 +47,12 @@ releases build without `cloud` and without that crate's private code.
 
 `applications`, `databases`, `models`, `stacks`, `previews`, `cpu_millis`, `memory_mb`,
 `disk_mb`, `gpus`, `model_tokens` (per month), `build_minutes` (per month). A `limit` of `None`
-removes the limit.
+removes the limit. The usage page shows such a limit as set by the plan.
+
+A hosted instance should set the [default limits for new teams](quotas.md#defaults-for-new-teams) before it
+opens sign-up: every team not made by the administrator starts with them, and the provider's plan then replaces
+them kind by kind. A team with a CPU or memory limit must give its containers one, and gets the instance's
+default container limit when it does not.
 
 ## Meters in a `UsageReport`
 

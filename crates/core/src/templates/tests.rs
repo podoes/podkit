@@ -968,6 +968,27 @@ async fn deploy_application_template(s: &Setup) -> Value {
 }
 
 #[sqlx::test]
+async fn a_template_deployed_into_a_limited_team_gets_the_default_limits(db: PgPool) {
+	let s = Setup::new(db).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 8192)",
+	)
+	.bind(s.team)
+	.execute(&s.db)
+	.await
+	.unwrap();
+	let body = deploy_application_template(&s).await;
+	let app = crate::applications::find_by_id(
+		&s.db,
+		crate::ids::ApplicationId(body["id"].as_i64().unwrap()),
+	)
+	.await
+	.unwrap()
+	.unwrap();
+	assert_eq!((app.memory_limit_mb, app.cpu_limit), (Some(512), Some(0.5)));
+}
+
+#[sqlx::test]
 async fn a_single_service_template_becomes_an_image_application(db: PgPool) {
 	let s = Setup::new(db).await;
 	let body = deploy_application_template(&s).await;

@@ -106,7 +106,8 @@ pub async fn sweep(state: &AppState, now: OffsetDateTime) -> Result<usize, sqlx:
 			.await?;
 
 		let (active, waiting) = store::active_counts(&mut *tx, task.id).await?;
-		let why = match task.concurrency {
+		let limited = store::team_limited(&mut *tx, task).await?;
+		let why = match store::effective(task.concurrency, limited) {
 			Concurrency::Skip if active > 0 => Some("the previous run was still going"),
 			Concurrency::Queue if waiting >= MAX_QUEUED => {
 				Some("too many runs were already waiting")

@@ -369,7 +369,7 @@ impl Setup {
 
 	async fn save(&self, app: i64, c: &ReplicaConfig) -> Result<(), ServerError> {
 		service::save(
-			&self.db,
+			&self.state,
 			self.alice().await,
 			TeamId(self.team),
 			ProjectId(self.project),
@@ -497,7 +497,7 @@ async fn replicas_settings_need_update_permission_and_stay_inside_the_team(db: P
 	let (_, bob_team) = user_with_team(&s.app, "bob").await;
 	let bob = UserId(user_id(&s.db, "bob").await);
 	let theirs = service::save(
-		&s.db,
+		&s.state,
 		bob,
 		TeamId(bob_team),
 		ProjectId(s.project),
@@ -548,7 +548,7 @@ async fn replicas_settings_need_update_permission_and_stay_inside_the_team(db: P
 	let role = crate::tests::member_role(&s.db, s.team, "carol").await;
 	crate::tests::revoke_permission(&s.db, role, "update", "application").await;
 	let refused = service::save(
-		&s.db,
+		&s.state,
 		carol,
 		TeamId(s.team),
 		ProjectId(s.project),

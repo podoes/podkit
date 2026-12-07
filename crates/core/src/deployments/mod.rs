@@ -391,7 +391,10 @@ async fn queue_from(
 		})
 		.transpose()?;
 	let commit_sha = reuse.and_then(|t| t.commit_sha.as_deref());
-	crate::quotas::service::check_deploy_in_project(state, app.project_id, "application").await?;
+	crate::quotas::service::check_deploy_app(state, app, "application").await?;
+	if reuse.is_none() && app.source_kind == crate::applications::SourceKind::Git {
+		crate::quotas::service::check_builds(state, app).await?;
+	}
 
 	let deployment = insert_from(
 		&state.db,

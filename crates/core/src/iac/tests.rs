@@ -869,6 +869,13 @@ impl World {
 		let app = app(db.clone()).await;
 		let (token, team) = user_with_team(&app, name).await;
 		crate::tests::server_id(&db, team).await;
+		// These tests are about a file coming back unchanged; limits that a team made by
+		// someone else starts with would put the default container limits in it.
+		sqlx::query("DELETE FROM team_quotas WHERE team_id = $1")
+			.bind(team)
+			.execute(&db)
+			.await
+			.unwrap();
 		let (_, servers) = call(
 			&app,
 			"GET",

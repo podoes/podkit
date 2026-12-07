@@ -87,13 +87,14 @@ pub async fn settings(
 /// [`ServerError::Validation`] when the settings are out of range, or ask for more than one
 /// replica of an application with volumes that were not marked shared.
 pub async fn save(
-	db: &PgPool,
+	s: &AppState,
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
 	app: ApplicationId,
 	new: &ReplicaConfig,
 ) -> AppResult<()> {
+	let db = &s.db;
 	authorize(db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(db, team, project, app).await?;
 	new.validate()?;
@@ -111,6 +112,22 @@ pub async fn save(
 		));
 	}
 	let before = config(db, app.id).await?;
+	// The copies the setting would hold at its peak, beside the ones the team already counts.
+	let canary = crate::canary::settings(db, app.id).await?.is_some();
+	let copies = i64::from(new.replicas) + crate::replicas::peak_extra(Some(new), canary)
+		- before.map_or(1, |b| i64::from(b.replicas));
+	if copies > 0 {
+		crate::quotas::service::check_reserved(
+			s,
+			team,
+			&crate::quotas::service::reserved_copies(
+				app.memory_limit_mb,
+				app.cpu_limit.map(f64::from),
+				copies,
+			),
+		)
+		.await?;
+	}
 	// An application that never had a setting and keeps the defaults stays without one: its
 	// containers keep the labels they have, and its next deploy swaps them without a gap.
 	if before.is_none() && *new == ReplicaConfig::default() {

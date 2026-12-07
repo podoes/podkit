@@ -664,6 +664,137 @@ async fn cron_concurrency_queue_waits_and_allow_overlaps(db: PgPool) {
 	assert_eq!(locks.len(), 7);
 }
 
+/// A team with a CPU or memory limit cannot overlap runs of a task, runs at most two scheduled
+/// containers at once, and its running ones count in its usage.
+#[sqlx::test]
+async fn cron_a_limited_team_queues_instead_of_overlapping_and_runs_two_containers_at_most(
+	db: PgPool,
+) {
+	let fx = Fx::new(db).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 8192)",
+	)
+	.bind(fx.team)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let allow = fx.create(fx.container_body("allowed")).await;
+	fx.set_policy(allow, "allow").await;
+	let now = OffsetDateTime::now_utc();
+	for _ in 0..7 {
+		fx.make_due(allow, time::Duration::seconds(5)).await;
+		scheduler::sweep(&fx.state, now).await.unwrap();
+	}
+	let runs = fx.runs(allow).await;
+	// `allow` is `queue` here: five wait, the rest are skipped, and one lock key serves them.
+	assert_eq!(
+		runs.iter()
+			.filter(|r| r.status == RunStatus::Queued)
+			.count(),
+		5
+	);
+	let locks: Vec<String> =
+		sqlx::query_scalar("SELECT DISTINCT lock_key FROM jobs WHERE target_id = ANY($1)")
+			.bind(runs.iter().map(|r| r.id.0).collect::<Vec<_>>())
+			.fetch_all(&fx.db)
+			.await
+			.unwrap();
+	assert_eq!(locks, [format!("cron:{allow}")]);
+
+	// Two containers are running and reserve what they were given.
+	let (a, b, c) = (
+		fx.create(fx.container_body("a")).await,
+		fx.create(fx.container_body("b")).await,
+		fx.create(fx.container_body("c")).await,
+	);
+	for task in [a, b] {
+		sqlx::query(
+			"INSERT INTO cron_runs (id, task_id, status, trigger, started_at, memory_mb, cpu_millis)
+			VALUES ($1, $2, 'running', 'manual', NOW(), 512, 500)",
+		)
+		.bind(crypto::generate_id())
+		.bind(task)
+		.execute(&fx.db)
+		.await
+		.unwrap();
+	}
+	let used = |kind| crate::quotas::service::used(&fx.db, crate::ids::TeamId(fx.team), kind, now);
+	assert_eq!(
+		used(crate::quotas::QuotaKind::MemoryMb).await.unwrap(),
+		1024
+	);
+	assert_eq!(
+		used(crate::quotas::QuotaKind::CpuMillis).await.unwrap(),
+		1000
+	);
+
+	// A third one does not start: it is skipped, with the reason, and the agent sees nothing.
+	let stop = fx.dispatch();
+	fx.call("POST", &format!("{}/{c}/run", fx.base()), None)
+		.await;
+	let runs = fx
+		.wait_for(c, "the third run to be skipped", |r| {
+			r.first().is_some_and(|r| !r.status.is_active())
+		})
+		.await;
+	assert_eq!(runs[0].status, RunStatus::Skipped);
+	assert!(
+		runs[0]
+			.error
+			.as_deref()
+			.is_some_and(|e| e.contains("already has 2")),
+		"{:?}",
+		runs[0].error
+	);
+	assert!(fx.agent.requests().is_empty());
+	stop.cancel();
+}
+
+/// A scheduled container is checked against what the team has left: a team that is full skips
+/// the run with the limit as the reason, and the agent is never asked.
+#[sqlx::test]
+async fn cron_a_run_that_does_not_fit_the_quota_is_skipped_with_the_limit(db: PgPool) {
+	let fx = Fx::new(db).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 600)",
+	)
+	.bind(fx.team)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let running = fx.create(fx.container_body("running")).await;
+	// One container already holds 512 of the 600 MB.
+	sqlx::query(
+		"INSERT INTO cron_runs (id, task_id, status, trigger, started_at, memory_mb, cpu_millis)
+		VALUES ($1, $2, 'running', 'manual', NOW(), 512, 500)",
+	)
+	.bind(crypto::generate_id())
+	.bind(running)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let task = fx.create(fx.container_body("big")).await;
+	let stop = fx.dispatch();
+	fx.call("POST", &format!("{}/{task}/run", fx.base()), None)
+		.await;
+	let runs = fx
+		.wait_for(task, "the run to be skipped", |r| {
+			r.first().is_some_and(|r| !r.status.is_active())
+		})
+		.await;
+	assert_eq!(runs[0].status, RunStatus::Skipped);
+	assert!(
+		runs[0]
+			.error
+			.as_deref()
+			.is_some_and(|e| e.contains("Memory limit reached: 512 MB in use, 600 MB allowed")),
+		"{:?}",
+		runs[0].error
+	);
+	assert!(fx.agent.requests().is_empty());
+	stop.cancel();
+}
+
 #[sqlx::test]
 async fn cron_a_queued_run_is_held_back_by_the_running_one(db: PgPool) {
 	let fx = Fx::new(db).await;
@@ -1054,6 +1185,57 @@ async fn cron_a_container_task_sends_the_image_networks_and_no_aliases(db: PgPoo
 		report["target"]["attach"][0]["aliases"].is_null(),
 		"{report}"
 	);
+	stop.cancel();
+}
+
+/// A team with a CPU or memory limit runs its tasks under one: an application's own when it
+/// has them, else the instance's default container limit.
+#[sqlx::test]
+async fn cron_a_limited_teams_task_runs_under_a_limit(db: PgPool) {
+	let fx = Fx::new(db).await;
+	fx.deploy().await;
+	let stop = fx.dispatch();
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 8192)",
+	)
+	.bind(fx.team)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let bare = fx.create(fx.container_body("date")).await;
+	let of_app = fx
+		.create(json!({
+			"environment_id": fx.env, "name": "report", "kind": "container",
+			"application_id": fx.application, "command": "php artisan report", "schedule": "0 6 * * *",
+		}))
+		.await;
+	sqlx::query("UPDATE applications SET memory_limit_mb = 256, cpu_limit = 1.5 WHERE id = $1")
+		.bind(fx.application)
+		.execute(&fx.db)
+		.await
+		.unwrap();
+	for task in [bare, of_app] {
+		fx.call("POST", &format!("{}/{task}/run", fx.base()), None)
+			.await;
+		fx.wait_for(task, "a finished run", |r| {
+			r.first().is_some_and(|r| !r.status.is_active())
+		})
+		.await;
+	}
+	let sent = fx.agent.requests();
+	let target = |command: &str| {
+		sent.iter()
+			.find(|r| r["target"]["command"] == command)
+			.unwrap()["target"]
+			.clone()
+	};
+	assert_eq!(target("date")["memory_bytes"], 512 * 1024 * 1024);
+	assert_eq!(target("date")["cpu_cores"], 0.5);
+	assert_eq!(
+		target("php artisan report")["memory_bytes"],
+		256 * 1024 * 1024
+	);
+	assert_eq!(target("php artisan report")["cpu_cores"], 1.5);
 	stop.cancel();
 }
 

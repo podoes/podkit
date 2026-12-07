@@ -328,6 +328,61 @@ pub async fn sync_services(
 	tx.commit().await
 }
 
+/// What one service of a plan reserves: its name, CPU in thousandths of a core and memory in MB.
+pub type Reserved = (String, Option<i64>, Option<i64>);
+
+/// Records what each service reserves, for the team's CPU and memory usage.
+pub async fn set_reserved(
+	db: impl PgExecutor<'_>,
+	stack: StackId,
+	services: &[Reserved],
+) -> Result<(), sqlx::Error> {
+	let names: Vec<&str> = services.iter().map(|(n, ..)| n.as_str()).collect();
+	let cpu: Vec<Option<i64>> = services.iter().map(|&(_, c, _)| c).collect();
+	let memory: Vec<Option<i64>> = services.iter().map(|&(.., m)| m).collect();
+	sqlx::query(
+		"UPDATE stack_services s SET cpu_millis = r.cpu, memory_mb = r.memory
+		FROM UNNEST($2::text[], $3::bigint[], $4::bigint[]) AS r (name, cpu, memory)
+		WHERE s.stack_id = $1 AND s.name = r.name",
+	)
+	.bind(stack)
+	.bind(names)
+	.bind(cpu)
+	.bind(memory)
+	.execute(db)
+	.await?;
+	Ok(())
+}
+
+/// What the services of `stack` that are not being removed reserve: CPU in thousandths of a
+/// core and memory in MB.
+pub async fn reserved(db: impl PgExecutor<'_>, stack: StackId) -> Result<(i64, i64), sqlx::Error> {
+	sqlx::query_as(
+		"SELECT COALESCE(SUM(cpu_millis), 0)::BIGINT, COALESCE(SUM(memory_mb), 0)::BIGINT
+		FROM stack_services WHERE stack_id = $1 AND status <> 'removing'",
+	)
+	.bind(stack)
+	.fetch_one(db)
+	.await
+}
+
+/// Gives `to` the reservations of the services of `from` that it has too (a clone).
+pub async fn copy_reserved(
+	db: impl PgExecutor<'_>,
+	from: StackId,
+	to: StackId,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE stack_services n SET cpu_millis = o.cpu_millis, memory_mb = o.memory_mb
+		FROM stack_services o WHERE n.stack_id = $2 AND o.stack_id = $1 AND o.name = n.name",
+	)
+	.bind(from)
+	.bind(to)
+	.execute(db)
+	.await?;
+	Ok(())
+}
+
 /// What a deploy leaves on a service row.
 pub struct ServiceState<'a> {
 	pub status: ServiceStatus,

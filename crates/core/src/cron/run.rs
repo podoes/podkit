@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use axum::http::Method;
 use futures_util::StreamExt;
 use futures_util::stream::BoxStream;
 use proto::{CronRunRequest, CronTarget, Event, Stream};
@@ -73,6 +72,10 @@ impl Capped {
 	}
 }
 
+/// One-shot containers of scheduled runs a team with a CPU or memory limit may have running at
+/// once; further runs are skipped with that reason.
+pub const MAX_TEAM_CONTAINERS: i64 = 2;
+
 /// Follows the agent's events into the log until the command ends, `timeout` passes or
 /// `cancel` fires. Returning drops `events`, which closes the connection, and that is what
 /// makes the agent kill the command or remove the container.
@@ -134,19 +137,48 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the task was deleted"))?;
+	let team = crate::quotas::service::team_of_project(&state.db, task.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("the task's project no longer exists"))?;
+	// A team with a CPU or memory limit runs a few one-shot containers at a time.
+	if task.kind == Kind::Container
+		&& crate::quotas::required::is_limited(&state.db, team)
+			.await
+			.map_err(|e| db_failure(&e))?
+		&& store::running_containers(&state.db, task.project_id, run.id)
+			.await
+			.map_err(|e| db_failure(&e))?
+			>= MAX_TEAM_CONTAINERS
+	{
+		let why = format!(
+			"this team already has {MAX_TEAM_CONTAINERS} scheduled containers running, the most a team with a CPU or memory limit may have at once"
+		);
+		log.push(Stream::System, &why).await;
+		store::mark_finished(&state.db, run.id, RunStatus::Skipped, None, Some(&why))
+			.await
+			.map_err(|e| db_failure(&e))?;
+		return Ok(());
+	}
 	store::mark_started(&state.db, run.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
 
 	let request = build_request(state, &task, run.id).await?;
+	if !reserve(state, team, run.id, &request, log).await? {
+		return Ok(());
+	}
 	let server = load_server(state, &task).await?;
 	let client = state
 		.agents
 		.client(state, &server)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
+	let admitted = crate::quotas::guard::cron_run(&state.db, team, &request)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	let events = client
-		.stream(Method::POST, "/v1/cron/run", Some(&request))
+		.cron_run(admitted)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 
@@ -178,6 +210,53 @@ pub async fn run(
 		))),
 		Outcome::Cancelled => Err(JobFailure::Cancelled),
 	}
+}
+
+/// What a one-shot container of a run reserves must fit what the team has left; it is recorded
+/// while the run goes on. A run that does not fit is skipped with the limit as the reason, and
+/// `false` says so.
+async fn reserve(
+	state: &AppState,
+	team: TeamId,
+	run: CronRunId,
+	request: &CronRunRequest,
+	log: &mut JobLog,
+) -> Result<bool, JobFailure> {
+	let CronTarget::Container {
+		memory_bytes,
+		cpu_cores,
+		..
+	} = &request.target
+	else {
+		return Ok(true);
+	};
+	let what = format!("scheduled run {}", run.0);
+	let memory = memory_bytes
+		.map(|b| crate::quotas::guard::megabytes_of(&what, b, None))
+		.transpose()
+		.map_err(|e| failed(e.to_string()))?;
+	let cpu = cpu_cores
+		.map(|c| crate::quotas::guard::cpu_millis_of(&what, c))
+		.transpose()
+		.map_err(|e| failed(e.to_string()))?;
+	let needs = [
+		crate::quotas::service::Need::of(crate::quotas::QuotaKind::CpuMillis, cpu.unwrap_or(0)),
+		crate::quotas::service::Need::of(crate::quotas::QuotaKind::MemoryMb, memory.unwrap_or(0)),
+	];
+	if let Err(e) = crate::quotas::service::check_reserved(state, team, &needs).await {
+		let ServerError::QuotaExceeded(why) = e else {
+			return Err(failed(e.to_string()));
+		};
+		log.push(Stream::System, &why).await;
+		store::mark_finished(&state.db, run, RunStatus::Skipped, None, Some(&why))
+			.await
+			.map_err(|e| db_failure(&e))?;
+		return Ok(false);
+	}
+	store::set_reserved(&state.db, run, cpu, memory)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	Ok(true)
 }
 
 /// The job has no team context, so the server is resolved through the task's project.
@@ -263,6 +342,7 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 			tracing::error!(task = task.id.0, "shared variables: {e}");
 			failed(e.to_string())
 		})?;
+		let (memory_bytes, cpu_cores) = limited(state, task, None, None).await?;
 		return Ok(CronTarget::Container {
 			image,
 			auth: None,
@@ -273,8 +353,8 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 				aliases: Vec::new(),
 				internal: network.internal,
 			}],
-			memory_bytes: None,
-			cpu_cores: None,
+			memory_bytes,
+			cpu_cores,
 			volumes: Vec::new(),
 		});
 	};
@@ -319,16 +399,38 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 			read_only: false,
 		})
 		.collect();
+	let (memory_bytes, cpu_cores) = limited(
+		state,
+		task,
+		app.memory_limit_mb.map(|mb| i64::from(mb) * 1024 * 1024),
+		app.cpu_limit.map(f64::from),
+	)
+	.await?;
 	Ok(CronTarget::Container {
 		image,
 		auth,
 		command: task.command.clone(),
 		env: deployments::run::load_env(state, &app).await?,
 		attach,
-		memory_bytes: app.memory_limit_mb.map(|mb| i64::from(mb) * 1024 * 1024),
-		cpu_cores: app.cpu_limit.map(f64::from),
+		memory_bytes,
+		cpu_cores,
 		volumes,
 	})
+}
+
+/// The limits a task's container runs under: its application's, or the default its team's
+/// quota demands when it has none.
+async fn limited(
+	state: &AppState,
+	task: &CronTask,
+	mut memory_bytes: Option<i64>,
+	mut cpu_cores: Option<f64>,
+) -> Result<(Option<i64>, Option<f64>), JobFailure> {
+	crate::quotas::required::required_in_project(&state.db, task.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.fill_container(&mut memory_bytes, &mut cpu_cores);
+	Ok((memory_bytes, cpu_cores))
 }
 
 /// The image the application runs now: what its newest deployment built or pulled.

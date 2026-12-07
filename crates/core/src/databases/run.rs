@@ -104,13 +104,17 @@ pub(crate) async fn provision(
 		.map_err(|e| db_failure(&e))?;
 
 	let spec = full_spec(state, job.id.0, database).await?;
-	let mut events = client
-		.stream(Method::POST, "/v1/deploy", Some(&spec))
+	let team = crate::quotas::service::team_of_project(&state.db, database.project_id)
 		.await
-		.map_err(|e| {
-			warn!(server = %server.id, "failed to start database deploy stream: {e}");
-			failed("server agent unavailable")
-		})?;
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("the database's project no longer exists"))?;
+	let admitted = crate::quotas::guard::deploy(&state.db, team, &spec)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
+	let mut events = client.deploy(admitted).await.map_err(|e| {
+		warn!(server = %server.id, "failed to start database deploy stream: {e}");
+		failed("server agent unavailable")
+	})?;
 
 	loop {
 		let event = tokio::select! {

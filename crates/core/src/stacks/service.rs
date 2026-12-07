@@ -288,6 +288,61 @@ pub async fn servers_for_create(
 	crate::moves::open_servers(db, crate::servers::list_placeable(db, team).await?).await
 }
 
+/// What `plan` would reserve in the team's CPU and memory once deployed, checked against its
+/// limits: the services that name no limit get the default container limit, and the stack may
+/// not grow past what the team has left. Stacks stay unlimited as a count, but their containers
+/// are counted. Returns what each service reserves, for [`stacks::set_reserved`].
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] naming the limit.
+pub(crate) async fn reserve_check(
+	s: &AppState,
+	team: TeamId,
+	stack: StackId,
+	plan: &mut Plan,
+) -> AppResult<Vec<stacks::Reserved>> {
+	let required = crate::quotas::required::required(&s.db, team).await?;
+	translate::require(plan, &required);
+	let rows: Vec<stacks::Reserved> = plan
+		.services
+		.iter()
+		.map(|p| {
+			let what = format!("service {}", p.name);
+			let cpu = p
+				.spec
+				.cpu_cores
+				.map(|c| crate::quotas::guard::cpu_millis_of(&what, c))
+				.transpose()?;
+			let memory = p
+				.spec
+				.memory_bytes
+				.map(|b| crate::quotas::guard::megabytes_of(&what, b, None))
+				.transpose()?;
+			Ok((p.name.clone(), cpu, memory))
+		})
+		.collect::<AppResult<_>>()?;
+	let cpu = rows
+		.iter()
+		.filter_map(|r| r.1)
+		.fold(0_i64, i64::saturating_add);
+	let memory = rows
+		.iter()
+		.filter_map(|r| r.2)
+		.fold(0_i64, i64::saturating_add);
+	let (have_cpu, have_memory) = stacks::reserved(&s.db, stack).await?;
+	let mut needs = Vec::with_capacity(2);
+	for (kind, add) in [
+		(crate::quotas::QuotaKind::CpuMillis, cpu - have_cpu),
+		(crate::quotas::QuotaKind::MemoryMb, memory - have_memory),
+	] {
+		if add > 0 {
+			needs.push(crate::quotas::service::Need::of(kind, add));
+		}
+	}
+	crate::quotas::service::check_reserved(s, team, &needs).await?;
+	Ok(rows)
+}
+
 /// Creates a stack from a compose file and, with `deploy`, queues its first
 /// deploy. Caller must hold `create stack` on the team.
 pub async fn create(
@@ -326,7 +381,7 @@ pub async fn create(
 	}
 
 	let id = StackId::generate();
-	let (compose, _) = check(
+	let (compose, mut plan) = check(
 		s,
 		id,
 		&body.compose_yaml,
@@ -334,6 +389,7 @@ pub async fn create(
 		&body.files,
 		&BTreeMap::new(),
 	)?;
+	let reserved = reserve_check(s, team, id, &mut plan).await?;
 	let source = body.source.unwrap_or_else(|| "raw".to_string());
 	if source.len() > 120 {
 		return Err(ServerError::Validation("source is too long".to_string()));
@@ -369,6 +425,7 @@ pub async fn create(
 	)
 	.await?;
 	stacks::sync_services(&s.db, stack.id, &images_of(&compose)).await?;
+	stacks::set_reserved(&s.db, stack.id, &reserved).await?;
 
 	let job = if body.deploy {
 		Some(start_deploy(s, &stack).await?)
@@ -573,7 +630,8 @@ pub async fn update(
 
 	let services = stacks::list_services(&s.db, stack.id).await?;
 	let files = files_of(s, &stack)?;
-	let (compose, _) = check(s, stack.id, &yaml, &env, &files, &domains_of(&services))?;
+	let (compose, mut plan) = check(s, stack.id, &yaml, &env, &files, &domains_of(&services))?;
+	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
 
 	let updated = stacks::update(
 		&s.db,
@@ -586,6 +644,7 @@ pub async fn update(
 	.await
 	.map_err(unique_conflict)?;
 	stacks::sync_services(&s.db, stack.id, &images_of(&compose)).await?;
+	stacks::set_reserved(&s.db, stack.id, &reserved).await?;
 	audit::log(
 		&s.db,
 		user,
@@ -636,7 +695,7 @@ pub async fn deploy(
 	let env = effective_env(s, &stack).await?;
 	let services = stacks::list_services(&s.db, stack.id).await?;
 	let files = files_of(s, &stack)?;
-	check(
+	let (_, mut plan) = check(
 		s,
 		stack.id,
 		&stack.compose_yaml,
@@ -644,7 +703,9 @@ pub async fn deploy(
 		&files,
 		&domains_of(&services),
 	)?;
+	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
 	crate::quotas::service::check_deploy(s, team, "stack").await?;
+	stacks::set_reserved(&s.db, stack.id, &reserved).await?;
 
 	let job = start_deploy(s, &stack).await?;
 	stack.status = StackStatus::Deploying;

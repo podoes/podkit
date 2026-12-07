@@ -285,8 +285,11 @@ async fn post_deploy(
 			command: command.to_owned(),
 		},
 	};
+	let admitted = crate::quotas::guard::cron_run(&state.db, preview.team_id, &request)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	let events = client
-		.stream(Method::POST, "/v1/cron/run", Some(&request))
+		.cron_run(admitted)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	match drive(events, log, cancel, COMMAND_LIMIT).await {

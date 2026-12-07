@@ -617,6 +617,34 @@ async fn viewers_may_read_but_every_mutation_is_refused(db: PgPool) {
 	assert_eq!(s.detail(id).await["status"], "pending");
 }
 
+/// A team with a CPU or memory limit runs every service under one: a service that names none
+/// gets the instance's default container limit, and one that names its own keeps it.
+#[sqlx::test]
+async fn a_limited_team_gives_services_without_limits_the_default(db: PgPool) {
+	let s = Setup::new(db).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 8192)",
+	)
+	.bind(s.team)
+	.execute(&s.db)
+	.await
+	.unwrap();
+	let yaml = "services:\n  plain:\n    image: busybox:1\n  sized:\n    image: busybox:1\n    deploy:\n      resources:\n        limits:\n          memory: 256m\n          cpus: \"1.5\"\n";
+	let (status, body) = s.create("limits", yaml, json!({})).await;
+	assert_eq!(status, StatusCode::CREATED, "{body}");
+	let id = body["id"].as_i64().unwrap();
+	let agent = fake_agent(&s.state);
+	let (result, log) = s.deploy(id).await;
+	result.unwrap_or_else(|e| panic!("deploy failed: {e:?}\n{log}"));
+
+	let plain = agent.deploy_of(&format!("stack-{id}-plain"));
+	assert_eq!(plain["memory_bytes"], 512 * 1024 * 1024);
+	assert_eq!(plain["cpu_cores"], 0.5);
+	let sized = agent.deploy_of(&format!("stack-{id}-sized"));
+	assert_eq!(sized["memory_bytes"], 256 * 1024 * 1024);
+	assert_eq!(sized["cpu_cores"], 1.5);
+}
+
 #[sqlx::test]
 async fn deploy_starts_services_in_dependency_order_on_the_stack_network(db: PgPool) {
 	let s = Setup::new(db).await;

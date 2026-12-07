@@ -266,6 +266,11 @@ pub async fn clone(
 	if !plan.conflicts.is_empty() {
 		return Err(ServerError::Conflict(plan.conflicts.join(" ")));
 	}
+	// A copy that kept no limit would reserve nothing, and a model has no default to give.
+	let required = crate::quotas::required::required(&s.db, team).await?;
+	for m in &snap.models {
+		required.need_memory("model", m.model.memory_limit_mb)?;
+	}
 	// A clone is a preview and makes a copy of every resource of the source.
 	let mut needs = vec![crate::quotas::service::Need::one(
 		crate::quotas::QuotaKind::Previews,
@@ -281,6 +286,37 @@ pub async fn clone(
 				kind,
 				i64::try_from(n).unwrap_or(i64::MAX),
 			));
+		}
+	}
+	// The copies reserve CPU and memory too: what each one will have, one container each.
+	let (mut cpu, mut memory) = (0_i64, 0_i64);
+	let mut add = |mem: Option<i32>, cores: Option<f64>| {
+		let [c, m] = crate::quotas::service::reserved_copies(mem, cores, 1);
+		cpu = cpu.saturating_add(c.add);
+		memory = memory.saturating_add(m.add);
+	};
+	for a in &snap.apps {
+		let (mem, c) = required.inherit(a.app.memory_limit_mb, a.app.cpu_limit);
+		add(mem, c.map(f64::from));
+	}
+	for d in &snap.databases {
+		let (mem, c) = required.inherit(d.db.memory_limit_mb, d.db.cpu_limit);
+		add(mem, c.map(f64::from));
+	}
+	for m in &snap.models {
+		add(m.model.memory_limit_mb, None);
+	}
+	for st in &snap.stacks {
+		let (c, m) = crate::stacks::reserved(&s.db, st.stack.id).await?;
+		cpu = cpu.saturating_add(c);
+		memory = memory.saturating_add(m);
+	}
+	for (kind, n) in [
+		(crate::quotas::QuotaKind::CpuMillis, cpu),
+		(crate::quotas::QuotaKind::MemoryMb, memory),
+	] {
+		if n > 0 {
+			needs.push(crate::quotas::service::Need::of(kind, n));
 		}
 	}
 	crate::quotas::service::check_create(s, team, "preview", &needs).await?;

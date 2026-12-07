@@ -146,6 +146,24 @@ pub struct ContainerSpec {
 	pub options: proto::ContainerOptions,
 }
 
+/// Podman reads a zero limit as none, so a zero, negative or non-finite one is an error here,
+/// whatever the control plane meant by it.
+///
+/// # Errors
+/// What is wrong with the limit.
+pub fn check_limits(memory_bytes: Option<i64>, cpu_cores: Option<f64>) -> Result<(), String> {
+	if memory_bytes.is_some_and(|b| b <= 0)
+		|| cpu_cores.is_some_and(|c| !(proto::MIN_CPU_CORES..=proto::MAX_CPU_CORES).contains(&c))
+	{
+		return Err(format!(
+			"a memory limit must be more than 0 and a CPU limit between {} and {} cores; leave it out for none",
+			proto::MIN_CPU_CORES,
+			proto::MAX_CPU_CORES
+		));
+	}
+	Ok(())
+}
+
 /// Device mappings for a GPU request: the CDI-name variant for NVIDIA
 /// (`docs/spikes/gpu-cdi.md`), `/dev/kfd` plus `/dev/dri` for AMD.
 ///
@@ -748,9 +766,12 @@ impl Podman {
 				},
 			)])),
 		});
+		check_limits(spec.memory_bytes, spec.cpu_cores).map_err(PodmanError::Build)?;
 		// podman only accepts whole nano-cpus, so truncation is exact enough.
 		#[allow(clippy::cast_possible_truncation)]
-		let nano_cpus = spec.cpu_cores.map(|cores| (cores * 1_000_000_000.0) as i64);
+		let nano_cpus = spec
+			.cpu_cores
+			.map(|cores| (cores * 1_000_000_000.0).ceil() as i64);
 
 		let devices = spec
 			.gpus
@@ -1297,6 +1318,29 @@ fn lists_rootless(options: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn a_zero_negative_or_non_finite_limit_is_an_error_and_none_is_fine() {
+		assert!(check_limits(None, None).is_ok());
+		assert!(check_limits(Some(1 << 20), Some(0.5)).is_ok());
+		assert!(check_limits(None, Some(0.001)).is_ok());
+		assert!(check_limits(None, Some(65_536.0)).is_ok());
+		for (memory, cpu) in [
+			(Some(0), None),
+			(Some(-1), None),
+			(None, Some(0.0)),
+			(None, Some(-1.0)),
+			(None, Some(1e-30)),
+			(None, Some(1e-6)),
+			(None, Some(0.0004)),
+			(None, Some(0.0009)),
+			(None, Some(70_000.0)),
+			(None, Some(f64::NAN)),
+			(None, Some(f64::INFINITY)),
+		] {
+			assert!(check_limits(memory, cpu).is_err(), "{memory:?} {cpu:?}");
+		}
+	}
 
 	fn paths(request: &GpuRequest) -> Result<Vec<String>, String> {
 		gpu_devices(request).map(|d| d.into_iter().map(|m| m.path_on_host.unwrap()).collect())

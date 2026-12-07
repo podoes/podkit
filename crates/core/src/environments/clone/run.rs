@@ -215,6 +215,7 @@ pub async fn sync_stack_services(s: &AppState, clone: &EnvironmentClone) -> AppR
 			.map(|svc| (svc.name, svc.image))
 			.collect();
 		stacks::sync_services(&s.db, StackId(p.id), &images).await?;
+		stacks::copy_reserved(&s.db, StackId(p.source), StackId(p.id)).await?;
 	}
 	Ok(())
 }
