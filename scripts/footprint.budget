@@ -62,8 +62,8 @@ agent_used_anon_baseline_kb=1280
 # moves to 25024 KB (budget 27526 KB). It adds no dependency.
 # Default quotas, replica/stack/build accounting (#294: the defaults for new teams and their API
 # and page, the CPU and memory required on resources, the checks on replicas, rollouts, database
-# and stack limits, the build cap, the guard before every container) took the server to 27624 KB on
-# CI (the agent 9520 KB, inside its budget), over that budget, so the baseline moves to 25152 KB
+# and stack limits, the build cap, the guard before every container) took the server to 27628 KB on
+# CI (the agent 9524 KB, inside its budget), over that budget, so the baseline moves to 25152 KB
 # (budget 27667 KB). It adds no dependency.
 server_bin_baseline_kb=25152
 agent_bin_baseline_kb=8896
