@@ -3,6 +3,7 @@
 mod backup;
 pub mod build;
 pub mod build_cache;
+mod busy;
 pub mod canary;
 pub mod cron;
 pub mod dbstats;

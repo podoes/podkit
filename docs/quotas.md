@@ -101,7 +101,8 @@ A stack created before this version counts as zero until it is next saved or dep
 ### Scheduled tasks
 
 A team with a CPU or memory limit runs at most **2 one-shot containers of scheduled tasks at once**; a further
-run is skipped with that reason. Overlapping runs of one task are not allowed either: `concurrency: allow`
+run is skipped with that reason. What a run's container reserves is also checked against what the team has left,
+like anything else: a run that does not fit is skipped with the limit (`Memory limit reached: ...`) as the reason. Overlapping runs of one task are not allowed either: `concurrency: allow`
 behaves as `queue` there (at most 5 waiting), so one task cannot multiply its containers. Tasks that run a
 command inside an application's container start nothing new and are not capped.
 
@@ -113,7 +114,9 @@ limit the container must have a memory and a CPU limit that are positive and fin
 exceed the team's whole limit; the replicas must be 1 to 10 and no more than the settings say; its limits may
 not be larger than what the team's usage was charged for that application, database, stack service or model
 (a container the accounting does not know is refused); and a build runs within the build cap. Every team gets
-the sanity checks, and the agent itself refuses a limit of zero or less. A model's CPU is not counted, so it
+the sanity checks (a limit above 1 PiB of memory or 65,536 cores is not a limit either), and the agent itself refuses a
+limit of zero or less. Sizes are converted to megabytes in one checked place, so a huge number cannot wrap into a
+small or negative count. A model's CPU is not counted, so it
 needs a memory limit only; the Tailscale node of an application is a helper capped at 256 MB and 0.5 core,
 which is not counted. An application that was made before the team had a limit has to be saved once before it
 deploys (`This team has a CPU or memory limit, so set a CPU limit on the application.`).
@@ -134,3 +137,10 @@ Only the instance administrator, and no membership is needed: `PUT /api/v1/teams
 any team, and reading its usage does too, so a team that abuses its defaults can be lowered without joining it.
 The audit entry says the administrator was not a member. The web pages of a team are for its members, so the
 administrator uses the API for a team they are not in, or joins it. Owners of a team get `403`.
+
+### Helper requests
+
+The control plane can ask an agent for a short-lived helper container on behalf of a team: an MCP tool listing, a
+gateway chat request, an HTTP probe. Each kind runs at most **2 at once per server**, each with a CPU cap of half a
+core and 128 MB of memory; a third gets a busy answer that the dashboard shows as a normal message, so a team cannot
+start them as fast as it can send requests.

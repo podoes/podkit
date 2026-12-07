@@ -307,25 +307,28 @@ pub(crate) async fn reserve_check(
 		.services
 		.iter()
 		.map(|p| {
-			#[allow(
-				clippy::cast_possible_truncation,
-				reason = "a core count in thousandths"
-			)]
+			let what = format!("service {}", p.name);
 			let cpu = p
 				.spec
 				.cpu_cores
-				.filter(|c| c.is_finite() && *c > 0.0)
-				.map(|c| (c * 1000.0).round() as i64);
+				.map(|c| crate::quotas::guard::millicores_of(&what, c))
+				.transpose()?;
 			let memory = p
 				.spec
 				.memory_bytes
-				.filter(|b| *b > 0)
-				.map(|b| (b + 1024 * 1024 - 1) / (1024 * 1024));
-			(p.name.clone(), cpu, memory)
+				.map(|b| crate::quotas::guard::megabytes_of(&what, b, None))
+				.transpose()?;
+			Ok((p.name.clone(), cpu, memory))
 		})
-		.collect();
-	let cpu: i64 = rows.iter().filter_map(|r| r.1).sum();
-	let memory: i64 = rows.iter().filter_map(|r| r.2).sum();
+		.collect::<AppResult<_>>()?;
+	let cpu = rows
+		.iter()
+		.filter_map(|r| r.1)
+		.fold(0_i64, i64::saturating_add);
+	let memory = rows
+		.iter()
+		.filter_map(|r| r.2)
+		.fold(0_i64, i64::saturating_add);
 	let (have_cpu, have_memory) = stacks::reserved(&s.db, stack).await?;
 	let mut needs = Vec::with_capacity(2);
 	for (kind, add) in [

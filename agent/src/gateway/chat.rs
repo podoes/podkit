@@ -98,6 +98,7 @@ fn container_spec(req: &GatewayChatRequest, name: &str) -> ContainerSpec {
 		network: NETWORK.to_owned(),
 		labels: vec![("podkit.gateway-chat".to_owned(), "1".to_owned())],
 		memory_bytes: Some(MEMORY_BYTES),
+		cpu_cores: Some(0.5),
 		..Default::default()
 	}
 }

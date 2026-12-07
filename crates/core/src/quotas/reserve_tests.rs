@@ -575,3 +575,29 @@ fn quotas_a_container_limit_of_zero_or_less_is_filled_with_the_default() {
 		"a real limit is kept"
 	);
 }
+
+#[db_test]
+async fn quotas_a_stack_memory_that_overflows_is_refused_and_counts_for_nothing_else(db: PgPool) {
+	let f = fx(db).await;
+	let b = bob(&f).await;
+	// Sizes that saturate or exceed i64: they used to wrap into a small or negative count.
+	for (what, memory) in [
+		("i64::MAX", "9223372036854775807"),
+		("i64::MAX - 1000", "9223372036854774807"),
+		("8388608t", "8388608t"),
+		("1 PiB + 1", "1125899906842625"),
+		("u64::MAX", "18446744073709551615"),
+		("i64::MAX + 1", "9223372036854775808"),
+	] {
+		let yaml = format!("services:\n  web:\n    image: busybox:1\n    mem_limit: {memory}\n");
+		for team in [&b, &f] {
+			let (s, body) = make_stack(team, "huge", &yaml).await;
+			assert!(
+				s == StatusCode::PAYMENT_REQUIRED || s == StatusCode::UNPROCESSABLE_ENTITY,
+				"{what}: {s} {body}"
+			);
+		}
+	}
+	assert_eq!(count(&b.db, "stacks").await, 0);
+	assert_eq!(used(&b, QuotaKind::MemoryMb).await, 0);
+}

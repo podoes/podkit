@@ -100,6 +100,7 @@ fn container_spec(req: &ProbeRequest, name: &str, network: &str) -> ContainerSpe
 		network: network.to_owned(),
 		labels: vec![("podkit.probe".to_owned(), req.container_id.clone())],
 		memory_bytes: Some(MEMORY_BYTES),
+		cpu_cores: Some(0.5),
 		..Default::default()
 	}
 }

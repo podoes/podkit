@@ -750,15 +750,26 @@ async fn cron_a_limited_team_queues_instead_of_overlapping_and_runs_two_containe
 	stop.cancel();
 }
 
-/// The guard stops a run the per-task code let through: the default container limit is larger
-/// than the team's whole memory limit, so the agent is never asked.
+/// A scheduled container is checked against what the team has left: a team that is full skips
+/// the run with the limit as the reason, and the agent is never asked.
 #[sqlx::test]
-async fn cron_the_guard_refuses_a_container_the_per_task_code_let_through(db: PgPool) {
+async fn cron_a_run_that_does_not_fit_the_quota_is_skipped_with_the_limit(db: PgPool) {
 	let fx = Fx::new(db).await;
 	sqlx::query(
-		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 100)",
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 600)",
 	)
 	.bind(fx.team)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let running = fx.create(fx.container_body("running")).await;
+	// One container already holds 512 of the 600 MB.
+	sqlx::query(
+		"INSERT INTO cron_runs (id, task_id, status, trigger, started_at, memory_mb, cpu_millis)
+		VALUES ($1, $2, 'running', 'manual', NOW(), 512, 500)",
+	)
+	.bind(crypto::generate_id())
+	.bind(running)
 	.execute(&fx.db)
 	.await
 	.unwrap();
@@ -767,16 +778,16 @@ async fn cron_the_guard_refuses_a_container_the_per_task_code_let_through(db: Pg
 	fx.call("POST", &format!("{}/{task}/run", fx.base()), None)
 		.await;
 	let runs = fx
-		.wait_for(task, "the run to fail", |r| {
+		.wait_for(task, "the run to be skipped", |r| {
 			r.first().is_some_and(|r| !r.status.is_active())
 		})
 		.await;
-	assert_eq!(runs[0].status, RunStatus::Failed);
+	assert_eq!(runs[0].status, RunStatus::Skipped);
 	assert!(
 		runs[0]
 			.error
 			.as_deref()
-			.is_some_and(|e| e.contains("the team's limit is 100 MB")),
+			.is_some_and(|e| e.contains("Memory limit reached: 512 MB in use, 600 MB allowed")),
 		"{:?}",
 		runs[0].error
 	);

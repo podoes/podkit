@@ -72,9 +72,58 @@ impl Team {
 	}
 }
 
-/// A memory limit in bytes as whole megabytes, rounded up.
-fn mb_of(bytes: i64) -> i64 {
-	(bytes + MB - 1) / MB
+/// The most memory one container may be given, whoever asks: 1 PiB.
+pub const MAX_LIMIT_BYTES: i64 = 1 << 50;
+
+/// A memory limit in bytes as whole megabytes, rounded up: the one conversion every place that
+/// counts memory uses. A limit of zero or less, one above [`MAX_LIMIT_BYTES`], or one above the
+/// team's own whole limit (`total_mb`, when the team has one) is refused before anything is
+/// computed from it, so no value, however large, wraps into a small or negative count.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] saying what is wrong with the limit.
+pub fn megabytes_of(what: &str, bytes: i64, total_mb: Option<i64>) -> AppResult<i64> {
+	if bytes <= 0 {
+		return Err(refuse(format!(
+			"{what}: a memory limit must be more than 0 bytes; leave it out for none"
+		)));
+	}
+	if bytes > MAX_LIMIT_BYTES {
+		return Err(refuse(format!(
+			"{what}: a memory limit of more than 1 PiB is not a limit"
+		)));
+	}
+	let mb = bytes / MB + i64::from(bytes % MB != 0);
+	if let Some(total) = total_mb
+		&& mb > total
+	{
+		return Err(refuse(format!(
+			"{what}: one container asks for {mb} MB of memory and the team's limit is {total} MB"
+		)));
+	}
+	Ok(mb)
+}
+
+/// The most CPU one container may be given, whoever asks.
+pub const MAX_LIMIT_CORES: f64 = 65_536.0;
+
+/// A CPU limit in cores as thousandths of a core: positive, finite and at most
+/// [`MAX_LIMIT_CORES`], or refused.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] saying what is wrong with the limit.
+pub fn millicores_of(what: &str, cores: f64) -> AppResult<i64> {
+	if !cores.is_finite() || cores <= 0.0 {
+		return Err(refuse(format!(
+			"{what}: a CPU limit must be a positive number of cores; leave it out for none"
+		)));
+	}
+	if cores > MAX_LIMIT_CORES {
+		return Err(refuse(format!(
+			"{what}: a CPU limit of more than {MAX_LIMIT_CORES} cores is not a limit"
+		)));
+	}
+	Ok(millis_of(cores))
 }
 
 #[allow(
@@ -113,9 +162,9 @@ fn needed(
 			"{what}: this team has a CPU or memory limit, so every container needs a memory limit"
 		)));
 	};
-	let mb = mb_of(bytes);
+	let mb = megabytes_of(what, bytes, team.memory_mb)?;
 	let millis = match cpu {
-		Some(c) => Some(millis_of(c)),
+		Some(c) => Some(millicores_of(what, c)?),
 		None if cpu_optional => None,
 		None => {
 			return Err(refuse(format!(
@@ -123,13 +172,6 @@ fn needed(
 			)));
 		}
 	};
-	if let Some(total) = team.memory_mb
-		&& mb > total
-	{
-		return Err(refuse(format!(
-			"{what}: one container asks for {mb} MB of memory and the team's limit is {total} MB"
-		)));
-	}
 	if let (Some(total), Some(m)) = (team.cpu_millis, millis)
 		&& m > total
 	{
@@ -336,7 +378,9 @@ async fn build_options(
 			"{what}: the build of a team with a CPU or memory limit needs a CPU and a memory cap"
 		)));
 	};
-	if mb_of(bytes) > cap.memory_mb || millis_of(cores) > millis_of(cap.cpu_cores) {
+	if megabytes_of(what, bytes, Some(cap.memory_mb)).is_err()
+		|| millis_of(cores) > millis_of(cap.cpu_cores)
+	{
 		return Err(refuse(format!(
 			"{what}: the build is above the instance's build cap"
 		)));

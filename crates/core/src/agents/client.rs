@@ -694,7 +694,12 @@ impl AgentClient {
 		body: Option<Bytes>,
 	) -> Result<impl Future<Output = Result<Response<Incoming>, ServerError>> + use<>, ServerError>
 	{
-		if LAUNCH_PATHS.contains(&path) {
+		let route = path
+			.split(['?', '#'])
+			.next()
+			.unwrap_or(path)
+			.trim_end_matches('/');
+		if LAUNCH_PATHS.contains(&route) {
 			tracing::error!(path, "a container was requested without the quota guard");
 			return Err(ServerError::Internal);
 		}
@@ -794,7 +799,9 @@ async fn ok_or_error(resp: Response<Incoming>) -> Result<Response<Incoming>, Ser
 		.ok()
 		.map(|b| b.error);
 	Err(match (status, message) {
-		(StatusCode::CONFLICT, Some(message)) => ServerError::Conflict(message),
+		(StatusCode::CONFLICT | StatusCode::TOO_MANY_REQUESTS, Some(message)) => {
+			ServerError::Conflict(message)
+		}
 		(StatusCode::NOT_FOUND, Some(message)) => ServerError::Validation(message),
 		_ => {
 			tracing::warn!(%status, body = %String::from_utf8_lossy(&bytes), "agent returned an error");

@@ -292,8 +292,8 @@ pub async fn clone(
 	let (mut cpu, mut memory) = (0_i64, 0_i64);
 	let mut add = |mem: Option<i32>, cores: Option<f64>| {
 		let [c, m] = crate::quotas::service::reserved_copies(mem, cores, 1);
-		cpu += c.add;
-		memory += m.add;
+		cpu = cpu.saturating_add(c.add);
+		memory = memory.saturating_add(m.add);
 	};
 	for a in &snap.apps {
 		let (mem, c) = required.inherit(a.app.memory_limit_mb, a.app.cpu_limit);
@@ -308,8 +308,8 @@ pub async fn clone(
 	}
 	for st in &snap.stacks {
 		let (c, m) = crate::stacks::reserved(&s.db, st.stack.id).await?;
-		cpu += c;
-		memory += m;
+		cpu = cpu.saturating_add(c);
+		memory = memory.saturating_add(m);
 	}
 	for (kind, n) in [
 		(crate::quotas::QuotaKind::CpuMillis, cpu),

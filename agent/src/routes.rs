@@ -1035,6 +1035,8 @@ async fn probe_route(
 ) -> Result<Json<proto::ProbeResponse>, ApiError> {
 	check_ref(&req.container_id)?;
 	crate::probe::validate(&req).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
+	let _permit = crate::busy::take(&crate::busy::PROBES)
+		.ok_or_else(|| ApiError::new(StatusCode::TOO_MANY_REQUESTS, crate::busy::MESSAGE))?;
 	crate::probe::run(&ctx.podman(), &req)
 		.await
 		.map(Json)
@@ -1247,6 +1249,11 @@ async fn gateway_drain(State(ctx): State<Arc<Ctx>>) -> Json<Vec<proto::GatewayUs
 	Json(crate::gateway::sidecar::drain_usage(&crate::gateway::sidecar::dir(&ctx.data_dir)).await)
 }
 
+/// The answer when a kind of helper request is at its bound.
+fn busy() -> Response {
+	ApiError::new(StatusCode::TOO_MANY_REQUESTS, crate::busy::MESSAGE).into_response()
+}
+
 async fn gateway_chat(
 	State(ctx): State<Arc<Ctx>>,
 	Json(req): Json<proto::GatewayChatRequest>,
@@ -1254,8 +1261,14 @@ async fn gateway_chat(
 	if let Err(message) = crate::gateway::chat::validate(&req) {
 		return ApiError::new(StatusCode::BAD_REQUEST, message).into_response();
 	}
+	let Some(permit) = crate::busy::take(&crate::busy::CHAT) else {
+		return busy();
+	};
 	let podman = ctx.podman();
-	ndjson(move |tx| crate::gateway::chat::run(podman, req, tx))
+	ndjson(move |tx| async move {
+		let _permit = permit;
+		crate::gateway::chat::run(podman, req, tx).await;
+	})
 }
 
 async fn gateway_mcp_tools(
@@ -1265,8 +1278,14 @@ async fn gateway_mcp_tools(
 	if let Err(message) = crate::gateway::mcp::validate(&req) {
 		return ApiError::new(StatusCode::BAD_REQUEST, message).into_response();
 	}
+	let Some(permit) = crate::busy::take(&crate::busy::TOOLS) else {
+		return busy();
+	};
 	let podman = ctx.podman();
-	ndjson(move |tx| crate::gateway::mcp::tools(podman, req, tx))
+	ndjson(move |tx| async move {
+		let _permit = permit;
+		crate::gateway::mcp::tools(podman, req, tx).await;
+	})
 }
 
 /// How long an exec may take when the request names no limit.

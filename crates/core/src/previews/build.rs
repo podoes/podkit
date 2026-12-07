@@ -206,8 +206,8 @@ pub async fn make(
 		.chain(plan.databases.iter().map(|d| (d.memory_mb, d.cpu)))
 	{
 		let [c, m] = crate::quotas::service::reserved_copies(Some(mem), Some(f64::from(cores)), 1);
-		cpu += c.add;
-		memory += m.add;
+		cpu = cpu.saturating_add(c.add);
+		memory = memory.saturating_add(m.add);
 	}
 	let mut needs = vec![
 		crate::quotas::service::Need::one(crate::quotas::QuotaKind::Applications),

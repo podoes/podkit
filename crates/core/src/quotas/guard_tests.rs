@@ -425,7 +425,15 @@ fn the_client_refuses_launch_requests_that_skip_the_guard() {
 	rt.block_on(async {
 		let client = crate::agents::AgentClient::at("/nonexistent/agent.sock".into());
 		let body = spec("app-1", Some(512 * MB), Some(0.5));
-		for path in ["/v1/deploy", "/v1/cron/run", "/v1/build"] {
+		for path in [
+			"/v1/deploy",
+			"/v1/cron/run",
+			"/v1/build",
+			"/v1/deploy?x=1",
+			"/v1/cron/run/",
+			"/v1/build?a=b#c",
+			"/v1/deploy/?",
+		] {
 			let streamed = client.stream(Method::POST, path, Some(&body)).await;
 			assert!(matches!(streamed, Err(ServerError::Internal)), "{path}");
 			let sent = client.send_json(Method::POST, path, &body).await;
@@ -553,6 +561,98 @@ fn every_caller_of_the_agents_launch_requests_goes_through_the_guard() {
 		assert!(
 			text.contains("quotas::guard::") || text.contains("Admitted<"),
 			"{file} must ask the guard first ({check})"
+		);
+	}
+}
+
+// --- the one conversion of bytes to megabytes -------------------------------------------------
+
+const PIB: i64 = 1 << 50;
+
+/// Every edge of the helper. The function must not panic or wrap with overflow checks on or off
+/// (`CARGO_PROFILE_DEV_OVERFLOW_CHECKS=false`, which is how a release build behaves), accept
+/// exactly 1 byte to 1 PiB, and round up.
+#[test]
+fn megabytes_of_accepts_only_what_is_a_limit_and_rounds_up() {
+	let inputs = [
+		i64::MAX,
+		i64::MAX - 1,
+		i64::MAX - 1000,
+		i64::MIN,
+		i64::MIN + 1,
+		0,
+		-1,
+		1,
+		MB - 1,
+		MB,
+		MB + 1,
+		2 * MB,
+		PIB - 1,
+		PIB,
+		PIB + 1,
+		// The compose parser saturates a size it cannot hold at i64::MAX ("8388608t" is 2^63).
+		1 << 62,
+	];
+	for bytes in inputs {
+		let got = guard::megabytes_of("test", bytes, None);
+		if (1..=PIB).contains(&bytes) {
+			let mb = got.unwrap_or_else(|e| panic!("{bytes}: {e:?}"));
+			assert!(
+				mb >= 1 && mb * MB >= bytes && (mb - 1) * MB < bytes,
+				"{bytes} -> {mb}"
+			);
+		} else {
+			assert!(
+				matches!(got, Err(ServerError::QuotaExceeded(_))),
+				"{bytes}: {got:?}"
+			);
+		}
+		// And above the team's whole limit it is refused before it is used.
+		let within = guard::megabytes_of("test", bytes, Some(4096));
+		if (1..=4096 * MB).contains(&bytes) {
+			assert!(within.is_ok(), "{bytes}");
+		} else {
+			assert!(within.is_err(), "{bytes}");
+		}
+	}
+	assert_eq!(guard::megabytes_of("t", 1, None).unwrap(), 1);
+	assert_eq!(guard::megabytes_of("t", MB, None).unwrap(), 1);
+	assert_eq!(guard::megabytes_of("t", MB + 1, None).unwrap(), 2);
+	assert_eq!(guard::megabytes_of("t", PIB, None).unwrap(), PIB / MB);
+}
+
+#[test]
+fn millicores_of_refuses_what_is_not_a_limit() {
+	for cores in [
+		0.0,
+		-1.0,
+		f64::NAN,
+		f64::INFINITY,
+		f64::NEG_INFINITY,
+		1e300,
+		f64::MAX,
+		65_537.0,
+	] {
+		assert!(guard::millicores_of("t", cores).is_err(), "{cores}");
+	}
+	assert_eq!(guard::millicores_of("t", 0.5).unwrap(), 500);
+	assert_eq!(guard::millicores_of("t", 65_536.0).unwrap(), 65_536_000);
+}
+
+#[db_test]
+async fn guard_refuses_a_huge_memory_limit_in_every_container_it_checks(db: PgPool) {
+	let f = fx(db).await;
+	let (b, service) = limited(&f).await;
+	for bytes in [i64::MAX, i64::MAX - 1, i64::MAX - 1000, PIB + 1, PIB] {
+		let refused = admitted(&b.db, b.team, &spec(&service, Some(bytes), Some(0.5)))
+			.await
+			.unwrap_err();
+		assert!(refused.contains("memory"), "{bytes}: {refused}");
+		assert!(
+			guard::cron_run(&b.db, TeamId(b.team), &container(Some(bytes), Some(0.5)))
+				.await
+				.is_err(),
+			"cron {bytes}"
 		);
 	}
 }

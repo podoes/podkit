@@ -165,21 +165,8 @@ pub async fn run(
 		.map_err(|e| db_failure(&e))?;
 
 	let request = build_request(state, &task, run.id).await?;
-	if let CronTarget::Container {
-		memory_bytes,
-		cpu_cores,
-		..
-	} = &request.target
-	{
-		let memory = memory_bytes.map(|b| (b + 1024 * 1024 - 1) / (1024 * 1024));
-		#[allow(
-			clippy::cast_possible_truncation,
-			reason = "a core count in thousandths"
-		)]
-		let cpu = cpu_cores.map(|c| (c * 1000.0).round() as i64);
-		store::set_reserved(&state.db, run.id, cpu, memory)
-			.await
-			.map_err(|e| db_failure(&e))?;
+	if !reserve(state, team, run.id, &request, log).await? {
+		return Ok(());
 	}
 	let server = load_server(state, &task).await?;
 	let client = state
@@ -223,6 +210,53 @@ pub async fn run(
 		))),
 		Outcome::Cancelled => Err(JobFailure::Cancelled),
 	}
+}
+
+/// What a one-shot container of a run reserves must fit what the team has left; it is recorded
+/// while the run goes on. A run that does not fit is skipped with the limit as the reason, and
+/// `false` says so.
+async fn reserve(
+	state: &AppState,
+	team: TeamId,
+	run: CronRunId,
+	request: &CronRunRequest,
+	log: &mut JobLog,
+) -> Result<bool, JobFailure> {
+	let CronTarget::Container {
+		memory_bytes,
+		cpu_cores,
+		..
+	} = &request.target
+	else {
+		return Ok(true);
+	};
+	let what = format!("scheduled run {}", run.0);
+	let memory = memory_bytes
+		.map(|b| crate::quotas::guard::megabytes_of(&what, b, None))
+		.transpose()
+		.map_err(|e| failed(e.to_string()))?;
+	let cpu = cpu_cores
+		.map(|c| crate::quotas::guard::millicores_of(&what, c))
+		.transpose()
+		.map_err(|e| failed(e.to_string()))?;
+	let needs = [
+		crate::quotas::service::Need::of(crate::quotas::QuotaKind::CpuMillis, cpu.unwrap_or(0)),
+		crate::quotas::service::Need::of(crate::quotas::QuotaKind::MemoryMb, memory.unwrap_or(0)),
+	];
+	if let Err(e) = crate::quotas::service::check_reserved(state, team, &needs).await {
+		let ServerError::QuotaExceeded(why) = e else {
+			return Err(failed(e.to_string()));
+		};
+		log.push(Stream::System, &why).await;
+		store::mark_finished(&state.db, run, RunStatus::Skipped, None, Some(&why))
+			.await
+			.map_err(|e| db_failure(&e))?;
+		return Ok(false);
+	}
+	store::set_reserved(&state.db, run, cpu, memory)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	Ok(true)
 }
 
 /// The job has no team context, so the server is resolved through the task's project.
