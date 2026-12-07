@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH who AS (\n\t\t\tUPDATE users SET last_sign_in_at = NOW() WHERE id = $2 AND suspended_at IS NULL RETURNING id\n\t\t)\n\t\tINSERT INTO sessions (token_hash, user_id, expires_at, method, ip, user_agent)\n\t\tSELECT $1, id, $3, $4, $5, $6 FROM who",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Int8",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b95f1f8785896c559ca6a2b7c6777eb0f96b0a9e814b4730bf9e93f69077b9c4"
+}

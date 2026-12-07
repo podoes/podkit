@@ -303,17 +303,19 @@ async fn allow_read(db: &PgPool, user: UserId, team: TeamId) -> AppResult<()> {
 	authorize(db, user, team, Action::Read, Resource::Quota).await
 }
 
-/// Whether `user` is the instance's administrator: the oldest account, which `first-user`
-/// registration makes the person who set podkit up.
+/// Whether `user` is the instance's administrator: the account that carries
+/// `users.instance_admin`, which the first sign-up sets and the administrator can hand over
+/// (`admin::transfer`). The database allows at most one. This is the one function that
+/// reads it; everything that asks who the administrator is calls it.
 ///
 /// # Errors
 /// Database failures only.
 pub async fn is_instance_admin(db: &PgPool, user: UserId) -> Result<bool, sqlx::Error> {
-	let first: Option<i64> =
-		sqlx::query_scalar("SELECT id FROM users ORDER BY created_at, id LIMIT 1")
-			.fetch_optional(db)
-			.await?;
-	Ok(first == Some(user.0))
+	let admin: Option<bool> = sqlx::query_scalar("SELECT instance_admin FROM users WHERE id = $1")
+		.bind(user.0)
+		.fetch_optional(db)
+		.await?;
+	Ok(admin == Some(true))
 }
 
 /// Every kind with what the team uses and its limit; needs `read quota`.

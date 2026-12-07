@@ -15,6 +15,7 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::auth::record_everywhere;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{AuthProviderId, RoleId, TeamId, UserId};
+use crate::quotas::service::is_instance_admin;
 use crate::state::AppState;
 
 const MAX_SLUG: usize = 40;
@@ -157,14 +158,6 @@ impl Row {
 			enabled: self.enabled,
 		})
 	}
-}
-
-/// Whether `user` is the instance administrator: the oldest account.
-pub async fn is_instance_admin(db: &PgPool, user: UserId) -> Result<bool, sqlx::Error> {
-	let first = sqlx::query_scalar!("SELECT id FROM users ORDER BY created_at, id LIMIT 1")
-		.fetch_optional(db)
-		.await?;
-	Ok(first == Some(user.0))
 }
 
 const MAPS_STRONGER: &str = "This provider maps a role that can do more than yours.";

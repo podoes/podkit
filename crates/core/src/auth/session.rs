@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgExecutor;
 use time::{Duration, OffsetDateTime};
 
+use crate::error::ServerError;
 use crate::ids::UserId;
 
 pub const SESSION_TTL: Duration = Duration::hours(24);
@@ -36,23 +37,30 @@ impl Method {
 
 /// Starts a password session for `user` and returns the plaintext token (shown once).
 #[cfg(test)]
-pub async fn create(db: impl PgExecutor<'_>, user: UserId) -> Result<String, sqlx::Error> {
+pub async fn create(db: impl PgExecutor<'_>, user: UserId) -> Result<String, ServerError> {
 	create_with(db, user, Method::Password).await
 }
 
 /// [`create`], recording how the person signed in and where from (the address and browser
-/// of the request being served).
+/// of the request being served). Every sign-in (password, identity provider, passkey) ends
+/// here, so the one refusal of a suspended account is here.
+///
+/// # Errors
+/// `AccountSuspended` for a suspended account; a database failure otherwise.
 pub async fn create_with(
 	db: impl PgExecutor<'_>,
 	user: UserId,
 	method: Method,
-) -> Result<String, sqlx::Error> {
+) -> Result<String, ServerError> {
 	let token = crypto::generate_token(32);
 	let expires_at = OffsetDateTime::now_utc() + SESSION_TTL;
 	let (ip, user_agent) = crate::audit::origin();
-	sqlx::query!(
-		"INSERT INTO sessions (token_hash, user_id, expires_at, method, ip, user_agent)
-		VALUES ($1, $2, $3, $4, $5, $6)",
+	let made = sqlx::query!(
+		"WITH who AS (
+			UPDATE users SET last_sign_in_at = NOW() WHERE id = $2 AND suspended_at IS NULL RETURNING id
+		)
+		INSERT INTO sessions (token_hash, user_id, expires_at, method, ip, user_agent)
+		SELECT $1, id, $3, $4, $5, $6 FROM who",
 		digest(&token),
 		user.0,
 		expires_at,
@@ -61,7 +69,11 @@ pub async fn create_with(
 		user_agent
 	)
 	.execute(db)
-	.await?;
+	.await?
+	.rows_affected();
+	if made == 0 {
+		return Err(ServerError::AccountSuspended);
+	}
 	Ok(token)
 }
 
@@ -132,10 +144,16 @@ pub async fn revoke_others(
 	.rows_affected())
 }
 
-/// Returns the owner of an unexpired session, or `None` for unknown/expired tokens.
+/// Returns the owner of an unexpired session, or `None` for unknown/expired tokens and for the
+/// session of a suspended account: every web, API, WebSocket and SSE request resolves its
+/// session here, so a suspension ends them all at once.
 pub async fn resolve(db: impl PgExecutor<'_>, token: &str) -> Result<Option<UserId>, sqlx::Error> {
 	sqlx::query_scalar!(
-		r#"SELECT user_id AS "user_id: UserId" FROM sessions WHERE token_hash = $1 AND expires_at > NOW()"#,
+		r#"
+			SELECT s.user_id AS "user_id: UserId" FROM sessions s
+			JOIN users u ON u.id = s.user_id
+			WHERE s.token_hash = $1 AND s.expires_at > NOW() AND u.suspended_at IS NULL
+		"#,
 		digest(token)
 	)
 	.fetch_optional(db)

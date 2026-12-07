@@ -62,6 +62,20 @@ pub async fn run(
 		.ok_or_else(|| failed("application not found"))?;
 	let (team, server) = load_server(state, &application).await?;
 
+	// A deploy a person started (the dashboard, an API token) does not run once the
+	// administrator has suspended them. A webhook or a schedule started by nobody does.
+	let starter_suspended: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM deployments d JOIN users u ON u.id = d.triggered_by
+			WHERE d.id = $1 AND u.suspended_at IS NOT NULL)",
+	)
+	.bind(deployment.id.0)
+	.fetch_one(&state.db)
+	.await
+	.map_err(|e| db_failure(&e))?;
+	if starter_suspended {
+		return Err(failed(ServerError::AccountSuspended.to_string()));
+	}
+
 	advance(state, &mut deployment, DeploymentStatus::Building).await?;
 
 	// A git application is built before anything starts: on its own server (taking one of

@@ -110,6 +110,9 @@ pub struct TeamCtx {
 	pub agents: Option<AgentSummary>,
 	/// Whether the user may create a team (`TEAM_CREATION`); the switcher offers it only then.
 	pub can_create_team: bool,
+	/// Whether the person is the instance administrator; the menu offers Administration
+	/// only then.
+	pub instance_admin: bool,
 }
 
 /// A project page's place in the hierarchy: the project, its siblings, and the
@@ -225,6 +228,32 @@ impl ProjectScope {
 	}
 }
 
+/// Whether the person is the instance administrator; a failed lookup hides the menu entry.
+/// Only a page navigation asks.
+async fn is_admin(state: &AppState, parts: &Parts, user: &UiUser) -> bool {
+	is_navigation(&parts.method)
+		&& podkit_core::quotas::service::is_instance_admin(&state.db, user.id)
+			.await
+			.unwrap_or(false)
+}
+
+/// One aggregate over the team's servers, from what the status sync stored: the shell never
+/// reaches an agent. A failure only hides the card.
+async fn agents_of(
+	state: &AppState,
+	parts: &Parts,
+	perms: &Permissions,
+	team: TeamId,
+) -> Option<AgentSummary> {
+	if is_navigation(&parts.method) && perms.can(Action::Read, Perm::Server) {
+		podkit_core::servers::agent_summary(&state.db, team)
+			.await
+			.ok()
+	} else {
+		None
+	}
+}
+
 /// Whether the switcher offers "New team"; a failed lookup hides it.
 async fn may_create_team(state: &AppState, user: &UiUser) -> bool {
 	teams::service::can_create(&state.db, state.config.team_creation, user.id)
@@ -326,18 +355,11 @@ impl FromRequestParts<AppState> for TeamCtx {
 			0
 		};
 
-		// One aggregate over the team's servers, from what the status sync stored: the
-		// shell never reaches an agent. A failure only hides the card.
-		let agents = if is_navigation(&parts.method) && perms.can(Action::Read, Perm::Server) {
-			podkit_core::servers::agent_summary(&state.db, team_id)
-				.await
-				.ok()
-		} else {
-			None
-		};
+		let agents = agents_of(state, parts, &perms, team_id).await;
 
 		Ok(Self {
 			can_create_team: is_navigation(&parts.method) && may_create_team(state, &user).await,
+			instance_admin: is_admin(state, parts, &user).await,
 			user,
 			team,
 			perms,

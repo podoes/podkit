@@ -210,6 +210,12 @@ changes no team that exists, and is audited as `quota.defaults`. A team with a C
 what it makes: it is filled in with that container limit, and an update that removes it answers `400` with `This
 team has a CPU limit, so set a CPU limit on the application.` See [quotas](quotas.md).
 
+## Instance administration
+
+`/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend and delete
+people and teams and hand the administrator role over. Administrator's session only: a token gets `403`, anyone else
+`404`. See [administration](administration.md).
+
 ## Cloudflare Tunnel
 
 Accounts (`/api/v1/teams/{team}/cloudflare-accounts`: `POST {"name", "account_id", "api_token"}`, `GET`, `DELETE /{id}`) hold the API token a tunnel is made with; it is checked with Cloudflare on `POST` and never returned. A server's tunnel is `GET`, `PUT {"cloudflare_account_id"}` and `DELETE` on `/api/v1/teams/{team}/servers/{server}/tunnel`, and a custom domain asks for it with `"via_tunnel": true`. See [Cloudflare Tunnel](cloudflare-tunnel.md).

@@ -222,6 +222,13 @@ pub fn settings_items(ctx: &TeamCtx) -> Vec<NavItem> {
 			"activity",
 		));
 	}
+	if ctx.instance_admin {
+		items.push(item(
+			"Administration",
+			format!("{base}/settings/administration"),
+			"shield",
+		));
+	}
 	items.push(item(
 		"Appearance",
 		format!("{base}/settings/appearance"),

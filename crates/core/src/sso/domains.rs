@@ -13,11 +13,12 @@
 
 use sqlx::PgPool;
 
-use super::providers::{Scope, is_instance_admin};
+use super::providers::Scope;
 use crate::audit::{Diff, Target};
 use crate::auth::record_everywhere;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{AuthProviderId, TeamId, UserId};
+use crate::quotas::service::is_instance_admin;
 use crate::state::AppState;
 
 const MAX_DOMAINS: usize = 20;

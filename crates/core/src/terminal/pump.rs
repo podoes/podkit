@@ -42,6 +42,8 @@ pub enum EndReason {
 	Idle,
 	/// The agent reported a failure or the connection to it broke.
 	Error,
+	/// The person's access ended while the terminal was open (suspended, deleted, signed out).
+	Revoked,
 }
 
 impl EndReason {
@@ -51,6 +53,7 @@ impl EndReason {
 			Self::Exited => "exited",
 			Self::Idle => "idle",
 			Self::Error => "error",
+			Self::Revoked => "revoked",
 		}
 	}
 }
@@ -88,13 +91,15 @@ fn clamp(cols: u16, rows: u16) -> (u16, u16) {
 	)
 }
 
-/// Runs the session until one side ends or the idle timeout fires.
+/// Runs the session until one side ends, the idle timeout fires or `revoked` completes (the
+/// person may no longer have the terminal: see `routes::access_ended`).
 pub async fn pump<BR, BT, AR, AT>(
 	mut browser_rx: BR,
 	mut browser_tx: BT,
 	mut agent_rx: AR,
 	mut agent_tx: AT,
 	options: Options,
+	revoked: impl std::future::Future<Output = ()>,
 ) -> Outcome
 where
 	BR: Stream<Item = Frame> + Unpin,
@@ -113,6 +118,7 @@ where
 	};
 	let idle = sleep_until(Instant::now() + options.idle);
 	tokio::pin!(idle);
+	tokio::pin!(revoked);
 
 	loop {
 		tokio::select! {
@@ -178,6 +184,12 @@ where
 					break;
 				}
 			},
+			() = &mut revoked => {
+				out.reason = EndReason::Revoked;
+				let message = "Your access to this terminal has ended.".to_owned();
+				let _ = browser_tx.send(notice(&TerminalNotice::Error { message })).await;
+				break;
+			}
 			() = &mut idle => {
 				out.reason = EndReason::Idle;
 				let minutes = options.idle.as_secs() / 60;
@@ -259,7 +271,15 @@ mod tests {
 		a.feed
 			.send(notice(&TerminalNotice::Exit { code: Some(0) }))
 			.unwrap();
-		let out = pump(b.rx, b.tx, a.rx, a.tx, options(900, None)).await;
+		let out = pump(
+			b.rx,
+			b.tx,
+			a.rx,
+			a.tx,
+			options(900, None),
+			std::future::pending(),
+		)
+		.await;
 		assert_eq!(out.reason, EndReason::Exited);
 		assert_eq!(out.exit_code, Some(0));
 		assert_eq!((out.bytes_in, out.bytes_out), (8, 4));
@@ -284,7 +304,15 @@ mod tests {
 			.unwrap();
 		b.feed.send(Frame::Text("not json".to_owned())).unwrap();
 		b.feed.send(Frame::Close).unwrap();
-		let out = pump(b.rx, b.tx, a.rx, a.tx, options(900, None)).await;
+		let out = pump(
+			b.rx,
+			b.tx,
+			a.rx,
+			a.tx,
+			options(900, None),
+			std::future::pending(),
+		)
+		.await;
 		assert_eq!(out.reason, EndReason::Closed);
 		assert_eq!(out.resizes, 2);
 		let to_agent = drain(&mut a.seen);
@@ -299,7 +327,15 @@ mod tests {
 	async fn idle_session_is_closed_after_the_timeout() {
 		let (mut b, a) = (side(), side());
 		let started = Instant::now();
-		let out = pump(b.rx, b.tx, a.rx, a.tx, options(15 * 60, None)).await;
+		let out = pump(
+			b.rx,
+			b.tx,
+			a.rx,
+			a.tx,
+			options(15 * 60, None),
+			std::future::pending(),
+		)
+		.await;
 		assert_eq!(out.reason, EndReason::Idle);
 		assert_eq!(started.elapsed(), Duration::from_mins(15));
 		let to_browser = drain(&mut b.seen);
@@ -322,7 +358,15 @@ mod tests {
 			tokio::time::sleep(Duration::from_secs(50)).await;
 			af.send(Frame::Binary(Bytes::from_static(b"y"))).unwrap();
 		});
-		let out = pump(b.rx, b.tx, a.rx, a.tx, options(60, None)).await;
+		let out = pump(
+			b.rx,
+			b.tx,
+			a.rx,
+			a.tx,
+			options(60, None),
+			std::future::pending(),
+		)
+		.await;
 		driver.await.unwrap();
 		assert_eq!(out.reason, EndReason::Idle);
 		assert_eq!(
@@ -346,7 +390,15 @@ mod tests {
 			.send(Frame::Binary(Bytes::from_static(b"world")))
 			.unwrap();
 		a.feed.send(Frame::Close).unwrap();
-		let out = pump(b.rx, b.tx, a.rx, a.tx, options(900, Some(8))).await;
+		let out = pump(
+			b.rx,
+			b.tx,
+			a.rx,
+			a.tx,
+			options(900, Some(8)),
+			std::future::pending(),
+		)
+		.await;
 		assert_eq!(out.transcript.as_deref(), Some(&b"hello wo"[..]));
 		assert!(out.truncated);
 		assert_eq!(out.reason, EndReason::Exited);
@@ -364,9 +416,45 @@ mod tests {
 				message: "the shell could not start".to_owned(),
 			}))
 			.unwrap();
-		let out = pump(b.rx, b.tx, a.rx, a.tx, options(900, None)).await;
+		let out = pump(
+			b.rx,
+			b.tx,
+			a.rx,
+			a.tx,
+			options(900, None),
+			std::future::pending(),
+		)
+		.await;
 		assert_eq!(out.reason, EndReason::Error);
 		assert!(matches!(&drain(&mut b.seen)[0], Frame::Text(t) if t.contains("could not start")));
 		drop((b.feed, a.feed));
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn pump_ends_the_session_when_the_access_is_revoked() {
+		let mut b = side();
+		let a = side();
+		let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+		let revoked = async move {
+			let _ = rx.await;
+		};
+		let run =
+			tokio::spawn(
+				async move { pump(b.rx, b.tx, a.rx, a.tx, options(900, None), revoked).await },
+			);
+		tokio::time::sleep(Duration::from_secs(5)).await;
+		tx.send(()).unwrap();
+		let out = run.await.unwrap();
+		assert_eq!(out.reason, EndReason::Revoked);
+		let mut said = Vec::new();
+		while let Some(f) = b.seen.recv().await {
+			said.push(f);
+		}
+		assert!(
+			said.iter()
+				.any(|f| matches!(f, Frame::Text(t) if t.contains("access"))),
+			"{said:?}"
+		);
+		assert_eq!(said.last(), Some(&Frame::Close));
 	}
 }

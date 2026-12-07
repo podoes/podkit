@@ -218,12 +218,29 @@ pub async fn authorize(
 		}
 		return Err(ServerError::Forbidden);
 	}
+	// A suspended team is read-only: the instance administrator froze it.
+	if action != Action::Read && team_suspended(db, team).await? {
+		return Err(ServerError::TeamSuspended);
+	}
 	// A team that requires two-step verification shuts out a member who has none, once
 	// the grace period is over (they can still reach their own Account pages).
 	if crate::two_factor::policy::blocks(db, user, team).await? {
 		return Err(ServerError::TwoFactorRequired);
 	}
 	Ok(())
+}
+
+/// Whether the instance administrator suspended `team`.
+///
+/// # Errors
+/// Database failures only.
+pub async fn team_suspended(db: &PgPool, team: TeamId) -> Result<bool, sqlx::Error> {
+	let suspended: Option<bool> =
+		sqlx::query_scalar("SELECT suspended_at IS NOT NULL FROM teams WHERE id = $1")
+			.bind(team.0)
+			.fetch_optional(db)
+			.await?;
+	Ok(suspended == Some(true))
 }
 
 /// Everything a user may do in one team, loaded once so a page can hide the

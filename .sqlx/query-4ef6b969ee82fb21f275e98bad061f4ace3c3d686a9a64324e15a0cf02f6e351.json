@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\t\tINSERT INTO users (id, name, email, password_hash)\n\t\t\t\tSELECT $1, $2, $3, $4\n\t\t\t\tWHERE NOT EXISTS (SELECT 1 FROM users)\n\t\t\t\tRETURNING id AS \"id: UserId\", password_hash\n\t\t\t",
+  "query": "\n\t\t\t\tINSERT INTO users (id, name, email, password_hash, instance_admin)\n\t\t\t\tSELECT $1, $2, $3, $4, TRUE\n\t\t\t\tWHERE NOT EXISTS (SELECT 1 FROM users)\n\t\t\t\tRETURNING id AS \"id: UserId\", password_hash\n\t\t\t",
   "describe": {
     "columns": [
       {
@@ -39,5 +39,5 @@
       false
     ]
   },
-  "hash": "7251086ea40f8735fe14b9b17140db1a938087b7e9c3ed4da2d7dd0e051b2b64"
+  "hash": "4ef6b969ee82fb21f275e98bad061f4ace3c3d686a9a64324e15a0cf02f6e351"
 }

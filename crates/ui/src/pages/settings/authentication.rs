@@ -351,7 +351,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> axum::response::Result
 		};
 		let team_scope = Scope::Team(ctx.team.id);
 		let team_providers = if can_edit { providers::list(&s.db, ctx.user.id, team_scope).await? } else { Vec::new() };
-		let admin = providers::is_instance_admin(&s.db, ctx.user.id).await?;
+		let admin = podkit_core::quotas::service::is_instance_admin(&s.db, ctx.user.id).await?;
 		let pending = if admin { domains::pending(&s.db, ctx.user.id).await? } else { Vec::new() };
 		let instance_providers = if admin { providers::list(&s.db, ctx.user.id, Scope::Instance).await? } else { Vec::new() };
 

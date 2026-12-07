@@ -203,6 +203,17 @@ pub enum ServerError {
 	#[error("you don't have permission to do that")]
 	Forbidden,
 
+	#[error("cross-origin request refused")]
+	CrossOrigin,
+
+	#[error("this account is suspended by the administrator of this podkit instance")]
+	AccountSuspended,
+
+	#[error(
+		"this team is suspended by the administrator of this podkit instance: it can be read, but nothing can be deployed or changed"
+	)]
+	TeamSuspended,
+
 	#[error("internal error")]
 	Internal,
 
@@ -270,6 +281,9 @@ impl ServerError {
 			| Self::InvalidSetupToken
 			| Self::RegistrationClosed
 			| Self::CannotGrant(_)
+			| Self::CrossOrigin
+			| Self::AccountSuspended
+			| Self::TeamSuspended
 			| Self::TeamCreationRestricted => StatusCode::FORBIDDEN,
 			Self::AgentUnavailable
 			| Self::HuggingFaceUnavailable

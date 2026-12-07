@@ -15,6 +15,10 @@
 //!   resource the accounting does not know is refused;
 //! - build limits within the instance's build cap.
 //!
+//! A team the instance administrator suspended gets none of them: [`active`] refuses every
+//! launch first, whatever started it (a deploy, a restart, a scheduled run, a build, a
+//! failover), so a suspended team cannot start a container by any path.
+//!
 //! Every team, limited or not, gets the sanity checks (no zero, negative or NaN limit). The
 //! agent refuses those too.
 //!
@@ -44,6 +48,15 @@ impl<T> Admitted<'_, T> {
 	pub const fn get(&self) -> &T {
 		self.0
 	}
+}
+
+/// Refuses the launch of a container for a suspended team. The first thing every `Admitted`
+/// request passes.
+async fn active(db: &PgPool, team: TeamId) -> AppResult<()> {
+	if crate::auth::permission::team_suspended(db, team).await? {
+		return Err(ServerError::TeamSuspended);
+	}
+	Ok(())
 }
 
 fn refuse(message: impl Into<String>) -> ServerError {
@@ -288,6 +301,7 @@ pub async fn deploy<'a>(
 	team: TeamId,
 	spec: &'a DeploySpec,
 ) -> AppResult<Admitted<'a, DeploySpec>> {
+	active(db, team).await?;
 	let what = format!("container {}", spec.service);
 	sane(&what, spec.memory_bytes, spec.cpu_cores)?;
 	if let Source::Git { options, .. } = &spec.source {
@@ -399,6 +413,7 @@ pub async fn cron_run<'a>(
 	team: TeamId,
 	request: &'a CronRunRequest,
 ) -> AppResult<Admitted<'a, CronRunRequest>> {
+	active(db, team).await?;
 	let CronTarget::Container {
 		memory_bytes,
 		cpu_cores,
@@ -424,6 +439,7 @@ pub async fn build<'a>(
 	team: TeamId,
 	request: &'a BuildRequest,
 ) -> AppResult<Admitted<'a, BuildRequest>> {
+	active(db, team).await?;
 	build_options(
 		db,
 		team,

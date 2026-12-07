@@ -1,8 +1,8 @@
 # Quotas and defaults
 
 A team may have a hard limit on each of: applications, databases, models, stacks, previews, CPU, memory, disk,
-GPUs, model tokens (per month) and build minutes (per month). Only the instance administrator, the oldest
-account, sets them: Settings, Usage & limits, or `PUT /api/v1/teams/{team}/usage/limits`. A team with no limit
+GPUs, model tokens (per month) and build minutes (per month). Only the instance administrator
+([administration](administration.md)) sets them: Settings, Usage & limits, or `PUT /api/v1/teams/{team}/usage/limits`. A team with no limit
 on a kind has none on it. Passing 80% of a limit sends one notification; reaching it refuses creating and
 deploying more until something is freed or the limit is raised. Every member sees the usage and where each
 limit came from: *Default for new teams*, *Set by the administrator* or *Set by the plan*.

@@ -261,9 +261,11 @@ pub async fn resolve(db: &PgPool, raw: &str) -> Result<Grant, ServerError> {
 	};
 	let row = sqlx::query!(
 		r#"
-			SELECT id AS "id: ApiTokenId", team_id AS "team_id: TeamId",
-				user_id AS "user_id: UserId", scopes, project_ids, expires_at, last_used_at
-			FROM api_tokens WHERE prefix = $1 AND hash = $2
+			SELECT t.id AS "id: ApiTokenId", t.team_id AS "team_id: TeamId",
+				t.user_id AS "user_id: UserId", scopes, project_ids, expires_at, last_used_at,
+				u.suspended_at IS NOT NULL AS "suspended!"
+			FROM api_tokens t JOIN users u ON u.id = t.user_id
+			WHERE prefix = $1 AND hash = $2
 		"#,
 		prefix,
 		digest(secret),
@@ -275,6 +277,9 @@ pub async fn resolve(db: &PgPool, raw: &str) -> Result<Grant, ServerError> {
 		return Err(ServerError::InvalidToken);
 	};
 
+	if row.suspended {
+		return Err(ServerError::AccountSuspended);
+	}
 	let now = OffsetDateTime::now_utc();
 	if row.expires_at.is_some_and(|t| t <= now) {
 		return Err(ServerError::TokenExpired);

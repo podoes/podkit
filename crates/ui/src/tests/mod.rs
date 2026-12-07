@@ -3,8 +3,10 @@
 //! variants over the whole router, pages included.
 
 mod access_rules;
+mod administration;
 mod api_tokens;
 mod avatars;
+mod cross_origin;
 mod edge;
 mod failover;
 mod firewall;
@@ -16,6 +18,7 @@ mod quota_defaults;
 mod routes;
 mod shared_env;
 mod sso;
+mod suspended;
 mod tailscale;
 mod throttle;
 mod two_factor;

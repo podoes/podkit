@@ -16,7 +16,7 @@ use crate::tests::{app, call, user_with_team};
 const METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 /// Every path of the router, as it was registered (`/api/v1/teams/{team_id}/…`).
-fn paths(router: &axum::Router) -> Vec<String> {
+pub(super) fn paths(router: &axum::Router) -> Vec<String> {
 	let debug = format!("{router:?}");
 	let mut found: Vec<String> = debug
 		.split('"')
@@ -31,7 +31,7 @@ fn paths(router: &axum::Router) -> Vec<String> {
 }
 
 /// `path` with `{team_id}` replaced by `team` and every other parameter by `1`.
-fn fill(path: &str, team: i64) -> String {
+pub(super) fn fill(path: &str, team: i64) -> String {
 	let mut out = String::new();
 	let mut rest = path;
 	while let Some(open) = rest.find('{') {
