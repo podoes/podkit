@@ -1,11 +1,12 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use super::invites::{self, Invite, Issued};
-use super::{MemberDetail, Role, service};
+use super::roles::{self, Grant, Grantable, RoleDetail, RoleInput};
+use super::{MemberDetail, service};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{RoleId, TeamId, TeamInviteId, UserId};
@@ -16,7 +17,8 @@ pub fn router() -> Router<AppState> {
 		.route("/members", get(list).post(add))
 		.route("/members/{user_id}", patch(update_role))
 		.route("/members/{user_id}/unlock", post(unlock))
-		.route("/roles", get(list_roles))
+		.route("/roles", get(list_roles).post(create_role))
+		.route("/roles/{role_id}", put(edit_role).delete(delete_role))
 		.route("/invites", get(list_invites).post(invite))
 		.route("/invites/{invite_id}", delete(revoke_invite))
 		.route("/invites/{invite_id}/resend", post(resend_invite))
@@ -72,18 +74,22 @@ struct UpdateRoleRequest {
 struct RoleResponse {
 	id: RoleId,
 	name: String,
-	/// `true` for the built-in roles every team gets (seeded by
-	/// `0009_seed_rbac_defaults`), shared across all teams rather than
-	/// owned by this one.
-	is_builtin: bool,
+	/// `true` for the built-in roles every team gets, shared across all teams rather than
+	/// owned by this one. They can't be changed or deleted.
+	built_in: bool,
+	/// How many of this team's members hold the role.
+	members: i64,
+	permissions: Vec<Grant>,
 }
 
-impl From<&Role> for RoleResponse {
-	fn from(r: &Role) -> Self {
+impl From<&RoleDetail> for RoleResponse {
+	fn from(r: &RoleDetail) -> Self {
 		Self {
 			id: r.id,
 			name: r.name.clone(),
-			is_builtin: r.is_builtin(),
+			built_in: r.is_builtin(),
+			members: r.members,
+			permissions: r.permissions.clone(),
 		}
 	}
 }
@@ -122,15 +128,59 @@ async fn update_role(
 }
 
 /// Lists the roles assignable within a team: the built-in roles plus any
-/// this team has defined. Lets the dashboard populate a role picker for
-/// `POST/PATCH .../members`. Caller must hold `read role` on the team.
+/// this team has defined, with what each allows. Lets the dashboard populate a role picker
+/// for `POST/PATCH .../members`. Caller must hold `read role` on the team.
 async fn list_roles(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path(team): Path<TeamId>,
 ) -> AppResult<Json<Vec<RoleResponse>>> {
-	let roles = service::roles(&s.db, user.id, team).await?;
+	let roles = roles::list(&s.db, user.id, team).await?;
 	Ok(Json(roles.iter().map(RoleResponse::from).collect()))
+}
+
+/// Makes a role for the team. Caller must hold `create role` and every permission they give.
+async fn create_role(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path(team): Path<TeamId>,
+	Json(body): Json<RoleInput>,
+) -> AppResult<(StatusCode, Json<RoleResponse>)> {
+	let role = roles::create(&s.db, user.id, team, body).await?;
+	Ok((StatusCode::CREATED, Json(RoleResponse::from(&role))))
+}
+
+/// Renames a team role and replaces its permissions. Caller must hold `update role`.
+async fn edit_role(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, role)): Path<(TeamId, RoleId)>,
+	Json(body): Json<RoleInput>,
+) -> AppResult<Json<RoleResponse>> {
+	let role = roles::update(&s.db, user.id, team, role, body).await?;
+	Ok(Json(RoleResponse::from(&role)))
+}
+
+/// Deletes a team role nobody holds. Caller must hold `delete role`.
+async fn delete_role(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, role)): Path<(TeamId, RoleId)>,
+) -> AppResult<StatusCode> {
+	roles::delete(&s.db, user.id, team, role).await?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+/// The permissions a role can hold, for any signed-in user building one.
+pub fn permissions_router() -> Router<AppState> {
+	Router::new().route("/permissions", get(list_permissions))
+}
+
+async fn list_permissions(
+	State(s): State<AppState>,
+	_user: AuthUser,
+) -> AppResult<Json<Vec<Grantable>>> {
+	Ok(Json(roles::grantable(&s.db).await?))
 }
 
 /// Clears a member's sign-in lockout. Caller must hold `update membership`.

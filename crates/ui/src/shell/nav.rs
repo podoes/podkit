@@ -158,6 +158,9 @@ pub fn settings_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	if can(Resource::Membership) {
 		items.push(item("Members", format!("{base}/members"), "users"));
 	}
+	if can(Resource::Role) {
+		items.push(item("Roles", format!("{base}/settings/roles"), "key-round"));
+	}
 	items.push(item(
 		"Registration",
 		format!("{base}/settings/registration"),

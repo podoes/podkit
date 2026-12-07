@@ -116,10 +116,10 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 	}
 
 	let need = match (first, segments.get(2), method) {
-		// Tokens manage tokens, teams get made, members change and invites go out, only with
-		// `root`.
+		// Tokens manage tokens, teams get made, members change, invites go out and roles
+		// change, only with `root`.
 		("teams", Some(&"api-tokens"), _) => Scope::Root,
-		("teams", Some(&"members" | &"invites"), m) if m != Method::GET => Scope::Root,
+		("teams", Some(&"members" | &"invites" | &"roles"), m) if m != Method::GET => Scope::Root,
 		("teams", None, m) if m != Method::GET => Scope::Root,
 		_ => required_scope(method, &segments),
 	};

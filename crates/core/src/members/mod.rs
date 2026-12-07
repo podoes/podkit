@@ -1,10 +1,11 @@
 //! Team membership and roles. Which role a member holds decides what they may do.
 
 pub mod invites;
+pub mod roles;
 mod routes;
 pub mod service;
 
-pub use routes::router;
+pub use routes::{permissions_router, router};
 
 use time::OffsetDateTime;
 
@@ -23,13 +24,6 @@ pub struct Role {
 	/// `None` for a built-in role, shared across every team.
 	pub team_id: Option<TeamId>,
 	pub name: String,
-}
-
-impl Role {
-	/// True for built-in roles, shared across every team.
-	pub fn is_builtin(&self) -> bool {
-		self.team_id.is_none()
-	}
 }
 
 /// A membership joined with the user and role it references.
@@ -155,6 +149,27 @@ pub async fn ensure_within(
 	}
 }
 
+/// Whether `role` is Owner and the team has no other Owner: the one member who can't be
+/// moved off it, or the team is left with nobody who can end it.
+pub async fn last_owner(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+	role: RoleId,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar!(
+		r#"
+			SELECT (
+				EXISTS (SELECT 1 FROM roles WHERE id = $2 AND team_id IS NULL AND name = 'Owner')
+				AND (SELECT COUNT(*) FROM team_members WHERE team_id = $1 AND role_id = $2) <= 1
+			) AS "last!"
+		"#,
+		team.0,
+		role.0
+	)
+	.fetch_one(db)
+	.await
+}
+
 pub async fn list_details(
 	db: impl sqlx::PgExecutor<'_>,
 	team: TeamId,
@@ -189,6 +204,7 @@ pub async fn list_roles(
 			SELECT id AS "id: RoleId", team_id AS "team_id?: TeamId", name
 			FROM roles
 			WHERE team_id IS NULL OR team_id = $1
+			ORDER BY team_id IS NOT NULL, id
 		"#,
 		team as TeamId
 	)

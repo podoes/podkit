@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n\t\t\tSELECT\n\t\t\t\t(SELECT COUNT(*) FROM team_invites WHERE role_id = $1 AND team_id = $2) AS \"invites!\",\n\t\t\t\t(SELECT COUNT(*) FROM auth_providers\n\t\t\t\t\tWHERE team_id = $2 AND jsonb_path_exists(\n\t\t\t\t\t\tgroup_roles, '$[*] ? (@.role_id == $r)', jsonb_build_object('r', $1::BIGINT)\n\t\t\t\t\t)) AS \"providers!\"\n\t\t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "invites!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "providers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "d1596592c5f2d8be8a768a3f195f185f29d59ea023aa2908b65e3136210256d4"
+}

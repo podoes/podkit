@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n\t\t\tSELECT rp.permission_id\n\t\t\tFROM team_members tm JOIN role_permissions rp ON rp.role_id = tm.role_id\n\t\t\tWHERE tm.team_id = $1 AND tm.user_id = $2\n\t\t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "permission_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "role_permissions",
+            "name": "permission_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "01a77fca3a91fdcbe90cc2555ea460190b5ff3273ac01a29d1c87f13a8f6aa8d"
+}

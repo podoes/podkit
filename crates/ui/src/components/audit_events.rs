@@ -54,6 +54,7 @@ pub fn href(team: TeamId, e: &Event) -> Option<String> {
 		("git_provider", _) => Some(format!("{base}/git-providers")),
 		("api_token", _) => Some(format!("{base}/settings/api-tokens")),
 		("member", _) => Some(format!("{base}/members")),
+		("role", _) => Some(format!("{base}/settings/roles")),
 		("team", _) => Some(format!("{base}/settings")),
 		("model_file", Some(id)) => Some(format!("{base}/models/downloads/{id}")),
 		("huggingface_token", _) => Some(format!("{base}/models/settings")),

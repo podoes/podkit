@@ -14,6 +14,12 @@ pub enum Action {
 }
 
 impl Action {
+	pub const ALL: [Self; 4] = [Self::Create, Self::Read, Self::Update, Self::Delete];
+
+	pub fn parse(raw: &str) -> Option<Self> {
+		Self::ALL.into_iter().find(|a| a.as_str() == raw)
+	}
+
 	pub fn as_str(self) -> &'static str {
 		match self {
 			Self::Create => "create",
@@ -55,6 +61,71 @@ pub enum Resource {
 }
 
 impl Resource {
+	pub const ALL: [Self; 26] = [
+		Self::Team,
+		Self::Project,
+		Self::Membership,
+		Self::Role,
+		Self::Server,
+		Self::Application,
+		Self::Deployment,
+		Self::EnvVar,
+		Self::Domain,
+		Self::Database,
+		Self::Volume,
+		Self::Backup,
+		Self::ModelFile,
+		Self::Model,
+		Self::Stack,
+		Self::SshKey,
+		Self::Registry,
+		Self::GitProvider,
+		Self::Scan,
+		Self::Notification,
+		Self::Cron,
+		Self::Audit,
+		Self::Uptime,
+		Self::Terminal,
+		Self::Logs,
+		Self::Quota,
+	];
+
+	pub fn parse(raw: &str) -> Option<Self> {
+		Self::ALL.into_iter().find(|r| r.as_str() == raw)
+	}
+
+	/// What the resource is called on a page, in the plural.
+	pub fn noun(self) -> &'static str {
+		match self {
+			Self::Team => "Team settings",
+			Self::Project => "Projects",
+			Self::Membership => "Members and invites",
+			Self::Role => "Roles",
+			Self::Server => "Servers",
+			Self::Application => "Applications",
+			Self::Deployment => "Deployments",
+			Self::EnvVar => "Environment variables",
+			Self::Domain => "Domains",
+			Self::Database => "Databases",
+			Self::Volume => "Volumes",
+			Self::Backup => "Backups",
+			Self::ModelFile => "Model files",
+			Self::Model => "Models",
+			Self::Stack => "Stacks",
+			Self::SshKey => "SSH keys",
+			Self::Registry => "Registries",
+			Self::GitProvider => "Git providers",
+			Self::Scan => "Image scans",
+			Self::Notification => "Notifications",
+			Self::Cron => "Scheduled tasks",
+			Self::Audit => "Audit log",
+			Self::Uptime => "Uptime checks",
+			Self::Terminal => "Terminal",
+			Self::Logs => "Log search",
+			Self::Quota => "Usage and limits",
+		}
+	}
+
 	pub fn as_str(self) -> &'static str {
 		match self {
 			Self::Team => "team",
@@ -83,6 +154,30 @@ impl Resource {
 			Self::Terminal => "terminal",
 			Self::Logs => "logs",
 			Self::Quota => "quota",
+		}
+	}
+}
+
+/// What a permission lets someone do, as a sentence fragment for a person ("View servers").
+pub fn describe(action: Action, resource: Resource) -> String {
+	match (action, resource) {
+		(Action::Create, Resource::Terminal) => "Open terminals".to_owned(),
+		(Action::Update, Resource::Logs) => "Save log searches".to_owned(),
+		_ => {
+			let verb = match action {
+				Action::Create => "Create",
+				Action::Read => "View",
+				Action::Update => "Change",
+				Action::Delete => "Delete",
+			};
+			let noun = resource.noun();
+			// "SSH keys" keeps its capitals; "Servers" does not.
+			let keep = noun.chars().nth(1).is_some_and(char::is_uppercase);
+			if keep {
+				format!("{verb} {noun}")
+			} else {
+				format!("{verb} {}{}", noun[..1].to_lowercase(), &noun[1..])
+			}
 		}
 	}
 }
@@ -150,37 +245,6 @@ impl Permissions {
 	}
 }
 
-const ACTIONS: [Action; 4] = [Action::Create, Action::Read, Action::Update, Action::Delete];
-
-const RESOURCES: [Resource; 26] = [
-	Resource::Team,
-	Resource::Project,
-	Resource::Membership,
-	Resource::Role,
-	Resource::Server,
-	Resource::Application,
-	Resource::Deployment,
-	Resource::EnvVar,
-	Resource::Domain,
-	Resource::Database,
-	Resource::Volume,
-	Resource::Backup,
-	Resource::ModelFile,
-	Resource::Model,
-	Resource::Stack,
-	Resource::SshKey,
-	Resource::Registry,
-	Resource::GitProvider,
-	Resource::Scan,
-	Resource::Notification,
-	Resource::Cron,
-	Resource::Audit,
-	Resource::Uptime,
-	Resource::Terminal,
-	Resource::Logs,
-	Resource::Quota,
-];
-
 /// Loads `user`'s permission set in `team` with one query. A non-member gets an
 /// empty set with `is_member() == false`.
 ///
@@ -209,9 +273,8 @@ pub async fn granted(db: &PgPool, user: UserId, team: TeamId) -> Result<Permissi
 		let (Some(action), Some(resource)) = (row.action, row.resource) else {
 			continue;
 		};
-		let action = ACTIONS.into_iter().find(|a| a.as_str() == action);
-		let resource = RESOURCES.into_iter().find(|r| r.as_str() == resource);
-		if let (Some(action), Some(resource)) = (action, resource) {
+		if let (Some(action), Some(resource)) = (Action::parse(&action), Resource::parse(&resource))
+		{
 			perms.granted.insert((action.as_str(), resource.as_str()));
 		}
 	}
@@ -253,8 +316,8 @@ mod tests {
 		for user in [UserId(1001), UserId(1002)] {
 			let perms = granted(&pool, user, TeamId(2001)).await.unwrap();
 			assert!(perms.is_member());
-			for action in ACTIONS {
-				for resource in RESOURCES {
+			for action in Action::ALL {
+				for resource in Resource::ALL {
 					let allowed = authorize(&pool, user, TeamId(2001), action, resource)
 						.await
 						.is_ok();

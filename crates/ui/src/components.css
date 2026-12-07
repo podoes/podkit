@@ -859,7 +859,7 @@ textarea.ui-field, .ui-textarea, .ui-log { scrollbar-width: thin; scrollbar-colo
 .ui-snav-link:active { transform: scale(var(--press-scale)); }
 .ui-snav-link[aria-current="page"] { background-color: var(--accent); color: var(--foreground); }
 .ui-snav-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ui-settings-main, .ui-settings-members { display: grid; gap: var(--s-5); min-width: 0; }
+.ui-settings-main, .ui-settings-members, .ui-settings-roles { display: grid; gap: var(--s-5); min-width: 0; }
 
 /* A form row: fields side by side; the invite form is email, role and the button. */
 .ui-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
@@ -1755,6 +1755,8 @@ code.font-mono { font-size: 0.92em; }
 .ui-token-scope { display: grid; gap: var(--s-1); cursor: pointer; }
 .ui-token-scopes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ui-settings-tokens { display: grid; gap: var(--s-6); min-width: 0; }
+.ui-role-matrix th[scope="row"] { font-weight: var(--fw-medium); }
+.ui-role-matrix td { text-align: center; }
 
 /* == git providers ============================================================================== */
 /* The repository picker of a new application: results of a server-side search, one row each. */

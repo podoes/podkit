@@ -111,6 +111,32 @@ Accepting needs a session (not an API token) whose email is the invited one; the
 
 The same role rule holds for `POST …/members` and `PATCH …/members/{user_id}`: the role given may not grant anything the caller's own role does not (`400`), and nobody changes the role of a member who can do more than they can (`400`).
 
+## Roles
+
+Five built-in roles exist in every team (Owner 1, Member 2, Admin 3, Developer 4, Viewer 5; see [roles.md](roles.md) for what each holds), and a team may define its own. Listing needs `read role`; making, changing and deleting need `create role`, `update role` and `delete role`. API tokens need the `root` scope for every change, like members.
+
+```sh
+T=$PODKIT/api/v1/teams/$TEAM
+curl -s -H "Authorization: Bearer $SESSION" $PODKIT/api/v1/permissions     # what a role can hold
+# → [{"action": "create", "resource": "application", "label": "Create applications"}, …]
+curl -s -H "Authorization: Bearer $SESSION" $T/roles
+# → [{"id": 1, "name": "Owner", "built_in": true, "members": 1,
+#     "permissions": [{"action": "create", "resource": "team"}, …]}, …, {"id": 812…, "name": "QA", "built_in": false, …}]
+curl -s -X POST -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' $T/roles   -d '{"name":"QA","permissions":[{"action":"read","resource":"project"},{"action":"create","resource":"deployment"}]}'
+# → 201 the role, as in the list
+curl -s -X PUT -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' $T/roles/$ROLE   -d '{"name":"Testers","permissions":[{"action":"read","resource":"server"}]}'   # replaces name and permissions
+curl -s -X DELETE -H "Authorization: Bearer $SESSION" $T/roles/$ROLE            # 204
+```
+
+`GET /permissions` needs any signed-in user and lists every permission a role may hold with a label for a person; `create team` is not in it. The role id goes to `role_id` of invites and members, above. Errors:
+
+- `400`: the name is empty, over 30 characters or has control characters; a permission is unknown or is `create team`; the list is empty.
+- `403`: the role would hold permissions you don't hold (`You can't give a role permissions you don't hold yourself: delete project, delete team.`), or you edit a role that can do more than yours, or you lack the `create`, `update` or `delete role` permission.
+- `404`: the role is not in this team (another team's role id answers like one that does not exist).
+- `409`: the name is taken in this team or is a built-in role's (in any letter case); the role is built in; the role is still held (`2 members hold this role. Give them another role first.`), named by an open invite, or mapped by a single sign-on group.
+
+The audit log records `role.create`, `role.update` and `role.delete`.
+
 ## Move an application, drain a server
 
 Moves an application to another server of the team. It keeps its settings, variables, domains, volumes' contents and history; only its server changes. How it goes depends on the application:
