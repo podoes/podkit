@@ -317,17 +317,20 @@ impl Ctx<'_> {
 				*auth = Some(login);
 			}
 		}
-		let mut events = self
-			.client
-			.stream(Method::POST, "/v1/deploy", Some(&spec))
+		let team = crate::quotas::service::team_of_project(&self.state.db, self.stack.project_id)
 			.await
-			.map_err(|e| {
-				warn!(
-					stack = self.stack.id.0,
-					"failed to start service deploy stream: {e}"
-				);
-				failed("server agent unavailable")
-			})?;
+			.map_err(|e| db_failure(&e))?
+			.ok_or_else(|| failed("the stack's project no longer exists"))?;
+		let admitted = crate::quotas::guard::deploy(&self.state.db, team, &spec)
+			.await
+			.map_err(|e| failed(e.to_string()))?;
+		let mut events = self.client.deploy(admitted).await.map_err(|e| {
+			warn!(
+				stack = self.stack.id.0,
+				"failed to start service deploy stream: {e}"
+			);
+			failed("server agent unavailable")
+		})?;
 
 		let outcome = loop {
 			let event = tokio::select! {

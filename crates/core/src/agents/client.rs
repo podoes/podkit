@@ -18,6 +18,7 @@ use tokio::net::UnixStream;
 
 use super::tunnel::SshTunnel;
 use crate::error::ServerError;
+use crate::quotas::guard::Admitted;
 
 /// What `GET /v1/podgate/events` answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +27,11 @@ pub enum PodgateEventsAnswer {
 	/// `after` is older than the agent keeps, or from another boot.
 	Gone(proto::PodgateEventsGone),
 }
+
+/// The requests that create a container from a spec carrying limits. They go through
+/// [`AgentClient::deploy`], [`AgentClient::cron_run`] and [`AgentClient::build`], which take what
+/// [`crate::quotas::guard`] admitted; every other method of the client refuses them.
+const LAUNCH_PATHS: [&str; 3] = ["/v1/deploy", "/v1/cron/run", "/v1/build"];
 
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
@@ -564,7 +570,15 @@ impl AgentClient {
 		body: Option<&(impl Serialize + Sync)>,
 	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
 		let body = encode(body)?;
-		let resp = ok_or_error(self.request(method, path, body)?.await?).await?;
+		let request = self.request(method, path, body)?;
+		self.events_of(request).await
+	}
+
+	async fn events_of(
+		&self,
+		request: impl Future<Output = Result<Response<Incoming>, ServerError>>,
+	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
+		let resp = ok_or_error(request.await?).await?;
 		let state = StreamState {
 			body: resp.into_body(),
 			lines: LineSplitter::new(MAX_LINE_BYTES),
@@ -572,6 +586,45 @@ impl AgentClient {
 			_tunnel: self.tunnel.clone(),
 		};
 		Ok(futures_util::stream::unfold(state, next_event).boxed())
+	}
+
+	/// Starts a container from `spec` (`POST /v1/deploy`) and streams what the agent does.
+	///
+	/// # Errors
+	/// As [`AgentClient::stream`].
+	pub async fn deploy(
+		&self,
+		spec: Admitted<'_, proto::DeploySpec>,
+	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
+		let body = encode(Some(spec.get()))?;
+		self.events_of(self.send_request(Method::POST, "/v1/deploy", body)?)
+			.await
+	}
+
+	/// Runs a command or a one-shot container (`POST /v1/cron/run`) and streams its output.
+	///
+	/// # Errors
+	/// As [`AgentClient::stream`].
+	pub async fn cron_run(
+		&self,
+		request: Admitted<'_, proto::CronRunRequest>,
+	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
+		let body = encode(Some(request.get()))?;
+		self.events_of(self.send_request(Method::POST, "/v1/cron/run", body)?)
+			.await
+	}
+
+	/// Clones and builds (`POST /v1/build`) and streams the build.
+	///
+	/// # Errors
+	/// As [`AgentClient::stream`].
+	pub async fn build(
+		&self,
+		request: Admitted<'_, proto::BuildRequest>,
+	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
+		let body = encode(Some(request.get()))?;
+		self.events_of(self.send_request(Method::POST, "/v1/build", body)?)
+			.await
 	}
 
 	/// Publishes and removes a test TXT record through DNS provider `id`, which the agent holds.
@@ -635,6 +688,22 @@ impl AgentClient {
 	/// building the request happen here so the returned future owns no borrow
 	/// of `self`.
 	fn request(
+		&self,
+		method: Method,
+		path: &str,
+		body: Option<Bytes>,
+	) -> Result<impl Future<Output = Result<Response<Incoming>, ServerError>> + use<>, ServerError>
+	{
+		if LAUNCH_PATHS.contains(&path) {
+			tracing::error!(path, "a container was requested without the quota guard");
+			return Err(ServerError::Internal);
+		}
+		self.send_request(method, path, body)
+	}
+
+	/// [`AgentClient::request`] without the refusal of launch paths: only the methods that take an
+	/// [`Admitted`] call it for them.
+	fn send_request(
 		&self,
 		method: Method,
 		path: &str,

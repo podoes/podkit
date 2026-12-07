@@ -12,3 +12,8 @@ ALTER TABLE team_quotas
 ALTER TABLE stack_services
 	ADD COLUMN cpu_millis BIGINT,
 	ADD COLUMN memory_mb BIGINT;
+
+-- What a one-shot container of a scheduled run reserved while it runs, for the same counting.
+ALTER TABLE cron_runs
+	ADD COLUMN cpu_millis BIGINT,
+	ADD COLUMN memory_mb BIGINT;

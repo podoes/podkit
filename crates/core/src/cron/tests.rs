@@ -664,6 +664,126 @@ async fn cron_concurrency_queue_waits_and_allow_overlaps(db: PgPool) {
 	assert_eq!(locks.len(), 7);
 }
 
+/// A team with a CPU or memory limit cannot overlap runs of a task, runs at most two scheduled
+/// containers at once, and its running ones count in its usage.
+#[sqlx::test]
+async fn cron_a_limited_team_queues_instead_of_overlapping_and_runs_two_containers_at_most(
+	db: PgPool,
+) {
+	let fx = Fx::new(db).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 8192)",
+	)
+	.bind(fx.team)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let allow = fx.create(fx.container_body("allowed")).await;
+	fx.set_policy(allow, "allow").await;
+	let now = OffsetDateTime::now_utc();
+	for _ in 0..7 {
+		fx.make_due(allow, time::Duration::seconds(5)).await;
+		scheduler::sweep(&fx.state, now).await.unwrap();
+	}
+	let runs = fx.runs(allow).await;
+	// `allow` is `queue` here: five wait, the rest are skipped, and one lock key serves them.
+	assert_eq!(
+		runs.iter()
+			.filter(|r| r.status == RunStatus::Queued)
+			.count(),
+		5
+	);
+	let locks: Vec<String> =
+		sqlx::query_scalar("SELECT DISTINCT lock_key FROM jobs WHERE target_id = ANY($1)")
+			.bind(runs.iter().map(|r| r.id.0).collect::<Vec<_>>())
+			.fetch_all(&fx.db)
+			.await
+			.unwrap();
+	assert_eq!(locks, [format!("cron:{allow}")]);
+
+	// Two containers are running and reserve what they were given.
+	let (a, b, c) = (
+		fx.create(fx.container_body("a")).await,
+		fx.create(fx.container_body("b")).await,
+		fx.create(fx.container_body("c")).await,
+	);
+	for task in [a, b] {
+		sqlx::query(
+			"INSERT INTO cron_runs (id, task_id, status, trigger, started_at, memory_mb, cpu_millis)
+			VALUES ($1, $2, 'running', 'manual', NOW(), 512, 500)",
+		)
+		.bind(crypto::generate_id())
+		.bind(task)
+		.execute(&fx.db)
+		.await
+		.unwrap();
+	}
+	let used = |kind| crate::quotas::service::used(&fx.db, crate::ids::TeamId(fx.team), kind, now);
+	assert_eq!(
+		used(crate::quotas::QuotaKind::MemoryMb).await.unwrap(),
+		1024
+	);
+	assert_eq!(
+		used(crate::quotas::QuotaKind::CpuMillis).await.unwrap(),
+		1000
+	);
+
+	// A third one does not start: it is skipped, with the reason, and the agent sees nothing.
+	let stop = fx.dispatch();
+	fx.call("POST", &format!("{}/{c}/run", fx.base()), None)
+		.await;
+	let runs = fx
+		.wait_for(c, "the third run to be skipped", |r| {
+			r.first().is_some_and(|r| !r.status.is_active())
+		})
+		.await;
+	assert_eq!(runs[0].status, RunStatus::Skipped);
+	assert!(
+		runs[0]
+			.error
+			.as_deref()
+			.is_some_and(|e| e.contains("already has 2")),
+		"{:?}",
+		runs[0].error
+	);
+	assert!(fx.agent.requests().is_empty());
+	stop.cancel();
+}
+
+/// The guard stops a run the per-task code let through: the default container limit is larger
+/// than the team's whole memory limit, so the agent is never asked.
+#[sqlx::test]
+async fn cron_the_guard_refuses_a_container_the_per_task_code_let_through(db: PgPool) {
+	let fx = Fx::new(db).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 100)",
+	)
+	.bind(fx.team)
+	.execute(&fx.db)
+	.await
+	.unwrap();
+	let task = fx.create(fx.container_body("big")).await;
+	let stop = fx.dispatch();
+	fx.call("POST", &format!("{}/{task}/run", fx.base()), None)
+		.await;
+	let runs = fx
+		.wait_for(task, "the run to fail", |r| {
+			r.first().is_some_and(|r| !r.status.is_active())
+		})
+		.await;
+	assert_eq!(runs[0].status, RunStatus::Failed);
+	assert!(
+		runs[0]
+			.error
+			.as_deref()
+			.is_some_and(|e| e.contains("the team's limit is 100 MB")),
+		"{:?}",
+		runs[0].error
+	);
+	assert!(fx.agent.requests().is_empty());
+	stop.cancel();
+}
+
 #[sqlx::test]
 async fn cron_a_queued_run_is_held_back_by_the_running_one(db: PgPool) {
 	let fx = Fx::new(db).await;

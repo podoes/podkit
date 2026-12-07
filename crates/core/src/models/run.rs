@@ -129,16 +129,20 @@ async fn deploy(
 	client: &AgentClient,
 	spec: &DeploySpec,
 ) -> Result<String, JobFailure> {
-	let mut events = client
-		.stream(Method::POST, "/v1/deploy", Some(spec))
+	let team = crate::quotas::service::team_of_project(&state.db, model.project_id)
 		.await
-		.map_err(|e| {
-			warn!(
-				model = model.id.0,
-				"failed to start the engine deploy stream: {e}"
-			);
-			agent_failure(e)
-		})?;
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("the model's project no longer exists"))?;
+	let admitted = crate::quotas::guard::deploy(&state.db, team, spec)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
+	let mut events = client.deploy(admitted).await.map_err(|e| {
+		warn!(
+			model = model.id.0,
+			"failed to start the engine deploy stream: {e}"
+		);
+		agent_failure(e)
+	})?;
 	loop {
 		let event = tokio::select! {
 			() = cancel.cancelled() => return Err(JobFailure::Cancelled),

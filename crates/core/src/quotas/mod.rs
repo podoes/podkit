@@ -27,6 +27,7 @@
 //! [`crate::billing`].
 
 pub mod defaults;
+pub mod guard;
 pub mod metering;
 pub mod required;
 mod routes;
@@ -34,6 +35,8 @@ pub mod service;
 
 #[cfg(test)]
 mod defaults_tests;
+#[cfg(test)]
+mod guard_tests;
 #[cfg(test)]
 mod reserve_tests;
 #[cfg(test)]

@@ -242,6 +242,7 @@ pub async fn create(
 ) -> AppResult<Database> {
 	authorize(&s.db, user, team, Action::Create, Resource::Database).await?;
 	scope::project(&s.db, team, project).await?;
+	crate::applications::service::validate_limits(body.memory_limit_mb, body.cpu_limit)?;
 	crate::quotas::required::required(&s.db, team)
 		.await?
 		.fill(&mut body.memory_limit_mb, &mut body.cpu_limit);
@@ -560,6 +561,7 @@ pub async fn update_settings(
 ) -> AppResult<(Database, bool)> {
 	authorize(&s.db, user, team, Action::Update, Resource::Database).await?;
 	let database = scope::database(&s.db, team, project, id).await?;
+	crate::applications::service::validate_limits(body.memory_limit_mb, body.cpu_limit)?;
 	crate::quotas::required::required(&s.db, team).await?.keep(
 		"database",
 		(database.memory_limit_mb, database.cpu_limit),

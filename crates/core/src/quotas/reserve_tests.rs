@@ -442,3 +442,136 @@ async fn quotas_the_administrator_lowers_the_limits_of_a_team_they_are_not_in(db
 	.await;
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
+
+// --- limits that mean "none" ----------------------------------------------------------------
+
+#[db_test]
+async fn quotas_a_database_limit_of_zero_or_below_is_refused_on_create_and_update(db: PgPool) {
+	let f = fx(db).await;
+	let b = bob(&f).await;
+	let create = |memory: i64, cpu: f64| {
+		let path = format!("{}/projects/{}/databases", b.base(), b.project);
+		let (router, token, server) = (f.app.clone(), b.token.clone(), b.server);
+		async move {
+			call(
+				&router,
+				"POST",
+				&path,
+				Some(&token),
+				Some(json!({
+					"name": "orders", "engine": "postgres", "server_id": server,
+					"memory_limit_mb": memory, "cpu_limit": cpu,
+				})),
+			)
+			.await
+		}
+	};
+	for (memory, cpu) in [
+		(0, 0.0),
+		(0, 0.5),
+		(512, 0.0),
+		(-2_000_000_000, -1000.0),
+		(-1, 0.5),
+	] {
+		let (s, body) = create(memory, cpu).await;
+		assert_eq!(s, StatusCode::BAD_REQUEST, "{memory}/{cpu}: {body}");
+	}
+	assert_eq!(count(&b.db, "databases").await, 0);
+
+	let (_, body) = call(
+		&f.app,
+		"POST",
+		&format!("{}/projects/{}/databases", b.base(), b.project),
+		Some(&b.token),
+		Some(json!({ "name": "orders", "engine": "postgres", "server_id": b.server })),
+	)
+	.await;
+	let id = body["id"].as_i64().unwrap();
+	let settings = format!(
+		"{}/projects/{}/databases/{id}/settings",
+		b.base(),
+		b.project
+	);
+	for (memory, cpu) in [(0, 0.5), (512, 0.0), (-2_000_000_000, -1000.0)] {
+		let (s, body) = call(
+			&f.app,
+			"PUT",
+			&settings,
+			Some(&b.token),
+			Some(json!({ "memory_limit_mb": memory, "cpu_limit": cpu })),
+		)
+		.await;
+		assert_eq!(s, StatusCode::BAD_REQUEST, "{memory}/{cpu}: {body}");
+	}
+	assert_eq!(limits_of(&b, id, "databases").await, (Some(512), Some(0.5)));
+}
+
+#[db_test]
+async fn quotas_usage_never_goes_below_zero_even_for_a_row_written_around_the_checks(db: PgPool) {
+	let f = fx(db).await;
+	let (b, app) = limited_app(&f).await;
+	sqlx::query(
+		"UPDATE applications SET memory_limit_mb = -2000000000, cpu_limit = -1000 WHERE id = $1",
+	)
+	.bind(app)
+	.execute(&b.db)
+	.await
+	.unwrap();
+	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 0);
+	assert_eq!(used(&b, QuotaKind::MemoryMb).await, 0);
+}
+
+#[db_test]
+async fn quotas_a_stack_limit_that_means_none_is_refused_in_every_spelling(db: PgPool) {
+	let f = fx(db).await;
+	let b = bob(&f).await;
+	for (what, service) in [
+		("mem_limit: 0", "    mem_limit: 0\n"),
+		("mem_limit: \"0\"", "    mem_limit: \"0\"\n"),
+		("mem_limit: 0m", "    mem_limit: 0m\n"),
+		("cpus: 0", "    cpus: 0\n"),
+		("cpus: \"0\"", "    cpus: \"0\"\n"),
+		(
+			"deploy memory 0",
+			"    deploy:\n      resources:\n        limits:\n          memory: 0\n",
+		),
+		(
+			"deploy cpus 0",
+			"    deploy:\n      resources:\n        limits:\n          cpus: \"0\"\n",
+		),
+		("negative cpus", "    cpus: -1\n"),
+	] {
+		let yaml = format!("services:\n  web:\n    image: busybox:1\n{service}");
+		let (s, body) = make_stack(&b, "zero", &yaml).await;
+		assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{what}: {body}");
+	}
+	assert_eq!(count(&b.db, "stacks").await, 0);
+}
+
+#[test]
+fn quotas_a_container_limit_of_zero_or_less_is_filled_with_the_default() {
+	let required = crate::quotas::required::Required {
+		cpu_cores: Some(0.5),
+		memory_mb: Some(512),
+	};
+	for (memory, cpu) in [
+		(Some(0), Some(0.0)),
+		(Some(-4), Some(-1.0)),
+		(None, Some(f64::NAN)),
+	] {
+		let (mut m, mut c) = (memory, cpu);
+		required.fill_container(&mut m, &mut c);
+		assert_eq!(
+			(m, c),
+			(Some(512 * 1024 * 1024), Some(0.5)),
+			"{memory:?} {cpu:?}"
+		);
+	}
+	let (mut m, mut c) = (Some(64 * 1024 * 1024), Some(2.0));
+	required.fill_container(&mut m, &mut c);
+	assert_eq!(
+		(m, c),
+		(Some(64 * 1024 * 1024), Some(2.0)),
+		"a real limit is kept"
+	);
+}

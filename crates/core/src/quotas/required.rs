@@ -2,11 +2,11 @@
 //!
 //! CPU and memory are counted as what a team *reserves*: the limits set on its applications,
 //! databases and models. A resource with no limit reserves nothing, so without this a team
-//! could run what it likes under a quota. [`required`] reads what the team's limits demand
-//! once; its methods then fill in the instance's default container limit (see
-//! [`super::defaults`]) where a request names none, and refuse a request that takes a limit
-//! away. A team with no CPU limit and no memory limit gets [`Required::NONE`], which changes
-//! nothing.
+//! could run what it likes under a quota. A team with a CPU or a memory limit is *limited*:
+//! [`required`] says every container of it carries both a CPU and a memory limit, and its
+//! methods fill in the instance's default container limit (see [`super::defaults`]) where a
+//! request names none, and refuse a request that takes a limit away. Any other team gets
+//! [`Required::NONE`], which changes nothing.
 
 use sqlx::PgPool;
 
@@ -48,14 +48,23 @@ pub struct BuildCap {
 	pub memory_mb: i64,
 }
 
+/// Whether `team` has a CPU or memory limit: what makes it "limited" for everything that
+/// asks of a limited team more than of the rest.
+///
+/// # Errors
+/// Database failures only.
+pub async fn is_limited(db: &PgPool, team: TeamId) -> Result<bool, sqlx::Error> {
+	let limits = limits(db, team).await?;
+	Ok(limits.contains_key(&QuotaKind::CpuMillis) || limits.contains_key(&QuotaKind::MemoryMb))
+}
+
 /// The instance's build cap when `team` has a CPU or memory limit, else `None`: a team with
 /// no such limit builds as it always did.
 ///
 /// # Errors
 /// Database failures only.
 pub async fn build_cap(db: &PgPool, team: TeamId) -> Result<Option<BuildCap>, sqlx::Error> {
-	let limits = limits(db, team).await?;
-	if !limits.contains_key(&QuotaKind::CpuMillis) && !limits.contains_key(&QuotaKind::MemoryMb) {
+	if !is_limited(db, team).await? {
 		return Ok(None);
 	}
 	let container = defaults::load(db).await?.container;
@@ -71,18 +80,13 @@ pub async fn build_cap(db: &PgPool, team: TeamId) -> Result<Option<BuildCap>, sq
 /// # Errors
 /// Database failures only.
 pub async fn required(db: &PgPool, team: TeamId) -> Result<Required, sqlx::Error> {
-	let limits = limits(db, team).await?;
-	let (cpu, memory) = (
-		limits.contains_key(&QuotaKind::CpuMillis),
-		limits.contains_key(&QuotaKind::MemoryMb),
-	);
-	if !cpu && !memory {
+	if !is_limited(db, team).await? {
 		return Ok(Required::NONE);
 	}
 	Ok(Required::of(
 		defaults::load(db).await?.container,
-		cpu,
-		memory,
+		true,
+		true,
 	))
 }
 
@@ -114,11 +118,15 @@ impl Required {
 	/// For a container that is about to run, as a deploy spec states its limits: stack services
 	/// and scheduled tasks have no stored limit to fill in earlier.
 	pub fn fill_container(&self, memory_bytes: &mut Option<i64>, cpu_cores: &mut Option<f64>) {
-		if let Some(mb) = self.memory_mb {
-			memory_bytes.get_or_insert(i64::from(mb) * 1024 * 1024);
+		if let Some(mb) = self.memory_mb
+			&& memory_bytes.is_none_or(|b| b <= 0)
+		{
+			*memory_bytes = Some(i64::from(mb) * 1024 * 1024);
 		}
-		if let Some(cores) = self.cpu_cores {
-			cpu_cores.get_or_insert(cores);
+		if let Some(cores) = self.cpu_cores
+			&& cpu_cores.is_none_or(|c| !c.is_finite() || c <= 0.0)
+		{
+			*cpu_cores = Some(cores);
 		}
 	}
 
@@ -144,6 +152,20 @@ impl Required {
 		Ok(())
 	}
 
+	/// For something about to run: it must carry the limits the team's quota asks of it.
+	///
+	/// # Errors
+	/// `Validation` saying which limit to set.
+	pub fn check_set(&self, what: &str, memory: Option<i32>, cpu: Option<f32>) -> AppResult<()> {
+		if self.cpu_cores.is_some() && cpu.is_none_or(|c| !(c.is_finite() && c > 0.0)) {
+			return Err(missing("CPU", what));
+		}
+		if self.memory_mb.is_some() && memory.is_none_or(|m| m < 1) {
+			return Err(missing("memory", what));
+		}
+		Ok(())
+	}
+
 	/// For a resource that has no sensible default, such as a model: a missing memory limit is
 	/// refused.
 	///
@@ -159,6 +181,8 @@ impl Required {
 	/// For a copy of a resource: the limits it had, or the default where it had none.
 	#[must_use]
 	pub fn inherit(&self, memory: Option<i32>, cpu: Option<f32>) -> (Option<i32>, Option<f32>) {
+		let memory = memory.filter(|m| *m > 0);
+		let cpu = cpu.filter(|c| c.is_finite() && *c > 0.0);
 		#[allow(clippy::cast_possible_truncation, reason = "the column is a REAL")]
 		let default = self.cpu_cores.map(|c| c as f32);
 		(memory.or(self.memory_mb), cpu.or(default))
@@ -167,7 +191,7 @@ impl Required {
 
 fn missing(which: &str, what: &str) -> ServerError {
 	ServerError::Validation(format!(
-		"This team has a {which} limit, so set a {which} limit on the {what}."
+		"This team has a CPU or memory limit, so set a {which} limit on the {what}."
 	))
 }
 
@@ -197,7 +221,7 @@ mod tests {
 		assert!(matches!(
 			refused,
 			Err(ServerError::Validation(m))
-				if m == "This team has a CPU limit, so set a CPU limit on the application."
+				if m == "This team has a CPU or memory limit, so set a CPU limit on the application."
 		));
 		let (mut memory, mut cpu) = (None, None);
 		BOTH.keep("database", (None, None), &mut memory, &mut cpu)

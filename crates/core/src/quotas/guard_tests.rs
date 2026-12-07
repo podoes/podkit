@@ -1,0 +1,558 @@
+//! The choke point under every container: crafted specs for each creator, with the per-path
+//! checks out of the way, and a scan that fails when a new caller of the agent's launch
+//! requests appears. `cargo test -p podkit-core --lib -- quotas::guard_tests`.
+
+use axum::http::{Method, StatusCode};
+use proto::{BuildOptions, CronRunRequest, CronTarget, DeploySpec, Replicas};
+use serde_json::json;
+use sqlx::PgPool;
+
+use super::guard;
+use super::tests::{Fx, fx};
+use crate::error::ServerError;
+use crate::ids::TeamId;
+use crate::tests::{call, db_test};
+
+const MB: i64 = 1024 * 1024;
+
+fn spec(service: &str, memory: Option<i64>, cpu: Option<f64>) -> DeploySpec {
+	let mut spec: DeploySpec = serde_json::from_value(json!({
+		"service": service, "instance_id": 3,
+		"source": {"type": "image", "reference": "alpine:3", "pull": true},
+		"env": [], "command": null, "container_port": null, "routing": null,
+		"network_aliases": [], "volumes": [], "published_ports": [],
+		"memory_bytes": null, "cpu_cores": null, "strategy": "rolling",
+		"ingress": {"http_port": 80, "https_port": 443, "acme_email": null}
+	}))
+	.unwrap();
+	spec.memory_bytes = memory;
+	spec.cpu_cores = cpu;
+	spec
+}
+
+async fn admitted(db: &PgPool, team: i64, spec: &DeploySpec) -> Result<(), String> {
+	match guard::deploy(db, TeamId(team), spec).await {
+		Ok(_) => Ok(()),
+		Err(ServerError::QuotaExceeded(m)) => Err(m),
+		Err(other) => panic!("{other:?}"),
+	}
+}
+
+/// bob's limited team (2 cores, 4 GB) with an application at 512 MB and 0.5 core.
+async fn limited(f: &Fx) -> (Fx, String) {
+	let b = super::defaults_tests::bob(f).await;
+	let (s, body) = b.create_app("web", json!({})).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	let service = format!("app-{}", body["id"].as_i64().unwrap());
+	(b, service)
+}
+
+#[db_test]
+async fn guard_refuses_every_bad_limit_of_an_application_container(db: PgPool) {
+	let f = fx(db).await;
+	let (b, service) = limited(&f).await;
+	// What the accounting charged: 512 MB and 0.5 core.
+	admitted(&b.db, b.team, &spec(&service, Some(512 * MB), Some(0.5)))
+		.await
+		.unwrap();
+	for (what, memory, cpu, want) in [
+		("no memory", None, Some(0.5), "needs a memory limit"),
+		("no cpu", Some(512 * MB), None, "needs a CPU limit"),
+		("zero memory", Some(0), Some(0.5), "more than 0 bytes"),
+		("negative memory", Some(-1), Some(0.5), "more than 0 bytes"),
+		("zero cpu", Some(512 * MB), Some(0.0), "positive number"),
+		(
+			"negative cpu",
+			Some(512 * MB),
+			Some(-1.0),
+			"positive number",
+		),
+		("nan cpu", Some(512 * MB), Some(f64::NAN), "positive number"),
+		(
+			"infinite cpu",
+			Some(512 * MB),
+			Some(f64::INFINITY),
+			"positive number",
+		),
+		(
+			"more than the team has",
+			Some(5000 * MB),
+			Some(0.5),
+			"team's limit is 4096 MB",
+		),
+		(
+			"more cpu than the team has",
+			Some(512 * MB),
+			Some(64.0),
+			"team's limit is 2000",
+		),
+		(
+			"more than was charged",
+			Some(1024 * MB),
+			Some(0.5),
+			"not what the team's usage counts",
+		),
+		(
+			"more cpu than was charged",
+			Some(512 * MB),
+			Some(1.0),
+			"CPU limit is not what",
+		),
+	] {
+		let refused = admitted(&b.db, b.team, &spec(&service, memory, cpu))
+			.await
+			.expect_err(what);
+		assert!(refused.contains(want), "{what}: {refused}");
+	}
+}
+
+#[db_test]
+async fn guard_bounds_replicas_and_refuses_what_the_team_is_not_charged_for(db: PgPool) {
+	let f = fx(db).await;
+	let (b, service) = limited(&f).await;
+	let with = |count, surge| {
+		let mut s = spec(&service, Some(512 * MB), Some(0.5));
+		s.replicas = Some(Replicas {
+			count,
+			max_surge: surge,
+			max_unavailable: 0,
+			sticky: false,
+		});
+		s
+	};
+	for (count, surge, want) in [
+		(0, 1, "between 1 and 10"),
+		(11, 1, "between 1 and 10"),
+		(1, 11, "between 1 and 10"),
+		(3, 1, "the team is charged for 1"),
+	] {
+		let refused = admitted(&b.db, b.team, &with(count, surge))
+			.await
+			.unwrap_err();
+		assert!(refused.contains(want), "{count}/{surge}: {refused}");
+	}
+	admitted(&b.db, b.team, &with(1, 1)).await.unwrap();
+	// Five copies of 512 MB would be fine for memory, but not for 2 cores at 0.5 each.
+	sqlx::query("INSERT INTO application_replicas (application_id, replicas) VALUES ($1, 5)")
+		.bind(service.trim_start_matches("app-").parse::<i64>().unwrap())
+		.execute(&b.db)
+		.await
+		.unwrap();
+	let refused = admitted(&b.db, b.team, &with(5, 1)).await.unwrap_err();
+	assert!(refused.contains("more than the team's 2000"), "{refused}");
+}
+
+#[db_test]
+async fn guard_refuses_a_container_the_accounting_does_not_know(db: PgPool) {
+	let f = fx(db).await;
+	let (b, service) = limited(&f).await;
+	// Alice's application is not bob's: the accounting of bob's team does not cover it.
+	let (_, theirs) = f.create_app("theirs", json!({})).await;
+	let theirs = format!("app-{}", theirs["id"].as_i64().unwrap());
+	for service in [
+		theirs,
+		"app-999999".to_owned(),
+		"mystery-1".to_owned(),
+		"db-4242".to_owned(),
+	] {
+		let refused = admitted(&b.db, b.team, &spec(&service, Some(512 * MB), Some(0.5)))
+			.await
+			.unwrap_err();
+		assert!(
+			refused.contains("not a resource of this team"),
+			"{service}: {refused}"
+		);
+	}
+	// A limit set straight in the database, past every validator, is refused when it runs.
+	let id: i64 = service.trim_start_matches("app-").parse().unwrap();
+	for (memory, cpu) in [(0, 0.5), (-5, 0.5), (512, 0.0), (512, -1.0)] {
+		sqlx::query("UPDATE applications SET memory_limit_mb = $2, cpu_limit = $3 WHERE id = $1")
+			.bind(id)
+			.bind(memory)
+			.bind(cpu)
+			.execute(&b.db)
+			.await
+			.unwrap();
+		let refused = admitted(
+			&b.db,
+			b.team,
+			&spec(&service, Some(i64::from(memory) * MB), Some(cpu)),
+		)
+		.await
+		.unwrap_err();
+		assert!(refused.contains("limit"), "{memory}/{cpu}: {refused}");
+	}
+}
+
+#[db_test]
+async fn guard_covers_databases_stacks_models_and_the_tailscale_node(db: PgPool) {
+	let f = fx(db).await;
+	let b = super::defaults_tests::bob(&f).await;
+	// A database.
+	let (s, body) = call(
+		&b.app,
+		"POST",
+		&format!("{}/projects/{}/databases", b.base(), b.project),
+		Some(&b.token),
+		Some(json!({ "name": "orders", "engine": "postgres", "server_id": b.server })),
+	)
+	.await;
+	assert!(s.is_success(), "{body}");
+	let database = format!("db-{}", body["id"].as_i64().unwrap());
+	admitted(&b.db, b.team, &spec(&database, Some(512 * MB), Some(0.5)))
+		.await
+		.unwrap();
+	assert!(
+		admitted(&b.db, b.team, &spec(&database, Some(0), Some(0.5)))
+			.await
+			.is_err()
+	);
+	assert!(
+		admitted(&b.db, b.team, &spec(&database, Some(512 * MB), None))
+			.await
+			.is_err()
+	);
+	assert!(
+		admitted(&b.db, b.team, &spec(&database, Some(9000 * MB), Some(0.5)))
+			.await
+			.is_err()
+	);
+
+	// A stack service.
+	let (s, body) = call(
+		&b.app,
+		"POST",
+		&format!("{}/projects/{}/stacks", b.base(), b.project),
+		Some(&b.token),
+		Some(json!({
+			"name": "shop", "env": {}, "server_id": b.server,
+			"compose_yaml": "services:\n  web:\n    image: busybox:1\n",
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::CREATED, "{body}");
+	let stack = format!("stack-{}-web", body["id"].as_i64().unwrap());
+	admitted(&b.db, b.team, &spec(&stack, Some(512 * MB), Some(0.5)))
+		.await
+		.unwrap();
+	assert!(
+		admitted(&b.db, b.team, &spec(&stack, Some(-1), Some(0.5)))
+			.await
+			.is_err()
+	);
+	assert!(
+		admitted(&b.db, b.team, &spec(&stack, None, None))
+			.await
+			.is_err()
+	);
+	assert!(
+		admitted(&b.db, b.team, &spec(&stack, Some(4096 * MB), Some(0.5)))
+			.await
+			.is_err()
+	);
+
+	// A model: memory is required and counted, its CPU is not.
+	let (_, model) = crate::tests::seed_model(&b.db, b.team, b.project, "m", "stopped", None).await;
+	sqlx::query("UPDATE models SET memory_limit_mb = 1024 WHERE id = $1")
+		.bind(model)
+		.execute(&b.db)
+		.await
+		.unwrap();
+	let model = format!("model-{model}");
+	admitted(&b.db, b.team, &spec(&model, Some(1024 * MB), None))
+		.await
+		.unwrap();
+	assert!(
+		admitted(&b.db, b.team, &spec(&model, None, None))
+			.await
+			.is_err()
+	);
+	assert!(
+		admitted(&b.db, b.team, &spec(&model, Some(1024 * MB), Some(0.0)))
+			.await
+			.is_err()
+	);
+	assert!(
+		admitted(&b.db, b.team, &spec(&model, Some(2048 * MB), None))
+			.await
+			.is_err()
+	);
+
+	// The Tailscale node is a helper with a small fixed bound.
+	let node = format!("{}app-1", proto::TAILSCALE_SERVICE_PREFIX);
+	admitted(&b.db, b.team, &spec(&node, Some(128 * MB), Some(0.25)))
+		.await
+		.unwrap();
+	assert!(
+		admitted(&b.db, b.team, &spec(&node, None, None))
+			.await
+			.is_err()
+	);
+	assert!(
+		admitted(&b.db, b.team, &spec(&node, Some(1024 * MB), Some(0.25)))
+			.await
+			.is_err()
+	);
+}
+
+#[db_test]
+async fn guard_gives_a_team_without_limits_the_sanity_checks_only(db: PgPool) {
+	let f = fx(db).await;
+	let (_, app) = f.create_app("free", json!({})).await;
+	let service = format!("app-{}", app["id"].as_i64().unwrap());
+	// No limits at all is the homelab's normal case.
+	admitted(&f.db, f.team, &spec(&service, None, None))
+		.await
+		.unwrap();
+	admitted(&f.db, f.team, &spec(&service, Some(64 * MB), Some(1.0)))
+		.await
+		.unwrap();
+	for (memory, cpu) in [
+		(Some(0), None),
+		(Some(-1), None),
+		(None, Some(0.0)),
+		(None, Some(f64::NAN)),
+	] {
+		assert!(
+			admitted(&f.db, f.team, &spec(&service, memory, cpu))
+				.await
+				.is_err()
+		);
+	}
+}
+
+fn container(memory: Option<i64>, cpu: Option<f64>) -> CronRunRequest {
+	CronRunRequest {
+		run_id: 7,
+		target: CronTarget::Container {
+			image: "busybox".to_owned(),
+			auth: None,
+			command: "date".to_owned(),
+			env: Vec::new(),
+			attach: Vec::new(),
+			memory_bytes: memory,
+			cpu_cores: cpu,
+			volumes: Vec::new(),
+		},
+	}
+}
+
+#[db_test]
+async fn guard_covers_scheduled_containers_and_builds(db: PgPool) {
+	let f = fx(db).await;
+	let b = super::defaults_tests::bob(&f).await;
+	let team = TeamId(b.team);
+	guard::cron_run(&b.db, team, &container(Some(512 * MB), Some(0.5)))
+		.await
+		.unwrap();
+	for (memory, cpu) in [
+		(None, Some(0.5)),
+		(Some(512 * MB), None),
+		(Some(0), Some(0.5)),
+		(Some(-1), Some(0.5)),
+		(Some(512 * MB), Some(0.0)),
+		(Some(512 * MB), Some(f64::NAN)),
+		(Some(9000 * MB), Some(0.5)),
+		(Some(512 * MB), Some(64.0)),
+	] {
+		assert!(
+			guard::cron_run(&b.db, team, &container(memory, cpu))
+				.await
+				.is_err(),
+			"{memory:?} {cpu:?}"
+		);
+	}
+	// A command in a container that runs already makes nothing new.
+	let exec = CronRunRequest {
+		run_id: 8,
+		target: CronTarget::Exec {
+			container: "c".to_owned(),
+			command: "ls".to_owned(),
+		},
+	};
+	guard::cron_run(&b.db, team, &exec).await.unwrap();
+
+	let request = |options: BuildOptions| proto::BuildRequest {
+		service: "app-1".to_owned(),
+		repo_url: "https://example.com/r.git".to_owned(),
+		git_ref: "main".to_owned(),
+		commit: None,
+		auth: proto::GitAuth::None,
+		build: proto::Build::Dockerfile {
+			path: "Dockerfile".to_owned(),
+		},
+		options,
+	};
+	let build = |memory, cpu| BuildOptions {
+		cpu_cores: cpu,
+		memory_bytes: memory,
+		..BuildOptions::default()
+	};
+	guard::build(&b.db, team, &request(build(Some(4096 * MB), Some(2.0))))
+		.await
+		.unwrap();
+	for (memory, cpu) in [
+		(None, None),
+		(Some(0), Some(1.0)),
+		(Some(1024 * MB), Some(-1.0)),
+		(Some(8192 * MB), Some(2.0)),
+		(Some(4096 * MB), Some(8.0)),
+	] {
+		assert!(
+			guard::build(&b.db, team, &request(build(memory, cpu)))
+				.await
+				.is_err(),
+			"{memory:?} {cpu:?}"
+		);
+	}
+	// Without limits, a build with no caps is the usual case; a zero cap never is.
+	guard::build(&f.db, f.team(), &request(build(None, None)))
+		.await
+		.unwrap();
+	assert!(
+		guard::build(&f.db, f.team(), &request(build(Some(0), None)))
+			.await
+			.is_err()
+	);
+}
+
+#[test]
+fn the_client_refuses_launch_requests_that_skip_the_guard() {
+	let rt = tokio::runtime::Builder::new_current_thread()
+		.enable_all()
+		.build()
+		.unwrap();
+	rt.block_on(async {
+		let client = crate::agents::AgentClient::at("/nonexistent/agent.sock".into());
+		let body = spec("app-1", Some(512 * MB), Some(0.5));
+		for path in ["/v1/deploy", "/v1/cron/run", "/v1/build"] {
+			let streamed = client.stream(Method::POST, path, Some(&body)).await;
+			assert!(matches!(streamed, Err(ServerError::Internal)), "{path}");
+			let sent = client.send_json(Method::POST, path, &body).await;
+			assert!(matches!(sent, Err(ServerError::Internal)), "{path}");
+			let json: Result<serde_json::Value, _> =
+				client.json(Method::POST, path, Some(&body)).await;
+			assert!(matches!(json, Err(ServerError::Internal)), "{path}");
+		}
+	});
+}
+
+/// Every source file under `crates/core/src` that is not a test.
+fn sources() -> Vec<(String, String)> {
+	fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
+		for entry in std::fs::read_dir(dir).unwrap() {
+			let path = entry.unwrap().path();
+			if path.is_dir() {
+				walk(&path, out);
+			} else if path.extension().is_some_and(|e| e == "rs") {
+				let name = path.to_string_lossy().into_owned();
+				let test = name.contains("/tests/")
+					|| ["tests.rs", "test.rs", "live.rs"]
+						.iter()
+						.any(|t| name.ends_with(t));
+				if !test {
+					out.push((name, std::fs::read_to_string(&path).unwrap()));
+				}
+			}
+		}
+	}
+	let mut out = Vec::new();
+	walk(
+		&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+		&mut out,
+	);
+	out
+}
+
+/// Where the agent's launch requests are made, and which guard each one passes. A new caller
+/// has to be added here with the check it goes through, or this test fails. (Nothing else can
+/// make one: the client's other methods refuse the launch paths, and the launch methods take
+/// what only the guard makes.)
+const CALLERS: [(&str, &str, &str); 8] = [
+	(
+		"deployments/run.rs",
+		".deploy(admitted)",
+		"guard::deploy, with the application's row",
+	),
+	(
+		"databases/run.rs",
+		".deploy(admitted)",
+		"guard::deploy, with the database's row",
+	),
+	(
+		"models/run.rs",
+		".deploy(admitted)",
+		"guard::deploy, with the model's row (memory only)",
+	),
+	(
+		"stacks/run.rs",
+		".deploy(admitted)",
+		"guard::deploy, with the stack service's reserved limits",
+	),
+	(
+		"tailscale/run.rs",
+		".deploy(admitted)",
+		"guard::deploy, as a helper bounded at 256 MB and 0.5 core",
+	),
+	("cron/run.rs", ".cron_run(admitted)", "guard::cron_run"),
+	(
+		"previews/run.rs",
+		".cron_run(admitted)",
+		"guard::cron_run (a command in a running container)",
+	),
+	(
+		"builds/delivery.rs",
+		".build(request)",
+		"takes an Admitted<BuildRequest>; deployments/run.rs asks guard::build",
+	),
+];
+
+#[test]
+fn every_caller_of_the_agents_launch_requests_goes_through_the_guard() {
+	let all = sources();
+	// 1. The request paths themselves appear only in the client, which refuses them without an
+	// `Admitted`.
+	for path in ["\"/v1/deploy\"", "\"/v1/cron/run\"", "\"/v1/build\""] {
+		for (file, text) in &all {
+			if file.ends_with("agents/client.rs") || file.ends_with("quotas/guard.rs") {
+				continue;
+			}
+			assert!(
+				!text.contains(path),
+				"{file} names {path}: use the guarded client method"
+			);
+		}
+	}
+	// 2. The guarded methods are called only from the listed files.
+	for method in [
+		".deploy(admitted)",
+		".cron_run(admitted)",
+		".build(request)",
+	] {
+		for (file, text) in &all {
+			if text.contains(method) {
+				assert!(
+					CALLERS
+						.iter()
+						.any(|(f, m, _)| file.ends_with(f) && *m == method),
+					"{file} calls the agent's {method} but is not in CALLERS: say which check it passes"
+				);
+			}
+		}
+	}
+	// 3. Each listed caller still calls it, and asks the guard (or takes what it admitted).
+	for (file, method, check) in CALLERS {
+		let (_, text) = all
+			.iter()
+			.find(|(f, _)| f.ends_with(file))
+			.unwrap_or_else(|| panic!("{file} is gone: update CALLERS"));
+		assert!(
+			text.contains(method),
+			"{file} no longer calls {method}: update CALLERS"
+		);
+		assert!(
+			text.contains("quotas::guard::") || text.contains("Admitted<"),
+			"{file} must ask the guard first ({check})"
+		);
+	}
+}

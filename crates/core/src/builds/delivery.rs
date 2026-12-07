@@ -15,6 +15,7 @@ use tracing::warn;
 use crate::agents::AgentClient;
 use crate::jobs::JobFailure;
 use crate::logs::JobLog;
+use crate::quotas::guard::Admitted;
 
 /// The word shown when the agent cannot be reached; the cause is in the server's log.
 const LOST: &str = "lost connection to the build server's agent";
@@ -27,17 +28,14 @@ const LOST: &str = "lost connection to the build server's agent";
 /// agent); [`JobFailure::Failed`] with the build's own message, or [`LOST`].
 pub async fn build(
 	builder: &AgentClient,
-	request: &BuildRequest,
+	request: Admitted<'_, BuildRequest>,
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 ) -> Result<(String, String), JobFailure> {
-	let mut events = builder
-		.stream(axum::http::Method::POST, "/v1/build", Some(request))
-		.await
-		.map_err(|e| {
-			warn!("cannot start the build on the build server: {e}");
-			JobFailure::Failed("the build server's agent is unavailable".to_owned())
-		})?;
+	let mut events = builder.build(request).await.map_err(|e| {
+		warn!("cannot start the build on the build server: {e}");
+		JobFailure::Failed("the build server's agent is unavailable".to_owned())
+	})?;
 	loop {
 		let event = tokio::select! {
 			() = cancel.cancelled() => return Err(JobFailure::Cancelled),

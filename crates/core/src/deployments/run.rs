@@ -3,7 +3,6 @@
 //! agent and mirroring the agent's events onto the deployment row and the
 //! job log.
 
-use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{
 	Build, DeploySpec, Event, GitAuth, Phase, RegistryAuth, Routing, Source, Strategy, VolumeMount,
@@ -118,13 +117,13 @@ pub async fn run(
 		require_commit_pin(state, &application, &client, commit.as_deref()).await?;
 		require_build_modes(state, &application, &client, build).await?;
 	}
-	let mut events = client
-		.stream(Method::POST, "/v1/deploy", Some(&spec))
+	let admitted = crate::quotas::guard::deploy(&state.db, team, &spec)
 		.await
-		.map_err(|e| {
-			warn!(server = %server.id, "failed to start deploy stream: {e}");
-			failed("server agent unavailable")
-		})?;
+		.map_err(|e| failed(e.to_string()))?;
+	let mut events = client.deploy(admitted).await.map_err(|e| {
+		warn!(server = %server.id, "failed to start deploy stream: {e}");
+		failed("server agent unavailable")
+	})?;
 
 	let mut deploying = false;
 	// Only a deploy with a health gate has a health to follow.
@@ -325,8 +324,11 @@ async fn build_elsewhere(
 		build,
 		options: plan.options(),
 	};
+	let admitted = crate::quotas::guard::build(&state.db, team, &request)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	let (image, commit_sha) =
-		builds::delivery::build(&builder_client, &request, cancel, log).await?;
+		builds::delivery::build(&builder_client, admitted, cancel, log).await?;
 	drop(slot);
 
 	let target = state.agents.client(state, server).await.map_err(|e| {

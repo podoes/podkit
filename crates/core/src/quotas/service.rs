@@ -170,7 +170,7 @@ pub async fn used(
 			"SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1 AND m.gpu"
 		}
 		QuotaKind::CpuMillis => {
-			"SELECT COALESCE(SUM(ROUND(x.cpu * 1000.0)), 0)::BIGINT FROM (
+			"SELECT COALESCE(SUM(GREATEST(ROUND(x.cpu * 1000.0), 0)), 0)::BIGINT FROM (
 				SELECT a.cpu_limit::float8 * COALESCE(r.replicas, 1) AS cpu FROM applications a
 					JOIN projects p ON p.id = a.project_id
 					LEFT JOIN application_replicas r ON r.application_id = a.id WHERE p.team_id = $1
@@ -180,10 +180,14 @@ pub async fn used(
 				SELECT ss.cpu_millis / 1000.0 FROM stack_services ss
 					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
 					WHERE p.team_id = $1 AND ss.status <> 'removing'
+				UNION ALL
+				SELECT r.cpu_millis / 1000.0 FROM cron_runs r
+					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
+					WHERE p.team_id = $1 AND r.status = 'running'
 			) x"
 		}
 		QuotaKind::MemoryMb => {
-			"SELECT COALESCE(SUM(x.mb), 0)::BIGINT FROM (
+			"SELECT COALESCE(SUM(GREATEST(x.mb, 0)), 0)::BIGINT FROM (
 				SELECT a.memory_limit_mb::bigint * COALESCE(r.replicas, 1) AS mb FROM applications a
 					JOIN projects p ON p.id = a.project_id
 					LEFT JOIN application_replicas r ON r.application_id = a.id WHERE p.team_id = $1
@@ -195,6 +199,10 @@ pub async fn used(
 				SELECT ss.memory_mb FROM stack_services ss
 					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
 					WHERE p.team_id = $1 AND ss.status <> 'removing'
+				UNION ALL
+				SELECT r.memory_mb FROM cron_runs r
+					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
+					WHERE p.team_id = $1 AND r.status = 'running'
 			) x"
 		}
 		QuotaKind::DiskMb => {
@@ -535,7 +543,13 @@ pub async fn check_deploy_app(
 		app.cpu_limit.map(f64::from),
 		copies,
 	));
-	check(s, team, Op::Deploy, resource, &needs).await
+	check(s, team, Op::Deploy, resource, &needs).await?;
+	// An application older than the team's limit: say so now, not when its container is refused.
+	super::required::required(&s.db, team).await?.check_set(
+		"application",
+		app.memory_limit_mb,
+		app.cpu_limit,
+	)
 }
 
 /// What changing a resource's limits from `old` to `new` adds to what the team reserves, times

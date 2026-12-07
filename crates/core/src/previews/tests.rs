@@ -1929,6 +1929,48 @@ async fn previews_a_preview_that_cannot_be_made_says_so_and_notifies(db: PgPool)
 	assert_eq!(r.jobs().await, 0);
 }
 
+/// A pull request cannot take a team past its limits: the preview's application and database are
+/// checked like any other, and a preview that does not fit fails with the limit, makes nothing.
+#[sqlx::test]
+async fn previews_that_would_pass_the_teams_limits_fail_with_the_limit_and_make_nothing(
+	db: PgPool,
+) {
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	// The production database is the team's only one.
+	sqlx::query("INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'databases', 1)")
+		.bind(r.team)
+		.execute(&r.db)
+		.await
+		.unwrap();
+	let environments = count(&r.db, "environments").await;
+	let (s, _) = w.send(&r, Ev::Open, 1, &sha(1), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let p = r.preview(&w, 1).await.unwrap();
+	assert_eq!(p.state(), State::Failed);
+	assert!(p.detail.contains("Databases limit reached"), "{}", p.detail);
+	assert_eq!(count(&r.db, "environments").await, environments);
+	assert_eq!(count(&r.db, "databases").await, 1);
+	assert_eq!(r.jobs().await, 0);
+
+	// Memory is checked too: what the preview's containers reserve must fit.
+	sqlx::query("DELETE FROM team_quotas WHERE team_id = $1")
+		.bind(r.team)
+		.execute(&r.db)
+		.await
+		.unwrap();
+	sqlx::query("INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'memory_mb', 1)")
+		.bind(r.team)
+		.execute(&r.db)
+		.await
+		.unwrap();
+	let (s, _) = w.send(&r, Ev::Open, 2, &sha(2), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let p = r.preview(&w, 2).await.unwrap();
+	assert_eq!(p.state(), State::Failed);
+	assert!(p.detail.contains("Memory limit reached"), "{}", p.detail);
+}
+
 #[sqlx::test]
 async fn previews_a_failed_job_is_recorded_on_the_preview(db: PgPool) {
 	let r = rig(db).await;

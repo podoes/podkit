@@ -229,6 +229,71 @@ pub async fn active_counts(
 	.await
 }
 
+/// How a task's overlap policy is applied: a team with a CPU or memory limit cannot run
+/// overlapping copies of a task, so `allow` queues there.
+#[must_use]
+pub fn effective(policy: Concurrency, limited: bool) -> Concurrency {
+	if limited && policy == Concurrency::Allow {
+		Concurrency::Queue
+	} else {
+		policy
+	}
+}
+
+/// Whether the team of `task` has a CPU or memory limit.
+///
+/// # Errors
+/// A database error.
+pub async fn team_limited(db: impl PgExecutor<'_>, task: &CronTask) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM team_quotas q JOIN projects p ON p.team_id = q.team_id
+		WHERE p.id = $1 AND q.kind IN ('cpu_millis', 'memory_mb'))",
+	)
+	.bind(task.project_id)
+	.fetch_one(db)
+	.await
+}
+
+/// One-shot containers of scheduled runs that are running for the team that owns `project`.
+///
+/// # Errors
+/// A database error.
+pub async fn running_containers(
+	db: impl PgExecutor<'_>,
+	project: crate::ids::ProjectId,
+	except: CronRunId,
+) -> Result<i64, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT COUNT(*) FROM cron_runs r JOIN cron_tasks t ON t.id = r.task_id
+		WHERE r.status = 'running' AND r.id <> $2 AND t.kind = 'container'
+			AND t.project_id IN (SELECT id FROM projects WHERE team_id =
+				(SELECT team_id FROM projects WHERE id = $1))",
+	)
+	.bind(project)
+	.bind(except)
+	.fetch_one(db)
+	.await
+}
+
+/// Records what the container of a run reserves, for the team's CPU and memory usage.
+///
+/// # Errors
+/// A database error.
+pub async fn set_reserved(
+	db: impl PgExecutor<'_>,
+	run: CronRunId,
+	cpu_millis: Option<i64>,
+	memory_mb: Option<i64>,
+) -> Result<(), sqlx::Error> {
+	sqlx::query("UPDATE cron_runs SET cpu_millis = $2, memory_mb = $3 WHERE id = $1")
+		.bind(run)
+		.bind(cpu_millis)
+		.bind(memory_mb)
+		.execute(db)
+		.await?;
+	Ok(())
+}
+
 /// Queues a run and its job. `run_after` delays the job (a retry's backoff).
 ///
 /// # Errors
@@ -244,7 +309,7 @@ pub async fn enqueue_run(
 	let run = CronRunId::generate();
 	let job = JobId::generate();
 	// Runs sharing a lock key never run at the same time: that is what `queue` means.
-	let lock = match task.concurrency {
+	let lock = match effective(task.concurrency, team_limited(&mut *conn, task).await?) {
 		Concurrency::Allow => format!("cron-run:{run}"),
 		Concurrency::Skip | Concurrency::Queue => format!("cron:{}", task.id),
 	};

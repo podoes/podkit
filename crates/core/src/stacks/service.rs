@@ -320,7 +320,7 @@ pub(crate) async fn reserve_check(
 				.spec
 				.memory_bytes
 				.filter(|b| *b > 0)
-				.map(|b| b / (1024 * 1024));
+				.map(|b| (b + 1024 * 1024 - 1) / (1024 * 1024));
 			(p.name.clone(), cpu, memory)
 		})
 		.collect();

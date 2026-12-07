@@ -300,18 +300,22 @@ async fn quotas_the_administrator_picks_the_default_container_limit(db: PgPool) 
 }
 
 #[db_test]
-async fn quotas_a_team_is_asked_only_for_the_limit_it_has(db: PgPool) {
+async fn quotas_a_team_with_either_limit_is_asked_for_both(db: PgPool) {
 	let f = fx(db).await;
 	// The administrator's own team has no limits at all.
 	let (s, body) = f.create_app("plain", json!({})).await;
 	assert_eq!(s, StatusCode::OK, "{body}");
 	let id = body["id"].as_i64().unwrap();
 	assert_eq!(limits_of(&f, id, "applications").await, (None, None));
-	// A team limited on memory only is made to set memory only.
+	// A team limited on memory only still gets both limits: a container without a CPU limit
+	// is not one the guard lets start.
 	f.limit(&[(QuotaKind::MemoryMb, Some(8_192))]).await;
 	let (_, body) = f.create_app("mem", json!({})).await;
 	let id = body["id"].as_i64().unwrap();
-	assert_eq!(limits_of(&f, id, "applications").await, (Some(512), None));
+	assert_eq!(
+		limits_of(&f, id, "applications").await,
+		(Some(512), Some(0.5))
+	);
 }
 
 #[db_test]
@@ -337,13 +341,13 @@ async fn quotas_taking_a_limit_away_in_a_limited_team_is_refused(db: PgPool) {
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 	assert_eq!(
 		body["error"],
-		"This team has a CPU limit, so set a CPU limit on the application."
+		"This team has a CPU or memory limit, so set a CPU limit on the application."
 	);
 	let (s, body) = patch(json!({ "cpu_limit": 1.0 })).await;
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 	assert_eq!(
 		body["error"],
-		"This team has a memory limit, so set a memory limit on the application."
+		"This team has a CPU or memory limit, so set a memory limit on the application."
 	);
 	assert_eq!(
 		limits_of(&b, id, "applications").await,
@@ -428,7 +432,7 @@ async fn quotas_a_database_gets_the_default_and_cannot_lose_it(db: PgPool) {
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 	assert_eq!(
 		body["error"],
-		"This team has a CPU limit, so set a CPU limit on the database."
+		"This team has a CPU or memory limit, so set a CPU limit on the database."
 	);
 	let (s, body) = call(
 		&f.app,
@@ -680,7 +684,7 @@ async fn quotas_a_model_without_a_memory_limit_is_refused_in_a_limited_team(db: 
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 	assert_eq!(
 		body["error"],
-		"This team has a memory limit, so set a memory limit on the model."
+		"This team has a CPU or memory limit, so set a memory limit on the model."
 	);
 	assert_eq!(count(&b.db, "models").await, 0);
 }

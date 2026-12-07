@@ -184,10 +184,21 @@ async fn deploy(
 	client: &AgentClient,
 	spec: &proto::DeploySpec,
 ) -> Result<String, JobFailure> {
-	let mut events = client
-		.stream(Method::POST, "/v1/deploy", Some(spec))
+	let team = crate::quotas::service::team_of_project(&state.db, app.project_id)
 		.await
-		.map_err(agent_failure)?;
+		.map_err(|e| failed(e.to_string()))?
+		.ok_or_else(|| failed("the application's project no longer exists"))?;
+	let mut sized = spec.clone();
+	if crate::quotas::required::is_limited(&state.db, team)
+		.await
+		.map_err(|e| failed(e.to_string()))?
+	{
+		crate::quotas::guard::size_sidecar(&mut sized);
+	}
+	let admitted = crate::quotas::guard::deploy(&state.db, team, &sized)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
+	let mut events = client.deploy(admitted).await.map_err(agent_failure)?;
 	loop {
 		let event = tokio::select! {
 			() = cancel.cancelled() => return Err(JobFailure::Cancelled),

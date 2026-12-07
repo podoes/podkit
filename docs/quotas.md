@@ -59,12 +59,12 @@ limit, what it makes must carry one:
   limit**: 0.5 cores and 512 MB on a fresh install, editable by the administrator next to the defaults above
   (`container` in the API). The limit counts against the quota like any other, so it can be refused with "limit
   reached".
-- An update cannot take a limit away (`This team has a CPU limit, so set a CPU limit on the application.`,
+- An update cannot take a limit away (`This team has a CPU or memory limit, so set a CPU limit on the application.`,
   memory likewise). An older resource that never had one is given the default when it is next saved.
 - A model has no sensible default for memory, so one made without a memory limit is refused
-  (`This team has a memory limit, so set a memory limit on the model.`).
+  (`This team has a CPU or memory limit, so set a memory limit on the model.`).
 - A stack service or a scheduled task that names no limit runs with the default container limit.
-- Only the kind the team has a limit on is required: a team limited on memory only is not made to set CPU.
+- A team with either limit is asked for **both**: a CPU limit and a memory limit on everything it runs, because a container without one is not one the guard below lets start. A limit of zero or less is refused wherever it is typed (an application, a database, a compose file), since Podman reads zero as no limit.
 
 This lives in the services every path uses, so the dashboard, the API, `podkit apply` and the importers, the
 templates, environment clones and PITR restores are all covered. A team without a CPU or memory limit, the
@@ -92,6 +92,31 @@ pass the limit, even though the steady state fits. An application without replic
 for one and reserves no extra.
 
 Environment clones count the CPU and memory of every copy they make.
+
+Also counted: the one-shot containers of **scheduled tasks** while they run (each run records what its
+container reserved), and a **preview** environment's application and databases, which are checked when the
+preview is made like anything else; a pull request that does not fit fails its preview with the limit.
+A stack created before this version counts as zero until it is next saved or deployed.
+
+### Scheduled tasks
+
+A team with a CPU or memory limit runs at most **2 one-shot containers of scheduled tasks at once**; a further
+run is skipped with that reason. Overlapping runs of one task are not allowed either: `concurrency: allow`
+behaves as `queue` there (at most 5 waiting), so one task cannot multiply its containers. Tasks that run a
+command inside an application's container start nothing new and are not capped.
+
+### The guard before every container
+
+Whatever route made a container, the control plane checks it a last time before the agent is asked to
+start it, and the agent's client refuses a launch request without that check. For a team with a CPU or memory
+limit the container must have a memory and a CPU limit that are positive and finite; no single container may
+exceed the team's whole limit; the replicas must be 1 to 10 and no more than the settings say; its limits may
+not be larger than what the team's usage was charged for that application, database, stack service or model
+(a container the accounting does not know is refused); and a build runs within the build cap. Every team gets
+the sanity checks, and the agent itself refuses a limit of zero or less. A model's CPU is not counted, so it
+needs a memory limit only; the Tailscale node of an application is a helper capped at 256 MB and 0.5 core,
+which is not counted. An application that was made before the team had a limit has to be saved once before it
+deploys (`This team has a CPU or memory limit, so set a CPU limit on the application.`).
 
 ### Builds
 

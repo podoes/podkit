@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use axum::http::Method;
 use futures_util::StreamExt;
 use futures_util::stream::BoxStream;
 use proto::{CronRunRequest, CronTarget, Event, Stream};
@@ -73,6 +72,10 @@ impl Capped {
 	}
 }
 
+/// One-shot containers of scheduled runs a team with a CPU or memory limit may have running at
+/// once; further runs are skipped with that reason.
+pub const MAX_TEAM_CONTAINERS: i64 = 2;
+
 /// Follows the agent's events into the log until the command ends, `timeout` passes or
 /// `cancel` fires. Returning drops `events`, which closes the connection, and that is what
 /// makes the agent kill the command or remove the container.
@@ -134,19 +137,61 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the task was deleted"))?;
+	let team = crate::quotas::service::team_of_project(&state.db, task.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("the task's project no longer exists"))?;
+	// A team with a CPU or memory limit runs a few one-shot containers at a time.
+	if task.kind == Kind::Container
+		&& crate::quotas::required::is_limited(&state.db, team)
+			.await
+			.map_err(|e| db_failure(&e))?
+		&& store::running_containers(&state.db, task.project_id, run.id)
+			.await
+			.map_err(|e| db_failure(&e))?
+			>= MAX_TEAM_CONTAINERS
+	{
+		let why = format!(
+			"this team already has {MAX_TEAM_CONTAINERS} scheduled containers running, the most a team with a CPU or memory limit may have at once"
+		);
+		log.push(Stream::System, &why).await;
+		store::mark_finished(&state.db, run.id, RunStatus::Skipped, None, Some(&why))
+			.await
+			.map_err(|e| db_failure(&e))?;
+		return Ok(());
+	}
 	store::mark_started(&state.db, run.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
 
 	let request = build_request(state, &task, run.id).await?;
+	if let CronTarget::Container {
+		memory_bytes,
+		cpu_cores,
+		..
+	} = &request.target
+	{
+		let memory = memory_bytes.map(|b| (b + 1024 * 1024 - 1) / (1024 * 1024));
+		#[allow(
+			clippy::cast_possible_truncation,
+			reason = "a core count in thousandths"
+		)]
+		let cpu = cpu_cores.map(|c| (c * 1000.0).round() as i64);
+		store::set_reserved(&state.db, run.id, cpu, memory)
+			.await
+			.map_err(|e| db_failure(&e))?;
+	}
 	let server = load_server(state, &task).await?;
 	let client = state
 		.agents
 		.client(state, &server)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
+	let admitted = crate::quotas::guard::cron_run(&state.db, team, &request)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	let events = client
-		.stream(Method::POST, "/v1/cron/run", Some(&request))
+		.cron_run(admitted)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 

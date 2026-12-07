@@ -319,6 +319,25 @@ fn validate_source(
 	Ok(())
 }
 
+/// A memory limit is at least 1 MB and a CPU limit more than 0 and finite, or absent. The same
+/// bounds apply to a database's limits.
+///
+/// # Errors
+/// [`ServerError::Validation`] saying which.
+pub fn validate_limits(memory_mb: Option<i32>, cpu: Option<f64>) -> AppResult<()> {
+	if memory_mb.is_some_and(|m| m < 1) {
+		return Err(ServerError::Validation(
+			"Memory limit must be at least 1 MB.".to_owned(),
+		));
+	}
+	if cpu.is_some_and(|c| !c.is_finite() || c <= 0.0) {
+		return Err(ServerError::Validation(
+			"CPU limit must be greater than 0.".to_owned(),
+		));
+	}
+	Ok(())
+}
+
 fn validate_basics(body: &AppInput) -> AppResult<()> {
 	let (name, slug) = (&body.name, &body.slug);
 	if !(1..=65535).contains(&body.container_port) {
@@ -326,16 +345,7 @@ fn validate_basics(body: &AppInput) -> AppResult<()> {
 			"Container port must be between 1 and 65535.".to_owned(),
 		));
 	}
-	if body.memory_limit_mb.is_some_and(|m| m < 1) {
-		return Err(ServerError::Validation(
-			"Memory limit must be at least 1 MB.".to_owned(),
-		));
-	}
-	if body.cpu_limit.is_some_and(|c| !c.is_finite() || c <= 0.0) {
-		return Err(ServerError::Validation(
-			"CPU limit must be greater than 0.".to_owned(),
-		));
-	}
+	validate_limits(body.memory_limit_mb, body.cpu_limit)?;
 	if name.trim().is_empty() || name.chars().count() > MAX_NAME_LEN {
 		return Err(ServerError::Validation(format!(
 			"Name must be 1 to {MAX_NAME_LEN} characters."
