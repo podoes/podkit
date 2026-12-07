@@ -293,9 +293,9 @@ impl Builder<'_, '_> {
 
 	fn cpus(&mut self, value: &Value, path: &str) -> Option<f64> {
 		match value::float(value) {
-			Some(c) if c > 0.0 => Some(c),
+			Some(c) if c >= proto::MIN_CPU_CORES => Some(c),
 			_ => {
-				self.issue(path, "cpus must be a positive number");
+				self.issue(path, "cpus must be at least 0.001; leave it out for none");
 				None
 			}
 		}

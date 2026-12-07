@@ -330,10 +330,23 @@ pub fn validate_limits(memory_mb: Option<i32>, cpu: Option<f64>) -> AppResult<()
 			"Memory limit must be at least 1 MB.".to_owned(),
 		));
 	}
-	if cpu.is_some_and(|c| !c.is_finite() || c <= 0.0) {
+	if memory_mb.is_some_and(|m| i64::from(m) * 1024 * 1024 > crate::quotas::guard::MAX_LIMIT_BYTES)
+	{
 		return Err(ServerError::Validation(
-			"CPU limit must be greater than 0.".to_owned(),
+			"Memory limit must be at most 1 PiB.".to_owned(),
 		));
+	}
+	if cpu.is_some_and(|c| !c.is_finite() || c < proto::MIN_CPU_CORES) {
+		return Err(ServerError::Validation(format!(
+			"CPU limit must be at least {} core.",
+			proto::MIN_CPU_CORES
+		)));
+	}
+	if cpu.is_some_and(|c| c > proto::MAX_CPU_CORES) {
+		return Err(ServerError::Validation(format!(
+			"CPU limit must be at most {} cores.",
+			proto::MAX_CPU_CORES
+		)));
 	}
 	Ok(())
 }

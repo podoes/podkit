@@ -104,48 +104,49 @@ pub fn megabytes_of(what: &str, bytes: i64, total_mb: Option<i64>) -> AppResult<
 	Ok(mb)
 }
 
-/// The most CPU one container may be given, whoever asks.
-pub const MAX_LIMIT_CORES: f64 = 65_536.0;
-
-/// A CPU limit in cores as thousandths of a core: positive, finite and at most
-/// [`MAX_LIMIT_CORES`], or refused.
+/// A CPU limit in cores as thousandths of a core, rounded up: the one conversion every place
+/// that counts CPU uses. NaN, infinity, zero or less, anything below [`proto::MIN_CPU_CORES`] (a
+/// quota Podman would read as none) and anything above [`proto::MAX_CPU_CORES`] is refused, so a
+/// value that is allowed never becomes 0 and none can wrap. A value within a thousandth of a
+/// millicore of a whole one is that one, so a limit typed as `0.6` and stored in a `REAL` is 600.
 ///
 /// # Errors
 /// [`ServerError::QuotaExceeded`] saying what is wrong with the limit.
-pub fn millicores_of(what: &str, cores: f64) -> AppResult<i64> {
+#[allow(
+	clippy::cast_possible_truncation,
+	reason = "bounded by MAX_CPU_CORES: at most 65,536,000"
+)]
+pub fn cpu_millis_of(what: &str, cores: f64) -> AppResult<i64> {
 	if !cores.is_finite() || cores <= 0.0 {
 		return Err(refuse(format!(
 			"{what}: a CPU limit must be a positive number of cores; leave it out for none"
 		)));
 	}
-	if cores > MAX_LIMIT_CORES {
+	if cores < proto::MIN_CPU_CORES {
 		return Err(refuse(format!(
-			"{what}: a CPU limit of more than {MAX_LIMIT_CORES} cores is not a limit"
+			"{what}: a CPU limit must be at least {} core",
+			proto::MIN_CPU_CORES
 		)));
 	}
-	Ok(millis_of(cores))
+	if cores > proto::MAX_CPU_CORES {
+		return Err(refuse(format!(
+			"{what}: a CPU limit of more than {} cores is not a limit",
+			proto::MAX_CPU_CORES
+		)));
+	}
+	let millis = cores * 1000.0;
+	let near = millis.round();
+	Ok(if (millis - near).abs() < 1e-3 {
+		near
+	} else {
+		millis.ceil()
+	} as i64)
 }
 
-#[allow(
-	clippy::cast_possible_truncation,
-	reason = "a core count in thousandths"
-)]
-fn millis_of(cores: f64) -> i64 {
-	(cores * 1000.0).round() as i64
-}
-
-/// Sanity every limit passes: absent, or positive and finite.
+/// Sanity every limit passes: absent, or within what a limit can be.
 fn sane(what: &str, memory: Option<i64>, cpu: Option<f64>) -> AppResult<()> {
-	if memory.is_some_and(|b| b <= 0) {
-		return Err(refuse(format!(
-			"{what}: a memory limit must be more than 0 bytes; leave it out for none"
-		)));
-	}
-	if cpu.is_some_and(|c| !c.is_finite() || c <= 0.0) {
-		return Err(refuse(format!(
-			"{what}: a CPU limit must be a positive number of cores; leave it out for none"
-		)));
-	}
+	memory.map(|b| megabytes_of(what, b, None)).transpose()?;
+	cpu.map(|c| cpu_millis_of(what, c)).transpose()?;
 	Ok(())
 }
 
@@ -164,7 +165,7 @@ fn needed(
 	};
 	let mb = megabytes_of(what, bytes, team.memory_mb)?;
 	let millis = match cpu {
-		Some(c) => Some(millicores_of(what, c)?),
+		Some(c) => Some(cpu_millis_of(what, c)?),
 		None if cpu_optional => None,
 		None => {
 			return Err(refuse(format!(
@@ -203,7 +204,7 @@ fn id_after(service: &str, prefix: &str) -> Option<i64> {
 async fn charged(db: &PgPool, team: TeamId, service: &str) -> AppResult<Option<Charged>> {
 	let row = |memory: Option<i64>, cpu: Option<f64>, copies, cpu_optional| Charged {
 		memory_mb: memory,
-		cpu_millis: cpu.map(millis_of),
+		cpu_millis: cpu.map(|c| cpu_millis_of("", c).unwrap_or(i64::MAX)),
 		copies,
 		cpu_optional,
 	};
@@ -379,7 +380,7 @@ async fn build_options(
 		)));
 	};
 	if megabytes_of(what, bytes, Some(cap.memory_mb)).is_err()
-		|| millis_of(cores) > millis_of(cap.cpu_cores)
+		|| cpu_millis_of(what, cores)? > cpu_millis_of(what, cap.cpu_cores)?
 	{
 		return Err(refuse(format!(
 			"{what}: the build is above the instance's build cap"

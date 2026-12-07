@@ -87,7 +87,7 @@ fn factory() -> Stored {
 		.collect()
 }
 
-fn app_body(extra: &Value) -> Value {
+pub(super) fn app_body(extra: &Value) -> Value {
 	let mut body = json!({
 		"name": "web", "slug": "web", "repo_url": "https://github.com/traefik/whoami",
 		"git_ref": "master", "container_port": 80,

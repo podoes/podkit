@@ -114,7 +114,7 @@ limit the container must have a memory and a CPU limit that are positive and fin
 exceed the team's whole limit; the replicas must be 1 to 10 and no more than the settings say; its limits may
 not be larger than what the team's usage was charged for that application, database, stack service or model
 (a container the accounting does not know is refused); and a build runs within the build cap. Every team gets
-the sanity checks (a limit above 1 PiB of memory or 65,536 cores is not a limit either), and the agent itself refuses a
+the sanity checks (a CPU limit is at least 0.001 core, because Podman reads a smaller quota as none, and at most 65,536 cores; memory is at most 1 PiB. A CPU limit is rounded up to whole thousandths of a core when it is counted), and the agent itself refuses a
 limit of zero or less. Sizes are converted to megabytes in one checked place, so a huge number cannot wrap into a
 small or negative count. A model's CPU is not counted, so it
 needs a memory limit only; the Tailscale node of an application is a helper capped at 256 MB and 0.5 core,

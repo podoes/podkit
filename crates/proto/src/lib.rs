@@ -444,6 +444,13 @@ pub struct ExecResult {
 /// Service-name prefix of the Tailscale sidecars podkit runs next to an application.
 pub const TAILSCALE_SERVICE_PREFIX: &str = "ts-";
 
+/// The least CPU a container limit may name, in cores: one thousandth. Podman reads a smaller
+/// quota as no limit at all.
+pub const MIN_CPU_CORES: f64 = 0.001;
+
+/// The most CPU a container limit may name, in cores.
+pub const MAX_CPU_CORES: f64 = 65_536.0;
+
 /// `POST /v1/db-stats` body: which database containers to read.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DbStatsRequest {

@@ -311,7 +311,7 @@ pub(crate) async fn reserve_check(
 			let cpu = p
 				.spec
 				.cpu_cores
-				.map(|c| crate::quotas::guard::millicores_of(&what, c))
+				.map(|c| crate::quotas::guard::cpu_millis_of(&what, c))
 				.transpose()?;
 			let memory = p
 				.spec

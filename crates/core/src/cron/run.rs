@@ -236,7 +236,7 @@ async fn reserve(
 		.transpose()
 		.map_err(|e| failed(e.to_string()))?;
 	let cpu = cpu_cores
-		.map(|c| crate::quotas::guard::millicores_of(&what, c))
+		.map(|c| crate::quotas::guard::cpu_millis_of(&what, c))
 		.transpose()
 		.map_err(|e| failed(e.to_string()))?;
 	let needs = [

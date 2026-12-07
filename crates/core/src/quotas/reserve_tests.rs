@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 
 use super::QuotaKind;
-use super::defaults_tests::{bob, limit, limits_of};
+use super::defaults_tests::{app_body, bob, limit, limits_of};
 use super::service;
 use super::tests::{Fx, fx};
 use crate::error::ServerError;
@@ -600,4 +600,122 @@ async fn quotas_a_stack_memory_that_overflows_is_refused_and_counts_for_nothing_
 	}
 	assert_eq!(count(&b.db, "stacks").await, 0);
 	assert_eq!(used(&b, QuotaKind::MemoryMb).await, 0);
+}
+
+// --- the CPU floor and bound ------------------------------------------------------------------
+
+#[db_test]
+async fn quotas_a_cpu_limit_outside_one_thousandth_to_65536_cores_is_refused_everywhere(
+	db: PgPool,
+) {
+	let f = fx(db).await;
+	let b = bob(&f).await;
+	let (_, web) = b.create_app("web", json!({})).await;
+	let web = web["id"].as_i64().unwrap();
+	let (s, body) = call(
+		&f.app,
+		"POST",
+		&format!("{}/projects/{}/databases", b.base(), b.project),
+		Some(&b.token),
+		Some(json!({ "name": "orders", "engine": "postgres", "server_id": b.server })),
+	)
+	.await;
+	assert!(s.is_success(), "{body}");
+	let database = body["id"].as_i64().unwrap();
+	for team in [&b, &f] {
+		for cpu in [1e-30, 1e-6, 0.0004, 0.0009, 1e30, 65_536.5] {
+			let (s, body) = team.create_app("tiny", json!({ "cpu_limit": cpu })).await;
+			assert_eq!(s, StatusCode::BAD_REQUEST, "app {cpu}: {body}");
+			let (s, body) = call(
+				&f.app,
+				"POST",
+				&format!("{}/projects/{}/databases", team.base(), team.project),
+				Some(&team.token),
+				Some(json!({
+					"name": "tiny", "engine": "postgres", "server_id": team.server,
+					"cpu_limit": cpu, "memory_limit_mb": 512,
+				})),
+			)
+			.await;
+			assert_eq!(s, StatusCode::BAD_REQUEST, "database {cpu}: {body}");
+			let yaml = format!("services:\n  web:\n    image: busybox:1\n    cpus: \"{cpu}\"\n");
+			let (s, body) = make_stack(team, "tiny", &yaml).await;
+			assert!(
+				s == StatusCode::UNPROCESSABLE_ENTITY || s == StatusCode::PAYMENT_REQUIRED,
+				"stack {cpu}: {s} {body}"
+			);
+		}
+	}
+	// An update cannot slip one in either.
+	for cpu in [0.0004, 1e30] {
+		let (s, body) = call(
+			&f.app,
+			"PATCH",
+			&format!("{}/projects/{}/applications/{web}", b.base(), b.project),
+			Some(&b.token),
+			Some(app_body(
+				&json!({ "memory_limit_mb": 512, "cpu_limit": cpu }),
+			)),
+		)
+		.await;
+		assert_eq!(s, StatusCode::BAD_REQUEST, "update {cpu}: {body}");
+		let (s, body) = call(
+			&f.app,
+			"PUT",
+			&format!(
+				"{}/projects/{}/databases/{database}/settings",
+				b.base(),
+				b.project
+			),
+			Some(&b.token),
+			Some(json!({ "memory_limit_mb": 512, "cpu_limit": cpu })),
+		)
+		.await;
+		assert_eq!(s, StatusCode::BAD_REQUEST, "database update {cpu}: {body}");
+	}
+	// Memory above 1 PiB is refused the same way.
+	let (s, body) = b
+		.create_app("huge", json!({ "memory_limit_mb": 2_000_000_000 }))
+		.await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+	assert_eq!(
+		limits_of(&b, web, "applications").await,
+		(Some(512), Some(0.5))
+	);
+
+	// The smallest limit there is counts as one millicore, in an application and a stack.
+	let (s, body) = b.create_app("small", json!({ "cpu_limit": 0.001 })).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 1);
+	let yaml = "services:\n  web:\n    image: busybox:1\n    cpus: \"0.001\"\n";
+	let (s, body) = make_stack(&b, "small", yaml).await;
+	assert_eq!(s, StatusCode::CREATED, "{body}");
+	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 1 + 1);
+}
+
+#[db_test]
+async fn quotas_usage_survives_a_row_with_an_absurd_cpu_limit(db: PgPool) {
+	let f = fx(db).await;
+	let (_, app) = f.create_app("odd", json!({})).await;
+	let app = app["id"].as_i64().unwrap();
+	// Written around the checks, as an older version could: 1e30 cores, and one that is far below a
+	// millicore.
+	sqlx::query("UPDATE applications SET cpu_limit = 1e30, memory_limit_mb = 512 WHERE id = $1")
+		.bind(app)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	f.limit(&[(QuotaKind::CpuMillis, Some(1_000_000_000))])
+		.await;
+	assert_eq!(used(&f, QuotaKind::CpuMillis).await, 65_536_000);
+	sqlx::query("UPDATE applications SET cpu_limit = 0.0001 WHERE id = $1")
+		.bind(app)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(used(&f, QuotaKind::CpuMillis).await, 1);
+	let (s, _) = f
+		.create_app("next", json!({ "cpu_limit": 0.5, "memory_limit_mb": 64 }))
+		.await;
+	assert_eq!(s, StatusCode::OK, "the quota checks still work");
 }

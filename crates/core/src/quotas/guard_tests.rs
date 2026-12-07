@@ -621,22 +621,137 @@ fn megabytes_of_accepts_only_what_is_a_limit_and_rounds_up() {
 	assert_eq!(guard::megabytes_of("t", PIB, None).unwrap(), PIB / MB);
 }
 
+/// The converter for CPU, edge by edge: the exact result or the refusal.
 #[test]
-fn millicores_of_refuses_what_is_not_a_limit() {
-	for cores in [
-		0.0,
-		-1.0,
-		f64::NAN,
-		f64::INFINITY,
-		f64::NEG_INFINITY,
-		1e300,
-		f64::MAX,
-		65_537.0,
-	] {
-		assert!(guard::millicores_of("t", cores).is_err(), "{cores}");
+fn cpu_millis_of_has_one_answer_for_every_edge() {
+	let table: [(f64, Option<i64>); 22] = [
+		(0.0, None),
+		(-0.0, None),
+		(-1.0, None),
+		(1e-300, None),
+		(1e-30, None),
+		(1e-9, None),
+		(1e-6, None),
+		(0.0004, None),
+		(0.0005, None),
+		(0.0009, None),
+		(0.001, Some(1)),
+		(0.0011, Some(2)),
+		(0.5, Some(500)),
+		(f64::from(0.6_f32), Some(600)),
+		(f64::from(0.1_f32), Some(100)),
+		(1.0, Some(1000)),
+		(65_536.0, Some(65_536_000)),
+		(65_536.000_1, None),
+		(1e30, None),
+		(f64::NAN, None),
+		(f64::INFINITY, None),
+		(f64::NEG_INFINITY, None),
+	];
+	for (cores, want) in table {
+		let got = guard::cpu_millis_of("t", cores);
+		match want {
+			Some(millis) => assert_eq!(got.unwrap(), millis, "{cores}"),
+			None => assert!(
+				matches!(got, Err(ServerError::QuotaExceeded(_))),
+				"{cores}: {got:?}"
+			),
+		}
 	}
-	assert_eq!(guard::millicores_of("t", 0.5).unwrap(), 500);
-	assert_eq!(guard::millicores_of("t", 65_536.0).unwrap(), 65_536_000);
+}
+
+/// Every place that converts a CPU or memory limit goes through `megabytes_of` or
+/// `cpu_millis_of`. This scans the source for the arithmetic that converts one and fails when it
+/// appears outside the two functions, unless the line is listed here with why it only sees a
+/// value that something validated already.
+#[test]
+fn no_limit_is_converted_outside_the_two_converters() {
+	const WORDS: [&str; 4] = ["cpu", "memory", "cores", "nano"];
+	const PATTERNS: [&str; 9] = [
+		"* 1000.0",
+		"* 1_000_000_000",
+		"* 1e9",
+		"* 1024 * 1024",
+		"MB - 1",
+		"1024 * 1024 - 1",
+		"as f32",
+		"ceil()",
+		"round()",
+	];
+	const ALLOWED: [(&str, &str); 16] = [
+		("applications/service.rs", "m) * 1024 * 1024 > "), // an i32 MB count, checked just above
+		("applications/service.rs", "cpu.map(|c| c as f32)"), // narrowing after validate_limits
+		("databases/service.rs", "cpu.map(|c| c as f32)"),  // narrowing after validate_limits
+		("builds/mod.rs", "memory_bytes: team.memory_limit_mb"), // i32 MB, 256 to 1 TiB, builds::service
+		("models/run.rs", "memory_bytes: model.memory_limit_mb"), // i32 MB, 256 to 4 TiB, models::service
+		("quotas/required.rs", "*memory_bytes = Some(i64::from(mb)"), // the instance's default, 64 MB to 4 TB
+		("agent/src/build.rs", "assert_eq!(q.memory"),                // a unit test's expectation
+		("quotas/required.rs", "self.cpu_cores.map(|c| c as f32)"), // the instance's default, 1 to 256000 millicores
+		("quotas/service.rs", "x.cpu * 1000.0"), // the SQL mirror of cpu_millis_of, clamped to 65536 cores per row
+		("agent/src/podman.rs", "(cores * 1_000_000_000.0).ceil()"), // after check_limits, in the agent
+		("agent/src/podman.rs", ".map(|cores|"),                     // the line that follows
+		("cron/run.rs", "app.memory_limit_mb.map(|mb|"), // the application's i32 MB, validate_limits
+		("iac/objects.rs", "let narrow = cpu as f32"), // compares a file's value with the stored REAL only
+		("agent/src/podman.rs", "c * BUILD_CPU_PERIOD"), // a build cap from guard::build, at least 1000 of 100000
+		("models/run.rs", "assert_eq!(spec.memory_bytes"), // a unit test's expectation
+		("quadlet.rs", "s.memory_bytes = Some(512"),     // a unit test's fixture
+	];
+	let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+	let mut hits = Vec::new();
+	for dir in [
+		"crates/core/src",
+		"crates/ui/src",
+		"crates/proto/src",
+		"agent/src",
+		"server/src",
+		"cli/src",
+	] {
+		let mut files = Vec::new();
+		collect(&root.join(dir), &mut files);
+		for (name, text) in files {
+			if name.ends_with("quotas/guard.rs") {
+				continue;
+			}
+			for line in text.lines() {
+				let lower = line.to_lowercase();
+				let converts = PATTERNS.iter().any(|p| line.contains(p));
+				if converts
+					&& WORDS.iter().any(|w| lower.contains(w))
+					&& !ALLOWED
+						.iter()
+						.any(|(f, l)| name.ends_with(f) && line.contains(l))
+				{
+					hits.push(format!("{name}: {}", line.trim()));
+				}
+			}
+		}
+	}
+	assert!(
+		hits.is_empty(),
+		"a limit is converted outside guard::megabytes_of and guard::cpu_millis_of:\n{}",
+		hits.join("\n")
+	);
+}
+
+fn collect(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
+	let Ok(entries) = std::fs::read_dir(dir) else {
+		return;
+	};
+	for entry in entries {
+		let path = entry.unwrap().path();
+		if path.is_dir() {
+			collect(&path, out);
+		} else if path.extension().is_some_and(|e| e == "rs") {
+			let name = path.to_string_lossy().into_owned();
+			let test = name.contains("/tests/")
+				|| ["tests.rs", "test.rs", "live.rs"]
+					.iter()
+					.any(|t| name.ends_with(t));
+			if !test {
+				out.push((name, std::fs::read_to_string(&path).unwrap()));
+			}
+		}
+	}
 }
 
 #[db_test]

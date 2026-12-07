@@ -55,6 +55,12 @@ impl Need {
 	}
 }
 
+/// What a CPU limit reserves: its thousandths of a core, or all there is for a value that is no
+/// limit, so that a quota refuses it.
+fn millis_charged(cores: f64) -> i64 {
+	super::guard::cpu_millis_of("", cores).unwrap_or(i64::MAX)
+}
+
 /// What creating one resource asks for: one more of `count`, the memory and CPU limits it sets
 /// (a resource with none reserves nothing) and a GPU when it takes one.
 #[must_use]
@@ -68,15 +74,8 @@ pub fn reserved(
 	if let Some(mb) = memory_mb.filter(|m| *m > 0) {
 		needs.push(Need::of(QuotaKind::MemoryMb, i64::from(mb)));
 	}
-	if let Some(cores) = cpu_cores.filter(|c| c.is_finite() && *c > 0.0) {
-		#[allow(
-			clippy::cast_possible_truncation,
-			reason = "a core count, rounded to thousandths"
-		)]
-		needs.push(Need::of(
-			QuotaKind::CpuMillis,
-			(cores * 1000.0).round() as i64,
-		));
+	if let Some(cores) = cpu_cores {
+		needs.push(Need::of(QuotaKind::CpuMillis, millis_charged(cores)));
 	}
 	if gpu {
 		needs.push(Need::one(QuotaKind::Gpus));
@@ -170,12 +169,15 @@ pub async fn used(
 			"SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1 AND m.gpu"
 		}
 		QuotaKind::CpuMillis => {
-			"SELECT COALESCE(SUM(GREATEST(ROUND(x.cpu * 1000.0), 0)), 0)::BIGINT FROM (
-				SELECT a.cpu_limit::float8 * COALESCE(r.replicas, 1) AS cpu FROM applications a
+			"SELECT COALESCE(SUM(CASE WHEN x.cpu > 0 THEN GREATEST(
+					CASE WHEN ABS(x.cpu * 1000.0 - ROUND(x.cpu * 1000.0)) < 0.001
+						THEN ROUND(x.cpu * 1000.0) ELSE CEIL(x.cpu * 1000.0) END, 1)
+				ELSE 0 END), 0)::BIGINT FROM (
+				SELECT CASE WHEN a.cpu_limit > 65536 THEN 65536 ELSE a.cpu_limit::float8 END * COALESCE(r.replicas, 1) AS cpu FROM applications a
 					JOIN projects p ON p.id = a.project_id
 					LEFT JOIN application_replicas r ON r.application_id = a.id WHERE p.team_id = $1
 				UNION ALL
-				SELECT d.cpu_limit::float8 FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
+				SELECT CASE WHEN d.cpu_limit > 65536 THEN 65536 ELSE d.cpu_limit::float8 END FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL
 				SELECT ss.cpu_millis / 1000.0 FROM stack_services ss
 					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
@@ -604,16 +606,7 @@ pub async fn check_builds(s: &AppState, app: &crate::applications::Application) 
 /// deploy of a team that is over still refuses.
 #[must_use]
 pub fn reserved_copies(memory_mb: Option<i32>, cpu_cores: Option<f64>, copies: i64) -> [Need; 2] {
-	let cpu = cpu_cores
-		.filter(|c| c.is_finite() && *c > 0.0)
-		.map_or(0, |c| {
-			#[allow(
-				clippy::cast_possible_truncation,
-				reason = "a core count in thousandths"
-			)]
-			let millis = (c * 1000.0).round() as i64;
-			millis
-		});
+	let cpu = cpu_cores.map_or(0, millis_charged);
 	[
 		Need::of(QuotaKind::CpuMillis, cpu.saturating_mul(copies)),
 		Need::of(

@@ -496,7 +496,7 @@ async fn bad_input_is_an_inline_message_and_creates_nothing(db: PgPool) {
 		),
 		(
 			json!({ "cpu_limit": "0" }),
-			"CPU limit must be greater than 0.",
+			"CPU limit must be at least 0.001 core.",
 		),
 		(
 			json!({ "dockerfile_path": "../etc/passwd" }),
