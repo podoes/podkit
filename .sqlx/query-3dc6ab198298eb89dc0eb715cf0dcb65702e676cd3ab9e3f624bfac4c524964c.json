@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT user_id AS \"user_id: UserId\" FROM sessions WHERE token_hash = $1 AND expires_at > NOW()",
+  "query": "\n\t\t\tSELECT s.user_id AS \"user_id: UserId\" FROM sessions s\n\t\t\tJOIN users u ON u.id = s.user_id\n\t\t\tWHERE s.token_hash = $1 AND s.expires_at > NOW() AND u.suspended_at IS NULL\n\t\t",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "6df103e90db9ac2eca9be0ce766d3da3f723ae71d32e3194900e7bcac3c69118"
+  "hash": "3dc6ab198298eb89dc0eb715cf0dcb65702e676cd3ab9e3f624bfac4c524964c"
 }

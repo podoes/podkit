@@ -21,6 +21,7 @@
 #![cfg_attr(test, allow(clippy::large_stack_arrays))]
 
 pub mod access_rules;
+pub mod admin;
 pub mod agents;
 pub mod applications;
 pub mod audit;

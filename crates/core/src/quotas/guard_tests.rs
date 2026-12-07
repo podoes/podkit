@@ -771,3 +771,78 @@ async fn guard_refuses_a_huge_memory_limit_in_every_container_it_checks(db: PgPo
 		);
 	}
 }
+
+/// A suspended team launches nothing, by any of the three requests the agent client takes, with
+/// or without limits; lifting the suspension admits them again.
+#[db_test]
+async fn guard_refuses_every_launch_of_a_suspended_team(db: PgPool) {
+	let f = fx(db).await;
+	let (_, app) = f.create_app("free", json!({})).await;
+	let service = format!("app-{}", app["id"].as_i64().unwrap());
+	let team = f.team();
+	let request = proto::BuildRequest {
+		service: service.clone(),
+		repo_url: "https://example.com/r.git".to_owned(),
+		git_ref: "main".to_owned(),
+		commit: None,
+		auth: proto::GitAuth::None,
+		build: proto::Build::Dockerfile {
+			path: "Dockerfile".to_owned(),
+		},
+		options: BuildOptions::default(),
+	};
+	let launches = |team| {
+		let (db, spec, run, build) = (
+			f.db.clone(),
+			spec(&service, None, None),
+			container(None, None),
+			request.clone(),
+		);
+		async move {
+			(
+				guard::deploy(&db, team, &spec).await.map(|_| ()),
+				guard::cron_run(&db, team, &run).await.map(|_| ()),
+				guard::build(&db, team, &build).await.map(|_| ()),
+			)
+		}
+	};
+	let (a, b, c) = launches(team).await;
+	assert!(a.is_ok() && b.is_ok() && c.is_ok(), "{a:?} {b:?} {c:?}");
+
+	sqlx::query("UPDATE teams SET suspended_at = NOW() WHERE id = $1")
+		.bind(team.0)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	let (a, b, c) = launches(team).await;
+	for (what, got) in [("deploy", a), ("cron run", b), ("build", c)] {
+		assert!(
+			matches!(got, Err(ServerError::TeamSuspended)),
+			"{what}: {got:?}"
+		);
+	}
+
+	sqlx::query("UPDATE teams SET suspended_at = NULL WHERE id = $1")
+		.bind(team.0)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	let (a, b, c) = launches(team).await;
+	assert!(a.is_ok() && b.is_ok() && c.is_ok(), "{a:?} {b:?} {c:?}");
+}
+
+/// Each function that makes an `Admitted` starts with the suspension check, so a launch added
+/// tomorrow through a new function of the guard would have to leave it out on purpose.
+#[test]
+fn every_function_that_admits_a_launch_checks_the_suspension_first() {
+	let source = include_str!("guard.rs");
+	for name in ["deploy", "cron_run", "build"] {
+		let start = source
+			.find(&format!("pub async fn {name}<'a>("))
+			.unwrap_or_else(|| panic!("guard::{name} moved"));
+		let body = &source[start..];
+		let open = body.find("{\n").expect("a body");
+		let first = body[open + 2..].lines().next().unwrap_or_default().trim();
+		assert_eq!(first, "active(db, team).await?;", "guard::{name}");
+	}
+}

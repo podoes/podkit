@@ -4,6 +4,7 @@ use axum::Router;
 
 use podkit_core::state::AppState;
 
+mod administration;
 mod appearance;
 mod audit;
 mod authentication;
@@ -36,4 +37,5 @@ pub fn router() -> Router<AppState> {
 		.merge(audit::router())
 		.merge(builds::router())
 		.merge(usage::router())
+		.merge(administration::router())
 }

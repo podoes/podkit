@@ -96,6 +96,7 @@ podkit logs web -f
 Running an instance:
 
 - [Who can sign up](docs/registration.md): registration modes, the setup token, invites.
+- [Administering the instance](docs/administration.md): the administrator, handing the role over, suspending and deleting people and teams.
 - [Where a request comes from](docs/trusted-proxies.md): `TRUSTED_PROXIES` behind a reverse proxy.
 - [Where podkit may send requests](docs/outbound.md): the policy for webhooks, imports and other outbound calls.
 - [Networks](docs/networks.md): per-environment networks, attaching resources, migrating a server.

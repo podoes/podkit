@@ -407,11 +407,24 @@ pub async fn stop(
 	)
 	.await?;
 
-	let current = deployments::latest_running(&s.db, app.id)
-		.await?
-		.ok_or_else(|| {
-			ServerError::Validation("application is not currently running".to_string())
-		})?;
+	let stopped = stop_running(s, team, &app).await?.ok_or_else(|| {
+		ServerError::Validation("application is not currently running".to_string())
+	})?;
+	log(s, user, team, &app, "app.stop", &stopped).await;
+	Ok(stopped)
+}
+
+/// The stop itself, without the permission check: the running deployment's containers are
+/// stopped and its row moves to `stopped`. `None` when nothing is running. The instance
+/// administrator's `stop everything` of a suspended team uses it too.
+pub async fn stop_running(
+	s: &AppState,
+	team: TeamId,
+	app: &Application,
+) -> AppResult<Option<Deployment>> {
+	let Some(current) = deployments::latest_running(&s.db, app.id).await? else {
+		return Ok(None);
+	};
 	let Some(container_id) = current.container_id.as_deref() else {
 		return Err(ServerError::Validation(
 			"running deployment has no container recorded".to_string(),
@@ -435,8 +448,7 @@ pub async fn stop(
 	let stopped =
 		deployments::set_status(&s.db, current.id, DeploymentStatus::Stopped, None).await?;
 	crate::sleep::mark_awake(&s.db, app.id).await?;
-	log(s, user, team, &app, "app.stop", &stopped).await;
-	Ok(stopped)
+	Ok(Some(stopped))
 }
 
 /// Brings the application back by redeploying its newest built image; no

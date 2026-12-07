@@ -1,0 +1,114 @@
+# Administering the instance
+
+One account is the **instance administrator**. It sets the limits of every team, the outbound policy,
+the backup of podkit itself, the catalog and single sign-on providers for the whole instance, and it gets
+the `local` server (this host) for its teams. Settings → **Administration** adds a console for the
+people and the teams of the instance: who they are, what they use, and four things only the
+administrator can do to them. Nobody else sees the menu entry; the pages and the API answer `404` to
+everyone else.
+
+## Who the administrator is
+
+The administrator is the account that carries the `instance_admin` mark. The database allows one such
+account at most.
+
+- The first account made while the instance is empty carries the mark: the sign-up with the
+  [setup token](registration.md). No other path makes an administrator.
+- An instance that had no mark before (podkit 0.1.2 and earlier read it as "the oldest account") gets
+  it on the oldest account when it is upgraded. Nothing changes for anyone.
+- The role can be handed to someone else (below). The old administrator keeps their account, their
+  teams and their sessions, but the console, the limits and the rest are gone from the next request on:
+  the role is read every time.
+- The administrator cannot be suspended or deleted. Hand the role over first.
+
+## Handing the role over
+
+Open the person in Administration → Users and choose **Make administrator**, or call
+
+```sh
+curl -s -X POST -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' \
+  $PODKIT/api/v1/instance/admin/transfer \
+  -d '{"user_id": 123, "password": "…", "code": "123456"}'
+```
+
+A session alone is not enough to give the instance away: the request carries the administrator's own
+**password** and, when they use two-step verification, a current authenticator or recovery code
+(`code`). A wrong password or code changes nothing and counts as a failed sign-in. The new
+administrator must be an existing account that is not suspended. The flag moves in one transaction;
+two transfers at once give the role to exactly one person. It is audited as `instance.admin_transferred`.
+The dashboard asks you to type the new administrator's email first.
+
+An account that has no password (it was made by an identity provider) cannot confirm a transfer.
+
+## People
+
+Administration → Users lists name, email, when the account was made, the last sign-in, whether
+two-step verification is on, how many teams the person is in, and whether they are active or suspended.
+Search matches names and emails. A person's page shows their teams and roles.
+
+- **Suspend.** The person cannot sign in (a clear message says why, also through single sign-on), and
+  their sessions and API tokens end at once. The check is in the one place every request resolves a
+  session or a token, so it covers the API, the dashboard, event streams and terminals. Their teams
+  keep running: suspending a person blocks the person, not the work. A deploy the person queued that has
+  not started yet fails when its turn comes; pushes and other [webhooks](api.md) (which are authenticated
+  by the application's secret, not by a person), scheduled tasks, auto-updates, backups and failover
+  go on. Invitations sent to them stay. Their sessions and tokens are not brought back when you lift
+  the suspension: they sign in again and make new tokens. Audited as `admin.user_suspended` and
+  `admin.user_unsuspended`.
+- **Delete.** Removes the account, its sessions, API tokens, two-step verification, passkeys, linked
+  sign-ins, memberships and the invitations sent to its address. What the person made in a team stays
+  with the team. It is refused while the person is the only Owner of a team, and says which. Audited as
+  `admin.user_deleted`, with the name and address, since the log can no longer look them up.
+
+## Teams
+
+Administration → Teams lists name, owners, members, servers, when it was made, what it uses (applications,
+databases, CPU and memory reserved against the limits) and its status. A team's page adds every kind of
+usage and the members.
+
+- **Suspend.** A suspended team can be read, so the owners can see why, but nothing is deployed,
+  created, restarted or changed: every request that changes something answers `403 This team is
+  suspended…`, and the check that every container launch passes (deploys, restarts, scheduled runs,
+  builds, failover) refuses it too, so no path starts a container. What runs keeps running unless you
+  choose **stop everything**, which stops every running application and queues the stop of every running
+  database, model and stack. Backups, which podkit starts itself, keep running. Nothing that was
+  stopped starts again when you lift the suspension. Audited as `admin.team_suspended` and
+  `admin.team_unsuspended`, in the team's own log too.
+- **Delete.** Refused while the team has an application, database, model, stack or a server of its own
+  (the `local` server does not count), and says how many. Delete those first, or suspend the team. The
+  team's members, settings and audit log go with it. Audited as `admin.team_deleted` in your team's log.
+
+## What the console never does
+
+It cannot sign in as someone, reset a password, or read an environment variable, a secret, a password
+hash, a two-step verification secret or a token. Lists and details carry names, emails, dates, counts
+and roles only.
+
+## API
+
+All of these are for the administrator's **session**. An API token never reaches them (`403`, for the
+administrator's token as for any other: a token belongs to one team), and anyone who is not the
+administrator, or is not signed in, gets `404`. Lists take `q` (search), `limit` (default 50, at most
+200) and `offset`, and answer `{"items": […], "total": n, "limit": n, "offset": n}`.
+
+| Request | Does |
+| --- | --- |
+| `GET /api/v1/instance/users` | people |
+| `GET /api/v1/instance/users/{id}` | one person with their teams |
+| `POST /api/v1/instance/users/{id}/suspend`, `…/unsuspend` | suspend, lift |
+| `DELETE /api/v1/instance/users/{id}` | delete (`204`) |
+| `GET /api/v1/instance/teams` | teams with a usage summary |
+| `GET /api/v1/instance/teams/{id}` | one team: members, every usage kind, what blocks its deletion |
+| `POST /api/v1/instance/teams/{id}/suspend` | suspend; `{"stop": true}` also stops what runs |
+| `POST /api/v1/instance/teams/{id}/unsuspend` | lift |
+| `DELETE /api/v1/instance/teams/{id}` | delete (`204`); `409` says what is left |
+| `POST /api/v1/instance/admin/transfer` | hand the role over (`204`) |
+
+`/api/v1/instance/quota-defaults` and `/control-plane-backup` keep working with a token of the
+administrator that has the scope, as before.
+
+## Not covered
+
+An administrator with no team cannot open the pages (they live inside a team's settings); the API
+works. The console writes its events in the administrator's first team, since the audit log is per
+team; an administrator with no team has no log to write to.

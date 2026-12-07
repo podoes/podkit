@@ -14,7 +14,7 @@ account, through `/register` and `POST /api/v1/auth/register` alike:
 `TEAM_CREATION` (or `team_creation` in `config.toml`) decides who may create a team, through the dashboard,
 `POST /api/v1/teams` and any other path that makes one. Any other value stops podkit at start.
 
-- `admin` (the default): only the instance administrator, the oldest account. Everyone else joins a team by
+- `admin` (the default): only the instance administrator ([administration](administration.md)). Everyone else joins a team by
   invite or is added to one. Anyone else gets `403 Only the instance administrator can create teams. Ask them to
   invite you to a team.`, the dashboard hides "New team" from them, and an account with no team sees "You are not
   in a team yet. Ask the administrator for an invite." The first account can always make its first team.

@@ -153,7 +153,9 @@ pub mod users {
 			.await
 	}
 
-	/// Inserts the user only while the table is empty; `None` when it isn't.
+	/// Inserts the user only while the table is empty; `None` when it isn't. The one
+	/// account this makes is the instance administrator: this is the only place that
+	/// sets `users.instance_admin` on a new row.
 	/// Concurrent callers queue on an advisory lock, so the later ones see the
 	/// first one's row (a bare `INSERT .. WHERE NOT EXISTS` would let two
 	/// transactions both see an empty table under READ COMMITTED).
@@ -183,8 +185,8 @@ pub mod users {
 		sqlx::query_as!(
 			User,
 			r#"
-				INSERT INTO users (id, name, email, password_hash)
-				SELECT $1, $2, $3, $4
+				INSERT INTO users (id, name, email, password_hash, instance_admin)
+				SELECT $1, $2, $3, $4, TRUE
 				WHERE NOT EXISTS (SELECT 1 FROM users)
 				RETURNING id AS "id: UserId", password_hash
 			"#,
@@ -195,6 +197,24 @@ pub mod users {
 		)
 		.fetch_optional(&mut *tx)
 		.await
+	}
+
+	/// Refuses a suspended account with `AccountSuspended`, for the steps that would change
+	/// it before a session opens (an identity provider's group sync, linking).
+	pub async fn ensure_active(
+		db: impl PgExecutor<'_>,
+		id: UserId,
+	) -> Result<(), crate::error::ServerError> {
+		let suspended = sqlx::query_scalar!(
+			r#"SELECT suspended_at IS NOT NULL AS "suspended!" FROM users WHERE id = $1"#,
+			id as UserId
+		)
+		.fetch_optional(db)
+		.await?;
+		if suspended == Some(true) {
+			return Err(crate::error::ServerError::AccountSuspended);
+		}
+		Ok(())
 	}
 
 	/// The display name shown in the web UI header.

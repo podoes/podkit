@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT id AS \"id: ApiTokenId\", team_id AS \"team_id: TeamId\",\n\t\t\t\tuser_id AS \"user_id: UserId\", scopes, project_ids, expires_at, last_used_at\n\t\t\tFROM api_tokens WHERE prefix = $1 AND hash = $2\n\t\t",
+  "query": "\n\t\t\tSELECT t.id AS \"id: ApiTokenId\", t.team_id AS \"team_id: TeamId\",\n\t\t\t\tt.user_id AS \"user_id: UserId\", scopes, project_ids, expires_at, last_used_at,\n\t\t\t\tu.suspended_at IS NOT NULL AS \"suspended!\"\n\t\t\tFROM api_tokens t JOIN users u ON u.id = t.user_id\n\t\t\tWHERE prefix = $1 AND hash = $2\n\t\t",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,12 @@
             "name": "last_used_at"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "suspended!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -94,8 +100,9 @@
       false,
       false,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "a4dfdce3f55c0e9227c04e37184ef10230238504a4f9bd74077486765281ec68"
+  "hash": "dfd79659b7e5a172abc9c2f9a4c48c8e4b9ecb8cecd8c6740f167e8445bee0b9"
 }

@@ -100,6 +100,11 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 		return Err(ServerError::Forbidden);
 	}
 
+	// The instance administrator's console is a person's too: a token belongs to one team.
+	if first == "instance" && matches!(segments.get(1), Some(&("users" | "teams" | "admin"))) {
+		return Err(ServerError::Forbidden);
+	}
+
 	let in_team = first == "teams" && segments.len() >= 2;
 	if in_team && id(segments.get(1)) != Some(grant.team.0) {
 		return Err(ServerError::NotFound);

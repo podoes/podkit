@@ -324,6 +324,7 @@ pub async fn resolve(
 	.fetch_optional(&s.db)
 	.await?;
 	if let Some(user) = linked {
+		users::ensure_active(&s.db, UserId(user)).await?;
 		return Ok(Resolved::User(UserId(user)));
 	}
 
@@ -342,6 +343,7 @@ pub async fn resolve(
 		.normalize();
 
 	if let Some(existing) = users::find_by_email(&s.db, &email).await? {
+		users::ensure_active(&s.db, existing.id).await?;
 		// Matching on the email alone would let any provider an administrator can set up
 		// sign in as anyone: the person proves the account is theirs first.
 		return Ok(Resolved::Link(existing.id));

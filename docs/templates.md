@@ -6,7 +6,7 @@ One-click services. podkit ships none of its own: they come from the
 
 ## The catalog
 
-The gallery is empty until the administrator of the instance (the first account) presses
+The gallery is empty until the administrator of the instance ([administration](administration.md)) presses
 **Download the catalog**. podkit then downloads `index.json` and one archive of every
 template, checks the archive against the SHA-256 in the index, and unpacks it under
 `<data dir>/catalog`. From then on the gallery needs no network. **Refresh the catalog**
