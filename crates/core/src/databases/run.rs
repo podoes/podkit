@@ -319,6 +319,7 @@ fn build_spec(
 		auto_update: false,
 		sleep: None,
 		canary: None,
+		egress: None,
 		ingress,
 	})
 }

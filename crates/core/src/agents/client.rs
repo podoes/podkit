@@ -596,9 +596,25 @@ impl AgentClient {
 		&self,
 		spec: Admitted<'_, proto::DeploySpec>,
 	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
+		self.require_egress(spec.get().egress.as_ref()).await?;
 		let body = encode(Some(spec.get()))?;
 		self.events_of(self.send_request(Method::POST, "/v1/deploy", body)?)
 			.await
+	}
+
+	/// Refuses to send a container whose outbound limits are required to an agent that would
+	/// ignore them.
+	async fn require_egress(&self, stamp: Option<&proto::Egress>) -> Result<(), ServerError> {
+		if stamp.is_none_or(|e| !e.required) {
+			return Ok(());
+		}
+		let health = self.health().await?;
+		if health.features.iter().any(|f| f == proto::FEATURE_EGRESS) {
+			return Ok(());
+		}
+		Err(ServerError::QuotaExceeded(
+			"this server's agent is too old to apply the outbound limits of this team: update the agent, or set the outbound policy to best effort".to_owned(),
+		))
 	}
 
 	/// Runs a command or a one-shot container (`POST /v1/cron/run`) and streams its output.
@@ -609,6 +625,9 @@ impl AgentClient {
 		&self,
 		request: Admitted<'_, proto::CronRunRequest>,
 	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
+		if let proto::CronTarget::Container { egress, .. } = &request.get().target {
+			self.require_egress(egress.as_deref()).await?;
+		}
 		let body = encode(Some(request.get()))?;
 		self.events_of(self.send_request(Method::POST, "/v1/cron/run", body)?)
 			.await
@@ -625,6 +644,22 @@ impl AgentClient {
 		let body = encode(Some(request.get()))?;
 		self.events_of(self.send_request(Method::POST, "/v1/build", body)?)
 			.await
+	}
+
+	/// Gives the agent the outbound rules now in force (`PUT /v1/egress`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn put_egress(&self, egress: &proto::Egress) -> Result<(), ServerError> {
+		self.send_json(Method::PUT, "/v1/egress", egress).await
+	}
+
+	/// Takes every network off the agent's limited list (`DELETE /v1/egress`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn clear_egress(&self) -> Result<(), ServerError> {
+		self.send(Method::DELETE, "/v1/egress").await
 	}
 
 	/// Publishes and removes a test TXT record through DNS provider `id`, which the agent holds.

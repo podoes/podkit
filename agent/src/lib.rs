@@ -12,6 +12,7 @@ pub mod dns;
 pub mod dns_test;
 mod dns_wire;
 pub mod drill;
+pub mod egress;
 pub mod events;
 pub mod firewall;
 pub mod gateway;

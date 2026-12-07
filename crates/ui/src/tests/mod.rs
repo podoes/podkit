@@ -8,6 +8,7 @@ mod api_tokens;
 mod avatars;
 mod cross_origin;
 mod edge;
+mod egress;
 mod failover;
 mod firewall;
 mod foreign_team_404;

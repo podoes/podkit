@@ -227,6 +227,7 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		podman_version: "6.0.0".to_owned(),
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
+		egress: None,
 	};
 	let (puts, deletes, ensures, wiped) =
 		(agent.clone(), agent.clone(), agent.clone(), agent.clone());
@@ -589,6 +590,7 @@ async fn a_podgate_server_is_refused_and_a_tunnel_the_agent_did_not_take_is_dele
 		podman_version: "6.0.0".to_owned(),
 		features: vec![proto::FEATURE_TUNNEL.to_owned()],
 		rootless: None,
+		egress: None,
 	};
 	let broken = Router::new()
 		.route("/v1/health", get(move || async move { Json(health) }))

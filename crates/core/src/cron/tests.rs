@@ -9,11 +9,12 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+use axum::Json;
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
-use axum::routing::post;
+use axum::routing::{get, post};
 use futures_util::StreamExt;
 use futures_util::stream::{self, BoxStream};
 use proto::{Event, Stream as LogStream};
@@ -61,43 +62,56 @@ impl FakeAgent {
 fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 	let agent = Arc::new(FakeAgent::default());
 	let handler = agent.clone();
-	let app = Router::new().route(
-		"/v1/cron/run",
-		post(move |body: Bytes| async move {
-			handler
-				.requests
-				.lock()
-				.unwrap()
-				.push(serde_json::from_slice(&body).unwrap());
-			let script = handler
-				.scripts
-				.lock()
-				.unwrap()
-				.pop_front()
-				.unwrap_or(Script::Exit(0, Vec::new()));
-			let events: Vec<Value> = match script {
-				Script::Hang => {
-					return (
-						[(header::CONTENT_TYPE, "application/x-ndjson")],
-						Body::from_stream(stream::pending::<Result<Bytes, std::io::Error>>()),
-					)
-						.into_response();
-				}
-				Script::Exit(code, lines) => lines
-					.into_iter()
-					.map(|l| json!({ "type": "log", "stream": "stdout", "line": l }))
-					.chain([json!({ "type": "exited", "code": code })])
-					.collect(),
-				Script::Fail(message) => vec![json!({ "type": "failed", "message": message })],
-			};
-			let body = events.iter().fold(String::new(), |mut out, e| {
-				out.push_str(&e.to_string());
-				out.push('\n');
-				out
-			});
-			([(header::CONTENT_TYPE, "application/x-ndjson")], body).into_response()
-		}),
-	);
+	let app = Router::new()
+		.route(
+			"/v1/health",
+			get(|| async {
+				Json(proto::Health {
+					version: "0.1.3".to_owned(),
+					podman_version: "6".to_owned(),
+					features: vec![proto::FEATURE_EGRESS.to_owned()],
+					rootless: None,
+					egress: None,
+				})
+			}),
+		)
+		.route(
+			"/v1/cron/run",
+			post(move |body: Bytes| async move {
+				handler
+					.requests
+					.lock()
+					.unwrap()
+					.push(serde_json::from_slice(&body).unwrap());
+				let script = handler
+					.scripts
+					.lock()
+					.unwrap()
+					.pop_front()
+					.unwrap_or(Script::Exit(0, Vec::new()));
+				let events: Vec<Value> = match script {
+					Script::Hang => {
+						return (
+							[(header::CONTENT_TYPE, "application/x-ndjson")],
+							Body::from_stream(stream::pending::<Result<Bytes, std::io::Error>>()),
+						)
+							.into_response();
+					}
+					Script::Exit(code, lines) => lines
+						.into_iter()
+						.map(|l| json!({ "type": "log", "stream": "stdout", "line": l }))
+						.chain([json!({ "type": "exited", "code": code })])
+						.collect(),
+					Script::Fail(message) => vec![json!({ "type": "failed", "message": message })],
+				};
+				let body = events.iter().fold(String::new(), |mut out, e| {
+					out.push_str(&e.to_string());
+					out.push('\n');
+					out
+				});
+				([(header::CONTENT_TYPE, "application/x-ndjson")], body).into_response()
+			}),
+		);
 	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
 	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 	agent

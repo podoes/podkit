@@ -693,6 +693,7 @@ pub(crate) async fn build_spec(
 			auto_update,
 			sleep,
 			canary,
+			egress: None,
 		},
 		custom.notes,
 	))

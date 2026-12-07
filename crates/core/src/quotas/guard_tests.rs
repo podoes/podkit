@@ -333,6 +333,7 @@ fn container(memory: Option<i64>, cpu: Option<f64>) -> CronRunRequest {
 			memory_bytes: memory,
 			cpu_cores: cpu,
 			volumes: Vec::new(),
+			egress: None,
 		},
 	}
 }

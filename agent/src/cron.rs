@@ -45,6 +45,7 @@ pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
 			memory_bytes,
 			cpu_cores,
 			volumes,
+			egress,
 		} => {
 			let task = Container {
 				run_id: req.run_id,
@@ -56,6 +57,7 @@ pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
 				memory_bytes,
 				cpu_cores,
 				volumes,
+				egress,
 			};
 			run_container(&podman, task, &tx).await
 		}
@@ -306,6 +308,7 @@ struct Container {
 	memory_bytes: Option<i64>,
 	cpu_cores: Option<f64>,
 	volumes: Vec<VolumeMount>,
+	egress: Option<Box<proto::Egress>>,
 }
 
 /// Removes the container however the run ends.
@@ -411,6 +414,7 @@ async fn run_container(
 			.collect(),
 		memory_bytes: task.memory_bytes,
 		cpu_cores: task.cpu_cores,
+		egress: task.egress.as_deref().cloned(),
 		..Default::default()
 	};
 	let _guard = ContainerGuard {
@@ -516,6 +520,7 @@ mod tests {
 				memory_bytes: None,
 				cpu_cores: None,
 				volumes: Vec::new(),
+				egress: None,
 			};
 			edit(&mut task);
 			validate(&task)

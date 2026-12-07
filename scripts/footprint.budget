@@ -70,7 +70,14 @@ agent_used_anon_baseline_kb=1280
 # before every container launch) took the server to 27920 KB on CI (the agent 9524 KB, inside its
 # budget), 253 KB over that budget, so the baseline moves to 25408 KB (budget 27948 KB). It adds no
 # dependency.
-server_bin_baseline_kb=25408
+# Egress limits for limited teams (#297: the policy and its API and page, the guard's stamp, the
+# per-server status and its sweep, the agent's client calls) took the server to 27752 KB on CI (the
+# agent 9644 KB, inside its budget), over that budget, so the baseline moves to 25280 KB (budget
+# 27808 KB). It adds no dependency.
+# With the administrator console (#296) and the egress limits (#297) together CI measured the
+# server at 28044 KB and the agent at 9648 KB (inside its budget), over the budget of 27948 KB, so
+# the baseline moves to 25536 KB (budget 28089 KB). It adds no dependency.
+server_bin_baseline_kb=25536
 agent_bin_baseline_kb=8896
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").

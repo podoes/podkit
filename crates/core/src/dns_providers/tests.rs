@@ -42,6 +42,7 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		podman_version: "6.0.0".to_owned(),
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
+		egress: None,
 	};
 	let (puts, deletes, held, tests) = (agent.clone(), agent.clone(), agent.clone(), agent.clone());
 	let app = Router::new()

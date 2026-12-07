@@ -1203,6 +1203,18 @@ fn fake_agent(st: &AppState) -> Arc<Mutex<Vec<String>>> {
 	let seen = stopped.clone();
 	let agent = Router::new()
 		.route(
+			"/v1/health",
+			axum::routing::get(|| async {
+				axum::Json(proto::Health {
+					version: "0.1.3".to_owned(),
+					podman_version: "6".to_owned(),
+					features: vec![proto::FEATURE_EGRESS.to_owned()],
+					rootless: None,
+					egress: None,
+				})
+			}),
+		)
+		.route(
 			"/v1/deploy",
 			post(|_: Bytes| async {
 				let event = json!({ "type": "deployed", "container_id": "c1", "image": "docker.io/traefik/whoami@sha256:0000000000000000000000000000000000000000000000000000000000000001", "commit_sha": null });

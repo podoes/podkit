@@ -1184,6 +1184,7 @@ fn container_spec(
 		privileged: false,
 		stop_timeout_s: spec.stop_timeout_s,
 		no_network: false,
+		egress: spec.egress.clone(),
 		options: {
 			let mut options = spec.options.clone();
 			if let Some(gate) = &spec.health {
@@ -1505,6 +1506,7 @@ mod tests {
 			auto_update: false,
 			sleep: None,
 			canary: None,
+			egress: None,
 		}
 	}
 

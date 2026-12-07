@@ -9,6 +9,7 @@ mod appearance;
 mod audit;
 mod authentication;
 mod builds;
+mod egress;
 mod frame;
 mod instance_backup;
 mod members;

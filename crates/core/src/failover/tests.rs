@@ -874,6 +874,7 @@ async fn failover_a_renewal_that_fails_may_still_have_reached_the_agent_so_the_w
 		podman_version: String::new(),
 		features: vec![proto::FEATURE_LEASE.to_owned()],
 		rootless: None,
+		egress: None,
 	};
 	super::renew(&w.state, &server, &client, &health).await;
 

@@ -20,6 +20,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use time::{Duration, OffsetDateTime, Time};
 
+use super::egress;
 use super::frame::{settings_body, settings_crumbs};
 use crate::charts::{Chart, Series, Unit, line_chart};
 use crate::components::{
@@ -51,6 +52,15 @@ pub fn router() -> Router<AppState> {
 		.route(
 			"/teams/{team_id}/settings/usage/defaults",
 			post(set_defaults),
+		)
+		.route("/teams/{team_id}/settings/usage/egress", post(egress::save))
+		.route(
+			"/teams/{team_id}/settings/usage/egress/exempt",
+			post(egress::exempt),
+		)
+		.route(
+			"/teams/{team_id}/settings/usage/egress/exempt/{exempt_id}/remove",
+			post(egress::unexempt),
 		)
 }
 
@@ -123,6 +133,14 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 	} else {
 		None
 	};
+	let outbound = if admin {
+		match egress::load(&s).await {
+			Ok(v) => Some(v),
+			Err(e) => return error::page(&ctx, &e),
+		}
+	} else {
+		None
+	};
 	let now = OffsetDateTime::now_utc();
 	let first_day = day_floor(now) - Duration::days(DAYS - 1);
 	let buckets = service::history(
@@ -160,6 +178,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 			@if admin {
 				(limits_card(&base, &rows))
 				@if let Some(defaults) = &defaults { (defaults_card(&base, defaults)) }
+				@if let Some(view) = &outbound { (egress::card_of(ctx.team.id, view)) }
 			}
 		}
 	};

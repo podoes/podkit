@@ -39,6 +39,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/events", get(events))
 		.route("/v1/db-stats", post(db_stats))
 		.route("/v1/firewall", post(firewall_route))
+		.route("/v1/egress", put(put_egress).delete(delete_egress))
 		.route("/v1/logs/search", post(logs_search))
 		.route("/v1/logs/config", put(logs_config))
 		.route("/v1/logs/status", get(logs_status))
@@ -302,10 +303,29 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_TUNNEL.to_owned(),
 			proto::FEATURE_PODGATE_EVENTS.to_owned(),
 			proto::FEATURE_CANARY.to_owned(),
+			proto::FEATURE_EGRESS.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),
+		egress: Some(crate::egress::status(&ctx.podman()).await),
 	}))
+}
+
+/// Changes the outbound rules in force for the limited networks of this server.
+async fn put_egress(
+	State(ctx): State<Arc<Ctx>>,
+	Json(egress): Json<proto::Egress>,
+) -> Result<StatusCode, ApiError> {
+	crate::egress::set_rules(&ctx.podman(), &egress)
+		.await
+		.map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Removes the outbound limits: the policy is off.
+async fn delete_egress(State(ctx): State<Arc<Ctx>>) -> StatusCode {
+	crate::egress::clear(&ctx.podman()).await;
+	StatusCode::NO_CONTENT
 }
 
 /// Renews the lease that keeps the listed services running (see [`crate::lease`]).

@@ -13,7 +13,9 @@
 //! - a replica count within bounds and not above what the application's settings say;
 //! - limits no larger than the ones the accounting charged the resource (its row), and a
 //!   resource the accounting does not know is refused;
-//! - build limits within the instance's build cap.
+//! - build limits within the instance's build cap;
+//! - while the outbound policy is on, no `NET_ADMIN`, `NET_RAW` or `ALL` capability added: the
+//!   limits follow a container's address, and those capabilities let it pick another.
 //!
 //! A team the instance administrator suspended gets none of them: [`active`] refuses every
 //! launch first, whatever started it (a deploy, a restart, a scheduled run, a build, a
@@ -22,11 +24,17 @@
 //! Every team, limited or not, gets the sanity checks (no zero, negative or NaN limit). The
 //! agent refuses those too.
 //!
+//! A request for a limited team also leaves here stamped with the instance's outbound limits
+//! ([`crate::egress`]); the agent applies them to the container it starts. The stamp is set by
+//! this module alone and replaces whatever the request carried.
+//!
 //! The agent client refuses these requests unless they carry an [`Admitted`], which only this
 //! module makes: see [`crate::agents::AgentClient::deploy`], `cron_run` and `build`. A test
 //! scans the source for the request paths so a new caller cannot skip it.
 
-use proto::{BuildOptions, BuildRequest, CronRunRequest, CronTarget, DeploySpec, Source};
+use std::borrow::Cow;
+
+use proto::{BuildOptions, BuildRequest, CronRunRequest, CronTarget, DeploySpec, Egress, Source};
 use sqlx::PgPool;
 
 use super::QuotaKind;
@@ -38,15 +46,16 @@ use crate::replicas::MAX_REPLICAS;
 
 const MB: i64 = 1024 * 1024;
 
-/// A request the guard let through. Only this module makes one.
-#[derive(Debug, Clone, Copy)]
-pub struct Admitted<'a, T>(&'a T);
+/// A request the guard let through, carrying the outbound limits it stamped. Only this module
+/// makes one.
+#[derive(Debug, Clone)]
+pub struct Admitted<'a, T: Clone>(Cow<'a, T>);
 
-impl<T> Admitted<'_, T> {
+impl<T: Clone> Admitted<'_, T> {
 	/// What was admitted.
 	#[must_use]
-	pub const fn get(&self) -> &T {
-		self.0
+	pub fn get(&self) -> &T {
+		&self.0
 	}
 }
 
@@ -57,6 +66,47 @@ async fn active(db: &PgPool, team: TeamId) -> AppResult<()> {
 		return Err(ServerError::TeamSuspended);
 	}
 	Ok(())
+}
+
+/// A request the guard stamps with outbound limits.
+trait Stamped: Clone {
+	fn egress(&self) -> Option<&Egress>;
+	fn set_egress(&mut self, egress: Option<Egress>);
+}
+
+impl Stamped for DeploySpec {
+	fn egress(&self) -> Option<&Egress> {
+		self.egress.as_ref()
+	}
+
+	fn set_egress(&mut self, egress: Option<Egress>) {
+		self.egress = egress;
+	}
+}
+
+impl Stamped for CronRunRequest {
+	fn egress(&self) -> Option<&Egress> {
+		match &self.target {
+			CronTarget::Container { egress, .. } => egress.as_deref(),
+			CronTarget::Exec { .. } => None,
+		}
+	}
+
+	fn set_egress(&mut self, stamp: Option<Egress>) {
+		if let CronTarget::Container { egress, .. } = &mut self.target {
+			*egress = stamp.map(Box::new);
+		}
+	}
+}
+
+/// Admits `request` with exactly the stamp `egress`, whatever it carried.
+fn admit<T: Stamped>(request: &T, egress: Option<Egress>) -> Admitted<'_, T> {
+	if request.egress() == egress.as_ref() {
+		return Admitted(Cow::Borrowed(request));
+	}
+	let mut stamped = request.clone();
+	stamped.set_egress(egress);
+	Admitted(Cow::Owned(stamped))
 }
 
 fn refuse(message: impl Into<String>) -> ServerError {
@@ -292,6 +342,15 @@ pub fn size_sidecar(spec: &mut DeploySpec) {
 	spec.cpu_cores.get_or_insert(0.25);
 }
 
+/// Whether a `cap_add` entry lets a container change its own source address.
+fn changes_addresses(cap: &str) -> bool {
+	let upper = cap.to_ascii_uppercase();
+	matches!(
+		upper.strip_prefix("CAP_").unwrap_or(&upper),
+		"NET_ADMIN" | "NET_RAW" | "ALL"
+	)
+}
+
 /// Checks a deploy spec. See the module docs.
 ///
 /// # Errors
@@ -315,9 +374,18 @@ pub async fn deploy<'a>(
 			)));
 		}
 	}
-	let Some(limited) = Team::of(db, team).await? else {
-		return Ok(Admitted(spec));
+	let limited = Team::of(db, team).await?;
+	let egress = crate::egress::stamp(db, team, limited.is_some()).await?;
+	let Some(limited) = limited else {
+		return Ok(admit(spec, None));
 	};
+	if egress.is_some()
+		&& let Some(cap) = spec.options.cap_add.iter().find(|c| changes_addresses(c))
+	{
+		return Err(refuse(format!(
+			"{what}: a team with outbound limits may not add the {cap} capability, which lets a container pick its own address"
+		)));
+	}
 	let copies = spec.replicas.map_or(1, |r| i64::from(r.count));
 	if spec.service.starts_with(proto::TAILSCALE_SERVICE_PREFIX) {
 		let (mb, millis) = needed(&what, &limited, spec.memory_bytes, spec.cpu_cores, false)?;
@@ -326,7 +394,7 @@ pub async fn deploy<'a>(
 				"{what}: a helper container may use at most {SIDECAR_MEMORY_MB} MB and {SIDECAR_CPU_MILLIS} millicores"
 			)));
 		}
-		return Ok(Admitted(spec));
+		return Ok(admit(spec, egress));
 	}
 	let Some(charged) = charged(db, team, &spec.service).await? else {
 		return Err(refuse(format!(
@@ -374,7 +442,7 @@ pub async fn deploy<'a>(
 			"{what}: {copies} replicas of {m} millicores are more than the team's {total}"
 		)));
 	}
-	Ok(Admitted(spec))
+	Ok(admit(spec, egress))
 }
 
 /// Checks the limits of a build.
@@ -420,14 +488,16 @@ pub async fn cron_run<'a>(
 		..
 	} = &request.target
 	else {
-		return Ok(Admitted(request));
+		return Ok(admit(request, None));
 	};
 	let what = format!("scheduled run {}", request.run_id);
 	sane(&what, *memory_bytes, *cpu_cores)?;
-	if let Some(limited) = Team::of(db, team).await? {
-		needed(&what, &limited, *memory_bytes, *cpu_cores, false)?;
+	let limited = Team::of(db, team).await?;
+	if let Some(limited) = &limited {
+		needed(&what, limited, *memory_bytes, *cpu_cores, false)?;
 	}
-	Ok(Admitted(request))
+	let egress = crate::egress::stamp(db, team, limited.is_some()).await?;
+	Ok(admit(request, egress))
 }
 
 /// Checks a build on a build server.
@@ -447,5 +517,5 @@ pub async fn build<'a>(
 		&request.options,
 	)
 	.await?;
-	Ok(Admitted(request))
+	Ok(Admitted(Cow::Borrowed(request)))
 }

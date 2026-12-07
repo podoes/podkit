@@ -273,6 +273,7 @@ pub fn build_spec(s: &Sidecar<'_>) -> DeploySpec {
 		auto_update: false,
 		sleep: None,
 		canary: None,
+		egress: None,
 	}
 }
 

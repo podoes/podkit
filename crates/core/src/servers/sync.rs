@@ -114,6 +114,8 @@ async fn settle(state: &AppState, server: &Server, probe: Probe) {
 
 	crate::links::sync(state, server.id, &client).await;
 
+	crate::egress::sync::reconcile(state, server, &client, &health).await;
+
 	crate::dns_providers::reconcile(state, server, &client, &health).await;
 
 	crate::cloudflare::service::reconcile(state, server, &client, &health).await;
