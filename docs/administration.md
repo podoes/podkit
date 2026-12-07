@@ -38,7 +38,9 @@ administrator must be an existing account that is not suspended. The flag moves 
 two transfers at once give the role to exactly one person. It is audited as `instance.admin_transferred`.
 The dashboard asks you to type the new administrator's email first.
 
-An account that has no password (it was made by an identity provider) cannot confirm a transfer.
+An account that has no password (it was made by an identity provider) cannot confirm a transfer. An
+administrator whose only second factor is a passkey cannot give the `code` either: set up an
+authenticator app (or generate recovery codes) first.
 
 ## People
 
@@ -48,16 +50,19 @@ Search matches names and emails. A person's page shows their teams and roles.
 
 - **Suspend.** The person cannot sign in (a clear message says why, also through single sign-on), and
   their sessions and API tokens end at once. The check is in the one place every request resolves a
-  session or a token, so it covers the API, the dashboard, event streams and terminals. Their teams
+  session or a token, so it covers the API, the dashboard and the opening of every stream. An
+  already open terminal is closed within 15 seconds. Other streams that are open (log and event
+  streams) are not cut and run until the browser closes them; removing a member has the same gap. Their teams
   keep running: suspending a person blocks the person, not the work. A deploy the person queued that has
-  not started yet fails when its turn comes; pushes and other [webhooks](api.md) (which are authenticated
+  not started yet fails when its turn comes; restores and restore drills they queued still run; pushes and other [webhooks](api.md) (which are authenticated
   by the application's secret, not by a person), scheduled tasks, auto-updates, backups and failover
   go on. Invitations sent to them stay. Their sessions and tokens are not brought back when you lift
   the suspension: they sign in again and make new tokens. Audited as `admin.user_suspended` and
   `admin.user_unsuspended`.
 - **Delete.** Removes the account, its sessions, API tokens, two-step verification, passkeys, linked
-  sign-ins, memberships and the invitations sent to its address. What the person made in a team stays
-  with the team. It is refused while the person is the only Owner of a team, and says which. Audited as
+  sign-ins, memberships, the invitations sent to its address and the pending invitations it sent. What
+  the person made in a team stays with the team. Audit events the person caused keep their id but show
+  no name afterwards; only `admin.user_deleted` records the name and address. It is refused while the person is the only Owner of a team, and says which. Audited as
   `admin.user_deleted`, with the name and address, since the log can no longer look them up.
 
 ## Teams
@@ -77,6 +82,16 @@ usage and the members.
 - **Delete.** Refused while the team has an application, database, model, stack or a server of its own
   (the `local` server does not count), and says how many. Delete those first, or suspend the team. The
   team's members, settings and audit log go with it. Audited as `admin.team_deleted` in your team's log.
+
+## Requests from a browser
+
+The dashboard and the JSON API accept a change (`POST`, `PUT`, `PATCH`, `DELETE`) authenticated by
+the session **cookie** only when it comes from podkit's own origin: the `Origin` header must be the
+address podkit is reached at (the forwarded host behind a proxy), and a request that has no `Origin`
+but says `Sec-Fetch-Site: same-site` or `cross-site` is refused with `403`. This matters because
+`SameSite=Strict` does not stop another application on a sibling subdomain of the same domain. A
+request that names a session or an API token in an `Authorization: Bearer` header is a script's, not a
+browser's, and is not asked; neither is one with no `Origin` at all (`curl` with a cookie jar).
 
 ## What the console never does
 
@@ -109,6 +124,6 @@ administrator that has the scope, as before.
 
 ## Not covered
 
-An administrator with no team cannot open the pages (they live inside a team's settings); the API
+A request that was already running when the role moved may finish as the former administrator. An administrator with no team cannot open the pages (they live inside a team's settings); the API
 works. The console writes its events in the administrator's first team, since the audit log is per
 team; an administrator with no team has no log to write to.

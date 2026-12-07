@@ -16,7 +16,7 @@ use crate::tests::{app, user_with_team};
 const METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 /// Routes that serve a stranger on purpose: a prefix of the registered path, and why.
-const PUBLIC: &[(&str, &str)] = &[
+pub(super) const PUBLIC: &[(&str, &str)] = &[
 	("/health", "the load balancer's probe"),
 	(
 		"/_test/live/",
@@ -56,6 +56,14 @@ const PUBLIC: &[(&str, &str)] = &[
 	("/api/v1/catalog", "the public template and image catalog"),
 	("/api/v1/huggingface", "the public model search"),
 	("/api/v1/templates", "the public template catalog"),
+	(
+		"/{*",
+		"the fallback, which answers 404 to every path that is not a route",
+	),
+	(
+		"/api/v1/webhooks/",
+		"authenticated by the secret in the request, not by a person",
+	),
 	(
 		"/webhooks/",
 		"authenticated by the secret in the request, not by a person",
@@ -97,7 +105,7 @@ const PUBLIC: &[(&str, &str)] = &[
 	),
 ];
 
-fn public(path: &str) -> Option<&'static str> {
+pub(super) fn public(path: &str) -> Option<&'static str> {
 	PUBLIC
 		.iter()
 		.find(|(prefix, _)| path == *prefix || path.starts_with(prefix))

@@ -73,6 +73,7 @@ async fn open(
 	if !crate::auth::origin::same_origin(&headers) {
 		return (StatusCode::FORBIDDEN, "cross-origin request refused").into_response();
 	}
+	let raw = token.as_ref().ok().map(|t| t.0.clone());
 	let result = async {
 		let caller = caller(&s, token).await?;
 		// A path nobody could have a terminal at is the same 404 as one that is not theirs.
@@ -99,9 +100,43 @@ async fn open(
 	};
 	ws.on_upgrade(move |socket| async move {
 		let options = session.options();
-		let outcome = run(socket, agent.socket, options).await;
+		let outcome = run(socket, agent.socket, options, access_ended(&s, raw)).await;
 		service::finish(&s, &session, &outcome).await;
 	})
+}
+
+/// How often an open terminal asks whether its person may still have it.
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Completes once the credential the terminal was opened with stops working: the session is
+/// gone or expired, the token was revoked or expired, or the person was suspended or
+/// deleted. A terminal is a shell in a container, so it does not outlive the access that
+/// opened it by more than [`RECHECK`].
+async fn access_ended(s: &AppState, token: Option<String>) {
+	let Some(token) = token else { return };
+	let mut tick = tokio::time::interval(RECHECK);
+	tick.tick().await;
+	loop {
+		tick.tick().await;
+		let valid = if token.starts_with(tokens::PREFIX) {
+			tokens::service::resolve(&s.db, &token).await.map(|_| true)
+		} else {
+			session::resolve(&s.db, &token)
+				.await
+				.map(|u| u.is_some())
+				.map_err(Into::into)
+		};
+		match valid {
+			Ok(false)
+			| Err(
+				ServerError::InvalidToken
+				| ServerError::TokenExpired
+				| ServerError::AccountSuspended,
+			) => return,
+			// A failed read or a throttled lookup says nothing about the person's access.
+			Ok(true) | Err(_) => {}
+		}
+	}
 }
 
 /// Joins the browser's socket and the agent's through [`pump::pump`].
@@ -109,6 +144,7 @@ async fn run(
 	browser: WebSocket,
 	agent: tokio_tungstenite::WebSocketStream<tokio::net::UnixStream>,
 	options: pump::Options,
+	ended: impl std::future::Future<Output = ()>,
 ) -> pump::Outcome {
 	let (browser_tx, browser_rx) = browser.split();
 	let (agent_tx, agent_rx) = agent.split();
@@ -147,7 +183,7 @@ async fn run(
 			Frame::Close => Agent::Close(None),
 		})
 	}));
-	pump::pump(browser_rx, browser_tx, agent_rx, agent_tx, options).await
+	pump::pump(browser_rx, browser_tx, agent_rx, agent_tx, options, ended).await
 }
 
 // --- JSON API ---------------------------------------------------------------------------

@@ -39,6 +39,8 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tower_cookies::Cookies;
 
+use podkit_core::auth::origin::may_change;
+#[cfg(test)]
 use podkit_core::auth::origin::same_origin;
 use podkit_core::auth::{self, Credentials, SessionToken};
 use podkit_core::error::{AppResult, ServerError};
@@ -167,8 +169,7 @@ fn test_routes() -> Router<AppState> {
 /// it works over plain HTTP. A request with no `Origin` (curl, not a browser
 /// form) passes unless the browser says it came from another site.
 async fn origin_guard(req: Request, next: Next) -> Response {
-	let safe = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-	if safe || same_origin(req.headers()) {
+	if may_change(req.method(), req.headers()) {
 		next.run(req).await
 	} else {
 		(StatusCode::FORBIDDEN, "cross-origin request refused").into_response()

@@ -51,6 +51,19 @@ impl AuthUser {
 /// `session` cookie). Does not check that the token is valid.
 pub struct SessionToken(pub String);
 
+/// Whether the request names its credential in an `Authorization: Bearer` header, which a
+/// browser never adds by itself: such a request is a script's, not a cookie's.
+fn has_bearer(parts: &Parts) -> bool {
+	parts
+		.headers
+		.get(axum::http::header::AUTHORIZATION)
+		.and_then(|v| v.to_str().ok())
+		.and_then(|v| v.split_once(' '))
+		.is_some_and(|(scheme, token)| {
+			scheme.eq_ignore_ascii_case("bearer") && !token.trim().is_empty()
+		})
+}
+
 impl FromRequestParts<AppState> for SessionToken {
 	type Rejection = ServerError;
 
@@ -95,6 +108,12 @@ impl FromRequestParts<AppState> for AuthUser {
 				id: grant.user,
 				grant: Some(grant),
 			});
+		}
+
+		// A session that came from the browser's cookie, not from a header a script sets,
+		// changes things only for podkit's own pages (see `origin::may_change`).
+		if !has_bearer(parts) && !origin::may_change(&parts.method, &parts.headers) {
+			return Err(ServerError::CrossOrigin);
 		}
 
 		let id = session::resolve(&state.db, &token)

@@ -6,6 +6,7 @@ mod access_rules;
 mod administration;
 mod api_tokens;
 mod avatars;
+mod cross_origin;
 mod edge;
 mod failover;
 mod firewall;

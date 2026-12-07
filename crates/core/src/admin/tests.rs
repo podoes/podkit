@@ -950,23 +950,88 @@ async fn a_suspended_person_is_out_at_once_and_back_when_lifted(db: PgPool) {
 	}
 }
 
+/// An identity provider that knows a suspended person gets a refusal, whether the identity is
+/// linked already or only the email matches, and so no group sync or session follows.
 #[db_test]
 async fn a_suspended_person_cannot_use_an_identity_provider_either(db: PgPool) {
+	use crate::sso::providers::{Kind, Provider};
+	use crate::sso::{Identity, signin};
 	let r = Rig::new(db).await;
 	r.person("bob").await;
-	let bob = r.uid("bob").await;
-	service::suspend_user(&r.db, r.uid("alice").await, bob)
+	r.person("carol").await;
+	let (alice, bob, carol) = (
+		r.uid("alice").await,
+		r.uid("bob").await,
+		r.uid("carol").await,
+	);
+	sqlx::query("INSERT INTO auth_providers (id, kind, slug, name, client_id, client_secret) VALUES (900, 'oidc', 'idp', 'Idp', 'c', ''::bytea)")
+		.execute(&r.db)
 		.await
 		.unwrap();
-	assert!(matches!(
-		crate::auth::users::ensure_active(&r.db, bob).await,
-		Err(ServerError::AccountSuspended)
-	));
-	assert!(
-		crate::auth::users::ensure_active(&r.db, r.uid("alice").await)
-			.await
-			.is_ok()
+	sqlx::query("INSERT INTO user_identities (id, provider_id, user_id, subject, email) VALUES (901, 900, $1, 'bob-sub', 'bob@example.com')")
+		.bind(bob.0)
+		.execute(&r.db)
+		.await
+		.unwrap();
+	let provider = Provider {
+		id: crate::ids::AuthProviderId(900),
+		team: None,
+		kind: Kind::Oidc,
+		slug: "idp".to_owned(),
+		name: "Idp".to_owned(),
+		issuer: None,
+		client_id: "c".to_owned(),
+		scopes: String::new(),
+		jit: true,
+		allow_unverified_email: false,
+		group_claim: None,
+		group_roles: Vec::new(),
+		enabled: true,
+	};
+	let identity = |subject: &str, email: &str| Identity {
+		subject: subject.to_owned(),
+		email: Some(email.to_owned()),
+		email_verified: true,
+		name: "x".to_owned(),
+		groups: Vec::new(),
+	};
+	let linked = identity("bob-sub", "bob@example.com");
+	let by_email = identity("carol-sub", "carol@example.com");
+
+	// Active: the linked identity is bob, the other asks to link carol.
+	assert_eq!(
+		signin::resolve(&r.st, &provider, &linked).await.unwrap(),
+		signin::Resolved::User(bob)
 	);
+	assert_eq!(
+		signin::resolve(&r.st, &provider, &by_email).await.unwrap(),
+		signin::Resolved::Link(carol)
+	);
+
+	service::suspend_user(&r.db, alice, bob).await.unwrap();
+	service::suspend_user(&r.db, alice, carol).await.unwrap();
+	for (what, who) in [("linked", &linked), ("by email", &by_email)] {
+		let got = signin::resolve(&r.st, &provider, who).await;
+		assert!(
+			matches!(got, Err(ServerError::AccountSuspended)),
+			"{what}: {got:?}"
+		);
+	}
+	assert_eq!(
+		sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM sessions WHERE user_id IN ($1, $2)")
+			.bind(bob.0)
+			.bind(carol.0)
+			.fetch_one(&r.db)
+			.await
+			.unwrap(),
+		0
+	);
+	service::unsuspend_user(&r.db, alice, bob).await.unwrap();
+	assert_eq!(
+		signin::resolve(&r.st, &provider, &linked).await.unwrap(),
+		signin::Resolved::User(bob)
+	);
+	assert!(crate::auth::users::ensure_active(&r.db, bob).await.is_ok());
 }
 
 // --- deleting a person ------------------------------------------------------------------------------

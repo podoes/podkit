@@ -203,6 +203,9 @@ pub enum ServerError {
 	#[error("you don't have permission to do that")]
 	Forbidden,
 
+	#[error("cross-origin request refused")]
+	CrossOrigin,
+
 	#[error("this account is suspended by the administrator of this podkit instance")]
 	AccountSuspended,
 
@@ -278,6 +281,7 @@ impl ServerError {
 			| Self::InvalidSetupToken
 			| Self::RegistrationClosed
 			| Self::CannotGrant(_)
+			| Self::CrossOrigin
 			| Self::AccountSuspended
 			| Self::TeamSuspended
 			| Self::TeamCreationRestricted => StatusCode::FORBIDDEN,
