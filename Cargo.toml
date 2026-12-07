@@ -22,7 +22,7 @@ strip = true
 panic = "abort"
 
 [workspace.package]
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 authors = ["chikof"]
 license = "AGPL-3.0-or-later"
