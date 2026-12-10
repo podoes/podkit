@@ -25,8 +25,10 @@ pub fn external_base(config: &Config, headers: &HeaderMap) -> String {
 	format!("{scheme}://{host}")
 }
 
-/// Whether a request comes from podkit's own pages: its `Origin` is this site. The expected
-/// site is `X-Forwarded-Host` when a proxy sets it, else `Host`, so it works over plain HTTP.
+/// Whether a request comes from podkit's own pages: its `Origin` is this site, scheme
+/// included, so an `http://` origin does not pass for an HTTPS deployment (the scheme is
+/// `X-Forwarded-Proto`, plain `http` without it, so a proxy in front must send it). The
+/// expected host is `X-Forwarded-Host` when a proxy sets it, else `Host`, so it works over plain HTTP.
 /// A request with no `Origin` (curl, not a browser form) passes unless the browser says it
 /// came from another site. The web UI's origin guard and the terminal's WebSocket use it.
 pub fn same_origin(headers: &HeaderMap) -> bool {
@@ -36,14 +38,17 @@ pub fn same_origin(headers: &HeaderMap) -> bool {
 			.and_then(|v| v.to_str().ok())
 			.is_some_and(|site| site == "cross-site" || site == "same-site");
 	};
-	let Some(authority) = origin
-		.to_str()
-		.ok()
-		.and_then(|o| o.split_once("://"))
-		.map(|(_, authority)| authority)
-	else {
+	let Some((scheme, authority)) = origin.to_str().ok().and_then(|o| o.split_once("://")) else {
 		return false;
 	};
+	let ours = if super::routes::reached_over_https(headers) {
+		"https"
+	} else {
+		"http"
+	};
+	if !scheme.eq_ignore_ascii_case(ours) {
+		return false;
+	}
 	let host = headers
 		.get("x-forwarded-host")
 		.or_else(|| headers.get(header::HOST))
@@ -77,53 +82,91 @@ mod tests {
 		h
 	}
 
+	const HOST: &str = "dash.podkit.chiko.dev";
+
+	fn post(extra: &[(&str, &str)], origin: &str) -> bool {
+		let mut pairs = vec![("host", HOST), ("origin", origin)];
+		pairs.extend_from_slice(extra);
+		may_change(&Method::POST, &headers(&pairs))
+	}
+
+	/// Behind the HTTPS proxy: `X-Forwarded-Proto: https`.
+	fn on_https(origin: &str) -> bool {
+		post(&[("x-forwarded-proto", "https")], origin)
+	}
+
 	#[test]
 	fn only_the_requested_site_may_change_things() {
-		let host = "dash.podkit.chiko.dev";
-		let post = |origin: &str| {
-			may_change(
-				&Method::POST,
-				&headers(&[("host", host), ("origin", origin)]),
-			)
-		};
-		assert!(post("https://dash.podkit.chiko.dev"));
-		assert!(post("http://DASH.podkit.chiko.dev"));
-		assert!(!post("https://evil.podkit.chiko.dev"));
-		assert!(!post("https://podkit.chiko.dev"));
-		assert!(!post("https://dash.podkit.chiko.dev.evil.com"));
-		assert!(!post("https://evil.com/dash.podkit.chiko.dev"));
-		assert!(!post("null"));
-		assert!(!post(""));
+		assert!(on_https("https://dash.podkit.chiko.dev"));
+		assert!(on_https("https://DASH.podkit.chiko.dev"));
+		assert!(!on_https("https://evil.podkit.chiko.dev"));
+		assert!(!on_https("https://podkit.chiko.dev"));
+		assert!(!on_https("https://dash.podkit.chiko.dev.evil.com"));
+		assert!(!on_https("https://evil.com/dash.podkit.chiko.dev"));
+		assert!(!on_https("null"));
+		assert!(!on_https(""));
 		// Behind a proxy the forwarded host is the site.
 		assert!(may_change(
 			&Method::POST,
 			&headers(&[
 				("host", "podkit:8080"),
-				("x-forwarded-host", host),
+				("x-forwarded-host", HOST),
+				("x-forwarded-proto", "https"),
 				("origin", "https://dash.podkit.chiko.dev")
 			])
 		));
 		// No Origin: a command line, unless the browser says where it came from.
-		assert!(may_change(&Method::POST, &headers(&[("host", host)])));
+		assert!(may_change(&Method::POST, &headers(&[("host", HOST)])));
 		for site in ["cross-site", "same-site"] {
 			assert!(
 				!may_change(
 					&Method::POST,
-					&headers(&[("host", host), ("sec-fetch-site", site)])
+					&headers(&[("host", HOST), ("sec-fetch-site", site)])
 				),
 				"{site}"
 			);
 		}
 		assert!(may_change(
 			&Method::POST,
-			&headers(&[("host", host), ("sec-fetch-site", "same-origin")])
+			&headers(&[("host", HOST), ("sec-fetch-site", "same-origin")])
 		));
 		// Reads are not changes.
 		for m in [Method::GET, Method::HEAD, Method::OPTIONS] {
 			assert!(may_change(
 				&m,
-				&headers(&[("host", host), ("origin", "https://evil.com")])
+				&headers(&[("host", HOST), ("origin", "https://evil.com")])
 			));
 		}
+	}
+
+	#[test]
+	fn the_scheme_of_the_origin_must_be_the_one_the_site_is_reached_with() {
+		// An HTTPS deployment refuses a plain-HTTP origin of its own host, which only a
+		// network attacker can produce.
+		assert!(!on_https("http://dash.podkit.chiko.dev"));
+		assert!(!on_https("http://DASH.podkit.chiko.dev"));
+		assert!(!on_https("ftp://dash.podkit.chiko.dev"));
+		// And the reverse: no proxy header means plain HTTP, so an https Origin is not ours.
+		assert!(!post(&[], "https://dash.podkit.chiko.dev"));
+		assert!(!post(
+			&[("x-forwarded-proto", "http")],
+			"https://dash.podkit.chiko.dev"
+		));
+		// Several proxies: the first hop's proto counts, as for the cookie.
+		assert!(post(
+			&[("x-forwarded-proto", "https, http")],
+			"https://dash.podkit.chiko.dev"
+		));
+		// Plain HTTP, as through an SSH tunnel, with its port.
+		let tunnel = |origin: &str| {
+			may_change(
+				&Method::POST,
+				&headers(&[("host", "127.0.0.1:18080"), ("origin", origin)]),
+			)
+		};
+		assert!(tunnel("http://127.0.0.1:18080"));
+		assert!(!tunnel("http://127.0.0.1:18081"));
+		assert!(!tunnel("https://127.0.0.1:18080"));
+		assert!(!tunnel("http://localhost:18080"));
 	}
 }

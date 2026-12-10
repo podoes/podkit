@@ -351,6 +351,9 @@ async fn login(
 		Ok(to) => return sse::redirect(&to).into_response(),
 		Err(ServerError::InvalidCredentials) => "Wrong email or password.".to_owned(),
 		Err(e @ ServerError::TooManyAttempts { .. }) => e.to_string(),
+		// Only reached once the password is right (and the second factor, when there is one),
+		// so it tells nobody the state of an account they cannot sign in to.
+		Err(e @ ServerError::AccountSuspended) => error::message(&e),
 		Err(e) => {
 			tracing::error!(error = %e, "ui login failed");
 			"Sign-in failed. Try again.".to_owned()

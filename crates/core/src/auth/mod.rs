@@ -6,12 +6,12 @@ use axum_extra::{
 	TypedHeader,
 	headers::{Authorization, authorization::Bearer},
 };
-use tower_cookies::Cookies;
 
 use crate::error::ServerError;
 use crate::ids::UserId;
 use crate::state::AppState;
 
+pub mod cookie;
 mod events;
 pub mod flow;
 pub mod origin;
@@ -48,7 +48,7 @@ impl AuthUser {
 }
 
 /// The raw session token the request presented (bearer header first, then the
-/// `session` cookie). Does not check that the token is valid.
+/// session cookie, see [`cookie`]). Does not check that the token is valid.
 pub struct SessionToken(pub String);
 
 /// Whether the request names its credential in an `Authorization: Bearer` header, which a
@@ -77,10 +77,8 @@ impl FromRequestParts<AppState> for SessionToken {
 			return Ok(Self(bearer.token().to_string()));
 		}
 
-		if let Ok(cookies) = parts.extract::<Cookies>().await
-			&& let Some(cookie) = cookies.get("session")
-		{
-			return Ok(Self(cookie.value().to_string()));
+		if let Some(token) = cookie::read(&parts.headers) {
+			return Ok(Self(token));
 		}
 
 		Err(ServerError::MissingToken)

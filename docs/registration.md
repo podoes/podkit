@@ -96,5 +96,10 @@ change the role of someone who can do more than they can.
 
 Sign-in works over plain HTTP, for example in a homelab, but the password and
 session then cross the network unencrypted. Behind an HTTPS reverse proxy
-that sets `X-Forwarded-Proto: https`, the session cookie is also marked
-`Secure`.
+that sets `X-Forwarded-Proto: https` (Traefik and podgate do), the session cookie is named
+`__Host-session` and marked `Secure`, and a change from a page must carry an `https://` `Origin`.
+A proxy that does not send the header makes podkit see plain HTTP while the browser's `Origin` is
+`https://`: signing in on the dashboard is then refused with `403`, and so is every later change
+(the JSON API's login still answers, but its cookie-authenticated `POST`s and logout do not). Make
+the proxy send `X-Forwarded-Proto`. Reached over plain HTTP (an SSH tunnel to `http://127.0.0.1:8080`), the cookie is
+a host-only `session` without `Secure`.

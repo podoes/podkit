@@ -228,6 +228,7 @@ pub async fn routes_with(
 	let public = public.merge(billing::router());
 	Ok(web(public)
 		.layer(CookieManagerLayer::new())
+		.layer(axum::middleware::from_fn(auth::cookie::exact_names))
 		.layer(axum::middleware::from_fn(audit::layer))
 		.layer(compression())
 		.with_state(state))

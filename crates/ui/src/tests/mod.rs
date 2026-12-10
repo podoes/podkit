@@ -17,6 +17,7 @@ mod mcp_servers;
 mod placement;
 mod quota_defaults;
 mod routes;
+mod session_cookie;
 mod shared_env;
 mod sso;
 mod suspended;

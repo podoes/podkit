@@ -5,10 +5,10 @@ use axum::{
 	routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use tower_cookies::{Cookie, Cookies, cookie::SameSite};
+use tower_cookies::Cookies;
 use zeroize::Zeroizing;
 
-use super::{AuthUser, SessionToken, service, session, users};
+use super::{AuthUser, SessionToken, cookie, service, session, users};
 use crate::audit::{Diff, Target};
 use crate::throttle::{self, Who};
 use crate::{error::ServerError, state::AppState};
@@ -203,18 +203,6 @@ pub async fn verify_password(
 	Ok(user.id)
 }
 
-/// The `session` cookie. `Secure` only for HTTPS requests, so sign-in also works on
-/// plain-HTTP homelab installs.
-pub fn session_cookie(headers: &HeaderMap, token: &str) -> Cookie<'static> {
-	Cookie::build(("session", token.to_owned()))
-		.http_only(true)
-		.secure(reached_over_https(headers))
-		.same_site(SameSite::Strict)
-		.max_age(session::SESSION_TTL)
-		.path("/")
-		.build()
-}
-
 /// Opens a session for `user`, sets the cookie and records the sign-in in the audit log
 /// of the person's teams. Returns the session token. Whatever proves who the person is
 /// (password and second factor, an identity provider, a passkey) has happened before.
@@ -226,7 +214,7 @@ pub async fn open_session(
 	method: session::Method,
 ) -> Result<String, ServerError> {
 	let token = session::create_with(&s.db, user, method).await?;
-	cookies.add(session_cookie(headers, &token));
+	cookie::start(cookies, headers, &token);
 	// A full sign-in: the account's wrong guesses so far no longer count.
 	throttle::clear_account(&s.db, user).await;
 	super::record_everywhere(
@@ -288,7 +276,6 @@ async fn logout(
 pub async fn log_out(s: &AppState, cookies: &Cookies, token: &str) -> Result<(), ServerError> {
 	session::revoke(&s.db, token).await?;
 
-	// Removal only matches the cookie when the path is the one login set.
-	cookies.remove(Cookie::build(("session", "")).path("/").build());
+	cookie::clear(cookies);
 	Ok(())
 }
