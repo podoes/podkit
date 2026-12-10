@@ -533,6 +533,10 @@ pub async fn check_deploy_app(
 	resource: &str,
 	builds: bool,
 ) -> AppResult<()> {
+	crate::applications::service::validate_limits(
+		app.memory_limit_mb,
+		app.cpu_limit.map(f64::from),
+	)?;
 	let Some(team) = team_of_project(&s.db, app.project_id).await? else {
 		return Ok(());
 	};

@@ -396,6 +396,29 @@ async fn deploy_status(f: &Fx, app: i64, tail: &str) -> (StatusCode, Value) {
 }
 
 #[db_test]
+async fn quotas_an_application_with_a_cpu_limit_under_the_floor_is_not_deployed(db: PgPool) {
+	let f = fx(db).await;
+	let (s, app) = f.create_app("old", json!({})).await;
+	assert_eq!(s, StatusCode::OK, "{app}");
+	let app = app["id"].as_i64().unwrap();
+	for (cpu, ok) in [(0.0099_f32, false), (0.001, false), (0.01, true)] {
+		sqlx::query("UPDATE applications SET cpu_limit = $2 WHERE id = $1")
+			.bind(app)
+			.bind(cpu)
+			.execute(&f.db)
+			.await
+			.unwrap();
+		let (s, body) = deploy_status(&f, app, "").await;
+		if ok {
+			assert_eq!(s, StatusCode::ACCEPTED, "{cpu}: {body}");
+		} else {
+			assert_eq!(s, StatusCode::BAD_REQUEST, "{cpu}: {body}");
+			assert_eq!(body["error"], "CPU limit must be at least 0.01 core.");
+		}
+	}
+}
+
+#[db_test]
 async fn quotas_build_minutes_only_stop_a_deploy_that_builds(db: PgPool) {
 	let f = fx(db).await;
 	let (s, git) = f.create_app("src", json!({})).await;
