@@ -683,14 +683,16 @@ async fn quotas_a_cpu_limit_outside_one_thousandth_to_65536_cores_is_refused_eve
 		(Some(512), Some(0.5))
 	);
 
-	// The smallest limit there is counts as one millicore, in an application and a stack.
-	let (s, body) = b.create_app("small", json!({ "cpu_limit": 0.001 })).await;
+	// The smallest limit there is counts as ten millicores, in an application and a stack.
+	let (s, body) = b.create_app("small", json!({ "cpu_limit": 0.01 })).await;
 	assert_eq!(s, StatusCode::OK, "{body}");
-	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 1);
-	let yaml = "services:\n  web:\n    image: busybox:1\n    cpus: \"0.001\"\n";
+	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 10);
+	let yaml = "services:\n  web:\n    image: busybox:1\n    cpus: \"0.01\"\n";
 	let (s, body) = make_stack(&b, "small", yaml).await;
 	assert_eq!(s, StatusCode::CREATED, "{body}");
-	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 1 + 1);
+	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 10 + 10);
+	let (s, body) = b.create_app("tiny", json!({ "cpu_limit": 0.0099 })).await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 }
 
 #[db_test]

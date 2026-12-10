@@ -456,9 +456,19 @@ pub struct ExecResult {
 /// Service-name prefix of the Tailscale sidecars podkit runs next to an application.
 pub const TAILSCALE_SERVICE_PREFIX: &str = "ts-";
 
-/// The least CPU a container limit may name, in cores: one thousandth. Podman reads a smaller
-/// quota as no limit at all.
-pub const MIN_CPU_CORES: f64 = 0.001;
+/// The least CPU a container limit may name, in cores: one hundredth. The kernel needs a CFS
+/// quota of at least 1 ms per 100 ms, so a smaller limit is accepted by Podman but the
+/// container then fails to start with `crun: write to cpu.max: Invalid argument`.
+pub const MIN_CPU_CORES: f64 = 0.01;
+
+/// Whether `cores` reaches [`MIN_CPU_CORES`]. A limit kept as a 32-bit float reads back a hair
+/// under what was typed (0.01 comes back as 0.009999999776), so both sides are compared as the
+/// float it is kept as. NaN reaches nothing.
+#[must_use]
+#[allow(clippy::cast_possible_truncation, reason = "compared at the width it is stored at")]
+pub fn cpu_meets_floor(cores: f64) -> bool {
+	cores as f32 >= MIN_CPU_CORES as f32
+}
 
 /// The most CPU a container limit may name, in cores.
 pub const MAX_CPU_CORES: f64 = 65_536.0;

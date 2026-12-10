@@ -116,10 +116,11 @@ impl TeamInput {
 			parse_optional::<i64>(&self.build_server, "The build server")?.map(ServerId);
 		let cpu_limit = parse_optional::<f32>(&self.cpu, "The CPU cap")?;
 		if let Some(cpu) = cpu_limit
-			&& !(cpu > 0.0 && cpu <= MAX_CPU)
+			&& !(proto::cpu_meets_floor(f64::from(cpu)) && cpu <= MAX_CPU)
 		{
 			return Err(ServerError::Validation(format!(
-				"The CPU cap must be more than 0 and at most {MAX_CPU} cores."
+				"The CPU cap must be at least {} and at most {MAX_CPU} cores.",
+				proto::MIN_CPU_CORES
 			)));
 		}
 		let memory_limit_mb = parse_optional::<i32>(&self.memory_mb, "The memory cap")?;

@@ -336,7 +336,7 @@ pub fn validate_limits(memory_mb: Option<i32>, cpu: Option<f64>) -> AppResult<()
 			"Memory limit must be at most 1 PiB.".to_owned(),
 		));
 	}
-	if cpu.is_some_and(|c| !c.is_finite() || c < proto::MIN_CPU_CORES) {
+	if cpu.is_some_and(|c| !c.is_finite() || !proto::cpu_meets_floor(c)) {
 		return Err(ServerError::Validation(format!(
 			"CPU limit must be at least {} core.",
 			proto::MIN_CPU_CORES
