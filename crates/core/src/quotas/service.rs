@@ -533,6 +533,15 @@ pub async fn check_deploy_app(
 	resource: &str,
 	builds: bool,
 ) -> AppResult<()> {
+	if app
+		.cpu_limit
+		.is_some_and(|c| c.is_finite() && !proto::cpu_meets_floor(f64::from(c)))
+	{
+		return Err(ServerError::Validation(format!(
+			"This application's stored CPU limit is below {} core: edit the application's CPU limit.",
+			proto::MIN_CPU_CORES
+		)));
+	}
 	crate::applications::service::validate_limits(
 		app.memory_limit_mb,
 		app.cpu_limit.map(f64::from),

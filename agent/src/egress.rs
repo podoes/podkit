@@ -31,7 +31,7 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use proto::{Egress, EgressRules, EgressState, EgressStatus};
 use serde::{Deserialize, Serialize};
@@ -58,6 +58,9 @@ const MARKER_PREFIX: &str = "podkit-egress:";
 const TRACKED: u32 = 65_536;
 /// Most container names a status lists.
 const LISTED: usize = 50;
+/// How long a refused limited container keeps the server from reporting idle: the container
+/// is not there to be listed, but an operator who set a limit must not see a green badge.
+const REFUSAL_MEMORY: Duration = Duration::from_secs(600);
 
 /// The programs the limits are applied with.
 #[derive(Debug, Clone)]
@@ -153,6 +156,8 @@ struct Inner {
 	applied: Option<String>,
 	/// Why the last attempt failed.
 	problem: Option<String>,
+	/// The last limited container refused because the limits cannot be applied, and when.
+	refused: Option<(String, Instant)>,
 	/// Whether a probe found the tools.
 	ready: bool,
 	/// Counts the names admitted in this process, and when each came: a sweep that listed the
@@ -553,11 +558,14 @@ impl Enforcer {
 			inner.saved.required = egress.required;
 			inner.problem = Some(why.clone());
 			if egress.required {
-				return Err(format!(
+				let refusal = format!(
 					"the outbound limits of this team cannot be applied on this server: {why}"
-				));
+				);
+				inner.refused = Some((refusal.clone(), Instant::now()));
+				return Err(refusal);
 			}
 		} else {
+			inner.refused = None;
 			inner.saved.rules = Some(rules);
 			inner.saved.required = egress.required;
 		}
@@ -821,20 +829,28 @@ impl Enforcer {
 	}
 
 	async fn status_for(&self, layout: Result<Layout, String>) -> EgressStatus {
-		let (rules, required, problem, admitted) = {
+		let (rules, required, problem, admitted, refused) = {
 			let inner = self.inner.lock().await;
 			(
 				inner.saved.rules.clone(),
 				inner.saved.required,
 				inner.problem.clone(),
 				!inner.saved.limited.is_empty(),
+				inner
+					.refused
+					.as_ref()
+					.filter(|(_, at)| at.elapsed() < REFUSAL_MEMORY)
+					.map(|(why, _)| why.clone()),
 			)
 		};
 		let (state, reason, containers) = match (&layout, &rules) {
 			(Err(why), _) => (EgressState::NotEnforced, Some(why.clone()), Vec::new()),
 			(Ok(l), _) if l.is_empty() => match problem {
 				Some(p) if admitted => (EgressState::NotEnforced, Some(p), Vec::new()),
-				_ => (EgressState::Idle, None, Vec::new()),
+				_ => match refused {
+					Some(why) => (EgressState::NotEnforced, Some(why), Vec::new()),
+					None => (EgressState::Idle, None, Vec::new()),
+				},
 			},
 			(Ok(l), None) => (
 				EgressState::NotEnforced,
@@ -1266,17 +1282,35 @@ esac"#
 	async fn without_nft_a_required_policy_refuses_and_the_status_says_why() {
 		let fake = Fake::new(true, false).await;
 		let e = &fake.enforcer;
+		let containers = Arc::new(std::sync::Mutex::new(Vec::new()));
+		let podman = fake_podman(fake.dir.path(), containers);
+		assert_eq!(
+			e.status(&podman).await.state,
+			EgressState::Idle,
+			"before anyone was refused nothing is limited"
+		);
 		let refusal = e.limit(&limited(true), "c1").await.unwrap_err();
 		assert!(refusal.contains("not installed"), "{refusal}");
-		let status = e
-			.status_for(e.ready_now().await.map(|()| Layout::default()))
-			.await;
+		let status = e.status(&podman).await;
 		assert_eq!(
 			status.state,
 			EgressState::NotEnforced,
-			"never idle: it cannot"
+			"a refused deploy is not a green badge"
 		);
 		assert!(status.reason.unwrap().contains("PODKIT_NFT"));
+
+		e.inner.lock().await.refused = Some((
+			refusal.clone(),
+			Instant::now()
+				.checked_sub(REFUSAL_MEMORY + Duration::from_secs(1))
+				.expect("the machine has been up for ten minutes"),
+		));
+		assert_eq!(
+			e.status(&podman).await.state,
+			EgressState::Idle,
+			"an old refusal is forgotten"
+		);
+		e.limit(&limited(true), "c1").await.unwrap_err();
 
 		e.limit(&limited(false), "c1")
 			.await
@@ -1286,6 +1320,20 @@ esac"#
 			None,
 			"nothing is promised"
 		);
+	}
+
+	#[tokio::test]
+	async fn a_limited_container_that_starts_after_a_refusal_clears_it() {
+		let fake = Fake::new(true, true).await;
+		let e = &fake.enforcer;
+		let containers = Arc::new(std::sync::Mutex::new(Vec::new()));
+		let podman = fake_podman(fake.dir.path(), containers);
+		e.inner.lock().await.refused = Some(("nft is gone".to_owned(), Instant::now()));
+		assert_eq!(e.status(&podman).await.state, EgressState::NotEnforced);
+		e.limit(&limited(true), "c1").await.unwrap();
+		assert_eq!(e.inner.lock().await.refused, None);
+		e.forget("c1").await;
+		assert_eq!(e.status(&podman).await.state, EgressState::Idle);
 	}
 
 	#[tokio::test]

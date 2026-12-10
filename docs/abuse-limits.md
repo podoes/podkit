@@ -15,7 +15,7 @@ Change all of this, and see each server's state, under **Settings → Usage & li
 
 ## Servers say whether they enforce it
 
-Every server shows **Enforced**, **Not enforced** (with the reason), **Ready, nothing limited here** (no limited team uses the server; the agent then does not look for `nft` at all, so a host without it is idle until a limited team deploys to it) or **Unknown** (an agent too old or silent). Nothing is shown as enforced that is not: the agent claims it only after reading its table back from `nft`.
+Every server shows **Enforced**, **Not enforced** (with the reason), **Nothing limited here** (no limited team uses the server; the agent then does not look for `nft` at all, so a host without it is idle until a limited team deploys to it. A limited deploy that was refused because the limits cannot be applied keeps the server on **Not enforced**, with the reason, for ten minutes) or **Unknown** (an agent too old or silent). Nothing is shown as enforced that is not: the agent claims it only after reading its table back from `nft`.
 
 **When a server cannot apply the policy** (no `nft`, no `podman` on the agent's path, rootful Podman with an agent that is not root), the setting *When a server cannot apply the limits* decides:
 

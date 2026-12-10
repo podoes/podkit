@@ -68,7 +68,7 @@ async fn only_the_administrator_sees_the_outbound_limits_and_each_server_says_it
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn a_server_that_says_idle_shows_ready_and_no_warning(db: PgPool) {
+async fn a_server_that_says_idle_shows_nothing_limited_and_no_warning(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, alice_team) = ui_session(&app, "alice").await;
 	sqlx::query(
@@ -84,7 +84,7 @@ async fn a_server_that_says_idle_shows_ready_and_no_warning(db: PgPool) {
 		Some(&alice),
 	)
 	.await;
-	assert_contains(&body, "Ready, nothing limited here");
+	assert_contains(&body, "Nothing limited here");
 	assert!(!body.contains("Not enforced"), "{}", page_main(&body));
 }
 

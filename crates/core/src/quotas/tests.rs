@@ -413,7 +413,10 @@ async fn quotas_an_application_with_a_cpu_limit_under_the_floor_is_not_deployed(
 			assert_eq!(s, StatusCode::ACCEPTED, "{cpu}: {body}");
 		} else {
 			assert_eq!(s, StatusCode::BAD_REQUEST, "{cpu}: {body}");
-			assert_eq!(body["error"], "CPU limit must be at least 0.01 core.");
+			assert_eq!(
+				body["error"],
+				"This application's stored CPU limit is below 0.01 core: edit the application's CPU limit."
+			);
 		}
 	}
 }
