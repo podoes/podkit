@@ -131,6 +131,12 @@ gets the same options as the application's own server. A team with such a limit 
 queued or running at once**, over all its servers: another deploy that would build is refused with `Build limit
 reached` until one finishes. A team with neither limit builds as it always did.
 
+**Build minutes** (per month) are checked only for a deploy that builds: an application from a git repository
+that is deployed afresh. Deploying an image, a rollback to an image that was built before, a restart, a
+scheduled task, and launching a database, a model or a stack never need build minutes, so a team with a
+limit of `0` builds nothing and can still run everything else. Without minutes left, a build is refused with
+`Build minutes limit reached`.
+
 ## Who changes a team's limits
 
 Only the instance administrator, and no membership is needed: `PUT /api/v1/teams/{team}/usage/limits` works on

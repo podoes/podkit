@@ -590,7 +590,10 @@ mod tests {
 
 	#[test]
 	fn the_unit_path_gains_the_system_binary_directories_once() {
-		assert_eq!(with_system_dirs("/usr/bin:/bin"), "/usr/bin:/bin:/usr/sbin:/sbin");
+		assert_eq!(
+			with_system_dirs("/usr/bin:/bin"),
+			"/usr/bin:/bin:/usr/sbin:/sbin"
+		);
 		assert_eq!(
 			with_system_dirs("/sbin:/usr/bin:/usr/sbin"),
 			"/sbin:/usr/bin:/usr/sbin"

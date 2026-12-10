@@ -359,12 +359,105 @@ async fn quotas_enforce_disk_and_build_minutes_at_deploy(db: PgPool) {
 	.execute(&f.db)
 	.await
 	.unwrap();
+	let application = crate::applications::find_by_id(&f.db, crate::ids::ApplicationId(5002))
+		.await
+		.unwrap()
+		.unwrap();
 	f.limit(&[(QuotaKind::BuildMinutes, Some(31))]).await;
-	service::check_deploy(s, team, "application").await.unwrap();
+	service::check_deploy_app(s, &application, "application", true)
+		.await
+		.unwrap();
 	f.limit(&[(QuotaKind::BuildMinutes, Some(30))]).await;
-	let message = refused(service::check_deploy(s, team, "application").await);
+	let message = refused(service::check_deploy_app(s, &application, "application", true).await);
 	assert!(message.contains("Build minutes limit reached"), "{message}");
 	assert!(message.contains("starts again on the 1st"), "{message}");
+	service::check_deploy_app(s, &application, "application", false)
+		.await
+		.expect("a deploy that builds nothing needs no build minutes");
+	service::check_deploy(s, team, "application")
+		.await
+		.expect("nor does anything but an application");
+}
+
+/// A deploy, through the API, of an application of the team `f` made: 202 or the refusal.
+async fn deploy_status(f: &Fx, app: i64, tail: &str) -> (StatusCode, Value) {
+	call(
+		&f.app,
+		"POST",
+		&format!(
+			"{}/projects/{}/applications/{app}/deployments{tail}",
+			f.base(),
+			f.project
+		),
+		Some(&f.token),
+		None,
+	)
+	.await
+}
+
+#[db_test]
+async fn quotas_build_minutes_only_stop_a_deploy_that_builds(db: PgPool) {
+	let f = fx(db).await;
+	let (s, git) = f.create_app("src", json!({})).await;
+	assert_eq!(s, StatusCode::OK, "{git}");
+	let git = git["id"].as_i64().unwrap();
+	let (s, image) = call(
+		&f.app,
+		"POST",
+		&format!("{}/projects/{}/applications", f.base(), f.project),
+		Some(&f.token),
+		Some(json!({
+			"name": "img", "slug": "img", "server_id": f.server, "container_port": 80,
+			"image": "docker.io/traefik/whoami:v1.10",
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{image}");
+	let image = image["id"].as_i64().unwrap();
+	sqlx::query(
+		"INSERT INTO deployments (id, application_id, status, image_tag, started_at, finished_at)
+		VALUES (9001, $1, 'running', 'localhost/built:1', NOW() - INTERVAL '5 minutes', NOW())",
+	)
+	.bind(git)
+	.execute(&f.db)
+	.await
+	.unwrap();
+
+	// No limit: nothing changes.
+	assert_eq!(deploy_status(&f, git, "").await.0, StatusCode::ACCEPTED);
+	assert_eq!(deploy_status(&f, image, "").await.0, StatusCode::ACCEPTED);
+
+	// A limit of 0 means no builds: the image deploys, the build is refused, and so is a
+	// deploy that rebuilds; a rollback to the image that was built is not a build.
+	f.limit(&[(QuotaKind::BuildMinutes, Some(0))]).await;
+	assert_eq!(deploy_status(&f, image, "").await.0, StatusCode::ACCEPTED);
+	let (s, body) = deploy_status(&f, git, "").await;
+	assert_eq!(s, StatusCode::PAYMENT_REQUIRED, "{body}");
+	assert!(
+		body["error"]
+			.as_str()
+			.unwrap()
+			.starts_with("Build minutes limit reached"),
+		"{body}"
+	);
+	let (s, body) = deploy_status(&f, git, "/9001/rollback").await;
+	assert_eq!(s, StatusCode::ACCEPTED, "{body}");
+
+	// Five of five minutes used this month (the 5-minute build above): the same.
+	f.limit(&[(QuotaKind::BuildMinutes, Some(5))]).await;
+	assert_eq!(deploy_status(&f, image, "").await.0, StatusCode::ACCEPTED);
+	assert_eq!(
+		deploy_status(&f, git, "").await.0,
+		StatusCode::PAYMENT_REQUIRED
+	);
+	assert_eq!(
+		deploy_status(&f, git, "/9001/rollback").await.0,
+		StatusCode::ACCEPTED
+	);
+
+	// Raised, the build goes through again.
+	f.limit(&[(QuotaKind::BuildMinutes, Some(6))]).await;
+	assert_eq!(deploy_status(&f, git, "").await.0, StatusCode::ACCEPTED);
 }
 
 #[db_test]
