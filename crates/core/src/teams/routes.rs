@@ -1,5 +1,7 @@
-use axum::routing::post;
-use axum::{Json, Router, extract::State};
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::routing::{delete, post};
+use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use super::{Team, list_for_user, service};
@@ -9,7 +11,9 @@ use crate::ids::TeamId;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-	Router::new().route("/", post(create).get(list))
+	Router::new()
+		.route("/", post(create).get(list))
+		.route("/{team_id}", delete(remove))
 }
 
 #[derive(Deserialize)]
@@ -73,4 +77,23 @@ async fn list(State(s): State<AppState>, user: AuthUser) -> AppResult<Json<Vec<T
 		teams.retain(|t| t.id == grant.team);
 	}
 	Ok(Json(teams.iter().map(TeamResponse::from).collect()))
+}
+
+#[derive(Deserialize)]
+struct DeleteTeamRequest {
+	/// The team's slug, typed as the dashboard asks for it.
+	confirm: String,
+}
+
+/// Deletes the team. Caller must hold `delete team` (the Owner role) and send the team's
+/// slug as `confirm`; refused while the team has an application, database, model, stack or
+/// server of its own.
+async fn remove(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path(team): Path<TeamId>,
+	Json(body): Json<DeleteTeamRequest>,
+) -> AppResult<StatusCode> {
+	service::delete(&s.db, user.id, team, &body.confirm).await?;
+	Ok(StatusCode::NO_CONTENT)
 }

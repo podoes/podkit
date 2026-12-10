@@ -220,14 +220,11 @@ async fn home_team(db: &PgPool, user: UserId) -> Option<TeamId> {
 	.map(TeamId)
 }
 
-async fn record(db: &PgPool, admin: UserId, action: &str, target: Target, diff: Diff) {
-	if let Some(team) = home_team(db, admin).await {
-		audit::log(db, admin, team, action, target, diff).await;
+pub(crate) async fn record(db: &PgPool, actor: UserId, action: &str, target: Target, diff: Diff) {
+	if let Some(team) = home_team(db, actor).await {
+		audit::log(db, actor, team, action, target, diff).await;
 	} else {
-		tracing::warn!(
-			action,
-			"the administrator has no team to write the event under"
-		);
+		tracing::warn!(action, "the actor has no team to write the event under");
 	}
 }
 
@@ -659,6 +656,34 @@ pub async fn unsuspend_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult
 /// counts of what is left.
 pub async fn delete_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult<()> {
 	require(db, admin).await?;
+	let gone = remove_team(db, id).await?;
+	record(
+		db,
+		admin,
+		"admin.team_deleted",
+		Target::new("team", id).named(&gone.slug),
+		Diff::new().set("name", gone.name),
+	)
+	.await;
+	Ok(())
+}
+
+/// A team that was deleted.
+#[derive(Debug)]
+pub(crate) struct Removed {
+	pub name: String,
+	pub slug: String,
+}
+
+/// The one place a team is deleted, for the administrator and for an Owner: locks the team
+/// row, refuses while resources are left, and deletes the row, whose foreign keys take the
+/// memberships, roles, invites, tokens, settings and audit log with it. The check and the
+/// delete run under the lock, so nothing is created behind the count and two deletes meet one
+/// after the other (the second finds no team).
+///
+/// # Errors
+/// `NotFound` for an unknown team, `Conflict` with the counts of what is left.
+pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 	let mut tx = db.begin().await?;
 	let (name, slug): (String, String) =
 		sqlx::query_as("SELECT name, slug FROM teams WHERE id = $1 FOR UPDATE")
@@ -678,15 +703,7 @@ pub async fn delete_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult<()
 		.execute(&mut *tx)
 		.await?;
 	tx.commit().await?;
-	record(
-		db,
-		admin,
-		"admin.team_deleted",
-		Target::new("team", id).named(&slug),
-		Diff::new().set("name", name),
-	)
-	.await;
-	Ok(())
+	Ok(Removed { name, slug })
 }
 
 // --- the administrator role ------------------------------------------------------------------

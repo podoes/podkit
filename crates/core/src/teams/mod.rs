@@ -116,3 +116,6 @@ pub async fn create_with_owner(
 
 #[cfg(test)]
 mod gate_tests;
+
+#[cfg(test)]
+mod delete_tests;

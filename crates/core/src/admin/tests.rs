@@ -18,7 +18,9 @@ use crate::error::ServerError;
 use crate::ids::UserId;
 use crate::state::AppState;
 use crate::tests::two_factor::{PASSWORD, code, enrol};
-use crate::tests::{call, count, db_test, server_id, state, user_id, user_with_team};
+use crate::tests::{
+	call, count, db_test, rows_pointing_at, server_id, state, user_id, user_with_team,
+};
 
 /// alice made the instance, so she is the administrator.
 struct Rig {
@@ -1035,36 +1037,6 @@ async fn a_suspended_person_cannot_use_an_identity_provider_either(db: PgPool) {
 }
 
 // --- deleting a person ------------------------------------------------------------------------------
-
-/// Every column that points at `users` or `teams`, from the schema itself.
-async fn references(db: &PgPool, parent: &str) -> Vec<(String, String)> {
-	sqlx::query_as(
-		"SELECT c.conrelid::regclass::text, a.attname
-		FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-		WHERE c.contype = 'f' AND c.confrelid = ($1::text)::regclass",
-	)
-	.bind(parent)
-	.fetch_all(db)
-	.await
-	.unwrap()
-}
-
-async fn rows_pointing_at(db: &PgPool, parent: &str, id: i64) -> Vec<String> {
-	let mut found = Vec::new();
-	for (table, column) in references(db, parent).await {
-		let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-			"SELECT COUNT(*) FROM {table} WHERE {column} = $1"
-		)))
-		.bind(id)
-		.fetch_one(db)
-		.await
-		.unwrap();
-		if n > 0 {
-			found.push(format!("{table}.{column}: {n}"));
-		}
-	}
-	found
-}
 
 #[db_test]
 async fn deleting_a_person_removes_what_is_theirs_and_names_the_teams_that_need_an_owner(

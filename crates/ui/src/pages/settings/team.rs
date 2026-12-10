@@ -10,10 +10,12 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 
+use super::administration::confirm_dialog;
 use super::frame::settings_page;
 use crate::components::{
-	AvatarField, INPUT, LABEL, MarkSize, Tone, avatar_field, card, card_content, card_heading,
-	save_bar, save_bar_saved, team_mark,
+	AvatarField, INPUT, LABEL, MarkSize, Size, Tone, Variant, avatar_field, button_class, card,
+	card_content, card_heading, card_section, dialog_open_button, icon, save_bar, save_bar_saved,
+	team_mark,
 };
 use crate::extract::TeamCtx;
 use crate::pages::profile::answer;
@@ -35,11 +37,16 @@ pub fn router() -> Router<AppState> {
 			"/teams/{team_id}/settings/avatar/remove",
 			post(remove_avatar),
 		)
+		.route("/teams/{team_id}/settings/delete", post(delete_team))
 }
 
 async fn page(ctx: TeamCtx) -> Markup {
 	let can_rename = ctx.perms.can(Action::Update, Resource::Team);
-	let signals = format!("{{name: {}, _error: ''}}", js_string(&ctx.team.name));
+	let can_delete = ctx.perms.can(Action::Delete, Resource::Team);
+	let signals = format!(
+		"{{name: {}, confirm: '', _error: '', _busy: false}}",
+		js_string(&ctx.team.name)
+	);
 	let url = format!("/teams/{}/settings", ctx.team.id);
 	let remove = format!("{url}/avatar/remove");
 	let content = html! {
@@ -93,6 +100,37 @@ async fn page(ctx: TeamCtx) -> Markup {
 			}))
 			@if let Some(eject) = crate::pages::quadlet::team_card(&ctx) {
 				(eject)
+			}
+			@if can_delete {
+				div class="ui-danger-zone" {
+					(card(&html! {
+						(card_section("Danger zone", None, None))
+						(card_content(&html! {
+							div class="flex flex-wrap items-center justify-between gap-4" {
+								div class="flex max-w-prose flex-col gap-1" {
+									p class="text-sm font-medium" { "Delete this team" }
+									p class="text-sm text-muted-foreground" {
+										"Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator."
+									}
+								}
+								(dialog_open_button(
+									"delete-team",
+									&button_class(Variant::Destructive, Size::Md),
+									&html! { (icon("trash-2")) "Delete team" },
+								))
+							}
+						}))
+					}))
+				}
+				(confirm_dialog(
+					"delete-team",
+					"Delete this team?",
+					"Its members, roles, invites, API tokens, settings and audit log go, and this cannot be undone.",
+					&ctx.team.slug,
+					&format!("{url}/delete"),
+					"Delete team",
+					&html! {},
+				))
 			}
 		}
 	};
@@ -156,4 +194,91 @@ async fn remove_avatar(State(s): State<AppState>, ctx: TeamCtx, cookies: Cookies
 		result,
 		"Team picture removed.",
 	)
+}
+
+#[derive(Deserialize)]
+struct DeleteSignals {
+	#[serde(default)]
+	confirm: String,
+}
+
+/// The same service as the API's `DELETE /api/v1/teams/{team}`: the slug must be typed again
+/// here, so a forged request does not skip the question. Afterwards the person lands on
+/// their next team, or on the page that says they have none.
+async fn delete_team(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	ReadSignals(sig): ReadSignals<DeleteSignals>,
+) -> Response {
+	match service::delete(&s.db, ctx.user.id, ctx.team.id, &sig.confirm).await {
+		Ok(()) => sse::redirect("/").into_response(),
+		Err(e) => error::action(&e),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use axum::http::StatusCode;
+	use serde_json::json;
+
+	use crate::testing::{
+		assert_contains, assert_not_contains, get_html, page_main, post_signals, ui_login,
+		ui_session,
+	};
+	use crate::tests::{PgPool, app, call, count, db_test};
+
+	const DEVELOPER: i64 = 4;
+
+	async fn team_with(app: &axum::Router, role: i64) -> (String, String, i64) {
+		let (alice, team) = ui_session(app, "alice").await;
+		let creds = json!({
+			"name": "bob", "email": "bob@example.com", "password": "correct horse battery",
+		});
+		let (s, _) = call(app, "POST", "/api/v1/auth/register", None, Some(creds)).await;
+		assert!(s.is_success());
+		let (s, _, _) = post_signals(
+			app,
+			&format!("/teams/{team}/members"),
+			Some(&alice),
+			&json!({ "email": "bob@example.com", "newrole": role.to_string() }),
+		)
+		.await;
+		assert_eq!(s, StatusCode::OK);
+		(alice, ui_login(app, "bob").await, team)
+	}
+
+	#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+	async fn the_danger_zone_asks_for_the_slug_and_only_the_owner_sees_it(db: PgPool) {
+		let app = app(db.clone()).await;
+		let (alice, bob, team) = team_with(&app, DEVELOPER).await;
+		let page = format!("/teams/{team}/settings");
+		let delete = format!("{page}/delete");
+
+		let (_, _, body) = get_html(&app, &page, Some(&alice)).await;
+		let main = page_main(&body);
+		assert_contains(main, "Danger zone");
+		assert_contains(main, "Delete this team?");
+		assert_contains(
+			main,
+			"Type <strong class=\"break-all\">alice</strong> to confirm",
+		);
+		let (_, _, body) = get_html(&app, &page, Some(&bob)).await;
+		assert_not_contains(page_main(&body), "Danger zone");
+		assert_not_contains(page_main(&body), "Delete this team?");
+
+		// A forged post from the Developer is refused, and so is one with the wrong name.
+		let (_, _, body) =
+			post_signals(&app, &delete, Some(&bob), &json!({ "confirm": "alice" })).await;
+		assert_contains(&body, "You don't have permission to do that.");
+		let (_, _, body) =
+			post_signals(&app, &delete, Some(&alice), &json!({ "confirm": "Alice" })).await;
+		assert_contains(&body, "Type alice to confirm.");
+		assert_eq!(count(&db, "teams").await, 1);
+
+		let (s, _, body) =
+			post_signals(&app, &delete, Some(&alice), &json!({ "confirm": "alice" })).await;
+		assert_eq!(s, StatusCode::OK);
+		assert_contains(&body, "window.location.assign(\\\"/\\\")");
+		assert_eq!(count(&db, "teams").await, 0);
+	}
 }
