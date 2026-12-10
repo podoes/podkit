@@ -14,6 +14,9 @@ only when the network is removed. When a container leaves a network, rootless
 Podman resets every connection open through that container's published ports,
 so letting Traefik go whenever an environment emptied cut off every client in
 flight, the answer to the request that deleted the last application included.
+Deleting an environment or a project does not remove its Podman network today (only
+a preview's teardown, a stack's deletion and deleting a network you made do), so
+Traefik stays attached to it until Traefik is recreated by an image or config change.
 
 To connect resources on purpose, open a server's **Networks** tab and create a
 network (or import one that already exists on the server). Then open an

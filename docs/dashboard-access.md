@@ -103,7 +103,7 @@ disconnecting the proxy.
 
 Traefik may now stay on a network whose applications are gone, until the network is removed (`DELETE
 /v1/networks/…` takes the proxies off first, which is the one reset left) or Traefik is recreated by an
-upgrade. An idle attachment costs one interface in Traefik's namespace.
+upgrade. An idle attachment costs one interface in Traefik's namespace. Deleting an environment or a project does not remove its Podman network today (only a preview's teardown, a stack's deletion and deleting a network you made do), so for those Traefik stays attached until it is recreated by an image or config change.
 
 ### Idle connections
 
