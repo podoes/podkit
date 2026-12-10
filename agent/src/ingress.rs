@@ -1680,7 +1680,7 @@ mod tests {
 				Vec::new(),
 			)));
 			let calls = Arc::new(Mutex::new(Vec::new()));
-			let (st, log) = (state.clone(), calls.clone());
+			let (st, log) = (state, calls.clone());
 			let app = axum::Router::new().fallback(
 				move |method: axum::http::Method, uri: axum::http::Uri, body: axum::body::Bytes| {
 					let (st, log) = (st.clone(), log.clone());
