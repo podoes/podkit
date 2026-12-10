@@ -475,8 +475,16 @@ pub(crate) async fn routed_networks(podman: &Podman) -> Result<Vec<String>, Podm
 	))
 }
 
-/// Makes `container` a member of exactly the networks in `want`, plus the system
-/// network. A missing container is not an error.
+/// Makes `container` a member of every network in `want`, plus the system network. A missing
+/// container is not an error.
+///
+/// It never leaves a network. Podman resets every established connection through a rootless
+/// container's published ports when that container leaves a network (measured on Podman 5.4:
+/// 10 of 10 keep-alive connections to Traefik broke, and none broke when it joined one), so
+/// dropping the proxy from the network of a deleted application cut off the answer to the very
+/// request that deleted it, and every other client's open connection with it. Staying on a
+/// network that no longer holds a routed container is harmless; [`release_network`] lets go of
+/// one that is being removed.
 async fn join_networks(
 	podman: &Podman,
 	container: &str,
@@ -496,23 +504,47 @@ async fn join_networks(
 			podman.connect_network(name, container, &[]).await?;
 		}
 	}
-	for name in &on {
-		if name != NETWORK && !want.contains(name) {
-			podman.disconnect_network(name, container).await?;
-		}
-	}
 	Ok(())
 }
 
-/// Makes the running proxy (Traefik or the podgate daemon) a member of exactly the networks that
-/// hold routed containers, plus the system network. Idempotent; a missing proxy is not an error.
+/// Makes the running proxy (Traefik or the podgate daemon) a member of the networks that hold
+/// routed containers, plus the system network. Idempotent; a missing proxy is not an error. It
+/// only joins: see [`join_networks`].
 ///
 /// # Errors
-/// Podman is unreachable or refuses a connect or disconnect.
+/// Podman is unreachable or refuses a connect.
 pub async fn sync_networks(podman: &Podman) -> Result<(), PodmanError> {
 	let want = routed_networks(podman).await?;
 	join_networks(podman, TRAEFIK_CONTAINER_NAME, &want).await?;
 	join_networks(podman, podgate::PODGATE_CONTAINER_NAME, &want).await
+}
+
+/// The proxies among `members` (the container names on a network) when nothing else is on it,
+/// so the network can be removed: Podman refuses to remove a network a container is on. Empty
+/// while any other container is there, so the proxy keeps routing to it.
+fn releasable_proxies(members: &[String]) -> Vec<&str> {
+	let is_proxy = |m: &str| m == TRAEFIK_CONTAINER_NAME || m == podgate::PODGATE_CONTAINER_NAME;
+	if members.iter().all(|m| is_proxy(m)) {
+		members.iter().map(String::as_str).collect()
+	} else {
+		Vec::new()
+	}
+}
+
+/// Takes the proxies off `network` when only they are on it, ahead of removing it. This is the
+/// one place the proxy leaves a network, and it costs the open connections through the proxy:
+/// see [`join_networks`]. A missing network is not an error.
+///
+/// # Errors
+/// Podman is unreachable or refuses a disconnect.
+pub async fn release_network(podman: &Podman, network: &str) -> Result<(), PodmanError> {
+	let Some(info) = podman.inspect_network(network).await? else {
+		return Ok(());
+	};
+	for proxy in releasable_proxies(&info.containers) {
+		podman.disconnect_network(network, proxy).await?;
+	}
+	Ok(())
 }
 
 /// Container that is started to make Traefik re-read its routes.
@@ -1625,6 +1657,178 @@ mod tests {
 		);
 		assert_eq!(want, ["podkit-env-1", "podkit-env-2"]);
 		assert!(wanted_networks(std::iter::empty()).is_empty());
+	}
+
+	/// A Podman API on a unix socket that keeps which containers are on which networks, answers
+	/// the container and network inspects from that, and records every connect and disconnect as
+	/// `"<verb> <network> <container>"`.
+	struct FakeNetworks {
+		_dir: tempfile::TempDir,
+		podman: Podman,
+		calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+	}
+
+	impl FakeNetworks {
+		fn new(members: &[(&str, &[&str])]) -> Self {
+			use std::sync::{Arc, Mutex};
+			type State = (Vec<(String, Vec<String>)>, Vec<String>);
+			let state: Arc<Mutex<State>> = Arc::new(Mutex::new((
+				members
+					.iter()
+					.map(|(n, c)| ((*n).to_owned(), c.iter().map(|c| (*c).to_owned()).collect()))
+					.collect(),
+				Vec::new(),
+			)));
+			let calls = Arc::new(Mutex::new(Vec::new()));
+			let (st, log) = (state, calls.clone());
+			let app = axum::Router::new().fallback(
+				move |method: axum::http::Method, uri: axum::http::Uri, body: axum::body::Bytes| {
+					let (st, log) = (st.clone(), log.clone());
+					async move {
+						let path = uri.path().to_owned();
+						let parts: Vec<&str> = path.split('/').skip(2).collect();
+						let mut st = st.lock().unwrap();
+						let json =
+							|v: serde_json::Value| (axum::http::StatusCode::OK, v.to_string());
+						match (method.as_str(), parts.as_slice()) {
+							("GET", ["containers", name, "json"]) => {
+								let on: serde_json::Map<String, serde_json::Value> =
+									st.0.iter()
+										.filter(|(_, c)| c.iter().any(|c| c == name))
+										.map(|(n, _)| (n.clone(), serde_json::json!({})))
+										.collect();
+								json(serde_json::json!({
+									"Id": name, "Name": format!("/{name}"),
+									"NetworkSettings": { "Networks": on },
+								}))
+							}
+							("GET", ["networks", net]) => {
+								let on: serde_json::Map<String, serde_json::Value> =
+									st.0.iter()
+										.find(|(n, _)| n == net)
+										.map(|(_, c)| c.as_slice())
+										.unwrap_or_default()
+										.iter()
+										.map(|c| (c.clone(), serde_json::json!({ "Name": c })))
+										.collect();
+								json(serde_json::json!({ "Name": net, "Containers": on }))
+							}
+							("POST", ["networks", "create"]) => {
+								json(serde_json::json!({ "Id": "n", "Warning": "" }))
+							}
+							("POST", ["networks", net, verb]) => {
+								let who = serde_json::from_slice::<serde_json::Value>(&body)
+									.ok()
+									.and_then(|b| b["Container"].as_str().map(str::to_owned))
+									.unwrap_or_default();
+								log.lock().unwrap().push(format!("{verb} {net} {who}"));
+								let entry = st.0.iter_mut().find(|(n, _)| n == net);
+								match (*verb, entry) {
+									("disconnect", Some((_, c))) => c.retain(|c| *c != who),
+									("connect", Some((_, c))) => c.push(who),
+									_ => {}
+								}
+								json(serde_json::json!({}))
+							}
+							_ => (axum::http::StatusCode::NOT_FOUND, "{}".to_owned()),
+						}
+					}
+				},
+			);
+			let dir = tempfile::tempdir().unwrap();
+			let socket = dir.path().join("podman.sock");
+			let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+			tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+			let podman = Podman::connect(&socket.display().to_string()).unwrap();
+			Self {
+				_dir: dir,
+				podman,
+				calls,
+			}
+		}
+
+		fn calls(&self) -> Vec<String> {
+			self.calls.lock().unwrap().clone()
+		}
+	}
+
+	#[tokio::test]
+	async fn the_proxy_never_leaves_a_network_it_is_on() {
+		let fake = FakeNetworks::new(&[
+			("podkit", &["podkit-traefik"]),
+			("podkit-env-1", &["podkit-traefik"]),
+			("podkit-env-2", &["podkit-traefik", "podkit-app-2-9"]),
+		]);
+		// No routed container is left on podkit-env-1, and the wanted list is empty.
+		join_networks(&fake.podman, "podkit-traefik", &[])
+			.await
+			.unwrap();
+		join_networks(&fake.podman, "podkit-traefik", &["podkit-env-2".to_owned()])
+			.await
+			.unwrap();
+		assert_eq!(fake.calls(), Vec::<String>::new());
+	}
+
+	#[tokio::test]
+	async fn the_proxy_joins_a_wanted_network_it_is_not_on() {
+		let fake = FakeNetworks::new(&[
+			("podkit", &["podkit-traefik"]),
+			("podkit-env-3", &["podkit-app-3-1"]),
+		]);
+		join_networks(&fake.podman, "podkit-traefik", &["podkit-env-3".to_owned()])
+			.await
+			.unwrap();
+		assert_eq!(
+			fake.calls(),
+			["connect podkit-env-3 podkit-traefik"],
+			"joined once, and no network was left"
+		);
+	}
+
+	#[tokio::test]
+	async fn a_network_with_an_app_on_it_keeps_the_proxies() {
+		let fake = FakeNetworks::new(&[(
+			"podkit-env-4",
+			&["podkit-traefik", "podkit-podgate", "podkit-app-4-1"],
+		)]);
+		release_network(&fake.podman, "podkit-env-4").await.unwrap();
+		assert_eq!(fake.calls(), Vec::<String>::new());
+	}
+
+	#[tokio::test]
+	async fn the_proxies_alone_on_a_network_leave_it_once() {
+		let fake = FakeNetworks::new(&[("podkit-env-5", &["podkit-traefik", "podkit-podgate"])]);
+		release_network(&fake.podman, "podkit-env-5").await.unwrap();
+		let mut calls = fake.calls();
+		calls.sort();
+		assert_eq!(
+			calls,
+			[
+				"disconnect podkit-env-5 podkit-podgate",
+				"disconnect podkit-env-5 podkit-traefik"
+			]
+		);
+		release_network(&fake.podman, "podkit-env-5").await.unwrap();
+		assert_eq!(fake.calls().len(), 2, "the second call has nothing to do");
+		release_network(&fake.podman, "podkit-env-missing")
+			.await
+			.unwrap();
+		assert_eq!(fake.calls().len(), 2, "a missing network is not an error");
+	}
+
+	#[test]
+	fn a_network_is_released_only_when_the_proxies_alone_are_on_it() {
+		let on = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+		assert_eq!(
+			releasable_proxies(&on(&["podkit-traefik"])),
+			["podkit-traefik"]
+		);
+		assert_eq!(
+			releasable_proxies(&on(&["podkit-podgate", "podkit-traefik"])),
+			["podkit-podgate", "podkit-traefik"]
+		);
+		assert!(releasable_proxies(&on(&["podkit-traefik", "podkit-app-1-2"])).is_empty());
+		assert!(releasable_proxies(&on(&[])).is_empty());
 	}
 
 	#[test]
