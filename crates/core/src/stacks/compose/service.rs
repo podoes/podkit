@@ -297,7 +297,7 @@ impl Builder<'_, '_> {
 			_ => {
 				self.issue(
 					path,
-					&format!(
+					format!(
 						"cpus must be at least {}; leave it out for none",
 						proto::MIN_CPU_CORES
 					),

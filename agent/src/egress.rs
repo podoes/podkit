@@ -78,14 +78,14 @@ impl Tools {
 	pub fn detect() -> Self {
 		Self::resolve(
 			|key| std::env::var(key).ok(),
-			std::env::var_os("PATH"),
+			std::env::var_os("PATH").as_deref(),
 			&SYSTEM_DIRS,
 		)
 	}
 
 	fn resolve(
 		var: impl Fn(&str) -> Option<String>,
-		path: Option<std::ffi::OsString>,
+		path: Option<&std::ffi::OsStr>,
 		system_dirs: &[&str],
 	) -> Self {
 		let dirs: Vec<PathBuf> = path
@@ -1177,9 +1177,9 @@ esac"#
 		let nft = executable(&sbin, "nft");
 		let podman = executable(&bin, "podman");
 		executable(&other, "podman");
-		let path = std::env::join_paths([&bin]).ok();
+		let path = std::env::join_paths([&bin]).unwrap();
 		let system = [sbin.to_str().unwrap()];
-		let tools = Tools::resolve(|_| None, path.clone(), &system);
+		let tools = Tools::resolve(|_| None, Some(&path), &system);
 		assert_eq!(tools.nft, [nft.display().to_string()]);
 		assert_eq!(
 			tools.podman,
@@ -1188,15 +1188,15 @@ esac"#
 		);
 
 		let own = |key: &str| (key == "PODKIT_NFT").then(|| "/opt/nft".to_owned());
-		assert_eq!(Tools::resolve(own, path.clone(), &system).nft, ["/opt/nft"]);
+		assert_eq!(Tools::resolve(own, Some(&path), &system).nft, ["/opt/nft"]);
 		let empty = |key: &str| (key == "PODKIT_NFT").then(String::new);
 		assert_eq!(
-			Tools::resolve(empty, path.clone(), &system).nft,
+			Tools::resolve(empty, Some(&path), &system).nft,
 			[nft.display().to_string()],
 			"an empty override is no override"
 		);
 
-		let tools = Tools::resolve(|_| None, path, &[]);
+		let tools = Tools::resolve(|_| None, Some(&path), &[]);
 		assert_eq!(
 			tools.nft,
 			["nft"],
@@ -1210,7 +1210,7 @@ esac"#
 		std::fs::write(root.path().join("nft"), "").unwrap();
 		std::fs::create_dir(root.path().join("podman")).unwrap();
 		let system = [root.path().to_str().unwrap()];
-		let tools = Tools::resolve(|_| None, Some(std::ffi::OsString::from(".")), &system);
+		let tools = Tools::resolve(|_| None, Some(std::ffi::OsStr::new(".")), &system);
 		assert_eq!(tools.nft, ["nft"]);
 		assert_eq!(tools.podman, ["podman"]);
 	}
