@@ -94,7 +94,7 @@ Measured on the 0.1.4 VPS (Podman 5.4.2, rootless, Traefik 3.8.0):
 | `DELETE` of an application that was never deployed (nothing to stop), all four connection modes | 0 of 800 |
 | 5 keep-alive connections to Traefik while `podman network disconnect` runs on it | 10 of 10 cut; none cut by `network connect` (0 of 10) |
 | The 5 connections while a running application is deleted (the delete itself sent to the server) | 5 of 5 cut before the fix, 0 of 5 after |
-| After the fix: the 40 public `DELETE`s above | see the table below |
+| After the fix: the same 40 public `DELETE`s of a running application | 0 of 40 |
 
 A packet capture shows the host side: Traefik's published port sends a `FIN` with no bytes of an answer,
 about 0.3 s after the request, the time the server needs to stop the container. If you see it again,
