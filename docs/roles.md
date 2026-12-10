@@ -54,6 +54,16 @@ Choices behind the table:
 - **Viewer** and **Member** are the same set. A later migration that gives Member a permission must give it to Viewer too; the test fails otherwise.
 - Nobody holds `update quota`: a team's limits are the instance administrator's to change, not a role's.
 
+## Deleting a team
+
+Only the **Owner** role holds `delete team`: Admin does not, and no role a team defines can be given it by someone who lacks it (see the escalation rule below). An Owner deletes the team in **Settings → Team → Danger zone**, or with `DELETE /api/v1/teams/{team}` and the team's slug in the body (see [api.md](api.md#delete-a-team)). Either way they type the slug, exactly as shown, and nothing is deleted if it differs.
+
+- **What goes.** The team's members' memberships, roles, invites, API tokens, settings and audit log. The people keep their accounts and their other teams. The event, `team.delete`, is written to the audit log of the Owner's first remaining team; the deleted team's own log goes with it.
+- **What stops it.** The team must hold no application, database, model, stack or server of its own (the `local` server does not count). Delete those first: the answer says how many are left (`409`). This is the rule the instance administrator's delete has, and it is one function, so the two cannot differ.
+- **Suspended teams.** A team the instance administrator suspended cannot be deleted by its Owner (`403`): ending it is the administrator's decision ([administration](administration.md#teams)).
+- **Last Owner.** The check that keeps every team's last Owner (see below) does not get in the way: it guards a team that stays, and deleting the team removes it with its Owners.
+- **After deleting.** The dashboard opens the person's next team, or the page that says they have none.
+
 ## Your own roles
 
 Settings → Roles lists the built-in roles and the team's own, with how many members hold each, and makes new ones. A role has a name (1 to 30 characters, unique in the team in any letter case, and never a built-in role's name) and at least one permission, picked in a matrix of resources and actions. The same is in the API: see [api.md](api.md#roles).

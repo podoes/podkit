@@ -278,7 +278,7 @@ mod tests {
 		let (s, _, body) =
 			post_signals(&app, &delete, Some(&alice), &json!({ "confirm": "alice" })).await;
 		assert_eq!(s, StatusCode::OK);
-		assert_contains(&body, "window.location.assign(\\\"/\\\")");
+		assert_contains(&body, "window.location.assign('/')");
 		assert_eq!(count(&db, "teams").await, 0);
 	}
 }
