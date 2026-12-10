@@ -366,7 +366,7 @@ async fn test_server(
 	provider: &DnsProvider,
 	wanted: Option<ServerId>,
 ) -> AppResult<crate::servers::Server> {
-	let servers = super::reachable(&s.db, team).await?;
+	let servers = super::serving(&s.db, team).await?;
 	if let Some(id) = wanted {
 		return servers
 			.into_iter()

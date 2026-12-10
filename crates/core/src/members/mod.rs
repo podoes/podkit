@@ -7,6 +7,9 @@ pub mod service;
 
 pub use routes::{permissions_router, router};
 
+#[cfg(test)]
+mod last_owner_tests;
+
 use time::OffsetDateTime;
 
 use crate::error::ServerError;
@@ -80,24 +83,85 @@ pub async fn insert(
 	.await
 }
 
+/// What [`change_role`] did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum RoleChange {
+	/// The role was set; `from` is the one it replaced and `dropped` how many open invites went
+	/// with it.
+	Changed { from: RoleId, dropped: u64 },
+	/// The member is the team's only Owner and the new role is another one.
+	LastOwner,
+	/// The person is no longer in the team.
+	Gone,
+}
+
+/// Takes the lock every writer of a team's Owners takes first, so counting the Owners and
+/// changing one run one after the other. `FOR NO KEY UPDATE` leaves the foreign-key checks of
+/// plain inserts (new members, invites) alone.
+pub(crate) async fn lock_team(
+	tx: &mut sqlx::PgConnection,
+	team: TeamId,
+) -> Result<(), sqlx::Error> {
+	sqlx::query!(
+		"SELECT id FROM teams WHERE id = $1 FOR NO KEY UPDATE",
+		team as TeamId
+	)
+	.fetch_optional(tx)
+	.await?;
+	Ok(())
+}
+
+/// [`lock_team`] for every team `user` belongs to, in id order so two such callers cannot
+/// deadlock. The caller holds the user's row, so no membership appears behind the lock.
+pub(crate) async fn lock_teams_of(
+	tx: &mut sqlx::PgConnection,
+	user: UserId,
+) -> Result<(), sqlx::Error> {
+	sqlx::query!(
+		"SELECT id FROM teams
+		WHERE id IN (SELECT team_id FROM team_members WHERE user_id = $1)
+		ORDER BY id FOR NO KEY UPDATE",
+		user as UserId
+	)
+	.fetch_all(tx)
+	.await?;
+	Ok(())
+}
+
 /// Changes a member's role, then drops the team's open invites that no longer have a sender
 /// allowed to make them (see [`invites::prune`]): a lowered role takes its invites with it.
-/// Returns how many invites went.
-pub async fn set_role(
+///
+/// The team's only Owner is not moved off Owner. The check and the write run under
+/// [`lock_team`], so two Owners demoting each other, or a demotion beside an Owner's removal
+/// ([`crate::admin::service::delete_user`]), cannot both pass it.
+pub async fn change_role(
 	db: &sqlx::PgPool,
 	team: TeamId,
 	user: UserId,
 	role: RoleId,
-) -> Result<u64, sqlx::Error> {
+) -> Result<RoleChange, sqlx::Error> {
+	let mut tx = db.begin().await?;
+	lock_team(&mut tx, team).await?;
+	let Some(current) = find(&mut *tx, team, user).await? else {
+		return Ok(RoleChange::Gone);
+	};
+	if role != current.role_id && last_owner(&mut *tx, team, current.role_id).await? {
+		return Ok(RoleChange::LastOwner);
+	}
 	sqlx::query!(
 		"UPDATE team_members SET role_id = $1 WHERE team_id = $2 AND user_id = $3",
 		role as RoleId,
 		team as TeamId,
 		user as UserId
 	)
-	.execute(db)
+	.execute(&mut *tx)
 	.await?;
-	invites::prune(db, team).await
+	tx.commit().await?;
+	let dropped = invites::prune(db, team).await?;
+	Ok(RoleChange::Changed {
+		from: current.role_id,
+		dropped,
+	})
 }
 
 /// Whether every permission of `role` is one `user` holds in `team` through their own role.
@@ -150,8 +214,9 @@ pub async fn ensure_within(
 }
 
 /// Whether `role` is Owner and the team has no other Owner: the one member who can't be
-/// moved off it, or the team is left with nobody who can end it.
-pub async fn last_owner(
+/// moved off it, or the team is left with nobody who can end it. Only reliable under
+/// [`lock_team`].
+async fn last_owner(
 	db: impl sqlx::PgExecutor<'_>,
 	team: TeamId,
 	role: RoleId,

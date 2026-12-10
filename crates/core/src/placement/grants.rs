@@ -124,6 +124,8 @@ pub async fn grant(
 	.bind(user)
 	.execute(&s.db)
 	.await?;
+	// The borrower's DNS providers go to this server's agent now, not at the next sync.
+	crate::dns_providers::resend_team(s, grantee).await;
 	audit::log(
 		&s.db,
 		user,

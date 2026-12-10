@@ -302,11 +302,13 @@ async fn auto_update_follows_the_team_and_permission_rules(db: PgPool) {
 	// Carol may read applications in the team and nothing more.
 	let (reader, _) = user_with_team(&r.app, "carol").await;
 	let carol = user_id(&r.db, "carol").await;
-	sqlx::query("DELETE FROM team_members WHERE user_id = $1")
-		.bind(carol)
-		.execute(&r.db)
-		.await
-		.unwrap();
+	sqlx::query(
+		"DELETE FROM teams WHERE id IN (SELECT team_id FROM team_members WHERE user_id = $1)",
+	)
+	.bind(carol)
+	.execute(&r.db)
+	.await
+	.unwrap();
 	join_as_project_reader(&r.db, r.team, carol, 9_100).await;
 	sqlx::query(
 		"INSERT INTO role_permissions (role_id, permission_id)
