@@ -6,7 +6,6 @@ use axum_extra::{
 	TypedHeader,
 	headers::{Authorization, authorization::Bearer},
 };
-use tower_cookies::Cookies;
 
 use crate::error::ServerError;
 use crate::ids::UserId;
@@ -78,9 +77,7 @@ impl FromRequestParts<AppState> for SessionToken {
 			return Ok(Self(bearer.token().to_string()));
 		}
 
-		if let Ok(cookies) = parts.extract::<Cookies>().await
-			&& let Some(token) = cookie::read(&cookies, &parts.headers)
-		{
+		if let Some(token) = cookie::read(&parts.headers) {
 			return Ok(Self(token));
 		}
 

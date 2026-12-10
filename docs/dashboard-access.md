@@ -33,7 +33,7 @@ the ones podkit writes for a custom domain; give it `traefik.http.services.<name
 ```sh
 podman run -d --name podkit-dash --network podkit \
   -v "$XDG_RUNTIME_DIR/podkit-dash:/dash" \
-  docker.io/alpine/socat:latest \
+  docker.io/alpine/socat:1.8.0.3 \
   -t 30 TCP-LISTEN:8080,fork,reuseaddr UNIX-CONNECT:/dash/dash.sock
 ```
 

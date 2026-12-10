@@ -125,7 +125,7 @@ fn served(answer: &Answer) -> bool {
 	(answer.0.is_success() || answer.0.is_redirection()) && !to_login(answer.1.as_deref())
 }
 
-async fn ask(
+pub(super) async fn ask(
 	app: &axum::Router,
 	method: &str,
 	uri: &str,
@@ -138,10 +138,21 @@ async fn ask(
 		.header("x-forwarded-proto", "https")
 		.header(header::ORIGIN, "https://podkit.test");
 	if let Some((how, token)) = credential {
-		req = if how == "cookie" {
-			req.header(header::COOKIE, format!("__Host-session={token}"))
-		} else {
-			req.header(header::AUTHORIZATION, format!("Bearer {token}"))
+		req = match how {
+			"cookie" => req.header(header::COOKIE, format!("__Host-session={token}")),
+			// What a sibling subdomain can plant: none of these is the `__Host-` cookie.
+			"plain" => req.header(header::COOKIE, format!("session={token}")),
+			"encoded" => req.header(header::COOKIE, format!("%5F%5FHost-session={token}")),
+			"encoded-lower" => req.header(header::COOKIE, format!("%5f%5fhost-session={token}")),
+			"partly-encoded" => req.header(header::COOKIE, format!("__Host-sess%69on={token}")),
+			"twice" => req.header(
+				header::COOKIE,
+				format!("__Host-session={token}; __Host-session={token}"),
+			),
+			"twice-headers" => req
+				.header(header::COOKIE, format!("__Host-session={token}"))
+				.header(header::COOKIE, format!("__Host-session={token}")),
+			_ => req.header(header::AUTHORIZATION, format!("Bearer {token}")),
 		};
 	}
 	let body = if method == "GET" {
