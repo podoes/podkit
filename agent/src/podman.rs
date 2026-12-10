@@ -360,6 +360,7 @@ impl Podman {
 			out.push(proto::NetworkInfo {
 				internal: network.internal.unwrap_or(false),
 				driver: network.driver.unwrap_or_default(),
+				created: members.as_ref().and_then(|m| m.created),
 				containers: members.map(|m| m.containers).unwrap_or_default(),
 				name,
 			});
@@ -397,6 +398,7 @@ impl Podman {
 					internal: n.internal.unwrap_or(false),
 					driver: n.driver.unwrap_or_default(),
 					containers,
+					created: n.created.map(|at| at.timestamp()),
 				}))
 			}
 			Err(bollard::errors::Error::DockerResponseServerError {

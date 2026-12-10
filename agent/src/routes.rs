@@ -53,6 +53,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/health", get(container_health))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
 		.route("/v1/networks", get(list_networks).post(create_network))
+		.route("/v1/networks/remove", post(remove_networks))
 		.route(
 			"/v1/networks/{name}",
 			get(get_network).delete(delete_network),
@@ -707,6 +708,29 @@ async fn delete_network(
 		.await
 		.map_err(|e| ApiError::podman(&format!("removing network {name} failed"), &e))?;
 	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Removes environment networks in one batch; see [`crate::ingress::remove_networks`].
+async fn remove_networks(
+	State(ctx): State<Arc<Ctx>>,
+	Json(removal): Json<proto::NetworkRemoval>,
+) -> Result<Json<proto::NetworkRemoved>, ApiError> {
+	for name in &removal.names {
+		check_ref(name)?;
+		if !crate::networks::is_managed(name) || !name.starts_with(proto::ENV_NETWORK_PREFIX) {
+			return Err(ApiError::new(
+				StatusCode::BAD_REQUEST,
+				format!("{name:?} is not an environment network"),
+			));
+		}
+	}
+	let now = std::time::SystemTime::now()
+		.duration_since(std::time::UNIX_EPOCH)
+		.map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
+	crate::ingress::remove_networks(&ctx.podman(), &removal, now)
+		.await
+		.map(Json)
+		.map_err(|e| ApiError::podman("removing networks failed", &e))
 }
 
 async fn list_networks(

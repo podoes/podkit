@@ -547,6 +547,64 @@ pub async fn release_network(podman: &Podman, network: &str) -> Result<(), Podma
 	Ok(())
 }
 
+/// Whether a network made at `created` (Unix seconds) has existed for at least `min_age_secs` at
+/// `now`. A network with no creation time is never old enough: its age is not known.
+fn old_enough(created: Option<i64>, now: i64, min_age_secs: u64) -> bool {
+	created
+		.filter(|at| *at > 0)
+		.is_some_and(|at| now.saturating_sub(at) >= i64::try_from(min_age_secs).unwrap_or(i64::MAX))
+}
+
+/// Removes environment networks in one batch, and says which went and which stayed.
+///
+/// A network goes when it is old enough and nothing is on it, or only the proxies are and
+/// `release_proxy` is on. A network with any other container on it is never touched, and a
+/// network a container joins while it is being removed stays (Podman refuses, 409). The proxies
+/// of every network that needs it are taken off first, back to back, and only then are the
+/// networks removed: the open connections through a rootless proxy are reset on each such
+/// disconnect (see [`join_networks`]), so a batch costs one burst of resets, not one per network
+/// spread over the sweep. A network the proxy is not on is removed with no reset at all.
+///
+/// # Errors
+/// Podman is unreachable or refuses something other than a network that is in use.
+pub async fn remove_networks(
+	podman: &Podman,
+	removal: &proto::NetworkRemoval,
+	now: i64,
+) -> Result<proto::NetworkRemoved, PodmanError> {
+	let mut done = proto::NetworkRemoved::default();
+	let mut free: Vec<&str> = Vec::new();
+	let mut released: Vec<(&str, Vec<String>)> = Vec::new();
+	for name in &removal.names {
+		let Some(info) = podman.inspect_network(name).await? else {
+			done.removed.push(name.clone());
+			continue;
+		};
+		if !old_enough(info.created, now, removal.min_age_secs) {
+			done.kept.push(name.clone());
+		} else if info.containers.is_empty() {
+			free.push(name);
+		} else if removal.release_proxy && !releasable_proxies(&info.containers).is_empty() {
+			released.push((name, info.containers));
+		} else {
+			done.kept.push(name.clone());
+		}
+	}
+	for (name, proxies) in &released {
+		for proxy in proxies {
+			podman.disconnect_network(name, proxy).await?;
+		}
+	}
+	for name in free.into_iter().chain(released.iter().map(|(n, _)| *n)) {
+		match podman.remove_network(name).await {
+			Ok(()) => done.removed.push(name.to_owned()),
+			Err(e) if e.status() == Some(409) => done.kept.push(name.to_owned()),
+			Err(e) => return Err(e),
+		}
+	}
+	Ok(done)
+}
+
 /// Container that is started to make Traefik re-read its routes.
 pub const REFRESH_CONTAINER_NAME: &str = "podkit-ingress-refresh";
 
@@ -1661,29 +1719,34 @@ mod tests {
 
 	/// A Podman API on a unix socket that keeps which containers are on which networks, answers
 	/// the container and network inspects from that, and records every connect and disconnect as
-	/// `"<verb> <network> <container>"`.
+	/// `"<verb> <network> <container>"` and every removal as `"remove <network>"`. A network
+	/// reports [`MADE`] as its creation time unless it was named in [`FakeNetworks::undated`].
 	struct FakeNetworks {
 		_dir: tempfile::TempDir,
 		podman: Podman,
 		calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+		undated: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 	}
+
+	/// When the fake made every network (2026-12-10T10:00:00Z), in Unix seconds.
+	const MADE: i64 = 1_796_896_800;
 
 	impl FakeNetworks {
 		fn new(members: &[(&str, &[&str])]) -> Self {
 			use std::sync::{Arc, Mutex};
-			type State = (Vec<(String, Vec<String>)>, Vec<String>);
-			let state: Arc<Mutex<State>> = Arc::new(Mutex::new((
+			type State = Vec<(String, Vec<String>)>;
+			let state: Arc<Mutex<State>> = Arc::new(Mutex::new(
 				members
 					.iter()
 					.map(|(n, c)| ((*n).to_owned(), c.iter().map(|c| (*c).to_owned()).collect()))
 					.collect(),
-				Vec::new(),
-			)));
+			));
 			let calls = Arc::new(Mutex::new(Vec::new()));
-			let (st, log) = (state, calls.clone());
+			let undated = Arc::new(Mutex::new(Vec::new()));
+			let (st, log, no_date) = (state, calls.clone(), undated.clone());
 			let app = axum::Router::new().fallback(
 				move |method: axum::http::Method, uri: axum::http::Uri, body: axum::body::Bytes| {
-					let (st, log) = (st.clone(), log.clone());
+					let (st, log, no_date) = (st.clone(), log.clone(), no_date.clone());
 					async move {
 						let path = uri.path().to_owned();
 						let parts: Vec<&str> = path.split('/').skip(2).collect();
@@ -1693,7 +1756,7 @@ mod tests {
 						match (method.as_str(), parts.as_slice()) {
 							("GET", ["containers", name, "json"]) => {
 								let on: serde_json::Map<String, serde_json::Value> =
-									st.0.iter()
+									st.iter()
 										.filter(|(_, c)| c.iter().any(|c| c == name))
 										.map(|(n, _)| (n.clone(), serde_json::json!({})))
 										.collect();
@@ -1702,16 +1765,37 @@ mod tests {
 									"NetworkSettings": { "Networks": on },
 								}))
 							}
+							("GET", ["networks", net]) if !st.iter().any(|(n, _)| n == net) => {
+								(axum::http::StatusCode::NOT_FOUND, "{}".to_owned())
+							}
 							("GET", ["networks", net]) => {
 								let on: serde_json::Map<String, serde_json::Value> =
-									st.0.iter()
+									st.iter()
 										.find(|(n, _)| n == net)
 										.map(|(_, c)| c.as_slice())
 										.unwrap_or_default()
 										.iter()
 										.map(|c| (c.clone(), serde_json::json!({ "Name": c })))
 										.collect();
-								json(serde_json::json!({ "Name": net, "Containers": on }))
+								let mut body = serde_json::json!({ "Name": net, "Containers": on });
+								if !no_date.lock().unwrap().iter().any(|n| n == net) {
+									body["Created"] = "2026-12-10T10:00:00.123456789Z".into();
+								}
+								json(body)
+							}
+							("DELETE", ["networks", net]) => {
+								log.lock().unwrap().push(format!("remove {net}"));
+								match st.iter().position(|(n, _)| n == net) {
+									None => (axum::http::StatusCode::NOT_FOUND, "{}".to_owned()),
+									Some(i) if !st[i].1.is_empty() => (
+										axum::http::StatusCode::CONFLICT,
+										r#"{"message":"network is in use"}"#.to_owned(),
+									),
+									Some(i) => {
+										st.remove(i);
+										json(serde_json::json!({}))
+									}
+								}
 							}
 							("POST", ["networks", "create"]) => {
 								json(serde_json::json!({ "Id": "n", "Warning": "" }))
@@ -1722,7 +1806,7 @@ mod tests {
 									.and_then(|b| b["Container"].as_str().map(str::to_owned))
 									.unwrap_or_default();
 								log.lock().unwrap().push(format!("{verb} {net} {who}"));
-								let entry = st.0.iter_mut().find(|(n, _)| n == net);
+								let entry = st.iter_mut().find(|(n, _)| n == net);
 								match (*verb, entry) {
 									("disconnect", Some((_, c))) => c.retain(|c| *c != who),
 									("connect", Some((_, c))) => c.push(who),
@@ -1744,7 +1828,14 @@ mod tests {
 				_dir: dir,
 				podman,
 				calls,
+				undated,
 			}
+		}
+
+		/// The network reports no creation time.
+		fn undated(self, name: &str) -> Self {
+			self.undated.lock().unwrap().push(name.to_owned());
+			self
 		}
 
 		fn calls(&self) -> Vec<String> {
@@ -1814,6 +1905,122 @@ mod tests {
 			.await
 			.unwrap();
 		assert_eq!(fake.calls().len(), 2, "a missing network is not an error");
+	}
+
+	fn removal(names: &[&str], release_proxy: bool, min_age_secs: u64) -> proto::NetworkRemoval {
+		proto::NetworkRemoval {
+			names: names.iter().map(ToString::to_string).collect(),
+			release_proxy,
+			min_age_secs,
+		}
+	}
+
+	fn strings(items: &[&str]) -> Vec<String> {
+		items.iter().map(ToString::to_string).collect()
+	}
+
+	#[test]
+	fn a_network_is_old_enough_only_when_its_age_is_known_and_reached() {
+		assert!(old_enough(Some(1000), 1600, 600));
+		assert!(!old_enough(Some(1000), 1599, 600));
+		assert!(!old_enough(None, 10_000_000, 600));
+		assert!(!old_enough(Some(0), 10_000_000, 600), "Podman's zero time is no time");
+		assert!(old_enough(Some(1000), 1000, 0));
+	}
+
+	#[tokio::test]
+	async fn a_network_with_nothing_on_it_is_removed_when_old_enough() {
+		let fake = FakeNetworks::new(&[("podkit-env-1", &[]), ("podkit-env-2", &[])]);
+		let done = remove_networks(
+			&fake.podman,
+			&removal(&["podkit-env-1", "podkit-env-2", "podkit-env-3"], false, 600),
+			MADE + 600,
+		)
+		.await
+		.unwrap();
+		assert_eq!(
+			done,
+			proto::NetworkRemoved {
+				removed: strings(&["podkit-env-3", "podkit-env-1", "podkit-env-2"]),
+				kept: Vec::new(),
+			},
+			"podkit-env-3 is already gone, so it counts as removed"
+		);
+		assert_eq!(fake.calls(), ["remove podkit-env-1", "remove podkit-env-2"]);
+	}
+
+	#[tokio::test]
+	async fn a_young_network_and_one_of_unknown_age_stay() {
+		let fake = FakeNetworks::new(&[("podkit-env-1", &[]), ("podkit-env-2", &[])])
+			.undated("podkit-env-2");
+		let names = ["podkit-env-1", "podkit-env-2"];
+		let done = remove_networks(&fake.podman, &removal(&names, true, 600), MADE + 599)
+			.await
+			.unwrap();
+		assert_eq!(done.kept, strings(&names));
+		assert!(done.removed.is_empty());
+		let done = remove_networks(&fake.podman, &removal(&names, true, 600), MADE + 600)
+			.await
+			.unwrap();
+		assert_eq!(done.removed, ["podkit-env-1"]);
+		assert_eq!(done.kept, ["podkit-env-2"], "no creation time, no removal");
+		assert_eq!(fake.calls(), ["remove podkit-env-1"]);
+	}
+
+	#[tokio::test]
+	async fn a_network_with_a_container_other_than_a_proxy_on_it_is_never_touched() {
+		let fake = FakeNetworks::new(&[
+			("podkit-env-1", &["podkit-app-1-1"]),
+			("podkit-env-2", &["podkit-traefik", "podkit-app-2-1"]),
+			("podkit-env-3", &["podkit-gateway", "podkit-podgate"]),
+		]);
+		let names = ["podkit-env-1", "podkit-env-2", "podkit-env-3"];
+		let done = remove_networks(&fake.podman, &removal(&names, true, 0), MADE)
+			.await
+			.unwrap();
+		assert_eq!(done.kept, strings(&names));
+		assert!(done.removed.is_empty());
+		assert_eq!(fake.calls(), Vec::<String>::new(), "not even a disconnect");
+	}
+
+	#[tokio::test]
+	async fn the_proxy_is_released_only_when_asked_to() {
+		let fake = FakeNetworks::new(&[("podkit-env-1", &["podkit-traefik"])]);
+		let done = remove_networks(&fake.podman, &removal(&["podkit-env-1"], false, 0), MADE)
+			.await
+			.unwrap();
+		assert_eq!(done.kept, ["podkit-env-1"]);
+		assert_eq!(fake.calls(), Vec::<String>::new(), "no reset without release_proxy");
+	}
+
+	#[tokio::test]
+	async fn every_proxy_is_released_before_the_first_network_is_removed() {
+		let fake = FakeNetworks::new(&[
+			("podkit-env-1", &["podkit-traefik"]),
+			("podkit-env-2", &[]),
+			("podkit-env-3", &["podkit-podgate", "podkit-traefik"]),
+			("podkit-env-4", &["podkit-traefik"]),
+		]);
+		let names = ["podkit-env-1", "podkit-env-2", "podkit-env-3", "podkit-env-4"];
+		let done = remove_networks(&fake.podman, &removal(&names, true, 0), MADE)
+			.await
+			.unwrap();
+		assert_eq!(done.kept, Vec::<String>::new());
+		assert_eq!(
+			fake.calls(),
+			[
+				"disconnect podkit-env-1 podkit-traefik",
+				"disconnect podkit-env-3 podkit-podgate",
+				"disconnect podkit-env-3 podkit-traefik",
+				"disconnect podkit-env-4 podkit-traefik",
+				"remove podkit-env-2",
+				"remove podkit-env-1",
+				"remove podkit-env-3",
+				"remove podkit-env-4",
+			],
+			"one burst of disconnects, then the removals"
+		);
+		assert_eq!(done.removed.len(), 4);
 	}
 
 	#[test]

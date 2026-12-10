@@ -786,6 +786,36 @@ pub struct NetworkInfo {
 	pub driver: String,
 	/// Names of the containers on it.
 	pub containers: Vec<String>,
+	/// When Podman made it, in seconds since the Unix epoch; `None` from an agent that does not
+	/// report it or a network Podman gave no time.
+	#[serde(default)]
+	pub created: Option<i64>,
+}
+
+/// `POST /v1/networks/remove` body: environment networks to take down in one batch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetworkRemoval {
+	/// Names with the environment prefix; a name that does not exist counts as removed.
+	pub names: Vec<String>,
+	/// Take the proxies off a network only they are on, then remove it. That resets every open
+	/// connection through the proxy on a rootless server, so a batch does it for all its
+	/// networks in one go. Off, such a network is kept.
+	#[serde(default)]
+	pub release_proxy: bool,
+	/// Keep a network younger than this many seconds (by the agent's clock), and one whose age
+	/// Podman did not report.
+	#[serde(default)]
+	pub min_age_secs: u64,
+}
+
+/// What `POST /v1/networks/remove` did.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetworkRemoved {
+	/// Gone now, or already gone.
+	pub removed: Vec<String>,
+	/// Left alone: a container other than a proxy is on it, a proxy is on it and was not to be
+	/// released, it is too young, or a container joined while it was being removed.
+	pub kept: Vec<String>,
 }
 
 /// `POST /v1/networks/{name}/connect` body; `disconnect` ignores `aliases`.
