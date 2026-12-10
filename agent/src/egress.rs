@@ -31,7 +31,7 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use proto::{Egress, EgressRules, EgressState, EgressStatus};
 use serde::{Deserialize, Serialize};
@@ -58,6 +58,9 @@ const MARKER_PREFIX: &str = "podkit-egress:";
 const TRACKED: u32 = 65_536;
 /// Most container names a status lists.
 const LISTED: usize = 50;
+/// How long a refused limited container keeps the server from reporting idle: the container
+/// is not there to be listed, but an operator who set a limit must not see a green badge.
+const REFUSAL_MEMORY: Duration = Duration::from_secs(600);
 
 /// The programs the limits are applied with.
 #[derive(Debug, Clone)]
@@ -68,21 +71,53 @@ pub struct Tools {
 	pub nft: Vec<String>,
 }
 
+/// Where `nft` and `podman` live on hosts whose service `PATH` leaves out the system binaries.
+const SYSTEM_DIRS: [&str; 3] = ["/usr/sbin", "/sbin", "/usr/local/sbin"];
+
 impl Tools {
-	/// `podman` and `nft` from the environment (`PODKIT_PODMAN`, `PODKIT_NFT`) or the path.
+	/// `podman` and `nft` from the environment (`PODKIT_PODMAN`, `PODKIT_NFT`), else found on
+	/// the agent's `PATH` and in [`SYSTEM_DIRS`].
 	#[must_use]
 	pub fn detect() -> Self {
-		let get = |key: &str, default: &str| {
-			std::env::var(key)
-				.ok()
-				.filter(|v| !v.is_empty())
-				.unwrap_or_else(|| default.to_owned())
+		Self::resolve(
+			|key| std::env::var(key).ok(),
+			std::env::var_os("PATH").as_deref(),
+			&SYSTEM_DIRS,
+		)
+	}
+
+	fn resolve(
+		var: impl Fn(&str) -> Option<String>,
+		path: Option<&std::ffi::OsStr>,
+		system_dirs: &[&str],
+	) -> Self {
+		let dirs: Vec<PathBuf> = path
+			.iter()
+			.flat_map(std::env::split_paths)
+			.chain(system_dirs.iter().map(PathBuf::from))
+			.collect();
+		let get = |key: &str, program: &str| {
+			var(key).filter(|v| !v.is_empty()).unwrap_or_else(|| {
+				find_program(program, &dirs)
+					.map_or_else(|| program.to_owned(), |found| found.display().to_string())
+			})
 		};
 		Self {
 			podman: vec![get("PODKIT_PODMAN", "podman")],
 			nft: vec![get("PODKIT_NFT", "nft")],
 		}
 	}
+}
+
+/// The first executable file called `program` in `dirs`.
+fn find_program(program: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
+	use std::os::unix::fs::PermissionsExt as _;
+	dirs.iter()
+		.filter(|d| d.is_absolute())
+		.map(|d| d.join(program))
+		.find(|p| {
+			std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+		})
 }
 
 /// Where the script is loaded.
@@ -121,6 +156,8 @@ struct Inner {
 	applied: Option<String>,
 	/// Why the last attempt failed.
 	problem: Option<String>,
+	/// The last limited container refused because the limits cannot be applied, and when.
+	refused: Option<(String, Instant)>,
 	/// Whether a probe found the tools.
 	ready: bool,
 	/// Counts the names admitted in this process, and when each came: a sweep that listed the
@@ -521,11 +558,14 @@ impl Enforcer {
 			inner.saved.required = egress.required;
 			inner.problem = Some(why.clone());
 			if egress.required {
-				return Err(format!(
+				let refusal = format!(
 					"the outbound limits of this team cannot be applied on this server: {why}"
-				));
+				);
+				inner.refused = Some((refusal.clone(), Instant::now()));
+				return Err(refusal);
 			}
 		} else {
+			inner.refused = None;
 			inner.saved.rules = Some(rules);
 			inner.saved.required = egress.required;
 		}
@@ -770,28 +810,47 @@ impl Enforcer {
 		}
 	}
 
+	/// The tools are only probed when a limited container runs or was admitted: a server nobody
+	/// limited is idle whether or not it could enforce anything.
 	async fn status(&self, podman: &Podman) -> EgressStatus {
-		let layout = match self.ready_now().await {
-			Ok(()) => self.layout(podman).await,
-			Err(why) => Err(why),
+		let layout = match podman.labeled_containers(LABEL).await {
+			Err(e) => Err(format!("listing the limited containers: {e}")),
+			Ok(running)
+				if running.is_empty() && self.inner.lock().await.saved.limited.is_empty() =>
+			{
+				Ok(Layout::default())
+			}
+			Ok(_) => match self.ready_now().await {
+				Ok(()) => self.layout(podman).await,
+				Err(why) => Err(why),
+			},
 		};
 		self.status_for(layout).await
 	}
 
 	async fn status_for(&self, layout: Result<Layout, String>) -> EgressStatus {
-		let (rules, required, problem) = {
+		let (rules, required, problem, admitted, refused) = {
 			let inner = self.inner.lock().await;
 			(
 				inner.saved.rules.clone(),
 				inner.saved.required,
 				inner.problem.clone(),
+				!inner.saved.limited.is_empty(),
+				inner
+					.refused
+					.as_ref()
+					.filter(|(_, at)| at.elapsed() < REFUSAL_MEMORY)
+					.map(|(why, _)| why.clone()),
 			)
 		};
 		let (state, reason, containers) = match (&layout, &rules) {
 			(Err(why), _) => (EgressState::NotEnforced, Some(why.clone()), Vec::new()),
 			(Ok(l), _) if l.is_empty() => match problem {
-				Some(p) => (EgressState::NotEnforced, Some(p), Vec::new()),
-				None => (EgressState::Idle, None, Vec::new()),
+				Some(p) if admitted => (EgressState::NotEnforced, Some(p), Vec::new()),
+				_ => match refused {
+					Some(why) => (EgressState::NotEnforced, Some(why), Vec::new()),
+					None => (EgressState::Idle, None, Vec::new()),
+				},
 			},
 			(Ok(l), None) => (
 				EgressState::NotEnforced,
@@ -1113,21 +1172,145 @@ esac"#
 		assert!(fake.loaded().contains("delete table inet podkit_egress"));
 	}
 
+	fn executable(dir: &Path, name: &str) -> PathBuf {
+		let path = dir.join(name);
+		std::fs::write(&path, "#!/bin/sh\n").unwrap();
+		std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+		path
+	}
+
+	#[test]
+	fn nft_and_podman_are_found_in_the_system_directories_when_the_path_lacks_them() {
+		let root = tempfile::tempdir().unwrap();
+		let (bin, sbin, other) = (
+			root.path().join("bin"),
+			root.path().join("sbin"),
+			root.path().join("other"),
+		);
+		for d in [&bin, &sbin, &other] {
+			std::fs::create_dir(d).unwrap();
+		}
+		let nft = executable(&sbin, "nft");
+		let podman = executable(&bin, "podman");
+		executable(&other, "podman");
+		let path = std::env::join_paths([&bin]).unwrap();
+		let system = [sbin.to_str().unwrap()];
+		let tools = Tools::resolve(|_| None, Some(&path), &system);
+		assert_eq!(tools.nft, [nft.display().to_string()]);
+		assert_eq!(
+			tools.podman,
+			[podman.display().to_string()],
+			"the path comes before the system directories"
+		);
+
+		let own = |key: &str| (key == "PODKIT_NFT").then(|| "/opt/nft".to_owned());
+		assert_eq!(Tools::resolve(own, Some(&path), &system).nft, ["/opt/nft"]);
+		let empty = |key: &str| (key == "PODKIT_NFT").then(String::new);
+		assert_eq!(
+			Tools::resolve(empty, Some(&path), &system).nft,
+			[nft.display().to_string()],
+			"an empty override is no override"
+		);
+
+		let tools = Tools::resolve(|_| None, Some(&path), &[]);
+		assert_eq!(
+			tools.nft,
+			["nft"],
+			"not found: the bare name, which fails by name"
+		);
+	}
+
+	#[test]
+	fn a_file_that_is_not_executable_or_a_relative_directory_is_not_a_tool() {
+		let root = tempfile::tempdir().unwrap();
+		std::fs::write(root.path().join("nft"), "").unwrap();
+		std::fs::create_dir(root.path().join("podman")).unwrap();
+		let system = [root.path().to_str().unwrap()];
+		let tools = Tools::resolve(|_| None, Some(std::ffi::OsStr::new(".")), &system);
+		assert_eq!(tools.nft, ["nft"]);
+		assert_eq!(tools.podman, ["podman"]);
+	}
+
+	#[tokio::test(flavor = "multi_thread")]
+	async fn only_a_server_with_something_limited_is_judged_on_its_tools() {
+		for with_nft in [true, false] {
+			let fake = Fake::new(true, with_nft).await;
+			let containers = Arc::new(std::sync::Mutex::new(Vec::new()));
+			let podman = fake_podman(fake.dir.path(), containers.clone());
+			let e = &fake.enforcer;
+			let status = e.status(&podman).await;
+			assert_eq!(
+				status.state,
+				EgressState::Idle,
+				"nothing limited, nft {with_nft}"
+			);
+			assert_eq!(status.reason, None);
+
+			{
+				let mut inner = e.inner.lock().await;
+				inner.saved.rules = Some(rules().normalized().unwrap());
+				inner.saved.required = true;
+			}
+			assert_eq!(
+				e.status(&podman).await.state,
+				EgressState::Idle,
+				"rules saved and nothing limited, nft {with_nft}"
+			);
+
+			e.limit(&limited(false), "c1").await.unwrap();
+			containers
+				.lock()
+				.unwrap()
+				.push(("c1".to_owned(), "10.89.2.5".to_owned()));
+			let status = e.status(&podman).await;
+			assert_eq!(
+				status.state,
+				EgressState::NotEnforced,
+				"limited, nft {with_nft}"
+			);
+			if with_nft {
+				assert_eq!(status.reason.as_deref(), Some("the table is not in force"));
+				e.apply(&podman).await.unwrap();
+				assert_eq!(e.status(&podman).await.state, EgressState::Enforced);
+			} else {
+				assert!(status.reason.unwrap().contains("PODKIT_NFT"));
+			}
+		}
+	}
+
 	#[tokio::test]
 	async fn without_nft_a_required_policy_refuses_and_the_status_says_why() {
 		let fake = Fake::new(true, false).await;
 		let e = &fake.enforcer;
+		let containers = Arc::new(std::sync::Mutex::new(Vec::new()));
+		let podman = fake_podman(fake.dir.path(), containers);
+		assert_eq!(
+			e.status(&podman).await.state,
+			EgressState::Idle,
+			"before anyone was refused nothing is limited"
+		);
 		let refusal = e.limit(&limited(true), "c1").await.unwrap_err();
 		assert!(refusal.contains("not installed"), "{refusal}");
-		let status = e
-			.status_for(e.ready_now().await.map(|()| Layout::default()))
-			.await;
+		let status = e.status(&podman).await;
 		assert_eq!(
 			status.state,
 			EgressState::NotEnforced,
-			"never idle: it cannot"
+			"a refused deploy is not a green badge"
 		);
 		assert!(status.reason.unwrap().contains("PODKIT_NFT"));
+
+		e.inner.lock().await.refused = Some((
+			refusal.clone(),
+			Instant::now()
+				.checked_sub(REFUSAL_MEMORY + Duration::from_secs(1))
+				.expect("the machine has been up for ten minutes"),
+		));
+		assert_eq!(
+			e.status(&podman).await.state,
+			EgressState::Idle,
+			"an old refusal is forgotten"
+		);
+		e.limit(&limited(true), "c1").await.unwrap_err();
 
 		e.limit(&limited(false), "c1")
 			.await
@@ -1137,6 +1320,20 @@ esac"#
 			None,
 			"nothing is promised"
 		);
+	}
+
+	#[tokio::test]
+	async fn a_limited_container_that_starts_after_a_refusal_clears_it() {
+		let fake = Fake::new(true, true).await;
+		let e = &fake.enforcer;
+		let containers = Arc::new(std::sync::Mutex::new(Vec::new()));
+		let podman = fake_podman(fake.dir.path(), containers);
+		e.inner.lock().await.refused = Some(("nft is gone".to_owned(), Instant::now()));
+		assert_eq!(e.status(&podman).await.state, EgressState::NotEnforced);
+		e.limit(&limited(true), "c1").await.unwrap();
+		assert_eq!(e.inner.lock().await.refused, None);
+		e.forget("c1").await;
+		assert_eq!(e.status(&podman).await.state, EgressState::Idle);
 	}
 
 	#[tokio::test]

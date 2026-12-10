@@ -502,19 +502,18 @@ pub async fn check_create(
 	check(s, team, Op::Create, resource, needs).await
 }
 
-/// Checks the limits a deploy must respect: reserved CPU, memory and GPUs, disk, and the
-/// month's build minutes. Nothing is added, so a team that is over (a limit was lowered) cannot
-/// deploy until it is back under.
+/// Checks the limits a deploy must respect: reserved CPU, memory and GPUs, and disk. Nothing is
+/// added, so a team that is over (a limit was lowered) cannot deploy until it is back under.
+/// Build minutes are not checked here: only [`check_deploy_app`] for a deploy that builds.
 ///
 /// # Errors
 /// [`ServerError::QuotaExceeded`] naming the limit.
 pub async fn check_deploy(s: &AppState, team: TeamId, resource: &str) -> AppResult<()> {
-	const DEPLOY: [Need; 5] = [
+	const DEPLOY: [Need; 4] = [
 		Need::of(QuotaKind::CpuMillis, 0),
 		Need::of(QuotaKind::MemoryMb, 0),
 		Need::of(QuotaKind::DiskMb, 0),
 		Need::of(QuotaKind::Gpus, 0),
-		Need::of(QuotaKind::BuildMinutes, 0),
 	];
 	check(s, team, Op::Deploy, resource, &DEPLOY).await
 }
@@ -522,7 +521,9 @@ pub async fn check_deploy(s: &AppState, team: TeamId, resource: &str) -> AppResu
 /// [`check_deploy`] for an application: besides what it reserves now, a rollout needs room for
 /// the containers that run next to the old ones. With replica settings that is the surge; with a
 /// canary the new revision runs beside all of them (and the final one beside both for a moment),
-/// so two more copies.
+/// so two more copies. `builds` is whether this deploy builds the image: only then do the
+/// month's build minutes count, so a team with none left can still deploy an image, roll back or
+/// redeploy a built one.
 ///
 /// # Errors
 /// As [`check_deploy`].
@@ -530,18 +531,31 @@ pub async fn check_deploy_app(
 	s: &AppState,
 	app: &crate::applications::Application,
 	resource: &str,
+	builds: bool,
 ) -> AppResult<()> {
+	if app
+		.cpu_limit
+		.is_some_and(|c| c.is_finite() && !proto::cpu_meets_floor(f64::from(c)))
+	{
+		return Err(ServerError::Validation(format!(
+			"This application's stored CPU limit is below {} core: edit the application's CPU limit.",
+			proto::MIN_CPU_CORES
+		)));
+	}
+	crate::applications::service::validate_limits(
+		app.memory_limit_mb,
+		app.cpu_limit.map(f64::from),
+	)?;
 	let Some(team) = team_of_project(&s.db, app.project_id).await? else {
 		return Ok(());
 	};
 	let config = crate::replicas::config(&s.db, app.id).await?;
 	let canary = crate::canary::settings(&s.db, app.id).await?.is_some();
 	let copies = crate::replicas::peak_extra(config.as_ref(), canary);
-	let mut needs = vec![
-		Need::of(QuotaKind::DiskMb, 0),
-		Need::of(QuotaKind::Gpus, 0),
-		Need::of(QuotaKind::BuildMinutes, 0),
-	];
+	let mut needs = vec![Need::of(QuotaKind::DiskMb, 0), Need::of(QuotaKind::Gpus, 0)];
+	if builds {
+		needs.push(Need::of(QuotaKind::BuildMinutes, 0));
+	}
 	needs.extend(reserved_copies(
 		app.memory_limit_mb,
 		app.cpu_limit.map(f64::from),

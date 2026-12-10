@@ -60,7 +60,7 @@ fn state_badge(state: &str) -> Markup {
 	match state {
 		"enforced" => badge(Tone::Success, "Enforced"),
 		"not_enforced" => badge(Tone::Danger, "Not enforced"),
-		"idle" => badge(Tone::Neutral, "Ready, nothing limited here"),
+		"idle" => badge(Tone::Neutral, "Nothing limited here"),
 		_ => badge(Tone::Warning, "Unknown"),
 	}
 }

@@ -169,7 +169,7 @@ fn cap_drop(limited: bool, own: &[String]) -> Option<Vec<String>> {
 /// What is wrong with the limit.
 pub fn check_limits(memory_bytes: Option<i64>, cpu_cores: Option<f64>) -> Result<(), String> {
 	if memory_bytes.is_some_and(|b| b <= 0)
-		|| cpu_cores.is_some_and(|c| !(proto::MIN_CPU_CORES..=proto::MAX_CPU_CORES).contains(&c))
+		|| cpu_cores.is_some_and(|c| !proto::cpu_meets_floor(c) || c > proto::MAX_CPU_CORES)
 	{
 		return Err(format!(
 			"a memory limit must be more than 0 and a CPU limit between {} and {} cores; leave it out for none",
@@ -1370,7 +1370,8 @@ mod tests {
 	fn a_zero_negative_or_non_finite_limit_is_an_error_and_none_is_fine() {
 		assert!(check_limits(None, None).is_ok());
 		assert!(check_limits(Some(1 << 20), Some(0.5)).is_ok());
-		assert!(check_limits(None, Some(0.001)).is_ok());
+		assert!(check_limits(None, Some(0.01)).is_ok());
+		assert!(check_limits(None, Some(f64::from(0.01_f32))).is_ok());
 		assert!(check_limits(None, Some(65_536.0)).is_ok());
 		for (memory, cpu) in [
 			(Some(0), None),
@@ -1381,6 +1382,8 @@ mod tests {
 			(None, Some(1e-6)),
 			(None, Some(0.0004)),
 			(None, Some(0.0009)),
+			(None, Some(0.001)),
+			(None, Some(0.0099)),
 			(None, Some(70_000.0)),
 			(None, Some(f64::NAN)),
 			(None, Some(f64::INFINITY)),

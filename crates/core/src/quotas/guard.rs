@@ -169,7 +169,7 @@ pub fn megabytes_of(what: &str, bytes: i64, total_mb: Option<i64>) -> AppResult<
 
 /// A CPU limit in cores as thousandths of a core, rounded up: the one conversion every place
 /// that counts CPU uses. NaN, infinity, zero or less, anything below [`proto::MIN_CPU_CORES`] (a
-/// quota Podman would read as none) and anything above [`proto::MAX_CPU_CORES`] is refused, so a
+/// quota the kernel cannot apply) and anything above [`proto::MAX_CPU_CORES`] is refused, so a
 /// value that is allowed never becomes 0 and none can wrap. A value within a thousandth of a
 /// millicore of a whole one is that one, so a limit typed as `0.6` and stored in a `REAL` is 600.
 ///
@@ -185,7 +185,7 @@ pub fn cpu_millis_of(what: &str, cores: f64) -> AppResult<i64> {
 			"{what}: a CPU limit must be a positive number of cores; leave it out for none"
 		)));
 	}
-	if cores < proto::MIN_CPU_CORES {
+	if !proto::cpu_meets_floor(cores) {
 		return Err(refuse(format!(
 			"{what}: a CPU limit must be at least {} core",
 			proto::MIN_CPU_CORES

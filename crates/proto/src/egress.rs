@@ -80,7 +80,8 @@ pub enum EgressState {
 	Enforced,
 	/// The limits cannot be applied here, or the last attempt failed; see the reason.
 	NotEnforced,
-	/// Nothing is limited on this server now, and the tools to limit are there.
+	/// No team that is limited uses this server: nothing needs enforcing, whether or not the
+	/// tools to limit are there.
 	Idle,
 }
 

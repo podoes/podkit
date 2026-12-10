@@ -168,7 +168,7 @@ Wants=podman.socket
 After=podman.socket
 
 [Service]
-Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 ExecStart=%h/.podkit/bin/podkit-agent --data-dir %h/.podkit --podman-socket /run/user/1001/podman/podman.sock
 Restart=always
 RestartSec=2

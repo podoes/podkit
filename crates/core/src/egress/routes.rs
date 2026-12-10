@@ -27,7 +27,7 @@ pub fn router() -> Router<AppState> {
 pub struct ServerView {
 	pub id: i64,
 	pub name: String,
-	/// `enforced`, `not_enforced`, `idle` (nothing is limited here, the tools are there) or
+	/// `enforced`, `not_enforced`, `idle` (no limited team uses the server, so there is nothing to enforce) or
 	/// `unknown` (the agent is old, unreachable, or has not said).
 	pub state: &'static str,
 	/// Why it is not enforced.

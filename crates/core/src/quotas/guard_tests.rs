@@ -625,7 +625,7 @@ fn megabytes_of_accepts_only_what_is_a_limit_and_rounds_up() {
 /// The converter for CPU, edge by edge: the exact result or the refusal.
 #[test]
 fn cpu_millis_of_has_one_answer_for_every_edge() {
-	let table: [(f64, Option<i64>); 22] = [
+	let table: [(f64, Option<i64>); 26] = [
 		(0.0, None),
 		(-0.0, None),
 		(-1.0, None),
@@ -636,8 +636,12 @@ fn cpu_millis_of_has_one_answer_for_every_edge() {
 		(0.0004, None),
 		(0.0005, None),
 		(0.0009, None),
-		(0.001, Some(1)),
-		(0.0011, Some(2)),
+		(0.001, None),
+		(0.0099, None),
+		(0.009_999, None),
+		(0.01, Some(10)),
+		(f64::from(0.01_f32), Some(10)),
+		(0.0101, Some(11)),
 		(0.5, Some(500)),
 		(f64::from(0.6_f32), Some(600)),
 		(f64::from(0.1_f32), Some(100)),
@@ -679,7 +683,7 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		"ceil()",
 		"round()",
 	];
-	const ALLOWED: [(&str, &str); 16] = [
+	const ALLOWED: [(&str, &str); 17] = [
 		("applications/service.rs", "m) * 1024 * 1024 > "), // an i32 MB count, checked just above
 		("applications/service.rs", "cpu.map(|c| c as f32)"), // narrowing after validate_limits
 		("databases/service.rs", "cpu.map(|c| c as f32)"),  // narrowing after validate_limits
@@ -693,6 +697,7 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		("agent/src/podman.rs", ".map(|cores|"),                     // the line that follows
 		("cron/run.rs", "app.memory_limit_mb.map(|mb|"), // the application's i32 MB, validate_limits
 		("iac/objects.rs", "let narrow = cpu as f32"), // compares a file's value with the stored REAL only
+		("proto/src/lib.rs", "cores as f32 >= MIN_CPU_CORES as f32"), // the floor's comparison, not a conversion
 		("agent/src/podman.rs", "c * BUILD_CPU_PERIOD"), // a build cap from guard::build, at least 1000 of 100000
 		("models/run.rs", "assert_eq!(spec.memory_bytes"), // a unit test's expectation
 		("quadlet.rs", "s.memory_bytes = Some(512"),     // a unit test's fixture

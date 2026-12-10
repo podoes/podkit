@@ -68,6 +68,27 @@ async fn only_the_administrator_sees_the_outbound_limits_and_each_server_says_it
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_server_that_says_idle_shows_nothing_limited_and_no_warning(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, alice_team) = ui_session(&app, "alice").await;
+	sqlx::query(
+		"INSERT INTO server_egress (server_id, status)
+		SELECT id, '{\"state\":\"idle\",\"backend\":\"rootless nft\"}'::jsonb FROM servers",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+	let (_, _, body) = get_html(
+		&app,
+		&format!("/teams/{alice_team}/settings/usage"),
+		Some(&alice),
+	)
+	.await;
+	assert_contains(&body, "Nothing limited here");
+	assert!(!body.contains("Not enforced"), "{}", page_main(&body));
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_administrator_saves_the_policy_and_a_member_changes_nothing(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, alice_team) = ui_session(&app, "alice").await;

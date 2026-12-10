@@ -132,8 +132,11 @@ pub fn validate(req: &DrillRequest) -> Result<(), String> {
 			MIN_MEMORY_BYTES >> 20
 		));
 	}
-	if !(req.cpu_cores > 0.0 && req.cpu_cores <= 64.0) {
-		return Err("a drill needs a CPU limit between 0 and 64 cores".to_owned());
+	if !proto::cpu_meets_floor(req.cpu_cores) || req.cpu_cores > 64.0 {
+		return Err(format!(
+			"a drill needs a CPU limit between {} and 64 cores",
+			proto::MIN_CPU_CORES
+		));
 	}
 	if req.ready_timeout_s == 0 || req.ready_timeout_s > MAX_READY_TIMEOUT_S {
 		return Err(format!(
@@ -534,6 +537,7 @@ mod tests {
 		assert!(bad(|r| r.env.push(("1X".to_owned(), "x".to_owned()))).contains("environment"));
 		assert!(bad(|r| r.memory_bytes = 1 << 20).contains("memory"));
 		assert!(bad(|r| r.cpu_cores = 0.0).contains("CPU"));
+		assert!(bad(|r| r.cpu_cores = 0.0099).contains("CPU"));
 		assert!(bad(|r| r.cpu_cores = f64::NAN).contains("CPU"));
 		assert!(bad(|r| r.ready_timeout_s = 0).contains("timeout"));
 		assert!(bad(|r| r.ready_timeout_s = 99_999).contains("timeout"));

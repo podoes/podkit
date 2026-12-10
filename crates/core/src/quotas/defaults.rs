@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 
 use sqlx::{PgConnection, PgExecutor};
 
+use super::guard;
 use super::service::{Limits, is_instance_admin};
 use super::{QuotaKind, Source};
 use crate::audit::{self, Diff, Target};
@@ -165,14 +166,16 @@ pub async fn save(s: &AppState, user: UserId, change: Change) -> AppResult<Defau
 			kind.noun()
 		)));
 	}
+	let min_cpu_millis = guard::cpu_millis_of("a default", proto::MIN_CPU_CORES)?;
 	for cpu in [change.cpu_millis, change.build_cpu_millis]
 		.into_iter()
 		.flatten()
 	{
-		if !(1..=MAX_CPU_MILLIS).contains(&cpu) {
-			return Err(ServerError::Validation(
-				"A default CPU limit must be between 0.001 and 256 cores.".to_owned(),
-			));
+		if !(min_cpu_millis..=MAX_CPU_MILLIS).contains(&cpu) {
+			return Err(ServerError::Validation(format!(
+				"A default CPU limit must be between {} and 256 cores.",
+				proto::MIN_CPU_CORES
+			)));
 		}
 	}
 	for memory in [change.memory_mb, change.build_memory_mb]

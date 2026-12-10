@@ -114,7 +114,7 @@ limit the container must have a memory and a CPU limit that are positive and fin
 exceed the team's whole limit; the replicas must be 1 to 10 and no more than the settings say; its limits may
 not be larger than what the team's usage was charged for that application, database, stack service or model
 (a container the accounting does not know is refused); and a build runs within the build cap. Every team gets
-the sanity checks (a CPU limit is at least 0.001 core and at most 65,536 cores; memory is at most 1 PiB. A CPU limit is rounded up to whole thousandths of a core when it is counted. Podman reads a quota below about 0.00001 core as none, which is why there is a floor at all; the kernel also needs at least 1 ms of CFS quota per 100 ms, so a CPU limit below 0.01 core is accepted but the container fails to start on cgroup v2 (issue #305). Usage counts an absurd legacy CPU row, such as one written before these bounds, as 65,536 cores, so it cannot break the checks), and the agent itself refuses a
+the sanity checks (a CPU limit is at least 0.01 core and at most 65,536 cores; memory is at most 1 PiB. A CPU limit is rounded up to whole thousandths of a core when it is counted. The floor of 0.01 core exists because the kernel needs a CFS quota of at least 1 ms per 100 ms: below it the container fails to start on cgroup v2 with `crun: write to cpu.max: Invalid argument`. A limit stored before the floor was raised (0.001 to 0.0099 core) keeps counting as it did, but a redeploy of that application is refused with `This application's stored CPU limit is below 0.01 core: edit the application's CPU limit.`; raise the limit and deploy again. A default or build cap stored below the floor fails at the agent with its message. Usage counts an absurd legacy CPU row, such as one written before these bounds, as 65,536 cores, so it cannot break the checks), and the agent itself refuses a
 limit of zero or less. Sizes are converted to megabytes in one checked place, so a huge number cannot wrap into a
 small or negative count. A model's CPU is not counted, so it
 needs a memory limit only; the Tailscale node of an application is a helper capped at 256 MB and 0.5 core,
@@ -130,6 +130,12 @@ stored before the instance's was lowered is lowered too). The cap is the same on
 gets the same options as the application's own server. A team with such a limit may also have **2 builds
 queued or running at once**, over all its servers: another deploy that would build is refused with `Build limit
 reached` until one finishes. A team with neither limit builds as it always did.
+
+**Build minutes** (per month) are checked only for a deploy that builds: an application from a git repository
+that is deployed afresh. Deploying an image, a rollback to an image that was built before, a restart, a
+scheduled task, and launching a database, a model or a stack never need build minutes, so a team with a
+limit of `0` builds nothing and can still run everything else. Without minutes left, a build is refused with
+`Build minutes limit reached`.
 
 ## Who changes a team's limits
 

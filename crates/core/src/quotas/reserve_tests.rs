@@ -101,12 +101,12 @@ async fn quotas_a_deploy_needs_room_for_the_surge_and_for_a_canary(db: PgPool) {
 		.unwrap()
 		.unwrap();
 	// 2 copies in use (1 core), a surge of 1 more: 1.5 cores fits in 2.
-	service::check_deploy_app(&b.state, &application, "application")
+	service::check_deploy_app(&b.state, &application, "application", true)
 		.await
 		.unwrap();
 	// The limit is lowered to 1.2 cores: the steady state fits, the rollout does not.
 	limit(&f, &b, &[(QuotaKind::CpuMillis, Some(1_200))]).await;
-	let m = message(service::check_deploy_app(&b.state, &application, "application").await);
+	let m = message(service::check_deploy_app(&b.state, &application, "application", true).await);
 	assert!(
 		m.contains("CPU limit reached: 1 core in use, 1.2 cores allowed"),
 		"{m}"
@@ -114,7 +114,7 @@ async fn quotas_a_deploy_needs_room_for_the_surge_and_for_a_canary(db: PgPool) {
 
 	// A canary runs the new release beside all of them: two more copies, not one.
 	limit(&f, &b, &[(QuotaKind::CpuMillis, Some(1_900))]).await;
-	service::check_deploy_app(&b.state, &application, "application")
+	service::check_deploy_app(&b.state, &application, "application", true)
 		.await
 		.unwrap();
 	sqlx::query("UPDATE applications SET canary = $2 WHERE id = $1")
@@ -123,7 +123,7 @@ async fn quotas_a_deploy_needs_room_for_the_surge_and_for_a_canary(db: PgPool) {
 		.execute(&b.db)
 		.await
 		.unwrap();
-	let m = message(service::check_deploy_app(&b.state, &application, "application").await);
+	let m = message(service::check_deploy_app(&b.state, &application, "application", true).await);
 	assert!(m.contains("CPU limit reached"), "{m}");
 }
 
@@ -683,14 +683,16 @@ async fn quotas_a_cpu_limit_outside_one_thousandth_to_65536_cores_is_refused_eve
 		(Some(512), Some(0.5))
 	);
 
-	// The smallest limit there is counts as one millicore, in an application and a stack.
-	let (s, body) = b.create_app("small", json!({ "cpu_limit": 0.001 })).await;
+	// The smallest limit there is counts as ten millicores, in an application and a stack.
+	let (s, body) = b.create_app("small", json!({ "cpu_limit": 0.01 })).await;
 	assert_eq!(s, StatusCode::OK, "{body}");
-	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 1);
-	let yaml = "services:\n  web:\n    image: busybox:1\n    cpus: \"0.001\"\n";
+	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 10);
+	let yaml = "services:\n  web:\n    image: busybox:1\n    cpus: \"0.01\"\n";
 	let (s, body) = make_stack(&b, "small", yaml).await;
 	assert_eq!(s, StatusCode::CREATED, "{body}");
-	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 1 + 1);
+	assert_eq!(used(&b, QuotaKind::CpuMillis).await, 500 + 500 + 10 + 10);
+	let (s, body) = b.create_app("tiny", json!({ "cpu_limit": 0.0099 })).await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 }
 
 #[db_test]
