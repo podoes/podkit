@@ -191,7 +191,7 @@ fn arc(w: &World) -> Arc<World> {
 }
 
 /// Exactly one of the two went through, the other was refused in words, and an Owner is left.
-fn judge(label: &str, ok: [bool; 2], errors: [Option<ServerError>; 2], owners: i64) {
+fn judge(label: &str, ok: [bool; 2], errors: &[Option<ServerError>; 2], owners: i64) {
 	assert_eq!(owners, 1, "{label}: one Owner is left (ok: {ok:?})");
 	assert_eq!(
 		ok.iter().filter(|o| **o).count(),
@@ -218,7 +218,7 @@ async fn two_owners_demoting_each_other_leave_one(db: PgPool) {
 		judge(
 			&format!("round {round}"),
 			[r1.is_ok(), r2.is_ok()],
-			[r1.err(), r2.err()],
+			&[r1.err(), r2.err()],
 			w.owners(t).await,
 		);
 	}
@@ -239,7 +239,7 @@ async fn a_demotion_beside_the_removal_of_an_owner_leaves_one(db: PgPool) {
 		judge(
 			&format!("demote vs remove, round {round}"),
 			[r1.is_ok(), r2.is_ok()],
-			[r1.err(), r2.err()],
+			&[r1.err(), r2.err()],
 			w.owners(t).await,
 		);
 	}
@@ -260,7 +260,7 @@ async fn an_owner_removed_while_they_demote_the_other_leaves_one(db: PgPool) {
 		judge(
 			&format!("remove vs demote, round {round}"),
 			[r1.is_ok(), r2.is_ok()],
-			[r1.err(), r2.err()],
+			&[r1.err(), r2.err()],
 			w.owners(t).await,
 		);
 	}

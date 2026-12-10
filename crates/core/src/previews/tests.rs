@@ -2217,11 +2217,13 @@ async fn previews_a_role_without_the_permission_is_refused(db: PgPool) {
 	let p = r.preview(&w, 1).await.unwrap();
 	user_with_team(&r.app, "carol").await;
 	let carol = UserId(user_id(&r.db, "carol").await);
-	sqlx::query("DELETE FROM team_members WHERE user_id = $1")
-		.bind(carol.0)
-		.execute(&r.db)
-		.await
-		.unwrap();
+	sqlx::query(
+		"DELETE FROM teams WHERE id IN (SELECT team_id FROM team_members WHERE user_id = $1)",
+	)
+	.bind(carol.0)
+	.execute(&r.db)
+	.await
+	.unwrap();
 	join_as_project_reader(&r.db, r.team, carol.0, 9_100).await;
 	let (team, project) = (TeamId(r.team), r.project());
 	let forbidden = |e: ServerError| matches!(e, ServerError::Forbidden);
