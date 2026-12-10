@@ -684,7 +684,7 @@ async fn health_response(
 }
 
 /// Removes a network podkit created. Podman refuses (409) while containers
-/// are on it; an imported network is never removed by the agent.
+/// other than the proxy are on it; an imported network is never removed by the agent.
 async fn delete_network(
 	State(ctx): State<Arc<Ctx>>,
 	Path(name): Path<String>,
@@ -696,7 +696,13 @@ async fn delete_network(
 			format!("{name:?} is not a podkit network"),
 		));
 	}
-	ctx.podman()
+	let podman = ctx.podman();
+	// The proxy joins networks and never leaves one on its own; it goes only now, and only when
+	// nothing else is on the network.
+	crate::ingress::release_network(&podman, &name)
+		.await
+		.map_err(|e| ApiError::podman(&format!("removing network {name} failed"), &e))?;
+	podman
 		.remove_network(&name)
 		.await
 		.map_err(|e| ApiError::podman(&format!("removing network {name} failed"), &e))?;

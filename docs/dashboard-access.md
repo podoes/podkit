@@ -68,13 +68,63 @@ With `socat 1.8.1.3`, a small HTTP/1.1 server (`204 No Content` for `DELETE`) be
 So a relay with the default options does not close a connection that is merely quiet, and does not
 cut a body-less `204` answer.
 
-## An SSL EOF on one DELETE, not reproduced
+## An SSL EOF on a DELETE
 
-One `DELETE` of an application through such a relay once ended in curl's `SSL_ERROR_SYSCALL` / `SSL
-EOF` although the application was deleted and the server did not restart. It did not happen again
-in the cases above. The relay does not end a client's TLS connection: a backend that
-closes before it answers normally makes Traefik answer `502` and keep the TLS session (not measured here), so the likeliest causes are on
-Traefik's side of the connection, such as a restart of the Traefik container or an idle HTTP/2
-connection reused just as Traefik closed it. This is a hypothesis and not a finding. If it
-happens again, note whether `podman ps` shows Traefik's start time changed and what
-`podman logs traefik` says at that moment.
+Deleting an application that was running ended in `curl: (56) OpenSSL SSL_read: unexpected eof while
+reading` (an HTTP/2 client says `RemoteProtocolError: Server disconnected`) although the application was
+deleted. It was not the relay, and not the dashboard: the connection was cut between the client and
+Traefik, and no response was sent.
+
+Rootless Podman publishes Traefik's ports 80 and 443 through a port forwarder, and **when a container
+leaves a Podman network, the forwarder resets every connection open through that container's ports**.
+podkit's agent used to take Traefik off the environment network once its last routed container was gone,
+and deleting the only running application of an environment does exactly that, just as the server was
+about to answer. Every other client with a connection open through Traefik was cut at the same moment.
+From 0.1.5 Traefik joins networks and leaves one only when the network is removed, so deleting an
+application no longer resets anything.
+
+Measured on the 0.1.4 VPS (Podman 5.4.2, rootless, Traefik 3.8.0):
+
+| Case | Result |
+| --- | --- |
+| `DELETE` of a running application through `https://dash.…`, HTTP/1.1 and HTTP/2, a new connection each time and one reused | 40 of 40 ended without a response |
+| The same from the host to its own port 443 (`127.0.0.1` and the public address) | 8 of 8 |
+| The same, sent to Traefik's container address from the rootless network namespace (no port forwarder) | 0 of 8 |
+| The same straight to the server, to the socket of the first `socat`, and to the relay container | 0 of 30 |
+| `DELETE` of an application that was never deployed (nothing to stop), all four connection modes | 0 of 800 |
+| 5 keep-alive connections to Traefik while `podman network disconnect` runs on it | 10 of 10 cut; none cut by `network connect` (0 of 10) |
+| The 5 connections while a running application is deleted (the delete itself sent to the server) | 5 of 5 cut before the fix, 0 of 5 after |
+| After the fix: the 40 public `DELETE`s above | see the table below |
+
+A packet capture shows the host side: Traefik's published port sends a `FIN` with no bytes of an answer,
+about 0.3 s after the request, the time the server needs to stop the container. If you see it again,
+look in the user journal for `POST /v…/networks/podkit-env-…/disconnect` just before it: the agent
+disconnecting the proxy.
+
+Traefik may now stay on a network whose applications are gone, until the network is removed (`DELETE
+/v1/networks/…` takes the proxies off first, which is the one reset left) or Traefik is recreated by an
+upgrade. An idle attachment costs one interface in Traefik's namespace.
+
+### Idle connections
+
+A client that reuses a connection a hop already closed gets the same symptom on a request it cannot
+retry safely. Measured, one connection kept idle, then one `DELETE`:
+
+| Hop | Idle time tried | Result |
+| --- | --- | --- |
+| Traefik entrypoint `websecure` (`respondingTimeouts.idleTimeout`, 180 s by default) | HTTP/1.1: 1, 5, 10, 15, 30, 60, 90, 120, 150, 170, 178 s | `200` on the same connection |
+| | HTTP/1.1: 180 s | `Server disconnected without sending a response` (the request met Traefik's close) |
+| | HTTP/1.1: 182, 186, 200 s | `200`, on a new connection (the client saw the close) |
+| | HTTP/2: 1 to 180 s | `200` (the client is told with `GOAWAY` and reconnects) |
+| Server on `127.0.0.1:8080`, the socket of the first `socat`, the relay container | HTTP/1.1: 200 and 300 s | `200` on the same connection |
+
+So only Traefik closes an idle connection, after 180 s, and only a request sent in the moment around
+that close is lost. The relay adds no timeout of its own.
+
+What a client of the API should do:
+
+- Retry an idempotent request (`GET`, `PUT`) that ends without a response. A `DELETE` that ends in an
+  EOF may have been carried out: list the parent (`GET …/applications`) before sending it again. Sending
+  it again is also safe: a resource that is already gone answers `404` (`application not found`).
+- Do not hold a connection idle for about 180 s and then send a request that must not be repeated on
+  it. A new connection costs one handshake.

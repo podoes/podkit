@@ -3,11 +3,17 @@
 Every environment gets a private Podman network on each server it has resources on
 (`podkit-env-<environment id>`), so production and staging cannot reach each
 other. Apps, databases and models join their environment's network the first
-time they are deployed; Traefik joins only the networks that hold a routed
+time they are deployed; Traefik joins the networks that hold a routed
 container, and the LLM gateway joins the networks of the apps that use a model
 and of the models. Podman's shared `podkit` network is left to those two system
 containers. A compose stack keeps its own network and joins others only when you
 attach it.
+
+Traefik stays on a network after its last routed container is gone and leaves it
+only when the network is removed. When a container leaves a network, rootless
+Podman resets every connection open through that container's published ports,
+so letting Traefik go whenever an environment emptied cut off every client in
+flight, the answer to the request that deleted the last application included.
 
 To connect resources on purpose, open a server's **Networks** tab and create a
 network (or import one that already exists on the server). Then open an

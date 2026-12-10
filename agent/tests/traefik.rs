@@ -118,6 +118,114 @@ async fn traefik_routes_to_app_container_via_docker_labels() {
 	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
 }
 
+/// Sends one HTTP/1.1 request on `stream` and returns the status line of the answer; `None` when
+/// the connection was closed or reset instead.
+async fn status_line(stream: &mut tokio::net::TcpStream, host: &str) -> Option<String> {
+	use tokio::io::{AsyncReadExt, AsyncWriteExt};
+	let request = format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n");
+	stream.write_all(request.as_bytes()).await.ok()?;
+	let mut buf = [0u8; 256];
+	let n = tokio::time::timeout(std::time::Duration::from_secs(5), stream.read(&mut buf))
+		.await
+		.ok()?
+		.ok()?;
+	(n > 0).then(|| {
+		String::from_utf8_lossy(&buf[..n])
+			.lines()
+			.next()
+			.unwrap_or_default()
+			.to_owned()
+	})
+}
+
+/// Deleting the last routed container of a network must not cut the connections that are open
+/// through Traefik: Podman resets every established connection through a rootless container's
+/// published ports when that container leaves a network, and the answer to the DELETE of the
+/// application (a client's connection through Traefik) was lost that way. Traefik stays on the
+/// network; it leaves only when the network itself is removed.
+#[tokio::test]
+#[ignore = "requires a live podman.sock and binds local test ports"]
+async fn deleting_the_last_app_of_a_network_keeps_open_connections() {
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let socket_path = local_socket_path();
+	let data = tempfile::tempdir().unwrap();
+	let port = TEST_INGRESS_PORT + 20;
+	let network = "podkit-env-4242004";
+	let app = "podkit-ingress-test-net-1";
+
+	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
+	podman.remove(app).await.unwrap();
+
+	let config = Ingress {
+		http_port: port,
+		https_port: port + 1,
+		acme_email: None,
+		proxy: proto::Proxy::Traefik,
+		acme_directory: None,
+		acme_ca_file: None,
+		dns: Vec::new(),
+		private: None,
+	};
+	Box::pin(ingress::ensure_traefik(
+		&podman,
+		&config,
+		&socket_path,
+		data.path(),
+	))
+	.await
+	.expect("ensure_traefik");
+
+	common::build_busybox_app(&podman, "podkit-ingress-test:latest", "held-open").await;
+	podman.create_network(network, false).await.unwrap();
+	let hostname = "held-open.127-0-0-1.sslip.io";
+	let mut labels = ingress::routing_labels("held-open", &[hostname.to_string()], 8080);
+	labels.push((ingress::NETWORK_LABEL.to_string(), network.to_string()));
+	podman
+		.create_container(ContainerSpec {
+			name: app.to_string(),
+			image: "podkit-ingress-test:latest".to_string(),
+			network: network.to_string(),
+			labels,
+			..Default::default()
+		})
+		.await
+		.expect("create app container");
+	podman.start(app).await.expect("start app container");
+	ingress::sync_networks(&podman).await.expect("sync");
+	let body = get_body(port, hostname)
+		.await
+		.expect("Traefik never routed to the app container in time");
+	assert!(body.contains("held-open"), "got: {body:?}");
+
+	let mut held = tokio::net::TcpStream::connect(("127.0.0.1", port))
+		.await
+		.expect("connect");
+	assert_eq!(
+		status_line(&mut held, hostname).await.as_deref(),
+		Some("HTTP/1.1 200 OK"),
+		"the connection works before the delete"
+	);
+
+	podman.remove(app).await.unwrap();
+	ingress::sync_networks(&podman).await.expect("sync");
+	let answer = status_line(&mut held, hostname).await;
+	assert!(
+		answer.is_some_and(|line| line.starts_with("HTTP/1.1 ")),
+		"the open connection still gets an answer (404 or 504: the app is gone), it was not reset"
+	);
+
+	ingress::release_network(&podman, network)
+		.await
+		.expect("release");
+	podman
+		.remove_network(network)
+		.await
+		.expect("the network can be removed once the proxy let go of it");
+	assert!(podman.inspect_network(network).await.unwrap().is_none());
+	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
+}
+
 /// Proves Traefik accepts and starts cleanly with ACME configured, and that
 /// plain-HTTP routing still works alongside it. A real Let's Encrypt HTTP-01
 /// challenge cannot succeed on loopback, so that part is out of reach here.

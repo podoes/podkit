@@ -475,8 +475,16 @@ pub(crate) async fn routed_networks(podman: &Podman) -> Result<Vec<String>, Podm
 	))
 }
 
-/// Makes `container` a member of exactly the networks in `want`, plus the system
-/// network. A missing container is not an error.
+/// Makes `container` a member of every network in `want`, plus the system network. A missing
+/// container is not an error.
+///
+/// It never leaves a network. Podman resets every established connection through a rootless
+/// container's published ports when that container leaves a network (measured on Podman 5.4:
+/// 10 of 10 keep-alive connections to Traefik broke, and none broke when it joined one), so
+/// dropping the proxy from the network of a deleted application cut off the answer to the very
+/// request that deleted it, and every other client's open connection with it. Staying on a
+/// network that no longer holds a routed container is harmless; [`release_network`] lets go of
+/// one that is being removed.
 async fn join_networks(
 	podman: &Podman,
 	container: &str,
@@ -496,23 +504,47 @@ async fn join_networks(
 			podman.connect_network(name, container, &[]).await?;
 		}
 	}
-	for name in &on {
-		if name != NETWORK && !want.contains(name) {
-			podman.disconnect_network(name, container).await?;
-		}
-	}
 	Ok(())
 }
 
-/// Makes the running proxy (Traefik or the podgate daemon) a member of exactly the networks that
-/// hold routed containers, plus the system network. Idempotent; a missing proxy is not an error.
+/// Makes the running proxy (Traefik or the podgate daemon) a member of the networks that hold
+/// routed containers, plus the system network. Idempotent; a missing proxy is not an error. It
+/// only joins: see [`join_networks`].
 ///
 /// # Errors
-/// Podman is unreachable or refuses a connect or disconnect.
+/// Podman is unreachable or refuses a connect.
 pub async fn sync_networks(podman: &Podman) -> Result<(), PodmanError> {
 	let want = routed_networks(podman).await?;
 	join_networks(podman, TRAEFIK_CONTAINER_NAME, &want).await?;
 	join_networks(podman, podgate::PODGATE_CONTAINER_NAME, &want).await
+}
+
+/// The proxies among `members` (the container names on a network) when nothing else is on it,
+/// so the network can be removed: Podman refuses to remove a network a container is on. Empty
+/// while any other container is there, so the proxy keeps routing to it.
+fn releasable_proxies(members: &[String]) -> Vec<&str> {
+	let is_proxy = |m: &str| m == TRAEFIK_CONTAINER_NAME || m == podgate::PODGATE_CONTAINER_NAME;
+	if members.iter().all(|m| is_proxy(m)) {
+		members.iter().map(String::as_str).collect()
+	} else {
+		Vec::new()
+	}
+}
+
+/// Takes the proxies off `network` when only they are on it, ahead of removing it. This is the
+/// one place the proxy leaves a network, and it costs the open connections through the proxy:
+/// see [`join_networks`]. A missing network is not an error.
+///
+/// # Errors
+/// Podman is unreachable or refuses a disconnect.
+pub async fn release_network(podman: &Podman, network: &str) -> Result<(), PodmanError> {
+	let Some(info) = podman.inspect_network(network).await? else {
+		return Ok(());
+	};
+	for proxy in releasable_proxies(&info.containers) {
+		podman.disconnect_network(network, proxy).await?;
+	}
+	Ok(())
 }
 
 /// Container that is started to make Traefik re-read its routes.
@@ -1625,6 +1657,21 @@ mod tests {
 		);
 		assert_eq!(want, ["podkit-env-1", "podkit-env-2"]);
 		assert!(wanted_networks(std::iter::empty()).is_empty());
+	}
+
+	#[test]
+	fn a_network_is_released_only_when_the_proxies_alone_are_on_it() {
+		let on = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+		assert_eq!(
+			releasable_proxies(&on(&["podkit-traefik"])),
+			["podkit-traefik"]
+		);
+		assert_eq!(
+			releasable_proxies(&on(&["podkit-podgate", "podkit-traefik"])),
+			["podkit-podgate", "podkit-traefik"]
+		);
+		assert!(releasable_proxies(&on(&["podkit-traefik", "podkit-app-1-2"])).is_empty());
+		assert!(releasable_proxies(&on(&[])).is_empty());
 	}
 
 	#[test]
