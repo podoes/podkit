@@ -495,11 +495,13 @@ pub async fn apply_groups(
 			.await;
 		}
 		(Some(member), Some(role)) if member.role_id != role => {
-			if crate::members::last_owner(&s.db, team, member.role_id).await? {
+			crate::members::ensure_assignable(&s.db, team, role).await?;
+			if !matches!(
+				crate::members::change_role(&s.db, team, user, role).await?,
+				crate::members::RoleChange::Changed { .. }
+			) {
 				return Ok(());
 			}
-			crate::members::ensure_assignable(&s.db, team, role).await?;
-			crate::members::set_role(&s.db, team, user, role).await?;
 			audit::record(
 				&s.db,
 				&ctx,

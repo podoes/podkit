@@ -84,15 +84,19 @@ pub async fn update_role(
 		));
 	}
 	super::ensure_within(db, user, team, role).await?;
-	if role != member.role_id && super::last_owner(db, team, member.role_id).await? {
-		return Err(ServerError::Validation(
-			"The team's only Owner can't be given another role. Make someone else Owner first."
-				.to_owned(),
-		));
-	}
-
-	let dropped = super::set_role(db, team, member.user_id, role).await?;
-	let mut diff = Diff::new().change("role_id", member.role_id.0, role.0);
+	let (from, dropped) = match super::change_role(db, team, member.user_id, role).await? {
+		super::RoleChange::Changed { from, dropped } => (from, dropped),
+		super::RoleChange::LastOwner => {
+			return Err(ServerError::Validation(
+				"The team's only Owner can't be given another role. Make someone else Owner first."
+					.to_owned(),
+			));
+		}
+		super::RoleChange::Gone => {
+			return Err(ServerError::Validation("member not found".to_string()));
+		}
+	};
+	let mut diff = Diff::new().change("role_id", from.0, role.0);
 	if dropped > 0 {
 		diff = diff.set("invites_dropped", dropped);
 	}

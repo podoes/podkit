@@ -454,6 +454,230 @@ async fn a_remote_server_gets_only_its_own_teams_providers(db: PgPool) {
 	assert_eq!(on_local.len(), 2, "the shared local agent serves both");
 }
 
+/// Bob's team, with no server of its own: the administrator's `local` is the host.
+async fn borrower(r: &Rig, db: &PgPool, name: &str) -> (UserId, TeamId) {
+	let app = crate::routes::routes(r.s.clone()).await.unwrap();
+	let (_, team) = user_with_team(&app, name).await;
+	(UserId(user_id(db, name).await), TeamId(team))
+}
+
+async fn lend(r: &Rig, to: &str) {
+	crate::placement::grants::grant(&r.s, r.user, r.team, r.server, to)
+		.await
+		.unwrap();
+}
+
+async fn unlend(r: &Rig, team: TeamId) {
+	let revoked = crate::placement::grants::revoke(&r.s, r.user, r.team, r.server, team)
+		.await
+		.unwrap();
+	assert!(revoked.is_some());
+}
+
+async fn place_app(db: &PgPool, team: TeamId, server: ServerId, id: i64) {
+	sqlx::query("INSERT INTO projects (id, team_id, name, slug) VALUES ($1, $2, 'p', 'p')")
+		.bind(id)
+		.bind(team)
+		.execute(db)
+		.await
+		.unwrap();
+	sqlx::query(
+		"INSERT INTO applications (id, project_id, server_id, name, slug, repo_url, container_port)
+		VALUES ($1, $1, $2, 'web', 'web-' || $1, 'https://example.com/r.git', 3000)",
+	)
+	.bind(id)
+	.bind(server)
+	.execute(db)
+	.await
+	.unwrap();
+}
+
+async fn served(db: &PgPool, server: ServerId) -> Vec<(i64, i64)> {
+	let server = local(db, server).await;
+	for_server(db, &server)
+		.await
+		.unwrap()
+		.iter()
+		.map(|p| (p.team_id.0, p.id.0))
+		.collect()
+}
+
+fn put_ids(agent: &Agent) -> Vec<i64> {
+	agent
+		.puts
+		.lock()
+		.unwrap()
+		.iter()
+		.map(|p| p["id"].as_i64().unwrap())
+		.collect()
+}
+
+#[sqlx::test]
+async fn a_team_lent_the_host_has_its_own_providers_on_the_lent_agent_until_nothing_of_it_is_left(
+	db: PgPool,
+) {
+	let r = rig(db.clone()).await;
+	let (bob, bob_team) = borrower(&r, &db, "bob").await;
+	let (carol, carol_team) = borrower(&r, &db, "carol").await;
+	let mine = service::create(&r.s, r.user, r.team, webhook("mine", None))
+		.await
+		.unwrap()
+		.provider;
+	let bobs = service::create(&r.s, bob, bob_team, webhook("bobs", None))
+		.await
+		.unwrap()
+		.provider;
+	let carols = service::create(&r.s, carol, carol_team, webhook("carols", None))
+		.await
+		.unwrap()
+		.provider;
+
+	// Bob and Carol have neither a grant nor a resource on the host: it holds only the lender's.
+	assert_eq!(served(&db, r.server).await, [(r.team.0, mine.id.0)]);
+	assert_eq!(put_ids(&r.agent), [mine.id.0], "nothing of theirs was sent");
+
+	// A grant alone is enough, and sends Bob's providers at once; Carol's stay home.
+	lend(&r, "bob").await;
+	assert_eq!(
+		served(&db, r.server).await,
+		[(r.team.0, mine.id.0), (bob_team.0, bobs.id.0)]
+	);
+	assert!(put_ids(&r.agent).contains(&bobs.id.0));
+	assert!(!put_ids(&r.agent).contains(&carols.id.0));
+
+	// A provider saved later reaches the lent agent on save, and only for the teams that serve.
+	let later = service::create(&r.s, bob, bob_team, webhook("later", None))
+		.await
+		.unwrap()
+		.provider;
+	assert!(put_ids(&r.agent).contains(&later.id.0));
+
+	// A resource keeps the provider when the grant is taken back.
+	place_app(&db, bob_team, r.server, 8101).await;
+	unlend(&r, bob_team).await;
+	assert_eq!(
+		served(&db, r.server).await,
+		[
+			(r.team.0, mine.id.0),
+			(bob_team.0, bobs.id.0),
+			(bob_team.0, later.id.0)
+		]
+	);
+
+	// Nothing left there: the next sync drops what the agent still holds.
+	sqlx::query("DELETE FROM applications WHERE id = 8101")
+		.execute(&db)
+		.await
+		.unwrap();
+	assert_eq!(served(&db, r.server).await, [(r.team.0, mine.id.0)]);
+	*r.agent.held.lock().unwrap() = [mine.id, bobs.id, later.id]
+		.iter()
+		.map(|id| DnsHeld {
+			id: id.0,
+			version: 1,
+		})
+		.collect();
+	let server = local(&db, r.server).await;
+	let client = r.s.agents.client(&r.s, &server).await.unwrap();
+	let health = client.health().await.unwrap();
+	super::reconcile(&r.s, &server, &client, &health).await;
+	let mut dropped = r.agent.deletes.lock().unwrap().clone();
+	dropped.sort_unstable();
+	assert_eq!(dropped, [bobs.id.0, later.id.0]);
+}
+
+#[sqlx::test]
+async fn a_resource_without_a_grant_serves_the_providers_and_each_team_keeps_its_own(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let (bob, bob_team) = borrower(&r, &db, "bob").await;
+	let (carol, carol_team) = borrower(&r, &db, "carol").await;
+	let bobs = service::create(&r.s, bob, bob_team, webhook("bobs", None))
+		.await
+		.unwrap()
+		.provider;
+	let carols = service::create(&r.s, carol, carol_team, rfc2136("carols", Some(TSIG)))
+		.await
+		.unwrap()
+		.provider;
+	place_app(&db, bob_team, r.server, 8201).await;
+	place_app(&db, carol_team, r.server, 8202).await;
+
+	assert_eq!(
+		served(&db, r.server).await,
+		[(bob_team.0, bobs.id.0), (carol_team.0, carols.id.0)],
+		"two teams on one host keep one provider each, in id order"
+	);
+	let server = local(&db, r.server).await;
+	let mut a = Vec::new();
+	for p in for_server(&db, &server).await.unwrap() {
+		a.push((p.team_id.0, p.credentials(&r.s).unwrap().secret.is_some()));
+	}
+	assert_eq!(a, [(bob_team.0, false), (carol_team.0, true)]);
+	assert_eq!(
+		super::serving(&db, bob_team)
+			.await
+			.unwrap()
+			.iter()
+			.map(|s| s.id)
+			.collect::<Vec<_>>(),
+		[r.server]
+	);
+}
+
+#[sqlx::test]
+async fn a_remote_server_serves_the_teams_it_is_lent_to_and_no_others(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let (bob, bob_team) = borrower(&r, &db, "bob").await;
+	let (carol, carol_team) = borrower(&r, &db, "carol").await;
+	sqlx::query(
+		"INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key)
+		VALUES (900, $1, 'k', 'ed25519', '\\x00')",
+	)
+	.bind(r.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO servers
+			(id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path, is_local)
+		VALUES (901, $1, 'remote', 'remote.example.com', 'root', 900, '/run/podman.sock', FALSE)",
+	)
+	.bind(r.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	service::create(&r.s, r.user, r.team, webhook("mine", None))
+		.await
+		.unwrap();
+	let bobs = service::create(&r.s, bob, bob_team, webhook("bobs", None))
+		.await
+		.unwrap()
+		.provider;
+	service::create(&r.s, carol, carol_team, webhook("carols", None))
+		.await
+		.unwrap();
+	sqlx::query("INSERT INTO server_grants (server_id, team_id) VALUES (901, $1)")
+		.bind(bob_team)
+		.execute(&db)
+		.await
+		.unwrap();
+
+	let on_remote: Vec<DnsProviderId> = for_server(&db, &local(&db, ServerId(901)).await)
+		.await
+		.unwrap()
+		.iter()
+		.filter(|p| p.team_id != r.team)
+		.map(|p| p.id)
+		.collect();
+	assert_eq!(on_remote, [bobs.id]);
+	assert!(
+		served(&db, r.server)
+			.await
+			.iter()
+			.all(|(t, _)| *t == r.team.0)
+	);
+}
+
 #[sqlx::test]
 async fn reconcile_sends_what_the_server_lacks_or_holds_at_another_version(db: PgPool) {
 	let r = rig(db.clone()).await;

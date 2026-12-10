@@ -119,33 +119,70 @@ impl DnsProvider {
 	}
 }
 
+/// The teams whose providers the agent behind `$1` (a server id; `$2`: whether it is the local one)
+/// serves: the team that owns a server of that agent, the teams it is lent to, and the teams with
+/// an application, database, model or stack placed there. A grant counts before the first
+/// resource, so a provider saved after the grant is already on the agent when the first
+/// application with a domain deploys; revoking it ends it once nothing of the team is left there.
+/// The one place this is decided: [`for_server`] and [`serving`] both read it.
+macro_rules! agent_teams {
+	() => {
+		"SELECT s.team_id FROM servers s WHERE s.id = $1 OR (s.is_local AND $2)
+		UNION
+		SELECT g.team_id FROM server_grants g JOIN servers s ON s.id = g.server_id
+			WHERE s.id = $1 OR (s.is_local AND $2)
+		UNION
+		SELECT p.team_id FROM projects p JOIN (
+			SELECT project_id, server_id FROM applications
+			UNION ALL SELECT project_id, server_id FROM databases
+			UNION ALL SELECT project_id, server_id FROM models
+			UNION ALL SELECT project_id, server_id FROM stacks
+		) r ON r.project_id = p.id JOIN servers s ON s.id = r.server_id
+			WHERE s.id = $1 OR (s.is_local AND $2)"
+	};
+}
+
 /// The providers the agent behind `server` serves, ordered by id so that renaming one never
 /// reorders what the proxy configuration hashes.
 ///
-/// Every team has a local server row, and all of them reach the one agent and proxy of the
-/// podkit host: there the providers of every team are served, or two teams deploying in turn
-/// would send different lists and replace the proxy each time. A remote server has its own
-/// agent, for its team's providers.
+/// Every local server row reaches the one agent and proxy of the podkit host, and every team
+/// that owns, is lent, or has something on a server of that agent has its providers there: or two
+/// teams deploying in turn would send different lists and replace the proxy each time. A provider
+/// goes to no agent where its team has neither a server, a grant nor a resource. Each provider is
+/// a file of its own on the agent (see `agent::dns`), so a team's secret is never in another's.
 pub async fn for_server(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>, sqlx::Error> {
-	if server.is_local {
-		sqlx::query_as(concat!(
-			"SELECT ",
-			columns!(),
-			" FROM dns_providers
-			WHERE team_id IN (SELECT team_id FROM servers WHERE is_local) ORDER BY id"
-		))
-		.fetch_all(db)
-		.await
-	} else {
-		sqlx::query_as(concat!(
-			"SELECT ",
-			columns!(),
-			" FROM dns_providers WHERE team_id = $1 ORDER BY id"
-		))
-		.bind(server.team_id)
-		.fetch_all(db)
-		.await
+	sqlx::query_as(concat!(
+		"SELECT ",
+		columns!(),
+		" FROM dns_providers WHERE team_id IN (",
+		agent_teams!(),
+		") ORDER BY id"
+	))
+	.bind(server.id)
+	.bind(server.is_local)
+	.fetch_all(db)
+	.await
+}
+
+/// The servers an agent call can reach now whose agent serves the providers of `team`: the local
+/// one and the bootstrapped ones. A server still being installed gets its providers when its
+/// bootstrap ends.
+async fn serving(db: &PgPool, team: TeamId) -> Result<Vec<Server>, sqlx::Error> {
+	let mut out = Vec::new();
+	for server in servers::list_for_sync(db).await? {
+		if !(server.is_local || server.status == ServerStatus::Active) {
+			continue;
+		}
+		let teams: Vec<i64> = sqlx::query_scalar(agent_teams!())
+			.bind(server.id)
+			.bind(server.is_local)
+			.fetch_all(db)
+			.await?;
+		if teams.contains(&team.0) {
+			out.push(server);
+		}
 	}
+	Ok(out)
 }
 
 /// The providers some custom domain on the agent behind `server` is proven by, or that an
@@ -197,16 +234,6 @@ pub async fn ingress_for(state: &AppState, server: &Server) -> Result<proto::Ing
 pub struct PushFailure {
 	pub server: String,
 	pub error: String,
-}
-
-/// The servers of `team` an agent call can reach now: the local one and the bootstrapped ones. A
-/// server still being installed gets its providers when its bootstrap ends.
-async fn reachable(db: &PgPool, team: TeamId) -> Result<Vec<Server>, sqlx::Error> {
-	Ok(servers::list_by_team(db, team)
-		.await?
-		.into_iter()
-		.filter(|s| s.is_local || s.status == ServerStatus::Active)
-		.collect())
 }
 
 /// An agent older than the feature answers 404, which says nothing a person can act on.
@@ -328,10 +355,10 @@ pub async fn reconcile(
 	}
 }
 
-/// Sends `providers` to every reachable server of `team`; a server that does not take them is
+/// Sends `providers` to every server whose agent serves `team`'s providers; a server that does not take them is
 /// reported, not an error: the provider is saved either way, and `resend` repeats the call.
 pub async fn push(state: &AppState, team: TeamId, providers: &[DnsProvider]) -> Vec<PushFailure> {
-	let servers = match reachable(&state.db, team).await {
+	let servers = match serving(&state.db, team).await {
 		Ok(servers) => servers,
 		Err(e) => {
 			warn!(
@@ -357,9 +384,9 @@ pub async fn push(state: &AppState, team: TeamId, providers: &[DnsProvider]) -> 
 	failed
 }
 
-/// Tells every reachable server of `team` to drop provider `id`.
+/// Tells every server whose agent serves `team`'s providers to drop provider `id`.
 pub async fn push_delete(state: &AppState, team: TeamId, id: DnsProviderId) -> Vec<PushFailure> {
-	let Ok(servers) = reachable(&state.db, team).await else {
+	let Ok(servers) = serving(&state.db, team).await else {
 		return vec![PushFailure {
 			server: "all servers".to_owned(),
 			error: "the servers could not be listed".to_owned(),
@@ -386,7 +413,7 @@ pub async fn push_delete(state: &AppState, team: TeamId, id: DnsProviderId) -> V
 	failed
 }
 
-/// Sends every provider of the server's team to it; for a server that was just installed or
+/// Sends a server every provider its agent serves; for a server that was just installed or
 /// reinstalled and holds none. Returns how many were sent.
 ///
 /// # Errors
@@ -402,10 +429,10 @@ pub async fn sync_server(state: &AppState, server: &Server) -> Result<usize, Str
 	Ok(providers.len())
 }
 
-/// Sends every reachable server of `team` the providers its agent serves, as [`for_server`] says:
+/// Sends every server whose agent serves `team`'s providers what that agent serves, as [`for_server`] says:
 /// for a server whose files are gone, or that was not reachable when a provider was saved.
 pub async fn resend_team(state: &AppState, team: TeamId) -> Vec<PushFailure> {
-	let Ok(servers) = reachable(&state.db, team).await else {
+	let Ok(servers) = serving(&state.db, team).await else {
 		return vec![PushFailure {
 			server: "all servers".to_owned(),
 			error: "the servers could not be listed".to_owned(),

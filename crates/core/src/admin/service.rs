@@ -7,6 +7,7 @@ use super::stop::{self, Stopped};
 use crate::audit::{self, Diff, Target};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UserId};
+use crate::members;
 use crate::quotas::QuotaKind;
 use crate::quotas::service::{self as quotas, is_instance_admin};
 use crate::state::AppState;
@@ -409,15 +410,9 @@ pub async fn delete_user(db: &PgPool, admin: UserId, id: UserId) -> AppResult<()
 		));
 	}
 	let owner = owner_role(&mut tx).await?;
-	// Hold the Owners of their teams still while the check and the delete run.
-	sqlx::query(
-		"SELECT 1 FROM team_members WHERE role_id = $2 AND team_id IN
-			(SELECT team_id FROM team_members WHERE user_id = $1 AND role_id = $2) FOR UPDATE",
-	)
-	.bind(id.0)
-	.bind(owner)
-	.fetch_all(&mut *tx)
-	.await?;
+	// The user's row is held, so no membership appears; hold their teams still while the check
+	// and the delete run, the same lock a role change takes.
+	members::lock_teams_of(&mut tx, id).await?;
 	let alone: Vec<String> = sqlx::query_scalar(
 		"SELECT t.name FROM team_members m JOIN teams t ON t.id = m.team_id
 		WHERE m.user_id = $1 AND m.role_id = $2

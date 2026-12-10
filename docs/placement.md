@@ -64,8 +64,14 @@ server, or ask the administrator to lend you one."
 
 **Lending is trust.** The owning team operates the host. It can read what runs there, and the settings that
 belong to a server apply to everything on it: its DNS providers (DNS-01 certificates and wildcards use the
-owner's credentials), its log settings (the agent forwards every container's lines to the owner's backend and
+owner's credentials, and the borrower's own providers are sent there too, see below), its log settings (the agent forwards every container's lines to the owner's backend and
 the owner's log search), its metrics and its firewall. Lend a server only to a team you would give a shell on
 it.
+
+**DNS providers of a borrower.** A team with a grant on a server, or anything placed on it, has its own DNS providers sent to that
+server's agent, so its wildcard and DNS-01 certificates are issued with its own credentials, next to the owner's. This is the
+rule for every server (the host `local` included, where every administrator's team shares one agent). The borrower's DNS
+credentials therefore reach the lender's host: the lender can read them there. They go away at the next sync after the grant is
+revoked and the team has nothing left on the server. See [DNS challenge](dns-challenge.md).
 
 Grants and pool changes are audited (`server.grant`, `server.grant_revoked`, `environment.pool`).
