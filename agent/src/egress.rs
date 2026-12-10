@@ -68,21 +68,53 @@ pub struct Tools {
 	pub nft: Vec<String>,
 }
 
+/// Where `nft` and `podman` live on hosts whose service `PATH` leaves out the system binaries.
+const SYSTEM_DIRS: [&str; 3] = ["/usr/sbin", "/sbin", "/usr/local/sbin"];
+
 impl Tools {
-	/// `podman` and `nft` from the environment (`PODKIT_PODMAN`, `PODKIT_NFT`) or the path.
+	/// `podman` and `nft` from the environment (`PODKIT_PODMAN`, `PODKIT_NFT`), else found on
+	/// the agent's `PATH` and in [`SYSTEM_DIRS`].
 	#[must_use]
 	pub fn detect() -> Self {
-		let get = |key: &str, default: &str| {
-			std::env::var(key)
-				.ok()
-				.filter(|v| !v.is_empty())
-				.unwrap_or_else(|| default.to_owned())
+		Self::resolve(
+			|key| std::env::var(key).ok(),
+			std::env::var_os("PATH"),
+			&SYSTEM_DIRS,
+		)
+	}
+
+	fn resolve(
+		var: impl Fn(&str) -> Option<String>,
+		path: Option<std::ffi::OsString>,
+		system_dirs: &[&str],
+	) -> Self {
+		let dirs: Vec<PathBuf> = path
+			.iter()
+			.flat_map(std::env::split_paths)
+			.chain(system_dirs.iter().map(PathBuf::from))
+			.collect();
+		let get = |key: &str, program: &str| {
+			var(key).filter(|v| !v.is_empty()).unwrap_or_else(|| {
+				find_program(program, &dirs)
+					.map_or_else(|| program.to_owned(), |found| found.display().to_string())
+			})
 		};
 		Self {
 			podman: vec![get("PODKIT_PODMAN", "podman")],
 			nft: vec![get("PODKIT_NFT", "nft")],
 		}
 	}
+}
+
+/// The first executable file called `program` in `dirs`.
+fn find_program(program: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
+	use std::os::unix::fs::PermissionsExt as _;
+	dirs.iter()
+		.filter(|d| d.is_absolute())
+		.map(|d| d.join(program))
+		.find(|p| {
+			std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+		})
 }
 
 /// Where the script is loaded.
@@ -770,28 +802,39 @@ impl Enforcer {
 		}
 	}
 
+	/// The tools are only probed when a limited container runs or was admitted: a server nobody
+	/// limited is idle whether or not it could enforce anything.
 	async fn status(&self, podman: &Podman) -> EgressStatus {
-		let layout = match self.ready_now().await {
-			Ok(()) => self.layout(podman).await,
-			Err(why) => Err(why),
+		let layout = match podman.labeled_containers(LABEL).await {
+			Err(e) => Err(format!("listing the limited containers: {e}")),
+			Ok(running)
+				if running.is_empty() && self.inner.lock().await.saved.limited.is_empty() =>
+			{
+				Ok(Layout::default())
+			}
+			Ok(_) => match self.ready_now().await {
+				Ok(()) => self.layout(podman).await,
+				Err(why) => Err(why),
+			},
 		};
 		self.status_for(layout).await
 	}
 
 	async fn status_for(&self, layout: Result<Layout, String>) -> EgressStatus {
-		let (rules, required, problem) = {
+		let (rules, required, problem, admitted) = {
 			let inner = self.inner.lock().await;
 			(
 				inner.saved.rules.clone(),
 				inner.saved.required,
 				inner.problem.clone(),
+				!inner.saved.limited.is_empty(),
 			)
 		};
 		let (state, reason, containers) = match (&layout, &rules) {
 			(Err(why), _) => (EgressState::NotEnforced, Some(why.clone()), Vec::new()),
 			(Ok(l), _) if l.is_empty() => match problem {
-				Some(p) => (EgressState::NotEnforced, Some(p), Vec::new()),
-				None => (EgressState::Idle, None, Vec::new()),
+				Some(p) if admitted => (EgressState::NotEnforced, Some(p), Vec::new()),
+				_ => (EgressState::Idle, None, Vec::new()),
 			},
 			(Ok(l), None) => (
 				EgressState::NotEnforced,
@@ -1111,6 +1154,112 @@ esac"#
 			EgressState::Idle
 		);
 		assert!(fake.loaded().contains("delete table inet podkit_egress"));
+	}
+
+	fn executable(dir: &Path, name: &str) -> PathBuf {
+		let path = dir.join(name);
+		std::fs::write(&path, "#!/bin/sh\n").unwrap();
+		std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+		path
+	}
+
+	#[test]
+	fn nft_and_podman_are_found_in_the_system_directories_when_the_path_lacks_them() {
+		let root = tempfile::tempdir().unwrap();
+		let (bin, sbin, other) = (
+			root.path().join("bin"),
+			root.path().join("sbin"),
+			root.path().join("other"),
+		);
+		for d in [&bin, &sbin, &other] {
+			std::fs::create_dir(d).unwrap();
+		}
+		let nft = executable(&sbin, "nft");
+		let podman = executable(&bin, "podman");
+		executable(&other, "podman");
+		let path = std::env::join_paths([&bin]).ok();
+		let system = [sbin.to_str().unwrap()];
+		let tools = Tools::resolve(|_| None, path.clone(), &system);
+		assert_eq!(tools.nft, [nft.display().to_string()]);
+		assert_eq!(
+			tools.podman,
+			[podman.display().to_string()],
+			"the path comes before the system directories"
+		);
+
+		let own = |key: &str| (key == "PODKIT_NFT").then(|| "/opt/nft".to_owned());
+		assert_eq!(Tools::resolve(own, path.clone(), &system).nft, ["/opt/nft"]);
+		let empty = |key: &str| (key == "PODKIT_NFT").then(String::new);
+		assert_eq!(
+			Tools::resolve(empty, path.clone(), &system).nft,
+			[nft.display().to_string()],
+			"an empty override is no override"
+		);
+
+		let tools = Tools::resolve(|_| None, path, &[]);
+		assert_eq!(
+			tools.nft,
+			["nft"],
+			"not found: the bare name, which fails by name"
+		);
+	}
+
+	#[test]
+	fn a_file_that_is_not_executable_or_a_relative_directory_is_not_a_tool() {
+		let root = tempfile::tempdir().unwrap();
+		std::fs::write(root.path().join("nft"), "").unwrap();
+		std::fs::create_dir(root.path().join("podman")).unwrap();
+		let system = [root.path().to_str().unwrap()];
+		let tools = Tools::resolve(|_| None, Some(std::ffi::OsString::from(".")), &system);
+		assert_eq!(tools.nft, ["nft"]);
+		assert_eq!(tools.podman, ["podman"]);
+	}
+
+	#[tokio::test(flavor = "multi_thread")]
+	async fn only_a_server_with_something_limited_is_judged_on_its_tools() {
+		for with_nft in [true, false] {
+			let fake = Fake::new(true, with_nft).await;
+			let containers = Arc::new(std::sync::Mutex::new(Vec::new()));
+			let podman = fake_podman(fake.dir.path(), containers.clone());
+			let e = &fake.enforcer;
+			let status = e.status(&podman).await;
+			assert_eq!(
+				status.state,
+				EgressState::Idle,
+				"nothing limited, nft {with_nft}"
+			);
+			assert_eq!(status.reason, None);
+
+			{
+				let mut inner = e.inner.lock().await;
+				inner.saved.rules = Some(rules().normalized().unwrap());
+				inner.saved.required = true;
+			}
+			assert_eq!(
+				e.status(&podman).await.state,
+				EgressState::Idle,
+				"rules saved and nothing limited, nft {with_nft}"
+			);
+
+			e.limit(&limited(false), "c1").await.unwrap();
+			containers
+				.lock()
+				.unwrap()
+				.push(("c1".to_owned(), "10.89.2.5".to_owned()));
+			let status = e.status(&podman).await;
+			assert_eq!(
+				status.state,
+				EgressState::NotEnforced,
+				"limited, nft {with_nft}"
+			);
+			if with_nft {
+				assert_eq!(status.reason.as_deref(), Some("the table is not in force"));
+				e.apply(&podman).await.unwrap();
+				assert_eq!(e.status(&podman).await.state, EgressState::Enforced);
+			} else {
+				assert!(status.reason.unwrap().contains("PODKIT_NFT"));
+			}
+		}
 	}
 
 	#[tokio::test]

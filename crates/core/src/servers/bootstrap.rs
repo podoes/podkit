@@ -151,7 +151,20 @@ async fn pick_named(dir: &Path, name: &str, arch: &str) -> Result<PathBuf, JobFa
 	)))
 }
 
+/// The server's `PATH` with the system binary directories added when it lacks them: `nft` is in
+/// `/usr/sbin` on Debian-family hosts, which a service `PATH` often leaves out.
+fn with_system_dirs(path: &str) -> String {
+	let mut dirs: Vec<&str> = path.split(':').collect();
+	for dir in ["/usr/sbin", "/sbin"] {
+		if !dirs.contains(&dir) {
+			dirs.push(dir);
+		}
+	}
+	dirs.join(":")
+}
+
 fn unit_file(podman_socket: &str, root: bool, path: &str) -> String {
+	let path = with_system_dirs(path);
 	let wanted_by = if root {
 		"multi-user.target"
 	} else {
@@ -569,10 +582,19 @@ mod tests {
 			"/usr/bin:/home/u/.nix-profile/bin",
 		);
 		let env = unit
-			.find("Environment=PATH=/usr/bin:/home/u/.nix-profile/bin\n")
+			.find("Environment=PATH=/usr/bin:/home/u/.nix-profile/bin:/usr/sbin:/sbin\n")
 			.unwrap();
 		assert!(unit.find("[Service]\n").unwrap() < env);
 		assert!(env < unit.find("ExecStart=").unwrap());
+	}
+
+	#[test]
+	fn the_unit_path_gains_the_system_binary_directories_once() {
+		assert_eq!(with_system_dirs("/usr/bin:/bin"), "/usr/bin:/bin:/usr/sbin:/sbin");
+		assert_eq!(
+			with_system_dirs("/sbin:/usr/bin:/usr/sbin"),
+			"/sbin:/usr/bin:/usr/sbin"
+		);
 	}
 
 	#[test]
