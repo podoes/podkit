@@ -283,6 +283,38 @@ pub async fn count(db: &PgPool, table: &str) -> i64 {
 		.unwrap()
 }
 
+/// Every column that points at `parent` (`users` or `teams`), from the schema itself.
+async fn references(db: &PgPool, parent: &str) -> Vec<(String, String)> {
+	sqlx::query_as(
+		"SELECT c.conrelid::regclass::text, a.attname
+		FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+		WHERE c.contype = 'f' AND c.confrelid = ($1::text)::regclass",
+	)
+	.bind(parent)
+	.fetch_all(db)
+	.await
+	.unwrap()
+}
+
+/// The rows of every table that point at the `parent` row `id`, as `table.column: count`:
+/// empty once everything that belonged to it is gone.
+pub async fn rows_pointing_at(db: &PgPool, parent: &str, id: i64) -> Vec<String> {
+	let mut found = Vec::new();
+	for (table, column) in references(db, parent).await {
+		let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+			"SELECT COUNT(*) FROM {table} WHERE {column} = $1"
+		)))
+		.bind(id)
+		.fetch_one(db)
+		.await
+		.unwrap();
+		if n > 0 {
+			found.push(format!("{table}.{column}: {n}"));
+		}
+	}
+	found
+}
+
 /// The id of the user called `name`.
 pub async fn user_id(db: &PgPool, name: &str) -> i64 {
 	sqlx::query_scalar("SELECT id FROM users WHERE name = $1")

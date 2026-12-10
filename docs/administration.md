@@ -88,7 +88,7 @@ usage and the members.
   `admin.team_unsuspended`, in the team's own log too.
 - **Delete.** Refused while the team has an application, database, model, stack or a server of its own
   (the `local` server does not count), and says how many. Delete those first, or suspend the team. The
-  team's members, settings and audit log go with it. Audited as `admin.team_deleted` in your team's log.
+  team's members, settings and audit log go with it. Audited as `admin.team_deleted` in your team's log. A team's own Owner can delete it too, with the same rule and the same code, unless the team is suspended: see [roles](roles.md#deleting-a-team).
 
 ## Requests from a browser
 

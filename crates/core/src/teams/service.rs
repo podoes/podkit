@@ -121,6 +121,39 @@ pub async fn rename(db: &PgPool, user: UserId, team: TeamId, name: &str) -> AppR
 	Ok(renamed)
 }
 
+/// Deletes a team on its Owner's word: they hold `delete team` and type the team's slug.
+/// What goes, and what stops it, is the administrator's delete (see
+/// [`crate::admin::service::remove_team`]): the team must hold no application, database,
+/// model, stack or server of its own. A suspended team is the administrator's to end, so
+/// suspension refuses this. The event is written to the caller's first remaining team: the
+/// deleted team's own log goes with it.
+///
+/// # Errors
+/// `NotFound` for a stranger to the team (and for a team another request deleted first),
+/// `Forbidden` without `delete team`, `TeamSuspended`, `Validation` when `confirm` is not the
+/// slug, `Conflict` with the counts of what is left.
+pub async fn delete(db: &PgPool, user: UserId, team: TeamId, confirm: &str) -> AppResult<()> {
+	authorize(db, user, team, Action::Delete, Resource::Team).await?;
+	let slug: String = sqlx::query_scalar("SELECT slug FROM teams WHERE id = $1")
+		.bind(team.0)
+		.fetch_optional(db)
+		.await?
+		.ok_or(ServerError::NotFound)?;
+	if confirm.trim() != slug {
+		return Err(ServerError::Validation(format!("Type {slug} to confirm.")));
+	}
+	let gone = crate::admin::service::remove_team(db, team).await?;
+	crate::admin::service::record(
+		db,
+		user,
+		"team.delete",
+		Target::new("team", team).named(&gone.slug),
+		Diff::new().set("name", gone.name),
+	)
+	.await;
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

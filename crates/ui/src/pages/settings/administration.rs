@@ -239,7 +239,7 @@ fn page(ctx: &TeamCtx, body: &Markup) -> Markup {
 }
 
 /// The dialog that asks for `expected` to be typed before `action` runs.
-fn confirm_dialog(
+pub(super) fn confirm_dialog(
 	id: &str,
 	title: &str,
 	text: &str,

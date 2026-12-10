@@ -19,6 +19,17 @@ curl -s -H "Authorization: Bearer $PK_TOKEN" $PODKIT/api/v1/teams | jq .
 
 `POST /api/v1/teams` with `{"name": "..", "slug": ".."}` makes a team and makes the caller its Owner. With `TEAM_CREATION=admin` (the default) only the instance administrator may; anyone else gets `403` with `Only the instance administrator can create teams. Ask them to invite you to a team.` Only the administrator's teams get the `local` server ([registration](registration.md#who-creates-teams)).
 
+### Delete a team
+
+`DELETE /api/v1/teams/{team}` with `{"confirm": "<the team's slug>"}` deletes the team and answers `204`. The caller must hold `delete team` (the Owner role), and an API token needs the `root` scope and must have been made in this team. The team must hold no application, database, model, stack or server of its own, and must not be suspended. See [roles](roles.md#deleting-a-team) for what goes. Errors:
+
+- `400`: `confirm` is not the team's slug (`Type acme to confirm.`); nothing is deleted. A missing body is `400` or `422`.
+- `403`: the caller is a member without `delete team`; the token lacks `root`; the team is suspended.
+- `404`: the caller is not in the team, or it is gone (a second delete of the same team answers this).
+- `409`: the team still holds resources (`acme still has 1 application, 1 database. Delete them first, or suspend the team instead.`).
+
+The audit log records `team.delete` in the caller's first remaining team.
+
 `GET /api/v1/me` says who the caller is: `id`, `name`, `email`, and for an API token `token` (`id`, `team_id`, `scopes`, `project_ids`; `null` for a session). It never carries the secret, and needs only `read`, also for a project-limited token. The [command line](cli.md)'s `podkit whoami` shows it.
 
 ## API tokens
