@@ -160,6 +160,10 @@ fn humanize(raw: &str) -> String {
 pub fn message(err: &ServerError) -> String {
 	let v = view(err);
 	match v.status {
+		// Sign-in flows say it after the person proved who they are, never before.
+		_ if matches!(err, ServerError::AccountSuspended) => {
+			"This account is suspended by the administrator of this podkit instance.".to_owned()
+		}
 		StatusCode::NOT_FOUND if matches!(err, ServerError::InviteNotFound) => v.message,
 		StatusCode::NOT_FOUND => "That no longer exists.".to_owned(),
 		s if s.is_server_error() && s != StatusCode::BAD_GATEWAY => GENERIC.to_owned(),

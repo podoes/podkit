@@ -223,6 +223,12 @@ fn same_origin_compares_origin_with_host_or_forwarded_host() {
 		("origin", "https://pk.example"),
 		("host", "10.0.0.2:8080"),
 		("x-forwarded-host", "pk.example"),
+		("x-forwarded-proto", "https"),
+	])));
+	assert!(!same_origin(&h(&[
+		("origin", "https://pk.example"),
+		("host", "10.0.0.2:8080"),
+		("x-forwarded-host", "pk.example"),
 	])));
 	assert!(same_origin(&h(&[("host", "a.test")])));
 	assert!(!same_origin(&h(&[

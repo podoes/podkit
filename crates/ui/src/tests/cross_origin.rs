@@ -29,6 +29,7 @@ async fn send(app: &axum::Router, r: Sent<'_>) -> StatusCode {
 		.method(r.method)
 		.uri(r.uri)
 		.header(header::HOST, HOST)
+		.header("x-forwarded-proto", "https")
 		.header(header::CONTENT_TYPE, "text/plain");
 	if let Some(o) = r.origin {
 		req = req.header(header::ORIGIN, o);
@@ -38,7 +39,7 @@ async fn send(app: &axum::Router, r: Sent<'_>) -> StatusCode {
 	}
 	if let Some((how, token)) = r.credential {
 		req = if how == "cookie" {
-			req.header(header::COOKIE, format!("session={token}"))
+			req.header(header::COOKIE, format!("__Host-session={token}"))
 		} else {
 			req.header(header::AUTHORIZATION, format!("Bearer {token}"))
 		};
@@ -50,7 +51,8 @@ async fn send(app: &axum::Router, r: Sent<'_>) -> StatusCode {
 		.status()
 }
 
-const EVIL: [&str; 4] = [
+const EVIL: [&str; 5] = [
+	"http://dash.podkit.chiko.dev",
 	"https://evil.podkit.chiko.dev",
 	"https://podkit.chiko.dev",
 	"https://dash.podkit.chiko.dev.evil.com",

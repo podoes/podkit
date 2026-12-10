@@ -135,10 +135,11 @@ async fn ask(
 		.method(method)
 		.uri(uri)
 		.header(header::HOST, "podkit.test")
-		.header(header::ORIGIN, "http://podkit.test");
+		.header("x-forwarded-proto", "https")
+		.header(header::ORIGIN, "https://podkit.test");
 	if let Some((how, token)) = credential {
 		req = if how == "cookie" {
-			req.header(header::COOKIE, format!("session={token}"))
+			req.header(header::COOKIE, format!("__Host-session={token}"))
 		} else {
 			req.header(header::AUTHORIZATION, format!("Bearer {token}"))
 		};
@@ -306,4 +307,103 @@ fn suspended_the_public_list_names_a_reason_for_every_entry() {
 	assert_eq!(public("/health").map(|_| ()), Some(()));
 	assert!(public("/api/v1/teams/1/projects").is_none());
 	assert!(public("/teams/1/settings/administration").is_none());
+}
+
+/// The dashboard's sign-in tells a suspended person why they cannot sign in, but only once they
+/// proved who they are: a wrong password, an unknown email and a suspended account with a
+/// wrong password all get the same answer. `cargo test -p podkit-ui -- suspended_sign_in`.
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn suspended_sign_in_on_the_dashboard_says_so_only_after_the_password(db: PgPool) {
+	use crate::testing::Browser;
+	use podkit_core::tests::two_factor::{PASSWORD, code, enrol, uid};
+	use serde_json::json;
+
+	let st = crate::tests::state(db.clone());
+	let app = crate::routes(st.clone()).await.unwrap();
+	for name in ["alice", "bob", "carol", "dave"] {
+		user_with_team(&app, name).await;
+	}
+	let (secret, _) = enrol(&st, uid(&db, "dave").await).await;
+	sqlx::query("UPDATE users SET suspended_at = NOW() WHERE name IN ('bob', 'dave')")
+		.execute(&db)
+		.await
+		.unwrap();
+	let sessions = || async {
+		sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM sessions")
+			.fetch_one(&db)
+			.await
+			.unwrap()
+	};
+	let before = sessions().await;
+
+	let try_login = |email: &'static str, password: &'static str| {
+		let (app, creds) = (
+			app.clone(),
+			json!({ "email": email, "password": password, "next": "/" }),
+		);
+		async move {
+			let mut b = Browser::default();
+			let (status, headers, body) = b.post(&app, "/login", &creds).await;
+			assert_eq!(status, StatusCode::OK);
+			assert!(!b.has_session(), "{email}: {body}");
+			(headers, body, b)
+		}
+	};
+	let wrong = "wrong password here";
+
+	// What a wrong password gets, for an active account: the reference answer.
+	let (_, generic, _) = try_login("carol@example.com", wrong).await;
+	assert!(generic.contains("Wrong email or password."), "{generic}");
+	// A suspended account with a wrong password, and an email nobody has, get the same bytes.
+	for email in ["bob@example.com", "dave@example.com", "nobody@example.com"] {
+		let (_, body, _) = try_login(email, wrong).await;
+		assert_eq!(body, generic, "{email}");
+	}
+
+	// The right password of a suspended account: the clear message, and no session.
+	let (_, body, _) = try_login("bob@example.com", PASSWORD).await;
+	assert!(
+		body.contains("This account is suspended by the administrator of this podkit instance."),
+		"{body}"
+	);
+	assert!(!body.contains("Sign-in failed"), "{body}");
+	assert_eq!(sessions().await, before, "no session was opened");
+
+	// With two-step verification the password alone says nothing about the account; the
+	// message comes after the second factor, as the JSON API's does.
+	let (_, body, mut b) = try_login("dave@example.com", PASSWORD).await;
+	assert!(body.contains("/login/two-step"), "{body}");
+	assert!(!body.contains("suspended"), "{body}");
+	let (status, _, body) = b
+		.post(
+			&app,
+			"/login/two-step",
+			&json!({ "code": "000000", "recovery": "" }),
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK);
+	assert!(!body.contains("suspended"), "{body}");
+	let (_, _, body) = b
+		.post(
+			&app,
+			"/login/two-step",
+			&json!({ "code": code(&secret, 0), "recovery": "" }),
+		)
+		.await;
+	assert!(
+		body.contains("This account is suspended by the administrator of this podkit instance."),
+		"{body}"
+	);
+	assert_eq!(sessions().await, before, "no session was opened");
+
+	// The JSON API says the same, with 403.
+	let (s, body) = crate::tests::call(
+		&app,
+		"POST",
+		"/api/v1/auth/login",
+		None,
+		Some(json!({ "email": "bob@example.com", "password": PASSWORD })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
 }

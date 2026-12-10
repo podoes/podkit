@@ -1662,3 +1662,83 @@ async fn extreme_page_values_and_ids_are_handled(db: PgPool) {
 		);
 	}
 }
+
+#[db_test]
+async fn a_transfer_with_a_wrong_password_is_throttled_like_a_wrong_sign_in(db: PgPool) {
+	use crate::throttle::ACCOUNT_LIMIT;
+
+	let r = Rig::new(db).await;
+	let (bobs, _) = r.person("bob").await;
+	let bob = r.uid("bob").await.0;
+	let alice = r.uid("alice").await;
+	let transfer = |password: &str| {
+		let body = json!({ "user_id": bob, "password": password });
+		let r = &r;
+		async move {
+			r.send("POST", &r.admin, "/instance/admin/transfer", Some(body))
+				.await
+		}
+	};
+	let failures = || async {
+		sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM auth_failures WHERE subject = $1")
+			.bind(format!("u:{}", alice.0))
+			.fetch_one(&r.db)
+			.await
+			.unwrap()
+	};
+
+	for n in 1..=ACCOUNT_LIMIT {
+		let (s, b) = transfer("wrong password here").await;
+		assert_eq!(s, StatusCode::BAD_REQUEST, "guess {n}: {b}");
+		assert_eq!(
+			failures().await,
+			n,
+			"each wrong password is one failure of the account"
+		);
+	}
+	let locked: i64 =
+		sqlx::query_scalar("SELECT COUNT(*) FROM audit_events WHERE action = 'session.locked'")
+			.fetch_one(&r.db)
+			.await
+			.unwrap();
+	assert_eq!(locked, 1, "the lockout is audited, as for a sign-in");
+	crate::tests::throttle::hold(&r.db).await;
+
+	// Locked: even the right password is refused, and nothing moves.
+	let (s, b) = transfer(PASSWORD).await;
+	assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{b}");
+	assert_eq!(r.admins().await, ["alice"]);
+	// It is the account's lock, the one the sign-in page asks: the same counter, not a copy.
+	let (s, b) = call(
+		&r.app,
+		"POST",
+		"/api/v1/auth/login",
+		None,
+		Some(json!({ "email": "alice@example.com", "password": PASSWORD })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{b}");
+	// The session already open keeps working: the lock is on signing in, not on holders.
+	let (s, _) = r.get(&r.admin, "/instance/users").await;
+	assert_eq!(s, StatusCode::OK);
+
+	// Only the administrator's own session counts against the administrator: someone else's
+	// wrong guesses at the same route are 404 before any password is looked at.
+	let before = failures().await;
+	let (s, _) = r
+		.send(
+			"POST",
+			&bobs,
+			"/instance/admin/transfer",
+			Some(json!({ "user_id": bob, "password": "wrong password here" })),
+		)
+		.await;
+	assert_eq!(s, StatusCode::NOT_FOUND);
+	assert_eq!(failures().await, before, "not booked against alice");
+
+	// The wait ends, and the right password then works and clears the count.
+	crate::throttle::clear_account(&r.db, alice).await;
+	let (s, b) = transfer(PASSWORD).await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+	assert_eq!(r.admins().await, ["bob"]);
+}

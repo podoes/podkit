@@ -33,7 +33,11 @@ curl -s -X POST -H "Authorization: Bearer $SESSION" -H 'Content-Type: applicatio
 
 A session alone is not enough to give the instance away: the request carries the administrator's own
 **password** and, when they use two-step verification, a current authenticator or recovery code
-(`code`). A wrong password or code changes nothing and counts as a failed sign-in. The new
+(`code`). A wrong password or code changes nothing and counts as a failed sign-in: five of them lock the
+administrator's account for a short, growing wait (the same lockout as the sign-in page, one counter),
+which refuses the right password for that wait, on the transfer and on signing in. A session that is
+already open keeps working, so only someone who holds the administrator's session can run the
+guesses, and the wait cannot be set off from another site (see below). The new
 administrator must be an existing account that is not suspended. The flag moves in one transaction;
 two transfers at once give the role to exactly one person. It is audited as `instance.admin_transferred`.
 The dashboard asks you to type the new administrator's email first.
@@ -87,11 +91,19 @@ usage and the members.
 
 The dashboard and the JSON API accept a change (`POST`, `PUT`, `PATCH`, `DELETE`) authenticated by
 the session **cookie** only when it comes from podkit's own origin: the `Origin` header must be the
-address podkit is reached at (the forwarded host behind a proxy), and a request that has no `Origin`
+address podkit is reached at (the forwarded host and `X-Forwarded-Proto` behind a proxy, so an `http://`
+`Origin` is refused on an HTTPS site), and a request that has no `Origin`
 but says `Sec-Fetch-Site: same-site` or `cross-site` is refused with `403`. This matters because
 `SameSite=Strict` does not stop another application on a sibling subdomain of the same domain. A
 request that names a session or an API token in an `Authorization: Bearer` header is a script's, not a
 browser's, and is not asked; neither is one with no `Origin` at all (`curl` with a cookie jar).
+
+Over HTTPS the session cookie is named `__Host-session`: a browser keeps such a cookie only when it
+is `Secure`, has `Path=/` and no `Domain`, so another application on a sibling subdomain cannot
+plant a `session` cookie of its own at the administrator (session fixation). Only the name that
+belongs to the scheme of the request is a session: a plain `session` cookie is ignored on HTTPS.
+Everyone signs in once more after upgrading from a version that named it `session`. Over plain HTTP
+(an SSH tunnel to `127.0.0.1`) the cookie stays a host-only `session`.
 
 ## What the console never does
 

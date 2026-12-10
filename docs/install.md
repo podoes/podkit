@@ -211,8 +211,8 @@ ssh -L 18080:127.0.0.1:8080 you@host         # then open http://127.0.0.1:18080
 
 Register with the `SETUP_TOKEN` (see [registration](registration.md)); create a team, and the host appears as the
 server `local` (only the administrator's teams get it, see [registration](registration.md#who-creates-teams)). Deploy anything. With no custom domain nothing is on 80 or 443 yet except Traefik, which answers
-404 to a host it does not know. Serving the dashboard itself on a domain was not done here
-([Tailscale](tailscale.md) covers putting it on a tailnet).
+404 to a host it does not know. Serving the dashboard itself on a domain is not set up here
+([Tailscale](tailscale.md) covers putting it on a tailnet; [dashboard-access](dashboard-access.md) describes a socat relay behind Traefik).
 
 The address podkit generates for an application on `local` is built from `127.0.0.1`
 (`<app>.127-0-0-1.sslip.io`) until the server is told the address it is reached at from outside, so it cannot work
