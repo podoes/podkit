@@ -85,7 +85,7 @@ url = "=2.5.9"
 regex = { version = "=1.13.2", default-features = false, features = ["std", "unicode"] }
 croner = { version = "=5.0.1", default-features = false, features = ["jiff"] }
 # The zone database is bundled: a minimal container has no /usr/share/zoneinfo.
-jiff = { version = "=1.1.0", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff = { version = "=1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 ssh-key = { version = "=0.6.7", default-features = false, features = ["alloc", "std", "ed25519", "rsa", "ecdsa", "getrandom"] }
 rsa = { version = "=0.10.0", default-features = false, features = ["std", "encoding", "getrandom", "pkcs1v15"] }
 rusty-s3 = { version = "=0.12.0", default-features = false, features = ["rustcrypto", "xml"] }
