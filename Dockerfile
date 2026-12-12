@@ -26,7 +26,7 @@ cp ./target/release/server /bin/podkit && \
 cp ./target/release/podkit-agent /bin/podkit-agent-$(uname -m) && \
 cp ./target/release/podkit-firewall /bin/podkit-firewall-$(uname -m)
 
-FROM alpine:3.24 AS final
+FROM alpine:3.25 AS final
 
 ARG UID=10001
 RUN adduser \
