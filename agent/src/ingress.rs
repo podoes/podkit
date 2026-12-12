@@ -26,7 +26,7 @@ pub const NETWORK_LABEL: &str = "traefik.docker.network";
 /// Name of the Traefik container.
 pub const TRAEFIK_CONTAINER_NAME: &str = proto::TRAEFIK_CONTAINER;
 /// Pinned Traefik image; `renovate.json` rewrites this literal.
-pub const TRAEFIK_IMAGE: &str = "docker.io/library/traefik:v3.8.0";
+pub const TRAEFIK_IMAGE: &str = "docker.io/library/traefik:v3.8.2";
 
 pub(crate) const CONFIG_HASH_LABEL: &str = "podkit.config-hash";
 
