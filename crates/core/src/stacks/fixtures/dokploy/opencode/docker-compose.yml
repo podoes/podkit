@@ -1,6 +1,6 @@
 services:
   opencode:
-    image: ghcr.io/anomalyco/opencode:2.4.3
+    image: ghcr.io/anomalyco/opencode:2.5.1
     restart: unless-stopped
     entrypoint: []
     # The official image is minimal (no git/node). Provision a toolchain on
