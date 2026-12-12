@@ -29,7 +29,7 @@ license = "AGPL-3.0-or-later"
 rust-version = "1.94"
 
 [workspace.dependencies]
-tokio = { version = "=1.54.1", features = ["full"] }
+tokio = { version = "=1.54.2", features = ["full"] }
 thiserror = "=2.0.21"
 anyhow = "=1.0.105"
 tracing = "=0.1.44"
