@@ -68,7 +68,7 @@ tempfile.workspace = true
 rustix.workspace = true
 flate2.workspace = true
 tar.workspace = true
-serde-saphyr = "=2.2.0"
+serde-saphyr = "=3.0.0"
 shlex = "=2.0.1"
 tower.workspace = true
 webauthn-rs = { version = "=0.6.2", features = ["danger-allow-state-serialisation"] }
