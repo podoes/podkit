@@ -210,7 +210,7 @@ async fn delete_team(
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<DeleteSignals>,
 ) -> Response {
-	match service::delete(&s.db, ctx.user.id, ctx.team.id, &sig.confirm).await {
+	match service::delete(&s, ctx.user.id, ctx.team.id, &sig.confirm).await {
 		Ok(()) => sse::redirect("/").into_response(),
 		Err(e) => error::action(&e),
 	}

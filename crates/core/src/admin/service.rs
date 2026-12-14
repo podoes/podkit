@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 use super::stop::{self, Stopped};
 use crate::audit::{self, Diff, Target};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{TeamId, UserId};
+use crate::ids::{ServerId, TeamId, UserId};
 use crate::members;
 use crate::quotas::QuotaKind;
 use crate::quotas::service::{self as quotas, is_instance_admin};
@@ -721,9 +721,11 @@ pub async fn unsuspend_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult
 /// # Errors
 /// `NotFound` for anyone but the administrator and for an unknown team, `Conflict` with
 /// what is left.
-pub async fn delete_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult<()> {
+pub async fn delete_team(s: &AppState, admin: UserId, id: TeamId) -> AppResult<()> {
+	let db = &s.db;
 	require(db, admin).await?;
 	let gone = remove_team(db, id).await?;
+	crate::networks::cleanup::kick(s, gone.servers);
 	record(
 		db,
 		admin,
@@ -740,6 +742,10 @@ pub async fn delete_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult<()
 pub(crate) struct Removed {
 	pub name: String,
 	pub slug: String,
+	/// The servers that held a Podman network of the team's environments; its `networks` rows go
+	/// with it, so they are read before the delete, and the caller has the networks removed
+	/// ([`crate::networks::cleanup::kick`]).
+	pub servers: Vec<ServerId>,
 }
 
 /// The one place a team is deleted, for the administrator and for an Owner: locks the team
@@ -789,12 +795,23 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 	if !refusals.is_empty() {
 		return Err(ServerError::Conflict(refusals.join(" ")));
 	}
+	let servers = sqlx::query_scalar(
+		"SELECT DISTINCT server_id FROM networks
+		WHERE team_id = $1 AND kind = 'environment' AND NOT imported ORDER BY server_id",
+	)
+	.bind(id.0)
+	.fetch_all(&mut *tx)
+	.await?;
 	sqlx::query("DELETE FROM teams WHERE id = $1")
 		.bind(id.0)
 		.execute(&mut *tx)
 		.await?;
 	tx.commit().await?;
-	Ok(Removed { name, slug })
+	Ok(Removed {
+		name,
+		slug,
+		servers,
+	})
 }
 
 /// Other teams' rows on the servers of `team`, per team: what the foreign keys of `servers`

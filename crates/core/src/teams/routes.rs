@@ -109,6 +109,6 @@ async fn remove(
 				"Send the team's slug as confirm, in the query string or the JSON body.".to_owned(),
 			)
 		})?;
-	service::delete(&s.db, user.id, team, &confirm).await?;
+	service::delete(&s, user.id, team, &confirm).await?;
 	Ok(StatusCode::NO_CONTENT)
 }

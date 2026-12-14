@@ -1152,6 +1152,61 @@ async fn lifecycle(db: PgPool, prov: Prov) {
 	assert!(bodies[0].contains("Removed"), "{}", bodies[0]);
 }
 
+/// Taking a preview down removes the Podman network of its environment from the server.
+#[sqlx::test]
+async fn previews_teardown_removes_the_network_of_its_environment(db: PgPool) {
+	use axum::http::Method;
+	use axum::response::IntoResponse;
+
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	w.send(&r, Ev::Open, 7, &sha(1), None).await;
+	let p = r.preview(&w, 7).await.unwrap();
+	let env = p.environment_id.unwrap();
+	let name = format!("podkit-env-{env}");
+	sqlx::query(
+		"INSERT INTO networks (id, team_id, server_id, name, slug, kind, environment_id, podman_name)
+		VALUES (7701, $1, $2, $3, $3, 'environment', $4, $3)",
+	)
+	.bind(r.team)
+	.bind(w.app.server_id)
+	.bind(&name)
+	.bind(env)
+	.execute(&r.db)
+	.await
+	.unwrap();
+	let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+	let log = seen.clone();
+	let listed = name.clone();
+	let router = axum::Router::new().fallback(move |method: Method, uri: axum::http::Uri| {
+		let (log, listed) = (log.clone(), listed.clone());
+		async move {
+			if method == Method::GET && uri.path() == "/v1/networks" {
+				return axum::Json(json!([{
+					"name": listed, "internal": false, "driver": "bridge", "containers": []
+				}]))
+				.into_response();
+			}
+			if method == Method::DELETE && uri.path().starts_with("/v1/networks/") {
+				log.lock().unwrap().push(uri.path().to_owned());
+				return StatusCode::NO_CONTENT.into_response();
+			}
+			StatusCode::NOT_FOUND.into_response()
+		}
+	});
+	let listener = tokio::net::UnixListener::bind(&r.st.config.local_agent_socket).unwrap();
+	tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+	w.send(&r, Ev::Close, 7, &sha(1), None).await;
+	r.run_job(p.id).await.unwrap();
+
+	let end = std::time::Instant::now() + Duration::from_secs(5);
+	while seen.lock().unwrap().is_empty() && std::time::Instant::now() < end {
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	assert_eq!(*seen.lock().unwrap(), [format!("/v1/networks/{name}")]);
+}
+
 #[sqlx::test]
 async fn previews_events_gitea_open_sync_close_and_teardown(db: PgPool) {
 	lifecycle(db, Prov::Gitea).await;

@@ -27,6 +27,9 @@ use crate::state::AppState;
 
 const CONCURRENT_SERVERS: usize = 8;
 
+/// Failures in a row after which a pass gives up on the agent.
+const MAX_FAILURES: u32 = 3;
+
 /// How a pass waits for the proxy to have no open connections.
 #[derive(Debug, Clone, Copy)]
 pub struct Quiet {
@@ -62,19 +65,45 @@ pub async fn servers_of_environments(
 	.await
 }
 
-/// Starts a pass in the background for each of `servers` that has none running: a pass lists
-/// again after its wait, so one that is waiting picks up a delete made meanwhile.
-pub fn kick(state: &AppState, servers: Vec<ServerId>) {
-	for id in servers {
+/// The right to run a pass on one server; dropped when the pass ends, however it ends.
+struct Claim {
+	agents: std::sync::Arc<crate::agents::AgentPool>,
+	server: ServerId,
+}
+
+impl Claim {
+	/// `None` when a pass already runs on `server`: a pass lists again after its wait, so it picks
+	/// up a delete made meanwhile.
+	fn new(state: &AppState, server: ServerId) -> Option<Self> {
 		let first = state
 			.agents
 			.cleaning
 			.lock()
 			.unwrap_or_else(PoisonError::into_inner)
-			.insert(id);
-		if !first {
+			.insert(server);
+		first.then(|| Self {
+			agents: state.agents.clone(),
+			server,
+		})
+	}
+}
+
+impl Drop for Claim {
+	fn drop(&mut self) {
+		self.agents
+			.cleaning
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.remove(&self.server);
+	}
+}
+
+/// Starts a pass in the background for each of `servers` that has none running.
+pub fn kick(state: &AppState, servers: Vec<ServerId>) {
+	for id in servers {
+		let Some(claim) = Claim::new(state, id) else {
 			continue;
-		}
+		};
 		let state = state.clone();
 		tokio::spawn(async move {
 			match servers::find(&state.db, id).await {
@@ -82,18 +111,17 @@ pub fn kick(state: &AppState, servers: Vec<ServerId>) {
 				Ok(None) => {}
 				Err(e) => tracing::warn!(server = %id, "cannot load the server: {e}"),
 			}
-			state
-				.agents
-				.cleaning
-				.lock()
-				.unwrap_or_else(PoisonError::into_inner)
-				.remove(&id);
+			drop(claim);
 		});
 	}
 }
 
-/// One pass on every server the status sync looks at.
+/// One pass on every server the status sync looks at, except those with a pass running.
 pub async fn sweep(state: &AppState) {
+	sweep_with(state, QUIET).await;
+}
+
+async fn sweep_with(state: &AppState, quiet: Quiet) {
 	let servers = match servers::list_for_sync(&state.db).await {
 		Ok(servers) => servers,
 		Err(e) => {
@@ -103,7 +131,9 @@ pub async fn sweep(state: &AppState) {
 	};
 	futures_util::stream::iter(servers)
 		.for_each_concurrent(CONCURRENT_SERVERS, |server| async move {
-			pass(state, &server, QUIET).await;
+			if let Some(_claim) = Claim::new(state, server.id) {
+				pass(state, &server, quiet).await;
+			}
 		})
 		.await;
 }
@@ -136,23 +166,33 @@ pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) {
 			return;
 		}
 	};
+	let mut failures = 0;
 	for network in found {
 		match client
 			.send(Method::DELETE, &format!("/v1/networks/{}", network.name))
 			.await
 		{
 			Ok(()) | Err(ServerError::Validation(_)) => {
+				failures = 0;
 				tracing::info!("removed network {} on server {}", network.name, server.id);
 			}
-			Err(ServerError::Conflict(message)) => tracing::warn!(
-				server = %server.id,
-				containers = ?network.containers,
-				"network {} is left: {message}",
-				network.name
-			),
+			Err(ServerError::Conflict(message)) => {
+				failures = 0;
+				tracing::warn!(
+					server = %server.id,
+					containers = ?network.containers,
+					"network {} is left: {message}",
+					network.name
+				);
+			}
+			// A refusal and a lost agent look alike from here, so one network's failure does not
+			// end the pass; a few in a row do.
 			Err(e) => {
-				tracing::warn!(server = %server.id, "network cleanup stops at {}: {e}", network.name);
-				return;
+				failures += 1;
+				tracing::warn!(server = %server.id, "network {} is left: {e}", network.name);
+				if failures >= MAX_FAILURES {
+					return;
+				}
 			}
 		}
 	}

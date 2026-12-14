@@ -703,11 +703,45 @@ async fn delete_network(
 	crate::ingress::release_network(&podman, &name)
 		.await
 		.map_err(|e| ApiError::podman(&format!("removing network {name} failed"), &e))?;
-	podman
-		.remove_network(&name)
-		.await
-		.map_err(|e| ApiError::podman(&format!("removing network {name} failed"), &e))?;
+	if let Err(e) = podman.remove_network(&name).await {
+		if network_in_use(&e) {
+			return Err(ApiError::new(
+				StatusCode::CONFLICT,
+				network_in_use_message(&podman, &name).await,
+			));
+		}
+		return Err(ApiError::podman(
+			&format!("removing network {name} failed"),
+			&e,
+		));
+	}
 	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Podman refuses to remove a network a container is on, with a 500 ("has associated
+/// containers", "network is being used") and not a 409; it does so for a stopped or created
+/// container too.
+fn network_in_use(e: &PodmanError) -> bool {
+	let message = e.to_string();
+	e.status() == Some(409)
+		|| message.contains("associated containers")
+		|| message.contains("is being used")
+}
+
+/// Says which containers hold `name`, when Podman will tell.
+async fn network_in_use_message(podman: &Podman, name: &str) -> String {
+	let containers = match podman.inspect_network(name).await {
+		Ok(Some(info)) => info.containers,
+		_ => Vec::new(),
+	};
+	if containers.is_empty() {
+		format!("network {name} still has containers on it")
+	} else {
+		format!(
+			"network {name} still has containers on it: {}",
+			containers.join(", ")
+		)
+	}
 }
 
 /// How many connections are open to the proxy; the control plane waits for none before it
@@ -1474,5 +1508,84 @@ mod connections_tests {
 			serde_json::json!({ "open": null }),
 			"no proxy runs"
 		);
+	}
+}
+
+#[cfg(test)]
+mod network_delete_tests {
+	use std::sync::Arc;
+
+	use axum::http::{Method, StatusCode, Uri};
+
+	use crate::podman::Podman;
+	use crate::supervisor::Supervisor;
+	use crate::{Ctx, routes};
+
+	/// A Podman socket where `podkit-env-7` has an app on it and removing it is answered with
+	/// `refusal`, as Podman 4.9 to 6.2 answer: a 500 with a message and not a 409.
+	fn podman_refusing(dir: &std::path::Path, refusal: &'static str) -> Podman {
+		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| async move {
+			match (method, uri.path().rsplit('/').next()) {
+				(Method::GET, Some("podkit-env-7")) => (
+					StatusCode::OK,
+					serde_json::json!({
+						"Name": "podkit-env-7",
+						"Containers": { "c1": { "Name": "podkit-app-1-2" } },
+					})
+					.to_string(),
+				),
+				(Method::DELETE, Some("podkit-env-7")) => (
+					StatusCode::INTERNAL_SERVER_ERROR,
+					serde_json::json!({ "message": refusal }).to_string(),
+				),
+				_ => (StatusCode::NOT_FOUND, "{}".to_owned()),
+			}
+		});
+		let socket = dir.join("podman.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		Podman::connect(&socket.display().to_string()).unwrap()
+	}
+
+	async fn delete(refusal: &'static str) -> (u16, String) {
+		#[allow(deprecated)]
+		let _ = rustls::crypto::ring::default_provider().install_default();
+		let dir = tempfile::tempdir().unwrap();
+		let podman = podman_refusing(dir.path(), refusal);
+		let supervisor = Supervisor::start(podman.clone(), dir.path()).await;
+		let ctx = Arc::new(Ctx {
+			docker: podman.docker().clone(),
+			data_dir: dir.path().to_path_buf(),
+			podman_socket: String::new(),
+			supervisor,
+			http: reqwest::Client::new(),
+		});
+		let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+		let addr = listener.local_addr().unwrap();
+		tokio::spawn(async move { axum::serve(listener, routes::router(ctx)).await });
+		let response = reqwest::Client::new()
+			.delete(format!("http://{addr}/v1/networks/podkit-env-7"))
+			.send()
+			.await
+			.unwrap();
+		(response.status().as_u16(), response.text().await.unwrap())
+	}
+
+	#[tokio::test]
+	async fn a_network_with_containers_is_a_conflict_that_names_them() {
+		for refusal in [
+			"network podkit-env-7 has associated containers with it. Use -f to forcibly delete containers and pods: network is being used",
+			"cannot remove network: network is being used",
+		] {
+			let (status, body) = delete(refusal).await;
+			assert_eq!(status, 409, "{refusal}: {body}");
+			assert!(body.contains("podkit-app-1-2"), "{body}");
+		}
+	}
+
+	#[tokio::test]
+	async fn another_refusal_stays_an_error() {
+		let (status, body) = delete("netavark: permission denied").await;
+		assert_eq!(status, 500, "{body}");
 	}
 }

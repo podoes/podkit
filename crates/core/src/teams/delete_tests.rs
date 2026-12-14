@@ -81,6 +81,7 @@ async fn rows(db: &PgPool) -> (i64, i64, i64, i64) {
 /// `bob` and of a second one, `bob-two`, where the event of his delete is written.
 struct World {
 	app: Router,
+	state: crate::state::AppState,
 	db: PgPool,
 	bob: String,
 	team: i64,
@@ -89,7 +90,8 @@ struct World {
 
 impl World {
 	async fn new(db: PgPool) -> Self {
-		let app = app_of(db.clone()).await;
+		let state = state(db.clone());
+		let app = crate::routes::routes(state.clone()).await.unwrap();
 		user_with_team(&app, "alice").await;
 		let (bob, team) = user_with_team(&app, "bob").await;
 		let (s, second) = call(
@@ -103,6 +105,7 @@ impl World {
 		assert!(s.is_success(), "{second}");
 		Self {
 			app,
+			state,
 			db,
 			bob,
 			team,
@@ -147,6 +150,98 @@ impl World {
 			assert!(s.is_success(), "{path}: {s} {b}");
 		}
 		joined(&self.app, &self.bob, t, "carol", DEVELOPER).await;
+	}
+}
+
+#[db_test]
+async fn an_owner_deleting_a_team_removes_the_networks_of_its_environments(db: PgPool) {
+	networks_go_with_the_team(db, false).await;
+}
+
+#[db_test]
+async fn the_administrator_deleting_a_team_removes_the_networks_of_its_environments(db: PgPool) {
+	networks_go_with_the_team(db, true).await;
+}
+
+/// Deleting a team takes the Podman networks of its environments off the servers.
+async fn networks_go_with_the_team(db: PgPool, by_admin: bool) {
+	use axum::http::Method;
+	use axum::response::IntoResponse;
+
+	{
+		let w = World::new(db.clone()).await;
+		let (s, project) = call(
+			&w.app,
+			"POST",
+			&format!("{}/projects", team_path(w.team)),
+			Some(&w.bob),
+			Some(json!({ "name": "Web", "slug": "web" })),
+		)
+		.await;
+		assert!(s.is_success(), "{project}");
+		let env: i64 = sqlx::query_scalar("SELECT id FROM environments WHERE project_id = $1")
+			.bind(project["id"].as_i64().unwrap())
+			.fetch_one(&w.db)
+			.await
+			.unwrap();
+		let name = format!("podkit-env-{env}");
+		// The server is the administrator's: a team that owns one cannot be deleted.
+		let alice_team: i64 = sqlx::query_scalar("SELECT id FROM teams WHERE slug = 'alice'")
+			.fetch_one(&w.db)
+			.await
+			.unwrap();
+		let server = crate::tests::server_id(&w.db, alice_team).await;
+		sqlx::query(
+			"INSERT INTO networks (id, team_id, server_id, name, slug, kind, environment_id, podman_name)
+			VALUES (7701, $1, $2, $3, $3, 'environment', $4, $3)",
+		)
+		.bind(w.team)
+		.bind(server)
+		.bind(&name)
+		.bind(env)
+		.execute(&w.db)
+		.await
+		.unwrap();
+		let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+		let (log, listed) = (seen.clone(), name.clone());
+		let router = Router::new().fallback(move |method: Method, uri: axum::http::Uri| {
+			let (log, listed) = (log.clone(), listed.clone());
+			async move {
+				if method == Method::GET && uri.path() == "/v1/networks" {
+					return axum::Json(json!([{
+						"name": listed, "internal": false, "driver": "bridge", "containers": []
+					}]))
+					.into_response();
+				}
+				if method == Method::DELETE && uri.path().starts_with("/v1/networks/") {
+					log.lock().unwrap().push(uri.path().to_owned());
+					return StatusCode::NO_CONTENT.into_response();
+				}
+				StatusCode::NOT_FOUND.into_response()
+			}
+		});
+		let listener = tokio::net::UnixListener::bind(&w.state.config.local_agent_socket).unwrap();
+		tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+		if by_admin {
+			let alice = UserId(user_id(&w.db, "alice").await);
+			admin::delete_team(&w.state, alice, TeamId(w.team))
+				.await
+				.unwrap();
+		} else {
+			let (s, b) = delete(&w.app, &w.bob, w.team, "bob").await;
+			assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+		}
+
+		let end = std::time::Instant::now() + Duration::from_secs(5);
+		while seen.lock().unwrap().is_empty() && std::time::Instant::now() < end {
+			tokio::time::sleep(Duration::from_millis(20)).await;
+		}
+		assert_eq!(
+			*seen.lock().unwrap(),
+			[format!("/v1/networks/{name}")],
+			"by_admin: {by_admin}"
+		);
 	}
 }
 
@@ -466,7 +561,7 @@ async fn what_the_administrator_refuses_the_owner_is_refused_too(db: PgPool) {
 
 	// The administrator is told the same words.
 	let alice = UserId(user_id(&w.db, "alice").await);
-	let err = admin::delete_team(&w.db, alice, TeamId(w.team))
+	let err = admin::delete_team(&w.state, alice, TeamId(w.team))
 		.await
 		.unwrap_err();
 	assert_eq!(
@@ -785,7 +880,7 @@ async fn a_lent_server_in_use_answers_409_naming_the_borrower(db: PgPool) {
 	assert_eq!(s, StatusCode::CONFLICT, "{b}");
 	assert_eq!(b["error"], words);
 	let err = admin::delete_team(
-		&db,
+		&l.st,
 		UserId(user_id(&db, "alice").await),
 		TeamId(l.alice_team),
 	)

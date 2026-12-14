@@ -224,3 +224,108 @@ async fn environments_deleting_an_empty_project_removes_its_networks(db: PgPool)
 		json!(0)
 	);
 }
+
+#[sqlx::test]
+async fn networks_a_refusal_of_one_network_does_not_stop_the_pass(db: PgPool) {
+	let s = Setup::new(db).await;
+	s.host_has(&["podkit-env-987654", "podkit-env-987655"]);
+	s.agent.delete_refusals.lock().unwrap().push((
+		"podkit-env-987654".to_owned(),
+		StatusCode::INTERNAL_SERVER_ERROR,
+	));
+
+	s.pass(AT_ONCE).await;
+
+	assert_eq!(
+		*s.agent.host_networks.lock().unwrap(),
+		["podkit-env-987654"],
+		"the second network went although the first was refused with a 500"
+	);
+}
+
+#[sqlx::test]
+async fn networks_a_pass_gives_up_after_three_failures_in_a_row(db: PgPool) {
+	let s = Setup::new(db).await;
+	let names: Vec<String> = (987_650..987_655)
+		.map(|n| format!("podkit-env-{n}"))
+		.collect();
+	s.host_has(&names.iter().map(String::as_str).collect::<Vec<_>>());
+	for name in &names {
+		s.agent
+			.delete_refusals
+			.lock()
+			.unwrap()
+			.push((name.clone(), StatusCode::INTERNAL_SERVER_ERROR));
+	}
+
+	s.pass(AT_ONCE).await;
+
+	assert_eq!(s.removed().len(), 3, "{:?}", s.removed());
+}
+
+#[sqlx::test]
+async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_the_pass(db: PgPool) {
+	let s = Setup::new(db).await;
+	let server = ServerId(s.server);
+	let name = "podkit-env-987654";
+	s.host_has(&[name]);
+
+	// A pass is running: a kick starts no second one.
+	s.state.agents.cleaning.lock().unwrap().insert(server);
+	cleanup::kick(&s.state, vec![server]);
+	tokio::time::sleep(Duration::from_millis(300)).await;
+	assert!(
+		s.removed().is_empty(),
+		"the kick ran a pass beside the running one"
+	);
+
+	// It ended: the next kick runs, and the server is free again afterwards.
+	s.state.agents.cleaning.lock().unwrap().remove(&server);
+	cleanup::kick(&s.state, vec![server]);
+	let end = Instant::now() + Duration::from_secs(5);
+	while !s.state.agents.cleaning.lock().unwrap().is_empty() || s.removed().is_empty() {
+		assert!(Instant::now() < end, "the kick never finished");
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	assert_eq!(s.removed(), [format!("/v1/networks/{name}")]);
+
+	// A server that cannot be loaded ends its pass too.
+	cleanup::kick(&s.state, vec![ServerId(987_654_321)]);
+	let end = Instant::now() + Duration::from_secs(5);
+	while !s.state.agents.cleaning.lock().unwrap().is_empty() {
+		assert!(Instant::now() < end, "the claim of a failed pass stayed");
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+}
+
+#[sqlx::test]
+async fn networks_the_hourly_maintenance_runs_the_sweep_without_waiting_for_it(db: PgPool) {
+	let s = Setup::new(db).await;
+	let name = "podkit-env-987654";
+	s.host_has(&[name]);
+	// A proxy that never goes quiet: the sweep waits for its cap, the tick must not.
+	*s.agent.connections.lock().unwrap() = Connections::Open(5);
+	let started = Instant::now();
+	crate::maintenance::tick(&s.state).await;
+	assert!(
+		started.elapsed() < Duration::from_secs(20),
+		"{:?}",
+		started.elapsed()
+	);
+	let end = Instant::now() + Duration::from_secs(5);
+	while *s.agent.connection_polls.lock().unwrap() == 0 {
+		assert!(Instant::now() < end, "the tick never started the sweep");
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	assert!(s.removed().is_empty(), "it is waiting for a quiet proxy");
+
+	// A sweep and a pass on a server with one running do not overlap.
+	assert!(
+		s.state
+			.agents
+			.cleaning
+			.lock()
+			.unwrap()
+			.contains(&ServerId(s.server))
+	);
+}

@@ -673,7 +673,7 @@ async fn delete_team(
 	run(&ctx, &back, async {
 		let slug = service::team(&s.db, ctx.user.id, target).await?.team.slug;
 		confirmed(&sig.confirm, &slug)?;
-		service::delete_team(&s.db, ctx.user.id, target).await
+		service::delete_team(&s, ctx.user.id, target).await
 	})
 	.await
 }

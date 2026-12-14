@@ -407,7 +407,7 @@ async fn delete_team(
 	Administrator(admin): Administrator,
 	Path(id): Path<TeamId>,
 ) -> AppResult<StatusCode> {
-	service::delete_team(&s.db, admin, id).await?;
+	service::delete_team(&s, admin, id).await?;
 	Ok(StatusCode::NO_CONTENT)
 }
 
