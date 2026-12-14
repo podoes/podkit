@@ -85,7 +85,7 @@ What else the runs showed:
   read the change (5 of 5 silent for 5 s in the library runs, answered in the runs through the agent). Traefik answers
   `404` at once. Connections to the other apps are not affected.
 - Traefik does not notice a proxy joining a network: the agent starts a throwaway container afterwards, as described under Moving a server above.
-  podgate routed a new app within 0.3 to 0.5 s of the join.
+  podgate routed a new app within about half a second of the join (206 to 509 ms in the library runs, the first request the test sent).
 
 Not run: rootful Podman other than 5.4.2, Podman 4.9.3 from the Ubuntu 24.04 package (the static build was used),
 and a Podman 5.4.x static build.

@@ -52,10 +52,16 @@ tests=(
 
 dir=
 service=
+before=
+recorded=0
+# The networks `pr network ls` shows that were not there at the start: the ones this run made.
+new_networks() {
+	pr network ls --format '{{.Name}}' | grep -vxF -e "$before" || true
+}
 cleanup() {
 	status=$?
 	if [ -n "$dir" ]; then
-		left=$(pr ps -a --format '{{.Names}}'; pr network ls --format '{{.Name}}' | grep -vx -e podman -e podkit || true)
+		left=$(pr ps -a --format '{{.Names}}'; if [ $recorded = 1 ]; then new_networks | grep -vx podkit || true; fi)
 		if [ -n "$left" ]; then
 			echo "left behind in the private store: $left" >&2
 			status=1
@@ -63,7 +69,11 @@ cleanup() {
 			echo "the private store holds no container and no network" >&2
 		fi
 		pr rm -fa -t 0 >/dev/null 2>&1 || true
-		pr network ls --format '{{.Name}}' | grep -vx podman | xargs -r "$podman_bin" --root "$dir/root" --runroot "$dir/run" network rm -f >/dev/null 2>&1 || true
+		# Only what this run created: a rootful network definition lives in /etc/containers/networks,
+		# shared with every other rootful store on the host.
+		if [ $recorded = 1 ]; then
+			new_networks | xargs -r "$podman_bin" --root "$dir/root" --runroot "$dir/run" network rm -f >/dev/null 2>&1 || true
+		fi
 		[ -z "$service" ] || kill "$service" 2>/dev/null || true
 		pkill -f "$dir/" 2>/dev/null || true
 		# The layers belong to subuids: remove them inside Podman's user namespace, then what is left.
@@ -90,6 +100,13 @@ for _ in $(seq 100); do
 done
 [ -S "$PODKIT_TEST_PODMAN_SOCKET" ] || { echo "no podman socket" >&2; exit 1; }
 
+before=$(pr network ls --format '{{.Name}}')
+recorded=1
+if [ $rootful = 1 ] && [ "$(printf '%s\n' "$before" | grep -vx podman | wc -l)" != 0 ]; then
+	# Rootful network definitions are shared by every rootful store on the host, whatever --root says.
+	echo "--rootful refused: the host already has rootful networks ($(printf '%s' "$before" | grep -vx podman | tr '\n' ' ')); run it on a machine without a rootful podkit or podman setup" >&2
+	exit 2
+fi
 if [ -n "${IMAGES_DIR:-}" ]; then
 	for tarball in "$IMAGES_DIR"/*.tar; do pr load -q -i "$tarball" >/dev/null; done
 fi
@@ -98,6 +115,7 @@ for image in "${images[@]}"; do
 	if "$images_from" image exists "$image" 2>/dev/null; then
 		"$images_from" save "$image" | pr load -q >/dev/null
 	else
+		echo "pulling $image from its registry: it is in neither IMAGES_DIR nor the store of $images_from" >&2
 		pr pull -q "$image" >/dev/null
 	fi
 done
