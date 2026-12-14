@@ -14,6 +14,7 @@ use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
 
 mod canvas_live;
+mod cleanup;
 mod live;
 mod preset_live;
 mod shared_env_live;
@@ -28,8 +29,26 @@ struct FakeAgent {
 	configs: Mutex<Vec<GatewayConfig>>,
 	/// Every request to `/v1/networks...`: method, path and JSON body.
 	network_calls: Mutex<Vec<(String, String, Value)>>,
-	/// Networks that exist on the fake host besides the ones podkit makes.
+	/// Networks that exist on the fake host besides the ones podkit makes. A `DELETE` removes one.
 	host_networks: Mutex<Vec<String>>,
+	/// What `GET /v1/ingress/connections` answers.
+	connections: Mutex<Connections>,
+	/// Questions asked at `GET /v1/ingress/connections`.
+	connection_polls: Mutex<usize>,
+	/// Status the fake answers a `DELETE` of that network with, instead of 204.
+	delete_refusals: Mutex<Vec<(String, StatusCode)>>,
+}
+
+/// The answer of the fake agent's `GET /v1/ingress/connections`.
+#[derive(Clone, Copy, Default)]
+enum Connections {
+	/// This many connections are open.
+	Open(u32),
+	/// The agent cannot tell.
+	Unknown,
+	/// An agent that has no such route.
+	#[default]
+	Missing,
 }
 
 impl FakeAgent {
@@ -50,8 +69,13 @@ fn network_json(name: &str) -> Value {
 
 fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 	let agent = Arc::new(FakeAgent::default());
-	let (deploy, config, networks, one) =
-		(agent.clone(), agent.clone(), agent.clone(), agent.clone());
+	let (deploy, config, networks, one, connections) = (
+		agent.clone(),
+		agent.clone(),
+		agent.clone(),
+		agent.clone(),
+		agent.clone(),
+	);
 	let app = Router::new()
 		.route(
 			"/v1/deploy",
@@ -82,6 +106,17 @@ fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 					.unwrap()
 					.push(serde_json::from_slice(&body).unwrap());
 				axum::Json(json!({}))
+			}),
+		)
+		.route(
+			"/v1/ingress/connections",
+			axum::routing::get(move || async move {
+				*connections.connection_polls.lock().unwrap() += 1;
+				match *connections.connections.lock().unwrap() {
+					Connections::Open(n) => axum::Json(json!({ "open": n })).into_response(),
+					Connections::Unknown => axum::Json(json!({ "open": null })).into_response(),
+					Connections::Missing => StatusCode::NOT_FOUND.into_response(),
+				}
 			}),
 		)
 		.route(
@@ -119,6 +154,18 @@ fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 						Value::Null,
 					));
 					if method == Method::DELETE {
+						let refused = one
+							.delete_refusals
+							.lock()
+							.unwrap()
+							.iter()
+							.find(|(n, _)| *n == name)
+							.map(|(_, status)| *status);
+						if let Some(status) = refused {
+							return (status, axum::Json(json!({ "error": "in use" })))
+								.into_response();
+						}
+						one.host_networks.lock().unwrap().retain(|n| *n != name);
 						return StatusCode::NO_CONTENT.into_response();
 					}
 					let known = name.starts_with("podkit-")

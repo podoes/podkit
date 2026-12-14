@@ -9,6 +9,7 @@
 //! its own network and joins others only when it is attached to them.
 
 pub mod attach;
+pub mod cleanup;
 pub mod migrate;
 mod routes;
 pub mod service;

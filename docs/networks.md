@@ -14,9 +14,9 @@ only when the network is removed. When a container leaves a network, rootless
 Podman resets every connection open through that container's published ports,
 so letting Traefik go whenever an environment emptied cut off every client in
 flight, the answer to the request that deleted the last application included.
-Deleting an environment or a project does not remove its Podman network today (only
-a preview's teardown, a stack's deletion and deleting a network you made do), so
-Traefik stays attached to it until Traefik is recreated by an image or config change.
+
+Deleting an environment or a project removes its Podman network, and a network
+no environment owns is removed too (see below).
 
 To connect resources on purpose, open a server's **Networks** tab and create a
 network (or import one that already exists on the server). Then open an
@@ -24,6 +24,31 @@ application, database, model or stack, go to its **Networks** tab and attach
 the network under the names it should answer to there. Attaching is saved at
 once and applies on the next deploy. A network with resources on it cannot be
 deleted, and `No outbound` creates it without access to the outside.
+
+## Cleanup of deleted environments
+
+A Podman network `podkit-env-<id>` belongs to an environment. When no environment
+has that id any more, the network is an orphan and podkit removes it:
+
+- Deleting an environment or a project starts the removal on each server that held
+  one of its networks. It runs in the background, so the delete answers first.
+- Once an hour podkit does the same on every server. This clears networks left by an
+  older version, by a delete made while the agent was down, and by deleting a team.
+- Removing a network takes Traefik (or podgate) off it, and that resets the
+  connections open through a rootless proxy. So the removal waits until the proxy has
+  no open connection, checking every 15 seconds, and goes ahead after 5 minutes
+  whatever the answer. All orphans of a server go together, so clients see one reset
+  and not one per network.
+- A network that still has a container of yours on it stays, and the server's log says
+  which. Networks you made (`podkit-net-*`) and stack networks (`podkit-stack-*`)
+  have their own deletion and are never swept.
+
+A project can only be deleted while it holds no applications, databases, models or
+stacks: the request is refused with a 409 that names them.
+
+An environment has a network only after something was deployed in it, so the number
+of networks on a server follows the resource quotas. There is no separate limit on
+environments. Podman itself allows about 250 networks per server.
 
 ## Moving a server that already runs resources
 

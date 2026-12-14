@@ -82,6 +82,6 @@ async fn remove(
 	user: AuthUser,
 	Path((team, id)): Path<(TeamId, ProjectId)>,
 ) -> AppResult<Json<DeleteProjectResponse>> {
-	let project = service::remove(&s.db, user.id, team, id).await?;
+	let project = service::remove(&s, user.id, team, id).await?;
 	Ok(Json(DeleteProjectResponse { id: project.id }))
 }

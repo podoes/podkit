@@ -6,7 +6,7 @@ pub mod tunnel;
 
 pub use client::{AgentClient, AgentTerminal, PodgateEventsAnswer};
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -21,6 +21,8 @@ pub struct AgentPool {
 	local_socket: PathBuf,
 	// Never held across an await.
 	tunnels: Mutex<HashMap<ServerId, Arc<SshTunnel>>>,
+	/// Servers with an orphan-network pass running ([`crate::networks::cleanup`]).
+	pub(crate) cleaning: Mutex<HashSet<ServerId>>,
 	/// Servers a test points at an agent's socket, so no tunnel is opened.
 	#[cfg(test)]
 	sockets: Mutex<HashMap<ServerId, PathBuf>>,
@@ -32,6 +34,7 @@ impl AgentPool {
 		Self {
 			local_socket,
 			tunnels: Mutex::default(),
+			cleaning: Mutex::default(),
 			#[cfg(test)]
 			sockets: Mutex::default(),
 		}

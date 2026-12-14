@@ -38,6 +38,7 @@ pub fn spawn(state: AppState) {
 			crate::uptime::maintain(&state.db).await;
 			crate::members::invites::purge(&state.db).await;
 			crate::previews::service::sweep(&state).await;
+			crate::networks::cleanup::sweep(&state).await;
 			crate::quotas::metering::run(&state).await;
 		}
 	});

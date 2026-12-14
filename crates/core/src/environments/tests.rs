@@ -555,7 +555,7 @@ async fn environments_deleting_a_project_removes_them(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.environment("staging").await;
 	let server = server_id(&s.db, s.team).await;
-	let (st, _) = s
+	let (st, app) = s
 		.call(
 			"POST",
 			&s.under("applications"),
@@ -563,13 +563,25 @@ async fn environments_deleting_a_project_removes_them(db: PgPool) {
 		)
 		.await;
 	assert!(st.is_success());
+	let project = format!("/api/v1/teams/{}/projects/{}", s.team, s.project);
+
+	let (st, body) = s.call("DELETE", &project, None).await;
+	assert_eq!(st, StatusCode::CONFLICT, "{body}");
+	assert!(
+		body["error"].as_str().unwrap().contains("application web"),
+		"{body}"
+	);
+	assert_eq!(count(&s.db, "environments").await, 2);
+
 	let (st, _) = s
 		.call(
 			"DELETE",
-			&format!("/api/v1/teams/{}/projects/{}", s.team, s.project),
+			&format!("{}/{}", s.under("applications"), app["id"]),
 			None,
 		)
 		.await;
+	assert!(st.is_success());
+	let (st, _) = s.call("DELETE", &project, None).await;
 	assert_eq!(st, StatusCode::OK);
 	assert_eq!(count(&s.db, "environments").await, 0);
 	assert_eq!(count(&s.db, "applications").await, 0);
