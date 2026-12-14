@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod real_agent;
+
 use std::path::{Path, PathBuf};
 
 use agent::podman::Podman;
@@ -584,4 +586,396 @@ fn proxy_logs() -> String {
 	.into_iter()
 	.map(container_logs)
 	.collect()
+}
+
+/// Connections held open through the proxy per host, as in the measurements of #324.
+pub const HELD: usize = 5;
+
+/// What came back on a connection that was sent a request.
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub enum Answer {
+	/// The status line of a complete answer.
+	Status(String),
+	/// The peer closed the connection (FIN) before answering.
+	Closed,
+	/// The connection was reset, or could not be written to.
+	Reset,
+	/// Nothing for 5 s.
+	Silent,
+}
+
+impl Answer {
+	/// A status line is an answer, whatever the status: a 404 or 503 for a gone app is one.
+	pub fn is_answer(&self) -> bool {
+		matches!(self, Self::Status(line) if line.starts_with("HTTP/1.1 "))
+	}
+}
+
+/// Sends one HTTP/1.1 request on `stream` and reads the whole answer (headers and a
+/// `Content-Length` or chunked body), so the next request on the connection starts clean.
+pub async fn probe(stream: &mut tokio::net::TcpStream, host: &str) -> Answer {
+	use tokio::io::{AsyncReadExt, AsyncWriteExt};
+	let request = format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n");
+	if stream.write_all(request.as_bytes()).await.is_err() {
+		return Answer::Reset;
+	}
+	let read = async {
+		let mut buf = Vec::new();
+		let mut chunk = [0u8; 1024];
+		let mut more = async |buf: &mut Vec<u8>| match stream.read(&mut chunk).await {
+			Ok(0) => Err(Answer::Closed),
+			Ok(n) => {
+				buf.extend_from_slice(&chunk[..n]);
+				Ok(())
+			}
+			Err(_) => Err(Answer::Reset),
+		};
+		let head_end = loop {
+			if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+				break i + 4;
+			}
+			if let Err(gone) = more(&mut buf).await {
+				return gone;
+			}
+		};
+		let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
+		let header = |name: &str| {
+			head.lines().find_map(|l| {
+				let (k, v) = l.split_once(':')?;
+				k.trim()
+					.eq_ignore_ascii_case(name)
+					.then(|| v.trim().to_ascii_lowercase())
+			})
+		};
+		if let Some(len) = header("content-length").and_then(|v| v.parse::<usize>().ok()) {
+			while buf.len() < head_end + len {
+				if more(&mut buf).await.is_err() {
+					break;
+				}
+			}
+		} else if header("transfer-encoding").is_some_and(|v| v.contains("chunked")) {
+			while !buf.ends_with(b"0\r\n\r\n") {
+				if more(&mut buf).await.is_err() {
+					break;
+				}
+			}
+		}
+		Answer::Status(head.lines().next().unwrap_or_default().to_owned())
+	};
+	tokio::time::timeout(std::time::Duration::from_secs(5), read)
+		.await
+		.unwrap_or(Answer::Silent)
+}
+
+/// [`probe`]'s status line; `None` when there was no answer.
+pub async fn status_line(stream: &mut tokio::net::TcpStream, host: &str) -> Option<String> {
+	match probe(stream, host).await {
+		Answer::Status(line) => Some(line),
+		_ => None,
+	}
+}
+
+/// [`HELD`] keep-alive connections to the proxy on `port`, each of which answered once for `host`.
+pub async fn hold_open(port: u16, host: &str) -> Vec<tokio::net::TcpStream> {
+	let mut streams = Vec::new();
+	for _ in 0..HELD {
+		let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
+			.await
+			.expect("connect to the proxy");
+		let line = status_line(&mut s, host).await;
+		assert_eq!(
+			line.as_deref(),
+			Some("HTTP/1.1 200 OK"),
+			"a held connection to {host} answers before the test cuts anything"
+		);
+		streams.push(s);
+	}
+	streams
+}
+
+/// What each of `streams` gets for `host`.
+pub async fn answers(streams: &mut [tokio::net::TcpStream], host: &str) -> Vec<Answer> {
+	futures_util::future::join_all(streams.iter_mut().map(|s| probe(s, host))).await
+}
+
+/// How many of `streams` get no answer for `host` any more (closed, reset or silent for 5 s). A
+/// 404 or 503 is an answer.
+pub async fn unanswered(streams: &mut [tokio::net::TcpStream], host: &str) -> usize {
+	answers(streams, host)
+		.await
+		.iter()
+		.filter(|a| !a.is_answer())
+		.count()
+}
+
+/// The first `200` for `host` on a fresh connection to `port`, polled every 100 ms for up to
+/// `within`; the time it took, or `None`.
+pub async fn first_200(
+	port: u16,
+	host: &str,
+	within: std::time::Duration,
+) -> Option<std::time::Duration> {
+	let start = std::time::Instant::now();
+	while start.elapsed() < within {
+		if let Ok(mut s) = tokio::net::TcpStream::connect(("127.0.0.1", port)).await
+			&& status_line(&mut s, host).await.as_deref() == Some("HTTP/1.1 200 OK")
+		{
+			return Some(start.elapsed());
+		}
+		tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+	}
+	None
+}
+
+/// The Podman socket the network tests talk to: `PODKIT_TEST_PODMAN_SOCKET` (the runner script
+/// points it at a private store), else the user's own.
+pub fn podman_socket() -> String {
+	std::env::var("PODKIT_TEST_PODMAN_SOCKET").unwrap_or_else(|_| agent::podman::local_socket_path())
+}
+
+/// The container name of the proxy `proxy` runs as.
+fn proxy_container(proxy: proto::Proxy) -> &'static str {
+	match proxy {
+		proto::Proxy::Traefik => agent::ingress::TRAEFIK_CONTAINER_NAME,
+		proto::Proxy::Podgate => agent::podgate::PODGATE_CONTAINER_NAME,
+	}
+}
+
+/// Removes both proxies, the apps `apps` and the networks `networks`, in an order that lets
+/// Podman remove the networks.
+pub async fn clean_proxy_networks(podman: &Podman, apps: &[&str], networks: &[&str]) {
+	for name in [
+		agent::ingress::TRAEFIK_CONTAINER_NAME,
+		agent::podgate::PODGATE_CONTAINER_NAME,
+		agent::podgate::PROVIDER_CONTAINER_NAME,
+	]
+	.into_iter()
+	.chain(apps.iter().copied())
+	{
+		podman.remove(name).await.unwrap();
+	}
+	for network in networks {
+		let _ = podman.remove_network(network).await;
+	}
+}
+
+/// How the connections to a deleted app ended: `answered` (a 404 or 503), `closed` (FIN), `reset`
+/// (RST), `silent`, or `mixed`.
+pub fn gone_kind(answers: &[Answer]) -> &'static str {
+	let kind = |a: &Answer| match a {
+		Answer::Status(_) => "answered",
+		Answer::Closed => "closed",
+		Answer::Reset => "reset",
+		Answer::Silent => "silent",
+	};
+	let first = kind(&answers[0]);
+	if answers.iter().all(|a| kind(a) == first) { first } else { "mixed" }
+}
+
+/// What a run measured, printed as the one line the runner script collects.
+pub struct NetworkRow {
+	pub proxy: proto::Proxy,
+	pub via: &'static str,
+	pub podman: String,
+	pub rootless: bool,
+	pub last_app_delete: (usize, usize),
+	pub gone_app: (usize, usize, &'static str),
+	pub release: (usize, usize),
+	pub control: (usize, usize),
+	pub network_removed: bool,
+	pub join_to_200_ms: u128,
+}
+
+impl NetworkRow {
+	pub fn print(&self) {
+		eprintln!(
+			"LIVE-PROXY-NETWORKS proxy={} podman={} rootless={} last_app_delete={}/{} gone_app={}/{}:{} release={}/{} control={}/{} network_removed={} join_to_200_ms={} via={}",
+			self.proxy.as_str(),
+			self.podman,
+			self.rootless,
+			self.last_app_delete.0,
+			self.last_app_delete.1,
+			self.gone_app.0,
+			self.gone_app.1,
+			self.gone_app.2,
+			self.release.0,
+			self.release.1,
+			self.control.0,
+			self.control.1,
+			self.network_removed,
+			self.join_to_200_ms,
+			self.via,
+		);
+	}
+}
+
+/// The same app on two environment networks `net_a` and `net_b` behind `proxy` on `port`
+/// (and `port + 1`), the app on `net_a` is deleted while connections are open through the proxy,
+/// then its network is removed (#326). Pass: deleting the last app of `net_a` cuts no open
+/// connection to the other app (and Traefik still answers on a connection to the deleted one;
+/// podgate closes those, which is recorded), the network goes away, the proxy keeps routing the app on `net_b`, and releasing
+/// a network that still holds an app changes nothing. The reset of releasing `net_a`, and of a
+/// plain disconnect (the control), is counted and printed, not asserted: the control tells
+/// whether the others could have failed here at all.
+#[allow(clippy::too_many_lines, reason = "one scenario, read top to bottom")]
+pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b: &str) {
+	use agent::{ingress, podgate};
+	use agent::podman::ContainerSpec;
+
+	const APP_A: &str = "podkit-netmatrix-a";
+	const APP_B: &str = "podkit-netmatrix-b";
+	const HOST_A: &str = "net-a.127-0-0-1.sslip.io";
+	const HOST_B: &str = "net-b.127-0-0-1.sslip.io";
+	let proxy_name = proxy_container(proxy);
+
+	#[allow(deprecated)]
+	let _ = rustls::crypto::ring::default_provider().install_default();
+	let socket = podman_socket();
+	let podman = Podman::connect(&socket).expect("connect to podman.sock");
+	let data = tempfile::tempdir().unwrap();
+	clean_proxy_networks(&podman, &[APP_A, APP_B], &[net_a, net_b]).await;
+
+	let config = proto::Ingress {
+		http_port: port,
+		https_port: port + 1,
+		acme_email: None,
+		proxy,
+		acme_directory: None,
+		acme_ca_file: None,
+		dns: Vec::new(),
+		private: None,
+	};
+	match proxy {
+		proto::Proxy::Traefik => {
+			Box::pin(ingress::ensure_traefik(&podman, &config, &socket, data.path()))
+				.await
+				.expect("ensure_traefik");
+		}
+		proto::Proxy::Podgate => {
+			Box::pin(podgate::ensure(&podman, &config, &socket, data.path()))
+				.await
+				.expect("ensure podgate");
+		}
+	}
+
+	wait_for_traefik(port).await;
+	build_busybox_app(&podman, "podkit-netmatrix:latest", "netmatrix").await;
+	let start_app = |name: &'static str, service: &'static str, host: &'static str, net: String| {
+		let podman = podman.clone();
+		async move {
+			let mut labels = ingress::routing_labels(service, &[host.to_string()], 8080);
+			labels.push((ingress::NETWORK_LABEL.to_string(), net.clone()));
+			podman.create_network(&net, false).await.unwrap();
+			podman
+				.create_container(ContainerSpec {
+					name: name.to_string(),
+					image: "podkit-netmatrix:latest".to_string(),
+					network: net,
+					labels,
+					..Default::default()
+				})
+				.await
+				.expect("create app container");
+			podman.start(name).await.expect("start app container");
+		}
+	};
+	start_app(APP_A, "netmatrix-a", HOST_A, net_a.to_string()).await;
+	start_app(APP_B, "netmatrix-b", HOST_B, net_b.to_string()).await;
+	ingress::sync_networks(&podman).await.expect("sync");
+	// Traefik never hears of a join: the agent nudges it after one, and so does the test.
+	ingress::refresh(&podman).await.expect("refresh");
+	let joined = std::time::Instant::now();
+	let waited = std::time::Duration::from_secs(60);
+	first_200(port, HOST_A, waited)
+		.await
+		.expect("the proxy never routed to app A");
+	let join_to_200 = joined.elapsed();
+	first_200(port, HOST_B, waited)
+		.await
+		.expect("the proxy never routed to app B");
+
+	let mut held_a = hold_open(port, HOST_A).await;
+	let mut held_b = hold_open(port, HOST_B).await;
+
+	podman.remove(APP_A).await.unwrap();
+	ingress::sync_networks(&podman).await.expect("sync");
+	let gone = answers(&mut held_a, HOST_A).await;
+	let cut_a = gone.iter().filter(|a| !a.is_answer()).count();
+	let cut_b = unanswered(&mut held_b, HOST_B).await;
+	assert_eq!(
+		cut_b, 0,
+		"deleting the last app of {net_a} cut {cut_b} of {HELD} open connections to the other app"
+	);
+	if proxy == proto::Proxy::Traefik {
+		assert_eq!(
+			cut_a, 0,
+			"Traefik answers on a connection to the app that is gone: {gone:?}"
+		);
+	}
+	assert!(
+		first_200(port, HOST_B, std::time::Duration::from_secs(10)).await.is_some(),
+		"the app on {net_b} answers a fresh connection after the delete"
+	);
+
+	let mut held = hold_open(port, HOST_B).await;
+	ingress::release_network(&podman, net_a)
+		.await
+		.expect("release");
+	podman
+		.remove_network(net_a)
+		.await
+		.expect("the network can be removed once the proxy let go of it");
+	let released = unanswered(&mut held, HOST_B).await;
+	let network_removed = podman.inspect_network(net_a).await.unwrap().is_none();
+	assert!(network_removed, "{net_a} is gone");
+	let on_b = podman.inspect_network(net_b).await.unwrap().expect("net_b");
+	assert!(
+		on_b.containers.iter().any(|c| c == proxy_name),
+		"the proxy is still on {net_b}: {:?}",
+		on_b.containers
+	);
+	let state = podman.inspect(proxy_name).await.unwrap().and_then(|i| i.state);
+	assert_eq!(state.and_then(|s| s.running), Some(true), "the proxy runs");
+	assert!(
+		first_200(port, HOST_B, std::time::Duration::from_secs(10)).await.is_some(),
+		"the app on {net_b} answers within 10 s of {net_a} being removed"
+	);
+
+	ingress::release_network(&podman, net_b)
+		.await
+		.expect("release of a network with an app on it");
+	let on_b = podman.inspect_network(net_b).await.unwrap().expect("net_b");
+	assert!(
+		on_b.containers.iter().any(|c| c == proxy_name),
+		"releasing a network that holds an app leaves the proxy on it: {:?}",
+		on_b.containers
+	);
+	assert!(
+		first_200(port, HOST_B, std::time::Duration::from_secs(10)).await.is_some(),
+		"the app on {net_b} still answers after a release that must do nothing"
+	);
+	assert!(
+		podman.remove_network(net_b).await.is_err(),
+		"Podman refuses to remove a network that holds the app"
+	);
+
+	let mut held = hold_open(port, HOST_B).await;
+	podman.disconnect_network(net_b, proxy_name).await.unwrap();
+	let control = unanswered(&mut held, HOST_B).await;
+	podman.connect_network(net_b, proxy_name, &[]).await.unwrap();
+
+	let row = NetworkRow {
+		proxy,
+		via: "library",
+		podman: podman.version().await.unwrap(),
+		rootless: podman.rootless().await.unwrap(),
+		last_app_delete: (cut_b, HELD),
+		gone_app: (cut_a, HELD, gone_kind(&gone)),
+		release: (released, HELD),
+		control: (control, HELD),
+		network_removed,
+		join_to_200_ms: join_to_200.as_millis(),
+	};
+	row.print();
+	clean_proxy_networks(&podman, &[APP_A, APP_B], &[net_a, net_b]).await;
 }

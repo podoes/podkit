@@ -1046,3 +1046,19 @@ async fn the_canary_sweep_leaves_foreign_containers_alone() {
 	);
 	podman.remove("podkit-sweep-foreign").await.unwrap();
 }
+
+/// The same proof as Traefik's for podgate (#326): its daemon publishes its port like Traefik,
+/// so leaving a network would reset the connections open through it too. Deleting the last app
+/// of a network keeps them, and the network can then be removed.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the podgate image and local test ports"]
+async fn deleting_the_last_app_of_a_network_keeps_open_connections_on_podgate() {
+	let _guard = PROXY.lock().await;
+	common::network_handling(
+		Proxy::Podgate,
+		TEST_INGRESS_PORT + 60,
+		"podkit-env-4242006",
+		"podkit-env-4242007",
+	)
+	.await;
+}
