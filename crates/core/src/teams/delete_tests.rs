@@ -727,8 +727,11 @@ async fn a_create_racing_the_delete_is_not_destroyed(db: PgPool) {
 	}
 }
 
+/// What the lender is told while carol still has one thing on its server.
+const LENT_AND_USED: &str = "alice lends a server that other teams still use: carol (1 thing). They must move or delete them first.";
+
 /// The administrator `alice` (whose team holds the host's `local` server) and `carol`, who
-/// borrows it.
+/// borrows it and has a server of her own.
 struct Lending {
 	st: crate::state::AppState,
 	app: Router,
@@ -736,6 +739,7 @@ struct Lending {
 	alice_team: i64,
 	carol_team: i64,
 	server: i64,
+	carol_server: i64,
 	carol_project: i64,
 }
 
@@ -755,6 +759,7 @@ impl Lending {
 		)
 		.await
 		.unwrap();
+		let carol_server = crate::tests::server_id(&db, carol_team).await;
 		let carol_project = project_of(&app, &carol, carol_team, "shop").await;
 		Self {
 			st,
@@ -763,6 +768,7 @@ impl Lending {
 			alice_team,
 			carol_team,
 			server,
+			carol_server,
 			carol_project,
 		}
 	}
@@ -773,7 +779,7 @@ async fn a_lent_server_in_use_answers_409_naming_the_borrower(db: PgPool) {
 	let l = Lending::new(db.clone()).await;
 	crate::tests::seed_application_on(&db, l.carol_project, l.server).await;
 	let before = rows(&db).await;
-	let words = "alice lends a server that other teams still use: carol (1 thing). They must move or delete them first.";
+	let words = LENT_AND_USED;
 
 	let (s, b) = delete(&l.app, &l.alice, l.alice_team, "alice").await;
 	assert_eq!(s, StatusCode::CONFLICT, "{b}");
@@ -818,6 +824,224 @@ async fn a_lent_server_in_use_answers_409_naming_the_borrower(db: PgPool) {
 	assert_eq!(teams(&db, "alice").await, 0);
 	assert_eq!(teams(&db, "carol").await, 1);
 	let _ = (&l.st, l.carol_team);
+}
+
+/// Ids of the rows these tests make by hand, clear of the generated ones.
+const ROW: i64 = 7001;
+const FILE: i64 = 7100;
+
+/// Where a row goes: the `project` and `server` it holds, and the `team` that owns a model file.
+struct Made {
+	project: i64,
+	server: i64,
+	team: i64,
+}
+
+/// Everything that holds a server or a project of a team the moment it is deleted.
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+	Application,
+	Database,
+	Model,
+	Stack,
+	CronTask,
+	ModelFile,
+}
+
+impl Kind {
+	const ALL: [Self; 6] = [
+		Self::Application,
+		Self::Database,
+		Self::Model,
+		Self::Stack,
+		Self::CronTask,
+		Self::ModelFile,
+	];
+
+	const fn table(self) -> &'static str {
+		match self {
+			Self::Application => "applications",
+			Self::Database => "databases",
+			Self::Model => "models",
+			Self::Stack => "stacks",
+			Self::CronTask => "cron_tasks",
+			Self::ModelFile => "model_files",
+		}
+	}
+
+	/// The insert of one row `id`. A model serves the model file `FILE`.
+	fn insert(self, id: i64, at: &Made) -> String {
+		let Made {
+			project,
+			server,
+			team,
+		} = at;
+		match self {
+			Self::Application => format!(
+				"INSERT INTO applications (id, project_id, server_id, name, slug, repo_url, container_port)
+				VALUES ({id}, {project}, {server}, 'racer', 'racer', 'https://example.com/r.git', 3000)"
+			),
+			Self::Database => format!(
+				"INSERT INTO databases (id, project_id, server_id, name, engine, version, credentials)
+				VALUES ({id}, {project}, {server}, 'racer', 'postgres', '17', 'x')"
+			),
+			Self::Model => format!(
+				"INSERT INTO models (id, project_id, server_id, model_files_id, name, slug, engine, image, port, model_path, served_name, context_size)
+				VALUES ({id}, {project}, {server}, {FILE}, 'racer', 'racer', 'llama_cpu', 'img', 8080, 'q.gguf', 'racer', 4096)"
+			),
+			Self::Stack => format!(
+				"INSERT INTO stacks (id, project_id, server_id, name, slug, compose_yaml, env)
+				VALUES ({id}, {project}, {server}, 'racer', 'racer', 'services: {{}}', ''::bytea)"
+			),
+			Self::CronTask => format!(
+				"INSERT INTO cron_tasks (id, project_id, environment_id, server_id, name, kind, image, command, schedule)
+				SELECT {id}, p.id, e.id, {server}, 'racer', 'container', 'alpine', 'true', '0 3 * * *'
+				FROM projects p JOIN environments e ON e.project_id = p.id WHERE p.id = {project} LIMIT 1"
+			),
+			Self::ModelFile => format!(
+				"INSERT INTO model_files (id, team_id, server_id, repo, revision, selection, total_bytes, status, volume_name)
+				VALUES ({id}, {team}, {server}, 'org/model', 'main', '[]', 10, 'ready', 'weights-{id}')"
+			),
+		}
+	}
+
+	async fn put(self, db: impl sqlx::PgExecutor<'_>, id: i64, at: &Made) {
+		let made = sqlx::query(sqlx::AssertSqlSafe(self.insert(id, at)))
+			.execute(db)
+			.await
+			.unwrap();
+		assert_eq!(made.rows_affected(), 1, "{self:?}");
+	}
+
+	async fn remove(self, db: &PgPool, id: i64) {
+		sqlx::query(sqlx::AssertSqlSafe(format!(
+			"DELETE FROM {} WHERE id = {id}",
+			self.table()
+		)))
+		.execute(db)
+		.await
+		.unwrap();
+	}
+}
+
+/// The model file that a model made by `Kind::Model` serves, owned by `team` on its `server`.
+async fn model_file_of(db: &PgPool, team: i64, server: i64) {
+	let at = Made {
+		project: 0,
+		server,
+		team,
+	};
+	Kind::ModelFile.put(db, FILE, &at).await;
+}
+
+/// `kind` is being created at `at`: its row is in, uncommitted, holding what it points at. The
+/// delete of `victim` starts then, must wait for the create, and once the create has committed
+/// counts it and refuses. Returns the refusal; the row is removed again.
+async fn delete_while_creating(db: &PgPool, kind: Kind, at: &Made, victim: i64) -> String {
+	let mut create = db.begin().await.unwrap();
+	kind.put(&mut *create, ROW, at).await;
+	let delete = tokio::spawn({
+		let db = db.clone();
+		async move { admin::remove_team(&db, TeamId(victim)).await }
+	});
+	until_something_waits(db).await;
+	assert!(
+		!delete.is_finished(),
+		"{kind:?}: the delete went past the create"
+	);
+	create.commit().await.unwrap();
+
+	let refused = match delete.await.unwrap() {
+		Err(ServerError::Conflict(m)) => m,
+		other => panic!("{kind:?}: the delete did not answer 409: {other:?}"),
+	};
+	let team: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM teams WHERE id = $1")
+		.bind(victim)
+		.fetch_one(db)
+		.await
+		.unwrap();
+	assert_eq!(team, 1, "{kind:?}: the team is gone");
+	kind.remove(db, ROW).await;
+	refused
+}
+
+#[db_test]
+async fn a_create_in_the_teams_project_on_a_foreign_server_is_counted(db: PgPool) {
+	let l = Lending::new(db.clone()).await;
+	model_file_of(&db, l.alice_team, l.server).await;
+	let at = Made {
+		project: l.carol_project,
+		server: l.server,
+		team: l.carol_team,
+	};
+	for (kind, noun) in [
+		(Kind::Application, "application"),
+		(Kind::Database, "database"),
+		(Kind::Model, "model"),
+		(Kind::Stack, "stack"),
+	] {
+		let refused = delete_while_creating(&db, kind, &at, l.carol_team).await;
+		assert_eq!(
+			refused,
+			format!("carol still has 1 {noun}. Delete them first, or suspend the team instead."),
+		);
+	}
+}
+
+#[db_test]
+async fn a_borrowers_create_on_the_teams_server_is_counted_or_the_delete_refused(db: PgPool) {
+	let l = Lending::new(db.clone()).await;
+	model_file_of(&db, l.carol_team, l.carol_server).await;
+	let at = Made {
+		project: l.carol_project,
+		server: l.server,
+		team: l.carol_team,
+	};
+	for kind in Kind::ALL {
+		let refused = delete_while_creating(&db, kind, &at, l.alice_team).await;
+		assert_eq!(refused, LENT_AND_USED, "{kind:?}");
+	}
+}
+
+#[db_test]
+async fn a_model_file_of_the_team_on_a_foreign_server_blocks_the_delete(db: PgPool) {
+	let l = Lending::new(db.clone()).await;
+	let at = Made {
+		project: l.carol_project,
+		server: l.server,
+		team: l.carol_team,
+	};
+	let refused = delete_while_creating(&db, Kind::ModelFile, &at, l.carol_team).await;
+	assert_eq!(
+		refused,
+		"carol still has 1 model file. Delete them first, or suspend the team instead."
+	);
+}
+
+#[db_test]
+async fn every_kind_of_borrower_on_a_lent_server_is_named_and_removing_it_unblocks(db: PgPool) {
+	let l = Lending::new(db.clone()).await;
+	model_file_of(&db, l.carol_team, l.carol_server).await;
+	let at = Made {
+		project: l.carol_project,
+		server: l.server,
+		team: l.carol_team,
+	};
+	let before = rows(&db).await;
+
+	// One borrower at a time: a row left counted by an earlier round would say "2 things".
+	for kind in Kind::ALL {
+		kind.put(&db, ROW, &at).await;
+		let (s, b) = delete(&l.app, &l.alice, l.alice_team, "alice").await;
+		assert_eq!(s, StatusCode::CONFLICT, "{kind:?}: {b}");
+		assert_eq!(b["error"], LENT_AND_USED, "{kind:?}");
+		assert_eq!(rows(&db).await, before, "{kind:?}");
+		kind.remove(&db, ROW).await;
+	}
+
+	let (s, b) = delete(&l.app, &l.alice, l.alice_team, "alice").await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+	assert_eq!(teams(&db, "carol").await, 1);
 }
 
 #[db_test]

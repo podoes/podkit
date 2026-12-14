@@ -90,7 +90,7 @@ usage and the members.
   (the `local` server does not count), model files, Cloudflare tunnels, DNS providers on the host's last
   `local` server, podkit's own backups on one of its servers or backup targets, or a lent server another
   team still uses, and says what. Delete or move those first, or suspend the team. The
-  team's members, settings and audit log go with it. Audited as `admin.team_deleted` in the log of your first team where you can view the audit log; with none, it goes to the server log. A team's own Owner can delete it too, with the same rule and the same code, unless the team is suspended: see [roles](roles.md#deleting-a-team).
+  team's members, settings and audit log go with it, and so do the cron tasks of its own projects (they are not counted as resources, so they do not stop the delete). Audited as `admin.team_deleted` in the log of your first team where you can view the audit log; with none, it goes to the server log. A team's own Owner can delete it too, with the same rule and the same code, unless the team is suspended: see [roles](roles.md#deleting-a-team).
 
 ## Requests from a browser
 
