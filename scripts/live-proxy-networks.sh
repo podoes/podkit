@@ -6,12 +6,11 @@
 #
 #   scripts/live-proxy-networks.sh [--podman <binary>] [--rootful]
 #
-# Rootless (default): starts `<binary> system service` on a store and a socket of its own
-# under a temp dir (PODKIT_TEST_PODMAN_SOCKET tells the tests), copies the images in, runs the
-# tests, and removes the store. It never touches your Podman.
-# --rootful: run it as root. It uses root's own store and /run/podman/podman.sock, starting the
-# service when none is there. The tests bind ports 18xxx and name their containers `podkit-*`,
-# so stop a production proxy of the same names in that store first.
+# Starts `<binary> system service` on a store and a socket of its own under a temp dir
+# (PODKIT_TEST_PODMAN_SOCKET tells the tests), copies the images in, runs the tests, and removes
+# the store. It never touches the Podman you use. Run as a user it is rootless; --rootful insists
+# on root, so the same store is a rootful one (netavark bridges and DNAT instead of pasta).
+# The tests bind ports 18xxx on the host.
 #
 # Environment:
 #   PODKIT_AGENT_BIN   the agent the route test runs (default: the one built from this tree).
@@ -20,6 +19,7 @@
 #                      a Rust toolchain).
 #   IMAGES_FROM        the Podman whose store the images are copied from (default: podman).
 #                      An image it lacks is pulled.
+#   IMAGES_DIR         a directory of `podman save` tarballs to load first.
 #   OUT                the file the rows are appended to (default: target/live-proxy-networks.tsv).
 set -euo pipefail
 
@@ -66,39 +66,36 @@ cleanup() {
 		pr network ls --format '{{.Name}}' | grep -vx podman | xargs -r "$podman_bin" --root "$dir/root" --runroot "$dir/run" network rm -f >/dev/null 2>&1 || true
 		[ -z "$service" ] || kill "$service" 2>/dev/null || true
 		pkill -f "$dir/" 2>/dev/null || true
-		"$podman_bin" unshare rm -rf "$dir" 2>/dev/null || rm -rf "$dir"
+		# The layers belong to subuids: remove them inside Podman's user namespace, then what is left.
+		"$podman_bin" --root "$dir/root" --runroot "$dir/run" unshare rm -rf "$dir" 2>/dev/null || true
+		rm -rf "$dir"
 	fi
 	exit $status
 }
 
-if [ $rootful = 1 ]; then
-	[ "$(id -u)" = 0 ] || { echo "--rootful needs root" >&2; exit 2; }
-	export XDG_RUNTIME_DIR=/run PODKIT_TEST_PODMAN_SOCKET=/run/podman/podman.sock
-	pr() { "$podman_bin" "$@"; }
-	if [ ! -S "$PODKIT_TEST_PODMAN_SOCKET" ]; then
-		"$podman_bin" system service --time 0 >/dev/null 2>&1 &
-		service=$!
-		trap 'kill "$service" 2>/dev/null || true' EXIT
-	fi
-else
-	dir=$(mktemp -d /tmp/pk-pn.XXXXXX)
-	mkdir -p "$dir/root" "$dir/run"
-	export PODKIT_TEST_PODMAN_SOCKET=$dir/podman.sock
-	pr() { "$podman_bin" --root "$dir/root" --runroot "$dir/run" "$@"; }
-	trap cleanup EXIT
-	"$podman_bin" --root "$dir/root" --runroot "$dir/run" system service --time 0 \
-		"unix://$PODKIT_TEST_PODMAN_SOCKET" >"$dir/service.log" 2>&1 &
-	service=$!
+if [ $rootful = 1 ] && [ "$(id -u)" != 0 ]; then
+	echo "--rootful needs root" >&2
+	exit 2
 fi
+dir=$(mktemp -d "${TMPDIR:-/tmp}/pk-pn.XXXXXX")
+mkdir -p "$dir/root" "$dir/run"
+export PODKIT_TEST_PODMAN_SOCKET=$dir/podman.sock
+pr() { "$podman_bin" --root "$dir/root" --runroot "$dir/run" "$@"; }
+trap cleanup EXIT
+pr system service --time 0 "unix://$PODKIT_TEST_PODMAN_SOCKET" >"$dir/service.log" 2>&1 &
+service=$!
 for _ in $(seq 100); do
 	[ -S "$PODKIT_TEST_PODMAN_SOCKET" ] && break
 	sleep 0.1
 done
 [ -S "$PODKIT_TEST_PODMAN_SOCKET" ] || { echo "no podman socket" >&2; exit 1; }
 
+if [ -n "${IMAGES_DIR:-}" ]; then
+	for tarball in "$IMAGES_DIR"/*.tar; do pr load -q -i "$tarball" >/dev/null; done
+fi
 for image in "${images[@]}"; do
 	pr image exists "$image" && continue
-	if [ "$rootful" = 0 ] && "$images_from" image exists "$image" 2>/dev/null; then
+	if "$images_from" image exists "$image" 2>/dev/null; then
 		"$images_from" save "$image" | pr load -q >/dev/null
 	else
 		pr pull -q "$image" >/dev/null

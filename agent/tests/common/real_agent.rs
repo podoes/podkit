@@ -25,15 +25,16 @@ impl Agent {
 			.open(data.join("agent.log"))
 			.unwrap();
 		let child = tokio::process::Command::new(
-			std::env::var_os("PODKIT_AGENT_BIN").unwrap_or_else(|| env!("CARGO_BIN_EXE_podkit-agent").into()),
+			std::env::var_os("PODKIT_AGENT_BIN")
+				.unwrap_or_else(|| env!("CARGO_BIN_EXE_podkit-agent").into()),
 		)
-			.args(["--data-dir", data.to_str().unwrap()])
-			.args(["--podman-socket", podman_socket])
-			.stdout(Stdio::null())
-			.stderr(log)
-			.kill_on_drop(true)
-			.spawn()
-			.expect("start the agent");
+		.args(["--data-dir", data.to_str().unwrap()])
+		.args(["--podman-socket", podman_socket])
+		.stdout(Stdio::null())
+		.stderr(log)
+		.kill_on_drop(true)
+		.spawn()
+		.expect("start the agent");
 		let http = reqwest::Client::builder()
 			.unix_socket(data.join("agent.sock"))
 			.build()

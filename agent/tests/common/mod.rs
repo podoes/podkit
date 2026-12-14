@@ -730,7 +730,8 @@ pub async fn first_200(
 /// The Podman socket the network tests talk to: `PODKIT_TEST_PODMAN_SOCKET` (the runner script
 /// points it at a private store), else the user's own.
 pub fn podman_socket() -> String {
-	std::env::var("PODKIT_TEST_PODMAN_SOCKET").unwrap_or_else(|_| agent::podman::local_socket_path())
+	std::env::var("PODKIT_TEST_PODMAN_SOCKET")
+		.unwrap_or_else(|_| agent::podman::local_socket_path())
 }
 
 /// The container name of the proxy `proxy` runs as.
@@ -759,17 +760,29 @@ pub async fn clean_proxy_networks(podman: &Podman, apps: &[&str], networks: &[&s
 	}
 }
 
-/// How the connections to a deleted app ended: `answered` (a 404 or 503), `closed` (FIN), `reset`
-/// (RST), `silent`, or `mixed`.
+/// How the connections that got no answer ended: `closed` (FIN), `reset` (RST), `silent` (5 s of
+/// nothing) or `mixed`; `answered` when every one got a status line (a 404 or 503 counts).
 pub fn gone_kind(answers: &[Answer]) -> &'static str {
-	let kind = |a: &Answer| match a {
+	if answers.iter().all(Answer::is_answer) {
+		return "answered";
+	}
+	let answers: Vec<&Answer> = answers.iter().filter(|a| !a.is_answer()).collect();
+	let kind = |a: &&Answer| match a {
 		Answer::Status(_) => "answered",
 		Answer::Closed => "closed",
 		Answer::Reset => "reset",
 		Answer::Silent => "silent",
 	};
 	let first = kind(&answers[0]);
-	if answers.iter().all(|a| kind(a) == first) { first } else { "mixed" }
+	if answers.iter().all(|a| kind(a) == first) {
+		first
+	} else {
+		"mixed"
+	}
+}
+
+pub fn cut_count(answers: &[Answer]) -> usize {
+	answers.iter().filter(|a| !a.is_answer()).count()
 }
 
 /// What a run measured, printed as the one line the runner script collects.
@@ -780,8 +793,8 @@ pub struct NetworkRow {
 	pub rootless: bool,
 	pub last_app_delete: (usize, usize),
 	pub gone_app: (usize, usize, &'static str),
-	pub release: (usize, usize),
-	pub control: (usize, usize),
+	pub release: (usize, usize, &'static str),
+	pub control: (usize, usize, &'static str),
 	pub network_removed: bool,
 	pub join_to_200_ms: u128,
 }
@@ -789,7 +802,7 @@ pub struct NetworkRow {
 impl NetworkRow {
 	pub fn print(&self) {
 		eprintln!(
-			"LIVE-PROXY-NETWORKS proxy={} podman={} rootless={} last_app_delete={}/{} gone_app={}/{}:{} release={}/{} control={}/{} network_removed={} join_to_200_ms={} via={}",
+			"LIVE-PROXY-NETWORKS proxy={} podman={} rootless={} last_app_delete={}/{} gone_app={}/{}:{} release={}/{}:{} control={}/{}:{} network_removed={} join_to_200_ms={} via={}",
 			self.proxy.as_str(),
 			self.podman,
 			self.rootless,
@@ -800,8 +813,10 @@ impl NetworkRow {
 			self.gone_app.2,
 			self.release.0,
 			self.release.1,
+			self.release.2,
 			self.control.0,
 			self.control.1,
+			self.control.2,
 			self.network_removed,
 			self.join_to_200_ms,
 			self.via,
@@ -819,8 +834,8 @@ impl NetworkRow {
 /// whether the others could have failed here at all.
 #[allow(clippy::too_many_lines, reason = "one scenario, read top to bottom")]
 pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b: &str) {
-	use agent::{ingress, podgate};
 	use agent::podman::ContainerSpec;
+	use agent::{ingress, podgate};
 
 	const APP_A: &str = "podkit-netmatrix-a";
 	const APP_B: &str = "podkit-netmatrix-b";
@@ -847,9 +862,14 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 	};
 	match proxy {
 		proto::Proxy::Traefik => {
-			Box::pin(ingress::ensure_traefik(&podman, &config, &socket, data.path()))
-				.await
-				.expect("ensure_traefik");
+			Box::pin(ingress::ensure_traefik(
+				&podman,
+				&config,
+				&socket,
+				data.path(),
+			))
+			.await
+			.expect("ensure_traefik");
 		}
 		proto::Proxy::Podgate => {
 			Box::pin(podgate::ensure(&podman, &config, &socket, data.path()))
@@ -900,7 +920,7 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 	podman.remove(APP_A).await.unwrap();
 	ingress::sync_networks(&podman).await.expect("sync");
 	let gone = answers(&mut held_a, HOST_A).await;
-	let cut_a = gone.iter().filter(|a| !a.is_answer()).count();
+	let cut_a = cut_count(&gone);
 	let cut_b = unanswered(&mut held_b, HOST_B).await;
 	assert_eq!(
 		cut_b, 0,
@@ -913,7 +933,9 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 		);
 	}
 	assert!(
-		first_200(port, HOST_B, std::time::Duration::from_secs(10)).await.is_some(),
+		first_200(port, HOST_B, std::time::Duration::from_secs(10))
+			.await
+			.is_some(),
 		"the app on {net_b} answers a fresh connection after the delete"
 	);
 
@@ -925,7 +947,7 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 		.remove_network(net_a)
 		.await
 		.expect("the network can be removed once the proxy let go of it");
-	let released = unanswered(&mut held, HOST_B).await;
+	let released = answers(&mut held, HOST_B).await;
 	let network_removed = podman.inspect_network(net_a).await.unwrap().is_none();
 	assert!(network_removed, "{net_a} is gone");
 	let on_b = podman.inspect_network(net_b).await.unwrap().expect("net_b");
@@ -934,10 +956,16 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 		"the proxy is still on {net_b}: {:?}",
 		on_b.containers
 	);
-	let state = podman.inspect(proxy_name).await.unwrap().and_then(|i| i.state);
+	let state = podman
+		.inspect(proxy_name)
+		.await
+		.unwrap()
+		.and_then(|i| i.state);
 	assert_eq!(state.and_then(|s| s.running), Some(true), "the proxy runs");
 	assert!(
-		first_200(port, HOST_B, std::time::Duration::from_secs(10)).await.is_some(),
+		first_200(port, HOST_B, std::time::Duration::from_secs(10))
+			.await
+			.is_some(),
 		"the app on {net_b} answers within 10 s of {net_a} being removed"
 	);
 
@@ -951,7 +979,9 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 		on_b.containers
 	);
 	assert!(
-		first_200(port, HOST_B, std::time::Duration::from_secs(10)).await.is_some(),
+		first_200(port, HOST_B, std::time::Duration::from_secs(10))
+			.await
+			.is_some(),
 		"the app on {net_b} still answers after a release that must do nothing"
 	);
 	assert!(
@@ -961,8 +991,11 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 
 	let mut held = hold_open(port, HOST_B).await;
 	podman.disconnect_network(net_b, proxy_name).await.unwrap();
-	let control = unanswered(&mut held, HOST_B).await;
-	podman.connect_network(net_b, proxy_name, &[]).await.unwrap();
+	let control = answers(&mut held, HOST_B).await;
+	podman
+		.connect_network(net_b, proxy_name, &[])
+		.await
+		.unwrap();
 
 	let row = NetworkRow {
 		proxy,
@@ -971,8 +1004,8 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 		rootless: podman.rootless().await.unwrap(),
 		last_app_delete: (cut_b, HELD),
 		gone_app: (cut_a, HELD, gone_kind(&gone)),
-		release: (released, HELD),
-		control: (control, HELD),
+		release: (cut_count(&released), HELD, gone_kind(&released)),
+		control: (cut_count(&control), HELD, gone_kind(&control)),
 		network_removed,
 		join_to_200_ms: join_to_200.as_millis(),
 	};

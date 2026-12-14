@@ -14,10 +14,8 @@ use std::time::Duration;
 
 use agent::podman::Podman;
 use common::real_agent::Agent;
-use common::{HELD, NetworkRow, first_200, hold_open, unanswered};
-use proto::{
-	AccessRules, DeploySpec, Ingress, NetworkAttach, Proxy, Routing, Source, Strategy,
-};
+use common::{HELD, NetworkRow, answers, cut_count, first_200, gone_kind, hold_open, unanswered};
+use proto::{AccessRules, DeploySpec, Ingress, NetworkAttach, Proxy, Routing, Source, Strategy};
 
 const PORT: u16 = 18080 + 70;
 const NET_A: &str = "podkit-env-4242010";
@@ -115,8 +113,12 @@ async fn through_the_agent(proxy: Proxy, port: u16) {
 	let (status, body) = agent.post("/v1/ingress/ensure", &ingress).await;
 	assert_eq!(status, 204, "ensure: {body}");
 	common::wait_for_traefik(port).await;
-	agent.deploy(&spec(SERVICE_A, HOST_A, NET_A, &ingress)).await;
-	agent.deploy(&spec(SERVICE_B, HOST_B, NET_B, &ingress)).await;
+	agent
+		.deploy(&spec(SERVICE_A, HOST_A, NET_A, &ingress))
+		.await;
+	agent
+		.deploy(&spec(SERVICE_B, HOST_B, NET_B, &ingress))
+		.await;
 
 	let joined = std::time::Instant::now();
 	let waited = Duration::from_secs(60);
@@ -130,15 +132,18 @@ async fn through_the_agent(proxy: Proxy, port: u16) {
 
 	let (status, body) = delete(format!("/v1/services/{SERVICE_A}")).await;
 	assert_eq!(status, 204, "delete service: {body}");
-	let gone = common::answers(&mut held_a, HOST_A).await;
-	let cut_a = gone.iter().filter(|a| !a.is_answer()).count();
+	let gone = answers(&mut held_a, HOST_A).await;
+	let cut_a = cut_count(&gone);
 	let cut_b = unanswered(&mut held_b, HOST_B).await;
 	assert_eq!(
 		cut_b, 0,
 		"deleting the last app of {NET_A} through the agent cut {cut_b} of {HELD} open connections to the other app"
 	);
 	if proxy == Proxy::Traefik {
-		assert_eq!(cut_a, 0, "Traefik answers on a connection to the deleted app: {gone:?}");
+		assert_eq!(
+			cut_a, 0,
+			"Traefik answers on a connection to the deleted app: {gone:?}"
+		);
 	}
 
 	let (status, body) = delete(format!("/v1/networks/{NET_B}")).await;
@@ -155,24 +160,31 @@ async fn through_the_agent(proxy: Proxy, port: u16) {
 		on_b.containers
 	);
 	assert!(
-		first_200(port, HOST_B, Duration::from_secs(10)).await.is_some(),
+		first_200(port, HOST_B, Duration::from_secs(10))
+			.await
+			.is_some(),
 		"the app on {NET_B} still answers after the refused delete"
 	);
 
 	let mut held = hold_open(port, HOST_B).await;
 	let (status, body) = delete(format!("/v1/networks/{NET_A}")).await;
 	assert_eq!(status, 204, "delete network: {body}");
-	let released = unanswered(&mut held, HOST_B).await;
+	let released = answers(&mut held, HOST_B).await;
 	assert!(podman.inspect_network(NET_A).await.unwrap().is_none());
 	assert!(
-		first_200(port, HOST_B, Duration::from_secs(10)).await.is_some(),
+		first_200(port, HOST_B, Duration::from_secs(10))
+			.await
+			.is_some(),
 		"the app on {NET_B} answers within 10 s of {NET_A} being removed"
 	);
 
 	let mut held = hold_open(port, HOST_B).await;
 	podman.disconnect_network(NET_B, proxy_name).await.unwrap();
-	let control = unanswered(&mut held, HOST_B).await;
-	podman.connect_network(NET_B, proxy_name, &[]).await.unwrap();
+	let control = answers(&mut held, HOST_B).await;
+	podman
+		.connect_network(NET_B, proxy_name, &[])
+		.await
+		.unwrap();
 
 	NetworkRow {
 		proxy,
@@ -180,9 +192,9 @@ async fn through_the_agent(proxy: Proxy, port: u16) {
 		podman: podman.version().await.unwrap(),
 		rootless: podman.rootless().await.unwrap(),
 		last_app_delete: (cut_b, HELD),
-		gone_app: (cut_a, HELD, common::gone_kind(&gone)),
-		release: (released, HELD),
-		control: (control, HELD),
+		gone_app: (cut_a, HELD, gone_kind(&gone)),
+		release: (cut_count(&released), HELD, gone_kind(&released)),
+		control: (cut_count(&control), HELD, gone_kind(&control)),
 		network_removed: true,
 		join_to_200_ms: join_to_200.as_millis(),
 	}

@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 use agent::podman::Podman;
 use common::real_agent::{Agent, eventually};
 use proto::{
-	AccessRules, DeploySpec, Ingress, PathRoute, PrivateEntry, Proxy, RemoteRoute,
-	RemoteRoutes, Routing, Source, Strategy,
+	AccessRules, DeploySpec, Ingress, PathRoute, PrivateEntry, Proxy, RemoteRoute, RemoteRoutes,
+	Routing, Source, Strategy,
 };
 
 const A_WEB: u16 = 28580;
