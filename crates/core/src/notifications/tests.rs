@@ -301,7 +301,7 @@ fn now() -> OffsetDateTime {
 
 // --- formatting, one channel at a time --------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_discord_gets_an_embed_without_mentions(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -345,7 +345,7 @@ async fn notifications_discord_gets_an_embed_without_mentions(db: PgPool) {
 	assert_eq!(body["allowed_mentions"]["parse"], json!([]));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_slack_gets_blocks_with_a_link(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -387,7 +387,7 @@ async fn notifications_slack_gets_blocks_with_a_link(db: PgPool) {
 	assert!(body.contains("\"blocks\""), "{body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_telegram_posts_html_to_the_bot_api(db: PgPool) {
 	let w = world(db).await;
 	let api = stub().await;
@@ -433,7 +433,7 @@ async fn notifications_telegram_posts_html_to_the_bot_api(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_ntfy_publishes_json_with_priority_and_token(db: PgPool) {
 	let w = world(db).await;
 	let ntfy = stub().await;
@@ -478,7 +478,7 @@ async fn notifications_ntfy_publishes_json_with_priority_and_token(db: PgPool) {
 	assert_eq!(body["click"], format!("{PUBLIC}/teams/1/servers/1"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_webhook_is_signed_with_hmac_sha256(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -524,7 +524,7 @@ async fn notifications_webhook_is_signed_with_hmac_sha256(db: PgPool) {
 	assert_eq!(body["team_id"], w.team.0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_email_goes_through_the_teams_smtp_server(db: PgPool) {
 	let w = world(db).await;
 	let (port, log) = smtp_stub().await;
@@ -586,7 +586,7 @@ async fn notifications_email_goes_through_the_teams_smtp_server(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_an_email_channel_without_smtp_reports_why(db: PgPool) {
 	let w = world(db).await;
 	let c = w
@@ -626,7 +626,7 @@ async fn matched(
 		.collect()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_rules_match_by_kind_scope_and_severity(db: PgPool) {
 	let w = world(db).await;
 	let (p1, e1) = w.project("one").await;
@@ -772,7 +772,7 @@ async fn notifications_rules_match_by_kind_scope_and_severity(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_a_rule_must_name_events_and_own_channels(db: PgPool) {
 	let w = world(db.clone()).await;
 	let (_token_b, team_b) = user_with_team(&w.app, "bob").await;
@@ -848,7 +848,7 @@ async fn notifications_a_rule_must_name_events_and_own_channels(db: PgPool) {
 
 // --- noise control ----------------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_repeats_collapse_into_one_message_with_a_count(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -929,7 +929,7 @@ async fn notifications_repeats_collapse_into_one_message_with_a_count(db: PgPool
 	assert!(matches!(later, Outcome::Recorded { .. }), "{later:?}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_quiet_hours_hold_back_all_but_critical_and_send_one_digest(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -1035,7 +1035,7 @@ async fn notifications_quiet_hours_hold_back_all_but_critical_and_send_one_diges
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_flapping_up_down_pairs_are_muted_until_they_settle(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -1142,7 +1142,7 @@ fn server_alert(
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_a_metric_alert_fires_after_its_duration_and_recovers(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -1211,7 +1211,7 @@ async fn notifications_a_metric_alert_fires_after_its_duration_and_recovers(db: 
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_a_dip_resets_the_clock_and_stale_samples_say_nothing(db: PgPool) {
 	let w = world(db).await;
 	let server = w.server("nas").await;
@@ -1247,7 +1247,7 @@ async fn notifications_a_dip_resets_the_clock_and_stale_samples_say_nothing(db: 
 	assert_eq!(kind, "disk_high");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_alerts_validate_their_target_and_numbers(db: PgPool) {
 	let w = world(db.clone()).await;
 	let server = w.server("nas").await;
@@ -1311,7 +1311,7 @@ async fn notifications_alerts_validate_their_target_and_numbers(db: PgPool) {
 
 // --- delivery: retries, backoff, dead letters, rate limit ------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_failures_retry_with_backoff_then_become_dead_letters(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -1389,7 +1389,7 @@ async fn notifications_failures_retry_with_backoff_then_become_dead_letters(db: 
 	assert_eq!(w.deliveries("dead").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_each_channel_is_rate_limited(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -1438,7 +1438,7 @@ async fn notifications_each_channel_is_rate_limited(db: PgPool) {
 
 // --- the test button -----------------------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_send_test_reports_and_remembers_the_outcome_without_the_secret(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -1503,7 +1503,7 @@ async fn notifications_send_test_reports_and_remembers_the_outcome_without_the_s
 
 // --- secrets and tenancy ----------------------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_secrets_are_sealed_and_never_returned(db: PgPool) {
 	let w = world(db.clone()).await;
 	let url = "https://discord.example/api/webhooks/42/SuperSecretToken";
@@ -1589,7 +1589,7 @@ async fn notifications_secrets_are_sealed_and_never_returned(db: PgPool) {
 	assert!(!String::from_utf8_lossy(&sealed).contains("smtp-pass-123"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_another_teams_things_are_404_and_non_members_are_refused(db: PgPool) {
 	let w = world(db.clone()).await;
 	let (bob, team_b) = user_with_team(&w.app, "bob").await;
@@ -1687,7 +1687,7 @@ async fn notifications_another_teams_things_are_404_and_non_members_are_refused(
 	assert_eq!(count(&db, "notification_channels").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_a_plain_member_may_read_but_not_change(db: PgPool) {
 	let w = world(db.clone()).await;
 	let (bob, _) = user_with_team(&w.app, "bob").await;
@@ -1729,7 +1729,7 @@ async fn notifications_a_plain_member_may_read_but_not_change(db: PgPool) {
 
 // --- the bell ---------------------------------------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_the_bell_counts_unread_per_person_and_marks_read(db: PgPool) {
 	let w = world(db.clone()).await;
 	let (_bob_token, _) = user_with_team(&w.app, "bob").await;
@@ -1863,7 +1863,7 @@ async fn seed_deployment(w: &World) -> (ProjectId, EnvironmentId, crate::jobs::J
 	(project, env, job)
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn notifications_a_failed_deploy_raises_one_event_scoped_to_its_project(db: PgPool) {
 	let w = world(db).await;
 	let hook = stub().await;
@@ -1940,7 +1940,7 @@ fn podman() -> String {
 
 /// A failed deploy produces exactly one message on a throwaway `binwiederhier/ntfy` container.
 /// `PODMAN=/path/to/podman cargo test -p podkit-core --all-features -- --ignored notifications_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs podman and pulls binwiederhier/ntfy"]
 async fn notifications_live_a_failed_deploy_sends_exactly_one_ntfy_message(db: PgPool) {
 	#[allow(deprecated)]

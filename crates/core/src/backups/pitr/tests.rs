@@ -553,7 +553,7 @@ mod api {
 		}
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn point_in_time_recovery_needs_a_target_and_postgres(db: PgPool) {
 		let f = Fx::new(db.clone(), "postgres").await;
 		let (status, body) = f.settings(json!({ "pitr_enabled": true })).await;
@@ -626,7 +626,7 @@ mod api {
 		}
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn a_restore_outside_the_archive_is_refused_and_inside_it_makes_a_new_database(
 		db: PgPool,
 	) {
@@ -686,7 +686,7 @@ mod api {
 		assert_eq!(crate::tests::dbs::job_kinds(&db, f.database).await.len(), 0);
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn only_someone_who_may_create_and_update_databases_can_restore(db: PgPool) {
 		let f = Fx::new(db.clone(), "postgres").await;
 		f.archive(at(1, 3, 0), at(1, 12, 0)).await;
@@ -703,7 +703,7 @@ mod api {
 		assert_eq!(count, 1);
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn the_overview_says_how_far_a_restore_reaches(db: PgPool) {
 		let f = Fx::new(db.clone(), "postgres").await;
 		let (status, body) = call(&f.app, "GET", &f.url("/pitr"), Some(&f.token), None).await;
@@ -722,7 +722,7 @@ mod api {
 		);
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn a_destination_that_holds_a_wal_archive_cannot_be_deleted_or_swapped(db: PgPool) {
 		let f = Fx::new(db.clone(), "postgres").await;
 		let other = 9902;
@@ -778,7 +778,7 @@ mod api {
 		assert_eq!(status, StatusCode::OK, "{body}");
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn a_settings_update_that_omits_pitr_leaves_it_on_without_recreating_the_container(
 		db: PgPool,
 	) {

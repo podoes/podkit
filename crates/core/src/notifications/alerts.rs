@@ -499,7 +499,7 @@ mod tests {
 		assert!(!Metric::Disk.for_resource("application"));
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn the_new_series_are_read_from_the_newest_extra_row(db: PgPool) {
 		let now = OffsetDateTime::now_utc();
 		sqlx::query(

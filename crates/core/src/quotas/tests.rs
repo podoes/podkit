@@ -130,7 +130,7 @@ async fn plain_user(app: &Router, name: &str) -> String {
 
 // --- counted kinds, through the API ----------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_refuse_the_application_over_the_limit_and_say_where_to_raise_it(db: PgPool) {
 	let f = fx(db).await;
 	f.limit(&[(QuotaKind::Applications, Some(1))]).await;
@@ -154,7 +154,7 @@ async fn quotas_refuse_the_application_over_the_limit_and_say_where_to_raise_it(
 	assert_eq!(s, StatusCode::OK, "{body}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_refuse_memory_and_cpu_that_would_pass_the_limit(db: PgPool) {
 	let f = fx(db).await;
 	f.limit(&[
@@ -198,7 +198,7 @@ async fn quotas_refuse_memory_and_cpu_that_would_pass_the_limit(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_refuse_the_database_over_the_limit(db: PgPool) {
 	let f = fx(db).await;
 	f.limit(&[(QuotaKind::Databases, Some(0))]).await;
@@ -221,7 +221,7 @@ async fn quotas_refuse_the_database_over_the_limit(db: PgPool) {
 	assert_eq!(count(&f.db, "databases").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_refuse_the_clone_that_would_be_one_preview_too_many(db: PgPool) {
 	let f = fx(db).await;
 	seed_application_on(&f.db, f.project, f.server).await;
@@ -260,7 +260,7 @@ async fn quotas_refuse_the_clone_that_would_be_one_preview_too_many(db: PgPool) 
 
 // --- every kind at the service ---------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_enforce_each_resource_kind_at_create(db: PgPool) {
 	let f = fx(db).await;
 	let s = &f.state;
@@ -305,7 +305,7 @@ async fn quotas_enforce_each_resource_kind_at_create(db: PgPool) {
 		.unwrap();
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_gpus_in_use_count_the_models_that_hold_one(db: PgPool) {
 	let f = fx(db).await;
 	let (_, model) = seed_model(&f.db, f.team, f.project, "llm", "ready", None).await;
@@ -326,7 +326,7 @@ async fn quotas_gpus_in_use_count_the_models_that_hold_one(db: PgPool) {
 	refused(service::check_create(&f.state, f.team(), "model", &gpu).await);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_enforce_disk_and_build_minutes_at_deploy(db: PgPool) {
 	let f = fx(db).await;
 	let s = &f.state;
@@ -395,7 +395,7 @@ async fn deploy_status(f: &Fx, app: i64, tail: &str) -> (StatusCode, Value) {
 	.await
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_an_application_with_a_cpu_limit_under_the_floor_is_not_deployed(db: PgPool) {
 	let f = fx(db).await;
 	let (s, app) = f.create_app("old", json!({})).await;
@@ -421,7 +421,7 @@ async fn quotas_an_application_with_a_cpu_limit_under_the_floor_is_not_deployed(
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_build_minutes_only_stop_a_deploy_that_builds(db: PgPool) {
 	let f = fx(db).await;
 	let (s, git) = f.create_app("src", json!({})).await;
@@ -486,7 +486,7 @@ async fn quotas_build_minutes_only_stop_a_deploy_that_builds(db: PgPool) {
 	assert_eq!(deploy_status(&f, git, "").await.0, StatusCode::ACCEPTED);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_deploy_through_the_api_is_refused_when_a_limit_was_lowered_under_use(db: PgPool) {
 	let f = fx(db).await;
 	let (s, app) = f.create_app("web", json!({ "memory_limit_mb": 512 })).await;
@@ -516,7 +516,7 @@ async fn quotas_a_deploy_through_the_api_is_refused_when_a_limit_was_lowered_und
 	assert_eq!(count(&f.db, "deployments").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_model_tokens_count_per_month_and_cut_the_gateway_keys(db: PgPool) {
 	let f = fx(db).await;
 	let (_, model) = seed_model(&f.db, f.team, f.project, "llm", "ready", None).await;
@@ -576,7 +576,7 @@ async fn quotas_model_tokens_count_per_month_and_cut_the_gateway_keys(db: PgPool
 	assert!(key.models.is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_team_with_no_limits_is_never_refused(db: PgPool) {
 	let f = fx(db).await;
 	for i in 0..3 {
@@ -596,7 +596,7 @@ async fn quotas_a_team_with_no_limits_is_never_refused(db: PgPool) {
 
 // --- the soft limit ----------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_warn_once_at_eighty_percent_and_once_more_at_the_limit(db: PgPool) {
 	let f = fx(db).await;
 	let team = f.team();
@@ -649,7 +649,7 @@ async fn quotas_warn_once_at_eighty_percent_and_once_more_at_the_limit(db: PgPoo
 	assert_eq!(level, Level::Ok.rank());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_monthly_levels_start_again_in_a_new_month(db: PgPool) {
 	let f = fx(db).await;
 	f.limit(&[(QuotaKind::ModelTokens, Some(100))]).await;
@@ -677,7 +677,7 @@ async fn quotas_monthly_levels_start_again_in_a_new_month(db: PgPool) {
 
 // --- who may change a limit --------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_only_the_instance_administrator_changes_limits(db: PgPool) {
 	let f = fx(db).await;
 	// bob joins alice's team as an owner: powerful in the team, but not the administrator.
@@ -722,7 +722,7 @@ async fn quotas_only_the_instance_administrator_changes_limits(db: PgPool) {
 	assert_eq!(body["can_edit"], false);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_limit_change_is_audited_with_what_changed(db: PgPool) {
 	let f = fx(db).await;
 	f.limit(&[
@@ -744,7 +744,7 @@ async fn quotas_a_limit_change_is_audited_with_what_changed(db: PgPool) {
 	assert_eq!(diff, json!({ "applications": { "from": 5, "to": 8 } }));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_the_limits_api_refuses_what_is_not_a_quota(db: PgPool) {
 	let f = fx(db).await;
 	let path = format!("{}/usage/limits", f.base());
@@ -760,7 +760,7 @@ async fn quotas_the_limits_api_refuses_what_is_not_a_quota(db: PgPool) {
 
 // --- tenancy -----------------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_another_teams_usage_is_not_found(db: PgPool) {
 	let f = fx(db).await;
 	let (bob, bob_team) = user_with_team(&f.app, "bob").await;
@@ -798,7 +798,7 @@ async fn quotas_another_teams_usage_is_not_found(db: PgPool) {
 	.unwrap();
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_usage_counts_only_the_teams_own_resources(db: PgPool) {
 	let f = fx(db).await;
 	seed_application_on(&f.db, f.project, f.server).await;
@@ -811,7 +811,7 @@ async fn quotas_usage_counts_only_the_teams_own_resources(db: PgPool) {
 
 // --- the API -----------------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_the_api_reports_every_kind_with_its_level(db: PgPool) {
 	let f = fx(db).await;
 	f.limit(&[(QuotaKind::Applications, Some(5))]).await;
@@ -839,7 +839,7 @@ async fn quotas_the_api_reports_every_kind_with_its_level(db: PgPool) {
 	assert_eq!(dbs["level"], "ok");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_usage_exports_as_csv_and_the_export_is_audited(db: PgPool) {
 	let f = fx(db).await;
 	let hour = OffsetDateTime::now_utc() - Duration::hours(3);
@@ -960,7 +960,7 @@ async fn sample(db: &PgPool, at: OffsetDateTime, cpu: f64, mem: i64) {
 	.unwrap();
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn metering_sums_the_samples_of_an_hour_into_one_record(db: PgPool) {
 	let f = fx(db).await;
 	seed_application_on(&f.db, f.project, f.server).await;
@@ -1042,7 +1042,7 @@ async fn metering_sums_the_samples_of_an_hour_into_one_record(db: PgPool) {
 	assert_eq!(count(&f.db, "usage_records").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn metering_counts_only_the_slots_that_have_a_sample(db: PgPool) {
 	let f = fx(db).await;
 	seed_application_on(&f.db, f.project, f.server).await;
@@ -1070,7 +1070,7 @@ async fn metering_counts_only_the_slots_that_have_a_sample(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn metering_keeps_teams_apart_and_drops_samples_nobody_owns(db: PgPool) {
 	let f = fx(db).await;
 	seed_application_on(&f.db, f.project, f.server).await;
@@ -1098,7 +1098,7 @@ async fn metering_keeps_teams_apart_and_drops_samples_nobody_owns(db: PgPool) {
 	assert_eq!(bob, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn metering_ignores_the_hour_in_progress_and_what_is_older_than_a_day(db: PgPool) {
 	let f = fx(db).await;
 	seed_application_on(&f.db, f.project, f.server).await;
@@ -1109,7 +1109,7 @@ async fn metering_ignores_the_hour_in_progress_and_what_is_older_than_a_day(db: 
 	assert!(metering::compute(&f.db, now).await.unwrap().is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn metering_the_hourly_pass_also_announces_the_limits_it_finds_passed(db: PgPool) {
 	let f = fx(db).await;
 	f.limit(&[(QuotaKind::Applications, Some(1))]).await;

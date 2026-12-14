@@ -143,7 +143,7 @@ fn unpack(gz: &[u8]) -> Vec<(String, String)> {
 	out
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_view_shows_the_units_and_names_the_variables_without_their_values(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, body) = w.view().await;
@@ -178,7 +178,7 @@ async fn the_view_shows_the_units_and_names_the_variables_without_their_values(d
 	assert_eq!(body["env_files"][0]["keys"], json!(["API_KEY"]));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn another_teams_application_is_not_found(db: PgPool) {
 	let w = World::new(db).await;
 	let (mallory, _) = user_with_team(&w.app, "mallory").await;
@@ -193,7 +193,7 @@ async fn another_teams_application_is_not_found(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_export_without_secrets_has_units_and_a_readme_but_no_env_file(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, files) = w.export("").await;
@@ -224,7 +224,7 @@ async fn an_export_without_secrets_has_units_and_a_readme_but_no_env_file(db: Pg
 	assert_eq!(w.exports_audited().await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_export_with_secrets_carries_the_env_file_and_is_audited(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, files) = w.export("?secrets=true").await;
@@ -246,7 +246,7 @@ async fn an_export_with_secrets_carries_the_env_file_and_is_audited(db: PgPool) 
 	assert!(!diff.to_string().contains(SECRET));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secrets_need_update_on_env_vars(db: PgPool) {
 	let w = World::new(db).await;
 	let role = member_role(&w.db, w.team, "alice").await;
@@ -258,14 +258,14 @@ async fn secrets_need_update_on_env_vars(db: PgPool) {
 	assert_eq!(s, StatusCode::OK);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_environment_of_another_project_is_refused(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, _) = w.export("?environment_id=999999").await;
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_team_export_covers_every_project(db: PgPool) {
 	let w = World::new(db).await;
 	let req = Request::builder()

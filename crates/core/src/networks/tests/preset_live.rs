@@ -53,7 +53,7 @@ engine = "postgres"
 /// 2. the Postgres runs and the application reaches it by name;
 /// 3. the application answers through Traefik;
 /// 4. everything is removed.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET (a private podman.sock), the podkit-agent binary, nginx:alpine, postgres:18 and traefik images; binds ports 28080/28443"]
 async fn preset_live_an_applied_preset_runs_and_answers(db: PgPool) {
 	let Some(socket) = crate::tests::live_podman_socket("preset_live") else {

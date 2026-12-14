@@ -651,7 +651,7 @@ fn day(d: u8, h: u8) -> OffsetDateTime {
 	datetime!(2026-11-01 00:00 UTC) + Span::days(i64::from(d) - 1) + Span::hours(i64::from(h))
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_raw_results_live_seven_days_and_the_daily_figures_ninety(db: PgPool) {
 	let w = world(db).await;
 	let check = w.check("site", "http://example.com/").await;
@@ -718,7 +718,7 @@ async fn uptime_raw_results_live_seven_days_and_the_daily_figures_ninety(db: PgP
 	assert!((super::uptime_percent(days).unwrap() - 15.0 * 100.0 / 17.0).abs() < 1e-9);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_rollup_is_idempotent_and_leaves_pruned_days_alone(db: PgPool) {
 	let w = world(db).await;
 	let check = w.check("site", "http://example.com/").await;
@@ -753,7 +753,7 @@ async fn uptime_a_rollup_is_idempotent_and_leaves_pruned_days_alone(db: PgPool) 
 
 // --- the runner, incidents and notifications --------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_down_and_up_are_noticed_once_each_with_flap_protection(db: PgPool) {
 	let w = world(db).await;
 	w.want_uptime_events().await;
@@ -833,7 +833,7 @@ async fn uptime_down_and_up_are_noticed_once_each_with_flap_protection(db: PgPoo
 	assert!(incidents[0].ended_at.is_some());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_failing_check_is_asked_again_soon_but_a_healthy_one_waits(db: PgPool) {
 	let w = world(db).await;
 	let web = web().await;
@@ -859,7 +859,7 @@ async fn uptime_a_failing_check_is_asked_again_soon_but_a_healthy_one_waits(db: 
 	assert!((secs - 30.0).abs() < 1.0, "failing: retried soon, {secs}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_paused_check_does_not_run_and_a_pass_respects_the_claim(db: PgPool) {
 	let w = world(db).await;
 	let web = web().await;
@@ -882,7 +882,7 @@ async fn uptime_a_paused_check_does_not_run_and_a_pass_respects_the_claim(db: Pg
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_tcp_check_runs_and_goes_down(db: PgPool) {
 	let w = world(db).await;
 	w.want_uptime_events().await;
@@ -908,7 +908,7 @@ async fn uptime_a_tcp_check_runs_and_goes_down(db: PgPool) {
 	assert_eq!(w.events("uptime_down").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_an_expiring_certificate_is_warned_about_once(db: PgPool) {
 	let w = world(db).await;
 	w.want_uptime_events().await;
@@ -997,7 +997,7 @@ async fn give_local_address(w: &World, address: &str) {
 		.unwrap();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_every_domain_of_a_running_app_gets_a_check_and_a_deleted_one_stays_deleted(
 	db: PgPool,
 ) {
@@ -1054,7 +1054,7 @@ async fn uptime_every_domain_of_a_running_app_gets_a_check_and_a_deleted_one_sta
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_team_can_opt_out_of_automatic_checks(db: PgPool) {
 	let w = world(db).await;
 	app_with_domain(&w).await;
@@ -1072,7 +1072,7 @@ async fn uptime_a_team_can_opt_out_of_automatic_checks(db: PgPool) {
 	assert_eq!(count(w.db(), "uptime_checks").await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_an_application_that_is_not_running_gets_no_check(db: PgPool) {
 	let w = world(db).await;
 	let app = app_with_domain(&w).await;
@@ -1085,7 +1085,7 @@ async fn uptime_an_application_that_is_not_running_gets_no_check(db: PgPool) {
 	assert_eq!(count(w.db(), "uptime_checks").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_local_server_without_an_address_gets_no_check_for_its_generated_name(db: PgPool) {
 	let w = world(db).await;
 	app_with_domain(&w).await;
@@ -1120,7 +1120,7 @@ async fn uptime_a_local_server_without_an_address_gets_no_check_for_its_generate
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_generated_name_the_outbound_guard_would_refuse_gets_no_check(db: PgPool) {
 	let w = world(db).await;
 	app_with_domain(&w).await;
@@ -1190,7 +1190,7 @@ async fn uptime_a_generated_name_the_outbound_guard_would_refuse_gets_no_check(d
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_a_wildcard_domain_gets_no_check_and_one_made_before_is_dropped(db: PgPool) {
 	let w = world(db).await;
 	let app = app_with_domain(&w).await;
@@ -1247,7 +1247,7 @@ fn api(team: i64) -> String {
 	format!("/api/v1/teams/{team}/uptime")
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_api_creates_lists_updates_and_deletes_checks(db: PgPool) {
 	let w = world(db).await;
 	let t = Some(w.token.as_str());
@@ -1346,7 +1346,7 @@ async fn uptime_api_creates_lists_updates_and_deletes_checks(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_another_teams_checks_are_not_found(db: PgPool) {
 	let w = world(db).await;
 	let check = w.check("site", "https://example.com/").await;
@@ -1390,7 +1390,7 @@ async fn uptime_another_teams_checks_are_not_found(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_the_status_page_settings_are_the_teams_own(db: PgPool) {
 	let w = world(db).await;
 	let t = Some(w.token.as_str());
@@ -1417,7 +1417,7 @@ async fn uptime_the_status_page_settings_are_the_teams_own(db: PgPool) {
 
 // --- the public page, service level ----------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_the_public_page_has_only_the_picked_checks_by_their_chosen_names(db: PgPool) {
 	let w = world(db).await;
 	let mut shown = http_input("web-prod-internal", "https://internal-host.lan:8443/health");
@@ -1465,7 +1465,7 @@ async fn uptime_the_public_page_has_only_the_picked_checks_by_their_chosen_names
 	assert!(page.checks.is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn uptime_members_read_but_cannot_change(db: PgPool) {
 	let w = world(db).await;
 	let check = w.check("site", "https://example.com/").await;
@@ -1513,7 +1513,7 @@ async fn uptime_members_read_but_cannot_change(db: PgPool) {
 /// notification is stored; when it is started again it is up again. Needs podman and the
 /// `docker.io/traefik/whoami` image.
 /// `cargo test -p podkit-core --all-features -- --ignored uptime_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs podman and the whoami image"]
 async fn uptime_live_whoami_goes_down_and_up_with_the_app(db: PgPool) {
 	use std::process::Command;
@@ -1619,7 +1619,7 @@ async fn followups_uptime_skip_verify_reaches_a_self_signed_service() {
 	assert_eq!(lenient.status_code, Some(200));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn followups_uptime_skip_verify_is_kept_for_https_audited_and_used_by_the_probe(db: PgPool) {
 	let w = world(db).await;
 	let port = https_stub().await;

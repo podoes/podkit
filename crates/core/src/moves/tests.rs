@@ -139,7 +139,7 @@ async fn scalar_i64(db: &PgPool, sql: &'static str, id: i64) -> i64 {
 		.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_plan_judges_every_other_server(db: PgPool) {
 	let s = Setup::new(db).await;
 	let app = s.application("web").await;
@@ -166,7 +166,7 @@ async fn the_plan_judges_every_other_server(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_move_is_queued_once_and_audited(db: PgPool) {
 	let s = Setup::new(db).await;
 	let app = s.application("web").await;
@@ -221,7 +221,7 @@ async fn a_move_is_queued_once_and_audited(db: PgPool) {
 	assert_eq!(history[0]["id"], json!(id));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn refusals_say_why(db: PgPool) {
 	let s = Setup::new(db).await;
 	let app = s.application("web").await;
@@ -264,7 +264,7 @@ async fn refusals_say_why(db: PgPool) {
 	assert_eq!(count(&s.db, "application_moves").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_read_token_cannot_move(db: PgPool) {
 	let s = Setup::new(db).await;
 	let app = s.application("web").await;
@@ -290,7 +290,7 @@ async fn a_read_token_cannot_move(db: PgPool) {
 	assert_eq!(st, StatusCode::FORBIDDEN);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn draining_keeps_new_resources_off_and_queues_one_drain(db: PgPool) {
 	let s = Setup::new(db).await;
 	let app = s.application("web").await;
@@ -385,7 +385,7 @@ async fn draining_keeps_new_resources_off_and_queues_one_drain(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_move_cut_off_after_its_switch_is_put_back(db: PgPool) {
 	let s = Setup::new(db).await;
 	let app = s.application("web").await;

@@ -35,7 +35,7 @@ async fn save(
 	call(app, "POST", &url(team), Some(token), Some(body)).await
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn registries_passwords_are_never_returned_and_are_stored_encrypted(db: PgPool) {
 	let app = crate::tests::app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -91,7 +91,7 @@ async fn registries_passwords_are_never_returned_and_are_stored_encrypted(db: Pg
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn registries_of_another_team_are_404_and_permissions_apply(db: PgPool) {
 	let app = crate::tests::app(db.clone()).await;
 	let (alice, a_team) = user_with_team(&app, "alice").await;
@@ -126,7 +126,7 @@ async fn registries_of_another_team_are_404_and_permissions_apply(db: PgPool) {
 	assert_eq!(count(&db, "registries").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn registries_in_use_cannot_be_deleted_and_apps_must_use_their_own_host(db: PgPool) {
 	let app = crate::tests::app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -191,7 +191,7 @@ async fn registries_in_use_cannot_be_deleted_and_apps_must_use_their_own_host(db
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn registries_backfill_dedups_by_url_and_username(db: PgPool) {
 	let st = state(db.clone());
 	let app = crate::routes::routes(st.clone()).await.unwrap();
@@ -263,7 +263,7 @@ async fn registries_backfill_dedups_by_url_and_username(db: PgPool) {
 	assert_eq!(count(&db, "registries").await, 3);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn registries_login_test_goes_through_the_agent_and_never_leaks_the_password(db: PgPool) {
 	let st = state(db.clone());
 	let app = crate::routes::routes(st.clone()).await.unwrap();

@@ -70,7 +70,7 @@ async fn stamped(f: &Fx, team: i64, spec: &DeploySpec) -> Option<Egress> {
 		.clone()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_a_limited_teams_deploy_carries_the_default_policy_and_nothing_else_does(
 	db: PgPool,
 ) {
@@ -89,7 +89,7 @@ async fn egress_a_limited_teams_deploy_carries_the_default_policy_and_nothing_el
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_a_forged_stamp_is_replaced_by_the_guard(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
@@ -109,7 +109,7 @@ async fn egress_a_forged_stamp_is_replaced_by_the_guard(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_a_one_shot_container_is_stamped_and_an_exec_is_not(db: PgPool) {
 	let f = fx(db).await;
 	let (b, _) = limited(&f).await;
@@ -141,7 +141,7 @@ async fn egress_a_one_shot_container_is_stamped_and_an_exec_is_not(db: PgPool) {
 	assert_eq!(egress.as_deref(), None);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_a_limited_team_may_not_add_capabilities_that_change_its_address(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
@@ -174,7 +174,7 @@ impl Fx {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_exempting_a_team_or_turning_the_policy_off_removes_the_stamp(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
@@ -196,7 +196,7 @@ async fn egress_exempting_a_team_or_turning_the_policy_off_removes_the_stamp(db:
 	assert_eq!(stamped(&b, b.team, &spec(&service)).await, None);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_the_policy_reads_as_the_factory_values_and_changes_stick(db: PgPool) {
 	let f = fx(db).await;
 	let (s, body) = call(&f.app, "GET", URL, Some(&f.token), None).await;
@@ -237,7 +237,7 @@ async fn egress_the_policy_reads_as_the_factory_values_and_changes_stick(db: PgP
 	assert_eq!(changes, 1, "audited");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_the_api_refuses_nonsense_and_stores_nothing(db: PgPool) {
 	let f = fx(db).await;
 	for body in [
@@ -261,7 +261,7 @@ async fn egress_the_api_refuses_nonsense_and_stores_nothing(db: PgPool) {
 	assert_eq!(count(&f.db, "instance_settings").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_only_the_administrator_with_a_session_reaches_it(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -294,7 +294,7 @@ async fn egress_only_the_administrator_with_a_session_reaches_it(db: PgPool) {
 	assert_eq!(count(&f.db, "egress_exempt_teams").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_exempting_a_team_is_audited_and_listed(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -349,7 +349,7 @@ async fn state_of(f: &Fx, server: i64) -> Value {
 		.clone()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_a_server_is_unknown_until_its_agent_says_and_again_when_the_news_is_old(
 	db: PgPool,
 ) {
@@ -417,7 +417,7 @@ fn agent_with(
 	(dir, crate::agents::AgentClient::at(socket))
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_an_agent_that_would_ignore_a_required_policy_is_not_sent_the_container(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;

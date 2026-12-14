@@ -33,7 +33,7 @@ use crate::tests::state;
 ///    Postgres protocol from inside the app container;
 /// 4. unwiring removes the variable again;
 /// 5. everything is removed.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET (a private podman.sock), the podkit-agent binary, nginx:alpine, postgres:18 and traefik images; binds ports 28080 and 28443"]
 async fn canvas_live_wiring_an_app_to_postgres_injects_the_url_and_connects(db: PgPool) {
 	let Some(socket) = crate::tests::live_podman_socket("canvas_live") else {

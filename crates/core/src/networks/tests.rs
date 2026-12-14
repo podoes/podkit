@@ -363,7 +363,7 @@ fn attach_names(spec: &Value) -> Vec<String> {
 
 /// Custom domains reach the agent split by how their certificate is proven, and the ingress of
 /// that deploy names the provider that proves them.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider(db: PgPool) {
 	use crate::dns_providers::service::{self as providers, Input};
 	use crate::ids::{ApplicationId, DnsProviderId, ProjectId, TeamId, UserId};
@@ -459,7 +459,7 @@ async fn deploy_spec_splits_custom_domains_by_challenge_and_names_their_provider
 
 /// Applications share a host by path: each route reaches the agent as its own path route, the
 /// host and prefix are unique, and nobody else's route may join a host.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 	use crate::dns_providers::service::{self as providers, Input};
 	use crate::domains::service::{NewDomain, create};
@@ -680,7 +680,7 @@ async fn path_routes_share_a_host_and_reach_the_agent(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_deploy_spec_lists_the_environment_network_and_not_the_other(db: PgPool) {
 	let s = Setup::new(db).await;
 	let prod = s.app_in("web", s.prod).await;
@@ -704,7 +704,7 @@ async fn networks_deploy_spec_lists_the_environment_network_and_not_the_other(db
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_database_keeps_its_alias_on_the_environment_network(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, database) = s
@@ -735,7 +735,7 @@ async fn networks_a_database_keeps_its_alias_on_the_environment_network(db: PgPo
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_user_network_joins_the_spec_with_its_alias_after_attach(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (web, api) = (
@@ -782,7 +782,7 @@ async fn networks_user_network_joins_the_spec_with_its_alias_after_attach(db: Pg
 	assert_eq!(attach_names(&s.deploy(web).await).len(), 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_deleting_one_with_members_is_refused(db: PgPool) {
 	let s = Setup::new(db).await;
 	let web = s.app_in("web", s.prod).await;
@@ -812,7 +812,7 @@ async fn networks_deleting_one_with_members_is_refused(db: PgPool) {
 	assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_an_environment_network_cannot_be_deleted_or_joined_by_hand(db: PgPool) {
 	let s = Setup::new(db).await;
 	let web = s.app_in("web", s.prod).await;
@@ -843,7 +843,7 @@ async fn networks_an_environment_network_cannot_be_deleted_or_joined_by_hand(db:
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_another_team_gets_404_everywhere(db: PgPool) {
 	let s = Setup::new(db).await;
 	let web = s.app_in("web", s.prod).await;
@@ -896,7 +896,7 @@ async fn networks_another_team_gets_404_everywhere(db: PgPool) {
 	assert_eq!(view["name"], "Mine");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_import_validates_that_the_network_exists(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.agent
@@ -971,7 +971,7 @@ async fn networks_import_validates_that_the_network_exists(db: PgPool) {
 	assert!(s.agent.calls("DELETE").is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_names_are_validated_and_unique_per_server(db: PgPool) {
 	let s = Setup::new(db).await;
 	for bad in ["", "   ", "!!!", &"x".repeat(61)] {
@@ -1006,7 +1006,7 @@ async fn networks_names_are_validated_and_unique_per_server(db: PgPool) {
 	assert_eq!(renamed["name"], "Data plane");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_changes_need_the_server_update_permission(db: PgPool) {
 	let s = Setup::new(db).await;
 	let role = member_role(&db_of(&s), s.team, "alice").await;
@@ -1037,7 +1037,7 @@ fn db_of(s: &Setup) -> PgPool {
 	s.db.clone()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_the_gateway_joins_the_networks_of_linked_apps_and_models(db: PgPool) {
 	let s = Setup::new(db).await;
 	let linked = s.app_in("chat", s.staging).await;
@@ -1095,7 +1095,7 @@ async fn networks_the_gateway_joins_the_networks_of_linked_apps_and_models(db: P
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_resource_tab_lists_what_it_is_on_and_what_it_could_join(db: PgPool) {
 	let s = Setup::new(db).await;
 	let web = s.app_in("web", s.prod).await;
@@ -1134,7 +1134,7 @@ async fn networks_a_resource_tab_lists_what_it_is_on_and_what_it_could_join(db: 
 	assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_resource_takes_its_memberships_with_it(db: PgPool) {
 	let s = Setup::new(db).await;
 	let web = s.app_in("web", s.prod).await;

@@ -72,7 +72,7 @@ async fn read_until(
 	assert!(found.is_ok(), "never saw {needle:?}; printed: {printed:?}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "runs a real container in the Podman named by PODKIT_LIVE_PODMAN_SOCKET, pulls busybox"]
 async fn terminal_live_echo_hi_comes_back_through_the_websocket(db: PgPool) {
 	let state = state(db.clone());

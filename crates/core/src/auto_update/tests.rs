@@ -188,7 +188,7 @@ impl Rig {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn auto_update_is_off_until_turned_on_and_settings_round_trip(db: PgPool) {
 	let r = Rig::new(db).await;
 	let app = r
@@ -233,7 +233,7 @@ async fn auto_update_is_off_until_turned_on_and_settings_round_trip(db: PgPool) 
 	assert_eq!(body["next_check_at"], Value::Null);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn auto_update_refuses_what_it_cannot_follow(db: PgPool) {
 	let r = Rig::new(db).await;
 	let git = r
@@ -280,7 +280,7 @@ async fn auto_update_refuses_what_it_cannot_follow(db: PgPool) {
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn auto_update_follows_the_team_and_permission_rules(db: PgPool) {
 	let r = Rig::new(db).await;
 	let img = r
@@ -340,7 +340,7 @@ async fn auto_update_follows_the_team_and_permission_rules(db: PgPool) {
 	assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn auto_update_deploys_a_moved_tag_and_holds_back_a_bad_digest(db: PgPool) {
 	let r = Rig::new(db).await;
 	let fake = fake_agent(&r.st);
@@ -426,7 +426,7 @@ async fn auto_update_deploys_a_moved_tag_and_holds_back_a_bad_digest(db: PgPool)
 	assert_eq!(row.deployed_digest, Some(digest('c')));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn auto_update_waits_for_a_freeze_and_the_scheduler_claims_due_checks(db: PgPool) {
 	let r = Rig::new(db).await;
 	let fake = fake_agent(&r.st);
@@ -472,7 +472,7 @@ async fn auto_update_waits_for_a_freeze_and_the_scheduler_claims_due_checks(db: 
 	assert_eq!(row.last_result.as_deref(), Some("deployed"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn auto_update_check_now_deploys_as_the_user_and_is_audited(db: PgPool) {
 	let r = Rig::new(db).await;
 	let fake = fake_agent(&r.st);
@@ -521,7 +521,7 @@ async fn auto_update_check_now_deploys_as_the_user_and_is_audited(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn auto_update_records_an_unreachable_agent_as_a_result(db: PgPool) {
 	let r = Rig::new(db).await;
 	let app = r

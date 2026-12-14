@@ -248,7 +248,7 @@ fn links_key_hash_matches_the_agent() {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn links_first_link_is_the_default_and_the_agent_gets_the_table(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (qwen, phi) = (s.mine("qwen").await, s.mine("phi").await);
@@ -287,7 +287,7 @@ async fn links_first_link_is_the_default_and_the_agent_gets_the_table(db: PgPool
 	assert_eq!(defaults, [false, true]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn links_deploy_env_has_the_five_variables_until_unlinked(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (qwen, phi) = (s.mine("qwen").await, s.mine("phi").await);
@@ -370,7 +370,7 @@ async fn links_deploy_env_has_the_five_variables_until_unlinked(db: PgPool) {
 	assert_eq!(keys, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn links_refuse_what_cannot_work(db: PgPool) {
 	let s = Setup::new(db.clone()).await;
 	let qwen = s.mine("qwen").await;
@@ -442,7 +442,7 @@ async fn links_refuse_what_cannot_work(db: PgPool) {
 	assert_eq!(status, StatusCode::CONFLICT, "{body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn links_usage_is_added_up_per_key_model_and_hour(db: PgPool) {
 	let s = Setup::new(db).await;
 	let qwen = s.mine("qwen").await;

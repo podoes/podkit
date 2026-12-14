@@ -395,7 +395,7 @@ fn message(body: &Value) -> &str {
 	body["error"].as_str().unwrap_or_default()
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn sleeping_is_refused_on_traefik_and_accepted_on_podgate(db: PgPool) {
 	let traefik = World::new(db.clone(), Some("traefik")).await;
 	let app = traefik.create_app("shop").await;
@@ -412,7 +412,7 @@ async fn sleeping_is_refused_on_traefik_and_accepted_on_podgate(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_settings_keep_what_a_request_leaves_out(db: PgPool) {
 	let w = World::new(db, Some("podgate")).await;
 	let app = w.create_app("shop").await;
@@ -481,7 +481,7 @@ async fn the_settings_keep_what_a_request_leaves_out(db: PgPool) {
 	assert_eq!(audited, 3, "the three changes that changed something");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn sleeping_and_replicas_or_failover_exclude_each_other(db: PgPool) {
 	let w = World::new(db, Some("podgate")).await;
 	let app = w.create_app("shop").await;
@@ -552,7 +552,7 @@ async fn sleeping_and_replicas_or_failover_exclude_each_other(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_cannot_go_back_to_traefik_while_an_application_sleeps_on_it(db: PgPool) {
 	let w = World::new(db, Some("podgate")).await;
 	let app = w.create_app("shop").await;
@@ -597,7 +597,7 @@ async fn a_server_cannot_go_back_to_traefik_while_an_application_sleeps_on_it(db
 	.unwrap();
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_agents_events_flip_the_flag_from_the_stored_position(db: PgPool) {
 	let w = World::new(db, Some("podgate")).await;
 	let app = w.create_app("shop").await;
@@ -664,7 +664,7 @@ async fn the_agents_events_flip_the_flag_from_the_stored_position(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_new_boot_or_a_410_resumes_from_the_newest_without_replaying(db: PgPool) {
 	let w = World::new(db, Some("podgate")).await;
 	let app = w.create_app("shop").await;
@@ -716,7 +716,7 @@ async fn a_new_boot_or_a_410_resumes_from_the_newest_without_replaying(db: PgPoo
 	assert_eq!(w.cursor().await, (Some("new".to_owned()), Some(1500)));
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_on_traefik_is_not_asked_for_events(db: PgPool) {
 	let w = World::new(db, Some("traefik")).await;
 	let seen = w.agent();
@@ -724,7 +724,7 @@ async fn a_server_on_traefik_is_not_asked_for_events(db: PgPool) {
 	assert!(seen.lock().unwrap().asked.is_empty());
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_event_that_cannot_be_applied_keeps_the_position_and_is_read_again(db: PgPool) {
 	let w = World::new(db, Some("podgate")).await;
 	let app = w.create_app("shop").await;

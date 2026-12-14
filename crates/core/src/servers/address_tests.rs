@@ -19,7 +19,7 @@ async fn hostname(db: &PgPool, id: ServerId) -> String {
 		.unwrap()
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn address_is_trimmed_audited_validated_and_names_the_generated_hostnames(db: PgPool) {
 	let s = state(db.clone());
 	let app = crate::routes::routes(s.clone()).await.unwrap();
@@ -98,7 +98,7 @@ async fn address_is_trimmed_audited_validated_and_names_the_generated_hostnames(
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn address_belongs_to_the_local_server_of_the_team_whose_member_may_update_servers(
 	db: PgPool,
 ) {

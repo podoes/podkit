@@ -29,7 +29,7 @@ use crate::tests::state;
 /// 3. the application's own value beats the shared one;
 /// 4. a `${{shared.…}}` reference in an application value is replaced;
 /// 5. everything is removed.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET (a private podman.sock), the podkit-agent binary, nginx:alpine and traefik images; binds ports 28080 and 28443"]
 async fn shared_env_live_a_team_variable_reaches_the_running_container(db: PgPool) {
 	let Some(socket) = crate::tests::live_podman_socket("shared_env_live") else {

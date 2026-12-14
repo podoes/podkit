@@ -190,7 +190,7 @@ async fn rows(db: &PgPool, table: &str, rollup: bool) -> i64 {
 	.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn metrics_rollup_averages_five_minute_buckets(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (_, team) = user_with_team(&app, "alice").await;
@@ -225,7 +225,7 @@ async fn metrics_rollup_averages_five_minute_buckets(db: PgPool) {
 	assert_eq!(rows(&db, "server_metrics", true).await, rolled);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn metrics_retention_keeps_raw_a_day_and_rollups_a_week(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (_, team) = user_with_team(&app, "alice").await;
@@ -303,7 +303,7 @@ fn assert_series(points: &[ServerPoint], now: i64, window: i64) {
 	assert!(points.iter().all(|p| p.at <= now && p.at >= now - window));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn metrics_ranges_return_at_most_300_points_in_order(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (_, team) = user_with_team(&app, "alice").await;
@@ -355,7 +355,7 @@ async fn metrics_ranges_return_at_most_300_points_in_order(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn metrics_record_stores_the_host_and_each_resource(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (_, team) = user_with_team(&app, "alice").await;
@@ -530,7 +530,7 @@ impl Owned {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn metrics_endpoints_serve_the_owner_and_hide_from_other_teams(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, a_team) = user_with_team(&app, "alice").await;

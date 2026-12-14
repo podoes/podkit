@@ -91,7 +91,7 @@ fn served(private: &Private, app: ApplicationId) -> String {
 	text(&private.podman(&["exec", &name, "wget", "-qO-", "http://127.0.0.1:80/"]))
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls busybox and traefik into two private Podman stores; binds 29080 and 29081"]
 async fn remote_build_live_builds_on_one_server_runs_on_another_and_rolls_back(db: PgPool) {
 	let builder = Private::start_as("build");

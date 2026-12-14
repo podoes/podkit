@@ -127,7 +127,7 @@ async fn wait_running(db: &PgPool, id: DatabaseId) -> String {
 	panic!("database did not start");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET, the network and a free local port"]
 async fn pitr_live_restores_to_a_time_between_two_batches_of_rows(db: PgPool) {
 	#[allow(deprecated)]

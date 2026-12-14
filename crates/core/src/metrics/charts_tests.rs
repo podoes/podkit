@@ -242,7 +242,7 @@ async fn store(db: &PgPool, kind: &str, id: i64, at: OffsetDateTime, point: ExtP
 	ext::record(db, at, &samples).await.unwrap();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn http_metrics_storage_rolls_up_averages_and_prunes(db: PgPool) {
 	let now = OffsetDateTime::now_utc();
 	// Three raw readings in one finished 5-minute bucket, 40 minutes ago.
@@ -315,7 +315,7 @@ async fn http_metrics_storage_rolls_up_averages_and_prunes(db: PgPool) {
 	assert_eq!(left.len(), 4, "{left:?}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn http_metrics_series_come_back_oldest_first_within_the_range(db: PgPool) {
 	let now = OffsetDateTime::now_utc();
 	for (minutes, rate) in [(50, 1.0), (30, 2.0), (10, 3.0)] {
@@ -357,7 +357,7 @@ async fn http_metrics_series_come_back_oldest_first_within_the_range(db: PgPool)
 	assert!(day.windows(2).all(|w| w[0].at < w[1].at));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn http_metrics_events_are_stored_once_and_listed_for_their_resource(db: PgPool) {
 	let now = OffsetDateTime::now_utc();
 	let at = now.unix_timestamp() - 600;
@@ -432,7 +432,7 @@ fn extra_paths(owned: &Owned, team: i64, project: i64) -> [(&'static str, String
 	]
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn http_metrics_the_extra_endpoints_serve_the_owner_and_hide_from_other_teams(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, a_team) = user_with_team(&app, "alice").await;
@@ -594,7 +594,7 @@ fn http_metrics_the_busiest_lists_sort_cap_and_skip_the_idle() {
 	assert!(rank(&[busy("idle", 0.0, 0.0, 0.0, 0)]).is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn http_metrics_the_busiest_query_only_sees_the_teams_own_resources(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, a_team) = user_with_team(&app, "alice").await;

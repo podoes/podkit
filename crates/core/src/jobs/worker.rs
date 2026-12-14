@@ -263,7 +263,7 @@ mod tests {
 		.unwrap();
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn scanning_jobs_never_take_a_deploy_slot(db: PgPool) {
 		let server = seed_server(&db).await;
 		// The server is busy with two deploys.
@@ -292,7 +292,7 @@ mod tests {
 		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_none());
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn same_lock_key_runs_one_at_a_time(db: PgPool) {
 		let server = seed_server(&db).await;
 		queue(&db, server, "app:1").await;
@@ -303,7 +303,7 @@ mod tests {
 		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_none());
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn server_runs_at_most_max_jobs(db: PgPool) {
 		let server = seed_server(&db).await;
 		for lock in ["app:1", "app:2", "app:3"] {

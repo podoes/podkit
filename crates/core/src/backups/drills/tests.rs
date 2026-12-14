@@ -218,7 +218,7 @@ async fn drills(db: &PgPool) -> Vec<(String, Option<i64>, Option<i64>, Option<St
 		.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn drill_candidate_is_the_newest_succeeded_backup(db: PgPool) {
 	seed(&db).await;
 	assert!(
@@ -237,7 +237,7 @@ async fn drill_candidate_is_the_newest_succeeded_backup(db: PgPool) {
 	assert_eq!(c.source_tables, Some(4));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn drill_scheduler_queues_a_due_drill_once(db: PgPool) {
 	seed(&db).await;
 	add_backup(&db, 10, "succeeded", Some(4)).await;
@@ -270,7 +270,7 @@ async fn drill_scheduler_queues_a_due_drill_once(db: PgPool) {
 	assert_eq!(drills(&db).await.len(), 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn drill_scheduler_records_a_failure_when_there_is_no_backup(db: PgPool) {
 	seed(&db).await;
 	add_backup(&db, 11, "failed", None).await;
@@ -293,7 +293,7 @@ async fn drill_scheduler_records_a_failure_when_there_is_no_backup(db: PgPool) {
 	assert_eq!(jobs, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn drill_scheduler_leaves_databases_without_a_schedule_alone(db: PgPool) {
 	seed(&db).await;
 	add_backup(&db, 10, "succeeded", None).await;
@@ -301,7 +301,7 @@ async fn drill_scheduler_leaves_databases_without_a_schedule_alone(db: PgPool) {
 	assert!(drills(&db).await.is_empty(), "drills are off by default");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn failed_drill_job_marks_the_drill_failed_and_keeps_the_backup(db: PgPool) {
 	seed(&db).await;
 	add_backup(&db, 10, "succeeded", Some(2)).await;

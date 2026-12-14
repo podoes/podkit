@@ -44,7 +44,7 @@ impl Setup {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_pass_removes_only_networks_of_deleted_environments(db: PgPool) {
 	let s = Setup::new(db).await;
 	let live = environment_ids(&s.db).await[0];
@@ -70,7 +70,7 @@ async fn networks_a_pass_removes_only_networks_of_deleted_environments(db: PgPoo
 	assert_eq!(s.removed(), [format!("/v1/networks/{gone_name}")]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_pass_waits_while_connections_are_open_and_goes_at_the_cap(db: PgPool) {
 	let s = Setup::new(db).await;
 	let gone = 987_654;
@@ -126,7 +126,7 @@ async fn networks_a_pass_waits_while_connections_are_open_and_goes_at_the_cap(db
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_network_with_containers_is_left_and_the_pass_goes_on(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.host_has(&["podkit-env-987654", "podkit-env-987655"]);
@@ -153,7 +153,7 @@ async fn networks_a_network_with_containers_is_left_and_the_pass_goes_on(db: PgP
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_deleting_an_environment_removes_its_network_afterwards(db: PgPool) {
 	let s = Setup::new(db).await;
 	let live = environment_ids(&s.db).await[0];
@@ -192,7 +192,7 @@ async fn networks_deleting_an_environment_removes_its_network_afterwards(db: PgP
 	assert_eq!(*s.agent.host_networks.lock().unwrap(), [live_name]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_deleting_an_empty_project_removes_its_networks(db: PgPool) {
 	let s = Setup::new(db).await;
 	let web = s.app_in("web", s.staging).await;
@@ -225,7 +225,7 @@ async fn environments_deleting_an_empty_project_removes_its_networks(db: PgPool)
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_refusal_of_one_network_does_not_stop_the_pass(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.host_has(&["podkit-env-987654", "podkit-env-987655"]);
@@ -243,7 +243,7 @@ async fn networks_a_refusal_of_one_network_does_not_stop_the_pass(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_pass_gives_up_after_three_failures_in_a_row(db: PgPool) {
 	let s = Setup::new(db).await;
 	let names: Vec<String> = (987_650..987_655)
@@ -263,7 +263,7 @@ async fn networks_a_pass_gives_up_after_three_failures_in_a_row(db: PgPool) {
 	assert_eq!(s.removed().len(), 3, "{:?}", s.removed());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_the_pass(db: PgPool) {
 	let s = Setup::new(db).await;
 	let server = ServerId(s.server);
@@ -298,7 +298,7 @@ async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_th
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_the_hourly_maintenance_runs_the_sweep_without_waiting_for_it(db: PgPool) {
 	let s = Setup::new(db).await;
 	let name = "podkit-env-987654";

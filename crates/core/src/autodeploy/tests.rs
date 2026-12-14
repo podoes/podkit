@@ -432,7 +432,7 @@ fn autodeploy_freeze_forms_are_checked() {
 
 // ---- waiting for checks --------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_waits_for_gitea_statuses_then_deploys_and_posts_back(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -497,7 +497,7 @@ async fn autodeploy_waits_for_gitea_statuses_then_deploys_and_posts_back(db: PgP
 	assert_eq!(sent[2].1["state"], "success");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_failed_gitlab_pipeline_deploys_nothing_and_tells_the_team(db: PgPool) {
 	let r = rig(db).await;
 	let (gl, app) = r.gitlab().await;
@@ -558,7 +558,7 @@ async fn autodeploy_failed_gitlab_pipeline_deploys_nothing_and_tells_the_team(db
 	assert!(matches!(out, Outcome::Deployed(_)), "{out:?}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_github_checks_time_out_or_deploy_anyway(db: PgPool) {
 	let r = rig(db).await;
 	let (gh, app) = r.github().await;
@@ -642,7 +642,7 @@ async fn autodeploy_github_checks_time_out_or_deploy_anyway(db: PgPool) {
 	));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_no_checks_deploys_after_a_grace_and_a_refusal_keeps_waiting(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -682,7 +682,7 @@ async fn autodeploy_no_checks_deploys_after_a_grace_and_a_refusal_keeps_waiting(
 	assert_eq!(r.deployments().await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_checks_are_not_asked_of_an_application_without_a_provider(db: PgPool) {
 	let r = rig(db).await;
 	// An application made from a plain repository URL has no provider to ask.
@@ -704,7 +704,7 @@ async fn autodeploy_checks_are_not_asked_of_an_application_without_a_provider(db
 
 // ---- path filters and branch rules ---------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_path_filters_use_the_providers_files(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -768,7 +768,7 @@ async fn autodeploy_path_filters_use_the_providers_files(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_asks_each_provider_for_the_files_of_a_push(db: PgPool) {
 	let r = rig(db).await;
 	let (gh, hub) = r.github().await;
@@ -850,7 +850,7 @@ async fn autodeploy_asks_each_provider_for_the_files_of_a_push(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_branch_patterns_tags_and_the_off_switch(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;
@@ -940,7 +940,7 @@ async fn autodeploy_branch_patterns_tags_and_the_off_switch(db: PgPool) {
 	assert!(matches!(go("refs/heads/main", 10).await, Outcome::Ignored));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_skip_markers_stop_a_deploy(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;
@@ -989,7 +989,7 @@ async fn autodeploy_skip_markers_stop_a_deploy(db: PgPool) {
 
 // ---- freezes -------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_a_push_in_a_freeze_waits_and_deploys_when_it_ends(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -1039,7 +1039,7 @@ async fn autodeploy_a_push_in_a_freeze_waits_and_deploys_when_it_ends(db: PgPool
 	assert!(r.detail_of("deployed").await.starts_with("Deployed"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_a_weekly_freeze_from_the_database_holds_a_push(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;
@@ -1067,7 +1067,7 @@ async fn autodeploy_a_weekly_freeze_from_the_database_holds_a_push(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_a_maintainer_can_force_a_frozen_push(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -1142,7 +1142,7 @@ async fn autodeploy_a_maintainer_can_force_a_frozen_push(db: PgPool) {
 
 // ---- coalescing ----------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_pushes_in_quick_succession_deploy_only_the_latest(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -1175,7 +1175,7 @@ async fn autodeploy_pushes_in_quick_succession_deploy_only_the_latest(db: PgPool
 	assert_eq!(deployed, sha(92));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_a_newer_push_replaces_a_deployment_that_has_not_started(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -1240,7 +1240,7 @@ async fn autodeploy_a_newer_push_replaces_a_deployment_that_has_not_started(db: 
 
 // ---- status back ---------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_posts_the_deploy_status_in_each_providers_words(db: PgPool) {
 	let r = rig(db).await;
 	let (gh, hub) = r.github().await;
@@ -1322,7 +1322,7 @@ async fn autodeploy_posts_the_deploy_status_in_each_providers_words(db: PgPool) 
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_posts_nothing_unless_asked(db: PgPool) {
 	let r = rig(db).await;
 	let (ge, app) = r.gitea().await;
@@ -1367,7 +1367,7 @@ async fn autodeploy_posts_nothing_unless_asked(db: PgPool) {
 
 // ---- the webhooks --------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_the_application_webhook_applies_the_rules(db: PgPool) {
 	use crate::git_providers::tests::{Headers, post_raw, sign};
 	let r = rig(db).await;
@@ -1434,7 +1434,7 @@ async fn autodeploy_the_application_webhook_applies_the_rules(db: PgPool) {
 	assert_eq!(r.deployments().await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_the_github_app_webhook_decides_per_application_and_holds_tags(db: PgPool) {
 	use crate::git_providers::stubs::GITHUB_WEBHOOK_SECRET;
 	use crate::git_providers::tests::{github_headers, post_raw, sign};
@@ -1501,7 +1501,7 @@ async fn autodeploy_the_github_app_webhook_decides_per_application_and_holds_tag
 
 // ---- tenancy and permissions ---------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_other_teams_get_not_found(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;
@@ -1566,7 +1566,7 @@ async fn autodeploy_other_teams_get_not_found(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_a_freeze_of_another_application_is_not_removable_by_its_id(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, one) = r.gitea().await;
@@ -1589,7 +1589,7 @@ async fn autodeploy_a_freeze_of_another_application_is_not_removable_by_its_id(d
 	assert_eq!(count(&r.db, "autodeploy_freezes").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_a_role_without_the_permission_is_refused(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;
@@ -1656,7 +1656,7 @@ async fn autodeploy_a_role_without_the_permission_is_refused(db: PgPool) {
 	assert_eq!(count(&r.db, "autodeploy_settings").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_saving_rules_and_freezes_is_audited_and_stored(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;
@@ -1718,7 +1718,7 @@ async fn autodeploy_saving_rules_and_freezes_is_audited_and_stored(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_keeps_only_the_newest_finished_pushes(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;
@@ -1740,7 +1740,7 @@ async fn autodeploy_keeps_only_the_newest_finished_pushes(db: PgPool) {
 	assert_eq!(newest, sha(39));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn autodeploy_an_application_with_no_rules_still_deploys_at_once(db: PgPool) {
 	let r = rig(db).await;
 	let (_ge, app) = r.gitea().await;

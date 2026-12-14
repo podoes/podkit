@@ -114,7 +114,7 @@ fn build_cache_limits_are_passed_to_the_build() {
 
 // --- settings in the database -------------------------------------------------------------------
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_settings_default_then_round_trip(db: PgPool) {
 	let s = state(db.clone());
 	let app = crate::routes::routes(s.clone()).await.unwrap();
@@ -484,7 +484,7 @@ fn team_input(server: ServerId) -> TeamInput {
 	}
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_a_team_can_pick_its_own_server_to_build(db: PgPool) {
 	let w = World::new(db).await;
 	let saved = service::save_team(&w.state, w.alice, w.alice_team, &team_input(w.alice_server))
@@ -499,7 +499,7 @@ async fn build_cache_a_team_can_pick_its_own_server_to_build(db: PgPool) {
 	assert_eq!(view.servers[0].server.id, w.alice_server);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_another_teams_server_cannot_be_the_build_server(db: PgPool) {
 	let w = World::new(db).await;
 	let err = service::save_team(&w.state, w.alice, w.alice_team, &team_input(w.bob_server))
@@ -513,7 +513,7 @@ async fn build_cache_another_teams_server_cannot_be_the_build_server(db: PgPool)
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_another_teams_server_cannot_be_tuned_or_pruned(db: PgPool) {
 	let w = World::new(db).await;
 	let input = ServerInput {
@@ -556,7 +556,7 @@ async fn build_cache_another_teams_server_cannot_be_tuned_or_pruned(db: PgPool) 
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_another_teams_member_gets_nothing(db: PgPool) {
 	let w = World::new(db).await;
 	// Bob is not a member of alice's team.
@@ -611,7 +611,7 @@ async fn build_cache_another_teams_member_gets_nothing(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_an_app_saves_its_server_cache_and_strategy(db: PgPool) {
 	let w = World::new(db).await;
 	let input = AppInput {
@@ -719,7 +719,7 @@ fn build_modes_old_agents_and_rootful_forks_are_refused() {
 	assert_eq!(build_refusal(&site, &modes, rootful, true), None);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_modes_an_app_saves_railpack_and_a_static_site(db: PgPool) {
 	let w = World::new(db).await;
 	let save = |input: AppInput| {
@@ -808,7 +808,7 @@ async fn build_modes_an_app_saves_railpack_and_a_static_site(db: PgPool) {
 	assert_eq!(view().await.static_site, site);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_a_saved_change_is_in_the_audit_log(db: PgPool) {
 	let w = World::new(db).await;
 	service::save_team(&w.state, w.alice, w.alice_team, &team_input(w.alice_server))

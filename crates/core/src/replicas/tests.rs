@@ -398,7 +398,7 @@ impl Setup {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn replicas_deploy_spec_is_generated_from_the_setting(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web1").await;
@@ -445,7 +445,7 @@ async fn replicas_deploy_spec_is_generated_from_the_setting(db: PgPool) {
 	assert_eq!((back.count, back.sticky), (1, false));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn replicas_refused_with_volumes_unless_shared(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web2").await;
@@ -475,7 +475,7 @@ async fn replicas_refused_with_volumes_unless_shared(db: PgPool) {
 	assert_eq!(spec.replicas.unwrap().count, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn replicas_a_volume_added_later_stops_the_deploy_before_anything_starts(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web3").await;
@@ -487,7 +487,7 @@ async fn replicas_a_volume_added_later_stops_the_deploy_before_anything_starts(d
 	assert!(refused.contains("volumes"), "{refused}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn replicas_settings_need_update_permission_and_stay_inside_the_team(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web4").await;
@@ -570,7 +570,7 @@ async fn replicas_settings_need_update_permission_and_stay_inside_the_team(db: P
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn replicas_a_change_is_audited_and_a_no_op_is_not(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web5").await;
@@ -672,7 +672,7 @@ fn fake_agent(
 	stopped
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn replicas_status_lists_every_replica_of_the_running_deployment(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web6").await;
@@ -743,7 +743,7 @@ async fn replicas_status_lists_every_replica_of_the_running_deployment(db: PgPoo
 	assert!(!live.rollup.complete());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn replicas_stop_takes_every_replica_down(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web7").await;
@@ -796,7 +796,7 @@ async fn replicas_stop_takes_every_replica_down(db: PgPool) {
 ///
 /// Needs the network (traefik/whoami) and a `podman.sock`; binds ports 24065 and 24066.
 /// `cargo test -p podkit-core --all-features -- --ignored replicas_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls traefik/whoami from docker.io with a real podman.sock, binds ports 24065 and 24066"]
 async fn replicas_live_three_whoami_share_requests_survive_a_kill_and_a_rolling_redeploy(
 	db: PgPool,

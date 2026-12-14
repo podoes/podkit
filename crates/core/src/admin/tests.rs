@@ -116,7 +116,7 @@ impl Rig {
 
 // --- the flag ---------------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn migration_0108_flags_the_oldest_account_and_the_index_allows_one(db: PgPool) {
 	const DOWN: &str = include_str!("../../migrations/0108_admin_console.down.sql");
 	const UP: &str = include_str!("../../migrations/0108_admin_console.up.sql");
@@ -174,7 +174,7 @@ async fn migration_0108_flags_the_oldest_account_and_the_index_allows_one(db: Pg
 	assert_eq!(flagged, ["first"]);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_first_account_is_the_administrator_and_nobody_after_it(db: PgPool) {
 	let r = Rig::new(db).await;
 	r.person("bob").await;
@@ -274,7 +274,7 @@ fn console_routes(user: i64, team: i64) -> Vec<(&'static str, String, Option<Val
 	]
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn every_console_route_is_404_for_a_member_and_a_stranger(db: PgPool) {
 	let r = Rig::new(db).await;
 	let (bob, bob_team) = r.person("bob").await;
@@ -315,7 +315,7 @@ async fn every_console_route_is_404_for_a_member_and_a_stranger(db: PgPool) {
 	assert_eq!(r.admins().await, ["alice"]);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_administrator_reaches_the_lists_and_the_details(db: PgPool) {
 	let r = Rig::new(db).await;
 	let (_, bob_team) = r.person("bob").await;
@@ -387,7 +387,7 @@ async fn the_administrator_reaches_the_lists_and_the_details(db: PgPool) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn lists_page_search_and_never_carry_a_secret(db: PgPool) {
 	let r = Rig::new(db).await;
 	for name in ["bob", "carol", "dave"] {
@@ -472,7 +472,7 @@ async fn lists_page_search_and_never_carry_a_secret(db: PgPool) {
 	assert_eq!(p["items"][0]["two_factor"], true);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_api_token_never_reaches_the_console(db: PgPool) {
 	let r = Rig::new(db).await;
 	let (bob, bob_team) = r.person("bob").await;
@@ -491,7 +491,7 @@ async fn an_api_token_never_reaches_the_console(db: PgPool) {
 
 // --- handing the role over ------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_transfer_needs_the_password_and_moves_the_role_at_once(db: PgPool) {
 	let r = Rig::new(db).await;
 	let (bob, _) = r.person("bob").await;
@@ -599,7 +599,7 @@ async fn a_transfer_needs_the_password_and_moves_the_role_at_once(db: PgPool) {
 	assert!(summary.contains("bob"), "{summary}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_transfer_asks_the_administrator_with_two_step_verification_for_a_code(db: PgPool) {
 	let r = Rig::new(db).await;
 	r.person("bob").await;
@@ -655,7 +655,7 @@ async fn a_transfer_asks_the_administrator_with_two_step_verification_for_a_code
 	assert_eq!(used, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_administrator_can_be_neither_suspended_nor_deleted(db: PgPool) {
 	let r = Rig::new(db).await;
 	let alice = r.uid("alice").await;
@@ -691,7 +691,7 @@ async fn the_administrator_can_be_neither_suspended_nor_deleted(db: PgPool) {
 }
 
 /// Two requests at once never leave two administrators or none, and never a suspended one.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn racing_transfers_deletes_and_suspensions_leave_exactly_one_administrator(db: PgPool) {
 	let r = Rig::new(db).await;
 	let alice = r.uid("alice").await;
@@ -817,7 +817,7 @@ async fn racing_transfers_deletes_and_suspensions_leave_exactly_one_administrato
 
 // --- suspending a person -----------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_suspended_person_is_out_at_once_and_back_when_lifted(db: PgPool) {
 	let r = Rig::new(db).await;
 	let (bob, bob_team) = r.person("bob").await;
@@ -954,7 +954,7 @@ async fn a_suspended_person_is_out_at_once_and_back_when_lifted(db: PgPool) {
 
 /// An identity provider that knows a suspended person gets a refusal, whether the identity is
 /// linked already or only the email matches, and so no group sync or session follows.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_suspended_person_cannot_use_an_identity_provider_either(db: PgPool) {
 	use crate::sso::providers::{Kind, Provider};
 	use crate::sso::{Identity, signin};
@@ -1038,7 +1038,7 @@ async fn a_suspended_person_cannot_use_an_identity_provider_either(db: PgPool) {
 
 // --- deleting a person ------------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn deleting_a_person_removes_what_is_theirs_and_names_the_teams_that_need_an_owner(
 	db: PgPool,
 ) {
@@ -1259,7 +1259,7 @@ async fn run_deploy(r: &Rig, app: i64) -> Result<(), crate::jobs::JobFailure> {
 	done
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_suspended_team_can_be_read_but_nothing_is_deployed_created_or_changed(db: PgPool) {
 	let st = state(db.clone());
 	let stopped = fake_agent(&st);
@@ -1379,7 +1379,7 @@ async fn a_suspended_team_can_be_read_but_nothing_is_deployed_created_or_changed
 }
 
 /// What a person queued stops with them; what nobody queued (a webhook, a schedule) does not.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_queued_deploy_of_a_suspended_person_fails_and_a_webhook_one_runs(db: PgPool) {
 	let st = state(db.clone());
 	fake_agent(&st);
@@ -1435,7 +1435,7 @@ async fn a_queued_deploy_of_a_suspended_person_fails_and_a_webhook_one_runs(db: 
 	run_queued(None).await.unwrap();
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn suspending_with_stop_queues_the_stops(db: PgPool) {
 	let st = state(db.clone());
 	let stopped = fake_agent(&st);
@@ -1508,7 +1508,7 @@ async fn suspending_with_stop_queues_the_stops(db: PgPool) {
 	assert_eq!(count(&r.db, "jobs").await, before + 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn deleting_a_team_needs_it_empty_and_says_what_is_left(db: PgPool) {
 	let st = state(db.clone());
 	fake_agent(&st);
@@ -1604,7 +1604,7 @@ async fn deleting_a_team_needs_it_empty_and_says_what_is_left(db: PgPool) {
 	assert!(b["error"].as_str().unwrap().contains("1 server"), "{b}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn extreme_page_values_and_ids_are_handled(db: PgPool) {
 	let r = Rig::new(db).await;
 	let q = Query {
@@ -1635,7 +1635,7 @@ async fn extreme_page_values_and_ids_are_handled(db: PgPool) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_transfer_with_a_wrong_password_is_throttled_like_a_wrong_sign_in(db: PgPool) {
 	use crate::throttle::ACCOUNT_LIMIT;
 

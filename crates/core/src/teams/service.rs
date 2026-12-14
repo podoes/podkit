@@ -163,7 +163,7 @@ mod tests {
 	use crate::ids::UserId;
 	use crate::tests::{PgPool, app, db_test, user_id, user_with_team};
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn an_owner_renames_and_the_slug_stays(db: PgPool) {
 		let app = app(db.clone()).await;
 		let (_, team) = user_with_team(&app, "alice").await;
@@ -184,7 +184,7 @@ mod tests {
 		}
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn a_stranger_cannot_rename(db: PgPool) {
 		let app = app(db.clone()).await;
 		let (_, team) = user_with_team(&app, "alice").await;

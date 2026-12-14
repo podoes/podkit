@@ -498,7 +498,7 @@ mod tests {
 		(database, backup)
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn failed_backup_job_marks_backup_failed(db: PgPool) {
 		let (_, backup) = seed_backup(&db).await;
 		sqlx::query("UPDATE backups SET status = 'running' WHERE id = $1")
@@ -527,7 +527,7 @@ mod tests {
 		assert!(finished);
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn failed_restore_job_keeps_backup_and_flags_database(db: PgPool) {
 		let (database, backup) = seed_backup(&db).await;
 

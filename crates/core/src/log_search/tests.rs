@@ -225,7 +225,7 @@ fn lines(body: &Value) -> Vec<String> {
 
 // --- searching -------------------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_finds_the_lines_of_two_deployments_in_time_order(db: PgPool) {
 	let w = world(db).await;
 	let t = now_ms();
@@ -289,7 +289,7 @@ async fn log_search_finds_the_lines_of_two_deployments_in_time_order(db: PgPool)
 	assert_eq!(lines(&body)[2], "db: ready to accept connections");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_filters_by_text_regex_level_deployment_and_range(db: PgPool) {
 	let w = world(db).await;
 	let t = now_ms();
@@ -350,7 +350,7 @@ async fn log_search_filters_by_text_regex_level_deployment_and_range(db: PgPool)
 	assert_eq!(lines(&b), ["GET /a 200", "GET /b 500"], "or the oldest two");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_a_bad_expression_or_range_is_refused(db: PgPool) {
 	let w = world(db).await;
 	let (s, body) = w
@@ -364,7 +364,7 @@ async fn log_search_a_bad_expression_or_range_is_refused(db: PgPool) {
 	assert!(s.is_client_error(), "{s}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_another_teams_resource_is_not_found_and_the_agent_is_not_asked(db: PgPool) {
 	let w = world(db.clone()).await;
 	w.agent.line(
@@ -432,7 +432,7 @@ async fn log_search_another_teams_resource_is_not_found_and_the_agent_is_not_ask
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_asks_for_the_teams_resources_only(db: PgPool) {
 	let w = world(db).await;
 	let (s, _) = w.search(json!({})).await;
@@ -444,7 +444,7 @@ async fn log_search_asks_for_the_teams_resources_only(db: PgPool) {
 	assert_eq!(services, ["app-5001", "db-6001"]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_sources_name_the_resources_with_their_projects(db: PgPool) {
 	let w = world(db).await;
 	let (s, sources) = call(&w.app, "GET", &w.api("/sources"), Some(&w.token), None).await;
@@ -482,7 +482,7 @@ fn settings_body() -> Value {
 	})
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_settings_default_then_save_and_reach_the_agent(db: PgPool) {
 	let w = world(db).await;
 	let t = Some(w.token.as_str());
@@ -514,7 +514,7 @@ async fn log_search_settings_default_then_save_and_reach_the_agent(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_the_authorization_header_is_sealed_and_never_shown(db: PgPool) {
 	let w = world(db.clone()).await;
 	let t = Some(w.token.as_str());
@@ -574,7 +574,7 @@ async fn log_search_the_authorization_header_is_sealed_and_never_shown(db: PgPoo
 	assert!(sealed_header(&db, w.team).await.is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_a_member_reads_but_does_not_change_the_settings(db: PgPool) {
 	let w = world(db.clone()).await;
 	let (bob, _) = user_with_team(&w.app, "bob").await;
@@ -601,7 +601,7 @@ async fn local_server(w: &World) -> crate::servers::Server {
 		.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_the_tick_gives_the_agent_its_settings_once_and_again_when_they_change(
 	db: PgPool,
 ) {
@@ -636,7 +636,7 @@ async fn log_search_the_tick_gives_the_agent_its_settings_once_and_again_when_th
 	assert_eq!(configs[1].retention_days, 3);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn log_search_dropped_lines_tell_the_team_once_per_increase(db: PgPool) {
 	let w = world(db.clone()).await;
 	let server = local_server(&w).await;

@@ -87,7 +87,7 @@ fn scanning_counts_the_fixture_by_severity() {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_a_job_stores_findings_counts_and_the_sbom(db: PgPool) {
 	let f = Fx::new(db).await;
 	let calls = fake_agent(&f.state);
@@ -117,7 +117,7 @@ async fn scanning_a_job_stores_findings_counts_and_the_sbom(db: PgPool) {
 	assert_eq!(super::decompress(&packed).unwrap(), SBOM);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_a_failed_scan_says_why_and_touches_nothing_else(db: PgPool) {
 	let f = Fx::new(db).await;
 	// No agent at all: the scan fails, and that is all that happens.
@@ -142,7 +142,7 @@ async fn scanning_a_failed_scan_says_why_and_touches_nothing_else(db: PgPool) {
 	assert_eq!(badge.state, BadgeState::Failed);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_reuses_a_scan_of_the_same_digest_for_a_day(db: PgPool) {
 	let f = Fx::new(db).await;
 	let calls = fake_agent(&f.state);
@@ -195,7 +195,7 @@ async fn scanning_reuses_a_scan_of_the_same_digest_for_a_day(db: PgPool) {
 	assert_eq!(calls.scans().len(), 3);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_an_ignore_hides_a_finding_until_it_expires(db: PgPool) {
 	let f = Fx::new(db).await;
 	fake_agent(&f.state);
@@ -294,7 +294,7 @@ async fn scanning_an_ignore_hides_a_finding_until_it_expires(db: PgPool) {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_the_deploy_does_not_wait_for_the_scan(db: PgPool) {
 	use crate::{applications, deployments};
 
@@ -384,7 +384,7 @@ async fn scanning_the_deploy_does_not_wait_for_the_scan(db: PgPool) {
 	assert_eq!(waiting, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_a_server_with_scanning_off_queues_nothing(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (user, team) = (f.alice().await, TeamId(f.team));
@@ -437,7 +437,7 @@ async fn scanning_a_server_with_scanning_off_queues_nothing(db: PgPool) {
 	assert_eq!(body["enabled"], false);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_a_new_server_scans_with_one_cpu_and_one_gigabyte(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (s, body) = call(
@@ -455,7 +455,7 @@ async fn scanning_a_new_server_scans_with_one_cpu_and_one_gigabyte(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_the_daily_rescan_reads_the_stored_sbom_once_a_day(db: PgPool) {
 	let f = Fx::new(db).await;
 	let calls = fake_agent(&f.state);
@@ -526,7 +526,7 @@ async fn scanning_the_daily_rescan_reads_the_stored_sbom_once_a_day(db: PgPool) 
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_other_teams_cannot_see_scans_sboms_or_ignores(db: PgPool) {
 	let f = Fx::new(db).await;
 	fake_agent(&f.state);
@@ -617,7 +617,7 @@ async fn raw_get(f: &Fx, token: &str, uri: &str) -> (StatusCode, axum::http::Hea
 	(parts.status, parts.headers, bytes.to_vec())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_the_sbom_download_needs_read_permission(db: PgPool) {
 	let f = Fx::new(db).await;
 	fake_agent(&f.state);
@@ -659,7 +659,7 @@ async fn scanning_the_sbom_download_needs_read_permission(db: PgPool) {
 	assert!(s.is_client_error(), "{s}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_ignoring_and_settings_need_update_permission(db: PgPool) {
 	let f = Fx::new(db).await;
 	let role = member_role(&f.db, f.team, "alice").await;
@@ -692,7 +692,7 @@ async fn scanning_ignoring_and_settings_need_update_permission(db: PgPool) {
 	assert!(enabled, "the refused request changed nothing");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_a_subject_shows_its_scan_and_scans_again_on_request(db: PgPool) {
 	let f = Fx::new(db).await;
 	fake_agent(&f.state);
@@ -736,7 +736,7 @@ async fn scanning_a_subject_shows_its_scan_and_scans_again_on_request(db: PgPool
 	assert!(matches!(refused, Err(ServerError::Validation(_))));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn scanning_the_api_returns_the_resource_tab_and_filters_findings(db: PgPool) {
 	let f = Fx::new(db).await;
 	fake_agent(&f.state);

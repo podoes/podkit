@@ -25,7 +25,7 @@ async fn project(app: &Router, session: &str, team: i64, slug: &str) -> i64 {
 	p["id"].as_i64().unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_scope_allows_reads_and_refuses_the_rest_with_403(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -109,7 +109,7 @@ async fn api_tokens_scope_allows_reads_and_refuses_the_rest_with_403(db: PgPool)
 	assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_root_does_everything_and_only_root_manages_tokens(db: PgPool) {
 	let app = app(db).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -173,7 +173,7 @@ async fn api_tokens_root_does_everything_and_only_root_manages_tokens(db: PgPool
 	assert_eq!(s, StatusCode::OK);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_project_limit_gives_404_on_other_projects(db: PgPool) {
 	let app = app(db).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -266,7 +266,7 @@ async fn api_tokens_project_limit_gives_404_on_other_projects(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_cross_team_requests_are_404(db: PgPool) {
 	let app = app(db).await;
 	let (alice, a_team) = user_with_team(&app, "alice").await;
@@ -287,7 +287,7 @@ async fn api_tokens_cross_team_requests_are_404(db: PgPool) {
 	assert_eq!(teams[0]["id"], a_team);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_expired_is_401_and_a_future_expiry_works(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -323,7 +323,7 @@ async fn api_tokens_expired_is_401_and_a_future_expiry_works(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_revocation_takes_effect_immediately(db: PgPool) {
 	let app = app(db).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -355,7 +355,7 @@ async fn api_tokens_revocation_takes_effect_immediately(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND, "already gone");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_secret_is_shown_once_and_never_stored_in_plain_text(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -396,7 +396,7 @@ async fn api_tokens_secret_is_shown_once_and_never_stored_in_plain_text(db: PgPo
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_follow_the_users_rbac_even_with_root(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -465,7 +465,7 @@ async fn api_tokens_follow_the_users_rbac_even_with_root(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_last_used_is_written_at_most_once_a_minute(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -490,7 +490,7 @@ async fn api_tokens_last_used_is_written_at_most_once_a_minute(db: PgPool) {
 	assert!(used().await.unwrap() > time::OffsetDateTime::now_utc() - time::Duration::minutes(1));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_creation_is_validated_and_tokens_are_private_to_their_user(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -664,7 +664,7 @@ fn api_tokens_gate_table() {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_new_resources_know_the_registry_permission(db: PgPool) {
 	// `Resource::Registry` is in the permission set a page loads.
 	let app = app(db.clone()).await;
@@ -674,7 +674,7 @@ async fn api_tokens_new_resources_know_the_registry_permission(db: PgPool) {
 	assert!(perms.can(crate::auth::permission::Action::Create, Resource::Registry));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn api_tokens_me_names_the_account_and_the_token_s_limits(db: PgPool) {
 	let app = app(db).await;
 	let (session, team) = user_with_team(&app, "alice").await;

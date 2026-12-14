@@ -147,7 +147,7 @@ async fn ingress_with(r: &Rig, db: &PgPool, server: ServerId) -> proto::Ingress 
 	ingress
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_secret_goes_to_the_agent_once_and_never_into_the_ingress(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let saved = service::create(&r.s, r.user, r.team, rfc2136("ns", Some(TSIG)))
@@ -184,7 +184,7 @@ async fn the_secret_goes_to_the_agent_once_and_never_into_the_ingress(db: PgPool
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_change_counts_the_version_up_and_a_missing_secret_keeps_the_stored_one(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let id = service::create(&r.s, r.user, r.team, rfc2136("ns", Some("old")))
@@ -228,7 +228,7 @@ async fn a_change_counts_the_version_up_and_a_missing_secret_keeps_the_stored_on
 	assert!(last.get("secret").is_none(), "{last}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn every_team_sees_the_providers_of_the_agent_it_shares_in_id_order(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let app = crate::routes::routes(r.s.clone()).await.unwrap();
@@ -262,7 +262,7 @@ async fn every_team_sees_the_providers_of_the_agent_it_shares_in_id_order(db: Pg
 	assert_eq!(renamed[0].id, alice_first.id, "a rename reorders nothing");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_agent_that_cannot_keep_providers_is_reported_and_the_provider_is_saved(db: PgPool) {
 	let s = state(db.clone());
 	fake_agent(&s, &[]);
@@ -282,7 +282,7 @@ async fn an_agent_that_cannot_keep_providers_is_reported_and_the_provider_is_sav
 	assert_eq!(crate::tests::count(&db, "dns_providers").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn providers_that_cannot_work_are_refused_and_not_stored(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let bad = |f: fn(&mut Input)| {
@@ -340,7 +340,7 @@ async fn providers_that_cannot_work_are_refused_and_not_stored(db: PgPool) {
 	));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn another_team_can_neither_change_nor_remove_a_provider(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let app = crate::routes::routes(r.s.clone()).await.unwrap();
@@ -369,7 +369,7 @@ async fn another_team_can_neither_change_nor_remove_a_provider(db: PgPool) {
 	assert_eq!(crate::tests::count(&db, "dns_providers").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn removing_a_provider_tells_the_agent_to_drop_its_files(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let id: DnsProviderId = service::create(&r.s, r.user, r.team, webhook("hook", None))
@@ -385,7 +385,7 @@ async fn removing_a_provider_tells_the_agent_to_drop_its_files(db: PgPool) {
 	assert!(ingress.dns.is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn resend_sends_every_provider_the_agent_serves_again(db: PgPool) {
 	let r = rig(db.clone()).await;
 	service::create(&r.s, r.user, r.team, webhook("one", Some("a")))
@@ -403,7 +403,7 @@ async fn resend_sends_every_provider_the_agent_serves_again(db: PgPool) {
 	assert_eq!(puts[before]["version"], 1, "a resend is not a change");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_remote_server_gets_only_its_own_teams_providers(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let app = crate::routes::routes(r.s.clone()).await.unwrap();
@@ -512,7 +512,7 @@ fn put_ids(agent: &Agent) -> Vec<i64> {
 		.collect()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_team_lent_the_host_has_its_own_providers_on_the_lent_agent_until_nothing_of_it_is_left(
 	db: PgPool,
 ) {
@@ -586,7 +586,7 @@ async fn a_team_lent_the_host_has_its_own_providers_on_the_lent_agent_until_noth
 	assert_eq!(dropped, [bobs.id.0, later.id.0]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_resource_without_a_grant_serves_the_providers_and_each_team_keeps_its_own(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let (bob, bob_team) = borrower(&r, &db, "bob").await;
@@ -624,7 +624,7 @@ async fn a_resource_without_a_grant_serves_the_providers_and_each_team_keeps_its
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_remote_server_serves_the_teams_it_is_lent_to_and_no_others(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let (bob, bob_team) = borrower(&r, &db, "bob").await;
@@ -678,7 +678,7 @@ async fn a_remote_server_serves_the_teams_it_is_lent_to_and_no_others(db: PgPool
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn reconcile_sends_what_the_server_lacks_or_holds_at_another_version(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let a = service::create(&r.s, r.user, r.team, rfc2136("ns", Some(TSIG)))
@@ -752,7 +752,7 @@ async fn reconcile_sends_what_the_server_lacks_or_holds_at_another_version(db: P
 	assert!(sent(&r).is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn reconcile_drops_the_files_of_the_last_provider_that_was_deleted(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let server = local(&db, r.server).await;
@@ -789,7 +789,7 @@ async fn tester(db: PgPool) -> (Rig, DnsProviderId) {
 	(r, id)
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_test_runs_where_the_credentials_are_with_the_zone_and_the_proxy_and_never_the_secret(
 	db: PgPool,
 ) {
@@ -830,7 +830,7 @@ async fn a_test_runs_where_the_credentials_are_with_the_zone_and_the_proxy_and_n
 	assert_eq!(audited.1["zone"], "example.com");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_failed_step_and_a_record_left_behind_make_the_test_not_ok(db: PgPool) {
 	let (r, id) = tester(db).await;
 	answer(
@@ -859,7 +859,7 @@ async fn a_failed_step_and_a_record_left_behind_make_the_test_not_ok(db: PgPool)
 	assert_eq!(failure, "ns refused the removal");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_test_refuses_a_zone_the_provider_does_not_have_a_stranger_and_an_old_agent(db: PgPool) {
 	let (r, id) = tester(db.clone()).await;
 	let other = service::TestInput {
@@ -906,7 +906,7 @@ async fn a_test_refuses_a_zone_the_provider_does_not_have_a_stranger_and_an_old_
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_that_does_not_hold_the_provider_is_told_to_send_it_again(db: PgPool) {
 	let (r, id) = tester(db).await;
 	answer(
@@ -921,7 +921,7 @@ async fn a_server_that_does_not_hold_the_provider_is_told_to_send_it_again(db: P
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_api_runs_a_test_and_names_the_server_zone_and_every_step(db: PgPool) {
 	let (r, id) = tester(db).await;
 	answer(

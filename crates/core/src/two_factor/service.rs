@@ -460,7 +460,7 @@ mod tests {
 		)
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn two_factor_enrolling_totp_stores_the_secret_encrypted_and_needs_a_code(db: PgPool) {
 		let s = state(db.clone());
 		let u = user(&db).await;
@@ -500,7 +500,7 @@ mod tests {
 		));
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn two_factor_an_app_code_works_once_per_time_step(db: PgPool) {
 		let s = state(db.clone());
 		let u = user(&db).await;
@@ -531,7 +531,7 @@ mod tests {
 		);
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn two_factor_recovery_codes_are_single_use_and_stored_hashed(db: PgPool) {
 		let s = state(db.clone());
 		let u = user(&db).await;
@@ -566,7 +566,7 @@ mod tests {
 		assert!(regenerate_recovery_codes(&db, u, "wrong").await.is_err());
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn two_factor_turning_the_app_off_needs_the_password_and_clears_the_codes(db: PgPool) {
 		let s = state(db.clone());
 		let u = user(&db).await;

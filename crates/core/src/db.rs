@@ -17,9 +17,11 @@ pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
 		.await
 }
 
-/// The migrations under `migrations/`, embedded. A `#[db_test]` outside this crate names it
-/// (`migrator = "podkit_core::db::MIGRATOR"`): the attribute only finds a `migrations`
-/// directory in the crate it is written in.
+/// The migrations under `migrations/`, embedded. Every `#[sqlx::test]` and `#[db_test]` must
+/// name it (`migrator = "crate::db::MIGRATOR"`, or `podkit_core::db::MIGRATOR` outside this
+/// crate). Without it the attribute expands every migration into the test, about 280 KB of
+/// code per test: it made one rustc run on this crate take 12 GB. Clippy's
+/// `large_stack_arrays` fails on such a test, so do not allow that lint.
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
 
 pub async fn migrate(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {

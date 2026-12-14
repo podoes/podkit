@@ -72,7 +72,7 @@ async fn actions(db: &PgPool, team: i64) -> Vec<String> {
 		.unwrap()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_stores_only_a_hash_and_hands_back_the_link_when_not_emailed(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -126,7 +126,7 @@ async fn invite_stores_only_a_hash_and_hands_back_the_link_when_not_emailed(db: 
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_lets_its_address_sign_up_on_a_closed_instance_once(db: PgPool) {
 	let open = app(db.clone()).await;
 	let (alice, team) = user_with_team(&open, "alice").await;
@@ -183,7 +183,7 @@ async fn invite_lets_its_address_sign_up_on_a_closed_instance_once(db: PgPool) {
 	assert!(seen.contains(&"invite.accept".to_owned()), "{seen:?}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_for_an_existing_account_is_accepted_after_signing_in(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -254,7 +254,7 @@ async fn invite_for_an_existing_account_is_accepted_after_signing_in(db: PgPool)
 	assert_eq!(s, StatusCode::NOT_FOUND, "single use");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_revoked_or_expired_stops_working(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -307,7 +307,7 @@ async fn invite_revoked_or_expired_stops_working(db: PgPool) {
 	assert_eq!(s, StatusCode::CREATED);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_resend_replaces_the_link(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -345,7 +345,7 @@ async fn invite_resend_replaces_the_link(db: PgPool) {
 	assert_eq!(s, StatusCode::CREATED);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_needs_permission_and_stays_in_its_team(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -413,7 +413,7 @@ async fn invite_needs_permission_and_stays_in_its_team(db: PgPool) {
 	assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_api_tokens_need_root_to_invite(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -451,7 +451,7 @@ async fn invite_api_tokens_need_root_to_invite(db: PgPool) {
 	assert_eq!(count(&db, "team_invites").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_cannot_hand_out_more_than_the_inviters_role(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -486,7 +486,7 @@ async fn invite_cannot_hand_out_more_than_the_inviters_role(db: PgPool) {
 	assert_eq!(count(&db, "team_invites").await, 2);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_sending_is_limited_per_team_per_hour(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -562,7 +562,7 @@ async fn smtp_stub() -> (u16, Arc<Mutex<Vec<String>>>) {
 	(port, log)
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_is_emailed_through_the_teams_relay_with_a_public_url_link(db: PgPool) {
 	let mut st = crate::tests::state(db.clone());
 	let mut config = (*st.config).clone();
@@ -653,7 +653,7 @@ fn invite_tokens_must_have_the_shape_podkit_makes() {
 	assert!(!well_formed(""));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_dies_with_its_senders_authority(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -724,7 +724,7 @@ async fn invite_dies_with_its_senders_authority(db: PgPool) {
 	assert!(update.to_string().contains("invites_dropped"), "{update}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn invite_sign_up_ignores_case_and_never_makes_a_second_account(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;

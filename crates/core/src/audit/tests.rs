@@ -746,13 +746,13 @@ async fn script(w: &mut World) {
 	.await;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn every_mutating_endpoint_writes_one_event_as_a_user(db: PgPool) {
 	let mut w = World::new(db, Mode::Session).await;
 	script(&mut w).await;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn every_mutating_endpoint_writes_one_event_as_a_token(db: PgPool) {
 	let mut w = World::new(db, Mode::Token).await;
 	script(&mut w).await;
@@ -760,7 +760,7 @@ async fn every_mutating_endpoint_writes_one_event_as_a_token(db: PgPool) {
 
 // --- secrets, tenancy, permission ----------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn secrets_never_reach_the_log(db: PgPool) {
 	let mut w = World::new(db, Mode::Session).await;
 	script(&mut w).await;
@@ -794,7 +794,7 @@ async fn secrets_never_reach_the_log(db: PgPool) {
 	assert_eq!(masked, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn another_team_gets_404_and_a_plain_member_gets_403(db: PgPool) {
 	let w = World::new(db, Mode::Session).await;
 	let t = w.team;
@@ -836,7 +836,7 @@ async fn another_team_gets_404_and_a_plain_member_gets_403(db: PgPool) {
 	assert!(s.is_success());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_token_needs_the_read_scope_and_the_log_is_append_only(db: PgPool) {
 	let w = World::new(db, Mode::Session).await;
 	let t = w.team;
@@ -882,7 +882,7 @@ fn every_skipped_endpoint_says_why() {
 
 /// SEC-06 end to end: the address in the audit log is the socket peer's, whatever header a
 /// LAN client sends.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn sec_cleanup_the_audit_address_is_the_socket_peer_not_a_forwarded_header(db: PgPool) {
 	use axum::extract::ConnectInfo;
 

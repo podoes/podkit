@@ -114,7 +114,7 @@ impl Setup {
 
 const GB: u64 = 1_000_000_000;
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn create_checks_size_and_queues_a_download(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	let (status, file) = s.create("acme/open", &["*Q4_K_M.gguf"]).await;
@@ -152,7 +152,7 @@ async fn create_checks_size_and_queues_a_download(db: PgPool) {
 	assert_eq!(status, StatusCode::CONFLICT, "{body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_download_that_does_not_fit_is_refused_before_any_job(db: PgPool) {
 	// 2 GB needs 2.2 GB with headroom, which is 2098 MiB.
 	let s = Setup::new(db, 2_000).await;
@@ -180,7 +180,7 @@ async fn a_download_that_does_not_fit_is_refused_before_any_job(db: PgPool) {
 	assert_eq!(s.count("model_files").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_without_a_disk_report_is_not_guessed_at(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	sqlx::query("UPDATE servers SET hardware = NULL")
@@ -192,7 +192,7 @@ async fn a_server_without_a_disk_report_is_not_guessed_at(db: PgPool) {
 	assert_eq!(s.count("jobs").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn gated_missing_and_ok_outcomes(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 
@@ -250,7 +250,7 @@ async fn gated_missing_and_ok_outcomes(db: PgPool) {
 	assert_eq!(s.count("model_files").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn input_is_validated(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	for (repo, include) in [
@@ -278,7 +278,7 @@ async fn input_is_validated(db: PgPool) {
 	assert_eq!(s.count("jobs").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_token_is_write_only(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	let secret = "hf_supersecretvalue123";
@@ -333,7 +333,7 @@ async fn the_token_is_write_only(db: PgPool) {
 	assert_eq!(s.count("huggingface_tokens").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn other_teams_get_not_found(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	let (_, file) = s.create("acme/open", &["*Q4_K_M.gguf"]).await;
@@ -384,7 +384,7 @@ async fn other_teams_get_not_found(db: PgPool) {
 	assert_eq!(s.count("model_files").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn members_can_read_but_not_change(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	let (_, file) = s.create("acme/open", &["*Q4_K_M.gguf"]).await;
@@ -444,7 +444,7 @@ async fn members_can_read_but_not_change(db: PgPool) {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn retry_resumes_and_only_counts_what_is_missing(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	let (_, file) = s.create("acme/open", &["*Q4_K_M.gguf"]).await;
@@ -472,7 +472,7 @@ async fn retry_resumes_and_only_counts_what_is_missing(db: PgPool) {
 	assert_eq!(s.count("jobs").await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cancel_stops_a_queued_download(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	let (_, file) = s.create("acme/open", &["*Q4_K_M.gguf"]).await;
@@ -549,7 +549,7 @@ async fn run_job(s: &Setup, id: i64) -> (Result<(), jobs::JobFailure>, String) {
 	(result, text)
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_job_downloads_reports_progress_and_never_logs_the_token(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	s.call(
@@ -595,7 +595,7 @@ async fn the_job_downloads_reports_progress_and_never_logs_the_token(db: PgPool)
 	assert_eq!(done["error"], Value::Null);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_failed_job_marks_the_row_failed_without_the_token(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	s.call(
@@ -634,7 +634,7 @@ async fn a_failed_job_marks_the_row_failed_without_the_token(db: PgPool) {
 	assert_eq!(shown["downloaded_bytes"], 1_000);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn delete_removes_the_volume_then_the_row(db: PgPool) {
 	let s = Setup::new(db, 100_000).await;
 	let (_, file) = s.create("acme/open", &["*Q4_K_M.gguf"]).await;
@@ -668,7 +668,7 @@ async fn delete_removes_the_volume_then_the_row(db: PgPool) {
 /// runs in this process on the local server's socket.
 ///
 /// `cargo test -p podkit-core --all-features -- --ignored live_download`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "downloads about 1 MB from huggingface.co with a real podman.sock"]
 async fn live_download_of_a_small_gguf(db: PgPool) {
 	let s = Setup::with_hf(db, 100_000, "https://huggingface.co".to_owned()).await;

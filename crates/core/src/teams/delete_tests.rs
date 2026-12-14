@@ -153,12 +153,12 @@ impl World {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_owner_deleting_a_team_removes_the_networks_of_its_environments(db: PgPool) {
 	networks_go_with_the_team(db, false).await;
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_administrator_deleting_a_team_removes_the_networks_of_its_environments(db: PgPool) {
 	networks_go_with_the_team(db, true).await;
 }
@@ -245,7 +245,7 @@ async fn networks_go_with_the_team(db: PgPool, by_admin: bool) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_owner_deletes_the_team_with_its_slug_and_everything_it_owned_goes(db: PgPool) {
 	let w = World::new(db).await;
 	w.furnish().await;
@@ -315,7 +315,7 @@ async fn an_owner_deletes_the_team_with_its_slug_and_everything_it_owned_goes(db
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_typed_slug_must_match_and_nothing_is_deleted_without_it(db: PgPool) {
 	let w = World::new(db).await;
 	w.furnish().await;
@@ -371,7 +371,7 @@ async fn the_typed_slug_must_match_and_nothing_is_deleted_without_it(db: PgPool)
 	assert_eq!(teams(&w.db, "bob").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_member_whose_role_lacks_delete_team_is_refused_and_a_stranger_gets_404(db: PgPool) {
 	let w = World::new(db).await;
 	let mut tokens = Vec::new();
@@ -428,7 +428,7 @@ async fn a_member_whose_role_lacks_delete_team_is_refused_and_a_stranger_gets_40
 	assert_eq!(teams(&w.db, "bob").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_permission_decides_not_the_role_name(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, role) = call(
@@ -456,7 +456,7 @@ async fn the_permission_decides_not_the_role_name(db: PgPool) {
 	assert_eq!(teams(&w.db, "bob").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_token_needs_the_root_scope_and_its_user_the_permission(db: PgPool) {
 	let w = World::new(db).await;
 	let make = |name: &'static str, bearer: String, team: i64, scopes: Value| {
@@ -511,7 +511,7 @@ async fn a_token_needs_the_root_scope_and_its_user_the_permission(db: PgPool) {
 	assert_eq!((kind.as_str(), team), ("token", w.second));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_suspended_team_is_the_administrators_to_end(db: PgPool) {
 	let st = state(db.clone());
 	let app = crate::routes::routes(st.clone()).await.unwrap();
@@ -535,7 +535,7 @@ async fn a_suspended_team_is_the_administrators_to_end(db: PgPool) {
 	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn what_the_administrator_refuses_the_owner_is_refused_too(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, project) = call(
@@ -585,7 +585,7 @@ async fn what_the_administrator_refuses_the_owner_is_refused_too(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_last_owner_trigger_does_not_stand_in_the_way_of_deleting_the_team(db: PgPool) {
 	let w = World::new(db).await;
 	let second_owner = joined(&w.app, &w.bob, w.team, "owen", OWNER).await;
@@ -643,7 +643,7 @@ where
 		.expect("a deadlock: neither finished in 30 seconds")
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn two_deletes_of_the_same_team_give_one_204_and_one_404(db: PgPool) {
 	let app = app_of(db.clone()).await;
 	user_with_team(&app, "alice").await;
@@ -684,7 +684,7 @@ async fn two_deletes_of_the_same_team_give_one_204_and_one_404(db: PgPool) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_delete_racing_a_role_change_neither_deadlocks_nor_fails(db: PgPool) {
 	let app = app_of(db.clone()).await;
 	user_with_team(&app, "alice").await;
@@ -768,7 +768,7 @@ async fn until_something_waits(db: &PgPool) {
 	panic!("nothing waits for a lock: the delete did not wait for the create");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_create_racing_the_delete_is_not_destroyed(db: PgPool) {
 	let w = World::new(db).await;
 	let project = project_of(&w.app, &w.bob, w.team, "web").await;
@@ -869,7 +869,7 @@ impl Lending {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_lent_server_in_use_answers_409_naming_the_borrower(db: PgPool) {
 	let l = Lending::new(db.clone()).await;
 	crate::tests::seed_application_on(&db, l.carol_project, l.server).await;
@@ -1060,7 +1060,7 @@ async fn delete_while_creating(db: &PgPool, kind: Kind, at: &Made, victim: i64) 
 	refused
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_create_in_the_teams_project_on_a_foreign_server_is_counted(db: PgPool) {
 	let l = Lending::new(db.clone()).await;
 	model_file_of(&db, l.alice_team, l.server).await;
@@ -1083,7 +1083,7 @@ async fn a_create_in_the_teams_project_on_a_foreign_server_is_counted(db: PgPool
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_borrowers_create_on_the_teams_server_is_counted_or_the_delete_refused(db: PgPool) {
 	let l = Lending::new(db.clone()).await;
 	model_file_of(&db, l.carol_team, l.carol_server).await;
@@ -1098,7 +1098,7 @@ async fn a_borrowers_create_on_the_teams_server_is_counted_or_the_delete_refused
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_model_file_of_the_team_on_a_foreign_server_blocks_the_delete(db: PgPool) {
 	let l = Lending::new(db.clone()).await;
 	let at = Made {
@@ -1113,7 +1113,7 @@ async fn a_model_file_of_the_team_on_a_foreign_server_blocks_the_delete(db: PgPo
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn every_kind_of_borrower_on_a_lent_server_is_named_and_removing_it_unblocks(db: PgPool) {
 	let l = Lending::new(db.clone()).await;
 	model_file_of(&db, l.carol_team, l.carol_server).await;
@@ -1139,7 +1139,7 @@ async fn every_kind_of_borrower_on_a_lent_server_is_named_and_removing_it_unbloc
 	assert_eq!(teams(&db, "carol").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_team_that_leaves_host_state_behind_is_refused(db: PgPool) {
 	let w = World::new(db.clone()).await;
 	let alice_team: i64 = sqlx::query_scalar("SELECT id FROM teams WHERE slug = 'alice'")
@@ -1254,7 +1254,7 @@ async fn foreign_keys_to(db: &PgPool, parent: &str, actions: &[&str]) -> Vec<Str
 	.unwrap()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn every_foreign_key_to_teams_cascades(db: PgPool) {
 	// A table that must outlive its team goes here, with the reason.
 	let allowed: [&str; 0] = [];
@@ -1269,7 +1269,7 @@ async fn every_foreign_key_to_teams_cascades(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn only_the_borrower_tables_restrict_a_server(db: PgPool) {
 	let restricting = foreign_keys_to(&db, "servers", &["r", "a"]).await;
 	assert_eq!(
@@ -1285,7 +1285,7 @@ async fn only_the_borrower_tables_restrict_a_server(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_event_goes_to_a_team_where_the_caller_can_read_it(db: PgPool) {
 	let app = app_of(db.clone()).await;
 	user_with_team(&app, "alice").await;
@@ -1339,7 +1339,7 @@ async fn the_event_goes_to_a_team_where_the_caller_can_read_it(db: PgPool) {
 	assert_eq!(logged, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_slug_can_be_sent_in_the_query_string(db: PgPool) {
 	let w = World::new(db).await;
 	let path = |query: &str| format!("{}{query}", team_path(w.team));

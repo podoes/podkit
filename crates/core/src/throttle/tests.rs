@@ -49,7 +49,7 @@ fn throttle_wait_starts_at_one_second_doubles_and_stops_at_fifteen_minutes() {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_the_wait_after_the_limit_grows_and_a_wrong_guess_is_never_free(db: PgPool) {
 	let who = || Who::User(UserId(7));
 	let ip = || "10.1.1.1".to_owned();
@@ -96,7 +96,7 @@ async fn throttle_the_wait_after_the_limit_grows_and_a_wrong_guess_is_never_free
 	begin_at(&db, who(), ip(), later).await.unwrap().ok().await;
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_the_wait_never_passes_fifteen_minutes(db: PgPool) {
 	let t0 = OffsetDateTime::now_utc();
 	let mut at = t0;
@@ -118,7 +118,7 @@ async fn throttle_the_wait_never_passes_fifteen_minutes(db: PgPool) {
 	assert!(longest > 60, "the backoff grew: {longest}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_a_right_guess_gives_its_row_back_and_a_sign_in_resets_the_account(db: PgPool) {
 	let t0 = OffsetDateTime::now_utc();
 	let who = || Who::User(UserId(9));
@@ -156,7 +156,7 @@ async fn throttle_a_right_guess_gives_its_row_back_and_a_sign_in_resets_the_acco
 	assert_eq!(count(&db, "auth_failures").await, ACCOUNT_LIMIT + 2);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_one_address_spraying_many_accounts_is_stopped_by_the_address_limit(db: PgPool) {
 	let t0 = OffsetDateTime::now_utc();
 	let ip = "203.0.113.9".to_owned();
@@ -181,7 +181,7 @@ async fn throttle_one_address_spraying_many_accounts_is_stopped_by_the_address_l
 		.await;
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_counters_live_in_postgres_and_survive_a_restart(db: PgPool) {
 	let (_st, app) = world(db.clone()).await;
 	user_with_team(&app, "ann").await;
@@ -200,7 +200,7 @@ async fn throttle_counters_live_in_postgres_and_survive_a_restart(db: PgPool) {
 
 // --- each place a guess can be made ------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_password_login_locks_even_the_right_password_and_says_when_to_retry(db: PgPool) {
 	let (_st, app) = world(db.clone()).await;
 	user_with_team(&app, "bob").await;
@@ -234,7 +234,7 @@ async fn throttle_password_login_locks_even_the_right_password_and_says_when_to_
 	assert_eq!(left, 0, "a sign-in resets the account's counter");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_success_in_between_resets_the_count(db: PgPool) {
 	let (_st, app) = world(db.clone()).await;
 	user_with_team(&app, "bob").await;
@@ -248,7 +248,7 @@ async fn throttle_success_in_between_resets_the_count(db: PgPool) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_an_unknown_email_is_locked_like_a_known_one(db: PgPool) {
 	let (_st, app) = world(db.clone()).await;
 	user_with_team(&app, "bob").await;
@@ -275,7 +275,7 @@ async fn throttle_an_unknown_email_is_locked_like_a_known_one(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_totp_and_recovery_guesses_at_the_json_login_lock_the_account(db: PgPool) {
 	let (st, app) = world(db.clone()).await;
 	let (_ann, secret, recovery) = with_totp(&st, &app, "ann").await;
@@ -309,7 +309,7 @@ async fn throttle_totp_and_recovery_guesses_at_the_json_login_lock_the_account(d
 	assert_eq!(status, StatusCode::OK, "{body}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_a_lockout_writes_an_audit_event_and_notifies_the_teams(db: PgPool) {
 	let (st, app) = world(db.clone()).await;
 	let (_t, team) = user_with_team(&app, "bob").await;
@@ -370,7 +370,7 @@ async fn throttle_a_lockout_writes_an_audit_event_and_notifies_the_teams(db: PgP
 	assert_eq!(count(&db, "notification_events").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_an_admin_clears_a_lockout_from_the_members_api(db: PgPool) {
 	let (_st, app) = world(db.clone()).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -432,7 +432,7 @@ async fn throttle_an_admin_clears_a_lockout_from_the_members_api(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_the_security_page_password_check_is_counted_too(db: PgPool) {
 	let (st, app) = world(db.clone()).await;
 	user_with_team(&app, "ann").await;
@@ -455,7 +455,7 @@ async fn throttle_the_security_page_password_check_is_counted_too(db: PgPool) {
 	assert!(is_locked(&e).is_some(), "{e}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_wrong_api_tokens_lock_the_address_not_the_sign_in(db: PgPool) {
 	let (_st, app) = world(db.clone()).await;
 	let (session, team) = user_with_team(&app, "ann").await;
@@ -491,7 +491,7 @@ async fn throttle_wrong_api_tokens_lock_the_address_not_the_sign_in(db: PgPool) 
 	assert_eq!(status, StatusCode::OK);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn throttle_begin_without_a_request_still_works(db: PgPool) {
 	// Called outside a request (a job, a test): the address is "unknown", not a panic.
 	let attempt = begin(&db, Who::User(UserId(1))).await.unwrap();

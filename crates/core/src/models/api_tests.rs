@@ -322,7 +322,7 @@ fn failure_message(result: Result<(), JobFailure>) -> String {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn create_queues_a_start_and_names_the_internal_url(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -366,7 +366,7 @@ async fn create_queues_a_start_and_names_the_internal_url(db: PgPool) {
 	assert_eq!(s.count().await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_internal_name_is_unique_across_projects(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -397,7 +397,7 @@ async fn the_internal_name_is_unique_across_projects(db: PgPool) {
 	assert_eq!(twin["internal_url"], format!("http://model-{slug}:8080/v1"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_gpu_engine_on_a_server_without_cdi_is_refused(db: PgPool) {
 	// The card is there, the toolkit's CDI spec is not.
 	let s = Setup::new(db, hardware(30_000, &[("nvidia", 12_288)], &[])).await;
@@ -442,7 +442,7 @@ async fn a_gpu_engine_on_a_server_without_cdi_is_refused(db: PgPool) {
 	assert_eq!(s.count().await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn gguf_on_vllm_is_refused_with_both_formats_named(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -474,7 +474,7 @@ async fn gguf_on_vllm_is_refused_with_both_formats_named(db: PgPool) {
 	assert_eq!(s.count().await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_model_that_cannot_fit_is_refused_with_numbers(db: PgPool) {
 	let s = Setup::new(
 		db,
@@ -526,7 +526,7 @@ async fn a_model_that_cannot_fit_is_refused_with_numbers(db: PgPool) {
 	assert_eq!(status, StatusCode::CONFLICT, "{body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn bad_requests_are_refused_before_a_row_exists(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -621,7 +621,7 @@ async fn bad_requests_are_refused_before_a_row_exists(db: PgPool) {
 	assert_eq!(body["internal_url"], "http://model-qwen:9000/v1");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn status_transitions_follow_the_jobs(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let agent = fake_agent(&s.state);
@@ -741,7 +741,7 @@ async fn status_transitions_follow_the_jobs(db: PgPool) {
 	assert_eq!(remaining, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ollama_keeps_a_state_volume_that_removal_deletes(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let agent = fake_agent(&s.state);
@@ -782,7 +782,7 @@ async fn ollama_keeps_a_state_volume_that_removal_deletes(db: PgPool) {
 	assert_eq!(s.count().await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn readiness_timeout_fails_with_the_last_log_lines(db: PgPool) {
 	let s = Setup::with_timeout(db, workstation(), Duration::from_millis(150)).await;
 	let agent = fake_agent(&s.state);
@@ -828,7 +828,7 @@ async fn readiness_timeout_fails_with_the_last_log_lines(db: PgPool) {
 	assert_eq!(model["error"], Value::Null);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_engine_that_exits_while_loading_fails_at_once(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let agent = fake_agent(&s.state);
@@ -852,7 +852,7 @@ async fn an_engine_that_exits_while_loading_fails_at_once(db: PgPool) {
 	assert_eq!(agent.probes.lock().unwrap().len(), 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_unreachable_agent_fails_the_job_without_leaking_details(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -871,7 +871,7 @@ async fn an_unreachable_agent_fails_the_job_without_leaking_details(db: PgPool) 
 	assert_eq!(s.get(id).await["status"], "failed");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_start_that_fails_after_a_removal_was_requested_keeps_removing(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -885,7 +885,7 @@ async fn a_start_that_fails_after_a_removal_was_requested_keeps_removing(db: PgP
 	assert_eq!(s.get(id).await["status"], "removing");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn logs_stream_the_container_output(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let agent = fake_agent(&s.state);
@@ -918,7 +918,7 @@ async fn logs_stream_the_container_output(db: PgPool) {
 	assert!(text.contains("main: server is listening"), "{text}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_engine_catalog_lists_every_template(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let (status, body) = s.call("GET", "/engines", None).await;
@@ -948,7 +948,7 @@ async fn the_engine_catalog_lists_every_template(db: PgPool) {
 	assert_eq!(body[6]["image"], Value::Null);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn other_teams_get_not_found_everywhere(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -1016,7 +1016,7 @@ async fn other_teams_get_not_found_everywhere(db: PgPool) {
 	assert_eq!(s.get(id).await["status"], "starting");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn members_can_read_but_not_change(db: PgPool) {
 	let s = Setup::new(db, workstation()).await;
 	let file = s.gguf().await;
@@ -1081,7 +1081,7 @@ async fn members_can_read_but_not_change(db: PgPool) {
 /// Needs `~/Projects/.podkit-spikes-cache/models/Qwen3-4B-Q4_K_M.gguf` (2.5 GB,
 /// from the engine spike) or `PODKIT_LIVE_GGUF`, the llama.cpp CPU image and
 /// `docker.io/curlimages/curl`.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "runs llama.cpp in a real podman with a 2.5 GB GGUF"]
 async fn live_llama_cpu_serves_v1_models_on_the_podkit_network(db: PgPool) {
 	use std::process::Command;

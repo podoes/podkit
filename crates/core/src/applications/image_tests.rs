@@ -178,7 +178,7 @@ fn fake_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 	seen
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn image_app_create_with_an_image_and_with_a_repo(db: PgPool) {
 	let s = Setup::new(db).await;
 
@@ -230,7 +230,7 @@ async fn image_app_create_with_an_image_and_with_a_repo(db: PgPool) {
 	assert_eq!(updated["image"], "traefik/whoami:v1.11");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn image_app_check_constraint_rejects_mixed_or_missing_sources(db: PgPool) {
 	let s = Setup::new(db).await;
 	let insert =
@@ -288,7 +288,7 @@ async fn image_app_check_constraint_rejects_mixed_or_missing_sources(db: PgPool)
 	assert_eq!(kind, "git");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn image_app_service_rejects_mixed_missing_and_bad_sources(db: PgPool) {
 	let s = Setup::new(db).await;
 	let before = crate::tests::count(&s.db, "applications").await;
@@ -355,7 +355,7 @@ async fn image_app_service_rejects_mixed_missing_and_bad_sources(db: PgPool) {
 	assert_eq!(s.stored(img_id).await.repo_url, None);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn image_app_registry_credentials_are_write_only(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, created) = s
@@ -417,7 +417,7 @@ async fn image_app_registry_credentials_are_write_only(db: PgPool) {
 	assert_eq!(public["has_registry_auth"], false);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn image_app_deploy_pulls_and_sends_the_image_source(db: PgPool) {
 	let state = state(db.clone());
 	let seen = fake_agent(&state);
@@ -480,7 +480,7 @@ async fn image_app_deploy_pulls_and_sends_the_image_source(db: PgPool) {
 	assert!(sent["source"].get("auth").is_none(), "{sent}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn image_app_git_deploys_still_build_from_the_repo(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (_, created) = s
@@ -508,7 +508,7 @@ async fn image_app_git_deploys_still_build_from_the_repo(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn image_app_webhook_deploys_pull_the_image_again(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (_, created) = s.create("hooked", json!({ "image": "alpine:3" })).await;
@@ -554,7 +554,7 @@ async fn image_app_webhook_deploys_pull_the_image_again(db: PgPool) {
 /// agent, in this process, and fetches it through Traefik.
 ///
 /// `cargo test -p podkit-core --all-features -- --ignored image_app_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls traefik/whoami and traefik from docker.io with a real podman.sock, binds ports 18080 and 18081"]
 async fn image_app_live_whoami_answers_through_ingress(db: PgPool) {
 	let mut state = state(db.clone());
@@ -661,7 +661,7 @@ fn podman_cli(args: &[&str]) -> std::process::Output {
 /// it is an authenticated pull.
 ///
 /// `cargo test -p podkit-core --all-features -- --ignored image_app_live_saved_registry`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "starts registry:2 on 127.0.0.1:15000, pulls traefik/whoami, traefik and registry:2 with a real podman.sock, binds ports 28080 and 28443"]
 async fn image_app_live_saved_registry_pulls_from_a_registry_that_needs_a_login(db: PgPool) {
 	const REGISTRY: &str = "127.0.0.1:15000";

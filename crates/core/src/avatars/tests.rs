@@ -110,7 +110,7 @@ fn crc32(data: &[u8]) -> u32 {
 	!crc
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn avatars_the_api_refuses_a_big_file_an_svg_and_a_fake_type(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -141,7 +141,7 @@ async fn avatars_the_api_refuses_a_big_file_an_svg_and_a_fake_type(db: PgPool) {
 
 // --- storing and serving --------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn avatars_a_png_is_stored_as_a_256_pixel_webp_and_served_with_a_long_cache(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -202,7 +202,7 @@ async fn avatars_a_png_is_stored_as_a_256_pixel_webp_and_served_with_a_long_cach
 	assert_contains(&second, &format!("/avatars/team/{team}?v="));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn avatars_removing_a_picture_makes_its_address_a_404(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -227,7 +227,7 @@ async fn avatars_removing_a_picture_makes_its_address_a_404(db: PgPool) {
 
 // --- who sees them --------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn avatars_another_teams_pictures_are_a_404_and_a_fellow_members_are_not(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice_token, alice_team) = user_with_team(&app, "alice").await;
@@ -303,7 +303,7 @@ async fn avatars_another_teams_pictures_are_a_404_and_a_fellow_members_are_not(d
 
 // --- who changes them -----------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn avatars_only_the_owner_changes_a_persons_picture(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice_token, _) = user_with_team(&app, "alice").await;
@@ -350,7 +350,7 @@ async fn avatars_only_the_owner_changes_a_persons_picture(db: PgPool) {
 	assert_eq!(crate::tests::count(&db, "user_avatars").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn avatars_a_team_picture_needs_update_team(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (_, team) = user_with_team(&app, "alice").await;

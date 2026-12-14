@@ -112,7 +112,7 @@ fn psql(container: &str, sql: &str) -> String {
 	panic!("psql never answered: {last}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs a live podman.sock, the network and free local ports"]
 async fn clone_env_live_copies_a_postgres_with_its_rows_and_both_apps_answer(db: PgPool) {
 	#[allow(deprecated)]

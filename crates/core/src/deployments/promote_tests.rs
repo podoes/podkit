@@ -186,7 +186,7 @@ fn fake_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 	seen
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn promote_runs_the_staging_image_in_production_with_production_variables(db: PgPool) {
 	let state = state(db.clone());
 	let seen = fake_agent(&state);
@@ -271,7 +271,7 @@ async fn promote_runs_the_staging_image_in_production_with_production_variables(
 	assert_eq!(diff["image"], IMAGE);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn promote_refuses_what_it_cannot_do_and_changes_nothing(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.application("api", s.production).await;
@@ -346,7 +346,7 @@ async fn promote_refuses_what_it_cannot_do_and_changes_nothing(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn promote_needs_what_a_deploy_needs(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.application("api", s.production).await;
@@ -401,7 +401,7 @@ async fn promote_needs_what_a_deploy_needs(db: PgPool) {
 	assert_eq!(st, StatusCode::FORBIDDEN);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn promote_from_another_server_refuses_clearly_when_that_server_is_down(db: PgPool) {
 	let s = Setup::new(db).await;
 	let prod = s.application("api", s.production).await;

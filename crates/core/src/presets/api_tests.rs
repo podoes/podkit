@@ -97,7 +97,7 @@ impl World {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_preset_says_what_it_asks_and_what_the_team_has_to_answer_with(db: PgPool) {
 	let w = World::new(db).await;
 	let (status, asked) = w.post("needs", json!({ "preset": BLOG })).await;
@@ -119,7 +119,7 @@ async fn a_preset_says_what_it_asks_and_what_the_team_has_to_answer_with(db: PgP
 	assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_preset_becomes_a_new_project_with_the_answers_in_place(db: PgPool) {
 	let w = World::new(db).await;
 	let request = json!({
@@ -205,7 +205,7 @@ async fn a_preset_becomes_a_new_project_with_the_answers_in_place(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_preset_is_added_to_a_project_that_exists_and_takes_nothing_from_it(db: PgPool) {
 	let w = World::new(db).await;
 	let (_, shop) = call(
@@ -245,7 +245,7 @@ async fn a_preset_is_added_to_a_project_that_exists_and_takes_nothing_from_it(db
 	assert_eq!(after["name"], "Shop", "the preset does not rename it");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_preset_naming_a_server_the_team_does_not_have_is_refused_by_the_plan(db: PgPool) {
 	let w = World::new(db).await;
 	let mut answers = w.answers();
@@ -266,7 +266,7 @@ async fn a_preset_naming_a_server_the_team_does_not_have_is_refused_by_the_plan(
 	assert_eq!(count(&w.db, "projects").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_project_is_saved_as_a_preset_without_the_team_s_names_and_applies_elsewhere(db: PgPool) {
 	let w = World::new(db).await;
 	let (_, done) = w
@@ -367,7 +367,7 @@ async fn a_project_is_saved_as_a_preset_without_the_team_s_names_and_applies_els
 	assert_eq!(count(&w.db, "projects").await, 2);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_preset_handed_in_as_a_file_is_kept_as_imported_and_only_for_its_team(db: PgPool) {
 	let w = World::new(db).await;
 	let presets = format!("/api/v1/teams/{}/presets", w.team);
