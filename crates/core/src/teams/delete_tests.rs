@@ -864,14 +864,14 @@ async fn a_team_that_leaves_host_state_behind_is_refused(db: PgPool) {
 			"tunnels",
 		),
 		(
-			"podkit's own backups use a server or backup target of bob: choose others in Settings → Instance backup first.",
+			"podkit's own backups use a server or backup target of bob: choose others under Settings → Registration → Backup of podkit itself first.",
 			format!("INSERT INTO control_plane_backup_settings (server_id, container, pg_user, pg_database, schedule)
 			VALUES ({server}, 'pg', 'podkit', 'podkit', '0 3 * * *')"),
 			"DELETE FROM control_plane_backup_settings",
 			"backup server",
 		),
 		(
-			"podkit's own backups use a server or backup target of bob: choose others in Settings → Instance backup first.",
+			"podkit's own backups use a server or backup target of bob: choose others under Settings → Registration → Backup of podkit itself first.",
 			"INSERT INTO control_plane_backup_settings (target_id, container, pg_user, pg_database, schedule)
 			VALUES (8002, 'pg', 'podkit', 'podkit', '0 3 * * *')"
 				.to_owned(),

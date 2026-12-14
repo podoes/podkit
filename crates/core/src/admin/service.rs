@@ -217,7 +217,7 @@ impl Resources {
 		}
 		if self.control_plane_backup {
 			parts.push(format!(
-				"podkit's own backups use a server or backup target of {name}: choose others in Settings → Instance backup first."
+				"podkit's own backups use a server or backup target of {name}: choose others under Settings → Registration → Backup of podkit itself first."
 			));
 		}
 		Some(parts.join(" "))

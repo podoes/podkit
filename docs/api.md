@@ -28,7 +28,7 @@ curl -s -H "Authorization: Bearer $PK_TOKEN" $PODKIT/api/v1/teams | jq .
 - `415`: a body whose `Content-Type` is not JSON.
 - `403`: the caller is a member without `delete team`; the token lacks `root`; the team is suspended.
 - `404`: the caller is not in the team, or it is gone (a second delete of the same team answers this).
-- `409`: the team still holds resources (`acme still has 1 application, 1 database. Delete them first, or suspend the team instead.`). It also answers `409` while another team still uses a server the team lends (`acme lends a server that other teams still use: carol (2 things). They must move or delete them first.`), while the team has model files (remove them), Cloudflare tunnels (disable them), podkit's own backups running on its server or writing to its backup target (choose others in Settings → Instance backup), or DNS providers while it holds the host's last `local` server (remove them).
+- `409`: the team still holds resources (`acme still has 1 application, 1 database. Delete them first, or suspend the team instead.`). It also answers `409` while another team still uses a server the team lends (`acme lends a server that other teams still use: carol (2 things). They must move or delete them first.`), while the team has model files (remove them), Cloudflare tunnels (disable them), podkit's own backups running on its server or writing to its backup target (choose others under Settings → Registration → Backup of podkit itself), or DNS providers while it holds the host's last `local` server (remove them).
 
 The audit log records `team.delete` in the caller's first remaining team where the caller can view the audit log. A caller with no such team gets no audit row; the event is written to the server log.
 
