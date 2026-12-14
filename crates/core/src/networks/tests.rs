@@ -67,6 +67,18 @@ fn network_json(name: &str) -> Value {
 	json!({ "name": name, "internal": false, "driver": "bridge", "containers": [] })
 }
 
+fn connections_route(agent: Arc<FakeAgent>) -> axum::routing::MethodRouter {
+	axum::routing::get(move || async move {
+		*agent.connection_polls.lock().unwrap() += 1;
+		let answer = *agent.connections.lock().unwrap();
+		match answer {
+			Connections::Open(n) => axum::Json(json!({ "open": n })).into_response(),
+			Connections::Unknown => axum::Json(json!({ "open": null })).into_response(),
+			Connections::Missing => StatusCode::NOT_FOUND.into_response(),
+		}
+	})
+}
+
 fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 	let agent = Arc::new(FakeAgent::default());
 	let (deploy, config, networks, one, connections) = (
@@ -108,17 +120,7 @@ fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 				axum::Json(json!({}))
 			}),
 		)
-		.route(
-			"/v1/ingress/connections",
-			axum::routing::get(move || async move {
-				*connections.connection_polls.lock().unwrap() += 1;
-				match *connections.connections.lock().unwrap() {
-					Connections::Open(n) => axum::Json(json!({ "open": n })).into_response(),
-					Connections::Unknown => axum::Json(json!({ "open": null })).into_response(),
-					Connections::Missing => StatusCode::NOT_FOUND.into_response(),
-				}
-			}),
-		)
+		.route("/v1/ingress/connections", connections_route(connections))
 		.route(
 			"/v1/networks",
 			any(move |method: Method, uri: Uri, body: Bytes| async move {
