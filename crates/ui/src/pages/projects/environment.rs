@@ -1010,7 +1010,7 @@ async fn delete_environment(
 	};
 	// The refusal for an environment that still has resources is a `Conflict` that names
 	// them; `error::action` puts it in the dialog's `_error` line.
-	match environments::service::remove(&s.db, ctx.user.id, ctx.team.id, project, id).await {
+	match environments::service::remove(&s, ctx.user.id, ctx.team.id, project, id).await {
 		Ok(env) => {
 			shell::flash(&cookies, Tone::Success, &format!("Deleted {}.", env.name));
 			sse::redirect(&project_url(ctx.team.id, project)).into_response()

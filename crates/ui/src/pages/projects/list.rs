@@ -230,7 +230,7 @@ fn delete_dialog(team: TeamId) -> Markup {
 		&html! {
 			form id="project-delete-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
 				p {
-					"This deletes the project and everything in it. Type "
+					"Only an empty project can be deleted: remove its applications, databases, models and stacks first. Type "
 					strong class="font-mono" "data-text"="$targetSlug" {}
 					" to confirm."
 				}
@@ -417,7 +417,7 @@ async fn remove(
 			return Ok(None);
 		}
 		Ok::<_, ServerError>(Some(
-			service::remove(&s.db, ctx.user.id, ctx.team.id, id).await?,
+			service::remove(&s, ctx.user.id, ctx.team.id, id).await?,
 		))
 	}
 	.await;

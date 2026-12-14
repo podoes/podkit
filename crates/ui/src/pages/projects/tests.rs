@@ -234,6 +234,36 @@ async fn deleting_needs_the_slug_typed_exactly(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_project_with_resources_cannot_be_deleted(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let list = format!("/teams/{team}/projects");
+	make_project(&app, &cookie, team, "Shop", "shop").await;
+	let id = project_id(&db, "shop").await;
+	seed_app_and_database(&db, team, id).await;
+	let signals = json!({ "target": id.to_string(), "confirm": "shop" });
+
+	let (_, _, page) = get_html(&app, &list, Some(&cookie)).await;
+	assert_contains(&page, "Only an empty project can be deleted");
+	let (_, _, body) = post_signals(&app, &format!("{list}/delete"), Some(&cookie), &signals).await;
+	assert_contains(
+		&body,
+		"The Shop project still has resources; delete them first: application Storefront, database orders.",
+	);
+	assert_eq!(project_count(&db).await, 1);
+
+	for table in ["applications", "databases"] {
+		sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+			.execute(&db)
+			.await
+			.unwrap();
+	}
+	let (_, _, body) = post_signals(&app, &format!("{list}/delete"), Some(&cookie), &signals).await;
+	assert_contains(&body, &format!("window.location.assign('{list}')"));
+	assert_eq!(project_count(&db).await, 0);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn renaming_changes_the_name_and_keeps_the_slug_and_the_link(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;

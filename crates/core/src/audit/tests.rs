@@ -658,15 +658,16 @@ async fn script(w: &mut World) {
 			Some(json!({ "name": "QA", "slug": "qa" })),
 		)
 		.await);
-	w.scene(
-		"POST",
-		&format!("/teams/{t}/projects/{p}/applications"),
-		Some(json!({
-			"name": "Whoami", "slug": "whoami-qa", "server_id": local,
-			"image": "traefik/whoami:v1", "container_port": 80, "environment_id": qa,
-		})),
-	)
-	.await;
+	let qa_app = id(&w
+		.scene(
+			"POST",
+			&format!("/teams/{t}/projects/{p}/applications"),
+			Some(json!({
+				"name": "Whoami", "slug": "whoami-qa", "server_id": local,
+				"image": "traefik/whoami:v1", "container_port": 80, "environment_id": qa,
+			})),
+		)
+		.await);
 	w.sql(
 		"UPDATE deployments SET status = 'running' WHERE id = $1",
 		&[dep],
@@ -726,6 +727,13 @@ async fn script(w: &mut World) {
 		&base,
 		None,
 		"app.delete",
+	)
+	.await;
+	// A project is deleted empty.
+	w.scene(
+		"DELETE",
+		&format!("/teams/{t}/projects/{p}/applications/{qa_app}"),
+		None,
 	)
 	.await;
 	w.step(

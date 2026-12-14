@@ -8,7 +8,6 @@
 
 use std::time::Duration;
 
-use axum::http::Method;
 use proto::{CronRunRequest, CronTarget, Stream as LogStream};
 use tokio_util::sync::CancellationToken;
 
@@ -327,23 +326,10 @@ async fn teardown(
 				.await;
 			remove_database(state, cancel, db).await?;
 		}
-		// The environment's network, on each server it was made on.
-		for network in networks::list_by_environment(&state.db, team, env)
+		// The `networks` rows go with the environment, so the servers are read first.
+		let servers = networks::cleanup::servers_of_environments(&state.db, &[env])
 			.await
-			.map_err(|e| db_failure(&e))?
-		{
-			if let Ok(server) = scope::server(&state.db, team, network.server_id).await
-				&& let Ok(client) = state.agents.client(state, &server).await
-				&& let Err(e) = client
-					.send(
-						Method::DELETE,
-						&format!("/v1/networks/{}", network.podman_name),
-					)
-					.await
-			{
-				tracing::warn!(preview = preview.id.0, "cannot remove the network: {e}");
-			}
-		}
+			.map_err(|e| db_failure(&e))?;
 		if let Some(app) = build::preview_app(state, preview)
 			.await
 			.map_err(|e| failed(e.to_string()))?
@@ -356,6 +342,8 @@ async fn teardown(
 			tracing::error!(preview = preview.id.0, "cannot remove the environment: {e}");
 			failed("the environment still has resources")
 		})?;
+		// The environment's networks, on each server it was made on.
+		networks::cleanup::kick(state, servers);
 	}
 	let settings = super::settings(&state.db, source.id)
 		.await

@@ -338,8 +338,7 @@ impl Cx<'_> {
 
 	async fn environment_delete(&mut self, change: &Change) -> AppResult<()> {
 		let id = self.environment(change)?;
-		environments::service::remove(&self.state.db, self.user, self.team, self.project, id)
-			.await?;
+		environments::service::remove(self.state, self.user, self.team, self.project, id).await?;
 		self.ids.environments.remove(&change.name);
 		Ok(())
 	}

@@ -9,7 +9,7 @@ use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UserId};
 use crate::quotas::service::is_instance_admin;
-use crate::state::TeamCreation;
+use crate::state::{AppState, TeamCreation};
 use crate::validate;
 
 /// Constraint violated when a slug is taken.
@@ -133,7 +133,8 @@ pub async fn rename(db: &PgPool, user: UserId, team: TeamId, name: &str) -> AppR
 /// `NotFound` for a stranger to the team (and for a team another request deleted first),
 /// `Forbidden` without `delete team`, `TeamSuspended`, `Validation` when `confirm` is not the
 /// slug, `Conflict` with what is left.
-pub async fn delete(db: &PgPool, user: UserId, team: TeamId, confirm: &str) -> AppResult<()> {
+pub async fn delete(s: &AppState, user: UserId, team: TeamId, confirm: &str) -> AppResult<()> {
+	let db = &s.db;
 	authorize(db, user, team, Action::Delete, Resource::Team).await?;
 	let slug: String = sqlx::query_scalar("SELECT slug FROM teams WHERE id = $1")
 		.bind(team.0)
@@ -144,6 +145,7 @@ pub async fn delete(db: &PgPool, user: UserId, team: TeamId, confirm: &str) -> A
 		return Err(ServerError::Validation(format!("Type {slug} to confirm.")));
 	}
 	let gone = crate::admin::service::remove_team(db, team).await?;
+	crate::networks::cleanup::kick(s, gone.servers);
 	crate::admin::service::record(
 		db,
 		user,

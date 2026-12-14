@@ -788,6 +788,14 @@ pub struct NetworkInfo {
 	pub containers: Vec<String>,
 }
 
+/// `GET /v1/ingress/connections`: how many connections are open to the proxy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IngressConnections {
+	/// Established TCP connections on the proxy's published ports. `None` when the agent cannot
+	/// tell: no proxy runs, or the host's socket tables cannot be read.
+	pub open: Option<u32>,
+}
+
 /// `POST /v1/networks/{name}/connect` body; `disconnect` ignores `aliases`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetworkMember {

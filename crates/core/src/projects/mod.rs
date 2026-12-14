@@ -83,6 +83,28 @@ pub async fn delete(
 	Ok(())
 }
 
+/// What lives in a project, as `(kind, name)` pairs: applications, databases, models, then
+/// stacks.
+pub async fn resources(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ProjectId,
+) -> Result<Vec<(String, String)>, sqlx::Error> {
+	sqlx::query_as(
+		"SELECT kind, name FROM (
+			SELECT 'application' AS kind, name, 0 AS ord, id FROM applications WHERE project_id = $1
+			UNION ALL
+			SELECT 'database', name, 1, id FROM databases WHERE project_id = $1
+			UNION ALL
+			SELECT 'model', name, 2, id FROM models WHERE project_id = $1
+			UNION ALL
+			SELECT 'stack', name, 3, id FROM stacks WHERE project_id = $1
+		) r ORDER BY ord, id",
+	)
+	.bind(id.0)
+	.fetch_all(db)
+	.await
+}
+
 pub async fn update_name(
 	db: impl sqlx::PgExecutor<'_>,
 	id: ProjectId,

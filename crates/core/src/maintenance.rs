@@ -13,34 +13,44 @@ pub fn spawn(state: AppState) {
 		let mut interval = tokio::time::interval(Duration::from_hours(1));
 		loop {
 			interval.tick().await;
-			if let Err(e) = session::purge_expired(&state.db).await {
-				tracing::warn!("failed to purge expired sessions: {e}");
-			}
-			if let Err(e) = crate::auth::flow::purge_expired(&state.db).await {
-				tracing::warn!("failed to purge expired sign-in steps: {e}");
-			}
-			if let Err(e) = crate::throttle::purge_expired(&state.db).await {
-				tracing::warn!("failed to purge old sign-in failures: {e}");
-			}
-			if let Err(e) = purge_jobs(&state).await {
-				tracing::warn!("failed to purge old jobs: {e}");
-			}
-			match crate::audit::service::purge_expired(&state.db).await {
-				Ok(0) => {}
-				Ok(n) => tracing::info!("purged {n} audit events past their retention"),
-				Err(e) => tracing::warn!("failed to purge audit events: {e}"),
-			}
-			purge_orphan_logs(&state).await;
-			crate::metrics::maintain(&state.db).await;
-			crate::scanning::queue_daily_rescans(&state).await;
-			crate::notifications::maintain(&state.db).await;
-			crate::cron::scheduler::purge(&state).await;
-			crate::uptime::maintain(&state.db).await;
-			crate::members::invites::purge(&state.db).await;
-			crate::previews::service::sweep(&state).await;
-			crate::quotas::metering::run(&state).await;
+			tick(&state).await;
 		}
 	});
+}
+
+/// One round of housekeeping.
+pub(crate) async fn tick(state: &AppState) {
+	if let Err(e) = session::purge_expired(&state.db).await {
+		tracing::warn!("failed to purge expired sessions: {e}");
+	}
+	if let Err(e) = crate::auth::flow::purge_expired(&state.db).await {
+		tracing::warn!("failed to purge expired sign-in steps: {e}");
+	}
+	if let Err(e) = crate::throttle::purge_expired(&state.db).await {
+		tracing::warn!("failed to purge old sign-in failures: {e}");
+	}
+	if let Err(e) = purge_jobs(state).await {
+		tracing::warn!("failed to purge old jobs: {e}");
+	}
+	match crate::audit::service::purge_expired(&state.db).await {
+		Ok(0) => {}
+		Ok(n) => tracing::info!("purged {n} audit events past their retention"),
+		Err(e) => tracing::warn!("failed to purge audit events: {e}"),
+	}
+	purge_orphan_logs(state).await;
+	crate::metrics::maintain(&state.db).await;
+	crate::scanning::queue_daily_rescans(state).await;
+	crate::notifications::maintain(&state.db).await;
+	crate::cron::scheduler::purge(state).await;
+	crate::uptime::maintain(&state.db).await;
+	crate::members::invites::purge(&state.db).await;
+	crate::previews::service::sweep(state).await;
+	// Its wait for a quiet proxy takes minutes: nothing else in the round waits for it.
+	tokio::spawn({
+		let state = state.clone();
+		async move { crate::networks::cleanup::sweep(&state).await }
+	});
+	crate::quotas::metering::run(state).await;
 }
 
 /// Deletes jobs finished more than 30 days ago together with their log files.

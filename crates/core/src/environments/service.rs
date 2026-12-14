@@ -11,7 +11,9 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::db;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{EnvironmentId, ProjectId, TeamId, UserId};
+use crate::networks;
 use crate::scope;
+use crate::state::AppState;
 use crate::validate;
 
 /// Constraint violated when a project reuses an environment slug.
@@ -204,14 +206,16 @@ pub async fn reorder(
 
 /// Deletes an environment; needs `delete project`. Refused with a 409 when the
 /// environment still holds resources (the message names them) and when it is
-/// the project's last environment.
+/// the project's last environment. Once it is gone, its Podman networks are removed from the
+/// servers in the background ([`crate::networks::cleanup`]).
 pub async fn remove(
-	db: &PgPool,
+	state: &AppState,
 	user: UserId,
 	team: TeamId,
 	project: ProjectId,
 	id: EnvironmentId,
 ) -> AppResult<Environment> {
+	let db = &state.db;
 	authorize(db, user, team, Action::Delete, Resource::Project).await?;
 	let environment = scope::environment(db, team, project, id).await?;
 
@@ -223,6 +227,8 @@ pub async fn remove(
 	}
 	not_empty(db, &environment).await?;
 
+	// The `networks` rows go with the environment, so the servers are read first.
+	let servers = networks::cleanup::servers_of_environments(db, &[environment.id]).await?;
 	// A resource created after the check above trips the foreign key.
 	super::delete(db, environment.id).await.map_err(|e| {
 		if db::is_reference_violation(&e) {
@@ -233,6 +239,7 @@ pub async fn remove(
 			e.into()
 		}
 	})?;
+	networks::cleanup::kick(state, servers);
 	audit::log(
 		db,
 		user,
@@ -252,6 +259,16 @@ async fn not_empty(db: &PgPool, environment: &Environment) -> AppResult<()> {
 	if resources.is_empty() {
 		return Ok(());
 	}
+	Err(ServerError::Conflict(format!(
+		"The {} environment still has resources; move or delete them first: {}.",
+		environment.name,
+		list_resources(&resources)
+	)))
+}
+
+/// `application web, database db and 2 more`: the first few `(kind, name)` pairs and a count of
+/// the rest.
+pub(crate) fn list_resources(resources: &[(String, String)]) -> String {
 	let mut listed: Vec<String> = resources
 		.iter()
 		.take(LISTED)
@@ -260,11 +277,7 @@ async fn not_empty(db: &PgPool, environment: &Environment) -> AppResult<()> {
 	if resources.len() > LISTED {
 		listed.push(format!("and {} more", resources.len() - LISTED));
 	}
-	Err(ServerError::Conflict(format!(
-		"The {} environment still has resources; move or delete them first: {}.",
-		environment.name,
-		listed.join(", ")
-	)))
+	listed.join(", ")
 }
 
 /// The environment a resource goes in: `requested` when given (it must belong

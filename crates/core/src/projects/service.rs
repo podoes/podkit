@@ -8,7 +8,9 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ProjectId, TeamId, UserId};
+use crate::networks;
 use crate::scope;
+use crate::state::AppState;
 use crate::validate;
 
 /// Constraint violated when a team reuses a project slug.
@@ -102,11 +104,36 @@ pub async fn get(
 	Ok(ProjectDetail { project })
 }
 
-/// Deletes a project; needs `delete project`. Returns the deleted project.
-pub async fn remove(db: &PgPool, user: UserId, team: TeamId, id: ProjectId) -> AppResult<Project> {
+/// Deletes a project; needs `delete project`. Returns the deleted project. Refused with a 409
+/// while the project holds resources: their containers would outlive it. Once it is gone, the
+/// Podman networks of its environments are removed from the servers in the background
+/// ([`crate::networks::cleanup`]).
+pub async fn remove(
+	state: &AppState,
+	user: UserId,
+	team: TeamId,
+	id: ProjectId,
+) -> AppResult<Project> {
+	let db = &state.db;
 	authorize(db, user, team, Action::Delete, Resource::Project).await?;
 	let project = scope::project(db, team, id).await?;
+	let resources = super::resources(db, project.id).await?;
+	if !resources.is_empty() {
+		return Err(ServerError::Conflict(format!(
+			"The {} project still has resources; delete them first: {}.",
+			project.name,
+			crate::environments::service::list_resources(&resources)
+		)));
+	}
+	// The `networks` rows go with the environments, so the servers are read first.
+	let environments: Vec<_> = crate::environments::list_by_project(db, project.id)
+		.await?
+		.into_iter()
+		.map(|e| e.id)
+		.collect();
+	let servers = networks::cleanup::servers_of_environments(db, &environments).await?;
 	super::delete(db, team, project.id).await?;
+	networks::cleanup::kick(state, servers);
 	audit::log(
 		db,
 		user,
