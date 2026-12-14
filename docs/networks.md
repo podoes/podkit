@@ -43,3 +43,49 @@ The first run also replaces a Traefik started by an earlier version (its
 config hash differs): that one is recreated, so ingress is briefly down while
 the new one starts. Stacks are left alone and move on their next deploy.
 Running it again is harmless.
+
+## Measured
+
+`scripts/live-proxy-networks.sh` runs four live tests on a private Podman store: the library calls and
+the real agent (`DELETE /v1/services/…`, `DELETE /v1/networks/…`), each on Traefik 3.8.0 and podgate 0.3.0.
+Two apps run on two environment networks, five keep-alive connections are open to each, and the last app of
+one network is deleted. The rows count connections that got no answer (of 5):
+
+- **Other app.** The connections to the app that stays, cut by deleting the last app of the other network.
+  This is what the 0.1.5 fix is about. It is 0 of 5 in every row below.
+- **Release.** The connections to the app that stays, cut by removing the emptied network. This is the one
+  reset left, because the proxy leaves the network first.
+- **Control.** The same connections while the proxy is taken off the network of the app they reach with a plain
+  `podman network disconnect`. It shows whether the mechanism exists on that Podman. Where it is 0 of 5, a green row
+  only means there is no regression.
+
+Every row also removes the emptied network (`DELETE` answers `204`), and the proxy keeps routing the other app and
+stays on its network. Releasing a network that still holds an app changes nothing, and Podman refuses to remove it.
+
+| Podman | Mode | Agent | Proxy | Other app | Release | Control |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5.4.2 (Debian 13) | rootless | 0.1.5 release | Traefik, podgate | 0 of 5 | 5 of 5 closed | 5 of 5 closed |
+| 5.8.11 (static) | rootless | 0.1.5 release | Traefik, podgate | 0 of 5 | 5 of 5 closed | 5 of 5 closed |
+| 6.2.1 (static) | rootless | 0.1.5 release | Traefik, podgate | 0 of 5 | 5 of 5 closed | 5 of 5 closed |
+| 6.2.1 (NixOS) | rootless | built from the tree | Traefik, podgate | 0 of 5 | 5 of 5 closed | 5 of 5 closed |
+| 4.9.3 (static) | rootless | 0.1.5 release | Traefik, podgate | 0 of 5 | 5 of 5 closed | 5 of 5 closed |
+| 5.4.2 (Debian 13) | rootful | 0.1.5 release | Traefik | 0 of 5 | 0 of 5 | 0 of 5, no reset: no regression only |
+| 5.4.2 (Debian 13) | rootful | 0.1.5 release | podgate | 0 of 5 | 0 of 5 | 5 of 5 silent: no answer for 5 s, not a reset: no regression only |
+
+Rootless, the forwarder closes every connection through the proxy when it leaves a network, on both proxies and every
+Podman measured: the fix is needed there, and putting the old disconnect loop back in `join_networks` turns every
+rootless row red (5 of 5 cut). Rootful, `network disconnect` resets nothing. Putting the loop back left the rootful
+rows green, so they show that the change breaks nothing, not that it fixes anything.
+
+What else the runs showed:
+
+- Podman 4.9.3, 5.4.2, 5.8.11 and 6.2.1 answer `500` (`has associated containers`), not `409`, to the removal of a
+  network that still has a container on it. The agent passes the error on.
+- With podgate, a connection to the app that was just deleted can get no answer for a few seconds, until podgate has
+  read the change (5 of 5 silent for 5 s in the library runs, answered in the runs through the agent). Traefik answers
+  `404` at once. Connections to the other apps are not affected.
+- Traefik does not notice a proxy joining a network: the agent starts a throwaway container afterwards, as described under Moving a server above.
+  podgate routed a new app within about half a second of the join (206 to 509 ms in the library runs, the first request the test sent).
+
+Not run: rootful Podman other than 5.4.2, Podman 4.9.3 from the Ubuntu 24.04 package (the static build was used),
+and a Podman 5.4.x static build.
