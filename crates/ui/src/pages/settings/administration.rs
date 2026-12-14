@@ -607,11 +607,10 @@ async fn team_page(
 					}
 				}))
 			(confirm_dialog("delete-team", "Delete this team?",
-				&if r.is_empty() {
-					"Its members, settings and audit log go.".to_owned()
-				} else {
-					format!("It still has {}: delete them first, or suspend the team instead.", r.describe())
-				},
+				&r.refusal(&t.name).map_or_else(
+					|| "Its members, settings and audit log go.".to_owned(),
+					|why| format!("It cannot be deleted yet. {why}"),
+				),
 				&t.slug, &format!("{at}/delete"), "Delete team", &html! {}))
 		}
 	};
