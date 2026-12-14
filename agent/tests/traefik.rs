@@ -136,6 +136,81 @@ async fn deleting_the_last_app_of_a_network_keeps_open_connections() {
 	.await;
 }
 
+/// The host-side sockets of a rootless proxy's published ports are what
+/// [`ingress::open_connections`] counts: three keep-alive connections show, and none once they
+/// close. Where the forwarder keeps no such sockets the gate is "unknown" and the cleanup does
+/// not wait, so this test says which case a host is.
+#[tokio::test]
+#[ignore = "requires a live podman.sock and binds local test ports"]
+async fn open_connections_counts_keepalive_connections_through_the_forwarder() {
+	let _guard = TRAEFIK.lock().await;
+	let podman = connect();
+	let socket_path = local_socket_path();
+	let data = tempfile::tempdir().unwrap();
+	let port = TEST_INGRESS_PORT + 30;
+
+	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
+	assert_eq!(
+		ingress::open_connections(&podman).await,
+		None,
+		"no proxy, no answer"
+	);
+	let config = Ingress {
+		http_port: port,
+		https_port: port + 1,
+		acme_email: None,
+		proxy: proto::Proxy::Traefik,
+		acme_directory: None,
+		acme_ca_file: None,
+		dns: Vec::new(),
+		private: None,
+	};
+	Box::pin(ingress::ensure_traefik(
+		&podman,
+		&config,
+		&socket_path,
+		data.path(),
+	))
+	.await
+	.expect("ensure_traefik");
+
+	// Traefik answers an unrouted host with a 404 and keeps the connection.
+	let unrouted = "nothing.127-0-0-1.sslip.io";
+	let mut held = Vec::new();
+	for _ in 0..3 {
+		let mut answered = false;
+		for _ in 0..40 {
+			if let Ok(mut stream) = tokio::net::TcpStream::connect(("127.0.0.1", port)).await
+				&& status_line(&mut stream, unrouted)
+					.await
+					.is_some_and(|line| line.starts_with("HTTP/1.1 404"))
+			{
+				held.push(stream);
+				answered = true;
+				break;
+			}
+			tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+		}
+		assert!(answered, "Traefik answers on a new connection");
+	}
+	let open = ingress::open_connections(&podman).await;
+	assert!(
+		open.is_some_and(|n| n >= 3),
+		"three keep-alive connections are counted, got {open:?}"
+	);
+	drop(held);
+	let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+	while ingress::open_connections(&podman).await != Some(0) && std::time::Instant::now() < end {
+		tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+	}
+	assert_eq!(
+		ingress::open_connections(&podman).await,
+		Some(0),
+		"closed connections are not counted"
+	);
+	podman.remove(TRAEFIK_CONTAINER_NAME).await.unwrap();
+}
+
 /// Proves Traefik accepts and starts cleanly with ACME configured, and that
 /// plain-HTTP routing still works alongside it. A real Let's Encrypt HTTP-01
 /// challenge cannot succeed on loopback, so that part is out of reach here.

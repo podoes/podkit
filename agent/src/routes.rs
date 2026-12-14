@@ -1454,7 +1454,11 @@ mod connections_tests {
 		let mut clients = Vec::new();
 		let mut served = Vec::new();
 		for _ in 0..3 {
-			clients.push(tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap());
+			clients.push(
+				tokio::net::TcpStream::connect(("127.0.0.1", port))
+					.await
+					.unwrap(),
+			);
 			served.push(proxy.accept().await.unwrap());
 		}
 		assert_eq!(
