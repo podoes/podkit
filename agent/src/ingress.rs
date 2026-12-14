@@ -547,6 +547,72 @@ pub async fn release_network(podman: &Podman, network: &str) -> Result<(), Podma
 	Ok(())
 }
 
+/// The running proxy (Traefik, else the podgate daemon) as Podman reports it.
+async fn running_proxy(
+	podman: &Podman,
+) -> Result<Option<bollard::models::ContainerInspectResponse>, PodmanError> {
+	for name in [TRAEFIK_CONTAINER_NAME, podgate::PODGATE_CONTAINER_NAME] {
+		if let Some(info) = podman.inspect(name).await?
+			&& info.state.as_ref().and_then(|s| s.running) == Some(true)
+		{
+			return Ok(Some(info));
+		}
+	}
+	Ok(None)
+}
+
+/// The host ports `info`'s container publishes.
+fn published_host_ports(info: &bollard::models::ContainerInspectResponse) -> Vec<u16> {
+	let mut ports: Vec<u16> = info
+		.network_settings
+		.as_ref()
+		.and_then(|n| n.ports.as_ref())
+		.into_iter()
+		.flat_map(|p| p.values().flatten().flatten())
+		.filter_map(|b| b.host_port.as_deref()?.parse().ok())
+		.collect();
+	ports.sort_unstable();
+	ports.dedup();
+	ports
+}
+
+/// How many `ESTABLISHED` sockets of a `/proc/net/tcp` or `/proc/net/tcp6` table have a local
+/// port in `ports`.
+fn count_established(table: &str, ports: &[u16]) -> u32 {
+	let count = table
+		.lines()
+		.skip(1)
+		.filter(|line| {
+			let mut fields = line.split_whitespace().skip(1);
+			let local = fields.next();
+			let state = fields.nth(1);
+			state == Some("01")
+				&& local
+					.and_then(|l| u16::from_str_radix(l.rsplit_once(':')?.1, 16).ok())
+					.is_some_and(|p| ports.contains(&p))
+		})
+		.count();
+	u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+/// Open connections to the proxy's published ports, read from the host's socket tables: a
+/// rootless proxy is reached through a forwarder on the host, so each client connection is a
+/// socket there. `None` when no proxy runs or the tables cannot be read; a rootful server shows
+/// none, since its ports are forwarded in the kernel and nothing resets them anyway.
+pub async fn open_connections(podman: &Podman) -> Option<u32> {
+	let info = running_proxy(podman).await.ok()??;
+	let ports = published_host_ports(&info);
+	if ports.is_empty() {
+		return None;
+	}
+	let tcp = tokio::fs::read_to_string("/proc/net/tcp").await.ok()?;
+	// IPv6 may be off on the host; its table is then absent and holds no connections.
+	let tcp6 = tokio::fs::read_to_string("/proc/net/tcp6")
+		.await
+		.unwrap_or_default();
+	Some(count_established(&tcp, &ports).saturating_add(count_established(&tcp6, &ports)))
+}
+
 /// Container that is started to make Traefik re-read its routes.
 pub const REFRESH_CONTAINER_NAME: &str = "podkit-ingress-refresh";
 
@@ -1697,6 +1763,9 @@ mod tests {
 										.filter(|(_, c)| c.iter().any(|c| c == name))
 										.map(|(n, _)| (n.clone(), serde_json::json!({})))
 										.collect();
+								if on.is_empty() {
+									return (axum::http::StatusCode::NOT_FOUND, "{}".to_owned());
+								}
 								json(serde_json::json!({
 									"Id": name, "Name": format!("/{name}"),
 									"NetworkSettings": { "Networks": on },
@@ -1750,6 +1819,68 @@ mod tests {
 		fn calls(&self) -> Vec<String> {
 			self.calls.lock().unwrap().clone()
 		}
+	}
+
+	const TCP: &str = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1
+   1: 0A000001:0050 0B000001:C350 01 00000000:00000000 00:00000000 00000000     0        0 2
+   2: 0A000001:0050 0B000001:C351 01 00000000:00000000 00:00000000 00000000     0        0 3
+   3: 0A000001:01BB 0B000001:C352 01 00000000:00000000 00:00000000 00000000     0        0 4
+   4: 0A000001:0050 0B000001:C353 06 00000000:00000000 00:00000000 00000000     0        0 5
+   5: 0A000001:1F90 0B000001:C354 01 00000000:00000000 00:00000000 00000000     0        0 6
+   6: 0A000001:C355 0A000001:0050 01 00000000:00000000 00:00000000 00000000     0        0 7
+";
+
+	const TCP6: &str = "  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 00000000000000000000000000000000:01BB 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1
+   1: 0000000000000000FFFF00000A000001:01BB 0000000000000000FFFF00000B000001:C356 01 00000000:00000000 00:00000000 00000000     0        0 2
+   2: 0000000000000000FFFF00000A000001:01BB 0000000000000000FFFF00000B000001:C357 06 00000000:00000000 00:00000000 00000000     0        0 3
+";
+
+	#[test]
+	fn counts_only_established_sockets_on_the_published_ports() {
+		assert_eq!(
+			count_established(TCP, &[80, 443]),
+			3,
+			"two on 80 and one on 443; not the listener, the TIME_WAIT, port 8080, or a client of port 80"
+		);
+		assert_eq!(count_established(TCP, &[80, 443, 8080]), 4);
+		assert_eq!(count_established(TCP6, &[80, 443]), 1);
+		assert_eq!(count_established(TCP, &[]), 0);
+		assert_eq!(count_established("", &[80]), 0);
+	}
+
+	#[test]
+	fn the_published_host_ports_are_read_from_the_inspect() {
+		use bollard::models::{ContainerInspectResponse, NetworkSettings, PortBinding};
+		let bind = |port: &str| {
+			Some(vec![PortBinding {
+				host_ip: Some("0.0.0.0".to_owned()),
+				host_port: Some(port.to_owned()),
+			}])
+		};
+		let info = ContainerInspectResponse {
+			network_settings: Some(NetworkSettings {
+				ports: Some(
+					[
+						("80/tcp".to_owned(), bind("8080")),
+						("443/tcp".to_owned(), bind("8443")),
+						("8081/tcp".to_owned(), None),
+					]
+					.into(),
+				),
+				..Default::default()
+			}),
+			..Default::default()
+		};
+		assert_eq!(published_host_ports(&info), [8080, 8443]);
+		assert!(published_host_ports(&ContainerInspectResponse::default()).is_empty());
+	}
+
+	#[tokio::test]
+	async fn no_proxy_means_unknown_connections() {
+		let fake = FakeNetworks::new(&[("podkit-env-1", &["podkit-app-1-2"])]);
+		assert_eq!(open_connections(&fake.podman).await, None);
 	}
 
 	#[tokio::test]
