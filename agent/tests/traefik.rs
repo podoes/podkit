@@ -181,7 +181,7 @@ async fn open_connections_counts_keepalive_connections_through_the_forwarder() {
 		let mut answered = false;
 		for _ in 0..40 {
 			if let Ok(mut stream) = tokio::net::TcpStream::connect(("127.0.0.1", port)).await
-				&& status_line(&mut stream, unrouted)
+				&& common::status_line(&mut stream, unrouted)
 					.await
 					.is_some_and(|line| line.starts_with("HTTP/1.1 404"))
 			{
