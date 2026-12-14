@@ -155,12 +155,30 @@ pub struct Resources {
 	pub stacks: i64,
 	/// Servers the team added; the `local` server (this host) is not counted.
 	pub servers: i64,
+	/// Model downloads of the team: their volumes stay on the host when the rows go.
+	pub model_files: i64,
+	/// Cloudflare tunnels of the team's servers: they stay alive at Cloudflare when the rows go.
+	pub tunnels: i64,
+	/// DNS providers, counted only while the team holds the host's last `local` server: nothing
+	/// else would ever drop their secret files from the host.
+	pub dns_providers: i64,
+	/// podkit's own backups run on a server of the team or write to one of its targets.
+	pub control_plane_backup: bool,
 }
 
 impl Resources {
 	#[must_use]
 	pub const fn is_empty(&self) -> bool {
-		self.applications + self.databases + self.models + self.stacks + self.servers == 0
+		self.applications
+			+ self.databases
+			+ self.models
+			+ self.stacks
+			+ self.servers
+			+ self.model_files
+			+ self.tunnels
+			+ self.dns_providers
+			== 0
+			&& !self.control_plane_backup
 	}
 
 	/// "2 applications, 1 database", for a refusal.
@@ -172,6 +190,9 @@ impl Resources {
 			(self.models, "model"),
 			(self.stacks, "stack"),
 			(self.servers, "server"),
+			(self.model_files, "model file"),
+			(self.tunnels, "tunnel"),
+			(self.dns_providers, "DNS provider"),
 		];
 		parts
 			.iter()
@@ -179,6 +200,27 @@ impl Resources {
 			.map(|(n, noun)| format!("{n} {noun}{}", if *n == 1 { "" } else { "s" }))
 			.collect::<Vec<_>>()
 			.join(", ")
+	}
+
+	/// Why the team of this `name` cannot be deleted yet, or `None` when nothing is left.
+	#[must_use]
+	pub fn refusal(&self, name: &str) -> Option<String> {
+		if self.is_empty() {
+			return None;
+		}
+		let mut parts = Vec::new();
+		let counts = self.describe();
+		if !counts.is_empty() {
+			parts.push(format!(
+				"{name} still has {counts}. Delete them first, or suspend the team instead."
+			));
+		}
+		if self.control_plane_backup {
+			parts.push(format!(
+				"podkit's own backups use a server or backup target of {name}: choose others in Settings → Instance backup first."
+			));
+		}
+		Some(parts.join(" "))
 	}
 }
 
@@ -206,11 +248,16 @@ async fn require(db: &PgPool, admin: UserId) -> AppResult<()> {
 	}
 }
 
-/// The team an instance-wide event is written under: the administrator's first team. The
-/// log is per team, so an event with no team of its own goes where the administrator reads.
+/// The team an instance-wide event is written under: the caller's first team where they can
+/// read the audit log. The log is per team, so an event with no team of its own goes where the
+/// caller can read it; an Owner of any team can.
 async fn home_team(db: &PgPool, user: UserId) -> Option<TeamId> {
 	sqlx::query_scalar(
-		"SELECT team_id FROM team_members WHERE user_id = $1 ORDER BY team_id LIMIT 1",
+		"SELECT m.team_id FROM team_members m
+		WHERE m.user_id = $1 AND EXISTS (
+			SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+			WHERE rp.role_id = m.role_id AND p.action = 'read' AND p.resource = 'audit')
+		ORDER BY m.team_id LIMIT 1",
 	)
 	.bind(user.0)
 	.fetch_optional(db)
@@ -220,11 +267,18 @@ async fn home_team(db: &PgPool, user: UserId) -> Option<TeamId> {
 	.map(TeamId)
 }
 
+/// Writes the event to [`home_team`]. With none, the process log is its only record.
 pub(crate) async fn record(db: &PgPool, actor: UserId, action: &str, target: Target, diff: Diff) {
 	if let Some(team) = home_team(db, actor).await {
 		audit::log(db, actor, team, action, target, diff).await;
 	} else {
-		tracing::warn!(action, "the actor has no team to write the event under");
+		tracing::info!(
+			action,
+			actor = actor.0,
+			?target,
+			?diff,
+			"no team of the actor can read the audit log, so the event is only logged"
+		);
 	}
 }
 
@@ -541,7 +595,18 @@ async fn resources(db: impl sqlx::PgExecutor<'_>, team: TeamId) -> Result<Resour
 			(SELECT COUNT(*) FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1) AS databases,
 			(SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1) AS models,
 			(SELECT COUNT(*) FROM stacks k JOIN projects p ON p.id = k.project_id WHERE p.team_id = $1) AS stacks,
-			(SELECT COUNT(*) FROM servers s WHERE s.team_id = $1 AND NOT s.is_local) AS servers",
+			(SELECT COUNT(*) FROM servers s WHERE s.team_id = $1 AND NOT s.is_local) AS servers,
+			(SELECT COUNT(*) FROM model_files f WHERE f.team_id = $1) AS model_files,
+			(SELECT COUNT(*) FROM server_tunnels t
+				JOIN servers s ON s.id = t.server_id
+				JOIN cloudflare_accounts c ON c.id = t.cloudflare_account_id
+				WHERE s.team_id = $1 OR c.team_id = $1) AS tunnels,
+			(SELECT COUNT(*) FROM dns_providers d WHERE d.team_id = $1
+				AND EXISTS (SELECT 1 FROM servers WHERE team_id = $1 AND is_local)
+				AND NOT EXISTS (SELECT 1 FROM servers WHERE team_id <> $1 AND is_local)) AS dns_providers,
+			EXISTS (SELECT 1 FROM control_plane_backup_settings b
+				WHERE b.server_id IN (SELECT id FROM servers WHERE team_id = $1)
+					OR b.target_id IN (SELECT id FROM backup_targets WHERE team_id = $1)) AS control_plane_backup",
 	)
 	.bind(team.0)
 	.fetch_one(db)
@@ -648,12 +713,14 @@ pub async fn unsuspend_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult
 }
 
 /// Deletes a team with its members' memberships, settings, tokens and audit log. Refused
-/// while it has an application, database, model, stack or server of its own: delete those
-/// first, or suspend the team instead.
+/// while it has an application, database, model, stack or server of its own, a model
+/// download, a Cloudflare tunnel, podkit's own backups, or (on the host's last `local`
+/// server) DNS providers, and while another team still uses a server it lends: delete or move
+/// those first, or suspend the team instead.
 ///
 /// # Errors
-/// `NotFound` for anyone but the administrator and for an unknown team, `Conflict` with the
-/// counts of what is left.
+/// `NotFound` for anyone but the administrator and for an unknown team, `Conflict` with
+/// what is left.
 pub async fn delete_team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult<()> {
 	require(db, admin).await?;
 	let gone = remove_team(db, id).await?;
@@ -676,13 +743,19 @@ pub(crate) struct Removed {
 }
 
 /// The one place a team is deleted, for the administrator and for an Owner: locks the team
-/// row, refuses while resources are left, and deletes the row, whose foreign keys take the
-/// memberships, roles, invites, tokens, settings and audit log with it. The check and the
-/// delete run under the lock, so nothing is created behind the count and two deletes meet one
-/// after the other (the second finds no team).
+/// row, its projects and its servers (in that order, each by id), refuses while anything is
+/// left that the delete would destroy or strand, and deletes the row, whose foreign keys take
+/// the memberships, roles, invites, tokens, settings and audit log with it.
+///
+/// A create in a project takes a share lock on the project row and a placement on a server one
+/// on the server row, not on the team row, so the project and server locks are what make the
+/// check hold: a create under way finishes first and is counted, a later one waits and then
+/// fails on its missing project. Two deletes meet one after the other (the second finds no
+/// team).
 ///
 /// # Errors
-/// `NotFound` for an unknown team, `Conflict` with the counts of what is left.
+/// `NotFound` for an unknown team, `Conflict` with what is left, and with the teams that still
+/// use a server this team lends.
 pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 	let mut tx = db.begin().await?;
 	let (name, slug): (String, String) =
@@ -691,12 +764,30 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 			.fetch_optional(&mut *tx)
 			.await?
 			.ok_or(ServerError::NotFound)?;
-	let left = resources(&mut *tx, id).await?;
-	if !left.is_empty() {
-		return Err(ServerError::Conflict(format!(
-			"{name} still has {}. Delete them first, or suspend the team instead.",
-			left.describe()
-		)));
+	for lock in [
+		"SELECT id FROM projects WHERE team_id = $1 ORDER BY id FOR UPDATE",
+		"SELECT id FROM servers WHERE team_id = $1 ORDER BY id FOR UPDATE",
+	] {
+		sqlx::query(lock).bind(id.0).execute(&mut *tx).await?;
+	}
+	let mut refusals: Vec<String> = resources(&mut *tx, id)
+		.await?
+		.refusal(&name)
+		.into_iter()
+		.collect();
+	let borrowers = borrowers(&mut tx, id).await?;
+	if !borrowers.is_empty() {
+		let list = borrowers
+			.iter()
+			.map(|(team, n)| format!("{team} ({n} thing{})", if *n == 1 { "" } else { "s" }))
+			.collect::<Vec<_>>()
+			.join(", ");
+		refusals.push(format!(
+			"{name} lends a server that other teams still use: {list}. They must move or delete them first."
+		));
+	}
+	if !refusals.is_empty() {
+		return Err(ServerError::Conflict(refusals.join(" ")));
 	}
 	sqlx::query("DELETE FROM teams WHERE id = $1")
 		.bind(id.0)
@@ -704,6 +795,38 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 		.await?;
 	tx.commit().await?;
 	Ok(Removed { name, slug })
+}
+
+/// Other teams' rows on the servers of `team`, per team: what the foreign keys of `servers`
+/// refuse to delete, and the cron tasks that would silently go. The test
+/// `only_the_borrower_tables_restrict_a_server` keeps this list whole.
+async fn borrowers(tx: &mut PgConnection, team: TeamId) -> Result<Vec<(String, i64)>, sqlx::Error> {
+	sqlx::query_as(
+		r"SELECT t.name, COUNT(*) FROM (
+			SELECT p.team_id FROM applications r JOIN projects p ON p.id = r.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
+			SELECT p.team_id FROM databases r JOIN projects p ON p.id = r.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
+			SELECT p.team_id FROM models r JOIN projects p ON p.id = r.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
+			SELECT p.team_id FROM stacks r JOIN projects p ON p.id = r.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
+			SELECT p.team_id FROM cron_tasks r JOIN projects p ON p.id = r.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
+			SELECT r.team_id FROM model_files r JOIN servers s ON s.id = r.server_id
+				WHERE s.team_id = $1
+		) b JOIN teams t ON t.id = b.team_id
+		WHERE b.team_id <> $1
+		GROUP BY t.id, t.name ORDER BY t.name, t.id",
+	)
+	.bind(team.0)
+	.fetch_all(tx)
+	.await
 }
 
 // --- the administrator role ------------------------------------------------------------------

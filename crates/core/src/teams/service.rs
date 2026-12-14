@@ -124,14 +124,15 @@ pub async fn rename(db: &PgPool, user: UserId, team: TeamId, name: &str) -> AppR
 /// Deletes a team on its Owner's word: they hold `delete team` and type the team's slug.
 /// What goes, and what stops it, is the administrator's delete (see
 /// [`crate::admin::service::remove_team`]): the team must hold no application, database,
-/// model, stack or server of its own. A suspended team is the administrator's to end, so
-/// suspension refuses this. The event is written to the caller's first remaining team: the
-/// deleted team's own log goes with it.
+/// model, stack or server of its own, and nothing of it may be left behind on the host or at
+/// Cloudflare. A suspended team is the administrator's to end, so suspension refuses this.
+/// The event is written to the caller's first remaining team where they can read the audit
+/// log: the deleted team's own log goes with it.
 ///
 /// # Errors
 /// `NotFound` for a stranger to the team (and for a team another request deleted first),
 /// `Forbidden` without `delete team`, `TeamSuspended`, `Validation` when `confirm` is not the
-/// slug, `Conflict` with the counts of what is left.
+/// slug, `Conflict` with what is left.
 pub async fn delete(db: &PgPool, user: UserId, team: TeamId, confirm: &str) -> AppResult<()> {
 	authorize(db, user, team, Action::Delete, Resource::Team).await?;
 	let slug: String = sqlx::query_scalar("SELECT slug FROM teams WHERE id = $1")

@@ -640,3 +640,403 @@ async fn a_delete_racing_a_role_change_neither_deadlocks_nor_fails(db: PgPool) {
 		);
 	}
 }
+
+/// A project of `team`, made through the API.
+async fn project_of(app: &Router, token: &str, team: i64, slug: &str) -> i64 {
+	let (s, project) = call(
+		app,
+		"POST",
+		&format!("{}/projects", team_path(team)),
+		Some(token),
+		Some(json!({ "name": slug, "slug": slug })),
+	)
+	.await;
+	assert!(s.is_success(), "{project}");
+	project["id"].as_i64().unwrap()
+}
+
+/// Waits until some statement of this database waits for a lock.
+async fn until_something_waits(db: &PgPool) {
+	for _ in 0..500 {
+		let waiting: i64 = sqlx::query_scalar(
+			"SELECT COUNT(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'",
+		)
+		.fetch_one(db)
+		.await
+		.unwrap();
+		if waiting > 0 {
+			return;
+		}
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	panic!("nothing waits for a lock: the delete did not wait for the create");
+}
+
+#[db_test]
+async fn a_create_racing_the_delete_is_not_destroyed(db: PgPool) {
+	let w = World::new(db).await;
+	let project = project_of(&w.app, &w.bob, w.team, "web").await;
+	let server = crate::tests::server_id(&w.db, w.team).await;
+	let cases = [
+		(
+			"1 application",
+			"applications",
+			"INSERT INTO applications (id, project_id, server_id, name, slug, repo_url, container_port)
+			VALUES (7001, $1, $2, 'Racer', 'racer', 'https://example.com/r.git', 3000)",
+		),
+		(
+			"1 database",
+			"databases",
+			"INSERT INTO databases (id, project_id, server_id, name, engine, version, credentials)
+			VALUES (7002, $1, $2, 'racer', 'postgres', '17', 'x')",
+		),
+	];
+
+	for (noun, table, insert) in cases {
+		// The create is under way: its row is in, uncommitted, holding the project.
+		let mut create = w.db.begin().await.unwrap();
+		sqlx::query(insert)
+			.bind(project)
+			.bind(server)
+			.execute(&mut *create)
+			.await
+			.unwrap();
+		let delete = tokio::spawn({
+			let db = w.db.clone();
+			async move { admin::remove_team(&db, TeamId(w.team)).await }
+		});
+		until_something_waits(&w.db).await;
+		assert!(
+			!delete.is_finished(),
+			"{table}: the delete went past the create"
+		);
+		create.commit().await.unwrap();
+
+		let err = delete.await.unwrap().unwrap_err();
+		assert!(
+			matches!(&err, ServerError::Conflict(m) if m.contains(noun)),
+			"{table}: {err:?}"
+		);
+		assert_eq!(teams(&w.db, "bob").await, 1, "{table}");
+		assert_eq!(count(&w.db, table).await, 1, "{table}");
+		sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+			.execute(&w.db)
+			.await
+			.unwrap();
+	}
+}
+
+/// The administrator `alice` (whose team holds the host's `local` server) and `carol`, who
+/// borrows it.
+struct Lending {
+	st: crate::state::AppState,
+	app: Router,
+	alice: String,
+	alice_team: i64,
+	carol_team: i64,
+	server: i64,
+	carol_project: i64,
+}
+
+impl Lending {
+	async fn new(db: PgPool) -> Self {
+		let st = state(db.clone());
+		let app = crate::routes::routes(st.clone()).await.unwrap();
+		let (alice, alice_team) = user_with_team(&app, "alice").await;
+		let (carol, carol_team) = user_with_team(&app, "carol").await;
+		let server = crate::tests::server_id(&db, alice_team).await;
+		crate::placement::grants::grant(
+			&st,
+			UserId(user_id(&db, "alice").await),
+			TeamId(alice_team),
+			crate::ids::ServerId(server),
+			"carol",
+		)
+		.await
+		.unwrap();
+		let carol_project = project_of(&app, &carol, carol_team, "shop").await;
+		Self {
+			st,
+			app,
+			alice,
+			alice_team,
+			carol_team,
+			server,
+			carol_project,
+		}
+	}
+}
+
+#[db_test]
+async fn a_lent_server_in_use_answers_409_naming_the_borrower(db: PgPool) {
+	let l = Lending::new(db.clone()).await;
+	crate::tests::seed_application_on(&db, l.carol_project, l.server).await;
+	let before = rows(&db).await;
+	let words = "alice lends a server that other teams still use: carol (1 thing). They must move or delete them first.";
+
+	let (s, b) = delete(&l.app, &l.alice, l.alice_team, "alice").await;
+	assert_eq!(s, StatusCode::CONFLICT, "{b}");
+	assert_eq!(b["error"], words);
+	let err = admin::delete_team(
+		&db,
+		UserId(user_id(&db, "alice").await),
+		TeamId(l.alice_team),
+	)
+	.await
+	.unwrap_err();
+	assert_eq!(err.to_string(), words);
+	assert_eq!(rows(&db).await, before);
+
+	// A cron task of the borrower is cascaded away silently, so it blocks as well.
+	sqlx::query("DELETE FROM applications")
+		.execute(&db)
+		.await
+		.unwrap();
+	let made = sqlx::query(
+		"INSERT INTO cron_tasks (id, project_id, environment_id, server_id, name, kind, image, command, schedule)
+		SELECT 9001, p.id, e.id, $2, 'nightly', 'container', 'alpine', 'true', '0 3 * * *'
+		FROM projects p JOIN environments e ON e.project_id = p.id WHERE p.id = $1 LIMIT 1",
+	)
+	.bind(l.carol_project)
+	.bind(l.server)
+	.execute(&db)
+	.await
+	.unwrap();
+	assert_eq!(made.rows_affected(), 1);
+	let (s, b) = delete(&l.app, &l.alice, l.alice_team, "alice").await;
+	assert_eq!(s, StatusCode::CONFLICT, "{b}");
+	assert_eq!(b["error"], words);
+	assert_eq!(rows(&db).await, before);
+
+	sqlx::query("DELETE FROM cron_tasks")
+		.execute(&db)
+		.await
+		.unwrap();
+	let (s, b) = delete(&l.app, &l.alice, l.alice_team, "alice").await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+	assert_eq!(teams(&db, "alice").await, 0);
+	assert_eq!(teams(&db, "carol").await, 1);
+	let _ = (&l.st, l.carol_team);
+}
+
+#[db_test]
+async fn a_team_that_leaves_host_state_behind_is_refused(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let alice_team: i64 = sqlx::query_scalar("SELECT id FROM teams WHERE slug = 'alice'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let server = crate::tests::server_id(&db, w.team).await;
+	let before = rows(&db).await;
+
+	let account = 8001_i64;
+	sqlx::query(
+		"INSERT INTO cloudflare_accounts (id, team_id, name, account_id, api_token)
+		VALUES ($1, $2, 'cf', 'acct', '\\x00')",
+	)
+	.bind(account)
+	.bind(w.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query("INSERT INTO backup_targets (id, team_id, name, endpoint, region, bucket, access_key_id, secret_access_key)
+		VALUES (8002, $1, 's3', 'https://s3.example.com', 'eu', 'b', 'k', '\\x00')")
+		.bind(w.team)
+		.execute(&db)
+		.await
+		.unwrap();
+
+	let (team, server) = (w.team, server);
+	let cases: [(&str, String, &str, &str); 5] = [
+		(
+			"1 model file",
+			format!("INSERT INTO model_files (id, team_id, server_id, repo, revision, selection, total_bytes, status, volume_name)
+			VALUES (8003, {team}, {server}, 'org/model', 'main', '[]', 10, 'ready', 'weights-8003')"),
+			"DELETE FROM model_files",
+			"model files",
+		),
+		(
+			"1 tunnel",
+			format!("INSERT INTO server_tunnels (server_id, cloudflare_account_id, tunnel_id, tunnel_token)
+			VALUES ({server}, 8001, 'tunnel', '\\x00')"),
+			"DELETE FROM server_tunnels",
+			"tunnels",
+		),
+		(
+			"podkit's own backups use a server or backup target of bob: choose others in Settings → Instance backup first.",
+			format!("INSERT INTO control_plane_backup_settings (server_id, container, pg_user, pg_database, schedule)
+			VALUES ({server}, 'pg', 'podkit', 'podkit', '0 3 * * *')"),
+			"DELETE FROM control_plane_backup_settings",
+			"backup server",
+		),
+		(
+			"podkit's own backups use a server or backup target of bob: choose others in Settings → Instance backup first.",
+			"INSERT INTO control_plane_backup_settings (target_id, container, pg_user, pg_database, schedule)
+			VALUES (8002, 'pg', 'podkit', 'podkit', '0 3 * * *')"
+				.to_owned(),
+			"DELETE FROM control_plane_backup_settings",
+			"backup target",
+		),
+		(
+			"1 DNS provider",
+			format!("INSERT INTO dns_providers (id, team_id, name, config, zones)
+			VALUES (8004, {team}, 'dns', '{{}}', ARRAY['example.com'])"),
+			"DELETE FROM dns_providers",
+			"DNS provider",
+		),
+	];
+	for (said, insert, undo, label) in cases {
+		if label == "DNS provider" {
+			// Another team's `local` row still cleans the host up, so the providers are free to
+			// go with the team: only the host's last `local` server makes them block.
+			sqlx::query("DELETE FROM servers WHERE team_id = $1")
+				.bind(alice_team)
+				.execute(&db)
+				.await
+				.unwrap();
+		}
+		sqlx::query(sqlx::AssertSqlSafe(insert))
+			.execute(&db)
+			.await
+			.unwrap();
+		let (s, b) = delete(&w.app, &w.bob, w.team, "bob").await;
+		assert_eq!(s, StatusCode::CONFLICT, "{label}: {b}");
+		assert!(b["error"].as_str().unwrap().contains(said), "{label}: {b}");
+		assert_eq!(rows(&db).await, before, "{label}");
+		sqlx::query(undo).execute(&db).await.unwrap();
+	}
+
+	// With a second `local` row and providers, the team goes.
+	sqlx::query(
+		"INSERT INTO dns_providers (id, team_id, name, config, zones)
+		VALUES (8004, $1, 'dns', '{}', ARRAY['example.com'])",
+	)
+	.bind(w.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	crate::tests::server_id(&db, alice_team).await;
+	let (s, b) = delete(&w.app, &w.bob, w.team, "bob").await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+}
+
+/// Tables with a foreign key to `parent` whose `ON DELETE` is one of `actions` (`confdeltype`).
+async fn foreign_keys_to(db: &PgPool, parent: &str, actions: &[&str]) -> Vec<String> {
+	sqlx::query_scalar(
+		"SELECT DISTINCT c.conrelid::regclass::text FROM pg_constraint c
+		WHERE c.contype = 'f' AND c.confrelid = ($1::text)::regclass
+			AND c.confdeltype::text = ANY ($2) ORDER BY 1",
+	)
+	.bind(parent)
+	.bind(actions)
+	.fetch_all(db)
+	.await
+	.unwrap()
+}
+
+#[db_test]
+async fn every_foreign_key_to_teams_cascades(db: PgPool) {
+	// A table that must outlive its team goes here, with the reason.
+	let allowed: [&str; 0] = [];
+	let loose: Vec<String> = foreign_keys_to(&db, "teams", &["r", "a", "n", "d"])
+		.await
+		.into_iter()
+		.filter(|t| !allowed.contains(&t.as_str()))
+		.collect();
+	assert!(
+		loose.is_empty(),
+		"{loose:?} point at teams without ON DELETE CASCADE, so deleting a team would fail or leave rows behind: cascade them, or handle them in admin::service::remove_team"
+	);
+}
+
+#[db_test]
+async fn only_the_borrower_tables_restrict_a_server(db: PgPool) {
+	let restricting = foreign_keys_to(&db, "servers", &["r", "a"]).await;
+	assert_eq!(
+		restricting,
+		[
+			"applications",
+			"databases",
+			"model_files",
+			"models",
+			"stacks"
+		],
+		"a table with a RESTRICT key to servers makes the delete of a lender answer 500 unless admin::service::borrowers counts it: add it there and here, or make the key CASCADE"
+	);
+}
+
+#[db_test]
+async fn the_event_goes_to_a_team_where_the_caller_can_read_it(db: PgPool) {
+	let app = app_of(db.clone()).await;
+	user_with_team(&app, "alice").await;
+	let (bob, team) = user_with_team(&app, "bob").await;
+	let (dana, dana_team) = user_with_team(&app, "dana").await;
+	// Bob is a Developer in dana's team, which has a lower id than his second team.
+	let (s, b) = call(
+		&app,
+		"POST",
+		&format!("{}/members", team_path(dana_team)),
+		Some(&dana),
+		Some(json!({ "email": "bob@example.com", "role_id": DEVELOPER })),
+	)
+	.await;
+	assert!(s.is_success(), "{b}");
+	let (s, second) = call(
+		&app,
+		"POST",
+		"/api/v1/teams",
+		Some(&bob),
+		Some(json!({ "name": "bob-two", "slug": "bob-two" })),
+	)
+	.await;
+	assert!(s.is_success(), "{second}");
+	let second = second["id"].as_i64().unwrap();
+	assert!(dana_team < second);
+
+	let (s, b) = delete(&app, &bob, team, "bob").await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+	let logged: Vec<i64> =
+		sqlx::query_scalar("SELECT team_id FROM audit_events WHERE action = 'team.delete'")
+			.fetch_all(&db)
+			.await
+			.unwrap();
+	assert_eq!(
+		logged,
+		[second],
+		"not dana's team, where bob cannot read it"
+	);
+
+	// Bob's last team: nobody can read the event, and the delete still happens.
+	let (s, b) = delete(&app, &bob, second, "bob-two").await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+	assert_eq!(teams(&db, "bob-two").await, 0);
+	let logged: i64 = sqlx::query_scalar(
+		"SELECT COUNT(*) FROM audit_events WHERE action = 'team.delete' AND summary = 'Deleted team bob-two'",
+	)
+	.fetch_one(&db)
+	.await
+	.unwrap();
+	assert_eq!(logged, 0);
+}
+
+#[db_test]
+async fn the_slug_can_be_sent_in_the_query_string(db: PgPool) {
+	let w = World::new(db).await;
+	let path = |query: &str| format!("{}{query}", team_path(w.team));
+
+	let (s, b) = call(&w.app, "DELETE", &path("?confirm=nope"), Some(&w.bob), None).await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{b}");
+	assert_eq!(b["error"], "Type bob to confirm.");
+	let (s, b) = call(&w.app, "DELETE", &path(""), Some(&w.bob), None).await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{b}");
+	assert_eq!(
+		b["error"],
+		"Send the team's slug as confirm, in the query string or the JSON body."
+	);
+	assert_eq!(teams(&w.db, "bob").await, 1);
+
+	let (s, b) = call(&w.app, "DELETE", &path("?confirm=bob"), Some(&w.bob), None).await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+	assert_eq!(teams(&w.db, "bob").await, 0);
+}

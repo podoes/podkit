@@ -21,14 +21,16 @@ curl -s -H "Authorization: Bearer $PK_TOKEN" $PODKIT/api/v1/teams | jq .
 
 ### Delete a team
 
-`DELETE /api/v1/teams/{team}` with `{"confirm": "<the team's slug>"}` deletes the team and answers `204`. The caller must hold `delete team` (the Owner role), and an API token needs the `root` scope and must have been made in this team. The team must hold no application, database, model, stack or server of its own, and must not be suspended. See [roles](roles.md#deleting-a-team) for what goes. Errors:
+`DELETE /api/v1/teams/{team}?confirm=<the team's slug>` deletes the team and answers `204`. The slug can also be sent as a JSON body, `{"confirm": "<the team's slug>"}`; the query wins when both are there. Prefer the query: a proxy that drops the body of a `DELETE` but keeps its `Content-Type` makes the body form fail. The caller must hold `delete team` (the Owner role), and an API token needs the `root` scope and must have been made in this team. The team must hold no application, database, model, stack or server of its own, must leave nothing behind on the host or at Cloudflare, and must not be suspended. See [roles](roles.md#deleting-a-team) for what goes. Errors:
 
-- `400`: `confirm` is not the team's slug (`Type acme to confirm.`); nothing is deleted. A missing body is `400` or `422`.
+- `400`: `confirm` is not the team's slug (`Type acme to confirm.`), or is sent neither in the query nor in the body; nothing is deleted.
+- `413`: a body over the 2 MB default limit.
+- `415`: a body whose `Content-Type` is not JSON.
 - `403`: the caller is a member without `delete team`; the token lacks `root`; the team is suspended.
 - `404`: the caller is not in the team, or it is gone (a second delete of the same team answers this).
-- `409`: the team still holds resources (`acme still has 1 application, 1 database. Delete them first, or suspend the team instead.`).
+- `409`: the team still holds resources (`acme still has 1 application, 1 database. Delete them first, or suspend the team instead.`). It also answers `409` while another team still uses a server the team lends (`acme lends a server that other teams still use: carol (2 things). They must move or delete them first.`), while the team has model files (remove them), Cloudflare tunnels (disable them), podkit's own backups running on its server or writing to its backup target (choose others in Settings → Instance backup), or DNS providers while it holds the host's last `local` server (remove them).
 
-The audit log records `team.delete` in the caller's first remaining team.
+The audit log records `team.delete` in the caller's first remaining team where the caller can view the audit log. A caller with no such team gets no audit row; the event is written to the server log.
 
 `GET /api/v1/me` says who the caller is: `id`, `name`, `email`, and for an API token `token` (`id`, `team_id`, `scopes`, `project_ids`; `null` for a session). It never carries the secret, and needs only `read`, also for a project-limited token. The [command line](cli.md)'s `podkit whoami` shows it.
 

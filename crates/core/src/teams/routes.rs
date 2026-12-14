@@ -1,4 +1,4 @@
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, post};
 use axum::{Json, Router};
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Team, list_for_user, service};
 use crate::auth::AuthUser;
-use crate::error::AppResult;
+use crate::error::{AppResult, ServerError};
 use crate::ids::TeamId;
 use crate::state::AppState;
 
@@ -85,15 +85,30 @@ struct DeleteTeamRequest {
 	confirm: String,
 }
 
+#[derive(Deserialize)]
+struct DeleteQuery {
+	confirm: Option<String>,
+}
+
 /// Deletes the team. Caller must hold `delete team` (the Owner role) and send the team's
-/// slug as `confirm`; refused while the team has an application, database, model, stack or
-/// server of its own.
+/// slug as `confirm`, in the query string or in a JSON body (the query wins); refused while
+/// anything of the team would be destroyed or left behind (see
+/// [`crate::admin::service::remove_team`]).
 async fn remove(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path(team): Path<TeamId>,
-	Json(body): Json<DeleteTeamRequest>,
+	Query(query): Query<DeleteQuery>,
+	body: Option<Json<DeleteTeamRequest>>,
 ) -> AppResult<StatusCode> {
-	service::delete(&s.db, user.id, team, &body.confirm).await?;
+	let confirm = query
+		.confirm
+		.or_else(|| body.map(|Json(b)| b.confirm))
+		.ok_or_else(|| {
+			ServerError::Validation(
+				"Send the team's slug as confirm, in the query string or the JSON body.".to_owned(),
+			)
+		})?;
+	service::delete(&s.db, user.id, team, &confirm).await?;
 	Ok(StatusCode::NO_CONTENT)
 }
