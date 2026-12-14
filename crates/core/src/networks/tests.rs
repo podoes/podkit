@@ -63,6 +63,24 @@ impl FakeAgent {
 	}
 }
 
+impl FakeAgent {
+	/// `DELETE /v1/networks/{name}`: the refusal set for it, else the network is gone.
+	fn delete(&self, name: &str) -> axum::response::Response {
+		let refused = self
+			.delete_refusals
+			.lock()
+			.unwrap()
+			.iter()
+			.find(|(n, _)| n == name)
+			.map(|(_, status)| *status);
+		if let Some(status) = refused {
+			return (status, axum::Json(json!({ "error": "in use" }))).into_response();
+		}
+		self.host_networks.lock().unwrap().retain(|n| n != name);
+		StatusCode::NO_CONTENT.into_response()
+	}
+}
+
 fn network_json(name: &str) -> Value {
 	json!({ "name": name, "internal": false, "driver": "bridge", "containers": [] })
 }
@@ -156,19 +174,7 @@ fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 						Value::Null,
 					));
 					if method == Method::DELETE {
-						let refused = one
-							.delete_refusals
-							.lock()
-							.unwrap()
-							.iter()
-							.find(|(n, _)| *n == name)
-							.map(|(_, status)| *status);
-						if let Some(status) = refused {
-							return (status, axum::Json(json!({ "error": "in use" })))
-								.into_response();
-						}
-						one.host_networks.lock().unwrap().retain(|n| *n != name);
-						return StatusCode::NO_CONTENT.into_response();
+						return one.delete(&name);
 					}
 					let known = name.starts_with("podkit-")
 						|| one.host_networks.lock().unwrap().contains(&name);
