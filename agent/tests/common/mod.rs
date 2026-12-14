@@ -749,6 +749,7 @@ pub async fn clean_proxy_networks(podman: &Podman, apps: &[&str], networks: &[&s
 		agent::ingress::TRAEFIK_CONTAINER_NAME,
 		agent::podgate::PODGATE_CONTAINER_NAME,
 		agent::podgate::PROVIDER_CONTAINER_NAME,
+		agent::ingress::REFRESH_CONTAINER_NAME,
 	]
 	.into_iter()
 	.chain(apps.iter().copied())
