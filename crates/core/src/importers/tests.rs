@@ -1064,6 +1064,63 @@ async fn importers_a_preview_belongs_to_its_user_and_team(db: PgPool) {
 	assert_eq!(count(&db, "projects").await, 1);
 }
 
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn importers_one_team_planning_again_and_again_does_not_evict_another_teams_preview(
+	db: PgPool,
+) {
+	let a = World::new(db.clone(), "alice").await;
+	let b = World::new(db.clone(), "bob").await;
+	let (url, _) = serve(Source::Dokploy, DOKPLOY).await;
+	let (_, plan) = a
+		.post("dokploy", "plan", read_body(&url, &a.server, "right-token"))
+		.await;
+	let alices = plan["id"].as_str().unwrap().to_owned();
+
+	let mut bobs = Vec::new();
+	for _ in 0..9 {
+		let (s, plan) = b
+			.post("dokploy", "plan", read_body(&url, &b.server, "right-token"))
+			.await;
+		assert_eq!(s, StatusCode::OK, "{plan}");
+		bobs.push(plan["id"].as_str().unwrap().to_owned());
+	}
+	let (s, _) = b.post("dokploy", "apply", json!({ "id": bobs[0] })).await;
+	assert_eq!(s, StatusCode::NOT_FOUND, "Bob's own oldest of 9 is gone");
+	let (s, out) = a.post("dokploy", "apply", json!({ "id": alices })).await;
+	assert_eq!(s, StatusCode::OK, "Alice's preview is still there: {out}");
+}
+
+/// Answers every `GET` with a 1 MiB JSON string, however many times it is asked.
+async fn serve_large_answers() -> String {
+	let big = serde_json::to_string(&"x".repeat(1024 * 1024)).unwrap();
+	let router = Router::new().fallback(move || {
+		let big = big.clone();
+		async move { ([("content-type", "application/json")], big) }
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let url = format!("http://{}", listener.local_addr().unwrap());
+	tokio::spawn(async move {
+		axum::serve(listener, router).await.unwrap();
+	});
+	url
+}
+
+#[tokio::test]
+async fn an_import_stops_when_the_answers_add_up_to_more_than_the_total_budget() {
+	let url = serve_large_answers().await;
+	let client = Client::connect(&outbound(), Source::Coolify, &creds(Source::Coolify, &url))
+		.await
+		.unwrap()
+		.with_budget(3 * 1024 * 1024);
+	client.get("/a").await.unwrap();
+	client.get("/b").await.unwrap();
+	let err = client.get("/c").await.unwrap_err();
+	assert_eq!(
+		err.to_string(),
+		"Coolify: the answers of this instance add up to more than 3 MiB, which is more than one import reads; import a part of it"
+	);
+}
+
 // ----- parity
 
 /// `(kind, mapped, skipped, unsupported)` of a report, as the rows read.

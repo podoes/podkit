@@ -1395,6 +1395,24 @@ async fn clone_env_a_project_deleted_after_the_commit_is_not_found(db: PgPool) {
 	assert!(matches!(err, ServerError::ProjectNotFound), "{err:?}");
 }
 
+/// A clone that is gone while its project and team exist was not taken by a delete of either: it
+/// stays a fault (500) and is not reported as a missing project.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn clone_env_a_clone_that_vanished_for_another_reason_stays_a_fault(db: PgPool) {
+	let f = Fx::empty(db).await;
+	let clone = f.clone(input("Staging", "staging")).await.unwrap();
+	sqlx::query("DELETE FROM environment_clones WHERE id = $1")
+		.bind(clone.id)
+		.execute(&f.db)
+		.await
+		.unwrap();
+
+	let err = service::finish_setup(&f.state, clone.id, &empty_snapshot(&f), f.team_id())
+		.await
+		.unwrap_err();
+	assert!(matches!(err, ServerError::Internal), "{err:?}");
+}
+
 /// The same when the whole team goes: 404 for the team.
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_a_team_deleted_after_the_commit_is_not_found(db: PgPool) {

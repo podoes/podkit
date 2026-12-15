@@ -522,9 +522,12 @@ pub async fn run_now(
 		}
 		_ => {}
 	}
-	let mut conn = state.db.acquire().await?;
-	let now = OffsetDateTime::now_utc();
-	let run = store::enqueue_run(&mut conn, &task, Trigger::Manual, 1, None, now).await?;
+	let run = {
+		// Released before the audit row is written, which needs a connection of its own.
+		let mut conn = state.db.acquire().await?;
+		let now = OffsetDateTime::now_utc();
+		store::enqueue_run(&mut conn, &task, Trigger::Manual, 1, None, now).await?
+	};
 	state.jobs.notify.notify_one();
 	audit::log(
 		&state.db,

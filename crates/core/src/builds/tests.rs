@@ -611,6 +611,45 @@ async fn build_cache_another_teams_member_gets_nothing(db: PgPool) {
 	);
 }
 
+/// The Build tab writes `dockerfile_path` itself: a NUL byte or a path no column holds is 422 with
+/// the reason there too, and the stored path stays as it was.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn build_cache_a_dockerfile_path_no_column_holds_is_refused_with_the_reason(db: PgPool) {
+	let w = World::new(db).await;
+	for (path, reason) in [
+		(
+			"a\u{0}b".to_owned(),
+			"dockerfile_path must not contain control characters.",
+		),
+		(
+			"d/".repeat(200),
+			"dockerfile_path must be 1 to 255 characters.",
+		),
+	] {
+		let input = AppInput {
+			build_server: String::new(),
+			cache: true,
+			strategy: "dockerfile".into(),
+			dockerfile_path: path,
+			static_site: None,
+		};
+		let err = service::save_app(
+			&w.state,
+			w.alice,
+			w.alice_team,
+			w.alice_project,
+			w.alice_app,
+			&input,
+		)
+		.await
+		.unwrap_err();
+		assert!(
+			matches!(&err, ServerError::Unprocessable { message, .. } if message == reason),
+			"{err:?}"
+		);
+	}
+}
+
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn build_cache_an_app_saves_its_server_cache_and_strategy(db: PgPool) {
 	let w = World::new(db).await;

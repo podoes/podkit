@@ -232,6 +232,19 @@ async fn creating_a_stack_stores_it_and_deploying_opens_the_live_log(db: PgPool)
 	assert_eq!(count(&db, "jobs").await, 1);
 }
 
+/// A name no column holds is a problem with the field, not with the file: the plain error shows
+/// and the panel for refused compose keys ("Fix these 0 problems") does not.
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn create_a_bad_stack_name_shows_the_plain_error_and_no_file_panel(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	let body = f
+		.post(&f.base(), &f.create_signals("a\u{0}b", COMPOSE))
+		.await;
+	assert_contains(&body, "name must not contain control characters.");
+	assert!(!body.contains("Fix these"), "{body}");
+	assert!(!body.contains("Cannot deploy this file"), "{body}");
+}
+
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn create_says_what_is_wrong_with_the_form_inline(db: PgPool) {
 	let f = Fixture::new(&db).await;

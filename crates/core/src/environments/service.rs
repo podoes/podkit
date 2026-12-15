@@ -39,11 +39,7 @@ const LISTED: usize = 8;
 
 pub(super) fn validate_fields(name: &str, slug: &str) -> AppResult<String> {
 	let name = name.trim();
-	if name.is_empty() || name.chars().count() > MAX_NAME_LEN {
-		return Err(ServerError::Validation(format!(
-			"Name must be 1 to {MAX_NAME_LEN} characters."
-		)));
-	}
+	validate::text("Name", name, MAX_NAME_LEN)?;
 	if !validate::slug(slug) {
 		return Err(ServerError::Validation(
 			"Slug must be 1 to 60 lowercase letters, digits or hyphens, and not start or end with a hyphen."

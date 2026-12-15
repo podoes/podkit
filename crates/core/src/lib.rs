@@ -80,6 +80,7 @@ pub mod quotas;
 pub mod registries;
 pub mod replicas;
 pub mod routes;
+pub mod run_flag;
 pub mod scanning;
 pub mod scope;
 pub mod search;
@@ -103,6 +104,8 @@ pub mod volume_backups;
 pub mod volumes;
 pub mod webhooks;
 
+#[cfg(test)]
+mod input_limits_tests;
 #[cfg(test)]
 mod sec_regression;
 /// What the tests of this crate and of `podkit-ui` share: a test `AppState`, the router

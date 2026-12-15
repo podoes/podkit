@@ -9,9 +9,10 @@
 //!   renewed stops them itself after [`proto::LEASE_TTL_S`] on its own clock. A server is
 //!   rescheduled only once that time and [`LEASE_MARGIN_S`] have passed since its last answered
 //!   renewal, and only for applications a renewal listed ([`due`]).
-//! - **One writer.** A resource's decision is taken under a Postgres advisory lock, once per
-//!   episode of its server being down (`failover_attempts`), and the move that carries it out has
-//!   its own unique index ([`crate::moves::ONE_ACTIVE_MOVE`]).
+//! - **One writer.** A resource's decision is recorded once per episode of its server being down
+//!   (`failover_attempts`), the team is told under a Postgres advisory lock, and the move that
+//!   carries it out has its own unique index ([`crate::moves::ONE_ACTIVE_MOVE`]), which is what
+//!   lets only one of two sweeps start it.
 //!
 //! The move is the one that exists ([`crate::moves`]): the old server cannot send its image, so
 //! the new one builds the commit that was live, or pulls the image again. When the old server
@@ -225,8 +226,13 @@ fn lock_key(app: ApplicationId) -> String {
 	format!("failover:{}", app.0)
 }
 
-/// Decides and starts the move of one application, under its advisory lock. What cannot be done
-/// yet is kept as a `waiting` attempt, tried again next sweep and reported once.
+/// Decides and starts the move of one application. What cannot be done yet is kept as a
+/// `waiting` attempt, tried again next sweep and reported once.
+///
+/// No connection is held across a decision: [`choose`] and the move's own queueing take the
+/// pool's connections, so a transaction opened first would need a second one at a time, and on
+/// a small pool that waits for itself. Two sweeps at once are told apart by the move's unique
+/// index; the attempt's record is written under an advisory lock of its own ([`Episode::keep_waiting`]).
 ///
 /// # Errors
 /// The database fails.
@@ -235,15 +241,6 @@ pub async fn reschedule(
 	due: &Due,
 	now: OffsetDateTime,
 ) -> Result<(), ServerError> {
-	let mut tx = state.db.begin().await?;
-	let locked: bool =
-		sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))")
-			.bind(lock_key(due.application_id))
-			.fetch_one(&mut *tx)
-			.await?;
-	if !locked {
-		return Ok(());
-	}
 	let Some(app) = applications::find_by_id(&state.db, due.application_id).await? else {
 		return Ok(());
 	};
@@ -253,19 +250,16 @@ pub async fn reschedule(
 	if moves::moving(&state.db, app.id).await? {
 		return Ok(());
 	}
-	let before: Option<(String, String)> = sqlx::query_as(
-		"SELECT outcome, detail FROM failover_attempts
+	let before: Option<String> = sqlx::query_scalar(
+		"SELECT outcome FROM failover_attempts
 		WHERE application_id = $1 AND server_id = $2 AND down_since = $3",
 	)
 	.bind(app.id)
 	.bind(due.server_id)
 	.bind(due.down_since)
-	.fetch_optional(&mut *tx)
+	.fetch_optional(&state.db)
 	.await?;
-	if before
-		.as_ref()
-		.is_some_and(|(outcome, _)| outcome == "moving")
-	{
+	if before.as_deref() == Some("moving") {
 		return Ok(());
 	}
 	let team = team_of(&state.db, &app).await?;
@@ -280,10 +274,7 @@ pub async fn reschedule(
 		from: &from,
 	};
 	match choose(state, team, &app, &from).await {
-		Err(why) => {
-			let told = before.is_some_and(|(_, detail)| detail == why);
-			episode.keep_waiting(state, tx, &why, told).await
-		}
+		Err(why) => episode.keep_waiting(state, &why).await,
 		Ok(to) => {
 			let reason = format!(
 				"rescheduled from {} to {} because {} was down for {} min",
@@ -292,7 +283,7 @@ pub async fn reschedule(
 				from.name,
 				silent.whole_minutes().max(1)
 			);
-			episode.start(state, tx, &to, &reason).await
+			episode.start(state, &to, &reason).await
 		}
 	}
 }
@@ -306,14 +297,35 @@ struct Episode<'a> {
 }
 
 impl Episode<'_> {
-	/// No server can take the application yet: keep why, tell the team once, try again.
-	async fn keep_waiting(
-		&self,
-		state: &AppState,
-		mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
-		why: &str,
-		told: bool,
-	) -> Result<(), ServerError> {
+	/// No server can take the application yet: keep why, tell the team once, try again. The
+	/// record and the look at what it said before are one step under the application's advisory
+	/// lock, so two sweeps tell the team once between them.
+	async fn keep_waiting(&self, state: &AppState, why: &str) -> Result<(), ServerError> {
+		let mut tx = state.db.begin().await?;
+		let locked: bool =
+			sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))")
+				.bind(lock_key(self.app.id))
+				.fetch_one(&mut *tx)
+				.await?;
+		if !locked {
+			return Ok(());
+		}
+		let before: Option<(String, String)> = sqlx::query_as(
+			"SELECT outcome, detail FROM failover_attempts
+			WHERE application_id = $1 AND server_id = $2 AND down_since = $3",
+		)
+		.bind(self.app.id)
+		.bind(self.due.server_id)
+		.bind(self.due.down_since)
+		.fetch_optional(&mut *tx)
+		.await?;
+		if before
+			.as_ref()
+			.is_some_and(|(outcome, _)| outcome == "moving")
+		{
+			return Ok(());
+		}
+		let told = before.is_some_and(|(_, detail)| detail == why);
 		sqlx::query(
 			"INSERT INTO failover_attempts (application_id, server_id, down_since, outcome, detail)
 			VALUES ($1, $2, $3, 'waiting', $4)
@@ -333,13 +345,7 @@ impl Episode<'_> {
 	}
 
 	/// Queues the move to `to` and closes the episode: nothing else is tried for it.
-	async fn start(
-		&self,
-		state: &AppState,
-		mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
-		to: &Server,
-		reason: &str,
-	) -> Result<(), ServerError> {
+	async fn start(&self, state: &AppState, to: &Server, reason: &str) -> Result<(), ServerError> {
 		let mv = match moves::service::queue(
 			state,
 			&NewMove {
@@ -369,9 +375,8 @@ impl Episode<'_> {
 		.bind(self.due.server_id)
 		.bind(self.due.down_since)
 		.bind(mv.id)
-		.execute(&mut *tx)
+		.execute(&state.db)
 		.await?;
-		tx.commit().await?;
 		audit::record(
 			&state.db,
 			&audit::system(self.team),

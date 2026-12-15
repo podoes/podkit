@@ -543,6 +543,48 @@ async fn failover_one_move_per_application_whatever_the_number_of_sweeps_and_it_
 	assert_eq!(attempt, ("moving".to_owned(), true));
 }
 
+/// A decision holds no connection while it asks the pool for more: on a pool of one it used to
+/// open a transaction and time out waiting for a second connection, both for a move and for a
+/// report that nothing can take the application.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn failover_a_decision_needs_one_connection_at_a_time(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let app = w.auto_app("shop", w.a).await;
+	w.down(w.a, 5).await;
+	let now = w.db_now().await;
+	let list = due(&w.state.db, now).await.unwrap();
+	assert_eq!(list.len(), 1);
+
+	let mut small = w.state.clone();
+	small.db = sqlx::postgres::PgPoolOptions::new()
+		.max_connections(1)
+		.acquire_timeout(std::time::Duration::from_secs(5))
+		.connect_with((*db.connect_options()).clone())
+		.await
+		.unwrap();
+	sqlx::query("UPDATE servers SET health = 'suspect' WHERE id = $1")
+		.bind(w.b)
+		.execute(&db)
+		.await
+		.unwrap();
+	reschedule(&small, &list[0], now).await.unwrap();
+	let outcome: String =
+		sqlx::query_scalar("SELECT outcome FROM failover_attempts WHERE application_id = $1")
+			.bind(app)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_eq!(outcome, "waiting");
+
+	sqlx::query("UPDATE servers SET health = 'healthy' WHERE id = $1")
+		.bind(w.b)
+		.execute(&db)
+		.await
+		.unwrap();
+	reschedule(&small, &list[0], now).await.unwrap();
+	assert_eq!(w.moves(app).await.len(), 1);
+}
+
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_with_no_server_to_take_it_is_reported_once_and_tried_again_when_one_can(
 	db: PgPool,

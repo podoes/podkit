@@ -6,9 +6,6 @@
 //! starts one pass-and-sleep loop and the loop ends when the queue is empty. [`process`] is
 //! the pass, with the clock as an argument.
 
-use std::sync::atomic::AtomicBool;
-#[cfg(not(test))]
-use std::sync::atomic::Ordering;
 use std::time::Duration as StdDuration;
 
 use serde_json::Value;
@@ -24,6 +21,7 @@ use crate::git_providers::{self, branch_of};
 use crate::ids::{ApplicationId, TeamId, UserId};
 use crate::jobs::{self, Job, JobFailure, JobKind};
 use crate::notifications::{self, Event, EventKind};
+use crate::run_flag::RunFlag;
 use crate::state::AppState;
 
 /// How often the pass looks at what is waiting.
@@ -36,7 +34,7 @@ const NO_CHECKS_GRACE: Duration = Duration::seconds(90);
 const KEEP: i64 = 30;
 
 #[cfg_attr(test, allow(dead_code))]
-static RUNNING: AtomicBool = AtomicBool::new(false);
+static RUNNING: RunFlag = RunFlag::new();
 
 /// A push, as the providers' payloads describe it.
 #[derive(Debug, Clone, Default)]
@@ -648,9 +646,9 @@ pub async fn process(s: &AppState, now: OffsetDateTime) {
 pub fn wake(s: &AppState) {
 	#[cfg(not(test))]
 	{
-		if RUNNING.swap(true, Ordering::SeqCst) {
+		let Some(mut claim) = RUNNING.claim() else {
 			return;
-		}
+		};
 		let s = s.clone();
 		tokio::spawn(async move {
 			loop {
@@ -659,14 +657,15 @@ pub fn wake(s: &AppState) {
 					.await
 					.is_ok_and(|rows| rows.is_empty())
 				{
-					RUNNING.store(false, Ordering::SeqCst);
-					// A push recorded between the look and the store would have found the
+					drop(claim);
+					// A push recorded between the look and the release would have found the
 					// loop running and left it.
 					let again = super::pending(&s.db)
 						.await
 						.is_ok_and(|rows| !rows.is_empty());
-					if !again || RUNNING.swap(true, Ordering::SeqCst) {
-						break;
+					match RUNNING.claim() {
+						Some(next) if again => claim = next,
+						_ => break,
 					}
 				}
 				tokio::time::sleep(POLL).await;

@@ -20,12 +20,15 @@ use serde_json::Value;
 
 use super::{Credentials, Source};
 use crate::error::ServerError;
-use crate::net::outbound::{Outbound, read_capped};
+use crate::net::outbound::{BodyError, Outbound, read_capped};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// The largest response taken: a Coolify project with a few hundred variables is some
 /// hundreds of kilobytes.
 const MAX_BODY: usize = 32 * 1024 * 1024;
+/// What one import takes in all, every answer together: the whole read is held in memory until
+/// it is mapped, so a source that answers many large pages must not be able to fill it.
+const MAX_TOTAL: usize = 64 * 1024 * 1024;
 /// A hard stop for an import that would otherwise ask forever.
 const MAX_REQUESTS: usize = 3000;
 
@@ -36,6 +39,9 @@ pub struct Client {
 	headers: HeaderMap,
 	source: Source,
 	sent: std::sync::atomic::AtomicUsize,
+	/// Bytes of answers taken so far.
+	taken: std::sync::atomic::AtomicUsize,
+	budget: usize,
 }
 
 fn failed(source: Source, what: impl std::fmt::Display) -> ServerError {
@@ -141,6 +147,8 @@ impl Client {
 			headers,
 			source,
 			sent: std::sync::atomic::AtomicUsize::new(0),
+			taken: std::sync::atomic::AtomicUsize::new(0),
+			budget: MAX_TOTAL,
 		};
 		if source == Source::Caprover {
 			client.caprover_login(token).await?;
@@ -182,15 +190,36 @@ impl Client {
 		Ok(())
 	}
 
+	/// The same client with another total budget, so a test needs no 64 MiB of answers.
+	#[cfg(test)]
+	pub(super) fn with_budget(mut self, bytes: usize) -> Self {
+		self.budget = bytes;
+		self
+	}
+
 	async fn read(&self, response: reqwest::Response, doing: &str) -> Result<Vec<u8>, ServerError> {
+		use std::sync::atomic::Ordering::Relaxed;
 		let status = response.status();
-		let body = read_capped(response, MAX_BODY).await.map_err(|e| {
-			unusable(
-				self.source,
-				"the answer could not be read",
-				format!("{e:?}"),
-			)
-		})?;
+		let left = self.budget.saturating_sub(self.taken.load(Relaxed));
+		let body = read_capped(response, MAX_BODY.min(left))
+			.await
+			.map_err(|e| {
+				if e == BodyError::TooLarge && left < MAX_BODY {
+					return failed(
+						self.source,
+						format!(
+							"the answers of this instance add up to more than {} MiB, which is more than one import reads; import a part of it",
+							self.budget / (1024 * 1024)
+						),
+					);
+				}
+				unusable(
+					self.source,
+					"the answer could not be read",
+					format!("{e:?}"),
+				)
+			})?;
+		self.taken.fetch_add(body.len(), Relaxed);
 		if status.is_success() {
 			return Ok(body.to_vec());
 		}

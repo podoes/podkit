@@ -29,6 +29,8 @@ use crate::state::AppState;
 use crate::{db, environments, scope, servers, validate, volumes};
 
 const MAX_NAME_LEN: usize = 60;
+/// The width of the `git_ref` and `dockerfile_path` columns.
+const MAX_PATH_LEN: usize = 255;
 
 /// An application as callers may see it. Carries no secrets.
 #[derive(Debug, Clone)]
@@ -359,10 +361,15 @@ fn validate_basics(body: &AppInput) -> AppResult<()> {
 		));
 	}
 	validate_limits(body.memory_limit_mb, body.cpu_limit)?;
-	if name.trim().is_empty() || name.chars().count() > MAX_NAME_LEN {
-		return Err(ServerError::Validation(format!(
-			"Name must be 1 to {MAX_NAME_LEN} characters."
-		)));
+	validate::text("Name", name.trim(), MAX_NAME_LEN)?;
+	// Empty stays accepted: an image application has neither.
+	for (label, value) in [
+		("git_ref", &body.git_ref),
+		("dockerfile_path", &body.dockerfile_path),
+	] {
+		if !value.is_empty() {
+			validate::text(label, value, MAX_PATH_LEN)?;
+		}
 	}
 	if !validate::slug(slug) {
 		return Err(ServerError::Validation(

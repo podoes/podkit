@@ -409,6 +409,72 @@ async fn volume_backup_scheduler_queues_due_volumes_once(db: PgPool) {
 	assert_eq!(f.backup_count().await, 1);
 }
 
+/// A restore of a stack's volume into a new one reads the stack while its transaction is open: on
+/// a pool of one that asked the pool for a second connection and answered 500.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn volume_backup_a_stack_restore_into_a_new_volume_needs_one_connection_at_a_time(
+	db: PgPool,
+) {
+	let f = Fx::new(db.clone()).await;
+	let (s, stack) = call(
+		&f.app,
+		"POST",
+		&format!("/api/v1/teams/{}/projects/{}/stacks", f.team, f.project),
+		Some(&f.token),
+		Some(json!({
+			"name": "blog", "server_id": server_id(&f.db, f.team).await, "env": {},
+			"compose_yaml": "services:\n  web:\n    image: ghcr.io/acme/web:1\n    volumes:\n      - data:/var/lib/web\nvolumes:\n  data:\n",
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::CREATED, "{stack}");
+	let stack = stack["id"].as_i64().unwrap();
+	let url = format!(
+		"/api/v1/teams/{}/projects/{}/stacks/{stack}/volumes/data/backups",
+		f.team, f.project
+	);
+	let (s, saved) = call(
+		&f.app,
+		"PUT",
+		&format!("{url}/settings"),
+		Some(&f.token),
+		Some(json!({ "target_id": f.target, "keep": 7, "consistency": "live" })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{saved}");
+	let (s, backup) = call(&f.app, "POST", &url, Some(&f.token), None).await;
+	assert_eq!(s, StatusCode::ACCEPTED, "{backup}");
+	let backup = backup["id"].as_i64().unwrap();
+	let job = jobs::latest_for(&f.db, JobKind::VolumeBackup, backup)
+		.await
+		.unwrap()
+		.unwrap();
+	f.run(job).await.unwrap();
+
+	let one = sqlx::postgres::PgPoolOptions::new()
+		.max_connections(1)
+		.acquire_timeout(std::time::Duration::from_secs(5))
+		.connect_with((*db.connect_options()).clone())
+		.await
+		.unwrap();
+	let app = crate::routes::routes(crate::tests::state(one))
+		.await
+		.unwrap();
+	let (s, restore) = call(
+		&app,
+		"POST",
+		&format!("{url}/{backup}/restore"),
+		Some(&f.token),
+		Some(json!({ "mode": "new", "new_volume": "restored", "confirm": "data" })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::ACCEPTED, "{restore}");
+	assert_eq!(
+		restore["dest_volume"],
+		format!("podkit-stack-{stack}-restored")
+	);
+}
+
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_restore_needs_the_volume_typed(db: PgPool) {
 	let f = Fx::new(db).await;

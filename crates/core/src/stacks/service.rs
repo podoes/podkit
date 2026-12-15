@@ -170,11 +170,7 @@ pub async fn validate(
 
 fn validate_name(name: &str) -> AppResult<String> {
 	let name = name.trim();
-	if name.is_empty() || name.chars().count() > 60 {
-		return Err(ServerError::Validation(
-			"name must be 1 to 60 characters".to_string(),
-		));
-	}
+	validate::text("name", name, 60)?;
 	let slug = compose::slug(name);
 	if slug.is_empty() {
 		return Err(ServerError::Validation(

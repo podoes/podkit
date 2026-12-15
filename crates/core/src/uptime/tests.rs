@@ -345,6 +345,68 @@ fn uptime_the_first_good_answer_is_up_without_a_word() {
 // --- the probes -------------------------------------------------------------------------------
 
 #[tokio::test]
+async fn a_keyword_split_across_chunks_is_found_and_one_that_is_not_there_is_not() {
+	use futures_util::StreamExt as _;
+	let app = Router::new().route(
+		"/drip",
+		get(|| async {
+			let chunks = futures_util::stream::iter(["a podk", "it s", "tub b", "ody"]).then(
+				|c| async move {
+					tokio::time::sleep(Duration::from_millis(30)).await;
+					Ok::<_, std::convert::Infallible>(axum::body::Bytes::from(c))
+				},
+			);
+			axum::body::Body::from_stream(chunks)
+		}),
+	);
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let base = format!("http://{}", listener.local_addr().unwrap());
+	tokio::spawn(async move {
+		axum::serve(listener, app).await.unwrap();
+	});
+	let client = client();
+	let mut found = spec(format!("{base}/drip"));
+	found.keyword = Some("podkit stub".to_owned());
+	assert!(probe::http(&client, &found).await.ok);
+	found.keyword = Some("stub body".to_owned());
+	assert!(
+		probe::http(&client, &found).await.ok,
+		"across the third chunk too"
+	);
+	found.keyword = Some("stub  body".to_owned());
+	assert!(!probe::http(&client, &found).await.ok, "not in the body");
+}
+
+/// A validity time is read from a certificate the monitored host chooses, so any bytes can
+/// arrive: none may panic, whatever their position in a multibyte character.
+#[test]
+fn a_validity_time_that_is_not_ascii_digits_is_no_time_and_never_a_panic() {
+	for text in [
+		"a\u{20ac}12345678Z",
+		"a\u{e9}123456789Z",
+		"20\u{20ac}456789012Z",
+		"2\u{20ac}3456789012Z",
+		"\u{1f600}12345678Z",
+		"+30101000000Z",
+		"-1010100000Z",
+		"",
+		"Z",
+	] {
+		for tag in [0x17, 0x18] {
+			assert_eq!(probe::parse_time(tag, text.as_bytes()), None, "{text:?}");
+		}
+	}
+	assert_eq!(
+		probe::parse_time(0x17, b"300101000000Z"),
+		Some(datetime!(2030-01-01 00:00 UTC))
+	);
+	assert_eq!(
+		probe::parse_time(0x18, b"21260101000000Z"),
+		Some(datetime!(2126-01-01 00:00 UTC))
+	);
+}
+
+#[tokio::test]
 async fn uptime_http_check_judges_status_keyword_and_timeout() {
 	let web = web().await;
 	let client = client();

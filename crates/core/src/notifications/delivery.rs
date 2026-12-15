@@ -3,8 +3,6 @@
 //! digest. It runs from the jobs dispatcher's loop (see [`wake`]); there is no service of its
 //! own.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 
@@ -13,6 +11,7 @@ use super::event::Severity;
 use super::format::{DigestItem, Message};
 use super::{pipeline, send, settings};
 use crate::ids::{NotificationChannelId, NotificationDeliveryId, TeamId};
+use crate::run_flag::RunFlag;
 use crate::state::AppState;
 
 /// A delivery that failed this many times is dead.
@@ -43,20 +42,20 @@ pub struct Report {
 	pub rate_limited: usize,
 }
 
-static RUNNING: AtomicBool = AtomicBool::new(false);
+static RUNNING: RunFlag = RunFlag::new();
 
 /// Runs one pass in the background unless one is already running. Called on every turn of the
 /// jobs dispatcher's loop.
 pub fn wake(state: &AppState) {
-	if RUNNING.swap(true, Ordering::AcqRel) {
+	let Some(claim) = RUNNING.claim() else {
 		return;
-	}
+	};
 	let state = state.clone();
 	state.jobs.clone().tracker.spawn(async move {
+		let _claim = claim;
 		if let Err(e) = tick(&state, OffsetDateTime::now_utc()).await {
 			tracing::warn!("notification delivery pass failed: {e}");
 		}
-		RUNNING.store(false, Ordering::Release);
 	});
 }
 

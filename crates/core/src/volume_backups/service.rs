@@ -431,6 +431,13 @@ pub async fn restore(
 		));
 	}
 
+	// Read before the transaction opens: its connection is not the pool's to hand out twice.
+	let known_stack = match (input.mode, subject.owner) {
+		(RestoreMode::New, Owner::Stack(stack)) => {
+			Some(scope::stack(&s.db, team, project, stack).await?)
+		}
+		_ => None,
+	};
 	let mut tx = s.db.begin().await?;
 	let dest = match input.mode {
 		RestoreMode::Same => subject.volume_name.clone(),
@@ -466,8 +473,8 @@ pub async fn restore(
 							"a volume name uses letters, digits, '.', '_' and '-', and starts with a letter or digit",
 						));
 					}
-					let known = scope::stack(&s.db, team, project, stack).await?;
-					if subject::stack_volume_keys(s, &known)
+					let known = known_stack.as_ref().ok_or(ServerError::StackNotFound)?;
+					if subject::stack_volume_keys(s, known)
 						.iter()
 						.any(|k| k == new)
 					{

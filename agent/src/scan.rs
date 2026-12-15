@@ -36,7 +36,7 @@ const DB_MAX_AGE_ENV: &str = "336h";
 /// How long one scanner container may run.
 const TOOL_TIMEOUT: Duration = Duration::from_mins(20);
 /// Largest SBOM or Grype report read back.
-const MAX_OUTPUT_BYTES: u64 = 256 << 20;
+const MAX_OUTPUT_BYTES: u64 = 64 << 20;
 const NAME_PREFIX: &str = "podkit-scan-";
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 

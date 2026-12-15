@@ -4,6 +4,31 @@
 
 use std::net::IpAddr;
 
+use crate::error::ServerError;
+
+/// A text field a column holds: 1 to `max` characters and no control character (a NUL byte is
+/// not storable in Postgres text, and a line break has no place in a name or a path). Refused
+/// as `422` with the reason, so the request never reaches the database to fail there as `500`.
+/// `max` is the column's width; the caller passes the value as it will be stored (trimmed).
+///
+/// # Errors
+/// [`ServerError::Unprocessable`] naming `label`.
+pub fn text(label: &str, s: &str, max: usize) -> Result<(), ServerError> {
+	let refuse = |message: String| ServerError::Unprocessable {
+		message,
+		issues: serde_json::json!([]),
+	};
+	if s.is_empty() || s.chars().count() > max {
+		return Err(refuse(format!("{label} must be 1 to {max} characters.")));
+	}
+	if s.chars().any(char::is_control) {
+		return Err(refuse(format!(
+			"{label} must not contain control characters."
+		)));
+	}
+	Ok(())
+}
+
 /// Lowercase DNS hostname: total length <= 253, at least two labels, each
 /// label 1-63 chars of `[a-z0-9-]` not starting or ending with `-`, and an
 /// alphabetic last label.

@@ -1356,3 +1356,25 @@ async fn git_providers_a_wrong_kind_of_credential_is_not_used(db: PgPool) {
 			&& Kind::Gitea.default_base_url().is_none()
 	);
 }
+
+#[tokio::test]
+async fn a_provider_answer_over_the_cap_is_refused() {
+	let big = vec![b' '; 16 * 1024 * 1024 + 1];
+	let router = axum::Router::new().fallback(move || {
+		let big = big.clone();
+		async move { ([("content-type", "application/json")], big) }
+	});
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let url = format!("http://{}", listener.local_addr().unwrap());
+	tokio::spawn(async move {
+		axum::serve(listener, router).await.unwrap();
+	});
+	let res = reqwest::get(&url).await.unwrap();
+	let err = super::api::json::<Value>(res, "https://git.example.com")
+		.await
+		.unwrap_err();
+	assert_eq!(
+		err.to_string(),
+		"git.example.com answered with more than 16 MiB, which is more than podkit reads."
+	);
+}

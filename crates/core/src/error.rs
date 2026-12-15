@@ -225,8 +225,10 @@ pub enum ServerError {
 }
 
 /// The foreign key violation (SQLSTATE `23503`) that says the row a child points at is gone,
-/// as the answer a request under that row gets: a team, a project, a server or an environment
-/// (which goes with its project) deleted while the insert waited for its lock.
+/// as the answer a request under that row gets: a team, a project, a server, an environment
+/// (which goes with its project), an application, a database, a stack, a model, a backup
+/// target, a notification channel or a scheduled task deleted while the insert waited for its
+/// lock.
 ///
 /// The parent is read from the constraint's name, `<table>_<column>_fkey`, which Postgres
 /// reports whatever `lc_messages` is set to: the message and the detail are translated, the
@@ -250,19 +252,43 @@ pub fn vanished_parent(code: Option<&str>, constraint: Option<&str>) -> Option<S
 		("_server_id_fkey", ServerError::ServerNotFound),
 		("_environment_fk", ServerError::EnvironmentNotFound),
 		("_environment_id_fkey", ServerError::EnvironmentNotFound),
+		("_application_id_fkey", ServerError::ApplicationNotFound),
+		("_database_id_fkey", ServerError::DatabaseNotFound),
+		("_stack_id_fkey", ServerError::StackNotFound),
+		("_model_id_fkey", ServerError::ModelNotFound),
+		("_target_id_fkey", ServerError::BackupTargetNotFound),
+		(
+			"_channel_id_fkey",
+			ServerError::NotificationNotFound("channel"),
+		),
+		("_task_id_fkey", ServerError::CronNotFound("task")),
 	]
 	.into_iter()
 	.find_map(|(suffix, error)| constraint.ends_with(suffix).then_some(error))
 }
 
 impl From<sqlx::Error> for ServerError {
-	/// A row inserted for a team, project or server that was deleted meanwhile is the same as
-	/// any other request under a deleted one: a 404, not a 500. One check here covers every
-	/// insert that points at one, in or out of a transaction (see [`vanished_parent`]).
+	/// A row inserted for a parent that was deleted meanwhile is the same as any other request
+	/// under a deleted one: a 404, not a 500. One check here covers every insert that points at
+	/// one, in or out of a transaction (see [`vanished_parent`]).
+	///
+	/// The violation is logged with its table and constraint: a bug that inserts a stale id
+	/// answers the same 404, and this line is how it shows.
 	fn from(e: sqlx::Error) -> Self {
-		e.as_database_error()
-			.and_then(|d| vanished_parent(d.code().as_deref(), d.constraint()))
-			.unwrap_or(Self::Sqlx(e))
+		let Some(d) = e.as_database_error() else {
+			return Self::Sqlx(e);
+		};
+		match vanished_parent(d.code().as_deref(), d.constraint()) {
+			Some(gone) => {
+				tracing::warn!(
+					table = d.table(),
+					constraint = d.constraint(),
+					"a row points at a parent that is gone: answered as not found"
+				);
+				gone
+			}
+			None => Self::Sqlx(e),
+		}
 	}
 }
 
@@ -418,6 +444,13 @@ mod tests {
 			ServerError::ProjectNotFound => "project",
 			ServerError::ServerNotFound => "server",
 			ServerError::EnvironmentNotFound => "environment",
+			ServerError::ApplicationNotFound => "application",
+			ServerError::DatabaseNotFound => "database",
+			ServerError::StackNotFound => "stack",
+			ServerError::ModelNotFound => "model",
+			ServerError::BackupTargetNotFound => "backup target",
+			ServerError::NotificationNotFound("channel") => "channel",
+			ServerError::CronNotFound("task") => "task",
 			ServerError::Sqlx(_) => "sqlx",
 			other => panic!("unexpected {other:?}"),
 		}
@@ -430,6 +463,29 @@ mod tests {
 			("23503", "environments_project_id_fkey", Some("project")),
 			("23503", "applications_server_id_fkey", Some("server")),
 			("23503", "applications_environment_fk", Some("environment")),
+			("23503", "env_vars_application_id_fkey", Some("application")),
+			(
+				"23503",
+				"custom_domains_application_id_fkey",
+				Some("application"),
+			),
+			("23503", "volumes_application_id_fkey", Some("application")),
+			(
+				"23503",
+				"deployments_application_id_fkey",
+				Some("application"),
+			),
+			("23503", "previews_application_id_fkey", Some("application")),
+			("23503", "backups_database_id_fkey", Some("database")),
+			("23503", "stack_services_stack_id_fkey", Some("stack")),
+			("23503", "application_models_model_id_fkey", Some("model")),
+			("23503", "backups_target_id_fkey", Some("backup target")),
+			(
+				"23503",
+				"notification_rule_channels_channel_id_fkey",
+				Some("channel"),
+			),
+			("23503", "cron_runs_task_id_fkey", Some("task")),
 			(
 				"23503",
 				"cron_tasks_environment_id_fkey",
@@ -511,8 +567,10 @@ mod tests {
 		}
 	}
 
-	/// Every foreign key to a team, a project, a server or an environment is recognised by its name, and no other
-	/// key is: a constraint named off the pattern would answer 500 when its parent vanishes.
+	/// Every foreign key to a team, a project, a server, an environment, an application, a
+	/// database, a stack, a model, a backup target, a notification channel or a scheduled task is
+	/// recognised by its name as that parent, and no other key is: a constraint named off the
+	/// pattern would answer 500 when its parent vanishes.
 	#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 	async fn every_foreign_key_to_a_parent_is_recognised(db: crate::tests::PgPool) {
 		let keys: Vec<(String, String)> = sqlx::query_as(
@@ -531,6 +589,14 @@ mod tests {
 				"projects" => Some("project"),
 				"servers" => Some("server"),
 				"environments" => Some("environment"),
+				// An MCP server is an application's row, keyed by its id.
+				"applications" | "mcp_servers" => Some("application"),
+				"databases" => Some("database"),
+				"stacks" => Some("stack"),
+				"models" => Some("model"),
+				"backup_targets" => Some("backup target"),
+				"notification_channels" => Some("channel"),
+				"cron_tasks" => Some("task"),
 				_ => None,
 			};
 			let got = vanished_parent(Some("23503"), Some(name));
