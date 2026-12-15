@@ -10,6 +10,11 @@
 //! hourly maintenance runs it on every server with [`sweep`], which also cleans what older
 //! versions left and what an unreachable agent missed. Removing a network the proxy is on resets
 //! every open connection through a rootless proxy, so a pass waits for a quiet proxy first.
+//!
+//! A host has one agent but can have several server rows: every team has its own `local` row,
+//! and all of them are the same agent. A pass runs once per agent ([`AgentKey`]), and the delete
+//! paths hand [`kick`] the server rows themselves, read before the delete: a team's own `local`
+//! row is deleted with the team, so it could not be looked up afterwards.
 
 use std::collections::HashSet;
 use std::sync::PoisonError;
@@ -19,7 +24,7 @@ use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{ENV_NETWORK_PREFIX, IngressConnections, NetworkInfo};
 
-use crate::agents::AgentClient;
+use crate::agents::{AgentClient, AgentKey};
 use crate::error::ServerError;
 use crate::ids::{EnvironmentId, ServerId};
 use crate::servers::{self, Server};
@@ -29,6 +34,20 @@ const CONCURRENT_SERVERS: usize = 8;
 
 /// Failures in a row after which a pass gives up on the agent.
 const MAX_FAILURES: u32 = 3;
+
+/// How often the sweep tries again when no agent could be reached.
+#[derive(Debug, Clone, Copy)]
+pub struct Retry {
+	pub attempts: u32,
+	pub delay: Duration,
+}
+
+/// The server's first sweep runs when the control plane starts, which can be before the agent
+/// has made its socket when both units restart together.
+pub const START: Retry = Retry {
+	attempts: 3,
+	delay: Duration::from_secs(20),
+};
 
 /// How a pass waits for the proxy to have no open connections.
 #[derive(Debug, Clone, Copy)]
@@ -51,39 +70,45 @@ pub const QUIET: Quiet = Quiet {
 /// # Errors
 /// The database fails.
 pub async fn servers_of_environments(
-	db: impl sqlx::PgExecutor<'_>,
+	db: &sqlx::PgPool,
 	environments: &[EnvironmentId],
-) -> Result<Vec<ServerId>, sqlx::Error> {
+) -> Result<Vec<Server>, sqlx::Error> {
 	let ids: Vec<i64> = environments.iter().map(|e| e.0).collect();
-	sqlx::query_scalar(
+	let held: Vec<ServerId> = sqlx::query_scalar(
 		"SELECT DISTINCT server_id FROM networks
 		WHERE environment_id = ANY($1) AND kind = 'environment' AND NOT imported
 		ORDER BY server_id",
 	)
 	.bind(ids)
 	.fetch_all(db)
-	.await
+	.await?;
+	let mut servers = Vec::with_capacity(held.len());
+	for id in held {
+		servers.extend(servers::find(db, id).await?);
+	}
+	Ok(servers)
 }
 
-/// The right to run a pass on one server; dropped when the pass ends, however it ends.
+/// The right to run a pass on one agent; dropped when the pass ends, however it ends.
 struct Claim {
 	agents: std::sync::Arc<crate::agents::AgentPool>,
-	server: ServerId,
+	agent: AgentKey,
 }
 
 impl Claim {
-	/// `None` when a pass already runs on `server`: a pass lists again after its wait, so it picks
-	/// up a delete made meanwhile.
-	fn new(state: &AppState, server: ServerId) -> Option<Self> {
+	/// `None` when a pass already runs on the agent of `server`: a pass lists again after its
+	/// wait, so it picks up a delete made meanwhile.
+	fn new(state: &AppState, server: &Server) -> Option<Self> {
+		let agent = AgentKey::of(server);
 		let first = state
 			.agents
 			.cleaning
 			.lock()
 			.unwrap_or_else(PoisonError::into_inner)
-			.insert(server);
+			.insert(agent.clone());
 		first.then(|| Self {
 			agents: state.agents.clone(),
-			server,
+			agent,
 		})
 	}
 }
@@ -94,66 +119,97 @@ impl Drop for Claim {
 			.cleaning
 			.lock()
 			.unwrap_or_else(PoisonError::into_inner)
-			.remove(&self.server);
+			.remove(&self.agent);
 	}
 }
 
-/// Starts a pass in the background for each of `servers` that has none running.
-pub fn kick(state: &AppState, servers: Vec<ServerId>) {
-	for id in servers {
-		let Some(claim) = Claim::new(state, id) else {
+/// `servers` with one row per agent: the first of each.
+fn one_per_agent(servers: Vec<Server>) -> Vec<Server> {
+	let mut seen = HashSet::new();
+	servers
+		.into_iter()
+		.filter(|s| seen.insert(AgentKey::of(s)))
+		.collect()
+}
+
+/// Starts a pass in the background on the agent of each of `servers` that has none running. The
+/// rows are taken as they were: the server of a deleted team may not exist any more.
+pub fn kick(state: &AppState, servers: Vec<Server>) {
+	if servers.is_empty() {
+		tracing::info!("network cleanup: the delete left no Podman network behind");
+	}
+	for server in one_per_agent(servers) {
+		let Some(claim) = Claim::new(state, &server) else {
+			tracing::info!(server = %server.id, "network cleanup: a pass is already running there");
 			continue;
 		};
 		let state = state.clone();
 		tokio::spawn(async move {
-			match servers::find(&state.db, id).await {
-				Ok(Some(server)) => pass(&state, &server, QUIET).await,
-				Ok(None) => {}
-				Err(e) => tracing::warn!(server = %id, "cannot load the server: {e}"),
-			}
+			pass(&state, &server, QUIET).await;
 			drop(claim);
 		});
 	}
 }
 
-/// One pass on every server the status sync looks at, except those with a pass running.
+/// One pass on the agent of every server the status sync looks at, except those with a pass
+/// running. When no agent can be reached it tries again as [`START`] says, then leaves it to the
+/// next hourly round.
 pub async fn sweep(state: &AppState) {
-	sweep_with(state, QUIET).await;
+	sweep_with(state, QUIET, START).await;
 }
 
-async fn sweep_with(state: &AppState, quiet: Quiet) {
-	let servers = match servers::list_for_sync(&state.db).await {
-		Ok(servers) => servers,
-		Err(e) => {
-			tracing::warn!("network cleanup could not list servers: {e}");
+pub(crate) async fn sweep_with(state: &AppState, quiet: Quiet, retry: Retry) {
+	for attempt in 1..=retry.attempts {
+		if sweep_once(state, quiet).await {
 			return;
 		}
+		if attempt < retry.attempts {
+			tracing::info!("network cleanup reached no agent, trying again");
+			tokio::time::sleep(retry.delay).await;
+		}
+	}
+}
+
+/// False when there were servers and not one agent could be reached.
+async fn sweep_once(state: &AppState, quiet: Quiet) -> bool {
+	let servers = match servers::list_for_sync(&state.db).await {
+		Ok(servers) => one_per_agent(servers),
+		Err(e) => {
+			tracing::warn!("network cleanup could not list servers: {e}");
+			return true;
+		}
 	};
-	futures_util::stream::iter(servers)
-		.for_each_concurrent(CONCURRENT_SERVERS, |server| async move {
-			if let Some(_claim) = Claim::new(state, server.id) {
-				pass(state, &server, quiet).await;
+	let empty = servers.is_empty();
+	let reached: Vec<bool> = futures_util::stream::iter(servers)
+		.map(|server| async move {
+			match Claim::new(state, &server) {
+				Some(_claim) => pass(state, &server, quiet).await,
+				None => true,
 			}
 		})
+		.buffer_unordered(CONCURRENT_SERVERS)
+		.collect()
 		.await;
+	empty || reached.contains(&true)
 }
 
 /// Removes the orphan environment networks of `server`, all after one wait for a quiet proxy.
-/// Best effort: what cannot be removed now is left for the next pass.
-pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) {
+/// Best effort: what cannot be removed now is left for the next pass. False when the agent
+/// could not be reached or listed its networks.
+pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) -> bool {
 	let client = match state.agents.client(state, server).await {
 		Ok(client) => client,
 		Err(e) => {
 			tracing::warn!(server = %server.id, "network cleanup cannot reach the agent: {e}");
-			return;
+			return false;
 		}
 	};
 	match orphans(state, &client).await {
-		Ok(found) if found.is_empty() => return,
+		Ok(found) if found.is_empty() => return true,
 		Ok(_) => {}
 		Err(e) => {
 			tracing::warn!(server = %server.id, "network cleanup cannot list networks: {e}");
-			return;
+			return false;
 		}
 	}
 	wait_quiet(&client, quiet).await;
@@ -163,7 +219,7 @@ pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) {
 		Ok(found) => found,
 		Err(e) => {
 			tracing::warn!(server = %server.id, "network cleanup cannot list networks: {e}");
-			return;
+			return false;
 		}
 	};
 	let mut failures = 0;
@@ -191,11 +247,12 @@ pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) {
 				failures += 1;
 				tracing::warn!(server = %server.id, "network {} is left: {e}", network.name);
 				if failures >= MAX_FAILURES {
-					return;
+					return true;
 				}
 			}
 		}
 	}
+	true
 }
 
 /// The networks on the agent that no environment owns.

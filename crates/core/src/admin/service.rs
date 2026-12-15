@@ -789,10 +789,10 @@ pub async fn delete_team(s: &AppState, admin: UserId, id: TeamId) -> AppResult<(
 pub(crate) struct Removed {
 	pub name: String,
 	pub slug: String,
-	/// The servers that held a Podman network of the team's environments; its `networks` rows go
-	/// with it, so they are read before the delete, and the caller has the networks removed
-	/// ([`crate::networks::cleanup::kick`]).
-	pub servers: Vec<ServerId>,
+	/// The servers that held a Podman network of the team's environments, as they were before
+	/// the delete: the team's own `local` server goes with it, so the caller (which has the
+	/// networks removed with [`crate::networks::cleanup::kick`]) cannot look it up again.
+	pub servers: Vec<crate::servers::Server>,
 }
 
 /// The one place a team is deleted, for the administrator and for an Owner: locks the team
@@ -829,13 +829,17 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 	if !blockers.is_empty() {
 		return Err(ServerError::Conflict(blockers.join(" ")));
 	}
-	let servers = sqlx::query_scalar(
+	let held: Vec<ServerId> = sqlx::query_scalar(
 		"SELECT DISTINCT server_id FROM networks
 		WHERE team_id = $1 AND kind = 'environment' AND NOT imported ORDER BY server_id",
 	)
 	.bind(id.0)
 	.fetch_all(&mut *tx)
 	.await?;
+	let mut servers = Vec::with_capacity(held.len());
+	for server in held {
+		servers.extend(crate::servers::find(&mut *tx, server).await?);
+	}
 	sqlx::query("DELETE FROM teams WHERE id = $1")
 		.bind(id.0)
 		.execute(&mut *tx)

@@ -7,8 +7,10 @@ use serde_json::json;
 use sqlx::PgPool;
 
 use super::{Connections, Setup};
-use crate::ids::ServerId;
-use crate::networks::cleanup::{self, Quiet};
+use crate::agents::AgentKey;
+use crate::ids::{ServerId, TeamId, UserId};
+use crate::networks::cleanup::{self, Quiet, Retry};
+use crate::servers::Server;
 
 const AT_ONCE: Quiet = Quiet {
 	poll: Duration::from_millis(1),
@@ -23,12 +25,24 @@ async fn environment_ids(db: &PgPool) -> Vec<i64> {
 }
 
 impl Setup {
-	async fn pass(&self, quiet: Quiet) {
-		let server = crate::servers::find(&self.db, ServerId(self.server))
+	async fn server(&self) -> Server {
+		crate::servers::find(&self.db, ServerId(self.server))
 			.await
 			.unwrap()
-			.unwrap();
-		cleanup::pass(&self.state, &server, quiet).await;
+			.unwrap()
+	}
+
+	async fn pass(&self, quiet: Quiet) {
+		cleanup::pass(&self.state, &self.server().await, quiet).await;
+	}
+
+	/// How many times the agent was asked for the list of networks.
+	fn network_lists(&self) -> usize {
+		self.agent
+			.calls("GET")
+			.iter()
+			.filter(|(path, _)| path == "/v1/networks")
+			.count()
 	}
 
 	fn host_has(&self, names: &[&str]) {
@@ -263,16 +277,226 @@ async fn networks_a_pass_gives_up_after_three_failures_in_a_row(db: PgPool) {
 	assert_eq!(s.removed().len(), 3, "{:?}", s.removed());
 }
 
+/// A pass over one network per answer: `None` is removed, `Some(status)` is refused with it.
+/// Returns the networks the pass asked the agent to delete, in order, and those left.
+async fn pass_answering(db: PgPool, answers: &[Option<StatusCode>]) -> (Vec<String>, Vec<String>) {
+	let s = Setup::new(db).await;
+	let names: Vec<String> = (0..answers.len())
+		.map(|n| format!("podkit-env-{}", 987_000 + n))
+		.collect();
+	s.host_has(&names.iter().map(String::as_str).collect::<Vec<_>>());
+	for (name, answer) in names.iter().zip(answers) {
+		if let Some(status) = answer {
+			s.agent
+				.delete_refusals
+				.lock()
+				.unwrap()
+				.push((name.clone(), *status));
+		}
+	}
+	s.pass(AT_ONCE).await;
+	let tried = s
+		.removed()
+		.into_iter()
+		.map(|p| p.trim_start_matches("/v1/networks/").to_owned())
+		.collect();
+	let left = s.agent.host_networks.lock().unwrap().clone();
+	(tried, left)
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_a_conflict_does_not_count_toward_the_failures_that_end_a_pass(db: PgPool) {
+	let conflict = Some(StatusCode::CONFLICT);
+	let (tried, left) = pass_answering(db, &[conflict, conflict, conflict, None, None, None]).await;
+	assert_eq!(tried.len(), 6, "{tried:?}");
+	assert_eq!(
+		left,
+		[
+			"podkit-env-987000",
+			"podkit-env-987001",
+			"podkit-env-987002"
+		]
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_a_removal_and_a_conflict_reset_the_failures_in_a_row(db: PgPool) {
+	let err = Some(StatusCode::INTERNAL_SERVER_ERROR);
+	let conflict = Some(StatusCode::CONFLICT);
+	let (tried, _) = pass_answering(
+		db.clone(),
+		&[err, err, None, err, err, conflict, err, err, None, None],
+	)
+	.await;
+	assert_eq!(tried.len(), 10, "{tried:?}");
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_a_missing_network_resets_the_failures_in_a_row(db: PgPool) {
+	let err = Some(StatusCode::INTERNAL_SERVER_ERROR);
+	let (tried, _) =
+		pass_answering(db, &[err, err, Some(StatusCode::NOT_FOUND), err, err, None]).await;
+	assert_eq!(tried.len(), 6, "{tried:?}");
+}
+
+/// A second team has its own `local` row, which is the same agent as the first team's.
+async fn two_rows_of_one_agent(s: &Setup) -> Vec<Server> {
+	let (_, bob) = crate::tests::user_with_team(&s.app, "bob").await;
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, podman_socket_path, is_local, status)
+		VALUES ($1, $2, 'local', 'localhost', '/run/podman.sock', TRUE, 'active')",
+	)
+	.bind(crate::ids::ServerId::generate().0)
+	.bind(bob)
+	.execute(&s.db)
+	.await
+	.unwrap();
+	let rows: Vec<Server> = crate::servers::list_for_sync(&s.db)
+		.await
+		.unwrap()
+		.into_iter()
+		.filter(|r| r.is_local)
+		.collect();
+	assert_eq!(rows.len(), 2, "alice's and bob's local server");
+	assert!(rows.iter().any(|r| r.team_id == TeamId(bob)));
+	assert_eq!(AgentKey::of(&rows[0]), AgentKey::of(&rows[1]));
+	rows
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_two_server_rows_of_one_agent_get_one_pass(db: PgPool) {
+	let s = Setup::new(db).await;
+	let rows = two_rows_of_one_agent(&s).await;
+	let name = "podkit-env-987654";
+
+	// The sweep.
+	s.host_has(&[name]);
+	cleanup::sweep(&s.state).await;
+	assert_eq!(s.removed(), [format!("/v1/networks/{name}")]);
+	assert_eq!(
+		s.network_lists(),
+		2,
+		"listed before and after the wait, once"
+	);
+
+	// A kick of both rows.
+	let before = s.network_lists();
+	s.host_has(&[name]);
+	cleanup::kick(&s.state, rows);
+	let end = Instant::now() + Duration::from_secs(5);
+	while s.removed().len() < 2 || !s.state.agents.cleaning.lock().unwrap().is_empty() {
+		assert!(Instant::now() < end, "the kick never finished");
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	tokio::time::sleep(Duration::from_millis(200)).await;
+	assert_eq!(
+		s.removed().len(),
+		2,
+		"one removal per kick: {:?}",
+		s.removed()
+	);
+	assert_eq!(s.network_lists() - before, 2);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_the_sweep_tries_again_while_no_agent_answers(db: PgPool) {
+	let state = crate::tests::state(db.clone());
+	let agent = std::sync::Arc::new(super::FakeAgent::default());
+	let s = Setup::on(db, state, agent.clone()).await;
+	let name = "podkit-env-987654";
+	s.host_has(&[name]);
+	let retry = Retry {
+		attempts: 100,
+		delay: Duration::from_millis(20),
+	};
+
+	// The agent's socket does not exist yet: the units started together.
+	let sweep = tokio::spawn({
+		let state = s.state.clone();
+		async move { cleanup::sweep_with(&state, AT_ONCE, retry).await }
+	});
+	tokio::time::sleep(Duration::from_millis(150)).await;
+	assert!(
+		!sweep.is_finished(),
+		"the sweep gave up on the first failure"
+	);
+	assert!(s.removed().is_empty());
+	super::serve_fake_agent(&s.state, &agent);
+
+	tokio::time::timeout(Duration::from_secs(10), sweep)
+		.await
+		.expect("the sweep never ended")
+		.unwrap();
+	assert_eq!(s.removed(), [format!("/v1/networks/{name}")]);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_the_sweep_gives_up_after_its_attempts(db: PgPool) {
+	let state = crate::tests::state(db.clone());
+	let agent = std::sync::Arc::new(super::FakeAgent::default());
+	let s = Setup::on(db, state, agent).await;
+	let retry = Retry {
+		attempts: 3,
+		delay: Duration::from_millis(1),
+	};
+	tokio::time::timeout(
+		Duration::from_secs(10),
+		cleanup::sweep_with(&s.state, AT_ONCE, retry),
+	)
+	.await
+	.expect("a sweep without an agent never ends");
+	assert!(s.state.agents.cleaning.lock().unwrap().is_empty());
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_a_deleted_teams_own_local_server_still_gets_its_networks_cleaned(db: PgPool) {
+	let s = Setup::new(db).await;
+	let app = s.app_in("web", s.staging).await;
+	s.deploy(app).await;
+	sqlx::query("DELETE FROM applications WHERE id = $1")
+		.bind(app)
+		.execute(&s.db)
+		.await
+		.unwrap();
+	let name = format!("podkit-env-{}", s.staging);
+	s.host_has(&[&name]);
+	let user = UserId(crate::tests::user_id(&s.db, "alice").await);
+
+	crate::teams::service::delete(&s.state, user, TeamId(s.team), "alice")
+		.await
+		.unwrap();
+
+	assert!(
+		crate::servers::find(&s.db, ServerId(s.server))
+			.await
+			.unwrap()
+			.is_none(),
+		"the team's local server went with it"
+	);
+	let end = Instant::now() + Duration::from_secs(5);
+	while s.removed().is_empty() && Instant::now() < end {
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	assert_eq!(s.removed(), [format!("/v1/networks/{name}")]);
+	assert!(s.agent.host_networks.lock().unwrap().is_empty());
+}
+
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_the_pass(db: PgPool) {
 	let s = Setup::new(db).await;
-	let server = ServerId(s.server);
+	let server = s.server().await;
+	let agent = AgentKey::of(&server);
 	let name = "podkit-env-987654";
 	s.host_has(&[name]);
 
 	// A pass is running: a kick starts no second one.
-	s.state.agents.cleaning.lock().unwrap().insert(server);
-	cleanup::kick(&s.state, vec![server]);
+	s.state
+		.agents
+		.cleaning
+		.lock()
+		.unwrap()
+		.insert(agent.clone());
+	cleanup::kick(&s.state, vec![server.clone()]);
 	tokio::time::sleep(Duration::from_millis(300)).await;
 	assert!(
 		s.removed().is_empty(),
@@ -280,7 +504,7 @@ async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_th
 	);
 
 	// It ended: the next kick runs, and the server is free again afterwards.
-	s.state.agents.cleaning.lock().unwrap().remove(&server);
+	s.state.agents.cleaning.lock().unwrap().remove(&agent);
 	cleanup::kick(&s.state, vec![server]);
 	let end = Instant::now() + Duration::from_secs(5);
 	while !s.state.agents.cleaning.lock().unwrap().is_empty() || s.removed().is_empty() {
@@ -288,14 +512,6 @@ async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_th
 		tokio::time::sleep(Duration::from_millis(20)).await;
 	}
 	assert_eq!(s.removed(), [format!("/v1/networks/{name}")]);
-
-	// A server that cannot be loaded ends its pass too.
-	cleanup::kick(&s.state, vec![ServerId(987_654_321)]);
-	let end = Instant::now() + Duration::from_secs(5);
-	while !s.state.agents.cleaning.lock().unwrap().is_empty() {
-		assert!(Instant::now() < end, "the claim of a failed pass stayed");
-		tokio::time::sleep(Duration::from_millis(20)).await;
-	}
 }
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
@@ -320,12 +536,6 @@ async fn networks_the_hourly_maintenance_runs_the_sweep_without_waiting_for_it(d
 	assert!(s.removed().is_empty(), "it is waiting for a quiet proxy");
 
 	// A sweep and a pass on a server with one running do not overlap.
-	assert!(
-		s.state
-			.agents
-			.cleaning
-			.lock()
-			.unwrap()
-			.contains(&ServerId(s.server))
-	);
+	let agent = AgentKey::of(&s.server().await);
+	assert!(s.state.agents.cleaning.lock().unwrap().contains(&agent));
 }

@@ -99,6 +99,12 @@ fn connections_route(agent: Arc<FakeAgent>) -> axum::routing::MethodRouter {
 
 fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 	let agent = Arc::new(FakeAgent::default());
+	serve_fake_agent(state, &agent);
+	agent
+}
+
+/// Starts answering on the local agent socket of `state`.
+fn serve_fake_agent(state: &AppState, agent: &Arc<FakeAgent>) {
 	let (deploy, config, networks, one, connections) = (
 		agent.clone(),
 		agent.clone(),
@@ -192,7 +198,6 @@ fn fake_agent(state: &AppState) -> Arc<FakeAgent> {
 		);
 	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
 	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-	agent
 }
 
 struct Setup {

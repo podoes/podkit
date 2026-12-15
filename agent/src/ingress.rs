@@ -533,15 +533,18 @@ fn releasable_proxies(members: &[String]) -> Vec<&str> {
 
 /// Takes the proxies off `network` when only they are on it, ahead of removing it. This is the
 /// one place the proxy leaves a network, and it costs the open connections through the proxy:
-/// see [`join_networks`]. A missing network is not an error.
+/// see [`join_networks`]. A missing network is not an error. A stopped container counts as
+/// being on the network: Podman refuses the removal for it too, and the proxy would have left
+/// for nothing.
 ///
 /// # Errors
 /// Podman is unreachable or refuses a disconnect.
 pub async fn release_network(podman: &Podman, network: &str) -> Result<(), PodmanError> {
-	let Some(info) = podman.inspect_network(network).await? else {
+	if podman.inspect_network(network).await?.is_none() {
 		return Ok(());
-	};
-	for proxy in releasable_proxies(&info.containers) {
+	}
+	let members = podman.network_members(network).await?;
+	for proxy in releasable_proxies(&members) {
 		podman.disconnect_network(network, proxy).await?;
 	}
 	Ok(())
@@ -1734,16 +1737,57 @@ mod tests {
 		calls: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 	}
 
+	/// The answer of Podman's container list filtered by network: the `running` containers
+	/// of each network, and the `stopped` ones only when `all=true` is asked for.
+	fn containers_on(
+		uri: &axum::http::Uri,
+		running: &[(String, Vec<String>)],
+		stopped: &[(String, String)],
+	) -> serde_json::Value {
+		let url = reqwest::Url::parse(&format!("http://podman{uri}")).unwrap();
+		let filters: serde_json::Value = url
+			.query_pairs()
+			.find(|(k, _)| k == "filters")
+			.and_then(|(_, v)| serde_json::from_str(&v).ok())
+			.unwrap_or_default();
+		let net = filters["network"][0].as_str().unwrap_or_default();
+		let running = running
+			.iter()
+			.filter(|(n, _)| n == net)
+			.flat_map(|(_, c)| c);
+		let all = url.query_pairs().any(|(k, v)| k == "all" && v == "true");
+		let stopped = stopped
+			.iter()
+			.filter(|(n, _)| all && n == net)
+			.map(|(_, c)| c);
+		running
+			.map(|c| (c, "running"))
+			.chain(stopped.map(|c| (c, "exited")))
+			.map(
+				|(c, state)| serde_json::json!({ "Id": c, "Names": [format!("/{c}")], "State": state }),
+			)
+			.collect()
+	}
+
 	impl FakeNetworks {
 		fn new(members: &[(&str, &[&str])]) -> Self {
+			Self::with_stopped(members, &[])
+		}
+
+		/// `stopped` are `(network, container)` pairs: containers Podman's network inspect does
+		/// not list, and its container list does.
+		fn with_stopped(members: &[(&str, &[&str])], stopped: &[(&str, &str)]) -> Self {
 			use std::sync::{Arc, Mutex};
-			type State = (Vec<(String, Vec<String>)>, Vec<String>);
+			type State = (Vec<(String, Vec<String>)>, Vec<(String, String)>);
 			let state: Arc<Mutex<State>> = Arc::new(Mutex::new((
 				members
 					.iter()
 					.map(|(n, c)| ((*n).to_owned(), c.iter().map(|c| (*c).to_owned()).collect()))
 					.collect(),
-				Vec::new(),
+				stopped
+					.iter()
+					.map(|(n, c)| ((*n).to_owned(), (*c).to_owned()))
+					.collect(),
 			)));
 			let calls = Arc::new(Mutex::new(Vec::new()));
 			let (st, log) = (state, calls.clone());
@@ -1770,6 +1814,9 @@ mod tests {
 									"Id": name, "Name": format!("/{name}"),
 									"NetworkSettings": { "Networks": on },
 								}))
+							}
+							("GET", ["containers", "json"]) => {
+								json(containers_on(&uri, &st.0, &st.1))
 							}
 							("GET", ["networks", net]) => {
 								let on: serde_json::Map<String, serde_json::Value> =
@@ -1945,6 +1992,24 @@ mod tests {
 			.await
 			.unwrap();
 		assert_eq!(fake.calls().len(), 2, "a missing network is not an error");
+	}
+
+	#[tokio::test]
+	async fn a_stopped_leftover_keeps_the_proxy_on_the_network() {
+		let fake = FakeNetworks::with_stopped(
+			&[("podkit-env-6", &["podkit-traefik"])],
+			&[("podkit-env-6", "podkit-app-6-1")],
+		);
+		release_network(&fake.podman, "podkit-env-6").await.unwrap();
+		assert_eq!(
+			fake.calls(),
+			Vec::<String>::new(),
+			"the proxy stays: the network cannot be removed with the leftover on it"
+		);
+		assert_eq!(
+			fake.podman.network_members("podkit-env-6").await.unwrap(),
+			["podkit-app-6-1", "podkit-traefik"]
+		);
 	}
 
 	#[test]

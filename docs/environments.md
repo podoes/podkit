@@ -33,6 +33,11 @@ belongs to exactly one environment of its project (`production`, `staging`, …)
 | `PUT /order` `{ids}` | update project | every environment once; first = default |
 | `DELETE /{id}` | delete project | 409 while it holds resources (names them); 409 for the last one |
 
+Deleting the project itself (`DELETE /api/v1/teams/{t}/projects/{p}`, permission `delete project`) is refused with
+a 409 that names the resources while any of its environments still holds an application, database, model or
+stack. Once an environment or a project is gone, podkit removes its Podman networks in the background
+([networks](networks.md#cleanup-of-deleted-environments)).
+
 Resource create endpoints (applications, databases, models) accept an optional
 `environment_id` in the body; the list endpoints accept `?environment_id=`.
 Both default to the project's first environment. Responses include
