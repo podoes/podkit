@@ -356,15 +356,12 @@ pub async fn disable(
 			hosts.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
 		)));
 	}
-	let asked = match s.agents.answering(s, &server).await {
-		Some(agent) => {
-			agent.send(Method::DELETE, "/v1/tunnel").await?;
-			true
-		}
-		None => {
-			tracing::warn!(server = %server.id, "the agent does not answer; its tunnel is removed at Cloudflare only");
-			false
-		}
+	let asked = if let Some(agent) = s.agents.answering(s, &server).await {
+		agent.send(Method::DELETE, "/v1/tunnel").await?;
+		true
+	} else {
+		tracing::warn!(server = %server.id, "the agent does not answer; its tunnel is removed at Cloudflare only");
+		false
 	};
 	let token = account.token(s)?;
 	client(s, &token)
