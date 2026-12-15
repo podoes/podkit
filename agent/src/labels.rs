@@ -7,8 +7,6 @@
 //! [`Podman::create_container`](crate::podman::Podman::create_container) refuses an image that
 //! carries one of those keys, unless the spec sets the same key itself and so overrides it.
 
-use std::collections::HashMap;
-
 /// Label namespaces that route traffic or attribute logs, stats and sleeping to an application.
 pub const RESERVED_PREFIXES: [&str; 3] = ["traefik.", "podgate.", "podkit."];
 
@@ -25,9 +23,11 @@ pub fn is_reserved(key: &str) -> bool {
 
 /// The reserved keys in `image` that the container's own labels do not override, sorted.
 #[must_use]
-pub fn unsafe_image_keys<'a>(image: &'a HashMap<String, String>, own: &[&str]) -> Vec<&'a str> {
-	let mut keys: Vec<&str> = image
-		.keys()
+pub fn unsafe_image_keys<'a>(
+	image_keys: impl Iterator<Item = &'a String>,
+	own: &[&str],
+) -> Vec<&'a str> {
+	let mut keys: Vec<&str> = image_keys
 		.map(String::as_str)
 		.filter(|k| is_reserved(k) && !own.iter().any(|o| o.eq_ignore_ascii_case(k)))
 		.collect();
@@ -48,6 +48,8 @@ pub fn refusal(image: &str, keys: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests {
+	use std::collections::HashMap;
+
 	use super::*;
 
 	fn labels(pairs: &[(&str, &str)]) -> HashMap<String, String> {
@@ -94,7 +96,7 @@ mod tests {
 			("podgate.host", "victim.example.com"),
 			("org.opencontainers.image.title", "evil"),
 		]);
-		let keys = unsafe_image_keys(&image, &[]);
+		let keys = unsafe_image_keys(image.keys(), &[]);
 		assert_eq!(
 			keys,
 			[
@@ -121,11 +123,14 @@ mod tests {
 			("traefik.http.routers.x.rule", "Host(`a`)"),
 		]);
 		assert_eq!(
-			unsafe_image_keys(&image, &["traefik.enable"]),
+			unsafe_image_keys(image.keys(), &["traefik.enable"]),
 			["traefik.http.routers.x.rule"]
 		);
 		assert_eq!(
-			unsafe_image_keys(&image, &["Traefik.Enable", "traefik.http.routers.x.rule"]),
+			unsafe_image_keys(
+				image.keys(),
+				&["Traefik.Enable", "traefik.http.routers.x.rule"]
+			),
 			Vec::<&str>::new()
 		);
 	}
@@ -136,8 +141,8 @@ mod tests {
 			("maintainer", "me"),
 			("org.opencontainers.image.version", "1"),
 		]);
-		assert!(unsafe_image_keys(&image, &[]).is_empty());
-		assert!(unsafe_image_keys(&HashMap::new(), &[]).is_empty());
+		assert!(unsafe_image_keys(image.keys(), &[]).is_empty());
+		assert!(unsafe_image_keys(std::iter::empty(), &[]).is_empty());
 	}
 }
 
@@ -153,7 +158,7 @@ mod create_tests {
 	use crate::podman::{ContainerSpec, Podman, PodmanError};
 
 	/// Serves one image whose config carries `labels`, and records every `POST` it gets.
-	async fn fake(labels: &'static str) -> (tempfile::TempDir, Podman, Arc<Mutex<Vec<String>>>) {
+	fn fake(labels: &'static str) -> (tempfile::TempDir, Podman, Arc<Mutex<Vec<String>>>) {
 		let posts = Arc::new(Mutex::new(Vec::<String>::new()));
 		let seen = posts.clone();
 		let app = axum::Router::new().fallback(move |method: Method, uri: Uri, body: Bytes| {
@@ -204,7 +209,7 @@ mod create_tests {
 
 	#[tokio::test]
 	async fn an_image_that_routes_traffic_or_claims_a_service_is_refused_before_create() {
-		let (_dir, podman, posts) = fake(HIJACK).await;
+		let (_dir, podman, posts) = fake(HIJACK);
 		let err = podman.create_container(spec(&[])).await.unwrap_err();
 		assert!(matches!(err, PodmanError::Invalid(_)));
 		assert_eq!(
@@ -226,11 +231,11 @@ mod create_tests {
 			("traefik.http.routers.evil.rule", "Host(`mine.example.com`)"),
 			("traefik.http.routers.evil.priority", "1"),
 		];
-		let (_dir, podman, posts) = fake(HIJACK).await;
+		let (_dir, podman, posts) = fake(HIJACK);
 		assert_eq!(podman.create_container(spec(&own)).await.unwrap(), "c1");
 		assert_eq!(posts.lock().unwrap().len(), 1);
 
-		let (_dir, podman, posts) = fake(HIJACK).await;
+		let (_dir, podman, posts) = fake(HIJACK);
 		let err = podman.create_container(spec(&own[..4])).await.unwrap_err();
 		assert!(
 			err.to_string()
@@ -242,7 +247,7 @@ mod create_tests {
 	#[tokio::test]
 	async fn an_image_with_ordinary_labels_is_created() {
 		let (_dir, podman, posts) =
-			fake(r#"{"maintainer":"me","org.opencontainers.image.version":"1"}"#).await;
+			fake(r#"{"maintainer":"me","org.opencontainers.image.version":"1"}"#);
 		assert_eq!(podman.create_container(spec(&[])).await.unwrap(), "c1");
 		assert_eq!(posts.lock().unwrap().len(), 1);
 	}

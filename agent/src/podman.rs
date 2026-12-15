@@ -784,7 +784,7 @@ impl Podman {
 			.map(|(k, _)| k.as_str())
 			.chain(egress)
 			.collect();
-		let keys = crate::labels::unsafe_image_keys(&labels, &own);
+		let keys = crate::labels::unsafe_image_keys(labels.keys(), &own);
 		if keys.is_empty() {
 			Ok(())
 		} else {
