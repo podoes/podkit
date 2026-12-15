@@ -216,6 +216,35 @@ async fn an_application_that_loses_its_project_to_a_delete_is_not_found(db: PgPo
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_application_that_loses_its_environment_to_a_delete_is_not_found(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	for round in 0..8 {
+		// A project's first environment has the project's id.
+		let project = w.project(&format!("p{round}")).await;
+		let mut delete = holding(&db, "environments", project).await;
+		let created = tokio::spawn({
+			let w = w.clone();
+			async move { w.create_app(project, w.local, "web").await }
+		});
+		until_waiting(&db, 1).await;
+		sqlx::query("DELETE FROM environments WHERE id = $1")
+			.bind(project)
+			.execute(&mut *delete)
+			.await
+			.unwrap();
+		delete.commit().await.unwrap();
+
+		let (s, body) = created.await.unwrap();
+		assert_eq!(
+			(s, body["error"].as_str()),
+			(StatusCode::NOT_FOUND, Some("environment not found")),
+			"round {round}"
+		);
+	}
+	assert_eq!(count(&db, "applications").await, 0);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_environment_created_while_its_project_is_deleted_is_made_or_not_found(db: PgPool) {
 	let w = World::new(db).await;
 	let (mut made, mut refused) = (0, 0);
@@ -315,7 +344,12 @@ async fn an_application_and_the_delete_of_its_project_are_never_both_done(db: Pg
 			}
 			(StatusCode::NOT_FOUND, StatusCode::OK) => {
 				gone += 1;
-				assert_eq!(created.1["error"], "project not found", "round {round}");
+				// The create reads the project's environment too, which goes with it.
+				let error = created.1["error"].as_str().unwrap();
+				assert!(
+					["project not found", "environment not found"].contains(&error),
+					"round {round}: {error}"
+				);
 			}
 			other => panic!("round {round}: {other:?} {} {}", created.1, deleted.1),
 		}

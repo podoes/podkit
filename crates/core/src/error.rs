@@ -225,8 +225,8 @@ pub enum ServerError {
 }
 
 /// The foreign key violation (SQLSTATE `23503`) that says the row a child points at is gone,
-/// as the answer a request under that row gets: a team, a project or a server deleted while
-/// the insert waited for its lock.
+/// as the answer a request under that row gets: a team, a project, a server or an environment
+/// (which goes with its project) deleted while the insert waited for its lock.
 ///
 /// The parent is read from the constraint's name, `<table>_<column>_fkey`, which Postgres
 /// reports whatever `lc_messages` is set to: the message and the detail are translated, the
@@ -248,6 +248,8 @@ pub fn vanished_parent(code: Option<&str>, constraint: Option<&str>) -> Option<S
 		("_team_id_fkey", ServerError::NotFound),
 		("_project_id_fkey", ServerError::ProjectNotFound),
 		("_server_id_fkey", ServerError::ServerNotFound),
+		("_environment_fk", ServerError::EnvironmentNotFound),
+		("_environment_id_fkey", ServerError::EnvironmentNotFound),
 	]
 	.into_iter()
 	.find_map(|(suffix, error)| constraint.ends_with(suffix).then_some(error))
@@ -415,6 +417,7 @@ mod tests {
 			ServerError::NotFound => "team",
 			ServerError::ProjectNotFound => "project",
 			ServerError::ServerNotFound => "server",
+			ServerError::EnvironmentNotFound => "environment",
 			ServerError::Sqlx(_) => "sqlx",
 			other => panic!("unexpected {other:?}"),
 		}
@@ -426,6 +429,12 @@ mod tests {
 			("23503", "roles_team_id_fkey", Some("team")),
 			("23503", "environments_project_id_fkey", Some("project")),
 			("23503", "applications_server_id_fkey", Some("server")),
+			("23503", "applications_environment_fk", Some("environment")),
+			(
+				"23503",
+				"cron_tasks_environment_id_fkey",
+				Some("environment"),
+			),
 			(
 				"23503",
 				"app_build_settings_build_server_id_fkey",
@@ -502,7 +511,7 @@ mod tests {
 		}
 	}
 
-	/// Every foreign key to a team, a project or a server is recognised by its name, and no other
+	/// Every foreign key to a team, a project, a server or an environment is recognised by its name, and no other
 	/// key is: a constraint named off the pattern would answer 500 when its parent vanishes.
 	#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 	async fn every_foreign_key_to_a_parent_is_recognised(db: crate::tests::PgPool) {
@@ -521,6 +530,7 @@ mod tests {
 				"teams" => Some("team"),
 				"projects" => Some("project"),
 				"servers" => Some("server"),
+				"environments" => Some("environment"),
 				_ => None,
 			};
 			let got = vanished_parent(Some("23503"), Some(name));
