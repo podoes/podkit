@@ -19,7 +19,7 @@ Loki or an OTLP collector. All of them go through one policy
   checked, so a name that answers differently the second time (DNS rebinding)
   gains nothing. Redirects are not followed (an uptime check follows up to
   three and checks each hop), the system proxy is not used, requests time out
-  and answers are size-capped: a server agent's answer at 32 MiB, a git provider's at 16 MiB, an
+  and answers are size-capped: a server agent's answer at 32 MiB (a scan's at 512 MiB; the agent itself refuses scanner output over 64 MiB),  a git provider's at 16 MiB, an
   import's at 32 MiB each and 64 MiB together, and the error body of a backup destination's
   connection test at 64 KiB.
 - What the other side answered is never shown: a failed test says
