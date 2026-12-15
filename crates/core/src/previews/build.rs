@@ -230,6 +230,7 @@ pub async fn make(
 	};
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
+	crate::projects::hold(&mut tx, team, project).await?;
 	// The user is only written into shared variables, and there are none to copy.
 	let (env, pairs) = copy::apply(
 		s,

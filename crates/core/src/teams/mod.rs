@@ -142,4 +142,4 @@ pub async fn create_with_owner(
 mod gate_tests;
 
 #[cfg(test)]
-mod delete_tests;
+pub(crate) mod delete_tests;

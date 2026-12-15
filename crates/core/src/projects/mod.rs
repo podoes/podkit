@@ -5,6 +5,9 @@ pub mod overview;
 mod routes;
 pub mod service;
 
+#[cfg(test)]
+mod race_tests;
+
 pub use routes::router;
 
 use crate::ids::{ProjectId, TeamId};
@@ -66,6 +69,51 @@ pub async fn insert(
 	)
 	.fetch_one(db)
 	.await
+}
+
+/// Holds the project's row for the rest of the transaction, the way [`crate::teams::hold`] holds a
+/// team: a transaction that adds several rows under a project takes it first, after the team,
+/// so the order is team, project, server for every one of them and for a delete (a team
+/// delete takes the team and then its projects, a project delete [`lock`]s the project).
+/// `FOR KEY SHARE` is what the foreign key takes, so no writer conflicts that did not before.
+///
+/// # Errors
+/// `ProjectNotFound` when the project is gone, or is another team's.
+pub(crate) async fn hold(
+	tx: &mut sqlx::PgConnection,
+	team: TeamId,
+	id: ProjectId,
+) -> crate::error::AppResult<()> {
+	sqlx::query_scalar::<_, i64>(
+		"SELECT id FROM projects WHERE id = $1 AND team_id = $2 FOR KEY SHARE",
+	)
+	.bind(id.0)
+	.bind(team.0)
+	.fetch_optional(tx)
+	.await?
+	.map(|_| ())
+	.ok_or(crate::error::ServerError::ProjectNotFound)
+}
+
+/// Takes the project's row `FOR UPDATE` for the rest of the transaction, the first step of a
+/// delete (see [`service::remove`]).
+///
+/// # Errors
+/// `ProjectNotFound` when the project is gone, or is another team's.
+pub(crate) async fn lock(
+	tx: &mut sqlx::PgConnection,
+	team: TeamId,
+	id: ProjectId,
+) -> crate::error::AppResult<()> {
+	sqlx::query_scalar::<_, i64>(
+		"SELECT id FROM projects WHERE id = $1 AND team_id = $2 FOR UPDATE",
+	)
+	.bind(id.0)
+	.bind(team.0)
+	.fetch_optional(tx)
+	.await?
+	.map(|_| ())
+	.ok_or(crate::error::ServerError::ProjectNotFound)
 }
 
 pub async fn delete(

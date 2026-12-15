@@ -619,7 +619,7 @@ async fn the_last_owner_trigger_does_not_stand_in_the_way_of_deleting_the_team(d
 }
 
 /// Both at the same instant, as two requests would arrive.
-async fn together<A, B>(
+pub(crate) async fn together<A, B>(
 	a: impl Future<Output = A> + Send + 'static,
 	b: impl Future<Output = B> + Send + 'static,
 ) -> (A, B)
@@ -1445,7 +1445,7 @@ async fn the_query_form_survives_a_json_content_type_with_an_empty_body(db: PgPo
 }
 
 /// Waits until `n` statements of this database wait for a lock.
-async fn until_waiting(db: &PgPool, n: i64) {
+pub(crate) async fn until_waiting(db: &PgPool, n: i64) {
 	for _ in 0..500 {
 		let waiting: i64 = sqlx::query_scalar(
 			"SELECT COUNT(*) FROM pg_stat_activity

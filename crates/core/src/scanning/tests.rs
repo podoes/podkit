@@ -23,7 +23,9 @@ use super::{
 use crate::error::ServerError;
 use crate::ids::{ApplicationId, DatabaseId, ProjectId, ScanId, ServerId, TeamId};
 use crate::jobs::{self, JobKind};
-use crate::tests::scanning::{DIGEST, Fx, IMAGE, SBOM, fake_agent, result};
+use crate::tests::scanning::{
+	DIGEST, Fx, IMAGE, SBOM, fake_agent, fake_agent_that_loses_the_team, result,
+};
 use crate::tests::{call, count, member_role, revoke_permission, user_with_team};
 
 fn ignore_new() -> NewIgnore {
@@ -115,6 +117,66 @@ async fn scanning_a_job_stores_findings_counts_and_the_sbom(db: PgPool) {
 	// What the SBOM endpoint serves is what Syft produced.
 	let packed = store::sbom_of(&f.db, scan).await.unwrap().unwrap();
 	assert_eq!(super::decompress(&packed).unwrap(), SBOM);
+}
+
+/// The events this crate logs while `work` runs, as `LEVEL message` lines. Reads the thread's
+/// subscriber, so `work` must stay on the test's thread (a test runtime is single-threaded).
+async fn capture_log<T>(work: impl Future<Output = T>) -> (T, Vec<String>) {
+	struct Events(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+	impl tracing::Subscriber for Events {
+		fn enabled(&self, m: &tracing::Metadata<'_>) -> bool {
+			m.target().starts_with("podkit_core")
+		}
+		fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+			tracing::span::Id::from_u64(1)
+		}
+		fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+		fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+		fn enter(&self, _: &tracing::span::Id) {}
+		fn exit(&self, _: &tracing::span::Id) {}
+		fn event(&self, event: &tracing::Event<'_>) {
+			struct Message(String);
+			impl tracing::field::Visit for Message {
+				fn record_debug(&mut self, f: &tracing::field::Field, v: &dyn std::fmt::Debug) {
+					if f.name() == "message" {
+						self.0 = format!("{v:?}");
+					}
+				}
+			}
+			let mut message = Message(String::new());
+			event.record(&mut message);
+			self.0
+				.lock()
+				.unwrap()
+				.push(format!("{} {}", event.metadata().level(), message.0));
+		}
+	}
+	let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+	let guard = tracing::subscriber::set_default(Events(seen.clone()));
+	let out = work.await;
+	drop(guard);
+	let lines = seen.lock().unwrap().clone();
+	(out, lines)
+}
+
+/// The deploy of an image queues a scan, and the team is deleted before it ends (#380): its scan
+/// rows are gone when the findings are written. The job ends without a failure, and what it
+/// leaves in the process log is not an error.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn scanning_a_scan_whose_team_is_deleted_meanwhile_ends_quietly(db: PgPool) {
+	let f = Fx::new(db).await;
+	fake_agent_that_loses_the_team(&f.state, f.db.clone());
+	let scan = f.queue(IMAGE).await;
+
+	let (outcome, logged) = capture_log(f.run(scan)).await;
+
+	outcome.unwrap();
+	assert!(store::find(&f.db, scan).await.unwrap().is_none());
+	assert_eq!(count(&f.db, "scan_findings").await, 0);
+	assert_eq!(
+		logged,
+		["INFO scan finished after its team was deleted; result dropped"]
+	);
 }
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]

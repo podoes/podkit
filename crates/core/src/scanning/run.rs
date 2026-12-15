@@ -30,6 +30,29 @@ fn agent_failure(e: &ServerError) -> JobFailure {
 	})
 }
 
+/// Writes a scan's outcome. `false` when the scan's row is gone because its team was deleted
+/// while the scanner ran: nothing is left to report to, so that is not a failure.
+async fn store_result(
+	state: &AppState,
+	id: ScanId,
+	result: &proto::ScanResult,
+	sbom: Option<Vec<u8>>,
+	sbom_bytes: Option<i32>,
+	rescan: bool,
+) -> Result<bool, JobFailure> {
+	match store::store_result(&state.db, id, result, sbom, sbom_bytes, rescan).await {
+		Ok(()) => Ok(true),
+		Err(e) if store::is_gone(&e) => {
+			tracing::info!(
+				scan = id.0,
+				"scan finished after its team was deleted; result dropped"
+			);
+			Ok(false)
+		}
+		Err(e) => Err(db_failure(&e)),
+	}
+}
+
 /// Runs one scan job.
 ///
 /// # Errors
@@ -134,9 +157,9 @@ async fn scan(
 		None => (None, None),
 	};
 	let before = crate::notifications::hooks::severe_findings(&state.db, id).await;
-	store::store_result(&state.db, id, &result, packed, size, false)
-		.await
-		.map_err(|e| db_failure(&e))?;
+	if !store_result(state, id, &result, packed, size, false).await? {
+		return Ok(());
+	}
 	crate::notifications::hooks::vulnerabilities(
 		state,
 		id,
@@ -218,9 +241,9 @@ async fn rescan(
 		match outcome {
 			Ok(result) => {
 				let before = crate::notifications::hooks::severe_findings(&state.db, id).await;
-				store::store_result(&state.db, id, &result, None, None, true)
-					.await
-					.map_err(|e| db_failure(&e))?;
+				if !store_result(state, id, &result, None, None, true).await? {
+					continue;
+				}
 				if let Ok(Some(scan)) = store::find(&state.db, id).await {
 					crate::notifications::hooks::vulnerabilities(
 						state,
