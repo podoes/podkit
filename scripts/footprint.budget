@@ -87,7 +87,11 @@ agent_used_anon_baseline_kb=1280
 # containers in the release guard) on top of the team-delete follow-ups (#363) took the server to
 # 28164 KB on CI (the agent 9672 KB, inside its budget), 4 KB over that budget, so the baseline
 # moves to 25664 KB (budget 28230 KB). It adds no dependency.
-server_bin_baseline_kb=25664
+# The v0.1.9 audit fixes (five PRs: ingress labels and domains, tenancy, robustness, lifecycle,
+# agent hardening) land together and each adds code with no new dependency. One of them alone
+# measured 28296 KB on CI, 66 KB over the budget of 28230 KB, and the others add to it, so the
+# baseline moves to 26000 KB (budget 28600 KB) once for the whole release.
+server_bin_baseline_kb=26000
 agent_bin_baseline_kb=8896
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").
