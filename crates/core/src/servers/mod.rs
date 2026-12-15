@@ -357,15 +357,45 @@ pub async fn set_host_key(
 	Ok(())
 }
 
+/// Stores the proxy choice. `pending` marks a switch the agent has yet to finish: see
+/// [`service::reconcile_proxy`].
 pub async fn set_ingress_proxy(
 	db: impl sqlx::PgExecutor<'_>,
 	id: ServerId,
 	proxy: Option<proto::Proxy>,
+	pending: bool,
 ) -> Result<(), sqlx::Error> {
 	sqlx::query!(
-		"UPDATE servers SET ingress_proxy = $2 WHERE id = $1",
+		"UPDATE servers SET ingress_proxy = $2, ingress_proxy_pending = $3 WHERE id = $1",
 		id as ServerId,
-		proxy.map(proto::Proxy::as_str)
+		proxy.map(proto::Proxy::as_str),
+		pending
+	)
+	.execute(db)
+	.await?;
+	Ok(())
+}
+
+/// Whether a proxy switch on this server has not ended.
+pub async fn proxy_pending(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar!(
+		"SELECT ingress_proxy_pending FROM servers WHERE id = $1",
+		id as ServerId
+	)
+	.fetch_one(db)
+	.await
+}
+
+pub async fn clear_proxy_pending(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+) -> Result<(), sqlx::Error> {
+	sqlx::query!(
+		"UPDATE servers SET ingress_proxy_pending = FALSE WHERE id = $1",
+		id as ServerId
 	)
 	.execute(db)
 	.await?;

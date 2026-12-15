@@ -5,7 +5,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use super::health::{self, Availability};
-use super::service::{self, DEFAULT_PODMAN_SOCKET_PATH, DEFAULT_SSH_PORT, NewServer};
+use super::service::{self, DEFAULT_PODMAN_SOCKET_PATH, DEFAULT_SSH_PORT, NewServer, ProxySwitch};
 use super::{Server, ServerStatus, host_key_fingerprint};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
@@ -285,8 +285,10 @@ struct ProxyRequest {
 struct ProxyResponse {
 	proxy: Option<proto::Proxy>,
 	/// Whether the running proxy was replaced now; otherwise the server picks the choice up at
-	/// its next routed deploy.
+	/// its next routed deploy, or, with `switching`, when the status sync has finished the switch.
 	switched: bool,
+	/// The choice is stored and the switch has not ended: the answer is `202`.
+	switching: bool,
 }
 
 /// Chooses the reverse proxy the server runs.
@@ -295,7 +297,7 @@ async fn set_proxy(
 	user: AuthUser,
 	Path((team, id)): Path<(TeamId, ServerId)>,
 	Json(body): Json<ProxyRequest>,
-) -> AppResult<Json<ProxyResponse>> {
+) -> AppResult<(StatusCode, Json<ProxyResponse>)> {
 	let proxy =
 		match body.proxy.as_deref() {
 			None | Some("") => None,
@@ -306,8 +308,20 @@ async fn set_proxy(
 				}
 			})?),
 		};
-	let switched = service::set_ingress_proxy(&s, user.id, team, id, proxy).await?;
-	Ok(Json(ProxyResponse { proxy, switched }))
+	let outcome = service::set_ingress_proxy(&s, user.id, team, id, proxy).await?;
+	let switching = outcome == ProxySwitch::Switching;
+	Ok((
+		if switching {
+			StatusCode::ACCEPTED
+		} else {
+			StatusCode::OK
+		},
+		Json(ProxyResponse {
+			proxy,
+			switched: outcome == ProxySwitch::Switched,
+			switching,
+		}),
+	))
 }
 
 /// Deletes a remote server. The team's local server (`is_local`) cannot be

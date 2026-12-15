@@ -48,9 +48,47 @@ pub struct AgentPool {
 	tunnels: Mutex<HashMap<ServerId, Arc<SshTunnel>>>,
 	/// Agents with an orphan-network pass running ([`crate::networks::cleanup`]).
 	pub(crate) cleaning: Mutex<HashSet<AgentKey>>,
+	/// Agents whose reverse proxy is being switched or set up again ([`crate::servers::service`]).
+	pub(crate) switching: Mutex<HashSet<AgentKey>>,
 	/// Servers a test points at an agent's socket, so no tunnel is opened.
 	#[cfg(test)]
 	sockets: Mutex<HashMap<ServerId, PathBuf>>,
+}
+
+/// The right to do one kind of work on one agent; dropped when the work ends, however it ends.
+pub(crate) struct Claim {
+	agents: Arc<AgentPool>,
+	set: fn(&AgentPool) -> &Mutex<HashSet<AgentKey>>,
+	agent: AgentKey,
+}
+
+impl Claim {
+	/// `None` when `set` already holds the agent of `server`.
+	pub(crate) fn new(
+		state: &AppState,
+		set: fn(&AgentPool) -> &Mutex<HashSet<AgentKey>>,
+		server: &Server,
+	) -> Option<Self> {
+		let agent = AgentKey::of(server);
+		let first = set(&state.agents)
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.insert(agent.clone());
+		first.then(|| Self {
+			agents: state.agents.clone(),
+			set,
+			agent,
+		})
+	}
+}
+
+impl Drop for Claim {
+	fn drop(&mut self) {
+		(self.set)(&self.agents)
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.remove(&self.agent);
+	}
 }
 
 impl AgentPool {
@@ -60,6 +98,7 @@ impl AgentPool {
 			local_socket,
 			tunnels: Mutex::default(),
 			cleaning: Mutex::default(),
+			switching: Mutex::default(),
 			#[cfg(test)]
 			sockets: Mutex::default(),
 		}
