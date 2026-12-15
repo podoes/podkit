@@ -15,7 +15,6 @@ mod tests;
 
 use std::net::{IpAddr, SocketAddr};
 
-use axum::http::Method;
 use proto::{PRIVATE_ENTRY_PORT, PrivateEntry, RemoteRoute, RemoteRoutes, Routing};
 use sqlx::PgPool;
 
