@@ -14,8 +14,10 @@ agent_transient_kb=0
 # File-backed idle RSS of the server (idle RSS minus RssAnon): the code of the binary that
 # is mapped. scripts/build-ordered.sh keeps it small by laying the start-up code out in one
 # block; without that it is about 19 MB. Fails over baseline + 20 %. When it does, a list
-# of start-up functions has gone stale: run scripts/startup-order.sh. Measured: 9.2 MB here,
-# 9.4 to 10.7 MB across 77 CI runs.
+# of start-up functions has gone stale: run scripts/startup-order.sh. The gate reads the median
+# of three server starts, because one start moves by more than the headroom with the page
+# cache (#378). Measured: 11.5 MB here; across the last 60 CI runs (single starts) 11.2 to
+# 13.0 MB, median 12.2, 95th percentile 12.7, plus one 13.3 MB failure. The baseline stays.
 server_idle_file_baseline_kb=11264
 # Anonymous idle RSS (RssAnon: heap and stacks), the memory a process holds. Fails over
 # baseline + 20 %. The baseline is the last measured value, rounded up; raise it only with a
