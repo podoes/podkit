@@ -456,6 +456,7 @@ pub async fn save_app(
 	} else {
 		input.dockerfile_path.trim().to_owned()
 	};
+	validate::text("dockerfile_path", &dockerfile_path, 255)?;
 	if !validate::rel_path(&dockerfile_path) {
 		return Err(ServerError::Validation(
 			"The Dockerfile path must be relative to the repository, without \"..\".".to_owned(),

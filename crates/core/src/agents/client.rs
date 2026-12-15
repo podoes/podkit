@@ -58,6 +58,10 @@ const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 /// The most a successful answer of an agent is read for: an agent is another host's program, and
 /// what it sends is held in memory until it is decoded.
 const MAX_ANSWER_BYTES: usize = 32 * 1024 * 1024;
+/// A scan answer holds the whole `CycloneDX` SBOM as a JSON string next to the findings. The agent
+/// refuses a scanner output over 64 MiB, and escaping the quotes in it can make it several times
+/// longer in the answer, so the scan call reads up to eight times that.
+const MAX_SCAN_ANSWER_BYTES: usize = 512 * 1024 * 1024;
 
 /// An open terminal on an agent: the WebSocket, plus the tunnel it runs through (kept
 /// alive while the shell is).
@@ -377,8 +381,14 @@ impl AgentClient {
 	/// `Validation` carrying the agent's message when the scan fails (an
 	/// out-of-memory scanner says so); see [`AgentClient::health`] otherwise.
 	pub async fn scan(&self, req: &proto::ScanRequest) -> Result<proto::ScanResult, ServerError> {
-		self.json_within_messages(SCAN_TIMEOUT, Method::POST, "/v1/scan", Some(req))
-			.await
+		self.json_within_messages_capped(
+			SCAN_TIMEOUT,
+			MAX_SCAN_ANSWER_BYTES,
+			Method::POST,
+			"/v1/scan",
+			Some(req),
+		)
+		.await
 	}
 
 	/// The complete WAL files waiting in the spool of a point-in-time database.
@@ -451,12 +461,25 @@ impl AgentClient {
 		path: &str,
 		body: Option<&(impl Serialize + Sync)>,
 	) -> Result<T, ServerError> {
+		self.json_within_messages_capped(limit, MAX_ANSWER_BYTES, method, path, body)
+			.await
+	}
+
+	/// [`Self::json_within_messages`] for an answer that may be longer than [`MAX_ANSWER_BYTES`].
+	async fn json_within_messages_capped<T: DeserializeOwned>(
+		&self,
+		limit: Duration,
+		max_answer: usize,
+		method: Method,
+		path: &str,
+		body: Option<&(impl Serialize + Sync)>,
+	) -> Result<T, ServerError> {
 		let body = encode(body)?;
 		let request = self.request(method, path, body);
 		with_timeout(limit, async {
 			let resp = request?.await?;
 			let status = resp.status();
-			let bytes = answer_bytes(resp).await?;
+			let bytes = read_limited(resp.into_body(), max_answer).await?;
 			if status.is_success() {
 				return serde_json::from_slice(&bytes)
 					.map_err(unavailable("decode agent response"));
@@ -866,7 +889,18 @@ where
 		.collect()
 		.await
 		.map(http_body_util::Collected::to_bytes)
-		.map_err(unavailable("read agent response"))
+		.map_err(|e| {
+			let too_long = e
+				.downcast_ref::<http_body_util::LengthLimitError>()
+				.is_some();
+			if too_long {
+				return ServerError::Validation(format!(
+					"the agent's answer is longer than {} MiB, which podkit does not read",
+					max / (1024 * 1024)
+				));
+			}
+			unavailable("read agent response")(e)
+		})
 }
 
 /// Passes 2xx responses through; maps everything else per the agent error contract.
@@ -1037,10 +1071,18 @@ mod tests {
 		let at_cap = Full::new(Bytes::from(vec![b'x'; 1024]));
 		assert_eq!(read_limited(at_cap, 1024).await.unwrap().len(), 1024);
 		let over = Full::new(Bytes::from(vec![b'x'; 1025]));
-		assert!(matches!(
-			read_limited(over, 1024).await,
-			Err(ServerError::AgentUnavailable)
-		));
+		assert_eq!(
+			read_limited(over, 1024).await.unwrap_err().to_string(),
+			"the agent's answer is longer than 0 MiB, which podkit does not read"
+		);
+		let over = Full::new(Bytes::from(vec![b'x'; 2 * 1024 * 1024 + 1]));
+		assert_eq!(
+			read_limited(over, 2 * 1024 * 1024)
+				.await
+				.unwrap_err()
+				.to_string(),
+			"the agent's answer is longer than 2 MiB, which podkit does not read"
+		);
 	}
 
 	#[test]

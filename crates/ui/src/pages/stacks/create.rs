@@ -199,7 +199,10 @@ fn parse_env(text: &str) -> Result<BTreeMap<String, String>, ServerError> {
 /// What a failed check or create shows in the panel; `None` when the failure is not about
 /// the file.
 fn refusal(e: &ServerError) -> Option<Markup> {
-	issues_of(e).map(|(headline, rows): (String, Vec<IssueRow>)| problems(PANEL, &headline, &rows))
+	// A refusal with no keys is about a field (a bad name), not about the file.
+	issues_of(e)
+		.filter(|(_, rows)| !rows.is_empty())
+		.map(|(headline, rows): (String, Vec<IssueRow>)| problems(PANEL, &headline, &rows))
 }
 
 pub(super) async fn validate(
