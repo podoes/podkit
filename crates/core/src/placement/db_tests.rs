@@ -217,7 +217,7 @@ fn error(body: &Value) -> &str {
 	body["error"].as_str().unwrap_or_default()
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn placement_auto_picks_from_the_pool_and_keeps_the_reasons_on_the_resource(db: PgPool) {
 	let w = World::new(db).await;
 	let big = w.server(&w.alice, "big", 16384).await;
@@ -262,7 +262,7 @@ async fn placement_auto_picks_from_the_pool_and_keeps_the_reasons_on_the_resourc
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn placement_a_pinned_resource_keeps_its_server_and_says_nothing_about_why(db: PgPool) {
 	let w = World::new(db).await;
 	let local = server_id(&w.state.db, w.alice.id).await;
@@ -273,7 +273,7 @@ async fn placement_a_pinned_resource_keeps_its_server_and_says_nothing_about_why
 	assert_eq!(w.placement_of("web").await, ("pinned".to_owned(), None));
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn placement_refuses_a_server_and_a_policy_together_and_neither(db: PgPool) {
 	let w = World::new(db).await;
 	let local = server_id(&w.state.db, w.alice.id).await;
@@ -297,7 +297,7 @@ async fn placement_refuses_a_server_and_a_policy_together_and_neither(db: PgPool
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn placement_with_no_pool_or_no_room_says_which_constraint(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, none) = w
@@ -346,7 +346,7 @@ async fn placement_with_no_pool_or_no_room_says_which_constraint(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn grants_let_another_team_place_resources_on_a_server_and_nothing_else(db: PgPool) {
 	let w = World::new(db).await;
 	let lent = w.server(&w.alice, "lent", 16384).await;
@@ -420,7 +420,7 @@ async fn grants_let_another_team_place_resources_on_a_server_and_nothing_else(db
 	assert_eq!(lent_list[0]["owner_name"], "alice");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn grants_revoking_leaves_what_runs_there_running_and_manageable_but_places_nothing_new(
 	db: PgPool,
 ) {
@@ -490,7 +490,7 @@ async fn grants_revoking_leaves_what_runs_there_running_and_manageable_but_place
 	assert_eq!(actions, ["server.grant", "server.grant_revoked"]);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn grants_cannot_lend_to_oneself_or_to_a_team_that_does_not_exist(db: PgPool) {
 	let w = World::new(db).await;
 	let own = server_id(&w.state.db, w.alice.id).await;
@@ -502,7 +502,7 @@ async fn grants_cannot_lend_to_oneself_or_to_a_team_that_does_not_exist(db: PgPo
 	assert_eq!(error(&nobody), "No team has the slug \"nobody\".");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn grants_a_deploy_of_the_tenants_app_plans_with_the_tenants_build_settings(db: PgPool) {
 	let w = World::new(db).await;
 	let lent = w.server(&w.alice, "lent", 16384).await;
@@ -552,7 +552,7 @@ async fn grants_a_deploy_of_the_tenants_app_plans_with_the_tenants_build_setting
 		.expect("the tenant's own build server resolves for the tenant");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn placement_auto_places_databases_and_stacks_and_pinned_ones_stay_pinned(db: PgPool) {
 	let w = World::new(db).await;
 	let big = w.server(&w.alice, "big", 16384).await;
@@ -599,7 +599,7 @@ async fn placement_auto_places_databases_and_stacks_and_pinned_ones_stay_pinned(
 	assert_eq!((policy.as_str(), why), ("pinned", None));
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn placement_the_migration_leaves_existing_resources_pinned_on_their_server(db: PgPool) {
 	let w = World::new(db).await;
 	let local = server_id(&w.state.db, w.alice.id).await;
@@ -642,7 +642,7 @@ async fn placement_the_migration_leaves_existing_resources_pinned_on_their_serve
 	}
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn grants_a_revoked_server_is_no_longer_a_candidate_and_a_draining_lent_one_refuses_the_tenant(
 	db: PgPool,
 ) {

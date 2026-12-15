@@ -296,7 +296,7 @@ fn git_providers_repo_names_and_addresses_are_checked() {
 
 // ---- GitHub: manifest flow, tokens, listing -----------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_manifest_exchange_stores_the_app_and_hides_its_secrets(db: PgPool) {
 	let gh = stubs::github().await;
 	let (st, app) = world(db.clone(), true).await;
@@ -409,7 +409,7 @@ async fn git_providers_manifest_exchange_stores_the_app_and_hides_its_secrets(db
 	assert_eq!(gh.state.jwt_bad.load(Ordering::SeqCst), 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_manifest_callback_refuses_a_forged_foreign_or_stale_state(db: PgPool) {
 	let gh = stubs::github().await;
 	let (st, app) = world(db.clone(), false).await;
@@ -462,7 +462,7 @@ async fn git_providers_manifest_callback_refuses_a_forged_foreign_or_stale_state
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_installation_tokens_are_minted_per_clone_from_a_signed_jwt(db: PgPool) {
 	let gh = stubs::github().await;
 	let (st, app) = world(db.clone(), false).await;
@@ -517,7 +517,7 @@ async fn git_providers_installation_tokens_are_minted_per_clone_from_a_signed_jw
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_github_listing_reads_every_page_and_searches_server_side(db: PgPool) {
 	let gh = stubs::github().await;
 	let (st, app) = world(db.clone(), false).await;
@@ -583,7 +583,7 @@ async fn git_providers_github_listing_reads_every_page_and_searches_server_side(
 
 // ---- GitLab and Gitea ---------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_gitlab_connects_lists_and_never_returns_its_token(db: PgPool) {
 	let gl = stubs::gitlab().await;
 	let (_, app) = world(db.clone(), false).await;
@@ -692,7 +692,7 @@ async fn git_providers_gitlab_connects_lists_and_never_returns_its_token(db: PgP
 	assert_eq!((s, who["login"].clone()), (StatusCode::OK, json!("root")));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_gitea_connects_and_pages_repositories(db: PgPool) {
 	let ge = stubs::gitea().await;
 	let (_, app) = world(db.clone(), false).await;
@@ -760,7 +760,7 @@ async fn git_providers_gitea_connects_and_pages_repositories(db: PgPool) {
 	assert_eq!(branches, json!(["master", "feature"]));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_gitlab_and_gitea_applications_get_a_webhook_and_lose_it_on_delete(
 	db: PgPool,
 ) {
@@ -842,7 +842,7 @@ async fn git_providers_gitlab_and_gitea_applications_get_a_webhook_and_lose_it_o
 	assert_eq!(s, StatusCode::NO_CONTENT);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_without_a_public_address_say_so_instead_of_failing(db: PgPool) {
 	let ge = stubs::gitea().await;
 	let (st, app) = world(db.clone(), false).await;
@@ -880,7 +880,7 @@ pub(crate) fn github_headers(delivery: &str, sig: String) -> Headers {
 	]
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_github_webhook_checks_signature_and_ignores_replays(db: PgPool) {
 	let gh = stubs::github().await;
 	let (st, app) = world(db.clone(), true).await;
@@ -987,7 +987,7 @@ async fn git_providers_github_webhook_checks_signature_and_ignores_replays(db: P
 	assert_eq!(count(&db, "deployments").await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_per_application_webhook_follows_branch_and_ignores_replays(db: PgPool) {
 	let ge = stubs::gitea().await;
 	let (st, app) = world(db.clone(), true).await;
@@ -1054,7 +1054,7 @@ async fn git_providers_per_application_webhook_follows_branch_and_ignores_replay
 
 // ---- tenancy, permissions, and what is in use ---------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_are_invisible_to_other_teams(db: PgPool) {
 	let ge = stubs::gitea().await;
 	let (_, app) = world(db.clone(), false).await;
@@ -1128,7 +1128,7 @@ async fn git_providers_are_invisible_to_other_teams(db: PgPool) {
 	assert_eq!(s, StatusCode::OK);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_need_their_own_permissions(db: PgPool) {
 	let ge = stubs::gitea().await;
 	let (st, app) = world(db.clone(), false).await;
@@ -1173,7 +1173,7 @@ async fn git_providers_need_their_own_permissions(db: PgPool) {
 	assert_eq!(s, StatusCode::OK);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_in_use_cannot_be_deleted_until_nothing_uses_them(db: PgPool) {
 	let gh = stubs::github().await;
 	let (st, app) = world(db.clone(), false).await;
@@ -1224,7 +1224,7 @@ async fn git_providers_in_use_cannot_be_deleted_until_nothing_uses_them(db: PgPo
 	assert_eq!(count(&db, "git_providers").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_applications_take_no_credential_beside_a_provider_and_clone_with_its_token(
 	db: PgPool,
 ) {
@@ -1336,7 +1336,7 @@ async fn git_providers_applications_take_no_credential_beside_a_provider_and_clo
 	assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn git_providers_a_wrong_kind_of_credential_is_not_used(db: PgPool) {
 	let (st, _) = world(db, false).await;
 	let creds = Credentials::Token {

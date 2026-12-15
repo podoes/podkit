@@ -153,7 +153,7 @@ fn outbound_private_setting_parses_allow_and_deny_only() {
 	assert!(super::parse("").is_err());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_private_is_decided_by_the_env_then_the_setting_then_the_default(db: PgPool) {
 	for (registration, expected) in [
 		(Registration::FirstUser, true),
@@ -179,7 +179,7 @@ async fn outbound_private_is_decided_by_the_env_then_the_setting_then_the_defaul
 	assert_eq!((s.allow_private, s.source), (true, Source::Env));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_private_toggle_is_the_administrators_and_applies_at_once(db: PgPool) {
 	let w = world(db.clone()).await;
 	// Tests run as an open instance: private is off.
@@ -213,7 +213,7 @@ async fn outbound_private_toggle_is_the_administrators_and_applies_at_once(db: P
 	assert!(!w.st.outbound.allow_private());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_private_toggle_does_nothing_while_the_variable_pins_it(db: PgPool) {
 	let mut w = world(db).await;
 	let mut config = (*w.st.config).clone();
@@ -224,7 +224,7 @@ async fn outbound_private_toggle_does_nothing_while_the_variable_pins_it(db: PgP
 	assert!(!w.st.outbound.allow_private());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_a_channel_cannot_point_at_a_blocked_address_and_private_follows_the_setting(
 	db: PgPool,
 ) {
@@ -285,7 +285,7 @@ async fn outbound_a_channel_cannot_point_at_a_blocked_address_and_private_follow
 	assert!(make(&w, "http://hook.example.com/hook").await.is_ok());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_a_name_that_changes_its_answer_is_refused_when_it_is_used(db: PgPool) {
 	let mut w = world(db).await;
 	// Public when the channel is made, the metadata address afterwards.
@@ -304,7 +304,7 @@ async fn outbound_a_name_that_changes_its_answer_is_refused_when_it_is_used(db: 
 	assert_eq!(outcome.message, "cannot connect");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_the_test_button_shows_a_status_and_never_the_answer(db: PgPool) {
 	let w = world(db).await;
 	let (url, _) = stub(StatusCode::FORBIDDEN, "INTERNAL-ONLY-SECRET-BODY", None).await;
@@ -324,7 +324,7 @@ async fn outbound_the_test_button_shows_a_status_and_never_the_answer(db: PgPool
 	assert_eq!(kept.as_deref(), Some("HTTP 403"));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_a_failed_connection_says_only_that_it_failed(db: PgPool) {
 	let w = world(db).await;
 	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -339,7 +339,7 @@ async fn outbound_a_failed_connection_says_only_that_it_failed(db: PgPool) {
 	assert_eq!(outcome.message, "cannot connect");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_a_redirect_is_not_followed_by_a_notification(db: PgPool) {
 	let w = world(db).await;
 	let (target, reached) = stub(StatusCode::OK, "ok", None).await;
@@ -352,7 +352,7 @@ async fn outbound_a_redirect_is_not_followed_by_a_notification(db: PgPool) {
 	assert_eq!(reached.0.load(Ordering::SeqCst), 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn outbound_smtp_host_goes_through_the_policy(db: PgPool) {
 	let mut w = world(db).await;
 	w.st.outbound = strict(

@@ -166,7 +166,7 @@ async fn server_row(
 	id
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls busybox and traefik into two private Podman stores; binds 29090 to 29093; takes four minutes"]
 async fn failover_live_a_blocked_server_stops_its_copy_and_the_application_starts_on_the_other(
 	db: PgPool,

@@ -239,7 +239,7 @@ impl Setup {
 /// 5. the migrate job moves a container off the shared `podkit` network
 ///    without a gap;
 /// 6. everything is removed.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET (a private podman.sock), the podkit-agent binary, nginx:alpine, postgres:18, traefik and python:3.13-slim images; binds ports 28080 and 28443"]
 async fn networks_live_environments_are_isolated_and_user_networks_connect(db: PgPool) {
 	let Some(socket) = crate::tests::live_podman_socket("networks_live") else {

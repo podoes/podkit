@@ -325,7 +325,7 @@ impl Fx {
 
 // --- the API ------------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_task_is_created_listed_and_validated(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -382,7 +382,7 @@ async fn cron_a_task_is_created_listed_and_validated(db: PgPool) {
 	assert_eq!(count(&fx.db, "cron_tasks").await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_update_pause_resume_and_delete(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -424,7 +424,7 @@ async fn cron_update_pause_resume_and_delete(db: PgPool) {
 	assert_eq!(fx.call("GET", &path, None).await.0, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_another_teams_tasks_are_404(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -488,7 +488,7 @@ async fn cron_another_teams_tasks_are_404(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_viewer_cannot_change_anything(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -526,7 +526,7 @@ async fn cron_a_viewer_cannot_change_anything(db: PgPool) {
 	assert_eq!(same["command"], "php artisan schedule:run");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_preview_lists_the_next_five_runs(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let (s, p) = fx
@@ -551,7 +551,7 @@ async fn cron_preview_lists_the_next_five_runs(db: PgPool) {
 
 // --- the scheduler ------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_due_task_gets_one_run_and_moves_on(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -588,7 +588,7 @@ async fn cron_a_due_task_gets_one_run_and_moves_on(db: PgPool) {
 	assert_eq!(scheduler::sweep(&fx.state, now).await.unwrap(), 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_concurrency_skip_records_a_skipped_run(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -621,7 +621,7 @@ async fn cron_concurrency_skip_records_a_skipped_run(db: PgPool) {
 	assert_eq!(fx.runs(id).await[0].status, RunStatus::Queued);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_concurrency_queue_waits_and_allow_overlaps(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let queue = fx.create(fx.exec_body("queued")).await;
@@ -680,7 +680,7 @@ async fn cron_concurrency_queue_waits_and_allow_overlaps(db: PgPool) {
 
 /// A team with a CPU or memory limit cannot overlap runs of a task, runs at most two scheduled
 /// containers at once, and its running ones count in its usage.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_limited_team_queues_instead_of_overlapping_and_runs_two_containers_at_most(
 	db: PgPool,
 ) {
@@ -766,7 +766,7 @@ async fn cron_a_limited_team_queues_instead_of_overlapping_and_runs_two_containe
 
 /// A scheduled container is checked against what the team has left: a team that is full skips
 /// the run with the limit as the reason, and the agent is never asked.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_run_that_does_not_fit_the_quota_is_skipped_with_the_limit(db: PgPool) {
 	let fx = Fx::new(db).await;
 	sqlx::query(
@@ -809,7 +809,7 @@ async fn cron_a_run_that_does_not_fit_the_quota_is_skipped_with_the_limit(db: Pg
 	stop.cancel();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_queued_run_is_held_back_by_the_running_one(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("queued")).await;
@@ -838,7 +838,7 @@ async fn cron_a_queued_run_is_held_back_by_the_running_one(db: PgPool) {
 	assert!(claim(&fx.db).await.is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_catch_up_runs_once_after_downtime(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -868,7 +868,7 @@ async fn cron_catch_up_runs_once_after_downtime(db: PgPool) {
 	assert_eq!(fx.runs(other).await[0].trigger, Trigger::Schedule);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_only_the_leader_sweeps(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -909,7 +909,7 @@ fn cron_retries_wait_longer_each_time() {
 	assert_eq!(run::retry_delay(3600, 30), Duration::from_hours(6));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_old_runs_and_their_logs_are_purged(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -991,7 +991,7 @@ fn log_text(state: &AppState, job: JobId) -> String {
 	std::fs::read_to_string(state.logs.path(job)).unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_timeout_stops_the_run_and_closes_the_connection(db: PgPool) {
 	let state = state(db);
 	let mut log = state.logs.open(JobId(1)).await.unwrap();
@@ -1012,7 +1012,7 @@ async fn cron_a_timeout_stops_the_run_and_closes_the_connection(db: PgPool) {
 	assert!(log_text(&state, JobId(1)).contains("timed out after"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_cancel_stops_the_run_too(db: PgPool) {
 	let state = state(db);
 	let mut log = state.logs.open(JobId(2)).await.unwrap();
@@ -1034,7 +1034,7 @@ async fn cron_cancel_stops_the_run_too(db: PgPool) {
 	assert!(dropped.load(Ordering::SeqCst));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_the_outcome_follows_the_agents_last_word(db: PgPool) {
 	let state = state(db);
 	let mut log = state.logs.open(JobId(3)).await.unwrap();
@@ -1081,7 +1081,7 @@ async fn cron_the_outcome_follows_the_agents_last_word(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_log_is_cut_at_one_mebibyte(db: PgPool) {
 	let state = state(db);
 	let mut log = state.logs.open(JobId(4)).await.unwrap();
@@ -1106,7 +1106,7 @@ async fn cron_a_log_is_cut_at_one_mebibyte(db: PgPool) {
 
 // --- whole runs through a fake agent ------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_run_now_runs_an_exec_and_keeps_its_log(db: PgPool) {
 	let fx = Fx::new(db).await;
 	fx.deploy().await;
@@ -1141,7 +1141,7 @@ async fn cron_run_now_runs_an_exec_and_keeps_its_log(db: PgPool) {
 	stop.cancel();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_container_task_sends_the_image_networks_and_no_aliases(db: PgPool) {
 	let fx = Fx::new(db).await;
 	fx.deploy().await;
@@ -1204,7 +1204,7 @@ async fn cron_a_container_task_sends_the_image_networks_and_no_aliases(db: PgPoo
 
 /// A team with a CPU or memory limit runs its tasks under one: an application's own when it
 /// has them, else the instance's default container limit.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_limited_teams_task_runs_under_a_limit(db: PgPool) {
 	let fx = Fx::new(db).await;
 	fx.deploy().await;
@@ -1253,7 +1253,7 @@ async fn cron_a_limited_teams_task_runs_under_a_limit(db: PgPool) {
 	stop.cancel();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_failed_run_says_so_once_and_recovery_is_announced(db: PgPool) {
 	let fx = Fx::new(db).await;
 	fx.deploy().await;
@@ -1318,7 +1318,7 @@ async fn cron_a_failed_run_says_so_once_and_recovery_is_announced(db: PgPool) {
 	stop.cancel();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_failure_is_retried_with_backoff_before_anyone_is_told(db: PgPool) {
 	let fx = Fx::new(db).await;
 	fx.deploy().await;
@@ -1392,7 +1392,7 @@ async fn cron_a_failure_is_retried_with_backoff_before_anyone_is_told(db: PgPool
 	stop.cancel();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_run_that_hangs_times_out_and_can_be_cancelled(db: PgPool) {
 	let fx = Fx::new(db).await;
 	fx.deploy().await;
@@ -1459,7 +1459,7 @@ async fn cron_a_run_that_hangs_times_out_and_can_be_cancelled(db: PgPool) {
 	stop.cancel();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_run_waiting_in_the_queue_can_be_cancelled(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;
@@ -1479,7 +1479,7 @@ async fn cron_a_run_waiting_in_the_queue_can_be_cancelled(db: PgPool) {
 	assert_eq!(fx.runs(id).await[0].status, RunStatus::Cancelled);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_a_task_whose_app_is_not_running_fails_the_run_with_a_reason(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let stop = fx.dispatch();
@@ -1499,7 +1499,7 @@ async fn cron_a_task_whose_app_is_not_running_fails_the_run_with_a_reason(db: Pg
 	stop.cancel();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_deleting_a_task_takes_its_runs_along(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let id = fx.create(fx.exec_body("laravel")).await;

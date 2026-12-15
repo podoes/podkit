@@ -170,7 +170,7 @@ fn error(body: &Value) -> &str {
 	body["error"].as_str().unwrap_or_default()
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_the_servers_of_the_application_and_of_the_domains_must_be_ones_that_can_do_it(
 	db: PgPool,
 ) {
@@ -215,7 +215,7 @@ async fn edge_the_servers_of_the_application_and_of_the_domains_must_be_ones_tha
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_the_table_names_the_custom_domains_and_the_private_backend_and_clearing_empties_it(
 	db: PgPool,
 ) {
@@ -264,7 +264,7 @@ async fn edge_the_table_names_the_custom_domains_and_the_private_backend_and_cle
 	assert_eq!(shown["edge_server_id"], Value::Null);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_the_applications_own_server_answers_only_the_edge_on_its_private_entrypoint(
 	db: PgPool,
 ) {
@@ -312,7 +312,7 @@ async fn edge_the_applications_own_server_answers_only_the_edge_on_its_private_e
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_a_server_without_a_private_address_cannot_take_an_edge_served_application(
 	db: PgPool,
 ) {
@@ -348,7 +348,7 @@ async fn edge_a_server_without_a_private_address_cannot_take_an_edge_served_appl
 		.expect("moving to the edge itself needs nothing");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_a_server_that_holds_routes_is_told_to_drop_them_even_when_no_application_names_it(
 	db: PgPool,
 ) {
@@ -391,7 +391,7 @@ async fn edge_a_server_that_holds_routes_is_told_to_drop_them_even_when_no_appli
 	assert_eq!(tables.lock().unwrap().len(), sent);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_deleting_an_edge_served_application_drops_its_route_at_once(db: PgPool) {
 	let w = World::new(db).await;
 	let app = w.create_app("shop", w.backend).await;
@@ -419,7 +419,7 @@ async fn edge_deleting_an_edge_served_application_drops_its_route_at_once(db: Pg
 	assert_eq!(tables.lock().unwrap().last().unwrap()["routes"], json!([]));
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_the_domains_help_points_dns_at_the_edge(db: PgPool) {
 	let w = World::new(db).await;
 	let app = w.create_app("shop", w.backend).await;
@@ -448,7 +448,7 @@ async fn edge_the_domains_help_points_dns_at_the_edge(db: PgPool) {
 	assert_eq!(host().await, "203.0.113.50");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn edge_after_a_failover_the_edge_routes_to_the_new_server(db: PgPool) {
 	let w = World::new(db).await;
 	let app = w.create_app("shop", w.backend).await;

@@ -117,7 +117,7 @@ async fn viewer(s: &Setup) -> String {
 	carol
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_new_project_has_production(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (st, list) = s.call("GET", &s.envs(), None).await;
@@ -130,7 +130,7 @@ async fn environments_new_project_has_production(db: PgPool) {
 	assert_eq!(list[0]["project_id"], s.project);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_create_rename_reorder_delete(db: PgPool) {
 	let s = Setup::new(db).await;
 	let production = s.production().await;
@@ -212,7 +212,7 @@ async fn environments_create_rename_reorder_delete(db: PgPool) {
 	assert_eq!(st, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_reject_bad_input(db: PgPool) {
 	let s = Setup::new(db).await;
 	for body in [
@@ -243,7 +243,7 @@ async fn environments_reject_bad_input(db: PgPool) {
 	assert_eq!(st, StatusCode::OK);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_resources_default_to_the_first_environment(db: PgPool) {
 	let s = Setup::new(db).await;
 	let production = s.production().await;
@@ -362,7 +362,7 @@ async fn environments_resources_default_to_the_first_environment(db: PgPool) {
 	assert_eq!(st, StatusCode::OK);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_other_projects_environment_is_404(db: PgPool) {
 	let s = Setup::new(db).await;
 	let other = Setup::project_in(&s.app, &s.token, s.team, "api").await;
@@ -432,7 +432,7 @@ async fn environments_other_projects_environment_is_404(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_constraint_refuses_another_projects_environment(db: PgPool) {
 	let s = Setup::new(db).await;
 	let other = Setup::project_in(&s.app, &s.token, s.team, "api").await;
@@ -481,7 +481,7 @@ async fn environments_constraint_refuses_another_projects_environment(db: PgPool
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_delete_refused_while_resources_remain(db: PgPool) {
 	let s = Setup::new(db).await;
 	let production = s.production().await;
@@ -550,7 +550,7 @@ async fn environments_delete_refused_while_resources_remain(db: PgPool) {
 	assert_eq!(count(&s.db, "environments").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_deleting_a_project_removes_them(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.environment("staging").await;
@@ -587,7 +587,7 @@ async fn environments_deleting_a_project_removes_them(db: PgPool) {
 	assert_eq!(count(&s.db, "applications").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_other_teams_get_404(db: PgPool) {
 	let s = Setup::new(db).await;
 	let staging = s.environment("staging").await;
@@ -624,7 +624,7 @@ async fn environments_other_teams_get_404(db: PgPool) {
 	assert_eq!(count(&s.db, "environments").await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_members_without_permission_are_refused(db: PgPool) {
 	let s = Setup::new(db).await;
 	let staging = s.environment("staging").await;
@@ -662,7 +662,7 @@ async fn environments_members_without_permission_are_refused(db: PgPool) {
 
 /// Every resource of a database made before 0034 ends up in `production`, and
 /// `down` then `up` leaves it that way.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_migration_backfills_and_round_trips(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (_token, team) = user_with_team(&app, "alice").await;

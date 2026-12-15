@@ -172,7 +172,7 @@ fn tailscale_status_output_is_read() {
 	assert_eq!(spec::parse_status("not json"), None);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_settings_refuse_a_bad_login_server_tag_or_key(db: PgPool) {
 	let s = Setup::new(db).await;
 	for body in [
@@ -188,7 +188,7 @@ async fn tailscale_settings_refuse_a_bad_login_server_tag_or_key(db: PgPool) {
 
 // --- enabling, the start job and removal -------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_enable_needs_a_stored_key_and_a_valid_name(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, body) = s.enable(json!({})).await;
@@ -200,7 +200,7 @@ async fn tailscale_enable_needs_a_stored_key_and_a_valid_name(db: PgPool) {
 	assert_eq!(count(&s.db, "tailscale_exposures").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_start_job_deploys_the_sidecar_and_records_the_node(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.store_key().await;
@@ -273,7 +273,7 @@ async fn tailscale_start_job_deploys_the_sidecar_and_records_the_node(db: PgPool
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_a_refused_auth_key_fails_with_a_reason(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.store_key().await;
@@ -312,7 +312,7 @@ async fn tailscale_a_refused_auth_key_fails_with_a_reason(db: PgPool) {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_removal_logs_the_node_out_before_the_sidecar_and_volume_go(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.store_key().await;
@@ -350,7 +350,7 @@ async fn tailscale_removal_logs_the_node_out_before_the_sidecar_and_volume_go(db
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_deleting_the_application_logs_the_node_out_too(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.store_key().await;
@@ -379,7 +379,7 @@ async fn tailscale_deleting_the_application_logs_the_node_out_too(db: PgPool) {
 	assert_eq!(count(&s.db, "tailscale_exposures").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_a_failed_start_is_kept_on_the_exposure_and_tells_the_team(db: PgPool) {
 	let s = Setup::new(db).await;
 	s.store_key().await;

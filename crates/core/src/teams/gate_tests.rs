@@ -95,7 +95,7 @@ async fn create_app(
 	.await
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn with_admin_only_the_administrator_creates_teams_and_its_team_has_the_host(db: PgPool) {
 	let app = app_in(db.clone(), TeamCreation::Admin).await;
 
@@ -166,7 +166,7 @@ async fn with_admin_only_the_administrator_creates_teams_and_its_team_has_the_ho
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn sign_up_on_an_open_instance_with_admin_only_makes_an_account_with_no_team(db: PgPool) {
 	let mut state = state_with_team_creation(db.clone(), TeamCreation::Admin);
 	let mut config = (*state.config).clone();
@@ -185,7 +185,7 @@ async fn sign_up_on_an_open_instance_with_admin_only_makes_an_account_with_no_te
 	assert_eq!(count(&db, "teams").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn with_anyone_a_second_users_team_has_no_server_until_it_is_lent_one(db: PgPool) {
 	let app = app_in(db.clone(), TeamCreation::Anyone).await;
 	let (alice, a_team) = user_with_team(&app, "alice").await;
@@ -251,7 +251,7 @@ async fn with_anyone_a_second_users_team_has_no_server_until_it_is_lent_one(db: 
 	let _ = a_place;
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_cleanup_migration_removes_an_unused_local_server_of_a_team_without_the_administrator(
 	db: PgPool,
 ) {

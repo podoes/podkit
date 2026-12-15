@@ -98,7 +98,7 @@ fn at(w: &World, seconds: i64) -> OffsetDateTime {
 	w.t0 + Duration::seconds(seconds)
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_a_server_goes_suspect_then_down_then_recovers_and_every_step_is_audited(
 	db: PgPool,
 ) {
@@ -174,7 +174,7 @@ async fn health_a_server_goes_suspect_then_down_then_recovers_and_every_step_is_
 	assert_eq!(actors, ["system"]);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_a_recovering_server_that_misses_again_is_down_at_once(db: PgPool) {
 	let w = World::new(db).await;
 	let id = w
@@ -198,7 +198,7 @@ async fn health_a_recovering_server_that_misses_again_is_down_at_once(db: PgPool
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_a_server_that_never_answered_has_no_state(db: PgPool) {
 	let w = World::new(db).await;
 	let id = w.local;
@@ -210,7 +210,7 @@ async fn health_a_server_that_never_answered_has_no_state(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_three_of_four_missing_at_once_marks_no_one_down_and_alerts_once(db: PgPool) {
 	let w = World::new(db).await;
 	let old = at(&w, -3600);
@@ -292,7 +292,7 @@ async fn health_three_of_four_missing_at_once_marks_no_one_down_and_alerts_once(
 	assert_eq!(w.availability(a).await.held_since, None);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_a_lone_server_has_nobody_to_compare_with_and_goes_down(db: PgPool) {
 	let w = World::new(db).await;
 	let id = w.local;
@@ -312,7 +312,7 @@ async fn health_a_lone_server_has_nobody_to_compare_with_and_goes_down(db: PgPoo
 
 /// What the migration leaves for a server that was unreachable: suspect since the upgrade,
 /// with no last answer to count the grace window from.
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_a_suspect_server_with_no_last_answer_counts_from_when_it_became_suspect(
 	db: PgPool,
 ) {
@@ -336,7 +336,7 @@ async fn health_a_suspect_server_with_no_last_answer_counts_from_when_it_became_
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_the_grace_window_is_per_server(db: PgPool) {
 	let w = World::new(db).await;
 	let id = w.local;
@@ -350,7 +350,7 @@ async fn health_the_grace_window_is_per_server(db: PgPool) {
 	assert_eq!(w.record(&[w.probed(id, false)], at(&w, 600)).await.len(), 1);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_settings_are_validated_audited_and_private_to_the_team(db: PgPool) {
 	let w = World::new(db).await;
 	let save = |address: Option<&'static str>, grace: Option<i32>| {
@@ -425,7 +425,7 @@ async fn health_settings_are_validated_audited_and_private_to_the_team(db: PgPoo
 	assert!(matches!(clash, Err(ServerError::Conflict(_))), "{clash:?}");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_the_api_returns_the_state_and_changes_the_settings(db: PgPool) {
 	let w = World::new(db).await;
 	w.record(&[w.probed(w.local, true)], at(&w, 0)).await;
@@ -474,7 +474,7 @@ fn answer_health(socket: &std::path::Path) {
 	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn health_the_sweep_asks_every_agent_then_records_and_keeps_the_status_as_before(db: PgPool) {
 	let w = World::new(db).await;
 	answer_health(&w.state.config.local_agent_socket);

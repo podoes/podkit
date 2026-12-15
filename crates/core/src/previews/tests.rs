@@ -1153,7 +1153,7 @@ async fn lifecycle(db: PgPool, prov: Prov) {
 }
 
 /// Taking a preview down removes the Podman network of its environment from the server.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_teardown_removes_the_network_of_its_environment(db: PgPool) {
 	use axum::http::Method;
 	use axum::response::IntoResponse;
@@ -1207,27 +1207,27 @@ async fn previews_teardown_removes_the_network_of_its_environment(db: PgPool) {
 	assert_eq!(*seen.lock().unwrap(), [format!("/v1/networks/{name}")]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_events_gitea_open_sync_close_and_teardown(db: PgPool) {
 	lifecycle(db, Prov::Gitea).await;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_events_gitlab_open_sync_close_and_teardown(db: PgPool) {
 	lifecycle(db, Prov::Gitlab).await;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_events_github_open_sync_close_and_teardown(db: PgPool) {
 	lifecycle(db, Prov::Github).await;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_events_bitbucket_open_sync_close_and_teardown(db: PgPool) {
 	lifecycle(db, Prov::Bitbucket).await;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_events_a_merge_takes_the_preview_down_and_other_events_do_nothing(db: PgPool) {
 	let r = rig(db).await;
 	for (i, prov) in [Prov::Gitea, Prov::Gitlab, Prov::Bitbucket]
@@ -1260,7 +1260,7 @@ async fn previews_events_a_merge_takes_the_preview_down_and_other_events_do_noth
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_events_off_wrong_branch_wrong_repository_and_bad_signature(db: PgPool) {
 	let r = rig(db).await;
 	let off = r
@@ -1329,7 +1329,7 @@ async fn previews_events_off_wrong_branch_wrong_repository_and_bad_signature(db:
 
 // ---- what a preview is made of ----------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_environment_has_a_fresh_database_and_none_of_production(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -1424,7 +1424,7 @@ async fn previews_environment_has_a_fresh_database_and_none_of_production(db: Pg
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_secret_variables_stay_out_unless_marked(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -1492,7 +1492,7 @@ async fn previews_secret_variables_stay_out_unless_marked(db: PgPool) {
 	assert!(matches!(other, Err(ServerError::EnvVarNotFound)));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_shared_secrets_are_resolved_only_when_marked(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -1534,7 +1534,7 @@ async fn previews_shared_secrets_are_resolved_only_when_marked(db: PgPool) {
 
 // ---- forks ------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_fork_policy_waits_for_a_maintainer_and_gets_no_variables(db: PgPool) {
 	let r = rig(db).await;
 	for prov in [Prov::Gitea, Prov::Gitlab, Prov::Github, Prov::Bitbucket] {
@@ -1613,7 +1613,7 @@ async fn previews_fork_policy_waits_for_a_maintainer_and_gets_no_variables(db: P
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_fork_with_variables_allowed_gets_the_marked_ones_once_approved(db: PgPool) {
 	let r = rig(db).await;
 	let w = r
@@ -1645,7 +1645,7 @@ async fn previews_fork_with_variables_allowed_gets_the_marked_ones_once_approved
 	assert!(own.from_fork);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_a_deleted_fork_counts_as_a_fork(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -1659,7 +1659,7 @@ async fn previews_a_deleted_fork_counts_as_a_fork(db: PgPool) {
 
 // ---- limits, expiry ----------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_limit_holds_the_next_pull_request_until_a_place_is_free(db: PgPool) {
 	let r = rig(db).await;
 	let w = r
@@ -1702,7 +1702,7 @@ async fn previews_limit_holds_the_next_pull_request_until_a_place_is_free(db: Pg
 	assert!(third.environment_id.is_some());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_idle_previews_expire_after_the_application_s_days(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -1797,7 +1797,7 @@ async fn w_settings(r: &Rig, w: &World) -> Settings {
 
 // ---- the comment ------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_comment_is_made_once_edited_after_and_made_again_if_deleted(db: PgPool) {
 	let r = rig(db).await;
 	for prov in [Prov::Gitea, Prov::Gitlab, Prov::Github] {
@@ -1885,7 +1885,7 @@ fn previews_comment_texts_say_what_is_going_on_and_clip_reasons() {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_provider_calls_read_pull_requests_and_who_may_write(db: PgPool) {
 	let r = rig(db).await;
 	for prov in [Prov::Gitea, Prov::Gitlab, Prov::Github] {
@@ -1948,7 +1948,7 @@ async fn previews_provider_calls_read_pull_requests_and_who_may_write(db: PgPool
 
 // ---- failure ----------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_a_preview_that_cannot_be_made_says_so_and_notifies(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -1986,7 +1986,7 @@ async fn previews_a_preview_that_cannot_be_made_says_so_and_notifies(db: PgPool)
 
 /// A pull request cannot take a team past its limits: the preview's application and database are
 /// checked like any other, and a preview that does not fit fails with the limit, makes nothing.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_that_would_pass_the_teams_limits_fail_with_the_limit_and_make_nothing(
 	db: PgPool,
 ) {
@@ -2026,7 +2026,7 @@ async fn previews_that_would_pass_the_teams_limits_fail_with_the_limit_and_make_
 	assert!(p.detail.contains("Memory limit reached"), "{}", p.detail);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_a_failed_job_is_recorded_on_the_preview(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2063,7 +2063,7 @@ async fn previews_a_failed_job_is_recorded_on_the_preview(db: PgPool) {
 
 // ---- the page's use cases ---------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_settings_are_validated_saved_audited_and_turn_the_webhook_on(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world_with(Prov::Gitea, Settings::default()).await;
@@ -2151,7 +2151,7 @@ async fn previews_settings_are_validated_saved_audited_and_turn_the_webhook_on(d
 	));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_removing_by_hand_takes_the_preview_down(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2188,7 +2188,7 @@ async fn previews_removing_by_hand_takes_the_preview_down(db: PgPool) {
 
 // ---- the rules every slice follows ------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_other_teams_get_not_found(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2264,7 +2264,7 @@ async fn previews_other_teams_get_not_found(db: PgPool) {
 	));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_a_role_without_the_permission_is_refused(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2323,7 +2323,7 @@ async fn previews_a_role_without_the_permission_is_refused(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_the_variable_toggles_follow_the_service_rules(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2377,7 +2377,7 @@ async fn previews_the_variable_toggles_follow_the_service_rules(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_a_preview_environment_is_listed_for_the_badge(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2408,7 +2408,7 @@ fn commit_of(source: proto::Source) -> Option<String> {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_approval_stores_the_sha_and_the_build_request_carries_it(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2437,7 +2437,7 @@ async fn previews_approval_stores_the_sha_and_the_build_request_carries_it(db: P
 	assert_eq!(commit_of(source), Some(sha(1)));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_a_push_after_approval_revokes_it_and_a_redeploy_is_refused(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Gitea).await;
@@ -2513,7 +2513,7 @@ async fn previews_a_push_after_approval_revokes_it_and_a_redeploy_is_refused(db:
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_same_repository_pull_requests_use_the_sha_of_the_event(db: PgPool) {
 	let r = rig(db).await;
 	let w = r.world(Prov::Github).await;
@@ -2534,7 +2534,7 @@ async fn previews_same_repository_pull_requests_use_the_sha_of_the_event(db: PgP
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_an_old_agent_cannot_build_a_fork_preview(db: PgPool) {
 	use std::sync::Arc;
 	use std::sync::atomic::AtomicBool;
@@ -2632,7 +2632,7 @@ async fn wildcard_provider(r: &Rig, zone: &str) -> crate::ids::DnsProviderId {
 /// Previews of an application with a wildcard domain are served under it over HTTPS, each with a
 /// domain of its own that names the one wildcard certificate, so no certificate is ordered per
 /// pull request; the ingress names the provider once however many previews there are.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_wildcard_each_preview_is_a_host_under_one_certificate(db: PgPool) {
 	let r = rig_on(db, Some("ops@example.com")).await;
 	let provider = wildcard_provider(&r, "example.com").await;
@@ -2703,7 +2703,7 @@ async fn previews_wildcard_each_preview_is_a_host_under_one_certificate(db: PgPo
 
 /// Without an ACME email there is no HTTPS to prove, so a preview answers at its generated
 /// address as it always did, and has no domain.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_wildcard_needs_https_else_the_generated_address(db: PgPool) {
 	let r = rig(db).await;
 	let provider = wildcard_provider(&r, "example.com").await;
@@ -2725,7 +2725,7 @@ async fn previews_wildcard_needs_https_else_the_generated_address(db: PgPool) {
 	assert_eq!(count(&r.db, "custom_domains").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_wildcard_settings_are_checked_when_saved(db: PgPool) {
 	let r = rig_on(db, Some("ops@example.com")).await;
 	let w = r.world_with(Prov::Gitea, Settings::default()).await;
@@ -2793,7 +2793,7 @@ async fn previews_wildcard_settings_are_checked_when_saved(db: PgPool) {
 }
 
 /// A provider that previews use cannot be deleted, and its zones cannot shrink away from them.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_wildcard_holds_its_provider_in_place(db: PgPool) {
 	let r = rig_on(db, Some("ops@example.com")).await;
 	let w = r.world_with(Prov::Gitea, Settings::default()).await;

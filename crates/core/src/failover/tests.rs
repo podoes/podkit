@@ -300,7 +300,7 @@ fn error(body: &Value) -> &str {
 	body["error"].as_str().unwrap_or_default()
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_a_lease_names_the_auto_applications_and_an_agent_that_cannot_fence_is_never_rescheduled(
 	db: PgPool,
 ) {
@@ -352,7 +352,7 @@ async fn failover_a_lease_names_the_auto_applications_and_an_agent_that_cannot_f
 	assert!(proof);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_auto_is_refused_for_a_volume_a_single_server_pool_and_an_agent_that_cannot_fence(
 	db: PgPool,
 ) {
@@ -444,7 +444,7 @@ async fn failover_auto_is_refused_for_a_volume_a_single_server_pool_and_an_agent
 	assert_eq!(off["mode"], "off");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_is_due_only_after_the_lease_and_its_margin_and_only_for_what_a_renewal_listed(
 	db: PgPool,
 ) {
@@ -492,7 +492,7 @@ async fn failover_is_due_only_after_the_lease_and_its_margin_and_only_for_what_a
 	}
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_one_move_per_application_whatever_the_number_of_sweeps_and_it_says_why(
 	db: PgPool,
 ) {
@@ -543,7 +543,7 @@ async fn failover_one_move_per_application_whatever_the_number_of_sweeps_and_it_
 	assert_eq!(attempt, ("moving".to_owned(), true));
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_with_no_server_to_take_it_is_reported_once_and_tried_again_when_one_can(
 	db: PgPool,
 ) {
@@ -584,7 +584,7 @@ async fn failover_with_no_server_to_take_it_is_reported_once_and_tried_again_whe
 	assert_eq!(w.events("failover_failed").await, 1);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_a_target_that_would_refuse_a_move_is_passed_over_with_its_reason(db: PgPool) {
 	let w = World::new(db).await;
 	let app = w.auto_app("shop", w.a).await;
@@ -607,7 +607,7 @@ async fn failover_a_target_that_would_refuse_a_move_is_passed_over_with_its_reas
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_the_guard_keeps_every_server_suspect_so_nothing_is_rescheduled(db: PgPool) {
 	let w = World::new(db).await;
 	let app = w.auto_app("shop", w.a).await;
@@ -633,7 +633,7 @@ async fn failover_the_guard_keeps_every_server_suspect_so_nothing_is_rescheduled
 	assert_eq!(w.events("server_down").await, 0);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_a_database_on_a_down_server_stays_and_the_team_is_told_what_stays(db: PgPool) {
 	let w = World::new(db).await;
 	let app = w.auto_app("shop", w.a).await;
@@ -684,7 +684,7 @@ async fn failover_a_database_on_a_down_server_stays_and_the_team_is_told_what_st
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_the_real_sweep_renews_leases_then_moves_the_application_once_its_server_is_down(
 	db: PgPool,
 ) {
@@ -752,7 +752,7 @@ async fn failover_the_real_sweep_renews_leases_then_moves_the_application_once_i
 	assert_eq!(w.events("server_down").await, 1);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_the_deploy_after_a_failover_builds_the_commit_that_was_live_and_no_image(
 	db: PgPool,
 ) {
@@ -774,7 +774,7 @@ async fn failover_the_deploy_after_a_failover_builds_the_commit_that_was_live_an
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_a_server_that_is_back_loses_the_container_of_an_application_that_lives_elsewhere(
 	db: PgPool,
 ) {
@@ -846,7 +846,7 @@ fn failover_a_mode_is_what_the_api_spells() {
 	assert!(serde_json::from_value::<Mode>(json!("on")).is_err());
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_a_renewal_that_fails_may_still_have_reached_the_agent_so_the_wait_starts_over(
 	db: PgPool,
 ) {
@@ -899,7 +899,7 @@ async fn failover_a_renewal_that_fails_may_still_have_reached_the_agent_so_the_w
 	assert_eq!(listed, listed_before, "a failed renewal listed nothing new");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn failover_a_target_without_a_private_address_is_passed_over_for_an_edge_served_application(
 	db: PgPool,
 ) {

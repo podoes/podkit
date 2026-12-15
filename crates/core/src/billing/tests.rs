@@ -132,7 +132,7 @@ fn ask(op: Operation, resource: &str, team: i64) -> EntitlementRequest {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_a_team_made_through_the_api_gets_a_customer(db: PgPool) {
 	let f = fx(db).await;
 	// alice's team was made by the API, which called the hook once.
@@ -149,7 +149,7 @@ async fn billing_a_team_made_through_the_api_gets_a_customer(db: PgPool) {
 	assert_eq!(stored, "cus_alice");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_entitlement_is_asked_at_create_and_at_deploy_with_what_is_happening(db: PgPool) {
 	let f = fx(db).await;
 	let team = TeamId(f.team);
@@ -175,7 +175,7 @@ async fn billing_entitlement_is_asked_at_create_and_at_deploy_with_what_is_happe
 	assert_eq!(f.mock.customers.lock().unwrap().len(), 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_a_team_without_a_customer_gets_one_on_first_use(db: PgPool) {
 	let f = fx(db).await;
 	sqlx::query("DELETE FROM billing_customers")
@@ -193,7 +193,7 @@ async fn billing_a_team_without_a_customer_gets_one_on_first_use(db: PgPool) {
 	assert_eq!(f.mock.customers.lock().unwrap().len(), 2);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_a_refusal_from_the_provider_stops_the_create_with_its_sentence(db: PgPool) {
 	let f = fx(db).await;
 	*f.mock.deny.lock().unwrap() = Some("The trial has ended. Pick a plan to go on.".to_owned());
@@ -216,7 +216,7 @@ async fn billing_a_refusal_from_the_provider_stops_the_create_with_its_sentence(
 	assert_eq!(count(&f.db, "applications").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_a_provider_that_fails_does_not_stop_anyone(db: PgPool) {
 	let f = fx(db).await;
 	*f.mock.fail_entitlement.lock().unwrap() = true;
@@ -226,7 +226,7 @@ async fn billing_a_provider_that_fails_does_not_stop_anyone(db: PgPool) {
 	assert_eq!(f.mock.asked.lock().unwrap().len(), 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_our_own_quota_is_checked_before_the_provider_is_asked(db: PgPool) {
 	let f = fx(db).await;
 	let user = crate::ids::UserId(crate::tests::user_id(&f.db, "alice").await);
@@ -249,7 +249,7 @@ async fn billing_our_own_quota_is_checked_before_the_provider_is_asked(db: PgPoo
 	assert!(f.mock.asked.lock().unwrap().is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_each_new_usage_record_is_reported_once(db: PgPool) {
 	let f = fx(db).await;
 	seed_application_on(&f.db, f.project, f.server).await;
@@ -287,7 +287,7 @@ async fn post_webhook(app: &Router, body: &'static str) -> StatusCode {
 	app.clone().oneshot(req).await.unwrap().status()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_a_webhook_reaches_the_provider_with_its_headers_and_raw_body(db: PgPool) {
 	let f = fx(db).await;
 	assert_eq!(
@@ -304,7 +304,7 @@ async fn billing_a_webhook_reaches_the_provider_with_its_headers_and_raw_body(db
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_a_webhook_can_set_a_teams_limits_and_is_audited_as_podkit(db: PgPool) {
 	let f = fx(db).await;
 	*f.mock.answer.lock().unwrap() = Some(Ok(WebhookOutcome::SetQuotas {
@@ -334,7 +334,7 @@ async fn billing_a_webhook_can_set_a_teams_limits_and_is_audited_as_podkit(db: P
 	assert_eq!(source, json!("billing"));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn billing_a_webhook_with_an_unknown_quota_or_a_refusing_provider_changes_nothing(
 	db: PgPool,
 ) {

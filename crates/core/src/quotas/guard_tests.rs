@@ -47,7 +47,7 @@ async fn limited(f: &Fx) -> (Fx, String) {
 	(b, service)
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_refuses_every_bad_limit_of_an_application_container(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
@@ -106,7 +106,7 @@ async fn guard_refuses_every_bad_limit_of_an_application_container(db: PgPool) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_bounds_replicas_and_refuses_what_the_team_is_not_charged_for(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
@@ -142,7 +142,7 @@ async fn guard_bounds_replicas_and_refuses_what_the_team_is_not_charged_for(db: 
 	assert!(refused.contains("more than the team's 2000"), "{refused}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_refuses_a_container_the_accounting_does_not_know(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
@@ -184,7 +184,7 @@ async fn guard_refuses_a_container_the_accounting_does_not_know(db: PgPool) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_covers_databases_stacks_models_and_the_tailscale_node(db: PgPool) {
 	let f = fx(db).await;
 	let b = super::defaults_tests::bob(&f).await;
@@ -295,7 +295,7 @@ async fn guard_covers_databases_stacks_models_and_the_tailscale_node(db: PgPool)
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_gives_a_team_without_limits_the_sanity_checks_only(db: PgPool) {
 	let f = fx(db).await;
 	let (_, app) = f.create_app("free", json!({})).await;
@@ -338,7 +338,7 @@ fn container(memory: Option<i64>, cpu: Option<f64>) -> CronRunRequest {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_covers_scheduled_containers_and_builds(db: PgPool) {
 	let f = fx(db).await;
 	let b = super::defaults_tests::bob(&f).await;
@@ -760,7 +760,7 @@ fn collect(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_refuses_a_huge_memory_limit_in_every_container_it_checks(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
@@ -780,7 +780,7 @@ async fn guard_refuses_a_huge_memory_limit_in_every_container_it_checks(db: PgPo
 
 /// A suspended team launches nothing, by any of the three requests the agent client takes, with
 /// or without limits; lifting the suspension admits them again.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn guard_refuses_every_launch_of_a_suspended_team(db: PgPool) {
 	let f = fx(db).await;
 	let (_, app) = f.create_app("free", json!({})).await;

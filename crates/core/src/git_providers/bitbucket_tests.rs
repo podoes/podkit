@@ -25,7 +25,7 @@ fn url(team: i64) -> String {
 const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const SHA_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn bitbucket_connects_lists_pages_and_never_returns_its_token(db: PgPool) {
 	let bb = stubs::bitbucket().await;
 	let (_, app) = world(db.clone(), false).await;
@@ -135,7 +135,7 @@ async fn bitbucket_connects_lists_pages_and_never_returns_its_token(db: PgPool) 
 	assert_eq!(branches, json!(["master", "feature"]));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn bitbucket_applications_clone_with_the_token_and_get_a_webhook_they_lose_on_delete(
 	db: PgPool,
 ) {
@@ -234,7 +234,7 @@ fn push(changes: &[(&str, &str, Option<&str>, Option<&str>)]) -> Vec<u8> {
 	.into_bytes()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn bitbucket_push_webhook_deploys_the_followed_branch_and_nothing_else(db: PgPool) {
 	let bb = stubs::bitbucket().await;
 	let (st, app) = world(db.clone(), true).await;
@@ -306,7 +306,7 @@ async fn bitbucket_push_webhook_deploys_the_followed_branch_and_nothing_else(db:
 	assert_eq!(count(&db, "deployments").await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn bitbucket_checks_changed_files_and_statuses_use_its_shapes(db: PgPool) {
 	let bb = stubs::bitbucket().await;
 	let (st, app) = world(db.clone(), false).await;
@@ -400,7 +400,7 @@ async fn bitbucket_checks_changed_files_and_statuses_use_its_shapes(db: PgPool) 
 	assert_eq!(posted[1].1["url"], "https://podkit.test/d/1");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn bitbucket_pull_requests_are_read_whole_commented_once_and_writers_are_asked_about(
 	db: PgPool,
 ) {

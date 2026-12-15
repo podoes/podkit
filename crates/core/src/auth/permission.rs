@@ -327,7 +327,7 @@ mod tests {
 		.unwrap();
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn granted_matches_authorize_for_every_pair(pool: PgPool) {
 		seed(&pool).await;
 		for user in [UserId(1001), UserId(1002)] {
@@ -348,7 +348,7 @@ mod tests {
 		}
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn granted_owner_can_delete_but_member_cannot(pool: PgPool) {
 		seed(&pool).await;
 		let owner = granted(&pool, UserId(1001), TeamId(2001)).await.unwrap();
@@ -358,7 +358,7 @@ mod tests {
 		assert!(!member.can(Action::Delete, Resource::Project));
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn granted_non_member_has_nothing(pool: PgPool) {
 		seed(&pool).await;
 		let outsider = granted(&pool, UserId(9999), TeamId(2001)).await.unwrap();
@@ -366,7 +366,7 @@ mod tests {
 		assert!(!outsider.can(Action::Read, Resource::Project));
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn granted_member_whose_role_has_no_permissions_is_still_a_member(pool: PgPool) {
 		seed(&pool).await;
 		sqlx::query("INSERT INTO roles (id, team_id, name) VALUES (4001, 2001, 'Empty')")
@@ -382,7 +382,7 @@ mod tests {
 		assert!(!perms.can(Action::Read, Resource::Project));
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn owner_can_manage_but_member_can_only_read(pool: PgPool) {
 		sqlx::query(
 			"INSERT INTO users (id, name, email, password_hash) VALUES

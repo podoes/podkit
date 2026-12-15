@@ -90,7 +90,7 @@ fn volume_backup_restore_flow_runs_in_order_and_ends_in_a_final_state() {
 
 // --- backups -------------------------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_streams_the_archive_to_s3_and_records_the_manifest(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (s, settings) = f.configure(json!({})).await;
@@ -132,7 +132,7 @@ async fn volume_backup_streams_the_archive_to_s3_and_records_the_manifest(db: Pg
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_live_mode_keeps_the_app_running_and_says_so(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.configure(json!({ "consistency": "live" })).await;
@@ -152,7 +152,7 @@ async fn volume_backup_live_mode_keeps_the_app_running_and_says_so(db: PgPool) {
 	assert!(warning.unwrap().contains("web kept running"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_stop_mode_stops_the_app_for_the_read_and_starts_it_before_the_upload(
 	db: PgPool,
 ) {
@@ -176,7 +176,7 @@ async fn volume_backup_stop_mode_stops_the_app_for_the_read_and_starts_it_before
 	assert_eq!((status.as_str(), warning), ("succeeded", None));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_stop_mode_starts_the_app_again_when_the_read_fails(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.configure(json!({ "consistency": "stop" })).await;
@@ -199,7 +199,7 @@ async fn volume_backup_stop_mode_starts_the_app_again_when_the_read_fails(db: Pg
 	assert!(f.s3.calls().is_empty(), "nothing was uploaded");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_a_stack_volume_stops_every_running_service(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (s, stack) = call(
@@ -273,7 +273,7 @@ async fn volume_backup_a_stack_volume_stops_every_running_service(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_retention_removes_the_oldest_and_their_objects(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.configure(json!({ "keep": 2 })).await;
@@ -308,7 +308,7 @@ async fn volume_backup_retention_removes_the_oldest_and_their_objects(db: PgPool
 	assert_eq!(deleted, [keys[0].clone(), keys[1].clone()]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_retention_counts_only_succeeded_backups(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.configure(json!({ "keep": 1 })).await;
@@ -329,7 +329,7 @@ async fn volume_backup_retention_counts_only_succeeded_backups(db: PgPool) {
 	assert!(f.s3.deleted().is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_a_second_backup_waits_for_the_first(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.configure(json!({})).await;
@@ -340,7 +340,7 @@ async fn volume_backup_a_second_backup_waits_for_the_first(db: PgPool) {
 	assert_eq!(f.backup_count().await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_without_a_destination_is_refused(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (s, body) = f.call("POST", "", None).await;
@@ -348,7 +348,7 @@ async fn volume_backup_without_a_destination_is_refused(db: PgPool) {
 	assert_eq!(f.backup_count().await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_settings_are_validated(db: PgPool) {
 	let f = Fx::new(db).await;
 	for (extra, what) in [
@@ -382,7 +382,7 @@ async fn volume_backup_settings_are_validated(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_scheduler_queues_due_volumes_once(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.configure(json!({ "schedule": "* * * * *" })).await;
@@ -409,7 +409,7 @@ async fn volume_backup_scheduler_queues_due_volumes_once(db: PgPool) {
 	assert_eq!(f.backup_count().await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_restore_needs_the_volume_typed(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -428,7 +428,7 @@ async fn volume_backup_restore_needs_the_volume_typed(db: PgPool) {
 	assert!(f.agent.calls().is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_restore_in_place_stops_the_app_then_starts_it(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -456,7 +456,7 @@ async fn volume_backup_restore_in_place_stops_the_app_then_starts_it(db: PgPool)
 	assert_eq!(f.restore_status(id).await, ("succeeded".to_owned(), None));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_restore_into_a_new_volume_leaves_the_app_running(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -491,7 +491,7 @@ async fn volume_backup_restore_into_a_new_volume_leaves_the_app_running(db: PgPo
 	assert_eq!(f.restore_status(id).await.0, "succeeded");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_restore_into_a_new_volume_needs_a_free_path(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -514,7 +514,7 @@ async fn volume_backup_restore_into_a_new_volume_needs_a_free_path(db: PgPool) {
 	assert_eq!(volumes, 1, "a refused restore adds no volume");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_a_failed_restore_still_starts_the_app(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -544,7 +544,7 @@ async fn volume_backup_a_failed_restore_still_starts_the_app(db: PgPool) {
 	assert!(error.unwrap().contains("disk full"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_a_restore_that_cannot_start_fails_without_touching_the_app(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -568,7 +568,7 @@ async fn volume_backup_a_restore_that_cannot_start_fails_without_touching_the_ap
 	assert!(f.agent.calls().is_empty(), "nothing was stopped");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_the_state_machine_refuses_out_of_order_moves(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -642,7 +642,7 @@ async fn volume_backup_the_state_machine_refuses_out_of_order_moves(db: PgPool) 
 	assert!(finished);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_a_backup_can_be_deleted_with_its_object(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -665,7 +665,7 @@ async fn volume_backup_a_backup_can_be_deleted_with_its_object(db: PgPool) {
 
 // --- tenancy and permissions ---------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_another_teams_volume_is_not_found(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;
@@ -714,7 +714,7 @@ async fn volume_backup_another_teams_volume_is_not_found(db: PgPool) {
 	assert!(f.agent.calls().is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_a_destination_of_another_team_is_not_found(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (_, other_team) = user_with_team(&f.app, "bob").await;
@@ -738,7 +738,7 @@ async fn volume_backup_a_destination_of_another_team_is_not_found(db: PgPool) {
 
 // --- the destination goes away --------------------------------------------------------------
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn volume_backup_deleting_the_destination_keeps_the_history_but_not_the_restore(db: PgPool) {
 	let f = Fx::new(db).await;
 	let backup = backed_up(&f).await;

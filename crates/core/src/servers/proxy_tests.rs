@@ -56,7 +56,7 @@ fn agent_with_proxy(socket: &std::path::Path) -> Arc<Mutex<Vec<Value>>> {
 	sent
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn proxy_is_stored_audited_validated_and_replaces_a_running_proxy(db: PgPool) {
 	let s = state(db.clone());
 	let app = crate::routes::routes(s.clone()).await.unwrap();

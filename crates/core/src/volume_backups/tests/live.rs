@@ -86,7 +86,7 @@ fn in_volume(volume: &str, script: &str) -> String {
 	.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "needs a live podman.sock, the network and a free local port"]
 async fn volume_backup_live_restores_a_file_with_the_same_sha256(db: PgPool) {
 	#[allow(deprecated)]

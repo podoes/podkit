@@ -69,7 +69,7 @@ impl Rig {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn only_the_instance_admin_with_rights_on_the_pieces_can_save(db: PgPool) {
 	let r = rig(db.clone()).await;
 
@@ -94,7 +94,7 @@ async fn only_the_instance_admin_with_rights_on_the_pieces_can_save(db: PgPool) 
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn names_that_are_not_plain_identifiers_are_refused(db: PgPool) {
 	let r = rig(db.clone()).await;
 	for (container, user, database) in [
@@ -120,7 +120,7 @@ async fn names_that_are_not_plain_identifiers_are_refused(db: PgPool) {
 	assert!(settings(&db).await.unwrap().is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_that_is_not_this_instance_is_refused(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let team: i64 = sqlx::query_scalar("SELECT team_id FROM servers WHERE id = $1")
@@ -154,7 +154,7 @@ async fn a_server_that_is_not_this_instance_is_refused(db: PgPool) {
 	assert!(settings(&db).await.unwrap().is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_bad_schedule_or_keep_is_refused(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let mut input = r.input(r.target);
@@ -172,7 +172,7 @@ async fn a_bad_schedule_or_keep_is_refused(db: PgPool) {
 	assert!(settings(&db).await.unwrap().is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_scheduler_queues_one_backup_per_due_run_and_moves_on(db: PgPool) {
 	let r = rig(db.clone()).await;
 	save(&r.s, r.admin, r.input(r.target)).await.unwrap();
@@ -199,7 +199,7 @@ async fn the_scheduler_queues_one_backup_per_due_run_and_moves_on(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_deleted_target_stops_the_schedule_without_deleting_the_settings(db: PgPool) {
 	let r = rig(db.clone()).await;
 	save(&r.s, r.admin, r.input(r.target)).await.unwrap();
@@ -221,7 +221,7 @@ async fn a_deleted_target_stops_the_schedule_without_deleting_the_settings(db: P
 	));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_failed_job_marks_the_backup_failed_and_a_finished_one_stays(db: PgPool) {
 	let r = rig(db.clone()).await;
 	save(&r.s, r.admin, r.input(r.target)).await.unwrap();

@@ -289,7 +289,7 @@ impl Fx {
 
 // --- the plan ----------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_plan_lists_every_resource_kind(db: PgPool) {
 	let f = Fx::new(db).await;
 	let plan = f.preview(&input("Staging", "staging")).await.unwrap();
@@ -312,7 +312,7 @@ async fn clone_env_plan_lists_every_resource_kind(db: PgPool) {
 	assert!(plan.items[1].notes[0].contains("new credentials"));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_plan_with_data_names_what_is_copied(db: PgPool) {
 	let f = Fx::new(db).await;
 	let mut i = input("Staging", "staging");
@@ -324,7 +324,7 @@ async fn clone_env_plan_with_data_names_what_is_copied(db: PgPool) {
 	assert!(plan.items[3].data.is_empty(), "models share their files");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_plan_reports_what_is_taken_and_changes_nothing(db: PgPool) {
 	let f = Fx::new(db).await;
 	let before = count(&f.db, "environments").await;
@@ -358,7 +358,7 @@ fn clone_env_suffix_keeps_the_suffix_and_cuts_the_base() {
 	assert_eq!(suffixed("abc", "toolongslug", 8), "toolongs");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_rewrites_names_slugs_and_default_domains(db: PgPool) {
 	let f = Fx::new(db).await;
 	let plan = f.preview(&input("Staging", "staging")).await.unwrap();
@@ -403,7 +403,7 @@ async fn clone_env_rewrites_names_slugs_and_default_domains(db: PgPool) {
 	assert_eq!(source_slug, "storefront");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_does_not_copy_custom_domains_webhooks_or_public_ports(db: PgPool) {
 	let f = Fx::new(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -440,7 +440,7 @@ async fn clone_env_does_not_copy_custom_domains_webhooks_or_public_ports(db: PgP
 
 // --- what is copied ------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_copies_configuration_links_networks_and_shared_variables(db: PgPool) {
 	let f = Fx::new(db).await;
 	let site = crate::builds::StaticSettings {
@@ -510,7 +510,7 @@ async fn clone_env_copies_configuration_links_networks_and_shared_variables(db: 
 	assert!(services[0].domain.is_none());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_gives_the_database_new_credentials(db: PgPool) {
 	let f = Fx::new(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -527,7 +527,7 @@ async fn clone_env_gives_the_database_new_credentials(db: PgPool) {
 	assert_eq!(new.version, "17");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_models_wait_stopped_unless_deployed(db: PgPool) {
 	let f = Fx::new(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -541,7 +541,7 @@ async fn clone_env_models_wait_stopped_unless_deployed(db: PgPool) {
 
 // --- secrets blank -------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_secrets_blank_keeps_names_and_drops_values(db: PgPool) {
 	let f = Fx::new(db).await;
 	let plan = f.preview(&blank("Staging", "staging")).await.unwrap();
@@ -598,7 +598,7 @@ async fn clone_env_secrets_blank_keeps_names_and_drops_values(db: PgPool) {
 	assert_eq!(source_creds, 1, "the source keeps its login");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_copy_mode_keeps_the_git_login(db: PgPool) {
 	let f = Fx::new(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -613,7 +613,7 @@ async fn clone_env_copy_mode_keeps_the_git_login(db: PgPool) {
 
 // --- the clone as a job ------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_queues_a_job_with_the_steps_pending(db: PgPool) {
 	let f = Fx::new(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -638,7 +638,7 @@ async fn clone_env_queues_a_job_with_the_steps_pending(db: PgPool) {
 	assert!(job.2.starts_with("env-clone:"));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_with_deploy_adds_the_deploy_steps(db: PgPool) {
 	let f = Fx::new(db).await;
 	let mut i = input("Staging", "staging");
@@ -661,7 +661,7 @@ async fn clone_env_with_deploy_adds_the_deploy_steps(db: PgPool) {
 	assert_eq!(model.status, crate::models::ModelStatus::Starting);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_with_data_adds_the_copy_steps_after_the_databases_start(db: PgPool) {
 	let f = Fx::new(db).await;
 	let mut i = input("Staging", "staging");
@@ -680,7 +680,7 @@ async fn clone_env_with_data_adds_the_copy_steps_after_the_databases_start(db: P
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_data_needs_a_destination_of_the_team(db: PgPool) {
 	let f = Fx::new(db).await;
 	let mut i = input("Staging", "staging");
@@ -708,7 +708,7 @@ async fn clone_env_data_needs_a_destination_of_the_team(db: PgPool) {
 	assert_eq!(count(&f.db, "environments").await, before);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_of_an_empty_environment_makes_only_the_environment(db: PgPool) {
 	let f = Fx::empty(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -720,7 +720,7 @@ async fn clone_env_of_an_empty_environment_makes_only_the_environment(db: PgPool
 
 // --- atomicity and conflicts ------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_refuses_a_taken_name_and_leaves_nothing_behind(db: PgPool) {
 	let f = Fx::new(db).await;
 	// A database of the project already has the name the clone would give.
@@ -746,7 +746,7 @@ async fn clone_env_refuses_a_taken_name_and_leaves_nothing_behind(db: PgPool) {
 	assert_eq!(count(&f.db, "environment_clones").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_twice_with_the_same_slug_is_a_conflict(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.clone(input("Staging", "staging")).await.unwrap();
@@ -754,7 +754,7 @@ async fn clone_env_twice_with_the_same_slug_is_a_conflict(db: PgPool) {
 	assert!(matches!(err, ServerError::Conflict(_)), "{err:?}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_rejects_a_bad_slug(db: PgPool) {
 	let f = Fx::new(db).await;
 	for slug in ["", "Bad Slug", "apps"] {
@@ -765,7 +765,7 @@ async fn clone_env_rejects_a_bad_slug(db: PgPool) {
 
 // --- permissions and tenancy ------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_needs_create_on_every_kind_it_copies(db: PgPool) {
 	let f = Fx::new(db).await;
 	let role = member_role(&f.db, f.team, "alice").await;
@@ -776,7 +776,7 @@ async fn clone_env_needs_create_on_every_kind_it_copies(db: PgPool) {
 	assert_eq!(count(&f.db, "environments").await, before);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_needs_create_project(db: PgPool) {
 	let f = Fx::new(db).await;
 	let role = member_role(&f.db, f.team, "alice").await;
@@ -785,7 +785,7 @@ async fn clone_env_needs_create_project(db: PgPool) {
 	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_data_and_deploy_need_their_own_permissions(db: PgPool) {
 	let f = Fx::new(db).await;
 	let role = member_role(&f.db, f.team, "alice").await;
@@ -807,7 +807,7 @@ async fn clone_env_data_and_deploy_need_their_own_permissions(db: PgPool) {
 	f.clone(input("Staging", "staging")).await.unwrap();
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_a_project_reader_may_preview_but_not_clone(db: PgPool) {
 	let f = Fx::new(db).await;
 	let _ = user_with_team(&f.app, "bob").await;
@@ -838,7 +838,7 @@ async fn clone_env_a_project_reader_may_preview_but_not_clone(db: PgPool) {
 	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_forged_api_request_without_permission_is_refused(db: PgPool) {
 	let f = Fx::new(db).await;
 	let role = member_role(&f.db, f.team, "alice").await;
@@ -855,7 +855,7 @@ async fn clone_env_forged_api_request_without_permission_is_refused(db: PgPool) 
 	assert_eq!(count(&f.db, "environment_clones").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_of_another_teams_environment_is_not_found(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (bob_token, bob_team) = user_with_team(&f.app, "bob").await;
@@ -903,7 +903,7 @@ async fn clone_env_of_another_teams_environment_is_not_found(db: PgPool) {
 	assert!(matches!(err, ServerError::ProjectNotFound), "{err:?}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_api_round_trip_hides_secrets(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (status, body) = call(
@@ -994,7 +994,7 @@ fn clone_env_status_of_a_report() {
 	assert_eq!(run::status_of(&[]), CloneStatus::Succeeded);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_partial_failure_keeps_the_environment_and_reports_each_step(db: PgPool) {
 	let f = Fx::new(db).await;
 	// A second database, so one can start and the other not.
@@ -1088,7 +1088,7 @@ async fn clone_env_partial_failure_keeps_the_environment_and_reports_each_step(d
 	assert_eq!(deploys, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_a_cancelled_job_skips_what_is_left(db: PgPool) {
 	let f = Fx::new(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -1107,7 +1107,7 @@ async fn clone_env_a_cancelled_job_skips_what_is_left(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_failed_job_marks_the_unfinished_clone(db: PgPool) {
 	let f = Fx::new(db).await;
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
@@ -1141,7 +1141,7 @@ async fn clone_env_failed_job_marks_the_unfinished_clone(db: PgPool) {
 	assert_eq!(kept.status, CloneStatus::Partial);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn clone_env_migration_down_removes_the_table(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.clone(input("Staging", "staging")).await.unwrap();
@@ -1243,7 +1243,7 @@ impl Fx {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn followups_clone_copies_scheduled_tasks_paused_and_aimed_at_the_cloned_app(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (nightly, sweep) = f.seed_cron().await;
@@ -1309,7 +1309,7 @@ async fn followups_clone_copies_scheduled_tasks_paused_and_aimed_at_the_cloned_a
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn followups_clone_deploy_switches_on_only_the_tasks_that_were_on(db: PgPool) {
 	let f = Fx::new(db).await;
 	let (nightly, _) = f.seed_cron().await;
@@ -1345,7 +1345,7 @@ async fn followups_clone_deploy_switches_on_only_the_tasks_that_were_on(db: PgPo
 	assert_ne!(on.id, nightly.id);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn followups_clone_needs_the_cron_permissions_for_a_source_that_has_tasks(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.seed_cron().await;

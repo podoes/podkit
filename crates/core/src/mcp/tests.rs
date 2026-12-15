@@ -164,7 +164,7 @@ const ALL_TOOLS: [&str; 14] = [
 	"delete_resource",
 ];
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_tool_list_and_schemas(db: PgPool) {
 	let w = world(db).await;
 	let token = w.token(&["read"]).await;
@@ -195,7 +195,7 @@ async fn mcp_tool_list_and_schemas(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_protocol_basics(db: PgPool) {
 	let w = world(db).await;
 	let token = w.token(&["read"]).await;
@@ -246,7 +246,7 @@ async fn mcp_protocol_basics(db: PgPool) {
 	assert_eq!(s, StatusCode::METHOD_NOT_ALLOWED);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_http_transport_needs_an_api_token(db: PgPool) {
 	let w = world(db).await;
 	let ping = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" });
@@ -307,7 +307,7 @@ async fn mcp_http_transport_needs_an_api_token(db: PgPool) {
 	assert_eq!(s, StatusCode::UNAUTHORIZED, "revoked");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_read_tools_return_the_project_tree(db: PgPool) {
 	let w = world(db).await;
 	let token = w.token(&["read"]).await;
@@ -364,7 +364,7 @@ async fn mcp_read_tools_return_the_project_tree(db: PgPool) {
 	assert!(bad.contains("range"), "{bad}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_scope_matrix(db: PgPool) {
 	let w = world(db).await;
 	let p = w.project;
@@ -416,7 +416,7 @@ async fn mcp_scope_matrix(db: PgPool) {
 	assert_eq!(left, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_token_limits_still_apply(db: PgPool) {
 	let w = world(db).await;
 	let other = {
@@ -474,7 +474,7 @@ async fn mcp_token_limits_still_apply(db: PgPool) {
 	assert!(e.starts_with("404"), "{e}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_delete_needs_scope_and_the_exact_name(db: PgPool) {
 	let w = world(db).await;
 	let token = w.token(&["read", "delete"]).await;
@@ -569,7 +569,7 @@ fn mcp_log_output_is_bounded() {
 	assert_eq!(service::log_text("", 10), "(no log lines)");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_logs_arguments_are_checked(db: PgPool) {
 	let w = world(db).await;
 	let token = w.token(&["read"]).await;
@@ -625,7 +625,7 @@ fn mcp_scrub_masks_secrets_and_url_passwords() {
 	assert_eq!(value["list"][0]["token"], "•••");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_secrets_are_never_returned(db: PgPool) {
 	let w = world(db).await;
 	let secret = "s3cr3t-value-0xDEADBEEF";
@@ -692,7 +692,7 @@ async fn mcp_secrets_are_never_returned(db: PgPool) {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_writes_are_audited_as_mcp(db: PgPool) {
 	let w = world(db).await;
 	let token = w.token(&["read", "write", "deploy"]).await;
@@ -737,7 +737,7 @@ async fn mcp_writes_are_audited_as_mcp(db: PgPool) {
 	assert_eq!(w.last_event().await.0, "token");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resources_and_prompt(db: PgPool) {
 	let w = world(db).await;
 	let token = w.token(&["read"]).await;
@@ -866,7 +866,7 @@ impl World {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn followups_mcp_run_cron_task_queues_a_run_needs_deploy_and_is_audited_as_mcp(db: PgPool) {
 	let w = world(db).await;
 	let task = w.cron_task().await;

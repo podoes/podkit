@@ -35,7 +35,7 @@ async fn stored_command(db: &PgPool, id: i64) -> (Option<String>, Option<Vec<u8>
 /// SEC-05: the command line of a stdio server may carry a token. It is stored encrypted, the API
 /// shows `•••` unless the caller reveals it with `read:sensitive` and `update application`, and
 /// the audit log never holds it.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn sec_cleanup_an_mcp_stdio_command_is_sealed_masked_and_redacted_in_the_audit(db: PgPool) {
 	let s = Setup::new(db.clone()).await;
 	let (status, made) = s
@@ -156,7 +156,7 @@ async fn sec_cleanup_an_mcp_stdio_command_is_sealed_masked_and_redacted_in_the_a
 }
 
 /// Rows written before migration 0074 hold the command in plain text; start-up seals them.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn sec_cleanup_a_command_stored_in_plain_text_is_sealed_at_start_up(db: PgPool) {
 	let s = Setup::new(db.clone()).await;
 	let (_, made) = s.server("Legacy", "stdio").await;
@@ -190,7 +190,7 @@ async fn sec_cleanup_a_command_stored_in_plain_text_is_sealed_at_start_up(db: Pg
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_create_deploys_on_the_environment_network_and_never_publicly(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, created) = s.server("Files", "http").await;
@@ -240,7 +240,7 @@ async fn mcp_resource_create_deploys_on_the_environment_network_and_never_public
 	assert_eq!(updated["path"], "/rpc");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_create_refuses_bad_input(db: PgPool) {
 	let s = Setup::new(db).await;
 	for body in [
@@ -267,7 +267,7 @@ async fn mcp_resource_create_refuses_bad_input(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_link_env_injection_gives_each_link_its_own_key(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (files, fetch) = (s.mcp("Files").await, s.mcp("Fetch").await);
@@ -355,7 +355,7 @@ async fn mcp_resource_link_env_injection_gives_each_link_its_own_key(db: PgPool)
 	assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_link_rules(db: PgPool) {
 	let s = Setup::new(db).await;
 	let files = s.mcp("Files").await;
@@ -414,7 +414,7 @@ async fn mcp_resource_link_rules(db: PgPool) {
 	assert!(status.is_success(), "{status} {body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_other_teams_and_anonymous_callers_get_nothing(db: PgPool) {
 	let s = Setup::new(db).await;
 	let files = s.mcp("Files").await;
@@ -507,7 +507,7 @@ async fn mcp_resource_other_teams_and_anonymous_callers_get_nothing(db: PgPool) 
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_usage_is_counted_per_key_and_hour_apart_from_models(db: PgPool) {
 	let s = Setup::new(db).await;
 	let files = s.mcp("Files").await;
@@ -571,7 +571,7 @@ async fn mcp_resource_usage_is_counted_per_key_and_hour_apart_from_models(db: Pg
 	assert_eq!(usage[0]["requests_7d"], 7);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_tools_are_listed_live_through_the_gateway(db: PgPool) {
 	let s = Setup::new(db).await;
 	let files = s.mcp("Files").await;
@@ -642,7 +642,7 @@ fn mcp_resource_templates_are_applications_with_an_mcp_section() {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_resource_a_template_deploys_as_a_registered_unrouted_server(db: PgPool) {
 	let s = Setup::new(db).await;
 	let deploy = |id: &'static str, inputs: Value| s.template(id, inputs);
@@ -828,7 +828,7 @@ mod live {
 		names[0].to_owned()
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	#[ignore = "needs podman and the podkit-agent binary; pulls mcp/fetch, nginx:alpine, traefik and python:3.13-slim into /tmp/pk-t_b31c4e6e; binds 21853 and 21854"]
 	async fn mcp_resource_live_a_linked_app_lists_tools_through_the_gateway(db: PgPool) {
 		let private = Private::start();

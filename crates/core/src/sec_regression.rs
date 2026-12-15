@@ -53,7 +53,7 @@ const GUESSES: usize = 25;
 /// correct password away.) With the password known, a 6-digit code falls to enough requests.
 /// Expected after the fix: after a handful of wrong codes the account (or the source) is
 /// locked for a while, and even the right code is refused (429 or 401).
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn sec_regression_sec01_wrong_totp_codes_lock_the_login(db: PgPool) {
 	let (st, app) = world(db.clone()).await;
 	user_with_team(&app, "ann").await;
@@ -105,7 +105,7 @@ async fn sec_regression_sec01_wrong_totp_codes_lock_the_login(db: PgPool) {
 
 /// SEC-01 (high), the password half: wrong passwords for a known email are not counted
 /// either, so the account's password can be guessed at the speed of the hash check.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn sec_regression_sec01_wrong_passwords_lock_the_login(db: PgPool) {
 	let (_st, app) = world(db).await;
 	user_with_team(&app, "bob").await;
@@ -202,7 +202,7 @@ fn hook(url: &str) -> ChannelFields {
 /// Any member who may `create notification` can aim the server at its own host's services,
 /// the LAN or the cloud metadata address. Expected after the fix: refused when the channel is
 /// made or edited, unless an administrator allowed internal addresses (an instance setting).
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn sec_regression_sec02_a_webhook_channel_cannot_target_loopback(db: PgPool) {
 	let t = world_of_alice(db).await;
 	let (url, seen) = stub(StatusCode::OK, "ok", None).await;
@@ -231,7 +231,7 @@ async fn sec_regression_sec02_a_webhook_channel_cannot_target_loopback(db: PgPoo
 /// answered (`notifications/send.rs` `post_bytes`), so a non-2xx answer from an internal
 /// service is readable by the member who made the channel. Expected after the fix: the
 /// message holds the status only, never the body.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn sec_regression_sec02_the_test_button_does_not_echo_the_response_body(db: PgPool) {
 	let t = world_of_alice(db).await;
 	let (url, _seen) = stub(StatusCode::FORBIDDEN, "INTERNAL-ONLY-SECRET-BODY", None).await;
@@ -263,7 +263,7 @@ async fn sec_regression_sec02_the_test_button_does_not_echo_the_response_body(db
 /// check of the address when the channel is saved is bypassed by a public URL that answers
 /// `302 Location: http://127.0.0.1:...`. Expected after the fix: no redirect is followed when
 /// sending a notification.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn sec_regression_sec02_notifications_do_not_follow_redirects(db: PgPool) {
 	let t = world_of_alice(db).await;
 	let (target, reached) = stub(StatusCode::OK, "ok", None).await;

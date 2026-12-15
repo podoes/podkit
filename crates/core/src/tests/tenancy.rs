@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use super::{app, call, user_with_team};
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn other_team_cannot_reach_resources(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (a_token, a_team) = user_with_team(&app, "alice").await;

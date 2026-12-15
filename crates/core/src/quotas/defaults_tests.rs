@@ -100,7 +100,7 @@ pub(super) fn app_body(extra: &Value) -> Value {
 
 // --- defaults for new teams ------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_team_made_by_someone_else_gets_exactly_the_factory_defaults(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -111,7 +111,7 @@ async fn quotas_a_team_made_by_someone_else_gets_exactly_the_factory_defaults(db
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_changing_the_defaults_reaches_only_teams_made_after(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -172,7 +172,7 @@ async fn quotas_changing_the_defaults_reaches_only_teams_made_after(db: PgPool) 
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_only_the_administrator_reads_or_writes_the_defaults(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -203,7 +203,7 @@ async fn quotas_only_the_administrator_reads_or_writes_the_defaults(db: PgPool) 
 	assert_eq!(now.limits[&QuotaKind::Applications], 10);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_the_defaults_refuse_nonsense(db: PgPool) {
 	let f = fx(db).await;
 	for body in [
@@ -225,7 +225,7 @@ async fn quotas_the_defaults_refuse_nonsense(db: PgPool) {
 	assert_eq!(count(&f.db, "instance_settings").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_the_usage_page_says_where_each_limit_came_from(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -253,7 +253,7 @@ async fn quotas_the_usage_page_says_where_each_limit_came_from(db: PgPool) {
 
 // --- limits required on resources ------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_an_application_made_without_limits_in_a_limited_team_gets_the_default(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -276,7 +276,7 @@ async fn quotas_an_application_made_without_limits_in_a_limited_team_gets_the_de
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_the_administrator_picks_the_default_container_limit(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -299,7 +299,7 @@ async fn quotas_the_administrator_picks_the_default_container_limit(db: PgPool) 
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_team_with_either_limit_is_asked_for_both(db: PgPool) {
 	let f = fx(db).await;
 	// The administrator's own team has no limits at all.
@@ -318,7 +318,7 @@ async fn quotas_a_team_with_either_limit_is_asked_for_both(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_taking_a_limit_away_in_a_limited_team_is_refused(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -363,7 +363,7 @@ async fn quotas_taking_a_limit_away_in_a_limited_team_is_refused(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_an_older_application_without_limits_gets_the_default_when_it_is_saved(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -400,7 +400,7 @@ async fn quotas_an_older_application_without_limits_gets_the_default_when_it_is_
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_database_gets_the_default_and_cannot_lose_it(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -449,7 +449,7 @@ async fn quotas_a_database_gets_the_default_and_cannot_lose_it(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_the_default_counts_against_the_quota(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -467,7 +467,7 @@ async fn quotas_the_default_counts_against_the_quota(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_nothing_is_required_of_a_team_without_cpu_or_memory_limits(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -546,7 +546,7 @@ async fn limits_by_name(f: &Fx, table: &str, name: &str) -> (Option<i32>, Option
 		.unwrap()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_apply_from_a_file_fills_the_limits_and_a_second_apply_changes_nothing(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -584,7 +584,7 @@ async fn quotas_apply_from_a_file_fills_the_limits_and_a_second_apply_changes_no
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_an_import_makes_projects_whose_resources_carry_limits(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -608,7 +608,7 @@ async fn quotas_an_import_makes_projects_whose_resources_carry_limits(db: PgPool
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_an_environment_clone_copies_a_limit_that_was_never_set(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -656,7 +656,7 @@ async fn quotas_an_environment_clone_copies_a_limit_that_was_never_set(db: PgPoo
 	assert_eq!(copies, [(Some(512), Some(0.5))]);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_model_without_a_memory_limit_is_refused_in_a_limited_team(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;

@@ -678,7 +678,7 @@ impl Setup {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_list_can_be_searched_and_filtered_and_needs_a_login(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, _) = call(&s.app, "GET", "/api/v1/templates", None, None).await;
@@ -744,7 +744,7 @@ async fn the_list_can_be_searched_and_filtered_and_needs_a_login(db: PgPool) {
 	assert!(status.is_client_error(), "{status} {body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_template_the_catalog_flags_says_so_with_its_reason(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (_, flagged) = s.get("/api/v1/templates/bytebase").await;
@@ -758,7 +758,7 @@ async fn a_template_the_catalog_flags_says_so_with_its_reason(db: PgPool) {
 	assert_eq!(fine["status_note"], Value::Null);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn only_the_instance_administrator_refreshes_the_catalog(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (bob, _) = user_with_team(&s.app, "bob").await;
@@ -775,7 +775,7 @@ async fn only_the_instance_administrator_refreshes_the_catalog(db: PgPool) {
 	assert!(status.is_client_error(), "{status}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_refresh_that_cannot_reach_the_catalog_keeps_the_one_there(db: PgPool) {
 	let s = Setup::new(db).await;
 	let before = load_all().templates.len();
@@ -793,7 +793,7 @@ async fn a_refresh_that_cannot_reach_the_catalog_keeps_the_one_there(db: PgPool)
 	assert!(!s.state.config.data_dir.join("catalog").exists());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_detail_lists_variables_and_services_and_never_a_generated_value(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, body) = s.get("/api/v1/templates/openclaw").await;
@@ -836,7 +836,7 @@ async fn the_detail_lists_variables_and_services_and_never_a_generated_value(db:
 	assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn generated_secrets_are_never_returned_by_get(db: PgPool) {
 	let s = Setup::new(db).await;
 	// Every template's detail, rendered as JSON text, holds none of the secrets
@@ -883,7 +883,7 @@ fn placeholder_inputs(t: &Template) -> BTreeMap<String, String> {
 		.collect()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn logos_are_served_at_a_hashed_url_with_a_year_of_caching(db: PgPool) {
 	let s = Setup::new(db).await;
 	let fetch = |uri: String| {
@@ -967,7 +967,7 @@ async fn deploy_application_template(s: &Setup) -> Value {
 	body
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_template_deployed_into_a_limited_team_gets_the_default_limits(db: PgPool) {
 	let s = Setup::new(db).await;
 	sqlx::query(
@@ -988,7 +988,7 @@ async fn a_template_deployed_into_a_limited_team_gets_the_default_limits(db: PgP
 	assert_eq!((app.memory_limit_mb, app.cpu_limit), (Some(512), Some(0.5)));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_single_service_template_becomes_an_image_application(db: PgPool) {
 	let s = Setup::new(db).await;
 	let body = deploy_application_template(&s).await;
@@ -1049,7 +1049,7 @@ async fn a_single_service_template_becomes_an_image_application(db: PgPool) {
 	assert_eq!(count(&s.db, "applications").await, 2);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_application_template_stores_its_environment_encrypted_and_never_returns_it(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, body) = s
@@ -1135,7 +1135,7 @@ fn files_of(id: &str) -> Value {
 	})
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_imported_template_is_previewed_in_full_and_deploys_marked_as_an_import(db: PgPool) {
 	let s = Setup::new(db).await;
 	let base = format!(
@@ -1175,7 +1175,7 @@ async fn an_imported_template_is_previewed_in_full_and_deploys_marked_as_an_impo
 	assert!(source.starts_with("import:umami@"), "{source}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_catalog_deploy_is_recorded_with_its_template_and_an_import_is_not(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (_, app) = s.deploy("gotify", json!({})).await;
@@ -1214,7 +1214,7 @@ async fn a_catalog_deploy_is_recorded_with_its_template_and_an_import_is_not(db:
 	assert!(!origin.newer);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_imported_one_service_template_is_a_stack_so_that_it_carries_its_mark(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (_, from_catalog) = s.deploy("gotify", json!({})).await;
@@ -1251,7 +1251,7 @@ async fn an_imported_one_service_template_is_a_stack_so_that_it_carries_its_mark
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn hostile_template_files_are_refused_and_not_worked_through(db: PgPool) {
 	use std::fmt::Write as _;
 	let s = Setup::new(db).await;
@@ -1365,7 +1365,7 @@ fn a_template_says_who_maintains_it_only_with_user_names_and_prints_cleanly() {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_imported_template_gets_nothing_podkit_keeps_for_the_catalog(db: PgPool) {
 	let s = Setup::new(db).await;
 	let preview = format!(
@@ -1390,7 +1390,7 @@ async fn an_imported_template_gets_nothing_podkit_keeps_for_the_catalog(db: PgPo
 	assert!(status.is_client_error(), "{status}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_multi_service_template_becomes_a_stack_with_domains_and_encrypted_variables(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, body) = s.deploy("umami", json!({})).await;
@@ -1444,7 +1444,7 @@ async fn a_multi_service_template_becomes_a_stack_with_domains_and_encrypted_var
 	assert!(!String::from_utf8_lossy(&stack.env).contains(&env["DB_PASSWORD"]));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn files_a_template_mounts_are_stored_encrypted_and_reach_the_translation(db: PgPool) {
 	let s = Setup::new(db).await;
 	let all = load_all();
@@ -1476,7 +1476,7 @@ async fn files_a_template_mounts_are_stored_encrypted_and_reach_the_translation(
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn domains_the_user_chooses_are_used_and_must_be_free(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, body) = s
@@ -1526,7 +1526,7 @@ async fn domains_the_user_chooses_are_used_and_must_be_free(db: PgPool) {
 	assert_eq!(hosts, ["push.example.com"]);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn refused_deploys_leave_nothing_behind(db: PgPool) {
 	let s = Setup::new(db).await;
 	let mut cases: Vec<(&str, Value, StatusCode)> = vec![
@@ -1587,7 +1587,7 @@ async fn refused_deploys_leave_nothing_behind(db: PgPool) {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn other_teams_get_404_and_viewers_and_strangers_are_refused(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (bob, bob_team) = user_with_team(&s.app, "bob").await;
@@ -1665,7 +1665,7 @@ async fn other_teams_get_404_and_viewers_and_strangers_are_refused(db: PgPool) {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_revealed_credential_is_in_the_deploy_response_once_and_nowhere_else(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (status, body) = s.deploy("hermes-agent", json!({})).await;
@@ -1798,7 +1798,7 @@ async fn podman(args: &[&str]) -> String {
 /// everything is removed.
 ///
 /// `cargo test -p podkit-core --all-features -- --ignored template_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls gotify/server, corentinth/it-tools, umami and postgres:15-alpine (under 1 GB) with a real podman.sock and binds ingress ports 18090 and 18091"]
 async fn template_live_three_templates_answer_through_ingress(db: PgPool) {
 	let mut state = state(db.clone());

@@ -355,7 +355,7 @@ fn service<'a>(detail: &'a Value, name: &str) -> &'a Value {
 		.unwrap_or_else(|| panic!("no service {name} in {detail}"))
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn create_get_and_list_never_return_variable_values(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -422,7 +422,7 @@ async fn create_get_and_list_never_return_variable_values(db: PgPool) {
 	assert_eq!(status, StatusCode::CONFLICT);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn unsupported_compose_is_422_with_each_key_and_stores_nothing(db: PgPool) {
 	let s = Setup::new(db).await;
 	let yaml = "services:\n  web:\n    build: .\n    image: x\n    privileged: true\n  db:\n    image: y\n    volumes:\n      - /var/run/docker.sock:/s\n";
@@ -469,7 +469,7 @@ async fn unsupported_compose_is_422_with_each_key_and_stores_nothing(db: PgPool)
 	assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_required_variable_that_is_not_set_is_refused(db: PgPool) {
 	let s = Setup::new(db).await;
 	let yaml = "services:\n  db:\n    image: postgres\n    environment:\n      PW: ${DB_PASSWORD:?set the password}\n";
@@ -480,7 +480,7 @@ async fn a_required_variable_that_is_not_set_is_refused(db: PgPool) {
 	assert_eq!(status, StatusCode::CREATED);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn other_teams_get_404_and_non_members_403(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -565,7 +565,7 @@ async fn other_teams_get_404_and_non_members_403(db: PgPool) {
 	assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn viewers_may_read_but_every_mutation_is_refused(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -632,7 +632,7 @@ async fn viewers_may_read_but_every_mutation_is_refused(db: PgPool) {
 
 /// A team with a CPU or memory limit runs every service under one: a service that names none
 /// gets the instance's default container limit, and one that names its own keeps it.
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_limited_team_gives_services_without_limits_the_default(db: PgPool) {
 	let s = Setup::new(db).await;
 	sqlx::query(
@@ -658,7 +658,7 @@ async fn a_limited_team_gives_services_without_limits_the_default(db: PgPool) {
 	assert_eq!(sized["cpu_cores"], 1.5);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn deploy_starts_services_in_dependency_order_on_the_stack_network(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -710,7 +710,7 @@ async fn deploy_starts_services_in_dependency_order_on_the_stack_network(db: PgP
 	assert!(detail["detail"]["latest_job_id"].is_i64());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn redeploy_replaces_only_the_services_that_changed(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -805,7 +805,7 @@ fn service_status(detail: &Value, name: &str) -> Option<String> {
 		.map(|s| s["status"].as_str().unwrap().to_string())
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn waiting_on_a_dependency_without_a_health_check_fails_fast(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -829,7 +829,7 @@ async fn waiting_on_a_dependency_without_a_health_check_fails_fast(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_unhealthy_dependency_fails_the_deploy_and_a_starting_one_is_waited_for(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -870,7 +870,7 @@ async fn an_unhealthy_dependency_fails_the_deploy_and_a_starting_one_is_waited_f
 	assert_eq!(s.detail(id).await["status"], "running");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_service_that_fails_to_start_fails_the_stack_with_its_name_and_reason(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -900,7 +900,7 @@ async fn a_service_that_fails_to_start_fails_the_stack_with_its_name_and_reason(
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn stop_stops_dependents_first_and_deploy_brings_everything_back(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -925,7 +925,7 @@ async fn stop_stops_dependents_first_and_deploy_brings_everything_back(db: PgPoo
 	assert_eq!(s.detail(id).await["status"], "running");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn restart_service_recreates_that_service_only(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -947,7 +947,7 @@ async fn restart_service_recreates_that_service_only(db: PgPool) {
 	assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn remove_deletes_containers_and_network_and_volumes_only_when_purging(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -994,7 +994,7 @@ async fn remove_deletes_containers_and_network_and_volumes_only_when_purging(db:
 	assert_eq!(count(&s.db, "stacks").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_failed_removal_leaves_the_stack_to_retry(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -1008,7 +1008,7 @@ async fn a_failed_removal_leaves_the_stack_to_retry(db: PgPool) {
 	assert_eq!(count(&s.db, "stacks").await, 1);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn domains_route_one_service_and_hostnames_are_unique(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -1124,7 +1124,7 @@ async fn domains_route_one_service_and_hostnames_are_unique(db: PgPool) {
 	assert_eq!(status, StatusCode::OK);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_detail_reflects_what_the_agent_reports(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -1144,7 +1144,7 @@ async fn the_detail_reflects_what_the_agent_reports(db: PgPool) {
 	assert_eq!(service(&detail, "db")["status"], "running");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn service_logs_need_a_running_container(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.stack().await;
@@ -1181,7 +1181,7 @@ async fn service_logs_need_a_running_container(db: PgPool) {
 	assert!(text.contains("event: end"), "{text}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn warnings_and_missing_variables_are_reported(db: PgPool) {
 	let s = Setup::new(db).await;
 	let yaml = "services:\n  web:\n    image: x:${TAG}\n    tty: true\n";
@@ -1192,7 +1192,7 @@ async fn warnings_and_missing_variables_are_reported(db: PgPool) {
 	assert_eq!(detail["detail"]["warnings"][0]["path"], "services.web.tty");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn migration_down_removes_the_tables_and_permissions(db: PgPool) {
 	const DOWN: &str = include_str!("../../migrations/0036_stacks.down.sql");
 	let s = Setup::new(db).await;
@@ -1274,7 +1274,7 @@ async fn podman(args: &[&str]) -> Result<String, String> {
 /// services resolve each other by compose name, and removal leaves nothing.
 ///
 /// `cargo test -p podkit-core --all-features -- --ignored stack_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls traefik/whoami and redis:alpine and binds ingress ports 8088 and 8443 on a real podman.sock"]
 async fn stack_live_whoami_and_redis(db: PgPool) {
 	let s = Setup::new(db).await;

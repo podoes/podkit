@@ -192,7 +192,7 @@ fn fake_agent(socket: &std::path::Path, log: Arc<Mutex<AgentLog>>) {
 
 // --- who may open it ---------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn no_session_is_401(db: PgPool) {
 	let w = World::new(db).await;
 	assert_eq!(w.get(&w.path(), None, &[]).await, StatusCode::UNAUTHORIZED);
@@ -203,7 +203,7 @@ async fn no_session_is_401(db: PgPool) {
 	assert!(w.actions().await.is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_member_without_the_permission_is_403(db: PgPool) {
 	let w = World::new(db).await;
 	let (bob, _) = user_with_team(&w.app, "bob").await;
@@ -215,7 +215,7 @@ async fn a_member_without_the_permission_is_403(db: PgPool) {
 	assert!(w.actions().await.is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn another_teams_member_gets_404_for_every_way_in(db: PgPool) {
 	let w = World::new(db).await;
 	let (bob, bob_team) = user_with_team(&w.app, "bob").await;
@@ -242,7 +242,7 @@ async fn another_teams_member_gets_404_for_every_way_in(db: PgPool) {
 	assert!(w.actions().await.is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_wrong_origin_is_403_before_anything_else(db: PgPool) {
 	let w = World::new(db).await;
 	// A good session, from another site.
@@ -268,7 +268,7 @@ async fn a_wrong_origin_is_403_before_anything_else(db: PgPool) {
 	assert!(w.actions().await.is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_api_token_needs_root(db: PgPool) {
 	let w = World::new(db).await;
 	let make = |name: &'static str, scopes: Value| {
@@ -309,7 +309,7 @@ async fn an_api_token_needs_root(db: PgPool) {
 	assert!(token.is_some(), "a token session is logged with its token");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_stopped_application_is_a_409(db: PgPool) {
 	let w = World::new(db).await;
 	tests::set_deployment_status(&w.db, 9001, "stopped").await;
@@ -322,7 +322,7 @@ async fn a_stopped_application_is_a_409(db: PgPool) {
 
 // --- a session ---------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn bytes_and_resizes_cross_and_start_and_end_are_audited(db: PgPool) {
 	let w = World::new(db).await;
 	let mut ws = w.open(&w.path(), &w.session).await.expect("opens");
@@ -403,7 +403,7 @@ async fn bytes_and_resizes_cross_and_start_and_end_are_audited(db: PgPool) {
 	assert!(transcript.is_none());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_team_option_records_the_output(db: PgPool) {
 	let w = World::new(db).await;
 	let (s, _) = call(
@@ -470,7 +470,7 @@ async fn the_team_option_records_the_output(db: PgPool) {
 	assert_eq!(on, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn only_someone_who_may_update_the_team_changes_the_option(db: PgPool) {
 	let w = World::new(db).await;
 	let (bob, _) = user_with_team(&w.app, "bob").await;
@@ -494,7 +494,7 @@ async fn only_someone_who_may_update_the_team_changes_the_option(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_database_terminal_opens_in_its_container(db: PgPool) {
 	let w = World::new(db).await;
 	tests::seed_app_and_database(&w.db, w.team, w.project).await;

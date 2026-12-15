@@ -208,7 +208,7 @@ pub(crate) async fn run_job(st: &AppState, deployment: &Deployment) -> Deploymen
 /// `podman` has to be on the PATH, or `PODMAN` has to name it.
 ///
 /// `PODMAN=/run/current-system/sw/bin/podman cargo test -p podkit-core --all-features -- --ignored gitea_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls gitea/gitea, traefik and alpine into a private Podman store; binds 23000, 28080 and 28081"]
 async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 	let private = Private::start();
@@ -498,7 +498,7 @@ impl Gitea {
 /// keeps the push from deploying, a passing one releases it, and podkit posts its own status back.
 ///
 /// `PODMAN=/run/current-system/sw/bin/podman cargo test -p podkit-core --all-features -- --ignored autodeploy_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls gitea/gitea into a private Podman store; binds 23000"]
 async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deploys(db: PgPool) {
 	let private = Private::start();

@@ -29,7 +29,7 @@ async fn world(db: PgPool) -> (AppState, Router) {
 
 // --- the JSON API ----------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn two_factor_api_login_needs_a_code_once_the_app_is_on(db: PgPool) {
 	let (st, app) = world(db.clone()).await;
 	user_with_team(&app, "ann").await;

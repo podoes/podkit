@@ -28,7 +28,7 @@ fn names(hits: &[Hit], kind: Kind) -> Vec<&str> {
 		.collect()
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn finds_each_kind_in_the_callers_team(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -59,7 +59,7 @@ async fn finds_each_kind_in_the_callers_team(db: PgPool) {
 	assert_eq!(names(&hits, Kind::Server).len(), 1, "{hits:?}");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn another_teams_resources_are_never_returned(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice_token, alice_team) = user_with_team(&app, "alice").await;
@@ -126,7 +126,7 @@ async fn another_teams_resources_are_never_returned(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_blank_query_or_a_bare_wildcard_matches_nothing(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -140,7 +140,7 @@ async fn a_blank_query_or_a_bare_wildcard_matches_nothing(db: PgPool) {
 	}
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_kind_the_role_cannot_read_is_left_out(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;

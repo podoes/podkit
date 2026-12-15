@@ -792,7 +792,7 @@ fn read_body(url: &str, server: &str, token: &str) -> Value {
 	json!({ "url": url, "token": token, "server": server })
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn importers_a_plan_against_an_empty_team_makes_everything_and_leaks_nothing(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	for (source, text, secret, token) in [
@@ -844,7 +844,7 @@ async fn importers_a_plan_against_an_empty_team_makes_everything_and_leaks_nothi
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn importers_apply_makes_the_projects_and_stores_variables_encrypted(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (url, stub) = serve(Source::Coolify, COOLIFY).await;
@@ -894,7 +894,7 @@ async fn importers_apply_makes_the_projects_and_stores_variables_encrypted(db: P
 	assert_eq!(count(&w.db, "projects").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn importers_apply_in_one_request_reads_plans_and_makes(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (url, _) = serve(Source::Caprover, CAPROVER).await;
@@ -914,7 +914,7 @@ async fn importers_apply_in_one_request_reads_plans_and_makes(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn importers_an_unknown_server_name_is_an_issue_and_nothing_is_made(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (url, _) = serve(Source::Dokploy, DOKPLOY).await;
@@ -930,7 +930,7 @@ async fn importers_an_unknown_server_name_is_an_issue_and_nothing_is_made(db: Pg
 	assert_eq!(count(&w.db, "projects").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn importers_a_wrong_credential_or_source_is_refused_before_anything_is_made(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (url, _) = serve(Source::Coolify, COOLIFY).await;
@@ -954,7 +954,7 @@ async fn importers_a_wrong_credential_or_source_is_refused_before_anything_is_ma
 	assert_eq!(count(&w.db, "projects").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn importers_need_create_project_and_a_write_token(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (url, _) = serve(Source::Coolify, COOLIFY).await;
@@ -1028,7 +1028,7 @@ async fn importers_need_create_project_and_a_write_token(db: PgPool) {
 	assert_eq!(count(&w.db, "projects").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn importers_a_preview_belongs_to_its_user_and_team(db: PgPool) {
 	let a = World::new(db.clone(), "alice").await;
 	let b = World::new(db.clone(), "bob").await;

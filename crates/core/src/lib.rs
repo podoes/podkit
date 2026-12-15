@@ -15,10 +15,6 @@
 	clippy::missing_panics_doc,
 	clippy::must_use_candidate
 )]
-// `#[sqlx::test]` without a migrator builds all the migrations as one array on the test's stack;
-// at about a hundred of them it passes clippy's 16 KiB limit, and every new migration made it
-// worse. The tests that pass `podkit_core::db::MIGRATOR` share a static and have no such array.
-#![cfg_attr(test, allow(clippy::large_stack_arrays))]
 
 pub mod access_rules;
 pub mod admin;

@@ -56,7 +56,7 @@ async fn limited_app(f: &Fx) -> (Fx, i64) {
 
 // --- replicas and the rollout peak -----------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_replicas_count_each_copy_and_saving_too_many_is_refused(db: PgPool) {
 	let f = fx(db).await;
 	let (b, app) = limited_app(&f).await;
@@ -91,7 +91,7 @@ async fn quotas_replicas_count_each_copy_and_saving_too_many_is_refused(db: PgPo
 	save_replicas(&b, app, 2, 1).await.unwrap();
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_deploy_needs_room_for_the_surge_and_for_a_canary(db: PgPool) {
 	let f = fx(db).await;
 	let (b, app) = limited_app(&f).await;
@@ -127,7 +127,7 @@ async fn quotas_a_deploy_needs_room_for_the_surge_and_for_a_canary(db: PgPool) {
 	assert!(m.contains("CPU limit reached"), "{m}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_raising_an_applications_limit_counts_every_replica(db: PgPool) {
 	let f = fx(db).await;
 	let (b, app) = limited_app(&f).await;
@@ -158,7 +158,7 @@ async fn quotas_raising_an_applications_limit_counts_every_replica(db: PgPool) {
 
 // --- databases ------------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_database_update_cannot_grow_past_the_limit(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -228,7 +228,7 @@ async fn make_stack(b: &Fx, name: &str, yaml: &str) -> (StatusCode, serde_json::
 	.await
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_stack_services_count_and_a_stack_past_the_limit_is_refused(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -273,7 +273,7 @@ async fn quotas_stack_services_count_and_a_stack_past_the_limit_is_refused(db: P
 
 // --- builds ---------------------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_limited_teams_builds_are_capped_and_cannot_raise_the_cap(db: PgPool) {
 	let f = fx(db).await;
 	let (b, app) = limited_app(&f).await;
@@ -324,7 +324,7 @@ async fn quotas_a_limited_teams_builds_are_capped_and_cannot_raise_the_cap(db: P
 	assert_eq!(plan.cpu_cores, None);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_limited_team_may_have_two_builds_at_once(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -380,7 +380,7 @@ async fn quotas_a_limited_team_may_have_two_builds_at_once(db: PgPool) {
 
 // --- who may change limits ------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_the_administrator_lowers_the_limits_of_a_team_they_are_not_in(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -445,7 +445,7 @@ async fn quotas_the_administrator_lowers_the_limits_of_a_team_they_are_not_in(db
 
 // --- limits that mean "none" ----------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_database_limit_of_zero_or_below_is_refused_on_create_and_update(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -506,7 +506,7 @@ async fn quotas_a_database_limit_of_zero_or_below_is_refused_on_create_and_updat
 	assert_eq!(limits_of(&b, id, "databases").await, (Some(512), Some(0.5)));
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_usage_never_goes_below_zero_even_for_a_row_written_around_the_checks(db: PgPool) {
 	let f = fx(db).await;
 	let (b, app) = limited_app(&f).await;
@@ -521,7 +521,7 @@ async fn quotas_usage_never_goes_below_zero_even_for_a_row_written_around_the_ch
 	assert_eq!(used(&b, QuotaKind::MemoryMb).await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_stack_limit_that_means_none_is_refused_in_every_spelling(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -576,7 +576,7 @@ fn quotas_a_container_limit_of_zero_or_less_is_filled_with_the_default() {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_stack_memory_that_overflows_is_refused_and_counts_for_nothing_else(db: PgPool) {
 	let f = fx(db).await;
 	let b = bob(&f).await;
@@ -604,7 +604,7 @@ async fn quotas_a_stack_memory_that_overflows_is_refused_and_counts_for_nothing_
 
 // --- the CPU floor and bound ------------------------------------------------------------------
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_a_cpu_limit_outside_one_thousandth_to_65536_cores_is_refused_everywhere(
 	db: PgPool,
 ) {
@@ -695,7 +695,7 @@ async fn quotas_a_cpu_limit_outside_one_thousandth_to_65536_cores_is_refused_eve
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn quotas_usage_survives_a_row_with_an_absurd_cpu_limit(db: PgPool) {
 	let f = fx(db).await;
 	let (_, app) = f.create_app("odd", json!({})).await;

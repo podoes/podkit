@@ -373,7 +373,7 @@ impl Rig {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_account_is_checked_with_cloudflare_sealed_and_never_returned(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let id = r.account("prod").await;
@@ -426,7 +426,7 @@ async fn add(r: &Rig, account_id: &str, api_token: &str) -> (StatusCode, Value) 
 	.await
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_user_owned_token_is_accepted_after_the_account_endpoint_refuses_it(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let (status, body) = add(&r, ACCOUNT, USER_TOKEN).await;
@@ -443,14 +443,14 @@ async fn a_user_owned_token_is_accepted_after_the_account_endpoint_refuses_it(db
 	assert!(!body.to_string().contains(USER_TOKEN), "{body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_account_owned_token_is_accepted_without_asking_the_user_endpoint(db: PgPool) {
 	let r = Rig::new(db).await;
 	r.account("prod").await;
 	assert_eq!(r.cf.seen().len(), 1, "{:?}", r.cf.seen());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_token_neither_endpoint_accepts_is_refused_with_cloudflares_words(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let (status, body) = add(&r, ACCOUNT, "wrong-token-0000").await;
@@ -466,7 +466,7 @@ async fn a_token_neither_endpoint_accepts_is_refused_with_cloudflares_words(db: 
 	assert_eq!(crate::tests::count(&db, "cloudflare_accounts").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn an_expired_token_is_refused_without_trying_the_user_endpoint(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let (status, body) = add(&r, ACCOUNT, EXPIRED_TOKEN).await;
@@ -477,7 +477,7 @@ async fn an_expired_token_is_refused_without_trying_the_user_endpoint(db: PgPool
 	assert_eq!(crate::tests::count(&db, "cloudflare_accounts").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_token_cloudflare_refuses_and_a_bad_account_id_store_nothing(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let (status, body) = r
@@ -503,7 +503,7 @@ async fn a_token_cloudflare_refuses_and_a_bad_account_id_store_nothing(db: PgPoo
 	assert_eq!(crate::tests::count(&db, "cloudflare_accounts").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_tunnel_is_made_its_token_goes_to_the_agent_and_a_second_is_refused(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -557,7 +557,7 @@ async fn a_tunnel_is_made_its_token_goes_to_the_agent_and_a_second_is_refused(db
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_podgate_server_is_refused_and_a_tunnel_the_agent_did_not_take_is_deleted_again(
 	db: PgPool,
 ) {
@@ -608,7 +608,7 @@ async fn a_podgate_server_is_refused_and_a_tunnel_the_agent_did_not_take_is_dele
 	assert_eq!(crate::tests::count(&db, "server_tunnels").await, 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_domain_through_the_tunnel_configures_it_and_points_a_proxied_record_at_it(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -716,7 +716,7 @@ async fn made_id(r: &Rig, host: &str) -> i64 {
 		.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_host_with_no_zone_and_a_cloudflare_failure_store_no_domain(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -755,7 +755,7 @@ async fn a_host_with_no_zone_and_a_cloudflare_failure_store_no_domain(db: PgPool
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn only_a_whole_host_of_a_server_with_a_tunnel_may_use_it(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let web = r.application("web").await;
@@ -787,7 +787,7 @@ async fn only_a_whole_host_of_a_server_with_a_tunnel_may_use_it(db: PgPool) {
 	assert!(r.cf.bodies("POST", "/dns_records").is_empty());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn rules_keyed_on_the_callers_address_are_refused_on_a_tunneled_domain(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -839,7 +839,7 @@ async fn rules_keyed_on_the_callers_address_are_refused_on_a_tunneled_domain(db:
 	assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_deploy_routes_the_tunneled_host_apart_from_the_certified_ones(db: PgPool) {
 	let mut r = Rig::new(db.clone()).await;
 	Arc::make_mut(&mut r.s.config).acme_email = Some("ops@example.com".to_owned());
@@ -874,7 +874,7 @@ async fn a_deploy_routes_the_tunneled_host_apart_from_the_certified_ones(db: PgP
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn turning_the_tunnel_off_deletes_it_and_the_account_can_go(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -898,7 +898,7 @@ async fn turning_the_tunnel_off_deletes_it_and_the_account_can_go(db: PgPool) {
 	assert_eq!(status, StatusCode::OK);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn deleting_an_application_takes_its_tunneled_domains_off_cloudflare(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -925,7 +925,7 @@ async fn deleting_an_application_takes_its_tunneled_domains_off_cloudflare(db: P
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn another_team_cannot_use_an_account_or_a_server_it_does_not_own(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -961,7 +961,7 @@ async fn another_team_cannot_use_an_account_or_a_server_it_does_not_own(db: PgPo
 	assert_ne!(status, StatusCode::OK, "not his team");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_is_not_switched_to_podgate_while_it_has_a_tunnel(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;
@@ -995,7 +995,7 @@ async fn a_server_is_not_switched_to_podgate_while_it_has_a_tunnel(db: PgPool) {
 	assert_eq!(status, StatusCode::OK, "Traefik is fine");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_that_lost_its_token_is_sent_it_again(db: PgPool) {
 	let r = Rig::new(db.clone()).await;
 	let account = r.account("prod").await;

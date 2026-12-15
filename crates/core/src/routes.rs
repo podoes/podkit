@@ -266,7 +266,7 @@ mod tests {
 
 	use crate::tests::{app, call, user_with_team};
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn api_is_served_under_api_v1(db: PgPool) {
 		let app = app(db).await;
 		let (token, _) = user_with_team(&app, "alice").await;
@@ -275,7 +275,7 @@ mod tests {
 		assert!(body.is_array());
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn webhook_root_and_api_paths_both_route(db: PgPool) {
 		let app = app(db).await;
 		let (token, team) = user_with_team(&app, "alice").await;

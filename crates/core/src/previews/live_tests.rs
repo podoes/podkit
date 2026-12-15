@@ -44,7 +44,7 @@ fn containers(private: &Private) -> Vec<String> {
 		.collect()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls gitea, postgres, traefik and alpine into a private Podman store; binds 23000, 28080 and 28081"]
 async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_removes_everything(
 	db: PgPool,
@@ -556,7 +556,7 @@ async fn page_once(http: &reqwest::Client, url: &str) -> Option<String> {
 /// the maintainer approves again.
 ///
 /// `PODMAN=/run/current-system/sw/bin/podman cargo test -p podkit-core --all-features -- --ignored previews_live_fork`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls gitea and alpine into a private Podman store; binds 23000, 28080 and 28081"]
 #[allow(clippy::too_many_lines, reason = "one scenario, read top to bottom")]
 async fn previews_live_fork_push_after_approval_serves_the_approved_commit_until_reapproved(

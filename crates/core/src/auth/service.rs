@@ -198,7 +198,7 @@ mod tests {
 	/// A transaction that has taken the first-user slot but not committed
 	/// yet must make a second registration wait for it, then be refused.
 	/// Without the lock, the second one doesn't see the uncommitted row.
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn registration_waits_for_an_uncommitted_first_user(db: PgPool) {
 		let mut first = db.begin().await.unwrap();
 		let got = users::insert_if_no_users_in(&mut first, "a", "a@example.com", "x")
@@ -222,7 +222,7 @@ mod tests {
 		assert_eq!(count(&db, "users").await, 1);
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn registration_concurrent_first_users_yield_exactly_one_account(db: PgPool) {
 		for round in 0..3 {
 			sqlx::query("DELETE FROM users WHERE id > 0")

@@ -215,7 +215,7 @@ mod tests {
 		(r.moved, r.current, r.unopenable, r.raced)
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn rotate_moves_old_values_and_leaves_everything_else(db: PgPool) {
 		let new = generate_identity();
 		let classic = SecretBox::from_identity_str(CLASSIC).unwrap();
@@ -275,7 +275,7 @@ mod tests {
 		assert_eq!(counts(&again, "other"), (0, 1, 0, 0));
 	}
 
-	#[db_test]
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn rotate_covers_every_column_that_holds_sealed_values(db: PgPool) {
 		let found = bytea_columns(&db).await.unwrap();
 		for (table, column) in [

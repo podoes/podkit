@@ -110,7 +110,7 @@ fn entry<'a>(list: &'a Value, id: &str) -> &'a Value {
 		.unwrap_or_else(|| panic!("{id} is not listed"))
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_catalog_lists_models_with_tier_size_and_recipes(db: PgPool) {
 	let t = Setup::new(db).await;
 	let (s, list) = t.get("/api/v1/catalog").await;
@@ -140,7 +140,7 @@ async fn the_catalog_lists_models_with_tier_size_and_recipes(db: PgPool) {
 	assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn the_catalog_needs_a_login(db: PgPool) {
 	let t = Setup::new(db).await;
 	for uri in [
@@ -155,7 +155,7 @@ async fn the_catalog_needs_a_login(db: PgPool) {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_model_comes_with_its_recipes_ranked_for_a_server(db: PgPool) {
 	let t = Setup::new(db).await;
 	t.set_hardware(&chikos_box()).await;
@@ -218,7 +218,7 @@ async fn a_model_comes_with_its_recipes_ranked_for_a_server(db: PgPool) {
 	assert!(m.get("suggestions").is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn unknown_models_and_servers_are_not_found(db: PgPool) {
 	let t = Setup::new(db).await;
 	t.set_hardware(&chikos_box()).await;
@@ -228,7 +228,7 @@ async fn unknown_models_and_servers_are_not_found(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn another_teams_server_is_not_found(db: PgPool) {
 	let t = Setup::new(db).await;
 	t.set_hardware(&chikos_box()).await;
@@ -244,7 +244,7 @@ async fn another_teams_server_is_not_found(db: PgPool) {
 	let _ = t.team;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_without_a_hardware_snapshot_is_a_conflict(db: PgPool) {
 	let t = Setup::new(db).await;
 	sqlx::query("UPDATE servers SET hardware = NULL WHERE id = $1")
@@ -259,7 +259,7 @@ async fn a_server_without_a_hardware_snapshot_is_a_conflict(db: PgPool) {
 	assert!(body["error"].as_str().unwrap().contains("hardware"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn hugging_face_search_lists_variants_and_rates_them(db: PgPool) {
 	let t = Setup::new(db).await;
 	t.set_hardware(&chikos_box()).await;
@@ -290,7 +290,7 @@ async fn hugging_face_search_lists_variants_and_rates_them(db: PgPool) {
 	assert!(plain["hits"][0]["variants"][0].get("fit").is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn hugging_face_search_validates_and_maps_upstream_failures(db: PgPool) {
 	let t = Setup::new(db).await;
 	for uri in [

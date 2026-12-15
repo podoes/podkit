@@ -419,7 +419,7 @@ fn fake_agent(state: &AppState, script: Arc<Mutex<Script>>) -> Arc<Mutex<Vec<Val
 	seen
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_deploy_spec_carries_the_health_config(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web1").await;
@@ -459,7 +459,7 @@ async fn health_gate_deploy_spec_carries_the_health_config(db: PgPool) {
 	assert!(config(&s.db, ApplicationId(id)).await.unwrap().is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_recreate_keeps_the_volume_and_still_gates(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web2").await;
@@ -487,7 +487,7 @@ async fn health_gate_recreate_keeps_the_volume_and_still_gates(db: PgPool) {
 	assert!(spec.health.is_some());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_deploy_that_becomes_healthy_is_recorded_as_healthy(db: PgPool) {
 	let s = Setup::new(db).await;
 	let script = Arc::new(Mutex::new(Script::Healthy));
@@ -503,7 +503,7 @@ async fn health_gate_deploy_that_becomes_healthy_is_recorded_as_healthy(db: PgPo
 	assert_eq!(seen.lock().unwrap()[0]["health"]["check"]["port"], 8080);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_deploy_that_never_becomes_healthy_fails_and_says_why(db: PgPool) {
 	let s = Setup::new(db).await;
 	let why = "the new container did not become healthy: the container is exited (exit code 1)";
@@ -522,7 +522,7 @@ async fn health_gate_deploy_that_never_becomes_healthy_fails_and_says_why(db: Pg
 	assert_eq!(rollback_of, None);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_deploy_without_a_gate_leaves_no_health_row(db: PgPool) {
 	let s = Setup::new(db).await;
 	fake_agent(&s.state, Arc::new(Mutex::new(Script::Healthy)));
@@ -532,7 +532,7 @@ async fn health_gate_deploy_without_a_gate_leaves_no_health_row(db: PgPool) {
 	assert!(s.health_of(d.id.0).await.is_none());
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn deploy_on_podgate_keeps_dns01_hosts_and_logs_the_raw_labels_it_dropped(db: PgPool) {
 	let mut state = state(db.clone());
 	let mut config = (*state.config).clone();
@@ -631,7 +631,7 @@ async fn released(s: &Setup, slug: &str) -> (i64, i64, i64) {
 	(id, good, bad)
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_crash_inside_the_window_redeploys_the_previous_image(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (id, good, bad) = released(&s, "web6").await;
@@ -673,7 +673,7 @@ async fn health_gate_crash_inside_the_window_redeploys_the_previous_image(db: Pg
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_failed_checks_count_across_looks_and_roll_back_at_the_threshold(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (_, _, bad) = released(&s, "web7").await;
@@ -706,7 +706,7 @@ async fn health_gate_failed_checks_count_across_looks_and_roll_back_at_the_thres
 	assert_eq!(s.health_of(bad).await.unwrap().0, State::RolledBack);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_nothing_to_roll_back_to_leaves_the_release_alone(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web8").await;
@@ -737,7 +737,7 @@ async fn health_gate_nothing_to_roll_back_to_leaves_the_release_alone(db: PgPool
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_a_release_past_its_window_is_not_watched(db: PgPool) {
 	let s = Setup::new(db).await;
 	let (_, _, bad) = released(&s, "web9").await;
@@ -777,7 +777,7 @@ async fn health_gate_a_release_past_its_window_is_not_watched(db: PgPool) {
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn health_gate_settings_need_update_permission_and_stay_inside_the_team(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web10").await;
@@ -837,7 +837,7 @@ async fn config_of(s: &Setup, id: i64) -> Option<HealthConfig> {
 ///
 /// Needs the network (traefik/whoami, alpine) and a `podman.sock`; binds ports 21951 and 21952.
 /// `cargo test -p podkit-core --all-features -- --ignored zero_downtime_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls traefik/whoami and alpine from docker.io with a real podman.sock, binds ports 21951 and 21952"]
 async fn health_gate_zero_downtime_live_a_broken_release_never_takes_traffic(db: PgPool) {
 	use std::sync::atomic::{AtomicU32, Ordering};

@@ -106,7 +106,7 @@ mod tests {
 		server
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn snapshot_is_stored_and_read_back(db: PgPool) {
 		let server = local_server(&db).await;
 		assert!(

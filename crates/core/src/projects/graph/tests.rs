@@ -669,7 +669,7 @@ impl F {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_is_built_from_the_projects_resources(db: PgPool) {
 	let f = F::new(db).await;
 	let staging = f.environment("Staging").await;
@@ -712,7 +712,7 @@ async fn graph_is_built_from_the_projects_resources(db: PgPool) {
 	assert_eq!(g.node(a(web)).unwrap().env_keys, vec!["DATABASE_URL"]);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_wiring_a_database_writes_the_variable_encrypted_and_redeploys(db: PgPool) {
 	let f = F::new(db).await;
 	let web = f.application("web", None).await;
@@ -750,7 +750,7 @@ async fn graph_wiring_a_database_writes_the_variable_encrypted_and_redeploys(db:
 	assert_eq!(count(&f.db, "env_vars").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_wiring_an_app_that_never_ran_only_sets_the_variable(db: PgPool) {
 	let f = F::new(db).await;
 	let web = f.application("web", None).await;
@@ -765,7 +765,7 @@ async fn graph_wiring_an_app_that_never_ran_only_sets_the_variable(db: PgPool) {
 	assert_eq!(count(&f.db, "env_vars").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_wiring_across_environments_is_refused(db: PgPool) {
 	let f = F::new(db).await;
 	let staging = f.environment("Staging").await;
@@ -779,7 +779,7 @@ async fn graph_wiring_across_environments_is_refused(db: PgPool) {
 	assert_eq!(count(&f.db, "env_vars").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_wiring_a_model_links_it_through_the_gateway(db: PgPool) {
 	let f = F::new(db).await;
 	let web = f.application("web", None).await;
@@ -798,7 +798,7 @@ async fn graph_wiring_a_model_links_it_through_the_gateway(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_unwiring_removes_what_wiring_added(db: PgPool) {
 	let f = F::new(db).await;
 	let web = f.application("web", None).await;
@@ -830,7 +830,7 @@ async fn graph_unwiring_removes_what_wiring_added(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_a_missing_permission_stops_the_wire_before_anything_changes(db: PgPool) {
 	let f = F::new(db).await;
 	let web = f.application("web", None).await;
@@ -852,7 +852,7 @@ async fn graph_a_missing_permission_stops_the_wire_before_anything_changes(db: P
 	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn graph_another_teams_project_and_resources_are_not_found(db: PgPool) {
 	let f = F::new(db).await;
 	let web = f.application("web", None).await;

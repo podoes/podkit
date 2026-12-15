@@ -47,7 +47,7 @@ fn keys(list: &Value) -> Vec<&str> {
 		.collect()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn env_vars_api_bulk_sets_the_good_lines_and_names_the_bad_ones(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (session, team) = user_with_team(&app, "alice").await;
@@ -90,7 +90,7 @@ async fn env_vars_api_bulk_sets_the_good_lines_and_names_the_bad_ones(db: PgPool
 	assert!(!list.to_string().contains("\"value\""), "{list}");
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn env_vars_api_bulk_needs_the_write_scope(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (session, team) = user_with_team(&app, "alice").await;

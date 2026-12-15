@@ -321,7 +321,7 @@ fn message(body: &Value) -> &str {
 	body["error"].as_str().unwrap_or_default()
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_canary_is_refused_on_traefik_and_accepted_on_podgate(db: PgPool) {
 	let traefik = World::new(db.clone(), "traefik").await;
 	let app = traefik.create_app("shop").await;
@@ -339,7 +339,7 @@ async fn a_canary_is_refused_on_traefik_and_accepted_on_podgate(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_settings_keep_what_a_request_leaves_out(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -405,7 +405,7 @@ async fn the_settings_keep_what_a_request_leaves_out(db: PgPool) {
 	assert_eq!(audited, 3, "turned on, one field changed, turned off");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_canary_and_what_it_cannot_run_with_exclude_each_other(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -493,7 +493,7 @@ async fn a_canary_and_what_it_cannot_run_with_exclude_each_other(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_server_cannot_go_back_to_traefik_while_an_application_has_a_canary_on_it(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -526,7 +526,7 @@ async fn a_server_cannot_go_back_to_traefik_while_an_application_has_a_canary_on
 	switch().await.unwrap();
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_agent_is_told_the_policy_only_for_a_routed_application_with_one(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -564,7 +564,7 @@ async fn the_agent_is_told_the_policy_only_for_a_routed_application_with_one(db:
 	assert_eq!(spec(app).await.canary, None);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_rolled_back_canary_fails_its_deployment_and_leaves_the_running_one(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -618,7 +618,7 @@ async fn a_rolled_back_canary_fails_its_deployment_and_leaves_the_running_one(db
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn podgates_canary_events_are_harmless_for_any_deployment(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let server = crate::servers::find(&w.db, ServerId(w.server))
@@ -648,7 +648,7 @@ async fn podgates_canary_events_are_harmless_for_any_deployment(db: PgPool) {
 
 // --- the deploy diff -------------------------------------------------------------------------
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_diff_names_what_changed_and_never_a_value(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -779,7 +779,7 @@ async fn the_diff_names_what_changed_and_never_a_value(db: PgPool) {
 	}
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_diff_is_the_teams_alone(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -804,7 +804,7 @@ async fn the_diff_is_the_teams_alone(db: PgPool) {
 	assert!(!status.is_success(), "{status}");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_canary_needs_an_agent_that_runs_it(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -837,7 +837,7 @@ async fn a_canary_needs_an_agent_that_runs_it(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_canary_application_cannot_gain_a_volume_it_cannot_share(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -903,7 +903,7 @@ async fn a_canary_application_cannot_gain_a_volume_it_cannot_share(db: PgPool) {
 	.unwrap();
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_canary_is_refused_with_automatic_failover_or_an_edge(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;
@@ -951,7 +951,7 @@ async fn a_canary_is_refused_with_automatic_failover_or_an_edge(db: PgPool) {
 	);
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_diff_reads_the_source_from_the_application_not_from_what_the_agent_reported(
 	db: PgPool,
 ) {
@@ -981,7 +981,7 @@ async fn the_diff_reads_the_source_from_the_application_not_from_what_the_agent_
 	assert_eq!(moved["source_was"], "docker.io/traefik/whoami:v1.10");
 }
 
-#[crate::tests::db_test]
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_diff_of_a_git_application_is_quiet_after_its_build_and_names_a_new_branch(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let (s, body) = call(

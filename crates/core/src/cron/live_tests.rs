@@ -62,7 +62,7 @@ async fn runs_of(db: &PgPool, task: i64) -> Vec<CronRun> {
 		.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "runs real containers in the Podman named by PODKIT_LIVE_PODMAN_SOCKET, pulls busybox, takes about three minutes"]
 async fn cron_live_a_container_task_runs_twice_and_an_exec_task_runs_in_a_container(db: PgPool) {
 	let state = state(db.clone());

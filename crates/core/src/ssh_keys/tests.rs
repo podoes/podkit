@@ -21,7 +21,7 @@ fn url(team: i64) -> String {
 	format!("/api/v1/teams/{team}/ssh-keys")
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_generate_and_import_round_trip_without_the_private_key(db: PgPool) {
 	let app = app(db).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -82,7 +82,7 @@ async fn ssh_keys_generate_and_import_round_trip_without_the_private_key(db: PgP
 	assert!(dup["error"].as_str().unwrap().contains("laptop"));
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_refuse_passphrases_garbage_and_both_ways_at_once(db: PgPool) {
 	let app = app(db).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -112,7 +112,7 @@ async fn ssh_keys_refuse_passphrases_garbage_and_both_ways_at_once(db: PgPool) {
 	assert_eq!(list.as_array().unwrap().len(), 0);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_of_another_team_are_not_found(db: PgPool) {
 	let app = app(db).await;
 	let (alice, team) = user_with_team(&app, "alice").await;
@@ -145,7 +145,7 @@ async fn ssh_keys_of_another_team_are_not_found(db: PgPool) {
 	let _ = carol;
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_in_use_cannot_be_deleted_and_say_by_whom(db: PgPool) {
 	let app = app(db).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -196,7 +196,7 @@ async fn ssh_keys_in_use_cannot_be_deleted_and_say_by_whom(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_servers_take_a_pasted_key_into_the_vault_and_reuse_it(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
@@ -233,9 +233,15 @@ async fn ssh_keys_servers_take_a_pasted_key_into_the_vault_and_reuse_it(db: PgPo
 /// Runs every migration up to 0040, seeds old-style rows, then applies 0041.
 #[sqlx::test(migrations = false)]
 async fn ssh_keys_backfill_moves_every_stored_key_into_the_vault(db: PgPool) {
-	let mut upto40 = sqlx::migrate!("./migrations");
-	let all = upto40.migrations.to_vec();
-	upto40.migrations = all.iter().filter(|m| m.version <= 40).cloned().collect();
+	let upto40 = sqlx::migrate::Migrator {
+		migrations: crate::db::MIGRATOR
+			.migrations
+			.iter()
+			.filter(|m| m.version <= 40)
+			.cloned()
+			.collect(),
+		..sqlx::migrate::Migrator::DEFAULT
+	};
 	upto40.run(&db).await.unwrap();
 
 	let team = crypto::generate_id();
@@ -288,7 +294,7 @@ async fn ssh_keys_backfill_moves_every_stored_key_into_the_vault(db: PgPool) {
 		.unwrap();
 	}
 
-	sqlx::migrate!("./migrations").run(&db).await.unwrap();
+	crate::db::MIGRATOR.run(&db).await.unwrap();
 
 	let keys: Vec<(String, Vec<u8>, String)> =
 		sqlx::query_as("SELECT name, private_key, algorithm FROM ssh_keys ORDER BY name")
@@ -446,7 +452,7 @@ async fn server_key(w: &World) -> Option<SshKeyId> {
 		.unwrap()
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_rotation_appends_verifies_switches_then_removes(db: PgPool) {
 	let w = world(db, vec![]).await;
 	let r = rotate(&w.state, &w.fake, w.user, w.team, w.old)
@@ -468,7 +474,7 @@ async fn ssh_keys_rotation_appends_verifies_switches_then_removes(db: PgPool) {
 		.unwrap();
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_rotation_keeps_the_old_key_when_the_new_one_does_not_log_in(db: PgPool) {
 	let w = world(db, vec![("new", "verify")]).await;
 	let r = rotate(&w.state, &w.fake, w.user, w.team, w.old)
@@ -498,7 +504,7 @@ async fn ssh_keys_rotation_keeps_the_old_key_when_the_new_one_does_not_log_in(db
 	);
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_rotation_stops_at_a_failed_append_and_warns_on_a_failed_cleanup(db: PgPool) {
 	let w = world(db.clone(), vec![("old", "append")]).await;
 	let r = rotate(&w.state, &w.fake, w.user, w.team, w.old)
@@ -536,7 +542,7 @@ fn world_again(w: &World, fail: Vec<(&'static str, &'static str)>) -> World {
 	}
 }
 
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn ssh_keys_nothing_to_rotate_is_a_validation_error(db: PgPool) {
 	let w = world(db, vec![]).await;
 	let spare = service::resolve(&w.state, w.user, w.team, KeyChoice::Generate, "spare")
@@ -560,7 +566,7 @@ fn podman(args: &[&str]) -> std::process::Output {
 }
 
 /// `cargo test -p podkit-core --all-features -- --ignored ssh_key_rotation_live`
-#[sqlx::test]
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "pulls lscr.io/linuxserver/openssh-server and binds 127.0.0.1:12222 with real podman and ssh"]
 async fn ssh_key_rotation_live(db: PgPool) {
 	use crate::agents::tunnel::{keyscan, ssh_exec};

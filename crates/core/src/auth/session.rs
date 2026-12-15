@@ -192,7 +192,7 @@ mod tests {
 		UserId(id)
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn create_resolve_revoke(pool: PgPool) {
 		let uid = user(&pool, 1).await;
 		let token = create(&pool, uid).await.unwrap();
@@ -204,7 +204,7 @@ mod tests {
 		assert_eq!(resolve(&pool, &token).await.unwrap(), None);
 	}
 
-	#[sqlx::test]
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 	async fn expired_sessions_do_not_resolve_and_are_purged(pool: PgPool) {
 		let uid = user(&pool, 1).await;
 		let token = create(&pool, uid).await.unwrap();

@@ -198,7 +198,7 @@ fn count_of(plan: &Value, action: &str) -> usize {
 		.count()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_apply_makes_everything_in_a_file_and_the_export_says_the_same(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -230,7 +230,7 @@ async fn iac_apply_makes_everything_in_a_file_and_the_export_says_the_same(db: P
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_the_export_never_holds_a_secret(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (s, applied) = w.apply(&file(&w.server), &secrets(), false).await;
@@ -260,7 +260,7 @@ async fn iac_the_export_never_holds_a_secret(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_file_exported_and_planned_again_plans_nothing(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (s, applied) = w.apply(&file(&w.server), &secrets(), false).await;
@@ -310,7 +310,7 @@ spa = true
 	)
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_railpack_and_static_apps_apply_export_and_change(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let none = json!({});
@@ -373,7 +373,7 @@ async fn iac_railpack_and_static_apps_apply_export_and_change(db: PgPool) {
 	assert_eq!(site(&w.db).await[0].2, "public");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_apply_twice_is_a_no_op(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -403,7 +403,7 @@ async fn iac_apply_twice_is_a_no_op(db: PgPool) {
 
 /// A path route of a host (`shop.example.com/api`) is not in the file: an export does not list the
 /// host twice, and taking the host out of the file removes its root route and not the path route.
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_path_routes_are_left_alone(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -453,7 +453,7 @@ async fn iac_path_routes_are_left_alone(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_plan_names_update_and_delete_and_changes_nothing(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -531,7 +531,7 @@ async fn iac_a_plan_names_update_and_delete_and_changes_nothing(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_apply_without_prune_never_deletes_and_with_it_does(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -557,7 +557,7 @@ async fn iac_apply_without_prune_never_deletes_and_with_it_does(db: PgPool) {
 	assert_eq!(again["changes"].as_array().unwrap().len(), 0, "{again}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_changed_secret_updates_and_a_missing_one_is_an_issue(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -595,7 +595,7 @@ async fn iac_a_changed_secret_updates_and_a_missing_one_is_an_issue(db: PgPool) 
 	assert_eq!(count(&w.db, "env_vars").await, vars);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_missing_server_key_or_registry_is_a_clear_plan_error(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let bad = file(&w.server)
@@ -649,7 +649,7 @@ async fn iac_a_missing_server_key_or_registry_is_a_clear_plan_error(db: PgPool) 
 	assert_eq!(count(&w.db, "environments").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_what_cannot_change_in_place_is_an_issue(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -672,7 +672,7 @@ async fn iac_what_cannot_change_in_place_is_an_issue(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_file_with_an_unknown_key_or_version_is_refused(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (s, body) = w
@@ -700,7 +700,7 @@ async fn iac_a_file_with_an_unknown_key_or_version_is_refused(db: PgPool) {
 	assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_member_who_may_not_create_cannot_apply_and_nothing_changes(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	let role = member_role(&db, w.team, "alice").await;
@@ -720,7 +720,7 @@ async fn iac_a_member_who_may_not_create_cannot_apply_and_nothing_changes(db: Pg
 	assert!(plan["changes"].as_array().unwrap().len() > 3);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_member_who_may_not_read_cannot_export_or_plan(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	let role = member_role(&db, w.team, "alice").await;
@@ -731,7 +731,7 @@ async fn iac_a_member_who_may_not_read_cannot_export_or_plan(db: PgPool) {
 	assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_another_team_gets_404_everywhere(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	let app = &w.app;
@@ -760,7 +760,7 @@ async fn iac_another_team_gets_404_everywhere(db: PgPool) {
 	assert_eq!(count(&db, "applications").await, 0);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_read_token_plans_and_cannot_apply_or_prune(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let make = |scopes: Value| {
@@ -820,7 +820,7 @@ async fn iac_a_read_token_plans_and_cannot_apply_or_prune(db: PgPool) {
 	assert_eq!(s, StatusCode::OK, "{ok}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_the_round_trip_into_an_empty_team_exports_the_same_file(db: PgPool) {
 	let a = World::new(db.clone(), "alice").await;
 	let (s, _) = a
@@ -895,7 +895,7 @@ impl World {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_an_import_makes_new_projects_and_refuses_a_slug_that_exists(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	let text = file(&w.server);
@@ -950,7 +950,7 @@ async fn iac_an_import_makes_new_projects_and_refuses_a_slug_that_exists(db: PgP
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_failing_change_stops_the_apply_and_the_report_says_where(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	let (s, _) = w.apply(&file(&w.server), &secrets(), false).await;
@@ -990,7 +990,7 @@ async fn iac_a_failing_change_stops_the_apply_and_the_report_says_where(db: PgPo
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_the_export_lists_a_model_and_its_download_by_name(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	crate::tests::seed_model(&db, w.team, w.project, "tiny", "stopped", None).await;
@@ -1048,7 +1048,7 @@ async fn iac_the_export_lists_a_model_and_its_download_by_name(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_network_with_a_member_of_the_project_is_exported_with_its_members(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	let (s, _) = w.apply(&file(&w.server), &secrets(), false).await;
@@ -1100,7 +1100,7 @@ async fn iac_a_network_with_a_member_of_the_project_is_exported_with_its_members
 	assert_eq!(count_of(&on, "delete"), 1, "{on}");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_plan_of_a_stack_names_the_changed_compose_and_variable(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file(&w.server);
@@ -1210,7 +1210,7 @@ fn iac_the_schema_refuses_what_podkit_refuses() {
 	}
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_a_real_export_validates_against_the_schema_and_the_secrets_file_of_the_docs_parses(
 	db: PgPool,
 ) {
@@ -1269,7 +1269,7 @@ fn cron_issue_paths(plan: &Value) -> Vec<String> {
 		.collect()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_cron_tasks_apply_export_and_plan_nothing_the_second_time(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file_with_cron(&w.server);
@@ -1330,7 +1330,7 @@ async fn iac_cron_tasks_apply_export_and_plan_nothing_the_second_time(db: PgPool
 	assert_eq!(count(&w.db, "cron_tasks").await, 2);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_cron_a_changed_task_updates_and_prune_removes_one(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let text = file_with_cron(&w.server);
@@ -1382,7 +1382,7 @@ async fn iac_cron_a_changed_task_updates_and_prune_removes_one(db: PgPool) {
 	assert_eq!(count(&w.db, "cron_tasks").await, 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_cron_a_bad_task_is_an_issue_that_stops_the_apply(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let base = without_domains(&file(&w.server));
@@ -1446,7 +1446,7 @@ async fn iac_cron_a_bad_task_is_an_issue_that_stops_the_apply(db: PgPool) {
 	);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_cron_tasks_survive_the_round_trip_into_an_empty_team(db: PgPool) {
 	let a = World::new(db.clone(), "alice").await;
 	let (s, _) = a.apply(&file_with_cron(&a.server), &secrets(), false).await;
@@ -1477,7 +1477,7 @@ async fn iac_cron_tasks_survive_the_round_trip_into_an_empty_team(db: PgPool) {
 	assert_eq!(count(&db, "cron_tasks").await, 4, "two in each team");
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_cron_a_member_who_may_not_create_tasks_cannot_apply_any_of_the_file(db: PgPool) {
 	let w = World::new(db.clone(), "alice").await;
 	let role = member_role(&db, w.team, "alice").await;
@@ -1495,7 +1495,7 @@ async fn iac_cron_a_member_who_may_not_create_tasks_cannot_apply_any_of_the_file
 	assert!(plan["changes"].as_array().unwrap().len() > 3);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn iac_cron_another_teams_tasks_are_not_in_an_export_or_a_plan(db: PgPool) {
 	let a = World::new(db.clone(), "alice").await;
 	a.apply(&file_with_cron(&a.server), &secrets(), false).await;
