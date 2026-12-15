@@ -212,11 +212,16 @@ fn under_wildcard(base: &str, name: &str) -> bool {
 /// # Errors
 /// `Conflict` names the pair without naming the other team's host.
 pub async fn check_other_teams_wildcards(
-	db: impl sqlx::PgExecutor<'_>,
+	db: &sqlx::PgPool,
 	team: TeamId,
 	server: ServerId,
 	host: &str,
 ) -> AppResult<()> {
+	let hosts: Vec<i64> = crate::servers::host_ids(db, server)
+		.await?
+		.into_iter()
+		.map(|h| h.0)
+		.collect();
 	let held: Vec<String> = sqlx::query_scalar(
 		"SELECT h.hostname FROM (
 			SELECT d.hostname, a.server_id, p.team_id FROM custom_domains d
@@ -228,11 +233,9 @@ pub async fn check_other_teams_wildcards(
 				JOIN projects p ON p.id = a.project_id
 				WHERE ps.wildcard_domain IS NOT NULL
 		) h
-		JOIN servers hs ON hs.id = h.server_id
-		JOIN servers me ON me.id = $1
-		WHERE h.team_id <> $2 AND (hs.id = me.id OR (hs.is_local AND me.is_local))",
+		WHERE h.team_id <> $2 AND h.server_id = ANY($1)",
 	)
-	.bind(server)
+	.bind(&hosts)
 	.bind(team)
 	.fetch_all(db)
 	.await?;

@@ -370,3 +370,71 @@ async fn teams_that_each_have_the_local_server_share_one_host(db: PgPool) {
 	assert_eq!(status, StatusCode::CONFLICT, "{body}");
 	assert_eq!(body["error"], UNDER_A_WILDCARD);
 }
+
+/// A remote row of `team` that reaches the agent at `socket` on `edge.example.net`.
+async fn remote_row(db: &PgPool, team: i64, id: i64, socket: &str) -> i64 {
+	sqlx::query(
+		"INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key)
+		VALUES ($1, $2, 'k', 'ed25519', '\\x00')",
+	)
+	.bind(id + 5000)
+	.bind(team)
+	.execute(db)
+	.await
+	.unwrap();
+	sqlx::query_scalar(
+		"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path,
+			agent_socket_path, is_local, status)
+		VALUES ($1, $2, 'edge-' || $1, 'Edge.Example.Net', 'root', $3, '/run/podman.sock', $4, FALSE, 'active')
+		RETURNING id",
+	)
+	.bind(id)
+	.bind(team)
+	.bind(id + 5000)
+	.bind(socket)
+	.fetch_one(db)
+	.await
+	.unwrap()
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn two_remote_rows_that_reach_one_agent_are_one_host(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let a = remote_row(&db, r.alice.id, 9102, "/run/podkit/agent.sock").await;
+	let b = remote_row(&db, r.bob.id, 9103, "/run/podkit/agent.sock").await;
+	let c = remote_row(&db, r.bob.id, 9104, "/run/podkit/other.sock").await;
+	let alice_app = r.alice.application(&r.app, a, "edge-a").await;
+	let bob_app = r.bob.application(&r.app, b, "edge-b").await;
+	let other_agent = r.bob.application(&r.app, c, "edge-c").await;
+	let (status, body) = r
+		.alice
+		.domain(
+			&r.app,
+			alice_app,
+			json!({ "hostname": "*.corp.example", "dns_provider_id": r.alice_provider }),
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	let (status, body) = r
+		.bob
+		.domain(&r.app, bob_app, json!({ "hostname": "login.corp.example" }))
+		.await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(body["error"], UNDER_A_WILDCARD);
+	// Same name, another agent: another host.
+	let (status, body) = r
+		.bob
+		.domain(
+			&r.app,
+			other_agent,
+			json!({ "hostname": "login.corp.example" }),
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(
+		crate::servers::host_ids(&db, crate::ids::ServerId(a))
+			.await
+			.unwrap(),
+		[crate::ids::ServerId(a), crate::ids::ServerId(b)]
+	);
+}

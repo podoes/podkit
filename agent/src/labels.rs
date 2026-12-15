@@ -5,7 +5,8 @@
 //! container created from it, so an image is a second, unchecked way to set them. Everything
 //! under [`RESERVED_PREFIXES`] therefore comes from the agent's own specs only, and
 //! [`Podman::create_container`](crate::podman::Podman::create_container) refuses an image that
-//! carries one of those keys, unless the spec sets the same key itself and so overrides it.
+//! carries one of those keys, unless the spec sets the same key itself and so overrides it. The
+//! create call names the image by the id that check saw, never by the tag.
 
 /// Label namespaces that route traffic or attribute logs, stats and sleeping to an application.
 pub const RESERVED_PREFIXES: [&str; 3] = ["traefik.", "podgate.", "podkit."];
@@ -169,7 +170,7 @@ mod create_tests {
 					return (
 						StatusCode::OK,
 						Body::from(format!(
-							r#"{{"Id":"sha256:0","Config":{{"Labels":{labels}}}}}"#
+							r#"{{"Id":"sha256:aaa","Config":{{"Labels":{labels}}}}}"#
 						)),
 					);
 				}
@@ -250,5 +251,15 @@ mod create_tests {
 			fake(r#"{"maintainer":"me","org.opencontainers.image.version":"1"}"#);
 		assert_eq!(podman.create_container(spec(&[])).await.unwrap(), "c1");
 		assert_eq!(posts.lock().unwrap().len(), 1);
+	}
+
+	#[tokio::test]
+	async fn the_create_names_the_image_the_check_saw_not_the_tag() {
+		let (_dir, podman, posts) = fake(r#"{"maintainer":"me"}"#);
+		podman.create_container(spec(&[])).await.unwrap();
+		let posts = posts.lock().unwrap();
+		assert_eq!(posts.len(), 1);
+		assert!(posts[0].contains(r#""Image":"sha256:aaa""#), "{}", posts[0]);
+		assert!(!posts[0].contains("app:1"), "{}", posts[0]);
 	}
 }

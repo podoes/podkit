@@ -628,7 +628,7 @@ pub async fn save(
 			.execute(&mut *tx)
 			.await?;
 		crate::domains::check_other_teams_wildcards(
-			&mut *tx,
+			&s.db,
 			team,
 			app.server_id,
 			&format!("*.{domain}"),

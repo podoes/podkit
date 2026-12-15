@@ -767,15 +767,15 @@ impl Podman {
 	}
 
 	/// Refuses a container whose image carries labels in a reserved namespace that the spec does
-	/// not set itself; see [`crate::labels`]. An image Podman does not have is left to the create
-	/// call, which fails on it.
-	async fn refuse_image_labels(&self, spec: &ContainerSpec) -> Result<(), PodmanError> {
+	/// not set itself; see [`crate::labels`]. Returns what the create call must name as the image:
+	/// the id this inspect saw, so a tag that moves between the check and the create cannot swap
+	/// in an image that was never checked. An image Podman does not have keeps its name, and the
+	/// create call fails on it.
+	async fn checked_image(&self, spec: &ContainerSpec) -> Result<String, PodmanError> {
 		let Some(image) = self.inspect_image(&spec.image).await? else {
-			return Ok(());
+			return Ok(spec.image.clone());
 		};
-		let Some(labels) = image.config.and_then(|c| c.labels) else {
-			return Ok(());
-		};
+		let labels = image.config.and_then(|c| c.labels).unwrap_or_default();
 		let egress = spec.egress.is_some().then_some("podkit.egress");
 		let own: Vec<&str> = spec
 			.labels
@@ -785,14 +785,13 @@ impl Podman {
 			.chain(egress)
 			.collect();
 		let keys = crate::labels::unsafe_image_keys(labels.keys(), &own);
-		if keys.is_empty() {
-			Ok(())
-		} else {
-			Err(PodmanError::Invalid(crate::labels::refusal(
+		if !keys.is_empty() {
+			return Err(PodmanError::Invalid(crate::labels::refusal(
 				&spec.image,
 				&keys,
-			)))
+			)));
 		}
+		Ok(image.id.unwrap_or_else(|| spec.image.clone()))
 	}
 
 	/// Creates a container without starting it and returns its id.
@@ -836,7 +835,7 @@ impl Podman {
 				},
 			)])),
 		});
-		self.refuse_image_labels(&spec).await?;
+		let image = self.checked_image(&spec).await?;
 		check_limits(spec.memory_bytes, spec.cpu_cores).map_err(PodmanError::Build)?;
 		crate::egress::admit(spec.egress.as_ref(), &spec.name)
 			.await
@@ -864,7 +863,7 @@ impl Podman {
 					..Default::default()
 				}),
 				ContainerCreateBody {
-					image: Some(spec.image),
+					image: Some(image),
 					cmd: spec.command,
 					entrypoint: spec.entrypoint,
 					stop_timeout: spec.stop_timeout_s.map(i64::from),

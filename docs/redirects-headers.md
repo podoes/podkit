@@ -34,13 +34,20 @@ the next deploy, like the other access rules.
 ## Reserved labels
 
 `traefik.*`, `podgate.*` and `podkit.*` labels route traffic and attribute logs and charts, so only
-podkit sets them. A stack service that sets a label of those namespaces (in any case) is refused, the raw labels of an
-application are limited to its own routers (below), and so is an image that carries one, for example through a `LABEL` line in its Dockerfile: the deploy
-fails with `image <name> carries reserved labels (...)`, naming the keys and not their values.
-Remove the `LABEL` lines from the image and deploy again. Routing for your own application goes
-through its domains and the raw labels above. The check runs when the container is created, on the
-labels of the image as it is on the server after the pull, for every container podkit creates.
-Containers created before this check keep the labels they have until they are redeployed.
+podkit sets them. Three places could set one, and each is handled:
+
+- **A stack service.** A label in lower case is dropped with a warning when the stack is read. One in
+  another case (`Traefik.Enable`) is not caught there and is refused by the agent at deploy.
+- **An application's raw labels** are limited to its own routers (below).
+- **An image** that carries one, for example through a `LABEL` line in its Dockerfile: the deploy
+  fails with `image <name> carries reserved labels (...)`, naming the keys and not their values.
+  Remove the `LABEL` lines from the image and deploy again.
+
+The image check runs when the container is created, for every container podkit creates, on the
+image as it is on the server after the pull. The container is then created from that exact image
+(by id), so a tag that moves in between cannot bring in an image that was not checked. Routing for
+your own application goes through its domains and the raw labels above. Containers created before
+this check keep the labels they have until they are redeployed.
 
 ## Rootless Podman and the caller's address
 

@@ -357,28 +357,45 @@ pub async fn set_host_key(
 	Ok(())
 }
 
-/// Stores the proxy choice. `pending` marks a switch the agent has yet to finish: see
-/// [`service::reconcile_proxy`].
+/// The ids of every server row of the host `id` is on, `id` included. The proxy, the wildcard
+/// certificates and the applications' host names all belong to the host, not to a row: every
+/// team has its own `local` row and they are all this machine; remote rows are one host when
+/// they reach the same agent (same hostname, ssh port and agent socket, as [`AgentKey`]
+/// decides). This is the one definition of that.
 ///
-/// The proxy belongs to the host, not to the row: every team has its own `local` row and they
-/// are all this machine's proxy, and a remote host two rows reach is one proxy too. The choice is
-/// written to every row of the host ([`AgentKey`](crate::agents::AgentKey)'s rule), so a deploy
-/// through any of them asks the agent for the same proxy.
-pub async fn set_ingress_proxy(
+/// [`AgentKey`]: crate::agents::AgentKey
+pub async fn host_ids(
 	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+) -> Result<Vec<ServerId>, sqlx::Error> {
+	let ids: Vec<i64> = sqlx::query_scalar(
+		"SELECT t.id FROM servers t JOIN servers s ON s.id = $1
+		WHERE t.id = s.id
+			OR (s.is_local AND t.is_local)
+			OR (NOT s.is_local AND NOT t.is_local AND lower(t.hostname) = lower(s.hostname)
+				AND t.ssh_port = s.ssh_port
+				AND t.agent_socket_path IS NOT DISTINCT FROM s.agent_socket_path)
+		ORDER BY t.id",
+	)
+	.bind(id)
+	.fetch_all(db)
+	.await?;
+	Ok(ids.into_iter().map(ServerId).collect())
+}
+
+/// Stores the proxy choice on every row of the host. `pending` marks a switch the agent has yet
+/// to finish: see [`service::reconcile_proxy`].
+pub async fn set_ingress_proxy(
+	db: &sqlx::PgPool,
 	id: ServerId,
 	proxy: Option<proto::Proxy>,
 	pending: bool,
 ) -> Result<(), sqlx::Error> {
+	let hosts: Vec<i64> = host_ids(db, id).await?.into_iter().map(|h| h.0).collect();
 	sqlx::query(
-		"UPDATE servers t SET ingress_proxy = $2, ingress_proxy_pending = $3
-		FROM servers s WHERE s.id = $1 AND (t.id = s.id
-			OR (s.is_local AND t.is_local)
-			OR (NOT s.is_local AND NOT t.is_local AND lower(t.hostname) = lower(s.hostname)
-				AND t.ssh_port = s.ssh_port
-				AND t.agent_socket_path IS NOT DISTINCT FROM s.agent_socket_path))",
+		"UPDATE servers SET ingress_proxy = $2, ingress_proxy_pending = $3 WHERE id = ANY($1)",
 	)
-	.bind(id)
+	.bind(&hosts)
 	.bind(proxy.map(proto::Proxy::as_str))
 	.bind(pending)
 	.execute(db)
@@ -399,16 +416,13 @@ pub async fn proxy_pending(
 	.await
 }
 
-pub async fn clear_proxy_pending(
-	db: impl sqlx::PgExecutor<'_>,
-	id: ServerId,
-) -> Result<(), sqlx::Error> {
-	sqlx::query!(
-		"UPDATE servers SET ingress_proxy_pending = FALSE WHERE id = $1",
-		id as ServerId
-	)
-	.execute(db)
-	.await?;
+/// Lifts the mark of an unfinished switch from every row of the host.
+pub async fn clear_proxy_pending(db: &sqlx::PgPool, id: ServerId) -> Result<(), sqlx::Error> {
+	let hosts: Vec<i64> = host_ids(db, id).await?.into_iter().map(|h| h.0).collect();
+	sqlx::query("UPDATE servers SET ingress_proxy_pending = FALSE WHERE id = ANY($1)")
+		.bind(&hosts)
+		.execute(db)
+		.await?;
 	Ok(())
 }
 

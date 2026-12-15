@@ -202,7 +202,7 @@ pub async fn create(
 		.bind(super::wildcard_lock_key(&hostname))
 		.execute(&mut *tx)
 		.await?;
-	super::check_other_teams_wildcards(&mut *tx, team, app.server_id, &hostname).await?;
+	super::check_other_teams_wildcards(db, team, app.server_id, &hostname).await?;
 	let others: Vec<(i64, i64, Option<i64>, String, bool)> = sqlx::query_as(
 		"SELECT p.team_id, a.server_id, d.dns_provider_id, d.path_prefix, d.via_tunnel
 		FROM custom_domains d
