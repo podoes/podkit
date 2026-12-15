@@ -66,8 +66,8 @@ impl Host for FakeHost {
 	fn ssh_peers(&self, _: u16) -> Vec<IpAddr> {
 		self.peers.lock().unwrap().clone()
 	}
-	fn load(&self) -> Option<Active> {
-		self.state.lock().unwrap().saved.clone()
+	fn load(&self) -> Result<Option<Active>, String> {
+		Ok(self.state.lock().unwrap().saved.clone())
 	}
 	fn save(&self, active: Option<&Active>) -> Result<(), String> {
 		self.state.lock().unwrap().saved = active.cloned();

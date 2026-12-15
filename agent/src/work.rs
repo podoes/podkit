@@ -90,9 +90,7 @@ mod tests {
 		std::fs::write(root.path().join("deploy-file"), b"x").unwrap();
 		File::open(root.path().join("deploy-file"))
 			.unwrap()
-			.set_times(
-				FileTimes::new().set_modified(SystemTime::now() - Duration::from_hours(9)),
-			)
+			.set_times(FileTimes::new().set_modified(SystemTime::now() - Duration::from_hours(9)))
 			.unwrap();
 
 		sweep(root.path(), MAX_AGE).await;
