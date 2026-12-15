@@ -6,6 +6,9 @@ use crate::ids::{ApplicationId, DnsProviderId, DomainId, ServerId, TeamId};
 pub mod routes;
 pub mod service;
 
+#[cfg(test)]
+mod wildcard_tests;
+
 pub use routes::router;
 
 /// Row from the `custom_domains` table.
@@ -242,10 +245,10 @@ pub async fn check_other_teams_wildcards(
 			}
 		}
 		None => {
-			if held
-				.iter()
-				.any(|h| h.strip_prefix("*.").is_some_and(|b| under_wildcard(b, host)))
-			{
+			if held.iter().any(|h| {
+				h.strip_prefix("*.")
+					.is_some_and(|b| under_wildcard(b, host))
+			}) {
 				return Err(ServerError::Conflict(format!(
 					"{host} is under a wildcard that another team holds on this server"
 				)));

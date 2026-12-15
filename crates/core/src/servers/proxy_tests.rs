@@ -150,3 +150,59 @@ async fn proxy_is_stored_audited_validated_and_replaces_a_running_proxy(db: PgPo
 	);
 	assert_eq!(stored(&db, local).await.as_deref(), Some("podgate"));
 }
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_proxy_choice_is_the_hosts_not_one_teams_local_row(db: PgPool) {
+	let s = state(db.clone());
+	let app = crate::routes::routes(s.clone()).await.unwrap();
+	let (alice, alice_team) = user_with_team(&app, "alice").await;
+	let (_bob, bob_team) = user_with_team(&app, "bob").await;
+	let alices = server_id(&db, alice_team).await;
+	let bobs = server_id(&db, bob_team).await;
+
+	let (status, body) = call(
+		&app,
+		"PUT",
+		&format!("/api/v1/teams/{alice_team}/servers/{alices}/proxy"),
+		Some(&alice),
+		Some(json!({ "proxy": "podgate" })),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(stored(&db, bobs).await.as_deref(), Some("podgate"));
+	let row = crate::servers::find(&db, ServerId(bobs))
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(s.config.ingress_for(&row).proxy, proto::Proxy::Podgate);
+
+	// A team that comes later starts on the host's proxy, not the instance default.
+	let carol: i64 = sqlx::query_scalar(
+		"INSERT INTO users (id, name, email, password_hash) VALUES (777, 'carol', 'c@example.com', 'x') RETURNING id",
+	)
+	.fetch_one(&db)
+	.await
+	.unwrap();
+	let team = crate::teams::create_with_owner(&db, "carol", "carol", "", UserId(carol), true)
+		.await
+		.unwrap();
+	let carols: Option<String> =
+		sqlx::query_scalar("SELECT ingress_proxy FROM servers WHERE team_id = $1")
+			.bind(team.id)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_eq!(carols.as_deref(), Some("podgate"));
+
+	// Clearing it clears it everywhere.
+	let (status, _) = call(
+		&app,
+		"PUT",
+		&format!("/api/v1/teams/{alice_team}/servers/{alices}/proxy"),
+		Some(&alice),
+		Some(json!({ "proxy": null })),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK);
+	assert_eq!(stored(&db, bobs).await, None);
+}

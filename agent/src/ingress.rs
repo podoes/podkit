@@ -1901,9 +1901,17 @@ mod tests {
 	#[test]
 	fn a_network_label_podman_would_refuse_or_that_is_not_a_member_network_is_ignored() {
 		let want = wanted_networks(
-			["bad name", "host", "bridge", "", "podkit-env-3", "a/b", "imported-net"]
-				.into_iter()
-				.map(String::from),
+			[
+				"bad name",
+				"host",
+				"bridge",
+				"",
+				"podkit-env-3",
+				"a/b",
+				"imported-net",
+			]
+			.into_iter()
+			.map(String::from),
 		);
 		assert_eq!(want, ["imported-net", "podkit-env-3"]);
 	}
@@ -2010,6 +2018,13 @@ mod tests {
 								json(serde_json::json!({ "Name": net, "Containers": on }))
 							}
 							("POST", ["networks", "create"]) => {
+								if String::from_utf8_lossy(&body).contains("bad name") {
+									return (
+										axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+										r#"{"message":"netavark: Invalid characters in network name"}"#
+											.to_owned(),
+									);
+								}
 								json(serde_json::json!({ "Id": "n", "Warning": "" }))
 							}
 							("POST", ["networks", net, verb]) => {
@@ -2125,6 +2140,22 @@ mod tests {
 			.await
 			.unwrap();
 		assert_eq!(fake.calls(), Vec::<String>::new());
+	}
+
+	#[tokio::test]
+	async fn a_network_the_proxy_cannot_join_does_not_stop_the_others() {
+		let fake = FakeNetworks::new(&[
+			("podkit", &["podkit-traefik"]),
+			("podkit-env-3", &["podkit-app-3-1"]),
+		]);
+		join_networks(
+			&fake.podman,
+			"podkit-traefik",
+			&["bad name".to_owned(), "podkit-env-3".to_owned()],
+		)
+		.await
+		.unwrap();
+		assert_eq!(fake.calls(), ["connect podkit-env-3 podkit-traefik"]);
 	}
 
 	#[tokio::test]

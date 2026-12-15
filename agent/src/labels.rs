@@ -25,10 +25,7 @@ pub fn is_reserved(key: &str) -> bool {
 
 /// The reserved keys in `image` that the container's own labels do not override, sorted.
 #[must_use]
-pub fn unsafe_image_keys<'a>(
-	image: &'a HashMap<String, String>,
-	own: &[&str],
-) -> Vec<&'a str> {
+pub fn unsafe_image_keys<'a>(image: &'a HashMap<String, String>, own: &[&str]) -> Vec<&'a str> {
 	let mut keys: Vec<&str> = image
 		.keys()
 		.map(String::as_str)
@@ -135,7 +132,10 @@ mod tests {
 
 	#[test]
 	fn an_image_without_reserved_labels_passes() {
-		let image = labels(&[("maintainer", "me"), ("org.opencontainers.image.version", "1")]);
+		let image = labels(&[
+			("maintainer", "me"),
+			("org.opencontainers.image.version", "1"),
+		]);
 		assert!(unsafe_image_keys(&image, &[]).is_empty());
 		assert!(unsafe_image_keys(&HashMap::new(), &[]).is_empty());
 	}
@@ -163,14 +163,19 @@ mod create_tests {
 				if path.ends_with("/images/app:1/json") {
 					return (
 						StatusCode::OK,
-						Body::from(format!(r#"{{"Id":"sha256:0","Config":{{"Labels":{labels}}}}}"#)),
+						Body::from(format!(
+							r#"{{"Id":"sha256:0","Config":{{"Labels":{labels}}}}}"#
+						)),
 					);
 				}
 				if method == Method::POST {
 					seen.lock()
 						.unwrap()
 						.push(format!("{path} {}", String::from_utf8_lossy(&body)));
-					return (StatusCode::CREATED, Body::from(r#"{"Id":"c1","Warnings":[]}"#));
+					return (
+						StatusCode::CREATED,
+						Body::from(r#"{"Id":"c1","Warnings":[]}"#),
+					);
 				}
 				(StatusCode::NOT_FOUND, Body::from(r#"{"message":"no"}"#))
 			}
@@ -227,7 +232,10 @@ mod create_tests {
 
 		let (_dir, podman, posts) = fake(HIJACK).await;
 		let err = podman.create_container(spec(&own[..4])).await.unwrap_err();
-		assert!(err.to_string().contains("(traefik.http.routers.evil.priority)"));
+		assert!(
+			err.to_string()
+				.contains("(traefik.http.routers.evil.priority)")
+		);
 		assert_eq!(posts.lock().unwrap().len(), 0);
 	}
 

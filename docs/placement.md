@@ -58,7 +58,7 @@ says how many resources that is.
 
 The host itself, the `local` server, belongs to the instance administrator's teams only. A team made by anyone
 else has no server until it adds a remote one or the administrator lends it `local` this way. A team the host is
-lent to runs on the lender's host capacity, shares its proxy, and the lender can read what runs there. Lend it
+lent to runs on the lender's host capacity, shares its proxy, and the lender can read what runs there. The proxy is the host's: switching it on one team's `local` server switches it on every team's, and a team made later starts on the one the others chose. Lend it
 only to teams you trust ([registration](registration.md#who-creates-teams)). A team with no server sees "Add a
 server, or ask the administrator to lend you one."
 

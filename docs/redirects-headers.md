@@ -31,6 +31,17 @@ the next deploy, like the other access rules.
   ^https://example.com/old/(.*) => https://example.com/new/${1}
   ```
 
+## Reserved labels
+
+`traefik.*`, `podgate.*` and `podkit.*` labels route traffic and attribute logs and charts, so only
+podkit sets them. A stack service that sets a label of those namespaces (in any case) is refused, the raw labels of an
+application are limited to its own routers (below), and so is an image that carries one, for example through a `LABEL` line in its Dockerfile: the deploy
+fails with `image <name> carries reserved labels (...)`, naming the keys and not their values.
+Remove the `LABEL` lines from the image and deploy again. Routing for your own application goes
+through its domains and the raw labels above. The check runs when the container is created, on the
+labels of the image as it is on the server after the pull, for every container podkit creates.
+Containers created before this check keep the labels they have until they are redeployed.
+
 ## Rootless Podman and the caller's address
 
 Allow and refuse lists and the rate limit work on the address Traefik sees. Under rootless Podman
