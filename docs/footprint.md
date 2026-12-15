@@ -94,8 +94,12 @@ the crate split below moved it by 6.6 MB with no new code. The size check allows
 of that kind (the split grew the server binary by 8 %); a new native library fails the
 allowlist whatever its size.
 
-The server has one more check, on the file-backed part of its idle RSS (baseline + 20 %,
-13.2 MB, measured 9.2 MB here and 9.4 to 10.7 MB on CI). It holds what "Start-up order" below won.
+The server has one more check, on the file-backed part of its idle RSS (baseline 12 MB + 20 %,
+14.4 MB; 11.5 MB here, 11.2 to 13.3 MB on CI). It holds what "Start-up order" below won.
+Which pages of the binary the page cache maps at start moves this figure by more than the old
+13.2 MB budget allowed between runs of the same commit (the v0.1.7 tag run failed at 13.3 MB on
+code a PR run had passed at 12.1 MB, #378), so the budget is the history's maximum plus 8 %. The CI job also drops the page cache before the
+measurement (`echo 3 > /proc/sys/vm/drop_caches`); three runs of one commit then read 10.3 to 10.5 MB.
 
 ### After use
 
