@@ -171,6 +171,19 @@ mod tests {
 		assert!(Queued::join().is_some());
 	}
 
+	/// The shared sign-in permit is held, as a burst of sign-ins holds it: a registration still
+	/// hashes. (The reverse is the next test.)
+	#[tokio::test]
+	async fn a_sign_in_holding_its_permit_does_not_hold_up_registration() {
+		let _signin = LIMIT.acquire().await.unwrap();
+		let hashed = tokio::time::timeout(
+			Duration::from_secs(20),
+			hash_signup(Zeroizing::new("correct horse".to_owned())),
+		)
+		.await;
+		assert!(hashed.is_ok(), "registration waited for the sign-in permit");
+	}
+
 	#[tokio::test]
 	async fn a_registration_holding_its_permit_does_not_hold_up_sign_in() {
 		let _signup = SIGNUP_LIMIT.acquire().await.unwrap();

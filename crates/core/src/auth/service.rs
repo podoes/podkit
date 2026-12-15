@@ -74,7 +74,7 @@ pub(crate) async fn hash_password(password: &str) -> AppResult<String> {
 }
 
 /// [`hash_password`] under the registration permit: a full queue answers as too many attempts.
-async fn hash_signup_password(password: &str) -> AppResult<String> {
+pub(crate) async fn hash_signup_password(password: &str) -> AppResult<String> {
 	match crypto::hash_signup(Zeroizing::new(password.to_owned())).await {
 		Ok(Some(hash)) => Ok(hash),
 		Ok(None) => Err(ServerError::TooManyAttempts { retry_after: 5 }),

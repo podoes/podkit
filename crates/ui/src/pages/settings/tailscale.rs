@@ -169,6 +169,7 @@ struct Signals {
 async fn save(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	cookies: tower_cookies::Cookies,
 	ReadSignals(sig): ReadSignals<Signals>,
 ) -> Response {
 	let input = SettingsInput {
@@ -177,12 +178,24 @@ async fn save(
 		login_server: &sig.ts_login_server,
 		tags: &sig.ts_tags,
 	};
+	let had_key = service::settings(&s, ctx.user.id, ctx.team.id)
+		.await
+		.is_ok_and(|before| before.has_auth_key);
 	match service::save_settings(&s, ctx.user.id, ctx.team.id, &input).await {
 		// A fresh page, so the typed key leaves the form too.
-		Ok(_) => sse::signals(&serde_json::json!({ "_error": "", "ts_key": "" }))
-			.and(save_bar_saved())
-			.and(sse::redirect(&url(&ctx)))
-			.into_response(),
+		Ok(after) => {
+			if had_key && sig.ts_key.trim().is_empty() && !after.has_auth_key {
+				crate::shell::flash(
+					&cookies,
+					crate::components::Tone::Warning,
+					"Saved. The stored auth key was removed because the login server changed; type it again to keep joining there.",
+				);
+			}
+			sse::signals(&serde_json::json!({ "_error": "", "ts_key": "" }))
+				.and(save_bar_saved())
+				.and(sse::redirect(&url(&ctx)))
+				.into_response()
+		}
 		Err(e) => error::action(&e),
 	}
 }

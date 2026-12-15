@@ -233,9 +233,25 @@ async fn save(
 		export_authorization: sig.export_authorization,
 		clear_authorization: sig.clear_authorization,
 	};
+	let had_header = service::settings(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.ok()
+		.and_then(|before| before.export)
+		.is_some_and(|e| e.has_authorization);
 	match service::update_settings(&s, ctx.user.id, ctx.team.id, &input).await {
-		Ok(_) => {
-			shell::flash(&cookies, Tone::Success, "Log settings saved.");
+		Ok(after) => {
+			let dropped = had_header
+				&& !input.clear_authorization
+				&& after.export.as_ref().is_some_and(|e| !e.has_authorization);
+			if dropped {
+				shell::flash(
+					&cookies,
+					Tone::Warning,
+					"Log settings saved. The saved authorization header was removed because the address changed; type it again to keep sending it there.",
+				);
+			} else {
+				shell::flash(&cookies, Tone::Success, "Log settings saved.");
+			}
 			sse::signals(
 				&json!({ "_error": "", "export_authorization": "", "clear_authorization": false }),
 			)

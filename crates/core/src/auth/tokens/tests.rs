@@ -654,6 +654,8 @@ fn api_tokens_gate_table() {
 		(&all, M::PUT, "/instance/egress".into(), Some(403)),
 		(&all, M::PUT, "/teams/7/usage/limits".into(), Some(403)),
 		(&read, M::GET, "/teams/7/usage".into(), None),
+		(&all, M::POST, "/templates/refresh".into(), Some(403)),
+		(&read, M::GET, "/templates".into(), None),
 	];
 	for (grant, method, path, want) in cases {
 		let got = super::gate::check(grant, &method, &path)

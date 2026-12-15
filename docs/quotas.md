@@ -39,15 +39,16 @@ administrator edits the defaults under Settings, Usage & limits, "Defaults for n
 `unlimited`. Over the API:
 
 ```sh
-curl -s -H "Authorization: Bearer $PK_TOKEN" "$HOST/api/v1/instance/quota-defaults"
-curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+# $SESSION is the administrator's session token from POST /api/v1/auth/login: an API token (pk_...) gets 403
+curl -s -H "Authorization: Bearer $SESSION" "$HOST/api/v1/instance/quota-defaults"
+curl -s -X PUT -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' \
   -d '{"limits": {"applications": 5, "models": null}, "container": {"cpu_millis": 500, "memory_mb": 512}}' \
   "$HOST/api/v1/instance/quota-defaults"
 ```
 
 `limits` maps a kind (`applications`, `databases`, `models`, `stacks`, `previews`, `cpu_millis`, `memory_mb`,
 `disk_mb`, `gpus`, `model_tokens`, `build_minutes`) to its new default, `null` for none; kinds left out stay.
-The answer lists every kind. Both calls are for the administrator only (`403` for anyone else) and the change is
+The answer lists every kind. Both calls are for the administrator's signed-in session only (`403` for anyone else, and for every API token) and the change is
 audited as `quota.defaults`.
 
 Changing the defaults changes nothing for a team that exists: the limits are copied into the team when it is

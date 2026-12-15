@@ -22,6 +22,10 @@ Some secrets are write-only: once saved, no page and no API answer shows them ag
 | Email server password | the SMTP host and port | the password is removed |
 | Tailscale auth key | the login server | the key is removed |
 | Single sign-on client secret | the issuer | refused: the client secret is required |
+| Application git token | the server of the repository (scheme, host and port; the path may change) | the token is removed |
+| Application registry login (typed on the application) | the registry of the image | the login is removed |
+
+A saved registry (Settings, Registries) is not in the table because its address cannot be edited: an application can only use it for images of its own host. Backup targets, git providers and Cloudflare accounts cannot be edited at all, only replaced. The UI says so when a save drops a secret (a toast or a line under the form).
 
 Typing the secret again with the new address stores it for that address. A change that leaves the address alone (a new topic, a new retention) keeps the secret as before. The rule lives in one function, `net::destination::moved`, and each row above asks it.
 

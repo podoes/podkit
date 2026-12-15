@@ -511,3 +511,115 @@ async fn adding_by_email_says_the_same_whether_or_not_the_address_has_an_account
 	.await;
 	assert!(s.is_success(), "{body}");
 }
+
+// --- the git token and the registry login of an application ---------------------------------
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_application_git_token_stays_with_the_git_server_it_was_saved_for(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, team) = user_with_team(&app, "alice").await;
+	let (_, project) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/projects"),
+		Some(&alice),
+		Some(json!({ "name": "web", "slug": "web" })),
+	)
+	.await;
+	let project = project["id"].as_i64().unwrap();
+	let server: i64 = sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1")
+		.bind(team)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let base = format!("/api/v1/teams/{team}/projects/{project}/applications");
+	let body = |repo: &str, token: Option<&str>| {
+		let mut b = json!({
+			"name": "web", "slug": "web", "server_id": server, "repo_url": repo,
+			"git_ref": "main", "container_port": 80,
+		});
+		if let Some(token) = token {
+			b["git_token"] = json!(token);
+		}
+		b
+	};
+	let (s, created) = call(
+		&app,
+		"POST",
+		&base,
+		Some(&alice),
+		Some(body(
+			"https://git.example.com/team/web.git",
+			Some("ghp_secret"),
+		)),
+	)
+	.await;
+	assert!(s.is_success(), "{created}");
+	let id = created["id"].as_i64().unwrap();
+	let has_token = || async {
+		sqlx::query_scalar::<_, bool>(
+			"SELECT git_token IS NOT NULL FROM applications WHERE id = $1",
+		)
+		.bind(id)
+		.fetch_one(&db)
+		.await
+		.unwrap()
+	};
+	let patch = |repo: &str, token: Option<&str>| {
+		let (app, alice, path, payload) = (&app, &alice, format!("{base}/{id}"), body(repo, token));
+		async move { call(app, "PATCH", &path, Some(alice), Some(payload)).await }
+	};
+
+	// Another repository on the same server keeps it.
+	let (s, b) = patch("https://git.example.com/team/other.git", None).await;
+	assert!(s.is_success(), "{b}");
+	assert!(has_token().await);
+
+	// Another server does not.
+	let (s, b) = patch("https://attacker.example.net/team/web.git", None).await;
+	assert!(s.is_success(), "{b}");
+	assert!(!has_token().await);
+
+	// Typed again with the new server, it is stored for it.
+	let (s, b) = patch("https://other.example.org/team/web.git", Some("ghp_new")).await;
+	assert!(s.is_success(), "{b}");
+	assert!(has_token().await);
+}
+
+// --- invite sign-up --------------------------------------------------------------------------
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_invite_sign_up_is_booked_like_an_open_registration(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, team) = user_with_team(&app, "alice").await;
+	let (s, invite) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/invites"),
+		Some(&alice),
+		Some(json!({ "email": "new@example.com", "role_id": 2 })),
+	)
+	.await;
+	assert!(s.is_success(), "{invite}");
+	let link = invite["link"].as_str().unwrap();
+	// This address has used up its registrations.
+	for _ in 0..crate::throttle::REGISTER_LIMIT {
+		sqlx::query("INSERT INTO auth_failures (subject, at) VALUES ('r:unknown', NOW())")
+			.execute(&db)
+			.await
+			.unwrap();
+	}
+	let (s, body) = call(
+		&app,
+		"POST",
+		"/api/v1/auth/register",
+		None,
+		Some(json!({
+			"name": "New", "email": "new@example.com", "password": "correct horse battery",
+			"invite": link.rsplit('/').next().unwrap(),
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::TOO_MANY_REQUESTS, "{body}");
+	assert_eq!(super::count(&db, "users").await, 1);
+}

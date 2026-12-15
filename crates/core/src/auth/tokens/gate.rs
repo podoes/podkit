@@ -102,7 +102,8 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 
 	// The instance's settings are a person's too, whoever the token's user is: a token belongs to
 	// one team.
-	if first == "instance" {
+	// So is the template catalog's refresh: the catalog is the whole instance's.
+	if first == "instance" || (first == "templates" && segments.get(1) == Some(&"refresh")) {
 		return Err(ServerError::Forbidden);
 	}
 

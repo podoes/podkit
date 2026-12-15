@@ -155,3 +155,44 @@ async fn log_search_the_forwarding_header_is_sealed_and_never_rendered(db: PgPoo
 	assert_contains(&page, "Saved. Type a new value to replace it.");
 	assert_eq!(w.agent.configs().len(), 1);
 }
+
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn log_search_saying_that_the_header_went_with_the_old_address(db: PgPool) {
+	let w = world(&db).await;
+	let url = w.url("");
+	let (_, _, _) = post_signals(
+		&w.app,
+		&url,
+		Some(&w.cookie),
+		&settings(&json!({ "export_authorization": SECRET })),
+	)
+	.await;
+	assert!(sealed_header(&db, w.team).await.is_some());
+	let flash_of = |headers: &axum::http::HeaderMap| {
+		headers
+			.get_all(axum::http::header::SET_COOKIE)
+			.iter()
+			.filter_map(|v| v.to_str().ok())
+			.find(|c| c.starts_with("flash="))
+			.expect("a flash cookie")
+			.to_owned()
+	};
+
+	// The same address, field left blank: kept, and the toast is the plain one.
+	let (_, headers, _) = post_signals(&w.app, &url, Some(&w.cookie), &settings(&json!({}))).await;
+	assert_not_contains(&flash_of(&headers), "removed");
+	assert!(sealed_header(&db, w.team).await.is_some());
+
+	// Another address, field left blank: gone, and the page says so.
+	let (_, headers, _) = post_signals(
+		&w.app,
+		&url,
+		Some(&w.cookie),
+		&settings(&json!({ "export_url": "http://other.example.test/loki" })),
+	)
+	.await;
+	let flash = flash_of(&headers);
+	assert_contains(&flash, "t=warning");
+	assert_contains(&flash, "removed");
+	assert!(sealed_header(&db, w.team).await.is_none());
+}

@@ -98,7 +98,7 @@ curl -s -X POST $PODKIT/api/v1/auth/register -H 'Content-Type: application/json'
   -d '{"name":"Ada","email":"ada@example.com","password":"correct horse battery","setup_token":"3f9c…"}'
 ```
 
-Registration is throttled per client address like sign-in: 30 registrations from one address in 15 minutes, then `429` with `Retry-After` (1 s, 2 s, 4 s … up to 15 minutes), whether or not they made an account. Hashing the passwords of new accounts has its own permit and a short queue, so a burst of sign-ups never holds up sign-in; when the queue is full the answer is `429` with `Retry-After: 5`.
+Registration is throttled per client address like sign-in: 30 registrations from one address in 15 minutes, then `429` with `Retry-After` (1 s, 2 s, 4 s … up to 15 minutes), whether or not they made an account. Sign-up with an invite is counted the same way. Hashing the passwords of new accounts has its own permit and a short queue, so a burst of sign-ups never holds up sign-in; when the queue is full the answer is `429` with `Retry-After: 5`.
 
 `201` on success. While no account exists, `setup_token` is required: the one-time token podkit printed in its log when it started (or `SETUP_TOKEN`). Without it the answer is `403` (`a setup token is required …`), with a wrong one `403` (`wrong setup token …`), and wrong ones are throttled like wrong passwords (`429` with `Retry-After`). Once the first account exists the field is ignored and `REGISTRATION` decides. To sign up with an invite, send `"invite": "<token from the link>"` instead; `email` must be the invited address.
 
@@ -235,7 +235,7 @@ team has a CPU limit, so set a CPU limit on the application.` See [quotas](quota
 
 ## Instance administration
 
-Nothing under `/api/v1/instance` is for an API token, whatever its scopes and whoever its user is: a token belongs to one team, and the instance's settings (limits, defaults, outbound policy, backup of podkit itself, the console) are the administrator's own, with a signed-in session. `PUT /api/v1/teams/{team}/usage/limits` is the same. A token gets `403` on all of them.
+Nothing under `/api/v1/instance` is for an API token, whatever its scopes and whoever its user is: a token belongs to one team, and the instance's settings (limits, defaults, outbound policy, backup of podkit itself, the console) are the administrator's own, with a signed-in session. `PUT /api/v1/teams/{team}/usage/limits` and `POST /api/v1/templates/refresh` (the catalog is the whole instance's) are the same. A token gets `403` on all of them.
 
 `/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend and delete
 people and teams and hand the administrator role over. Administrator's session only: a token gets `403`, anyone else

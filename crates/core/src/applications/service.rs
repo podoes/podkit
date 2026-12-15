@@ -744,6 +744,25 @@ pub async fn update(
 	let git_token = seal(s, body.git_token.as_deref(), "git token")?;
 	let (repo_url, image, registry_auth) = split_source(s, source)?;
 	let registry = choose_registry(&s.db, team, &body, image.as_deref(), Some(&app)).await?;
+	// The stored git token and registry login go to the server of the repository and of the
+	// image: another server needs them typed again (net::destination).
+	let drop_git_token = git_token.is_none()
+		&& repo_url
+			.as_deref()
+			.zip(app.repo_url.as_deref())
+			.is_some_and(|(new, old)| {
+				crate::net::destination::moved(
+					Some(&crate::net::destination::origin(old)),
+					Some(&crate::net::destination::origin(new)),
+				)
+			});
+	let drop_registry_login = registry_auth.is_none()
+		&& image
+			.as_deref()
+			.zip(app.image.as_deref())
+			.is_some_and(|(new, old)| {
+				registries::service::image_host(new) != registries::service::image_host(old)
+			});
 
 	let updated: AppResult<_> = async {
 		let mut tx = s.db.begin().await?;
@@ -771,6 +790,22 @@ pub async fn update(
 		)
 		.await
 		.map_err(slug_conflict)?;
+		let updated = if drop_git_token || drop_registry_login {
+			sqlx::query(
+				"UPDATE applications SET git_token = CASE WHEN $2 THEN NULL ELSE git_token END,
+					registry_auth = CASE WHEN $3 THEN NULL ELSE registry_auth END WHERE id = $1",
+			)
+			.bind(app.id)
+			.bind(drop_git_token)
+			.bind(drop_registry_login)
+			.execute(&mut *tx)
+			.await?;
+			super::find_by_id(&mut *tx, app.id)
+				.await?
+				.unwrap_or(updated)
+		} else {
+			updated
+		};
 		tx.commit().await?;
 		Ok(updated)
 	}
