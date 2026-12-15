@@ -3,7 +3,7 @@
 //! The live test (a real whoami app) is `#[ignore]`: `-- --ignored uptime_live`.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use axum::Router;
@@ -14,6 +14,7 @@ use serde_json::json;
 use sqlx::PgPool;
 use time::macros::datetime;
 use time::{Duration as Span, OffsetDateTime};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::probe::{self, HttpSpec, Outcome};
@@ -107,6 +108,57 @@ fn spec(url: String) -> HttpSpec {
 		keyword: None,
 		timeout: Duration::from_secs(5),
 	}
+}
+
+/// An HTTP/1.1 server that never closes a connection itself. Returns its address, the number of
+/// connections accepted and the number the client closed after its response.
+async fn keep_alive_server() -> (String, Arc<AtomicUsize>, Arc<AtomicUsize>) {
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let url = format!("http://{}/", listener.local_addr().unwrap());
+	let (accepted, closed) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+	let (a, c) = (accepted.clone(), closed.clone());
+	tokio::spawn(async move {
+		loop {
+			let (mut stream, _) = listener.accept().await.unwrap();
+			a.fetch_add(1, Ordering::SeqCst);
+			let closed = c.clone();
+			tokio::spawn(async move {
+				let mut buf = [0u8; 1024];
+				while stream.read(&mut buf).await.unwrap_or(0) > 0 {
+					let reply = "HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok";
+					stream.write_all(reply.as_bytes()).await.unwrap();
+				}
+				closed.fetch_add(1, Ordering::SeqCst);
+			});
+		}
+	});
+	(url, accepted, closed)
+}
+
+#[tokio::test]
+async fn uptime_http_checks_do_not_keep_their_connection_open() {
+	let (url, accepted, closed) = keep_alive_server().await;
+	let client = client();
+
+	for _ in 0..2 {
+		let outcome = probe::http(&client, &spec(url.clone())).await;
+		assert!(outcome.ok, "{outcome:?}");
+	}
+
+	let end = std::time::Instant::now() + Duration::from_secs(5);
+	while closed.load(Ordering::SeqCst) < 2 && std::time::Instant::now() < end {
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	assert_eq!(
+		accepted.load(Ordering::SeqCst),
+		2,
+		"one connection per check"
+	);
+	assert_eq!(
+		closed.load(Ordering::SeqCst),
+		2,
+		"the checker closes both connections after the response"
+	);
 }
 
 // --- a world with a team and a rule that wants every uptime event ------------------------------

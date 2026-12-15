@@ -93,6 +93,9 @@ pub async fn http(outbound: &Outbound, spec: &HttpSpec) -> Outcome {
 		};
 		let response = match request
 			.header(reqwest::header::USER_AGENT, USER_AGENT)
+			// A check that keeps its connection would hold one open on the server's own proxy for
+			// good, and a proxy with open connections is never quiet for the network cleanup.
+			.header(reqwest::header::CONNECTION, "close")
 			.timeout(spec.timeout)
 			.send()
 			.await

@@ -30,21 +30,29 @@ deleted, and `No outbound` creates it without access to the outside.
 A Podman network `podkit-env-<id>` belongs to an environment. When no environment
 has that id any more, the network is an orphan and podkit removes it:
 
-- Deleting an environment or a project starts the removal on each server that held
-  one of its networks. It runs in the background, so the delete answers first.
-- Once an hour podkit does the same on every server. This clears networks left by an
-  older version, by a delete made while the agent was down, and by deleting a team.
+- Deleting an environment, a project or a team starts the removal on each server that
+  held one of its networks. It runs in the background, so the delete answers first.
+  A host has one agent however many servers point at it (every team has its own local
+  server), so the removal runs once per agent.
+- Once an hour podkit does the same on every server, and once when it starts. Each
+  sweep tries three times, 20 seconds apart, when no agent answers. This clears
+  networks left by an older version and by a delete made while the agent was down.
 - Removing a network takes Traefik (or podgate) off it, and that resets the
   connections open through a rootless proxy. So the removal waits until the proxy has
   no open connection, checking every 15 seconds, and goes ahead after 5 minutes
   whatever the answer. All orphans of a server go together, so clients see one reset
   and not one per network.
-- A network that still has a container of yours on it stays, and the server's log says
-  which. Networks you made (`podkit-net-*`) and stack networks (`podkit-stack-*`)
-  have their own deletion and are never swept.
+- A network that still has a container of yours on it stays, stopped ones included,
+  and the server's log says which. The proxy stays on such a network too, so nothing is
+  reset for a removal that cannot happen. Networks you made (`podkit-net-*`) and stack
+  networks (`podkit-stack-*`) have their own deletion and are never swept.
 
 A project can only be deleted while it holds no applications, databases, models or
 stacks: the request is refused with a 409 that names them.
+
+Upgrade remote agents together with the control plane. An agent from before this
+cleanup does not count stopped containers: it takes the proxy off a network that a
+stopped container keeps in place, and the removal is refused anyway.
 
 An environment has a network only after something was deployed in it, so the number
 of networks on a server follows the resource quotas. There is no separate limit on

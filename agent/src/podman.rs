@@ -406,6 +406,31 @@ impl Podman {
 		}
 	}
 
+	/// The names of every container on `network`, stopped and created ones too. Podman's
+	/// network inspect lists only the running ones, yet removing the network is refused for all
+	/// of them.
+	///
+	/// # Errors
+	/// Podman is unreachable.
+	pub async fn network_members(&self, network: &str) -> Result<Vec<String>, PodmanError> {
+		let filters = HashMap::from([("network".to_string(), vec![network.to_string()])]);
+		let all = self
+			.docker
+			.list_containers(Some(ListContainersOptions {
+				all: true,
+				filters: Some(filters),
+				..Default::default()
+			}))
+			.await?;
+		let mut names: Vec<String> = all
+			.iter()
+			.filter_map(summary_name)
+			.map(str::to_owned)
+			.collect();
+		names.sort();
+		Ok(names)
+	}
+
 	/// The IPv4 subnet of a network (`10.89.0.0/24`); `None` when it does not exist or has none.
 	///
 	/// # Errors

@@ -17,12 +17,37 @@ use crate::ids::ServerId;
 use crate::servers::Server;
 use crate::state::AppState;
 
+/// Which agent a server row talks to. Every team has its own `local` row and they are all this
+/// host's agent; a remote row is its host's agent, whichever row reaches it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) enum AgentKey {
+	Local,
+	Remote {
+		host: String,
+		ssh_port: i32,
+		socket: Option<String>,
+	},
+}
+
+impl AgentKey {
+	pub(crate) fn of(server: &Server) -> Self {
+		if server.is_local {
+			return Self::Local;
+		}
+		Self::Remote {
+			host: server.hostname.to_ascii_lowercase(),
+			ssh_port: server.ssh_port,
+			socket: server.agent_socket_path.clone(),
+		}
+	}
+}
+
 pub struct AgentPool {
 	local_socket: PathBuf,
 	// Never held across an await.
 	tunnels: Mutex<HashMap<ServerId, Arc<SshTunnel>>>,
-	/// Servers with an orphan-network pass running ([`crate::networks::cleanup`]).
-	pub(crate) cleaning: Mutex<HashSet<ServerId>>,
+	/// Agents with an orphan-network pass running ([`crate::networks::cleanup`]).
+	pub(crate) cleaning: Mutex<HashSet<AgentKey>>,
 	/// Servers a test points at an agent's socket, so no tunnel is opened.
 	#[cfg(test)]
 	sockets: Mutex<HashMap<ServerId, PathBuf>>,
