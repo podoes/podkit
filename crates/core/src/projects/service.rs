@@ -143,7 +143,7 @@ pub async fn remove(
 		.into_iter()
 		.map(|e| e.id)
 		.collect();
-	let servers = networks::cleanup::servers_of_environments(db, &environments).await?;
+	let servers = networks::cleanup::servers_of_environments(&mut tx, &environments).await?;
 	super::delete(&mut *tx, team, project.id).await?;
 	tx.commit().await?;
 	networks::cleanup::kick(state, servers);

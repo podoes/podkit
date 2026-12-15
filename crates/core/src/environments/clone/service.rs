@@ -335,6 +335,7 @@ pub async fn clone(
 		&name,
 		&input.slug,
 		&options,
+		required,
 	)
 	.await
 	.map_err(|e| {
@@ -382,15 +383,42 @@ pub async fn clone(
 	)
 	.await;
 
-	finish_setup(s, id, &snap).await?;
-	find_by_id(&s.db, id).await?.ok_or(ServerError::Internal)
+	finish_setup(s, id, &snap, team).await?;
+	match find_by_id(&s.db, id).await? {
+		Some(clone) => Ok(clone),
+		None => Err(gone(&s.db, team).await),
+	}
+}
+
+/// What a request answers when the clone it just committed is not there: its project, or its
+/// team, was deleted since, and the clone went with it (`ON DELETE CASCADE`).
+async fn gone(db: &sqlx::PgPool, team: TeamId) -> ServerError {
+	let team_exists: Result<bool, sqlx::Error> =
+		sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM teams WHERE id = $1)")
+			.bind(team.0)
+			.fetch_one(db)
+			.await;
+	match team_exists {
+		Ok(true) => ServerError::ProjectNotFound,
+		Ok(false) => ServerError::NotFound,
+		Err(e) => e.into(),
+	}
 }
 
 /// After the configuration is committed: the stacks' service rows, the list of steps and
 /// the job that runs them. A clone with nothing to run is done.
-async fn finish_setup(s: &AppState, id: CloneId, snap: &Snapshot) -> AppResult<()> {
+///
+/// # Errors
+/// `ProjectNotFound`, or `NotFound` for the team, when the project or team was deleted since the
+/// clone was committed.
+pub(super) async fn finish_setup(
+	s: &AppState,
+	id: CloneId,
+	snap: &Snapshot,
+	team: TeamId,
+) -> AppResult<()> {
 	let Some(clone) = find_by_id(&s.db, id).await? else {
-		return Err(ServerError::Internal);
+		return Err(gone(&s.db, team).await);
 	};
 	let result = async {
 		let work = run::work_list(s, &clone).await?;

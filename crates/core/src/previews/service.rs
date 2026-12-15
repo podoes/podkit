@@ -129,6 +129,11 @@ async fn admit(
 	}
 }
 
+/// Adds the preview of a pull request, or finds the one it has.
+///
+/// # Errors
+/// `ApplicationNotFound` when the application (and with it the row just written) was deleted
+/// meanwhile: the webhook that asked is told 404, not 500.
 async fn insert(s: &AppState, app: &Application, pr: &Pr) -> AppResult<Preview> {
 	let id = PreviewId::generate();
 	let number = i32::try_from(pr.number).map_err(|_| {
@@ -159,7 +164,7 @@ async fn insert(s: &AppState, app: &Application, pr: &Pr) -> AppResult<Preview> 
 	.await?;
 	super::find_for_pr(&s.db, app.id, number)
 		.await?
-		.ok_or(ServerError::Internal)
+		.ok_or(ServerError::ApplicationNotFound)
 }
 
 /// A pull request that was opened, reopened or pushed to.
@@ -203,7 +208,7 @@ async fn changed(
 	.await?;
 	let preview = super::find_by_id(&s.db, preview.id)
 		.await?
-		.ok_or(ServerError::Internal)?;
+		.ok_or(ServerError::ApplicationNotFound)?;
 	if revoked {
 		// `approved_sha` stays: it is the commit that may still be running, and what the
 		// comment says it serves. Nothing is built from the new head until `/preview`.
@@ -319,7 +324,7 @@ async fn commented(
 	.await?;
 	let preview = super::find_by_id(&s.db, preview.id)
 		.await?
-		.ok_or(ServerError::Internal)?;
+		.ok_or(ServerError::ApplicationNotFound)?;
 	let outcome = admit(s, app, settings, &preview).await?;
 	if let Some(now) = super::find_by_id(&s.db, preview.id).await? {
 		comment::publish(s, &now, app, settings.max_concurrent, settings.ttl_days).await;

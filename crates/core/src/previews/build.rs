@@ -228,6 +228,8 @@ pub async fn make(
 		backup_target_id: None,
 		deploy: false,
 	};
+	// Read before the transaction: it must not ask the pool for a second connection.
+	let required = crate::quotas::required::required(&s.db, team).await?;
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::projects::hold(&mut tx, team, project).await?;
@@ -242,6 +244,7 @@ pub async fn make(
 		&plan.env_name,
 		&plan.env_slug,
 		&options,
+		required,
 	)
 	.await
 	.map_err(|e| {

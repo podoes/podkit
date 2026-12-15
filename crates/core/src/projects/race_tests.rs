@@ -445,3 +445,45 @@ async fn an_application_created_while_its_server_is_deleted_is_made_or_refused_n
 	eprintln!("{made} creates won the race, {refused} lost it");
 	assert_eq!(count(&w.db, "applications").await, made);
 }
+
+/// A delete holds its transaction's connection while it reads what the project leaves behind:
+/// that read must use the same connection. Asked of the pool instead, every delete in flight
+/// holds one connection and waits for a second, and with as many deletes as the production pool
+/// has connections nobody is ever served (`PoolTimedOut`, a 500 each).
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn as_many_project_deletes_as_the_pool_has_connections_all_finish(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let n = crate::db::MAX_CONNECTIONS as usize;
+	let mut projects = Vec::new();
+	for i in 0..n {
+		projects.push(w.project(&format!("p{i}")).await);
+	}
+	let small = sqlx::postgres::PgPoolOptions::new()
+		.max_connections(crate::db::MAX_CONNECTIONS)
+		.acquire_timeout(std::time::Duration::from_secs(5))
+		.connect_with((*db.connect_options()).clone())
+		.await
+		.unwrap();
+	let tight = World {
+		app: crate::routes::routes(state(small.clone())).await.unwrap(),
+		db: small,
+		..w.clone()
+	};
+	let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(n));
+	let deletes: Vec<_> = projects
+		.iter()
+		.map(|&project| {
+			let (w, barrier) = (tight.clone(), barrier.clone());
+			tokio::spawn(async move {
+				barrier.wait().await;
+				w.delete_project(project).await.0
+			})
+		})
+		.collect();
+	let mut answers = Vec::new();
+	for d in deletes {
+		answers.push(d.await.unwrap());
+	}
+	assert_eq!(answers, vec![StatusCode::OK; n]);
+	assert_eq!(count(&db, "projects").await, 0);
+}

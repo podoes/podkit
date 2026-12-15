@@ -18,6 +18,7 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId, UserId};
 use crate::models::{self, ModelStatus, NewModel};
 use crate::networks::{self, ResourceKind};
+use crate::quotas::required::Required;
 use crate::shared_env::{self, Scope};
 use crate::stacks::{self, NewStack};
 use crate::state::AppState;
@@ -36,6 +37,11 @@ fn internal(what: &str, e: impl std::fmt::Display) -> ServerError {
 /// # Errors
 /// A unique violation (a name or slug is taken), or a database or encryption failure;
 /// the caller rolls the transaction back.
+///
+/// Nothing here may ask the pool for a connection: the caller's transaction holds one, and with
+/// every connection held by a transaction that waits for another, nobody would be served. What
+/// the copy needs from the pool (`required`, the team's quota demands) is read before the
+/// transaction begins.
 #[allow(
 	clippy::too_many_lines,
 	clippy::too_many_arguments,
@@ -51,6 +57,7 @@ pub async fn apply(
 	name: &str,
 	slug: &str,
 	options: &Options,
+	required: Required,
 ) -> AppResult<(Environment, Vec<Pair>)> {
 	let blank = options.secrets == Secrets::Blank;
 	let empty = if blank {
@@ -58,7 +65,6 @@ pub async fn apply(
 	} else {
 		None
 	};
-	let required = crate::quotas::required::required(&s.db, team).await?;
 	let env = environments::insert(&mut *conn, project, name, slug).await?;
 	let mut pairs = Vec::new();
 
