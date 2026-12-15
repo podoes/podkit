@@ -98,7 +98,7 @@ copies of the whole set ([canary](canary.md#what-happens-in-a-deploy)). A deploy
 pass the limit, even though the steady state fits. An application without replica settings swaps one container
 for one and reserves no extra.
 
-Environment clones count the CPU and memory of every copy they make.
+Environment clones count the CPU and memory of every copy they make. The **previews** limit counts both, the environment clones and the pull request previews that hold an environment; a preview over it fails with `Previews limit reached`, and `0` turns previews off for the team.
 
 Also counted: the one-shot containers of **scheduled tasks** while they run (each run records what its
 container reserved), and a **preview** environment's application and databases, which are checked when the

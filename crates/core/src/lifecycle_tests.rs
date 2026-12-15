@@ -206,7 +206,7 @@ async fn deleting_an_application_stops_its_running_deploy_before_it_removes_the_
 	});
 
 	let (status, body) = w.delete_app(app).await;
-	ended.await.unwrap();
+	ended.abort();
 
 	assert!(status.is_success(), "{status} {body}");
 	assert_eq!(

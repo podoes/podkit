@@ -721,6 +721,12 @@ async fn script(w: &mut World) {
 	)
 	.await;
 
+	// Nothing of it runs on a server, so the delete needs no agent.
+	w.sql(
+		"DELETE FROM deployments WHERE application_id = $1",
+		&[app_id],
+	)
+	.await;
 	w.step(
 		"applications/routes::remove",
 		"DELETE",
