@@ -606,6 +606,7 @@ pub async fn save(
 				.to_owned(),
 		));
 	}
+	let mut tx = s.db.begin().await?;
 	if let (Some(domain), Some(provider)) = (&settings.wildcard_domain, settings.dns_provider_id) {
 		let server = scope::resource_server(&s.db, team, app.server_id).await?;
 		if s.config.acme_email.is_none() {
@@ -622,9 +623,21 @@ pub async fn save(
 			provider,
 		)
 		.await?;
+		sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
+			.bind(domain)
+			.execute(&mut *tx)
+			.await?;
+		crate::domains::check_other_teams_wildcards(
+			&mut *tx,
+			team,
+			app.server_id,
+			&format!("*.{domain}"),
+		)
+		.await?;
 	}
-	let before = super::settings(&s.db, app.id).await?.unwrap_or_default();
-	super::save_settings(&s.db, app.id, &settings).await?;
+	let before = super::settings(&mut *tx, app.id).await?.unwrap_or_default();
+	super::save_settings(&mut *tx, app.id, &settings).await?;
+	tx.commit().await?;
 	if settings.enabled && !before.enabled {
 		providers::refresh_hook(s, &app).await;
 	}

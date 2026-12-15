@@ -766,6 +766,35 @@ impl Podman {
 		}
 	}
 
+	/// Refuses a container whose image carries labels in a reserved namespace that the spec does
+	/// not set itself; see [`crate::labels`]. An image Podman does not have is left to the create
+	/// call, which fails on it.
+	async fn refuse_image_labels(&self, spec: &ContainerSpec) -> Result<(), PodmanError> {
+		let Some(image) = self.inspect_image(&spec.image).await? else {
+			return Ok(());
+		};
+		let Some(labels) = image.config.and_then(|c| c.labels) else {
+			return Ok(());
+		};
+		let egress = spec.egress.is_some().then_some("podkit.egress");
+		let own: Vec<&str> = spec
+			.labels
+			.iter()
+			.chain(&spec.options.labels)
+			.map(|(k, _)| k.as_str())
+			.chain(egress)
+			.collect();
+		let keys = crate::labels::unsafe_image_keys(&labels, &own);
+		if keys.is_empty() {
+			Ok(())
+		} else {
+			Err(PodmanError::Invalid(crate::labels::refusal(
+				&spec.image,
+				&keys,
+			)))
+		}
+	}
+
 	/// Creates a container without starting it and returns its id.
 	///
 	/// # Errors
@@ -807,6 +836,7 @@ impl Podman {
 				},
 			)])),
 		});
+		self.refuse_image_labels(&spec).await?;
 		check_limits(spec.memory_bytes, spec.cpu_cores).map_err(PodmanError::Build)?;
 		crate::egress::admit(spec.egress.as_ref(), &spec.name)
 			.await

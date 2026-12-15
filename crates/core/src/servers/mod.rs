@@ -359,18 +359,28 @@ pub async fn set_host_key(
 
 /// Stores the proxy choice. `pending` marks a switch the agent has yet to finish: see
 /// [`service::reconcile_proxy`].
+///
+/// The proxy belongs to the host, not to the row: every team has its own `local` row and they
+/// are all this machine's proxy, and a remote host two rows reach is one proxy too. The choice is
+/// written to every row of the host ([`AgentKey`](crate::agents::AgentKey)'s rule), so a deploy
+/// through any of them asks the agent for the same proxy.
 pub async fn set_ingress_proxy(
 	db: impl sqlx::PgExecutor<'_>,
 	id: ServerId,
 	proxy: Option<proto::Proxy>,
 	pending: bool,
 ) -> Result<(), sqlx::Error> {
-	sqlx::query!(
-		"UPDATE servers SET ingress_proxy = $2, ingress_proxy_pending = $3 WHERE id = $1",
-		id as ServerId,
-		proxy.map(proto::Proxy::as_str),
-		pending
+	sqlx::query(
+		"UPDATE servers t SET ingress_proxy = $2, ingress_proxy_pending = $3
+		FROM servers s WHERE s.id = $1 AND (t.id = s.id
+			OR (s.is_local AND t.is_local)
+			OR (NOT s.is_local AND NOT t.is_local AND lower(t.hostname) = lower(s.hostname)
+				AND t.ssh_port = s.ssh_port
+				AND t.agent_socket_path IS NOT DISTINCT FROM s.agent_socket_path))",
 	)
+	.bind(id)
+	.bind(proxy.map(proto::Proxy::as_str))
+	.bind(pending)
 	.execute(db)
 	.await?;
 	Ok(())

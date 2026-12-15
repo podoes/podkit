@@ -658,9 +658,7 @@ fn validate_options(spec: &DeploySpec) -> Result<(), String> {
 	if let Some(bad) = o.tmpfs.iter().find(|p| !valid_abs_path(p)) {
 		return Err(format!("invalid tmpfs path {bad:?}"));
 	}
-	if let Some(label) = o.labels.iter().find(|(k, _)| {
-		k.starts_with("traefik.") || k.starts_with("podgate.") || k.starts_with("podkit.")
-	}) {
+	if let Some(label) = o.labels.iter().find(|(k, _)| crate::labels::is_reserved(k)) {
 		return Err(format!("label {:?} is reserved", label.0));
 	}
 	for file in &o.files {
