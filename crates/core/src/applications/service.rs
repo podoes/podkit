@@ -6,7 +6,6 @@
 
 use axum::http::Method;
 use sqlx::PgPool;
-use tracing::warn;
 
 use super::{
 	Application, ApplicationUpdate, BuildStrategy, NewApplication, RegistryChoice, SLUG_CONSTRAINT,
@@ -901,9 +900,11 @@ pub async fn rotate_webhook_secret(
 	Ok(plain)
 }
 
-/// Deletes an application; needs `delete application`. Containers, volumes
-/// and images on the server are removed best-effort first: the row is the
-/// source of truth, so a failure there never blocks the delete.
+/// Deletes an application; needs `delete application`. Its deploys are cancelled first, then
+/// its containers and volumes on the server are removed, and only then the row goes. A deploy that
+/// does not stop, or a server that does not answer, refuses the delete with the reason and
+/// leaves the application as it was: a row deleted over running containers could not be
+/// told from a new owner's of the same hostname, and nothing would ever remove them.
 pub async fn remove(
 	s: &AppState,
 	user: UserId,
@@ -914,7 +915,8 @@ pub async fn remove(
 	authorize(&s.db, user, team, Action::Delete, Resource::Application).await?;
 	let app = scope::application(&s.db, team, project, id).await?;
 	crate::mcp_servers::service::ensure_removable(&s.db, app.id).await?;
-	remove_service(s, team, &app).await;
+	stop_deploys(s, app.id).await?;
+	remove_service(s, team, &app).await?;
 	crate::tailscale::service::before_app_removed(s, team, &app).await;
 	git_service::before_app_removed(s, &app).await;
 	crate::cloudflare::service::before_app_removed(s, &app).await;
@@ -939,54 +941,80 @@ pub async fn remove(
 	Ok(app.id)
 }
 
-pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application) {
-	let server = match scope::resource_server(&s.db, team, app.server_id).await {
-		Ok(server) => server,
-		Err(e) => {
-			warn!(
-				application = app.id.0,
-				"cannot load server to remove containers: {e}"
-			);
-			return;
+/// How long a delete waits for a cancelled deploy to let go of the application.
+const DEPLOY_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Cancels the application's queued and running deploys and waits for the running ones to end:
+/// a deploy that outlived the delete would start a container nothing owns.
+async fn stop_deploys(s: &AppState, app: ApplicationId) -> AppResult<()> {
+	let lock = format!("app:{app}");
+	let active: Vec<crate::ids::JobId> = sqlx::query_scalar(
+		"SELECT id FROM jobs WHERE lock_key = $1 AND kind = 'deploy' AND status IN ('queued', 'running')",
+	)
+	.bind(&lock)
+	.fetch_all(&s.db)
+	.await?;
+	for job in active {
+		crate::jobs::worker::cancel(s, job).await?;
+	}
+	let deadline = tokio::time::Instant::now() + DEPLOY_STOP_WAIT;
+	loop {
+		let running: bool = sqlx::query_scalar(
+			"SELECT EXISTS (SELECT 1 FROM jobs WHERE lock_key = $1 AND kind = 'deploy' AND status = 'running')",
+		)
+		.bind(&lock)
+		.fetch_one(&s.db)
+		.await?;
+		if !running {
+			return Ok(());
 		}
-	};
-	let client = match s.agents.client(s, &server).await {
-		Ok(client) => client,
-		Err(e) => {
-			warn!(
-				application = app.id.0,
-				"cannot reach server agent to remove containers: {e}"
-			);
-			return;
+		if tokio::time::Instant::now() >= deadline {
+			return Err(ServerError::Conflict(
+				"A deploy of this application has not stopped yet. Try again in a minute."
+					.to_owned(),
+			));
 		}
+		tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+	}
+}
+
+/// Removes the application's containers, images and volumes from its server.
+///
+/// # Errors
+/// `Conflict`, naming why, when the server cannot be asked or refuses: the caller keeps the row,
+/// so the delete can be tried again. A server whose agent was never installed, and an
+/// application that never got past the queue, have nothing there to remove.
+pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application) -> AppResult<()> {
+	let server = scope::resource_server(&s.db, team, app.server_id).await?;
+	let ran: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM deployments WHERE application_id = $1 AND status NOT IN ('queued', 'cancelled'))",
+	)
+	.bind(app.id)
+	.fetch_one(&s.db)
+	.await?;
+	if server.status == servers::ServerStatus::Pending || !ran {
+		return Ok(());
+	}
+	let refused = |what: &str, e: ServerError| {
+		ServerError::Conflict(format!(
+			"Could not remove the application's {what} from {}: {e}. Nothing was deleted; try again when the server answers.",
+			server.name
+		))
 	};
-	if let Err(e) = client
+	let client = s
+		.agents
+		.client(s, &server)
+		.await
+		.map_err(|e| refused("containers", e))?;
+	client
 		.send(Method::DELETE, &format!("/v1/services/app-{}", app.id))
 		.await
-	{
-		warn!(
-			application = app.id.0,
-			"failed to remove application containers: {e}"
-		);
-	}
-
-	let volumes = match volumes::list(&s.db, app.id).await {
-		Ok(volumes) => volumes,
-		Err(e) => {
-			warn!(application = app.id.0, "cannot list volumes to remove: {e}");
-			return;
-		}
-	};
-	for volume in volumes {
-		if let Err(e) = client
+		.map_err(|e| refused("containers", e))?;
+	for volume in volumes::list(&s.db, app.id).await? {
+		client
 			.send(Method::DELETE, &format!("/v1/volumes/{}", volume.name))
 			.await
-		{
-			warn!(
-				application = app.id.0,
-				volume = volume.id.0,
-				"failed to remove volume: {e}"
-			);
-		}
+			.map_err(|e| refused("volumes", e))?;
 	}
+	Ok(())
 }

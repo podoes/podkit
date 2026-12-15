@@ -38,7 +38,15 @@ pub(crate) async fn tick(state: &AppState) {
 		Err(e) => tracing::warn!("failed to purge audit events: {e}"),
 	}
 	purge_orphan_logs(state).await;
+	if let Err(e) = crate::backups::prune_failed(&state.db).await {
+		tracing::warn!("failed to prune failed backup rows: {e}");
+	}
 	crate::metrics::maintain(&state.db).await;
+	match crate::scanning::prune(&state.db).await {
+		Ok(0) => {}
+		Ok(n) => tracing::info!("pruned {n} image scans past their retention"),
+		Err(e) => tracing::warn!("failed to prune image scans: {e}"),
+	}
 	crate::scanning::queue_daily_rescans(state).await;
 	crate::notifications::maintain(&state.db).await;
 	crate::cron::scheduler::purge(state).await;

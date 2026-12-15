@@ -163,7 +163,8 @@ pub async fn used(
 			"SELECT COUNT(*) FROM stacks s JOIN projects p ON p.id = s.project_id WHERE p.team_id = $1"
 		}
 		QuotaKind::Previews => {
-			"SELECT COUNT(*) FROM environment_clones WHERE team_id = $1 AND environment_id IS NOT NULL"
+			"SELECT (SELECT COUNT(*) FROM environment_clones WHERE team_id = $1 AND environment_id IS NOT NULL)
+				+ (SELECT COUNT(*) FROM previews WHERE team_id = $1 AND environment_id IS NOT NULL)"
 		}
 		QuotaKind::Gpus => {
 			"SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1 AND m.gpu"

@@ -115,10 +115,14 @@ async fn admit(
 		return Ok(Outcome::Limited(preview.id));
 	}
 	match build::make(s, preview, app, settings).await {
-		Ok(()) => {
+		Ok(true) => {
 			queue(s, app, preview.id).await?;
 			record(s, app, preview, "preview.create").await;
 			Ok(Outcome::Building(preview.id))
+		}
+		Ok(false) => {
+			super::set_state(&s.db, preview.id, State::Limited, "").await?;
+			Ok(Outcome::Limited(preview.id))
 		}
 		Err(e) => {
 			let why = e.to_string();

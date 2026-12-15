@@ -289,6 +289,15 @@ struct ProxyResponse {
 	switched: bool,
 	/// The choice is stored and the switch has not ended: the answer is `202`.
 	switching: bool,
+	/// Why the last attempt to end the switch failed, once one has. Left out otherwise.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	error: Option<String>,
+	/// When that attempt failed.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	failed_at: Option<String>,
+	/// Whether podkit has stopped trying: only a new `PUT` does again.
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	gave_up: bool,
 }
 
 /// Chooses the reverse proxy the server runs.
@@ -310,6 +319,11 @@ async fn set_proxy(
 		};
 	let outcome = service::set_ingress_proxy(&s, user.id, team, id, proxy).await?;
 	let switching = outcome == ProxySwitch::Switching;
+	let state = if switching {
+		crate::servers::proxy_switch(&s.db, id).await?
+	} else {
+		None
+	};
 	Ok((
 		if switching {
 			StatusCode::ACCEPTED
@@ -320,6 +334,11 @@ async fn set_proxy(
 			proxy,
 			switched: outcome == ProxySwitch::Switched,
 			switching,
+			gave_up: state
+				.as_ref()
+				.is_some_and(crate::servers::ProxySwitchState::gave_up),
+			failed_at: rfc3339(state.as_ref().and_then(|st| st.failed_at)),
+			error: state.and_then(|st| st.error),
 		}),
 	))
 }

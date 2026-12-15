@@ -315,7 +315,9 @@ async fn teardown(
 	{
 		log.push(LogStream::System, &format!("remove {}", app.name))
 			.await;
-		applications::service::remove_service(state, team, &app).await;
+		applications::service::remove_service(state, team, &app)
+			.await
+			.map_err(|e| failed(e.to_string()))?;
 	}
 	if let Some(env) = preview.environment_id {
 		let dbs = databases::list_by_environment(&state.db, env)

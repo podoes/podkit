@@ -181,6 +181,8 @@ pub async fn restore(
 			"target_time is in the future".to_owned(),
 		));
 	}
+	let home = scope::resource_server(&s.db, team, source.server_id).await?;
+	crate::moves::ensure_open(&s.db, &home).await?;
 	let bases = usable_bases(&s.db, source.id).await?;
 	check_window(&bases, source.pitr_archived_until, input.target_time)
 		.map_err(|e| ServerError::Validation(format!("target_time: {e}")))?;

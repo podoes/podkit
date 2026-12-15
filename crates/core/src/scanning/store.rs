@@ -85,6 +85,7 @@ pub struct ServerScanSettings {
 	pub scan_enabled: bool,
 	pub scan_cpus: f64,
 	pub scan_memory_mb: i32,
+	pub scan_retention_days: i32,
 }
 
 pub async fn server_settings(
@@ -92,7 +93,7 @@ pub async fn server_settings(
 	server: ServerId,
 ) -> Result<Option<ServerScanSettings>, sqlx::Error> {
 	sqlx::query_as(
-		"SELECT team_id, scan_enabled, scan_cpus, scan_memory_mb FROM servers WHERE id = $1",
+		"SELECT team_id, scan_enabled, scan_cpus, scan_memory_mb, scan_retention_days FROM servers WHERE id = $1",
 	)
 	.bind(server)
 	.fetch_optional(db)
@@ -208,6 +209,38 @@ pub async fn merge_into(db: &PgPool, from: ScanId, to: ScanId) -> Result<(), sql
 		.execute(&mut *tx)
 		.await?;
 	tx.commit().await
+}
+
+/// Deletes finished scans nothing shows any more, with their SBOMs and findings, once they are
+/// older than their server's `scan_retention_days`. A resource keeps the scan of its newest
+/// link however old it is, and so a scan reused by it; the links of resources that are deleted
+/// go first, which frees their scans. Returns how many scans went. Run hourly.
+///
+/// # Errors
+/// A database error.
+pub async fn prune(db: &PgPool) -> Result<u64, sqlx::Error> {
+	sqlx::query(
+		"DELETE FROM scan_links l WHERE NOT CASE l.resource_kind
+			WHEN 'application' THEN EXISTS (SELECT 1 FROM applications WHERE id = l.resource_id)
+			WHEN 'database' THEN EXISTS (SELECT 1 FROM databases WHERE id = l.resource_id)
+			WHEN 'model' THEN EXISTS (SELECT 1 FROM models WHERE id = l.resource_id)
+			WHEN 'stack_service' THEN EXISTS (SELECT 1 FROM stack_services WHERE id = l.resource_id)
+			ELSE TRUE END",
+	)
+	.execute(db)
+	.await?;
+	let done = sqlx::query(
+		"DELETE FROM image_scans s USING servers v
+		WHERE v.id = s.server_id AND s.status IN ('succeeded', 'failed')
+			AND COALESCE(s.finished_at, s.created_at) < NOW() - make_interval(days => v.scan_retention_days)
+			AND NOT EXISTS (
+				SELECT 1 FROM scan_links l WHERE l.scan_id = s.id AND l.created_at = (
+					SELECT MAX(n.created_at) FROM scan_links n
+					WHERE n.resource_kind = l.resource_kind AND n.resource_id = l.resource_id))",
+	)
+	.execute(db)
+	.await?;
+	Ok(done.rows_affected())
 }
 
 pub async fn mark_scanning(db: impl PgExecutor<'_>, id: ScanId) -> Result<(), sqlx::Error> {

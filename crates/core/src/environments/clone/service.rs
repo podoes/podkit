@@ -246,6 +246,19 @@ pub async fn clone(
 	let name = validate(&input)?;
 	let snap = plan::load(s, team, source).await?;
 	authorize_resources(&s.db, user, team, &snap, &input.options).await?;
+	// The copies stay on their sources' servers, and a draining server takes no new resources.
+	let homes: std::collections::HashSet<_> = snap
+		.apps
+		.iter()
+		.map(|a| a.app.server_id)
+		.chain(snap.databases.iter().map(|d| d.db.server_id))
+		.chain(snap.stacks.iter().map(|k| k.stack.server_id))
+		.chain(snap.models.iter().map(|m| m.model.server_id))
+		.collect();
+	for home in homes {
+		let server = scope::resource_server(&s.db, team, home).await?;
+		crate::moves::ensure_open(&s.db, &server).await?;
+	}
 
 	let mut options = input.options.clone();
 	if options.data && snap.has_data() {

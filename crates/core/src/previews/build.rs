@@ -120,6 +120,10 @@ async fn load(
 /// # Errors
 /// `Conflict` when a name or slug of the preview is taken (a leftover of an earlier one);
 /// otherwise a database or encryption failure. Nothing is made then.
+///
+/// Returns `false`, with nothing made, when the application already holds `max_concurrent`
+/// previews. The count is read under a lock of the application, so pull requests that arrive
+/// together cannot all pass it.
 #[allow(
 	clippy::too_many_lines,
 	reason = "one block per step of the transaction"
@@ -129,7 +133,7 @@ pub async fn make(
 	preview: &Preview,
 	app: &Application,
 	settings: &Settings,
-) -> AppResult<()> {
+) -> AppResult<bool> {
 	if app.source_kind != SourceKind::Git {
 		return Err(ServerError::Validation(
 			"Only applications built from a repository have previews.".to_owned(),
@@ -210,6 +214,7 @@ pub async fn make(
 		memory = memory.saturating_add(m.add);
 	}
 	let mut needs = vec![
+		crate::quotas::service::Need::one(crate::quotas::QuotaKind::Previews),
 		crate::quotas::service::Need::one(crate::quotas::QuotaKind::Applications),
 		crate::quotas::service::Need::of(crate::quotas::QuotaKind::CpuMillis, cpu),
 		crate::quotas::service::Need::of(crate::quotas::QuotaKind::MemoryMb, memory),
@@ -233,6 +238,13 @@ pub async fn make(
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::projects::hold(&mut tx, team, project).await?;
+	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR UPDATE")
+		.bind(app.id)
+		.fetch_optional(&mut *tx)
+		.await?;
+	if super::live_count(&mut *tx, app.id).await? >= i64::from(settings.max_concurrent) {
+		return Ok(false);
+	}
 	crate::quotas::service::lock_and_check(s, &mut tx, team, &needs).await?;
 	// The user is only written into shared variables, and there are none to copy.
 	let (env, pairs) = copy::apply(
@@ -365,7 +377,7 @@ pub async fn make(
 	.execute(&mut *tx)
 	.await?;
 	tx.commit().await?;
-	Ok(())
+	Ok(true)
 }
 
 /// The application a preview runs, if it is still there.

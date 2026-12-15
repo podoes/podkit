@@ -20,6 +20,7 @@ pub mod store;
 pub(crate) mod tests;
 
 pub use queue::{Target, queue, queue_daily_rescans, queue_fresh};
+pub use store::prune;
 
 use std::fmt::Write as _;
 use std::io::{Read, Write};
