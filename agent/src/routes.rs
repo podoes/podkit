@@ -1922,16 +1922,20 @@ mod ingress_setup_tests {
 		gate.removing.notified().await;
 		let sweep = reqwest::Client::new()
 			.post(format!("http://{addr}/v1/ingress/ensure?if_idle=true"))
+			.timeout(Duration::from_secs(5))
 			.json(&ingress)
 			.send()
-			.await
-			.unwrap();
+			.await;
+		// Whatever the sweep got, let the setups go (a sweep that queued would be a second one):
+		// the lock is process wide, and a setup left holding it stops the other tests.
+		gate.release.notify_one();
+		let _ = first.await;
+		gate.release.notify_one();
+		let sweep = sweep.expect("the sweep was answered at once, not queued behind the setup");
 		assert_eq!(sweep.status(), 409);
 		assert_eq!(
 			sweep.json::<proto::ErrorBody>().await.unwrap().error,
 			proto::INGRESS_SETUP_BUSY
 		);
-		gate.release.notify_one();
-		let _ = first.await;
 	}
 }

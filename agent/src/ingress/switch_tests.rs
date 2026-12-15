@@ -422,10 +422,14 @@ async fn a_pull_that_keeps_reporting_still_ends_at_the_total() {
 		total: Duration::from_millis(500),
 	};
 	let started = Instant::now();
-	let err = pull_missing_within(&fake.podman, "example.test/proxy:1", limits)
-		.await
-		.expect_err("a pull that never finishes is given up on")
-		.to_string();
+	let err = tokio::time::timeout(
+		Duration::from_secs(5),
+		pull_missing_within(&fake.podman, "example.test/proxy:1", limits),
+	)
+	.await
+	.expect("a pull that keeps reporting is still ended at the total")
+	.expect_err("a pull that never finishes is given up on")
+	.to_string();
 	assert!(
 		started.elapsed() < Duration::from_secs(5),
 		"{:?}",
