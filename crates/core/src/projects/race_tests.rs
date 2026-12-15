@@ -569,7 +569,7 @@ async fn loses_its_project<Fut>(
 	}
 }
 
-fn answered(sent: (StatusCode, Value)) -> (StatusCode, String) {
+fn answered(sent: &(StatusCode, Value)) -> (StatusCode, String) {
 	(
 		sent.0,
 		sent.1["error"].as_str().unwrap_or_default().to_owned(),
@@ -583,7 +583,7 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 	loses_its_project(&db, &w, "database", |w, project| async move {
 		let body = json!({ "name": "main", "engine": "postgres", "server_id": w.local });
 		answered(
-			w.send(
+			&w.send(
 				"POST",
 				&format!("/projects/{project}/databases"),
 				Some(body),
@@ -599,7 +599,7 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 			"compose_yaml": "services:\n  web:\n    image: ghcr.io/acme/web:1\n",
 		});
 		answered(
-			w.send("POST", &format!("/projects/{project}/stacks"), Some(body))
+			&w.send("POST", &format!("/projects/{project}/stacks"), Some(body))
 				.await,
 		)
 	})
@@ -613,7 +613,7 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 			"command": "date", "schedule": "* * * * *",
 		});
 		answered(
-			w.send("POST", &format!("/projects/{project}/cron"), Some(body))
+			&w.send("POST", &format!("/projects/{project}/cron"), Some(body))
 				.await,
 		)
 	})
@@ -656,7 +656,7 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 	loses_its_project(&db, &w, "model", move |w, project| async move {
 		let body = json!({ "name": "Qwen", "model_files_id": file, "engine": "llama_cpu" });
 		answered(
-			w.send("POST", &format!("/projects/{project}/models"), Some(body))
+			&w.send("POST", &format!("/projects/{project}/models"), Some(body))
 				.await,
 		)
 	})

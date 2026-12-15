@@ -215,8 +215,18 @@ async fn environments_create_rename_reorder_delete(db: PgPool) {
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn environments_reject_bad_input(db: PgPool) {
 	let s = Setup::new(db).await;
+	let (st, out) = s
+		.call("POST", &s.envs(), Some(json!({ "name": "", "slug": "x" })))
+		.await;
+	assert_eq!(
+		(st, out["error"].as_str()),
+		(
+			StatusCode::UNPROCESSABLE_ENTITY,
+			Some("Name must be 1 to 60 characters.")
+		),
+		"a name no column holds is 422 with the reason"
+	);
 	for body in [
-		json!({ "name": "", "slug": "x" }),
 		json!({ "name": "x", "slug": "Not Valid" }),
 		json!({ "name": "x", "slug": "-x" }),
 	] {
