@@ -334,7 +334,16 @@ pub async fn enable(
 /// `Forbidden`, `ServerNotFound`, `NotFound` when there is none, `Conflict` while a domain is
 /// served through it, `Cloudflare` when it refuses (the tunnel may still have connections: try
 /// again in a minute).
-pub async fn disable(s: &AppState, user: UserId, team: TeamId, server: ServerId) -> AppResult<()> {
+///
+/// The agent is asked once, at this moment: one that does not answer (the host is gone) is left
+/// alone, so that a tunnel, and with it the server, can still be removed. Returns whether it was
+/// asked; when not, `cloudflared` is still running on the host, if the host is.
+pub async fn disable(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	server: ServerId,
+) -> AppResult<bool> {
 	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
 	let server = scope::server(&s.db, team, server).await?;
 	let (tunnel, account) = tunnel_of(&s.db, server.id)
@@ -347,11 +356,16 @@ pub async fn disable(s: &AppState, user: UserId, team: TeamId, server: ServerId)
 			hosts.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
 		)));
 	}
-	s.agents
-		.client(s, &server)
-		.await?
-		.send(Method::DELETE, "/v1/tunnel")
-		.await?;
+	let asked = match s.agents.answering(s, &server).await {
+		Some(agent) => {
+			agent.send(Method::DELETE, "/v1/tunnel").await?;
+			true
+		}
+		None => {
+			tracing::warn!(server = %server.id, "the agent does not answer; its tunnel is removed at Cloudflare only");
+			false
+		}
+	};
 	let token = account.token(s)?;
 	client(s, &token)
 		.delete_tunnel(&account.account_id, &tunnel.tunnel_id)
@@ -367,10 +381,12 @@ pub async fn disable(s: &AppState, user: UserId, team: TeamId, server: ServerId)
 		team,
 		"server.tunnel_disable",
 		Target::new("server", server.id).named(&server.name),
-		Diff::new().set("tunnel_id", tunnel.tunnel_id),
+		Diff::new()
+			.set("tunnel_id", tunnel.tunnel_id)
+			.set("agent_asked", asked),
 	)
 	.await;
-	Ok(())
+	Ok(asked)
 }
 
 /// What a domain change needs of Cloudflare, loaded once.

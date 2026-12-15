@@ -102,6 +102,10 @@ impl World {
 struct Host {
 	removed: Arc<Mutex<Vec<String>>>,
 	fail_services: Arc<std::sync::atomic::AtomicBool>,
+	/// While set, removing a service waits for `release`, after saying so on `entered`.
+	hold: Arc<std::sync::atomic::AtomicBool>,
+	entered: Arc<tokio::sync::Notify>,
+	release: Arc<tokio::sync::Notify>,
 }
 
 impl Host {
@@ -109,11 +113,21 @@ impl Host {
 		let (host, pool) = (self.clone(), db.clone());
 		let app = axum::Router::new()
 			.route(
+				"/v1/health",
+				axum::routing::get(|| async {
+					axum::Json(json!({ "version": "0.1.9", "podman_version": "5", "features": [] }))
+				}),
+			)
+			.route(
 				"/v1/services/{service}",
 				axum::routing::delete(
 					move |axum::extract::Path(service): axum::extract::Path<String>| {
 						let (host, pool) = (host.clone(), pool.clone());
 						async move {
+							if host.hold.load(std::sync::atomic::Ordering::SeqCst) {
+								host.entered.notify_one();
+								host.release.notified().await;
+							}
 							let job: Option<String> = sqlx::query_scalar(
 								"SELECT status FROM jobs WHERE kind = 'deploy' ORDER BY id DESC LIMIT 1",
 							)
@@ -762,36 +776,16 @@ async fn an_application_on_a_server_that_is_not_active_is_deleted_only_with_the_
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
-async fn a_forced_delete_of_an_application_on_an_active_server_is_refused(db: PgPool) {
+async fn a_forced_delete_asks_the_agent_once_more_and_a_server_that_answers_is_not_dead(
+	db: PgPool,
+) {
 	let w = World::new(db.clone()).await;
 	let host = Host::default();
 	host.serve(&db, &w.s.config.local_agent_socket);
 	let app = w.create_app("web").await;
 	running_deploy(&w, app, "succeeded").await;
-	let (status, body) = w
-		.send(
-			"DELETE",
-			&format!(
-				"/projects/{}/applications/{app}?force=true&confirm=web",
-				w.project
-			),
-			None,
-		)
-		.await;
-	assert_eq!(status, StatusCode::CONFLICT, "{body}");
-	assert_eq!(
-		body["error"],
-		"local is active, so its containers are removed first. A forced delete is only for a server that is not."
-	);
-	assert_eq!(
-		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
-			.await,
-		1
-	);
-	assert!(host.removed().is_empty());
-
-	// A server that has not answered for its grace window is not active either.
-	sqlx::query("UPDATE servers SET health = 'down' WHERE id = $1")
+	// One missed probe marks the server unreachable at once; it is not dead.
+	sqlx::query("UPDATE servers SET status = 'unreachable' WHERE id = $1")
 		.bind(w.local)
 		.execute(&db)
 		.await
@@ -807,9 +801,35 @@ async fn a_forced_delete_of_an_application_on_an_active_server_is_refused(db: Pg
 		)
 		.await;
 	assert!(status.is_success(), "{status} {body}");
-	assert!(
-		host.removed().is_empty(),
-		"a forced delete asks nothing of the server"
+	assert_eq!(body["note"], Value::Null, "{body}");
+	assert_eq!(
+		host.removed(),
+		[format!("app-{app} (deploy job succeeded)")],
+		"the containers were removed, as in a delete without force"
+	);
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
+			.await,
+		0
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_forced_delete_leaves_the_containers_only_when_the_agent_does_not_answer_now(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	// Active in the database, and nothing listens on its socket.
+	let app = w.create_app("web").await;
+	running_deploy(&w, app, "succeeded").await;
+	let path = format!("/projects/{}/applications/{app}", w.project);
+	let (status, body) = w.send("DELETE", &path, None).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	let (status, body) = w
+		.send("DELETE", &format!("{path}?force=true&confirm=web"), None)
+		.await;
+	assert!(status.is_success(), "{status} {body}");
+	assert_eq!(
+		body["note"],
+		"Containers on local were not removed; remove them there."
 	);
 }
 
@@ -956,4 +976,49 @@ async fn the_first_prune_after_an_upgrade_deletes_three_thousand_scans_in_batche
 	assert_eq!(removed, 3000);
 	assert_eq!(crate::tests::count(&db, "image_scans").await, 0);
 	assert_eq!(crate::tests::count(&db, "scan_findings").await, 0);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_deploy_queued_while_the_delete_waits_on_the_server_is_refused(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let host = Host::default();
+	host.serve(&db, &w.s.config.local_agent_socket);
+	host.hold.store(true, std::sync::atomic::Ordering::SeqCst);
+	let app = w.create_app("web").await;
+	running_deploy(&w, app, "succeeded").await;
+	let delete = tokio::spawn({
+		let (router, token, uri) = (
+			w.app.clone(),
+			w.token.clone(),
+			format!(
+				"/api/v1/teams/{}/projects/{}/applications/{app}",
+				w.team, w.project
+			),
+		);
+		async move { call(&router, "DELETE", &uri, Some(&token), None).await }
+	});
+	host.entered.notified().await;
+
+	// The delete is blocked in its call to the server: nothing may queue a deploy meanwhile.
+	let (status, body) = w
+		.send(
+			"POST",
+			&format!("/projects/{}/applications/{app}/deployments", w.project),
+			Some(json!({})),
+		)
+		.await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(body["error"], "This application is being deleted.");
+	let (status, body) = w.delete_app(app).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(body["error"], "This application is already being deleted.");
+
+	host.release.notify_one();
+	let (status, body) = delete.await.unwrap();
+	assert!(status.is_success(), "{status} {body}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
+			.await,
+		0
+	);
 }

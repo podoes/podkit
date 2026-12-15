@@ -918,14 +918,14 @@ const DELETE_MARK_FOR: &str = "10 minutes";
 /// deleted over running containers could not be told from a new owner's of the same hostname,
 /// and nothing would ever remove them.
 ///
-/// `force` is the application's slug, typed. It deletes the row without asking the server, and is
-/// accepted only while the server is not active (see [`server_is_dead`]): its containers and
-/// volumes are then left where they are, and the audit event and the answer say so.
+/// `force` is the application's slug, typed. It deletes the row without removing the containers
+/// when the server does not answer one call made now (see [`server_is_dead`]): its containers and
+/// volumes are then left where they are, and the audit event and the answer say so. A server
+/// that answers is asked as usual and `force` changes nothing.
 ///
 /// # Errors
-/// `Conflict` for a deploy that does not stop, a server that cannot remove the containers, a
-/// delete already running, and a forced delete of an application whose server is active;
-/// `Validation` for a `force` that is not the slug.
+/// `Conflict` for a deploy that does not stop, a server that cannot remove the containers and a
+/// delete already running; `Validation` for a `force` that is not the slug.
 pub async fn remove(
 	s: &AppState,
 	user: UserId,
@@ -946,13 +946,7 @@ pub async fn remove(
 				));
 			}
 			let server = scope::resource_server(&s.db, team, app.server_id).await?;
-			if !server_is_dead(s, &server).await? {
-				return Err(ServerError::Conflict(format!(
-					"{} is active, so its containers are removed first. A forced delete is only for a server that is not.",
-					server.name
-				)));
-			}
-			Some(server.name)
+			server_is_dead(s, &server).await?.then_some(server.name)
 		}
 	};
 	mark_deleting(s, app.id).await?;
@@ -1040,20 +1034,16 @@ async fn unmark_deleting(s: &AppState, app: ApplicationId) {
 	}
 }
 
-/// Whether the server of an application cannot be asked to remove its containers: its agent is
-/// not installed or did not answer the last check, or nothing has answered for its grace window.
-/// Only then may a delete leave the containers behind.
+/// Whether the server cannot be asked to remove an application's containers right now: it has no
+/// agent yet, or the agent does not answer one bounded call made at this moment. What the
+/// database says (`unreachable` after one missed check) is not enough: a server that flaps is
+/// not dead, and leaving its containers behind would orphan them. Only then may a delete leave
+/// them.
 ///
 /// # Errors
-/// The database fails.
+/// Never fails; the signature keeps room for the callers' `?`.
 pub async fn server_is_dead(s: &AppState, server: &Server) -> AppResult<bool> {
-	if server.status != servers::ServerStatus::Active {
-		return Ok(true);
-	}
-	Ok(servers::health::get(&s.db, server.id)
-		.await?
-		.and_then(|a| a.state)
-		== Some(servers::health::State::Down))
+	Ok(s.agents.answering(s, server).await.is_none())
 }
 
 /// How long a delete waits for a cancelled deploy to let go of the application.

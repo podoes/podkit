@@ -932,9 +932,29 @@ async fn ok_or_reason(resp: Response<Incoming>) -> Result<Response<Incoming>, Se
 	classify(resp, true).await
 }
 
-/// What the agent said, as one line a person can read: no control characters, at most 300.
+/// What the agent said, as one line a person can read: its first line only (Podman's detail
+/// follows it), with the credentials of any URL in it dropped, no control characters, at most
+/// 300 characters.
 fn reason_of(message: &str) -> String {
-	message
+	let first = message.lines().next().unwrap_or_default();
+	let mut clean = String::with_capacity(first.len());
+	let mut rest = first;
+	while let Some(at) = rest.find("://") {
+		let (head, tail) = rest.split_at(at + 3);
+		clean.push_str(head);
+		let end = tail
+			.find(|c: char| c == '/' || c.is_whitespace())
+			.unwrap_or(tail.len());
+		let authority = &tail[..end];
+		clean.push_str(
+			authority
+				.rsplit_once('@')
+				.map_or(authority, |(_, host)| host),
+		);
+		rest = &tail[end..];
+	}
+	clean.push_str(rest);
+	clean
 		.chars()
 		.map(|c| if c.is_control() { ' ' } else { c })
 		.take(300)
@@ -1105,10 +1125,18 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn an_agents_reason_is_one_short_line() {
+	fn an_agents_reason_is_one_short_line_without_credentials() {
 		assert_eq!(
-			reason_of("ingress setup failed:\n\tPermission denied\u{1b}[0m"),
-			"ingress setup failed:  Permission denied [0m"
+			reason_of("ingress setup failed: Permission denied\u{1b}[0m\nlistening on /run/x"),
+			"ingress setup failed: Permission denied [0m"
+		);
+		assert_eq!(
+			reason_of("pull https://bob:s3cret@registry.example.com/img failed: denied"),
+			"pull https://registry.example.com/img failed: denied"
+		);
+		assert_eq!(
+			reason_of("a http://u:p@h b https://x:y@z"),
+			"a http://h b https://z"
 		);
 		assert_eq!(reason_of(&"x".repeat(900)).len(), 300);
 	}

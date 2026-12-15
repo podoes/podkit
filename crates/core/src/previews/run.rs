@@ -316,7 +316,7 @@ async fn teardown(
 		log.push(LogStream::System, &format!("remove {}", app.name))
 			.await;
 		if let Err(e) = applications::service::remove_service(state, team, &app).await {
-			// A server that is not active cannot be asked, and would fail this every hour.
+			// A server that does not answer cannot be asked, and would fail this every hour.
 			let server = scope::resource_server(&state.db, team, app.server_id)
 				.await
 				.map_err(|e| failed(e.to_string()))?;
@@ -329,7 +329,7 @@ async fn teardown(
 			log.push(
 				LogStream::System,
 				&format!(
-					"{} is not active: the containers of {} were not removed; remove them there",
+					"{} does not answer: the containers of {} were not removed; remove them there",
 					server.name, app.name
 				),
 			)

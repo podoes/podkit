@@ -409,7 +409,7 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 						}
 						p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
 						p class="text-sm" "data-show"="$_force_offer" style="display: none" {
-							"The server is not active, so its containers and volumes cannot be removed now. "
+							"The server does not answer, so its containers and volumes cannot be removed now. "
 							"Delete anyway removes the application from podkit and leaves them on the server for you to remove there."
 						}
 					}

@@ -1020,3 +1020,63 @@ async fn a_server_that_lost_its_token_is_sent_it_again(db: PgPool) {
 	assert_eq!(sent.len(), 2);
 	assert_eq!(sent[1], json!({ "token": RUN_TOKEN }));
 }
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_tunnel_of_a_server_whose_agent_is_gone_can_be_turned_off_and_the_server_deleted(
+	db: PgPool,
+) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	// A remote server that never got an agent, with a tunnel made while it had one.
+	let key = crate::ids::SshKeyId::generate().0;
+	sqlx::query("INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key) VALUES ($1, $2, 'k', 'ed25519', ''::bytea)")
+		.bind(key).bind(r.team).execute(&db).await.unwrap();
+	let edge = crate::ids::ServerId::generate().0;
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path, is_local, status)
+		VALUES ($1, $2, 'edge', '198.51.100.7', 'root', $3, '/run/podman.sock', FALSE, 'unreachable')",
+	)
+	.bind(edge).bind(r.team).bind(key).execute(&db).await.unwrap();
+	sqlx::query(
+		"INSERT INTO server_tunnels (server_id, cloudflare_account_id, tunnel_id, tunnel_token)
+		VALUES ($1, $2, 'tun-gone', ''::bytea)",
+	)
+	.bind(edge)
+	.bind(account)
+	.execute(&db)
+	.await
+	.unwrap();
+	r.cf.tunnels.lock().unwrap().push("tun-gone".to_owned());
+
+	let (status, body) = r.call("DELETE", &format!("/servers/{edge}"), None).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert!(
+		body["error"]
+			.as_str()
+			.unwrap()
+			.contains("Cloudflare tunnels (tun-gone)"),
+		"{body}"
+	);
+
+	let (status, body) = r
+		.call("DELETE", &format!("/servers/{edge}/tunnel"), None)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(body["enabled"], false);
+	assert_eq!(
+		body["note"],
+		"The server's agent did not answer, so cloudflared was not stopped on the host; the tunnel is deleted at Cloudflare."
+	);
+	assert!(
+		r.cf.tunnels.lock().unwrap().is_empty(),
+		"deleted at Cloudflare"
+	);
+	assert_eq!(
+		*r.agent.deletes.lock().unwrap(),
+		0,
+		"that agent is another server's"
+	);
+
+	let (status, body) = r.call("DELETE", &format!("/servers/{edge}"), None).await;
+	assert!(status.is_success(), "{status} {body}");
+}

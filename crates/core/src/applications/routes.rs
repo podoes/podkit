@@ -207,7 +207,7 @@ pub struct DeleteApplicationResponse {
 
 #[derive(Deserialize)]
 pub struct DeleteQuery {
-	/// Delete although the server is not active, leaving its containers where they are.
+	/// Delete although the server does not answer, leaving its containers where they are.
 	#[serde(default)]
 	force: bool,
 	/// With `force`: the application's slug.
