@@ -47,7 +47,7 @@ pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy, switching:
 				"Routes web traffic to the applications on this server by hostname. Saving switches a running server "
 				"at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy "
 				"are unreachable until the new one is up. "
-				"The switch runs to its end even if this page loses its connection: reload it once the proxy is back. "
+				"With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. "
 				"After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read."
 			}
 			@if switching {

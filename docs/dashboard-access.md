@@ -41,6 +41,33 @@ Set `PUBLIC_URL` to the dashboard's address. podkit takes the scheme of a reques
 `X-Forwarded-Proto`, which Traefik sets, so the session cookie is `__Host-session` and changes from
 the pages are accepted ([registration](registration.md)).
 
+## Under podgate
+
+podgate reads the same `traefik.*` labels, so the relay container is routed there too, with one condition. When an
+application in the same DNS zone owns a wildcard that podkit orders over DNS-01 (`*.example.com`), podgate refuses a
+second application under that wildcard that asks for HTTP-01, which is what the relay's labels are
+(`tls_policy_conflict`, [podgate's rules](https://github.com/podoes/podgate/blob/v0.3.0/docs/architecture.md)). It leaves the
+relay out of its table, and the wildcard application answers for the dashboard host. Add two labels to the relay
+container, which Traefik ignores. The relay above, with them:
+
+```sh
+podman run -d --name podkit-dash --network podkit \
+  --label podgate.tls=acme --label podgate.tls.challenge=dns-01 \
+  -v "$XDG_RUNTIME_DIR/podkit-dash:/dash" \
+  docker.io/alpine/socat:1.8.0.3 \
+  -t 30 TCP-LISTEN:8080,fork,reuseaddr UNIX-CONNECT:/dash/dash.sock
+```
+
+(plus the `traefik.*` labels it already has). Labels cannot be changed on a running container: stop it, remove it
+(`podman stop podkit-dash && podman rm podkit-dash`) and run it again with the new labels, or edit the Quadlet unit and
+restart it. The dashboard is unreachable while it is recreated.
+
+With them the relay and the wildcard application agree and both are routed (proven with podgate 0.3.0:
+`agent/tests/podgate.rs`, `the_dashboard_relay_is_routed_next_to_a_dns01_wildcard_only_with_the_podgate_labels`;
+the HTTP route and the provider's check were observed, a certificate for the dashboard host over DNS-01 was not). The
+dashboard host must lie inside a zone of a DNS provider of the server ([dns-challenge](dns-challenge.md)), since podgate
+orders DNS-01 only there. A dashboard with no wildcard in its zone needs nothing.
+
 ## The options
 
 - **No `-T`.** `-T` is the total inactivity timeout: socat ends a connection nothing crossed for that

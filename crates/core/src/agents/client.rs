@@ -37,6 +37,9 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
 const HARDWARE_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a person's proxy setup waits: it may begin with a pull of the proxy's image, which
+/// the agent bounds at ten minutes. The agent finishes the setup whether the caller waits or not.
+const INGRESS_TIMEOUT: Duration = Duration::from_mins(11);
 /// A DNS provider test looks up the zone (10 s), calls the provider twice (8 s each) and waits up
 /// to 38 s twice for a name server to show and drop the record: 102 s at the worst.
 const DNS_TEST_TIMEOUT: Duration = Duration::from_secs(120);
@@ -58,6 +61,22 @@ const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 pub struct AgentTerminal {
 	pub socket: tokio_tungstenite::WebSocketStream<UnixStream>,
 	_tunnel: Option<Arc<SshTunnel>>,
+}
+
+/// Who asks the agent to set the reverse proxy up, which decides how long the call waits.
+/// A setup runs detached on the agent, so giving up early loses nothing: the work goes on and
+/// whoever asked repeats the call (and gets the answer) later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IngressCall {
+	/// A switch a person waits for, from the task that outlives its request. Waits up to
+	/// [`INGRESS_TIMEOUT`] and queues behind a running setup.
+	Switch,
+	/// The 30 s status sync: waits as any other call of it does, and is answered `409`
+	/// ([`proto::INGRESS_SETUP_BUSY`]) instead of queueing while a setup runs, so one stuck
+	/// agent cannot hold up the sweep of every other server.
+	Sweep,
+	/// A best-effort nudge (a tunnel change): waits as an ordinary call does and queues.
+	BestEffort,
 }
 
 /// Talks to one server's agent over its unix socket.
@@ -486,6 +505,25 @@ impl AgentClient {
 		.await
 	}
 
+	/// Has the agent set the reverse proxy up as `ingress` says (`POST /v1/ingress/ensure`). How
+	/// long the call waits, and whether it queues behind a setup that already runs, is `call`.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`]; `Conflict` for [`IngressCall::Sweep`] when the agent is busy.
+	pub async fn ensure_ingress(
+		&self,
+		ingress: &proto::Ingress,
+		call: IngressCall,
+	) -> Result<(), ServerError> {
+		let (limit, path) = match call {
+			IngressCall::Switch => (INGRESS_TIMEOUT, "/v1/ingress/ensure"),
+			IngressCall::Sweep => (REQUEST_TIMEOUT, "/v1/ingress/ensure?if_idle=true"),
+			IngressCall::BestEffort => (REQUEST_TIMEOUT, "/v1/ingress/ensure"),
+		};
+		self.send_json_within(limit, Method::POST, path, ingress)
+			.await
+	}
+
 	/// Like [`AgentClient::send`], with a JSON request body.
 	///
 	/// # Errors
@@ -496,9 +534,20 @@ impl AgentClient {
 		path: &str,
 		body: &(impl Serialize + Sync),
 	) -> Result<(), ServerError> {
+		self.send_json_within(REQUEST_TIMEOUT, method, path, body)
+			.await
+	}
+
+	async fn send_json_within(
+		&self,
+		limit: Duration,
+		method: Method,
+		path: &str,
+		body: &(impl Serialize + Sync),
+	) -> Result<(), ServerError> {
 		let body = encode(Some(body))?;
 		let request = self.request(method, path, body);
-		with_timeout(REQUEST_TIMEOUT, async {
+		with_timeout(limit, async {
 			let resp = ok_or_error(request?.await?).await?;
 			drain(resp).await
 		})
@@ -1017,6 +1066,49 @@ mod tests {
 		let mut s = LineSplitter::new(4);
 		s.push(b"abcdef\n");
 		assert_eq!(s.next_line(), Err(LineTooLong(4)));
+	}
+
+	/// A proxy setup that starts with an image pull takes minutes, and the agent finishes it
+	/// whatever the caller does; an ordinary call gives up after 30 s.
+	#[tokio::test(start_paused = true)]
+	async fn a_proxy_setup_may_take_longer_than_an_ordinary_agent_call() {
+		let dir = tempfile::tempdir().unwrap();
+		let socket = dir.path().join("agent.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(|| async {
+			tokio::time::sleep(Duration::from_secs(100)).await;
+			StatusCode::NO_CONTENT
+		});
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let client = AgentClient::at(socket);
+		let ingress = proto::Ingress {
+			http_port: 80,
+			https_port: 443,
+			acme_email: None,
+			proxy: proto::Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
+			dns: Vec::new(),
+			private: None,
+		};
+		let ordinary = client
+			.send_json(Method::POST, "/v1/ingress/ensure", &ingress)
+			.await;
+		assert!(
+			matches!(ordinary, Err(ServerError::AgentUnavailable)),
+			"{ordinary:?}"
+		);
+		for short in [IngressCall::Sweep, IngressCall::BestEffort] {
+			let answer = client.ensure_ingress(&ingress, short).await;
+			assert!(
+				matches!(answer, Err(ServerError::AgentUnavailable)),
+				"{short:?} gives up at 30 s: {answer:?}"
+			);
+		}
+		client
+			.ensure_ingress(&ingress, IngressCall::Switch)
+			.await
+			.unwrap();
 	}
 
 	#[test]

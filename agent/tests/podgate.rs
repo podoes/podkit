@@ -1062,3 +1062,208 @@ async fn deleting_the_last_app_of_a_network_keeps_open_connections_on_podgate() 
 	)
 	.await;
 }
+
+const RELAY: &str = "podkit-test-dash-relay";
+
+/// The dashboard relay of `docs/dashboard-access.md` (#379): an operator's container on the
+/// `podkit` network that carries the `traefik.*` labels of a custom domain, next to an application
+/// that owns a DNS-01 wildcard of the same zone. Without `podgate.tls.challenge=dns-01` on the
+/// relay the provider drops it (`tls_policy_conflict`: HTTP-01 against DNS-01 under one wildcard)
+/// and the wildcard answers for the dashboard host; with it the relay is routed.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the podgate and pebble images and local test ports"]
+#[allow(clippy::too_many_lines, reason = "one scenario, read top to bottom")]
+async fn the_dashboard_relay_is_routed_next_to_a_dns01_wildcard_only_with_the_podgate_labels() {
+	let _guard = PROXY.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	clean(&podman).await;
+	podman.remove(RELAY).await.unwrap();
+	podman.remove(PEBBLE).await.unwrap();
+	podman.ensure_network(ingress::NETWORK).await.unwrap();
+	let ca = start_pebble(data.path());
+
+	let zone = "dash-test.example.invalid";
+	let hook = proto::DnsCredentials {
+		id: 1,
+		version: 1,
+		zones: vec![zone.to_owned()],
+		config: proto::DnsConfig::Webhook {
+			url: "https://dns.example.invalid/hook".to_owned(),
+		},
+		secret: Some(proto::DnsSecret::new("token".to_owned())),
+	};
+	agent::dns::put(data.path(), &hook).unwrap();
+	let port = TEST_INGRESS_PORT + 70;
+	let mut config = ingress(port, Proxy::Podgate);
+	config.acme_email = Some("test@podkit.dev".to_string());
+	config.acme_directory = Some("https://pebble:14000/dir".to_string());
+	config.acme_ca_file = Some(ca.to_str().unwrap().to_string());
+	config.dns = vec![proto::DnsResolver {
+		id: 1,
+		kind: proto::DnsKind::Webhook,
+		zones: vec![zone.to_owned()],
+		version: 1,
+	}];
+	remove_releases(&podman).await;
+	Box::pin(podgate::ensure(
+		&podman,
+		&config,
+		&local_socket_path(),
+		data.path(),
+	))
+	.await
+	.expect("ensure podgate");
+
+	// The wildcard application as podkit deploys it for a DNS-01 host.
+	let routing = proto::Routing {
+		http_hosts: Vec::new(),
+		https_hosts: Vec::new(),
+		dns_hosts: vec![proto::DnsHost {
+			host: format!("*.{zone}"),
+			provider: 1,
+			cert: None,
+		}],
+		paths: Vec::new(),
+		www: Vec::new(),
+		https_port: None,
+		access: None,
+		edge_hosts: Vec::new(),
+		tunnel_hosts: Vec::new(),
+	};
+	let mut app_labels = ingress::routing_labels("app-9001", &[format!("whoami.{zone}")], 8080);
+	app_labels.extend(ingress::secure_routing_labels(
+		"app-9001",
+		&routing.https_hosts,
+		&routing.dns_hosts,
+	));
+	ingress::adapt_labels_for_podgate(&mut app_labels, &routing);
+	app_labels.push(("podgate.revision".to_owned(), "d-1".to_owned()));
+	app_labels.push((ingress::NETWORK_LABEL.to_string(), ENV_NETWORK.to_string()));
+	common::build_busybox_app(
+		&podman,
+		"podkit-podgate-test:latest",
+		"hello-from-the-wildcard-app",
+	)
+	.await;
+	podman.remove(APP).await.unwrap();
+	podman.create_network(ENV_NETWORK, false).await.unwrap();
+	podman
+		.create_container(ContainerSpec {
+			name: APP.to_string(),
+			image: "podkit-podgate-test:latest".to_string(),
+			network: ENV_NETWORK.to_string(),
+			labels: app_labels,
+			..Default::default()
+		})
+		.await
+		.expect("create the wildcard app");
+	podman.start(APP).await.expect("start the wildcard app");
+
+	// The relay as `docs/dashboard-access.md` has it: the labels podkit writes for a custom domain.
+	let dash = format!("dash.{zone}");
+	common::build_busybox_app(
+		&podman,
+		"podkit-podgate-relay:latest",
+		"hello-from-the-relay",
+	)
+	.await;
+	let relay_labels = |podgate: bool| {
+		let mut labels = ingress::routing_labels("podkit-dash", std::slice::from_ref(&dash), 8080);
+		labels.extend(ingress::secure_routing_labels(
+			"podkit-dash",
+			std::slice::from_ref(&dash),
+			&[],
+		));
+		if podgate {
+			labels.push(("podgate.tls".to_owned(), "acme".to_owned()));
+			labels.push(("podgate.tls.challenge".to_owned(), "dns-01".to_owned()));
+		}
+		labels
+	};
+	let start_relay = |labels: Vec<(String, String)>| {
+		let podman = podman.clone();
+		async move {
+			podman.remove(RELAY).await.unwrap();
+			podman
+				.create_container(ContainerSpec {
+					name: RELAY.to_string(),
+					image: "podkit-podgate-relay:latest".to_string(),
+					network: ingress::NETWORK.to_string(),
+					labels,
+					..Default::default()
+				})
+				.await
+				.expect("create the relay");
+			podman.start(RELAY).await.expect("start the relay");
+			ingress::sync_networks(&podman).await.unwrap();
+		}
+	};
+	let check = || {
+		let out = std::process::Command::new("podman")
+			.args([
+				"exec",
+				PROVIDER_CONTAINER_NAME,
+				"/usr/local/bin/podgate-provider",
+				"check",
+				"--config",
+				"/etc/podgate/provider.toml",
+			])
+			.output()
+			.expect("podman exec");
+		format!(
+			"{}{}",
+			String::from_utf8_lossy(&out.stdout),
+			String::from_utf8_lossy(&out.stderr)
+		)
+	};
+
+	start_relay(relay_labels(false)).await;
+	let whoami = get_body(port, &format!("whoami.{zone}")).await;
+	let without = get_body_for(port, &dash, "hello-from-the-relay").await;
+	let conflict = check();
+
+	start_relay(relay_labels(true)).await;
+	let with = get_body_for(port, &dash, "hello-from-the-relay").await;
+	let wildcard = get_body(port, &format!("whoami.{zone}")).await;
+	let agreed = check();
+
+	podman.remove(RELAY).await.unwrap();
+	podman.remove(PEBBLE).await.unwrap();
+	clean(&podman).await;
+	assert!(
+		whoami.is_some_and(|b| b.contains("hello-from-the-wildcard-app")),
+		"the wildcard app is served"
+	);
+	assert!(
+		without.is_none() && conflict.contains("tls_policy_conflict"),
+		"without the podgate labels the relay is dropped: {without:?} {conflict}"
+	);
+	assert!(
+		with.is_some() && agreed.contains("valid"),
+		"with them the relay is routed: {with:?} {agreed}"
+	);
+	assert!(
+		wildcard.is_some_and(|b| b.contains("hello-from-the-wildcard-app")),
+		"the wildcard application is still served beside the relay"
+	);
+}
+
+/// Waits for `host` to answer with a body that contains `marker`.
+async fn get_body_for(port: u16, host: &str, marker: &str) -> Option<String> {
+	let client = reqwest::Client::new();
+	for _ in 0..20 {
+		tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+		if let Ok(resp) = client
+			.get(format!("http://127.0.0.1:{port}/"))
+			.header("Host", host)
+			.send()
+			.await
+			&& let Ok(body) = resp.text().await
+			&& body.contains(marker)
+		{
+			return Some(body);
+		}
+	}
+	None
+}

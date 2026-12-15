@@ -217,16 +217,48 @@ pub async fn ensure(
 	podman_socket: &str,
 	data_dir: &Path,
 ) -> Result<(), PodmanError> {
+	let plan = plan(podman, ingress, data_dir).await?;
+	ensure_planned(podman, ingress, podman_socket, data_dir, plan).await
+}
+
+/// The DNS providers of an ingress, read and checked.
+pub(crate) struct Plan {
+	dns: Vec<ResolvedDns>,
+}
+
+/// Checks the configuration `ingress` describes for podgate and prepares what it needs on the
+/// host, without touching a proxy container: [`ingress::ensure`] runs it before it removes the
+/// proxy that runs now. Creating the network and the state directory is idempotent.
+///
+/// # Errors
+/// A DNS provider has no files or two of them answer one zone, or the network or the state
+/// directory cannot be made.
+pub(crate) async fn plan(
+	podman: &Podman,
+	ingress: &Ingress,
+	data_dir: &Path,
+) -> Result<Plan, PodmanError> {
+	let dns = resolve_dns(data_dir, ingress).map_err(PodmanError::Invalid)?;
 	podman.ensure_network(ingress::NETWORK).await?;
 
 	let root = data_dir.join("podgate");
 	tokio::fs::create_dir_all(root.join("run")).await?;
 	tokio::fs::create_dir_all(root.join("provider")).await?;
 	ensure_skew_key(&root.join("provider/skew.key")).await?;
+	Ok(Plan { dns })
+}
 
-	ensure_daemon(podman, ingress, &root).await?;
+/// What [`ensure`] does once [`plan`] has passed.
+pub(crate) async fn ensure_planned(
+	podman: &Podman,
+	ingress: &Ingress,
+	podman_socket: &str,
+	data_dir: &Path,
+	plan: Plan,
+) -> Result<(), PodmanError> {
+	ensure_daemon(podman, ingress, &data_dir.join("podgate")).await?;
 	ingress::sync_networks(podman).await?;
-	ensure_provider(podman, ingress, podman_socket, data_dir).await
+	ensure_provider(podman, ingress, podman_socket, data_dir, &plan.dns).await
 }
 
 /// The key the provider signs its stickiness cookies with. Created once, readable by the
@@ -355,12 +387,12 @@ async fn ensure_provider(
 	ingress: &Ingress,
 	podman_socket: &str,
 	data_dir: &Path,
+	dns: &[ResolvedDns],
 ) -> Result<(), PodmanError> {
-	let dns = resolve_dns(data_dir, ingress).map_err(PodmanError::Invalid)?;
-	let text = provider_config(ingress, &dns);
+	let text = provider_config(ingress, dns);
 	// The settings are in the text; the credentials are not, so their version joins the hash.
 	let mut versions = String::new();
-	for provider in &dns {
+	for provider in dns {
 		let _ = write!(versions, "|dns:{}:{}", provider.id, provider.version);
 	}
 	let hash = sha256_hex(&format!("{PODGATE_IMAGE}|{podman_socket}|{text}{versions}"));

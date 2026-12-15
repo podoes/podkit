@@ -13,9 +13,9 @@ pub use routes::router;
 #[cfg(test)]
 mod tests;
 
+use axum::http::Method;
 use std::net::{IpAddr, SocketAddr};
 
-use axum::http::Method;
 use proto::{PRIVATE_ENTRY_PORT, PrivateEntry, RemoteRoute, RemoteRoutes, Routing};
 use sqlx::PgPool;
 
@@ -161,6 +161,8 @@ pub async fn table(state: &AppState, edge: &Server) -> Result<RemoteRoutes, Serv
 pub async fn push(state: &AppState, edge: &Server) -> Result<(), ServerError> {
 	let table = table(state, edge).await?;
 	let client = state.agents.client(state, edge).await?;
+	// The ordinary timeout: the agent finishes the setup on its own task, a push that gave up
+	// is repeated by the next sweep, and the status sync must not wait for a stuck agent.
 	client
 		.send_json(Method::PUT, "/v1/ingress/remote-routes", &table)
 		.await?;
