@@ -156,8 +156,12 @@ mod tests {
 
 	use super::*;
 
-	#[test]
-	fn the_signup_queue_holds_one_hashing_and_a_few_waiting_and_turns_the_rest_away() {
+	/// Tests that count the registration queue or fill it run one at a time.
+	static QUEUE_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+	#[tokio::test]
+	async fn the_signup_queue_holds_one_hashing_and_a_few_waiting_and_turns_the_rest_away() {
+		let _alone = QUEUE_TESTS.lock().await;
 		let places: Vec<_> = (0..=SIGNUP_QUEUE)
 			.map(|_| Queued::join().unwrap())
 			.collect();
@@ -175,6 +179,7 @@ mod tests {
 	/// hashes. (The reverse is the next test.)
 	#[tokio::test]
 	async fn a_sign_in_holding_its_permit_does_not_hold_up_registration() {
+		let _alone = QUEUE_TESTS.lock().await;
 		let _signin = LIMIT.acquire().await.unwrap();
 		let hashed = tokio::time::timeout(
 			Duration::from_secs(20),

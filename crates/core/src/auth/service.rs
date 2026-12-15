@@ -60,20 +60,8 @@ pub(crate) fn check_details<'a>(name: &'a str, password: &str) -> AppResult<&'a 
 	Ok(name)
 }
 
-/// Argon2id of a new password.
-///
-/// # Errors
-/// `Internal` when hashing fails (logged).
-pub(crate) async fn hash_password(password: &str) -> AppResult<String> {
-	crypto::hash(Zeroizing::new(password.to_owned()))
-		.await
-		.map_err(|e| {
-			tracing::error!(error = %format!("{e:#}"), "password hashing failed");
-			ServerError::Internal
-		})
-}
-
-/// [`hash_password`] under the registration permit: a full queue answers as too many attempts.
+/// Argon2id of a new account's password under the registration permit: a full queue answers as
+/// too many attempts.
 pub(crate) async fn hash_signup_password(password: &str) -> AppResult<String> {
 	match crypto::hash_signup(Zeroizing::new(password.to_owned())).await {
 		Ok(Some(hash)) => Ok(hash),
