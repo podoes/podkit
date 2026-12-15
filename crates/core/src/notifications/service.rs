@@ -158,9 +158,6 @@ pub async fn update_channel(
 		let old = &current.config.0;
 		// The token goes to the ntfy server or the Bot API address: moving either needs the token
 		// again (net::destination). A page that never sends a blank token is unaffected.
-		fn typed(field: &str) -> Option<&str> {
-			Some(field).filter(|f| !f.trim().is_empty())
-		}
 		let token_moved = match current.kind {
 			ChannelKind::Telegram => typed(&fields.api_base).is_some_and(|new| {
 				crate::net::destination::moved(
@@ -249,6 +246,11 @@ async fn vet_built(s: &AppState, built: &super::channel::Built) -> AppResult<()>
 			.map_err(|_| crate::net::outbound::refused())?;
 	}
 	Ok(())
+}
+
+/// `field` when something was typed in it.
+fn typed(field: &str) -> Option<&str> {
+	Some(field).filter(|f| !f.trim().is_empty())
 }
 
 fn or_keep(given: &str, stored: Option<&str>) -> String {

@@ -904,10 +904,11 @@ mod tests {
 		)
 		.await;
 		assert_contains(&body, "more than yours");
+		// Bob shares no team with carol, so he invites her; alice, the instance administrator, adds.
 		let (_, _, body) = post_signals(
 			&app,
 			&url,
-			Some(&bob),
+			Some(&alice),
 			&json!({ "email": "carol@example.com", "newrole": MEMBER.to_string() }),
 		)
 		.await;

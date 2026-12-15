@@ -60,13 +60,14 @@ pub async fn add(
 ) -> AppResult<TeamMember> {
 	authorize(db, user, team, Action::Create, Resource::Membership).await?;
 
+	// The role is judged before the address, so what is refused about the role says nothing about
+	// who has an account.
+	super::ensure_assignable(db, team, role).await?;
+	super::ensure_within(db, user, team, role).await?;
 	let invitee = match users::find_by_email(db, &normalize_email_lenient(email)).await? {
 		Some(found) if directly_addable(db, user, found.id).await? => found,
 		_ => return Err(ServerError::Validation(NOT_ADDABLE.to_owned())),
 	};
-
-	super::ensure_assignable(db, team, role).await?;
-	super::ensure_within(db, user, team, role).await?;
 
 	if super::find(db, team, invitee.id).await?.is_some() {
 		return Err(ServerError::AlreadyMember);

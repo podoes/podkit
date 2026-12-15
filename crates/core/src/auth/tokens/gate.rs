@@ -101,18 +101,18 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 	}
 
 	// The instance's settings are a person's too, whoever the token's user is: a token belongs to
-	// one team. That includes the limits of a team, which only the instance administrator sets.
-	if first == "instance"
-		|| (first == "teams"
-			&& segments.get(2) == Some(&"usage")
-			&& segments.get(3) == Some(&"limits"))
-	{
+	// one team.
+	if first == "instance" {
 		return Err(ServerError::Forbidden);
 	}
 
 	let in_team = first == "teams" && segments.len() >= 2;
 	if in_team && id(segments.get(1)) != Some(grant.team.0) {
 		return Err(ServerError::NotFound);
+	}
+	// A team's limits are set by the instance administrator, not by a team's token.
+	if in_team && segments.get(2) == Some(&"usage") && segments.get(3) == Some(&"limits") {
+		return Err(ServerError::Forbidden);
 	}
 
 	let in_project = in_team && segments.get(2) == Some(&"projects") && segments.len() >= 4;

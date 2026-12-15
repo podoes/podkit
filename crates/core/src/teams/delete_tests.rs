@@ -15,8 +15,8 @@ use crate::error::ServerError;
 use crate::ids::{RoleId, TeamId, UserId};
 use crate::members::service as members;
 use crate::tests::{
-	call, count, db_test, rows_pointing_at, seed_app_and_database, signup, state, user_id,
-	user_with_team,
+	call, count, db_test, join_by_invite, rows_pointing_at, seed_app_and_database, signup, state,
+	user_id, user_with_team,
 };
 
 const OWNER: i64 = 1;
@@ -47,15 +47,15 @@ async fn delete(app: &Router, token: &str, team: i64, confirm: &str) -> (StatusC
 /// `name` joins `team` with `role`; returns their session token.
 async fn joined(app: &Router, owner: &str, team: i64, name: &str, role: i64) -> String {
 	let token = signup(app, name).await;
-	let (s, b) = call(
+	join_by_invite(
 		app,
-		"POST",
-		&format!("{}/members", team_path(team)),
-		Some(owner),
-		Some(json!({ "email": format!("{name}@example.com"), "role_id": role })),
+		owner,
+		team,
+		&token,
+		&format!("{name}@example.com"),
+		role,
 	)
 	.await;
-	assert!(s.is_success(), "add {name}: {s} {b}");
 	token
 }
 
@@ -1292,15 +1292,7 @@ async fn the_event_goes_to_a_team_where_the_caller_can_read_it(db: PgPool) {
 	let (bob, team) = user_with_team(&app, "bob").await;
 	let (dana, dana_team) = user_with_team(&app, "dana").await;
 	// Bob is a Developer in dana's team, which has a lower id than his second team.
-	let (s, b) = call(
-		&app,
-		"POST",
-		&format!("{}/members", team_path(dana_team)),
-		Some(&dana),
-		Some(json!({ "email": "bob@example.com", "role_id": DEVELOPER })),
-	)
-	.await;
-	assert!(s.is_success(), "{b}");
+	join_by_invite(&app, &dana, dana_team, &bob, "bob@example.com", DEVELOPER).await;
 	let (s, second) = call(
 		&app,
 		"POST",
@@ -1703,7 +1695,9 @@ async fn a_token_created_while_the_team_is_deleted_is_made_or_not_found(db: PgPo
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_create_that_lost_the_team_to_a_delete_is_a_404_whatever_it_makes(db: PgPool) {
 	let w = World::new(db.clone()).await;
-	signup(&w.app, "dana").await;
+	// Dana shares bob's second team, so bob may add her to the team being made.
+	let dana = signup(&w.app, "dana").await;
+	join_by_invite(&w.app, &w.bob, w.second, &dana, "dana@example.com", MEMBER).await;
 	let creates = [
 		("projects", json!({ "name": "Web", "slug": "web" })),
 		(

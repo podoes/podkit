@@ -98,7 +98,7 @@ curl -s -X POST $PODKIT/api/v1/auth/register -H 'Content-Type: application/json'
   -d '{"name":"Ada","email":"ada@example.com","password":"correct horse battery","setup_token":"3f9c…"}'
 ```
 
-Registration is throttled per client address like sign-in: 10 registrations from one address in 15 minutes, then `429` with `Retry-After` (1 s, 2 s, 4 s … up to 15 minutes), whether or not they made an account. Hashing the passwords of new accounts has its own permit and a short queue, so a burst of sign-ups never holds up sign-in; when the queue is full the answer is `429` with `Retry-After: 5`.
+Registration is throttled per client address like sign-in: 30 registrations from one address in 15 minutes, then `429` with `Retry-After` (1 s, 2 s, 4 s … up to 15 minutes), whether or not they made an account. Hashing the passwords of new accounts has its own permit and a short queue, so a burst of sign-ups never holds up sign-in; when the queue is full the answer is `429` with `Retry-After: 5`.
 
 `201` on success. While no account exists, `setup_token` is required: the one-time token podkit printed in its log when it started (or `SETUP_TOKEN`). Without it the answer is `403` (`a setup token is required …`), with a wrong one `403` (`wrong setup token …`), and wrong ones are throttled like wrong passwords (`429` with `Retry-After`). Once the first account exists the field is ignored and `REGISTRATION` decides. To sign up with an invite, send `"invite": "<token from the link>"` instead; `email` must be the invited address.
 

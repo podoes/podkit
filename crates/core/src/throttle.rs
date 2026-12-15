@@ -45,7 +45,7 @@ pub const ACCOUNT_LIMIT: i64 = 5;
 /// Failures per client address in the window, over all accounts.
 pub const IP_LIMIT: i64 = 30;
 /// Registrations per client address in the window before a wait is asked for.
-pub const REGISTER_LIMIT: i64 = 10;
+pub const REGISTER_LIMIT: i64 = 30;
 /// Wrong API tokens per client address in the window.
 pub const TOKEN_LIMIT: i64 = 30;
 /// The longest wait, in seconds.

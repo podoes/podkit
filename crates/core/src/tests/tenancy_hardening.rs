@@ -385,7 +385,10 @@ async fn registration_from_one_address_is_throttled_like_sign_in(db: PgPool) {
 	)
 	.await;
 	assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
-	assert_eq!(super::count(&db, "users").await, 10);
+	assert_eq!(
+		super::count(&db, "users").await,
+		crate::throttle::REGISTER_LIMIT
+	);
 }
 
 // --- B-07: a suspended team is read, not refused ---------------------------------------------
@@ -499,10 +502,10 @@ async fn adding_by_email_says_the_same_whether_or_not_the_address_has_an_account
 
 	// Invited, the person joins by accepting.
 	let (s, body) = call(
-		&app,
+		app,
 		"POST",
 		&format!("/api/v1/teams/{team}/invites"),
-		Some(&alice),
+		Some(alice),
 		Some(json!({ "email": "bob@example.com", "role_id": 2 })),
 	)
 	.await;

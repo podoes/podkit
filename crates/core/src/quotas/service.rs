@@ -725,6 +725,18 @@ pub(crate) async fn lock_and_check(
 				need.kind, used, limit, need.add,
 			)));
 		}
+		let after = if need.kind.monthly() {
+			used
+		} else {
+			used.saturating_add(need.add)
+		};
+		let level = Level::of(after, limit);
+		if level > Level::Ok {
+			let s = s.clone();
+			tokio::spawn(async move {
+				announce(&s, team, need.kind, level, after, limit, now).await;
+			});
+		}
 	}
 	Ok(())
 }

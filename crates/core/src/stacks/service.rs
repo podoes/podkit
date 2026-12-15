@@ -318,18 +318,21 @@ pub(crate) async fn reserve_check(
 		})
 		.collect::<AppResult<_>>()?;
 	let (cpu, memory) = totals(&rows);
-	let (have_cpu, have_memory) = stacks::reserved(&s.db, stack).await?;
-	let mut needs = Vec::with_capacity(2);
-	for (kind, add) in [
-		(crate::quotas::QuotaKind::CpuMillis, cpu - have_cpu),
-		(crate::quotas::QuotaKind::MemoryMb, memory - have_memory),
-	] {
-		if add > 0 {
-			needs.push(crate::quotas::service::Need::of(kind, add));
-		}
-	}
-	crate::quotas::service::check_reserved(s, team, &needs).await?;
+	let have = stacks::reserved(&s.db, stack).await?;
+	crate::quotas::service::check_reserved(s, team, &growth_needs((cpu, memory), have)).await?;
 	Ok(rows)
+}
+
+/// What a stack that reserves `now` adds to what it reserves `have`: only the kinds that grow.
+fn growth_needs(now: (i64, i64), have: (i64, i64)) -> Vec<crate::quotas::service::Need> {
+	[
+		(crate::quotas::QuotaKind::CpuMillis, now.0 - have.0),
+		(crate::quotas::QuotaKind::MemoryMb, now.1 - have.1),
+	]
+	.into_iter()
+	.filter(|(_, add)| *add > 0)
+	.map(|(kind, add)| crate::quotas::service::Need::of(kind, add))
+	.collect()
 }
 
 /// The CPU (thousandths of a core) and memory (MB) the services of a plan reserve.
@@ -344,6 +347,10 @@ fn totals(rows: &[stacks::Reserved]) -> (i64, i64) {
 
 /// Creates a stack from a compose file and, with `deploy`, queues its first
 /// deploy. Caller must hold `create stack` on the team.
+#[allow(
+	clippy::too_many_lines,
+	reason = "one sequence of checks, then the row with its services and the first deploy"
+)]
 pub async fn create(
 	s: &AppState,
 	user: UserId,
@@ -394,18 +401,10 @@ pub async fn create(
 		return Err(ServerError::Validation("source is too long".to_string()));
 	}
 
-	let (cpu, memory) = totals(&reserved);
 	let mut quota_needs = vec![crate::quotas::service::Need::one(
 		crate::quotas::QuotaKind::Stacks,
 	)];
-	for (kind, add) in [
-		(crate::quotas::QuotaKind::CpuMillis, cpu),
-		(crate::quotas::QuotaKind::MemoryMb, memory),
-	] {
-		if add > 0 {
-			quota_needs.push(crate::quotas::service::Need::of(kind, add));
-		}
-	}
+	quota_needs.extend(growth_needs(totals(&reserved), (0, 0)));
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
@@ -650,8 +649,20 @@ pub async fn update(
 	let (compose, mut plan) = check(s, stack.id, &yaml, &env, &files, &domains_of(&services))?;
 	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
 
+	// What the new compose file reserves is counted against the limits in the transaction that
+	// writes it, beside what another request of the team reserves meanwhile.
+	let mut tx = s.db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	let have = stacks::reserved(&mut *tx, stack.id).await?;
+	crate::quotas::service::lock_and_check(
+		s,
+		&mut tx,
+		team,
+		&growth_needs(totals(&reserved), have),
+	)
+	.await?;
 	let updated = stacks::update(
-		&s.db,
+		&mut *tx,
 		stack.id,
 		&name,
 		&yaml,
@@ -660,8 +671,9 @@ pub async fn update(
 	)
 	.await
 	.map_err(unique_conflict)?;
-	stacks::sync_services(&s.db, stack.id, &images_of(&compose)).await?;
-	stacks::set_reserved(&s.db, stack.id, &reserved).await?;
+	stacks::sync_services_in(&mut tx, stack.id, &images_of(&compose)).await?;
+	stacks::set_reserved(&mut *tx, stack.id, &reserved).await?;
+	tx.commit().await?;
 	audit::log(
 		&s.db,
 		user,

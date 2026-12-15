@@ -54,12 +54,25 @@ async fn tailscale_auth_key_is_write_only_and_stored_encrypted(db: PgPool) {
 	assert!(!blob.windows(KEY.len()).any(|w| w == KEY.as_bytes()));
 	assert_eq!(s.state.secrets.decrypt(&blob).unwrap(), KEY);
 
-	// Saving the other settings with an empty key keeps it.
-	let (status, body) = s.put_settings(json!({ "tags": "tag:other" })).await;
+	// Saving the other settings with an empty key keeps it, for the same login server.
+	let (status, body) = s
+		.put_settings(json!({ "login_server": "https://hs.example.com", "tags": "tag:other" }))
+		.await;
 	assert_eq!(status, StatusCode::OK, "{body}");
 	assert_eq!(body["auth_key_set"], json!(true));
 	assert_eq!(body["tags"], json!(["tag:other"]));
+	assert_eq!(body["login_server"], json!("https://hs.example.com"));
+
+	// Another login server without the key typed again does not take the stored one along.
+	let (status, body) = s.put_settings(json!({ "tags": "tag:other" })).await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(body["auth_key_set"], json!(false));
 	assert_eq!(body["login_server"], Value::Null);
+	let (status, body) = s
+		.put_settings(json!({ "auth_key": KEY, "tags": "tag:other" }))
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(body["auth_key_set"], json!(true));
 
 	// It reaches neither the audit log nor the page.
 	let audit: Vec<String> = sqlx::query_scalar("SELECT diff::text FROM audit_events")
