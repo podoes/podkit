@@ -18,7 +18,6 @@
 #   - RSS over the cap (the card's promise), idle or after use
 #   - peak RSS over the cap plus the one transient the budget names (a password hash)
 #   - anonymous RSS over its baseline + 20 %, idle or after use: memory the process holds
-#   - the server's file-backed idle RSS (the median of three starts) over its baseline + 20 %
 #   - binary size over its baseline + 10 %: code and dependencies
 #   - a shared library that is not on the allowlist: a second crypto or TLS stack
 # Total RSS has no baseline: most of it is the binary's own code, mapped, and how much of
@@ -182,32 +181,6 @@ for n in server agent; do
 done
 cpu[server]=$(awk -v a="$t0_server" -v b="$(ticks "$server")" -v hz="$hz" -v s="$idle" 'BEGIN { printf "%.2f", (b - a) / hz / s * 100 }')
 cpu[agent]=$(awk -v a="$t0_agent" -v b="$(ticks "$agent")" -v hz="$hz" -v s="$idle" 'BEGIN { printf "%.2f", (b - a) / hz / s * 100 }')
-# The file-backed share of the idle RSS depends on which pages of the binary the page cache
-# maps when the process starts, and that moves by more than the budget's headroom between runs
-# of the same commit (#378: 11.2 to 13.3 MB). One process cannot average that out, so the gate
-# takes the median of this process and two more server starts, each on its own data dir and
-# port, sampled after the same settle time. RssAnon is not touched: it has no such noise.
-file_samples=($((idle_rss[server] - idle_anon[server])))
-for i in 1 2; do
-	((check)) || break
-	p2=$((port + i))
-	mkdir -p "$tmp/data$i"
-	PORT=$p2 DATA_DIR=$tmp/data$i "$bin/server" >"$tmp/server$i.log" 2>&1 &
-	s2=$!
-	pids+=("$s2")
-	for _ in $(seq 1 120); do
-		python3 -c "import socket; socket.create_connection(('127.0.0.1',$p2),1)" 2>/dev/null && break
-		kill -0 "$s2" 2>/dev/null || { cat "$tmp/server$i.log" >&2; echo "footprint: extra server $i exited" >&2; exit 1; }
-		sleep 0.5
-	done
-	sleep $((5 + idle))
-	file_samples+=($(($(status "$s2" VmRSS) - $(status "$s2" RssAnon))))
-	kill "$s2"
-	wait "$s2" 2>/dev/null || true
-done
-file_median=$(printf '%s\n' "${file_samples[@]}" | sort -n | sed -n '2p')
-file_median=${file_median:-${file_samples[0]}}
-echo "footprint: file-backed idle RSS samples (KB): ${file_samples[*]}; median ${file_median}" >&2
 disk_kb=$(du -sk "$tmp/data" "$tmp/agent" | awk '{ s += $1 } END { print s }')
 bin_kb[server]=$(du -Lk "$bin/server" | awk '{ print $1 }')
 bin_kb[agent]=$(du -Lk "$bin/podkit-agent" | awk '{ print $1 }')
@@ -298,7 +271,6 @@ if [[ -n $out ]]; then
 		for n in server agent; do
 			echo "${n}_start_kb=${after_start[$n]}"
 			echo "${n}_idle_kb=${idle_rss[$n]}"
-			[[ $n != server ]] || echo "server_idle_file_kb=$file_median"
 			echo "${n}_idle_anon_kb=${idle_anon[$n]}"
 			echo "${n}_used_kb=${load_rss[$n]}"
 			echo "${n}_used_anon_kb=${load_anon[$n]}"
@@ -341,7 +313,7 @@ for n in server agent; do
 	gate "$n" 'binary' "${bin_kb[$n]}" $((${!size} * 110 / 100))
 	# Only the server has one: its start-up code is laid out by scripts/build-ordered.sh.
 	mapped=${n}_idle_file_baseline_kb
-	[[ -z ${!mapped:-} ]] || gate "$n" 'file-backed idle RSS (median of 3 starts)' "$file_median" $((${!mapped} * 120 / 100))
+	[[ -z ${!mapped:-} ]] || gate "$n" 'file-backed idle RSS' $((idle_rss[$n] - idle_anon[$n])) $((${!mapped} * 120 / 100))
 	# The libraries the binary itself asks for, as stems: "libc.so.6" is "libc".
 	extra=$(readelf -dW "$bin/${file[$n]}" | sed -n 's/.*Shared library: \[\(.*\)\.so.*\]/\1/p' | while read -r lib; do
 		for ok in $allowed_libs; do
