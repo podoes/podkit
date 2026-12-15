@@ -139,8 +139,8 @@ mod tests {
 		fn ssh_peers(&self, _: u16) -> Vec<IpAddr> {
 			Vec::new()
 		}
-		fn load(&self) -> Option<Active> {
-			None
+		fn load(&self) -> Result<Option<Active>, String> {
+			Ok(None)
 		}
 		fn save(&self, _: Option<&Active>) -> Result<(), String> {
 			Ok(())

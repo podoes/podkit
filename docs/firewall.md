@@ -44,7 +44,12 @@ Container-to-host traffic (aardvark-dns on the bridge gateway, `host.containers.
   does not, podkit asks the helper to revert at once, and the helper reverts by itself after 60 s
   anyway (also if podkit crashed). The team gets a "Firewall change reverted" notification.
 * The helper saves the *confirmed* ruleset to `/var/lib/podkit-firewall/active.json` and puts it
-  back when it starts, so a reboot never brings up an unconfirmed change.
+  back when it starts, so a reboot never brings up an unconfirmed change. The file is written to
+  disk and renamed into place, so a power loss leaves the old state or the new one. If the file
+  exists but cannot be read (empty, cut off, not JSON), the helper logs an error and leaves the
+  rules in the kernel as they are: it never deletes its table because a file is damaged. Apply a
+  policy again to replace the file. Only a missing file means "no firewall": the helper then
+  removes its table, which clears what an unconfirmed change left behind.
 * The preview shows the exact diff against what is in force before anything is applied.
 
 ## Published ports

@@ -1242,6 +1242,11 @@ pub struct BuildOptions {
 	/// leave it alone.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub cache_max_bytes: Option<u64>,
+	/// Whether the clone may reach a repository on a private network (RFC 1918, CGNAT, unique
+	/// local): the instance's `outbound_private` setting. Loopback and link-local addresses are
+	/// never allowed. Absent in older payloads, which means no.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub allow_private_git: bool,
 }
 
 impl Default for BuildOptions {
@@ -1251,6 +1256,7 @@ impl Default for BuildOptions {
 			cpu_cores: None,
 			memory_bytes: None,
 			cache_max_bytes: None,
+			allow_private_git: false,
 		}
 	}
 }

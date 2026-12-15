@@ -66,6 +66,7 @@ async fn clones_local_repo_and_produces_valid_build_context() {
 		&Build::Dockerfile {
 			path: "Dockerfile".to_string(),
 		},
+		false,
 	)
 	.await
 	.expect("prepare");
@@ -110,6 +111,7 @@ async fn missing_dockerfile_is_a_clear_error() {
 		&Build::Dockerfile {
 			path: "Dockerfile".to_string(),
 		},
+		false,
 	)
 	.await
 	.unwrap_err();
@@ -184,6 +186,7 @@ async fn prepare_at(
 		&Build::Dockerfile {
 			path: "Dockerfile".to_string(),
 		},
+		false,
 	)
 	.await
 	.map(|mut p| {

@@ -293,10 +293,16 @@ pub async fn reconcile(podman: &Podman) {
 	}
 }
 
-/// What `GET /v1/health` says about egress.
+/// How long `GET /v1/health` waits for the probes behind the egress status. The control plane
+/// gives the whole answer 5 s; `nft` and `podman unshare` can each take `RUN_TIMEOUT`.
+pub const HEALTH_PROBE_BUDGET: Duration = Duration::from_millis(1500);
+
+/// What `GET /v1/health` says about egress. A probe that does not finish within
+/// [`HEALTH_PROBE_BUDGET`] answers "not enforced, could not check" with the rules and the
+/// requirement the agent holds, so a hung helper never makes the agent look dead.
 pub async fn status(podman: &Podman) -> EgressStatus {
 	match get() {
-		Some(e) => e.status(podman).await,
+		Some(e) => e.status_within(podman, HEALTH_PROBE_BUDGET).await,
 		None => EgressStatus {
 			state: EgressState::NotEnforced,
 			backend: "none".to_owned(),
@@ -826,6 +832,33 @@ impl Enforcer {
 			},
 		};
 		self.status_for(layout).await
+	}
+
+	async fn status_within(&self, podman: &Podman, budget: Duration) -> EgressStatus {
+		match tokio::time::timeout(budget, self.status(podman)).await {
+			Ok(status) => status,
+			Err(_) => self.unknown_status(format!(
+				"the outbound limits could not be checked within {budget:?}"
+			)),
+		}
+	}
+
+	/// The status when a probe did not answer: what is saved, read without waiting for a lock
+	/// something slow may hold.
+	fn unknown_status(&self, reason: String) -> EgressStatus {
+		let (rules, required) = self
+			.inner
+			.try_lock()
+			.map_or((None, false), |i| (i.saved.rules.clone(), i.saved.required));
+		EgressStatus {
+			state: EgressState::NotEnforced,
+			backend: self.backend.map_or("none", Backend::label).to_owned(),
+			reason: Some(reason),
+			containers: Vec::new(),
+			rules,
+			required,
+			builds: false,
+		}
 	}
 
 	async fn status_for(&self, layout: Result<Layout, String>) -> EgressStatus {
@@ -1643,6 +1676,31 @@ esac"#
 		});
 		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 		Podman::connect(&socket.display().to_string()).unwrap()
+	}
+
+	#[tokio::test]
+	async fn a_hung_podman_makes_the_egress_status_answer_in_time_with_what_is_saved() {
+		let fake = Fake::new(true, true).await;
+		fake.enforcer.limit(&limited(true), "c1").await.unwrap();
+		let socket = fake.dir.path().join("hung.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(std::future::pending::<&'static str>);
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let podman = Podman::connect(&socket.display().to_string()).unwrap();
+
+		let started = std::time::Instant::now();
+		let status = fake
+			.enforcer
+			.status_within(&podman, Duration::from_millis(200))
+			.await;
+		assert!(started.elapsed() < Duration::from_secs(2));
+		assert_eq!(status.state, EgressState::NotEnforced);
+		assert_eq!(
+			status.reason.as_deref(),
+			Some("the outbound limits could not be checked within 200ms")
+		);
+		assert!(status.required);
+		assert_eq!(status.rules, Some(rules().normalized().unwrap()));
 	}
 
 	#[tokio::test]

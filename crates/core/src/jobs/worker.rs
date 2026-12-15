@@ -21,6 +21,13 @@ use crate::state::AppState;
 /// server drain: each mostly waits for the jobs it queues, which need the slots.
 const MAX_JOBS_PER_SERVER: i64 = 2;
 
+/// How long a deploy job may run, the wait for a build slot and the build included. Past it
+/// the job is cancelled and fails: a repository host that stalls, or a build that never ends,
+/// must not hold one of the server's job slots for ever.
+pub const DEPLOY_DEADLINE: Duration = Duration::from_hours(1);
+/// How long a job that was told to stop at its deadline gets to clean up before it is dropped.
+const CANCEL_GRACE: Duration = Duration::from_secs(60);
+
 const INTERRUPTED: &str = "interrupted: podkit restarted";
 
 /// Serializes claims across every process over one database: a claim reads the running jobs
@@ -185,7 +192,16 @@ async fn claim_one(
 
 async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	let (result, log) = match state.logs.open(job.id).await {
-		Ok(mut log) => (dispatch(&state, &job, &token, &mut log).await, Some(log)),
+		Ok(mut log) => {
+			let run = dispatch(&state, &job, &token, &mut log);
+			let result = match job.kind {
+				JobKind::Deploy => {
+					Box::pin(within_deadline(DEPLOY_DEADLINE, CANCEL_GRACE, &token, run)).await
+				}
+				_ => run.await,
+			};
+			(result, Some(log))
+		}
 		Err(e) => (
 			Err(JobFailure::Failed(format!("cannot open job log: {e}"))),
 			None,
@@ -220,6 +236,28 @@ async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	}
 	state.jobs.running().remove(&job.id);
 	state.jobs.notify.notify_one();
+}
+
+/// Runs `work`; when `deadline` passes first it cancels `token`, gives `work` `grace` to wind
+/// down, and fails the job with a message that says why.
+async fn within_deadline(
+	deadline: Duration,
+	grace: Duration,
+	token: &CancellationToken,
+	work: impl Future<Output = Result<(), JobFailure>>,
+) -> Result<(), JobFailure> {
+	let mut work = std::pin::pin!(work);
+	tokio::select! {
+		result = &mut work => result,
+		() = tokio::time::sleep(deadline) => {
+			token.cancel();
+			let _ = tokio::time::timeout(grace, &mut work).await;
+			Err(JobFailure::Failed(format!(
+				"the deploy ran longer than {} minutes and was stopped",
+				deadline.as_secs() / 60
+			)))
+		}
+	}
 }
 
 async fn dispatch(
@@ -333,6 +371,58 @@ mod tests {
 		.execute(db)
 		.await
 		.unwrap();
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_job_past_its_deadline_is_cancelled_and_fails_with_the_reason() {
+		let token = CancellationToken::new();
+		let seen = token.clone();
+		let cleaned_up = std::sync::atomic::AtomicBool::new(false);
+		let work = async {
+			seen.cancelled().await;
+			cleaned_up.store(true, std::sync::atomic::Ordering::SeqCst);
+			Err(JobFailure::Cancelled)
+		};
+		let result = within_deadline(
+			Duration::from_secs(3600),
+			Duration::from_secs(60),
+			&token,
+			work,
+		)
+		.await;
+		assert!(matches!(
+			result,
+			Err(JobFailure::Failed(m)) if m == "the deploy ran longer than 60 minutes and was stopped"
+		));
+		assert!(cleaned_up.load(std::sync::atomic::Ordering::SeqCst));
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_job_that_ignores_the_cancel_is_dropped_after_the_grace() {
+		let token = CancellationToken::new();
+		let result = within_deadline(
+			Duration::from_secs(10),
+			Duration::from_secs(5),
+			&token,
+			std::future::pending(),
+		)
+		.await;
+		assert!(matches!(result, Err(JobFailure::Failed(_))));
+		assert!(token.is_cancelled());
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_job_that_finishes_in_time_keeps_its_own_result() {
+		let token = CancellationToken::new();
+		let result = within_deadline(
+			Duration::from_secs(10),
+			Duration::from_secs(5),
+			&token,
+			async { Err(JobFailure::Failed("build failed".to_owned())) },
+		)
+		.await;
+		assert!(matches!(result, Err(JobFailure::Failed(m)) if m == "build failed"));
+		assert!(!token.is_cancelled());
 	}
 
 	#[sqlx::test(migrator = "crate::db::MIGRATOR")]

@@ -69,7 +69,10 @@ copied into `docker.io/library/caddy:2-alpine`. Caddy listens on port 8080 (or o
 container is given one), so set the application's port to 8080. Caddy serves plain HTTP and
 compresses with zstd and gzip; TLS is the proxy's job, as for every application. The build command
 and the paths are put into the Dockerfile as JSON, so a quote or a newline in them cannot add an
-instruction.
+instruction. The checkout is the repository's, so it is not trusted: a symlink at `.podkit`, at
+`.podkit/static.Dockerfile` or at `.podkit/Caddyfile` (and at `.nixpacks` for a Nixpacks build) is
+removed as the link and replaced, never written through, so a build cannot overwrite a file
+outside its tree.
 
 ## Layer cache
 
@@ -124,6 +127,32 @@ what is serving.
   the deployment log says "waiting for a build place on <server>". The count is in the control
   plane's memory; after a restart it starts from zero (the interrupted deploys are failed or
   requeued as before).
+
+## Time limits, repository addresses and leftovers
+
+- **Each git command** (clone, fetch) is stopped after **10 minutes** (`GIT_STEP_TIMEOUT` in
+  `agent/src/source.rs`). Git also gives up on an HTTPS transfer slower than 1000 bytes a second
+  for 60 seconds, and `ssh` on a silent server after 30 s to connect and 60 s without an answer.
+  The deploy log says `git clone did not finish within 600s and was stopped`.
+- **A deploy job** is cancelled when it has run for **60 minutes** (`DEPLOY_DEADLINE` in
+  `crates/core/src/jobs/worker.rs`), the wait for a build place and the build included. It ends
+  as failed with `the deploy ran longer than 60 minutes and was stopped`, and the job slot is
+  free again. The job gets 60 seconds to stop what it started before it is dropped.
+- **Repository addresses** follow the outbound policy (`docs/outbound.md`) on the agent that
+  clones, the build server's included. The host of an `https://`, `ssh://` or `user@host:path`
+  address is resolved first; loopback, link-local (the cloud metadata address), reserved and
+  multicast addresses are refused, and private addresses (RFC 1918, CGNAT, unique local) are
+  refused unless `outbound_private` is `allow`, which is the default except when `REGISTRATION` is
+  `open`. A self-hosted git server on a private address therefore needs `outbound_private=allow`;
+  there is no per-repository allow. The deploy log says only `the repository address cannot be
+  reached from this server`, whatever the reason. Git resolves the name again when it connects, so
+  a name that changes its answer in between is not caught. Git does not follow HTTP redirects
+  (`http.followRedirects=false`), because a public server could send it to an address the policy
+  refuses: use the final address of the repository (for GitLab, with `.git`).
+- **Build workspaces** are `<data_dir>/work/deploy-*`. A build removes its own. The agent removes
+  every one at start (nothing runs yet) and, before each clone, those untouched for 2 hours (longer
+  than any build a deploy job allows), so a build cut off by a crash or a restart does not keep
+  its files.
 
 ## Where it is
 

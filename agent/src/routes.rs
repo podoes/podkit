@@ -285,12 +285,26 @@ where
 		.into_response()
 }
 
+/// How long each probe behind `GET /v1/health` may take. The control plane waits 5 s for the
+/// whole answer, and the probes run side by side, so one that hangs costs at most this.
+const HEALTH_PROBE: std::time::Duration = std::time::Duration::from_secs(3);
+
 async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
-	let podman_version = ctx
-		.podman()
-		.version()
-		.await
-		.map_err(|e| ApiError::podman("podman unreachable", &e))?;
+	let podman = ctx.podman();
+	let (version, rootless, egress) = tokio::join!(
+		tokio::time::timeout(HEALTH_PROBE, podman.version()),
+		tokio::time::timeout(HEALTH_PROBE, podman.rootless()),
+		crate::egress::status(&podman),
+	);
+	let podman_version = match version {
+		Ok(version) => version.map_err(|e| ApiError::podman("podman unreachable", &e))?,
+		Err(_) => {
+			return Err(ApiError::new(
+				StatusCode::SERVICE_UNAVAILABLE,
+				"podman did not answer in time",
+			));
+		}
+	};
 	Ok(Json(Health {
 		version: env!("CARGO_PKG_VERSION").to_string(),
 		podman_version,
@@ -308,8 +322,8 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
-		rootless: ctx.podman().rootless().await.ok(),
-		egress: Some(crate::egress::status(&ctx.podman()).await),
+		rootless: rootless.ok().and_then(Result::ok),
+		egress: Some(egress),
 	}))
 }
 

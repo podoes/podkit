@@ -3,9 +3,11 @@
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use outbound::GitHosts;
 use proto::{Build, GitAuth};
 use tokio::process::Command;
 
@@ -13,6 +15,22 @@ use crate::{nixpacks, static_site};
 
 /// Largest build context the agent accepts.
 pub const MAX_CONTEXT_BYTES: u64 = 1 << 30;
+
+/// Longest one git command (a clone, a fetch) may run before it is killed. A server that
+/// accepts the connection and never answers would otherwise hold the build slot for ever.
+pub const GIT_STEP_TIMEOUT: Duration = Duration::from_secs(600);
+/// Git gives up on an HTTPS transfer slower than this many bytes per second ...
+const GIT_LOW_SPEED_BYTES: u32 = 1000;
+/// ... for this many seconds, which also ends what a trickling server holds open.
+const GIT_LOW_SPEED_SECS: u32 = 60;
+/// `ssh` gives up connecting after this many seconds, and on a silent server after
+/// `SSH_ALIVE_INTERVAL * SSH_ALIVE_COUNT` seconds.
+const SSH_CONNECT_SECS: u32 = 30;
+const SSH_ALIVE_INTERVAL: u32 = 15;
+const SSH_ALIVE_COUNT: u32 = 4;
+/// What a repository address cannot reach from here is told this, whatever the reason.
+const REFUSED: &str =
+	"the repository address cannot be reached from this server (see docs/outbound.md)";
 
 /// Failure while fetching or packaging source.
 #[derive(Debug, thiserror::Error)]
@@ -47,6 +65,10 @@ pub struct Prepared {
 /// `data_dir/known_hosts` persists the SSH host keys of git servers
 /// (trust on first use).
 ///
+/// The repository's host is checked against the outbound policy first: loopback, link-local
+/// and reserved addresses are refused, and private ones unless `allow_private`. Each git
+/// command runs at most [`GIT_STEP_TIMEOUT`].
+///
 /// # Errors
 /// The clone fails, the Dockerfile is missing or its path is unsafe, nixpacks
 /// fails, or the context exceeds [`MAX_CONTEXT_BYTES`].
@@ -57,10 +79,46 @@ pub async fn prepare(
 	(git_ref, commit): (&str, Option<&str>),
 	auth: &GitAuth,
 	build: &Build,
+	allow_private: bool,
 ) -> Result<Prepared, SourceError> {
+	prepare_with(
+		(&GitHosts::new(allow_private), GIT_STEP_TIMEOUT),
+		work,
+		data_dir,
+		repo_url,
+		(git_ref, commit),
+		auth,
+		build,
+	)
+	.await
+}
+
+/// [`prepare`] with the address policy and the per-command time limit chosen by the caller.
+#[doc(hidden)]
+pub async fn prepare_with(
+	(policy, step_timeout): (&GitHosts, Duration),
+	work: &Path,
+	data_dir: &Path,
+	repo_url: &str,
+	(git_ref, commit): (&str, Option<&str>),
+	auth: &GitAuth,
+	build: &Build,
+) -> Result<Prepared, SourceError> {
+	if let Err(denied) = policy.vet(repo_url).await {
+		tracing::warn!(reason = denied.reason(), "a repository address was refused");
+		return Err(SourceError::Failed(REFUSED.to_owned()));
+	}
 	let src = work.join("src");
-	clone(work, data_dir, repo_url, (git_ref, commit), auth, &src).await?;
-	let commit_sha = resolve_head(&src).await?;
+	clone(
+		work,
+		data_dir,
+		repo_url,
+		(git_ref, commit),
+		auth,
+		(&src, step_timeout),
+	)
+	.await?;
+	let commit_sha = resolve_head(&src, step_timeout).await?;
 
 	let dockerfile = match build {
 		Build::Dockerfile { path } => {
@@ -77,6 +135,8 @@ pub async fn prepare(
 			path.clone()
 		}
 		Build::Nixpacks => {
+			// Whatever the repository keeps at the output path is replaced, not written through.
+			remove_entry(&src.join(".nixpacks")).await?;
 			nixpacks::generate_plan(&src)
 				.await
 				.map_err(SourceError::Failed)?;
@@ -138,14 +198,26 @@ fn is_full_sha(s: &str) -> bool {
 struct GitRun {
 	env: Vec<(&'static str, String)>,
 	secrets: Vec<String>,
+	timeout: Duration,
 }
 
 impl GitRun {
-	fn new(work: &Path, data_dir: &Path, auth: &GitAuth) -> Result<Self, SourceError> {
+	fn new(
+		work: &Path,
+		data_dir: &Path,
+		auth: &GitAuth,
+		timeout: Duration,
+	) -> Result<Self, SourceError> {
 		let mut env = vec![("GIT_TERMINAL_PROMPT", "0".to_owned())];
 		let mut secrets: Vec<String> = Vec::new();
+		let ssh_limits = format!(
+			"-o ConnectTimeout={SSH_CONNECT_SECS} -o ServerAliveInterval={SSH_ALIVE_INTERVAL} -o ServerAliveCountMax={SSH_ALIVE_COUNT}"
+		);
 		match auth {
-			GitAuth::None => {}
+			GitAuth::None => env.push((
+				"GIT_SSH_COMMAND",
+				format!("ssh -o BatchMode=yes {ssh_limits}"),
+			)),
 			GitAuth::SshKey { private_key } => {
 				let key_path = work.join("deploy_key");
 				write_private_key(&key_path, private_key)?;
@@ -153,7 +225,7 @@ impl GitRun {
 				env.push((
 					"GIT_SSH_COMMAND",
 					format!(
-						"ssh -i {} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile={}",
+						"ssh -i {} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile={} {ssh_limits}",
 						sh_quote(&key_path.to_string_lossy()),
 						sh_quote(&known_hosts.to_string_lossy()),
 					),
@@ -175,12 +247,30 @@ impl GitRun {
 				secrets.push(basic);
 			}
 		}
-		Ok(Self { env, secrets })
+		Ok(Self {
+			env,
+			secrets,
+			timeout,
+		})
 	}
 
-	/// Runs `git <args>` (in `cwd` when given). The error carries git's stderr, redacted.
+	/// Runs `git <args>` (in `cwd` when given), killing it when it runs longer than the time
+	/// limit. The error carries git's stderr, redacted.
+	///
+	/// A redirect is not followed: a public server could send the clone to an address the
+	/// policy refuses. Slow transfers end after [`GIT_LOW_SPEED_SECS`].
 	async fn run(&self, args: &[&str], cwd: Option<&Path>) -> Result<(), SourceError> {
+		let low_speed_limit = format!("http.lowSpeedLimit={GIT_LOW_SPEED_BYTES}");
+		let low_speed_time = format!("http.lowSpeedTime={GIT_LOW_SPEED_SECS}");
 		let mut cmd = Command::new("git");
+		cmd.args([
+			"-c",
+			"http.followRedirects=false",
+			"-c",
+			&low_speed_limit,
+			"-c",
+			&low_speed_time,
+		]);
 		if let Some(dir) = cwd {
 			cmd.arg("-C").arg(dir);
 		}
@@ -190,18 +280,26 @@ impl GitRun {
 			.stdout(Stdio::null())
 			.stderr(Stdio::piped())
 			.kill_on_drop(true);
-		let output = cmd.output().await.map_err(|e| {
-			SourceError::Failed(format!(
-				"failed to run git: {}",
-				redact(&e.to_string(), &self.secrets)
-			))
-		})?;
+		let verb = args.first().copied().unwrap_or("");
+		let output = tokio::time::timeout(self.timeout, cmd.output())
+			.await
+			.map_err(|_| {
+				SourceError::Failed(format!(
+					"git {verb} did not finish within {:?} and was stopped",
+					self.timeout
+				))
+			})?
+			.map_err(|e| {
+				SourceError::Failed(format!(
+					"failed to run git: {}",
+					redact(&e.to_string(), &self.secrets)
+				))
+			})?;
 		if !output.status.success() {
 			let stderr = redact(
 				String::from_utf8_lossy(&output.stderr).trim(),
 				&self.secrets,
 			);
-			let verb = args.first().copied().unwrap_or("");
 			return Err(SourceError::Failed(format!("git {verb} failed: {stderr}")));
 		}
 		Ok(())
@@ -216,9 +314,9 @@ async fn clone(
 	repo_url: &str,
 	(git_ref, commit): (&str, Option<&str>),
 	auth: &GitAuth,
-	dest: &Path,
+	(dest, step_timeout): (&Path, Duration),
 ) -> Result<(), SourceError> {
-	let git = GitRun::new(work, data_dir, auth)?;
+	let git = GitRun::new(work, data_dir, auth, step_timeout)?;
 	let dest_str = dest.to_string_lossy();
 	let Some(commit) = commit else {
 		return git
@@ -273,7 +371,7 @@ async fn clone(
 				))
 			})?;
 	}
-	let head = resolve_head(dest).await?;
+	let head = resolve_head(dest, step_timeout).await?;
 	if head != commit {
 		return Err(SourceError::Failed(format!(
 			"checked out {head} but {commit} was approved"
@@ -282,16 +380,19 @@ async fn clone(
 	Ok(())
 }
 
-async fn resolve_head(repo_dir: &Path) -> Result<String, SourceError> {
-	let output = Command::new("git")
-		.arg("-C")
+async fn resolve_head(repo_dir: &Path, timeout: Duration) -> Result<String, SourceError> {
+	let mut cmd = Command::new("git");
+	cmd.arg("-C")
 		.arg(repo_dir)
 		.arg("rev-parse")
 		.arg("HEAD")
 		.stdin(Stdio::null())
-		.kill_on_drop(true)
-		.output()
+		.kill_on_drop(true);
+	let output = tokio::time::timeout(timeout, cmd.output())
 		.await
+		.map_err(|_| {
+			SourceError::Failed("git rev-parse HEAD did not finish and was stopped".to_owned())
+		})?
 		.map_err(|e| SourceError::Failed(format!("failed to run git: {e}")))?;
 
 	if !output.status.success() {
@@ -321,6 +422,17 @@ fn write_private_key(path: &Path, pem: &str) -> io::Result<()> {
 /// Non-empty relative path with no `..` component.
 fn rel_path(s: &str) -> bool {
 	!s.is_empty() && !s.starts_with('/') && s.split('/').all(|part| part != "..")
+}
+
+/// Removes whatever is at `path`, a symlink included, without following it: a link in a
+/// repository must never lead a write out of the tree. Nothing there is fine.
+pub(crate) async fn remove_entry(path: &Path) -> io::Result<()> {
+	match tokio::fs::symlink_metadata(path).await {
+		Ok(meta) if meta.is_dir() => tokio::fs::remove_dir_all(path).await,
+		Ok(_) => tokio::fs::remove_file(path).await,
+		Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+		Err(e) => Err(e),
+	}
 }
 
 /// Quotes `s` for `sh` (git runs `GIT_SSH_COMMAND` through a shell).
@@ -393,6 +505,20 @@ fn tar_directory(dir: &Path, out: &Path, limit: u64) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[tokio::test]
+	async fn remove_entry_removes_a_symlink_and_leaves_its_target() {
+		let dir = tempfile::tempdir().unwrap();
+		let target = dir.path().join("target");
+		std::fs::create_dir(&target).unwrap();
+		std::fs::write(target.join("file"), "x").unwrap();
+		let link = dir.path().join("link");
+		std::os::unix::fs::symlink(&target, &link).unwrap();
+		remove_entry(&link).await.unwrap();
+		assert!(link.symlink_metadata().is_err());
+		assert_eq!(std::fs::read_to_string(target.join("file")).unwrap(), "x");
+		remove_entry(&link).await.unwrap();
+	}
 
 	#[test]
 	fn rel_path_cases() {

@@ -5,7 +5,8 @@
 
 use futures_util::StreamExt;
 use proto::{
-	Build, DeploySpec, Event, GitAuth, Phase, RegistryAuth, Routing, Source, Strategy, VolumeMount,
+	Build, BuildOptions, DeploySpec, Event, GitAuth, Phase, RegistryAuth, Routing, Source,
+	Strategy, VolumeMount,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -336,7 +337,10 @@ async fn build_elsewhere(
 		commit,
 		auth,
 		build,
-		options: plan.options(),
+		options: BuildOptions {
+			allow_private_git: state.outbound.allow_private(),
+			..plan.options()
+		},
 	};
 	let admitted = crate::quotas::guard::build(&state.db, team, &request)
 		.await
@@ -916,9 +920,12 @@ pub(crate) async fn app_source(
 			},
 			auth: git_auth(state, application).await?,
 			build: build_for(state, application).await?,
-			options: builds::options_for(&state.db, application)
-				.await
-				.map_err(|e| db_failure(&e))?,
+			options: BuildOptions {
+				allow_private_git: state.outbound.allow_private(),
+				..builds::options_for(&state.db, application)
+					.await
+					.map_err(|e| db_failure(&e))?
+			},
 		}),
 	}
 }

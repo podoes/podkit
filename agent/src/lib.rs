@@ -45,6 +45,7 @@ pub mod supervisor;
 pub mod terminal;
 pub mod tunnel;
 pub mod volume_backup;
+pub mod work;
 
 use std::path::PathBuf;
 

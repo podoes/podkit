@@ -63,11 +63,15 @@ impl Host for SystemHost {
 		peers
 	}
 
-	fn load(&self) -> Option<Active> {
-		let raw = std::fs::read(&self.state_file).ok()?;
+	fn load(&self) -> Result<Option<Active>, String> {
+		let raw = match std::fs::read(&self.state_file) {
+			Ok(raw) => raw,
+			Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+			Err(e) => return Err(format!("cannot read it: {e}")),
+		};
 		serde_json::from_slice(&raw)
-			.map_err(|e| tracing::error!(error = %e, "saved firewall state is unreadable"))
-			.ok()
+			.map(Some)
+			.map_err(|e| format!("cannot parse it: {e}"))
 	}
 
 	fn save(&self, active: Option<&Active>) -> Result<(), String> {
@@ -80,10 +84,18 @@ impl Host for SystemHost {
 		};
 		let json = serde_json::to_vec(active).map_err(|e| e.to_string())?;
 		let tmp = self.state_file.with_extension("tmp");
+		// The data reaches the disk before the rename, and the rename before this returns: a
+		// power loss leaves the old state or the new one, never an empty file.
 		let write = || -> std::io::Result<()> {
-			std::fs::write(&tmp, json)?;
-			std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
-			std::fs::rename(&tmp, &self.state_file)
+			let mut file = std::fs::File::create(&tmp)?;
+			file.write_all(&json)?;
+			file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+			file.sync_all()?;
+			std::fs::rename(&tmp, &self.state_file)?;
+			match self.state_file.parent() {
+				Some(dir) => std::fs::File::open(dir)?.sync_all(),
+				None => Ok(()),
+			}
 		};
 		write().map_err(|e| format!("cannot save state: {e}"))
 	}
@@ -180,15 +192,26 @@ mod tests {
 	fn state_round_trips_through_the_file() {
 		let dir = tempfile::tempdir().unwrap();
 		let host = SystemHost::new("nft".into(), dir.path().join("active.json"));
-		assert!(host.load().is_none());
+		assert_eq!(host.load(), Ok(None));
 		let active = Active {
 			policy: crate::policy::Policy::default(),
 			script: "x".to_owned(),
 		};
 		host.save(Some(&active)).unwrap();
-		assert_eq!(host.load(), Some(active));
+		assert_eq!(host.load(), Ok(Some(active)));
 		host.save(None).unwrap();
-		assert!(host.load().is_none());
+		assert_eq!(host.load(), Ok(None));
 		host.save(None).unwrap();
+	}
+
+	#[test]
+	fn an_empty_or_torn_state_file_is_an_error_not_no_state() {
+		let dir = tempfile::tempdir().unwrap();
+		let file = dir.path().join("active.json");
+		let host = SystemHost::new("nft".into(), file.clone());
+		for content in ["", "{\"policy\":"] {
+			std::fs::write(&file, content).unwrap();
+			assert!(host.load().is_err(), "{content:?}");
+		}
 	}
 }

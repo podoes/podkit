@@ -330,3 +330,47 @@ async fn the_machines_own_lan_address_is_the_control_plane_on_its_port() {
 	assert!(out.get(&format!("http://{mine}:8080/")).await.is_err());
 	assert!(out.get(&format!("http://{mine}:8081/")).await.is_ok());
 }
+
+#[tokio::test]
+async fn git_hosts_are_judged_like_any_other_address() {
+	for (url, allow_private, allowed) in [
+		("https://127.0.0.1:8080/x.git", true, false),
+		("https://[::1]/x.git", true, false),
+		("ssh://git@169.254.169.254/x.git", true, false),
+		("git@127.0.0.1:acme/app.git", true, false),
+		("https://10.0.0.5/x.git", false, false),
+		("https://10.0.0.5/x.git", true, true),
+		("ssh://git@192.168.1.9:2222/x.git", true, true),
+		("git@10.1.2.3:acme/app.git", false, false),
+		("https://93.184.216.34/x.git", false, true),
+		// no connection at all
+		("file:///srv/repo", false, true),
+		("/srv/repo", false, true),
+		// not a form git is given
+		("http://93.184.216.34/x.git", true, false),
+		("git://93.184.216.34/x.git", true, false),
+		// a backslash is read differently by the checker and by curl
+		("https://93.184.216.34\\@127.0.0.1/x.git", true, false),
+	] {
+		let got = GitHosts::with_lookup(allow_private, Script::new(&[]))
+			.vet(url)
+			.await
+			.is_ok();
+		assert_eq!(got, allowed, "{url} with private {allow_private}");
+	}
+}
+
+#[tokio::test]
+async fn a_git_name_is_resolved_and_a_forbidden_answer_refuses_it() {
+	let out = GitHosts::with_lookup(
+		false,
+		Script::new(&[&["127.0.0.1"], &["10.0.0.7"], &["93.184.216.34"]]),
+	);
+	for (url, allowed) in [
+		("https://git.example/x.git", false),
+		("ssh://git@lan.example/x.git", false),
+		("git@public.example:acme/app.git", true),
+	] {
+		assert_eq!(out.vet(url).await.is_ok(), allowed, "{url}");
+	}
+}

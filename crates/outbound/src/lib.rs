@@ -347,6 +347,91 @@ impl Resolve for Vetting {
 	}
 }
 
+/// The host and port git connects to for `repo_url`: `https://` and `ssh://` addresses and the
+/// scp form (`user@host:path`). `Ok(None)` for an address that opens no connection (`file://`
+/// and plain paths).
+///
+/// A backslash is refused: WHATWG parsers (the `url` crate) read it as a path separator and
+/// curl does not, so `https://public.example\@127.0.0.1/` would be judged as one host and
+/// fetched from the other.
+fn git_endpoint(repo_url: &str) -> Result<Option<(String, u16)>, Denied> {
+	if repo_url.contains('\\') {
+		return Err(Denied::new("a backslash in a repository address"));
+	}
+	if repo_url.starts_with("https://") || repo_url.starts_with("ssh://") {
+		let url = Url::parse(repo_url).map_err(|_| Denied::new("not an address"))?;
+		let default = if url.scheme() == "https" { 443 } else { 22 };
+		let host = match url.host() {
+			Some(Host::Domain(name)) => name.to_owned(),
+			Some(Host::Ipv4(ip)) => ip.to_string(),
+			Some(Host::Ipv6(ip)) => ip.to_string(),
+			None => return Err(Denied::new("no host")),
+		};
+		return Ok(Some((host, url.port().unwrap_or(default))));
+	}
+	if repo_url.starts_with("file://") {
+		return Ok(None);
+	}
+	if repo_url.contains("://") {
+		return Err(Denied::new("not an https or ssh address"));
+	}
+	// scp form: a colon before any slash.
+	match repo_url.split_once(':') {
+		Some((before, _)) if !before.contains('/') => {
+			let host = before.rsplit_once('@').map_or(before, |(_, host)| host);
+			if host.is_empty() || host.starts_with('[') {
+				return Err(Denied::new("not an address"));
+			}
+			Ok(Some((host.to_owned(), 22)))
+		}
+		_ => Ok(None),
+	}
+}
+
+/// The policy for the host of a git repository, which git connects to itself, so there is no
+/// HTTP client to put the check in: the address is judged first, as for any other.
+pub struct GitHosts(Arc<Shared>);
+
+impl GitHosts {
+	/// With the system's resolver.
+	#[must_use]
+	pub fn new(allow_private: bool) -> Self {
+		Self::with_lookup(allow_private, Arc::new(System))
+	}
+
+	/// [`GitHosts::new`] with a resolver of the caller's.
+	#[must_use]
+	pub fn with_lookup(allow_private: bool, lookup: Arc<dyn Lookup>) -> Self {
+		Self(Arc::new(Shared {
+			allow_private: AtomicBool::new(allow_private),
+			loopback_ok: AtomicBool::new(false),
+			own: Vec::new(),
+			lookup,
+		}))
+	}
+
+	/// Lets repositories on 127.0.0.1 through, so a test can run a git server there.
+	#[cfg(any(test, feature = "test-util"))]
+	pub fn loopback_ok(&self, ok: bool) {
+		self.0.loopback_ok.store(ok, Ordering::Relaxed);
+	}
+
+	/// Vets the host a clone of `repo_url` would connect to (`https://`, `ssh://` or the scp
+	/// form `user@host:path`): a name is resolved here and every answer judged. Git resolves
+	/// the name again when it connects, so this is a check at the door and not a pin: a name
+	/// that changes its answer between the two is not caught. `file://` and plain paths open no
+	/// connection and pass.
+	///
+	/// # Errors
+	/// [`Denied`] for a forbidden or unresolvable host, or an address that is none of the forms.
+	pub async fn vet(&self, repo_url: &str) -> Result<(), Denied> {
+		match git_endpoint(repo_url)? {
+			Some((host, _port)) => self.0.resolve(&host).await.map(drop),
+			None => Ok(()),
+		}
+	}
+}
+
 /// The policy and the HTTP client that obeys it. Cheap to clone.
 #[derive(Clone)]
 pub struct Outbound {
