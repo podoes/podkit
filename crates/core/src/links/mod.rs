@@ -137,6 +137,10 @@ pub async fn set_default(
 	model: ModelId,
 ) -> Result<bool, sqlx::Error> {
 	let mut tx = db.begin().await?;
+	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR UPDATE")
+		.bind(app)
+		.fetch_optional(&mut *tx)
+		.await?;
 	let linked: bool = sqlx::query_scalar(
 		"SELECT EXISTS (SELECT 1 FROM application_models WHERE application_id = $1 AND model_id = $2)",
 	)

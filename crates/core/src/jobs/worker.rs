@@ -60,6 +60,13 @@ impl Jobs {
 	fn running(&self) -> MutexGuard<'_, HashMap<JobId, CancellationToken>> {
 		self.running.lock().unwrap_or_else(PoisonError::into_inner)
 	}
+
+	/// The handle [`cancel`] fires for a job this process runs.
+	pub(crate) fn track(&self, id: JobId) -> CancellationToken {
+		let token = CancellationToken::new();
+		self.running().insert(id, token.clone());
+		token
+	}
 }
 
 /// Fails every job left `running` by a process that is gone. A process that is still there,
@@ -117,9 +124,8 @@ pub async fn run_dispatcher(state: AppState, shutdown: CancellationToken) {
 		loop {
 			match claim(&state.db, MAX_JOBS_PER_SERVER, state.jobs.instance).await {
 				Ok(Some(job)) => {
-					let token = CancellationToken::new();
 					// Registered before spawning so a cancel cannot miss a claimed job.
-					state.jobs.running().insert(job.id, token.clone());
+					let token = state.jobs.track(job.id);
 					state.jobs.tracker.spawn(run_job(state.clone(), job, token));
 				}
 				Ok(None) => break,
@@ -417,6 +423,78 @@ mod tests {
 				.await
 				.unwrap()
 				.is_none()
+		);
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn claims_of_two_processes_queue_behind_each_other(db: PgPool) {
+		let server = seed_server(&db).await;
+		queue(&db, server, "app:1").await;
+		queue(&db, server, "app:1").await;
+		// One process has claimed and not yet committed.
+		let mut tx = db.begin().await.unwrap();
+		sqlx::query("SELECT pg_advisory_xact_lock($1)")
+			.bind(CLAIM_LOCK)
+			.execute(&mut *tx)
+			.await
+			.unwrap();
+		let first = claim_one(&mut tx, MAX_JOBS_PER_SERVER, INSTANCE)
+			.await
+			.unwrap();
+		assert!(first.is_some());
+		let second = tokio::spawn({
+			let db = db.clone();
+			async move { claim(&db, MAX_JOBS_PER_SERVER, 2).await.unwrap() }
+		});
+		crate::teams::delete_tests::until_waiting(&db, 1).await;
+		tx.commit().await.unwrap();
+		assert!(
+			second.await.unwrap().is_none(),
+			"a second job of lock key app:1 was claimed while the first was running"
+		);
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_starting_process_fails_only_the_jobs_of_processes_that_are_gone(db: PgPool) {
+		let server = seed_server(&db).await;
+		let (alive, dead) = (7_001_i64, 7_002_i64);
+		for (lock, owner) in [
+			("app:1", Some(alive)),
+			("app:2", Some(dead)),
+			("app:3", None),
+		] {
+			queue(&db, server, lock).await;
+			sqlx::query("UPDATE jobs SET status = 'running', claimed_by = $2 WHERE lock_key = $1")
+				.bind(lock)
+				.bind(owner)
+				.execute(&db)
+				.await
+				.unwrap();
+		}
+		// The other control plane is still up: its liveness lock is held.
+		let mut other = sqlx::PgConnection::connect_with(&db.connect_options())
+			.await
+			.unwrap();
+		sqlx::query("SELECT pg_advisory_lock($1)")
+			.bind(alive)
+			.execute(&mut other)
+			.await
+			.unwrap();
+
+		recover(&crate::tests::state(db.clone())).await.unwrap();
+
+		let rows: Vec<(String, String)> =
+			sqlx::query_as("SELECT lock_key, status FROM jobs ORDER BY lock_key")
+				.fetch_all(&db)
+				.await
+				.unwrap();
+		assert_eq!(
+			rows,
+			[
+				("app:1".to_owned(), "running".to_owned()),
+				("app:2".to_owned(), "failed".to_owned()),
+				("app:3".to_owned(), "failed".to_owned()),
+			]
 		);
 	}
 }

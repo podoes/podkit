@@ -1,0 +1,652 @@
+//! A delete leaves nothing running behind and takes none of the team's work with it, and the
+//! tables a schedule fills do not grow without bound.
+
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+use crate::ids::JobId;
+use crate::state::AppState;
+use crate::teams::delete_tests::until_waiting;
+use crate::tests::{call, db_test, server_id, state, user_with_team};
+
+struct World {
+	app: Router,
+	s: AppState,
+	db: PgPool,
+	token: String,
+	team: i64,
+	local: i64,
+	project: i64,
+}
+
+impl World {
+	async fn new(db: PgPool) -> Self {
+		let s = state(db.clone());
+		let app = crate::routes::routes(s.clone()).await.unwrap();
+		let (token, team) = user_with_team(&app, "alice").await;
+		let local = server_id(&db, team).await;
+		let mut w = Self {
+			app,
+			s,
+			db,
+			token,
+			team,
+			local,
+			project: 0,
+		};
+		let (status, p) = w
+			.send(
+				"POST",
+				"/projects",
+				Some(json!({ "name": "p", "slug": "p" })),
+			)
+			.await;
+		assert!(status.is_success(), "create project: {status} {p}");
+		w.project = p["id"].as_i64().unwrap();
+		w
+	}
+
+	async fn send(&self, method: &str, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+		let uri = format!("/api/v1/teams/{}{path}", self.team);
+		call(&self.app, method, &uri, Some(&self.token), body).await
+	}
+
+	async fn create_app(&self, slug: &str) -> i64 {
+		let (status, app) = self
+			.send(
+				"POST",
+				&format!("/projects/{}/applications", self.project),
+				Some(json!({
+					"name": slug, "slug": slug, "server_id": self.local,
+					"image": "traefik/whoami:v1.10", "container_port": 80,
+				})),
+			)
+			.await;
+		assert!(status.is_success(), "create application: {status} {app}");
+		app["id"].as_i64().unwrap()
+	}
+
+	async fn delete_app(&self, app: i64) -> (StatusCode, Value) {
+		self.send(
+			"DELETE",
+			&format!("/projects/{}/applications/{app}", self.project),
+			None,
+		)
+		.await
+	}
+
+	async fn environment(&self) -> i64 {
+		sqlx::query_scalar("SELECT id FROM environments WHERE project_id = $1 ORDER BY position")
+			.bind(self.project)
+			.fetch_one(&self.db)
+			.await
+			.unwrap()
+	}
+
+	async fn count(&self, sql: &'static str, id: i64) -> i64 {
+		sqlx::query_scalar(sql)
+			.bind(id)
+			.fetch_one(&self.db)
+			.await
+			.unwrap()
+	}
+}
+
+/// What a host's agent was asked to remove, and what the job of the application looked like at
+/// each request.
+#[derive(Clone, Default)]
+struct Host {
+	removed: Arc<Mutex<Vec<String>>>,
+	fail_services: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Host {
+	fn serve(&self, db: &PgPool, socket: &std::path::Path) {
+		let (host, pool) = (self.clone(), db.clone());
+		let app = axum::Router::new()
+			.route(
+				"/v1/services/{service}",
+				axum::routing::delete(
+					move |axum::extract::Path(service): axum::extract::Path<String>| {
+						let (host, pool) = (host.clone(), pool.clone());
+						async move {
+							let job: Option<String> = sqlx::query_scalar(
+								"SELECT status FROM jobs WHERE kind = 'deploy' ORDER BY id DESC LIMIT 1",
+							)
+							.fetch_optional(&pool)
+							.await
+							.unwrap();
+							host.removed.lock().unwrap().push(format!(
+								"{service} (deploy job {})",
+								job.unwrap_or_default()
+							));
+							if host.fail_services.load(std::sync::atomic::Ordering::SeqCst) {
+								StatusCode::INTERNAL_SERVER_ERROR
+							} else {
+								StatusCode::NO_CONTENT
+							}
+						}
+					},
+				),
+			)
+			.route(
+				"/v1/volumes/{name}",
+				axum::routing::delete({
+					let host = self.clone();
+					move |axum::extract::Path(name): axum::extract::Path<String>| {
+						let host = host.clone();
+						async move {
+							host.removed.lock().unwrap().push(format!("volume {name}"));
+							StatusCode::NO_CONTENT
+						}
+					}
+				}),
+			);
+		let listener = tokio::net::UnixListener::bind(socket).unwrap();
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+	}
+
+	fn removed(&self) -> Vec<String> {
+		self.removed.lock().unwrap().clone()
+	}
+}
+
+/// A deployment of `app` that has started, with a job of its own.
+async fn running_deploy(w: &World, app: i64, job_status: &str) -> (i64, JobId) {
+	let deployment = crypto::generate_id();
+	sqlx::query(
+		"INSERT INTO deployments (id, application_id, status) VALUES ($1, $2, 'deploying')",
+	)
+	.bind(deployment)
+	.bind(app)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	let job = JobId::generate();
+	sqlx::query(
+		"INSERT INTO jobs (id, kind, server_id, target_id, lock_key, status, started_at)
+		VALUES ($1, 'deploy', $2, $3, $4, $5, NOW())",
+	)
+	.bind(job)
+	.bind(w.local)
+	.bind(deployment)
+	.bind(format!("app:{app}"))
+	.bind(job_status)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	(deployment, job)
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn deleting_an_application_stops_its_running_deploy_before_it_removes_the_containers(
+	db: PgPool,
+) {
+	let w = World::new(db.clone()).await;
+	let host = Host::default();
+	host.serve(&db, &w.s.config.local_agent_socket);
+	let app = w.create_app("web").await;
+	let (_, job) = running_deploy(&w, app, "running").await;
+	let token = w.s.jobs.track(job);
+	// The deploy ends when it is told to, as the worker's task does.
+	let ended = tokio::spawn({
+		let db = db.clone();
+		async move {
+			token.cancelled().await;
+			sqlx::query("UPDATE jobs SET status = 'cancelled' WHERE id = $1")
+				.bind(job)
+				.execute(&db)
+				.await
+				.unwrap();
+		}
+	});
+
+	let (status, body) = w.delete_app(app).await;
+	ended.await.unwrap();
+
+	assert!(status.is_success(), "{status} {body}");
+	assert_eq!(
+		host.removed(),
+		[format!("app-{app} (deploy job cancelled)")],
+		"the containers are removed after the deploy let go"
+	);
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
+			.await,
+		0
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn deleting_an_application_that_ran_is_refused_while_its_server_does_not_remove_it(
+	db: PgPool,
+) {
+	let w = World::new(db.clone()).await;
+	let app = w.create_app("web").await;
+	running_deploy(&w, app, "succeeded").await;
+	let (status, volume) = w
+		.send(
+			"POST",
+			&format!("/projects/{}/applications/{app}/volumes", w.project),
+			Some(json!({ "mount_path": "/data" })),
+		)
+		.await;
+	assert!(status.is_success(), "{status} {volume}");
+
+	// No agent answers.
+	let (status, body) = w.delete_app(app).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	let error = body["error"].as_str().unwrap();
+	assert!(
+		error.starts_with("Could not remove the application's containers from local"),
+		"{error}"
+	);
+	assert!(error.contains("Nothing was deleted"), "{error}");
+
+	// The agent answers, but Podman refuses.
+	let host = Host::default();
+	host.serve(&db, &w.s.config.local_agent_socket);
+	host.fail_services
+		.store(true, std::sync::atomic::Ordering::SeqCst);
+	let (status, body) = w.delete_app(app).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
+			.await,
+		1,
+		"the row stays, so the delete can be tried again"
+	);
+
+	// It works again: the containers and the volume go, then the row.
+	host.fail_services
+		.store(false, std::sync::atomic::Ordering::SeqCst);
+	let (status, body) = w.delete_app(app).await;
+	assert!(status.is_success(), "{status} {body}");
+	let volume = volume["name"].as_str().unwrap().to_owned();
+	assert_eq!(
+		host.removed(),
+		[
+			format!("app-{app} (deploy job succeeded)"),
+			format!("app-{app} (deploy job succeeded)"),
+			format!("volume {volume}"),
+		]
+	);
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
+			.await,
+		0
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn deleting_an_application_that_never_ran_needs_no_agent(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let app = w.create_app("web").await;
+	let (status, body) = w.delete_app(app).await;
+	assert!(status.is_success(), "{status} {body}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn two_default_changes_of_one_application_do_not_break_the_unique_index(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let app = crate::ids::ApplicationId(w.create_app("web").await);
+	let mut models = Vec::new();
+	for name in ["m1", "m2", "m3"] {
+		let (_, m) = crate::tests::seed_model(&db, w.team, w.project, name, "ready", None).await;
+		crate::links::add(&db, app, crate::ids::ModelId(m), false)
+			.await
+			.unwrap();
+		models.push(m);
+	}
+	// One change is half done: the default is off and the other is not on yet.
+	let mut first = db.begin().await.unwrap();
+	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR UPDATE")
+		.bind(app)
+		.execute(&mut *first)
+		.await
+		.unwrap();
+	sqlx::query(
+		"UPDATE application_models SET is_default = FALSE WHERE application_id = $1 AND is_default",
+	)
+	.bind(app)
+	.execute(&mut *first)
+	.await
+	.unwrap();
+	sqlx::query(
+		"UPDATE application_models SET is_default = TRUE WHERE application_id = $1 AND model_id = $2",
+	)
+	.bind(app)
+	.bind(models[1])
+	.execute(&mut *first)
+	.await
+	.unwrap();
+	let second = tokio::spawn({
+		let db = db.clone();
+		let m3 = crate::ids::ModelId(models[2]);
+		async move { crate::links::set_default(&db, app, m3).await }
+	});
+	until_waiting(&db, 1).await;
+	first.commit().await.unwrap();
+	assert!(second.await.unwrap().unwrap());
+	let default: i64 = sqlx::query_scalar(
+		"SELECT model_id FROM application_models WHERE application_id = $1 AND is_default",
+	)
+	.bind(app)
+	.fetch_one(&db)
+	.await
+	.unwrap();
+	assert_eq!(default, models[2]);
+}
+
+async fn database_with_backups(w: &World, schedule: bool) -> i64 {
+	let database: i64 = crypto::generate_id();
+	let target = crate::tests::dbs::add_backup_target(
+		&w.db,
+		crypto::generate_id(),
+		w.team,
+		&format!("t{database}"),
+	)
+	.await;
+	sqlx::query(
+		"INSERT INTO databases (id, project_id, server_id, name, engine, version, credentials, status,
+			backup_schedule, backup_target_id, backup_next_run_at)
+		VALUES ($1, $2, $3, 'db' || $1::text, 'postgres', '17', 'x', 'running', $4, $5, NOW())",
+	)
+	.bind(database)
+	.bind(w.project)
+	.bind(w.local)
+	.bind(schedule.then_some("* * * * *"))
+	.bind(target)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	database
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_scheduled_backup_waits_for_the_one_still_queued_or_running(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let database = database_with_backups(&w, true).await;
+	let due = || async {
+		sqlx::query(
+			"UPDATE databases SET backup_next_run_at = NOW() - INTERVAL '1 second' WHERE id = $1",
+		)
+		.bind(database)
+		.execute(&db)
+		.await
+		.unwrap();
+		crate::backups::schedule::sweep(&w.s).await;
+	};
+	let rows = || async {
+		sqlx::query_as::<_, (String, i64)>(
+			"SELECT status, COUNT(*) FROM backups WHERE database_id = $1 GROUP BY status",
+		)
+		.bind(database)
+		.fetch_all(&db)
+		.await
+		.unwrap()
+	};
+	for _ in 0..4 {
+		due().await;
+	}
+	assert_eq!(rows().await, [("queued".to_owned(), 1)]);
+	let jobs: i64 = crate::tests::count(&db, "jobs").await;
+	assert_eq!(jobs, 1);
+
+	sqlx::query("UPDATE backups SET status = 'running' WHERE database_id = $1")
+		.bind(database)
+		.execute(&db)
+		.await
+		.unwrap();
+	due().await;
+	assert_eq!(rows().await, [("running".to_owned(), 1)]);
+
+	// Once it ends, the next slot queues the next backup.
+	sqlx::query("UPDATE backups SET status = 'succeeded' WHERE database_id = $1")
+		.bind(database)
+		.execute(&db)
+		.await
+		.unwrap();
+	due().await;
+	assert_eq!(
+		rows().await,
+		[("queued".to_owned(), 1), ("succeeded".to_owned(), 1)]
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn failed_backup_rows_are_pruned_to_the_newest_ten_of_each_database(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let one = database_with_backups(&w, false).await;
+	let two = database_with_backups(&w, false).await;
+	for database in [one, two] {
+		for n in 0..14_i64 {
+			sqlx::query("INSERT INTO backups (id, database_id, status) VALUES ($1, $2, $3)")
+				.bind(database + n + 1)
+				.bind(database)
+				.bind(if n == 0 { "succeeded" } else { "failed" })
+				.execute(&db)
+				.await
+				.unwrap();
+		}
+	}
+	sqlx::query("INSERT INTO pitr_base_backups (database_id, status) SELECT $1, 'failed' FROM generate_series(1, 12)")
+		.bind(one)
+		.execute(&db)
+		.await
+		.unwrap();
+
+	let removed = crate::backups::prune_failed(&db).await.unwrap();
+
+	assert_eq!(removed, 3 + 3 + 2);
+	let left = |status: &'static str, database: i64| {
+		let db = db.clone();
+		async move {
+			sqlx::query_scalar::<_, i64>(
+				"SELECT COUNT(*) FROM backups WHERE database_id = $1 AND status = $2",
+			)
+			.bind(database)
+			.bind(status)
+			.fetch_one(&db)
+			.await
+			.unwrap()
+		}
+	};
+	assert_eq!(
+		(
+			left("failed", one).await,
+			left("failed", two).await,
+			left("succeeded", one).await
+		),
+		(10, 10, 1)
+	);
+	assert_eq!(crate::tests::count(&db, "pitr_base_backups").await, 10);
+}
+
+/// An image scan of `server` that finished `age_days` ago, linked to `resource` and the age of
+/// the link.
+async fn scan(w: &World, status: &str, age_days: i32) -> i64 {
+	let id = crypto::generate_id();
+	sqlx::query(
+		"INSERT INTO image_scans (id, team_id, server_id, image_ref, status, finished_at, created_at, sbom)
+		VALUES ($1, $2, $3, 'img', $4, NOW() - make_interval(days => $5), NOW() - make_interval(days => $5), '\\x00')",
+	)
+	.bind(id)
+	.bind(w.team)
+	.bind(w.local)
+	.bind(status)
+	.bind(age_days)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO scan_findings (scan_id, vuln_id, package, version, severity)
+		VALUES ($1, 'CVE-1', 'p', '1', 'low')",
+	)
+	.bind(id)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	id
+}
+
+async fn link(w: &World, kind: &str, resource: i64, scan: i64, age_days: i32) {
+	sqlx::query(
+		"INSERT INTO scan_links (resource_kind, resource_id, scan_id, created_at)
+		VALUES ($1, $2, $3, NOW() - make_interval(days => $4))",
+	)
+	.bind(kind)
+	.bind(resource)
+	.bind(scan)
+	.bind(age_days)
+	.execute(&w.db)
+	.await
+	.unwrap();
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn old_scans_nothing_shows_are_pruned_with_their_findings(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let app = w.create_app("web").await;
+	let gone = 987_654_321;
+	let current = scan(&w, "succeeded", 90).await;
+	link(&w, "application", app, current, 90).await;
+	let replaced = scan(&w, "succeeded", 120).await;
+	link(&w, "application", app, replaced, 120).await;
+	let deleted_owner = scan(&w, "succeeded", 100).await;
+	link(&w, "application", gone, deleted_owner, 100).await;
+	let unlinked_old = scan(&w, "failed", 40).await;
+	let unlinked_recent = scan(&w, "succeeded", 5).await;
+	let in_flight = scan(&w, "queued", 400).await;
+
+	let removed = crate::scanning::prune(&db).await.unwrap();
+
+	let left: Vec<i64> = sqlx::query_scalar("SELECT id FROM image_scans ORDER BY id")
+		.fetch_all(&db)
+		.await
+		.unwrap();
+	let mut expected = vec![current, unlinked_recent, in_flight];
+	expected.sort_unstable();
+	assert_eq!(
+		(removed, left),
+		(3, expected),
+		"replaced, deleted_owner and unlinked_old go: {replaced} {deleted_owner} {unlinked_old}"
+	);
+	assert_eq!(crate::tests::count(&db, "scan_findings").await, 3);
+	assert_eq!(crate::tests::count(&db, "scan_links").await, 1);
+
+	// The retention is the server's.
+	sqlx::query("UPDATE servers SET scan_retention_days = 365 WHERE id = $1")
+		.bind(w.local)
+		.execute(&db)
+		.await
+		.unwrap();
+	let old = scan(&w, "succeeded", 300).await;
+	assert_eq!(crate::scanning::prune(&db).await.unwrap(), 0, "{old}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_environment_with_a_stack_or_a_scheduled_task_is_refused_and_names_it(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let (status, second) = w
+		.send(
+			"POST",
+			&format!("/projects/{}/environments", w.project),
+			Some(json!({ "name": "staging", "slug": "staging" })),
+		)
+		.await;
+	assert!(status.is_success(), "{status} {second}");
+	let staging = second["id"].as_i64().unwrap();
+	let path = format!("/projects/{}/environments/{staging}", w.project);
+
+	sqlx::query(
+		"INSERT INTO stacks (id, project_id, environment_id, server_id, name, slug, compose_yaml, env)
+		VALUES ($1, $2, $3, $4, 'blog', 'blog', '', '\\x')",
+	)
+	.bind(crypto::generate_id())
+	.bind(w.project)
+	.bind(staging)
+	.bind(w.local)
+	.execute(&db)
+	.await
+	.unwrap();
+	let (status, body) = w.send("DELETE", &path, None).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(
+		body["error"],
+		"The staging environment still has resources; move or delete them first: stack blog."
+	);
+
+	sqlx::query("DELETE FROM stacks")
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query(
+		"INSERT INTO cron_tasks (id, project_id, environment_id, server_id, name, kind, image, command, schedule)
+		VALUES ($1, $2, $3, $4, 'nightly', 'container', 'busybox', 'true', '0 3 * * *')",
+	)
+	.bind(crypto::generate_id())
+	.bind(w.project)
+	.bind(staging)
+	.bind(w.local)
+	.execute(&db)
+	.await
+	.unwrap();
+	let (status, body) = w.send("DELETE", &path, None).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(
+		body["error"],
+		"The staging environment still has resources; move or delete them first: scheduled task nightly."
+	);
+	assert_eq!(
+		crate::tests::count(&db, "cron_tasks").await,
+		1,
+		"the task was not deleted with it"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_clone_of_an_environment_on_a_draining_server_is_refused(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	w.create_app("web").await;
+	let environment = w.environment().await;
+	let path = format!("/projects/{}/environments/{environment}/clone", w.project);
+	let clone = || {
+		w.send(
+			"POST",
+			&path,
+			Some(json!({ "name": "copy", "slug": "copy" })),
+		)
+	};
+	sqlx::query("UPDATE servers SET draining_since = NOW() WHERE id = $1")
+		.bind(w.local)
+		.execute(&db)
+		.await
+		.unwrap();
+	let (status, body) = clone().await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(
+		body["error"],
+		"local is being drained and takes no new resources. Pick another server."
+	);
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM applications WHERE project_id = $1",
+			w.project
+		)
+		.await,
+		1
+	);
+
+	sqlx::query("UPDATE servers SET draining_since = NULL WHERE id = $1")
+		.bind(w.local)
+		.execute(&db)
+		.await
+		.unwrap();
+	let (status, body) = clone().await;
+	assert!(status.is_success(), "{status} {body}");
+}

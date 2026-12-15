@@ -1049,3 +1049,68 @@ async fn health_gate_zero_downtime_live_a_broken_release_never_takes_traffic(db:
 		std::panic::resume_unwind(panic);
 	}
 }
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn health_gate_a_rollback_that_cannot_be_queued_is_tried_again_at_the_next_look(db: PgPool) {
+	let s = Setup::new(db).await;
+	let (id, _good, bad) = released(&s, "web9").await;
+	sqlx::query("UPDATE applications SET cpu_limit = 1.0 WHERE id = $1")
+		.bind(id)
+		.execute(&s.db)
+		.await
+		.unwrap();
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit, source)
+		SELECT p.team_id, 'cpu_millis', 1, 'admin' FROM applications a JOIN projects p ON p.id = a.project_id WHERE a.id = $1",
+	)
+	.bind(id)
+	.execute(&s.db)
+	.await
+	.unwrap();
+	let watched = watch::candidates(&s.db, ServerId(s.server)).await.unwrap();
+
+	let refused = watch::apply(&s.state, &watched[0], Signal::Crashed).await;
+
+	assert!(
+		matches!(refused, Err(crate::error::ServerError::QuotaExceeded(_))),
+		"{refused:?}"
+	);
+	let verdict = |db: PgPool| async move {
+		sqlx::query_scalar::<_, String>(
+			"SELECT state FROM deployment_health WHERE deployment_id = $1",
+		)
+		.bind(bad)
+		.fetch_one(&db)
+		.await
+		.unwrap()
+	};
+	assert_eq!(
+		verdict(s.db.clone()).await,
+		"healthy",
+		"still live, so still watched"
+	);
+	assert_eq!(
+		watch::candidates(&s.db, ServerId(s.server))
+			.await
+			.unwrap()
+			.len(),
+		1
+	);
+
+	sqlx::query("DELETE FROM team_quotas")
+		.execute(&s.db)
+		.await
+		.unwrap();
+	let watched = watch::candidates(&s.db, ServerId(s.server)).await.unwrap();
+	watch::apply(&s.state, &watched[0], Signal::Crashed)
+		.await
+		.unwrap();
+	assert_eq!(verdict(s.db.clone()).await, "rolled_back");
+	let rollbacks: i64 =
+		sqlx::query_scalar("SELECT COUNT(*) FROM deployment_health WHERE rollback_of = $1")
+			.bind(bad)
+			.fetch_one(&s.db)
+			.await
+			.unwrap();
+	assert_eq!(rollbacks, 1);
+}

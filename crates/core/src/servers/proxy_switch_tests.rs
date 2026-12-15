@@ -441,9 +441,19 @@ async fn the_api_answers_202_while_a_switch_has_not_ended_and_200_once_it_has(db
 	)
 	.await;
 	assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+	let failed_at = body["failed_at"].as_str().unwrap();
+	assert!(
+		time::OffsetDateTime::parse(failed_at, &time::format_description::well_known::Rfc3339)
+			.is_ok(),
+		"{failed_at}"
+	);
 	assert_eq!(
-		body,
-		json!({ "proxy": "podgate", "switched": false, "switching": true })
+		(&body["error"], &body["switching"], &body["gave_up"]),
+		(
+			&json!("server agent unavailable"),
+			&json!(true),
+			&Value::Null
+		)
 	);
 
 	agent.fail.store(false, Ordering::SeqCst);
@@ -461,4 +471,76 @@ async fn the_api_answers_202_while_a_switch_has_not_ended_and_200_once_it_has(db
 		json!({ "proxy": "podgate", "switched": true, "switching": false })
 	);
 	assert_eq!(agent.created(), ["podgate"]);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_failures(db: PgPool) {
+	let w = World::new(db, true).await;
+	w.agent.fail.store(true, Ordering::SeqCst);
+	assert_eq!(
+		w.switch(proto::Proxy::Podgate).await.unwrap(),
+		ProxySwitch::Switching
+	);
+	let state = super::proxy_switch(&w.s.db, w.server)
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(state.failures, 1);
+	assert!(state.failed_at.is_some());
+	assert_eq!(state.error.as_deref(), Some("server agent unavailable"));
+
+	// Two checks later the third failure in a row is recorded.
+	for attempts in 2..=3 {
+		super::sync::sweep(&w.s).await;
+		until("the sync's attempt", || async {
+			w.agent.started.load(Ordering::SeqCst) == attempts
+		})
+		.await;
+		until("its failure to be recorded", || async {
+			super::proxy_switch(&w.s.db, w.server)
+				.await
+				.unwrap()
+				.unwrap()
+				.failures
+				== i32::try_from(attempts).unwrap()
+		})
+		.await;
+	}
+	assert!(
+		super::proxy_switch(&w.s.db, w.server)
+			.await
+			.unwrap()
+			.unwrap()
+			.gave_up()
+	);
+
+	// It does not try a fourth time, though the agent would answer now.
+	w.agent.fail.store(false, Ordering::SeqCst);
+	super::sync::sweep(&w.s).await;
+	tokio::time::sleep(Duration::from_millis(200)).await;
+	assert_eq!(w.agent.started.load(Ordering::SeqCst), 3);
+	assert!(
+		w.pending().await,
+		"the switch stays marked, with its reason"
+	);
+
+	// Choosing again does: the count starts over and the switch ends.
+	assert_eq!(
+		w.switch(proto::Proxy::Podgate).await.unwrap(),
+		ProxySwitch::Switched
+	);
+	assert!(
+		super::proxy_switch(&w.s.db, w.server)
+			.await
+			.unwrap()
+			.is_none()
+	);
+	let (error, failures): (Option<String>, i32) = sqlx::query_as(
+		"SELECT ingress_proxy_error, ingress_proxy_failures FROM servers WHERE id = $1",
+	)
+	.bind(w.server)
+	.fetch_one(&w.s.db)
+	.await
+	.unwrap();
+	assert_eq!((error, failures), (None, 0));
 }

@@ -107,6 +107,8 @@ pub mod webhooks;
 #[cfg(test)]
 mod input_limits_tests;
 #[cfg(test)]
+mod lifecycle_tests;
+#[cfg(test)]
 mod sec_regression;
 /// What the tests of this crate and of `podkit-ui` share: a test `AppState`, the router
 /// over it, requests against it and the SQL the page tests may not write themselves.

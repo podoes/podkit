@@ -2864,3 +2864,114 @@ async fn previews_wildcard_holds_its_provider_in_place(db: PgPool) {
 		shrunk.map(|_| ())
 	);
 }
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_closed_pull_request_is_not_brought_back_by_the_build_it_closed_under(db: PgPool) {
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	let (s, _) = w.send(&r, Ev::Open, 7, &sha(1), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let p = r.preview(&w, 7).await.unwrap();
+	let preview_app = p.preview_application_id.unwrap();
+	sqlx::query("UPDATE databases SET status = 'running' WHERE environment_id = $1")
+		.bind(p.environment_id.unwrap())
+		.execute(&r.db)
+		.await
+		.unwrap();
+	let closer = async {
+		loop {
+			let queued: i64 =
+				sqlx::query_scalar("SELECT COUNT(*) FROM deployments WHERE application_id = $1")
+					.bind(preview_app)
+					.fetch_one(&r.db)
+					.await
+					.unwrap();
+			if queued > 0 {
+				break;
+			}
+			tokio::time::sleep(Duration::from_millis(10)).await;
+		}
+		let (s, _) = w.send(&r, Ev::Close, 7, &sha(1), None).await;
+		assert_eq!(s.as_u16(), 202);
+		assert_eq!(r.preview(&w, 7).await.unwrap().state(), State::Removing);
+		sqlx::query("UPDATE deployments SET status = 'running' WHERE application_id = $1")
+			.bind(preview_app)
+			.execute(&r.db)
+			.await
+			.unwrap();
+	};
+	let (built, ()) = tokio::join!(r.run_job(p.id), closer);
+	built.unwrap();
+	assert_eq!(
+		r.preview(&w, 7).await.unwrap().state(),
+		State::Removing,
+		"the build that was running when the pull request closed must not set the preview back to ready"
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn two_pull_requests_opened_together_do_not_pass_a_limit_of_one(db: PgPool) {
+	let r = rig(db).await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				max_concurrent: 1,
+				..Settings::default()
+			},
+		)
+		.await;
+	let mut hold = r.db.begin().await.unwrap();
+	sqlx::query("LOCK TABLE environments IN SHARE ROW EXCLUSIVE MODE")
+		.execute(&mut *hold)
+		.await
+		.unwrap();
+	let (sha1, sha2) = (sha(1), sha(2));
+	let (a, b, ()) = tokio::join!(
+		w.send(&r, Ev::Open, 7, &sha1, None),
+		w.send(&r, Ev::Open, 8, &sha2, None),
+		async {
+			crate::teams::delete_tests::until_waiting(&r.db, 2).await;
+			hold.commit().await.unwrap();
+		}
+	);
+	assert_eq!((a.0.as_u16(), b.0.as_u16()), (202, 202));
+	assert_eq!(previews::live_count(&r.db, w.app.id).await.unwrap(), 1);
+	let states = [
+		r.preview(&w, 7).await.unwrap().state(),
+		r.preview(&w, 8).await.unwrap().state(),
+	];
+	assert!(
+		states.contains(&State::Limited),
+		"the one that did not fit waits as limited: {states:?}"
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn the_previews_quota_counts_pull_request_previews(db: PgPool) {
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit, source) VALUES ($1, 'previews', 1, 'admin')",
+	)
+	.bind(r.team)
+	.execute(&r.db)
+	.await
+	.unwrap();
+
+	let (s, _) = w.send(&r, Ev::Open, 7, &sha(1), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let first = r.preview(&w, 7).await.unwrap();
+	assert_eq!((first.state(), first.detail.as_str()), (State::Queued, ""));
+
+	let (s, _) = w.send(&r, Ev::Open, 8, &sha(2), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let second = r.preview(&w, 8).await.unwrap();
+	assert_eq!(second.state(), State::Failed);
+	assert!(
+		second.detail.contains("Previews limit reached"),
+		"{}",
+		second.detail
+	);
+}
