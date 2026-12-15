@@ -140,8 +140,11 @@ pub async fn probe(http: &Outbound, target: &BackupTarget, secret: &str) -> Resu
 		StatusCode::OK => Ok(()),
 		// A missing object is the expected answer; a missing bucket is the real failure.
 		StatusCode::NOT_FOUND => {
-			let body = response.text().await.unwrap_or_default();
-			if body.contains("NoSuchBucket") {
+			// A bucket error is a few hundred bytes; storage that sends more is not asked for it.
+			let body = crate::net::outbound::read_capped(response, 64 * 1024)
+				.await
+				.unwrap_or_default();
+			if String::from_utf8_lossy(&body).contains("NoSuchBucket") {
 				Err(S3Error::Bucket("the bucket does not exist".to_owned()))
 			} else {
 				Ok(())
@@ -392,6 +395,37 @@ mod tests {
 			secret_access_key: Vec::new(),
 			created_at: OffsetDateTime::UNIX_EPOCH,
 		}
+	}
+
+	async fn storage_answering(status: u16, body: String) -> String {
+		let router = axum::Router::new().fallback(move || {
+			let body = body.clone();
+			async move { (axum::http::StatusCode::from_u16(status).unwrap(), body) }
+		});
+		let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+		let url = format!("http://{}", listener.local_addr().unwrap());
+		tokio::spawn(async move {
+			axum::serve(listener, router).await.unwrap();
+		});
+		url
+	}
+
+	#[tokio::test]
+	async fn the_probe_reads_a_small_error_body_and_not_an_endless_one() {
+		#[allow(deprecated)]
+		let _ = rustls::crypto::ring::default_provider().install_default();
+		let http = Outbound::new(false, Vec::new()).unwrap();
+		http.loopback_ok(true);
+		let small = storage_answering(404, "<Error><Code>NoSuchBucket</Code></Error>".into()).await;
+		let err = probe(&http, &target(&small, true), "secret")
+			.await
+			.unwrap_err();
+		assert!(matches!(err, S3Error::Bucket(_)), "{err:?}");
+		let long = format!("{}<Code>NoSuchBucket</Code>", " ".repeat(128 * 1024));
+		let endless = storage_answering(404, long).await;
+		probe(&http, &target(&endless, true), "secret")
+			.await
+			.expect("a body past the cap is not searched");
 	}
 
 	#[test]

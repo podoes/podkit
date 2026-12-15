@@ -487,3 +487,263 @@ async fn as_many_project_deletes_as_the_pool_has_connections_all_finish(db: PgPo
 	assert_eq!(answers, vec![StatusCode::OK; n]);
 	assert_eq!(count(&db, "projects").await, 0);
 }
+
+/// Postgres checks the foreign keys of one insert in the order of the names of their internal
+/// triggers (`RI_ConstraintTrigger_c_<oid>`, compared as text), which no code of ours chooses. A
+/// project delete locks the project and then its environments, so a create has to share-lock the
+/// project before the environment or the two can wait on each other. A key added later whose oid
+/// gains a digit would move ahead of the older ones: this test reads the order from the catalog
+/// and fails when a table's team is not checked before its project, or its project before its
+/// environment.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_foreign_keys_of_one_insert_check_the_project_before_its_environment(db: PgPool) {
+	let fired: Vec<(String, String)> = sqlx::query_as(
+		"SELECT c.conrelid::regclass::text, p.relname::text
+		FROM pg_trigger t
+		JOIN pg_constraint c ON c.oid = t.tgconstraint
+		JOIN pg_class p ON p.oid = c.confrelid
+		JOIN pg_proc f ON f.oid = t.tgfoid AND f.proname = 'RI_FKey_check_ins'
+		WHERE c.contype = 'f'
+			AND p.relname IN ('teams', 'projects', 'environments')
+		ORDER BY 1, t.tgname COLLATE \"C\"",
+	)
+	.fetch_all(&db)
+	.await
+	.unwrap();
+	let mut tables = std::collections::BTreeMap::<&str, Vec<&str>>::new();
+	for (table, parent) in &fired {
+		tables.entry(table).or_default().push(parent);
+	}
+	let at = |parents: &[&str], name: &str| parents.iter().position(|p| *p == name);
+	let mut out_of_order = Vec::new();
+	let mut both = 0;
+	for (table, parents) in &tables {
+		for (first, then) in [("teams", "projects"), ("projects", "environments")] {
+			if let (Some(a), Some(b)) = (at(parents, first), at(parents, then)) {
+				both += 1;
+				if a > b {
+					out_of_order.push(format!("{table}: {then} is checked before {first}"));
+				}
+			}
+		}
+	}
+	assert!(
+		both >= 3,
+		"the catalog query found {both} ordered pairs in {tables:?}"
+	);
+	assert_eq!(out_of_order, Vec::<String>::new());
+}
+
+/// A create that waits on its project's row while a delete holds it answers 404 whatever the
+/// create is (#384). `create` is given the world and the project and answers as the request does.
+async fn loses_its_project<Fut>(
+	db: &PgPool,
+	w: &World,
+	what: &str,
+	create: impl Fn(World, i64) -> Fut,
+) where
+	Fut: std::future::Future<Output = (StatusCode, String)> + Send + 'static,
+{
+	for round in 0..6 {
+		let project = w.project(&format!("{what}-{round}")).await;
+		let mut delete = holding(db, "projects", project).await;
+		let created = tokio::spawn(create(w.clone(), project));
+		until_waiting(db, 1).await;
+		sqlx::query("DELETE FROM projects WHERE id = $1")
+			.bind(project)
+			.execute(&mut *delete)
+			.await
+			.unwrap();
+		delete.commit().await.unwrap();
+
+		assert_eq!(
+			created.await.unwrap(),
+			(StatusCode::NOT_FOUND, "project not found".to_owned()),
+			"{what}, round {round}"
+		);
+		assert_eq!(
+			rows_pointing_at(db, "projects", project).await,
+			Vec::<String>::new(),
+			"{what}, round {round}"
+		);
+	}
+}
+
+async fn answered(sent: (StatusCode, Value)) -> (StatusCode, String) {
+	(
+		sent.0,
+		sent.1["error"].as_str().unwrap_or_default().to_owned(),
+	)
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_found(db: PgPool) {
+	let w = World::new(db.clone()).await;
+
+	loses_its_project(&db, &w, "database", |w, project| async move {
+		let body = json!({ "name": "main", "engine": "postgres", "server_id": w.local });
+		answered(
+			w.send(
+				"POST",
+				&format!("/projects/{project}/databases"),
+				Some(body),
+			)
+			.await,
+		)
+		.await
+	})
+	.await;
+
+	loses_its_project(&db, &w, "stack", |w, project| async move {
+		let body = json!({
+			"name": "blog", "server_id": w.local, "env": {},
+			"compose_yaml": "services:\n  web:\n    image: ghcr.io/acme/web:1\n",
+		});
+		answered(
+			w.send("POST", &format!("/projects/{project}/stacks"), Some(body))
+				.await,
+		)
+		.await
+	})
+	.await;
+
+	loses_its_project(&db, &w, "cron", |w, project| async move {
+		// A project's first environment has the project's id.
+		let body = json!({
+			"environment_id": project, "name": "nightly", "kind": "container",
+			"server_id": w.local, "image": "docker.io/library/busybox",
+			"command": "date", "schedule": "* * * * *",
+		});
+		answered(
+			w.send("POST", &format!("/projects/{project}/cron"), Some(body))
+				.await,
+		)
+		.await
+	})
+	.await;
+
+	let file = crypto::generate_id();
+	sqlx::query(
+		"INSERT INTO model_files
+			(id, team_id, server_id, repo, revision, selection, total_bytes, downloaded_bytes,
+			 status, volume_name)
+		VALUES ($1, $2, $3, 'acme/open', 'main', $4, 2497280256, 2497280256, 'ready', $5)",
+	)
+	.bind(file)
+	.bind(w.team)
+	.bind(w.local)
+	.bind(json!({ "include": [], "files": ["q.gguf"] }))
+	.bind(format!("model-files-{file}"))
+	.execute(&db)
+	.await
+	.unwrap();
+	let mut hardware = proto::Hardware::default();
+	hardware.memory.total_mb = 30_000;
+	hardware.memory.available_mb = 29_000;
+	hardware.cpu.threads = 8;
+	sqlx::query("UPDATE servers SET hardware = $2 WHERE id = $1")
+		.bind(w.local)
+		.bind(sqlx::types::Json(hardware))
+		.execute(&db)
+		.await
+		.unwrap();
+	let live = w.project("live").await;
+	let made = w
+		.send(
+			"POST",
+			&format!("/projects/{live}/models"),
+			Some(json!({ "name": "Qwen", "model_files_id": file, "engine": "llama_cpu" })),
+		)
+		.await;
+	assert!(made.0.is_success(), "{made:?}");
+	loses_its_project(&db, &w, "model", move |w, project| async move {
+		let body = json!({ "name": "Qwen", "model_files_id": file, "engine": "llama_cpu" });
+		answered(
+			w.send("POST", &format!("/projects/{project}/models"), Some(body))
+				.await,
+		)
+		.await
+	})
+	.await;
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_shared_variable_and_a_notification_rule_that_lose_their_project_are_not_found(
+	db: PgPool,
+) {
+	use crate::ids::{ProjectId, TeamId, UserId};
+	use crate::notifications::channel::{ChannelFields, ChannelKind};
+	use crate::notifications::event::Severity;
+	use crate::notifications::service::{self as notify, RuleInput};
+	use crate::shared_env::{self, Scope};
+
+	let w = World::new(db.clone()).await;
+	let st = state(db.clone());
+	let (team, user) = (
+		TeamId(w.team),
+		UserId(crate::tests::user_id(&db, "alice").await),
+	);
+	let channel = notify::create_channel(
+		&st,
+		user,
+		team,
+		"ops",
+		ChannelKind::Webhook,
+		&ChannelFields {
+			url: "https://hooks.example.com/in".to_owned(),
+			signing_secret: "signing-secret-1".to_owned(),
+			..ChannelFields::default()
+		},
+	)
+	.await
+	.unwrap()
+	.id;
+	let outcome = |sent: Result<(), crate::error::ServerError>| match sent {
+		Ok(()) => (StatusCode::OK, String::new()),
+		Err(e) => (e.status(), e.to_string()),
+	};
+
+	loses_its_project(&db, &w, "shared", |_, project| {
+		let st = st.clone();
+		async move {
+			outcome(
+				shared_env::service::set(
+					&st,
+					user,
+					Scope::Project(team, ProjectId(project)),
+					"KEY",
+					"value",
+					false,
+				)
+				.await
+				.map(drop),
+			)
+		}
+	})
+	.await;
+
+	loses_its_project(&db, &w, "rule", |_, project| {
+		let st = st.clone();
+		async move {
+			outcome(
+				notify::create_rule(
+					&st.db,
+					user,
+					team,
+					RuleInput {
+						name: format!("rule-{project}"),
+						kinds: vec!["deploy_failed".to_owned()],
+						channel_ids: vec![channel.0],
+						project_id: Some(project),
+						environment_id: None,
+						min_severity: Severity::Info,
+						enabled: true,
+					},
+				)
+				.await
+				.map(drop),
+			)
+		}
+	})
+	.await;
+}

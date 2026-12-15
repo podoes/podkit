@@ -139,8 +139,11 @@ pub async fn http(outbound: &Outbound, spec: &HttpSpec) -> Outcome {
 	loop {
 		match response.chunk().await {
 			Ok(Some(chunk)) => {
+				// Only the new bytes and the tail that could start a match are searched, so a
+				// host that drips small chunks does not make every chunk re-read the body.
+				let from = body.len().saturating_sub(keyword.len() - 1);
 				body.extend_from_slice(&chunk);
-				if String::from_utf8_lossy(&body).contains(keyword) {
+				if contains(&body[from..], keyword.as_bytes()) {
 					return Outcome::good(started, Some(status));
 				}
 				if body.len() >= BODY_LIMIT {
@@ -152,6 +155,10 @@ pub async fn http(outbound: &Outbound, spec: &HttpSpec) -> Outcome {
 		}
 	}
 	Outcome::bad(Some(status), "the keyword is not in the response")
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+	haystack.windows(needle.len()).any(|w| w == needle)
 }
 
 fn describe(e: &reqwest::Error, timeout: Duration) -> String {
@@ -341,8 +348,13 @@ pub fn not_after(der: &[u8]) -> Option<OffsetDateTime> {
 
 /// `UTCTime` (`YYMMDDHHMMSSZ`, a two-digit year below 50 is 20xx) or `GeneralizedTime`
 /// (`YYYYMMDDHHMMSSZ`).
-fn parse_time(tag: u8, text: &[u8]) -> Option<OffsetDateTime> {
+pub(super) fn parse_time(tag: u8, text: &[u8]) -> Option<OffsetDateTime> {
 	let text = std::str::from_utf8(text).ok()?.strip_suffix('Z')?;
+	// Digits only: it keeps a multibyte character from landing inside a slice below, and a
+	// sign from passing for a digit.
+	if !text.bytes().all(|b| b.is_ascii_digit()) {
+		return None;
+	}
 	let (year, rest) = match tag {
 		0x17 if text.len() == 12 => {
 			let yy: i32 = text[..2].parse().ok()?;

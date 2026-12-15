@@ -20,7 +20,7 @@ use crate::ids::{TeamId, UserId};
 use crate::quotas::service::is_instance_admin;
 use crate::state::{AppState, Registration};
 
-pub use ::outbound::{ConnectError, Denied, Outbound, read_capped};
+pub use ::outbound::{BodyError, ConnectError, Denied, Outbound, read_capped};
 
 const KEY: &str = "outbound_private";
 

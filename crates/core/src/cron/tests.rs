@@ -1106,6 +1106,46 @@ async fn cron_a_log_is_cut_at_one_mebibyte(db: PgPool) {
 
 // --- whole runs through a fake agent ------------------------------------------------------------
 
+/// A run now holds one connection to queue the run and must let it go before it writes the audit
+/// row: on a pool of one it used to answer after the pool's timeout and lose the row.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn cron_run_now_needs_one_connection_at_a_time(db: PgPool) {
+	let fx = Fx::new(db.clone()).await;
+	let id = fx.create(fx.exec_body("laravel")).await;
+	let one = sqlx::postgres::PgPoolOptions::new()
+		.max_connections(1)
+		.acquire_timeout(Duration::from_secs(5))
+		.connect_with((*db.connect_options()).clone())
+		.await
+		.unwrap();
+	let alice = user_id(&db, "alice").await;
+	let started = std::time::Instant::now();
+	let run = super::service::run_now(
+		&state(one),
+		crate::ids::UserId(alice),
+		crate::ids::TeamId(fx.team),
+		crate::ids::ProjectId(fx.project),
+		CronTaskId(id),
+	)
+	.await
+	.unwrap();
+	assert!(
+		started.elapsed() < Duration::from_secs(2),
+		"{:?}",
+		started.elapsed()
+	);
+	assert_eq!(run.trigger, Trigger::Manual);
+	assert_eq!(
+		crate::tests::scalar(
+			&db,
+			"SELECT COUNT(*) FROM audit_events WHERE action = 'cron.run' AND target_id = $1",
+			Some(id),
+		)
+		.await,
+		1
+	);
+}
+
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn cron_run_now_runs_an_exec_and_keeps_its_log(db: PgPool) {
 	let fx = Fx::new(db).await;

@@ -33,11 +33,7 @@ pub struct ProjectDetail {
 /// A project name trimmed, 1 to 60 characters.
 pub(super) fn validate_name(name: &str) -> AppResult<String> {
 	let name = name.trim();
-	if name.is_empty() || name.chars().count() > MAX_NAME_LEN {
-		return Err(ServerError::Validation(format!(
-			"Name must be 1 to {MAX_NAME_LEN} characters."
-		)));
-	}
+	validate::text("Name", name, MAX_NAME_LEN)?;
 	Ok(name.to_owned())
 }
 

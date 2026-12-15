@@ -55,6 +55,9 @@ const TUNNEL_TIMEOUT: Duration = Duration::from_mins(3);
 const WAL_SHIP_TIMEOUT: Duration = Duration::from_mins(10);
 const MAX_LINE_BYTES: usize = 1024 * 1024;
 const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
+/// The most a successful answer of an agent is read for: an agent is another host's program, and
+/// what it sends is held in memory until it is decoded.
+const MAX_ANSWER_BYTES: usize = 32 * 1024 * 1024;
 
 /// An open terminal on an agent: the WebSocket, plus the tunnel it runs through (kept
 /// alive while the shell is).
@@ -423,12 +426,7 @@ impl AgentClient {
 		with_timeout(REQUEST_TIMEOUT, async {
 			let resp = request?.await?;
 			let status = resp.status();
-			let bytes = resp
-				.into_body()
-				.collect()
-				.await
-				.map_err(unavailable("read agent response"))?
-				.to_bytes();
+			let bytes = answer_bytes(resp).await?;
 			if status == StatusCode::GONE {
 				return serde_json::from_slice(&bytes)
 					.map(PodgateEventsAnswer::Gone)
@@ -458,12 +456,7 @@ impl AgentClient {
 		with_timeout(limit, async {
 			let resp = request?.await?;
 			let status = resp.status();
-			let bytes = resp
-				.into_body()
-				.collect()
-				.await
-				.map_err(unavailable("read agent response"))?
-				.to_bytes();
+			let bytes = answer_bytes(resp).await?;
 			if status.is_success() {
 				return serde_json::from_slice(&bytes)
 					.map_err(unavailable("decode agent response"));
@@ -757,12 +750,7 @@ impl AgentClient {
 		let request = self.request(method, path, body);
 		with_timeout(limit, async {
 			let resp = ok_or_error(request?.await?).await?;
-			let bytes = resp
-				.into_body()
-				.collect()
-				.await
-				.map_err(unavailable("read agent response"))?
-				.to_bytes();
+			let bytes = answer_bytes(resp).await?;
 			serde_json::from_slice(&bytes).map_err(unavailable("decode agent response"))
 		})
 		.await
@@ -861,10 +849,23 @@ fn unavailable<E: Display>(what: &'static str) -> impl FnOnce(E) -> ServerError 
 }
 
 async fn drain(resp: Response<Incoming>) -> Result<(), ServerError> {
-	resp.into_body()
+	answer_bytes(resp).await.map(drop)
+}
+
+/// The whole body of an answer, refused past [`MAX_ANSWER_BYTES`].
+async fn answer_bytes(resp: Response<Incoming>) -> Result<Bytes, ServerError> {
+	read_limited(resp.into_body(), MAX_ANSWER_BYTES).await
+}
+
+async fn read_limited<B>(body: B, max: usize) -> Result<Bytes, ServerError>
+where
+	B: hyper::body::Body<Data = Bytes>,
+	B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
+	Limited::new(body, max)
 		.collect()
 		.await
-		.map(drop)
+		.map(http_body_util::Collected::to_bytes)
 		.map_err(unavailable("read agent response"))
 }
 
@@ -1029,6 +1030,17 @@ mod tests {
 			out.push(String::from_utf8(line.to_vec()).unwrap());
 		}
 		out
+	}
+
+	#[tokio::test]
+	async fn an_answer_over_the_cap_is_refused_and_one_at_the_cap_is_read() {
+		let at_cap = Full::new(Bytes::from(vec![b'x'; 1024]));
+		assert_eq!(read_limited(at_cap, 1024).await.unwrap().len(), 1024);
+		let over = Full::new(Bytes::from(vec![b'x'; 1025]));
+		assert!(matches!(
+			read_limited(over, 1024).await,
+			Err(ServerError::AgentUnavailable)
+		));
 	}
 
 	#[test]

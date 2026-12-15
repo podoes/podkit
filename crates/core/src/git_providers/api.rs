@@ -12,6 +12,7 @@ use serde::Deserialize;
 use super::{Credentials, Kind, bitbucket, ci, gitea, github, gitlab};
 use crate::autodeploy::rules::Ci;
 use crate::error::ServerError;
+use crate::net::outbound::BodyError;
 
 /// How long one provider call may take.
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -319,14 +320,29 @@ pub(super) async fn send(
 	}))
 }
 
+/// The most a provider's JSON answer is read for. The address of a self-hosted provider is the
+/// person's own, so what it sends is not trusted to end.
+const MAX_JSON_BYTES: usize = 16 * 1024 * 1024;
+
 /// Reads a JSON answer.
 pub(super) async fn json<T: for<'de> Deserialize<'de>>(
 	res: Response,
 	base_url: &str,
 ) -> Result<T, ServerError> {
-	let bytes = res.bytes().await.map_err(|_| {
-		ServerError::GitProvider(format!("Lost the connection to {}.", host(base_url)))
-	})?;
+	let bytes = crate::net::outbound::read_capped(res, MAX_JSON_BYTES)
+		.await
+		.map_err(|e| {
+			ServerError::GitProvider(match e {
+				BodyError::TooLarge => format!(
+					"{} answered with more than {} MiB, which is more than podkit reads.",
+					host(base_url),
+					MAX_JSON_BYTES / (1024 * 1024)
+				),
+				BodyError::Transport => {
+					format!("Lost the connection to {}.", host(base_url))
+				}
+			})
+		})?;
 	serde_json::from_slice(&bytes).map_err(|_| {
 		ServerError::GitProvider(format!(
 			"{} answered with something podkit does not understand. Is the address right?",

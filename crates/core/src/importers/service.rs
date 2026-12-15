@@ -33,8 +33,9 @@ use crate::state::AppState;
 
 /// How long a preview can be applied.
 const KEEP: Duration = Duration::from_mins(15);
-/// How many previews are kept at once, all teams together.
-const MAX_KEPT: usize = 32;
+/// How many previews one team keeps at once. A team that plans more loses its own oldest, never
+/// another team's.
+const MAX_KEPT: usize = 8;
 
 /// What to read, and where it goes.
 #[derive(Clone)]
@@ -107,9 +108,10 @@ fn keep(
 	let id = random_id();
 	let mut kept = lock();
 	kept.retain(|_, k| k.at.elapsed() < KEEP);
-	if kept.len() >= MAX_KEPT
+	if kept.values().filter(|k| k.team == team).count() >= MAX_KEPT
 		&& let Some(oldest) = kept
 			.iter()
+			.filter(|(_, k)| k.team == team)
 			.min_by_key(|(_, k)| k.at)
 			.map(|(id, _)| id.clone())
 	{

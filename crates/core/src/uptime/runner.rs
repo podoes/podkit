@@ -1,7 +1,7 @@
 //! Runs the checks that are due. Called on every turn of the jobs dispatcher's loop, like the
 //! notification delivery pass: there is no service of its own, one pass at a time.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -13,6 +13,7 @@ use crate::ids::UptimeIncidentId;
 use crate::net::outbound::Outbound;
 use crate::notifications::event::{Event, EventKind, clip};
 use crate::notifications::hooks;
+use crate::run_flag::RunFlag;
 use crate::state::AppState;
 
 /// Checks claimed by one pass.
@@ -27,16 +28,17 @@ const TLS_RECHECK: time::Duration = time::Duration::hours(6);
 /// Application domains are looked for this often.
 const RECONCILE_EVERY: i64 = 60;
 
-static RUNNING: AtomicBool = AtomicBool::new(false);
+static RUNNING: RunFlag = RunFlag::new();
 static LAST_RECONCILE: AtomicI64 = AtomicI64::new(0);
 
 /// Runs one pass in the background unless one is already running.
 pub fn wake(state: &AppState) {
-	if RUNNING.swap(true, Ordering::AcqRel) {
+	let Some(claim) = RUNNING.claim() else {
 		return;
-	}
+	};
 	let state = state.clone();
 	state.jobs.clone().tracker.spawn(async move {
+		let _claim = claim;
 		let now = OffsetDateTime::now_utc();
 		if now.unix_timestamp() - LAST_RECONCILE.load(Ordering::Relaxed) >= RECONCILE_EVERY {
 			LAST_RECONCILE.store(now.unix_timestamp(), Ordering::Relaxed);
@@ -47,7 +49,6 @@ pub fn wake(state: &AppState) {
 		if let Err(e) = tick(&state, now).await {
 			tracing::warn!("uptime pass failed: {e}");
 		}
-		RUNNING.store(false, Ordering::Release);
 	});
 }
 

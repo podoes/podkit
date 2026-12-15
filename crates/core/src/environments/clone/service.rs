@@ -386,21 +386,26 @@ pub async fn clone(
 	finish_setup(s, id, &snap, team).await?;
 	match find_by_id(&s.db, id).await? {
 		Some(clone) => Ok(clone),
-		None => Err(gone(&s.db, team).await),
+		None => Err(gone(&s.db, team, project).await),
 	}
 }
 
 /// What a request answers when the clone it just committed is not there: its project, or its
-/// team, was deleted since, and the clone went with it (`ON DELETE CASCADE`).
-async fn gone(db: &sqlx::PgPool, team: TeamId) -> ServerError {
-	let team_exists: Result<bool, sqlx::Error> =
-		sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM teams WHERE id = $1)")
-			.bind(team.0)
-			.fetch_one(db)
-			.await;
-	match team_exists {
-		Ok(true) => ServerError::ProjectNotFound,
-		Ok(false) => ServerError::NotFound,
+/// team, was deleted since, and the clone went with it (`ON DELETE CASCADE`). A clone that is
+/// gone while both exist was deleted by something else, which is a fault and answers as one.
+async fn gone(db: &sqlx::PgPool, team: TeamId, project: ProjectId) -> ServerError {
+	let exist: Result<(bool, bool), sqlx::Error> = sqlx::query_as(
+		"SELECT EXISTS (SELECT 1 FROM teams WHERE id = $1),
+			EXISTS (SELECT 1 FROM projects WHERE id = $2 AND team_id = $1)",
+	)
+	.bind(team.0)
+	.bind(project.0)
+	.fetch_one(db)
+	.await;
+	match exist {
+		Ok((false, _)) => ServerError::NotFound,
+		Ok((true, false)) => ServerError::ProjectNotFound,
+		Ok((true, true)) => ServerError::Internal,
 		Err(e) => e.into(),
 	}
 }
@@ -418,7 +423,7 @@ pub(super) async fn finish_setup(
 	team: TeamId,
 ) -> AppResult<()> {
 	let Some(clone) = find_by_id(&s.db, id).await? else {
-		return Err(gone(&s.db, team).await);
+		return Err(gone(&s.db, team, snap.environment.project_id).await);
 	};
 	let result = async {
 		let work = run::work_list(s, &clone).await?;
