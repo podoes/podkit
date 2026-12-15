@@ -50,7 +50,7 @@ impl World {
 }
 
 #[track_caller]
-fn refused(sent: (StatusCode, Value), reason: &str, what: &str) {
+fn refused(sent: &(StatusCode, Value), reason: &str, what: &str) {
 	assert_eq!(
 		(sent.0, sent.1["error"].as_str()),
 		(StatusCode::UNPROCESSABLE_ENTITY, Some(reason)),
@@ -67,7 +67,7 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 	let name_long = "Name must be 1 to 60 characters.";
 
 	refused(
-		w.send("POST", "/projects", json!({ "name": nul, "slug": "nul" }))
+		&w.send("POST", "/projects", json!({ "name": nul, "slug": "nul" }))
 			.await,
 		name_nul,
 		"project name",
@@ -80,7 +80,7 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 	let at = |rest: &str| format!("/projects/{project}{rest}");
 
 	refused(
-		w.send(
+		&w.send(
 			"POST",
 			&at("/environments"),
 			json!({ "name": nul, "slug": "qa" }),
@@ -100,7 +100,7 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 	let env = env["id"].as_i64().unwrap();
 	for (name, reason) in [(nul, name_nul), (long.as_str(), name_long)] {
 		refused(
-			w.send(
+			&w.send(
 				"PATCH",
 				&at(&format!("/environments/{env}")),
 				json!({ "name": name, "slug": "qa" }),
@@ -143,7 +143,7 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 		),
 	] {
 		refused(
-			w.send(
+			&w.send(
 				"POST",
 				&at("/applications"),
 				w.app_body(name, git_ref, dockerfile),
@@ -177,7 +177,7 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 		),
 	] {
 		refused(
-			w.send(
+			&w.send(
 				"PATCH",
 				&at(&format!("/applications/{application}")),
 				w.app_body("shop", git_ref, dockerfile),
@@ -188,7 +188,7 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 		);
 	}
 	refused(
-		w.send(
+		&w.send(
 			"PATCH",
 			&at(&format!("/applications/{application}")),
 			w.app_body(nul, "main", "Dockerfile"),
@@ -199,14 +199,14 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 	);
 
 	refused(
-		w.send("POST", &at("/stacks"), w.stack_body(nul)).await,
+		&w.send("POST", &at("/stacks"), w.stack_body(nul)).await,
 		"name must not contain control characters.",
 		"stack name",
 	);
 	let (s, stack) = w.send("POST", &at("/stacks"), w.stack_body("blog")).await;
 	assert_eq!(s, StatusCode::CREATED, "{stack}");
 	refused(
-		w.send(
+		&w.send(
 			"PATCH",
 			&at(&format!("/stacks/{}", stack["id"])),
 			json!({ "name": nul }),

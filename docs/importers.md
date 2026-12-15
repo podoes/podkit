@@ -11,7 +11,8 @@ Step by step, with what maps and what does not, for each platform:
 
 - **UI:** Settings → Import. Pick the platform, enter its address and credential, *Read and plan*,
   read the report and the plan, *Apply*. The credential is used for that one read and is never stored.
-  The secrets the source held wait, encrypted, in the preview for 15 minutes.
+  The secrets the source held wait, encrypted, in the preview for 15 minutes; a team keeps at most
+  8 previews at once and a new one replaces the team's own oldest, never another team's.
 - **CLI:**
 
   ```sh
@@ -25,6 +26,12 @@ Step by step, with what maps and what does not, for each platform:
   was made, `--json` prints the raw answer. Without `--apply` nothing is made.
 - **API:** `POST /api/v1/teams/{team}/importers/{coolify|dokploy|caprover}/plan` and `…/apply`
   (see `crates/core/src/importers/routes.rs`).
+
+## Limits
+
+One read takes at most 3000 requests, 32 MiB for each answer and 64 MiB for all the answers together.
+A source over the limit stops the read with an error that says so; import a part of it (a project at
+a time) instead.
 
 ## What is read
 

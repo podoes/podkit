@@ -34,6 +34,12 @@ The audit log records `team.delete` in the caller's first remaining team where t
 
 `GET /api/v1/me` says who the caller is: `id`, `name`, `email`, and for an API token `token` (`id`, `team_id`, `scopes`, `project_ids`; `null` for a session). It never carries the secret, and needs only `read`, also for a project-limited token. The [command line](cli.md)'s `podkit whoami` shows it.
 
+## Names and paths
+
+A project, environment, application or stack name, an application's `git_ref` and its `dockerfile_path` are checked once, at the request, against what the column holds. A name is 1 to 60 characters, `git_ref` and `dockerfile_path` up to 255, and none may contain a control character (a NUL byte, a tab, a line break). Anything else is refused with `422` and the reason, for example `Name must not contain control characters.` or `git_ref must be 1 to 255 characters.`, and nothing is stored.
+
+A row made under something that a delete removed meanwhile (an application, database, stack, model, backup destination, notification channel or scheduled task, as well as a team, project, server or environment) answers `404` for that thing, not `500`.
+
 ## API tokens
 
 | Scope | Allows |

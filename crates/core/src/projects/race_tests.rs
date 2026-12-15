@@ -569,7 +569,7 @@ async fn loses_its_project<Fut>(
 	}
 }
 
-async fn answered(sent: (StatusCode, Value)) -> (StatusCode, String) {
+fn answered(sent: (StatusCode, Value)) -> (StatusCode, String) {
 	(
 		sent.0,
 		sent.1["error"].as_str().unwrap_or_default().to_owned(),
@@ -590,7 +590,6 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 			)
 			.await,
 		)
-		.await
 	})
 	.await;
 
@@ -603,7 +602,6 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 			w.send("POST", &format!("/projects/{project}/stacks"), Some(body))
 				.await,
 		)
-		.await
 	})
 	.await;
 
@@ -618,7 +616,6 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 			w.send("POST", &format!("/projects/{project}/cron"), Some(body))
 				.await,
 		)
-		.await
 	})
 	.await;
 
@@ -662,7 +659,6 @@ async fn a_database_a_model_a_stack_and_a_task_that_lose_their_project_are_not_f
 			w.send("POST", &format!("/projects/{project}/models"), Some(body))
 				.await,
 		)
-		.await
 	})
 	.await;
 }
