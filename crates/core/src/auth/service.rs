@@ -60,17 +60,17 @@ pub(crate) fn check_details<'a>(name: &'a str, password: &str) -> AppResult<&'a 
 	Ok(name)
 }
 
-/// Argon2id of a new password.
-///
-/// # Errors
-/// `Internal` when hashing fails (logged).
-pub(crate) async fn hash_password(password: &str) -> AppResult<String> {
-	crypto::hash(Zeroizing::new(password.to_owned()))
-		.await
-		.map_err(|e| {
+/// Argon2id of a new account's password under the registration permit: a full queue answers as
+/// too many attempts.
+pub(crate) async fn hash_signup_password(password: &str) -> AppResult<String> {
+	match crypto::hash_signup(Zeroizing::new(password.to_owned())).await {
+		Ok(Some(hash)) => Ok(hash),
+		Ok(None) => Err(ServerError::TooManyAttempts { retry_after: 5 }),
+		Err(e) => {
 			tracing::error!(error = %format!("{e:#}"), "password hashing failed");
-			ServerError::Internal
-		})
+			Err(ServerError::Internal)
+		}
+	}
 }
 
 /// A duplicate email as `EmailTaken`, anything else as it is.
@@ -103,6 +103,8 @@ pub async fn register(
 	if !registration_allowed(db, policy).await? {
 		return Err(ServerError::RegistrationClosed);
 	}
+	// Booked, and never given back: an address makes a handful of accounts per quarter hour.
+	let _booked = crate::throttle::begin(db, crate::throttle::Who::register()).await?;
 	let first = !users::any(db).await?;
 	if first {
 		setup.check(db, form.setup_token).await?;
@@ -112,7 +114,7 @@ pub async fn register(
 		.map_err(|e| ServerError::Validation(e.to_string()))?
 		.normalize();
 	let name = check_details(form.name, form.password)?;
-	let password_hash = hash_password(form.password).await?;
+	let password_hash = hash_signup_password(form.password).await?;
 
 	// The first account goes in only while the table is still empty, whatever the policy, so
 	// two people holding the token cannot both become "the first".

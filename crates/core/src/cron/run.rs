@@ -243,7 +243,18 @@ async fn reserve(
 		crate::quotas::service::Need::of(crate::quotas::QuotaKind::CpuMillis, cpu.unwrap_or(0)),
 		crate::quotas::service::Need::of(crate::quotas::QuotaKind::MemoryMb, memory.unwrap_or(0)),
 	];
-	if let Err(e) = crate::quotas::service::check_reserved(state, team, &needs).await {
+	// Counted and written in one transaction, so runs that start together cannot both take what
+	// only one of them has room for.
+	let reserved = async {
+		let mut tx = state.db.begin().await?;
+		crate::teams::hold(&mut tx, team).await?;
+		crate::quotas::service::lock_and_check(state, &mut tx, team, &needs).await?;
+		store::set_reserved(&mut *tx, run, cpu, memory).await?;
+		tx.commit().await?;
+		Ok::<_, ServerError>(())
+	}
+	.await;
+	if let Err(e) = reserved {
 		let ServerError::QuotaExceeded(why) = e else {
 			return Err(failed(e.to_string()));
 		};
@@ -253,9 +264,6 @@ async fn reserve(
 			.map_err(|e| db_failure(&e))?;
 		return Ok(false);
 	}
-	store::set_reserved(&state.db, run, cpu, memory)
-		.await
-		.map_err(|e| db_failure(&e))?;
 	Ok(true)
 }
 

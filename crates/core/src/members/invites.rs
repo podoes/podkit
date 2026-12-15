@@ -634,6 +634,8 @@ pub async fn sign_up(
 	password: &str,
 ) -> AppResult<(UserId, TeamId)> {
 	let invited = preview(db, token).await?;
+	// Booked like an open registration: an invite link does not make hashing free.
+	let _booked = crate::throttle::begin(db, crate::throttle::Who::register()).await?;
 	if let Some(email) = email
 		&& crate::auth::normalize_email_lenient(email).to_lowercase()
 			!= invited.email.to_lowercase()
@@ -646,7 +648,7 @@ pub async fn sign_up(
 		return Err(ServerError::EmailTaken);
 	}
 	let name = accounts::check_details(name, password)?;
-	let password_hash = accounts::hash_password(password).await?;
+	let password_hash = accounts::hash_signup_password(password).await?;
 
 	let mut tx = db.begin().await?;
 	let invite = lock(&mut tx, token).await?;

@@ -636,6 +636,26 @@ fn api_tokens_gate_table() {
 		(&deployer, M::PUT, "/teams/7/roles/9".into(), Some(403)),
 		(&deployer, M::DELETE, "/teams/7/roles/9".into(), Some(403)),
 		(&all, M::DELETE, "/teams/7/roles/9".into(), None),
+		// The instance's own settings are never a token's, whatever its scopes or its user.
+		(&all, M::PUT, "/instance/quota-defaults".into(), Some(403)),
+		(&all, M::GET, "/instance/quota-defaults".into(), Some(403)),
+		(
+			&all,
+			M::POST,
+			"/instance/control-plane-backup/run".into(),
+			Some(403),
+		),
+		(
+			&all,
+			M::GET,
+			"/instance/control-plane-backup".into(),
+			Some(403),
+		),
+		(&all, M::PUT, "/instance/egress".into(), Some(403)),
+		(&all, M::PUT, "/teams/7/usage/limits".into(), Some(403)),
+		(&read, M::GET, "/teams/7/usage".into(), None),
+		(&all, M::POST, "/templates/refresh".into(), Some(403)),
+		(&read, M::GET, "/templates".into(), None),
 	];
 	for (grant, method, path, want) in cases {
 		let got = super::gate::check(grant, &method, &path)

@@ -1,4 +1,5 @@
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context, anyhow};
 use argon2::{
@@ -13,6 +14,35 @@ use zeroize::Zeroizing;
 /// permit per core let a 16-core host spend 1 GiB on a burst. The others wait their turn,
 /// about 100 ms per hash ahead of them.
 static LIMIT: Semaphore = Semaphore::const_new(1);
+
+/// The same for hashing a new account's password, a permit of its own: registration is open to
+/// anyone on an open instance, and a flood of it must not make sign-in wait behind its hashes.
+static SIGNUP_LIMIT: Semaphore = Semaphore::const_new(1);
+
+/// Registrations that may wait for [`SIGNUP_LIMIT`] (one more is hashing); a further one is
+/// turned away at once instead of queueing without bound.
+pub const SIGNUP_QUEUE: usize = 32;
+
+static SIGNUP_WAITING: AtomicUsize = AtomicUsize::new(0);
+
+/// A place in the registration queue, given back when dropped (also when the request is).
+struct Queued;
+
+impl Queued {
+	fn join() -> Option<Self> {
+		if SIGNUP_WAITING.fetch_add(1, Ordering::AcqRel) > SIGNUP_QUEUE {
+			SIGNUP_WAITING.fetch_sub(1, Ordering::AcqRel);
+			return None;
+		}
+		Some(Self)
+	}
+}
+
+impl Drop for Queued {
+	fn drop(&mut self) {
+		SIGNUP_WAITING.fetch_sub(1, Ordering::AcqRel);
+	}
+}
 
 /// Builds an Argon2id instance with hardened parameters:
 /// m=64 MiB, t=3 iterations, p=4 lanes
@@ -45,7 +75,27 @@ static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
 /// # Errors
 /// Fails if the Argon2 parameters are invalid or the hashing operation fails.
 pub async fn hash(password: Zeroizing<String>) -> anyhow::Result<String> {
-	let _permit = LIMIT.acquire().await.context("argon2 limiter closed")?;
+	hash_under(&LIMIT, password).await
+}
+
+/// [`hash`] for the password of a new account, under its own permit and a bounded queue of
+/// [`SIGNUP_QUEUE`] waiters, so registrations never hold up sign-in. `None` when the queue is
+/// full: the caller turns the request away.
+///
+/// # Errors
+/// As [`hash`].
+pub async fn hash_signup(password: Zeroizing<String>) -> anyhow::Result<Option<String>> {
+	let Some(_place) = Queued::join() else {
+		return Ok(None);
+	};
+	hash_under(&SIGNUP_LIMIT, password).await.map(Some)
+}
+
+async fn hash_under(
+	limit: &'static Semaphore,
+	password: Zeroizing<String>,
+) -> anyhow::Result<String> {
+	let _permit = limit.acquire().await.context("argon2 limiter closed")?;
 	task::spawn_blocking(move || {
 		Ok(argon2()?
 			.hash_password(password.as_bytes())
@@ -98,4 +148,58 @@ async fn check(
 	})
 	.await
 	.context("panic in verify()")?
+}
+
+#[cfg(test)]
+mod tests {
+	use std::time::Duration;
+
+	use super::*;
+
+	/// Tests that count the registration queue or fill it run one at a time.
+	static QUEUE_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+	#[tokio::test]
+	async fn the_signup_queue_holds_one_hashing_and_a_few_waiting_and_turns_the_rest_away() {
+		let _alone = QUEUE_TESTS.lock().await;
+		let places: Vec<_> = (0..=SIGNUP_QUEUE)
+			.map(|_| Queued::join().unwrap())
+			.collect();
+		assert!(Queued::join().is_none(), "one more than the queue holds");
+		drop(places);
+		assert_eq!(
+			SIGNUP_WAITING.load(Ordering::Acquire),
+			0,
+			"places given back"
+		);
+		assert!(Queued::join().is_some());
+	}
+
+	/// The shared sign-in permit is held, as a burst of sign-ins holds it: a registration still
+	/// hashes. (The reverse is the next test.)
+	#[tokio::test]
+	async fn a_sign_in_holding_its_permit_does_not_hold_up_registration() {
+		let _alone = QUEUE_TESTS.lock().await;
+		let _signin = LIMIT.acquire().await.unwrap();
+		let hashed = tokio::time::timeout(
+			Duration::from_secs(20),
+			hash_signup(Zeroizing::new("correct horse".to_owned())),
+		)
+		.await;
+		assert!(hashed.is_ok(), "registration waited for the sign-in permit");
+	}
+
+	#[tokio::test]
+	async fn a_registration_holding_its_permit_does_not_hold_up_sign_in() {
+		let _signup = SIGNUP_LIMIT.acquire().await.unwrap();
+		let verified = tokio::time::timeout(
+			Duration::from_secs(20),
+			verify_unknown(Zeroizing::new("whatever".to_owned())),
+		)
+		.await;
+		assert!(
+			verified.is_ok(),
+			"sign-in waited for the registration permit"
+		);
+	}
 }

@@ -9,6 +9,26 @@ podkit seals the secrets it stores (SSH and deploy keys, environment values, reg
 
 The first identity encrypts. Every identity decrypts. One classic identity works exactly as it always did.
 
+## A secret goes only where it was saved for
+
+Some secrets are write-only: once saved, no page and no API answer shows them again, and a save that leaves the field blank keeps the stored one. That blank must not carry the secret somewhere new. When a save changes the address a stored secret is sent to, the secret is kept only if the same request gives it again; otherwise it is dropped (or, where it cannot be dropped, the save is refused). The address is compared as written, ignoring spaces and a trailing `/`.
+
+| Secret | Sent to | Changing it without the secret |
+| --- | --- | --- |
+| Log export authorization header | the export URL (Settings, Logs) | the header is removed |
+| DNS provider webhook password | the webhook URL | the password is removed |
+| ntfy access token | the ntfy server | the token is removed |
+| Telegram bot token | the Bot API address | refused: the bot token is required |
+| Email server password | the SMTP host and port | the password is removed |
+| Tailscale auth key | the login server | the key is removed |
+| Single sign-on client secret | the issuer | refused: the client secret is required |
+| Application git token | the server of the repository (scheme, host and port; the path may change) | the token is removed |
+| Application registry login (typed on the application) | the registry of the image | the login is removed |
+
+A saved registry (Settings, Registries) is not in the table because its address cannot be edited: an application can only use it for images of its own host. Backup targets, git providers and Cloudflare accounts cannot be edited at all, only replaced. The UI says so when a save drops a secret (a toast or a line under the form).
+
+Typing the secret again with the new address stores it for that address. A change that leaves the address alone (a new topic, a new retention) keeps the secret as before. The rule lives in one function, `net::destination::moved`, and each row above asks it.
+
 ## Moving to a new identity
 
 1. Make a post-quantum identity, a string that starts with `AGE-SECRET-KEY-PQ-1`: `podkit generate-key` prints one and needs no configuration. Any age tool with post-quantum support makes one too.

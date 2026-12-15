@@ -186,20 +186,17 @@ pub async fn restore(
 		.map_err(|e| ServerError::Validation(format!("target_time: {e}")))?;
 	let required = crate::quotas::required::required(&s.db, team).await?;
 	let (memory_limit_mb, cpu_limit) = required.inherit(source.memory_limit_mb, source.cpu_limit);
-	crate::quotas::service::check_create(
-		s,
-		team,
-		"database",
-		&crate::quotas::service::reserved(
-			crate::quotas::QuotaKind::Databases,
-			memory_limit_mb,
-			cpu_limit.map(f64::from),
-			false,
-		),
-	)
-	.await?;
+	let quota_needs = crate::quotas::service::reserved(
+		crate::quotas::QuotaKind::Databases,
+		memory_limit_mb,
+		cpu_limit.map(f64::from),
+		false,
+	);
+	crate::quotas::service::check_create(s, team, "database", &quota_needs).await?;
 
 	let mut tx = s.db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
 	let copy = databases::insert(
 		&mut *tx,
 		NewDatabase {

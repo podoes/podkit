@@ -419,9 +419,19 @@ async fn update(
 	Path((_, id)): Path<(TeamId, DnsProviderId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
 ) -> Response {
+	let had_secret = podkit_core::dns_providers::find(&s.db, ctx.team.id, id)
+		.await
+		.ok()
+		.flatten()
+		.is_some_and(|p| p.secret.is_some());
+	let typed_secret = !sig.secret.trim().is_empty();
 	let result =
 		async { service::update(&s, ctx.user.id, ctx.team.id, id, sig.input()?).await }.await;
 	match result {
+		Ok(done) if had_secret && !typed_secret && done.provider.secret.is_none() => {
+			sse::error("Saved. The stored password was removed because the address changed; type it again to keep using it.")
+				.into_response()
+		}
 		Ok(done) => saved(ctx.team.id, &done.failed),
 		Err(e) => error::action(&e),
 	}

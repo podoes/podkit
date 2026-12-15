@@ -98,6 +98,8 @@ curl -s -X POST $PODKIT/api/v1/auth/register -H 'Content-Type: application/json'
   -d '{"name":"Ada","email":"ada@example.com","password":"correct horse battery","setup_token":"3f9c…"}'
 ```
 
+Registration is throttled per client address like sign-in: 30 registrations from one address in 15 minutes, then `429` with `Retry-After` (1 s, 2 s, 4 s … up to 15 minutes), whether or not they made an account. Sign-up with an invite is counted the same way. Hashing the passwords of new accounts has its own permit and a short queue, so a burst of sign-ups never holds up sign-in; when the queue is full the answer is `429` with `Retry-After: 5`.
+
 `201` on success. While no account exists, `setup_token` is required: the one-time token podkit printed in its log when it started (or `SETUP_TOKEN`). Without it the answer is `403` (`a setup token is required …`), with a wrong one `403` (`wrong setup token …`), and wrong ones are throttled like wrong passwords (`429` with `Retry-After`). Once the first account exists the field is ignored and `REGISTRATION` decides. To sign up with an invite, send `"invite": "<token from the link>"` instead; `email` must be the invited address.
 
 ## Invites
@@ -127,6 +129,8 @@ curl -s -X POST -H "Authorization: Bearer $SESSION" -H 'Content-Type: applicatio
 ```
 
 Accepting needs a session (not an API token) whose email is the invited one; the link of someone else is `400` and stays usable for them. A link works once and for 7 days; after that, or once revoked, it is `404` (`this invite is not valid any more; ask for a new one`). The audit log records `invite.create`, `invite.resend`, `invite.revoke` and `invite.accept`. Emails are stored in lower case. An invite whose sender has since lost `create membership`, no longer holds everything its role grants, or whose account is gone answers `404` like any dead link, and a role change drops such invites (`member.update` then carries `invites_dropped`). A person signed out who opens a link for an existing account is sent to `/login?next=/invite`: the token waits in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/invite` for an hour, never in the sign-in URL.
+
+`POST …/members` adds an existing account without an invite, and only for the instance administrator and for an account that already shares a team with the caller. Any other address, registered or not, answers the same `422` (`That person can't be added directly. Invite them by email instead…`), so the answer never says who has an account, and an address that anyone could have registered without proving it is theirs is never put into a team on a typist's word: invite it, and the holder of the address accepts.
 
 The same role rule holds for `POST …/members` and `PATCH …/members/{user_id}`: the role given may not grant anything the caller's own role does not (`400`), and nobody changes the role of a member who can do more than they can (`400`).
 
@@ -230,6 +234,8 @@ what it makes: it is filled in with that container limit, and an update that rem
 team has a CPU limit, so set a CPU limit on the application.` See [quotas](quotas.md).
 
 ## Instance administration
+
+Nothing under `/api/v1/instance` is for an API token, whatever its scopes and whoever its user is: a token belongs to one team, and the instance's settings (limits, defaults, outbound policy, backup of podkit itself, the console) are the administrator's own, with a signed-in session. `PUT /api/v1/teams/{team}/usage/limits` and `POST /api/v1/templates/refresh` (the catalog is the whole instance's) are the same. A token gets `403` on all of them.
 
 `/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend and delete
 people and teams and hand the administrator role over. Administrator's session only: a token gets `403`, anyone else

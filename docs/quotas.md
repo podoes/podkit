@@ -7,6 +7,12 @@ on a kind has none on it. Passing 80% of a limit sends one notification; reachin
 deploying more until something is freed or the limit is raised. Every member sees the usage and where each
 limit came from: *Default for new teams*, *Set by the administrator* or *Set by the plan*.
 
+A limit holds when requests come together: everything that makes something a limit counts (an application, a
+database, a model, a stack, a preview or clone, and a change of replicas or of a container's CPU and memory) takes
+one lock per team, checks the limit and writes in the same transaction. A team that sends eight creates at once
+against a limit of one gets one and eight minus one refusals (`402`). The first look at the limit, before the slow
+work, can still pass for all of them; the one that counts is the last.
+
 ## Defaults for new teams
 
 A team made by anyone but the instance administrator starts with the instance's default limits. The
@@ -33,15 +39,16 @@ administrator edits the defaults under Settings, Usage & limits, "Defaults for n
 `unlimited`. Over the API:
 
 ```sh
-curl -s -H "Authorization: Bearer $PK_TOKEN" "$HOST/api/v1/instance/quota-defaults"
-curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+# $SESSION is the administrator's session token from POST /api/v1/auth/login: an API token (pk_...) gets 403
+curl -s -H "Authorization: Bearer $SESSION" "$HOST/api/v1/instance/quota-defaults"
+curl -s -X PUT -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' \
   -d '{"limits": {"applications": 5, "models": null}, "container": {"cpu_millis": 500, "memory_mb": 512}}' \
   "$HOST/api/v1/instance/quota-defaults"
 ```
 
 `limits` maps a kind (`applications`, `databases`, `models`, `stacks`, `previews`, `cpu_millis`, `memory_mb`,
 `disk_mb`, `gpus`, `model_tokens`, `build_minutes`) to its new default, `null` for none; kinds left out stay.
-The answer lists every kind. Both calls are for the administrator only (`403` for anyone else) and the change is
+The answer lists every kind. Both calls are for the administrator's signed-in session only (`403` for anyone else, and for every API token) and the change is
 audited as `quota.defaults`.
 
 Changing the defaults changes nothing for a team that exists: the limits are copied into the team when it is

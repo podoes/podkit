@@ -203,9 +203,12 @@ async fn tailscale_enable_needs_a_stored_key_and_a_valid_name(db: PgPool) {
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn tailscale_start_job_deploys_the_sidecar_and_records_the_node(db: PgPool) {
 	let s = Setup::new(db).await;
+	// A new login server takes the key typed with it, not the one stored for another.
 	s.store_key().await;
-	s.put_settings(json!({ "login_server": "http://10.0.0.2:8080", "tags": "tag:podkit" }))
-		.await;
+	s.put_settings(json!({
+		"auth_key": KEY, "login_server": "http://10.0.0.2:8080", "tags": "tag:podkit",
+	}))
+	.await;
 	let (status, body) = s.enable(json!({})).await;
 	assert_eq!(status, StatusCode::OK, "{body}");
 	// The name defaults to the slug, and the sidecar starts in a job.

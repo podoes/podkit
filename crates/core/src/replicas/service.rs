@@ -116,25 +116,28 @@ pub async fn save(
 	let canary = crate::canary::settings(db, app.id).await?.is_some();
 	let copies = i64::from(new.replicas) + crate::replicas::peak_extra(Some(new), canary)
 		- before.map_or(1, |b| i64::from(b.replicas));
-	if copies > 0 {
-		crate::quotas::service::check_reserved(
-			s,
-			team,
-			&crate::quotas::service::reserved_copies(
-				app.memory_limit_mb,
-				app.cpu_limit.map(f64::from),
-				copies,
-			),
+	let quota_needs = if copies > 0 {
+		crate::quotas::service::reserved_copies(
+			app.memory_limit_mb,
+			app.cpu_limit.map(f64::from),
+			copies,
 		)
-		.await?;
-	}
+		.to_vec()
+	} else {
+		Vec::new()
+	};
+	crate::quotas::service::check_reserved(s, team, &quota_needs).await?;
 	// An application that never had a setting and keeps the defaults stays without one: its
 	// containers keep the labels they have, and its next deploy swaps them without a gap.
 	if before.is_none() && *new == ReplicaConfig::default() {
 		return Ok(());
 	}
 	let before = before.unwrap_or_default();
-	super::save(db, app.id, new).await?;
+	let mut tx = db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
+	super::save(&mut *tx, app.id, new).await?;
+	tx.commit().await?;
 	if before != *new {
 		audit::log(
 			db,

@@ -47,7 +47,7 @@ async fn app_and_state(db: PgPool) -> (Router, AppState) {
 
 fn new_server(name: &str) -> Value {
 	json!({
-		"name": name, "hostname": "203.0.113.10", "ssh_port": 22, "ssh_user": "root",
+		"name": name, "hostname": "node.example.com", "ssh_port": 22, "ssh_user": "root",
 		"ssh_private_key": KEY, "podman_socket_path": "%t/podman/podman.sock",
 	})
 }
@@ -216,8 +216,8 @@ async fn adding_a_server_bootstraps_it_and_never_echoes_the_key(db: PgPool) {
 	let (s, _, list) = get_html(&app, &format!("/teams/{team}/servers"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&list, "edge-1");
-	assert_contains(&list, "203.0.113.10:22");
-	assert_contains(&list, "203.0.113.10:2222");
+	assert_contains(&list, "node.example.com:22");
+	assert_contains(&list, "node.example.com:2222");
 	assert_contains(&list, "Pending");
 	assert_contains(&list, "/servers/rows");
 	assert_not_contains(&list, "BEGIN");
@@ -353,7 +353,7 @@ async fn reset_host_key_sends_the_flag_and_forgets_the_key_a_plain_rerun_keeps_i
 	let (cookie, team) = ui_session(&app, "alice").await;
 	let id = add(&app, &cookie, team, "edge-1").await;
 	let page = format!("/teams/{team}/servers/{id}");
-	let line = format!("203.0.113.10 ssh-ed25519 {ED25519}");
+	let line = format!("node.example.com ssh-ed25519 {ED25519}");
 	podkit_core::servers::set_host_key(&db, ServerId(id), Some(&line))
 		.await
 		.unwrap();
@@ -1335,7 +1335,7 @@ async fn the_local_servers_page_saves_its_public_address_and_a_remote_one_has_no
 		&format!("/api/v1/teams/{team}/servers"),
 		Some(&owner_token),
 		Some(json!({
-			"name": "remote", "hostname": "198.51.100.9", "ssh_user": "root", "ssh_private_key": KEY,
+			"name": "remote", "hostname": "node9.example.com", "ssh_user": "root", "ssh_private_key": KEY,
 		})),
 	)
 	.await;
@@ -1366,5 +1366,5 @@ async fn the_local_servers_page_saves_its_public_address_and_a_remote_one_has_no
 		.fetch_one(&db)
 		.await
 		.unwrap();
-	assert_eq!(host, "198.51.100.9");
+	assert_eq!(host, "node9.example.com");
 }

@@ -21,6 +21,8 @@ pub mod stacks_ui;
 pub mod tailscale;
 #[cfg(test)]
 mod tenancy;
+#[cfg(test)]
+mod tenancy_hardening;
 pub mod throttle;
 pub mod two_factor;
 pub mod uptime_ui;
@@ -258,6 +260,39 @@ pub async fn user_with_team(app: &Router, name: &str) -> (String, i64) {
 	.await;
 	assert!(s.is_success(), "create team {name}: {s}");
 	(token, team["id"].as_i64().unwrap())
+}
+
+/// `member`'s account (their session token) joins `team` with `role` through an invite from
+/// `owner`: the way into a team for someone the owner shares no team with.
+pub async fn join_by_invite(
+	app: &Router,
+	owner: &str,
+	team: i64,
+	member: &str,
+	email: &str,
+	role: i64,
+) {
+	let (s, invite) = call(
+		app,
+		"POST",
+		&format!("/api/v1/teams/{team}/invites"),
+		Some(owner),
+		Some(serde_json::json!({ "email": email, "role_id": role })),
+	)
+	.await;
+	assert!(s.is_success(), "invite {email}: {s} {invite}");
+	let link = invite["link"]
+		.as_str()
+		.expect("an invite nobody emailed hands back its link");
+	let (s, body) = call(
+		app,
+		"POST",
+		"/api/v1/auth/invites/accept",
+		Some(member),
+		Some(serde_json::json!({ "token": link.rsplit('/').next().unwrap() })),
+	)
+	.await;
+	assert!(s.is_success(), "accept {email}: {s} {body}");
 }
 
 /// The one `i64` that `sql` selects (`$1` bound to `arg` when given). For tests of

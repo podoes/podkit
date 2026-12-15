@@ -40,6 +40,8 @@ mod egress_tests;
 #[cfg(test)]
 mod guard_tests;
 #[cfg(test)]
+mod race_tests;
+#[cfg(test)]
 mod reserve_tests;
 #[cfg(test)]
 mod tests;

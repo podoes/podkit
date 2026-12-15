@@ -209,8 +209,10 @@ pub async fn update_settings(
 		Some((kind, url, tenant)) => (Some(kind.as_str()), Some(url.as_str()), tenant.as_deref()),
 		None => (None, None, None),
 	};
-	// A new header replaces the old one; "forget" or no forwarding at all drops it; otherwise
-	// the saved one stays.
+	// A new header replaces the old one; "forget", no forwarding at all, or a new address
+	// (net::destination) drops it; otherwise the saved one stays.
+	let clear_authorization = v.clear_authorization
+		|| crate::net::destination::moved(before.export.as_ref().map(|e| e.url.as_str()), url);
 	sqlx::query(
 		"INSERT INTO log_settings (team_id, retention_days, max_mb, export_kind, export_url,
 			export_tenant, export_authorization)
@@ -234,7 +236,7 @@ pub async fn update_settings(
 	.bind(url)
 	.bind(tenant)
 	.bind(&sealed)
-	.bind(v.clear_authorization)
+	.bind(clear_authorization)
 	.execute(&s.db)
 	.await?;
 	let after = stored(&s.db, team).await?;
@@ -256,7 +258,7 @@ pub async fn update_settings(
 	}
 	if v.authorization.is_some() {
 		diff = diff.secret("export_authorization");
-	} else if v.clear_authorization && before.export.as_ref().is_some_and(|e| e.has_authorization) {
+	} else if clear_authorization && before.export.as_ref().is_some_and(|e| e.has_authorization) {
 		diff = diff.set("export_authorization", "removed");
 	}
 	audit::log(

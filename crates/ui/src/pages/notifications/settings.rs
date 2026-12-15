@@ -1137,8 +1137,32 @@ async fn save_smtp(
 		password: sig.smtp_password,
 		from_addr: sig.smtp_from,
 	};
+	let had_password = service::smtp(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.ok()
+		.flatten()
+		.is_some_and(|m| m.password.is_some());
+	let typed_password = !input.password.is_empty();
 	match service::save_smtp(&s, ctx.user.id, ctx.team.id, input).await {
-		Ok(()) => saved(&cookies, ctx.team.id, "smtp", "Email server saved."),
+		Ok(()) => {
+			let kept = service::smtp(&s.db, ctx.user.id, ctx.team.id)
+				.await
+				.ok()
+				.flatten()
+				.is_some_and(|m| m.password.is_some());
+			if had_password && !typed_password && !kept {
+				shell::flash(
+					&cookies,
+					Tone::Warning,
+					"Email server saved. The saved password was removed because the server changed; type it again to keep sending it there.",
+				);
+				save_bar_saved_in("smtp")
+					.and(sse::redirect(&page_url(ctx.team.id)))
+					.into_response()
+			} else {
+				saved(&cookies, ctx.team.id, "smtp", "Email server saved.")
+			}
+		}
 		Err(e) => refused("_smtp_error", &e),
 	}
 }
