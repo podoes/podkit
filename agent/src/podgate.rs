@@ -7,7 +7,6 @@ use std::fmt::Write as _;
 use std::io;
 use std::path::Path;
 
-use futures_util::StreamExt;
 use proto::{
 	ContainerOptions, DnsConfig, ENV_NETWORK_PREFIX, Ingress, PublishedPort, STACK_NETWORK_PREFIX,
 	USER_NETWORK_PREFIX,
@@ -345,13 +344,7 @@ async fn replace_unless_current(
 }
 
 async fn pull_missing(podman: &Podman) -> Result<(), PodmanError> {
-	if podman.inspect_image(PODGATE_IMAGE).await?.is_none() {
-		let mut pull = std::pin::pin!(podman.pull_image(PODGATE_IMAGE));
-		while let Some(progress) = pull.next().await {
-			progress?;
-		}
-	}
-	Ok(())
+	ingress::pull_missing(podman, PODGATE_IMAGE).await
 }
 
 /// Starts the provider, and recreates it when its configuration or image changed. A provider

@@ -4,6 +4,7 @@
 use sqlx::PgPool;
 
 use super::Server;
+use crate::agents::{AgentClient, Claim};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
@@ -175,19 +176,36 @@ pub async fn bootstrap(
 	Ok(server)
 }
 
+/// What a proxy choice did to the running server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProxySwitch {
+	/// No proxy runs there now (or the server is not active): the next routed deploy starts the choice.
+	NextDeploy,
+	/// The running proxy was replaced.
+	Switched,
+	/// The agent did not finish; the choice is stored and the status sync finishes the switch.
+	Switching,
+}
+
 /// Chooses the reverse proxy a server runs; `None` follows the instance default
 /// (`INGRESS_PROXY`). An active server that already runs a proxy switches at once, replacing
 /// it (routing comes from container labels both proxies read); any other server picks it up
-/// when its first routed deploy starts one. Returns whether the server was switched now. Needs `update server`.
+/// when its first routed deploy starts one. Needs `update server`.
+///
+/// The switch runs on its own task and ends even when the caller goes away: the caller may be
+/// a dashboard served by the proxy being replaced, and its connection resets when the old proxy
+/// is removed. A switch that does not end (the control plane stops, the agent fails) leaves the
+/// server marked, and the status sync finishes it ([`reconcile_proxy`]). One switch runs per
+/// agent at a time; another one meanwhile is a `Conflict`.
 pub async fn set_ingress_proxy(
 	s: &AppState,
 	user: UserId,
 	team: TeamId,
 	id: ServerId,
 	proxy: Option<proto::Proxy>,
-) -> AppResult<bool> {
+) -> AppResult<ProxySwitch> {
 	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
-	let mut server = scope::server(&s.db, team, id).await?;
+	let server = scope::server(&s.db, team, id).await?;
 	if proxy.unwrap_or(s.config.ingress_proxy) == proto::Proxy::Podgate
 		&& crate::cloudflare::tunnel_of(&s.db, server.id)
 			.await?
@@ -213,7 +231,50 @@ pub async fn set_ingress_proxy(
 				.to_owned(),
 		));
 	}
-	super::set_ingress_proxy(&s.db, server.id, proxy).await?;
+	let claim = Claim::new(s, |a| &a.switching, &server).ok_or_else(|| {
+		ServerError::Conflict("A proxy switch is already running on this server.".to_owned())
+	})?;
+	let s = s.clone();
+	// Awaited here, but not owned here: dropping this future leaves the task running.
+	tokio::spawn(async move { switch(&s, user, team, server, proxy, claim).await })
+		.await
+		.map_err(|e| {
+			tracing::error!("the proxy switch task failed: {e}");
+			ServerError::Internal
+		})?
+}
+
+/// The body of [`set_ingress_proxy`]; `_claim` keeps the sync from finishing the same work.
+async fn switch(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	mut server: Server,
+	proxy: Option<proto::Proxy>,
+	_claim: Claim,
+) -> AppResult<ProxySwitch> {
+	// An earlier switch that did not end still has to.
+	let unfinished = super::proxy_pending(&s.db, server.id).await?;
+	let client = if server.status == super::ServerStatus::Active {
+		match s.agents.client(s, &server).await {
+			Ok(client) => Some(client),
+			Err(e) => {
+				tracing::warn!(server = %server.id, "switching the reverse proxy: no agent: {e}");
+				None
+			}
+		}
+	} else {
+		None
+	};
+	let running = match &client {
+		Some(client) => proxy_present(client).await.unwrap_or_else(|e| {
+			tracing::warn!(server = %server.id, "switching the reverse proxy: cannot list containers: {e}");
+			false
+		}),
+		None => false,
+	};
+	let pending = unfinished || running;
+	super::set_ingress_proxy(&s.db, server.id, proxy, pending).await?;
 	server.ingress_proxy = proxy.map(|p| p.as_str().to_owned());
 	audit::log(
 		&s.db,
@@ -227,37 +288,91 @@ pub async fn set_ingress_proxy(
 		),
 	)
 	.await;
-	if server.status != super::ServerStatus::Active {
-		return Ok(false);
+	if !pending {
+		return Ok(ProxySwitch::NextDeploy);
 	}
-	let switched: AppResult<bool> = async {
-		let client = s.agents.client(s, &server).await?;
-		let containers: Vec<proto::ContainerInfo> = client
-			.json(axum::http::Method::GET, "/v1/containers", None::<&()>)
-			.await?;
-		if !containers
+	let Some(client) = client else {
+		return Ok(ProxySwitch::Switching);
+	};
+	let detached = client.health().await.is_ok_and(|h| {
+		h.features
 			.iter()
-			.any(|c| c.name == proto::TRAEFIK_CONTAINER || c.name == proto::PODGATE_CONTAINER)
-		{
-			return Ok(false);
-		}
+			.any(|f| f == proto::FEATURE_DETACHED_PROXY_SWITCH)
+	});
+	if !detached {
+		tracing::warn!(
+			server = %server.id, agent = ?server.agent_version,
+			"this agent stops a proxy switch when the control plane's connection to it drops; \
+			 the status sync finishes an interrupted one. Upgrade the agent to get detached switches"
+		);
+	}
+	Ok(if converge(s, &server, &client).await {
+		ProxySwitch::Switched
+	} else {
+		ProxySwitch::Switching
+	})
+}
+
+async fn proxy_present(client: &AgentClient) -> AppResult<bool> {
+	let containers: Vec<proto::ContainerInfo> = client
+		.json(axum::http::Method::GET, "/v1/containers", None::<&()>)
+		.await?;
+	Ok(containers
+		.iter()
+		.any(|c| c.name == proto::TRAEFIK_CONTAINER || c.name == proto::PODGATE_CONTAINER))
+}
+
+/// Has the agent set up the proxy the server's row names, then lifts the mark of an unfinished
+/// switch. Safe to repeat: the agent leaves a proxy that already has the wanted configuration alone.
+async fn converge(s: &AppState, server: &Server, client: &AgentClient) -> bool {
+	let done: AppResult<()> = async {
 		client
 			.send_json(
 				axum::http::Method::POST,
 				"/v1/ingress/ensure",
-				&crate::dns_providers::ingress_for(s, &server).await?,
+				&crate::dns_providers::ingress_for(s, server).await?,
 			)
-			.await
-			.map(|()| true)
+			.await?;
+		super::clear_proxy_pending(&s.db, server.id).await?;
+		Ok(())
 	}
 	.await;
-	match switched {
-		Ok(switched) => Ok(switched),
-		Err(e) => {
-			tracing::warn!(server = %server.id, "switching the reverse proxy failed: {e}");
-			Ok(false)
-		}
+	if let Err(e) = &done {
+		tracing::warn!(server = %server.id, "switching the reverse proxy failed: {e}");
 	}
+	done.is_ok()
+}
+
+/// Part of the status sync: sets the proxy up again on a server whose switch did not end, on its own
+/// task, unless a switch is working on that agent now. Costs one query for every other server.
+/// The handle is for tests.
+pub(crate) async fn reconcile_proxy(
+	s: &AppState,
+	server: &Server,
+	client: &AgentClient,
+) -> Option<tokio::task::JoinHandle<bool>> {
+	let claim = Claim::new(s, |a| &a.switching, server)?;
+	let server = match super::proxy_pending(&s.db, server.id).await {
+		Ok(false) => return None,
+		// The row the sync listed may predate the switch that is being finished.
+		Ok(true) => match super::find(&s.db, server.id).await {
+			Ok(Some(server)) => server,
+			Ok(None) => return None,
+			Err(e) => {
+				tracing::warn!(server = %server.id, "cannot read a server with an unfinished proxy switch: {e}");
+				return None;
+			}
+		},
+		Err(e) => {
+			tracing::warn!(server = %server.id, "cannot check for an unfinished proxy switch: {e}");
+			return None;
+		}
+	};
+	let (s, client) = (s.clone(), client.clone());
+	Some(tokio::spawn(async move {
+		let _claim = claim;
+		converge(&s, &server, &client).await
+	}))
 }
 
 /// The address the local server is reached at from outside, as a person typed it.

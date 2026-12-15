@@ -17,14 +17,13 @@
 //! row is deleted with the team, so it could not be looked up afterwards.
 
 use std::collections::HashSet;
-use std::sync::PoisonError;
 use std::time::{Duration, Instant};
 
 use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{ENV_NETWORK_PREFIX, IngressConnections, NetworkInfo};
 
-use crate::agents::{AgentClient, AgentKey};
+use crate::agents::{AgentClient, AgentKey, Claim};
 use crate::error::ServerError;
 use crate::ids::{EnvironmentId, ServerId};
 use crate::servers::{self, Server};
@@ -89,40 +88,6 @@ pub async fn servers_of_environments(
 	Ok(servers)
 }
 
-/// The right to run a pass on one agent; dropped when the pass ends, however it ends.
-struct Claim {
-	agents: std::sync::Arc<crate::agents::AgentPool>,
-	agent: AgentKey,
-}
-
-impl Claim {
-	/// `None` when a pass already runs on the agent of `server`: a pass lists again after its
-	/// wait, so it picks up a delete made meanwhile.
-	fn new(state: &AppState, server: &Server) -> Option<Self> {
-		let agent = AgentKey::of(server);
-		let first = state
-			.agents
-			.cleaning
-			.lock()
-			.unwrap_or_else(PoisonError::into_inner)
-			.insert(agent.clone());
-		first.then(|| Self {
-			agents: state.agents.clone(),
-			agent,
-		})
-	}
-}
-
-impl Drop for Claim {
-	fn drop(&mut self) {
-		self.agents
-			.cleaning
-			.lock()
-			.unwrap_or_else(PoisonError::into_inner)
-			.remove(&self.agent);
-	}
-}
-
 /// `servers` with one row per agent: the first of each.
 fn one_per_agent(servers: Vec<Server>) -> Vec<Server> {
 	let mut seen = HashSet::new();
@@ -139,7 +104,7 @@ pub fn kick(state: &AppState, servers: Vec<Server>) {
 		tracing::info!("network cleanup: the delete left no Podman network behind");
 	}
 	for server in one_per_agent(servers) {
-		let Some(claim) = Claim::new(state, &server) else {
+		let Some(claim) = Claim::new(state, |a| &a.cleaning, &server) else {
 			tracing::info!(server = %server.id, "network cleanup: a pass is already running there");
 			continue;
 		};
@@ -182,7 +147,7 @@ async fn sweep_once(state: &AppState, quiet: Quiet) -> bool {
 	let empty = servers.is_empty();
 	let reached: Vec<bool> = futures_util::stream::iter(servers)
 		.map(|server| async move {
-			match Claim::new(state, &server) {
+			match Claim::new(state, |a| &a.cleaning, &server) {
 				Some(_claim) => pass(state, &server, quiet).await,
 				None => true,
 			}

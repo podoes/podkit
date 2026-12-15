@@ -68,7 +68,10 @@ async fn proxy_is_stored_audited_validated_and_replaces_a_running_proxy(db: PgPo
 	// No agent answers: the choice is saved and the server picks it up at its next deploy.
 	let (status, body) = put(json!({ "proxy": "podgate" })).await;
 	assert_eq!(status, StatusCode::OK, "{body}");
-	assert_eq!(body, json!({ "proxy": "podgate", "switched": false }));
+	assert_eq!(
+		body,
+		json!({ "proxy": "podgate", "switched": false, "switching": false })
+	);
 	assert_eq!(stored(&db, local).await.as_deref(), Some("podgate"));
 	assert_eq!(audited(&db, local).await, 1);
 
@@ -76,7 +79,10 @@ async fn proxy_is_stored_audited_validated_and_replaces_a_running_proxy(db: PgPo
 	let sent = agent_with_proxy(&s.config.local_agent_socket);
 	let (status, body) = put(json!({ "proxy": "traefik" })).await;
 	assert_eq!(status, StatusCode::OK, "{body}");
-	assert_eq!(body, json!({ "proxy": "traefik", "switched": true }));
+	assert_eq!(
+		body,
+		json!({ "proxy": "traefik", "switched": true, "switching": false })
+	);
 	assert_eq!(stored(&db, local).await.as_deref(), Some("traefik"));
 	assert_eq!(sent.lock().unwrap().len(), 1);
 	let (_, body) = put(json!({ "proxy": "podgate" })).await;

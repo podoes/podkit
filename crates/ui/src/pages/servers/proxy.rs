@@ -18,7 +18,8 @@ use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
-use podkit_core::servers::{Server, service};
+use podkit_core::servers::Server;
+use podkit_core::servers::service::{self, ProxySwitch};
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -26,8 +27,9 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The section for the server's page. Without `update server` it shows the choice and cannot
-/// change it; a forged post is refused by the service anyway.
-pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy) -> Markup {
+/// change it; a forged post is refused by the service anyway. `switching` is a switch that has
+/// not ended: the proxy is being replaced, or podkit will finish the switch at its next status check.
+pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy, switching: bool) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::Server);
 	let post = format!(
 		"evt.preventDefault(); @post({})",
@@ -43,8 +45,16 @@ pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy) -> Markup 
 			h2 id="proxy-title" class="ui-sec-h" { "Reverse proxy" }
 			p class="ui-lede" {
 				"Routes web traffic to the applications on this server by hostname. Saving switches a running server "
-				"at once: the old proxy is removed and the new one takes the ports, so routed apps may be briefly unreachable. "
+				"at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy "
+				"are unreachable until the new one is up. "
+				"The switch runs to its end even if this page loses its connection: reload it once the proxy is back. "
 				"After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read."
+			}
+			@if switching {
+				p class="text-sm font-medium" role="status" {
+					"Switching to " (server.proxy_choice().unwrap_or(default).label()) ": the proxy is being replaced. "
+					"If this does not clear within a minute or two, the agent could not finish; podkit tries again every 30 seconds."
+				}
 			}
 			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
@@ -91,11 +101,13 @@ async fn update(
 		},
 	};
 	match service::set_ingress_proxy(&s, ctx.user.id, ctx.team.id, id, proxy).await {
-		Ok(switched) => sse::signals(&json!({ "_proxy_error": "" }))
-			.and(sse::toast(if switched {
-				"Reverse proxy switched."
-			} else {
-				"Saved. The server picks it up at its next deploy."
+		Ok(outcome) => sse::signals(&json!({ "_proxy_error": "" }))
+			.and(sse::toast(match outcome {
+				ProxySwitch::Switched => "Reverse proxy switched.",
+				ProxySwitch::Switching => {
+					"Saved. The switch has not finished; podkit tries again every 30 seconds."
+				}
+				ProxySwitch::NextDeploy => "Saved. The server picks it up at its next deploy.",
 			}))
 			.into_response(),
 		Err(ServerError::ServerNotFound) => error::page(&ctx, &ServerError::ServerNotFound),

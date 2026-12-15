@@ -258,12 +258,7 @@ pub async fn ensure_traefik(
 		podman.remove(TRAEFIK_CONTAINER_NAME).await?;
 	}
 
-	if podman.inspect_image(TRAEFIK_IMAGE).await?.is_none() {
-		let mut pull = std::pin::pin!(podman.pull_image(TRAEFIK_IMAGE));
-		while let Some(progress) = pull.next().await {
-			progress?;
-		}
-	}
+	pull_missing(podman, TRAEFIK_IMAGE).await?;
 
 	let command = traefik_command(ingress, file_provider, tunnel);
 	let published_ports = published_ports(ingress);
@@ -312,6 +307,22 @@ pub async fn ensure_traefik(
 	Ok(true)
 }
 
+/// Pulls `image` unless the host has it. [`ensure`] calls this before it removes the running proxy,
+/// so the time the host has no proxy does not include a download.
+pub(crate) async fn pull_missing(podman: &Podman, image: &str) -> Result<(), PodmanError> {
+	if podman.inspect_image(image).await?.is_none() {
+		let mut pull = std::pin::pin!(podman.pull_image(image));
+		while let Some(progress) = pull.next().await {
+			progress?;
+		}
+	}
+	Ok(())
+}
+
+/// One proxy setup at a time: a switch the control plane stopped waiting for keeps running, and
+/// its repeat waits for it instead of racing it.
+static SETUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Runs the proxy `ingress` names and removes the other one, so switching frees the host ports first.
 /// Returns whether a Traefik was started by this call (see [`ensure_traefik`]).
 ///
@@ -325,6 +336,18 @@ pub async fn ensure(
 	data_dir: &Path,
 ) -> Result<bool, PodmanError> {
 	crate::dns::check(data_dir, &ingress.dns).map_err(PodmanError::Invalid)?;
+	let _one_at_a_time = SETUP.lock().await;
+	// Everything that can fail without touching the running proxy comes first: the old proxy
+	// holds ports 80 and 443, so the new one cannot start before it is removed.
+	validate_private(ingress).map_err(PodmanError::Invalid)?;
+	pull_missing(
+		podman,
+		match ingress.proxy {
+			Proxy::Traefik => TRAEFIK_IMAGE,
+			Proxy::Podgate => podgate::PODGATE_IMAGE,
+		},
+	)
+	.await?;
 	match ingress.proxy {
 		Proxy::Traefik => {
 			supervisor.remove(podgate::PODGATE_CONTAINER_NAME).await;

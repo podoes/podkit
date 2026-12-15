@@ -365,6 +365,9 @@ async fn detail(
 	let history = health::history(&s.db, ctx.team.id, server.id, super::availability::HISTORY)
 		.await
 		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
+	let switching = podkit_core::servers::proxy_pending(&s.db, server.id)
+		.await
+		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
 	let draining_since = podkit_core::moves::draining_since(&s.db, server.id)
 		.await
 		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
@@ -390,7 +393,7 @@ async fn detail(
 			(form_error())
 			(status_region(&ctx, server, found.bootstrap.as_ref(), disk_forecast(&s, server).await, &availability))
 			(super::availability::section(&ctx, server, &availability, &history))
-			(super::proxy::section(&ctx, server, s.config.ingress_proxy))
+			(super::proxy::section(&ctx, server, s.config.ingress_proxy, switching))
 			(super::tunnel::section(&ctx, server, tunnel.as_ref(), &accounts))
 			@if server.is_local {
 				(super::address::section(&ctx, server))

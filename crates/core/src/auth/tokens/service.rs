@@ -110,7 +110,16 @@ pub async fn create(
 	mut body: CreateInput,
 ) -> AppResult<Created> {
 	if !permission::granted(db, user, team).await?.is_member() {
-		return Err(ServerError::Forbidden);
+		// A team deleted since the request was routed has no members left: it is gone, not forbidden.
+		let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM teams WHERE id = $1)")
+			.bind(team.0)
+			.fetch_one(db)
+			.await?;
+		return Err(if exists {
+			ServerError::Forbidden
+		} else {
+			ServerError::NotFound
+		});
 	}
 	validate(&body)?;
 	body.scopes

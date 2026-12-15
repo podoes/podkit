@@ -122,6 +122,8 @@ async fn settle(state: &AppState, server: &Server, probe: Probe) {
 
 	crate::sleep::events::pull(state, server, &client, &health).await;
 
+	super::service::reconcile_proxy(state, server, &client).await;
+
 	// Before the crash sweep: a release that died inside its rollback window is put back
 	// rather than only marked crashed.
 	crate::health_gate::watch::sweep(state, server.id, &client).await;
