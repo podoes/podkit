@@ -594,7 +594,7 @@ async fn a_canary_deploy_job_gets_the_deploy_deadline_plus_the_policys_own_timeo
 		.await;
 	assert_eq!(status, StatusCode::OK);
 	let canary = limit_of(app).await;
-	assert_eq!(canary.after, std::time::Duration::from_secs(3600 + 6300));
+	assert_eq!(canary.after, std::time::Duration::from_mins(165));
 	assert!(canary.canary);
 }
 
