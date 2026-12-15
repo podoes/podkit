@@ -200,6 +200,19 @@ pub struct ApplicationResponse {
 #[derive(Serialize)]
 pub struct DeleteApplicationResponse {
 	pub id: ApplicationId,
+	/// For a forced delete: where the containers and volumes were left.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub note: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct DeleteQuery {
+	/// Delete although the server is not active, leaving its containers where they are.
+	#[serde(default)]
+	force: bool,
+	/// With `force`: the application's slug.
+	#[serde(default)]
+	confirm: String,
 }
 
 impl From<&ApplicationView> for ApplicationResponse {
@@ -340,9 +353,16 @@ pub async fn remove(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path((team, project, id)): Path<(TeamId, ProjectId, ApplicationId)>,
+	Query(query): Query<DeleteQuery>,
 ) -> AppResult<Json<DeleteApplicationResponse>> {
-	let id = service::remove(&s, user.id, team, project, id).await?;
-	Ok(Json(DeleteApplicationResponse { id }))
+	let force = query.force.then_some(query.confirm.as_str());
+	let removed = service::remove(&s, user.id, team, project, id, force).await?;
+	Ok(Json(DeleteApplicationResponse {
+		id: removed.id,
+		note: removed
+			.left_on
+			.map(|server| format!("Containers on {server} were not removed; remove them there.")),
+	}))
 }
 
 /// Stops the application's currently running deployment: a manual halt,

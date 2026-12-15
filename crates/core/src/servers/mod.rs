@@ -442,6 +442,33 @@ pub async fn proxy_switch(
 	.await
 }
 
+/// The unfinished proxy switches of a team's servers, by server.
+pub async fn proxy_switches(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+) -> Result<std::collections::HashMap<ServerId, ProxySwitchState>, sqlx::Error> {
+	let rows: Vec<(ServerId, Option<String>, Option<time::OffsetDateTime>, i32)> = sqlx::query_as(
+		"SELECT id, ingress_proxy_error, ingress_proxy_failed_at, ingress_proxy_failures
+		FROM servers WHERE team_id = $1 AND ingress_proxy_pending",
+	)
+	.bind(team)
+	.fetch_all(db)
+	.await?;
+	Ok(rows
+		.into_iter()
+		.map(|(id, error, failed_at, failures)| {
+			(
+				id,
+				ProxySwitchState {
+					error,
+					failed_at,
+					failures,
+				},
+			)
+		})
+		.collect())
+}
+
 /// Records that an attempt to finish the switch failed, and why (cut to 500 characters), on
 /// every row of the host.
 pub async fn record_proxy_failure(

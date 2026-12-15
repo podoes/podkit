@@ -151,7 +151,7 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 						@if can_delete {
 							(menu_separator())
 							button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor="delete-dialog"
-								"data-on:click"={ "$confirm = ''; $_delete_error = ''; " (open("delete-dialog")) } {
+								"data-on:click"={ "$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; " (open("delete-dialog")) } {
 								(icon("trash-2")) "Delete"
 							}
 						}
@@ -371,6 +371,7 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 		js_string("/rollback")
 	);
 	let delete = format!("@post({})", js_string(&format!("{base}/delete")));
+	let delete_anyway = format!("$force = true; {delete}");
 	let matches = format!("$confirm !== {}", js_string(&app.slug));
 	html! {
 		(super::promote::dialog_for(ctx))
@@ -407,13 +408,19 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 								aria-label="Application slug" "data-bind:confirm";
 						}
 						p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
+						p class="text-sm" "data-show"="$_force_offer" style="display: none" {
+							"The server is not active, so its containers and volumes cannot be removed now. "
+							"Delete anyway removes the application from podkit and leaves them on the server for you to remove there."
+						}
 					}
 				},
 				&html! {
 					form method="dialog" {
 						button class=(button_class(Variant::Outline, Size::Md)) autofocus
-							"data-on:click"="$confirm = ''; $_delete_error = ''" { "Cancel" }
+							"data-on:click"="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false" { "Cancel" }
 					}
+					button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-show"="$_force_offer" style="display: none"
+						"data-on:click"=(delete_anyway) "data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (matches) } disabled { "Delete anyway" }
 					button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(delete)
 						"data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (matches) } disabled { "Delete application" }
 				},

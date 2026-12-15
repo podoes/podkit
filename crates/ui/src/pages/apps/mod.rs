@@ -343,7 +343,7 @@ async fn page(
 		None
 	};
 	let body = html! {
-		div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: ''}" {
+		div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}" {
 			(header::header(s, ctx, app, &rows).await)
 			(tab_row(ctx, app, active))
 			(content)

@@ -142,7 +142,7 @@ pub async fn delete(db: impl PgExecutor<'_>, id: EnvironmentId) -> Result<(), sq
 }
 
 /// What lives in an environment, as `(kind, name)` pairs: applications, then
-/// databases, models, stacks and scheduled tasks.
+/// databases, models, stacks, scheduled tasks and the variables shared in it (their names, never values).
 pub async fn resources(
 	db: impl PgExecutor<'_>,
 	id: EnvironmentId,
@@ -160,6 +160,8 @@ pub async fn resources(
 				SELECT 'stack', name, 3, id FROM stacks WHERE environment_id = $1
 				UNION ALL
 				SELECT 'scheduled task', name, 4, id FROM cron_tasks WHERE environment_id = $1
+				UNION ALL
+				SELECT 'shared variable', key, 5, id FROM shared_env_vars WHERE environment_id = $1
 			) r
 			ORDER BY ord, id
 		"#,

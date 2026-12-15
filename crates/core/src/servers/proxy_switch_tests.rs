@@ -18,6 +18,9 @@ use crate::ids::{ServerId, TeamId, UserId};
 use crate::state::AppState;
 use crate::tests::{call, server_id, state, user_with_team};
 
+/// What the agent says when the proxy cannot be set up.
+const FAILURE: &str = "ingress setup failed: Permission denied";
+
 /// A host's agent with a proxy container. `POST /v1/ingress/ensure` removes the old proxy and
 /// creates the new one, which the fake models as one step that may be held, or made to fail.
 #[derive(Clone, Default)]
@@ -112,7 +115,7 @@ impl Agent {
 		agent
 	}
 
-	async fn ensure(&self, body: Value) -> StatusCode {
+	async fn ensure(&self, body: Value) -> axum::response::Response {
 		self.started.fetch_add(1, Ordering::SeqCst);
 		let now = self.running.fetch_add(1, Ordering::SeqCst) + 1;
 		self.most_at_once.fetch_max(now, Ordering::SeqCst);
@@ -129,9 +132,14 @@ impl Agent {
 		}
 		self.running.fetch_sub(1, Ordering::SeqCst);
 		if failed {
-			StatusCode::INTERNAL_SERVER_ERROR
+			// What the real agent answers (`ApiError::podman`).
+			(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				axum::Json(json!({ "error": FAILURE })),
+			)
+				.into_response()
 		} else {
-			StatusCode::NO_CONTENT
+			StatusCode::NO_CONTENT.into_response()
 		}
 	}
 
@@ -151,13 +159,14 @@ struct World {
 	team: TeamId,
 	server: ServerId,
 	agent: Agent,
+	token: String,
 }
 
 impl World {
 	async fn new(db: PgPool, proxy_present: bool) -> Self {
 		let s = state(db.clone());
 		let app = crate::routes::routes(s.clone()).await.unwrap();
-		let (_, team) = user_with_team(&app, "alice").await;
+		let (token, team) = user_with_team(&app, "alice").await;
 		let server = server_id(&db, team).await;
 		let user = UserId(crate::tests::user_id(&db, "alice").await);
 		let agent = Agent::serve(proxy_present, &s.config.local_agent_socket);
@@ -167,6 +176,7 @@ impl World {
 			team: TeamId(team),
 			server: ServerId(server),
 			agent,
+			token,
 		}
 	}
 
@@ -449,11 +459,7 @@ async fn the_api_answers_202_while_a_switch_has_not_ended_and_200_once_it_has(db
 	);
 	assert_eq!(
 		(&body["error"], &body["switching"], &body["gave_up"]),
-		(
-			&json!("server agent unavailable"),
-			&json!(true),
-			&Value::Null
-		)
+		(&json!(FAILURE), &json!(true), &Value::Null)
 	);
 
 	agent.fail.store(false, Ordering::SeqCst);
@@ -487,7 +493,7 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 		.unwrap();
 	assert_eq!(state.failures, 1);
 	assert!(state.failed_at.is_some());
-	assert_eq!(state.error.as_deref(), Some("server agent unavailable"));
+	assert_eq!(state.error.as_deref(), Some(FAILURE));
 
 	// Two checks later the third failure in a row is recorded.
 	for attempts in 2..=3 {
@@ -513,6 +519,21 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 			.unwrap()
 			.gave_up()
 	);
+
+	// The server list says it, with the agent's own words.
+	let app = crate::routes::routes(w.s.clone()).await.unwrap();
+	let (status, list) = call(
+		&app,
+		"GET",
+		&format!("/api/v1/teams/{}/servers", w.team),
+		Some(&w.token),
+		None,
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK, "{list}");
+	assert_eq!(list[0]["proxy_switch"]["error"], FAILURE);
+	assert_eq!(list[0]["proxy_switch"]["failures"], 3);
+	assert_eq!(list[0]["proxy_switch"]["gave_up"], true);
 
 	// It does not try a fourth time, though the agent would answer now.
 	w.agent.fail.store(false, Ordering::SeqCst);

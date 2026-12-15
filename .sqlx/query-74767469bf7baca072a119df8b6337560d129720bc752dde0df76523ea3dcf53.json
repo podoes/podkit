@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tINSERT INTO deployments (id, application_id, triggered_by, commit_sha, image_tag,\n\t\t\t\tpromoted_from, promoted_from_environment)\n\t\t\tVALUES ($1, $2, $3, $4, $5, $6, $7)\n\t\t\tRETURNING\n\t\t\t\tid AS \"id!: DeploymentId\",\n\t\t\t\tapplication_id AS \"application_id!: ApplicationId\",\n\t\t\t\tstatus AS \"status!: DeploymentStatus\",\n\t\t\t\tcommit_sha, image_tag, container_id, error_message,\n\t\t\t\tstarted_at, finished_at,\n\t\t\t\tpromoted_from AS \"promoted_from: DeploymentId\", promoted_from_environment\n\t\t",
+  "query": "\n\t\t\tINSERT INTO deployments (id, application_id, triggered_by, commit_sha, image_tag,\n\t\t\t\tpromoted_from, promoted_from_environment)\n\t\t\tSELECT $1, $2, $3, $4, $5, $6, $7\n\t\t\tWHERE NOT EXISTS (\n\t\t\t\tSELECT 1 FROM applications\n\t\t\t\tWHERE id = $2 AND deleting_since > NOW() - INTERVAL '10 minutes')\n\t\t\tRETURNING\n\t\t\t\tid AS \"id!: DeploymentId\",\n\t\t\t\tapplication_id AS \"application_id!: ApplicationId\",\n\t\t\t\tstatus AS \"status!: DeploymentStatus\",\n\t\t\t\tcommit_sha, image_tag, container_id, error_message,\n\t\t\t\tstarted_at, finished_at,\n\t\t\t\tpromoted_from AS \"promoted_from: DeploymentId\", promoted_from_environment\n\t\t",
   "describe": {
     "columns": [
       {
@@ -150,5 +150,5 @@
       true
     ]
   },
-  "hash": "d8ecad8a629a8ab4c87d63dadfb8200f3a01f248ba128608aa8c2791e035fe9b"
+  "hash": "74767469bf7baca072a119df8b6337560d129720bc752dde0df76523ea3dcf53"
 }

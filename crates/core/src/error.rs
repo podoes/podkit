@@ -220,6 +220,12 @@ pub enum ServerError {
 	#[error("server agent unavailable")]
 	AgentUnavailable,
 
+	/// The agent answered with an error of its own and said why. Only the calls whose caller
+	/// shows the reason ask for it (see `AgentClient::send_reasoned`); the text is cut and
+	/// stripped of control characters.
+	#[error("{0}")]
+	AgentFailed(String),
+
 	#[error("server agent is not installed yet; bootstrap the server first")]
 	ServerNotReady,
 }
@@ -354,6 +360,7 @@ impl ServerError {
 			| Self::TeamSuspended
 			| Self::TeamCreationRestricted => StatusCode::FORBIDDEN,
 			Self::AgentUnavailable
+			| Self::AgentFailed(_)
 			| Self::HuggingFaceUnavailable
 			| Self::GitProvider(_)
 			| Self::Cloudflare(_)

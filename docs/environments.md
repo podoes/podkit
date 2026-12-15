@@ -31,7 +31,7 @@ belongs to exactly one environment of its project (`production`, `staging`, …)
 | `GET /{id}` | read project | |
 | `PATCH /{id}` `{name, slug?}` | update project | slug kept when omitted |
 | `PUT /order` `{ids}` | update project | every environment once; first = default |
-| `DELETE /{id}` | delete project | 409 while it holds resources, which it names: applications, databases, models, stacks and scheduled tasks; 409 for the last one |
+| `DELETE /{id}` | delete project | 409 while it holds resources, which it names: applications, databases, models, stacks, scheduled tasks and shared variables; 409 for the last one |
 
 Deleting the project itself (`DELETE /api/v1/teams/{t}/projects/{p}`, permission `delete project`) is refused with
 a 409 that names the resources while any of its environments still holds an application, database, model or

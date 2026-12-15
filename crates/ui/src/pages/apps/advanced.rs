@@ -89,6 +89,8 @@ async fn advanced_page(
 #[serde(default)]
 struct DeleteSignals {
 	confirm: String,
+	/// Set by "Delete anyway", offered when the server is not active.
+	force: bool,
 }
 
 async fn remove(
@@ -104,7 +106,8 @@ async fn remove(
 		if sig.confirm != found.slug {
 			return Ok(None);
 		}
-		service::remove(&s, ctx.user.id, ctx.team.id, project, app).await?;
+		let force = sig.force.then_some(found.slug.as_str());
+		service::remove(&s, ctx.user.id, ctx.team.id, project, app, force).await?;
 		Ok::<_, ServerError>(Some(found.environment_id))
 	}
 	.await;
@@ -118,6 +121,29 @@ async fn remove(
 			"_delete_error": "The slug doesn't match. Type it exactly to confirm.",
 		}))
 		.into_response(),
-		Err(e) => sse::signals(&json!({ "_delete_error": error::message(&e) })).into_response(),
+		Err(e) => {
+			// A refusal because the server cannot be asked offers the forced delete.
+			let offer = matches!(e, ServerError::Conflict(_)) && !sig.force && {
+				match service::get(&s.db, ctx.user.id, ctx.team.id, project, app).await {
+					Ok(found) => match podkit_core::scope::resource_server(
+						&s.db,
+						ctx.team.id,
+						found.server_id,
+					)
+					.await
+					{
+						Ok(server) => service::server_is_dead(&s, &server).await.unwrap_or(false),
+						Err(_) => false,
+					},
+					Err(_) => false,
+				}
+			};
+			sse::signals(&json!({
+				"_delete_error": error::message(&e),
+				"_force_offer": offer,
+				"force": false,
+			}))
+			.into_response()
+		}
 	}
 }

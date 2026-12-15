@@ -13,3 +13,7 @@ ALTER TABLE servers
 ALTER TABLE servers
 	ADD COLUMN scan_retention_days INTEGER NOT NULL DEFAULT 30
 		CHECK (scan_retention_days BETWEEN 1 AND 3650);
+
+-- Set while an application is being deleted: no deploy of it is accepted meanwhile. A delete
+-- that died leaves it set, and it stops counting after ten minutes.
+ALTER TABLE applications ADD COLUMN deleting_since TIMESTAMPTZ;
