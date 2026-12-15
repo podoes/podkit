@@ -307,6 +307,7 @@ pub async fn create(
 
 	let id = RoleId::generate();
 	let mut tx = db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
 	sqlx::query!(
 		"INSERT INTO roles (id, team_id, name) VALUES ($1, $2, $3)",
 		id as RoleId,

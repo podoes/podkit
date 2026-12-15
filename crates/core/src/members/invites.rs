@@ -127,9 +127,13 @@ async fn find(db: impl sqlx::PgExecutor<'_>, team: TeamId, id: TeamInviteId) -> 
 	.ok_or(ServerError::NotFound)
 }
 
-/// Holds the team's invite lock for the transaction and refuses once the team has sent
+/// Holds the team and its invite lock for the transaction and refuses once the team has sent
 /// [`SENDS_PER_HOUR`] invite emails in the last hour; books one more.
+///
+/// # Errors
+/// `NotFound` when the team was deleted meanwhile.
 async fn book_send(tx: &mut sqlx::PgConnection, team: TeamId) -> AppResult<()> {
+	crate::teams::hold(tx, team).await?;
 	sqlx::query!(
 		"SELECT pg_advisory_xact_lock(hashtextextended('team_invites', $1))",
 		team.0
@@ -500,6 +504,22 @@ async fn lock(tx: &mut sqlx::PgConnection, token: &str) -> AppResult<Taken> {
 	if !well_formed(token) {
 		return Err(ServerError::InviteNotFound);
 	}
+	// The team before the invite, the order of a team delete (see `teams::hold`): the delete
+	// would otherwise wait for this invite while this wants the team, and one of the two would
+	// be aborted. A team that is gone took its invites with it.
+	let team = sqlx::query_scalar::<_, i64>(
+		"SELECT team_id FROM team_invites WHERE token_hash = $1 AND expires_at > NOW()",
+	)
+	.bind(digest(token))
+	.fetch_optional(&mut *tx)
+	.await?
+	.ok_or(ServerError::InviteNotFound)?;
+	crate::teams::hold(tx, TeamId(team))
+		.await
+		.map_err(|e| match e {
+			ServerError::NotFound => ServerError::InviteNotFound,
+			e => e,
+		})?;
 	let invite = sqlx::query_as!(
 		Taken,
 		r#"

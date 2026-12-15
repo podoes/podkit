@@ -59,13 +59,18 @@ pub async fn create(
 		));
 	}
 
-	let project = super::insert(db, team, &name, slug).await.map_err(|e| {
-		if crate::db::is_unique_violation(&e, SLUG_UNIQUE) {
-			ServerError::Conflict("A project with that slug already exists.".to_owned())
-		} else {
-			e.into()
-		}
-	})?;
+	let mut tx = db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	let project = super::insert(&mut *tx, team, &name, slug)
+		.await
+		.map_err(|e| {
+			if crate::db::is_unique_violation(&e, SLUG_UNIQUE) {
+				ServerError::Conflict("A project with that slug already exists.".to_owned())
+			} else {
+				e.into()
+			}
+		})?;
+	tx.commit().await?;
 	audit::log(
 		db,
 		user,

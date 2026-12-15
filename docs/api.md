@@ -21,10 +21,10 @@ curl -s -H "Authorization: Bearer $PK_TOKEN" $PODKIT/api/v1/teams | jq .
 
 ### Delete a team
 
-`DELETE /api/v1/teams/{team}?confirm=<the team's slug>` deletes the team and answers `204`. The slug can also be sent as a JSON body, `{"confirm": "<the team's slug>"}`; the query wins when both are there. Prefer the query: a proxy that drops the body of a `DELETE` but keeps its `Content-Type` makes the body form fail. The caller must hold `delete team` (the Owner role), and an API token needs the `root` scope and must have been made in this team. The team must hold no application, database, model, stack or server of its own, must leave nothing behind on the host or at Cloudflare, and must not be suspended. See [roles](roles.md#deleting-a-team) for what goes. Errors:
+`DELETE /api/v1/teams/{team}?confirm=<the team's slug>` deletes the team and answers `204`. The slug can also be sent as a JSON body, `{"confirm": "<the team's slug>"}`; the query wins when both are there. An empty body counts as none, so a client that always sends `Content-Type: application/json` can still use the query form. The caller must hold `delete team` (the Owner role), and an API token needs the `root` scope and must have been made in this team. The team must hold no application, database, model, stack or server of its own, must leave nothing behind on the host or at Cloudflare, and must not be suspended. See [roles](roles.md#deleting-a-team) for what goes. Errors:
 
-- `400`: `confirm` is not the team's slug (`Type acme to confirm.`), or is sent neither in the query nor in the body; nothing is deleted.
-- `413`: a body over the 2 MB default limit.
+- `400`: `confirm` is not the team's slug (`Type acme to confirm.`), or is sent neither in the query nor in the body; a body that is there but is not valid JSON is refused too. Nothing is deleted.
+- `413`: a body over 16 KB.
 - `415`: a body whose `Content-Type` is not JSON.
 - `403`: the caller is a member without `delete team`; the token lacks `root`; the team is suspended.
 - `404`: the caller is not in the team, or it is gone (a second delete of the same team answers this).
@@ -227,7 +227,7 @@ team has a CPU limit, so set a CPU limit on the application.` See [quotas](quota
 
 `/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend and delete
 people and teams and hand the administrator role over. Administrator's session only: a token gets `403`, anyone else
-`404`. See [administration](administration.md).
+`404`. See [administration](administration.md). `GET /api/v1/instance/teams/{id}` also says whether the team can be deleted and why not (`resources.deletable`, `resources.blockers`).
 
 ## Outbound limits
 

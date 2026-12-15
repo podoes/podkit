@@ -18,7 +18,7 @@ pub enum ServerError {
 	Forgeconf(#[from] forgeconf::ConfigError),
 
 	#[error("db: {0}")]
-	Sqlx(#[from] sqlx::Error),
+	Sqlx(sqlx::Error),
 
 	#[error("You forgot the include the token buddy")]
 	MissingToken,
@@ -224,6 +224,25 @@ pub enum ServerError {
 	ServerNotReady,
 }
 
+impl From<sqlx::Error> for ServerError {
+	/// A row inserted for a team that was deleted meanwhile is the same as any other create
+	/// under a deleted team: `NotFound`, not a 500. One check here covers every insert that
+	/// points at a team, in or out of a transaction.
+	fn from(e: sqlx::Error) -> Self {
+		let team_gone = e.as_database_error().is_some_and(|d| {
+			d.code().as_deref() == Some("23503")
+				&& d.try_downcast_ref::<sqlx::postgres::PgDatabaseError>()
+					.and_then(sqlx::postgres::PgDatabaseError::detail)
+					.is_some_and(|detail| detail.ends_with("is not present in table \"teams\"."))
+		});
+		if team_gone {
+			Self::NotFound
+		} else {
+			Self::Sqlx(e)
+		}
+	}
+}
+
 impl ServerError {
 	pub fn status(&self) -> StatusCode {
 		match self {
@@ -368,5 +387,25 @@ mod tests {
 			&body[..],
 			br#"{"error":"you don't have permission to do that"}"#
 		);
+	}
+
+	#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+	async fn a_row_for_a_team_that_is_gone_is_not_found_and_another_violation_is_not(
+		db: crate::tests::PgPool,
+	) {
+		let gone =
+			sqlx::query("INSERT INTO roles (id, team_id, name) VALUES (900001, 987654, 'x')")
+				.execute(&db)
+				.await
+				.unwrap_err();
+		assert!(matches!(ServerError::from(gone), ServerError::NotFound));
+
+		let other = sqlx::query(
+			"INSERT INTO roles (id, team_id, name) VALUES (900002, NULL, 'y'), (900002, NULL, 'z')",
+		)
+		.execute(&db)
+		.await
+		.unwrap_err();
+		assert!(matches!(ServerError::from(other), ServerError::Sqlx(_)));
 	}
 }

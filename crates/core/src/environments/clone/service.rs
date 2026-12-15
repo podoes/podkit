@@ -323,6 +323,7 @@ pub async fn clone(
 
 	let id = CloneId::generate();
 	let mut tx = s.db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
 	let (environment, pairs) = copy::apply(
 		s,
 		&mut tx,

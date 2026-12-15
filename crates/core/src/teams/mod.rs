@@ -7,6 +7,7 @@ pub use routes::router;
 
 use sqlx::PgPool;
 
+use crate::error::{AppResult, ServerError};
 use crate::ids::{RoleId, ServerId, TeamId, TeamMemberId, UserId};
 use crate::servers;
 
@@ -18,6 +19,29 @@ pub struct Team {
 	pub logo: String,
 	/// Hash of the team's picture, when it has one (see `avatars`).
 	pub avatar: Option<String>,
+}
+
+/// Holds the team's row for the rest of the transaction: a team delete (which takes the row
+/// `FOR UPDATE`, see [`crate::admin::service::remove_team`]) waits for it, and one that got there
+/// first is seen as the team being gone.
+///
+/// Every transaction that adds a row pointing at a team takes this lock before any other row
+/// it keeps (an invite it consumes, a send it books), so the order is always the team first.
+/// A plain insert takes the same lock at its foreign key, but only when it runs, which for
+/// an invite accept is after the invite row is held: against a delete that already holds the
+/// team and wants the invite, that is a deadlock, and for a lone insert a delete that wins
+/// leaves a foreign key violation (a 500). `FOR KEY SHARE` is what the foreign key takes, so
+/// no writer that did not conflict before conflicts now.
+///
+/// # Errors
+/// `NotFound` when the team is gone.
+pub(crate) async fn hold(tx: &mut sqlx::PgConnection, team: TeamId) -> AppResult<()> {
+	sqlx::query_scalar::<_, i64>("SELECT id FROM teams WHERE id = $1 FOR KEY SHARE")
+		.bind(team.0)
+		.fetch_optional(tx)
+		.await?
+		.map(|_| ())
+		.ok_or(ServerError::NotFound)
 }
 
 /// Lists every team a user is a member of.

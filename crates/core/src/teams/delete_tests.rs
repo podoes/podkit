@@ -1359,3 +1359,501 @@ async fn the_slug_can_be_sent_in_the_query_string(db: PgPool) {
 	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
 	assert_eq!(teams(&w.db, "bob").await, 0);
 }
+
+/// A `DELETE` with the given `Content-Type` and raw body, as a stray client sends it.
+async fn delete_raw(
+	app: &Router,
+	token: &str,
+	uri: &str,
+	content_type: Option<&str>,
+	body: &'static str,
+) -> (StatusCode, Value) {
+	use axum::body::Body;
+	use axum::http::{Request, header};
+	use tower::ServiceExt;
+	let mut req = Request::builder()
+		.method("DELETE")
+		.uri(uri)
+		.header(header::AUTHORIZATION, format!("Bearer {token}"));
+	if let Some(ct) = content_type {
+		req = req.header(header::CONTENT_TYPE, ct);
+	}
+	let resp = app
+		.clone()
+		.oneshot(req.body(Body::from(body)).unwrap())
+		.await
+		.unwrap();
+	let status = resp.status();
+	let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+		.await
+		.unwrap();
+	(
+		status,
+		serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+	)
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_query_form_survives_a_json_content_type_with_an_empty_body(db: PgPool) {
+	let w = World::new(db).await;
+	let path = |query: &str| format!("{}{query}", team_path(w.team));
+	let json_type = Some("application/json");
+	let sentence = "Send the team's slug as confirm, in the query string or the JSON body.";
+
+	// No slug anywhere: the same sentence as with no header at all.
+	let (s, b) = delete_raw(&w.app, &w.bob, &path(""), json_type, "").await;
+	assert_eq!(
+		(s, b["error"].as_str()),
+		(StatusCode::BAD_REQUEST, Some(sentence))
+	);
+	// A body that is not JSON is refused, and so is JSON that is not a delete request.
+	for bad in ["{", "nope", "{}"] {
+		let (s, b) = delete_raw(&w.app, &w.bob, &path(""), json_type, bad).await;
+		assert!(
+			s == StatusCode::BAD_REQUEST || s == StatusCode::UNPROCESSABLE_ENTITY,
+			"{bad:?}: {s} {b}"
+		);
+	}
+	// A body with another content type is not read as JSON.
+	let (s, b) = delete_raw(
+		&w.app,
+		&w.bob,
+		&path(""),
+		Some("text/plain"),
+		r#"{"confirm":"bob"}"#,
+	)
+	.await;
+	assert_eq!(s, StatusCode::UNSUPPORTED_MEDIA_TYPE, "{b}");
+	// The query wins over a body, and a wrong slug in the query is refused though the body is right.
+	let (s, b) = delete_raw(
+		&w.app,
+		&w.bob,
+		&path("?confirm=nope"),
+		json_type,
+		r#"{"confirm":"bob"}"#,
+	)
+	.await;
+	assert_eq!(
+		(s, b["error"].as_str()),
+		(StatusCode::BAD_REQUEST, Some("Type bob to confirm."))
+	);
+	assert_eq!(teams(&w.db, "bob").await, 1);
+
+	let (s, b) = delete_raw(&w.app, &w.bob, &path("?confirm=bob"), json_type, "").await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+	assert_eq!(teams(&w.db, "bob").await, 0);
+}
+
+/// Waits until `n` statements of this database wait for a lock.
+async fn until_waiting(db: &PgPool, n: i64) {
+	for _ in 0..500 {
+		let waiting: i64 = sqlx::query_scalar(
+			"SELECT COUNT(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'",
+		)
+		.fetch_one(db)
+		.await
+		.unwrap();
+		if waiting >= n {
+			return;
+		}
+		tokio::time::sleep(Duration::from_millis(20)).await;
+	}
+	panic!("fewer than {n} statements wait for a lock");
+}
+
+const INVITE_GONE: &str = "this invite is not valid any more; ask for a new one";
+
+/// `bob`'s team `slug` with a pending invite for `dana`, who has an account. Returns the team
+/// and the invite's token.
+async fn invited(w: &World, slug: &str, dana: &str) -> (i64, String) {
+	let team = {
+		let (s, team) = call(
+			&w.app,
+			"POST",
+			"/api/v1/teams",
+			Some(&w.bob),
+			Some(json!({ "name": slug, "slug": slug })),
+		)
+		.await;
+		assert!(s.is_success(), "{team}");
+		team["id"].as_i64().unwrap()
+	};
+	let (s, body) = call(
+		&w.app,
+		"POST",
+		&format!("{}/invites", team_path(team)),
+		Some(&w.bob),
+		Some(json!({ "email": format!("{dana}@example.com"), "role_id": MEMBER })),
+	)
+	.await;
+	assert!(s.is_success(), "{body}");
+	let token = body["link"]
+		.as_str()
+		.unwrap()
+		.rsplit('/')
+		.next()
+		.unwrap()
+		.to_owned();
+	(team, token)
+}
+
+async fn accept(app: &Router, who: &str, token: &str) -> (StatusCode, Value) {
+	call(
+		app,
+		"POST",
+		"/api/v1/auth/invites/accept",
+		Some(who),
+		Some(json!({ "token": token })),
+	)
+	.await
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_accept_holding_the_invite_makes_the_delete_wait_instead_of_deadlocking(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let dana = signup(&w.app, "dana").await;
+	let dana_id = user_id(&db, "dana").await;
+	for round in 0..12 {
+		let slug = format!("hold-{round}");
+		let (team, token) = invited(&w, &slug, "dana").await;
+
+		// A row that blocks the accept's membership insert (the same user and team, uncommitted),
+		// so the accept stands still holding its locks at the point where it wants the team.
+		let mut blocker = db.begin().await.unwrap();
+		sqlx::query(
+			"INSERT INTO team_members (id, team_id, user_id, role_id) VALUES ($4, $1, $2, $3)",
+		)
+		.bind(team)
+		.bind(dana_id)
+		.bind(MEMBER)
+		.bind(9100 + round)
+		.execute(&mut *blocker)
+		.await
+		.unwrap();
+		let accepted = tokio::spawn({
+			let (app, token, dana) = (w.app.clone(), token.clone(), dana.clone());
+			async move { accept(&app, &dana, &token).await }
+		});
+		until_waiting(&db, 1).await;
+		let deleted = tokio::spawn({
+			let db = db.clone();
+			async move { admin::remove_team(&db, TeamId(team)).await }
+		});
+		until_waiting(&db, 2).await;
+		blocker.rollback().await.unwrap();
+
+		let both = async { (accepted.await.unwrap(), deleted.await.unwrap()) };
+		let ((s, b), removed) = tokio::time::timeout(Duration::from_secs(30), both)
+			.await
+			.unwrap_or_else(|_| {
+				panic!("round {round}: a deadlock: neither finished in 30 seconds")
+			});
+		assert_eq!(s, StatusCode::OK, "round {round}: {b}");
+		assert_eq!(b["team_id"], team);
+		removed.unwrap();
+		assert_eq!(teams(&db, &slug).await, 0);
+		assert_eq!(
+			rows_pointing_at(&db, "teams", team).await,
+			Vec::<String>::new()
+		);
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_accept_after_the_delete_took_the_team_is_a_clean_not_found(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let dana = signup(&w.app, "dana").await;
+	for round in 0..12 {
+		let slug = format!("after-{round}");
+		let (team, token) = invited(&w, &slug, "dana").await;
+
+		// The delete holds the team row, as `remove_team` does, and has not deleted it yet.
+		let mut delete = db.begin().await.unwrap();
+		sqlx::query("SELECT id FROM teams WHERE id = $1 FOR UPDATE")
+			.bind(team)
+			.execute(&mut *delete)
+			.await
+			.unwrap();
+		let accepted = tokio::spawn({
+			let (app, token, dana) = (w.app.clone(), token.clone(), dana.clone());
+			async move { accept(&app, &dana, &token).await }
+		});
+		until_waiting(&db, 1).await;
+		let go = async {
+			sqlx::query("DELETE FROM teams WHERE id = $1")
+				.bind(team)
+				.execute(&mut *delete)
+				.await
+				.unwrap();
+			delete.commit().await.unwrap();
+		};
+		tokio::time::timeout(Duration::from_secs(30), go)
+			.await
+			.unwrap_or_else(|_| panic!("round {round}: a deadlock: the delete never finished"));
+		let (s, b) = tokio::time::timeout(Duration::from_secs(30), accepted)
+			.await
+			.unwrap_or_else(|_| panic!("round {round}: a deadlock: the accept never finished"))
+			.unwrap();
+		assert_eq!(
+			(s, b["error"].as_str()),
+			(StatusCode::NOT_FOUND, Some(INVITE_GONE)),
+			"round {round}"
+		);
+		assert_eq!(teams(&db, &slug).await, 0);
+	}
+	assert_eq!(count(&db, "team_invites").await, 0);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_accept_racing_a_delete_never_answers_500(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let dana = signup(&w.app, "dana").await;
+	for round in 0..12 {
+		let slug = format!("inv-{round}");
+		let (team, token) = invited(&w, &slug, "dana").await;
+		let (accepted, deleted) = together(
+			{
+				let (app, dana) = (w.app.clone(), dana.clone());
+				async move { accept(&app, &dana, &token).await }
+			},
+			{
+				let (app, bob, slug) = (w.app.clone(), w.bob.clone(), slug.clone());
+				async move { delete(&app, &bob, team, &slug).await }
+			},
+		)
+		.await;
+		assert_eq!(
+			deleted.0,
+			StatusCode::NO_CONTENT,
+			"round {round}: {deleted:?}"
+		);
+		match accepted.0 {
+			StatusCode::OK => {}
+			StatusCode::NOT_FOUND => assert_eq!(accepted.1["error"], INVITE_GONE, "round {round}"),
+			other => panic!("round {round}: the accept answered {other}: {}", accepted.1),
+		}
+		assert_eq!(teams(&w.db, &slug).await, 0);
+		assert_eq!(
+			rows_pointing_at(&w.db, "teams", team).await,
+			Vec::<String>::new()
+		);
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_token_created_while_the_team_is_deleted_is_made_or_not_found(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let mut created = 0;
+	for round in 0..20 {
+		let slug = format!("tok-{round}");
+		let (s, team) = call(
+			&w.app,
+			"POST",
+			"/api/v1/teams",
+			Some(&w.bob),
+			Some(json!({ "name": slug, "slug": slug })),
+		)
+		.await;
+		assert!(s.is_success(), "{team}");
+		let team = team["id"].as_i64().unwrap();
+		let (made, deleted) = together(
+			{
+				let (app, bob) = (w.app.clone(), w.bob.clone());
+				async move {
+					call(
+						&app,
+						"POST",
+						&format!("{}/api-tokens", team_path(team)),
+						Some(&bob),
+						Some(json!({ "name": "ci", "scopes": ["read"] })),
+					)
+					.await
+				}
+			},
+			{
+				let (app, bob, slug) = (w.app.clone(), w.bob.clone(), slug.clone());
+				async move { delete(&app, &bob, team, &slug).await }
+			},
+		)
+		.await;
+		assert_eq!(
+			deleted.0,
+			StatusCode::NO_CONTENT,
+			"round {round}: {deleted:?}"
+		);
+		match made.0 {
+			StatusCode::CREATED | StatusCode::OK => created += 1,
+			StatusCode::NOT_FOUND => {}
+			other => panic!(
+				"round {round}: the token create answered {other}: {}",
+				made.1
+			),
+		}
+		assert_eq!(
+			rows_pointing_at(&w.db, "teams", team).await,
+			Vec::<String>::new()
+		);
+	}
+	eprintln!("{created} of 20 token creates won the race");
+}
+
+/// Every create that adds a row pointing at the team, caught between its checks and its insert
+/// by a delete that holds the team: each waits for the delete, then answers 404.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_create_that_lost_the_team_to_a_delete_is_a_404_whatever_it_makes(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	signup(&w.app, "dana").await;
+	let creates = [
+		("projects", json!({ "name": "Web", "slug": "web" })),
+		(
+			"roles",
+			json!({ "name": "QA", "permissions": [{ "action": "read", "resource": "project" }] }),
+		),
+		(
+			"members",
+			json!({ "email": "dana@example.com", "role_id": MEMBER }),
+		),
+		(
+			"invites",
+			json!({ "email": "erin@example.com", "role_id": MEMBER }),
+		),
+	];
+	for (round, (path, body)) in creates.into_iter().enumerate() {
+		let slug = format!("make-{round}");
+		let (s, team) = call(
+			&w.app,
+			"POST",
+			"/api/v1/teams",
+			Some(&w.bob),
+			Some(json!({ "name": slug, "slug": slug })),
+		)
+		.await;
+		assert!(s.is_success(), "{team}");
+		let team = team["id"].as_i64().unwrap();
+		let mut delete = db.begin().await.unwrap();
+		sqlx::query("SELECT id FROM teams WHERE id = $1 FOR UPDATE")
+			.bind(team)
+			.execute(&mut *delete)
+			.await
+			.unwrap();
+		let made = tokio::spawn({
+			let (app, bob) = (w.app.clone(), w.bob.clone());
+			async move {
+				call(
+					&app,
+					"POST",
+					&format!("{}/{path}", team_path(team)),
+					Some(&bob),
+					Some(body),
+				)
+				.await
+			}
+		});
+		until_waiting(&db, 1).await;
+		sqlx::query("DELETE FROM teams WHERE id = $1")
+			.bind(team)
+			.execute(&mut *delete)
+			.await
+			.unwrap();
+		delete.commit().await.unwrap();
+		let (s, b) = made.await.unwrap();
+		assert_eq!(s, StatusCode::NOT_FOUND, "{path}: {b}");
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_token_create_that_lost_to_the_delete_is_a_404_not_a_500(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	for round in 0..12 {
+		let (s, team) = call(
+			&w.app,
+			"POST",
+			"/api/v1/teams",
+			Some(&w.bob),
+			Some(json!({ "name": format!("lost-{round}"), "slug": format!("lost-{round}") })),
+		)
+		.await;
+		assert!(s.is_success(), "{team}");
+		let team = team["id"].as_i64().unwrap();
+		// The delete holds the team and has deleted it; the create, past its checks, wants the team.
+		let mut delete = db.begin().await.unwrap();
+		sqlx::query("SELECT id FROM teams WHERE id = $1 FOR UPDATE")
+			.bind(team)
+			.execute(&mut *delete)
+			.await
+			.unwrap();
+		let made = tokio::spawn({
+			let (app, bob) = (w.app.clone(), w.bob.clone());
+			async move {
+				call(
+					&app,
+					"POST",
+					&format!("{}/api-tokens", team_path(team)),
+					Some(&bob),
+					Some(json!({ "name": "ci", "scopes": ["read"] })),
+				)
+				.await
+			}
+		});
+		until_waiting(&db, 1).await;
+		sqlx::query("DELETE FROM teams WHERE id = $1")
+			.bind(team)
+			.execute(&mut *delete)
+			.await
+			.unwrap();
+		delete.commit().await.unwrap();
+		let (s, b) = made.await.unwrap();
+		assert_eq!(s, StatusCode::NOT_FOUND, "round {round}: {b}");
+	}
+}
+
+/// A limit change that keeps one limit's row locked and adds another must not hold that row
+/// while it waits for the team: the delete holds the team and wants the row.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_limit_change_racing_the_delete_waits_for_it_and_is_not_found(db: PgPool) {
+	use crate::quotas::QuotaKind::{Applications, Databases};
+	let w = World::new(db.clone()).await;
+	let admin = UserId(user_id(&db, "alice").await);
+	crate::quotas::service::set_limits(
+		&state(db.clone()),
+		admin,
+		TeamId(w.second),
+		&[(Applications, Some(5))],
+	)
+	.await
+	.unwrap();
+
+	let mut delete = db.begin().await.unwrap();
+	sqlx::query("SELECT id FROM teams WHERE id = $1 FOR UPDATE")
+		.bind(w.second)
+		.execute(&mut *delete)
+		.await
+		.unwrap();
+	let changed = tokio::spawn({
+		let s = state(db.clone());
+		let team = TeamId(w.second);
+		async move {
+			crate::quotas::service::set_limits(
+				&s,
+				admin,
+				team,
+				&[(Applications, Some(6)), (Databases, Some(1))],
+			)
+			.await
+		}
+	});
+	until_waiting(&db, 1).await;
+	tokio::time::timeout(Duration::from_secs(30), async {
+		sqlx::query("DELETE FROM teams WHERE id = $1")
+			.bind(w.second)
+			.execute(&mut *delete)
+			.await
+			.expect("no deadlock with the limit change");
+		delete.commit().await.unwrap();
+	})
+	.await
+	.expect("the delete finished");
+	let err = changed.await.unwrap().unwrap_err();
+	assert!(matches!(err, ServerError::NotFound), "{err:?}");
+}

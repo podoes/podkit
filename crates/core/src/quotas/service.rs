@@ -384,6 +384,8 @@ async fn write_limits(
 	source: Source,
 ) -> AppResult<Diff> {
 	let mut tx = db.begin().await?;
+	// The team before the quota rows this keeps locked: a team delete holds the team and wants them.
+	crate::teams::hold(&mut tx, team).await?;
 	let mut diff = Diff::new();
 	for &(kind, new) in changes {
 		let old: Option<i64> = sqlx::query_scalar(

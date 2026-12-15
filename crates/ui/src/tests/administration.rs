@@ -331,3 +331,39 @@ async fn the_pages_show_no_secret(db: PgPool) {
 		}
 	}
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_team_page_says_what_stops_its_deletion(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (alice, alice_team) = ui_session(&app, "alice").await;
+	let (_, bob_team) = ui_session(&app, "bob").await;
+	let path = at(alice_team, &format!("/teams/{bob_team}"));
+
+	let (_, _, body) = get_html(&app, &path, Some(&alice)).await;
+	assert_contains(&body, "Its members, settings and audit log go.");
+	assert_not_contains(&body, "cannot be deleted yet");
+
+	let server = 8002_i64;
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, podman_socket_path, is_local, status)
+		VALUES ($1, $2, 'edge', 'edge.example.com', '/run/podman.sock', TRUE, 'ready')",
+	)
+	.bind(server)
+	.bind(bob_team)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO model_files (id, team_id, server_id, repo, revision, selection, total_bytes, status, volume_name)
+		VALUES (8003, $1, $2, 'org/model', 'main', '[]', 10, 'ready', 'weights-8003')",
+	)
+	.bind(bob_team)
+	.bind(server)
+	.execute(&db)
+	.await
+	.unwrap();
+	let (_, _, body) = get_html(&app, &path, Some(&alice)).await;
+	assert_contains(&body, "It cannot be deleted yet.");
+	assert_contains(&body, "1 model file");
+	assert_not_contains(&body, "Its members, settings and audit log go.");
+}

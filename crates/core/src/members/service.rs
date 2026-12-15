@@ -47,7 +47,10 @@ pub async fn add(
 		return Err(ServerError::AlreadyMember);
 	}
 
-	let added = super::insert(db, team, invitee.id, role).await?;
+	let mut tx = db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	let added = super::insert(&mut *tx, team, invitee.id, role).await?;
+	tx.commit().await?;
 	audit::log(
 		db,
 		user,
