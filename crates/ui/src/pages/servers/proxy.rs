@@ -18,8 +18,8 @@ use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
-use podkit_core::servers::service::{self, ProxySwitch};
 use podkit_core::servers::Server;
+use podkit_core::servers::service::{self, ProxySwitch};
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {

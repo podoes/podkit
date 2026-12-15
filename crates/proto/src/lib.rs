@@ -76,6 +76,12 @@ pub const FEATURE_PODGATE_EVENTS: &str = "podgate-events";
 /// ignores the field and promotes the new release at once.
 pub const FEATURE_CANARY: &str = "canary";
 
+/// A [`Health::features`] entry: the agent finishes a `POST /v1/ingress/ensure` (a proxy switch)
+/// even when its caller goes away, and pulls the wanted proxy's image before it removes the running
+/// one. One that lacks it stops the switch with the connection, which can leave the host without a
+/// proxy until the status sync repeats the call.
+pub const FEATURE_DETACHED_PROXY_SWITCH: &str = "detached-proxy-switch";
+
 /// A [`Health::features`] entry: the agent applies the egress limits of [`DeploySpec::egress`] and
 /// reports [`Health::egress`], and `PUT /v1/egress` changes the rules in force. An older agent
 /// ignores the stamp and starts the container unlimited, so the control plane checks this first.

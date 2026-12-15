@@ -244,18 +244,6 @@ pub async fn set_ingress_proxy(
 		})?
 }
 
-/// The first agent version whose proxy setup keeps running when its caller goes away.
-const DETACHED_SINCE: (u32, u32, u32) = (0, 1, 7);
-
-fn agent_detaches(version: Option<&str>) -> bool {
-	let mut parts = version
-		.unwrap_or_default()
-		.split('.')
-		.map(|p| p.parse::<u32>().ok());
-	let found = (|| Some((parts.next()??, parts.next()??, parts.next()??)))();
-	found.is_some_and(|v| v >= DETACHED_SINCE)
-}
-
 /// The body of [`set_ingress_proxy`]; `_claim` keeps the sync from finishing the same work.
 async fn switch(
 	s: &AppState,
@@ -306,11 +294,16 @@ async fn switch(
 	let Some(client) = client else {
 		return Ok(ProxySwitch::Switching);
 	};
-	if !agent_detaches(server.agent_version.as_deref()) {
+	let detached = client.health().await.is_ok_and(|h| {
+		h.features
+			.iter()
+			.any(|f| f == proto::FEATURE_DETACHED_PROXY_SWITCH)
+	});
+	if !detached {
 		tracing::warn!(
 			server = %server.id, agent = ?server.agent_version,
 			"this agent stops a proxy switch when the control plane's connection to it drops; \
-			 the status sync finishes an interrupted one. Upgrade the agent to 0.1.7 or later"
+			 the status sync finishes an interrupted one. Upgrade the agent to get detached switches"
 		);
 	}
 	Ok(if converge(s, &server, &client).await {

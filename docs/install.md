@@ -356,6 +356,28 @@ outbound HTTPS still worked), which is what the same-host name server above need
 address on its own, it applies to the whole rootless namespace only after a restart of every container, and a
 `PublishPort` bound to the host's public address was not tried under it. It is a choice for whoever runs the host.
 
+### Switching the proxy
+
+A server's page and `PUT /api/v1/teams/{team}/servers/{server}/proxy` ([api](api.md)) switch Traefik for
+podgate and back. Both proxies bind ports 80 and 443, so the new one cannot start while the old one runs: the agent pulls
+the new image first, then removes the old proxy and starts the new one. Everything the proxy serves is unreachable in
+between, the routed applications and, when it is served by that proxy, the dashboard itself. That window was not
+measured for a complete switch; the 60 s seen in [#361](https://github.com/podoes/podkit/issues/361) was a switch cut
+off halfway, not a normal one.
+
+What is safe: sending the switch through the dashboard URL that the proxy being replaced serves. The old proxy takes
+the request's connection with it, so the client sees a reset or a gateway error, but the switch does not depend on that
+connection. The control plane runs it on its own task, an agent from 0.1.7 on finishes it even if the control plane's
+connection to it drops, and the server stays marked as switching until the agent has set the new proxy up. A
+control plane that stops in the middle, or an agent that fails, leaves the mark, and the status sync finishes the switch
+at its next check (every 30 seconds, as soon as the agent answers). The server's page shows **Switching** meanwhile;
+reload it once the proxy is back. A second switch while one runs on the host answers `409`.
+
+What is not covered: an agent older than 0.1.7 stops a switch when its connection drops, which can leave the host without
+a proxy until the status sync repeats the call; the server logs a warning when it starts a switch on such an agent.
+Upgrade the agent first, or send the switch through the SSH tunnel of step 5 (`127.0.0.1:8080`), which does not go
+through the proxy. There is no zero-downtime switch.
+
 ## 8. What to keep
 
 - `server.env` (above all `AGE_SECRET_KEY`), `db.env`, the TSIG secret and `~/knot/`.

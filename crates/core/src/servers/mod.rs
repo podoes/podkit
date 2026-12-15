@@ -606,6 +606,8 @@ mod address_tests;
 #[cfg(test)]
 mod health_tests;
 #[cfg(test)]
+mod proxy_switch_tests;
+#[cfg(test)]
 mod proxy_tests;
 
 #[cfg(test)]

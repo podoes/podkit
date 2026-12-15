@@ -305,6 +305,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_PODGATE_EVENTS.to_owned(),
 			proto::FEATURE_CANARY.to_owned(),
 			proto::FEATURE_EGRESS.to_owned(),
+			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: ctx.podman().rootless().await.ok(),
@@ -1728,6 +1729,46 @@ mod ingress_setup_tests {
 	}
 
 	#[tokio::test]
+	async fn two_proxy_setups_at_once_run_one_after_the_other() {
+		#[allow(deprecated)]
+		let _ = rustls::crypto::ring::default_provider().install_default();
+		let now = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+		let most = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+		let (seen_now, seen_most) = (now.clone(), most.clone());
+		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| {
+			let (now, most) = (seen_now.clone(), seen_most.clone());
+			async move {
+				let path = uri.path();
+				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
+					let at_once = now.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+					most.fetch_max(at_once, std::sync::atomic::Ordering::SeqCst);
+					tokio::time::sleep(Duration::from_millis(150)).await;
+					now.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+					return (StatusCode::NO_CONTENT, String::new());
+				}
+				if path.contains("/images/") && path.ends_with("/json") {
+					return (StatusCode::OK, r#"{"Id":"sha256:0"}"#.to_owned());
+				}
+				(StatusCode::NOT_FOUND, "{}".to_owned())
+			}
+		});
+		let (addr, _dir) = agent_over(app).await;
+		let ingress = serde_json::json!({ "http_port": 80, "https_port": 443, "acme_email": null });
+		let post = || {
+			let ingress = ingress.clone();
+			async move {
+				reqwest::Client::new()
+					.post(format!("http://{addr}/v1/ingress/ensure"))
+					.json(&ingress)
+					.send()
+					.await
+			}
+		};
+		let _ = tokio::join!(post(), post());
+		assert_eq!(most.load(std::sync::atomic::Ordering::SeqCst), 1);
+	}
+
+	#[tokio::test]
 	async fn a_proxy_image_that_cannot_be_pulled_leaves_the_running_proxy_alone() {
 		#[allow(deprecated)]
 		let _ = rustls::crypto::ring::default_provider().install_default();
@@ -1742,7 +1783,10 @@ mod ingress_setup_tests {
 					return (StatusCode::NO_CONTENT, String::new());
 				}
 				if path.contains("/images/create") {
-					return (StatusCode::INTERNAL_SERVER_ERROR, "registry down".to_owned());
+					return (
+						StatusCode::INTERNAL_SERVER_ERROR,
+						"registry down".to_owned(),
+					);
 				}
 				(StatusCode::NOT_FOUND, "{}".to_owned())
 			}
