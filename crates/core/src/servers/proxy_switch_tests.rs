@@ -34,6 +34,9 @@ struct Agent {
 	fail: Arc<AtomicBool>,
 	/// The agent is still running a setup: a call that asks for `if_idle` is answered `409`.
 	busy: Arc<AtomicBool>,
+	/// `PUT /v1/ingress/remote-routes` never answers: an edge whose agent is stuck in a pull.
+	hang_routes: Arc<AtomicBool>,
+	routes_puts: Arc<AtomicUsize>,
 	/// The query of each ensure call that reached the agent.
 	queries: Arc<std::sync::Mutex<Vec<String>>>,
 	entered: Arc<Notify>,
@@ -44,7 +47,7 @@ impl Agent {
 	fn serve(proxy_present: bool, socket: &std::path::Path) -> Self {
 		let agent = Self::default();
 		agent.proxy.store(proxy_present, Ordering::SeqCst);
-		let (a, b) = (agent.clone(), agent.clone());
+		let (a, b, c) = (agent.clone(), agent.clone(), agent.clone());
 		let app = axum::Router::new()
 			.route(
 				"/v1/health",
@@ -68,6 +71,19 @@ impl Agent {
 						} else {
 							json!([])
 						})
+					}
+				}),
+			)
+			.route(
+				"/v1/ingress/remote-routes",
+				axum::routing::put(move || {
+					let agent = c.clone();
+					async move {
+						agent.routes_puts.fetch_add(1, Ordering::SeqCst);
+						if agent.hang_routes.load(Ordering::SeqCst) {
+							std::future::pending::<()>().await;
+						}
+						StatusCode::NO_CONTENT
 					}
 				}),
 			)
@@ -332,6 +348,36 @@ async fn a_requested_switch_does_not_ask_for_if_idle(db: PgPool) {
 		*w.agent.queries.lock().unwrap(),
 		[""],
 		"a person's switch waits its turn instead of being skipped"
+	);
+}
+
+/// An edge whose agent sits in a first-time pull must cost the status sync one ordinary
+/// agent timeout (30 s), not the 11 minutes a person's switch may wait: the sweep runs the edges
+/// one after the other and then the failover sweep, so everything behind it waits too.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_stuck_edge_agent_costs_the_status_sync_one_ordinary_timeout(db: PgPool) {
+	let w = World::new(db, true).await;
+	w.agent.hang_routes.store(true, Ordering::SeqCst);
+	sqlx::query("UPDATE servers SET remote_routes_pushed = TRUE WHERE id = $1")
+		.bind(w.server)
+		.execute(&w.s.db)
+		.await
+		.unwrap();
+
+	let started = std::time::Instant::now();
+	// The failover sweep is the last thing `sweep` awaits, after the edge sweep.
+	tokio::time::timeout(Duration::from_secs(45), super::sync::sweep(&w.s))
+		.await
+		.expect("the sweep, and the failover sweep after it, finished within 45 s");
+	assert_eq!(
+		w.agent.routes_puts.load(Ordering::SeqCst),
+		1,
+		"the edge was asked, and the sweep stopped waiting for it"
+	);
+	assert!(
+		started.elapsed() >= Duration::from_secs(25),
+		"{:?}",
+		started.elapsed()
 	);
 }
 

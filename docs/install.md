@@ -361,30 +361,47 @@ address on its own, it applies to the whole rootless namespace only after a rest
 A server's page and `PUT /api/v1/teams/{team}/servers/{server}/proxy` ([api](api.md)) switch Traefik for
 podgate and back. Both proxies bind ports 80 and 443, so the new one cannot start while the old one runs. Everything
 the proxy serves is unreachable in between: the routed applications and, when it is served by that proxy, the dashboard
-itself. Measured on the VPS (v0.1.7, Traefik to podgate and back, image already on the host): about 11 seconds
-for whoami, the wildcard, the dashboard and the HTTP redirect alike. An agent that reports `detached-proxy-switch`
-pulls a missing image before it removes the old proxy, so the window does not include the download; a switch that
-needed one was not measured.
+itself. Measured on the VPS (v0.1.7, Traefik to podgate and back, image already on the host): 10.0 to 11.0 seconds going
+to podgate and 11.0 to 11.5 seconds coming back, across whoami, the wildcard, the dashboard and the HTTP redirect (the
+shortest, 10.0 s, is the redirect going to podgate; the longest, 11.5 s, the redirect coming back). An agent that reports
+`detached-proxy-switch` pulls a missing image before it removes the old proxy, so the window does not include the
+download; a switch that needed one was not measured.
 
 **What was proven live, and for which agent.** Sending Traefik to podgate through the dashboard URL that Traefik
 serves (`https://dash.<domain>`): the request was reset after about 10.6 seconds, the switch completed anyway, the
-`Switching` marker cleared and the server ended with podgate and its provider running. That holds for an agent that
-reports the `detached-proxy-switch` health feature (0.1.7 and later). Only such an agent finishes a setup its caller
-gave up on, and only such an agent pulls the new image before it removes the old proxy. An older agent stops the setup
-with the connection and removes the old proxy before it knows the new image is there: the control plane logs a warning
-when it starts a switch on one, and the status sync finishes an interrupted switch at its next check (every 30
+`Switching` marker cleared and the server ended with podgate and its provider running. That was an agent that
+reports the `detached-proxy-switch` health feature (0.1.7): only such an agent finishes a setup its caller gave up
+on, and only such an agent pulls the new image before it removes the old proxy. An agent without the feature stops the
+setup with the connection and removes the old proxy before it knows the new image is there: the control plane logs a
+warning when it starts a switch on one, and the status sync finishes an interrupted switch at its next check (every 30
 seconds, as soon as the agent answers). Upgrade the agent first, or send the switch through the SSH tunnel of step 5
 (`127.0.0.1:8080`), which does not go through the proxy.
 
 The control plane runs the switch on its own task and marks the server as switching until the agent has set the new
 proxy up. A control plane that stops in the middle, or an agent that fails, leaves the mark, and the status sync
 finishes the switch. The server's page shows **Switching** meanwhile; reload it once the proxy is back. A second switch
-while one runs on the host answers `409`: servers that share a host share its proxy, so the claim is per host. The
-agent refuses a configuration it cannot run (a private entrypoint on a taken port, a DNS provider it does not hold,
-two providers for one zone, a tunnel it cannot place) before it removes anything, and the old proxy keeps running.
+while one runs on the host answers `409`: servers that share a host share its proxy, so the claim is per host.
 
-The agent bounds the pull. A registry that sends nothing for 60 seconds, or a pull that takes more than 10 minutes, ends
-the switch with an error and leaves the old proxy running; it does not hold up other deploys.
+**What only an agent from this change (0.1.8 and later) does.** A 0.1.7 agent also reports `detached-proxy-switch`, but
+it has none of the following:
+
+- It refuses a configuration it cannot run (a private entrypoint on a taken port, a DNS provider it does not hold, two
+  providers for one zone, a tunnel it cannot place) before it removes anything, and the old proxy keeps running. A 0.1.7
+  agent still removes the old proxy first for those.
+- It bounds the pull: a registry that sends nothing for 60 seconds, or a pull that takes more than 10 minutes, ends the
+  switch with an error and leaves the old proxy running. A 0.1.7 agent waits for the registry without a limit.
+- It answers the status sync with `409` while a setup runs, instead of queueing the sync's call behind it. A 0.1.7
+  agent queues it.
+
+One proxy setup runs at a time on an agent, and a deploy that routes a service sets the proxy up too, so a deploy waits
+behind a setup that is in its pull: up to 10 minutes with a slow or hung registry, until the pull gives up. The status
+sync does not wait that long for any agent: it gives up after 30 seconds (the setup goes on) and asks again at its
+next check.
+
+**What is not rolled back.** The checks above cover what can be known before the old proxy goes. If creating or
+starting the new proxy then fails (a port that something else holds, for example), the old proxy is already gone, and the
+host has no proxy until a setup succeeds. Nothing puts the old one back. A marked switch is retried by the 30 second
+status sync; a deploy's own setup fails that deploy, and the next routed deploy or sweep tries again.
 
 **Unreachable agent.** A choice stored while the agent does not answer (or the server is not active) has no marker and
 is not finished by the status sync: it takes effect when the next deploy that routes a service sets the proxy up. Switch
@@ -396,8 +413,9 @@ podgate as the proxy and a wildcard DNS-01 application in the same zone, the rel
 wildcard's challenge, podgate refuses that pair (`tls_policy_conflict`), and the wildcard application answers for
 the dashboard host: in the v0.1.7 run the switch back to Traefik sent to `https://dash.<domain>` was answered by that
 application, and it had to go through `127.0.0.1:8080`. Give the relay container the two labels
-`podgate.tls=acme` and `podgate.tls.challenge=dns-01` ([dashboard-access](dashboard-access.md#under-podgate)): Traefik
-ignores them. Until the relay has them, use the SSH tunnel for the switch back.
+`podgate.tls=acme` and `podgate.tls.challenge=dns-01` and recreate it
+([dashboard-access](dashboard-access.md#under-podgate)): Traefik ignores them. Until the relay has them, use the SSH
+tunnel for the switch back.
 
 There is no zero-downtime switch.
 

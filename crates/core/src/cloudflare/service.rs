@@ -201,7 +201,10 @@ async fn refresh_proxy(s: &AppState, server: &Server) {
 			.any(|c| c.name == proto::TRAEFIK_CONTAINER)
 		{
 			client
-				.ensure_ingress(&crate::dns_providers::ingress_for(s, server).await?, false)
+				.ensure_ingress(
+					&crate::dns_providers::ingress_for(s, server).await?,
+					crate::agents::IngressCall::BestEffort,
+				)
 				.await?;
 		}
 		Ok(())

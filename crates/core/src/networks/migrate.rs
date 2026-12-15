@@ -43,7 +43,10 @@ pub async fn run(
 	// A Traefik from before per-network routing is replaced first, so it
 	// reaches the containers once they leave `podkit`.
 	let ingress = crate::dns_providers::ingress_for(state, &server).await?;
-	client.ensure_ingress(&ingress, false).await?;
+	// The move below needs the proxy replaced, so this waits as long as a switch does.
+	client
+		.ensure_ingress(&ingress, crate::agents::IngressCall::Switch)
+		.await?;
 
 	let containers: Vec<ContainerInfo> = client
 		.json(Method::GET, "/v1/containers", None::<&()>)

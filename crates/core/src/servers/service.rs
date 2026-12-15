@@ -335,9 +335,14 @@ async fn proxy_present(client: &AgentClient) -> AppResult<bool> {
 /// `sweep` is the status sync: it does not queue behind a setup the agent is still running (one
 /// whose caller gave up), it asks again at the next check.
 async fn converge(s: &AppState, server: &Server, client: &AgentClient, sweep: bool) -> bool {
+	let call = if sweep {
+		crate::agents::IngressCall::Sweep
+	} else {
+		crate::agents::IngressCall::Switch
+	};
 	let done: AppResult<()> = async {
 		client
-			.ensure_ingress(&crate::dns_providers::ingress_for(s, server).await?, sweep)
+			.ensure_ingress(&crate::dns_providers::ingress_for(s, server).await?, call)
 			.await?;
 		super::clear_proxy_pending(&s.db, server.id).await?;
 		Ok(())

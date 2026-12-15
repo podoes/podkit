@@ -37,8 +37,8 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
 const HARDWARE_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// A proxy setup may begin with a pull of the proxy's image, which the agent bounds at ten
-/// minutes, and the agent finishes the setup either way.
+/// How long a person's proxy setup waits: it may begin with a pull of the proxy's image, which
+/// the agent bounds at ten minutes. The agent finishes the setup whether the caller waits or not.
 const INGRESS_TIMEOUT: Duration = Duration::from_mins(11);
 /// A DNS provider test looks up the zone (10 s), calls the provider twice (8 s each) and waits up
 /// to 38 s twice for a name server to show and drop the record: 102 s at the worst.
@@ -61,6 +61,22 @@ const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 pub struct AgentTerminal {
 	pub socket: tokio_tungstenite::WebSocketStream<UnixStream>,
 	_tunnel: Option<Arc<SshTunnel>>,
+}
+
+/// Who asks the agent to set the reverse proxy up, which decides how long the call waits.
+/// A setup runs detached on the agent, so giving up early loses nothing: the work goes on and
+/// whoever asked repeats the call (and gets the answer) later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IngressCall {
+	/// A switch a person waits for, from the task that outlives its request. Waits up to
+	/// [`INGRESS_TIMEOUT`] and queues behind a running setup.
+	Switch,
+	/// The 30 s status sync: waits as any other call of it does, and is answered `409`
+	/// ([`proto::INGRESS_SETUP_BUSY`]) instead of queueing while a setup runs, so one stuck
+	/// agent cannot hold up the sweep of every other server.
+	Sweep,
+	/// A best-effort nudge (a tunnel change): waits as an ordinary call does and queues.
+	BestEffort,
 }
 
 /// Talks to one server's agent over its unix socket.
@@ -489,39 +505,23 @@ impl AgentClient {
 		.await
 	}
 
-	/// Has the agent set the reverse proxy up as `ingress` says (`POST /v1/ingress/ensure`). With
-	/// `if_idle` an agent that is already busy with a setup answers `409` instead of queueing the
-	/// call behind it (an agent that predates the option queues it).
+	/// Has the agent set the reverse proxy up as `ingress` says (`POST /v1/ingress/ensure`). How
+	/// long the call waits, and whether it queues behind a setup that already runs, is `call`.
 	///
 	/// # Errors
-	/// See [`AgentClient::json`]; `Conflict` when `if_idle` and the agent is busy.
+	/// See [`AgentClient::json`]; `Conflict` for [`IngressCall::Sweep`] when the agent is busy.
 	pub async fn ensure_ingress(
 		&self,
 		ingress: &proto::Ingress,
-		if_idle: bool,
+		call: IngressCall,
 	) -> Result<(), ServerError> {
-		let path = if if_idle {
-			"/v1/ingress/ensure?if_idle=true"
-		} else {
-			"/v1/ingress/ensure"
+		let (limit, path) = match call {
+			IngressCall::Switch => (INGRESS_TIMEOUT, "/v1/ingress/ensure"),
+			IngressCall::Sweep => (REQUEST_TIMEOUT, "/v1/ingress/ensure?if_idle=true"),
+			IngressCall::BestEffort => (REQUEST_TIMEOUT, "/v1/ingress/ensure"),
 		};
-		self.send_json_within(INGRESS_TIMEOUT, Method::POST, path, ingress)
+		self.send_json_within(limit, Method::POST, path, ingress)
 			.await
-	}
-
-	/// Sends an edge's table of remote routes, which sets its proxy up as well
-	/// (`PUT /v1/ingress/remote-routes`).
-	///
-	/// # Errors
-	/// See [`AgentClient::json`].
-	pub async fn put_remote_routes(&self, table: &proto::RemoteRoutes) -> Result<(), ServerError> {
-		self.send_json_within(
-			INGRESS_TIMEOUT,
-			Method::PUT,
-			"/v1/ingress/remote-routes",
-			table,
-		)
-		.await
 	}
 
 	/// Like [`AgentClient::send`], with a JSON request body.
@@ -1098,7 +1098,17 @@ mod tests {
 			matches!(ordinary, Err(ServerError::AgentUnavailable)),
 			"{ordinary:?}"
 		);
-		client.ensure_ingress(&ingress, false).await.unwrap();
+		for short in [IngressCall::Sweep, IngressCall::BestEffort] {
+			let answer = client.ensure_ingress(&ingress, short).await;
+			assert!(
+				matches!(answer, Err(ServerError::AgentUnavailable)),
+				"{short:?} gives up at 30 s: {answer:?}"
+			);
+		}
+		client
+			.ensure_ingress(&ingress, IngressCall::Switch)
+			.await
+			.unwrap();
 	}
 
 	#[test]
