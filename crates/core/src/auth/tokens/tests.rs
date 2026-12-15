@@ -703,3 +703,73 @@ async fn api_tokens_me_names_the_account_and_the_token_s_limits(db: PgPool) {
 	let (s, _) = call(&app, "GET", "/api/v1/me", None, None).await;
 	assert_eq!(s, StatusCode::BAD_REQUEST);
 }
+
+/// What `team_gate` answers over HTTP, the service answers itself for a caller that did not come
+/// through it (the web UI, a membership removed while the request ran): 404 for a stranger, so
+/// the team's existence is not told, whether it exists or not. A member without the scope for
+/// the route keeps its 403, from `Grant::check`: see
+/// `api_tokens_root_does_everything_and_only_root_manages_tokens`.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn api_tokens_a_stranger_to_the_team_is_told_not_found_by_create_list_and_revoke(db: PgPool) {
+	use super::service::{self, CreateInput};
+	use crate::error::ServerError;
+	use crate::ids::ApiTokenId;
+
+	let app = app(db.clone()).await;
+	let (session, team) = user_with_team(&app, "alice").await;
+	let (stranger, _) = user_with_team(&app, "bob").await;
+	let (alice, bob) = (
+		UserId(user_id(&db, "alice").await),
+		UserId(user_id(&db, "bob").await),
+	);
+	let mine = make(&app, &session, team, json!({ "name": "first" })).await;
+	let input = || CreateInput {
+		name: "ci".to_owned(),
+		scopes: vec![Scope::Read],
+		project_ids: vec![],
+		expires_at: None,
+	};
+	let token_id = ApiTokenId(mine["id"].as_i64().unwrap());
+
+	for team in [TeamId(team), TeamId(987_654)] {
+		let created = service::create(&db, bob, team, input()).await;
+		assert!(matches!(created, Err(ServerError::NotFound)));
+		let listed = service::list(&db, bob, team).await;
+		assert!(matches!(listed, Err(ServerError::NotFound)), "{listed:?}");
+		let revoked = service::revoke(&db, bob, team, token_id).await;
+		assert!(matches!(revoked, Err(ServerError::NotFound)), "{revoked:?}");
+	}
+	assert_eq!(crate::tests::count(&db, "api_tokens").await, 1);
+
+	// Over HTTP the same split: a member whose token lacks `root` is told 403, a stranger 404.
+	let read_only = make(
+		&app,
+		&session,
+		team,
+		json!({ "name": "ro", "scopes": ["read"] }),
+	)
+	.await;
+	let (s, body) = call(&app, "GET", &tokens(team), Some(secret(&read_only)), None).await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+	for method in ["GET", "POST"] {
+		let body = (method == "POST").then(|| json!({ "name": "x", "scopes": ["read"] }));
+		let (s, body) = call(&app, method, &tokens(team), Some(&stranger), body).await;
+		assert_eq!(s, StatusCode::NOT_FOUND, "{method}: {body}");
+	}
+
+	// A member needs nothing but the membership.
+	let created = service::create(&db, alice, TeamId(team), input())
+		.await
+		.unwrap();
+	assert_eq!(created.token.name, "ci");
+	assert_eq!(
+		service::list(&db, alice, TeamId(team)).await.unwrap().len(),
+		3
+	);
+	assert_eq!(
+		service::revoke(&db, alice, TeamId(team), token_id)
+			.await
+			.unwrap(),
+		token_id
+	);
+}

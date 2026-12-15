@@ -113,6 +113,11 @@ pub async fn get(
 /// while the project holds resources: their containers would outlive it. Once it is gone, the
 /// Podman networks of its environments are removed from the servers in the background
 /// ([`crate::networks::cleanup`]).
+///
+/// The project row is locked before anything is read, so a create under it (which takes a share
+/// lock on that row at its foreign key) either finishes first and is counted, which refuses the
+/// delete, or comes after and finds no project (404, see [`crate::error::vanished_parent`]).
+/// Without the lock a create between the check and the delete would be removed with the project.
 pub async fn remove(
 	state: &AppState,
 	user: UserId,
@@ -122,7 +127,9 @@ pub async fn remove(
 	let db = &state.db;
 	authorize(db, user, team, Action::Delete, Resource::Project).await?;
 	let project = scope::project(db, team, id).await?;
-	let resources = super::resources(db, project.id).await?;
+	let mut tx = db.begin().await?;
+	super::lock(&mut tx, team, project.id).await?;
+	let resources = super::resources(&mut *tx, project.id).await?;
 	if !resources.is_empty() {
 		return Err(ServerError::Conflict(format!(
 			"The {} project still has resources; delete them first: {}.",
@@ -131,13 +138,14 @@ pub async fn remove(
 		)));
 	}
 	// The `networks` rows go with the environments, so the servers are read first.
-	let environments: Vec<_> = crate::environments::list_by_project(db, project.id)
+	let environments: Vec<_> = crate::environments::list_by_project(&mut *tx, project.id)
 		.await?
 		.into_iter()
 		.map(|e| e.id)
 		.collect();
-	let servers = networks::cleanup::servers_of_environments(db, &environments).await?;
-	super::delete(db, team, project.id).await?;
+	let servers = networks::cleanup::servers_of_environments(&mut tx, &environments).await?;
+	super::delete(&mut *tx, team, project.id).await?;
+	tx.commit().await?;
 	networks::cleanup::kick(state, servers);
 	audit::log(
 		db,

@@ -50,6 +50,16 @@ impl Calls {
 /// A fake agent on the local server's socket: resolves every image to [`DIGEST`],
 /// answers scans with [`result`] (without an SBOM for a rescan), and records them.
 pub fn fake_agent(state: &AppState) -> Calls {
+	serve(state, None)
+}
+
+/// [`fake_agent`] whose scan takes the team's scans with it before it answers: the team was
+/// deleted while Grype ran.
+pub fn fake_agent_that_loses_the_team(state: &AppState, db: PgPool) -> Calls {
+	serve(state, Some(db))
+}
+
+fn serve(state: &AppState, deleted_meanwhile: Option<PgPool>) -> Calls {
 	let calls = Calls::default();
 	let scans = calls.scans.clone();
 	let router = Router::new()
@@ -60,6 +70,12 @@ pub fn fake_agent(state: &AppState) -> Calls {
 		.route(
 			"/v1/scan",
 			post(move |body: Bytes| async move {
+				if let Some(db) = &deleted_meanwhile {
+					sqlx::query("DELETE FROM image_scans")
+						.execute(db)
+						.await
+						.unwrap();
+				}
 				let request: Value = serde_json::from_slice(&body).unwrap();
 				let mut answer = result();
 				if request.get("image").is_none_or(Value::is_null) {

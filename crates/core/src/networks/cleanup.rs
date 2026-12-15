@@ -66,10 +66,14 @@ pub const QUIET: Quiet = Quiet {
 /// The servers that hold a network of one of `environments`. Read before the environment is
 /// deleted: the `networks` rows go with it.
 ///
+/// Takes the connection the caller already holds, not the pool: a caller inside a transaction
+/// that asked the pool for a second connection would wait for one while holding the first, and
+/// with every connection so held (the pool is small) nobody would ever get one.
+///
 /// # Errors
 /// The database fails.
 pub async fn servers_of_environments(
-	db: &sqlx::PgPool,
+	db: &mut sqlx::PgConnection,
 	environments: &[EnvironmentId],
 ) -> Result<Vec<Server>, sqlx::Error> {
 	let ids: Vec<i64> = environments.iter().map(|e| e.0).collect();
@@ -79,11 +83,11 @@ pub async fn servers_of_environments(
 		ORDER BY server_id",
 	)
 	.bind(ids)
-	.fetch_all(db)
+	.fetch_all(&mut *db)
 	.await?;
 	let mut servers = Vec::with_capacity(held.len());
 	for id in held {
-		servers.extend(servers::find(db, id).await?);
+		servers.extend(servers::find(&mut *db, id).await?);
 	}
 	Ok(servers)
 }

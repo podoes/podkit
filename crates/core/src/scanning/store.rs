@@ -233,6 +233,16 @@ pub async fn set_digest(
 		.map(drop)
 }
 
+/// Whether `e` is [`store_result`] finding the scan's row gone: the findings point at it with
+/// `scan_findings_scan_id_fkey`. A scan goes with its team, so this is a team deleted while the
+/// scanner ran, not a fault.
+#[must_use]
+pub fn is_gone(e: &sqlx::Error) -> bool {
+	e.as_database_error().is_some_and(|d| {
+		d.code().as_deref() == Some("23503") && d.constraint() == Some("scan_findings_scan_id_fkey")
+	})
+}
+
 /// Stores a scan's outcome: findings, counts and (when the agent built one) the SBOM.
 pub async fn store_result(
 	db: &PgPool,

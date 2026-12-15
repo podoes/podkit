@@ -2377,6 +2377,25 @@ async fn previews_the_variable_toggles_follow_the_service_rules(db: PgPool) {
 	);
 }
 
+/// The build of a preview copies the production environment in one transaction, which may use
+/// only its own connection: on a pool of one, a build that asks the pool for another while it
+/// holds the first never finishes.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn previews_the_build_needs_one_connection_only(db: PgPool) {
+	let one = sqlx::postgres::PgPoolOptions::new()
+		.max_connections(1)
+		.acquire_timeout(std::time::Duration::from_secs(5))
+		.connect_with((*db.connect_options()).clone())
+		.await
+		.unwrap();
+	let r = rig(one).await;
+	let w = r.world(Prov::Gitea).await;
+	w.send(&r, Ev::Open, 7, &sha(1), None).await;
+	let p = r.preview(&w, 7).await.unwrap();
+	assert!(p.environment_id.is_some());
+	assert_eq!(p.state(), State::Queued);
+}
+
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn previews_a_preview_environment_is_listed_for_the_badge(db: PgPool) {
 	let r = rig(db).await;

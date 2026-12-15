@@ -224,22 +224,45 @@ pub enum ServerError {
 	ServerNotReady,
 }
 
+/// The foreign key violation (SQLSTATE `23503`) that says the row a child points at is gone,
+/// as the answer a request under that row gets: a team, a project, a server or an environment
+/// (which goes with its project) deleted while the insert waited for its lock.
+///
+/// The parent is read from the constraint's name, `<table>_<column>_fkey`, which Postgres
+/// reports whatever `lc_messages` is set to: the message and the detail are translated, the
+/// SQLSTATE and the constraint are not. The test `every_foreign_key_to_a_parent_is_recognised`
+/// checks every constraint in the schema against the catalog, so a foreign key that breaks the
+/// naming fails there instead of answering 500.
+///
+/// A `RESTRICT` key raises the same code when it is the *delete* of the parent that is refused;
+/// the constraint cannot tell the two apart, so a delete that can meet one (a server that
+/// still runs applications) asks [`crate::db::is_reference_violation`] first, before this
+/// conversion runs.
+#[must_use]
+pub fn vanished_parent(code: Option<&str>, constraint: Option<&str>) -> Option<ServerError> {
+	if code != Some("23503") {
+		return None;
+	}
+	let constraint = constraint?;
+	[
+		("_team_id_fkey", ServerError::NotFound),
+		("_project_id_fkey", ServerError::ProjectNotFound),
+		("_server_id_fkey", ServerError::ServerNotFound),
+		("_environment_fk", ServerError::EnvironmentNotFound),
+		("_environment_id_fkey", ServerError::EnvironmentNotFound),
+	]
+	.into_iter()
+	.find_map(|(suffix, error)| constraint.ends_with(suffix).then_some(error))
+}
+
 impl From<sqlx::Error> for ServerError {
-	/// A row inserted for a team that was deleted meanwhile is the same as any other create
-	/// under a deleted team: `NotFound`, not a 500. One check here covers every insert that
-	/// points at a team, in or out of a transaction.
+	/// A row inserted for a team, project or server that was deleted meanwhile is the same as
+	/// any other request under a deleted one: a 404, not a 500. One check here covers every
+	/// insert that points at one, in or out of a transaction (see [`vanished_parent`]).
 	fn from(e: sqlx::Error) -> Self {
-		let team_gone = e.as_database_error().is_some_and(|d| {
-			d.code().as_deref() == Some("23503")
-				&& d.try_downcast_ref::<sqlx::postgres::PgDatabaseError>()
-					.and_then(sqlx::postgres::PgDatabaseError::detail)
-					.is_some_and(|detail| detail.ends_with("is not present in table \"teams\"."))
-		});
-		if team_gone {
-			Self::NotFound
-		} else {
-			Self::Sqlx(e)
-		}
+		e.as_database_error()
+			.and_then(|d| vanished_parent(d.code().as_deref(), d.constraint()))
+			.unwrap_or(Self::Sqlx(e))
 	}
 }
 
@@ -389,8 +412,137 @@ mod tests {
 		);
 	}
 
+	fn kind(e: &ServerError) -> &'static str {
+		match e {
+			ServerError::NotFound => "team",
+			ServerError::ProjectNotFound => "project",
+			ServerError::ServerNotFound => "server",
+			ServerError::EnvironmentNotFound => "environment",
+			ServerError::Sqlx(_) => "sqlx",
+			other => panic!("unexpected {other:?}"),
+		}
+	}
+
+	#[test]
+	fn a_vanished_parent_is_read_from_the_sqlstate_and_the_constraint_alone() {
+		for (code, constraint, expected) in [
+			("23503", "roles_team_id_fkey", Some("team")),
+			("23503", "environments_project_id_fkey", Some("project")),
+			("23503", "applications_server_id_fkey", Some("server")),
+			("23503", "applications_environment_fk", Some("environment")),
+			(
+				"23503",
+				"cron_tasks_environment_id_fkey",
+				Some("environment"),
+			),
+			(
+				"23503",
+				"app_build_settings_build_server_id_fkey",
+				Some("server"),
+			),
+			// Another parent, another kind of violation, another SQLSTATE.
+			("23503", "scan_findings_scan_id_fkey", None),
+			("23505", "environments_project_id_fkey", None),
+			("23502", "roles_team_id_fkey", None),
+			("42P01", "roles_team_id_fkey", None),
+		] {
+			let got = vanished_parent(Some(code), Some(constraint));
+			assert_eq!(got.as_ref().map(kind), expected, "{code} {constraint}");
+		}
+		assert!(vanished_parent(Some("23503"), None).is_none());
+		assert!(vanished_parent(None, Some("roles_team_id_fkey")).is_none());
+	}
+
+	/// What a Postgres with `lc_messages = 'de_DE'` sends for a vanished team: the message and the
+	/// detail are German, the SQLSTATE and the constraint are not. The temp Postgres of the test
+	/// run has no translated locale installed (`locale -a` lists C, POSIX and `en_US`), so the
+	/// session cannot be switched; this is the error as the German server builds it.
+	#[derive(Debug)]
+	struct Translated {
+		constraint: &'static str,
+	}
+
+	impl std::fmt::Display for Translated {
+		fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+			write!(
+				f,
+				"Einfügen oder Aktualisieren in Tabelle \"roles\" verletzt Fremdschlüssel-Constraint \"{}\"",
+				self.constraint
+			)
+		}
+	}
+
+	impl std::error::Error for Translated {}
+
+	impl sqlx::error::DatabaseError for Translated {
+		fn message(&self) -> &'static str {
+			"Schlüssel (team_id)=(987654) ist nicht in Tabelle »teams« vorhanden."
+		}
+		fn code(&self) -> Option<std::borrow::Cow<'_, str>> {
+			Some("23503".into())
+		}
+		fn constraint(&self) -> Option<&str> {
+			Some(self.constraint)
+		}
+		fn as_error(&self) -> &(dyn std::error::Error + Send + Sync + 'static) {
+			self
+		}
+		fn as_error_mut(&mut self) -> &mut (dyn std::error::Error + Send + Sync + 'static) {
+			self
+		}
+		fn into_error(self: Box<Self>) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+			self
+		}
+		fn kind(&self) -> sqlx::error::ErrorKind {
+			sqlx::error::ErrorKind::ForeignKeyViolation
+		}
+	}
+
+	#[test]
+	fn a_translated_error_is_recognised_all_the_same() {
+		for (constraint, expected) in [
+			("roles_team_id_fkey", "team"),
+			("environments_project_id_fkey", "project"),
+			("applications_server_id_fkey", "server"),
+			("scan_findings_scan_id_fkey", "sqlx"),
+		] {
+			let e = sqlx::Error::Database(Box::new(Translated { constraint }));
+			assert_eq!(kind(&ServerError::from(e)), expected, "{constraint}");
+		}
+	}
+
+	/// Every foreign key to a team, a project, a server or an environment is recognised by its name, and no other
+	/// key is: a constraint named off the pattern would answer 500 when its parent vanishes.
 	#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
-	async fn a_row_for_a_team_that_is_gone_is_not_found_and_another_violation_is_not(
+	async fn every_foreign_key_to_a_parent_is_recognised(db: crate::tests::PgPool) {
+		let keys: Vec<(String, String)> = sqlx::query_as(
+			"SELECT c.conname::text, p.relname::text FROM pg_constraint c
+			JOIN pg_class p ON p.oid = c.confrelid
+			WHERE c.contype = 'f' ORDER BY 1, 2",
+		)
+		.fetch_all(&db)
+		.await
+		.unwrap();
+		assert!(keys.len() > 100, "{} foreign keys", keys.len());
+		let mut wrong = Vec::new();
+		for (name, parent) in &keys {
+			let expected = match parent.as_str() {
+				"teams" => Some("team"),
+				"projects" => Some("project"),
+				"servers" => Some("server"),
+				"environments" => Some("environment"),
+				_ => None,
+			};
+			let got = vanished_parent(Some("23503"), Some(name));
+			if got.as_ref().map(kind) != expected {
+				wrong.push(format!("{name} -> {parent}"));
+			}
+		}
+		assert_eq!(wrong, Vec::<String>::new());
+	}
+
+	#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+	async fn a_row_for_a_parent_that_is_gone_is_not_found_and_another_violation_is_not(
 		db: crate::tests::PgPool,
 	) {
 		let gone =
@@ -398,7 +550,23 @@ mod tests {
 				.execute(&db)
 				.await
 				.unwrap_err();
-		assert!(matches!(ServerError::from(gone), ServerError::NotFound));
+		assert_eq!(kind(&ServerError::from(gone)), "team");
+
+		let gone = sqlx::query(
+			"INSERT INTO environments (id, project_id, name, slug, position)
+			VALUES (900003, 987654, 'x', 'x', 0)",
+		)
+		.execute(&db)
+		.await
+		.unwrap_err();
+		assert_eq!(kind(&ServerError::from(gone)), "project");
+
+		let gone =
+			sqlx::query("INSERT INTO server_egress (server_id, status) VALUES (987654, '{}')")
+				.execute(&db)
+				.await
+				.unwrap_err();
+		assert_eq!(kind(&ServerError::from(gone)), "server");
 
 		let other = sqlx::query(
 			"INSERT INTO roles (id, team_id, name) VALUES (900002, NULL, 'y'), (900002, NULL, 'z')",
@@ -406,6 +574,6 @@ mod tests {
 		.execute(&db)
 		.await
 		.unwrap_err();
-		assert!(matches!(ServerError::from(other), ServerError::Sqlx(_)));
+		assert_eq!(kind(&ServerError::from(other)), "sqlx");
 	}
 }

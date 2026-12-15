@@ -327,9 +327,12 @@ async fn teardown(
 			remove_database(state, cancel, db).await?;
 		}
 		// The `networks` rows go with the environment, so the servers are read first.
-		let servers = networks::cleanup::servers_of_environments(&state.db, &[env])
-			.await
-			.map_err(|e| db_failure(&e))?;
+		let servers = async {
+			let mut conn = state.db.acquire().await?;
+			networks::cleanup::servers_of_environments(&mut conn, &[env]).await
+		}
+		.await
+		.map_err(|e| db_failure(&e))?;
 		if let Some(app) = build::preview_app(state, preview)
 			.await
 			.map_err(|e| failed(e.to_string()))?

@@ -228,7 +228,10 @@ pub async fn remove(
 	not_empty(db, &environment).await?;
 
 	// The `networks` rows go with the environment, so the servers are read first.
-	let servers = networks::cleanup::servers_of_environments(db, &[environment.id]).await?;
+	let servers = {
+		let mut conn = db.acquire().await?;
+		networks::cleanup::servers_of_environments(&mut conn, &[environment.id]).await?
+	};
 	// A resource created after the check above trips the foreign key.
 	super::delete(db, environment.id).await.map_err(|e| {
 		if db::is_reference_violation(&e) {

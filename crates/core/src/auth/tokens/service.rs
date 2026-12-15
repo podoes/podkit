@@ -6,7 +6,6 @@ use time::{Duration, OffsetDateTime};
 
 use super::{ApiToken, Grant, PREFIX, Scope};
 use crate::audit::{self, Diff, Target};
-use crate::auth::permission;
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApiTokenId, ProjectId, TeamId, UserId};
@@ -100,6 +99,16 @@ fn validate(body: &CreateInput) -> AppResult<()> {
 	Ok(())
 }
 
+/// A token belongs to its owner in a team they are in: anyone else, whether the team exists or
+/// not, is told it is not found, as everywhere else (see `auth::team_gate`).
+async fn require_member(db: &PgPool, user: UserId, team: TeamId) -> AppResult<()> {
+	if crate::auth::team_gate::is_member(db, user, team).await? {
+		Ok(())
+	} else {
+		Err(ServerError::NotFound)
+	}
+}
+
 /// Makes a token for `user` in `team`. Any member may; the token can never do more than
 /// the user can. Projects it is limited to must be the team's own (another team's is a
 /// 404).
@@ -109,18 +118,7 @@ pub async fn create(
 	team: TeamId,
 	mut body: CreateInput,
 ) -> AppResult<Created> {
-	if !permission::granted(db, user, team).await?.is_member() {
-		// A team deleted since the request was routed has no members left: it is gone, not forbidden.
-		let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM teams WHERE id = $1)")
-			.bind(team.0)
-			.fetch_one(db)
-			.await?;
-		return Err(if exists {
-			ServerError::Forbidden
-		} else {
-			ServerError::NotFound
-		});
-	}
+	require_member(db, user, team).await?;
 	validate(&body)?;
 	body.scopes
 		.sort_by_key(|s| Scope::ALL.iter().position(|a| a == s));
@@ -200,9 +198,7 @@ pub async fn create(
 /// The caller's own tokens in the team, newest first. Never the secrets: they are not
 /// stored.
 pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<ApiToken>> {
-	if !permission::granted(db, user, team).await?.is_member() {
-		return Err(ServerError::Forbidden);
-	}
+	require_member(db, user, team).await?;
 	let rows = sqlx::query_as!(
 		Row,
 		r#"
@@ -227,9 +223,7 @@ pub async fn revoke(
 	team: TeamId,
 	id: ApiTokenId,
 ) -> AppResult<ApiTokenId> {
-	if !permission::granted(db, user, team).await?.is_member() {
-		return Err(ServerError::Forbidden);
-	}
+	require_member(db, user, team).await?;
 	let gone = sqlx::query!(
 		"DELETE FROM api_tokens WHERE id = $1 AND team_id = $2 AND user_id = $3",
 		id as ApiTokenId,

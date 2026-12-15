@@ -4,7 +4,7 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 /// Connections the pool may hold at most.
-const MAX_CONNECTIONS: u32 = 5;
+pub(crate) const MAX_CONNECTIONS: u32 = 5;
 
 pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
 	// Every Postgres backend costs the database server a few MB, so the pool is

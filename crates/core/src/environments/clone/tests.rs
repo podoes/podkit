@@ -1355,3 +1355,82 @@ async fn followups_clone_needs_the_cron_permissions_for_a_source_that_has_tasks(
 	let err = f.clone(input("Staging", "staging")).await.unwrap_err();
 	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
 }
+
+fn empty_snapshot(f: &Fx) -> plan::Snapshot {
+	plan::Snapshot {
+		environment: crate::environments::Environment {
+			id: f.source,
+			project_id: f.project_id(),
+			name: "Production".to_owned(),
+			slug: "production".to_owned(),
+			position: 0,
+			created_at: time::OffsetDateTime::now_utc(),
+		},
+		servers: std::collections::HashMap::new(),
+		apps: Vec::new(),
+		databases: Vec::new(),
+		stacks: Vec::new(),
+		models: Vec::new(),
+		cron: Vec::new(),
+		shared: Vec::new(),
+		env_networks: Vec::new(),
+	}
+}
+
+/// The clone is committed, then its project is deleted before `finish_setup` reads it back: the
+/// clone went with the project, and the request answers 404 for the project (it was a 500).
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn clone_env_a_project_deleted_after_the_commit_is_not_found(db: PgPool) {
+	let f = Fx::empty(db).await;
+	let clone = f.clone(input("Staging", "staging")).await.unwrap();
+	sqlx::query("DELETE FROM projects WHERE id = $1")
+		.bind(f.project)
+		.execute(&f.db)
+		.await
+		.unwrap();
+
+	let err = service::finish_setup(&f.state, clone.id, &empty_snapshot(&f), f.team_id())
+		.await
+		.unwrap_err();
+	assert!(matches!(err, ServerError::ProjectNotFound), "{err:?}");
+}
+
+/// The same when the whole team goes: 404 for the team.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn clone_env_a_team_deleted_after_the_commit_is_not_found(db: PgPool) {
+	let f = Fx::empty(db).await;
+	let clone = f.clone(input("Staging", "staging")).await.unwrap();
+	crate::admin::service::remove_team(&f.db, f.team_id())
+		.await
+		.unwrap();
+
+	let err = service::finish_setup(&f.state, clone.id, &empty_snapshot(&f), f.team_id())
+		.await
+		.unwrap_err();
+	assert!(matches!(err, ServerError::NotFound), "{err:?}");
+}
+
+/// The copy runs inside one transaction and may use only that connection: on a pool of one, a
+/// clone that asks the pool for a second connection while it holds the first never finishes.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn clone_env_the_copy_needs_one_connection_only(db: PgPool) {
+	let f = Fx::new(db.clone()).await;
+	let one = sqlx::postgres::PgPoolOptions::new()
+		.max_connections(1)
+		.acquire_timeout(std::time::Duration::from_secs(5))
+		.connect_with((*db.connect_options()).clone())
+		.await
+		.unwrap();
+	let clone = service::clone(
+		&state(one),
+		f.user,
+		f.team_id(),
+		f.project_id(),
+		f.source,
+		input("Staging", "staging"),
+	)
+	.await
+	.unwrap();
+	assert_eq!(clone.slug, "staging");
+	assert_eq!(count(&db, "applications").await, 2);
+}
