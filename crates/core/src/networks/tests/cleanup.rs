@@ -398,6 +398,12 @@ async fn networks_two_server_rows_of_one_agent_get_one_pass(db: PgPool) {
 	assert_eq!(s.network_lists() - before, 2);
 }
 
+#[test]
+fn networks_the_start_sweep_tries_three_times_twenty_seconds_apart() {
+	assert_eq!(cleanup::START.attempts, 3);
+	assert_eq!(cleanup::START.delay, Duration::from_secs(20));
+}
+
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_the_sweep_tries_again_while_no_agent_answers(db: PgPool) {
 	let state = crate::tests::state(db.clone());

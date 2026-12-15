@@ -34,9 +34,9 @@ has that id any more, the network is an orphan and podkit removes it:
   held one of its networks. It runs in the background, so the delete answers first.
   A host has one agent however many servers point at it (every team has its own local
   server), so the removal runs once per agent.
-- Once an hour podkit does the same on every server, and once when it starts (three
-  tries, 20 seconds apart, when no agent answers yet). This clears networks left by an
-  older version and by a delete made while the agent was down.
+- Once an hour podkit does the same on every server, and once when it starts. Each
+  sweep tries three times, 20 seconds apart, when no agent answers. This clears
+  networks left by an older version and by a delete made while the agent was down.
 - Removing a network takes Traefik (or podgate) off it, and that resets the
   connections open through a rootless proxy. So the removal waits until the proxy has
   no open connection, checking every 15 seconds, and goes ahead after 5 minutes
@@ -51,9 +51,8 @@ A project can only be deleted while it holds no applications, databases, models 
 stacks: the request is refused with a 409 that names them.
 
 Upgrade remote agents together with the control plane. An agent from before this
-cleanup answers `500` instead of `409` when a network still has containers, and it
-does not count stopped containers, so the network stays and the log shows a plain
-failure instead of the container names.
+cleanup does not count stopped containers: it takes the proxy off a network that a
+stopped container keeps in place, and the removal is refused anyway.
 
 An environment has a network only after something was deployed in it, so the number
 of networks on a server follows the resource quotas. There is no separate limit on
