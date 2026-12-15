@@ -234,11 +234,64 @@ pub async fn ensure_traefik(
 	podman_socket: &str,
 	data_dir: &Path,
 ) -> Result<bool, PodmanError> {
+	let plan = plan_traefik(podman, ingress, data_dir).await?;
+	ensure_planned_traefik(podman, ingress, podman_socket, data_dir, plan).await
+}
+
+/// What starting Traefik needs that can fail: [`plan_traefik`] computes it before anything is
+/// removed, so a configuration that cannot work leaves the running proxy alone.
+struct TraefikPlan {
+	file_provider: bool,
+	tunnel: Option<std::net::Ipv4Addr>,
+	env: Vec<(String, String)>,
+	/// The binds of the DNS providers' secrets.
+	solver_binds: Vec<String>,
+}
+
+/// Checks the configuration `ingress` describes for Traefik and prepares what it needs on the
+/// host, without touching a proxy container. Creating the `podkit` network and the ACME
+/// directory is idempotent and harmless to whatever runs now.
+async fn plan_traefik(
+	podman: &Podman,
+	ingress: &Ingress,
+	data_dir: &Path,
+) -> Result<TraefikPlan, PodmanError> {
 	validate_private(ingress).map_err(PodmanError::Invalid)?;
 	podman.ensure_network(NETWORK).await?;
 
 	let file_provider = crate::remote_routes::present(data_dir).await?;
 	let tunnel = crate::tunnel::address(podman, data_dir).await?;
+	let mut plan = TraefikPlan {
+		file_provider,
+		tunnel,
+		env: Vec::new(),
+		solver_binds: Vec::new(),
+	};
+	if ingress.acme_email.is_some() {
+		crate::dns::one_per_kind(&ingress.dns).map_err(PodmanError::Invalid)?;
+		for resolver in &ingress.dns {
+			let solver = crate::dns::solver(data_dir, resolver.id).map_err(PodmanError::Invalid)?;
+			plan.env.extend(solver.env);
+			plan.solver_binds.extend(solver.bind);
+		}
+		tokio::fs::create_dir_all(data_dir.join("traefik-acme")).await?;
+	}
+	Ok(plan)
+}
+
+async fn ensure_planned_traefik(
+	podman: &Podman,
+	ingress: &Ingress,
+	podman_socket: &str,
+	data_dir: &Path,
+	plan: TraefikPlan,
+) -> Result<bool, PodmanError> {
+	let TraefikPlan {
+		file_provider,
+		tunnel,
+		mut env,
+		solver_binds,
+	} = plan;
 	let hash = config_hash(ingress, podman_socket, file_provider, tunnel);
 	if let Some(info) = podman.inspect(TRAEFIK_CONTAINER_NAME).await? {
 		let current = info
@@ -269,24 +322,22 @@ pub async fn ensure_traefik(
 			crate::remote_routes::dir(data_dir).display()
 		));
 	}
-	let mut env = Vec::new();
 	if ingress.acme_email.is_some() {
-		let acme_dir = data_dir.join("traefik-acme");
-		tokio::fs::create_dir_all(&acme_dir).await?;
-		binds.push(format!("{}:/letsencrypt", acme_dir.display()));
+		binds.push(format!(
+			"{}:/letsencrypt",
+			data_dir.join("traefik-acme").display()
+		));
 		if let Some(ca) = &ingress.acme_ca_file {
 			binds.push(format!("{ca}:{CA_FILE_IN_CONTAINER}:ro"));
-			env.push((
-				"LEGO_CA_CERTIFICATES".to_string(),
-				CA_FILE_IN_CONTAINER.to_string(),
-			));
+			env.insert(
+				0,
+				(
+					"LEGO_CA_CERTIFICATES".to_string(),
+					CA_FILE_IN_CONTAINER.to_string(),
+				),
+			);
 		}
-		crate::dns::one_per_kind(&ingress.dns).map_err(PodmanError::Invalid)?;
-		for resolver in &ingress.dns {
-			let solver = crate::dns::solver(data_dir, resolver.id).map_err(PodmanError::Invalid)?;
-			env.extend(solver.env);
-			binds.extend(solver.bind);
-		}
+		binds.extend(solver_binds);
 	}
 
 	podman
@@ -307,21 +358,72 @@ pub async fn ensure_traefik(
 	Ok(true)
 }
 
+/// How long a proxy image pull may go without a progress report, and how long it may take in all.
+/// A pull runs under [`SETUP`], so one that never ends would hold up every deploy's [`ensure`].
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PullLimits {
+	pub stall: Duration,
+	pub total: Duration,
+}
+
+impl Default for PullLimits {
+	fn default() -> Self {
+		Self {
+			stall: Duration::from_secs(60),
+			total: Duration::from_mins(10),
+		}
+	}
+}
+
 /// Pulls `image` unless the host has it. [`ensure`] calls this before it removes the running proxy,
 /// so the time the host has no proxy does not include a download.
 pub(crate) async fn pull_missing(podman: &Podman, image: &str) -> Result<(), PodmanError> {
-	if podman.inspect_image(image).await?.is_none() {
-		let mut pull = std::pin::pin!(podman.pull_image(image));
-		while let Some(progress) = pull.next().await {
-			progress?;
+	pull_missing_within(podman, image, PullLimits::default()).await
+}
+
+/// [`pull_missing`] that gives up when the registry goes silent or the pull takes too long.
+pub(crate) async fn pull_missing_within(
+	podman: &Podman,
+	image: &str,
+	limits: PullLimits,
+) -> Result<(), PodmanError> {
+	if podman.inspect_image(image).await?.is_some() {
+		return Ok(());
+	}
+	let deadline = tokio::time::Instant::now() + limits.total;
+	let mut pull = std::pin::pin!(podman.pull_image(image));
+	loop {
+		let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+		match tokio::time::timeout(limits.stall.min(left), pull.next()).await {
+			Ok(Some(progress)) => {
+				progress?;
+			}
+			Ok(None) => return Ok(()),
+			Err(_) => {
+				let why = if left <= limits.stall {
+					format!("took longer than {:?}", limits.total)
+				} else {
+					format!("made no progress for {:?}", limits.stall)
+				};
+				return Err(PodmanError::Io(std::io::Error::new(
+					std::io::ErrorKind::TimedOut,
+					format!("pulling {image} {why}; the running proxy was left alone"),
+				)));
+			}
 		}
 	}
-	Ok(())
 }
 
 /// One proxy setup at a time: a switch the control plane stopped waiting for keeps running, and
 /// its repeat waits for it instead of racing it.
 static SETUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Whether a proxy setup runs now: the status sync's call is answered `409` instead of queueing
+/// behind it.
+#[must_use]
+pub fn setup_running() -> bool {
+	SETUP.try_lock().is_err()
+}
 
 /// Runs the proxy `ingress` names and removes the other one, so switching frees the host ports first.
 /// Returns whether a Traefik was started by this call (see [`ensure_traefik`]).
@@ -335,36 +437,68 @@ pub async fn ensure(
 	podman_socket: &str,
 	data_dir: &Path,
 ) -> Result<bool, PodmanError> {
+	ensure_within(
+		podman,
+		supervisor,
+		ingress,
+		podman_socket,
+		data_dir,
+		PullLimits::default(),
+	)
+	.await
+}
+
+async fn ensure_within(
+	podman: &Podman,
+	supervisor: &Supervisor,
+	ingress: &Ingress,
+	podman_socket: &str,
+	data_dir: &Path,
+	pull: PullLimits,
+) -> Result<bool, PodmanError> {
 	crate::dns::check(data_dir, &ingress.dns).map_err(PodmanError::Invalid)?;
 	let _one_at_a_time = SETUP.lock().await;
 	// Everything that can fail without touching the running proxy comes first: the old proxy
-	// holds ports 80 and 443, so the new one cannot start before it is removed.
+	// holds ports 80 and 443, so the new one cannot start before it is removed. The first
+	// removal below is the point of no return.
 	validate_private(ingress).map_err(PodmanError::Invalid)?;
-	pull_missing(
-		podman,
-		match ingress.proxy {
-			Proxy::Traefik => TRAEFIK_IMAGE,
-			Proxy::Podgate => podgate::PODGATE_IMAGE,
-		},
-	)
-	.await?;
+	let image = match ingress.proxy {
+		Proxy::Traefik => TRAEFIK_IMAGE,
+		Proxy::Podgate => podgate::PODGATE_IMAGE,
+	};
+	pull_missing_within(podman, image, pull).await?;
 	match ingress.proxy {
 		Proxy::Traefik => {
+			let plan = plan_traefik(podman, ingress, data_dir).await?;
 			supervisor.remove(podgate::PODGATE_CONTAINER_NAME).await;
 			supervisor.remove(podgate::PROVIDER_CONTAINER_NAME).await;
 			podgate::remove(podman).await?;
-			let started =
-				Box::pin(ensure_traefik(podman, ingress, podman_socket, data_dir)).await?;
+			let started = Box::pin(ensure_planned_traefik(
+				podman,
+				ingress,
+				podman_socket,
+				data_dir,
+				plan,
+			))
+			.await?;
 			supervisor.add(TRAEFIK_CONTAINER_NAME).await;
 			Ok(started)
 		}
 		Proxy::Podgate => {
+			let plan = podgate::plan(podman, ingress, data_dir).await?;
 			supervisor.remove(TRAEFIK_CONTAINER_NAME).await;
 			// Best effort: `remove` kills it anyway.
 			let _ = podman.stop(TRAEFIK_CONTAINER_NAME).await;
 			podman.remove(TRAEFIK_CONTAINER_NAME).await?;
 			podman.remove(REFRESH_CONTAINER_NAME).await?;
-			Box::pin(podgate::ensure(podman, ingress, podman_socket, data_dir)).await?;
+			Box::pin(podgate::ensure_planned(
+				podman,
+				ingress,
+				podman_socket,
+				data_dir,
+				plan,
+			))
+			.await?;
 			supervisor.add(podgate::PODGATE_CONTAINER_NAME).await;
 			supervisor.add(podgate::PROVIDER_CONTAINER_NAME).await;
 			Ok(false)
@@ -1567,6 +1701,9 @@ pub fn access_labels(
 	}
 	Ok(labels)
 }
+
+#[cfg(test)]
+mod switch_tests;
 
 #[cfg(test)]
 mod tests {

@@ -706,6 +706,41 @@ async fn a_server_runs_the_proxy_its_page_sets_and_the_default_without_one(db: P
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_page_says_which_proxy_it_is_switching_to_until_the_switch_ends(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (owner, team) = ui_session(&app, "alice").await;
+	let id = add(&app, &owner, team, "edge-1").await;
+	let page = || async {
+		get_html(&app, &format!("/teams/{team}/servers/{id}"), Some(&owner))
+			.await
+			.2
+	};
+	assert!(!page().await.contains("Switching to"));
+
+	podkit_core::servers::set_ingress_proxy(&db, ServerId(id), Some(proto::Proxy::Podgate), true)
+		.await
+		.unwrap();
+	assert_contains(
+		&page().await,
+		"Switching to podgate: the proxy is being replaced.",
+	);
+
+	// A choice of "the instance default" is named by what the default is.
+	podkit_core::servers::set_ingress_proxy(&db, ServerId(id), None, true)
+		.await
+		.unwrap();
+	assert_contains(
+		&page().await,
+		"Switching to Traefik: the proxy is being replaced.",
+	);
+
+	podkit_core::servers::set_ingress_proxy(&db, ServerId(id), None, false)
+		.await
+		.unwrap();
+	assert!(!page().await.contains("Switching to"));
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_cards_show_os_arch_hardware_and_sparklines(db: PgPool) {
 	let (app, _) = app_and_state(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;

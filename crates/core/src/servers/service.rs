@@ -232,7 +232,10 @@ pub async fn set_ingress_proxy(
 		));
 	}
 	let claim = Claim::new(s, |a| &a.switching, &server).ok_or_else(|| {
-		ServerError::Conflict("A proxy switch is already running on this server.".to_owned())
+		ServerError::Conflict(
+			"A proxy switch is already running on this host. Servers that share a host share its proxy."
+				.to_owned(),
+		)
 	})?;
 	let s = s.clone();
 	// Awaited here, but not owned here: dropping this future leaves the task running.
@@ -294,22 +297,27 @@ async fn switch(
 	let Some(client) = client else {
 		return Ok(ProxySwitch::Switching);
 	};
-	let detached = client.health().await.is_ok_and(|h| {
-		h.features
-			.iter()
-			.any(|f| f == proto::FEATURE_DETACHED_PROXY_SWITCH)
-	});
-	if !detached {
+	if attached_switch(&client.health().await) {
 		tracing::warn!(
 			server = %server.id, agent = ?server.agent_version,
 			"this agent stops a proxy switch when the control plane's connection to it drops; \
 			 the status sync finishes an interrupted one. Upgrade the agent to get detached switches"
 		);
 	}
-	Ok(if converge(s, &server, &client).await {
+	Ok(if converge(s, &server, &client, false).await {
 		ProxySwitch::Switched
 	} else {
 		ProxySwitch::Switching
+	})
+}
+
+/// Whether `health` is from an agent that stops a proxy switch when its caller goes away. A
+/// health call that failed says nothing about the agent's features.
+pub(super) fn attached_switch(health: &AppResult<proto::Health>) -> bool {
+	health.as_ref().is_ok_and(|h| {
+		!h.features
+			.iter()
+			.any(|f| f == proto::FEATURE_DETACHED_PROXY_SWITCH)
 	})
 }
 
@@ -324,21 +332,23 @@ async fn proxy_present(client: &AgentClient) -> AppResult<bool> {
 
 /// Has the agent set up the proxy the server's row names, then lifts the mark of an unfinished
 /// switch. Safe to repeat: the agent leaves a proxy that already has the wanted configuration alone.
-async fn converge(s: &AppState, server: &Server, client: &AgentClient) -> bool {
+/// `sweep` is the status sync: it does not queue behind a setup the agent is still running (one
+/// whose caller gave up), it asks again at the next check.
+async fn converge(s: &AppState, server: &Server, client: &AgentClient, sweep: bool) -> bool {
 	let done: AppResult<()> = async {
 		client
-			.send_json(
-				axum::http::Method::POST,
-				"/v1/ingress/ensure",
-				&crate::dns_providers::ingress_for(s, server).await?,
-			)
+			.ensure_ingress(&crate::dns_providers::ingress_for(s, server).await?, sweep)
 			.await?;
 		super::clear_proxy_pending(&s.db, server.id).await?;
 		Ok(())
 	}
 	.await;
-	if let Err(e) = &done {
-		tracing::warn!(server = %server.id, "switching the reverse proxy failed: {e}");
+	match &done {
+		Err(ServerError::Conflict(busy)) if sweep && busy == proto::INGRESS_SETUP_BUSY => {
+			tracing::debug!(server = %server.id, "the proxy setup is still running; asking again at the next check");
+		}
+		Err(e) => tracing::warn!(server = %server.id, "switching the reverse proxy failed: {e}"),
+		Ok(()) => {}
 	}
 	done.is_ok()
 }
@@ -371,7 +381,7 @@ pub(crate) async fn reconcile_proxy(
 	let (s, client) = (s.clone(), client.clone());
 	Some(tokio::spawn(async move {
 		let _claim = claim;
-		converge(&s, &server, &client).await
+		converge(&s, &server, &client, true).await
 	}))
 }
 

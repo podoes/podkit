@@ -1029,12 +1029,27 @@ async fn set_up_ingress(ctx: Arc<Ctx>, ingress: proto::Ingress) -> Result<(), Ap
 	.map_err(|e| ApiError::podman("ingress setup failed", &e))
 }
 
+#[derive(serde::Deserialize)]
+struct EnsureQuery {
+	/// Answer `409` instead of waiting when another setup runs: the caller repeats the call
+	/// on a timer and has no use for a queue of them.
+	#[serde(default)]
+	if_idle: bool,
+}
+
 /// Makes sure the chosen proxy runs with the current configuration (one of an
 /// older agent is replaced, the other proxy removed) and sits on the networks of the routed containers.
 async fn ensure_ingress(
 	State(ctx): State<Arc<Ctx>>,
+	Query(query): Query<EnsureQuery>,
 	Json(ingress): Json<proto::Ingress>,
 ) -> Result<StatusCode, ApiError> {
+	if query.if_idle && crate::ingress::setup_running() {
+		return Err(ApiError::new(
+			StatusCode::CONFLICT,
+			proto::INGRESS_SETUP_BUSY,
+		));
+	}
 	set_up_ingress(ctx, ingress).await?;
 	Ok(StatusCode::NO_CONTENT)
 }
@@ -1696,7 +1711,7 @@ mod ingress_setup_tests {
 		removing: Notify,
 		release: Notify,
 		dropped: Notify,
-		network: Notify,
+		created: Notify,
 	}
 
 	struct Dropped(Arc<Gate>);
@@ -1745,6 +1760,9 @@ mod ingress_setup_tests {
 					tokio::time::sleep(Duration::from_millis(150)).await;
 					now.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
 					return (StatusCode::NO_CONTENT, String::new());
+				}
+				if method == Method::POST && path.ends_with("/networks/create") {
+					return (StatusCode::OK, r#"{"Id":"n","Warning":""}"#.to_owned());
 				}
 				if path.contains("/images/") && path.ends_with("/json") {
 					return (StatusCode::OK, r#"{"Id":"sha256:0"}"#.to_owned());
@@ -1812,7 +1830,7 @@ mod ingress_setup_tests {
 			removing: Notify::new(),
 			release: Notify::new(),
 			dropped: Notify::new(),
-			network: Notify::new(),
+			created: Notify::new(),
 		});
 		let seen = gate.clone();
 		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| {
@@ -1825,8 +1843,11 @@ mod ingress_setup_tests {
 					gate.release.notified().await;
 					return (StatusCode::NO_CONTENT, String::new());
 				}
-				if path.contains("/networks/") {
-					gate.network.notify_one();
+				if path.ends_with("/containers/create") {
+					gate.created.notify_one();
+				}
+				if method == Method::POST && path.ends_with("/networks/create") {
+					return (StatusCode::OK, r#"{"Id":"n","Warning":""}"#.to_owned());
 				}
 				if path.contains("/images/") && path.ends_with("/json") {
 					return (StatusCode::OK, r#"{"Id":"sha256:0"}"#.to_owned());
@@ -1852,8 +1873,65 @@ mod ingress_setup_tests {
 			.is_ok();
 		gate.release.notify_one();
 		assert!(!given_up, "the setup stopped when the caller went away");
-		tokio::time::timeout(Duration::from_secs(10), gate.network.notified())
+		tokio::time::timeout(Duration::from_secs(10), gate.created.notified())
 			.await
-			.expect("the setup went on to the proxy's network after the removal");
+			.expect("the setup went on to create the new proxy after the removal");
+	}
+
+	#[tokio::test]
+	async fn the_status_sync_does_not_queue_behind_a_setup_that_is_running() {
+		#[allow(deprecated)]
+		let _ = rustls::crypto::ring::default_provider().install_default();
+		let gate = Arc::new(Gate {
+			removing: Notify::new(),
+			release: Notify::new(),
+			dropped: Notify::new(),
+			created: Notify::new(),
+		});
+		let seen = gate.clone();
+		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| {
+			let gate = seen.clone();
+			async move {
+				let path = uri.path();
+				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
+					gate.removing.notify_one();
+					gate.release.notified().await;
+					return (StatusCode::NO_CONTENT, String::new());
+				}
+				if method == Method::POST && path.ends_with("/networks/create") {
+					return (StatusCode::OK, r#"{"Id":"n","Warning":""}"#.to_owned());
+				}
+				if path.contains("/images/") && path.ends_with("/json") {
+					return (StatusCode::OK, r#"{"Id":"sha256:0"}"#.to_owned());
+				}
+				(StatusCode::NOT_FOUND, "{}".to_owned())
+			}
+		});
+		let (addr, _dir) = agent_over(app).await;
+		let ingress = serde_json::json!({ "http_port": 80, "https_port": 443, "acme_email": null });
+		let first = {
+			let ingress = ingress.clone();
+			tokio::spawn(async move {
+				reqwest::Client::new()
+					.post(format!("http://{addr}/v1/ingress/ensure"))
+					.json(&ingress)
+					.send()
+					.await
+			})
+		};
+		gate.removing.notified().await;
+		let sweep = reqwest::Client::new()
+			.post(format!("http://{addr}/v1/ingress/ensure?if_idle=true"))
+			.json(&ingress)
+			.send()
+			.await
+			.unwrap();
+		assert_eq!(sweep.status(), 409);
+		assert_eq!(
+			sweep.json::<proto::ErrorBody>().await.unwrap().error,
+			proto::INGRESS_SETUP_BUSY
+		);
+		gate.release.notify_one();
+		let _ = first.await;
 	}
 }

@@ -1062,3 +1062,74 @@ async fn deleting_the_last_app_of_a_network_keeps_open_connections_on_podgate() 
 	)
 	.await;
 }
+
+const RELAY: &str = "podkit-test-dash-relay";
+
+/// The dashboard relay of `docs/dashboard-access.md` (#379): an operator's container on the
+/// `podkit` network with raw `traefik.*` labels and nothing of podkit's, next to an application
+/// that owns a wildcard of the same zone. podgate must route the relay's host to the relay and
+/// every other host of the zone to the application.
+#[tokio::test]
+#[ignore = "requires a live podman.sock, the podgate image and a local test port"]
+async fn podgate_routes_the_dashboard_relay_next_to_a_wildcard_app() {
+	let _guard = PROXY.lock().await;
+	let podman = connect();
+	let data = tempfile::tempdir().unwrap();
+	clean(&podman).await;
+	podman.remove(RELAY).await.unwrap();
+	let port = TEST_INGRESS_PORT + 70;
+	Box::pin(podgate::ensure(
+		&podman,
+		&ingress(port, Proxy::Podgate),
+		&local_socket_path(),
+		data.path(),
+	))
+	.await
+	.expect("ensure podgate");
+
+	start_app(
+		&podman,
+		"hello-from-the-wildcard-app",
+		"*.dash-test.127-0-0-1.sslip.io",
+	)
+	.await;
+
+	common::build_busybox_app(
+		&podman,
+		"podkit-podgate-relay:latest",
+		"hello-from-the-relay",
+	)
+	.await;
+	let dash = "dash.dash-test.127-0-0-1.sslip.io";
+	podman.ensure_network(ingress::NETWORK).await.unwrap();
+	podman
+		.create_container(ContainerSpec {
+			name: RELAY.to_string(),
+			image: "podkit-podgate-relay:latest".to_string(),
+			network: ingress::NETWORK.to_string(),
+			labels: ingress::routing_labels("podkit-dash", &[dash.to_string()], 8080),
+			..Default::default()
+		})
+		.await
+		.expect("create the relay");
+	podman.start(RELAY).await.expect("start the relay");
+	ingress::sync_networks(&podman).await.unwrap();
+
+	let relay = get_body(port, dash).await;
+	let other = get_body(port, "whoami.dash-test.127-0-0-1.sslip.io").await;
+	let logs = podman_cli(&["logs", PROVIDER_CONTAINER_NAME]);
+	podman.remove(RELAY).await.unwrap();
+	clean(&podman).await;
+	assert!(
+		relay
+			.as_deref()
+			.is_some_and(|b| b.contains("hello-from-the-relay")),
+		"the dashboard host was not routed to the relay: {relay:?}\n{logs}"
+	);
+	assert!(
+		other
+			.as_deref()
+			.is_some_and(|b| b.contains("hello-from-the-wildcard-app")),
+		"the wildcard no longer serves the rest of the zone: {other:?}"
+	);
+}

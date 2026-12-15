@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use axum::http::StatusCode;
+use axum::response::IntoResponse;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::sync::Notify;
@@ -31,6 +32,10 @@ struct Agent {
 	proxy: Arc<AtomicBool>,
 	hold: Arc<AtomicBool>,
 	fail: Arc<AtomicBool>,
+	/// The agent is still running a setup: a call that asks for `if_idle` is answered `409`.
+	busy: Arc<AtomicBool>,
+	/// The query of each ensure call that reached the agent.
+	queries: Arc<std::sync::Mutex<Vec<String>>>,
 	entered: Arc<Notify>,
 	release: Arc<Notify>,
 }
@@ -68,10 +73,23 @@ impl Agent {
 			)
 			.route(
 				"/v1/ingress/ensure",
-				axum::routing::post(move |axum::Json(body): axum::Json<Value>| {
-					let agent = b.clone();
-					async move { agent.ensure(body).await }
-				}),
+				axum::routing::post(
+					move |uri: axum::http::Uri, axum::Json(body): axum::Json<Value>| {
+						let agent = b.clone();
+						async move {
+							let query = uri.query().unwrap_or_default().to_owned();
+							agent.queries.lock().unwrap().push(query.clone());
+							if query == "if_idle=true" && agent.busy.load(Ordering::SeqCst) {
+								return (
+									StatusCode::CONFLICT,
+									axum::Json(json!({ "error": proto::INGRESS_SETUP_BUSY })),
+								)
+									.into_response();
+							}
+							agent.ensure(body).await.into_response()
+						}
+					},
+				),
 			);
 		let listener = tokio::net::UnixListener::bind(socket).unwrap();
 		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -243,7 +261,8 @@ async fn overlapping_switches_of_one_server_do_not_interleave(db: PgPool) {
 	// Another request, and the status sync, while the first one holds the host.
 	let second = w.switch(proto::Proxy::Traefik).await;
 	assert!(
-		matches!(second, Err(ServerError::Conflict(_))),
+		matches!(&second, Err(ServerError::Conflict(m)) if m
+			== "A proxy switch is already running on this host. Servers that share a host share its proxy."),
 		"{second:?}"
 	);
 	super::sync::sweep(&w.s).await;
@@ -267,6 +286,72 @@ async fn overlapping_switches_of_one_server_do_not_interleave(db: PgPool) {
 		ProxySwitch::Switched
 	);
 	assert_eq!(w.agent.created(), ["podgate", "traefik"]);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_sync_does_not_queue_a_setup_behind_one_the_agent_is_still_running(db: PgPool) {
+	let w = World::new(db, false).await;
+	super::set_ingress_proxy(&w.s.db, w.server, Some(proto::Proxy::Podgate), true)
+		.await
+		.unwrap();
+	w.agent.busy.store(true, Ordering::SeqCst);
+
+	super::sync::sweep(&w.s).await;
+	until("the sweep to ask", || async {
+		!w.agent.queries.lock().unwrap().is_empty()
+	})
+	.await;
+	until("the sweep to end", || async {
+		w.s.agents.switching.lock().unwrap().is_empty()
+	})
+	.await;
+	assert_eq!(*w.agent.queries.lock().unwrap(), ["if_idle=true"]);
+	assert_eq!(
+		w.agent.started.load(Ordering::SeqCst),
+		0,
+		"the busy agent was not asked to start another setup"
+	);
+	assert!(w.pending().await, "the mark stays until a setup ends");
+
+	// The setup ended: the next sweep does its work.
+	w.agent.busy.store(false, Ordering::SeqCst);
+	super::sync::sweep(&w.s).await;
+	until("the mark to clear", || async { !w.pending().await }).await;
+	assert_eq!(w.agent.created(), ["podgate"]);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_requested_switch_does_not_ask_for_if_idle(db: PgPool) {
+	let w = World::new(db, true).await;
+	w.agent.busy.store(true, Ordering::SeqCst);
+	assert_eq!(
+		w.switch(proto::Proxy::Podgate).await.unwrap(),
+		ProxySwitch::Switched
+	);
+	assert_eq!(
+		*w.agent.queries.lock().unwrap(),
+		[""],
+		"a person's switch waits its turn instead of being skipped"
+	);
+}
+
+#[test]
+fn only_an_answered_health_check_without_the_feature_earns_the_attached_switch_warning() {
+	let health = |features: &[&str]| proto::Health {
+		version: "0.1.6".to_owned(),
+		podman_version: "5".to_owned(),
+		features: features.iter().map(|f| (*f).to_owned()).collect(),
+		rootless: None,
+		egress: None,
+	};
+	assert!(super::service::attached_switch(&Ok(health(&["tunnel"]))));
+	assert!(!super::service::attached_switch(&Ok(health(&[
+		proto::FEATURE_DETACHED_PROXY_SWITCH
+	]))));
+	assert!(
+		!super::service::attached_switch(&Err(ServerError::AgentUnavailable)),
+		"an agent that did not answer says nothing about its features"
+	);
 }
 
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]

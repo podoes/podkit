@@ -201,11 +201,7 @@ async fn refresh_proxy(s: &AppState, server: &Server) {
 			.any(|c| c.name == proto::TRAEFIK_CONTAINER)
 		{
 			client
-				.send_json(
-					Method::POST,
-					"/v1/ingress/ensure",
-					&crate::dns_providers::ingress_for(s, server).await?,
-				)
+				.ensure_ingress(&crate::dns_providers::ingress_for(s, server).await?, false)
 				.await?;
 		}
 		Ok(())

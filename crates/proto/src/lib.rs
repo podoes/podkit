@@ -82,6 +82,10 @@ pub const FEATURE_CANARY: &str = "canary";
 /// proxy until the status sync repeats the call.
 pub const FEATURE_DETACHED_PROXY_SWITCH: &str = "detached-proxy-switch";
 
+/// What `POST /v1/ingress/ensure?if_idle=true` answers with `409` while the agent is still
+/// running a proxy setup, so the status sync asks again at its next check instead of queueing.
+pub const INGRESS_SETUP_BUSY: &str = "A proxy setup is already running on this host.";
+
 /// A [`Health::features`] entry: the agent applies the egress limits of [`DeploySpec::egress`] and
 /// reports [`Health::egress`], and `PUT /v1/egress` changes the rules in force. An older agent
 /// ignores the stamp and starts the container unlimited, so the control plane checks this first.

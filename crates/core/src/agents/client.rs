@@ -37,6 +37,9 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
 const HARDWARE_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// A proxy setup may begin with a pull of the proxy's image, which the agent bounds at ten
+/// minutes, and the agent finishes the setup either way.
+const INGRESS_TIMEOUT: Duration = Duration::from_mins(11);
 /// A DNS provider test looks up the zone (10 s), calls the provider twice (8 s each) and waits up
 /// to 38 s twice for a name server to show and drop the record: 102 s at the worst.
 const DNS_TEST_TIMEOUT: Duration = Duration::from_secs(120);
@@ -486,6 +489,41 @@ impl AgentClient {
 		.await
 	}
 
+	/// Has the agent set the reverse proxy up as `ingress` says (`POST /v1/ingress/ensure`). With
+	/// `if_idle` an agent that is already busy with a setup answers `409` instead of queueing the
+	/// call behind it (an agent that predates the option queues it).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`]; `Conflict` when `if_idle` and the agent is busy.
+	pub async fn ensure_ingress(
+		&self,
+		ingress: &proto::Ingress,
+		if_idle: bool,
+	) -> Result<(), ServerError> {
+		let path = if if_idle {
+			"/v1/ingress/ensure?if_idle=true"
+		} else {
+			"/v1/ingress/ensure"
+		};
+		self.send_json_within(INGRESS_TIMEOUT, Method::POST, path, ingress)
+			.await
+	}
+
+	/// Sends an edge's table of remote routes, which sets its proxy up as well
+	/// (`PUT /v1/ingress/remote-routes`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn put_remote_routes(&self, table: &proto::RemoteRoutes) -> Result<(), ServerError> {
+		self.send_json_within(
+			INGRESS_TIMEOUT,
+			Method::PUT,
+			"/v1/ingress/remote-routes",
+			table,
+		)
+		.await
+	}
+
 	/// Like [`AgentClient::send`], with a JSON request body.
 	///
 	/// # Errors
@@ -496,9 +534,20 @@ impl AgentClient {
 		path: &str,
 		body: &(impl Serialize + Sync),
 	) -> Result<(), ServerError> {
+		self.send_json_within(REQUEST_TIMEOUT, method, path, body)
+			.await
+	}
+
+	async fn send_json_within(
+		&self,
+		limit: Duration,
+		method: Method,
+		path: &str,
+		body: &(impl Serialize + Sync),
+	) -> Result<(), ServerError> {
 		let body = encode(Some(body))?;
 		let request = self.request(method, path, body);
-		with_timeout(REQUEST_TIMEOUT, async {
+		with_timeout(limit, async {
 			let resp = ok_or_error(request?.await?).await?;
 			drain(resp).await
 		})
@@ -1017,6 +1066,39 @@ mod tests {
 		let mut s = LineSplitter::new(4);
 		s.push(b"abcdef\n");
 		assert_eq!(s.next_line(), Err(LineTooLong(4)));
+	}
+
+	/// A proxy setup that starts with an image pull takes minutes, and the agent finishes it
+	/// whatever the caller does; an ordinary call gives up after 30 s.
+	#[tokio::test(start_paused = true)]
+	async fn a_proxy_setup_may_take_longer_than_an_ordinary_agent_call() {
+		let dir = tempfile::tempdir().unwrap();
+		let socket = dir.path().join("agent.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(|| async {
+			tokio::time::sleep(Duration::from_secs(100)).await;
+			StatusCode::NO_CONTENT
+		});
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let client = AgentClient::at(socket);
+		let ingress = proto::Ingress {
+			http_port: 80,
+			https_port: 443,
+			acme_email: None,
+			proxy: proto::Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
+			dns: Vec::new(),
+			private: None,
+		};
+		let ordinary = client
+			.send_json(Method::POST, "/v1/ingress/ensure", &ingress)
+			.await;
+		assert!(
+			matches!(ordinary, Err(ServerError::AgentUnavailable)),
+			"{ordinary:?}"
+		);
+		client.ensure_ingress(&ingress, false).await.unwrap();
 	}
 
 	#[test]

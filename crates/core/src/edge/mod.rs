@@ -161,9 +161,7 @@ pub async fn table(state: &AppState, edge: &Server) -> Result<RemoteRoutes, Serv
 pub async fn push(state: &AppState, edge: &Server) -> Result<(), ServerError> {
 	let table = table(state, edge).await?;
 	let client = state.agents.client(state, edge).await?;
-	client
-		.send_json(Method::PUT, "/v1/ingress/remote-routes", &table)
-		.await?;
+	client.put_remote_routes(&table).await?;
 	sqlx::query("UPDATE servers SET remote_routes_pushed = $2 WHERE id = $1")
 		.bind(edge.id)
 		.bind(!table.routes.is_empty())
