@@ -678,7 +678,7 @@ mod tests {
 			&json!({ "email": "nobody@example.com", "newrole": MEMBER.to_string() }),
 		)
 		.await;
-		assert_contains(&body, "no user with that email");
+		assert_contains(&body, "Invite them by email instead");
 		assert_eq!(count(&db, "team_members").await, 2);
 	}
 

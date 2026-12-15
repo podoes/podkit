@@ -265,18 +265,13 @@ pub async fn create(
 	}
 	let version = engines::spec(body.engine.into()).resolve_version(body.version.as_deref())?;
 	validate_public_port(s, body.public_port)?;
-	crate::quotas::service::check_create(
-		s,
-		team,
-		"database",
-		&crate::quotas::service::reserved(
-			crate::quotas::QuotaKind::Databases,
-			body.memory_limit_mb,
-			body.cpu_limit,
-			false,
-		),
-	)
-	.await?;
+	let quota_needs = crate::quotas::service::reserved(
+		crate::quotas::QuotaKind::Databases,
+		body.memory_limit_mb,
+		body.cpu_limit,
+		false,
+	);
+	crate::quotas::service::check_create(s, team, "database", &quota_needs).await?;
 
 	let credentials = serde_json::to_string(&Credentials::generate()).map_err(|e| {
 		tracing::error!("failed to encode database credentials: {e}");
@@ -287,8 +282,11 @@ pub async fn create(
 		.encrypt(&credentials)
 		.map_err(|e| ServerError::Validation(format!("failed to encrypt credentials: {e}")))?;
 
+	let mut tx = s.db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
 	let database = databases::insert(
-		&s.db,
+		&mut *tx,
 		NewDatabase {
 			id: DatabaseId::generate(),
 			project_id: project,
@@ -305,6 +303,7 @@ pub async fn create(
 	)
 	.await
 	.map_err(unique_conflict)?;
+	tx.commit().await?;
 	crate::placement::service::remember(
 		&s.db,
 		crate::placement::service::Kind::Database,
@@ -445,7 +444,7 @@ pub async fn get_with_connection(
 			let (connection, _) = connection_of(&database, &server, credentials);
 			Ok((database, Some(connection)))
 		}
-		Err(ServerError::Forbidden) => Ok((database, None)),
+		Err(ServerError::Forbidden | ServerError::TeamSuspended) => Ok((database, None)),
 		Err(e) => Err(e),
 	}
 }
@@ -569,16 +568,12 @@ pub async fn update_settings(
 		&mut body.cpu_limit,
 	)?;
 
-	crate::quotas::service::check_reserved(
-		s,
-		team,
-		&crate::quotas::service::growth(
-			(database.memory_limit_mb, database.cpu_limit.map(f64::from)),
-			(body.memory_limit_mb, body.cpu_limit),
-			1,
-		),
-	)
-	.await?;
+	let quota_needs = crate::quotas::service::growth(
+		(database.memory_limit_mb, database.cpu_limit.map(f64::from)),
+		(body.memory_limit_mb, body.cpu_limit),
+		1,
+	);
+	crate::quotas::service::check_reserved(s, team, &quota_needs).await?;
 	validate_public_port(s, body.public_port)?;
 	let backup_keep = body.backup_keep.unwrap_or(DEFAULT_BACKUP_KEEP);
 	if !(1..=365).contains(&backup_keep) {
@@ -610,8 +605,11 @@ pub async fn update_settings(
 		|| database.cpu_limit != cpu_limit
 		|| database.pitr_enabled != pitr_enabled;
 
+	let mut tx = s.db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
 	let updated = databases::update_settings(
-		&s.db,
+		&mut *tx,
 		database.id,
 		SettingsUpdate {
 			public_port: body.public_port,
@@ -627,6 +625,7 @@ pub async fn update_settings(
 	)
 	.await
 	.map_err(unique_conflict)?;
+	tx.commit().await?;
 
 	if database.pitr_enabled != updated.pitr_enabled {
 		// A base backup from before it was off does not reach the WAL since it came on again.

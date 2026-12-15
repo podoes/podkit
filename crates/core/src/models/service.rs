@@ -332,18 +332,13 @@ pub async fn create(
 		.await?
 		.need_memory("model", req.memory_limit_mb)?;
 	let vendor = place(engine, &server, req.gpu)?;
-	crate::quotas::service::check_create(
-		s,
-		team,
-		"model",
-		&crate::quotas::service::reserved(
-			crate::quotas::QuotaKind::Models,
-			req.memory_limit_mb,
-			None,
-			vendor.is_some(),
-		),
-	)
-	.await?;
+	let quota_needs = crate::quotas::service::reserved(
+		crate::quotas::QuotaKind::Models,
+		req.memory_limit_mb,
+		None,
+		vendor.is_some(),
+	);
+	crate::quotas::service::check_create(s, team, "model", &quota_needs).await?;
 	let weights = u64::try_from(file.total_bytes).unwrap_or(0);
 	check_fit(
 		engine,
@@ -384,8 +379,14 @@ pub async fn create(
 			extra_args: req.extra_args.clone(),
 			memory_limit_mb: req.memory_limit_mb,
 		};
-		match models::insert(&s.db, new).await {
+		// One transaction per attempt: a slug clash aborts it, and the quota check is the one that
+		// holds only inside the transaction that inserts.
+		let mut tx = s.db.begin().await?;
+		crate::teams::hold(&mut tx, team).await?;
+		crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
+		match models::insert(&mut *tx, new).await {
 			Ok(row) => {
+				tx.commit().await?;
 				model = Some(row);
 				break;
 			}

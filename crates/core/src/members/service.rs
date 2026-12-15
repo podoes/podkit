@@ -25,8 +25,32 @@ pub async fn roles(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Rol
 	Ok(super::list_roles(db, team).await?)
 }
 
+/// The one answer to an address that cannot be added directly, whether nobody has it or somebody
+/// does: it says nothing about which accounts exist.
+const NOT_ADDABLE: &str = "That person can't be added directly. Invite them by email instead: they join when they accept the link.";
+
+/// Whether `user` may put `account` into a team without the account's holder saying yes: the
+/// instance administrator, who lists every account anyway, and someone who already shares a
+/// team with it. Anyone else invites, and the link is the holder's consent: an address that
+/// anybody can register without proving it is theirs is never added on its typist's word.
+async fn directly_addable(db: &PgPool, user: UserId, account: UserId) -> AppResult<bool> {
+	if crate::quotas::service::is_instance_admin(db, user).await? {
+		return Ok(true);
+	}
+	Ok(sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM team_members a JOIN team_members b ON b.team_id = a.team_id
+			WHERE a.user_id = $1 AND b.user_id = $2)",
+	)
+	.bind(user.0)
+	.bind(account.0)
+	.fetch_one(db)
+	.await?)
+}
+
 /// Adds an existing user to the team by email; needs `create membership`, and the role may
-/// not reach further than the caller's own.
+/// not reach further than the caller's own. Only for the instance administrator and for an
+/// account that shares a team with the caller; any other address, registered or not, answers
+/// [`NOT_ADDABLE`] and is invited instead.
 pub async fn add(
 	db: &PgPool,
 	user: UserId,
@@ -36,9 +60,10 @@ pub async fn add(
 ) -> AppResult<TeamMember> {
 	authorize(db, user, team, Action::Create, Resource::Membership).await?;
 
-	let invitee = users::find_by_email(db, &normalize_email_lenient(email))
-		.await?
-		.ok_or_else(|| ServerError::Validation("no user with that email".to_string()))?;
+	let invitee = match users::find_by_email(db, &normalize_email_lenient(email)).await? {
+		Some(found) if directly_addable(db, user, found.id).await? => found,
+		_ => return Err(ServerError::Validation(NOT_ADDABLE.to_owned())),
+	};
 
 	super::ensure_assignable(db, team, role).await?;
 	super::ensure_within(db, user, team, role).await?;

@@ -74,6 +74,12 @@ pub async fn create(s: &AppState, user: UserId, team: TeamId, new: NewServer) ->
 			"SSH port must be between 1 and 65535.".to_string(),
 		));
 	}
+	// The control plane connects to this address over ssh: the same policy as every address a
+	// person types (docs/outbound.md).
+	s.outbound
+		.resolve(&new.hostname, u16::try_from(new.ssh_port).unwrap_or(22))
+		.await
+		.map_err(|_| crate::net::outbound::refused())?;
 	if !validate::ssh_user(&new.ssh_user) {
 		return Err(ServerError::Validation("invalid ssh_user".to_string()));
 	}

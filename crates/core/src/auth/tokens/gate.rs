@@ -100,8 +100,13 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 		return Err(ServerError::Forbidden);
 	}
 
-	// The instance administrator's console is a person's too: a token belongs to one team.
-	if first == "instance" && matches!(segments.get(1), Some(&("users" | "teams" | "admin"))) {
+	// The instance's settings are a person's too, whoever the token's user is: a token belongs to
+	// one team. That includes the limits of a team, which only the instance administrator sets.
+	if first == "instance"
+		|| (first == "teams"
+			&& segments.get(2) == Some(&"usage")
+			&& segments.get(3) == Some(&"limits"))
+	{
 		return Err(ServerError::Forbidden);
 	}
 

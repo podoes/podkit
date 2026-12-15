@@ -301,6 +301,16 @@ pub async fn sync_services(
 	images: &BTreeMap<String, String>,
 ) -> Result<(), sqlx::Error> {
 	let mut tx = db.begin().await?;
+	sync_services_in(&mut tx, stack, images).await?;
+	tx.commit().await
+}
+
+/// [`sync_services`] inside a transaction the caller owns.
+pub async fn sync_services_in(
+	tx: &mut sqlx::PgConnection,
+	stack: StackId,
+	images: &BTreeMap<String, String>,
+) -> Result<(), sqlx::Error> {
 	for (name, image) in images {
 		sqlx::query(
 			"INSERT INTO stack_services (id, stack_id, name, image) VALUES ($1, $2, $3, $4)
@@ -325,7 +335,7 @@ pub async fn sync_services(
 	.bind(names)
 	.execute(&mut *tx)
 	.await?;
-	tx.commit().await
+	Ok(())
 }
 
 /// What one service of a plan reserves: its name, CPU in thousandths of a core and memory in MB.

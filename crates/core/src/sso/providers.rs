@@ -612,6 +612,15 @@ pub async fn update(
 		return Err(bad("A provider keeps its kind. Add a new one instead."));
 	}
 	let new_secret = input.client_secret.trim();
+	// The client secret goes to the issuer's token endpoint (net::destination). It cannot be
+	// dropped, so a new issuer is refused without it.
+	if new_secret.is_empty()
+		&& crate::net::destination::moved(before.issuer.as_deref(), c.issuer.as_deref())
+	{
+		return Err(bad(
+			"Changing the issuer needs the client secret typed again: the saved one is only sent to the issuer it was saved with.",
+		));
+	}
 	let unverified = input.allow_unverified_email && scope.team().is_none();
 	super::domains::parse(&input.domains)?;
 	sqlx::query!(

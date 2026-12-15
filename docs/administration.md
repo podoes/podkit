@@ -80,7 +80,7 @@ usage and the members.
 
 - **Suspend.** A suspended team can be read, so the owners can see why, but nothing is deployed,
   created, restarted or changed: every request that changes something answers `403 This team is
-  suspended…`, and the check that every container launch passes (deploys, restarts, scheduled runs,
+  suspended…` (a database is read without its connection details, which are a change right), and the check that every container launch passes (deploys, restarts, scheduled runs,
   builds, failover) refuses it too, so no path starts a container. What runs keeps running unless you
   choose **stop everything**, which stops every running application and queues the stop of every running
   database, model and stack. Backups, which podkit starts itself, keep running. Nothing that was

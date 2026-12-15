@@ -9,6 +9,12 @@ account, through `/register` and `POST /api/v1/auth/register` alike:
 - `open`: anyone may sign up. Set this for a hosted instance.
 - `closed`: nobody may, except with an invite.
 
+With `open`, registration is throttled per client address like sign-in (10 in 15
+minutes, then `429` with a growing wait), and hashing the new passwords has a
+permit and a short queue of its own, so a flood of sign-ups cannot hold up
+sign-in. Behind a reverse proxy set `TRUSTED_PROXIES`
+([trusted-proxies](trusted-proxies.md)), or every sign-up counts for the proxy's address.
+
 ## Who creates teams
 
 `TEAM_CREATION` (or `team_creation` in `config.toml`) decides who may create a team, through the dashboard,

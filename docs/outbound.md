@@ -4,8 +4,11 @@ Several features make podkit send a request to an address somebody typed: a
 notification channel (webhook, Discord, Slack, ntfy, Telegram, the SMTP relay),
 an import from Coolify, Dokploy or CapRover, an uptime check, a git provider
 (GitLab, Gitea, GitHub Enterprise), an identity provider (OIDC discovery, the
-token and userinfo endpoints), a backup storage endpoint, and the log export to
-Loki or an OTLP collector. All of them go through one policy
+token and userinfo endpoints), a backup storage endpoint, the log export to
+Loki or an OTLP collector, and the address of a server you add (podkit connects
+to it over ssh to scan its host key and install the agent: an address the policy
+refuses is turned down when the server is added, and again when the bootstrap
+scans the key). All of them go through one policy
 (`crates/outbound`):
 
 - Loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, which holds

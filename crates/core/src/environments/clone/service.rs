@@ -325,6 +325,7 @@ pub async fn clone(
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::projects::hold(&mut tx, team, project).await?;
+	crate::quotas::service::lock_and_check(s, &mut tx, team, &needs).await?;
 	let (environment, pairs) = copy::apply(
 		s,
 		&mut tx,

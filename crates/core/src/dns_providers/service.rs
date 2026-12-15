@@ -209,7 +209,8 @@ async fn insert(
 }
 
 /// Changes a provider, counts its version up and sends it again; needs `update domain`. Without a
-/// new secret the stored one stays, unless the kind changed: a TSIG secret is not a webhook password.
+/// new secret the stored one stays, unless the kind changed (a TSIG secret is not a webhook
+/// password) or the webhook moved to another address.
 ///
 /// # Errors
 /// `Forbidden`, `NotFound`, `Validation`, `Conflict`.
@@ -242,12 +243,22 @@ pub async fn update(
 			uncovered.join(", ")
 		)));
 	}
+	// The webhook password goes to the webhook: pointing it elsewhere needs it again
+	// (net::destination).
+	let webhook_moved = match (&current.config.0, &input.config) {
+		(DnsConfig::Webhook { url: before }, DnsConfig::Webhook { url: after }) => {
+			crate::net::destination::moved(Some(before), Some(after))
+		}
+		_ => false,
+	};
 	let sealed = match (&input.secret, current.secret) {
 		(Some(secret), _) => Some(s.secrets.encrypt(secret).map_err(|e| {
 			tracing::error!("cannot encrypt DNS provider secret: {e}");
 			ServerError::Internal
 		})?),
-		(None, Some(old)) if current.config.0.kind() == input.config.kind() => Some(old),
+		(None, Some(old)) if current.config.0.kind() == input.config.kind() && !webhook_moved => {
+			Some(old)
+		}
 		(None, _) => None,
 	};
 	if input.config.needs_secret() && sealed.is_none() {

@@ -317,14 +317,7 @@ pub(crate) async fn reserve_check(
 			Ok((p.name.clone(), cpu, memory))
 		})
 		.collect::<AppResult<_>>()?;
-	let cpu = rows
-		.iter()
-		.filter_map(|r| r.1)
-		.fold(0_i64, i64::saturating_add);
-	let memory = rows
-		.iter()
-		.filter_map(|r| r.2)
-		.fold(0_i64, i64::saturating_add);
+	let (cpu, memory) = totals(&rows);
 	let (have_cpu, have_memory) = stacks::reserved(&s.db, stack).await?;
 	let mut needs = Vec::with_capacity(2);
 	for (kind, add) in [
@@ -337,6 +330,16 @@ pub(crate) async fn reserve_check(
 	}
 	crate::quotas::service::check_reserved(s, team, &needs).await?;
 	Ok(rows)
+}
+
+/// The CPU (thousandths of a core) and memory (MB) the services of a plan reserve.
+fn totals(rows: &[stacks::Reserved]) -> (i64, i64) {
+	let sum = |pick: fn(&stacks::Reserved) -> Option<i64>| {
+		rows.iter()
+			.filter_map(pick)
+			.fold(0_i64, i64::saturating_add)
+	};
+	(sum(|r| r.1), sum(|r| r.2))
 }
 
 /// Creates a stack from a compose file and, with `deploy`, queues its first
@@ -391,8 +394,23 @@ pub async fn create(
 		return Err(ServerError::Validation("source is too long".to_string()));
 	}
 
+	let (cpu, memory) = totals(&reserved);
+	let mut quota_needs = vec![crate::quotas::service::Need::one(
+		crate::quotas::QuotaKind::Stacks,
+	)];
+	for (kind, add) in [
+		(crate::quotas::QuotaKind::CpuMillis, cpu),
+		(crate::quotas::QuotaKind::MemoryMb, memory),
+	] {
+		if add > 0 {
+			quota_needs.push(crate::quotas::service::Need::of(kind, add));
+		}
+	}
+	let mut tx = s.db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
 	let stack = stacks::insert(
-		&s.db,
+		&mut *tx,
 		NewStack {
 			id,
 			project_id: project,
@@ -413,6 +431,11 @@ pub async fn create(
 	)
 	.await
 	.map_err(unique_conflict)?;
+	// The services' reservations are written before the quota lock is let go: the next create
+	// of the team counts them.
+	stacks::sync_services_in(&mut tx, stack.id, &images_of(&compose)).await?;
+	stacks::set_reserved(&mut *tx, stack.id, &reserved).await?;
+	tx.commit().await?;
 	crate::placement::service::remember(
 		&s.db,
 		crate::placement::service::Kind::Stack,
@@ -420,8 +443,6 @@ pub async fn create(
 		&placed,
 	)
 	.await?;
-	stacks::sync_services(&s.db, stack.id, &images_of(&compose)).await?;
-	stacks::set_reserved(&s.db, stack.id, &reserved).await?;
 
 	let job = if body.deploy {
 		Some(start_deploy(s, &stack).await?)

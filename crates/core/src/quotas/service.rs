@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use time::format_description::well_known::Rfc3339;
 use time::{Date, Duration, OffsetDateTime, Time};
 
@@ -87,7 +87,7 @@ pub fn reserved(
 
 /// Every limit of `team` with its kind and where it came from.
 async fn limit_rows(
-	db: &PgPool,
+	db: impl PgExecutor<'_>,
 	team: TeamId,
 ) -> Result<Vec<(QuotaKind, i64, Option<Source>)>, sqlx::Error> {
 	let rows: Vec<(String, i64, String)> =
@@ -107,7 +107,7 @@ async fn limit_rows(
 ///
 /// # Errors
 /// Database failures only.
-pub async fn limits(db: &PgPool, team: TeamId) -> Result<Limits, sqlx::Error> {
+pub async fn limits(db: impl PgExecutor<'_>, team: TeamId) -> Result<Limits, sqlx::Error> {
 	Ok(limit_rows(db, team)
 		.await?
 		.into_iter()
@@ -143,7 +143,7 @@ fn month_start(now: OffsetDateTime) -> OffsetDateTime {
 /// # Errors
 /// Database failures only.
 pub async fn used(
-	db: &PgPool,
+	db: impl PgExecutor<'_>,
 	team: TeamId,
 	kind: QuotaKind,
 	now: OffsetDateTime,
@@ -677,6 +677,53 @@ pub async fn check_reserved(s: &AppState, team: TeamId, needs: &[Need]) -> AppRe
 		let level = Level::of(after, limit);
 		if level > Level::Ok {
 			announce(s, team, need.kind, level, after, limit, now).await;
+		}
+	}
+	Ok(())
+}
+
+/// Takes the team's quota lock inside `conn`'s transaction, then refuses what `needs` would take
+/// past a limit. Everything that creates something a limit counts calls this in the transaction
+/// that inserts it, after [`crate::teams::hold`] and before the insert, and commits right after:
+/// the check and the insert of two requests of one team then run one after the other, so a team
+/// cannot pass a limit by sending its requests together. The lock is released with the
+/// transaction and nothing else is locked under it, so it cannot deadlock.
+///
+/// The early [`check_create`] stays in front of the slow work (it asks the billing provider and
+/// sends the warnings); this is the check that holds. A refusal here is a lost race and is
+/// announced like any other.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] naming the limit.
+pub(crate) async fn lock_and_check(
+	s: &AppState,
+	conn: &mut PgConnection,
+	team: TeamId,
+	needs: &[Need],
+) -> AppResult<()> {
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('team_quota', $1))")
+		.bind(team.0)
+		.execute(&mut *conn)
+		.await?;
+	let limits = limits(&mut *conn, team).await?;
+	let now = OffsetDateTime::now_utc();
+	for &need in needs {
+		let Some(&limit) = limits.get(&need.kind) else {
+			continue;
+		};
+		if need.add < 0 {
+			continue;
+		}
+		let used = used(&mut *conn, team, need.kind, now).await?;
+		if refused(need, used, limit) {
+			// Not awaited: the transaction still holds a connection, and announcing needs one.
+			let s = s.clone();
+			tokio::spawn(async move {
+				announce(&s, team, need.kind, Level::Full, used, limit, now).await;
+			});
+			return Err(ServerError::QuotaExceeded(refusal(
+				need.kind, used, limit, need.add,
+			)));
 		}
 	}
 	Ok(())

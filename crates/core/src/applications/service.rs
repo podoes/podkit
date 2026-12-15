@@ -502,18 +502,13 @@ pub async fn create(
 	)
 	.await?;
 	let server = placed.server.clone();
-	crate::quotas::service::check_create(
-		s,
-		team,
-		"application",
-		&crate::quotas::service::reserved(
-			crate::quotas::QuotaKind::Applications,
-			body.memory_limit_mb,
-			body.cpu_limit,
-			false,
-		),
-	)
-	.await?;
+	let quota_needs = crate::quotas::service::reserved(
+		crate::quotas::QuotaKind::Applications,
+		body.memory_limit_mb,
+		body.cpu_limit,
+		false,
+	);
+	crate::quotas::service::check_create(s, team, "application", &quota_needs).await?;
 	let (source, provider) = match body.git_provider_id {
 		Some(id) => {
 			if !body.repo_url.trim().is_empty() {
@@ -552,42 +547,50 @@ pub async fn create(
 		.encrypt(&webhook_secret_plain)
 		.map_err(|e| ServerError::Validation(format!("failed to encrypt webhook secret: {e}")))?;
 
-	let app = super::insert(
-		&s.db,
-		NewApplication {
-			id: ApplicationId::generate(),
-			project_id: project,
-			environment_id: environment,
-			server_id: server.id,
-			name: body.name.trim().to_owned(),
-			slug: body.slug,
-			source_kind: if image.is_some() {
-				SourceKind::Image
-			} else {
-				SourceKind::Git
+	let app: AppResult<_> = async {
+		let mut tx = s.db.begin().await?;
+		crate::teams::hold(&mut tx, team).await?;
+		crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
+		let app = super::insert(
+			&mut *tx,
+			NewApplication {
+				id: ApplicationId::generate(),
+				project_id: project,
+				environment_id: environment,
+				server_id: server.id,
+				name: body.name.trim().to_owned(),
+				slug: body.slug,
+				source_kind: if image.is_some() {
+					SourceKind::Image
+				} else {
+					SourceKind::Git
+				},
+				repo_url,
+				image,
+				registry_auth,
+				registry_id: match registry {
+					RegistryChoice::Use(id) => Some(id),
+					_ => None,
+				},
+				git_ref: body.git_ref,
+				deploy_key_id: key.map(|k| k.id),
+				git_token,
+				build_strategy: BuildStrategy::parse(&body.build_strategy),
+				dockerfile_path: body.dockerfile_path,
+				container_port: body.container_port,
+				webhook_secret: Some(webhook_secret),
+				memory_limit_mb: body.memory_limit_mb,
+				cpu_limit: cpu_to_f32(body.cpu_limit),
+				git_provider_id: provider.as_ref().map(|p| p.provider),
+				git_repo: provider.map(|p| p.repo),
 			},
-			repo_url,
-			image,
-			registry_auth,
-			registry_id: match registry {
-				RegistryChoice::Use(id) => Some(id),
-				_ => None,
-			},
-			git_ref: body.git_ref,
-			deploy_key_id: key.map(|k| k.id),
-			git_token,
-			build_strategy: BuildStrategy::parse(&body.build_strategy),
-			dockerfile_path: body.dockerfile_path,
-			container_port: body.container_port,
-			webhook_secret: Some(webhook_secret),
-			memory_limit_mb: body.memory_limit_mb,
-			cpu_limit: cpu_to_f32(body.cpu_limit),
-			git_provider_id: provider.as_ref().map(|p| p.provider),
-			git_repo: provider.map(|p| p.repo),
-		},
-	)
-	.await
-	.map_err(slug_conflict);
+		)
+		.await
+		.map_err(slug_conflict)?;
+		tx.commit().await?;
+		Ok(app)
+	}
+	.await;
 	let app = match app {
 		Ok(app) => app,
 		Err(e) => {
@@ -713,16 +716,12 @@ pub async fn update(
 	let copies = crate::replicas::config(&s.db, app.id)
 		.await?
 		.map_or(1, |c| i64::from(c.replicas));
-	crate::quotas::service::check_reserved(
-		s,
-		team,
-		&crate::quotas::service::growth(
-			(app.memory_limit_mb, app.cpu_limit.map(f64::from)),
-			(body.memory_limit_mb, body.cpu_limit),
-			copies,
-		),
-	)
-	.await?;
+	let quota_needs = crate::quotas::service::growth(
+		(app.memory_limit_mb, app.cpu_limit.map(f64::from)),
+		(body.memory_limit_mb, body.cpu_limit),
+		copies,
+	);
+	crate::quotas::service::check_reserved(s, team, &quota_needs).await?;
 	let source = if app.git_provider_id.is_some() {
 		// The provider and repository are fixed; the form's URL is only a display of them.
 		provider_source(&body, app.repo_url.clone().unwrap_or_default())?
@@ -746,28 +745,36 @@ pub async fn update(
 	let (repo_url, image, registry_auth) = split_source(s, source)?;
 	let registry = choose_registry(&s.db, team, &body, image.as_deref(), Some(&app)).await?;
 
-	let updated = super::update(
-		&s.db,
-		app.id,
-		ApplicationUpdate {
-			name: body.name.trim().to_owned(),
-			slug: body.slug,
-			repo_url,
-			image,
-			registry_auth,
-			registry,
-			git_ref: body.git_ref,
-			deploy_key_id: key.map(|k| k.id),
-			git_token,
-			build_strategy: BuildStrategy::parse(&body.build_strategy),
-			dockerfile_path: body.dockerfile_path,
-			container_port: body.container_port,
-			memory_limit_mb: body.memory_limit_mb,
-			cpu_limit: cpu_to_f32(body.cpu_limit),
-		},
-	)
-	.await
-	.map_err(slug_conflict);
+	let updated: AppResult<_> = async {
+		let mut tx = s.db.begin().await?;
+		crate::teams::hold(&mut tx, team).await?;
+		crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
+		let updated = super::update(
+			&mut *tx,
+			app.id,
+			ApplicationUpdate {
+				name: body.name.trim().to_owned(),
+				slug: body.slug,
+				repo_url,
+				image,
+				registry_auth,
+				registry,
+				git_ref: body.git_ref,
+				deploy_key_id: key.map(|k| k.id),
+				git_token,
+				build_strategy: BuildStrategy::parse(&body.build_strategy),
+				dockerfile_path: body.dockerfile_path,
+				container_port: body.container_port,
+				memory_limit_mb: body.memory_limit_mb,
+				cpu_limit: cpu_to_f32(body.cpu_limit),
+			},
+		)
+		.await
+		.map_err(slug_conflict)?;
+		tx.commit().await?;
+		Ok(updated)
+	}
+	.await;
 	let updated = match updated {
 		Ok(updated) => updated,
 		Err(e) => {

@@ -426,6 +426,12 @@ async fn pin_host_key(
 	if server.host_key.is_none() {
 		note(log, "scanning host key").await;
 		let port = u16::try_from(server.ssh_port).map_err(|_| failed("invalid ssh port"))?;
+		// The policy may have changed since the server was added, and the name's answer with it.
+		state
+			.outbound
+			.resolve(&server.hostname, port)
+			.await
+			.map_err(|_| failed("podkit may not connect to this server's address"))?;
 		let key = cancellable(cancel, tunnel::keyscan(&server.hostname, port))
 			.await?
 			.map_err(|e| failed(e.to_string()))?;

@@ -11,6 +11,9 @@
 //!   spraying one password over many emails.
 //! - **a setup token from one address** (`s:<addr>`): wrong first-run setup tokens, held to
 //!   [`ACCOUNT_LIMIT`] like an account (see `auth::setup`).
+//! - **registrations from one address** (`r:<addr>`): every registration is booked, so one
+//!   address cannot create accounts, or queue password hashes, without bound; [`REGISTER_LIMIT`]
+//!   in the window, then the same growing wait.
 //! - **the client address for tokens** (`tip:<addr>`): wrong API tokens, kept apart so a
 //!   script with a revoked token cannot lock its owner out of the sign-in page.
 //!
@@ -41,6 +44,8 @@ pub const WINDOW: Duration = Duration::minutes(15);
 pub const ACCOUNT_LIMIT: i64 = 5;
 /// Failures per client address in the window, over all accounts.
 pub const IP_LIMIT: i64 = 30;
+/// Registrations per client address in the window before a wait is asked for.
+pub const REGISTER_LIMIT: i64 = 10;
 /// Wrong API tokens per client address in the window.
 pub const TOKEN_LIMIT: i64 = 30;
 /// The longest wait, in seconds.
@@ -81,6 +86,9 @@ pub enum Who {
 	/// rather than for the whole instance, so a stranger's guesses cannot lock the operator out
 	/// of setting podkit up.
 	Setup(String),
+	/// A registration from this client address, counted like [`Who::Setup`]: every one stays
+	/// booked whether or not it made an account.
+	Register(String),
 }
 
 impl Who {
@@ -96,6 +104,18 @@ impl Who {
 		Self::Setup(setup_bucket(&client()))
 	}
 
+	/// A registration from the current request's address.
+	pub fn register() -> Self {
+		Self::Register(setup_bucket(&client()))
+	}
+
+	fn limit(&self) -> i64 {
+		match self {
+			Self::Register(_) => REGISTER_LIMIT,
+			Self::User(_) | Self::Email(_) | Self::Setup(_) => ACCOUNT_LIMIT,
+		}
+	}
+
 	fn subject(&self) -> String {
 		match self {
 			Self::User(id) => format!("u:{}", id.0),
@@ -108,13 +128,14 @@ impl Who {
 				subject
 			}
 			Self::Setup(ip) => format!("s:{ip}"),
+			Self::Register(ip) => format!("r:{ip}"),
 		}
 	}
 
 	const fn user(&self) -> Option<UserId> {
 		match self {
 			Self::User(id) => Some(*id),
-			Self::Email(_) | Self::Setup(_) => None,
+			Self::Email(_) | Self::Setup(_) | Self::Register(_) => None,
 		}
 	}
 }
@@ -189,10 +210,7 @@ pub async fn begin(db: &PgPool, who: Who) -> AppResult<Attempt> {
 }
 
 async fn begin_at(db: &PgPool, who: Who, ip: String, now: OffsetDateTime) -> AppResult<Attempt> {
-	let subjects = [
-		(who.subject(), ACCOUNT_LIMIT),
-		(format!("ip:{ip}"), IP_LIMIT),
-	];
+	let subjects = [(who.subject(), who.limit()), (format!("ip:{ip}"), IP_LIMIT)];
 	let mut order = [0, 1];
 	if subjects[0].0 > subjects[1].0 {
 		order = [1, 0];

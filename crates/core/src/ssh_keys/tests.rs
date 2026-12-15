@@ -164,7 +164,7 @@ async fn ssh_keys_in_use_cannot_be_deleted_and_say_by_whom(db: PgPool) {
 		&format!("/api/v1/teams/{team}/servers"),
 		t,
 		Some(json!({
-			"name": "edge", "hostname": "203.0.113.5", "ssh_user": "root", "ssh_key_id": made["id"],
+			"name": "edge", "hostname": "edge.example.com", "ssh_user": "root", "ssh_key_id": made["id"],
 		})),
 	)
 	.await;
@@ -201,7 +201,7 @@ async fn ssh_keys_servers_take_a_pasted_key_into_the_vault_and_reuse_it(db: PgPo
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
 	let t = Some(token.as_str());
-	let new = |name: &str| json!({ "name": name, "hostname": "203.0.113.5", "ssh_user": "root", "ssh_private_key": SSH_KEY });
+	let new = |name: &str| json!({ "name": name, "hostname": "edge.example.com", "ssh_user": "root", "ssh_private_key": SSH_KEY });
 	for name in ["a", "b"] {
 		let (s, body) = call(
 			&app,

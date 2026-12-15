@@ -21,6 +21,8 @@ pub mod stacks_ui;
 pub mod tailscale;
 #[cfg(test)]
 mod tenancy;
+#[cfg(test)]
+mod tenancy_hardening;
 pub mod throttle;
 pub mod two_factor;
 pub mod uptime_ui;

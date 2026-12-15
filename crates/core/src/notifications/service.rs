@@ -7,7 +7,8 @@ use time::OffsetDateTime;
 
 use super::alerts::{ALERT_COLUMNS, Metric, MetricAlert};
 use super::channel::{
-	CHANNEL_COLUMNS, Channel, ChannelFields, ChannelKind, build, open_secret, seal_secret,
+	CHANNEL_COLUMNS, Channel, ChannelFields, ChannelKind, DEFAULT_TELEGRAM_API, build, open_secret,
+	seal_secret,
 };
 use super::event::{EventKind, Severity};
 use super::format::Message;
@@ -155,9 +156,30 @@ pub async fn update_channel(
 		// Start from what is stored so a blank field keeps its value.
 		let old_secret = open_secret(&s.secrets, &current)?;
 		let old = &current.config.0;
+		// The token goes to the ntfy server or the Bot API address: moving either needs the token
+		// again (net::destination). A page that never sends a blank token is unaffected.
+		fn typed(field: &str) -> Option<&str> {
+			Some(field).filter(|f| !f.trim().is_empty())
+		}
+		let token_moved = match current.kind {
+			ChannelKind::Telegram => typed(&fields.api_base).is_some_and(|new| {
+				crate::net::destination::moved(
+					Some(old.api_base.as_deref().unwrap_or(DEFAULT_TELEGRAM_API)),
+					Some(new),
+				)
+			}),
+			ChannelKind::Ntfy => typed(&fields.server).is_some_and(|new| {
+				crate::net::destination::moved(old.server.as_deref(), Some(new))
+			}),
+			_ => false,
+		};
 		let merged = ChannelFields {
 			url: or_keep(&fields.url, old_secret.url.as_deref()),
-			token: or_keep(&fields.token, old_secret.token.as_deref()),
+			token: if token_moved {
+				fields.token.clone()
+			} else {
+				or_keep(&fields.token, old_secret.token.as_deref())
+			},
 			signing_secret: or_keep(&fields.signing_secret, old_secret.signing.as_deref()),
 			chat_id: or_keep(&fields.chat_id, old.chat_id.as_deref()),
 			api_base: or_keep(&fields.api_base, old.api_base.as_deref()),
@@ -379,9 +401,18 @@ pub async fn save_smtp(
 		return Err(invalid("SMTP username"));
 	}
 	let existing = settings::load_smtp(&s.db, team).await?;
+	// The password goes to the server: pointing at another one needs it again.
+	let moved = existing.as_ref().is_none_or(|e| {
+		crate::net::destination::moved(Some(&e.host.to_lowercase()), Some(&host.to_lowercase()))
+			|| e.port != i32::from(port)
+	});
 	let password = if input.password.is_empty() {
-		// Keeping the password only makes sense while there is a username to use it with.
-		username.as_ref().and(existing.and_then(|e| e.password))
+		// Keeping the password only makes sense while there is a username to use it with, and
+		// the server is the one it was saved for.
+		username
+			.as_ref()
+			.filter(|_| !moved)
+			.and(existing.and_then(|e| e.password))
 	} else if username.is_some() && input.password.len() <= 4096 {
 		Some(s.secrets.encrypt(&input.password).map_err(|e| {
 			tracing::error!("failed to encrypt the SMTP password: {e}");

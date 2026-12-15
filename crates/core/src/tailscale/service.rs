@@ -49,6 +49,11 @@ pub async fn save_settings(
 	let login_server =
 		spec::normalize_login_server(input.login_server).map_err(ServerError::Validation)?;
 	let tags = spec::parse_tags(input.tags).map_err(ServerError::Validation)?;
+	// The auth key goes to the login server: another one needs it typed again (net::destination).
+	let moved = crate::net::destination::moved(
+		super::settings(&s.db, team).await?.login_server.as_deref(),
+		login_server.as_deref(),
+	);
 	let new_key = input.auth_key.trim();
 	let blob = if new_key.is_empty() {
 		None
@@ -60,7 +65,8 @@ pub async fn save_settings(
 		})?)
 	};
 	super::save_settings(&s.db, team, blob.as_deref(), login_server.as_deref(), &tags).await?;
-	if input.clear_auth_key && blob.is_none() {
+	let clear = (input.clear_auth_key || moved) && blob.is_none();
+	if clear {
 		super::clear_auth_key(&s.db, team).await?;
 	}
 	let mut diff = Diff::new()
@@ -68,7 +74,7 @@ pub async fn save_settings(
 		.set("tags", tags.join(","));
 	if blob.is_some() {
 		diff = diff.secret("auth_key");
-	} else if input.clear_auth_key {
+	} else if clear {
 		diff = diff.set("auth_key", "cleared");
 	}
 	audit::log(

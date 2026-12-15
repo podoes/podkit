@@ -7,6 +7,12 @@ on a kind has none on it. Passing 80% of a limit sends one notification; reachin
 deploying more until something is freed or the limit is raised. Every member sees the usage and where each
 limit came from: *Default for new teams*, *Set by the administrator* or *Set by the plan*.
 
+A limit holds when requests come together: everything that makes something a limit counts (an application, a
+database, a model, a stack, a preview or clone, and a change of replicas or of a container's CPU and memory) takes
+one lock per team, checks the limit and writes in the same transaction. A team that sends eight creates at once
+against a limit of one gets one and eight minus one refusals (`402`). The first look at the limit, before the slow
+work, can still pass for all of them; the one that counts is the last.
+
 ## Defaults for new teams
 
 A team made by anyone but the instance administrator starts with the instance's default limits. The
