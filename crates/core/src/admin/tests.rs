@@ -378,7 +378,11 @@ async fn the_administrator_reaches_the_lists_and_the_details(db: PgPool) {
 	);
 	assert_eq!(
 		detail["resources"],
-		json!({ "applications": 0, "databases": 0, "models": 0, "stacks": 0, "servers": 0 })
+		json!({
+			"applications": 0, "databases": 0, "models": 0, "stacks": 0, "servers": 0,
+			"model_files": 0, "tunnels": 0, "dns_providers": 0, "control_plane_backup": false,
+			"borrowers": [], "deletable": true, "blockers": []
+		})
 	);
 
 	for missing in ["/instance/users/1", "/instance/teams/1"] {
@@ -1713,4 +1717,154 @@ async fn a_transfer_with_a_wrong_password_is_throttled_like_a_wrong_sign_in(db: 
 	let (s, b) = transfer(PASSWORD).await;
 	assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
 	assert_eq!(r.admins().await, ["bob"]);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_team_detail_lists_what_blocks_a_delete_in_the_words_of_the_409(db: PgPool) {
+	let r = Rig::new(db).await;
+	let (bob, team) = r.person("bob").await;
+	let (carol, carol_team) = r.person("carol").await;
+	let path = format!("/instance/teams/{team}");
+
+	// Nothing in the way: every count is zero and the delete is open.
+	let (s, b) = r.get(&r.admin, &path).await;
+	assert_eq!(s, StatusCode::OK, "{b}");
+	let empty = json!({
+		"applications": 0, "databases": 0, "models": 0, "stacks": 0, "servers": 0,
+		"model_files": 0, "tunnels": 0, "dns_providers": 0, "control_plane_backup": false,
+		"borrowers": [], "deletable": true, "blockers": [],
+	});
+	assert_eq!(b["resources"], empty, "{b}");
+
+	// A model file, a tunnel, podkit's own backups and another team's application on the
+	// team's server: none of them an application, database, model, stack or server.
+	let server = server_id(&r.db, team).await;
+	let (s, project) = r
+		.send(
+			"POST",
+			&carol,
+			&format!("/teams/{carol_team}/projects"),
+			Some(json!({ "name": "shop", "slug": "shop" })),
+		)
+		.await;
+	assert!(s.is_success(), "{project}");
+	let carol_project = project["id"].as_i64().unwrap();
+	crate::tests::seed_application_on(&r.db, carol_project, server).await;
+	for sql in [
+		"INSERT INTO model_files (id, team_id, server_id, repo, revision, selection, total_bytes, status, volume_name)
+			VALUES (7100, $1, $2, 'o/m', 'main', '[]', 10, 'ready', 'weights-7100')",
+		"INSERT INTO cloudflare_accounts (id, team_id, name, account_id, api_token)
+			VALUES (8001, $1, 'cf', 'acct', '\\x00')",
+		"INSERT INTO server_tunnels (server_id, cloudflare_account_id, tunnel_id, tunnel_token)
+			VALUES ($2, 8001, 'tunnel', '\\x00')",
+		"INSERT INTO control_plane_backup_settings (server_id, container, pg_user, pg_database, schedule)
+			VALUES ($2, 'pg', 'podkit', 'podkit', '0 3 * * *')",
+	] {
+		sqlx::query(sql)
+			.bind(team)
+			.bind(server)
+			.execute(&r.db)
+			.await
+			.unwrap();
+	}
+	let (s, b) = r.get(&r.admin, &path).await;
+	assert_eq!(s, StatusCode::OK, "{b}");
+	let resources = &b["resources"];
+	assert_eq!(resources["model_files"], 1, "{b}");
+	assert_eq!(resources["tunnels"], 1, "{b}");
+	assert_eq!(resources["control_plane_backup"], true, "{b}");
+	assert_eq!(
+		resources["borrowers"],
+		json!([{ "team": "carol", "count": 1 }]),
+		"{b}"
+	);
+	assert_eq!(resources["deletable"], false, "{b}");
+
+	// The blockers are the 409 of the delete, word for word, for the console and for the owner.
+	let (s, refused) = r.send("DELETE", &r.admin, &path, None).await;
+	assert_eq!(s, StatusCode::CONFLICT, "{refused}");
+	let blockers: Vec<&str> = resources["blockers"]
+		.as_array()
+		.unwrap()
+		.iter()
+		.map(|v| v.as_str().unwrap())
+		.collect();
+	assert_eq!(
+		blockers,
+		[
+			"bob still has 1 model file, 1 tunnel. Delete them first, or suspend the team instead. podkit's own backups use a server or backup target of bob: choose others under Settings → Registration → Backup of podkit itself first.",
+			"bob lends a server that other teams still use: carol (1 thing). They must move or delete them first.",
+		]
+	);
+	assert_eq!(blockers.join(" "), refused["error"].as_str().unwrap());
+	let (s, owner) = call(
+		&r.app,
+		"DELETE",
+		&format!("/api/v1/teams/{team}?confirm=bob"),
+		Some(&bob),
+		None,
+	)
+	.await;
+	assert_eq!(s, StatusCode::CONFLICT, "{owner}");
+	assert_eq!(owner["error"], refused["error"]);
+
+	// Cleared, the same page says it is open and the delete goes through.
+	for sql in [
+		"DELETE FROM applications",
+		"DELETE FROM control_plane_backup_settings",
+		"DELETE FROM server_tunnels",
+		"DELETE FROM model_files",
+	] {
+		sqlx::query(sql).execute(&r.db).await.unwrap();
+	}
+	let (_, b) = r.get(&r.admin, &path).await;
+	assert_eq!(b["resources"], empty, "{b}");
+	assert_eq!(
+		r.send("DELETE", &r.admin, &path, None).await.0,
+		StatusCode::NO_CONTENT
+	);
+}
+
+/// Records the fields of every event it is given, as one line of `name=value` pairs.
+struct Lines(Arc<Mutex<Vec<String>>>);
+
+impl tracing::Subscriber for Lines {
+	fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+		true
+	}
+	fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+		tracing::span::Id::from_u64(1)
+	}
+	fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+	fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+	fn enter(&self, _: &tracing::span::Id) {}
+	fn exit(&self, _: &tracing::span::Id) {}
+	fn event(&self, event: &tracing::Event<'_>) {
+		struct Fields(String);
+		impl tracing::field::Visit for Fields {
+			fn record_debug(&mut self, f: &tracing::field::Field, v: &dyn std::fmt::Debug) {
+				use std::fmt::Write;
+				let _ = write!(self.0, "{}={v:?} ", f.name());
+			}
+		}
+		let mut fields = Fields(String::new());
+		event.record(&mut fields);
+		self.0.lock().unwrap().push(fields.0);
+	}
+}
+
+#[test]
+fn an_event_no_team_can_read_is_logged_by_action_and_ids_only() {
+	let seen = Arc::new(Mutex::new(Vec::new()));
+	let target = crate::audit::Target::new("user", UserId(77)).named("Dana Doe");
+	tracing::subscriber::with_default(Lines(seen.clone()), || {
+		service::log_unrecorded("admin.user_deleted", UserId(5), &target);
+	});
+	let lines = seen.lock().unwrap();
+	assert_eq!(
+		*lines,
+		[
+			"message=no team of the actor can read the audit log, so the event is only logged action=\"admin.user_deleted\" actor=5 target_kind=\"user\" target_id=77 "
+		]
+	);
 }

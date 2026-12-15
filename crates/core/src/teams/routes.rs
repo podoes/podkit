@@ -1,5 +1,7 @@
-use axum::extract::{Path, Query, State};
+use axum::body::{Body, Bytes};
+use axum::extract::{FromRequest, Path, Query, Request, State};
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -90,8 +92,37 @@ struct DeleteQuery {
 	confirm: Option<String>,
 }
 
+/// The most a delete's JSON body may hold: it carries one slug.
+const MAX_BODY: usize = 16 * 1024;
+
+/// The optional JSON body of a delete. An empty body is no body, whatever its `Content-Type`
+/// says: a client that always sends the header still has the query string form. A body
+/// that is there is read as [`Json`] reads it, so a malformed one is refused and a
+/// body with another content type is 415.
+struct OptionalBody(Option<DeleteTeamRequest>);
+
+impl<S: Send + Sync> FromRequest<S> for OptionalBody {
+	type Rejection = Response;
+
+	async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+		let (parts, body) = req.into_parts();
+		let bytes: Bytes = axum::body::to_bytes(body, MAX_BODY)
+			.await
+			.map_err(|_| StatusCode::PAYLOAD_TOO_LARGE.into_response())?;
+		if bytes.is_empty() {
+			return Ok(Self(None));
+		}
+		let req = Request::from_parts(parts, Body::from(bytes));
+		Option::<Json<DeleteTeamRequest>>::from_request(req, state)
+			.await
+			.map(|body| Self(body.map(|Json(b)| b)))
+			.map_err(IntoResponse::into_response)
+	}
+}
+
 /// Deletes the team. Caller must hold `delete team` (the Owner role) and send the team's
-/// slug as `confirm`, in the query string or in a JSON body (the query wins); refused while
+/// slug as `confirm`, in the query string or in a JSON body (the query wins; an empty body
+/// counts as none); refused while
 /// anything of the team would be destroyed or left behind (see
 /// [`crate::admin::service::remove_team`]).
 async fn remove(
@@ -99,11 +130,11 @@ async fn remove(
 	user: AuthUser,
 	Path(team): Path<TeamId>,
 	Query(query): Query<DeleteQuery>,
-	body: Option<Json<DeleteTeamRequest>>,
+	OptionalBody(body): OptionalBody,
 ) -> AppResult<StatusCode> {
 	let confirm = query
 		.confirm
-		.or_else(|| body.map(|Json(b)| b.confirm))
+		.or_else(|| body.map(|b| b.confirm))
 		.ok_or_else(|| {
 			ServerError::Validation(
 				"Send the team's slug as confirm, in the query string or the JSON body.".to_owned(),

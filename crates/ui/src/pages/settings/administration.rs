@@ -561,7 +561,6 @@ async fn team_page(
 			]
 		})
 		.collect();
-	let r = detail.resources;
 	let body = html! {
 		(tabs(&ctx, "teams"))
 		div class="flex flex-col gap-6" "data-signals"=(json!({ "confirm": "", "stop": false, "_error": "", "_busy": false }).to_string()) {
@@ -573,6 +572,10 @@ async fn team_page(
 						dt { "Created" } dd { (when(t.created_at)) }
 						dt { "Owners" } dd { (t.owners.join(", ")) }
 						dt { "Servers" } dd { (t.servers) }
+						@if !detail.borrowers.is_empty() {
+							dt { "Used by other teams" }
+							dd { (detail.borrowers.iter().map(|b| format!("{} ({})", b.name, b.count)).collect::<Vec<_>>().join(", ")) }
+						}
 						@if let Some(at) = t.suspended_at { dt { "Suspended" } dd { (when(at)) } }
 					}
 				}))
@@ -607,10 +610,11 @@ async fn team_page(
 					}
 				}))
 			(confirm_dialog("delete-team", "Delete this team?",
-				&r.refusal(&t.name).map_or_else(
-					|| "Its members, settings and audit log go.".to_owned(),
-					|why| format!("It cannot be deleted yet. {why}"),
-				),
+				&if detail.blockers.is_empty() {
+					"Its members, settings and audit log go.".to_owned()
+				} else {
+					format!("It cannot be deleted yet. {}", detail.blockers.join(" "))
+				},
 				&t.slug, &format!("{at}/delete"), "Delete team", &html! {}))
 		}
 	};

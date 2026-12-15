@@ -224,11 +224,47 @@ impl Resources {
 	}
 }
 
+/// Another team that still has things on a server of the team being deleted.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct Borrower {
+	pub name: String,
+	pub count: i64,
+}
+
+/// Why a team cannot be deleted yet, one sentence per cause: what it still has
+/// ([`Resources::refusal`]), and the teams that still use a server it lends. Empty when it can
+/// go. The 409 of a delete is these joined by a space, and the console shows the same.
+fn refusals(name: &str, resources: &Resources, borrowers: &[Borrower]) -> Vec<String> {
+	let mut out: Vec<String> = resources.refusal(name).into_iter().collect();
+	if !borrowers.is_empty() {
+		let list = borrowers
+			.iter()
+			.map(|b| {
+				format!(
+					"{} ({} thing{})",
+					b.name,
+					b.count,
+					if b.count == 1 { "" } else { "s" }
+				)
+			})
+			.collect::<Vec<_>>()
+			.join(", ");
+		out.push(format!(
+			"{name} lends a server that other teams still use: {list}. They must move or delete them first."
+		));
+	}
+	out
+}
+
 #[derive(Debug, Clone)]
 pub struct TeamDetail {
 	pub team: TeamRow,
 	pub members: Vec<Member>,
 	pub resources: Resources,
+	/// Teams that use a server of this one.
+	pub borrowers: Vec<Borrower>,
+	/// Empty when the team can be deleted.
+	pub blockers: Vec<String>,
 }
 
 /// What suspending a team did.
@@ -272,14 +308,20 @@ pub(crate) async fn record(db: &PgPool, actor: UserId, action: &str, target: Tar
 	if let Some(team) = home_team(db, actor).await {
 		audit::log(db, actor, team, action, target, diff).await;
 	} else {
-		tracing::info!(
-			action,
-			actor = actor.0,
-			?target,
-			?diff,
-			"no team of the actor can read the audit log, so the event is only logged"
-		);
+		log_unrecorded(action, actor, &target);
 	}
+}
+
+/// The process log's line for an event no team can read. Ids only: the target's name and the
+/// diff can hold an email (`admin.user_deleted`).
+pub(super) fn log_unrecorded(action: &str, actor: UserId, target: &Target) {
+	tracing::info!(
+		action,
+		actor = actor.0,
+		target_kind = target.kind,
+		target_id = target.id,
+		"no team of the actor can read the audit log, so the event is only logged"
+	);
 }
 
 // --- users -----------------------------------------------------------------------------------
@@ -629,10 +671,15 @@ pub async fn team(db: &PgPool, admin: UserId, id: TeamId) -> AppResult<TeamDetai
 	.bind(id.0)
 	.fetch_all(db)
 	.await?;
+	let resources = resources(db, id).await?;
+	let borrowers = borrowers(db, id).await?;
+	let blockers = refusals(&team.name, &resources, &borrowers);
 	Ok(TeamDetail {
 		team,
 		members,
-		resources: resources(db, id).await?,
+		resources,
+		borrowers,
+		blockers,
 	})
 }
 
@@ -776,24 +823,11 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 	] {
 		sqlx::query(lock).bind(id.0).execute(&mut *tx).await?;
 	}
-	let mut refusals: Vec<String> = resources(&mut *tx, id)
-		.await?
-		.refusal(&name)
-		.into_iter()
-		.collect();
-	let borrowers = borrowers(&mut tx, id).await?;
-	if !borrowers.is_empty() {
-		let list = borrowers
-			.iter()
-			.map(|(team, n)| format!("{team} ({n} thing{})", if *n == 1 { "" } else { "s" }))
-			.collect::<Vec<_>>()
-			.join(", ");
-		refusals.push(format!(
-			"{name} lends a server that other teams still use: {list}. They must move or delete them first."
-		));
-	}
-	if !refusals.is_empty() {
-		return Err(ServerError::Conflict(refusals.join(" ")));
+	let resources = resources(&mut *tx, id).await?;
+	let borrowers = borrowers(&mut *tx, id).await?;
+	let blockers = refusals(&name, &resources, &borrowers);
+	if !blockers.is_empty() {
+		return Err(ServerError::Conflict(blockers.join(" ")));
 	}
 	let servers = sqlx::query_scalar(
 		"SELECT DISTINCT server_id FROM networks
@@ -817,7 +851,10 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 /// Other teams' rows on the servers of `team`, per team: what the foreign keys of `servers`
 /// refuse to delete, and the cron tasks that would silently go. The test
 /// `only_the_borrower_tables_restrict_a_server` keeps this list whole.
-async fn borrowers(tx: &mut PgConnection, team: TeamId) -> Result<Vec<(String, i64)>, sqlx::Error> {
+async fn borrowers(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+) -> Result<Vec<Borrower>, sqlx::Error> {
 	sqlx::query_as(
 		r"SELECT t.name, COUNT(*) FROM (
 			SELECT p.team_id FROM applications r JOIN projects p ON p.id = r.project_id
@@ -842,7 +879,7 @@ async fn borrowers(tx: &mut PgConnection, team: TeamId) -> Result<Vec<(String, i
 		GROUP BY t.id, t.name ORDER BY t.name, t.id",
 	)
 	.bind(team.0)
-	.fetch_all(tx)
+	.fetch_all(db)
 	.await
 }
 

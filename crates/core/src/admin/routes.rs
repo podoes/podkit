@@ -12,8 +12,8 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::service::{
-	self, Listing, Member, Membership, Query as Filter, Resources, TeamDetail, TeamRow, Transfer,
-	Usage, UserDetail, UserRow,
+	self, Listing, Member, Membership, Query as Filter, TeamDetail, TeamRow, Transfer, Usage,
+	UserDetail, UserRow,
 };
 use super::stop::Stopped;
 use crate::auth::AuthUser;
@@ -241,22 +241,53 @@ impl From<&Member> for MemberResponse {
 }
 
 #[derive(Serialize)]
+struct BorrowerResponse {
+	/// A team that still has things on a server of this one.
+	team: String,
+	count: i64,
+}
+
+/// What the team still has, and so whether a delete is refused: the counts and the borrowers
+/// are what `remove_team` checks, `blockers` its refusal sentences word for word.
+#[derive(Serialize)]
 struct ResourcesResponse {
 	applications: i64,
 	databases: i64,
 	models: i64,
 	stacks: i64,
 	servers: i64,
+	model_files: i64,
+	tunnels: i64,
+	dns_providers: i64,
+	control_plane_backup: bool,
+	borrowers: Vec<BorrowerResponse>,
+	deletable: bool,
+	blockers: Vec<String>,
 }
 
-impl From<Resources> for ResourcesResponse {
-	fn from(r: Resources) -> Self {
+impl From<&TeamDetail> for ResourcesResponse {
+	fn from(d: &TeamDetail) -> Self {
+		let r = &d.resources;
 		Self {
 			applications: r.applications,
 			databases: r.databases,
 			models: r.models,
 			stacks: r.stacks,
 			servers: r.servers,
+			model_files: r.model_files,
+			tunnels: r.tunnels,
+			dns_providers: r.dns_providers,
+			control_plane_backup: r.control_plane_backup,
+			borrowers: d
+				.borrowers
+				.iter()
+				.map(|b| BorrowerResponse {
+					team: b.name.clone(),
+					count: b.count,
+				})
+				.collect(),
+			deletable: d.blockers.is_empty(),
+			blockers: d.blockers.clone(),
 		}
 	}
 }
@@ -274,7 +305,7 @@ impl From<&TeamDetail> for TeamDetailResponse {
 		Self {
 			team: TeamResponse::from(&d.team),
 			member_list: d.members.iter().map(MemberResponse::from).collect(),
-			resources: d.resources.into(),
+			resources: d.into(),
 		}
 	}
 }

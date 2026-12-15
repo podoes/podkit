@@ -20,7 +20,7 @@ use crate::auth::flow::{self, Kind as FlowKind, MAX_ATTEMPTS};
 use crate::auth::session::Method;
 use crate::auth::{open_session, record_everywhere, service, users};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{AuthProviderId, IdentityId, RoleId, UserId};
+use crate::ids::{AuthProviderId, IdentityId, RoleId, TeamId, UserId};
 use crate::state::{AppState, Registration};
 
 /// Ties the browser to the OIDC flow it started. `Lax`, not `Strict`: the provider
@@ -452,6 +452,16 @@ fn mapped_role(mapping: &[GroupRole], groups: &[String]) -> Option<RoleId> {
 		.map(|m| m.role_id)
 }
 
+/// Adds `user` to `team`; `NotFound` when the team was deleted meanwhile (see
+/// [`crate::teams::hold`]).
+async fn add_member(s: &AppState, team: TeamId, user: UserId, role: RoleId) -> AppResult<()> {
+	let mut tx = s.db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
+	crate::members::insert(&mut *tx, team, user, role).await?;
+	tx.commit().await?;
+	Ok(())
+}
+
 /// Puts a person who signed in through a team's provider in that team, and keeps their role
 /// in step with their groups. A provider of the instance changes no team.
 ///
@@ -472,7 +482,7 @@ pub async fn apply_groups(
 	match (member, mapped) {
 		(None, Some(role)) => {
 			crate::members::ensure_assignable(&s.db, team, role).await?;
-			crate::members::insert(&s.db, team, user, role).await?;
+			add_member(s, team, user, role).await?;
 			audit::record(
 				&s.db,
 				&ctx,
@@ -484,7 +494,7 @@ pub async fn apply_groups(
 		}
 		(None, None) if provider.group_roles.is_empty() => {
 			let role = default_role(&s.db).await?;
-			crate::members::insert(&s.db, team, user, role).await?;
+			add_member(s, team, user, role).await?;
 			audit::record(
 				&s.db,
 				&ctx,

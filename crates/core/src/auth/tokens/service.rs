@@ -126,6 +126,8 @@ pub async fn create(
 	let secret = crypto::generate_token(SECRET_LEN / 2);
 	let scopes: Vec<String> = body.scopes.iter().map(|s| s.as_str().to_owned()).collect();
 	let projects: Vec<i64> = body.project_ids.iter().map(|p| p.0).collect();
+	let mut tx = db.begin().await?;
+	crate::teams::hold(&mut tx, team).await?;
 	let row = sqlx::query_as!(
 		Row,
 		r#"
@@ -146,7 +148,7 @@ pub async fn create(
 		&projects,
 		body.expires_at,
 	)
-	.fetch_one(db)
+	.fetch_one(&mut *tx)
 	.await
 	.map_err(|e| {
 		if is_unique_violation(&e, NAME_CONSTRAINT) {
@@ -155,6 +157,7 @@ pub async fn create(
 			e.into()
 		}
 	})?;
+	tx.commit().await?;
 	let token: ApiToken = row.into();
 	audit::log(
 		db,

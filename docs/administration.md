@@ -132,11 +132,13 @@ administrator, or is not signed in, gets `404`. Lists take `q` (search), `limit`
 | `POST /api/v1/instance/users/{id}/suspend`, `…/unsuspend` | suspend, lift |
 | `DELETE /api/v1/instance/users/{id}` | delete (`204`) |
 | `GET /api/v1/instance/teams` | teams with a usage summary |
-| `GET /api/v1/instance/teams/{id}` | one team: members, every usage kind, what blocks its deletion |
+| `GET /api/v1/instance/teams/{id}` | one team: members, every usage kind, what blocks its deletion (see below) |
 | `POST /api/v1/instance/teams/{id}/suspend` | suspend; `{"stop": true}` also stops what runs |
 | `POST /api/v1/instance/teams/{id}/unsuspend` | lift |
 | `DELETE /api/v1/instance/teams/{id}` | delete (`204`); `409` says what is left |
 | `POST /api/v1/instance/admin/transfer` | hand the role over (`204`) |
+
+`GET /api/v1/instance/teams/{id}` answers `resources` with the counts a delete checks (`applications`, `databases`, `models`, `stacks`, `servers`, `model_files`, `tunnels`, `dns_providers` and `control_plane_backup`, a boolean), and, in the same object, `borrowers` (`[{"team": "carol", "count": 2}]`: the other teams that still have things on a server this team lends), `deletable` and `blockers`. `blockers` holds the sentences a delete answers `409` with, word for word, and is empty exactly when `deletable` is `true`; read it, not the counts alone, to know whether a delete will go through.
 
 `/api/v1/instance/quota-defaults` and `/control-plane-backup` keep working with a token of the
 administrator that has the scope, as before.
