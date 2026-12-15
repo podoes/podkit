@@ -12,6 +12,7 @@ use proto::{
 	WwwRedirect,
 };
 use sha2::{Digest, Sha256};
+use tracing::warn;
 
 use crate::podgate;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
@@ -656,9 +657,14 @@ async fn join_networks(
 		.map(|n| n.into_keys().collect())
 		.unwrap_or_default();
 	for name in want {
-		if !on.contains(name) {
-			podman.create_network(name, false).await?;
-			podman.connect_network(name, container, &[]).await?;
+		if on.contains(name) {
+			continue;
+		}
+		// One network that cannot be joined must not stop the setup of every other route.
+		if let Err(e) = podman.create_network(name, false).await {
+			warn!(network = %name, error = %e, "cannot create a network for the proxy");
+		} else if let Err(e) = podman.connect_network(name, container, &[]).await {
+			warn!(network = %name, %container, error = %e, "cannot connect the proxy to a network");
 		}
 	}
 	Ok(())
@@ -818,9 +824,13 @@ fn routed_network(label: Option<&String>, networks: &[&str]) -> Option<String> {
 }
 
 /// The networks Traefik should be on, given the network label of each routed
-/// container: the labelled ones other than the system network, deduplicated.
+/// container: the labelled ones a container may be on (never the system network, a name Podman
+/// would refuse, or a host-level one), deduplicated. A label that fails the check belongs to a
+/// container that was not deployed by podkit and is ignored.
 fn wanted_networks(labels: impl Iterator<Item = String>) -> Vec<String> {
-	let mut out: Vec<String> = labels.filter(|n| n != NETWORK).collect();
+	let mut out: Vec<String> = labels
+		.filter(|n| crate::networks::valid_member_network(n))
+		.collect();
 	out.sort();
 	out.dedup();
 	out
@@ -1888,6 +1898,24 @@ mod tests {
 		assert!(wanted_networks(std::iter::empty()).is_empty());
 	}
 
+	#[test]
+	fn a_network_label_podman_would_refuse_or_that_is_not_a_member_network_is_ignored() {
+		let want = wanted_networks(
+			[
+				"bad name",
+				"host",
+				"bridge",
+				"",
+				"podkit-env-3",
+				"a/b",
+				"imported-net",
+			]
+			.into_iter()
+			.map(String::from),
+		);
+		assert_eq!(want, ["imported-net", "podkit-env-3"]);
+	}
+
 	/// A Podman API on a unix socket that keeps which containers are on which networks, answers
 	/// the container and network inspects from that, and records every connect and disconnect as
 	/// `"<verb> <network> <container>"`.
@@ -1990,6 +2018,13 @@ mod tests {
 								json(serde_json::json!({ "Name": net, "Containers": on }))
 							}
 							("POST", ["networks", "create"]) => {
+								if String::from_utf8_lossy(&body).contains("bad name") {
+									return (
+										axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+										r#"{"message":"netavark: Invalid characters in network name"}"#
+											.to_owned(),
+									);
+								}
 								json(serde_json::json!({ "Id": "n", "Warning": "" }))
 							}
 							("POST", ["networks", net, verb]) => {
@@ -2105,6 +2140,22 @@ mod tests {
 			.await
 			.unwrap();
 		assert_eq!(fake.calls(), Vec::<String>::new());
+	}
+
+	#[tokio::test]
+	async fn a_network_the_proxy_cannot_join_does_not_stop_the_others() {
+		let fake = FakeNetworks::new(&[
+			("podkit", &["podkit-traefik"]),
+			("podkit-env-3", &["podkit-app-3-1"]),
+		]);
+		join_networks(
+			&fake.podman,
+			"podkit-traefik",
+			&["bad name".to_owned(), "podkit-env-3".to_owned()],
+		)
+		.await
+		.unwrap();
+		assert_eq!(fake.calls(), ["connect podkit-env-3 podkit-traefik"]);
 	}
 
 	#[tokio::test]

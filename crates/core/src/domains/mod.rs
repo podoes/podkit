@@ -1,9 +1,13 @@
 //! Custom hostnames routed to an application (table `custom_domains`).
 
-use crate::ids::{ApplicationId, DnsProviderId, DomainId};
+use crate::error::{AppResult, ServerError};
+use crate::ids::{ApplicationId, DnsProviderId, DomainId, ServerId, TeamId};
 
 pub mod routes;
 pub mod service;
+
+#[cfg(test)]
+mod wildcard_tests;
 
 pub use routes::router;
 
@@ -171,10 +175,7 @@ pub async fn free_counterparts(
 	.await?;
 	let covered = |name: &str| {
 		held.iter().any(|h| match h.strip_prefix("*.") {
-			Some(base) => name
-				.strip_suffix(base)
-				.and_then(|label| label.strip_suffix('.'))
-				.is_some_and(|label| !label.contains('.')),
+			Some(base) => under_wildcard(base, name),
 			None => h == name,
 		})
 	};
@@ -189,6 +190,83 @@ pub async fn free_counterparts(
 			to: host.clone(),
 		})
 		.collect())
+}
+
+/// Whether `name` is one label under `base`: what the certificate and the router of `*.base` take.
+fn under_wildcard(base: &str, name: &str) -> bool {
+	name.strip_suffix(base)
+		.and_then(|label| label.strip_suffix('.'))
+		.is_some_and(|label| !label.is_empty() && !label.contains('.'))
+}
+
+/// Refuses `host` (an exact name, or `*.base` for a wildcard) when another team on the same host
+/// holds the other half of the pair: a wildcard (a domain, or the wildcard of previews) that
+/// covers the exact name, or an exact name the wildcard would cover. A team on a lent server could
+/// otherwise get a valid certificate and a router for a name under a wildcard it does not own,
+/// where the exact router wins over the wildcard's. Teams that share the local server count as
+/// one host. A team's own wildcard and hosts never conflict with each other.
+///
+/// Callers hold `pg_advisory_xact_lock(hashtext(`[`wildcard_lock_key`]`(host)))` so that a
+/// wildcard and a host saved at the same time see each other.
+///
+/// # Errors
+/// `Conflict` names the pair without naming the other team's host.
+pub async fn check_other_teams_wildcards(
+	db: &sqlx::PgPool,
+	team: TeamId,
+	server: ServerId,
+	host: &str,
+) -> AppResult<()> {
+	let hosts: Vec<i64> = crate::servers::host_ids(db, server)
+		.await?
+		.into_iter()
+		.map(|h| h.0)
+		.collect();
+	let held: Vec<String> = sqlx::query_scalar(
+		"SELECT h.hostname FROM (
+			SELECT d.hostname, a.server_id, p.team_id FROM custom_domains d
+				JOIN applications a ON a.id = d.application_id
+				JOIN projects p ON p.id = a.project_id
+			UNION ALL
+			SELECT '*.' || ps.wildcard_domain, a.server_id, p.team_id FROM preview_settings ps
+				JOIN applications a ON a.id = ps.application_id
+				JOIN projects p ON p.id = a.project_id
+				WHERE ps.wildcard_domain IS NOT NULL
+		) h
+		WHERE h.team_id <> $2 AND h.server_id = ANY($1)",
+	)
+	.bind(&hosts)
+	.bind(team)
+	.fetch_all(db)
+	.await?;
+	match host.strip_prefix("*.") {
+		Some(base) => {
+			if held.iter().any(|h| under_wildcard(base, h)) {
+				return Err(ServerError::Conflict(format!(
+					"another team already serves a host on this server that {host} would cover"
+				)));
+			}
+		}
+		None => {
+			if held.iter().any(|h| {
+				h.strip_prefix("*.")
+					.is_some_and(|b| under_wildcard(b, host))
+			}) {
+				return Err(ServerError::Conflict(format!(
+					"{host} is under a wildcard that another team holds on this server"
+				)));
+			}
+		}
+	}
+	Ok(())
+}
+
+/// The text a wildcard and the hosts it covers lock on: the wildcard's base domain.
+#[must_use]
+pub fn wildcard_lock_key(host: &str) -> &str {
+	host.strip_prefix("*.")
+		.or_else(|| host.split_once('.').map(|(_, parent)| parent))
+		.unwrap_or(host)
 }
 
 /// Whether `host` is the other spelling that another application's `redirect_www` rule takes

@@ -129,6 +129,16 @@ pub async fn create_with_owner(
 		)
 		.execute(&mut *tx)
 		.await?;
+		// The proxy is the host's: a new row asks for the one the others chose.
+		sqlx::query(
+			"UPDATE servers SET ingress_proxy = (
+				SELECT o.ingress_proxy FROM servers o
+				WHERE o.is_local AND o.team_id <> $1 AND o.ingress_proxy IS NOT NULL LIMIT 1)
+			WHERE team_id = $1 AND is_local",
+		)
+		.bind(team.id)
+		.execute(&mut *tx)
+		.await?;
 	} else {
 		crate::quotas::defaults::apply(&mut tx, team.id).await?;
 	}

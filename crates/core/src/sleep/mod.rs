@@ -126,15 +126,21 @@ pub async fn settings(
 	.await
 }
 
-/// Whether any application on `server` is set to sleep.
+/// Whether any application on the host of `server`, whichever team's row it is on, is set to
+/// sleep.
 pub async fn any_on_server(
-	db: impl PgExecutor<'_>,
+	db: &sqlx::PgPool,
 	server: crate::ids::ServerId,
 ) -> Result<bool, sqlx::Error> {
+	let hosts: Vec<i64> = crate::servers::host_ids(db, server)
+		.await?
+		.into_iter()
+		.map(|h| h.0)
+		.collect();
 	sqlx::query_scalar(
-		"SELECT EXISTS (SELECT 1 FROM applications WHERE server_id = $1 AND sleep_after_s IS NOT NULL)",
+		"SELECT EXISTS (SELECT 1 FROM applications WHERE server_id = ANY($1) AND sleep_after_s IS NOT NULL)",
 	)
-	.bind(server)
+	.bind(&hosts)
 	.fetch_one(db)
 	.await
 }
