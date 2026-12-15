@@ -103,6 +103,8 @@ jobs:
       - run: python3 podkit-templates/scripts/build.py
       # Starts the server and the agent (no Podman: the agent gets a stub socket),
       # leaves them idle and fails when an idle RSS is over scripts/footprint.budget.
+      # The file-backed idle RSS depends on what the page cache maps of the binary (#378); with the
+      # cache dropped it was 10268, 10456 and 10484 KB over three runs of one commit.
       - name: drop the page cache
         run: sync && sudo sh -c "echo 3 > /proc/sys/vm/drop_caches"
       - name: idle RSS budgets
