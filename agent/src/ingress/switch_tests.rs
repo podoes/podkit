@@ -301,13 +301,13 @@ async fn a_webhook_without_a_password_leaves_a_running_proxy_alone_when_podgate_
 	refused(&fake, &wanted, "webhook without a password").await;
 }
 
+/// `dns::check` reads the same files first and refuses a missing provider there, so the solver
+/// can only fail here when a file vanishes between the two reads. The plan reports it; that it
+/// runs before the removal is the order the other Traefik tests pin (same function).
 #[tokio::test]
-async fn a_provider_whose_files_vanish_is_refused_before_traefik_replaces_the_proxy() {
-	// `dns::check` reads the same files first, so a missing provider is refused there; the
-	// solver is the second reader, and it too runs in the plan, not after the removal.
+async fn the_traefik_plan_reports_a_provider_whose_files_vanished() {
 	let fake = Fake::new(Behavior::default()).await;
-	let wanted = with_email(Proxy::Traefik);
-	let mut gone = wanted.clone();
+	let mut gone = with_email(Proxy::Traefik);
 	gone.dns.push(proto::DnsResolver {
 		id: 4,
 		kind: proto::DnsKind::Rfc2136,
