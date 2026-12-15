@@ -196,6 +196,7 @@ pub fn state(db: PgPool) -> AppState {
 			registration: Registration::Open,
 			team_creation: TeamCreation::Anyone,
 			outbound_private: None,
+			deploy_deadline: crate::jobs::worker::DEFAULT_DEPLOY_DEADLINE,
 			public_url: None,
 		}),
 	}

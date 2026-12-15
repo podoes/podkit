@@ -565,6 +565,40 @@ async fn the_agent_is_told_the_policy_only_for_a_routed_application_with_one(db:
 }
 
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_canary_deploy_job_gets_the_deploy_deadline_plus_the_policys_own_timeout(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	let app = w.create_app("shop").await;
+	let limit_of = |app: i64| {
+		let w = &w;
+		async move {
+			let queued = deployments::queue(&w.state, &w.stored(app).await, None, None)
+				.await
+				.unwrap();
+			let job = jobs::latest_for(&w.db, JobKind::Deploy, queued.id.0)
+				.await
+				.unwrap()
+				.unwrap();
+			jobs::worker::deploy_limit(&w.state, &job).await
+		}
+	};
+	let plain = limit_of(app).await;
+	assert_eq!(plain.after, std::time::Duration::from_secs(3600));
+	assert!(!plain.canary);
+
+	// 5 % every 300 s needs 6300 s of rollout: more than the 3600 s of a plain deploy.
+	let (status, _) = w
+		.canary(
+			app,
+			json!({ "canary": { "step_percent": 5, "interval_secs": 300 } }),
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK);
+	let canary = limit_of(app).await;
+	assert_eq!(canary.after, std::time::Duration::from_secs(3600 + 6300));
+	assert!(canary.canary);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_rolled_back_canary_fails_its_deployment_and_leaves_the_running_one(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;

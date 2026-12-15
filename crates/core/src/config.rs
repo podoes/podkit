@@ -133,6 +133,11 @@ pub struct ServerConfig {
 	/// never reachable.
 	#[config(env = "OUTBOUND_PRIVATE")]
 	pub outbound_private: Option<String>,
+	/// Minutes a deploy job may run (the wait for a build place and the build included) before
+	/// it is cancelled and fails. 10 to 1440. An application with a canary policy gets this
+	/// plus the canary's own timeout.
+	#[config(env = "DEPLOY_DEADLINE_MINUTES", default = 60)]
+	pub deploy_deadline_minutes: i32,
 	/// Seconds between the samples of each active server's CPU, memory, disk,
 	/// network and containers (`/v1/stats`). At least 5.
 	#[config(env = "METRICS_INTERVAL_SECS", default = 30)]

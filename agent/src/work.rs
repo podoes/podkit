@@ -1,46 +1,90 @@
 //! The build workspaces under `<data_dir>/work`. A build takes one (`deploy-*`) and removes it
 //! when it ends; an agent that is killed in the middle (out of memory, a restart, a power cut)
 //! leaves it, with up to a context's worth of files in it.
+//!
+//! Which workspace is a leftover is not told by its age: a directory's own modification time
+//! does not move while files inside it change, and how long a build may run is the control
+//! plane's setting. This process knows exactly which workspaces it handed out and has not
+//! dropped, so every other `deploy-*` is a leftover, whatever its age.
 
-use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::collections::HashSet;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 /// Prefix of the directory a build works in.
 pub const PREFIX: &str = "deploy-";
-/// A workspace untouched this long belongs to a build that no longer runs: longer than any
-/// build the control plane lets run (its job deadline is 60 minutes).
-pub const MAX_AGE: Duration = Duration::from_hours(2);
 
-/// Removes the `deploy-*` workspaces in `root` that were last changed more than `older_than`
-/// ago. At start nothing runs yet, so every one of them is stale: pass [`Duration::ZERO`].
-/// Anything else in `root` is left alone, and a workspace that cannot be removed is logged.
-pub async fn sweep(root: &Path, older_than: Duration) {
+/// The workspaces of the builds running in this process.
+static ACTIVE: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+
+fn active() -> std::sync::MutexGuard<'static, Option<HashSet<PathBuf>>> {
+	ACTIVE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A build's directory: removed, and no longer protected from the sweep, when dropped.
+#[derive(Debug)]
+pub struct Workspace {
+	dir: tempfile::TempDir,
+}
+
+impl Workspace {
+	/// The directory.
+	#[must_use]
+	pub fn path(&self) -> &Path {
+		self.dir.path()
+	}
+}
+
+impl Drop for Workspace {
+	fn drop(&mut self) {
+		if let Some(set) = active().as_mut() {
+			set.remove(self.dir.path());
+		}
+	}
+}
+
+/// Removes the leftovers in `root`, then makes a workspace there. Sweeping and registering
+/// happen under one lock, so the sweep never sees a workspace that is not registered yet.
+///
+/// # Errors
+/// The directory cannot be made.
+pub async fn create(root: &Path) -> io::Result<Workspace> {
 	let root = root.to_owned();
-	let removed = tokio::task::spawn_blocking(move || sweep_blocking(&root, older_than)).await;
-	if let Err(e) = removed {
+	tokio::task::spawn_blocking(move || {
+		let mut guard = active();
+		let set = guard.get_or_insert_with(HashSet::new);
+		sweep_locked(&root, set);
+		let dir = tempfile::Builder::new().prefix(PREFIX).tempdir_in(&root)?;
+		set.insert(dir.path().to_owned());
+		Ok(Workspace { dir })
+	})
+	.await
+	.map_err(io::Error::other)?
+}
+
+/// Removes every `deploy-*` in `root` that no running build owns. At agent start none does.
+pub async fn sweep(root: &Path) {
+	let root = root.to_owned();
+	let done = tokio::task::spawn_blocking(move || {
+		let mut guard = active();
+		sweep_locked(&root, guard.get_or_insert_with(HashSet::new));
+	})
+	.await;
+	if let Err(e) = done {
 		tracing::warn!(error = %e, "sweeping the build workspaces failed");
 	}
 }
 
-fn sweep_blocking(root: &Path, older_than: Duration) {
+fn sweep_locked(root: &Path, owned: &HashSet<PathBuf>) {
 	let Ok(entries) = std::fs::read_dir(root) else {
 		return;
 	};
-	let Some(cutoff) = SystemTime::now().checked_sub(older_than) else {
-		return;
-	};
 	for entry in entries.flatten() {
-		if !entry.file_name().to_string_lossy().starts_with(PREFIX) {
-			continue;
-		}
-		let stale = entry
-			.metadata()
-			.and_then(|m| m.modified())
-			.is_ok_and(|modified| modified <= cutoff);
-		if !stale {
-			continue;
-		}
 		let path = entry.path();
+		if !entry.file_name().to_string_lossy().starts_with(PREFIX) || owned.contains(&path) {
+			continue;
+		}
 		// A symlink named like a workspace is removed as the link, never followed.
 		let removed = match entry.file_type() {
 			Ok(kind) if kind.is_dir() => std::fs::remove_dir_all(&path),
@@ -58,17 +102,17 @@ fn sweep_blocking(root: &Path, older_than: Duration) {
 #[cfg(test)]
 mod tests {
 	use std::fs::{File, FileTimes};
+	use std::time::{Duration, SystemTime};
 
 	use super::*;
 
-	fn workspace(root: &Path, name: &str, age: Duration) {
+	fn leftover(root: &Path, name: &str, age: Duration) {
 		let dir = root.join(name);
 		std::fs::create_dir_all(dir.join("src/deep")).unwrap();
 		std::fs::write(dir.join("src/deep/context.tar"), b"x").unwrap();
-		let old = SystemTime::now() - age;
 		File::open(&dir)
 			.unwrap()
-			.set_times(FileTimes::new().set_modified(old))
+			.set_times(FileTimes::new().set_modified(SystemTime::now() - age))
 			.unwrap();
 	}
 
@@ -82,21 +126,50 @@ mod tests {
 	}
 
 	#[tokio::test]
-	async fn a_sweep_removes_only_old_build_workspaces() {
+	async fn a_sweep_removes_every_leftover_workspace_and_nothing_else() {
 		let root = tempfile::tempdir().unwrap();
-		workspace(root.path(), "deploy-old", Duration::from_hours(3));
-		workspace(root.path(), "deploy-running", Duration::from_secs(60));
-		workspace(root.path(), "keep-me", Duration::from_hours(9));
+		leftover(root.path(), "deploy-old", Duration::from_hours(3));
+		leftover(root.path(), "deploy-new", Duration::from_secs(1));
+		leftover(root.path(), "keep-me", Duration::from_hours(9));
 		std::fs::write(root.path().join("deploy-file"), b"x").unwrap();
-		File::open(root.path().join("deploy-file"))
-			.unwrap()
-			.set_times(FileTimes::new().set_modified(SystemTime::now() - Duration::from_hours(9)))
-			.unwrap();
 
-		sweep(root.path(), MAX_AGE).await;
-		assert_eq!(names(root.path()), ["deploy-running", "keep-me"]);
-
-		sweep(root.path(), Duration::ZERO).await;
+		sweep(root.path()).await;
 		assert_eq!(names(root.path()), ["keep-me"]);
+	}
+
+	#[tokio::test]
+	async fn a_running_builds_workspace_survives_any_sweep_however_old_it_looks() {
+		let root = tempfile::tempdir().unwrap();
+		leftover(root.path(), "deploy-orphan", Duration::from_secs(1));
+		let running = create(root.path()).await.unwrap();
+		// The directory's own time says three hours ago while a file inside is being written.
+		std::fs::write(running.path().join("context.tar"), b"fresh").unwrap();
+		File::open(running.path())
+			.unwrap()
+			.set_times(FileTimes::new().set_modified(SystemTime::now() - Duration::from_hours(3)))
+			.unwrap();
+		let ours = running
+			.path()
+			.file_name()
+			.unwrap()
+			.to_string_lossy()
+			.into_owned();
+		// Creating the workspace already swept the orphan.
+		assert_eq!(names(root.path()), std::slice::from_ref(&ours));
+
+		leftover(root.path(), "deploy-orphan-2", Duration::from_hours(5));
+		sweep(root.path()).await;
+		assert_eq!(names(root.path()), [ours]);
+		assert_eq!(
+			std::fs::read(running.path().join("context.tar")).unwrap(),
+			b"fresh"
+		);
+
+		let path = running.path().to_owned();
+		drop(running);
+		assert!(!path.exists(), "dropping the workspace removes it");
+		leftover(root.path(), "deploy-after", Duration::from_secs(1));
+		sweep(root.path()).await;
+		assert!(names(root.path()).is_empty());
 	}
 }

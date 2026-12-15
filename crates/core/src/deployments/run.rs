@@ -338,7 +338,7 @@ async fn build_elsewhere(
 		auth,
 		build,
 		options: BuildOptions {
-			allow_private_git: state.outbound.allow_private(),
+			allow_private_git: Some(state.outbound.allow_private()),
 			..plan.options()
 		},
 	};
@@ -921,7 +921,7 @@ pub(crate) async fn app_source(
 			auth: git_auth(state, application).await?,
 			build: build_for(state, application).await?,
 			options: BuildOptions {
-				allow_private_git: state.outbound.allow_private(),
+				allow_private_git: Some(state.outbound.allow_private()),
 				..builds::options_for(&state.db, application)
 					.await
 					.map_err(|e| db_failure(&e))?

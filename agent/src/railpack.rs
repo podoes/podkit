@@ -425,7 +425,7 @@ mod tests {
 			cpu_cores: Some(1.5),
 			memory_bytes: Some(2 << 30),
 			cache_max_bytes: Some(5_000_000_000),
-			allow_private_git: false,
+			allow_private_git: None,
 		};
 		let spec = build_spec(
 			Path::new("/s"),

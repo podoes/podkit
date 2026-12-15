@@ -21,10 +21,13 @@ use crate::state::AppState;
 /// server drain: each mostly waits for the jobs it queues, which need the slots.
 const MAX_JOBS_PER_SERVER: i64 = 2;
 
-/// How long a deploy job may run, the wait for a build slot and the build included. Past it
-/// the job is cancelled and fails: a repository host that stalls, or a build that never ends,
-/// must not hold one of the server's job slots for ever.
-pub const DEPLOY_DEADLINE: Duration = Duration::from_hours(1);
+/// How long a deploy job may run when the instance does not say (`DEPLOY_DEADLINE_MINUTES`),
+/// the wait for a build slot and the build included. Past it the job is cancelled and fails: a
+/// repository host that stalls, or a build that never ends, must not hold one of the server's
+/// job slots for ever.
+pub const DEFAULT_DEPLOY_DEADLINE: Duration = Duration::from_hours(1);
+/// The accepted range of `DEPLOY_DEADLINE_MINUTES`.
+pub const DEPLOY_DEADLINE_MINUTES: std::ops::RangeInclusive<u32> = 10..=1440;
 /// How long a job that was told to stop at its deadline gets to clean up before it is dropped.
 const CANCEL_GRACE: Duration = Duration::from_secs(60);
 
@@ -194,9 +197,14 @@ async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	let (result, log) = match state.logs.open(job.id).await {
 		Ok(mut log) => {
 			let run = dispatch(&state, &job, &token, &mut log);
+			// Only a deploy builds. A preview, a move, a drain or an environment clone queues
+			// deploy jobs and waits for them in steps of their own (at most an hour each), so
+			// the deploys are what must end; a parent that waits for many of them (a drain) is
+			// not meant to be cut at one deploy's limit.
 			let result = match job.kind {
 				JobKind::Deploy => {
-					Box::pin(within_deadline(DEPLOY_DEADLINE, CANCEL_GRACE, &token, run)).await
+					let limit = deploy_limit(&state, &job).await;
+					Box::pin(within_deadline(limit, CANCEL_GRACE, &token, run)).await
 				}
 				_ => run.await,
 			};
@@ -238,10 +246,67 @@ async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	state.jobs.notify.notify_one();
 }
 
-/// Runs `work`; when `deadline` passes first it cancels `token`, gives `work` `grace` to wind
+/// How long a job may run, and which rule said so (the message names it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limit {
+	pub after: Duration,
+	/// Whether a canary rollout stretched it past the instance's deploy deadline.
+	pub canary: bool,
+}
+
+/// The limit of a deploy: `base` (`DEPLOY_DEADLINE_MINUTES`), and for an application with a
+/// canary policy `base` plus the policy's own timeout (`canary_secs`): the clone and the build
+/// come first and take what a plain deploy takes, then the rollout runs for up to its timeout.
+#[must_use]
+pub fn limit(base: Duration, canary_secs: Option<u64>) -> Limit {
+	match canary_secs {
+		Some(secs) => Limit {
+			after: base + Duration::from_secs(secs),
+			canary: true,
+		},
+		None => Limit {
+			after: base,
+			canary: false,
+		},
+	}
+}
+
+impl Limit {
+	fn message(self) -> String {
+		let minutes = self.after.as_secs().div_ceil(60);
+		if self.canary {
+			format!(
+				"the canary deploy ran longer than {minutes} minutes (the deploy deadline plus the canary timeout) and was stopped"
+			)
+		} else {
+			format!(
+				"the deploy ran longer than {minutes} minutes (DEPLOY_DEADLINE_MINUTES) and was stopped"
+			)
+		}
+	}
+}
+
+/// The limit of this deploy job: the instance's deadline, stretched by the application's canary
+/// policy when it has one.
+pub(crate) async fn deploy_limit(state: &AppState, job: &Job) -> Limit {
+	let canary = sqlx::query_scalar::<_, Option<sqlx::types::Json<crate::canary::Policy>>>(
+		"SELECT a.canary FROM deployments d JOIN applications a ON a.id = d.application_id
+		WHERE d.id = $1",
+	)
+	.bind(job.target_id)
+	.fetch_optional(&state.db)
+	.await
+	.ok()
+	.flatten()
+	.flatten()
+	.map(|sqlx::types::Json(policy)| policy.timeout_secs());
+	limit(state.config.deploy_deadline, canary)
+}
+
+/// Runs `work`; when `limit` passes first it cancels `token`, gives `work` `grace` to wind
 /// down, and fails the job with a message that says why.
 async fn within_deadline(
-	deadline: Duration,
+	limit: Limit,
 	grace: Duration,
 	token: &CancellationToken,
 	work: impl Future<Output = Result<(), JobFailure>>,
@@ -249,13 +314,10 @@ async fn within_deadline(
 	let mut work = std::pin::pin!(work);
 	tokio::select! {
 		result = &mut work => result,
-		() = tokio::time::sleep(deadline) => {
+		() = tokio::time::sleep(limit.after) => {
 			token.cancel();
 			let _ = tokio::time::timeout(grace, &mut work).await;
-			Err(JobFailure::Failed(format!(
-				"the deploy ran longer than {} minutes and was stopped",
-				deadline.as_secs() / 60
-			)))
+			Err(JobFailure::Failed(limit.message()))
 		}
 	}
 }
@@ -373,8 +435,76 @@ mod tests {
 		.unwrap();
 	}
 
+	fn secs(n: u64) -> Duration {
+		Duration::from_secs(n)
+	}
+
+	#[test]
+	fn a_canary_stretches_the_deadline_by_its_own_timeout_and_a_plain_deploy_does_not() {
+		let base = Duration::from_hours(1);
+		assert_eq!(
+			limit(base, None),
+			Limit {
+				after: secs(3600),
+				canary: false
+			}
+		);
+		// 5 % every 300 s: ceil(100/5) * 300 + 300 = 6300 s of rollout, after the build.
+		assert_eq!(
+			limit(base, Some(6300)),
+			Limit {
+				after: secs(9900),
+				canary: true
+			}
+		);
+	}
+
 	#[tokio::test(start_paused = true)]
-	async fn a_job_past_its_deadline_is_cancelled_and_fails_with_the_reason() {
+	async fn a_deploy_is_cancelled_at_the_deadline_and_a_canary_rollout_of_the_same_length_is_not()
+	{
+		// A deploy that needs 25 s with a 10 s deadline: cancelled, and the message names the limit.
+		let token = CancellationToken::new();
+		let result = within_deadline(limit(secs(10), None), secs(5), &token, async {
+			tokio::time::sleep(secs(25)).await;
+			Ok(())
+		})
+		.await;
+		assert!(matches!(
+			&result,
+			Err(JobFailure::Failed(m))
+				if m == "the deploy ran longer than 1 minutes (DEPLOY_DEADLINE_MINUTES) and was stopped"
+		));
+		assert!(token.is_cancelled());
+
+		// The same 25 s with a canary timeout of 30 s on top of the 10 s: finishes.
+		let token = CancellationToken::new();
+		let result = within_deadline(limit(secs(10), Some(30)), secs(5), &token, async {
+			tokio::time::sleep(secs(25)).await;
+			Ok(())
+		})
+		.await;
+		assert!(result.is_ok());
+		assert!(!token.is_cancelled());
+
+		// A canary that outlasts even that names the canary limit.
+		let result = within_deadline(
+			limit(secs(10), Some(30)),
+			secs(5),
+			&CancellationToken::new(),
+			async {
+				tokio::time::sleep(secs(100)).await;
+				Ok(())
+			},
+		)
+		.await;
+		assert!(matches!(
+			&result,
+			Err(JobFailure::Failed(m)) if m.starts_with("the canary deploy ran longer than 1 minutes")
+		));
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_job_past_its_deadline_is_cancelled_and_cleans_up() {
 		let token = CancellationToken::new();
 		let seen = token.clone();
 		let cleaned_up = std::sync::atomic::AtomicBool::new(false);
@@ -383,16 +513,12 @@ mod tests {
 			cleaned_up.store(true, std::sync::atomic::Ordering::SeqCst);
 			Err(JobFailure::Cancelled)
 		};
-		let result = within_deadline(
-			Duration::from_secs(3600),
-			Duration::from_secs(60),
-			&token,
-			work,
-		)
-		.await;
+		let result =
+			within_deadline(limit(Duration::from_hours(1), None), secs(60), &token, work).await;
 		assert!(matches!(
 			result,
-			Err(JobFailure::Failed(m)) if m == "the deploy ran longer than 60 minutes and was stopped"
+			Err(JobFailure::Failed(m))
+				if m == "the deploy ran longer than 60 minutes (DEPLOY_DEADLINE_MINUTES) and was stopped"
 		));
 		assert!(cleaned_up.load(std::sync::atomic::Ordering::SeqCst));
 	}
@@ -401,8 +527,8 @@ mod tests {
 	async fn a_job_that_ignores_the_cancel_is_dropped_after_the_grace() {
 		let token = CancellationToken::new();
 		let result = within_deadline(
-			Duration::from_secs(10),
-			Duration::from_secs(5),
+			limit(secs(10), None),
+			secs(5),
 			&token,
 			std::future::pending(),
 		)
@@ -414,12 +540,9 @@ mod tests {
 	#[tokio::test(start_paused = true)]
 	async fn a_job_that_finishes_in_time_keeps_its_own_result() {
 		let token = CancellationToken::new();
-		let result = within_deadline(
-			Duration::from_secs(10),
-			Duration::from_secs(5),
-			&token,
-			async { Err(JobFailure::Failed("build failed".to_owned())) },
-		)
+		let result = within_deadline(limit(secs(10), None), secs(5), &token, async {
+			Err(JobFailure::Failed("build failed".to_owned()))
+		})
 		.await;
 		assert!(matches!(result, Err(JobFailure::Failed(m)) if m == "build failed"));
 		assert!(!token.is_cancelled());

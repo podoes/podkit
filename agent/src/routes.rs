@@ -1074,9 +1074,9 @@ async fn put_remote_routes(
 	State(ctx): State<Arc<Ctx>>,
 	Json(table): Json<proto::RemoteRoutes>,
 ) -> Result<StatusCode, ApiError> {
-	let text = crate::remote_routes::render(&table)
+	let rendered = crate::remote_routes::render(&table)
 		.map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
-	crate::remote_routes::write(&ctx.data_dir, &text)
+	crate::remote_routes::write(&ctx.data_dir, &rendered.text)
 		.await
 		.map_err(|e| {
 			ApiError::new(

@@ -134,25 +134,35 @@ what is serving.
   `agent/src/source.rs`). Git also gives up on an HTTPS transfer slower than 1000 bytes a second
   for 60 seconds, and `ssh` on a silent server after 30 s to connect and 60 s without an answer.
   The deploy log says `git clone did not finish within 600s and was stopped`.
-- **A deploy job** is cancelled when it has run for **60 minutes** (`DEPLOY_DEADLINE` in
-  `crates/core/src/jobs/worker.rs`), the wait for a build place and the build included. It ends
-  as failed with `the deploy ran longer than 60 minutes and was stopped`, and the job slot is
-  free again. The job gets 60 seconds to stop what it started before it is dropped.
+- **A deploy job** is cancelled when it has run for **60 minutes**, the wait for a build place and
+  the build included. The limit is `DEPLOY_DEADLINE_MINUTES` on the control plane
+  (`deploy_deadline_minutes` in `config.toml`; 10 to 1440, default 60; podkit refuses to start
+  with a value outside it). The job ends as failed with `the deploy ran longer than 60 minutes
+  (DEPLOY_DEADLINE_MINUTES) and was stopped`, and the job slot is free again. The job gets 60
+  seconds to stop what it started before it is dropped. **A canary rollout extends it**: an
+  application with a canary policy gets the deadline plus the policy's own timeout
+  (`ceil(100 / step) * interval + 300` seconds, see `docs/canary.md`), because the clone and the
+  build come first and the rollout after them; if that is exceeded the message says `the canary
+  deploy ran longer than N minutes (the deploy deadline plus the canary timeout)`. Only deploy jobs
+  build. A preview, a move, a drain or an environment clone queues deploy jobs and waits for each
+  in steps of its own, so it ends when they do.
 - **Repository addresses** follow the outbound policy (`docs/outbound.md`) on the agent that
   clones, the build server's included. The host of an `https://`, `ssh://` or `user@host:path`
   address is resolved first; loopback, link-local (the cloud metadata address), reserved and
   multicast addresses are refused, and private addresses (RFC 1918, CGNAT, unique local) are
   refused unless `outbound_private` is `allow`, which is the default except when `REGISTRATION` is
-  `open`. A self-hosted git server on a private address therefore needs `outbound_private=allow`;
+  `open`. An agent that is newer than its control plane (one that does not send the setting) keeps
+  allowing private addresses, as before; loopback and link-local are refused either way. A self-hosted git server on a private address therefore needs `outbound_private=allow`;
   there is no per-repository allow. The deploy log says only `the repository address cannot be
   reached from this server`, whatever the reason. Git resolves the name again when it connects, so
   a name that changes its answer in between is not caught. Git does not follow HTTP redirects
   (`http.followRedirects=false`), because a public server could send it to an address the policy
   refuses: use the final address of the repository (for GitLab, with `.git`).
 - **Build workspaces** are `<data_dir>/work/deploy-*`. A build removes its own. The agent removes
-  every one at start (nothing runs yet) and, before each clone, those untouched for 2 hours (longer
-  than any build a deploy job allows), so a build cut off by a crash or a restart does not keep
-  its files.
+  every one at start (nothing runs yet) and, before each new workspace, every one that no build of
+  this process owns. Age is not used: a directory's own modification time does not move while the
+  files in it change, and how long a build may run is a setting, so a build cut off by a crash or a
+  restart does not keep its files and a build that is still running never loses them.
 
 ## Where it is
 

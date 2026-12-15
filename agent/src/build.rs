@@ -73,7 +73,7 @@ mod build_cache {
 			cpu_cores: cpu,
 			memory_bytes: memory,
 			cache_max_bytes: None,
-			allow_private_git: false,
+			allow_private_git: None,
 		}
 	}
 

@@ -221,7 +221,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	}
 	sweep_backups(&args.data_dir.join("backups"));
 	// Nothing runs yet, so every workspace in `work` is left over from a build that was cut off.
-	agent::work::sweep(&args.data_dir.join("work"), Duration::ZERO).await;
+	agent::work::sweep(&args.data_dir.join("work")).await;
 
 	let podman = Podman::connect(&args.podman_socket)?;
 	agent::egress::install(

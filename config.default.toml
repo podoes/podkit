@@ -23,5 +23,8 @@ team_creation = "admin"
 # in Settings -> Registration, and without one "allow" for first-user and closed, "deny" for
 # open. Loopback, link-local and metadata addresses are never reachable.
 # outbound_private = "allow"
+# Minutes a deploy job may run before it is cancelled (10 to 1440). A canary rollout adds its own
+# timeout to this.
+# deploy_deadline_minutes = 60
 # Seconds between samples of each active server (CPU, memory, disk, network, containers).
 metrics_interval_secs = 30

@@ -30,7 +30,7 @@ use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use proto::{Egress, EgressRules, EgressState, EgressStatus};
@@ -177,6 +177,9 @@ pub struct Enforcer {
 	/// Held across reading the containers, loading the table and reading it back, so two
 	/// starts at once cannot load a table that misses the other's address.
 	apply_lock: Mutex<()>,
+	/// The saved rules and requirement as of the last [`Enforcer::persist`], readable while
+	/// `inner` is held by something slow, so a status that gave up waiting still shows them.
+	view: std::sync::Mutex<(Option<EgressRules>, bool)>,
 }
 
 static ENFORCER: OnceLock<Arc<Enforcer>> = OnceLock::new();
@@ -202,7 +205,7 @@ async fn load(data_dir: &Path, rootless: Option<bool>, tools: Tools) -> Enforcer
 		),
 	};
 	let path = data_dir.join("egress.json");
-	let saved = tokio::fs::read(&path)
+	let saved: Saved = tokio::fs::read(&path)
 		.await
 		.ok()
 		.and_then(|b| serde_json::from_slice(&b).ok())
@@ -212,6 +215,7 @@ async fn load(data_dir: &Path, rootless: Option<bool>, tools: Tools) -> Enforcer
 		backend,
 		why_not,
 		path,
+		view: std::sync::Mutex::new((saved.rules.clone(), saved.required)),
 		inner: Mutex::new(Inner {
 			saved,
 			..Inner::default()
@@ -547,6 +551,8 @@ pub fn render(rules: &EgressRules, layout: &Layout) -> Rendered {
 
 impl Enforcer {
 	async fn persist(&self, saved: &Saved) {
+		*self.view.lock().unwrap_or_else(PoisonError::into_inner) =
+			(saved.rules.clone(), saved.required);
 		match serde_json::to_vec(saved) {
 			Ok(bytes) => {
 				if let Err(e) = write_atomic(&self.path, &bytes).await {
@@ -847,9 +853,10 @@ impl Enforcer {
 	/// something slow may hold.
 	fn unknown_status(&self, reason: String) -> EgressStatus {
 		let (rules, required) = self
-			.inner
-			.try_lock()
-			.map_or((None, false), |i| (i.saved.rules.clone(), i.saved.required));
+			.view
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.clone();
 		EgressStatus {
 			state: EgressState::NotEnforced,
 			backend: self.backend.map_or("none", Backend::label).to_owned(),
@@ -1688,6 +1695,8 @@ esac"#
 		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 		let podman = Podman::connect(&socket.display().to_string()).unwrap();
 
+		// Something slow (an apply stuck in nft) holds the state while the status is asked for.
+		let held = fake.enforcer.inner.lock().await;
 		let started = std::time::Instant::now();
 		let status = fake
 			.enforcer
@@ -1699,6 +1708,7 @@ esac"#
 			status.reason.as_deref(),
 			Some("the outbound limits could not be checked within 200ms")
 		);
+		drop(held);
 		assert!(status.required);
 		assert_eq!(status.rules, Some(rules().normalized().unwrap()));
 	}
