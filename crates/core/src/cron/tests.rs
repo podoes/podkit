@@ -1594,7 +1594,7 @@ async fn two_manual_runs_of_a_skip_task_start_one(db: PgPool) {
 	};
 	let (((sa, _), (sb, _)), ()) = tokio::join!(async { tokio::join!(a, b) }, release);
 	let mut statuses = [sa, sb];
-	statuses.sort_by_key(|s| s.as_u16());
+	statuses.sort_by_key(StatusCode::as_u16);
 	let active = fx
 		.runs(id)
 		.await

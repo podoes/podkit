@@ -587,7 +587,7 @@ async fn attached(
 		let more = names.len().saturating_sub(SHOWN);
 		let mut list = names[..names.len() - more].join(", ");
 		if more > 0 {
-			list.push_str(&format!(", and {more} more"));
+			list = format!("{list}, and {more} more");
 		}
 		found.push(format!("{label} ({list})"));
 	}
