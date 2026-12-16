@@ -163,7 +163,11 @@ pub async fn run_dispatcher(state: AppState, shutdown: CancellationToken) {
 /// Of the deploys of applications with a canary policy, which run for as long as the rollout, at
 /// most one runs per server, so no one can keep every place of a server with rollouts that
 /// never finish.
-pub(crate) async fn claim(db: &PgPool, max: i64, instance: i64) -> Result<Option<Job>, sqlx::Error> {
+pub(crate) async fn claim(
+	db: &PgPool,
+	max: i64,
+	instance: i64,
+) -> Result<Option<Job>, sqlx::Error> {
 	let mut tx = db.begin().await?;
 	sqlx::query("SELECT pg_advisory_xact_lock($1)")
 		.bind(CLAIM_LOCK)
