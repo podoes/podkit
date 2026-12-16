@@ -257,7 +257,7 @@ people and teams and hand the administrator role over. Administrator's session o
 
 ## Cloudflare Tunnel
 
-Accounts (`/api/v1/teams/{team}/cloudflare-accounts`: `POST {"name", "account_id", "api_token"}`, `GET`, `DELETE /{id}`) hold the API token a tunnel is made with; it is checked with Cloudflare on `POST` and never returned. A server's tunnel is `GET`, `PUT {"cloudflare_account_id"}` and `DELETE` on `/api/v1/teams/{team}/servers/{server}/tunnel`, and a custom domain asks for it with `"via_tunnel": true`. See [Cloudflare Tunnel](cloudflare-tunnel.md).
+Accounts (`/api/v1/teams/{team}/cloudflare-accounts`: `POST {"name", "account_id", "api_token"}`, `GET`, `DELETE /{id}`) hold the API token a tunnel is made with; it is checked with Cloudflare on `POST` and never returned. A server's tunnel is `GET`, `PUT {"cloudflare_account_id"}` and `DELETE` on `/api/v1/teams/{team}/servers/{server}/tunnel`, and a custom domain asks for it with `"via_tunnel": true`. `DELETE` answers `{"enabled": false}`, with a `note` when the server's agent did not answer (asked once, at that moment): the tunnel is then deleted at Cloudflare and forgotten, and `cloudflared` is not stopped on the host. See [Cloudflare Tunnel](cloudflare-tunnel.md).
 
 ## Registries
 
