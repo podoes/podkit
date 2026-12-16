@@ -156,7 +156,7 @@ mod tests {
 
 	use super::*;
 
-	/// Tests that count the registration queue or fill it run one at a time.
+	/// Tests that count the registration queue, fill it or hold a permit run one at a time.
 	static QUEUE_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 	#[tokio::test]
@@ -191,6 +191,7 @@ mod tests {
 
 	#[tokio::test]
 	async fn a_registration_holding_its_permit_does_not_hold_up_sign_in() {
+		let _alone = QUEUE_TESTS.lock().await;
 		let _signup = SIGNUP_LIMIT.acquire().await.unwrap();
 		let verified = tokio::time::timeout(
 			Duration::from_secs(20),
