@@ -3021,7 +3021,7 @@ async fn a_preview_and_an_edit_of_its_application_take_the_locks_in_one_order_pa
 			Prov::Gitea,
 			Settings {
 				enabled: true,
-				max_concurrent: 30,
+				max_concurrent: 20,
 				..Settings::default()
 			},
 		)
@@ -3058,7 +3058,7 @@ async fn a_preview_and_a_replica_change_of_its_application_take_the_locks_in_one
 			Prov::Gitea,
 			Settings {
 				enabled: true,
-				max_concurrent: 30,
+				max_concurrent: 20,
 				..Settings::default()
 			},
 		)
