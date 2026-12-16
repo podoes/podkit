@@ -640,8 +640,11 @@ pub(crate) async fn build_spec(
 	let canary = crate::canary::settings(&state.db, application.id)
 		.await
 		.map_err(|e| db_failure(&e))?
-		.filter(|_| routed)
-		.map(|policy| policy.spec());
+		.filter(|_| routed);
+	if let Some(policy) = &canary {
+		policy.check_ramp().map_err(failed)?;
+	}
+	let canary = canary.map(|policy| policy.spec());
 	if canary.is_some() && edge.is_some() {
 		return Err(failed(
 			"Canary rollouts need the application to be served by its own server's proxy.",

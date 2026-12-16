@@ -143,7 +143,14 @@ what is serving.
   application with a canary policy gets the deadline plus the policy's own timeout
   (`ceil(100 / step) * interval + 300` seconds, see `docs/canary.md`), because the clone and the
   build come first and the rollout after them; if that is exceeded the message says `the canary
-  deploy ran longer than N minutes (the deploy deadline plus the canary timeout)`. Only deploy jobs
+  deploy ran longer than N minutes (the deploy deadline plus the canary timeout)`. The extension
+  has a ceiling of 24 hours and 5 minutes, and a canary policy is refused when its ramp is longer
+  than 24 hours, so a rollout is never cut by the deadline that stops a stalled build but cannot
+  hold a job place for ever either. A canary deploy runs for the whole rollout, so **at most one
+  canary deploy runs per server at a time**; a second waits in the queue like any other job and the
+  other place stays free for plain deploys. The limit is read when the job starts: a canary
+  enabled while a deploy is already running applies from the next deploy.
+  Only deploy jobs
   build. A preview, a move, a drain or an environment clone queues deploy jobs and waits for each
   in steps of its own, so it ends when they do.
 - **Repository addresses** follow the outbound policy (`docs/outbound.md`) on the agent that

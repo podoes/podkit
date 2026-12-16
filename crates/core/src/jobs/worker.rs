@@ -160,7 +160,10 @@ pub async fn run_dispatcher(state: AppState, shutdown: CancellationToken) {
 /// Moves the oldest runnable job to `running`, for `instance`. A job is runnable when no
 /// running job holds its lock key and its server has fewer than `max` running jobs. The claims
 /// of every process queue behind one advisory lock, so each reads what the one before it wrote.
-async fn claim(db: &PgPool, max: i64, instance: i64) -> Result<Option<Job>, sqlx::Error> {
+/// Of the deploys of applications with a canary policy, which run for as long as the rollout, at
+/// most one runs per server, so no one can keep every place of a server with rollouts that
+/// never finish.
+pub(crate) async fn claim(db: &PgPool, max: i64, instance: i64) -> Result<Option<Job>, sqlx::Error> {
 	let mut tx = db.begin().await?;
 	sqlx::query("SELECT pg_advisory_xact_lock($1)")
 		.bind(CLAIM_LOCK)
@@ -184,6 +187,14 @@ async fn claim_one(
 				AND (j.kind IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')
 					OR (SELECT COUNT(*) FROM jobs r WHERE r.status = 'running' AND r.server_id = j.server_id
 						AND r.kind NOT IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')) < $1)
+				AND NOT (j.kind = 'deploy' AND EXISTS (
+						SELECT 1 FROM deployments d JOIN applications a ON a.id = d.application_id
+						WHERE d.id = j.target_id AND a.canary IS NOT NULL)
+					AND EXISTS (
+						SELECT 1 FROM jobs r JOIN deployments rd ON rd.id = r.target_id
+							JOIN applications ra ON ra.id = rd.application_id
+						WHERE r.status = 'running' AND r.kind = 'deploy' AND r.server_id = j.server_id
+							AND ra.canary IS NOT NULL))
 			ORDER BY j.id FOR UPDATE SKIP LOCKED LIMIT 1)
 		RETURNING id, kind, server_id, target_id, lock_key, status, error",
 	)
@@ -261,7 +272,7 @@ pub struct Limit {
 pub fn limit(base: Duration, canary_secs: Option<u64>) -> Limit {
 	match canary_secs {
 		Some(secs) => Limit {
-			after: base + Duration::from_secs(secs),
+			after: base + Duration::from_secs(secs.min(crate::canary::MAX_TIMEOUT_SECS)),
 			canary: true,
 		},
 		None => Limit {
@@ -274,13 +285,18 @@ pub fn limit(base: Duration, canary_secs: Option<u64>) -> Limit {
 impl Limit {
 	fn message(self) -> String {
 		let minutes = self.after.as_secs().div_ceil(60);
+		let minutes = if minutes == 1 {
+			"1 minute".to_owned()
+		} else {
+			format!("{minutes} minutes")
+		};
 		if self.canary {
 			format!(
-				"the canary deploy ran longer than {minutes} minutes (the deploy deadline plus the canary timeout) and was stopped"
+				"the canary deploy ran longer than {minutes} (the deploy deadline plus the canary timeout) and was stopped"
 			)
 		} else {
 			format!(
-				"the deploy ran longer than {minutes} minutes (DEPLOY_DEADLINE_MINUTES) and was stopped"
+				"the deploy ran longer than {minutes} (DEPLOY_DEADLINE_MINUTES) and was stopped"
 			)
 		}
 	}
@@ -450,6 +466,14 @@ mod tests {
 			}
 		);
 		// 5 % every 300 s: ceil(100/5) * 300 + 300 = 6300 s of rollout, after the build.
+		// A policy that would run for a hundred days gets one day, not a hundred.
+		assert_eq!(
+			limit(base, Some(8_640_300)),
+			Limit {
+				after: secs(3600 + 86_700),
+				canary: true
+			}
+		);
 		assert_eq!(
 			limit(base, Some(6300)),
 			Limit {
@@ -472,7 +496,7 @@ mod tests {
 		assert!(matches!(
 			&result,
 			Err(JobFailure::Failed(m))
-				if m == "the deploy ran longer than 1 minutes (DEPLOY_DEADLINE_MINUTES) and was stopped"
+				if m == "the deploy ran longer than 1 minute (DEPLOY_DEADLINE_MINUTES) and was stopped"
 		));
 		assert!(token.is_cancelled());
 
@@ -499,7 +523,7 @@ mod tests {
 		.await;
 		assert!(matches!(
 			&result,
-			Err(JobFailure::Failed(m)) if m.starts_with("the canary deploy ran longer than 1 minutes")
+			Err(JobFailure::Failed(m)) if m.starts_with("the canary deploy ran longer than 1 minute")
 		));
 	}
 

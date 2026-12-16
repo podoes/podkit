@@ -50,7 +50,9 @@ impl Drop for Workspace {
 /// # Errors
 /// The directory cannot be made.
 pub async fn create(root: &Path) -> io::Result<Workspace> {
-	let root = root.to_owned();
+	// Absolute, so the owned set and the listing of the directory name a path the same way
+	// whatever the agent's `--data-dir` looks like.
+	let root = std::path::absolute(root)?;
 	tokio::task::spawn_blocking(move || {
 		let mut guard = active();
 		let set = guard.get_or_insert_with(HashSet::new);
@@ -65,7 +67,9 @@ pub async fn create(root: &Path) -> io::Result<Workspace> {
 
 /// Removes every `deploy-*` in `root` that no running build owns. At agent start none does.
 pub async fn sweep(root: &Path) {
-	let root = root.to_owned();
+	let Ok(root) = std::path::absolute(root) else {
+		return;
+	};
 	let done = tokio::task::spawn_blocking(move || {
 		let mut guard = active();
 		sweep_locked(&root, guard.get_or_insert_with(HashSet::new));
@@ -135,6 +139,28 @@ mod tests {
 
 		sweep(root.path()).await;
 		assert_eq!(names(root.path()), ["keep-me"]);
+	}
+
+	#[tokio::test]
+	async fn a_relative_data_dir_does_not_make_a_second_build_remove_the_first() {
+		let dir = tempfile::tempdir_in(".").unwrap();
+		let relative = dir
+			.path()
+			.strip_prefix(std::env::current_dir().unwrap())
+			.unwrap()
+			.to_owned();
+		assert!(relative.is_relative());
+		let root = &relative;
+		let first = create(root).await.unwrap();
+		std::fs::write(first.path().join("context.tar"), b"first").unwrap();
+		let second = create(root).await.unwrap();
+		assert_eq!(
+			std::fs::read(first.path().join("context.tar")).unwrap(),
+			b"first",
+			"the second workspace removed the first one's live directory"
+		);
+		sweep(root).await;
+		assert!(first.path().exists() && second.path().exists());
 	}
 
 	#[tokio::test]

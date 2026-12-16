@@ -574,6 +574,8 @@ impl Enforcer {
 					"the outbound limits of this team cannot be applied on this server: {why}"
 				);
 				inner.refused = Some((refusal.clone(), Instant::now()));
+				// The requirement is part of what a status shows even when it cannot look.
+				self.persist(&inner.saved).await;
 				return Err(refusal);
 			}
 		} else {
@@ -1711,6 +1713,23 @@ esac"#
 		drop(held);
 		assert!(status.required);
 		assert_eq!(status.rules, Some(rules().normalized().unwrap()));
+	}
+
+	#[tokio::test]
+	async fn a_refused_required_start_still_shows_required_when_the_status_cannot_look() {
+		// No `nft`: the limits cannot be applied, and the container is refused.
+		let fake = Fake::new(true, false).await;
+		assert!(fake.enforcer.limit(&limited(true), "c1").await.is_err());
+		let socket = fake.dir.path().join("hung.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(std::future::pending::<&'static str>);
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let podman = Podman::connect(&socket.display().to_string()).unwrap();
+		let status = fake
+			.enforcer
+			.status_within(&podman, Duration::from_millis(200))
+			.await;
+		assert!(status.required);
 	}
 
 	#[tokio::test]
