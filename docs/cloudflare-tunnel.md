@@ -41,7 +41,7 @@ None of the server's ports need to be open for a tunneled domain. `cloudflared` 
 - **A tunneled domain is a whole host.** No path prefix, no wildcard and no DNS provider: Cloudflare proxies exact names. Its zone must be in the Cloudflare account, and the longest matching zone holds the record (`b.shop.example.com` goes in `shop.example.com` when that is a zone, else in `example.com`). A host with no zone is refused: `No zone for <host> in this Cloudflare account.`
 - **Cloudflare first.** On adding or removing a tunneled domain, podkit calls Cloudflare before it stores or deletes anything. If Cloudflare refuses, the change fails with Cloudflare's message and nothing is stored.
 - **One tunnel per server.** The routes are every tunneled host of the server's applications, each to `http://podkit-traefik:8081`, and anything else answers 404. Deleting an application removes its hosts from the tunnel and their records; so does removing the domain.
-- **Turning it off** needs no domain on the tunnel. It stops `cloudflared`, deletes the tunnel at Cloudflare and removes the token from the server. An account cannot be deleted while a tunnel was made with it.
+- **Turning it off** needs no domain on the tunnel. It stops `cloudflared`, deletes the tunnel at Cloudflare and removes the token from the server. The agent is asked once, at that moment: when it does not answer (the host is gone), the tunnel is still deleted at Cloudflare and forgotten, the answer says `cloudflared` was not stopped on the host, and the audit event `server.tunnel_disable` records `agent_asked: false`. That is also the way out when a server with a tunnel has to be deleted. An account cannot be deleted while a tunnel was made with it.
 - **Moving an application** with a tunneled domain to another server is refused until the domain is taken off the tunnel. An application served from another server's edge cannot use its server's tunnel.
 - **Token on the server.** The run token is in `<data dir>/tunnel/token` (mode 0600 in a 0700 directory) and mounted read-only into the container, which reads it with `--token-file`: it is in no environment variable and not in `podman inspect`.
 
@@ -57,7 +57,7 @@ Traefik trusts the forwarded headers of one address on this entrypoint, `cloudfl
 - A server whose data directory was wiped is sent its token again within 30 seconds, like a DNS provider's credentials.
 - Two tunneled domains added at the same moment can race on the tunnel's routes (the last write of the configuration wins); adding one again repairs it.
 - Removing a tunneled domain deletes the `CNAME` of that host in its zone, whatever it pointed at. The zone is the first the account has for the longest matching name.
-- Deleting a server does not delete its tunnel at Cloudflare: turn the tunnel off first.
+- Deleting a server is refused while it has a tunnel: turn the tunnel off first.
 - Needs an agent that reports the `tunnel` feature; update `podkit-agent` otherwise.
 - The `cloudflared` image is pinned in `agent/src/tunnel.rs` and updated by Renovate.
 - The live path against Cloudflare itself is covered by the test suite only against a stand-in API.

@@ -573,6 +573,8 @@ pub struct Settings {
 	pub enabled: bool,
 	pub cpus: f64,
 	pub memory_mb: i32,
+	/// Days a finished scan is kept once no resource shows it any more.
+	pub retention_days: i32,
 }
 
 /// # Errors
@@ -592,6 +594,7 @@ pub async fn settings(
 		enabled: s.scan_enabled,
 		cpus: s.scan_cpus,
 		memory_mb: s.scan_memory_mb,
+		retention_days: s.scan_retention_days,
 	})
 }
 
@@ -599,7 +602,8 @@ pub async fn settings(
 ///
 /// # Errors
 /// `Forbidden` without `update scan`; `ServerNotFound` for another team's server;
-/// `Validation` for caps outside 0.25 to 8 CPUs or 256 to 16384 MiB.
+/// `Validation` for caps outside 0.25 to 8 CPUs or 256 to 16384 MiB, or a retention outside 1
+/// to 3650 days.
 pub async fn update_settings(
 	db: &PgPool,
 	user: UserId,
@@ -619,13 +623,20 @@ pub async fn update_settings(
 			"scan memory must be 256 to 16384 MiB".to_owned(),
 		));
 	}
+	if !(1..=3650).contains(&new.retention_days) {
+		return Err(ServerError::Validation(
+			"scan retention must be 1 to 3650 days".to_owned(),
+		));
+	}
 	sqlx::query(
-		"UPDATE servers SET scan_enabled = $2, scan_cpus = $3, scan_memory_mb = $4 WHERE id = $1",
+		"UPDATE servers SET scan_enabled = $2, scan_cpus = $3, scan_memory_mb = $4,
+			scan_retention_days = $5 WHERE id = $1",
 	)
 	.bind(server.id)
 	.bind(new.enabled)
 	.bind(new.cpus)
 	.bind(new.memory_mb)
+	.bind(new.retention_days)
 	.execute(db)
 	.await?;
 	audit::log(
@@ -637,7 +648,8 @@ pub async fn update_settings(
 		Diff::new()
 			.set("enabled", new.enabled)
 			.set("cpus", new.cpus)
-			.set("memory_mb", new.memory_mb),
+			.set("memory_mb", new.memory_mb)
+			.set("retention_days", new.retention_days),
 	)
 	.await;
 	Ok(())

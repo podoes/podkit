@@ -128,7 +128,7 @@ pub async fn run(state: AppState, shutdown: CancellationToken) {
 	}
 }
 
-async fn sweep(state: &AppState) {
+pub(crate) async fn sweep(state: &AppState) {
 	let due = match due(state).await {
 		Ok(due) => due,
 		Err(e) => {
@@ -186,6 +186,32 @@ async fn queue_one(state: &AppState, database: &Due) {
 	}
 	if next.is_none() {
 		return;
+	}
+
+	// A dump slower than its schedule would otherwise queue one more backup per slot, for ever.
+	match sqlx::query_scalar::<_, bool>(sqlx::AssertSqlSafe(format!(
+		"SELECT EXISTS (SELECT 1 FROM backups b WHERE b.database_id = $1 AND {})",
+		super::BACKUP_PENDING
+	)))
+	.bind(database.id)
+	.fetch_one(&state.db)
+	.await
+	{
+		Ok(true) => {
+			tracing::info!(
+				database = database.id.0,
+				"skipping a scheduled backup: the previous one is still queued or running"
+			);
+			return;
+		}
+		Ok(false) => {}
+		Err(e) => {
+			tracing::warn!(
+				database = database.id.0,
+				"cannot check for a pending backup: {e}"
+			);
+			return;
+		}
 	}
 
 	if let Err(e) = super::queue(

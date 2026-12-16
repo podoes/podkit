@@ -2864,3 +2864,222 @@ async fn previews_wildcard_holds_its_provider_in_place(db: PgPool) {
 		shrunk.map(|_| ())
 	);
 }
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_closed_pull_request_is_not_brought_back_by_the_build_it_closed_under(db: PgPool) {
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	let (s, _) = w.send(&r, Ev::Open, 7, &sha(1), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let p = r.preview(&w, 7).await.unwrap();
+	let preview_app = p.preview_application_id.unwrap();
+	sqlx::query("UPDATE databases SET status = 'running' WHERE environment_id = $1")
+		.bind(p.environment_id.unwrap())
+		.execute(&r.db)
+		.await
+		.unwrap();
+	let closer = async {
+		loop {
+			let queued: i64 =
+				sqlx::query_scalar("SELECT COUNT(*) FROM deployments WHERE application_id = $1")
+					.bind(preview_app)
+					.fetch_one(&r.db)
+					.await
+					.unwrap();
+			if queued > 0 {
+				break;
+			}
+			tokio::time::sleep(Duration::from_millis(10)).await;
+		}
+		let (s, _) = w.send(&r, Ev::Close, 7, &sha(1), None).await;
+		assert_eq!(s.as_u16(), 202);
+		assert_eq!(r.preview(&w, 7).await.unwrap().state(), State::Removing);
+		sqlx::query("UPDATE deployments SET status = 'running' WHERE application_id = $1")
+			.bind(preview_app)
+			.execute(&r.db)
+			.await
+			.unwrap();
+	};
+	let (built, ()) = tokio::join!(r.run_job(p.id), closer);
+	built.unwrap();
+	assert_eq!(
+		r.preview(&w, 7).await.unwrap().state(),
+		State::Removing,
+		"the build that was running when the pull request closed must not set the preview back to ready"
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn two_pull_requests_opened_together_do_not_pass_a_limit_of_one(db: PgPool) {
+	let r = rig(db).await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				max_concurrent: 1,
+				..Settings::default()
+			},
+		)
+		.await;
+	let mut hold = r.db.begin().await.unwrap();
+	sqlx::query("LOCK TABLE environments IN SHARE ROW EXCLUSIVE MODE")
+		.execute(&mut *hold)
+		.await
+		.unwrap();
+	let (sha1, sha2) = (sha(1), sha(2));
+	let (a, b, ()) = tokio::join!(
+		w.send(&r, Ev::Open, 7, &sha1, None),
+		w.send(&r, Ev::Open, 8, &sha2, None),
+		async {
+			crate::teams::delete_tests::until_waiting(&r.db, 2).await;
+			hold.commit().await.unwrap();
+		}
+	);
+	assert_eq!((a.0.as_u16(), b.0.as_u16()), (202, 202));
+	assert_eq!(previews::live_count(&r.db, w.app.id).await.unwrap(), 1);
+	let states = [
+		r.preview(&w, 7).await.unwrap().state(),
+		r.preview(&w, 8).await.unwrap().state(),
+	];
+	assert!(
+		states.contains(&State::Limited),
+		"the one that did not fit waits as limited: {states:?}"
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn the_previews_quota_counts_pull_request_previews(db: PgPool) {
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit, source) VALUES ($1, 'previews', 1, 'admin')",
+	)
+	.bind(r.team)
+	.execute(&r.db)
+	.await
+	.unwrap();
+
+	let (s, _) = w.send(&r, Ev::Open, 7, &sha(1), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let first = r.preview(&w, 7).await.unwrap();
+	assert_eq!((first.state(), first.detail.as_str()), (State::Queued, ""));
+
+	let (s, _) = w.send(&r, Ev::Open, 8, &sha(2), None).await;
+	assert_eq!(s.as_u16(), 202);
+	let second = r.preview(&w, 8).await.unwrap();
+	assert_eq!(second.state(), State::Failed);
+	assert!(
+		second.detail.contains("Previews limit reached"),
+		"{}",
+		second.detail
+	);
+}
+
+/// One pull request opened while `other` (an edit of the source application) waits on the
+/// team's quota lock, and both released together: each takes the locks in the same order, so
+/// neither deadlocks with the other.
+async fn open_beside(
+	r: &Rig,
+	w: &World,
+	n: i64,
+	other: impl std::future::Future<Output = Result<(), String>>,
+) {
+	let mut hold = r.db.begin().await.unwrap();
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('team_quota', $1))")
+		.bind(r.team)
+		.execute(&mut *hold)
+		.await
+		.unwrap();
+	let sha = sha(u64::try_from(n).unwrap());
+	let (edited, opened, ()) = tokio::join!(
+		other,
+		async {
+			crate::teams::delete_tests::until_waiting(&r.db, 1).await;
+			w.send(r, Ev::Open, n, &sha, None).await
+		},
+		async {
+			crate::teams::delete_tests::until_waiting(&r.db, 2).await;
+			hold.commit().await.unwrap();
+		}
+	);
+	assert_eq!(edited, Ok(()), "PR {n}: the edit of the application");
+	assert_eq!(opened.0.as_u16(), 202, "PR {n}");
+	let preview = r.preview(w, i32::try_from(n).unwrap()).await.unwrap();
+	assert!(
+		!matches!(preview.state(), State::Failed),
+		"PR {n}: {}",
+		preview.detail
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_preview_and_an_edit_of_its_application_take_the_locks_in_one_order_patch(db: PgPool) {
+	let r = rig(db).await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				max_concurrent: 20,
+				..Settings::default()
+			},
+		)
+		.await;
+	let body = json!({
+		"name": w.app.name, "slug": w.app.slug, "repo_url": w.app.repo_url,
+		"git_ref": w.app.git_ref, "container_port": w.app.container_port,
+	});
+	let uri = format!(
+		"/api/v1/teams/{}/projects/{}/applications/{}",
+		r.team,
+		r.project().0,
+		w.app.id
+	);
+	for n in 1..=20 {
+		open_beside(&r, &w, n, async {
+			let (status, out) =
+				crate::tests::call(&r.app, "PATCH", &uri, Some(&r.token), Some(body.clone())).await;
+			if status.is_success() {
+				Ok(())
+			} else {
+				Err(format!("{status} {out}"))
+			}
+		})
+		.await;
+	}
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_preview_and_a_replica_change_of_its_application_take_the_locks_in_one_order(db: PgPool) {
+	let r = rig(db).await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				max_concurrent: 20,
+				..Settings::default()
+			},
+		)
+		.await;
+	for n in 1..=20_i64 {
+		let config = crate::replicas::ReplicaConfig {
+			replicas: if n % 2 == 0 { 1 } else { 2 },
+			..crate::replicas::ReplicaConfig::default()
+		};
+		open_beside(&r, &w, n, async {
+			crate::replicas::service::save(
+				&r.st,
+				r.alice,
+				TeamId(r.team),
+				r.project(),
+				w.app.id,
+				&config,
+			)
+			.await
+			.map_err(|e| e.to_string())
+		})
+		.await;
+	}
+}

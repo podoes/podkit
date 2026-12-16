@@ -115,13 +115,23 @@ async fn admit(
 		return Ok(Outcome::Limited(preview.id));
 	}
 	match build::make(s, preview, app, settings).await {
-		Ok(()) => {
+		Ok(true) => {
 			queue(s, app, preview.id).await?;
 			record(s, app, preview, "preview.create").await;
 			Ok(Outcome::Building(preview.id))
 		}
+		Ok(false) => {
+			super::set_state(&s.db, preview.id, State::Limited, "").await?;
+			Ok(Outcome::Limited(preview.id))
+		}
 		Err(e) => {
-			let why = e.to_string();
+			// A database error is not for the pull request's comment: log it, say to retry.
+			let why = if matches!(e, ServerError::Sqlx(_)) {
+				tracing::error!(preview = preview.id.0, "cannot create the preview: {e}");
+				"Could not create the preview. Push again to retry.".to_owned()
+			} else {
+				e.to_string()
+			};
 			super::set_state(&s.db, preview.id, State::Failed, &why).await?;
 			notify_failed(s, app, preview, &why).await;
 			Ok(Outcome::Building(preview.id))

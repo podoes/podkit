@@ -459,6 +459,7 @@ async fn scanning_a_server_with_scanning_off_queues_nothing(db: PgPool) {
 			enabled: false,
 			cpus: 1.0,
 			memory_mb: 1024,
+			retention_days: 30,
 		},
 	)
 	.await
@@ -479,6 +480,7 @@ async fn scanning_a_server_with_scanning_off_queues_nothing(db: PgPool) {
 				enabled: true,
 				cpus,
 				memory_mb,
+				retention_days: 30,
 			},
 		)
 		.await;
@@ -513,7 +515,7 @@ async fn scanning_a_new_server_scans_with_one_cpu_and_one_gigabyte(db: PgPool) {
 	assert_eq!(s, StatusCode::OK);
 	assert_eq!(
 		body,
-		json!({ "enabled": true, "cpus": 1.0, "memory_mb": 1024 })
+		json!({ "enabled": true, "cpus": 1.0, "memory_mb": 1024, "retention_days": 30 })
 	);
 }
 

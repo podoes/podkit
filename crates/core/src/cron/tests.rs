@@ -1574,3 +1574,96 @@ fn cron_durations_read_in_one_unit() {
 	assert_eq!(duration(300), "5 min");
 	assert_eq!(duration(7200), "2 h");
 }
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn two_manual_runs_of_a_skip_task_start_one(db: PgPool) {
+	let fx = Fx::new(db.clone()).await;
+	fx.deploy().await;
+	let id = fx.create(fx.exec_body("laravel")).await;
+	fx.set_policy(id, "skip").await;
+	let mut hold = db.begin().await.unwrap();
+	sqlx::query("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE")
+		.execute(&mut *hold)
+		.await
+		.unwrap();
+	let url = format!("{}/{id}/run", fx.base());
+	let (a, b) = (fx.call("POST", &url, None), fx.call("POST", &url, None));
+	let release = async {
+		crate::teams::delete_tests::until_waiting(&db, 2).await;
+		hold.commit().await.unwrap();
+	};
+	let (((sa, _), (sb, _)), ()) = tokio::join!(async { tokio::join!(a, b) }, release);
+	let mut statuses = [sa, sb];
+	statuses.sort_by_key(StatusCode::as_u16);
+	let active = fx
+		.runs(id)
+		.await
+		.iter()
+		.filter(|r| r.status.is_active())
+		.count();
+	assert_eq!(
+		(statuses, active),
+		([StatusCode::ACCEPTED, StatusCode::CONFLICT], 1),
+		"a skip task never has two runs going"
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_server_with_scheduled_tasks_alerts_or_firewall_rules_is_not_deleted_silently(
+	db: PgPool,
+) {
+	let fx = Fx::new(db.clone()).await;
+	let key = crate::ids::SshKeyId::generate().0;
+	sqlx::query("INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key) VALUES ($1, $2, 'k', 'ed25519', ''::bytea)")
+		.bind(key).bind(fx.team).execute(&db).await.unwrap();
+	let remote = crate::ids::ServerId::generate().0;
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path, is_local, status)
+		VALUES ($1, $2, 'edge', '198.51.100.7', 'root', $3, '/run/podman.sock', FALSE, 'active')",
+	)
+	.bind(remote).bind(fx.team).bind(key).execute(&db).await.unwrap();
+	let mut body = fx.container_body("nightly");
+	body["server_id"] = json!(remote);
+	let id = fx.create(body).await;
+	sqlx::query(
+		"INSERT INTO server_firewall_rules (id, server_id, proto, port, source) VALUES ($1, $2, 'tcp', 8080, '10.0.0.0/8')",
+	)
+	.bind(crypto::generate_id()).bind(remote).execute(&db).await.unwrap();
+	sqlx::query(
+		"INSERT INTO metric_alerts (id, team_id, name, scope, server_id, metric, threshold, duration_minutes)
+		VALUES ($1, $2, 'disk-high', 'server', $3, 'disk', 90, 5)",
+	)
+	.bind(crypto::generate_id()).bind(fx.team).bind(remote).execute(&db).await.unwrap();
+	let url = format!("/api/v1/teams/{}/servers/{remote}", fx.team);
+
+	let (status, answer) = fx.call("DELETE", &url, None).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+	assert_eq!(
+		answer["error"],
+		"This server is still named by scheduled tasks (nightly), metric alerts (disk-high), firewall rules (tcp/8080 from 10.0.0.0/8). Remove or move them first."
+	);
+	let left: (i64, i64, i64) = sqlx::query_as(
+		"SELECT (SELECT COUNT(*) FROM cron_tasks WHERE id = $1),
+			(SELECT COUNT(*) FROM metric_alerts), (SELECT COUNT(*) FROM server_firewall_rules)",
+	)
+	.bind(id)
+	.fetch_one(&db)
+	.await
+	.unwrap();
+	assert_eq!(left, (1, 1, 1));
+
+	sqlx::query("DELETE FROM cron_tasks")
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query("DELETE FROM metric_alerts")
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query("DELETE FROM server_firewall_rules")
+		.execute(&db)
+		.await
+		.unwrap();
+	let (status, answer) = fx.call("DELETE", &url, None).await;
+	assert!(status.is_success(), "{status} {answer}");
+}

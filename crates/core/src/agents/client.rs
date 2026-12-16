@@ -521,6 +521,20 @@ impl AgentClient {
 		.await
 	}
 
+	/// [`AgentClient::send`], where an error the agent explains is returned with its words
+	/// (`AgentFailed`) instead of as `AgentUnavailable`: for a caller that tells a person why.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`]; `AgentFailed` for a 5xx the agent gave a reason for.
+	pub async fn send_reasoned(&self, method: Method, path: &str) -> Result<(), ServerError> {
+		let request = self.request(method, path, None);
+		with_timeout(REQUEST_TIMEOUT, async {
+			let resp = ok_or_reason(request?.await?).await?;
+			drain(resp).await
+		})
+		.await
+	}
+
 	/// Has the agent set the reverse proxy up as `ingress` says (`POST /v1/ingress/ensure`). How
 	/// long the call waits, and whether it queues behind a setup that already runs, is `call`.
 	///
@@ -536,8 +550,13 @@ impl AgentClient {
 			IngressCall::Sweep => (REQUEST_TIMEOUT, "/v1/ingress/ensure?if_idle=true"),
 			IngressCall::BestEffort => (REQUEST_TIMEOUT, "/v1/ingress/ensure"),
 		};
-		self.send_json_within(limit, Method::POST, path, ingress)
-			.await
+		let body = encode(Some(ingress))?;
+		let request = self.request(Method::POST, path, body);
+		with_timeout(limit, async {
+			let resp = ok_or_reason(request?.await?).await?;
+			drain(resp).await
+		})
+		.await
 	}
 
 	/// Like [`AgentClient::send`], with a JSON request body.
@@ -905,6 +924,50 @@ where
 
 /// Passes 2xx responses through; maps everything else per the agent error contract.
 async fn ok_or_error(resp: Response<Incoming>) -> Result<Response<Incoming>, ServerError> {
+	classify(resp, false).await
+}
+
+/// [`ok_or_error`] for a caller that shows the reason: a 5xx the agent explains is `AgentFailed`.
+async fn ok_or_reason(resp: Response<Incoming>) -> Result<Response<Incoming>, ServerError> {
+	classify(resp, true).await
+}
+
+/// What the agent said, as one line a person can read: its first line only (Podman's detail
+/// follows it; a lone carriage return ends it too), with everything between `://` and the last
+/// `@` before the next space or quote dropped (a URL's credentials, whatever characters the
+/// password has), no control characters, at most 300 characters.
+fn reason_of(message: &str) -> String {
+	let first = message.split(['\n', '\r']).next().unwrap_or_default();
+	let mut clean = String::with_capacity(first.len());
+	let mut rest = first;
+	while let Some(at) = rest.find("://") {
+		let (head, tail) = rest.split_at(at + 3);
+		clean.push_str(head);
+		let end = tail
+			.find(|c: char| c.is_whitespace() || c == '"' || c == '\'')
+			.unwrap_or(tail.len());
+		let authority = &tail[..end];
+		clean.push_str(
+			authority
+				.rsplit_once('@')
+				.map_or(authority, |(_, host)| host),
+		);
+		rest = &tail[end..];
+	}
+	clean.push_str(rest);
+	clean
+		.chars()
+		.map(|c| if c.is_control() { ' ' } else { c })
+		.take(300)
+		.collect::<String>()
+		.trim()
+		.to_owned()
+}
+
+async fn classify(
+	resp: Response<Incoming>,
+	reasoned: bool,
+) -> Result<Response<Incoming>, ServerError> {
 	let status = resp.status();
 	if status.is_success() {
 		return Ok(resp);
@@ -922,6 +985,10 @@ async fn ok_or_error(resp: Response<Incoming>) -> Result<Response<Incoming>, Ser
 			ServerError::Conflict(message)
 		}
 		(StatusCode::NOT_FOUND, Some(message)) => ServerError::Validation(message),
+		(status, Some(message)) if reasoned && status.is_server_error() => {
+			tracing::warn!(%status, "agent returned an error: {message}");
+			ServerError::AgentFailed(reason_of(&message))
+		}
 		_ => {
 			tracing::warn!(%status, body = %String::from_utf8_lossy(&bytes), "agent returned an error");
 			ServerError::AgentUnavailable
@@ -1057,6 +1124,28 @@ fn urlencode(value: &str) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn an_agents_reason_is_one_short_line_without_credentials() {
+		assert_eq!(
+			reason_of("ingress setup failed: Permission denied\u{1b}[0m\nlistening on /run/x"),
+			"ingress setup failed: Permission denied [0m"
+		);
+		assert_eq!(
+			reason_of("pull https://bob:s3cret@registry.example.com/img failed: denied"),
+			"pull https://registry.example.com/img failed: denied"
+		);
+		assert_eq!(
+			reason_of("a http://u:p@h b https://x:y@z"),
+			"a http://h b https://z"
+		);
+		assert_eq!(reason_of("first\rsecond"), "first");
+		assert_eq!(
+			reason_of("pull https://user:pa/ss@h.example/x failed"),
+			"pull https://h.example/x failed"
+		);
+		assert_eq!(reason_of(&"x".repeat(900)).len(), 300);
+	}
 
 	fn drain_lines(s: &mut LineSplitter) -> Vec<String> {
 		let mut out = Vec::new();

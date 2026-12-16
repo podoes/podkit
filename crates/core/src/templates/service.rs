@@ -612,7 +612,7 @@ async fn deploy_app(
 			}),
 			Err(e) => {
 				if let Err(clean) =
-					applications::service::remove(s, user, team, project, app.id).await
+					applications::service::remove(s, user, team, project, app.id, None).await
 				{
 					tracing::warn!(
 						application = app.id.0,

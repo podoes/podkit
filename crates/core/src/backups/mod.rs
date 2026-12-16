@@ -261,6 +261,59 @@ async fn beyond_retention(
 	.await
 }
 
+/// Failed rows kept for each database (and for the control plane's own backups): enough to
+/// show why the last runs failed. A schedule that fails every slot adds one a slot otherwise.
+const KEEP_FAILED: i64 = 10;
+
+/// How long a backup may be queued or running with no job of its own before it is taken for
+/// lost (podkit stopped between the row and its job). The longest job a backup can be, a dump of
+/// 5 GiB to a slow destination, is well inside it. The scheduler ignores such a row, and the
+/// hourly prune marks it failed.
+pub const LOST_AFTER: &str = "6 hours";
+
+/// The SQL that is true of a backup row `b` that is queued or running and not lost: young, or
+/// with a job that is still queued or running.
+pub(crate) const BACKUP_PENDING: &str = "b.status IN ('queued', 'running') AND (
+	b.created_at > NOW() - INTERVAL '6 hours'
+	OR EXISTS (SELECT 1 FROM jobs j WHERE j.kind = 'backup' AND j.target_id = b.id
+		AND j.status IN ('queued', 'running')))";
+
+/// Marks failed the backups of databases that were queued or running for [`LOST_AFTER`] with no
+/// live job, then deletes failed rows of database backups, base backups and control plane
+/// backups beyond the newest [`KEEP_FAILED`] of each database. A failed row has no object behind
+/// it. Run hourly.
+///
+/// # Errors
+/// A database error.
+pub async fn prune_failed(db: &PgPool) -> Result<u64, sqlx::Error> {
+	sqlx::query(sqlx::AssertSqlSafe(format!(
+		"UPDATE backups b SET status = 'failed', finished_at = NOW(),
+			error = 'lost: no job ran this backup for {LOST_AFTER}'
+		WHERE b.status IN ('queued', 'running') AND NOT ({BACKUP_PENDING})"
+	)))
+	.execute(db)
+	.await?;
+	let mut removed = 0;
+	for sql in [
+		"DELETE FROM backups WHERE id IN (
+			SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY database_id ORDER BY id DESC) AS rank
+				FROM backups WHERE status = 'failed') f WHERE rank > $1)",
+		"DELETE FROM pitr_base_backups WHERE id IN (
+			SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY database_id ORDER BY id DESC) AS rank
+				FROM pitr_base_backups WHERE status = 'failed') f WHERE rank > $1)",
+		"DELETE FROM control_plane_backups WHERE id IN (
+			SELECT id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id DESC) AS rank
+				FROM control_plane_backups WHERE status = 'failed') f WHERE rank > $1)",
+	] {
+		removed += sqlx::query(sql)
+			.bind(KEEP_FAILED)
+			.execute(db)
+			.await?
+			.rows_affected();
+	}
+	Ok(removed)
+}
+
 async fn mark_running(db: impl PgExecutor<'_>, id: BackupId) -> Result<(), sqlx::Error> {
 	sqlx::query!(
 		"UPDATE backups SET status = 'running' WHERE id = $1",

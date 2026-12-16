@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use sqlx::PgPool;
+use sqlx::{Connection, PgPool};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -23,12 +23,33 @@ const MAX_JOBS_PER_SERVER: i64 = 2;
 
 const INTERRUPTED: &str = "interrupted: podkit restarted";
 
+/// Serializes claims across every process over one database: a claim reads the running jobs
+/// to keep a lock key and a server within their limits, and two claims that read before either
+/// commits would both pass.
+const CLAIM_LOCK: i64 = 0x706f_646b_6974_0002;
+
 /// Dispatcher wakeups, cancellation handles of running jobs and their tasks.
-#[derive(Default)]
 pub struct Jobs {
 	pub notify: Notify,
 	running: Mutex<HashMap<JobId, CancellationToken>>,
 	pub tracker: TaskTracker,
+	/// Names this process in `jobs.claimed_by`, and is the advisory lock it holds on
+	/// `liveness` for as long as it lives: another process finds the jobs of a process that died
+	/// by taking that lock.
+	instance: i64,
+	liveness: tokio::sync::Mutex<Option<sqlx::PgConnection>>,
+}
+
+impl Default for Jobs {
+	fn default() -> Self {
+		Self {
+			notify: Notify::new(),
+			running: Mutex::default(),
+			tracker: TaskTracker::new(),
+			instance: crypto::generate_id(),
+			liveness: tokio::sync::Mutex::new(None),
+		}
+	}
 }
 
 impl Jobs {
@@ -39,15 +60,49 @@ impl Jobs {
 	fn running(&self) -> MutexGuard<'_, HashMap<JobId, CancellationToken>> {
 		self.running.lock().unwrap_or_else(PoisonError::into_inner)
 	}
+
+	/// The handle [`cancel`] fires for a job this process runs.
+	pub(crate) fn track(&self, id: JobId) -> CancellationToken {
+		let token = CancellationToken::new();
+		self.running().insert(id, token.clone());
+		token
+	}
 }
 
-/// Fails every job left `running` by a previous process. Run before the dispatcher.
+/// Fails every job left `running` by a process that is gone. A process that is still there,
+/// another control plane over the same database, keeps its jobs. Run before the dispatcher.
 pub async fn recover(state: &AppState) -> Result<(), sqlx::Error> {
+	let mut live = sqlx::PgConnection::connect_with(&state.db.connect_options()).await?;
+	sqlx::query("SELECT pg_advisory_lock($1)")
+		.bind(state.jobs.instance)
+		.execute(&mut live)
+		.await?;
+	let owners: Vec<Option<i64>> =
+		sqlx::query_scalar("SELECT DISTINCT claimed_by FROM jobs WHERE status = 'running'")
+			.fetch_all(&state.db)
+			.await?;
+	let mut gone = Vec::new();
+	for owner in owners.into_iter().flatten() {
+		let free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+			.bind(owner)
+			.fetch_one(&mut live)
+			.await?;
+		if free {
+			sqlx::query("SELECT pg_advisory_unlock($1)")
+				.bind(owner)
+				.execute(&mut live)
+				.await?;
+			gone.push(owner);
+		}
+	}
+	*state.jobs.liveness.lock().await = Some(live);
 	let rows = sqlx::query_as::<_, (JobKind, i64)>(
 		"UPDATE jobs SET status = 'failed', error = $1, finished_at = NOW()
-		WHERE status = 'running' RETURNING kind, target_id",
+		WHERE status = 'running' AND (claimed_by IS NULL OR claimed_by = ANY($2))
+		RETURNING kind, target_id",
 	)
 	.bind(INTERRUPTED)
+	.bind(&gone)
 	.fetch_all(&state.db)
 	.await?;
 	for (kind, target_id) in rows {
@@ -67,11 +122,10 @@ pub async fn recover(state: &AppState) -> Result<(), sqlx::Error> {
 pub async fn run_dispatcher(state: AppState, shutdown: CancellationToken) {
 	while !shutdown.is_cancelled() {
 		loop {
-			match claim(&state.db, MAX_JOBS_PER_SERVER).await {
+			match claim(&state.db, MAX_JOBS_PER_SERVER, state.jobs.instance).await {
 				Ok(Some(job)) => {
-					let token = CancellationToken::new();
 					// Registered before spawning so a cancel cannot miss a claimed job.
-					state.jobs.running().insert(job.id, token.clone());
+					let token = state.jobs.track(job.id);
 					state.jobs.tracker.spawn(run_job(state.clone(), job, token));
 				}
 				Ok(None) => break,
@@ -93,12 +147,27 @@ pub async fn run_dispatcher(state: AppState, shutdown: CancellationToken) {
 	}
 }
 
-/// Atomically moves the oldest runnable job to `running`. A job is runnable
-/// when no running job holds its lock key and its server has fewer than
-/// `max` running jobs.
-async fn claim(db: &PgPool, max: i64) -> Result<Option<Job>, sqlx::Error> {
+/// Moves the oldest runnable job to `running`, for `instance`. A job is runnable when no
+/// running job holds its lock key and its server has fewer than `max` running jobs. The claims
+/// of every process queue behind one advisory lock, so each reads what the one before it wrote.
+async fn claim(db: &PgPool, max: i64, instance: i64) -> Result<Option<Job>, sqlx::Error> {
+	let mut tx = db.begin().await?;
+	sqlx::query("SELECT pg_advisory_xact_lock($1)")
+		.bind(CLAIM_LOCK)
+		.execute(&mut *tx)
+		.await?;
+	let job = claim_one(&mut tx, max, instance).await?;
+	tx.commit().await?;
+	Ok(job)
+}
+
+async fn claim_one(
+	conn: &mut sqlx::PgConnection,
+	max: i64,
+	instance: i64,
+) -> Result<Option<Job>, sqlx::Error> {
 	sqlx::query_as::<_, Job>(
-		"UPDATE jobs SET status = 'running', started_at = NOW() WHERE id = (
+		"UPDATE jobs SET status = 'running', started_at = NOW(), claimed_by = $2 WHERE id = (
 			SELECT j.id FROM jobs j
 			WHERE j.status = 'queued' AND j.run_after <= NOW()
 				AND NOT EXISTS (SELECT 1 FROM jobs r WHERE r.status = 'running' AND r.lock_key = j.lock_key)
@@ -109,7 +178,8 @@ async fn claim(db: &PgPool, max: i64) -> Result<Option<Job>, sqlx::Error> {
 		RETURNING id, kind, server_id, target_id, lock_key, status, error",
 	)
 	.bind(max)
-	.fetch_optional(db)
+	.bind(instance)
+	.fetch_optional(conn)
 	.await
 }
 
@@ -230,6 +300,8 @@ pub async fn cancel(state: &AppState, id: JobId) -> Result<bool, sqlx::Error> {
 mod tests {
 	use super::*;
 
+	const INSTANCE: i64 = 1;
+
 	async fn seed_server(db: &PgPool) -> i64 {
 		let team = crypto::generate_id();
 		let server = crypto::generate_id();
@@ -269,10 +341,18 @@ mod tests {
 		// The server is busy with two deploys.
 		for lock in ["app:1", "app:2"] {
 			queue(&db, server, lock).await;
-			claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().unwrap();
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.unwrap();
 		}
 		queue(&db, server, "app:3").await;
-		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_none());
+		assert!(
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.is_none()
+		);
 
 		// A scan still runs; a second scan of the same server waits for the first.
 		for kind in ["image_scan", "image_scan", "image_rescan"] {
@@ -287,9 +367,17 @@ mod tests {
 			.await
 			.unwrap();
 		}
-		let scan = claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().unwrap();
+		let scan = claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+			.await
+			.unwrap()
+			.unwrap();
 		assert_eq!(scan.kind, super::super::JobKind::ImageScan);
-		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_none());
+		assert!(
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.is_none()
+		);
 	}
 
 	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
@@ -298,9 +386,17 @@ mod tests {
 		queue(&db, server, "app:1").await;
 		queue(&db, server, "app:1").await;
 
-		let first = claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().unwrap();
+		let first = claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+			.await
+			.unwrap()
+			.unwrap();
 		assert_eq!(first.status, JobStatus::Running);
-		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_none());
+		assert!(
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.is_none()
+		);
 	}
 
 	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
@@ -310,8 +406,95 @@ mod tests {
 			queue(&db, server, lock).await;
 		}
 
-		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_some());
-		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_some());
-		assert!(claim(&db, MAX_JOBS_PER_SERVER).await.unwrap().is_none());
+		assert!(
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.is_some()
+		);
+		assert!(
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.is_some()
+		);
+		assert!(
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.is_none()
+		);
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn claims_of_two_processes_queue_behind_each_other(db: PgPool) {
+		let server = seed_server(&db).await;
+		queue(&db, server, "app:1").await;
+		queue(&db, server, "app:1").await;
+		// One process has claimed and not yet committed.
+		let mut tx = db.begin().await.unwrap();
+		sqlx::query("SELECT pg_advisory_xact_lock($1)")
+			.bind(CLAIM_LOCK)
+			.execute(&mut *tx)
+			.await
+			.unwrap();
+		let first = claim_one(&mut tx, MAX_JOBS_PER_SERVER, INSTANCE)
+			.await
+			.unwrap();
+		assert!(first.is_some());
+		let second = tokio::spawn({
+			let db = db.clone();
+			async move { claim(&db, MAX_JOBS_PER_SERVER, 2).await.unwrap() }
+		});
+		crate::teams::delete_tests::until_waiting(&db, 1).await;
+		tx.commit().await.unwrap();
+		assert!(
+			second.await.unwrap().is_none(),
+			"a second job of lock key app:1 was claimed while the first was running"
+		);
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_starting_process_fails_only_the_jobs_of_processes_that_are_gone(db: PgPool) {
+		let server = seed_server(&db).await;
+		let (alive, dead) = (7_001_i64, 7_002_i64);
+		for (lock, owner) in [
+			("app:1", Some(alive)),
+			("app:2", Some(dead)),
+			("app:3", None),
+		] {
+			queue(&db, server, lock).await;
+			sqlx::query("UPDATE jobs SET status = 'running', claimed_by = $2 WHERE lock_key = $1")
+				.bind(lock)
+				.bind(owner)
+				.execute(&db)
+				.await
+				.unwrap();
+		}
+		// The other control plane is still up: its liveness lock is held.
+		let mut other = sqlx::PgConnection::connect_with(&db.connect_options())
+			.await
+			.unwrap();
+		sqlx::query("SELECT pg_advisory_lock($1)")
+			.bind(alive)
+			.execute(&mut other)
+			.await
+			.unwrap();
+
+		recover(&crate::tests::state(db.clone())).await.unwrap();
+
+		let rows: Vec<(String, String)> =
+			sqlx::query_as("SELECT lock_key, status FROM jobs ORDER BY lock_key")
+				.fetch_all(&db)
+				.await
+				.unwrap();
+		assert_eq!(
+			rows,
+			[
+				("app:1".to_owned(), "running".to_owned()),
+				("app:2".to_owned(), "failed".to_owned()),
+				("app:3".to_owned(), "failed".to_owned()),
+			]
+		);
 	}
 }

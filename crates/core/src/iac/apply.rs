@@ -909,7 +909,8 @@ impl Cx<'_> {
 
 	async fn app_delete(&mut self, change: &Change) -> AppResult<()> {
 		let id = ApplicationId(self.id_of(change)?);
-		applications::service::remove(self.state, self.user, self.team, self.project, id).await?;
+		applications::service::remove(self.state, self.user, self.team, self.project, id, None)
+			.await?;
 		Ok(())
 	}
 

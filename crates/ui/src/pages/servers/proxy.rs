@@ -18,8 +18,8 @@ use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
-use podkit_core::servers::Server;
 use podkit_core::servers::service::{self, ProxySwitch};
+use podkit_core::servers::{ProxySwitchState, Server};
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -28,8 +28,14 @@ pub fn router() -> Router<AppState> {
 
 /// The section for the server's page. Without `update server` it shows the choice and cannot
 /// change it; a forged post is refused by the service anyway. `switching` is a switch that has
-/// not ended: the proxy is being replaced, or podkit will finish the switch at its next status check.
-pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy, switching: bool) -> Markup {
+/// not ended: the proxy is being replaced, or podkit will finish the switch at its next status
+/// check, unless it has given up after failing a few times in a row.
+pub fn section(
+	ctx: &TeamCtx,
+	server: &Server,
+	default: proto::Proxy,
+	switching: Option<&ProxySwitchState>,
+) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::Server);
 	let post = format!(
 		"evt.preventDefault(); @post({})",
@@ -50,10 +56,21 @@ pub fn section(ctx: &TeamCtx, server: &Server, default: proto::Proxy, switching:
 				"With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. "
 				"After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read."
 			}
-			@if switching {
+			@if let Some(state) = switching {
 				p class="text-sm font-medium" role="status" {
 					"Switching to " (server.proxy_choice().unwrap_or(default).label()) ": the proxy is being replaced. "
-					"If this does not clear within a minute or two, the agent could not finish; podkit tries again every 30 seconds."
+					@if state.gave_up() {
+						"podkit stopped trying after " (state.failures) " failed attempts. Save the choice again to try again."
+					} @else {
+						"If this does not clear within a minute or two, the agent could not finish; podkit tries again every 30 seconds."
+					}
+				}
+				@if let Some(error) = &state.error {
+					p class="text-sm text-destructive" role="alert" {
+						"The last attempt failed"
+						@if let Some(at) = state.failed_at { " (" (at.format(&time::format_description::well_known::Rfc3339).unwrap_or_default()) ")" }
+						": " (error)
+					}
 				}
 			}
 			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
@@ -101,15 +118,27 @@ async fn update(
 		},
 	};
 	match service::set_ingress_proxy(&s, ctx.user.id, ctx.team.id, id, proxy).await {
-		Ok(outcome) => sse::signals(&json!({ "_proxy_error": "" }))
-			.and(sse::toast(match outcome {
+		Ok(outcome) => {
+			let reason = match outcome {
+				ProxySwitch::Switching => podkit_core::servers::proxy_switch(&s.db, id)
+					.await
+					.ok()
+					.flatten()
+					.and_then(|state| state.error)
+					.map(|e| format!("The switch has not finished: {e}"))
+					.unwrap_or_default(),
+				_ => String::new(),
+			};
+			sse::signals(&json!({ "_proxy_error": reason }))
+				.and(sse::toast(match outcome {
 				ProxySwitch::Switched => "Reverse proxy switched.",
 				ProxySwitch::Switching => {
-					"Saved. The switch has not finished; podkit tries again every 30 seconds."
+					"Saved. The switch has not finished; podkit tries again every 30 seconds, and the reason is on this page."
 				}
 				ProxySwitch::NextDeploy => "Saved. The server picks it up at its next deploy.",
 			}))
-			.into_response(),
+			.into_response()
+		}
 		Err(ServerError::ServerNotFound) => error::page(&ctx, &ServerError::ServerNotFound),
 		Err(e) => refuse(&error::message(&e)),
 	}

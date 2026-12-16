@@ -264,11 +264,13 @@ async fn switch(
 ) -> AppResult<ProxySwitch> {
 	// An earlier switch that did not end still has to.
 	let unfinished = super::proxy_pending(&s.db, server.id).await?;
+	let mut no_agent = None;
 	let client = if server.status == super::ServerStatus::Active {
 		match s.agents.client(s, &server).await {
 			Ok(client) => Some(client),
 			Err(e) => {
 				tracing::warn!(server = %server.id, "switching the reverse proxy: no agent: {e}");
+				no_agent = Some(format!("the agent cannot be reached: {e}"));
 				None
 			}
 		}
@@ -301,6 +303,9 @@ async fn switch(
 		return Ok(ProxySwitch::NextDeploy);
 	}
 	let Some(client) = client else {
+		if let Some(why) = no_agent {
+			note_proxy_failure(s, &server, &why).await;
+		}
 		return Ok(ProxySwitch::Switching);
 	};
 	if attached_switch(&client.health().await) {
@@ -358,10 +363,30 @@ async fn converge(s: &AppState, server: &Server, client: &AgentClient, sweep: bo
 		Err(ServerError::Conflict(busy)) if sweep && busy == proto::INGRESS_SETUP_BUSY => {
 			tracing::debug!(server = %server.id, "the proxy setup is still running; asking again at the next check");
 		}
-		Err(e) => tracing::warn!(server = %server.id, "switching the reverse proxy failed: {e}"),
+		Err(e) => {
+			tracing::warn!(server = %server.id, "switching the reverse proxy failed: {e}");
+			note_proxy_failure(s, server, &e.to_string()).await;
+		}
 		Ok(()) => {}
 	}
 	done.is_ok()
+}
+
+/// Keeps why the switch did not end, for the server's page and the API, and in the audit log.
+/// The status sync stops after [`super::MAX_PROXY_FAILURES`] of them.
+async fn note_proxy_failure(s: &AppState, server: &Server, why: &str) {
+	if let Err(e) = super::record_proxy_failure(&s.db, server.id, why).await {
+		tracing::warn!(server = %server.id, "cannot record why the proxy switch failed: {e}");
+		return;
+	}
+	audit::record(
+		&s.db,
+		&audit::system(server.team_id),
+		"server.ingress_proxy_failed",
+		Target::new("server", server.id).named(&server.name),
+		Diff::new().set("error", why.chars().take(500).collect::<String>()),
+	)
+	.await;
 }
 
 /// Part of the status sync: sets the proxy up again on a server whose switch did not end, on its own
@@ -373,10 +398,12 @@ pub(crate) async fn reconcile_proxy(
 	client: &AgentClient,
 ) -> Option<tokio::task::JoinHandle<bool>> {
 	let claim = Claim::new(s, |a| &a.switching, server)?;
-	let server = match super::proxy_pending(&s.db, server.id).await {
-		Ok(false) => return None,
+	let server = match super::proxy_switch(&s.db, server.id).await {
+		Ok(None) => return None,
+		// Shown on the server's page with the reason, until a new choice tries again.
+		Ok(Some(state)) if state.gave_up() => return None,
 		// The row the sync listed may predate the switch that is being finished.
-		Ok(true) => match super::find(&s.db, server.id).await {
+		Ok(Some(_)) => match super::find(&s.db, server.id).await {
 			Ok(Some(server)) => server,
 			Ok(None) => return None,
 			Err(e) => {
@@ -518,9 +545,63 @@ pub async fn set_availability(
 		.ok_or(ServerError::ServerNotFound)
 }
 
+/// What a team keeps that names a server and would go with it: each is listed by what a
+/// person called it, so that the refusal says what to remove first.
+const ATTACHED: [(&str, &str); 5] = [
+	(
+		"scheduled tasks",
+		"SELECT name FROM cron_tasks WHERE server_id = $1 ORDER BY name",
+	),
+	(
+		"metric alerts",
+		"SELECT name FROM metric_alerts WHERE server_id = $1 ORDER BY name",
+	),
+	(
+		"firewall rules",
+		"SELECT proto || '/' || port::text || COALESCE(' from ' || source, '')
+		FROM server_firewall_rules WHERE server_id = $1 ORDER BY port, proto",
+	),
+	(
+		"Cloudflare tunnels",
+		"SELECT tunnel_id FROM server_tunnels WHERE server_id = $1",
+	),
+	(
+		"environment pools",
+		"SELECT e.name FROM environment_servers es JOIN environments e ON e.id = es.environment_id
+		WHERE es.server_id = $1 ORDER BY e.name",
+	),
+];
+
+/// The team's own work and settings that still point at `server`, as a sentence per kind. The
+/// foreign keys of these rows cascade, and a delete never takes a team's work with it.
+async fn attached(
+	conn: &mut sqlx::PgConnection,
+	server: ServerId,
+) -> Result<Vec<String>, sqlx::Error> {
+	const SHOWN: usize = 5;
+	let mut found = Vec::new();
+	for (label, sql) in ATTACHED {
+		let names: Vec<String> = sqlx::query_scalar(sql)
+			.bind(server)
+			.fetch_all(&mut *conn)
+			.await?;
+		if names.is_empty() {
+			continue;
+		}
+		let more = names.len().saturating_sub(SHOWN);
+		let mut list = names[..names.len() - more].join(", ");
+		if more > 0 {
+			list = format!("{list}, and {more} more");
+		}
+		found.push(format!("{label} ({list})"));
+	}
+	Ok(found)
+}
+
 /// Deletes a remote server; needs `delete server`. The team's local server
 /// cannot be deleted, since that is the podkit host itself, and a server that
-/// still runs applications or databases is refused.
+/// still runs applications or databases, or that scheduled tasks, metric alerts, firewall
+/// rules or an environment's pool still name, is refused with what to remove first.
 pub async fn remove(s: &AppState, user: UserId, team: TeamId, id: ServerId) -> AppResult<Server> {
 	authorize(&s.db, user, team, Action::Delete, Resource::Server).await?;
 	let server = scope::server(&s.db, team, id).await?;
@@ -529,15 +610,32 @@ pub async fn remove(s: &AppState, user: UserId, team: TeamId, id: ServerId) -> A
 		return Err(ServerError::CannotDeleteLocalServer);
 	}
 
-	super::delete(&s.db, team, server.id).await.map_err(|e| {
-		if crate::db::is_reference_violation(&e) {
-			ServerError::Conflict(
-				"This server still runs applications or databases. Remove them first.".to_owned(),
-			)
-		} else {
-			e.into()
-		}
-	})?;
+	// Under the row's lock, so a task or alert made meanwhile waits and cannot be cascaded away.
+	let mut tx = s.db.begin().await?;
+	sqlx::query("SELECT id FROM servers WHERE id = $1 FOR UPDATE")
+		.bind(server.id)
+		.fetch_optional(&mut *tx)
+		.await?;
+	let named = attached(&mut tx, server.id).await?;
+	if !named.is_empty() {
+		return Err(ServerError::Conflict(format!(
+			"This server is still named by {}. Remove or move them first.",
+			named.join(", ")
+		)));
+	}
+	super::delete(&mut *tx, team, server.id)
+		.await
+		.map_err(|e| {
+			if crate::db::is_reference_violation(&e) {
+				ServerError::Conflict(
+					"This server still runs applications or databases. Remove them first."
+						.to_owned(),
+				)
+			} else {
+				e.into()
+			}
+		})?;
+	tx.commit().await?;
 	s.agents.forget(server.id);
 	audit::log(
 		&s.db,

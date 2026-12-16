@@ -185,7 +185,9 @@ pub async fn create(
 	)
 	.await
 	{
-		if let Err(clean) = applications::service::remove(s, user, team, project, app.id).await {
+		if let Err(clean) =
+			applications::service::remove(s, user, team, project, app.id, None).await
+		{
 			tracing::warn!(
 				application = app.id.0,
 				"failed to clean up a half-made MCP server: {clean}"

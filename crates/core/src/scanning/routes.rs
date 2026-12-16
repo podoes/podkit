@@ -254,6 +254,7 @@ async fn get_settings(
 		"enabled": settings.enabled,
 		"cpus": settings.cpus,
 		"memory_mb": settings.memory_mb,
+		"retention_days": settings.retention_days,
 	})))
 }
 
@@ -262,6 +263,8 @@ struct SettingsBody {
 	enabled: bool,
 	cpus: f64,
 	memory_mb: i32,
+	/// Left out, the server keeps the retention it has.
+	retention_days: Option<i32>,
 }
 
 async fn put_settings(
@@ -270,6 +273,14 @@ async fn put_settings(
 	Path((team, server)): Path<(TeamId, ServerId)>,
 	Json(body): Json<SettingsBody>,
 ) -> AppResult<StatusCode> {
+	let retention_days = match body.retention_days {
+		Some(days) => days,
+		None => {
+			service::settings(&s.db, user.id, team, server)
+				.await?
+				.retention_days
+		}
+	};
 	service::update_settings(
 		&s.db,
 		user.id,
@@ -279,6 +290,7 @@ async fn put_settings(
 			enabled: body.enabled,
 			cpus: body.cpus,
 			memory_mb: body.memory_mb,
+			retention_days,
 		},
 	)
 	.await?;

@@ -741,6 +741,50 @@ async fn the_page_says_which_proxy_it_is_switching_to_until_the_switch_ends(db: 
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_page_says_why_a_proxy_switch_did_not_end_and_when_podkit_gave_up(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (owner, team) = ui_session(&app, "alice").await;
+	let id = add(&app, &owner, team, "edge-1").await;
+	let page = || async {
+		get_html(&app, &format!("/teams/{team}/servers/{id}"), Some(&owner))
+			.await
+			.2
+	};
+	podkit_core::servers::set_ingress_proxy(&db, ServerId(id), Some(proto::Proxy::Podgate), true)
+		.await
+		.unwrap();
+	let body = page().await;
+	assert!(!body.contains("The last attempt failed"), "{body}");
+
+	podkit_core::servers::record_proxy_failure(
+		&db,
+		ServerId(id),
+		"ingress setup failed: Permission denied",
+	)
+	.await
+	.unwrap();
+	let body = page().await;
+	assert_contains(&body, "ingress setup failed: Permission denied");
+	assert_contains(&body, "podkit tries again every 30 seconds");
+	assert!(!body.contains("stopped trying"), "{body}");
+
+	for _ in 0..2 {
+		podkit_core::servers::record_proxy_failure(
+			&db,
+			ServerId(id),
+			"ingress setup failed: Permission denied",
+		)
+		.await
+		.unwrap();
+	}
+	let body = page().await;
+	assert_contains(
+		&body,
+		"podkit stopped trying after 3 failed attempts. Save the choice again to try again.",
+	);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_cards_show_os_arch_hardware_and_sparklines(db: PgPool) {
 	let (app, _) = app_and_state(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;

@@ -18,6 +18,9 @@ use crate::ids::{ServerId, TeamId, UserId};
 use crate::state::AppState;
 use crate::tests::{call, server_id, state, user_with_team};
 
+/// What the agent says when the proxy cannot be set up.
+const FAILURE: &str = "ingress setup failed: Permission denied";
+
 /// A host's agent with a proxy container. `POST /v1/ingress/ensure` removes the old proxy and
 /// creates the new one, which the fake models as one step that may be held, or made to fail.
 #[derive(Clone, Default)]
@@ -112,7 +115,7 @@ impl Agent {
 		agent
 	}
 
-	async fn ensure(&self, body: Value) -> StatusCode {
+	async fn ensure(&self, body: Value) -> axum::response::Response {
 		self.started.fetch_add(1, Ordering::SeqCst);
 		let now = self.running.fetch_add(1, Ordering::SeqCst) + 1;
 		self.most_at_once.fetch_max(now, Ordering::SeqCst);
@@ -129,9 +132,14 @@ impl Agent {
 		}
 		self.running.fetch_sub(1, Ordering::SeqCst);
 		if failed {
-			StatusCode::INTERNAL_SERVER_ERROR
+			// What the real agent answers (`ApiError::podman`).
+			(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				axum::Json(json!({ "error": FAILURE })),
+			)
+				.into_response()
 		} else {
-			StatusCode::NO_CONTENT
+			StatusCode::NO_CONTENT.into_response()
 		}
 	}
 
@@ -151,13 +159,14 @@ struct World {
 	team: TeamId,
 	server: ServerId,
 	agent: Agent,
+	token: String,
 }
 
 impl World {
 	async fn new(db: PgPool, proxy_present: bool) -> Self {
 		let s = state(db.clone());
 		let app = crate::routes::routes(s.clone()).await.unwrap();
-		let (_, team) = user_with_team(&app, "alice").await;
+		let (token, team) = user_with_team(&app, "alice").await;
 		let server = server_id(&db, team).await;
 		let user = UserId(crate::tests::user_id(&db, "alice").await);
 		let agent = Agent::serve(proxy_present, &s.config.local_agent_socket);
@@ -167,6 +176,7 @@ impl World {
 			team: TeamId(team),
 			server: ServerId(server),
 			agent,
+			token,
 		}
 	}
 
@@ -441,9 +451,15 @@ async fn the_api_answers_202_while_a_switch_has_not_ended_and_200_once_it_has(db
 	)
 	.await;
 	assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+	let failed_at = body["failed_at"].as_str().unwrap();
+	assert!(
+		time::OffsetDateTime::parse(failed_at, &time::format_description::well_known::Rfc3339)
+			.is_ok(),
+		"{failed_at}"
+	);
 	assert_eq!(
-		body,
-		json!({ "proxy": "podgate", "switched": false, "switching": true })
+		(&body["error"], &body["switching"], &body["gave_up"]),
+		(&json!(FAILURE), &json!(true), &Value::Null)
 	);
 
 	agent.fail.store(false, Ordering::SeqCst);
@@ -461,4 +477,123 @@ async fn the_api_answers_202_while_a_switch_has_not_ended_and_200_once_it_has(db
 		json!({ "proxy": "podgate", "switched": true, "switching": false })
 	);
 	assert_eq!(agent.created(), ["podgate"]);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_failures(db: PgPool) {
+	let w = World::new(db, true).await;
+	w.agent.fail.store(true, Ordering::SeqCst);
+	assert_eq!(
+		w.switch(proto::Proxy::Podgate).await.unwrap(),
+		ProxySwitch::Switching
+	);
+	let state = super::proxy_switch(&w.s.db, w.server)
+		.await
+		.unwrap()
+		.unwrap();
+	assert_eq!(state.failures, 1);
+	assert!(state.failed_at.is_some());
+	assert_eq!(state.error.as_deref(), Some(FAILURE));
+
+	// Two checks later the third failure in a row is recorded.
+	for attempts in 2..=3 {
+		super::sync::sweep(&w.s).await;
+		until("the sync's attempt", || async {
+			w.agent.started.load(Ordering::SeqCst) == attempts
+		})
+		.await;
+		until("its failure to be recorded", || async {
+			super::proxy_switch(&w.s.db, w.server)
+				.await
+				.unwrap()
+				.unwrap()
+				.failures
+				== i32::try_from(attempts).unwrap()
+		})
+		.await;
+	}
+	assert!(
+		super::proxy_switch(&w.s.db, w.server)
+			.await
+			.unwrap()
+			.unwrap()
+			.gave_up()
+	);
+
+	// The server list says it, with the agent's own words.
+	let app = crate::routes::routes(w.s.clone()).await.unwrap();
+	let (status, list) = call(
+		&app,
+		"GET",
+		&format!("/api/v1/teams/{}/servers", w.team),
+		Some(&w.token),
+		None,
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK, "{list}");
+	assert_eq!(list[0]["proxy_switch"]["error"], FAILURE);
+	assert_eq!(list[0]["proxy_switch"]["failures"], 3);
+	assert_eq!(list[0]["proxy_switch"]["gave_up"], true);
+
+	// It does not try a fourth time, though the agent would answer now.
+	w.agent.fail.store(false, Ordering::SeqCst);
+	super::sync::sweep(&w.s).await;
+	tokio::time::sleep(Duration::from_millis(200)).await;
+	assert_eq!(w.agent.started.load(Ordering::SeqCst), 3);
+	assert!(
+		w.pending().await,
+		"the switch stays marked, with its reason"
+	);
+
+	// Choosing again does: the count starts over and the switch ends.
+	assert_eq!(
+		w.switch(proto::Proxy::Podgate).await.unwrap(),
+		ProxySwitch::Switched
+	);
+	assert!(
+		super::proxy_switch(&w.s.db, w.server)
+			.await
+			.unwrap()
+			.is_none()
+	);
+	let (error, failures): (Option<String>, i32) = sqlx::query_as(
+		"SELECT ingress_proxy_error, ingress_proxy_failures FROM servers WHERE id = $1",
+	)
+	.bind(w.server)
+	.fetch_one(&w.s.db)
+	.await
+	.unwrap();
+	assert_eq!((error, failures), (None, 0));
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_failed_attempt_is_recorded_on_every_server_row_of_the_host(db: PgPool) {
+	let w = World::new(db.clone(), true).await;
+	// Another team has its own row for this same machine.
+	let app = crate::routes::routes(w.s.clone()).await.unwrap();
+	let (_, bob_team) = user_with_team(&app, "bob").await;
+	let bob = server_id(&db, bob_team).await;
+	super::set_ingress_proxy(&db, w.server, Some(proto::Proxy::Podgate), true)
+		.await
+		.unwrap();
+
+	super::record_proxy_failure(&db, w.server, FAILURE)
+		.await
+		.unwrap();
+
+	for server in [w.server.0, bob] {
+		let (error, failures, pending): (Option<String>, i32, bool) = sqlx::query_as(
+			"SELECT ingress_proxy_error, ingress_proxy_failures, ingress_proxy_pending
+			FROM servers WHERE id = $1",
+		)
+		.bind(server)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+		assert_eq!(
+			(error.as_deref(), failures, pending),
+			(Some(FAILURE), 1, true),
+			"server {server}"
+		);
+	}
 }

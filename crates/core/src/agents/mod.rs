@@ -113,6 +113,15 @@ impl AgentPool {
 			.insert(server, socket);
 	}
 
+	/// A client for the server's agent, only if it answers now: one bounded health call. The
+	/// database's idea of a server (`unreachable` after one missed check) is not asked; this is
+	/// how a caller that would leave something behind makes sure it has to.
+	pub async fn answering(&self, state: &AppState, server: &Server) -> Option<AgentClient> {
+		let client = self.client(state, server).await.ok()?;
+		client.health().await.ok()?;
+		Some(client)
+	}
+
 	/// A client for the server's agent, opening or reusing its tunnel.
 	///
 	/// # Errors

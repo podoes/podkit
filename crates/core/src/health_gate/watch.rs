@@ -61,7 +61,10 @@ async fn look(state: &AppState, server: ServerId, client: &AgentClient) -> Resul
 			// The container is gone or the agent hiccuped; the crash sweep handles the former.
 			continue;
 		};
-		apply(state, &c, signal(&report)).await?;
+		// One release that cannot be rolled back now must not hide the others from the look.
+		if let Err(e) = apply(state, &c, signal(&report)).await {
+			warn!(deployment = c.id.0, error = %e, "automatic rollback not queued; trying again at the next look");
+		}
 	}
 	Ok(())
 }
@@ -150,15 +153,29 @@ async fn roll_back(
 	reason: &str,
 ) -> Result<(), ServerError> {
 	super::set_state(&state.db, bad.id, Health::RolledBack, Some(reason)).await?;
-	let Some(app) = crate::applications::find_by_id(&state.db, bad.application_id).await? else {
-		return Ok(());
-	};
-	let Some(target) = deployments::find(&state.db, app.id, previous).await? else {
-		return Ok(());
-	};
-	let started = deployments::queue(state, &app, None, Some(&target)).await?;
-	super::start_rollback(&state.db, started.id, bad.id).await?;
-	notify_rolled_back(&app.name, bad.id, started.id, reason);
+	let queued = async {
+		let Some(app) = crate::applications::find_by_id(&state.db, bad.application_id).await?
+		else {
+			return Ok(None);
+		};
+		let Some(target) = deployments::find(&state.db, app.id, previous).await? else {
+			return Ok(None);
+		};
+		let started = deployments::queue(state, &app, None, Some(&target)).await?;
+		super::start_rollback(&state.db, started.id, bad.id).await?;
+		Ok::<_, ServerError>(Some((app.name, started.id)))
+	}
+	.await;
+	match queued {
+		Ok(Some((name, started))) => notify_rolled_back(&name, bad.id, started, reason),
+		Ok(None) => {}
+		Err(e) => {
+			// Marked first so a second look does not queue a second rollback; put back when
+			// none was queued, or the release would stay live and bad, and no longer watched.
+			super::set_state(&state.db, bad.id, Health::Healthy, None).await?;
+			return Err(e);
+		}
+	}
 	Ok(())
 }
 

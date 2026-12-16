@@ -24,6 +24,7 @@ fn signals(settings: Settings) -> String {
 		"scan_enabled": settings.enabled,
 		"scan_cpus": settings.cpus,
 		"scan_memory": settings.memory_mb,
+		"scan_retention": settings.retention_days,
 		"_scan_error": "",
 		"_scan_busy": false,
 	})
@@ -43,7 +44,8 @@ pub fn settings_card(ctx: &TeamCtx, server: ServerId, settings: Settings) -> Mar
 			h2 id="scan-title" class="ui-sec-h" { "Image scanning" }
 			p class="ui-lede" {
 				"Every image this server runs is scanned for known vulnerabilities when it deploys and once a day. "
-				"The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy."
+				"The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. "
+				"Each resource keeps its newest scan; older results are deleted after the retention below."
 			}
 			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
@@ -66,6 +68,10 @@ pub fn settings_card(ctx: &TeamCtx, server: ServerId, settings: Settings) -> Mar
 							input class=(INPUT) type="number" min="256" max="16384" step="64" required inputmode="numeric" "data-bind:scan_memory";
 						}
 					}
+					label class=(LABEL) {
+						"Keep older results (days)"
+						input class=(INPUT) type="number" min="1" max="3650" step="1" required inputmode="numeric" "data-bind:scan_retention";
+					}
 				}
 				p class="text-sm text-destructive" role="alert" "data-show"="$_scan_error" "data-text"="$_scan_error" style="display: none" {}
 				@if can_update {
@@ -81,14 +87,23 @@ pub fn settings_card(ctx: &TeamCtx, server: ServerId, settings: Settings) -> Mar
 }
 
 /// A number or a numeric string: a number input's signal is one or the other.
+fn as_number(value: Value) -> Result<f64, &'static str> {
+	match value {
+		Value::Number(n) => n.as_f64().ok_or("number"),
+		Value::String(s) => s.trim().parse().map_err(|_| "not a number"),
+		_ => Err("not a number"),
+	}
+}
+
 fn number<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
-	match Value::deserialize(d)? {
-		Value::Number(n) => n.as_f64().ok_or_else(|| serde::de::Error::custom("number")),
-		Value::String(s) => s
-			.trim()
-			.parse()
-			.map_err(|_| serde::de::Error::custom("not a number")),
-		_ => Err(serde::de::Error::custom("not a number")),
+	as_number(Value::deserialize(d)?).map_err(serde::de::Error::custom)
+}
+
+/// [`number`], or `None` when the signal is left out: the page then keeps what is saved.
+fn optional_number<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
+	match Option::<Value>::deserialize(d)? {
+		None | Some(Value::Null) => Ok(None),
+		Some(v) => as_number(v).map(Some).map_err(serde::de::Error::custom),
 	}
 }
 
@@ -103,6 +118,8 @@ pub(super) struct Signals {
 	scan_cpus: f64,
 	#[serde(deserialize_with = "number")]
 	scan_memory: f64,
+	#[serde(default, deserialize_with = "optional_number")]
+	scan_retention: Option<f64>,
 }
 
 fn refuse(message: &str) -> Response {
@@ -123,10 +140,26 @@ pub(super) async fn update(
 		reason = "checked to be a whole number from 256 to 16384 just above"
 	)]
 	let memory_mb = sig.scan_memory as i32;
+	let retention_days = match sig.scan_retention {
+		Some(days) if (1.0..=3650.0).contains(&days) && days.fract() == 0.0 => {
+			#[allow(
+				clippy::cast_possible_truncation,
+				reason = "checked to be a whole number from 1 to 3650 just above"
+			)]
+			let days = days as i32;
+			days
+		}
+		Some(_) => return refuse("Retention must be a whole number of days from 1 to 3650."),
+		None => match service::settings(&s.db, ctx.user.id, ctx.team.id, server).await {
+			Ok(saved) => saved.retention_days,
+			Err(e) => return refuse(&error::message(&e)),
+		},
+	};
 	let new = Settings {
 		enabled: sig.scan_enabled,
 		cpus: sig.scan_cpus,
 		memory_mb,
+		retention_days,
 	};
 	match service::update_settings(&s.db, ctx.user.id, ctx.team.id, server, new).await {
 		Ok(()) => sse::signals(&json!({ "_scan_error": "" }))

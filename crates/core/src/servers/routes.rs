@@ -93,6 +93,33 @@ struct ServerResponse {
 	failover_grace_s: i32,
 	/// The address other servers reach this one at, when one was given.
 	private_address: Option<String>,
+	/// A reverse-proxy switch that has not ended; listed by `GET /servers`, left out otherwise.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	proxy_switch: Option<ProxySwitchBody>,
+}
+
+/// Why a proxy switch has not ended.
+#[derive(Serialize)]
+struct ProxySwitchBody {
+	/// What the agent or podkit said when the last attempt failed.
+	error: Option<String>,
+	/// RFC 3339 time of that attempt.
+	failed_at: Option<String>,
+	/// Failed attempts since the choice was made.
+	failures: i32,
+	/// podkit has stopped trying; saving the choice again starts over.
+	gave_up: bool,
+}
+
+impl From<&super::ProxySwitchState> for ProxySwitchBody {
+	fn from(state: &super::ProxySwitchState) -> Self {
+		Self {
+			error: state.error.clone(),
+			failed_at: rfc3339(state.failed_at),
+			failures: state.failures,
+			gave_up: state.gave_up(),
+		}
+	}
 }
 
 fn rfc3339(t: Option<time::OffsetDateTime>) -> Option<String> {
@@ -127,6 +154,7 @@ impl From<&Server> for ServerResponse {
 			health_held_since: None,
 			failover_grace_s: health::DEFAULT_GRACE_S,
 			private_address: None,
+			proxy_switch: None,
 			id: server.id,
 			team_id: server.team_id,
 			name: server.name.clone(),
@@ -198,10 +226,14 @@ async fn list(
 ) -> AppResult<Json<Vec<ServerResponse>>> {
 	let servers = service::list(&s.db, user.id, team).await?;
 	let availability = health::for_team(&s.db, team).await?;
+	let switches = super::proxy_switches(&s.db, team).await?;
 	Ok(Json(
 		servers
 			.iter()
-			.map(|server| ServerResponse::new(server, availability.get(&server.id)))
+			.map(|server| ServerResponse {
+				proxy_switch: switches.get(&server.id).map(ProxySwitchBody::from),
+				..ServerResponse::new(server, availability.get(&server.id))
+			})
 			.collect(),
 	))
 }
@@ -289,6 +321,12 @@ struct ProxyResponse {
 	switched: bool,
 	/// The choice is stored and the switch has not ended: the answer is `202`.
 	switching: bool,
+	/// Why the last attempt to end the switch failed, once one has. Left out otherwise.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	error: Option<String>,
+	/// When that attempt failed.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	failed_at: Option<String>,
 }
 
 /// Chooses the reverse proxy the server runs.
@@ -310,6 +348,11 @@ async fn set_proxy(
 		};
 	let outcome = service::set_ingress_proxy(&s, user.id, team, id, proxy).await?;
 	let switching = outcome == ProxySwitch::Switching;
+	let state = if switching {
+		crate::servers::proxy_switch(&s.db, id).await?
+	} else {
+		None
+	};
 	Ok((
 		if switching {
 			StatusCode::ACCEPTED
@@ -320,6 +363,8 @@ async fn set_proxy(
 			proxy,
 			switched: outcome == ProxySwitch::Switched,
 			switching,
+			failed_at: rfc3339(state.as_ref().and_then(|st| st.failed_at)),
+			error: state.and_then(|st| st.error),
 		}),
 	))
 }

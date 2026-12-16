@@ -792,6 +792,32 @@ async fn deleting_needs_the_slug_typed_exactly(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_delete_refused_because_the_server_is_not_active_offers_delete_anyway(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	f.create("doomed", json!({})).await;
+	let id = application_id(&db, "doomed").await;
+	seed_deployment(&db, id, "running").await;
+	let uri = format!("{}/{id}/delete", f.base());
+	let page = f.get(&format!("{}/{id}", f.base())).await.1;
+	assert_contains(&page, "Delete anyway");
+
+	sqlx::query("UPDATE servers SET status = 'unreachable'")
+		.execute(&db)
+		.await
+		.unwrap();
+	let body = f.post(&uri, &json!({ "confirm": "doomed" })).await;
+	assert_contains(&body, "Could not remove the application's containers");
+	assert_contains(&body, "\"_force_offer\":true");
+	assert_eq!(count(&db, "applications").await, 1);
+
+	let body = f
+		.post(&uri, &json!({ "confirm": "doomed", "force": true }))
+		.await;
+	assert_contains(&body, "window.location.assign(");
+	assert_eq!(count(&db, "applications").await, 0);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_advanced_tab_holds_the_identifiers_and_the_danger_zone(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	let page = f.page("advanced").await;

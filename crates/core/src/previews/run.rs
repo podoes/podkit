@@ -315,7 +315,26 @@ async fn teardown(
 	{
 		log.push(LogStream::System, &format!("remove {}", app.name))
 			.await;
-		applications::service::remove_service(state, team, &app).await;
+		if let Err(e) = applications::service::remove_service(state, team, &app).await {
+			// A server that does not answer cannot be asked, and would fail this every hour.
+			let server = scope::resource_server(&state.db, team, app.server_id)
+				.await
+				.map_err(|e| failed(e.to_string()))?;
+			if !applications::service::server_is_dead(state, &server)
+				.await
+				.map_err(|e| failed(e.to_string()))?
+			{
+				return Err(failed(e.to_string()));
+			}
+			log.push(
+				LogStream::System,
+				&format!(
+					"{} does not answer: the containers of {} were not removed; remove them there",
+					server.name, app.name
+				),
+			)
+			.await;
+		}
 	}
 	if let Some(env) = preview.environment_id {
 		let dbs = databases::list_by_environment(&state.db, env)

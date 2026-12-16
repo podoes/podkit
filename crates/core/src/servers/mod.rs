@@ -393,11 +393,97 @@ pub async fn set_ingress_proxy(
 ) -> Result<(), sqlx::Error> {
 	let hosts: Vec<i64> = host_ids(db, id).await?.into_iter().map(|h| h.0).collect();
 	sqlx::query(
-		"UPDATE servers SET ingress_proxy = $2, ingress_proxy_pending = $3 WHERE id = ANY($1)",
+		"UPDATE servers SET ingress_proxy = $2, ingress_proxy_pending = $3,
+			ingress_proxy_error = NULL, ingress_proxy_failed_at = NULL, ingress_proxy_failures = 0
+		WHERE id = ANY($1)",
 	)
 	.bind(&hosts)
 	.bind(proxy.map(proto::Proxy::as_str))
 	.bind(pending)
+	.execute(db)
+	.await?;
+	Ok(())
+}
+
+/// Attempts in a row to finish a proxy switch after which the status sync stops trying. A new
+/// choice, or a switch from the dashboard or the API, starts the count again.
+pub const MAX_PROXY_FAILURES: i32 = 3;
+
+/// A proxy switch that has not ended, and why the last attempt to end it failed.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct ProxySwitchState {
+	/// What the agent or the control plane said; `None` before any attempt failed.
+	pub error: Option<String>,
+	pub failed_at: Option<time::OffsetDateTime>,
+	/// Failed attempts since the choice was made.
+	pub failures: i32,
+}
+
+impl ProxySwitchState {
+	/// Whether the status sync has given up: only a new choice tries again.
+	#[must_use]
+	pub fn gave_up(&self) -> bool {
+		self.failures >= MAX_PROXY_FAILURES
+	}
+}
+
+/// The unfinished switch of a server, `None` when none is pending.
+pub async fn proxy_switch(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+) -> Result<Option<ProxySwitchState>, sqlx::Error> {
+	sqlx::query_as(
+		"SELECT ingress_proxy_error AS error, ingress_proxy_failed_at AS failed_at,
+			ingress_proxy_failures AS failures
+		FROM servers WHERE id = $1 AND ingress_proxy_pending",
+	)
+	.bind(id)
+	.fetch_optional(db)
+	.await
+}
+
+/// The unfinished proxy switches of a team's servers, by server.
+pub async fn proxy_switches(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+) -> Result<std::collections::HashMap<ServerId, ProxySwitchState>, sqlx::Error> {
+	let rows: Vec<(ServerId, Option<String>, Option<time::OffsetDateTime>, i32)> = sqlx::query_as(
+		"SELECT id, ingress_proxy_error, ingress_proxy_failed_at, ingress_proxy_failures
+		FROM servers WHERE team_id = $1 AND ingress_proxy_pending",
+	)
+	.bind(team)
+	.fetch_all(db)
+	.await?;
+	Ok(rows
+		.into_iter()
+		.map(|(id, error, failed_at, failures)| {
+			(
+				id,
+				ProxySwitchState {
+					error,
+					failed_at,
+					failures,
+				},
+			)
+		})
+		.collect())
+}
+
+/// Records that an attempt to finish the switch failed, and why (cut to 500 characters), on
+/// every row of the host.
+pub async fn record_proxy_failure(
+	db: &sqlx::PgPool,
+	id: ServerId,
+	error: &str,
+) -> Result<(), sqlx::Error> {
+	let hosts: Vec<i64> = host_ids(db, id).await?.into_iter().map(|h| h.0).collect();
+	sqlx::query(
+		"UPDATE servers SET ingress_proxy_error = $2, ingress_proxy_failed_at = NOW(),
+			ingress_proxy_failures = ingress_proxy_failures + 1
+		WHERE id = ANY($1) AND ingress_proxy_pending",
+	)
+	.bind(&hosts)
+	.bind(error.chars().take(500).collect::<String>())
 	.execute(db)
 	.await?;
 	Ok(())
@@ -416,13 +502,17 @@ pub async fn proxy_pending(
 	.await
 }
 
-/// Lifts the mark of an unfinished switch from every row of the host.
+/// Lifts the mark of an unfinished switch from every row of the host, and forgets why it failed.
 pub async fn clear_proxy_pending(db: &sqlx::PgPool, id: ServerId) -> Result<(), sqlx::Error> {
 	let hosts: Vec<i64> = host_ids(db, id).await?.into_iter().map(|h| h.0).collect();
-	sqlx::query("UPDATE servers SET ingress_proxy_pending = FALSE WHERE id = ANY($1)")
-		.bind(&hosts)
-		.execute(db)
-		.await?;
+	sqlx::query(
+		"UPDATE servers SET ingress_proxy_pending = FALSE,
+			ingress_proxy_error = NULL, ingress_proxy_failed_at = NULL, ingress_proxy_failures = 0
+		WHERE id = ANY($1)",
+	)
+	.bind(&hosts)
+	.execute(db)
+	.await?;
 	Ok(())
 }
 

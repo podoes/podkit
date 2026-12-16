@@ -508,7 +508,14 @@ pub async fn run_now(
 ) -> AppResult<CronRun> {
 	authorize(&state.db, user, team, Action::Update, Resource::Cron).await?;
 	let task = scope::cron_task(&state.db, team, project, id).await?;
-	let (active, waiting) = store::active_counts(&state.db, task.id).await?;
+	// The row lock joins the count and the insert: two requests, or a click and a slot, would
+	// both read zero active runs otherwise. The scheduler skips a task whose row is locked.
+	let mut tx = state.db.begin().await?;
+	sqlx::query("SELECT id FROM cron_tasks WHERE id = $1 FOR UPDATE")
+		.bind(task.id)
+		.fetch_optional(&mut *tx)
+		.await?;
+	let (active, waiting) = store::active_counts(&mut *tx, task.id).await?;
 	match task.concurrency {
 		Concurrency::Skip if active > 0 => {
 			return Err(ServerError::Conflict(
@@ -523,11 +530,11 @@ pub async fn run_now(
 		_ => {}
 	}
 	let run = {
-		// Released before the audit row is written, which needs a connection of its own.
-		let mut conn = state.db.acquire().await?;
 		let now = OffsetDateTime::now_utc();
-		store::enqueue_run(&mut conn, &task, Trigger::Manual, 1, None, now).await?
+		store::enqueue_run(&mut tx, &task, Trigger::Manual, 1, None, now).await?
 	};
+	// Committed before the audit row is written, which needs a connection of its own.
+	tx.commit().await?;
 	state.jobs.notify.notify_one();
 	audit::log(
 		&state.db,

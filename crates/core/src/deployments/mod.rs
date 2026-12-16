@@ -174,7 +174,8 @@ pub async fn insert(
 		image_tag,
 		None,
 	)
-	.await
+	.await?
+	.ok_or(sqlx::Error::RowNotFound)
 }
 
 /// Where a promoted deployment came from: the deployment whose image it runs and the name
@@ -193,13 +194,18 @@ async fn insert_from(
 	commit_sha: Option<&str>,
 	image_tag: Option<&str>,
 	origin: Option<Origin<'_>>,
-) -> Result<Deployment, sqlx::Error> {
+) -> Result<Option<Deployment>, sqlx::Error> {
+	// Nothing is inserted for an application that is being deleted: its containers would
+	// outlive the row. One that is gone is left to the foreign key, which answers 404.
 	sqlx::query_as!(
 		Deployment,
 		r#"
 			INSERT INTO deployments (id, application_id, triggered_by, commit_sha, image_tag,
 				promoted_from, promoted_from_environment)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			SELECT $1, $2, $3, $4, $5, $6, $7
+			WHERE NOT EXISTS (
+				SELECT 1 FROM applications
+				WHERE id = $2 AND deleting_since > NOW() - INTERVAL '10 minutes')
 			RETURNING
 				id AS "id!: DeploymentId",
 				application_id AS "application_id!: ApplicationId",
@@ -216,8 +222,12 @@ async fn insert_from(
 		origin.map(|o| o.deployment.0),
 		origin.map(|o| o.environment),
 	)
-	.fetch_one(db)
+	.fetch_optional(db)
 	.await
+}
+
+fn being_deleted() -> ServerError {
+	ServerError::Conflict("This application is being deleted.".to_owned())
 }
 
 /// Inserts a queued deployment for `app` and enqueues its Deploy job, which
@@ -310,7 +320,8 @@ pub async fn queue_for_move(
 		image_tag,
 		None,
 	)
-	.await?;
+	.await?
+	.ok_or_else(being_deleted)?;
 	if let Err(e) = jobs::enqueue(
 		state,
 		JobKind::Deploy,
@@ -351,7 +362,8 @@ pub async fn queue_for_failover(
 		None,
 		None,
 	)
-	.await?;
+	.await?
+	.ok_or_else(being_deleted)?;
 	if let Err(e) = jobs::enqueue(
 		state,
 		JobKind::Deploy,
@@ -405,7 +417,8 @@ async fn queue_from(
 		image_tag,
 		origin,
 	)
-	.await?;
+	.await?
+	.ok_or_else(being_deleted)?;
 	if let Err(e) = jobs::enqueue(
 		state,
 		JobKind::Deploy,

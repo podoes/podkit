@@ -62,7 +62,11 @@ segment, so the archive covers from the oldest kept base to now. The start of a 
 `START WAL LOCATION` of its `backup_label`, which the agent reads as the archive is written.
 
 A restore to a time earlier than the oldest kept base backup finished is refused, and so is one
-later than the newest WAL that was shipped.
+later than the newest WAL that was shipped, and so is one on a server that is being drained (`409`,
+like creating a database there).
+
+Failed base backup rows do not pile up: podkit keeps the newest 10 per database, as it does for failed
+dump backups and for podkit's own backups.
 
 ## Restore to a time
 

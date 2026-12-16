@@ -687,6 +687,35 @@ mod api {
 	}
 
 	#[db_test(migrator = "crate::db::MIGRATOR")]
+	async fn a_restore_onto_a_draining_server_is_refused_like_a_plain_create(db: PgPool) {
+		let f = Fx::new(db.clone(), "postgres").await;
+		f.archive(at(1, 3, 0), at(1, 12, 0)).await;
+		sqlx::query("UPDATE servers SET draining_since = NOW()")
+			.execute(&db)
+			.await
+			.unwrap();
+
+		let (status, body) = f.restore(&f.token, "2026-12-01T09:30:00Z").await;
+		assert_eq!(status, StatusCode::CONFLICT, "{body}");
+		assert_eq!(
+			body["error"],
+			"local is being drained and takes no new resources. Pick another server."
+		);
+		let databases: i64 = sqlx::query_scalar("SELECT count(*) FROM databases")
+			.fetch_one(&db)
+			.await
+			.unwrap();
+		assert_eq!(databases, 1, "a refused restore makes nothing");
+
+		sqlx::query("UPDATE servers SET draining_since = NULL")
+			.execute(&db)
+			.await
+			.unwrap();
+		let (status, body) = f.restore(&f.token, "2026-12-01T09:30:00Z").await;
+		assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+	}
+
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn only_someone_who_may_create_and_update_databases_can_restore(db: PgPool) {
 		let f = Fx::new(db.clone(), "postgres").await;
 		f.archive(at(1, 3, 0), at(1, 12, 0)).await;

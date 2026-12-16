@@ -102,6 +102,9 @@ struct TunnelResponse {
 	tunnel_id: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	account: Option<AccountView>,
+	/// After turning it off while the agent did not answer.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	note: Option<String>,
 }
 
 impl From<Option<TunnelView>> for TunnelResponse {
@@ -110,6 +113,7 @@ impl From<Option<TunnelView>> for TunnelResponse {
 			enabled: view.is_some(),
 			tunnel_id: view.as_ref().map(|v| v.tunnel_id.clone()),
 			account: view.as_ref().map(|v| AccountView::from(&v.account)),
+			note: None,
 		}
 	}
 }
@@ -144,6 +148,13 @@ async fn disable(
 	user: AuthUser,
 	Path((team, server)): Path<(TeamId, ServerId)>,
 ) -> AppResult<Json<TunnelResponse>> {
-	service::disable(&s, user.id, team, server).await?;
-	Ok(Json(None.into()))
+	let asked = service::disable(&s, user.id, team, server).await?;
+	let mut answer = TunnelResponse::from(None);
+	if !asked {
+		answer.note = Some(
+			"The server's agent did not answer, so cloudflared was not stopped on the host; the tunnel is deleted at Cloudflare."
+				.to_owned(),
+		);
+	}
+	Ok(Json(answer))
 }

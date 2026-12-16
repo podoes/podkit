@@ -363,6 +363,9 @@ pub async fn live_count(db: impl PgExecutor<'_>, app: ApplicationId) -> Result<i
 	.await
 }
 
+/// Records where a preview stands. A preview that is being removed stays so: a build that was
+/// running when its pull request closed would otherwise write `ready` over `removing`, and the
+/// teardown that follows would bring the preview back up.
 pub async fn set_state(
 	db: impl PgExecutor<'_>,
 	id: PreviewId,
@@ -370,12 +373,15 @@ pub async fn set_state(
 	detail: &str,
 ) -> Result<(), sqlx::Error> {
 	let detail: String = detail.chars().take(500).collect();
-	sqlx::query("UPDATE previews SET state = $2, detail = $3 WHERE id = $1")
-		.bind(id)
-		.bind(state.as_str())
-		.bind(detail)
-		.execute(db)
-		.await?;
+	sqlx::query(
+		"UPDATE previews SET state = $2, detail = $3
+		WHERE id = $1 AND (state <> 'removing' OR $2 = 'removing')",
+	)
+	.bind(id)
+	.bind(state.as_str())
+	.bind(detail)
+	.execute(db)
+	.await?;
 	Ok(())
 }
 
