@@ -217,6 +217,8 @@ struct Agent {
 	wiped: Mutex<bool>,
 	/// The ingresses it was told to ensure, as JSON.
 	ensures: Mutex<Vec<Value>>,
+	/// `GET /v1/health` never answers: a host that is up and stuck.
+	hang: std::sync::atomic::AtomicBool,
 }
 
 /// An agent on the local socket that keeps the tunnel calls it is sent.
@@ -229,10 +231,26 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		rootless: None,
 		egress: None,
 	};
-	let (puts, deletes, ensures, wiped) =
-		(agent.clone(), agent.clone(), agent.clone(), agent.clone());
+	let (puts, deletes, ensures, wiped, hung) = (
+		agent.clone(),
+		agent.clone(),
+		agent.clone(),
+		agent.clone(),
+		agent.clone(),
+	);
 	let app = Router::new()
-		.route("/v1/health", get(move || async move { Json(health) }))
+		.route(
+			"/v1/health",
+			get(move || {
+				let (health, hung) = (health.clone(), hung.clone());
+				async move {
+					if hung.hang.load(std::sync::atomic::Ordering::SeqCst) {
+						std::future::pending::<()>().await;
+					}
+					Json(health)
+				}
+			}),
+		)
 		.route(
 			"/v1/containers",
 			get(|| async {
@@ -1079,4 +1097,47 @@ async fn a_tunnel_of_a_server_whose_agent_is_gone_can_be_turned_off_and_the_serv
 
 	let (status, body) = r.call("DELETE", &format!("/servers/{edge}"), None).await;
 	assert!(status.is_success(), "{status} {body}");
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_tunnel_of_a_hung_agent_is_turned_off_after_one_health_timeout_and_never_asks_it_again(
+	db: PgPool,
+) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	let (status, body) = r.enable(account).await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	let ensures = r.agent.ensures.lock().unwrap().len();
+
+	r.agent
+		.hang
+		.store(true, std::sync::atomic::Ordering::SeqCst);
+	let started = std::time::Instant::now();
+	let (status, body) = r
+		.call("DELETE", &format!("/servers/{}/tunnel", r.server), None)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert!(
+		body["note"]
+			.as_str()
+			.unwrap()
+			.starts_with("The server's agent did not answer"),
+		"{body}"
+	);
+	assert!(
+		started.elapsed() < std::time::Duration::from_secs(15),
+		"one health timeout, not a second call to the same agent: {:?}",
+		started.elapsed()
+	);
+	assert_eq!(
+		*r.agent.deletes.lock().unwrap(),
+		0,
+		"the hung agent was not asked to stop it"
+	);
+	assert_eq!(
+		r.agent.ensures.lock().unwrap().len(),
+		ensures,
+		"nor to set its proxy up"
+	);
+	assert_eq!(crate::tests::count(&db, "server_tunnels").await, 0);
 }

@@ -371,7 +371,10 @@ pub async fn disable(
 		.bind(server.id)
 		.execute(&s.db)
 		.await?;
-	refresh_proxy(s, &server).await;
+	// Not asked of an agent that just did not answer: it would cost its whole timeout again.
+	if asked {
+		refresh_proxy(s, &server).await;
+	}
 	audit::log(
 		&s.db,
 		user,

@@ -565,3 +565,35 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 	.unwrap();
 	assert_eq!((error, failures), (None, 0));
 }
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_failed_attempt_is_recorded_on_every_server_row_of_the_host(db: PgPool) {
+	let w = World::new(db.clone(), true).await;
+	// Another team has its own row for this same machine.
+	let app = crate::routes::routes(w.s.clone()).await.unwrap();
+	let (_, bob_team) = user_with_team(&app, "bob").await;
+	let bob = server_id(&db, bob_team).await;
+	super::set_ingress_proxy(&db, w.server, Some(proto::Proxy::Podgate), true)
+		.await
+		.unwrap();
+
+	super::record_proxy_failure(&db, w.server, FAILURE)
+		.await
+		.unwrap();
+
+	for server in [w.server.0, bob] {
+		let (error, failures, pending): (Option<String>, i32, bool) = sqlx::query_as(
+			"SELECT ingress_proxy_error, ingress_proxy_failures, ingress_proxy_pending
+			FROM servers WHERE id = $1",
+		)
+		.bind(server)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+		assert_eq!(
+			(error.as_deref(), failures, pending),
+			(Some(FAILURE), 1, true),
+			"server {server}"
+		);
+	}
+}

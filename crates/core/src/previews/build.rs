@@ -238,6 +238,10 @@ pub async fn make(
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::projects::hold(&mut tx, team, project).await?;
+	// The order every path takes: team, project, the team's quota lock, then the application's
+	// row. The other way round deadlocks with an edit of the application (`applications::update`,
+	// `replicas::save`), which holds the quota lock while it waits for the row.
+	crate::quotas::service::lock_and_check(s, &mut tx, team, &needs).await?;
 	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR UPDATE")
 		.bind(app.id)
 		.fetch_optional(&mut *tx)
@@ -245,7 +249,6 @@ pub async fn make(
 	if super::live_count(&mut *tx, app.id).await? >= i64::from(settings.max_concurrent) {
 		return Ok(false);
 	}
-	crate::quotas::service::lock_and_check(s, &mut tx, team, &needs).await?;
 	// The user is only written into shared variables, and there are none to copy.
 	let (env, pairs) = copy::apply(
 		s,

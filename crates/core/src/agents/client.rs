@@ -933,17 +933,18 @@ async fn ok_or_reason(resp: Response<Incoming>) -> Result<Response<Incoming>, Se
 }
 
 /// What the agent said, as one line a person can read: its first line only (Podman's detail
-/// follows it), with the credentials of any URL in it dropped, no control characters, at most
-/// 300 characters.
+/// follows it; a lone carriage return ends it too), with everything between `://` and the last
+/// `@` before the next space or quote dropped (a URL's credentials, whatever characters the
+/// password has), no control characters, at most 300 characters.
 fn reason_of(message: &str) -> String {
-	let first = message.lines().next().unwrap_or_default();
+	let first = message.split(['\n', '\r']).next().unwrap_or_default();
 	let mut clean = String::with_capacity(first.len());
 	let mut rest = first;
 	while let Some(at) = rest.find("://") {
 		let (head, tail) = rest.split_at(at + 3);
 		clean.push_str(head);
 		let end = tail
-			.find(|c: char| c == '/' || c.is_whitespace())
+			.find(|c: char| c.is_whitespace() || c == '"' || c == '\'')
 			.unwrap_or(tail.len());
 		let authority = &tail[..end];
 		clean.push_str(
@@ -1137,6 +1138,11 @@ mod tests {
 		assert_eq!(
 			reason_of("a http://u:p@h b https://x:y@z"),
 			"a http://h b https://z"
+		);
+		assert_eq!(reason_of("first\rsecond"), "first");
+		assert_eq!(
+			reason_of("pull https://user:pa/ss@h.example/x failed"),
+			"pull https://h.example/x failed"
 		);
 		assert_eq!(reason_of(&"x".repeat(900)).len(), 300);
 	}

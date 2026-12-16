@@ -125,7 +125,13 @@ async fn admit(
 			Ok(Outcome::Limited(preview.id))
 		}
 		Err(e) => {
-			let why = e.to_string();
+			// A database error is not for the pull request's comment: log it, say to retry.
+			let why = if matches!(e, ServerError::Sqlx(_)) {
+				tracing::error!(preview = preview.id.0, "cannot create the preview: {e}");
+				"Could not create the preview. Push again to retry.".to_owned()
+			} else {
+				e.to_string()
+			};
 			super::set_state(&s.db, preview.id, State::Failed, &why).await?;
 			notify_failed(s, app, preview, &why).await;
 			Ok(Outcome::Building(preview.id))

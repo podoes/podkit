@@ -2975,3 +2975,111 @@ async fn the_previews_quota_counts_pull_request_previews(db: PgPool) {
 		second.detail
 	);
 }
+
+/// One pull request opened while `other` (an edit of the source application) waits on the
+/// team's quota lock, and both released together: each takes the locks in the same order, so
+/// neither deadlocks with the other.
+async fn open_beside(
+	r: &Rig,
+	w: &World,
+	n: i64,
+	other: impl std::future::Future<Output = Result<(), String>>,
+) {
+	let mut hold = r.db.begin().await.unwrap();
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('team_quota', $1))")
+		.bind(r.team)
+		.execute(&mut *hold)
+		.await
+		.unwrap();
+	let sha = sha(u64::try_from(n).unwrap());
+	let (edited, opened, ()) = tokio::join!(
+		other,
+		async {
+			crate::teams::delete_tests::until_waiting(&r.db, 1).await;
+			w.send(r, Ev::Open, n, &sha, None).await
+		},
+		async {
+			crate::teams::delete_tests::until_waiting(&r.db, 2).await;
+			hold.commit().await.unwrap();
+		}
+	);
+	assert_eq!(edited, Ok(()), "PR {n}: the edit of the application");
+	assert_eq!(opened.0.as_u16(), 202, "PR {n}");
+	let preview = r.preview(w, i32::try_from(n).unwrap()).await.unwrap();
+	assert!(
+		!matches!(preview.state(), State::Failed),
+		"PR {n}: {}",
+		preview.detail
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_preview_and_an_edit_of_its_application_take_the_locks_in_one_order_patch(db: PgPool) {
+	let r = rig(db).await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				max_concurrent: 30,
+				..Settings::default()
+			},
+		)
+		.await;
+	let body = json!({
+		"name": w.app.name, "slug": w.app.slug, "repo_url": w.app.repo_url,
+		"git_ref": w.app.git_ref, "container_port": w.app.container_port,
+	});
+	let uri = format!(
+		"/api/v1/teams/{}/projects/{}/applications/{}",
+		r.team,
+		r.project().0,
+		w.app.id
+	);
+	for n in 1..=20 {
+		open_beside(&r, &w, n, async {
+			let (status, out) =
+				crate::tests::call(&r.app, "PATCH", &uri, Some(&r.token), Some(body.clone())).await;
+			if status.is_success() {
+				Ok(())
+			} else {
+				Err(format!("{status} {out}"))
+			}
+		})
+		.await;
+	}
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_preview_and_a_replica_change_of_its_application_take_the_locks_in_one_order(db: PgPool) {
+	let r = rig(db).await;
+	let w = r
+		.world_with(
+			Prov::Gitea,
+			Settings {
+				enabled: true,
+				max_concurrent: 30,
+				..Settings::default()
+			},
+		)
+		.await;
+	for n in 1..=20_i64 {
+		let config = crate::replicas::ReplicaConfig {
+			replicas: if n % 2 == 0 { 1 } else { 2 },
+			..crate::replicas::ReplicaConfig::default()
+		};
+		open_beside(&r, &w, n, async {
+			crate::replicas::service::save(
+				&r.st,
+				r.alice,
+				TeamId(r.team),
+				r.project(),
+				w.app.id,
+				&config,
+			)
+			.await
+			.map_err(|e| e.to_string())
+		})
+		.await;
+	}
+}
