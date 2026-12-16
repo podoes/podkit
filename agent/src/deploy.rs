@@ -1240,9 +1240,8 @@ pub(crate) async fn build_git_image(
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(String, String), String> {
 	let work_root = ctx.data_dir.join("work");
-	let work = tempfile::Builder::new()
-		.prefix("deploy-")
-		.tempdir_in(&work_root)
+	let work = crate::work::create(&work_root)
+		.await
 		.map_err(|e| format!("cannot create workspace in {}: {e}", work_root.display()))?;
 
 	phase(tx, Phase::Cloning).await?;
@@ -1254,6 +1253,7 @@ pub(crate) async fn build_git_image(
 		(git_ref, commit),
 		auth,
 		build,
+		options.private_git_allowed(),
 	)
 	.await
 	.map_err(|e| e.to_string())?;

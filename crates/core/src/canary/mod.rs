@@ -45,6 +45,13 @@ pub const SIDE_BY_SIDE: &str = "Canary rollouts need the old and the new contain
 /// Seconds a rollout may run on top of the ramp itself.
 const SLACK_S: u64 = 300;
 
+/// The longest ramp a policy may have, `ceil(100 / step) * interval` seconds (24 hours). A
+/// rollout holds one of its server's job places for as long as it runs, so it is bounded.
+pub const MAX_RAMP_SECS: u64 = 86_400;
+
+/// The most a rollout may add to the deploy deadline: the longest ramp plus its slack.
+pub const MAX_TIMEOUT_SECS: u64 = MAX_RAMP_SECS + SLACK_S;
+
 /// How a canary ramps up and when it is pulled back: podgate's `podgate.canary` fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Policy {
@@ -73,6 +80,24 @@ impl Policy {
 		if !(1..=1000).contains(&self.max_error_permille) {
 			return Err(ServerError::Validation(
 				"The error limit must be between 1 and 1000 per thousand requests".to_owned(),
+			));
+		}
+		self.check_ramp().map_err(ServerError::Validation)
+	}
+
+	/// Whether the ramp (every step takes one interval) fits in [`MAX_RAMP_SECS`]. A policy
+	/// saved before the limit may not: its deploys then fail with this message until the step is
+	/// raised or the interval shortened.
+	///
+	/// # Errors
+	/// A message that says how to fix the policy.
+	pub fn check_ramp(&self) -> Result<(), String> {
+		let ramp = self.timeout_secs() - SLACK_S;
+		if ramp > MAX_RAMP_SECS {
+			return Err(format!(
+				"This canary would take {ramp} seconds to reach 100 percent ({} steps of {} seconds); at most {MAX_RAMP_SECS} seconds (24 hours) are allowed. Raise the step or shorten the interval.",
+				100_u32.div_ceil(self.step_percent.max(1)),
+				self.interval_secs
 			));
 		}
 		Ok(())

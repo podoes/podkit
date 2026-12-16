@@ -108,8 +108,137 @@ pub fn check_header(name: &str, value: &str) -> Result<(), String> {
 	Ok(())
 }
 
-/// The shape of a regex redirect: both parts plain text. Whether the expression compiles is for
-/// whoever has a regex engine.
+/// Largest repeat count Go's regexp accepts, alone or as the product of nested repeats.
+const RE2_MAX_REPEAT: u32 = 1000;
+
+/// The part of Rust `regex` syntax that Traefik (Go, RE2) reads the same way: Rust accepts
+/// look-around-free expressions with repeat counts of any size, Go refuses a count above 1000
+/// (nested counts multiply), and Traefik then drops the whole middleware and with it the
+/// router. Look-around (`(?=`, `(?!`, `(?<=`, `(?<!`) is refused here for the same reason in the
+/// other direction: no engine of ours reads it either.
+///
+/// # Errors
+/// A message for the form.
+pub fn re2_subset(expr: &str) -> Result<(), String> {
+	let b = expr.as_bytes();
+	// The largest repeat product inside each open group; the last element is the open group.
+	let mut groups: Vec<u32> = vec![1];
+	let mut last_atom: u32 = 1;
+	let mut i = 0;
+	let too_big = || {
+		format!(
+			"the expression {expr:?} repeats more than {RE2_MAX_REPEAT} times; the proxy's regular expressions (RE2) allow at most {RE2_MAX_REPEAT}, counting nested repeats together"
+		)
+	};
+	while i < b.len() {
+		match b[i] {
+			b'\\' => {
+				i += 2;
+				last_atom = 1;
+				continue;
+			}
+			b'[' => {
+				i = skip_class(b, i);
+				last_atom = 1;
+				continue;
+			}
+			b'(' => {
+				if b[i + 1..].starts_with(b"?") {
+					let rest = &b[i + 2..];
+					if [&b"="[..], b"!", b"<=", b"<!"]
+						.iter()
+						.any(|p| rest.starts_with(p))
+					{
+						return Err(format!(
+							"the expression {expr:?} uses look-around, which the proxy's regular expressions (RE2) do not have"
+						));
+					}
+				}
+				groups.push(1);
+				last_atom = 1;
+			}
+			b')' if groups.len() > 1 => {
+				last_atom = groups.pop().unwrap_or(1);
+				if let Some(parent) = groups.last_mut() {
+					*parent = (*parent).max(last_atom);
+				}
+			}
+			b'{' => {
+				if let Some((count, end)) = repeat_count(b, i) {
+					if count > RE2_MAX_REPEAT {
+						return Err(too_big());
+					}
+					if count > 0 {
+						last_atom = last_atom.saturating_mul(count);
+						if last_atom > RE2_MAX_REPEAT {
+							return Err(too_big());
+						}
+						if let Some(group) = groups.last_mut() {
+							*group = (*group).max(last_atom);
+						}
+					}
+					i = end;
+					continue;
+				}
+				last_atom = 1;
+			}
+			_ => last_atom = 1,
+		}
+		i += 1;
+	}
+	Ok(())
+}
+
+/// Index after the character class that opens at `start` (`[`).
+fn skip_class(b: &[u8], start: usize) -> usize {
+	let mut i = start + 1;
+	if b.get(i) == Some(&b'^') {
+		i += 1;
+	}
+	// A `]` first in the class is a member.
+	if b.get(i) == Some(&b']') {
+		i += 1;
+	}
+	while i < b.len() {
+		match b[i] {
+			b'\\' => i += 2,
+			b'[' if b.get(i + 1) == Some(&b':') => {
+				i = b[i..]
+					.windows(2)
+					.position(|w| w == b":]")
+					.map_or(b.len(), |at| i + at + 2);
+			}
+			b']' => return i + 1,
+			_ => i += 1,
+		}
+	}
+	b.len()
+}
+
+/// A repeat `{n}`, `{n,}` or `{n,m}` at `start` (`{`): the count Go compares with its limit (the
+/// maximum, or the minimum when there is none) and the index after the `}`. Anything else
+/// after a `{` is a literal brace in both engines.
+fn repeat_count(b: &[u8], start: usize) -> Option<(u32, usize)> {
+	let close = start + b[start..].iter().position(|&c| c == b'}')?;
+	let body = std::str::from_utf8(&b[start + 1..close]).ok()?;
+	let number = |s: &str| {
+		(!s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()))
+			.then(|| s.parse::<u32>().unwrap_or(u32::MAX))
+	};
+	let count = match body.split_once(',') {
+		None => number(body)?,
+		Some((min, "")) => number(min)?,
+		Some((min, max)) => {
+			let min = number(min)?;
+			number(max)?.max(min)
+		}
+	};
+	Some((count, close + 1))
+}
+
+/// The shape of a regex redirect: both parts plain text, and an expression within the syntax
+/// the proxy reads ([`re2_subset`]). Whether the expression compiles is for whoever has a regex
+/// engine.
 ///
 /// # Errors
 /// A message for the form.
@@ -120,6 +249,7 @@ pub fn check_redirect(redirect: &RegexRedirect) -> Result<(), String> {
 			redirect.regex
 		));
 	}
+	re2_subset(&redirect.regex)?;
 	if redirect.replacement.is_empty() || !plain(&redirect.replacement) {
 		return Err(format!(
 			"redirect target {:?}: printable characters only, up to {MAX_TEXT}",
@@ -339,5 +469,47 @@ mod tests {
 		assert!(check_redirect(&r("", "x")).is_err());
 		assert!(check_redirect(&r("x", "")).is_err());
 		assert!(check_redirect(&r("x", "a\nb")).is_err());
+	}
+
+	#[test]
+	fn an_expression_outside_what_the_proxy_reads_is_refused() {
+		for (expr, ok) in [
+			("a{1000}", true),
+			("a{1001}", false),
+			("a{0,1001}", false),
+			("a{1001,}", false),
+			("a{1000,}", true),
+			("^https?://(www\\.)?old\\.example/(.*)$", true),
+			// nested repeats multiply
+			("(a{40}){40}", false),
+			("(a{31}){31}", true),
+			("(a{500}|b{500})", true),
+			("a{500}b{500}", true),
+			// a brace that is not a repeat, or is escaped or inside a class
+			("x{1001", true),
+			("x{,5}", true),
+			("a\\{1001\\}", true),
+			("[{1001}]", true),
+			("[]{1001}]", true),
+			("[[:alpha:]{1001}]", true),
+			// look-around
+			("a(?=b)", false),
+			("a(?!b)", false),
+			("(?<=a)b", false),
+			("(?<!a)b", false),
+			// groups both engines have
+			("(?:a)", true),
+			("(?i)a", true),
+			("(?P<name>a)", true),
+			("a\\(?=b", true),
+		] {
+			let r = RegexRedirect {
+				regex: expr.into(),
+				replacement: "https://x.example/".into(),
+			};
+			assert_eq!(check_redirect(&r).is_ok(), ok, "{expr}");
+		}
+		let err = re2_subset("a{1001}").unwrap_err();
+		assert!(err.contains("at most 1000"), "{err}");
 	}
 }

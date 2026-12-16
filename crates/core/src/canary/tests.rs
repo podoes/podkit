@@ -565,6 +565,154 @@ async fn the_agent_is_told_the_policy_only_for_a_routed_application_with_one(db:
 }
 
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_canary_deploy_job_gets_the_deploy_deadline_plus_the_policys_own_timeout(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	let app = w.create_app("shop").await;
+	let limit_of = |app: i64| {
+		let w = &w;
+		async move {
+			let queued = deployments::queue(&w.state, &w.stored(app).await, None, None)
+				.await
+				.unwrap();
+			let job = jobs::latest_for(&w.db, JobKind::Deploy, queued.id.0)
+				.await
+				.unwrap()
+				.unwrap();
+			jobs::worker::deploy_limit(&w.state, &job).await
+		}
+	};
+	let plain = limit_of(app).await;
+	assert_eq!(plain.after, std::time::Duration::from_secs(3600));
+	assert!(!plain.canary);
+
+	// 5 % every 300 s needs 6300 s of rollout: more than the 3600 s of a plain deploy.
+	let (status, _) = w
+		.canary(
+			app,
+			json!({ "canary": { "step_percent": 5, "interval_secs": 300 } }),
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK);
+	let canary = limit_of(app).await;
+	assert_eq!(canary.after, std::time::Duration::from_mins(165));
+	assert!(canary.canary);
+}
+
+#[test]
+fn a_ramp_longer_than_a_day_is_refused_with_the_way_out() {
+	let ok = |p: Policy| p.validate().is_ok();
+	assert!(ok(policy(1, 864, 20)), "exactly 24 hours");
+	assert!(ok(policy(100, 86_400, 20)), "one step of a day");
+	assert!(ok(policy(5, 300, 20)), "the usual rollout");
+	assert!(!ok(policy(1, 865, 20)));
+	assert!(!ok(policy(1, 86_400, 20)), "a hundred days");
+	let message = policy(1, 86_400, 20).check_ramp().unwrap_err();
+	assert_eq!(
+		message,
+		"This canary would take 8640000 seconds to reach 100 percent (100 steps of 86400 seconds); at most 86400 seconds (24 hours) are allowed. Raise the step or shorten the interval."
+	);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn two_canary_apps_leave_a_place_for_a_plain_deploy_and_a_stored_long_ramp_fails_its_deploy(
+	db: PgPool,
+) {
+	let w = World::new(db, "podgate").await;
+	let queue = |app: i64| {
+		let w = &w;
+		async move {
+			deployments::queue(&w.state, &w.stored(app).await, None, None)
+				.await
+				.unwrap()
+				.id
+				.0
+		}
+	};
+	let (one, two, plain) = (
+		w.create_app("one").await,
+		w.create_app("two").await,
+		w.create_app("plain").await,
+	);
+	for app in [one, two] {
+		let (status, _) = w
+			.canary(
+				app,
+				json!({ "canary": { "step_percent": 5, "interval_secs": 300 } }),
+			)
+			.await;
+		assert_eq!(status, StatusCode::OK);
+	}
+	let (d_one, d_two, d_plain) = (queue(one).await, queue(two).await, queue(plain).await);
+
+	let first = jobs::worker::claim(&w.db, 2, 1).await.unwrap().unwrap();
+	assert_eq!(first.target_id, d_one);
+	// The second canary waits; the plain deploy takes the second place.
+	let second = jobs::worker::claim(&w.db, 2, 1).await.unwrap().unwrap();
+	assert_eq!(second.target_id, d_plain);
+	assert!(jobs::worker::claim(&w.db, 2, 1).await.unwrap().is_none());
+	// When the first rollout ends the second canary may run.
+	sqlx::query("UPDATE jobs SET status = 'succeeded' WHERE id = $1")
+		.bind(first.id)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let third = jobs::worker::claim(&w.db, 2, 1).await.unwrap().unwrap();
+	assert_eq!(third.target_id, d_two);
+
+	// A policy stored before the cap fails its deploy with the way out, not silently shortened.
+	sqlx::query("UPDATE applications SET canary = $2 WHERE id = $1")
+		.bind(one)
+		.bind(sqlx::types::Json(policy(1, 86_400, 20)))
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let (deployment, result) = w.deploy(one, deployed("c-1")).await;
+	assert!(matches!(
+		&result,
+		Err(JobFailure::Failed(m)) if m.starts_with("This canary would take 8640000 seconds")
+	));
+	assert_eq!(deployment.status, DeploymentStatus::Failed);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn two_claimers_at_the_same_instant_start_only_one_canary_deploy_of_a_server(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	for slug in ["one", "two"] {
+		let app = w.create_app(slug).await;
+		let (status, _) = w
+			.canary(
+				app,
+				json!({ "canary": { "step_percent": 5, "interval_secs": 300 } }),
+			)
+			.await;
+		assert_eq!(status, StatusCode::OK);
+		deployments::queue(&w.state, &w.stored(app).await, None, None)
+			.await
+			.unwrap();
+	}
+	let barrier = Arc::new(tokio::sync::Barrier::new(2));
+	let claimers: Vec<_> = (1..=2_i64)
+		.map(|instance| {
+			let (db, barrier) = (w.db.clone(), barrier.clone());
+			tokio::spawn(async move {
+				barrier.wait().await;
+				jobs::worker::claim(&db, 2, instance).await.unwrap()
+			})
+		})
+		.collect();
+	let mut started = 0;
+	for claimer in claimers {
+		started += usize::from(claimer.await.unwrap().is_some());
+	}
+	assert_eq!(started, 1, "two canary deploys of one server were started");
+	let running: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE status = 'running'")
+		.fetch_one(&w.db)
+		.await
+		.unwrap();
+	assert_eq!(running, 1);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_rolled_back_canary_fails_its_deployment_and_leaves_the_running_one(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;

@@ -30,7 +30,7 @@ use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use proto::{Egress, EgressRules, EgressState, EgressStatus};
@@ -177,6 +177,9 @@ pub struct Enforcer {
 	/// Held across reading the containers, loading the table and reading it back, so two
 	/// starts at once cannot load a table that misses the other's address.
 	apply_lock: Mutex<()>,
+	/// The saved rules and requirement as of the last [`Enforcer::persist`], readable while
+	/// `inner` is held by something slow, so a status that gave up waiting still shows them.
+	view: std::sync::Mutex<(Option<EgressRules>, bool)>,
 }
 
 static ENFORCER: OnceLock<Arc<Enforcer>> = OnceLock::new();
@@ -202,7 +205,7 @@ async fn load(data_dir: &Path, rootless: Option<bool>, tools: Tools) -> Enforcer
 		),
 	};
 	let path = data_dir.join("egress.json");
-	let saved = tokio::fs::read(&path)
+	let saved: Saved = tokio::fs::read(&path)
 		.await
 		.ok()
 		.and_then(|b| serde_json::from_slice(&b).ok())
@@ -212,6 +215,7 @@ async fn load(data_dir: &Path, rootless: Option<bool>, tools: Tools) -> Enforcer
 		backend,
 		why_not,
 		path,
+		view: std::sync::Mutex::new((saved.rules.clone(), saved.required)),
 		inner: Mutex::new(Inner {
 			saved,
 			..Inner::default()
@@ -293,10 +297,16 @@ pub async fn reconcile(podman: &Podman) {
 	}
 }
 
-/// What `GET /v1/health` says about egress.
+/// How long `GET /v1/health` waits for the probes behind the egress status. The control plane
+/// gives the whole answer 5 s; `nft` and `podman unshare` can each take `RUN_TIMEOUT`.
+pub const HEALTH_PROBE_BUDGET: Duration = Duration::from_millis(1500);
+
+/// What `GET /v1/health` says about egress. A probe that does not finish within
+/// [`HEALTH_PROBE_BUDGET`] answers "not enforced, could not check" with the rules and the
+/// requirement the agent holds, so a hung helper never makes the agent look dead.
 pub async fn status(podman: &Podman) -> EgressStatus {
 	match get() {
-		Some(e) => e.status(podman).await,
+		Some(e) => e.status_within(podman, HEALTH_PROBE_BUDGET).await,
 		None => EgressStatus {
 			state: EgressState::NotEnforced,
 			backend: "none".to_owned(),
@@ -541,6 +551,8 @@ pub fn render(rules: &EgressRules, layout: &Layout) -> Rendered {
 
 impl Enforcer {
 	async fn persist(&self, saved: &Saved) {
+		*self.view.lock().unwrap_or_else(PoisonError::into_inner) =
+			(saved.rules.clone(), saved.required);
 		match serde_json::to_vec(saved) {
 			Ok(bytes) => {
 				if let Err(e) = write_atomic(&self.path, &bytes).await {
@@ -562,6 +574,8 @@ impl Enforcer {
 					"the outbound limits of this team cannot be applied on this server: {why}"
 				);
 				inner.refused = Some((refusal.clone(), Instant::now()));
+				// The requirement is part of what a status shows even when it cannot look.
+				self.persist(&inner.saved).await;
 				return Err(refusal);
 			}
 		} else {
@@ -826,6 +840,34 @@ impl Enforcer {
 			},
 		};
 		self.status_for(layout).await
+	}
+
+	async fn status_within(&self, podman: &Podman, budget: Duration) -> EgressStatus {
+		match tokio::time::timeout(budget, self.status(podman)).await {
+			Ok(status) => status,
+			Err(_) => self.unknown_status(format!(
+				"the outbound limits could not be checked within {budget:?}"
+			)),
+		}
+	}
+
+	/// The status when a probe did not answer: what is saved, read without waiting for a lock
+	/// something slow may hold.
+	fn unknown_status(&self, reason: String) -> EgressStatus {
+		let (rules, required) = self
+			.view
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.clone();
+		EgressStatus {
+			state: EgressState::NotEnforced,
+			backend: self.backend.map_or("none", Backend::label).to_owned(),
+			reason: Some(reason),
+			containers: Vec::new(),
+			rules,
+			required,
+			builds: false,
+		}
 	}
 
 	async fn status_for(&self, layout: Result<Layout, String>) -> EgressStatus {
@@ -1643,6 +1685,51 @@ esac"#
 		});
 		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 		Podman::connect(&socket.display().to_string()).unwrap()
+	}
+
+	#[tokio::test]
+	async fn a_hung_podman_makes_the_egress_status_answer_in_time_with_what_is_saved() {
+		let fake = Fake::new(true, true).await;
+		fake.enforcer.limit(&limited(true), "c1").await.unwrap();
+		let socket = fake.dir.path().join("hung.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(std::future::pending::<&'static str>);
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let podman = Podman::connect(&socket.display().to_string()).unwrap();
+
+		// Something slow (an apply stuck in nft) holds the state while the status is asked for.
+		let held = fake.enforcer.inner.lock().await;
+		let started = std::time::Instant::now();
+		let status = fake
+			.enforcer
+			.status_within(&podman, Duration::from_millis(200))
+			.await;
+		assert!(started.elapsed() < Duration::from_secs(2));
+		assert_eq!(status.state, EgressState::NotEnforced);
+		assert_eq!(
+			status.reason.as_deref(),
+			Some("the outbound limits could not be checked within 200ms")
+		);
+		drop(held);
+		assert!(status.required);
+		assert_eq!(status.rules, Some(rules().normalized().unwrap()));
+	}
+
+	#[tokio::test]
+	async fn a_refused_required_start_still_shows_required_when_the_status_cannot_look() {
+		// No `nft`: the limits cannot be applied, and the container is refused.
+		let fake = Fake::new(true, false).await;
+		assert!(fake.enforcer.limit(&limited(true), "c1").await.is_err());
+		let socket = fake.dir.path().join("hung.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(std::future::pending::<&'static str>);
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let podman = Podman::connect(&socket.display().to_string()).unwrap();
+		let status = fake
+			.enforcer
+			.status_within(&podman, Duration::from_millis(200))
+			.await;
+		assert!(status.required);
 	}
 
 	#[tokio::test]

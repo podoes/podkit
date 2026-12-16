@@ -37,22 +37,47 @@ pub async fn present(data_dir: &Path) -> std::io::Result<bool> {
 	tokio::fs::try_exists(dir(data_dir).join(FILE)).await
 }
 
+/// What [`render`] made: the file's text, and the routes it left out.
+#[derive(Debug)]
+pub struct Rendered {
+	/// The file's content.
+	pub text: String,
+	/// `(service, reason)` of each route that could not be served and was left out.
+	pub dropped: Vec<(String, String)>,
+}
+
 /// The file's text for `routes`: the dynamic configuration of Traefik. Routes are in service
 /// order, so the same table is the same bytes.
 ///
+/// A route that cannot be served (an access rule the proxy would not read, a bad backend) is
+/// left out and reported in [`Rendered::dropped`]: one application's stored settings must not
+/// keep every other application on the edge from being served. Deploying that application on
+/// its own server still fails on the same check.
+///
 /// # Errors
-/// What is wrong with the table, in a message for whoever sent it.
-pub fn render(routes: &RemoteRoutes) -> Result<String, String> {
+/// What is wrong with the table as a whole (not Traefik, a service listed twice, a bad private
+/// entry, labels that do not make one configuration), in a message for whoever sent it.
+pub fn render(routes: &RemoteRoutes) -> Result<Rendered, String> {
 	validate(routes)?;
 	let mut sorted: Vec<&RemoteRoute> = routes.routes.iter().collect();
 	sorted.sort_by(|a, b| a.service.cmp(&b.service));
 	let mut labels = Vec::new();
+	let mut dropped = Vec::new();
 	for route in sorted {
-		labels.extend(route_labels(route)?);
+		match validate_route(route).and_then(|()| route_labels(route)) {
+			Ok(route_labels) => labels.extend(route_labels),
+			Err(reason) => {
+				tracing::warn!(service = %route.service, %reason, "a remote route was left out");
+				dropped.push((route.service.clone(), reason));
+			}
+		}
 	}
 	let text =
 		serde_json::to_string_pretty(&labels_to_config(&labels)?).map_err(|e| e.to_string())?;
-	Ok(escape_templates(&text))
+	Ok(Rendered {
+		text: escape_templates(&text),
+		dropped,
+	})
 }
 
 /// Traefik's file provider runs the Go template engine over every file it reads, so a `{{` in a
@@ -96,7 +121,6 @@ fn validate(routes: &RemoteRoutes) -> Result<(), String> {
 			return Err(format!("service {} is listed twice", route.service));
 		}
 		seen.push(&route.service);
-		validate_route(route).map_err(|e| format!("{}: {e}", route.service))?;
 	}
 	Ok(())
 }
@@ -884,6 +908,45 @@ mod tests {
 			render(&table(vec![two, one])).unwrap()
 		);
 		assert_eq!(render(&table(Vec::new())).unwrap(), "{}");
+	}
+
+	/// The strict reading the older tests make: any route left out is an error.
+	fn render(table: &RemoteRoutes) -> Result<String, String> {
+		let made = super::render(table)?;
+		match made.dropped.first() {
+			Some((service, reason)) => Err(format!("{service}: {reason}")),
+			None => Ok(made.text),
+		}
+	}
+
+	#[test]
+	fn one_route_with_a_stored_redirect_the_proxy_cannot_read_does_not_take_the_others_down() {
+		let with_redirect = |regex: &str| {
+			let mut r = routing();
+			r.access = Some(AccessRules {
+				redirect_rules: vec![proto::RegexRedirect {
+					regex: regex.to_owned(),
+					replacement: "https://x.example/".to_owned(),
+				}],
+				..AccessRules::default()
+			});
+			r
+		};
+		let mut ok = routing();
+		ok.https_hosts = vec!["one.example.com".into()];
+		let mut bad = with_redirect("^/a{1001}");
+		bad.https_hosts = vec!["two.example.com".into()];
+		let made = super::render(&table(vec![route("app-1", ok), route("app-2", bad)])).unwrap();
+		assert_eq!(made.dropped.len(), 1);
+		assert_eq!(made.dropped[0].0, "app-2");
+		assert!(
+			made.dropped[0].1.contains("at most 1000"),
+			"{:?}",
+			made.dropped
+		);
+		assert!(made.text.contains("one.example.com"));
+		assert!(!made.text.contains("two.example.com"));
+		assert!(!made.text.contains("app-2"));
 	}
 
 	#[test]

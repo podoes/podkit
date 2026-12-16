@@ -1242,6 +1242,21 @@ pub struct BuildOptions {
 	/// leave it alone.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub cache_max_bytes: Option<u64>,
+	/// Whether the clone may reach a repository on a private network (RFC 1918, CGNAT, unique
+	/// local): the instance's `outbound_private` setting. Loopback and link-local addresses are
+	/// never allowed. Absent in the payload of a control plane from before the check, which
+	/// keeps what it did then: private addresses are allowed.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub allow_private_git: Option<bool>,
+}
+
+impl BuildOptions {
+	/// Whether a clone may reach a repository on a private network. A control plane that does
+	/// not say (one from before the check) never refused it, so neither does this.
+	#[must_use]
+	pub fn private_git_allowed(&self) -> bool {
+		self.allow_private_git.unwrap_or(true)
+	}
 }
 
 impl Default for BuildOptions {
@@ -1251,6 +1266,7 @@ impl Default for BuildOptions {
 			cpu_cores: None,
 			memory_bytes: None,
 			cache_max_bytes: None,
+			allow_private_git: None,
 		}
 	}
 }
@@ -3217,6 +3233,24 @@ mod tests {
 			want(GpuVendor::Amd, GpuDevices::Ids(vec!["renderD128".into()]))
 		);
 		assert_eq!(with("null"), None);
+	}
+
+	#[test]
+	fn a_build_request_from_an_older_control_plane_allows_private_git() {
+		let old: BuildOptions = serde_json::from_str(r#"{"cache":true}"#).unwrap();
+		assert_eq!(old.allow_private_git, None);
+		assert!(old.private_git_allowed());
+		for allowed in [true, false] {
+			let sent = BuildOptions {
+				allow_private_git: Some(allowed),
+				..BuildOptions::default()
+			};
+			let back: BuildOptions =
+				serde_json::from_str(&serde_json::to_string(&sent).unwrap()).unwrap();
+			assert_eq!(back.private_git_allowed(), allowed);
+		}
+		let json = serde_json::to_string(&BuildOptions::default()).unwrap();
+		assert!(!json.contains("allow_private_git"), "{json}");
 	}
 
 	#[test]

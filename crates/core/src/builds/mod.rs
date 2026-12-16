@@ -307,6 +307,7 @@ impl Plan {
 			cpu_cores: self.cpu_cores,
 			memory_bytes: self.memory_bytes,
 			cache_max_bytes: Some(self.cache_max_bytes),
+			allow_private_git: None,
 		}
 	}
 }

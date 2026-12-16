@@ -25,7 +25,10 @@ the next deploy, like the other access rules.
 - **Permanent redirects.** 301 instead of 302, for the redirects here.
 - **Redirect by expression.** One per line, `expression => target`, at most 10. The expression is Go
   (RE2) syntax over the whole URL (`https://host/path?query`); `${1}` is the first group. They run
-  first, on the default address and every domain.
+  first, on the default address and every domain. RE2 has no look-around (`(?=`, `(?!`, `(?<=`,
+  `(?<!`) and no repeat count above 1000 (`a{1001}`; nested counts multiply, so `(a{40}){40}` is
+  too much). podkit refuses such an expression when it is saved, because Traefik would drop the
+  whole redirect and the router with it.
 
   ```
   ^https://example.com/old/(.*) => https://example.com/new/${1}

@@ -238,6 +238,10 @@ fn access_rules_redirects_and_headers_are_bounded_and_the_input_reads_their_line
 		&|i| i.request_headers = lines(21, &|n| format!("X-{n}: v"))
 	));
 	assert!(refused(&|i| i.redirect_rules = "( => /x".to_owned()));
+	// Rust's regex reads these; Traefik's (Go, RE2) does not, and would drop the middleware.
+	assert!(refused(&|i| i.redirect_rules = "^a{1001} => /x".to_owned()));
+	assert!(refused(&|i| i.redirect_rules = "^a(?=b) => /x".to_owned()));
+	assert!(!refused(&|i| i.redirect_rules = "^a{1000} => /x".to_owned()));
 	assert!(refused(
 		&|i| i.response_headers = "X-A: 1\nX-A: 2".to_owned()
 	));

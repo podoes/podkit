@@ -121,6 +121,8 @@ pub struct Config {
 	/// `OUTBOUND_PRIVATE`: `Some` pins whether private addresses are reachable, over the
 	/// instance setting. `None` leaves it to the setting and the registration default.
 	pub outbound_private: Option<bool>,
+	/// How long a deploy job may run (`DEPLOY_DEADLINE_MINUTES`); see [`crate::jobs`].
+	pub deploy_deadline: std::time::Duration,
 	/// The address git providers can reach podkit at (`PUBLIC_URL`), without a trailing slash.
 	/// `None` on a homelab with no public address: push webhooks cannot be created then.
 	pub public_url: Option<String>,

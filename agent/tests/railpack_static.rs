@@ -55,6 +55,7 @@ async fn build(podman: &Podman, repo: &Path, strategy: &Build, tag: &str) {
 		("main", None),
 		&GitAuth::None,
 		strategy,
+		false,
 	)
 	.await
 	.expect("prepare");

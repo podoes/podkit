@@ -21,6 +21,16 @@ use crate::state::AppState;
 /// server drain: each mostly waits for the jobs it queues, which need the slots.
 const MAX_JOBS_PER_SERVER: i64 = 2;
 
+/// How long a deploy job may run when the instance does not say (`DEPLOY_DEADLINE_MINUTES`),
+/// the wait for a build slot and the build included. Past it the job is cancelled and fails: a
+/// repository host that stalls, or a build that never ends, must not hold one of the server's
+/// job slots for ever.
+pub const DEFAULT_DEPLOY_DEADLINE: Duration = Duration::from_hours(1);
+/// The accepted range of `DEPLOY_DEADLINE_MINUTES`.
+pub const DEPLOY_DEADLINE_MINUTES: std::ops::RangeInclusive<u32> = 10..=1440;
+/// How long a job that was told to stop at its deadline gets to clean up before it is dropped.
+const CANCEL_GRACE: Duration = Duration::from_secs(60);
+
 const INTERRUPTED: &str = "interrupted: podkit restarted";
 
 /// Serializes claims across every process over one database: a claim reads the running jobs
@@ -150,7 +160,14 @@ pub async fn run_dispatcher(state: AppState, shutdown: CancellationToken) {
 /// Moves the oldest runnable job to `running`, for `instance`. A job is runnable when no
 /// running job holds its lock key and its server has fewer than `max` running jobs. The claims
 /// of every process queue behind one advisory lock, so each reads what the one before it wrote.
-async fn claim(db: &PgPool, max: i64, instance: i64) -> Result<Option<Job>, sqlx::Error> {
+/// Of the deploys of applications with a canary policy, which run for as long as the rollout, at
+/// most one runs per server, so no one can keep every place of a server with rollouts that
+/// never finish.
+pub(crate) async fn claim(
+	db: &PgPool,
+	max: i64,
+	instance: i64,
+) -> Result<Option<Job>, sqlx::Error> {
 	let mut tx = db.begin().await?;
 	sqlx::query("SELECT pg_advisory_xact_lock($1)")
 		.bind(CLAIM_LOCK)
@@ -174,6 +191,14 @@ async fn claim_one(
 				AND (j.kind IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')
 					OR (SELECT COUNT(*) FROM jobs r WHERE r.status = 'running' AND r.server_id = j.server_id
 						AND r.kind NOT IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')) < $1)
+				AND NOT (j.kind = 'deploy' AND EXISTS (
+						SELECT 1 FROM deployments d JOIN applications a ON a.id = d.application_id
+						WHERE d.id = j.target_id AND a.canary IS NOT NULL)
+					AND EXISTS (
+						SELECT 1 FROM jobs r JOIN deployments rd ON rd.id = r.target_id
+							JOIN applications ra ON ra.id = rd.application_id
+						WHERE r.status = 'running' AND r.kind = 'deploy' AND r.server_id = j.server_id
+							AND ra.canary IS NOT NULL))
 			ORDER BY j.id FOR UPDATE SKIP LOCKED LIMIT 1)
 		RETURNING id, kind, server_id, target_id, lock_key, status, error",
 	)
@@ -185,7 +210,21 @@ async fn claim_one(
 
 async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	let (result, log) = match state.logs.open(job.id).await {
-		Ok(mut log) => (dispatch(&state, &job, &token, &mut log).await, Some(log)),
+		Ok(mut log) => {
+			let run = dispatch(&state, &job, &token, &mut log);
+			// Only a deploy builds. A preview, a move, a drain or an environment clone queues
+			// deploy jobs and waits for them in steps of their own (at most an hour each), so
+			// the deploys are what must end; a parent that waits for many of them (a drain) is
+			// not meant to be cut at one deploy's limit.
+			let result = match job.kind {
+				JobKind::Deploy => {
+					let limit = deploy_limit(&state, &job).await;
+					Box::pin(within_deadline(limit, CANCEL_GRACE, &token, run)).await
+				}
+				_ => run.await,
+			};
+			(result, Some(log))
+		}
 		Err(e) => (
 			Err(JobFailure::Failed(format!("cannot open job log: {e}"))),
 			None,
@@ -220,6 +259,87 @@ async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	}
 	state.jobs.running().remove(&job.id);
 	state.jobs.notify.notify_one();
+}
+
+/// How long a job may run, and which rule said so (the message names it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limit {
+	pub after: Duration,
+	/// Whether a canary rollout stretched it past the instance's deploy deadline.
+	pub canary: bool,
+}
+
+/// The limit of a deploy: `base` (`DEPLOY_DEADLINE_MINUTES`), and for an application with a
+/// canary policy `base` plus the policy's own timeout (`canary_secs`): the clone and the build
+/// come first and take what a plain deploy takes, then the rollout runs for up to its timeout.
+#[must_use]
+pub fn limit(base: Duration, canary_secs: Option<u64>) -> Limit {
+	match canary_secs {
+		Some(secs) => Limit {
+			after: base + Duration::from_secs(secs.min(crate::canary::MAX_TIMEOUT_SECS)),
+			canary: true,
+		},
+		None => Limit {
+			after: base,
+			canary: false,
+		},
+	}
+}
+
+impl Limit {
+	fn message(self) -> String {
+		let minutes = self.after.as_secs().div_ceil(60);
+		let minutes = if minutes == 1 {
+			"1 minute".to_owned()
+		} else {
+			format!("{minutes} minutes")
+		};
+		if self.canary {
+			format!(
+				"the canary deploy ran longer than {minutes} (the deploy deadline plus the canary timeout) and was stopped"
+			)
+		} else {
+			format!(
+				"the deploy ran longer than {minutes} (DEPLOY_DEADLINE_MINUTES) and was stopped"
+			)
+		}
+	}
+}
+
+/// The limit of this deploy job: the instance's deadline, stretched by the application's canary
+/// policy when it has one.
+pub(crate) async fn deploy_limit(state: &AppState, job: &Job) -> Limit {
+	let canary = sqlx::query_scalar::<_, Option<sqlx::types::Json<crate::canary::Policy>>>(
+		"SELECT a.canary FROM deployments d JOIN applications a ON a.id = d.application_id
+		WHERE d.id = $1",
+	)
+	.bind(job.target_id)
+	.fetch_optional(&state.db)
+	.await
+	.ok()
+	.flatten()
+	.flatten()
+	.map(|sqlx::types::Json(policy)| policy.timeout_secs());
+	limit(state.config.deploy_deadline, canary)
+}
+
+/// Runs `work`; when `limit` passes first it cancels `token`, gives `work` `grace` to wind
+/// down, and fails the job with a message that says why.
+async fn within_deadline(
+	limit: Limit,
+	grace: Duration,
+	token: &CancellationToken,
+	work: impl Future<Output = Result<(), JobFailure>>,
+) -> Result<(), JobFailure> {
+	let mut work = std::pin::pin!(work);
+	tokio::select! {
+		result = &mut work => result,
+		() = tokio::time::sleep(limit.after) => {
+			token.cancel();
+			let _ = tokio::time::timeout(grace, &mut work).await;
+			Err(JobFailure::Failed(limit.message()))
+		}
+	}
 }
 
 async fn dispatch(
@@ -333,6 +453,127 @@ mod tests {
 		.execute(db)
 		.await
 		.unwrap();
+	}
+
+	fn secs(n: u64) -> Duration {
+		Duration::from_secs(n)
+	}
+
+	#[test]
+	fn a_canary_stretches_the_deadline_by_its_own_timeout_and_a_plain_deploy_does_not() {
+		let base = Duration::from_hours(1);
+		assert_eq!(
+			limit(base, None),
+			Limit {
+				after: secs(3600),
+				canary: false
+			}
+		);
+		// 5 % every 300 s: ceil(100/5) * 300 + 300 = 6300 s of rollout, after the build.
+		// A policy that would run for a hundred days gets one day, not a hundred.
+		assert_eq!(
+			limit(base, Some(8_640_300)),
+			Limit {
+				after: secs(3600 + 86_700),
+				canary: true
+			}
+		);
+		assert_eq!(
+			limit(base, Some(6300)),
+			Limit {
+				after: secs(9900),
+				canary: true
+			}
+		);
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_deploy_is_cancelled_at_the_deadline_and_a_canary_rollout_of_the_same_length_is_not()
+	{
+		// A deploy that needs 25 s with a 10 s deadline: cancelled, and the message names the limit.
+		let token = CancellationToken::new();
+		let result = within_deadline(limit(secs(10), None), secs(5), &token, async {
+			tokio::time::sleep(secs(25)).await;
+			Ok(())
+		})
+		.await;
+		assert!(matches!(
+			&result,
+			Err(JobFailure::Failed(m))
+				if m == "the deploy ran longer than 1 minute (DEPLOY_DEADLINE_MINUTES) and was stopped"
+		));
+		assert!(token.is_cancelled());
+
+		// The same 25 s with a canary timeout of 30 s on top of the 10 s: finishes.
+		let token = CancellationToken::new();
+		let result = within_deadline(limit(secs(10), Some(30)), secs(5), &token, async {
+			tokio::time::sleep(secs(25)).await;
+			Ok(())
+		})
+		.await;
+		assert!(result.is_ok());
+		assert!(!token.is_cancelled());
+
+		// A canary that outlasts even that names the canary limit.
+		let result = within_deadline(
+			limit(secs(10), Some(30)),
+			secs(5),
+			&CancellationToken::new(),
+			async {
+				tokio::time::sleep(secs(100)).await;
+				Ok(())
+			},
+		)
+		.await;
+		assert!(matches!(
+			&result,
+			Err(JobFailure::Failed(m)) if m.starts_with("the canary deploy ran longer than 1 minute")
+		));
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_job_past_its_deadline_is_cancelled_and_cleans_up() {
+		let token = CancellationToken::new();
+		let seen = token.clone();
+		let cleaned_up = std::sync::atomic::AtomicBool::new(false);
+		let work = async {
+			seen.cancelled().await;
+			cleaned_up.store(true, std::sync::atomic::Ordering::SeqCst);
+			Err(JobFailure::Cancelled)
+		};
+		let result =
+			within_deadline(limit(Duration::from_hours(1), None), secs(60), &token, work).await;
+		assert!(matches!(
+			result,
+			Err(JobFailure::Failed(m))
+				if m == "the deploy ran longer than 60 minutes (DEPLOY_DEADLINE_MINUTES) and was stopped"
+		));
+		assert!(cleaned_up.load(std::sync::atomic::Ordering::SeqCst));
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_job_that_ignores_the_cancel_is_dropped_after_the_grace() {
+		let token = CancellationToken::new();
+		let result = within_deadline(
+			limit(secs(10), None),
+			secs(5),
+			&token,
+			std::future::pending(),
+		)
+		.await;
+		assert!(matches!(result, Err(JobFailure::Failed(_))));
+		assert!(token.is_cancelled());
+	}
+
+	#[tokio::test(start_paused = true)]
+	async fn a_job_that_finishes_in_time_keeps_its_own_result() {
+		let token = CancellationToken::new();
+		let result = within_deadline(limit(secs(10), None), secs(5), &token, async {
+			Err(JobFailure::Failed("build failed".to_owned()))
+		})
+		.await;
+		assert!(matches!(result, Err(JobFailure::Failed(m)) if m == "build failed"));
+		assert!(!token.is_cancelled());
 	}
 
 	#[sqlx::test(migrator = "crate::db::MIGRATOR")]

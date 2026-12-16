@@ -251,6 +251,21 @@ async fn outbound_policy(
 	.map_err(|_| ServerError::Internal)
 }
 
+/// `DEPLOY_DEADLINE_MINUTES`, checked against the accepted range.
+fn deploy_deadline(minutes: i32) -> AppResult<Duration> {
+	u32::try_from(minutes)
+		.ok()
+		.filter(|m| worker::DEPLOY_DEADLINE_MINUTES.contains(m))
+		.map(|m| Duration::from_mins(u64::from(m)))
+		.ok_or_else(|| {
+			ServerError::Validation(format!(
+				"invalid DEPLOY_DEADLINE_MINUTES {minutes}; use {} to {}",
+				worker::DEPLOY_DEADLINE_MINUTES.start(),
+				worker::DEPLOY_DEADLINE_MINUTES.end()
+			))
+		})
+}
+
 fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 	let home = || dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
 	let data_dir = config.data_dir.as_ref().map_or_else(
@@ -304,6 +319,7 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 			.map(net::outbound::parse)
 			.transpose()
 			.map_err(ServerError::Validation)?,
+		deploy_deadline: deploy_deadline(config.deploy_deadline_minutes)?,
 		ingress_port: u16::try_from(config.ingress_port).unwrap_or(80),
 		https_port: u16::try_from(config.https_port).unwrap_or(443),
 		acme_email: config.acme_email.clone(),

@@ -30,8 +30,12 @@ pub trait Host: Send + Sync {
 	fn nft_apply(&self, script: &str) -> Result<(), String>;
 	/// Source addresses of open SSH sessions to `port`.
 	fn ssh_peers(&self, port: u16) -> Vec<IpAddr>;
-	/// The confirmed state saved by [`Host::save`].
-	fn load(&self) -> Option<Active>;
+	/// The confirmed state saved by [`Host::save`]: `Ok(None)` when none was ever saved.
+	///
+	/// # Errors
+	/// A message when a state exists but cannot be read (empty, truncated, unparsable): the
+	/// ruleset that state stood for is unknown, so it must not be treated as "no firewall".
+	fn load(&self) -> Result<Option<Active>, String>;
 	/// Saves the confirmed state; `None` forgets it.
 	///
 	/// # Errors
@@ -60,6 +64,8 @@ struct Pending {
 pub struct Engine<H: Host> {
 	host: H,
 	committed: Option<Active>,
+	/// Why the saved state could not be read, when it could not.
+	unreadable: Option<String>,
 	pending: Option<Pending>,
 	next_token: u64,
 }
@@ -80,10 +86,14 @@ fn clamp_confirm(secs: Option<u64>) -> Result<u64, String> {
 impl<H: Host> Engine<H> {
 	/// An engine with the saved state loaded but not yet applied; call [`Engine::restore`].
 	pub fn new(host: H) -> Self {
-		let committed = host.load();
+		let (committed, unreadable) = match host.load() {
+			Ok(active) => (active, None),
+			Err(e) => (None, Some(e)),
+		};
 		Self {
 			host,
 			committed,
+			unreadable,
 			pending: None,
 			next_token: 1,
 		}
@@ -92,9 +102,17 @@ impl<H: Host> Engine<H> {
 	/// Puts the machine in the saved state: the confirmed ruleset again, or no table. Run at
 	/// start, so a crash with a change waiting never leaves unconfirmed rules behind.
 	///
+	/// A saved state that exists but cannot be read changes nothing: the rules in the kernel
+	/// stay as they are, because deleting them would turn a damaged file into no firewall.
+	///
 	/// # Errors
-	/// nft's message.
+	/// The state is unreadable, or nft's message.
 	pub fn restore(&self) -> Result<(), String> {
+		if let Some(why) = &self.unreadable {
+			return Err(format!(
+				"the saved firewall state is unreadable ({why}); the running rules were left as they are. Apply a policy again to replace it"
+			));
+		}
 		match &self.committed {
 			Some(a) => self.host.nft_apply(&a.script),
 			None => self.host.nft_apply(delete_script()),
@@ -256,6 +274,8 @@ mod tests {
 		applied: Vec<String>,
 		saved: Option<Active>,
 		peers: Vec<IpAddr>,
+		/// Makes `load` fail, as an empty state file does.
+		unreadable: Option<String>,
 	}
 
 	#[derive(Clone, Default)]
@@ -269,8 +289,12 @@ mod tests {
 		fn ssh_peers(&self, _: u16) -> Vec<IpAddr> {
 			self.0.lock().unwrap().peers.clone()
 		}
-		fn load(&self) -> Option<Active> {
-			self.0.lock().unwrap().saved.clone()
+		fn load(&self) -> Result<Option<Active>, String> {
+			let state = self.0.lock().unwrap();
+			match &state.unreadable {
+				Some(e) => Err(e.clone()),
+				None => Ok(state.saved.clone()),
+			}
 		}
 		fn save(&self, active: Option<&Active>) -> Result<(), String> {
 			self.0.lock().unwrap().saved = active.cloned();
@@ -410,6 +434,16 @@ mod tests {
 		let script = applied(&host).last().unwrap().clone();
 		Engine::new(host.clone()).restore().unwrap();
 		assert_eq!(applied(&host).last().unwrap(), &script);
+	}
+
+	#[test]
+	fn an_unreadable_saved_state_leaves_the_running_rules_alone() {
+		let host = Fake::default();
+		host.0.lock().unwrap().unreadable = Some("empty file".to_owned());
+		let e = Engine::new(host.clone());
+		let err = e.restore().unwrap_err();
+		assert!(err.contains("left as they are"), "{err}");
+		assert!(applied(&host).is_empty(), "nothing may be sent to nft");
 	}
 
 	#[test]

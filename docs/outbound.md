@@ -37,6 +37,12 @@ under Settings → Registration, which applies at once to every team; setting
 `OUTBOUND_PRIVATE=allow` or `OUTBOUND_PRIVATE=deny` (or `outbound_private` in
 `config.toml`) pins it over the page and the default.
 
+A repository that an application clones is judged by the same rules, but by the agent that clones
+it, because git connects by itself: the host of an `https://`, `ssh://` or `user@host:path`
+address is resolved first and refused when it is loopback, link-local or reserved, or private
+while `outbound_private` is `deny`. The setting travels with each build, so a self-hosted git
+server on a private address works once `outbound_private` is `allow`. See `docs/builds.md`.
+
 A service on the same machine as podkit is not reachable as `localhost`: use the
 machine's LAN address (for example `http://192.168.1.10:8081` for an ntfy
 container that publishes port 8081), with `outbound_private` on. Only podkit's
