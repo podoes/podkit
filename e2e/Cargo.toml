@@ -1,0 +1,28 @@
+[package]
+name = "podkit-e2e"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Scenarios that prove podkit's behavior end to end; run by prova"
+publish = false
+
+[[bin]]
+name = "podkit-e2e"
+path = "src/main.rs"
+
+[dependencies]
+cli = { path = "../cli" }
+tokio.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+futures-util.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true

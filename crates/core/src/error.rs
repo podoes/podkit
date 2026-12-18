@@ -33,8 +33,12 @@ pub enum ServerError {
 	#[error("Too many attempts, try again in {}.", crate::throttle::describe(*retry_after))]
 	TooManyAttempts { retry_after: u64 },
 
-	/// The account has two-step verification on and the sign-in came without a code.
-	#[error("two-step verification code required")]
+	/// The account has two-step verification on and the request came without a code. A passkey
+	/// counts as two-step verification but cannot answer a JSON request, so the message says
+	/// what can.
+	#[error(
+		"two-step verification code required: send `code` with an authenticator app code or a recovery code (a passkey cannot answer here)"
+	)]
 	TwoFactorCodeRequired,
 
 	/// The team requires two-step verification and the caller has none set up.
