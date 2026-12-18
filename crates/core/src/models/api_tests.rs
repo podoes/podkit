@@ -594,7 +594,7 @@ async fn bad_requests_are_refused_before_a_row_exists(db: PgPool) {
 		),
 		(
 			json!({ "model_files_id": file, "engine": "llama_cpu", "name": "  " }),
-			StatusCode::BAD_REQUEST,
+			StatusCode::UNPROCESSABLE_ENTITY,
 			"name must be",
 		),
 	];

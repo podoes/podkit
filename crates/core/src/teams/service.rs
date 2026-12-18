@@ -43,11 +43,7 @@ pub async fn create(
 	logo: &str,
 ) -> AppResult<Team> {
 	let name = name.trim();
-	if name.is_empty() || name.chars().count() > 60 {
-		return Err(ServerError::Validation(
-			"Name must be 1 to 60 characters.".to_owned(),
-		));
-	}
+	validate::text("Name", name, 60)?;
 	if !validate::slug(slug) {
 		return Err(ServerError::Validation(
 			"Slug must be 1 to 60 lowercase letters, digits or hyphens, and not start or end with a hyphen."
@@ -89,11 +85,7 @@ pub async fn create(
 pub async fn rename(db: &PgPool, user: UserId, team: TeamId, name: &str) -> AppResult<Team> {
 	authorize(db, user, team, Action::Update, Resource::Team).await?;
 	let name = name.trim();
-	if name.is_empty() || name.chars().count() > 60 {
-		return Err(ServerError::Validation(
-			"Name must be 1 to 60 characters.".to_owned(),
-		));
-	}
+	validate::text("Name", name, 60)?;
 	let old = sqlx::query_scalar!("SELECT name FROM teams WHERE id = $1", team as TeamId)
 		.fetch_one(db)
 		.await?;
@@ -178,7 +170,7 @@ mod tests {
 		for bad in ["", "   ", &"x".repeat(61)] {
 			let err = rename(&db, alice, TeamId(team), bad).await.unwrap_err();
 			assert!(
-				matches!(err, ServerError::Validation(_)),
+				matches!(err, ServerError::Unprocessable { .. }),
 				"{bad:?}: {err:?}"
 			);
 		}

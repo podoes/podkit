@@ -258,11 +258,7 @@ pub async fn create(
 	.await?;
 	let server = placed.server.clone();
 
-	if body.name.trim().is_empty() || body.name.len() > 60 {
-		return Err(ServerError::Validation(
-			"name must be 1 to 60 characters".to_string(),
-		));
-	}
+	crate::validate::text("name", body.name.trim(), 60)?;
 	let version = engines::spec(body.engine.into()).resolve_version(body.version.as_deref())?;
 	validate_public_port(s, body.public_port)?;
 	let quota_needs = crate::quotas::service::reserved(

@@ -56,11 +56,7 @@ pub struct ResourceNetworks {
 
 fn validate_name(name: &str) -> AppResult<(String, String)> {
 	let name = name.trim();
-	if name.is_empty() || name.chars().count() > MAX_NAME_LEN {
-		return Err(ServerError::Validation(format!(
-			"Name must be 1 to {MAX_NAME_LEN} characters."
-		)));
-	}
+	validate::text("Name", name, MAX_NAME_LEN)?;
 	let slug = slugify(name).ok_or_else(|| {
 		ServerError::Validation("Name needs at least one letter or digit.".to_owned())
 	})?;
