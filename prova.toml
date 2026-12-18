@@ -75,6 +75,12 @@ run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
 timeout_secs = 900
 
 [[scenario]]
+id = "failover.edge"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "failover.edge"]
+timeout_secs = 1800
+
+[[scenario]]
 id = "install.debian"
 lab = "debian"
 run = ["bin/podkit-e2e", "scenario", "install.debian"]
@@ -318,8 +324,8 @@ id = "failover"
 title = "Move applications to another server when one goes down"
 doc = "docs/failover.md"
 paths = ["crates/core/src/failover/**"]
+scenarios = ["failover.edge"]
 unproven = [
-	{ what = "edge routing to B", issue = 288, blocks_release = false },
 	{ what = "recover with vanished backend", issue = 402, blocks_release = false },
 ]
 

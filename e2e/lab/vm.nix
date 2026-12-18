@@ -34,6 +34,7 @@ let
     environment.etc."podkit-e2e/pebble-ca.pem".source = ca nodes;
     # podkit refuses a custom domain that does not resolve.
     networking.hosts.${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
+    networking.hosts.${nodes.server.networking.primaryIPAddress} = [ "failover.e2e.test" ];
     # Containers have no IPv6 route: leave the test network's IPv6 addresses out of /etc/hosts.
     systemd.services.hosts-ipv4-only = {
       wantedBy = [ "multi-user.target" ];
@@ -192,7 +193,10 @@ in
     acme = { nodes, ... }: {
       imports = [ "${pkgs.path}/nixos/tests/common/acme/server" ];
       # pebble finds the application's host name through /etc/hosts.
-      networking.hosts.${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
+      networking.hosts = {
+        ${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
+        ${nodes.server.networking.primaryIPAddress} = [ "failover.e2e.test" ];
+      };
     };
   };
 

@@ -119,6 +119,14 @@ impl Api {
 		self.json(Method::POST, path, body).await
 	}
 
+	/// `PUT /api/v1{path}` with a JSON body.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn put(&self, path: &str, body: &Value) -> Result<Value> {
+		self.json(Method::PUT, path, Some(body)).await
+	}
+
 	/// `DELETE /api/v1{path}`.
 	///
 	/// # Errors

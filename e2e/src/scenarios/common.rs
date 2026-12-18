@@ -61,7 +61,7 @@ impl Deployed {
 			.unwrap_or_default()
 	}
 
-	fn app_path(&self, ctx: &Ctx, rest: &str) -> String {
+	pub fn app_path(&self, ctx: &Ctx, rest: &str) -> String {
 		ctx.team_path(&format!(
 			"/projects/{}/applications/{}{rest}",
 			self.project, self.app
