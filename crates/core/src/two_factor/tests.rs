@@ -105,6 +105,36 @@ async fn two_factor_api_login_needs_a_code_once_the_app_is_on(db: PgPool) {
 	);
 }
 
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn two_factor_api_login_of_a_passkey_only_account_says_what_can_answer(db: PgPool) {
+	let (_, app) = world(db.clone()).await;
+	user_with_team(&app, "ann").await;
+	let ann = uid(&db, "ann").await;
+	sqlx::query(
+		"INSERT INTO passkeys (id, user_id, name, credential_id, credential)
+		VALUES (1, $1, 'laptop', '\\x0102'::bytea, '{}'::jsonb)",
+	)
+	.bind(ann.0)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	let (status, body) = call(
+		&app,
+		"POST",
+		"/api/v1/auth/login",
+		None,
+		Some(json!({ "email": "ann@example.com", "password": PASSWORD })),
+	)
+	.await;
+	assert_eq!(status, StatusCode::UNAUTHORIZED);
+	let error = body["error"].as_str().unwrap();
+	assert!(
+		error.contains("recovery code") && error.contains("passkey"),
+		"{error}"
+	);
+}
+
 /// A passkey saved by webauthn-rs 0.5.4 (OpenSSL) still loads and serialises to the same JSON in
 /// webauthn-rs 0.6 (RustCrypto): stored credentials survive the upgrade.
 #[test]
