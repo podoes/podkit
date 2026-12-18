@@ -51,36 +51,25 @@ jobs:
         run: sqlx migrate run --source crates/core/migrations
       - name: rootless Podman API socket
         run: |
+          # The user's systemd, which Podman runs a container's health check timer from.
+          sudo loginctl enable-linger "$USER"
+          sudo systemctl start "user@$(id -u).service"
           xdg="/run/user/$(id -u)"
-          sudo mkdir -p "$xdg"
-          sudo chown "$(id -u):$(id -g)" "$xdg"
-          chmod 700 "$xdg"
+          for _ in $(seq 1 30); do [ -S "$xdg/bus" ] && break; sleep 1; done
           echo "XDG_RUNTIME_DIR=$xdg" >> "$GITHUB_ENV"
-          export XDG_RUNTIME_DIR="$xdg"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$xdg/bus" >> "$GITHUB_ENV"
+          export XDG_RUNTIME_DIR="$xdg" DBUS_SESSION_BUS_ADDRESS="unix:path=$xdg/bus"
           podman --version
-          nohup podman system service --time=0 > "$RUNNER_TEMP/podman-service.log" 2>&1 &
+          systemctl --user start podman.socket
           for _ in $(seq 1 30); do
             curl -fsS --unix-socket "$xdg/podman/podman.sock" http://d/_ping && break
             sleep 1
           done
           curl -fsS --unix-socket "$xdg/podman/podman.sock" http://d/_ping
-          # Rootless netavark drops its network namespace when the last container leaves, and
-          # aardvark-dns, still running in the old one, then serves no names to the next
-          # container ("aardvark-dns runs in a different netns"). A container that stays keeps
-          # the namespace, and the tests that start and stop networks one after another work.
-          podman run -d --name live-anchor docker.io/library/alpine:3.21 sleep infinity
       - name: the ignored tests
         run: |
           set -o pipefail
-          cargo test -p agent -p podkit-firewall --all-features --tests --no-fail-fast -- --ignored --test-threads=1 \
-            --skip deploy_route_passes_the_gpu_through \
-            --skip which_host_config_exposes_the_gpu \
-            --skip nixpacks_output_builds_and_runs_via_podman \
-            --skip tailscale_live_key_is_well_formed \
-            --skip every_fully_supported_template_translates \
-            --skip mcp_live_stdio_lists_projects \
-            --skip live_llama_cpu_serves_v1_models_on_the_podkit_network \
-            2>&1 | tee live.log
+          scripts/live-tests.sh 2>&1 | tee live.log
       - if: always()
         run: |
           {
@@ -95,4 +84,4 @@ jobs:
           name: live-log
           path: |
             live.log
-            ${{ runner.temp }}/podman-service.log
+            live-*.log

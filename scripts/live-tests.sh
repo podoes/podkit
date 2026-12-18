@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Runs the #[ignore] tests that need a real Podman (see docs/live-tests.md), one test binary at a
+# time, each on a Podman that has no containers left over from the one before.
+#
+# Rootless netavark keeps one network namespace and one aardvark-dns for all networks. When a
+# test removes the last container of it, the next test's containers get no names ("aardvark-dns
+# runs in a different netns") or a failing cleanup ("setns: Invalid argument"). Podman's own
+# advice for that is to stop every container, kill aardvark-dns and remove its directory, which
+# is what reset_podman does before each binary, and live-anchor keeps the namespace alive while
+# a binary runs.
+#
+# Needs a Podman API socket (PODKIT_LIVE_PODMAN_SOCKET, else $XDG_RUNTIME_DIR/podman/podman.sock)
+# and DATABASE_URL for the tests that use a database. Prints one line per binary and exits 1 if
+# any failed.
+set -uo pipefail
+
+: "${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR to the one of the rootless Podman}"
+
+skips=(
+	# an NVIDIA GPU and a CDI spec
+	deploy_route_passes_the_gpu_through
+	which_host_config_exposes_the_gpu
+	# the nixpacks CLI
+	nixpacks_output_builds_and_runs_via_podman
+	# a tailnet auth key
+	tailscale_live_key_is_well_formed
+	# a checkout of Dokploy/templates
+	every_fully_supported_template_translates
+	# a running podkit and its token
+	mcp_live_stdio_lists_projects
+	# a 2.5 GB model
+	live_llama_cpu_serves_v1_models_on_the_podkit_network
+	# runs the helper in alpine from /nix/store of the host, so it needs a NixOS host
+	unconfirmed_rules_are_reverted_and_confirmed_ones_stay
+)
+skip_args=()
+for s in "${skips[@]}"; do skip_args+=(--skip "$s"); done
+
+reset_podman() {
+	podman rm -af -t 0 >/dev/null 2>&1 || true
+	pkill aardvark-dns 2>/dev/null || true
+	rm -rf "$XDG_RUNTIME_DIR/containers/networks/aardvark-dns"
+	podman run -d --name live-anchor docker.io/library/alpine:3.21 sleep infinity >/dev/null
+}
+
+# Each line: the test binary, a tab, the directory of its package (cargo runs it from there).
+select_tests='select(.reason == "compiler-artifact" and .profile.test == true and .executable != null)
+	| .executable + "\t" + (.manifest_path | rtrimstr("/Cargo.toml"))'
+built="$(cargo test -p agent -p podkit-firewall --all-features --tests --no-run --message-format=json)" || exit 1
+mapfile -t binaries < <(jq -r "$select_tests" <<<"$built" | sort -u)
+[ "${#binaries[@]}" -gt 0 ] || { echo "no test binaries built" >&2; exit 1; }
+
+failed=0
+for entry in "${binaries[@]}"; do
+	exe="${entry%%$'\t'*}"
+	dir="${entry#*$'\t'}"
+	name="$(basename "$exe")"
+	log="live-$name.log"
+	reset_podman
+	echo "=== $name"
+	if [[ "$name" == healthcheck_timer-* ]]; then
+		# Podman runs a container's health check from a systemd timer, which needs the user's
+		# systemd; the test refuses to run outside one.
+		( cd "$dir" && systemd-run --user --wait --pipe --collect \
+			--working-directory="$dir" --setenv=DATABASE_URL="${DATABASE_URL:-}" \
+			"$exe" --ignored --test-threads=1 "${skip_args[@]}" ) 2>&1 | tee "$log"
+	else
+		( cd "$dir" && "$exe" --ignored --test-threads=1 "${skip_args[@]}" ) 2>&1 | tee "$log"
+	fi
+	[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "FAILED binary: $name"; failed=1; }
+done
+exit "$failed"
