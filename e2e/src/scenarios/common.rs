@@ -130,6 +130,12 @@ impl Deployed {
 		.map(|_| ())
 	}
 
+	/// The application's deployments, newest first.
+	pub async fn deployments(&self, ctx: &Ctx) -> Result<Vec<Value>> {
+		let list = ctx.get(&self.app_path(ctx, "/deployments")).await?;
+		Ok(list.as_array().cloned().unwrap_or_default())
+	}
+
 	/// Delete the application and its project.
 	pub async fn delete(&self, ctx: &Ctx) -> Result<()> {
 		ctx.delete(&self.app_path(ctx, ""))
@@ -164,4 +170,61 @@ pub async fn expect_page(base: &str, host: &str, needle: &str, secs: u64) -> Res
 		},
 	)
 	.await
+}
+
+/// A signed-in web session: what the pages' forms need, for settings the API does not have.
+pub struct Session {
+	base: String,
+	cookie: String,
+}
+
+impl Session {
+	/// Sign in as the lab's administrator the way the sign-in page does.
+	pub async fn open(ctx: &Ctx) -> Result<Self> {
+		let body = json!({
+			"email": std::env::var("PODKIT_EMAIL").context("PODKIT_EMAIL is not set")?,
+			"password": std::env::var("PODKIT_PASSWORD").context("PODKIT_PASSWORD is not set")?,
+		});
+		let r = cli::client()
+			.post(format!("{}/login", ctx.url))
+			.header("datastar-request", "true")
+			.header("origin", &ctx.url)
+			.json(&body)
+			.send()
+			.await
+			.context("sign in")?;
+		let cookie = r
+			.headers()
+			.get_all("set-cookie")
+			.iter()
+			.filter_map(|v| v.to_str().ok())
+			.filter_map(|v| v.split(';').next())
+			.find(|pair| pair.starts_with("session="))
+			.map(str::to_owned)
+			.context("signing in set no session cookie")?;
+		Ok(Self {
+			base: ctx.url.clone(),
+			cookie,
+		})
+	}
+
+	/// POST a form's signals to a page, as the page's own script does; the event stream that
+	/// answers.
+	pub async fn post(&self, path: &str, signals: &Value) -> Result<String> {
+		let r = cli::client()
+			.post(format!("{}{path}", self.base))
+			.header("datastar-request", "true")
+			.header("origin", &self.base)
+			.header("cookie", &self.cookie)
+			.json(signals)
+			.send()
+			.await
+			.with_context(|| format!("POST {path}"))?;
+		let status = r.status();
+		let text = r.text().await?;
+		if !status.is_success() {
+			bail!("POST {path}: {status}: {text}");
+		}
+		Ok(text)
+	}
 }

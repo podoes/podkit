@@ -398,6 +398,17 @@ pub async fn set_comment(
 	Ok(())
 }
 
+/// How many previews an application has, in any state.
+pub async fn count_for_application(
+	db: impl PgExecutor<'_>,
+	application: ApplicationId,
+) -> Result<i64, sqlx::Error> {
+	sqlx::query_scalar("SELECT COUNT(*) FROM previews WHERE application_id = $1")
+		.bind(application)
+		.fetch_one(db)
+		.await
+}
+
 pub async fn delete(db: impl PgExecutor<'_>, id: PreviewId) -> Result<(), sqlx::Error> {
 	sqlx::query("DELETE FROM previews WHERE id = $1")
 		.bind(id)

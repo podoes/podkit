@@ -78,6 +78,8 @@ impl Nodes {
 /// One scenario's view of the world.
 pub struct Ctx {
 	pub api: Api,
+	/// podkit's address, as `PODKIT_URL` gives it.
+	pub url: String,
 	pub team: String,
 	pub nodes: Nodes,
 	pub run_id: String,
@@ -92,8 +94,10 @@ impl Ctx {
 	pub fn from_env() -> Result<Self> {
 		let nodes_file =
 			std::fs::read_to_string(var("PROVA_NODES")?).context("read $PROVA_NODES")?;
+		let url = var("PODKIT_URL")?;
 		Ok(Self {
-			api: Api::new(cli::client(), &var("PODKIT_URL")?, &var("PODKIT_TOKEN")?),
+			api: Api::new(cli::client(), &url, &var("PODKIT_TOKEN")?),
+			url,
 			team: var("PODKIT_TEAM")?,
 			nodes: serde_json::from_str(&nodes_file).context("parse $PROVA_NODES")?,
 			run_id: var("PROVA_RUN_ID")?,
