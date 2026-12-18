@@ -8,6 +8,7 @@ mod failover;
 mod install;
 mod pitr;
 mod servers;
+mod sleep;
 mod tls;
 
 use anyhow::Result;
@@ -35,6 +36,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("servers.remote.rootless", scenario!(servers::rootless)),
 	("servers.remote.rootful", scenario!(servers::rootful)),
 	("tls.acme.pebble", scenario!(tls::acme_pebble)),
+	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
 	("failover.edge", scenario!(failover::edge)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("install.debian", scenario!(install::local_server_active)),

@@ -75,6 +75,12 @@ run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
 timeout_secs = 900
 
 [[scenario]]
+id = "sleep.wake.redeploy"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "sleep.wake.redeploy"]
+timeout_secs = 900
+
+[[scenario]]
 id = "failover.edge"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "failover.edge"]
@@ -340,8 +346,9 @@ id = "sleep"
 title = "Put idle applications to sleep and wake them on the next request"
 doc = "docs/sleep.md"
 paths = ["crates/core/src/sleep/**"]
+scenarios = ["sleep.wake.redeploy"]
 unproven = [
-	{ what = "held requests, slept redeploy", issue = 288, blocks_release = false },
+	{ what = "a request held while the agent restarts is not woken", issue = 288, blocks_release = false },
 ]
 
 [[feature]]
