@@ -1,0 +1,93 @@
+# The tests marked #[ignore] because they need a real Podman: containers, images, local ports.
+# They run here, against a rootless Podman API socket, on a schedule and on a push to a
+# `live/**` branch (a workflow_dispatch can only start a workflow that is on main). The ones a
+# plain runner cannot run (a GPU, a tailnet, nixpacks, a Dokploy checkout, a running server, a
+# 2.5 GB model) are skipped by name below and listed in docs/live-tests.md.
+name: live
+
+on:
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["live/**"]
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: live / ignored tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      SQLX_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: Swatinem/rust-cache@v2
+      - name: install sqlx-cli
+        run: cargo install sqlx-cli --no-default-features --features postgres,rustls --locked
+      - name: run migrations
+        run: sqlx migrate run --source crates/core/migrations
+      - name: rootless Podman API socket
+        run: |
+          xdg="/run/user/$(id -u)"
+          sudo mkdir -p "$xdg"
+          sudo chown "$(id -u):$(id -g)" "$xdg"
+          chmod 700 "$xdg"
+          echo "XDG_RUNTIME_DIR=$xdg" >> "$GITHUB_ENV"
+          export XDG_RUNTIME_DIR="$xdg"
+          podman --version
+          nohup podman system service --time=0 > "$RUNNER_TEMP/podman-service.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS --unix-socket "$xdg/podman/podman.sock" http://d/_ping && break
+            sleep 1
+          done
+          curl -fsS --unix-socket "$xdg/podman/podman.sock" http://d/_ping
+      - name: the ignored tests
+        run: |
+          set -o pipefail
+          cargo test --workspace --all-features --no-fail-fast -- --ignored --test-threads=1 \
+            --skip deploy_route_passes_the_gpu_through \
+            --skip which_host_config_exposes_the_gpu \
+            --skip nixpacks_output_builds_and_runs_via_podman \
+            --skip tailscale_live_key_is_well_formed \
+            --skip every_fully_supported_template_translates \
+            --skip mcp_live_stdio_lists_projects \
+            --skip live_llama_cpu_serves_v1_models_on_the_podkit_network \
+            2>&1 | tee live.log
+      - if: always()
+        run: |
+          {
+            echo '### Ignored tests'
+            echo '```'
+            grep -E '^test .* \.\.\. ' live.log | sed 's/^test //' | sort -k3 | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-log
+          path: |
+            live.log
+            ${{ runner.temp }}/podman-service.log
