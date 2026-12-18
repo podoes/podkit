@@ -7,6 +7,10 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+  # The Debian install is proven again on every release tag. The dogfood job stays on main: its
+  # environment secrets are bound to that branch and it upgrades the live instance.
+  push:
+    tags: ["v*"]
 
 concurrency:
   group: nightly
@@ -46,6 +50,7 @@ jobs:
 
   dogfood:
     name: e2e / dogfood
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: nightly
