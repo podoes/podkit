@@ -8,7 +8,7 @@ socket, every night and on a push to a `live/**` branch:
 scripts/live-tests.sh
 ```
 
-It runs each test binary on a Podman with no containers left from the one before, because
+It runs the ignored tests of `agent`, `podkit-firewall`, `podkit-core` and `podkit-ui`, each test binary on a Podman with no containers left from the one before, because
 rootless netavark loses its DNS when a test removes the last container of the namespace (see the
 header of the script).
 
@@ -28,3 +28,5 @@ A plain GitHub runner cannot run these, so the workflow skips them by name:
 
 Run one of them by hand with `cargo test -p <crate> --all-features -- --ignored <name>` where its
 doc comment says what to set.
+
+A test of `podkit-core` that needs `PODKIT_LIVE_PODMAN_SOCKET` and does not find it says `skipping <name>` and passes. The script lists those at the end, so a pass that did nothing is not counted as one.

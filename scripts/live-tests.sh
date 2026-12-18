@@ -9,12 +9,14 @@
 # is what reset_podman does before each binary, and live-anchor keeps the namespace alive while
 # a binary runs.
 #
-# Needs a Podman API socket (PODKIT_LIVE_PODMAN_SOCKET, else $XDG_RUNTIME_DIR/podman/podman.sock)
-# and DATABASE_URL for the tests that use a database. Prints one line per binary and exits 1 if
-# any failed.
+# Needs the rootless Podman API socket of $XDG_RUNTIME_DIR (the tests of podkit-core take it as
+# PODKIT_LIVE_PODMAN_SOCKET, and a Podman service of its own: run this on a machine, or in a
+# runner, where nothing else uses it) and DATABASE_URL for the tests that use a database. Prints
+# one line per binary, lists the tests that skipped themselves, and exits 1 if any failed.
 set -uo pipefail
 
 : "${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR to the one of the rootless Podman}"
+export PODKIT_LIVE_PODMAN_SOCKET="${PODKIT_LIVE_PODMAN_SOCKET:-$XDG_RUNTIME_DIR/podman/podman.sock}"
 
 skips=(
 	# an NVIDIA GPU and a CDI spec
@@ -46,7 +48,9 @@ reset_podman() {
 # Each line: the test binary, a tab, the directory of its package (cargo runs it from there).
 select_tests='select(.reason == "compiler-artifact" and .profile.test == true and .executable != null)
 	| .executable + "\t" + (.manifest_path | rtrimstr("/Cargo.toml"))'
-built="$(cargo test -p agent -p podkit-firewall --all-features --tests --no-run --message-format=json)" || exit 1
+# The live tests of podkit-core start the agent that sits next to their test binary.
+cargo build -p agent || exit 1
+built="$(cargo test -p agent -p podkit-firewall -p podkit-core -p podkit-ui --all-features --tests --no-run --message-format=json)" || exit 1
 mapfile -t binaries < <(jq -r "$select_tests" <<<"$built" | sort -u)
 [ "${#binaries[@]}" -gt 0 ] || { echo "no test binaries built" >&2; exit 1; }
 
@@ -69,4 +73,6 @@ for entry in "${binaries[@]}"; do
 	fi
 	[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "FAILED binary: $name"; failed=1; }
 done
+echo "=== tests that skipped themselves (no pass is claimed for them)"
+grep -h "^skipping " live-*.log 2>/dev/null | sort -u
 exit "$failed"
