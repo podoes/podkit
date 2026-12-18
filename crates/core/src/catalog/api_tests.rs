@@ -29,6 +29,8 @@ async fn search(Query(q): Query<std::collections::HashMap<String, String>>) -> i
 		]))
 		.into_response(),
 		Some("down") => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+		// Valid JSON, an empty list, padded past the cap the search reads.
+		Some("huge") => format!("[{}]", " ".repeat(2 << 20)).into_response(),
 		_ => axum::Json(json!([])).into_response(),
 	}
 }
@@ -305,6 +307,8 @@ async fn hugging_face_search_validates_and_maps_upstream_failures(db: PgPool) {
 	let (s, _) = t.get(&format!("/api/v1/huggingface/search?q={long}")).await;
 	assert_eq!(s, StatusCode::BAD_REQUEST);
 	let (s, _) = t.get("/api/v1/huggingface/search?q=down").await;
+	assert_eq!(s, StatusCode::BAD_GATEWAY);
+	let (s, _) = t.get("/api/v1/huggingface/search?q=huge").await;
 	assert_eq!(s, StatusCode::BAD_GATEWAY);
 	let (s, body) = t.get("/api/v1/huggingface/search?q=nothing").await;
 	assert_eq!(s, StatusCode::OK);

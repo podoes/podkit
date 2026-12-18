@@ -913,7 +913,7 @@ where
 				.downcast_ref::<http_body_util::LengthLimitError>()
 				.is_some();
 			if too_long {
-				return ServerError::Validation(format!(
+				return ServerError::AgentFailed(format!(
 					"the agent's answer is longer than {} MiB, which podkit does not read",
 					max / (1024 * 1024)
 				));
@@ -1160,10 +1160,13 @@ mod tests {
 		let at_cap = Full::new(Bytes::from(vec![b'x'; 1024]));
 		assert_eq!(read_limited(at_cap, 1024).await.unwrap().len(), 1024);
 		let over = Full::new(Bytes::from(vec![b'x'; 1025]));
+		let refused = read_limited(over, 1024).await.unwrap_err();
 		assert_eq!(
-			read_limited(over, 1024).await.unwrap_err().to_string(),
+			refused.to_string(),
 			"the agent's answer is longer than 0 MiB, which podkit does not read"
 		);
+		// The fault is the agent's, so the answer is a bad gateway, not a bad request.
+		assert_eq!(refused.status(), StatusCode::BAD_GATEWAY);
 		let over = Full::new(Bytes::from(vec![b'x'; 2 * 1024 * 1024 + 1]));
 		assert_eq!(
 			read_limited(over, 2 * 1024 * 1024)
