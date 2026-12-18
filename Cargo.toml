@@ -11,6 +11,7 @@ members = [
 	"crates/firewall",
 	"crates/outbound",
 	"crates/proto",
+	"crates/verified",
 	"crates/ui",
 	"server",
 ]
@@ -98,6 +99,7 @@ tower = { version = "=0.5.3", features = ["util"] }
 tower-http = { version = "=0.7.1", default-features = false, features = ["compression-gzip"] }
 
 crypto = { path = "./crates/crypto" }
+verified = { path = "./crates/verified" }
 proto = { path = "./crates/proto" }
 outbound = { path = "./crates/outbound" }
 
@@ -114,6 +116,8 @@ assert_is_empty = "allow"
 
 [workspace.lints.rust]
 missing_docs = "warn"
+# Verus macros test these cfgs.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_only)', 'cfg(verus_keep_ghost)'] }
 
 # Generating an RSA-4096 key is a prime search: far too slow unoptimized.
 [profile.dev.package.num-bigint-dig]

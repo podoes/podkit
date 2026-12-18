@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 serde.workspace = true
+verified.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

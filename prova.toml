@@ -332,7 +332,7 @@ scenarios = ["smoke.firewall"]
 id = "access_rules"
 title = "Allow and deny client addresses per application"
 doc = "docs/abuse-limits.md"
-paths = ["crates/core/src/access_rules/**", "crates/proto/src/access.rs", "crates/proto/src/cidr.rs"]
+paths = ["crates/core/src/access_rules/**", "crates/proto/src/access.rs", "crates/proto/src/cidr.rs", "crates/verified/**"]
 scenarios = ["smoke.access-rules"]
 
 [[feature]]

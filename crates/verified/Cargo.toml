@@ -1,0 +1,17 @@
+[package]
+name = "verified"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Code that Verus proves correct for every input; see verification/README.md"
+
+[dependencies]
+vstd = "=0.0.0-2026-12-13-1030"
+
+[package.metadata.verus]
+verify = true
+
+[lints]
+workspace = true

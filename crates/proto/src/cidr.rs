@@ -5,20 +5,18 @@
 //! so a deny list is turned into the ranges that remain: [`effective_allow`] subtracts the
 //! denied ranges from what is allowed (everything when nothing is), and the result is the
 //! allow list Traefik gets.
+//!
+//! The range arithmetic (`contains`, `minus`, the masks) lives in `verified::cidr`, where
+//! `scripts/verus.sh` proves it correct for every input (`verification/README.md`).
 
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use verified::cidr::Range;
+
 /// An IPv4 or IPv6 range. The address is always the first one of the range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Cidr {
-	/// The first address, as a number.
-	addr: u128,
-	/// Leading bits that are fixed.
-	prefix: u8,
-	/// IPv6 when set.
-	v6: bool,
-}
+pub struct Cidr(Range);
 
 impl Cidr {
 	/// Parses `a.b.c.d`, `a.b.c.d/n`, an IPv6 address or `addr/n`. A bare address is a range
@@ -50,103 +48,46 @@ impl Cidr {
 		if prefix > bits {
 			return Err(bad());
 		}
-		Ok(Self {
-			addr: addr & mask(bits, prefix),
-			prefix,
-			v6,
-		})
-	}
-
-	fn bits(self) -> u8 {
-		if self.v6 { 128 } else { 32 }
+		Ok(Self(Range::first(addr, prefix, v6)))
 	}
 
 	/// Whether every address of `other` is in `self`.
 	#[must_use]
 	pub fn contains(self, other: Self) -> bool {
-		self.v6 == other.v6
-			&& self.prefix <= other.prefix
-			&& other.addr & mask(self.bits(), self.prefix) == self.addr
+		self.0.contains(other.0)
 	}
 
 	/// Whether `ip` is in the range.
 	#[must_use]
 	pub fn contains_ip(self, ip: IpAddr) -> bool {
 		let other = match ip {
-			IpAddr::V4(a) => Self {
+			IpAddr::V4(a) => Range {
 				addr: u128::from(u32::from(a)),
 				prefix: 32,
 				v6: false,
 			},
-			IpAddr::V6(a) => Self {
+			IpAddr::V6(a) => Range {
 				addr: u128::from(a),
 				prefix: 128,
 				v6: true,
 			},
 		};
-		self.contains(other)
-	}
-
-	/// The two halves of the range, `None` for a single address.
-	fn halves(self) -> Option<(Self, Self)> {
-		if self.prefix >= self.bits() {
-			return None;
-		}
-		let prefix = self.prefix + 1;
-		let high = 1u128 << (self.bits() - prefix);
-		Some((
-			Self { prefix, ..self },
-			Self {
-				addr: self.addr | high,
-				prefix,
-				v6: self.v6,
-			},
-		))
-	}
-
-	/// What is left of `self` once `cut` is taken out.
-	fn minus(self, cut: Self, out: &mut Vec<Self>) {
-		if cut.contains(self) {
-			return;
-		}
-		if !self.contains(cut) {
-			out.push(self);
-			return;
-		}
-		if let Some((a, b)) = self.halves() {
-			a.minus(cut, out);
-			b.minus(cut, out);
-		}
-	}
-}
-
-/// The leading `prefix` bits of a `bits`-wide address.
-fn mask(bits: u8, prefix: u8) -> u128 {
-	let width = u32::from(bits);
-	let host = width - u32::from(prefix);
-	let all = if bits == 128 {
-		u128::MAX
-	} else {
-		(1u128 << width) - 1
-	};
-	if host >= 128 {
-		0
-	} else {
-		all & !((1u128 << host) - 1)
+		self.0.contains(other)
 	}
 }
 
 impl fmt::Display for Cidr {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		if self.v6 {
-			write!(f, "{}/{}", Ipv6Addr::from(self.addr), self.prefix)
+		let Range { addr, prefix, v6 } = self.0;
+		if v6 {
+			write!(f, "{}/{}", Ipv6Addr::from(addr), prefix)
 		} else {
 			// A valid IPv4 range always fits in 32 bits.
 			write!(
 				f,
 				"{}/{}",
-				Ipv4Addr::from(u32::try_from(self.addr).unwrap_or(0)),
-				self.prefix
+				Ipv4Addr::from(u32::try_from(addr).unwrap_or(0)),
+				prefix
 			)
 		}
 	}
@@ -167,16 +108,16 @@ pub fn effective_allow(allow: &[String], deny: &[String]) -> Result<Vec<Cidr>, S
 	let deny = parse(deny)?;
 	let mut ranges = if allow.is_empty() {
 		vec![
-			Cidr {
+			Cidr(Range {
 				addr: 0,
 				prefix: 0,
 				v6: false,
-			},
-			Cidr {
+			}),
+			Cidr(Range {
 				addr: 0,
 				prefix: 0,
 				v6: true,
-			},
+			}),
 		]
 	} else {
 		allow
@@ -184,9 +125,9 @@ pub fn effective_allow(allow: &[String], deny: &[String]) -> Result<Vec<Cidr>, S
 	for cut in deny {
 		let mut next = Vec::new();
 		for range in ranges {
-			range.minus(cut, &mut next);
+			range.0.minus(cut.0, &mut next);
 		}
-		ranges = next;
+		ranges = next.into_iter().map(Cidr).collect();
 	}
 	let held: Vec<Cidr> = ranges.clone();
 	ranges.retain(|r| !held.iter().any(|o| o != r && o.contains(*r)));
