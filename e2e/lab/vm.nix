@@ -1,6 +1,6 @@
 # The NixOS lab for prova (lab "vm"): podkit's server and a local agent on `server`, two remote
-# hosts to enroll over SSH (`rootless` as user podkit, `rootful` as root), and `acme`, a
-# pebble ACME CA. The runner VM trusts the same CA.
+# hosts to enroll over SSH (`rootless` as user podkit, `rootful` as root), `acme`, a pebble ACME
+# CA, and `forgejo`, a git host with one administrator. The runner VM trusts the same CA.
 { pkgs, args }:
 let
   bins = args.bins;
@@ -122,6 +122,7 @@ in
           ACME_DIRECTORY_URL=https://acme.test/dir
           ACME_CA_FILE=/etc/podkit-e2e/pebble-ca.pem
           OUTBOUND_PRIVATE=allow
+          PUBLIC_URL=http://server:8080
           INGRESS_PROXY=podgate
           ENV
         '';
@@ -188,6 +189,52 @@ in
         '';
       };
     };
+
+    forgejo = { config, ... }:
+      let
+        cfg = config.services.forgejo;
+      in
+      {
+        virtualisation.memorySize = 1536;
+        services.forgejo = {
+          enable = true;
+          database.type = "sqlite3";
+          settings = {
+            server = {
+              DOMAIN = "forgejo";
+              HTTP_PORT = 3000;
+              ROOT_URL = "http://forgejo:3000/";
+            };
+            service.DISABLE_REGISTRATION = true;
+            # Forgejo refuses to call a private address unless told it may: podkit's webhook
+            # is one.
+            webhook.ALLOWED_HOST_LIST = "*";
+          };
+        };
+        systemd.services.forgejo-e2e-admin = {
+          wantedBy = [ "multi-user.target" ];
+          after = [ "forgejo.service" ];
+          requires = [ "forgejo.service" ];
+          path = [ cfg.package ];
+          environment = {
+            HOME = cfg.stateDir;
+            FORGEJO_WORK_DIR = cfg.stateDir;
+            FORGEJO_CUSTOM = cfg.customDir;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            User = cfg.user;
+            Group = cfg.group;
+          };
+          script = ''
+            forgejo admin user list | grep -q e2e-admin && exit 0
+            forgejo admin user create --admin --username e2e-admin \
+              --password e2e-password-0123456789 --email admin@e2e.test \
+              --must-change-password=false
+          '';
+        };
+      };
 
     acme = { nodes, ... }: {
       imports = [ "${pkgs.path}/nixos/tests/common/acme/server" ];
