@@ -26,6 +26,7 @@ jobs:
         with:
           version: v0.1.0
           kvm: true
+          qemu: true
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
