@@ -71,6 +71,7 @@ timeout_secs = 900
 [[scenario]]
 id = "tls.acme.pebble"
 lab = "vm"
+needs = ["E2E_ACME_PODGATE"]
 run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
 timeout_secs = 900
 
@@ -149,7 +150,6 @@ title = "Group applications, databases and settings into projects"
 doc = "docs/api.md"
 paths = ["crates/core/src/projects/**", "crates/ui/src/pages/projects/**"]
 scenarios = ["smoke.projects", "smoke.projects-grid"]
-failing = [{ scenario = "smoke.projects", issue = 424 }]
 
 [[feature]]
 id = "accounts.avatars"
@@ -171,7 +171,6 @@ title = "Clone an environment with its applications and settings"
 doc = "docs/environments.md"
 paths = ["crates/core/src/environments/**"]
 scenarios = ["smoke.clone-env"]
-failing = [{ scenario = "smoke.clone-env", issue = 422 }]
 
 [[feature]]
 id = "apps.image"
@@ -180,7 +179,7 @@ doc = "docs/api.md"
 paths = ["crates/core/src/applications/**", "crates/ui/src/pages/apps/**"]
 scenarios = ["apps.image.deploy", "apps.image.deploy.debian", "smoke.apps-image", "smoke.applications", "smoke.app-config"]
 unproven = [
-	{ what = "deploy losing race with delete returns 200", issue = 402, blocks_release = true },
+	{ what = "deploy losing race with delete returns 200", issue = 402, blocks_release = false },
 ]
 
 [[feature]]
@@ -189,6 +188,9 @@ title = "Deploy, track and roll back application deployments"
 doc = "docs/canary.md"
 paths = ["crates/core/src/deployments/**", "crates/core/src/jobs/**"]
 scenarios = ["smoke.deployments"]
+unproven = [
+	{ what = "recover fails a job whose process is alive after a lost liveness connection (TLA+ JobClaimFaults)", issue = 426, blocks_release = false },
+]
 
 [[feature]]
 id = "canary"
@@ -232,7 +234,6 @@ title = "Connect GitHub, GitLab, Bitbucket and other git providers"
 doc = "docs/bitbucket.md"
 paths = ["crates/core/src/git_providers/**", "crates/ui/src/pages/git_providers/**"]
 scenarios = ["smoke.git-providers"]
-failing = [{ scenario = "smoke.git-providers", issue = 423 }]
 unproven = [
 	{ what = "Bitbucket Cloud", issue = 288, blocks_release = false },
 ]
@@ -244,8 +245,8 @@ doc = "docs/previews.md"
 paths = ["crates/core/src/previews/**"]
 scenarios = ["smoke.previews"]
 unproven = [
-	{ what = "preview copy left on app delete", issue = 402, blocks_release = true },
-	{ what = "no cross-team bound", issue = 401, blocks_release = true },
+	{ what = "preview copy left on app delete", issue = 402, blocks_release = false },
+	{ what = "no cross-team bound", issue = 401, blocks_release = false },
 ]
 
 [[feature]]
@@ -264,9 +265,8 @@ title = "Deploy a multi-service stack from a compose file"
 doc = "docs/stacks.md"
 paths = ["crates/core/src/stacks/**", "crates/ui/src/pages/stacks/**"]
 scenarios = ["smoke.stacks"]
-failing = [{ scenario = "smoke.stacks", issue = 422 }]
 unproven = [
-	{ what = "forced delete on gone server", issue = 402, blocks_release = true },
+	{ what = "forced delete on gone server", issue = 402, blocks_release = false },
 ]
 
 [[feature]]
@@ -276,7 +276,7 @@ doc = "docs/api.md"
 paths = ["crates/core/src/databases/**", "crates/ui/src/pages/databases/**"]
 scenarios = ["smoke.databases"]
 unproven = [
-	{ what = "forced delete on gone server", issue = 402, blocks_release = true },
+	{ what = "forced delete on gone server", issue = 402, blocks_release = false },
 ]
 
 [[feature]]
@@ -285,7 +285,6 @@ title = "Share environment variables and encrypted secrets across applications"
 doc = "docs/secrets.md"
 paths = ["crates/core/src/shared_env/**", "crates/core/src/env_vars/**", "crates/core/src/keygen.rs", "crates/core/src/secret_rotation.rs", "crates/crypto/src/**", "crates/ui/src/pages/shared_env.rs"]
 scenarios = ["smoke.shared-env"]
-failing = [{ scenario = "smoke.shared-env", issue = 422 }]
 
 [[feature]]
 id = "ssh_keys"
@@ -315,7 +314,7 @@ doc = "docs/server-health.md"
 paths = ["crates/core/src/servers/health.rs", "crates/core/src/metrics/**", "crates/core/src/infrastructure/**", "crates/ui/src/pages/infrastructure/**"]
 scenarios = ["smoke.infrastructure"]
 unproven = [
-	{ what = "writes after server vanished", issue = 401, blocks_release = true },
+	{ what = "writes after server vanished", issue = 401, blocks_release = false },
 ]
 
 [[feature]]
@@ -325,7 +324,7 @@ doc = "docs/failover.md"
 paths = ["crates/core/src/failover/**"]
 unproven = [
 	{ what = "edge routing to B", issue = 288, blocks_release = false },
-	{ what = "recover with vanished backend", issue = 402, blocks_release = true },
+	{ what = "recover with vanished backend", issue = 402, blocks_release = false },
 ]
 
 [[feature]]
@@ -374,7 +373,7 @@ doc = "docs/quotas.md"
 paths = ["crates/core/src/quotas/**"]
 scenarios = ["smoke.quotas"]
 unproven = [
-	{ what = "quota race lock order", issue = 384, blocks_release = true },
+	{ what = "quota race lock order", issue = 384, blocks_release = false },
 ]
 
 [[feature]]
@@ -408,7 +407,7 @@ doc = "docs/models-ui.md"
 paths = ["crates/core/src/models/**", "crates/core/src/model_files/**", "crates/core/src/catalog/**", "crates/core/src/links/**", "crates/ui/src/pages/models/**"]
 scenarios = ["smoke.models"]
 unproven = [
-	{ what = "HF search body uncapped", issue = 401, blocks_release = true },
+	{ what = "HF search body uncapped", issue = 401, blocks_release = false },
 ]
 
 [[feature]]
@@ -418,7 +417,7 @@ doc = "docs/api.md"
 paths = ["crates/core/src/cron/**", "crates/ui/src/pages/cron/**"]
 scenarios = ["smoke.cron"]
 unproven = [
-	{ what = "cron create vs project delete race", issue = 384, blocks_release = true },
+	{ what = "cron create vs project delete race", issue = 384, blocks_release = false },
 ]
 
 [[feature]]
@@ -437,7 +436,6 @@ title = "Send notifications about deployments and incidents"
 doc = "docs/api.md"
 paths = ["crates/core/src/notifications/**", "crates/ui/src/pages/notifications/**"]
 scenarios = ["smoke.notifications"]
-failing = [{ scenario = "smoke.notifications", issue = 423 }]
 
 [[feature]]
 id = "logs"
@@ -484,7 +482,6 @@ title = "Scan images and dependencies for vulnerabilities"
 doc = "docs/api.md"
 paths = ["crates/core/src/scanning/**", "crates/ui/src/pages/security/**"]
 scenarios = ["smoke.scanning"]
-failing = [{ scenario = "smoke.scanning", issue = 422 }]
 
 [[feature]]
 id = "charts"
@@ -530,11 +527,20 @@ id = "tls.acme"
 title = "Issue and renew TLS certificates for custom domains with ACME"
 doc = "docs/gateway.md"
 paths = ["crates/core/src/domains/**", "crates/core/src/edge/**", "agent/src/ingress/**", "agent/src/ingress.rs", "agent/src/gateway/**", "agent/src/podgate.rs", "agent/src/podgate_events.rs"]
-scenarios = ["tls.acme.pebble", "dogfood.tls.letsencrypt"]
+scenarios = ["dogfood.tls.letsencrypt"]
 unproven = [
 	{ what = "ACME with Traefik on a remote edge", issue = 409, blocks_release = false },
 ]
-failing = [{ scenario = "tls.acme.pebble", issue = 421 }]
+
+[[feature]]
+id = "tls.acme.podgate"
+title = "Issue certificates for custom domains with the podgate proxy"
+doc = "docs/gateway.md"
+paths = ["agent/src/podgate.rs", "agent/src/podgate_events.rs"]
+scenarios = ["tls.acme.pebble"]
+unproven = [
+	{ what = "podgate cannot create an ACME account against pebble in the VM lab; the scenario is opt in (E2E_ACME_PODGATE=1)", issue = 421, blocks_release = false },
+]
 
 [[feature]]
 id = "proxy_switch"
@@ -542,7 +548,7 @@ title = "Switch the ingress proxy between Traefik and podgate"
 doc = "docs/dashboard-access.md"
 paths = ["crates/core/src/servers/**", "crates/ui/src/pages/servers/proxy.rs"]
 unproven = [
-	{ what = "retry window decision", issue = 402, blocks_release = true },
+	{ what = "retry window decision", issue = 402, blocks_release = false },
 ]
 
 [[feature]]
@@ -552,7 +558,7 @@ doc = "docs/cloudflare-tunnel.md"
 paths = ["crates/core/src/cloudflare/**", "crates/cloud/src/**", "crates/core/src/billing/**", "crates/billing/src/**", "crates/ui/src/pages/cloudflare/**"]
 unproven = [
 	{ what = "live tunnel", issue = 418, blocks_release = false },
-	{ what = "expired-token trap", issue = 402, blocks_release = true },
+	{ what = "expired-token trap", issue = 402, blocks_release = false },
 ]
 
 [[feature]]

@@ -97,5 +97,6 @@ section_stacks() {
 
 	ui_post "$base/$stack/remove" '{"confirm": "Smoke", "purge": true}'
 	expect_body "window.location.assign" "POST $base/$stack/remove"
-	api DELETE "/api/v1/teams/$TEAM/projects/$project" >/dev/null 2>&1 || true
+	# Cleanup only: a refusal must not end the run, and `fail` exits, so it runs in a subshell.
+	( api DELETE "/api/v1/teams/$TEAM/projects/$project" ) >/dev/null 2>&1 || true
 }

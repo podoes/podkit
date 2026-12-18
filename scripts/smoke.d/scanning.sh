@@ -42,5 +42,6 @@ section_scanning() {
 	# A scan that does not exist is another team's as far as anyone can tell.
 	expect_page "/teams/$TEAM/security/scans/0/sbom" "Not found" 404
 
-	api DELETE "/api/v1/teams/$TEAM/projects/$project" >/dev/null 2>&1 || true
+	# Cleanup only: a refusal must not end the run, and `fail` exits, so it runs in a subshell.
+	( api DELETE "/api/v1/teams/$TEAM/projects/$project" ) >/dev/null 2>&1 || true
 }

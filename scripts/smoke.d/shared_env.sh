@@ -38,5 +38,6 @@ section_shared_env() {
 	grep -qF 'NOT_SET_ANYWHERE' "$BODY" || fail "missing reference was not reported"
 	echo "ok   inherited variables listed, missing reference refused"
 
-	api DELETE "/api/v1/teams/$TEAM/projects/$project" >/dev/null 2>&1 || true
+	# Cleanup only: a refusal must not end the run, and `fail` exits, so it runs in a subshell.
+	( api DELETE "/api/v1/teams/$TEAM/projects/$project" ) >/dev/null 2>&1 || true
 }
