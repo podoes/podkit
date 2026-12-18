@@ -128,12 +128,20 @@ async fn prove(
 		Ok(answer(&client).await.ok())
 	})
 	.await?;
-	ensure!(
-		running(ctx, "rootless", &app.app).await? == 1
-			&& running(ctx, "rootful", &app.app).await? == 0
-			&& running(ctx, "server", &app.app).await? == 0,
-		"the application must run on rootless alone, so that the edge is what routes to it"
-	);
+	// The edge's redeploy may still be replacing the first container.
+	until("the application runs on rootless alone", 120, || async {
+		let copies = [
+			running(ctx, "rootless", &app.app).await?,
+			running(ctx, "rootful", &app.app).await?,
+			running(ctx, "server", &app.app).await?,
+		];
+		ensure!(
+			copies == [1, 0, 0],
+			"copies on rootless, rootful and the edge: {copies:?}"
+		);
+		Ok(Some(()))
+	})
+	.await?;
 
 	until("failover can be turned on", 240, || async {
 		ctx.put(&app.app_path(ctx, "/failover"), &json!({ "mode": "auto" }))
