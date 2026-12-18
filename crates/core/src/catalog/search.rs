@@ -17,6 +17,8 @@ use crate::models::service::estimate;
 use crate::state::AppState;
 
 const REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+/// Longest search answer read: at most [`MAX_LIMIT`] short entries fit in a small fraction of it.
+const MAX_BODY: usize = 1 << 20;
 /// Most repos one search returns.
 pub const MAX_LIMIT: usize = 20;
 /// Repos returned when `limit` is absent.
@@ -104,10 +106,12 @@ pub async fn search(
 		tracing::warn!(status = %response.status(), "hugging face search answered with an error");
 		return Err(ServerError::HuggingFaceUnavailable);
 	}
-	let body = response.bytes().await.map_err(|e| {
-		tracing::warn!("hugging face search failed: {}", e.without_url());
-		ServerError::HuggingFaceUnavailable
-	})?;
+	let body = outbound::read_capped(response, MAX_BODY)
+		.await
+		.map_err(|e| {
+			tracing::warn!("hugging face search answer could not be read: {e:?}");
+			ServerError::HuggingFaceUnavailable
+		})?;
 	let found: Vec<ListEntry> = serde_json::from_slice(&body).map_err(|e| {
 		tracing::warn!("hugging face search is not valid: {e}");
 		ServerError::HuggingFaceUnavailable
