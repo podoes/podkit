@@ -623,3 +623,24 @@ async fn metrics_endpoints_serve_the_owner_and_hide_from_other_teams(db: PgPool)
 	.await;
 	assert_eq!((status, body), (StatusCode::OK, Value::Array(vec![])));
 }
+
+/// A sample stored for a server that was deleted while it was taken is a vanished parent, which
+/// the sampler logs at debug, and any other failure of a write is not.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_sample_of_a_deleted_server_is_a_vanished_parent_and_other_errors_are_not(db: PgPool) {
+	let stats = Stats {
+		host: host(10.0),
+		..Stats::default()
+	};
+	let gone = record(&db, ServerId(987_654), OffsetDateTime::now_utc(), &stats)
+		.await
+		.unwrap_err();
+	assert!(crate::db::is_vanished_parent(&gone), "{gone}");
+
+	let other = sqlx::query("INSERT INTO nope VALUES (1)")
+		.execute(&db)
+		.await
+		.unwrap_err();
+	assert!(!crate::db::is_vanished_parent(&other), "{other}");
+	assert!(!crate::db::is_vanished_parent(&sqlx::Error::RowNotFound));
+}

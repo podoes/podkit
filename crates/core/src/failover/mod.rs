@@ -217,7 +217,12 @@ pub async fn reschedule_due(state: &AppState, now: OffsetDateTime) {
 	};
 	for d in due {
 		if let Err(e) = reschedule(state, &d, now).await {
-			tracing::warn!(application = %d.application_id, error = %e, "failover of an application failed");
+			// An application or a server deleted since the list was read is not a failed failover.
+			if e.status() == axum::http::StatusCode::NOT_FOUND {
+				tracing::debug!(application = %d.application_id, error = %e, "failover: what it needed was deleted meanwhile");
+			} else {
+				tracing::warn!(application = %d.application_id, error = %e, "failover of an application failed");
+			}
 		}
 	}
 }
