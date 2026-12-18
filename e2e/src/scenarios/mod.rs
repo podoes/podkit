@@ -6,6 +6,7 @@ mod containers;
 mod dogfood;
 mod failover;
 mod install;
+mod pitr;
 mod servers;
 mod tls;
 
@@ -35,6 +36,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("servers.remote.rootful", scenario!(servers::rootful)),
 	("tls.acme.pebble", scenario!(tls::acme_pebble)),
 	("failover.edge", scenario!(failover::edge)),
+	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
 	(

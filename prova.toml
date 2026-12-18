@@ -81,6 +81,12 @@ run = ["bin/podkit-e2e", "scenario", "failover.edge"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "pitr.restore.garage"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
+timeout_secs = 1800
+
+[[scenario]]
 id = "install.debian"
 lab = "debian"
 run = ["bin/podkit-e2e", "scenario", "install.debian"]
@@ -474,9 +480,7 @@ id = "pitr"
 title = "Restore a database to a point in time"
 doc = "docs/pitr.md"
 paths = ["crates/core/src/backups/pitr/**"]
-unproven = [
-	{ what = "live restore", issue = 415, blocks_release = false },
-]
+scenarios = ["pitr.restore.garage"]
 
 [[feature]]
 id = "scanning"
