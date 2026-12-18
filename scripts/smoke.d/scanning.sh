@@ -8,7 +8,7 @@ section_scanning() {
 		"$(jq -n --arg s "smoke-sc-$suffix" '{name: "Smoke scan", slug: $s}')" | jq -er .id)"
 	server="$(api GET "/api/v1/teams/$TEAM/servers" |
 		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM"
+		fail "no active local server in team $TEAM: $(local_servers)"
 	base="/teams/$TEAM/projects/$project"
 
 	# The overview and the sidebar entry.

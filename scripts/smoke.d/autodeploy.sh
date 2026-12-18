@@ -8,7 +8,7 @@ section_autodeploy() {
 		"$(jq -n --arg s "smoke-ad-$suffix" '{name: "Smoke autodeploy", slug: $s}')" | jq -er .id)"
 	server="$(api GET "/api/v1/teams/$TEAM/servers" |
 		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM"
+		fail "no active local server in team $TEAM: $(local_servers)"
 	app="$(api POST "/api/v1/teams/$TEAM/projects/$project/applications" \
 		"$(jq -n --arg s "$slug" --argjson server "$server" \
 			'{name: "Smoke autodeploy", slug: $s, server_id: $server, repo_url: "https://example.com/smoke.git", git_ref: "main", container_port: 80}')" |

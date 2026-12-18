@@ -55,7 +55,7 @@ section_projects() {
 	# A resource in production makes deleting production refuse, naming it, inline.
 	server="$(api GET "/api/v1/teams/$TEAM/servers" |
 		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM"
+		fail "no active local server in team $TEAM: $(local_servers)"
 	ui_post "$base/apps" "$(jq -n --arg slug "$slug-app" --arg server "$server" '{
 		name: "Grid app", slug: $slug, server_id: $server,
 		repo_url: "https://example.com/smoke.git", git_ref: "main", deploy_key: "",
