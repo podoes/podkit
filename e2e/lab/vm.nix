@@ -7,6 +7,15 @@ let
   setupToken = "e2e-setup-token-0123456789abcdef0123";
   ca = nodes: nodes.acme.test-support.acme.caCert;
 
+  # Podkit clones over https or ssh only, so Forgejo serves https with a certificate the test CA
+  # (which every node trusts) signs for its name.
+  acmeCerts = "${pkgs.path}/nixos/tests/common/acme/server";
+  forgejoCert = pkgs.runCommand "forgejo-cert" { nativeBuildInputs = [ pkgs.minica ]; } ''
+    minica --ca-key ${acmeCerts}/ca.key.pem --ca-cert ${acmeCerts}/ca.cert.pem --domains forgejo
+    mkdir $out
+    cp forgejo/cert.pem forgejo/key.pem $out/
+  '';
+
   common = { nodes, ... }: {
     virtualisation = {
       memorySize = 2048;
@@ -202,8 +211,11 @@ in
           settings = {
             server = {
               DOMAIN = "forgejo";
+              PROTOCOL = "https";
               HTTP_PORT = 3000;
-              ROOT_URL = "http://forgejo:3000/";
+              ROOT_URL = "https://forgejo:3000/";
+              CERT_FILE = "${forgejoCert}/cert.pem";
+              KEY_FILE = "${forgejoCert}/key.pem";
             };
             service.DISABLE_REGISTRATION = true;
             # Forgejo refuses to call a private address unless told it may: podkit's webhook

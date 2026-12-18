@@ -25,16 +25,29 @@ fn dockerfile(name: &str) -> String {
 	format!("FROM docker.io/traefik/whoami:v1.10\nENV WHOAMI_NAME={name}\n")
 }
 
+/// The test CA every node of the lab trusts; it signs Forgejo's certificate.
+const CA: &str = "/etc/podkit-e2e/pebble-ca.pem";
+
 /// The lab's Forgejo, as its administrator.
 struct Forgejo {
+	http: reqwest::Client,
 	base: String,
 	token: String,
 }
 
 impl Forgejo {
 	async fn connect(ctx: &Ctx, label: &str) -> Result<Self> {
-		let base = ctx.nodes.url("forgejo", 3000)?;
-		let made = cli::client()
+		let base = ctx
+			.nodes
+			.url("forgejo", 3000)?
+			.replacen("http://", "https://", 1);
+		let _ = cli::client();
+		let http = reqwest::Client::builder()
+			.add_root_certificate(reqwest::Certificate::from_pem(
+				&std::fs::read(CA).with_context(|| CA.to_owned())?,
+			)?)
+			.build()?;
+		let made = http
 			.post(format!("{base}/api/v1/users/{ADMIN}/tokens"))
 			.basic_auth(ADMIN, Some(PASSWORD))
 			.json(&json!({"name": format!("e2e-{}-{label}", ctx.run_id), "scopes": ["all"]}))
@@ -53,12 +66,13 @@ impl Forgejo {
 			.or_else(|| body["token"].as_str())
 			.context("Forgejo answered no token")?
 			.to_owned();
-		Ok(Self { base, token })
+		Ok(Self { http, base, token })
 	}
 
 	/// One API call; `None` for a 404.
 	async fn call(&self, method: Method, path: &str, body: Option<Value>) -> Result<Option<Value>> {
-		let mut req = cli::client()
+		let mut req = self
+			.http
 			.request(method.clone(), format!("{}/api/v1{path}", self.base))
 			.header("authorization", format!("token {}", self.token))
 			.timeout(Duration::from_secs(30));
