@@ -1,0 +1,75 @@
+# Proofs that are too slow or too wide for a pull request: a fresh Debian 13 install by
+# docs/install.md, and the dogfood instance (real DNS, Let's Encrypt). Failures open nothing by
+# themselves; read the run. `main` only: the `nightly` environment's secrets are bound to it.
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  debian:
+    name: e2e / debian
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: podoes/prova@v0.1.0
+        with:
+          version: v0.1.0
+          kvm: true
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: e2e-bins
+          outputs: type=local,dest=target/e2e-bin
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: prova run --lab debian
+      - if: always()
+        run: prova report target/prova/debian >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prova-debian
+          path: target/prova/debian
+
+  dogfood:
+    name: e2e / dogfood
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: nightly
+    steps:
+      - uses: actions/checkout@v7
+      - uses: podoes/prova@v0.1.0
+        with:
+          version: v0.1.0
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: e2e-bins
+          outputs: type=local,dest=target/e2e-bin
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: prova run --lab dogfood --require-secrets
+        env:
+          DOGFOOD_SSH_KEY: ${{ secrets.DOGFOOD_SSH_KEY }}
+          DOGFOOD_EMAIL: ${{ secrets.DOGFOOD_EMAIL }}
+          DOGFOOD_PASSWORD: ${{ secrets.DOGFOOD_PASSWORD }}
+      - if: always()
+        run: prova report target/prova/dogfood >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prova-dogfood
+          path: target/prova/dogfood
