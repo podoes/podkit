@@ -114,6 +114,14 @@ jobs:
       - if: always()
         run: cat footprint.txt || true
 
+  formal-tla:
+    name: formal / tla
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - run: scripts/tlc.sh JobClaim
+
   rust-audit:
     name: rust / audit
     runs-on: ubuntu-latest
@@ -143,7 +151,7 @@ jobs:
   publish:
     name: docker / publish
     if: github.event_name == 'push'
-    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit]
+    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit, formal-tla]
     runs-on: ubuntu-latest
     permissions:
       contents: read

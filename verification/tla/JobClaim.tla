@@ -1,0 +1,166 @@
+---------------------------- MODULE JobClaim ----------------------------
+(***************************************************************************)
+(* The job queue of crates/core/src/jobs/worker.rs at the granularity of   *)
+(* its SQL statements: claiming a job, finishing one, and recovering the   *)
+(* jobs of a process that is gone.                                         *)
+(*                                                                         *)
+(* A "process" is one incarnation of the server: a restart is a new        *)
+(* process with a new instance id, so a crashed process never comes back.  *)
+(***************************************************************************)
+EXTENDS Naturals, FiniteSets
+
+CONSTANTS
+    Procs,          \* incarnations of the server over one database
+    Servers,        \* servers jobs run on
+    Jobs,           \* jobs, all queued at the start
+    Kind,           \* Kind[j] in {"deploy", "preview"}; "preview" is exempt from the server cap
+    LockKey,        \* LockKey[j]: jobs with one lock key never run together
+    Server,         \* Server[j] in Servers
+    App,            \* App[j]: the application a deploy belongs to (canary policy is per app)
+    MAX,            \* MAX_JOBS_PER_SERVER
+    ConnectionLoss, \* a process may lose the connection that holds its liveness lock
+    CanaryToggles   \* an application's canary policy may change while its jobs run
+
+VARIABLES
+    status,     \* status[j] in {"queued", "running", "done", "failed"}
+    claimedBy,  \* claimedBy[j]: the process that claimed j, or "none"
+    phase,      \* phase[p]: "new", "locked", "read", "probed", "up", "dead"
+    liveness,   \* liveness[p]: p holds pg_advisory_lock(instance), so others cannot take it
+    executing,  \* executing[j]: a live process is running j right now
+    canary,     \* canary[a]: application a has a canary policy
+    owners,     \* owners[p]: the claimed_by values recover() read
+    gone        \* gone[p]: the owners whose liveness lock recover() could take
+
+vars == <<status, claimedBy, phase, liveness, executing, canary, owners, gone>>
+
+Apps == {App[j] : j \in Jobs}
+Exempt(j) == Kind[j] = "preview"
+Running == {j \in Jobs : status[j] = "running"}
+
+TypeOK ==
+    /\ status \in [Jobs -> {"queued", "running", "done", "failed"}]
+    /\ claimedBy \in [Jobs -> Procs \cup {"none"}]
+    /\ phase \in [Procs -> {"new", "locked", "read", "probed", "up", "dead"}]
+    /\ liveness \in [Procs -> BOOLEAN]
+    /\ executing \in [Jobs -> BOOLEAN]
+    /\ canary \in [Apps -> BOOLEAN]
+    /\ owners \in [Procs -> SUBSET Procs]
+    /\ gone \in [Procs -> SUBSET Procs]
+
+Init ==
+    /\ status = [j \in Jobs |-> "queued"]
+    /\ claimedBy = [j \in Jobs |-> "none"]
+    /\ phase = [p \in Procs |-> "new"]
+    /\ liveness = [p \in Procs |-> FALSE]
+    /\ executing = [j \in Jobs |-> FALSE]
+    /\ canary \in [Apps -> BOOLEAN]
+    /\ owners = [p \in Procs |-> {}]
+    /\ gone = [p \in Procs |-> {}]
+
+(* worker.rs:recover, first statement: SELECT pg_advisory_lock(instance) on a dedicated connection. *)
+RecoverLock(p) ==
+    /\ phase[p] = "new"
+    /\ liveness' = [liveness EXCEPT ![p] = TRUE]
+    /\ phase' = [phase EXCEPT ![p] = "locked"]
+    /\ UNCHANGED <<status, claimedBy, executing, canary, owners, gone>>
+
+(* worker.rs:recover: SELECT DISTINCT claimed_by FROM jobs WHERE status = 'running'. *)
+RecoverRead(p) ==
+    /\ phase[p] = "locked"
+    /\ owners' = [owners EXCEPT ![p] = {claimedBy[j] : j \in Running}]
+    /\ phase' = [phase EXCEPT ![p] = "read"]
+    /\ UNCHANGED <<status, claimedBy, liveness, executing, canary, gone>>
+
+(* worker.rs:recover, loop: SELECT pg_try_advisory_lock(owner); free means the owner is gone. *)
+RecoverProbe(p) ==
+    /\ phase[p] = "read"
+    /\ gone' = [gone EXCEPT ![p] = {o \in owners[p] \ {"none"} : ~liveness[o]}]
+    /\ phase' = [phase EXCEPT ![p] = "probed"]
+    /\ UNCHANGED <<status, claimedBy, liveness, executing, canary, owners>>
+
+(* worker.rs:recover: UPDATE jobs SET status = 'failed' WHERE status = 'running' AND claimed_by = ANY(gone). *)
+RecoverFail(p) ==
+    /\ phase[p] = "probed"
+    /\ status' = [j \in Jobs |->
+        IF status[j] = "running" /\ claimedBy[j] \in gone[p] THEN "failed" ELSE status[j]]
+    /\ phase' = [phase EXCEPT ![p] = "up"]
+    /\ UNCHANGED <<claimedBy, liveness, executing, canary, owners, gone>>
+
+(* worker.rs:claim_one: the UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1), inside
+   claim()'s transaction under pg_advisory_xact_lock(CLAIM_LOCK), so each claim reads what the last wrote. *)
+Claim(p, j) ==
+    /\ phase[p] = "up"
+    /\ status[j] = "queued"
+    \* AND NOT EXISTS (running r with r.lock_key = j.lock_key)
+    /\ \A r \in Running : LockKey[r] # LockKey[j]
+    \* AND (j.kind IN exempt OR running non-exempt jobs on j's server < $1)
+    /\ \/ Exempt(j)
+       \/ Cardinality({r \in Running : Server[r] = Server[j] /\ ~Exempt(r)}) < MAX
+    \* AND NOT (j is a deploy of a canary application AND a canary deploy runs on j's server)
+    /\ ~(Kind[j] = "deploy" /\ canary[App[j]]
+         /\ \E r \in Running : Kind[r] = "deploy" /\ Server[r] = Server[j] /\ canary[App[r]])
+    /\ status' = [status EXCEPT ![j] = "running"]
+    /\ claimedBy' = [claimedBy EXCEPT ![j] = p]
+    /\ executing' = [executing EXCEPT ![j] = TRUE]
+    /\ UNCHANGED <<phase, liveness, canary, owners, gone>>
+
+(* worker.rs:run_job: UPDATE jobs SET status = $2 ... WHERE id = $1; it does not look at the current status. *)
+Finish(p, j) ==
+    /\ executing[j] /\ claimedBy[j] = p
+    /\ status' = [status EXCEPT ![j] = "done"]
+    /\ executing' = [executing EXCEPT ![j] = FALSE]
+    /\ UNCHANGED <<claimedBy, phase, liveness, canary, owners, gone>>
+
+(* The process dies: its connections close, so its advisory lock is released, and its jobs stop. *)
+Crash(p) ==
+    /\ phase[p] \notin {"new", "dead"}
+    /\ phase' = [phase EXCEPT ![p] = "dead"]
+    /\ liveness' = [liveness EXCEPT ![p] = FALSE]
+    /\ executing' = [j \in Jobs |-> IF claimedBy[j] = p THEN FALSE ELSE executing[j]]
+    /\ UNCHANGED <<status, claimedBy, canary, owners, gone>>
+
+(* Fault: the connection that holds the advisory lock drops while the process keeps running its jobs. *)
+DropLiveness(p) ==
+    /\ ConnectionLoss
+    /\ liveness[p]
+    /\ phase[p] # "dead"
+    /\ liveness' = [liveness EXCEPT ![p] = FALSE]
+    /\ UNCHANGED <<status, claimedBy, phase, executing, canary, owners, gone>>
+
+(* Fault: an application's canary policy is set or cleared while its deploy runs (applications.canary). *)
+ToggleCanary(a) ==
+    /\ CanaryToggles
+    /\ canary' = [canary EXCEPT ![a] = ~canary[a]]
+    /\ UNCHANGED <<status, claimedBy, phase, liveness, executing, owners, gone>>
+
+Next ==
+    \/ \E p \in Procs : RecoverLock(p) \/ RecoverRead(p) \/ RecoverProbe(p) \/ RecoverFail(p)
+                        \/ Crash(p) \/ DropLiveness(p)
+    \/ \E p \in Procs, j \in Jobs : Claim(p, j) \/ Finish(p, j)
+    \/ \E a \in Apps : ToggleCanary(a)
+
+Spec == Init /\ [][Next]_vars
+
+----------------------------------------------------------------------------
+(* Safety *)
+
+OneRunningPerLockKey ==
+    \A j1, j2 \in Running : j1 # j2 => LockKey[j1] # LockKey[j2]
+
+ServerCap ==
+    \A s \in Servers :
+        Cardinality({j \in Running : Server[j] = s /\ ~Exempt(j)}) <= MAX
+
+OneCanaryPerServer ==
+    \A s \in Servers :
+        Cardinality({j \in Running : Server[j] = s /\ Kind[j] = "deploy" /\ canary[App[j]]}) <= 1
+
+NoLiveJobFailed ==
+    \A j \in Jobs : executing[j] => status[j] = "running"
+
+(* Instance data for the .cfg files: Kind <- KindDef and so on. *)
+KindDef == [j \in Jobs |-> IF j = "j3" THEN "preview" ELSE "deploy"]
+LockKeyDef == [j \in Jobs |-> IF j = "j2" THEN "k2" ELSE "k1"]
+ServerDef == [j \in Jobs |-> "s1"]
+AppDef == [j \in Jobs |-> IF j = "j2" THEN "a2" ELSE "a1"]
+=============================================================================
