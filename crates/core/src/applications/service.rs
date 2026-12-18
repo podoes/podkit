@@ -941,9 +941,7 @@ pub async fn remove(
 	// left behind: they have to be taken down first.
 	let previews = crate::previews::count_for_application(&s.db, app.id).await?;
 	if previews > 0 {
-		return Err(ServerError::Conflict(format!(
-			"{previews} preview(s) of this application are still up; remove them first"
-		)));
+		return Err(previews_left(previews));
 	}
 	let left_on = match force {
 		None => None,
@@ -963,7 +961,10 @@ pub async fn remove(
 		return Err(e);
 	}
 	let edge = crate::edge::edge_server(&s.db, &app).await.ok().flatten();
-	super::delete(&s.db, app.id).await?;
+	if let Err(e) = delete_row(s, app.id).await {
+		unmark_deleting(s, app.id).await;
+		return Err(e);
+	}
 	if let Some(edge) = &edge {
 		crate::edge::refresh(s, edge).await;
 	}
@@ -990,6 +991,30 @@ pub async fn remove(
 		id: app.id,
 		left_on,
 	})
+}
+
+fn previews_left(count: i64) -> ServerError {
+	ServerError::Conflict(format!(
+		"{count} preview(s) of this application are still up; remove them first"
+	))
+}
+
+/// Deletes the row, unless a preview was opened since the first look. The row is locked first: a
+/// preview's foreign key waits for that lock, so the count and the delete see the same previews
+/// and none is cascaded away with its copy and its environment left behind.
+pub(crate) async fn delete_row(s: &AppState, app: ApplicationId) -> AppResult<()> {
+	let mut tx = s.db.begin().await?;
+	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR UPDATE")
+		.bind(app)
+		.fetch_optional(&mut *tx)
+		.await?;
+	let previews = crate::previews::count_for_application(&mut *tx, app).await?;
+	if previews > 0 {
+		return Err(previews_left(previews));
+	}
+	super::delete(&mut *tx, app).await?;
+	tx.commit().await?;
+	Ok(())
 }
 
 async fn remove_all(s: &AppState, team: TeamId, app: &Application, forced: bool) -> AppResult<()> {

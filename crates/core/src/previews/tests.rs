@@ -2220,6 +2220,30 @@ async fn previews_an_application_with_previews_is_not_deleted(db: PgPool) {
 			.unwrap(),
 		1
 	);
+	// The row itself is not deleted while one is left either, which is what holds against a
+	// preview opened after the first look.
+	let late = applications::service::delete_row(&r.st, w.app.id).await;
+	assert!(
+		matches!(&late, Err(ServerError::Conflict(m)) if m.contains("1 preview(s)")),
+		"{late:?}"
+	);
+	assert!(
+		applications::find_by_id(&r.db, w.app.id)
+			.await
+			.unwrap()
+			.is_some()
+	);
+	let one = r.preview(&w, 1).await.unwrap();
+	previews::delete(&r.db, one.id).await.unwrap();
+	applications::service::delete_row(&r.st, w.app.id)
+		.await
+		.unwrap();
+	assert!(
+		applications::find_by_id(&r.db, w.app.id)
+			.await
+			.unwrap()
+			.is_none()
+	);
 }
 
 // ---- the rules every slice follows ------------------------------------------------------
