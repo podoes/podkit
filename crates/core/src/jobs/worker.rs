@@ -87,19 +87,34 @@ const HEARTBEAT_EVERY: Duration = Duration::from_secs(5);
 const STALE_AFTER_SECS: f64 = 30.0;
 
 /// A dedicated connection that holds this process's advisory lock for as long as it lives.
-async fn take_liveness(state: &AppState) -> Result<sqlx::PgConnection, sqlx::Error> {
+/// With `wait` false, `None` when the lock is held: by an older session of this process that the
+/// database has not noticed is dead yet. Waiting for it would stall the heartbeat, so a beat
+/// tries again at the next one.
+async fn take_liveness(
+	state: &AppState,
+	wait: bool,
+) -> Result<Option<sqlx::PgConnection>, sqlx::Error> {
 	let mut live = sqlx::PgConnection::connect_with(&state.db.connect_options()).await?;
-	sqlx::query("SELECT pg_advisory_lock($1)")
+	if wait {
+		sqlx::query("SELECT pg_advisory_lock($1)")
+			.bind(state.jobs.instance)
+			.execute(&mut live)
+			.await?;
+		return Ok(Some(live));
+	}
+	let taken: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
 		.bind(state.jobs.instance)
-		.execute(&mut live)
+		.fetch_one(&mut live)
 		.await?;
-	Ok(live)
+	Ok(taken.then_some(live))
 }
 
 /// Fails every job left `running` by a process that is gone. A process that is still there,
 /// another control plane over the same database, keeps its jobs. Run before the dispatcher.
 pub async fn recover(state: &AppState) -> Result<(), sqlx::Error> {
-	let mut live = take_liveness(state).await?;
+	let Some(mut live) = take_liveness(state, true).await? else {
+		return Ok(());
+	};
 	reap(state, &mut live).await?;
 	*state.jobs.liveness.lock().await = Some(live);
 	Ok(())
@@ -134,7 +149,7 @@ async fn keep(state: &AppState) -> Result<(), sqlx::Error> {
 	if !held {
 		*slot = None;
 		tracing::warn!("the liveness connection was lost; taking the lock again");
-		*slot = Some(take_liveness(state).await?);
+		*slot = take_liveness(state, false).await?;
 	}
 	match slot.as_mut() {
 		Some(live) => reap(state, live).await,
@@ -834,6 +849,47 @@ mod tests {
 		.fetch_one(db)
 		.await
 		.unwrap()
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_beat_does_not_wait_for_a_stale_session_that_still_holds_the_lock(db: PgPool) {
+		let a = crate::tests::state(db.clone());
+		let job = run_as(&db, a.jobs.instance, "app:1", "300").await;
+		// The old liveness session, which the database has not noticed is dead.
+		let mut old = sqlx::PgConnection::connect_with(&db.connect_options())
+			.await
+			.unwrap();
+		sqlx::query("SELECT pg_advisory_lock($1)")
+			.bind(a.jobs.instance)
+			.execute(&mut old)
+			.await
+			.unwrap();
+
+		tokio::time::timeout(Duration::from_secs(10), keep(&a))
+			.await
+			.expect("the beat waited for the old session's lock")
+			.unwrap();
+
+		let beat: bool = sqlx::query_scalar(
+			"SELECT heartbeat_at > NOW() - INTERVAL '1 minute' FROM jobs WHERE id = $1",
+		)
+		.bind(job)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+		assert!(beat, "the beat did not refresh the heartbeat");
+		assert!(a.jobs.liveness.lock().await.is_none());
+
+		// The old session ends; the next beat takes the lock.
+		drop(old);
+		for _ in 0..50 {
+			keep(&a).await.unwrap();
+			if a.jobs.liveness.lock().await.is_some() {
+				return;
+			}
+			tokio::time::sleep(Duration::from_millis(100)).await;
+		}
+		panic!("the beat never took the lock after the old session ended");
 	}
 
 	async fn status_of(db: &PgPool, id: JobId) -> String {
