@@ -8,7 +8,7 @@ section_replicas() {
 		"$(jq -n --arg s "smoke-r-$suffix" '{name: "Smoke replicas", slug: $s}')" | jq -er .id)"
 	server="$(api GET "/api/v1/teams/$TEAM/servers" |
 		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM"
+		fail "no active local server in team $TEAM: $(local_servers)"
 	base="/teams/$TEAM/projects/$project"
 
 	form="$(jq -n --arg slug "$slug" --arg server "$server" '{

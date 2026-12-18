@@ -45,6 +45,13 @@ api() {
 	curl "${args[@]}" "$URL$path" || fail "API $method $URL$path"
 }
 
+# local_servers: the team's servers as name, status and message, for the failure message of a
+# section that found no active local server (the status says whether it was never up or went down).
+local_servers() {
+	curl -sS -H "Authorization: Bearer $TOKEN" "$URL/api/v1/teams/$TEAM/servers" |
+		jq -c '[.[] | {name, is_local, status, status_message}]' 2>&1 || true
+}
+
 # expect_page PATH MARKER [STATUS]: GET PATH with the session cookie, check the
 # status (default 200) and that the body contains MARKER.
 expect_page() {
