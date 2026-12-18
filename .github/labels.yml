@@ -56,6 +56,15 @@
 - name: "area: ci"
   color: "1d76db"
   description: .github/, devenv.nix, build pipeline
+- name: "area: e2e"
+  color: "5319e7"
+  description: End-to-end harness and scenarios
+- name: "area: verification"
+  color: "1d76db"
+  description: Verus proofs and TLA+ models
+- name: unproven
+  color: "fbca04"
+  description: A merged claim with no passing proof yet
 
 # security
 - name: security

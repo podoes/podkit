@@ -1,0 +1,34 @@
+//! The scenarios `prova.toml` names; each is one function, registered here by id.
+
+mod apps;
+mod common;
+mod install;
+mod servers;
+mod tls;
+
+use anyhow::Result;
+use futures_util::FutureExt;
+use futures_util::future::BoxFuture;
+
+use crate::ctx::Ctx;
+
+/// A scenario: runs against the lab and fails with the reason.
+pub type Run = for<'a> fn(&'a Ctx) -> BoxFuture<'a, Result<()>>;
+
+macro_rules! scenario {
+	($f:path) => {{
+		fn run(ctx: &Ctx) -> BoxFuture<'_, Result<()>> {
+			$f(ctx).boxed()
+		}
+		run as Run
+	}};
+}
+
+/// Scenario id to function. `prova.toml` and this list must name the same ids.
+pub static REGISTRY: &[(&str, Run)] = &[
+	("install.local", scenario!(install::local_server_active)),
+	("apps.image.deploy", scenario!(apps::image_deploy)),
+	("servers.remote.rootless", scenario!(servers::rootless)),
+	("servers.remote.rootful", scenario!(servers::rootful)),
+	("tls.acme.pebble", scenario!(tls::acme_pebble)),
+];
