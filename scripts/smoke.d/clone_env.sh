@@ -45,5 +45,6 @@ section_clone_env() {
 	grep -qF 'already exists' "$BODY" || fail "a second clone with the slug was not refused"
 	echo "ok   clone page, clone environment listed, a taken slug refused"
 
-	api DELETE "/api/v1/teams/$TEAM/projects/$project" >/dev/null 2>&1 || true
+	# Cleanup only: a refusal must not end the run, and `fail` exits, so it runs in a subshell.
+	( api DELETE "/api/v1/teams/$TEAM/projects/$project" ) >/dev/null 2>&1 || true
 }

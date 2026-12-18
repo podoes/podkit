@@ -80,6 +80,8 @@ section_projects() {
 	ui_post "$base/environments/delete" "$(jq -n --arg i "$production" '{envId: $i}')"
 	expect_body "at least one environment" "POST $base/environments/delete (last)"
 
+	# A project that holds an application refuses to be deleted; remove it first.
+	api DELETE "/api/v1/teams/$TEAM/projects/$project/applications/$app" >/dev/null
 	# Rename and delete a project from the card's dialogs.
 	ui_post "$list/rename" "$(jq -n --arg i "$project" '{target: $i, name: "Renamed grid"}')"
 	expect_body "window.location.assign" "POST $list/rename"
