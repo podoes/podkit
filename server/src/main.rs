@@ -145,6 +145,7 @@ async fn run() -> AppResult<()> {
 	}
 
 	let dispatcher = tokio::spawn(worker::run_dispatcher(state.clone(), shutdown.clone()));
+	tokio::spawn(worker::run_keeper(state.clone()));
 	tokio::spawn(servers::sync::run(state.clone(), shutdown.clone()));
 	tokio::spawn(metrics::sampler::run(
 		state.clone(),

@@ -188,9 +188,6 @@ title = "Deploy, track and roll back application deployments"
 doc = "docs/canary.md"
 paths = ["crates/core/src/deployments/**", "crates/core/src/jobs/**"]
 scenarios = ["smoke.deployments"]
-unproven = [
-	{ what = "recover fails a job whose process is alive after a lost liveness connection (TLA+ JobClaimFaults)", issue = 426, blocks_release = false },
-]
 
 [[feature]]
 id = "canary"

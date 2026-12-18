@@ -135,6 +135,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
       - run: scripts/tlc.sh JobClaim
+      - run: scripts/tlc.sh JobClaim JobClaimLoss
 
   e2e-map:
     name: e2e / map
