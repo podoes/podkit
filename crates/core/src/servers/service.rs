@@ -61,11 +61,7 @@ pub async fn create(s: &AppState, user: UserId, team: TeamId, new: NewServer) ->
 	authorize(&s.db, user, team, Action::Create, Resource::Server).await?;
 
 	let name = new.name.trim().to_owned();
-	if name.is_empty() || name.chars().count() > MAX_NAME_LEN {
-		return Err(ServerError::Validation(format!(
-			"Name must be 1 to {MAX_NAME_LEN} characters."
-		)));
-	}
+	validate::text("Name", &name, MAX_NAME_LEN)?;
 	if !validate::server_host(&new.hostname) {
 		return Err(ServerError::Validation("invalid hostname".to_string()));
 	}

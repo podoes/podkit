@@ -979,11 +979,17 @@ async fn networks_import_validates_that_the_network_exists(db: PgPool) {
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_names_are_validated_and_unique_per_server(db: PgPool) {
 	let s = Setup::new(db).await;
-	for bad in ["", "   ", "!!!", &"x".repeat(61)] {
+	// An empty, over-long or control-character name is 422; one that makes no slug is 400.
+	for (bad, expected) in [
+		("", StatusCode::UNPROCESSABLE_ENTITY),
+		("   ", StatusCode::UNPROCESSABLE_ENTITY),
+		("!!!", StatusCode::BAD_REQUEST),
+		(&"x".repeat(61), StatusCode::UNPROCESSABLE_ENTITY),
+	] {
 		let (status, _) = s
 			.send("POST", &s.servers(""), Some(json!({ "name": bad })))
 			.await;
-		assert_eq!(status, StatusCode::BAD_REQUEST, "{bad:?}");
+		assert_eq!(status, expected, "{bad:?}");
 	}
 	s.create_network("Backend", false).await;
 	let (status, _) = s
