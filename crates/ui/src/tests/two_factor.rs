@@ -698,3 +698,69 @@ async fn throttle_wrong_passkey_assertions_lock_the_account(db: PgPool) {
 			.any(|c| c.to_str().unwrap().starts_with("session="))
 	);
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn two_factor_turning_the_app_off_warns_while_a_passkey_remains(db: PgPool) {
+	let (st, app) = world(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "ann").await;
+	let ann = uid(&db, "ann").await;
+	enrol(&st, ann).await;
+	let disable = format!("/teams/{team}/account/security/totp/disable");
+	let flash_of = |headers: &axum::http::HeaderMap| {
+		headers
+			.get_all(header::SET_COOKIE)
+			.iter()
+			.filter_map(|v| v.to_str().ok())
+			.find(|c| c.starts_with("flash="))
+			.expect("a flash cookie")
+			.to_owned()
+	};
+
+	// With a passkey registered the dialog says so, and so does the answer.
+	let origin = Url::parse(ORIGIN).unwrap();
+	let mut key = SoftPasskey::new(true);
+	let (_, start) = json_post(&app, "/account/passkeys/start", Some(&cookie), &json!({})).await;
+	let options = serde_json::from_value(start["options"].clone()).unwrap();
+	let credential = key.do_registration(origin, options).unwrap();
+	let (status, _) = json_post(
+		&app,
+		"/account/passkeys/finish",
+		Some(&cookie),
+		&json!({ "flow": start["flow"], "name": "Soft key", "credential": credential }),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK);
+	let (_, _, page) = get_html(
+		&app,
+		&format!("/teams/{team}/account/security"),
+		Some(&cookie),
+	)
+	.await;
+	assert!(
+		page.contains(r"You\u0020still\u0020have\u0020a\u0020passkey"),
+		"{page}"
+	);
+	let (_, headers, _) =
+		post_signals(&app, &disable, Some(&cookie), &json!({ "pw": PASSWORD })).await;
+	let flash = flash_of(&headers);
+	assert!(flash.contains("t=warning"), "{flash}");
+	assert!(flash.contains("passkey"), "{flash}");
+	assert!(service::enrolled(&db, ann).await.unwrap());
+
+	// Without one it is a plain success, and the account needs only its password again.
+	let bob = {
+		let (cookie, team) = ui_session(&app, "bob").await;
+		let bob = uid(&db, "bob").await;
+		enrol(&st, bob).await;
+		let (_, headers, _) = post_signals(
+			&app,
+			&format!("/teams/{team}/account/security/totp/disable"),
+			Some(&cookie),
+			&json!({ "pw": PASSWORD }),
+		)
+		.await;
+		assert!(flash_of(&headers).contains("t=success"));
+		bob
+	};
+	assert!(!service::enrolled(&db, bob).await.unwrap());
+}
