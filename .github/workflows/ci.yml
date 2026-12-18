@@ -114,6 +114,20 @@ jobs:
       - if: always()
         run: cat footprint.txt || true
 
+  formal-verus:
+    name: formal / verus
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache/verus
+            .cache/rustup
+          key: verus-0.2026.12.13.c2ee748-rust-1.100.1
+      - run: scripts/verus.sh
+
   rust-audit:
     name: rust / audit
     runs-on: ubuntu-latest
@@ -143,7 +157,7 @@ jobs:
   publish:
     name: docker / publish
     if: github.event_name == 'push'
-    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit]
+    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit, formal-verus]
     runs-on: ubuntu-latest
     permissions:
       contents: read
