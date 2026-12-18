@@ -28,6 +28,10 @@ pub async fn reconcile(
 		return;
 	};
 	if let Err(e) = record(&state.db, server.id, status).await {
+		if crate::db::is_vanished_parent(&e) {
+			tracing::debug!(server = %server.id, "status sync: the server was deleted while its egress status was stored");
+			return;
+		}
 		tracing::warn!(server = %server.id, error = %e, "status sync could not store the egress status");
 	}
 	let settings = match super::load(&state.db).await {

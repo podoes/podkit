@@ -188,12 +188,7 @@ pub fn slugify(name: &str) -> String {
 }
 
 fn validate_name(name: &str) -> AppResult<()> {
-	if name.trim().is_empty() || name.len() > 60 {
-		return Err(ServerError::Validation(
-			"name must be 1 to 60 characters".to_owned(),
-		));
-	}
-	Ok(())
+	crate::validate::text("name", name.trim(), 60)
 }
 
 fn validate_served_name(name: &str) -> AppResult<()> {

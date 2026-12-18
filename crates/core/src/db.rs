@@ -34,6 +34,15 @@ pub fn is_unique_violation(e: &sqlx::Error, constraint: &str) -> bool {
 		.is_some_and(|d| d.code().as_deref() == Some("23505") && d.constraint() == Some(constraint))
 }
 
+/// True when `e` is a write for a row whose parent (a server, a project, a team, ...) was
+/// deleted meanwhile: the violation [`crate::error::vanished_parent`] answers 404. A background
+/// writer that finds its server gone has nothing to report, so it asks this before it warns.
+pub fn is_vanished_parent(e: &sqlx::Error) -> bool {
+	e.as_database_error().is_some_and(|d| {
+		crate::error::vanished_parent(d.code().as_deref(), d.constraint()).is_some()
+	})
+}
+
 /// True when `e` says a row is still referenced: a foreign key violation
 /// (`23503`) or a `RESTRICT` one (`23001`).
 pub fn is_reference_violation(e: &sqlx::Error) -> bool {

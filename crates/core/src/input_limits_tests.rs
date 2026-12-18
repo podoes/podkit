@@ -217,6 +217,62 @@ async fn a_nul_byte_or_an_over_long_value_is_422_on_every_create_and_update(db: 
 	);
 }
 
+/// The names of teams, servers, networks and databases refuse a NUL byte and a control
+/// character like every other name, instead of failing in the insert as a 500 (#401).
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_nul_byte_in_a_team_server_network_or_database_name_is_422(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let nul = "a\u{0}b";
+	let name_nul = "Name must not contain control characters.";
+
+	let sent = call(
+		&w.app,
+		"POST",
+		"/api/v1/teams",
+		Some(&w.token),
+		Some(json!({ "name": nul, "slug": "nul-team" })),
+	)
+	.await;
+	refused(&sent, name_nul, "team name");
+
+	refused(
+		&w.send(
+			"POST",
+			"/servers",
+			json!({
+				"name": nul, "hostname": "198.51.100.9", "ssh_user": "root", "generate_key": true,
+			}),
+		)
+		.await,
+		name_nul,
+		"server name",
+	);
+	refused(
+		&w.send(
+			"POST",
+			&format!("/servers/{}/networks", w.server),
+			json!({ "name": nul }),
+		)
+		.await,
+		name_nul,
+		"network name",
+	);
+	let (s, project) = w
+		.send("POST", "/projects", json!({ "name": "web", "slug": "web" }))
+		.await;
+	assert!(s.is_success(), "{project}");
+	refused(
+		&w.send(
+			"POST",
+			&format!("/projects/{}/databases", project["id"]),
+			json!({ "name": nul, "engine": "postgres", "server_id": w.server }),
+		)
+		.await,
+		"name must not contain control characters.",
+		"database name",
+	);
+}
+
 #[test]
 fn text_accepts_what_a_column_holds_and_names_what_it_refuses() {
 	use crate::validate::text;

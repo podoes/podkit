@@ -73,7 +73,11 @@ async fn sample(state: &AppState, memory: &Shared, server: &Server) {
 	};
 	let now = OffsetDateTime::now_utc();
 	if let Err(e) = super::record(&state.db, server.id, now, &sample).await {
-		tracing::warn!(server = %server.id, error = %e, "metrics: could not store a sample");
+		if crate::db::is_vanished_parent(&e) {
+			tracing::debug!(server = %server.id, "metrics: the server was deleted while its sample was taken");
+		} else {
+			tracing::warn!(server = %server.id, error = %e, "metrics: could not store a sample");
+		}
 	}
 	sample_extras(state, memory, server, &agent, now, &sample).await;
 	crate::log_search::sync::tick(state, server, &agent).await;
