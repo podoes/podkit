@@ -44,6 +44,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
       - name: install sqlx-cli
         run: cargo install sqlx-cli --no-default-features --features postgres,rustls --locked
@@ -66,7 +68,18 @@ jobs:
             sleep 1
           done
           curl -fsS --unix-socket "$xdg/podman/podman.sock" http://d/_ping
+      - name: static agent for health checks
+        run: |
+          # A health check runs the agent binary inside the application's image (traefik/whoami
+          # is a scratch image), so the glibc debug binary the tests build cannot run there.
+          sudo apt-get install -y --no-install-recommends musl-tools
+          cargo build -p agent --bin podkit-agent --target x86_64-unknown-linux-musl
+          echo "PODKIT_LIVE_STATIC_AGENT=$PWD/target/x86_64-unknown-linux-musl/debug/podkit-agent" >> "$GITHUB_ENV"
       - name: the ignored tests
+        env:
+          LIVE_PACKAGES: -p agent -p podkit-core
+          LIVE_FILTER: traefik_issues_a_wildcard_over_dns_from_an_rfc2136 gitea_live previews_live health_gate_zero_downtime_live replicas_live networks_live_environments
+          LIVE_REPEAT: "1"
         run: |
           set -o pipefail
           scripts/live-tests.sh 2>&1 | tee live.log

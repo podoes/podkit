@@ -816,26 +816,12 @@ async fn replicas_live_three_whoami_share_requests_survive_a_kill_and_a_rolling_
 		config.ingress_port = 24065;
 		config.https_port = 24066;
 	}
-	// The health check of a gated container is the agent binary, run inside it: here the agent
-	// is this test, so point at the real one.
-	let target = std::env::current_exe()
-		.unwrap()
-		.parent()
-		.and_then(std::path::Path::parent)
-		.unwrap()
-		.to_path_buf();
-	let build = std::process::Command::new("cargo")
-		.args(["build", "-p", "agent", "--bin", "podkit-agent"])
-		.env("SQLX_OFFLINE", "true")
-		.status()
-		.expect("cargo build -p agent");
-	assert!(build.success());
-	agent::health::set_agent_exe(target.join("podkit-agent"));
+	crate::tests::use_the_real_agent_for_health_checks();
 
 	let podman = agent::podman::Podman::connect(&agent::podman::local_socket_path())
 		.expect("connect to podman.sock");
 	let had_whoami = podman
-		.inspect_image("docker.io/traefik/whoami")
+		.inspect_image("docker.io/traefik/whoami:v1.10")
 		.await
 		.ok()
 		.flatten()
@@ -860,7 +846,7 @@ async fn replicas_live_three_whoami_share_requests_survive_a_kill_and_a_rolling_
 
 	let s = Setup::with_state(db, state).await;
 	let (id, host) = s
-		.application_of("rep-live", "docker.io/traefik/whoami", 80)
+		.application_of("rep-live", "docker.io/traefik/whoami:v1.10", 80)
 		.await;
 	crate::health_gate::save(
 		&s.db,
@@ -1085,7 +1071,7 @@ async fn replicas_live_three_whoami_share_requests_survive_a_kill_and_a_rolling_
 	}
 	let _ = podman.remove(agent::ingress::TRAEFIK_CONTAINER_NAME).await;
 	if !had_whoami {
-		let _ = podman.remove_image("docker.io/traefik/whoami").await;
+		let _ = podman.remove_image("docker.io/traefik/whoami:v1.10").await;
 	}
 	if let Err(panic) = result {
 		std::panic::resume_unwind(panic);

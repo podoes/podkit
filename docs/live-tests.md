@@ -12,6 +12,14 @@ It runs the ignored tests of `agent`, `podkit-firewall`, `podkit-core` and `podk
 rootless netavark loses its DNS when a test removes the last container of the namespace (see the
 header of the script).
 
+## Known failing
+
+The workflow skips these until their issue is fixed:
+
+| Test | Issue |
+|---|---|
+| `template_live_three_templates_answer_through_ingress` | [#450](https://github.com/podoes/podkit/issues/450): the templates mount the data of `postgres:19` at `/var/lib/postgresql/data`, and its entrypoint refuses to start |
+
 ## Not run by that workflow
 
 A plain GitHub runner cannot run these, so the workflow skips them by name:
@@ -25,6 +33,13 @@ A plain GitHub runner cannot run these, so the workflow skips them by name:
 | `mcp_live_stdio_lists_projects` | a running podkit and its token (`PODKIT_LIVE_URL`, `PODKIT_LIVE_TOKEN`) |
 | `live_llama_cpu_serves_v1_models_on_the_podkit_network` | a 2.5 GB GGUF model |
 | `unconfirmed_rules_are_reverted_and_confirmed_ones_stay` | a NixOS host: it runs the firewall helper in alpine from the host's `/nix/store` |
+
+For a run of a few tests, set `LIVE_PACKAGES` (default `-p agent -p podkit-firewall -p podkit-core -p podkit-ui`),
+`LIVE_FILTER` (test name substrings) and `LIVE_REPEAT` (times each binary runs).
+
+The health gate tests run the agent inside the application's image, which has no libc: set
+`PODKIT_LIVE_STATIC_AGENT` to a `podkit-agent` built for `x86_64-unknown-linux-musl`. Without it they
+use the agent next to the test binary, which runs only where it finds its libraries (a Nix store).
 
 Run one of them by hand with `cargo test -p <crate> --all-features -- --ignored <name>` where its
 doc comment says what to set.

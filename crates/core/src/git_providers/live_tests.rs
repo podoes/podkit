@@ -28,6 +28,22 @@ pub(crate) const GITEA_PORT: u16 = 23000;
 pub(crate) const INGRESS_PORT: u16 = 28080;
 pub(crate) const HTTPS_PORT: u16 = 28081;
 pub(crate) const GITEA_IMAGE: &str = "docker.io/gitea/gitea:1.24-rootless";
+
+/// The machine's own address on its default route, where Gitea listens. The agent's `git clone`
+/// refuses loopback whatever the policy (docs/outbound.md), so Gitea has to sit on an address
+/// the policy can allow: a private one, with the state's `allow_private` on.
+pub(crate) fn gitea_host() -> std::net::IpAddr {
+	let socket = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+	socket
+		.connect("192.0.2.1:9")
+		.expect("this test needs a non-loopback address and a default route");
+	socket.local_addr().unwrap().ip()
+}
+
+pub(crate) fn gitea_origin() -> String {
+	format!("http://{}:{GITEA_PORT}", gitea_host())
+}
+
 const DOCKERFILE: &str =
 	"FROM docker.io/library/alpine:3.21\nCMD [\"sh\", \"-c\", \"while true; do sleep 60; done\"]\n";
 
@@ -133,7 +149,7 @@ pub(crate) struct Gitea {
 
 impl Gitea {
 	pub(crate) fn url(path: &str) -> String {
-		format!("http://127.0.0.1:{GITEA_PORT}/api/v1{path}")
+		format!("{}/api/v1{path}", gitea_origin())
 	}
 
 	pub(crate) async fn send(
@@ -221,6 +237,7 @@ async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 	let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap();
 	let podkit_port = listener.local_addr().unwrap().port();
 	let mut st = state(db.clone());
+	st.outbound.set_allow_private(true);
 	{
 		let config = Arc::make_mut(&mut st.config);
 		config.ingress_port = INGRESS_PORT;
@@ -262,13 +279,13 @@ async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 		"--name",
 		"gitea",
 		"-p",
-		&format!("127.0.0.1:{GITEA_PORT}:3000"),
+		&format!("{}:{GITEA_PORT}:3000", gitea_host()),
 		"-e",
 		"GITEA__security__INSTALL_LOCK=true",
 		"-e",
 		"GITEA__database__DB_TYPE=sqlite3",
 		"-e",
-		&format!("GITEA__server__ROOT_URL=http://127.0.0.1:{GITEA_PORT}/"),
+		&format!("GITEA__server__ROOT_URL={}/", gitea_origin()),
 		"-e",
 		"GITEA__server__DISABLE_SSH=true",
 		"-e",
@@ -280,7 +297,7 @@ async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 	assert!(started.status.success(), "{}", text(&started));
 	let http = reqwest::Client::new();
 	wait_for("gitea", 180, || async {
-		http.get(format!("http://127.0.0.1:{GITEA_PORT}/api/healthz"))
+		http.get(format!("{}/api/healthz", gitea_origin()))
 			.send()
 			.await
 			.is_ok_and(|r| r.status().is_success())
@@ -351,7 +368,7 @@ async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 		&format!("/api/v1/teams/{team}/git-providers"),
 		t,
 		Some(json!({
-			"kind": "gitea", "name": "live", "base_url": format!("http://127.0.0.1:{GITEA_PORT}"), "token": token,
+			"kind": "gitea", "name": "live", "base_url": gitea_origin(), "token": token,
 		})),
 	)
 	.await;
@@ -512,6 +529,7 @@ async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deplo
 	let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap();
 	let podkit_port = listener.local_addr().unwrap().port();
 	let mut st = state(db.clone());
+	st.outbound.set_allow_private(true);
 	Arc::make_mut(&mut st.config).public_url =
 		Some(format!("http://host.containers.internal:{podkit_port}"));
 	let app = crate::routes::routes(st.clone()).await.unwrap();
@@ -526,13 +544,13 @@ async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deplo
 		"--name",
 		"gitea",
 		"-p",
-		&format!("127.0.0.1:{GITEA_PORT}:3000"),
+		&format!("{}:{GITEA_PORT}:3000", gitea_host()),
 		"-e",
 		"GITEA__security__INSTALL_LOCK=true",
 		"-e",
 		"GITEA__database__DB_TYPE=sqlite3",
 		"-e",
-		&format!("GITEA__server__ROOT_URL=http://127.0.0.1:{GITEA_PORT}/"),
+		&format!("GITEA__server__ROOT_URL={}/", gitea_origin()),
 		"-e",
 		"GITEA__server__DISABLE_SSH=true",
 		"-e",
@@ -544,7 +562,7 @@ async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deplo
 	assert!(started.status.success(), "{}", text(&started));
 	let http = reqwest::Client::new();
 	wait_for("gitea", 180, || async {
-		http.get(format!("http://127.0.0.1:{GITEA_PORT}/api/healthz"))
+		http.get(format!("{}/api/healthz", gitea_origin()))
 			.send()
 			.await
 			.is_ok_and(|r| r.status().is_success())
@@ -611,7 +629,7 @@ async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deplo
 		&format!("/api/v1/teams/{team}/git-providers"),
 		t,
 		Some(json!({
-			"kind": "gitea", "name": "live", "base_url": format!("http://127.0.0.1:{GITEA_PORT}"), "token": token,
+			"kind": "gitea", "name": "live", "base_url": gitea_origin(), "token": token,
 		})),
 	)
 	.await;

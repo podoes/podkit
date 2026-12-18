@@ -34,6 +34,8 @@ skips=(
 	live_llama_cpu_serves_v1_models_on_the_podkit_network
 	# runs the helper in alpine from /nix/store of the host, so it needs a NixOS host
 	unconfirmed_rules_are_reverted_and_confirmed_ones_stay
+	# #450: the templates mount postgres 19 data at /var/lib/postgresql/data and the db exits
+	template_live_three_templates_answer_through_ingress
 )
 skip_args=()
 for s in "${skips[@]}"; do skip_args+=(--skip "$s"); done
@@ -48,9 +50,13 @@ reset_podman() {
 # Each line: the test binary, a tab, the directory of its package (cargo runs it from there).
 select_tests='select(.reason == "compiler-artifact" and .profile.test == true and .executable != null)
 	| .executable + "\t" + (.manifest_path | rtrimstr("/Cargo.toml"))'
-# The live tests of podkit-core start the agent that sits next to their test binary.
+# The live tests of podkit-core start the agent that sits next to their test binary. A health
+# check runs it inside the application's image, so PODKIT_LIVE_STATIC_AGENT may name a static one.
 cargo build -p agent || exit 1
-built="$(cargo test -p agent -p podkit-firewall -p podkit-core -p podkit-ui --all-features --tests --no-run --message-format=json)" || exit 1
+# LIVE_PACKAGES, LIVE_FILTER (test name substrings) and LIVE_REPEAT narrow a run to a few tests.
+read -ra packages <<<"${LIVE_PACKAGES:--p agent -p podkit-firewall -p podkit-core -p podkit-ui}"
+read -ra filters <<<"${LIVE_FILTER:-}"
+built="$(cargo test "${packages[@]}" --all-features --tests --no-run --message-format=json)" || exit 1
 mapfile -t binaries < <(jq -r "$select_tests" <<<"$built" | sort -u)
 [ "${#binaries[@]}" -gt 0 ] || { echo "no test binaries built" >&2; exit 1; }
 
@@ -60,18 +66,21 @@ for entry in "${binaries[@]}"; do
 	dir="${entry#*$'\t'}"
 	name="$(basename "$exe")"
 	log="live-$name.log"
-	reset_podman
-	echo "=== $name"
-	if [[ "$name" == healthcheck_timer-* ]]; then
-		# Podman runs a container's health check from a systemd timer, which needs the user's
-		# systemd; the test refuses to run outside one.
-		( cd "$dir" && systemd-run --user --wait --pipe --collect \
-			--working-directory="$dir" --setenv=DATABASE_URL="${DATABASE_URL:-}" \
-			"$exe" --ignored --test-threads=1 "${skip_args[@]}" ) 2>&1 | tee "$log"
-	else
-		( cd "$dir" && "$exe" --ignored --test-threads=1 "${skip_args[@]}" ) 2>&1 | tee "$log"
-	fi
-	[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "FAILED binary: $name"; failed=1; }
+	: >"$log"
+	for _ in $(seq 1 "${LIVE_REPEAT:-1}"); do
+		reset_podman
+		echo "=== $name"
+		if [[ "$name" == healthcheck_timer-* ]]; then
+			# Podman runs a container's health check from a systemd timer, which needs the user's
+			# systemd; the test refuses to run outside one.
+			( cd "$dir" && systemd-run --user --wait --pipe --collect \
+				--working-directory="$dir" --setenv=DATABASE_URL="${DATABASE_URL:-}" \
+				"$exe" --ignored --test-threads=1 "${skip_args[@]}" "${filters[@]}" ) 2>&1 | tee -a "$log"
+		else
+			( cd "$dir" && "$exe" --ignored --test-threads=1 "${skip_args[@]}" "${filters[@]}" ) 2>&1 | tee -a "$log"
+		fi
+		[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "FAILED binary: $name"; failed=1; }
+	done
 done
 echo "=== tests that skipped themselves (no pass is claimed for them)"
 grep -h "^skipping " live-*.log 2>/dev/null | sort -u

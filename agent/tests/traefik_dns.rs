@@ -128,16 +128,24 @@ async fn expect_wildcard(podman: &Podman, data: &std::path::Path, config: &Ingre
 		container_logs(TRAEFIK_CONTAINER_NAME)
 	);
 
-	// Any single label under the base gets the wildcard, signed by pebble.
-	let shown = std::process::Command::new("sh")
-		.arg("-c")
-		.arg(format!(
-			"echo | openssl s_client -connect 127.0.0.1:{HTTPS_PORT} -servername foo.wild.test 2>/dev/null \
-			| openssl x509 -noout -subject -issuer -ext subjectAltName"
-		))
-		.output()
-		.unwrap();
-	let shown = String::from_utf8_lossy(&shown.stdout).to_string();
+	// Any single label under the base gets the wildcard, signed by pebble. Traefik writes the
+	// storage before it loads the certificate, so it serves its default one for a moment.
+	let mut shown = String::new();
+	for _ in 0..60 {
+		let out = std::process::Command::new("sh")
+			.arg("-c")
+			.arg(format!(
+				"echo | openssl s_client -connect 127.0.0.1:{HTTPS_PORT} -servername foo.wild.test 2>/dev/null \
+				| openssl x509 -noout -subject -issuer -ext subjectAltName"
+			))
+			.output()
+			.unwrap();
+		shown = String::from_utf8_lossy(&out.stdout).to_string();
+		if shown.contains("*.wild.test") {
+			break;
+		}
+		tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+	}
 	assert!(shown.contains("*.wild.test"), "served certificate: {shown}");
 	assert!(shown.contains("Pebble"), "issued by pebble: {shown}");
 

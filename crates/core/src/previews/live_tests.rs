@@ -23,7 +23,8 @@ use sqlx::PgPool;
 
 use crate::databases::{self, DatabaseStatus, EngineKind, service::CreateInput};
 use crate::git_providers::live_tests::{
-	GITEA_IMAGE, GITEA_PORT, Gitea, HTTPS_PORT, INGRESS_PORT, Private, text, wait_for,
+	GITEA_IMAGE, GITEA_PORT, Gitea, HTTPS_PORT, INGRESS_PORT, Private, gitea_host, gitea_origin,
+	text, wait_for,
 };
 use crate::ids::{ApplicationId, ServerId};
 use crate::previews::service::{self, SettingsInput};
@@ -61,6 +62,7 @@ async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_remov
 	let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap();
 	let podkit_port = listener.local_addr().unwrap().port();
 	let mut st = state(db.clone());
+	st.outbound.set_allow_private(true);
 	{
 		let config = Arc::make_mut(&mut st.config);
 		config.ingress_port = INGRESS_PORT;
@@ -106,13 +108,13 @@ async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_remov
 		"--name",
 		"gitea",
 		"-p",
-		&format!("127.0.0.1:{GITEA_PORT}:3000"),
+		&format!("{}:{GITEA_PORT}:3000", gitea_host()),
 		"-e",
 		"GITEA__security__INSTALL_LOCK=true",
 		"-e",
 		"GITEA__database__DB_TYPE=sqlite3",
 		"-e",
-		&format!("GITEA__server__ROOT_URL=http://127.0.0.1:{GITEA_PORT}/"),
+		&format!("GITEA__server__ROOT_URL={}/", gitea_origin()),
 		"-e",
 		"GITEA__server__DISABLE_SSH=true",
 		"-e",
@@ -124,7 +126,7 @@ async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_remov
 	assert!(started.status.success(), "{}", text(&started));
 	let http = reqwest::Client::new();
 	wait_for("gitea", 180, || async {
-		http.get(format!("http://127.0.0.1:{GITEA_PORT}/api/healthz"))
+		http.get(format!("{}/api/healthz", gitea_origin()))
 			.send()
 			.await
 			.is_ok_and(|r| r.status().is_success())
@@ -207,7 +209,7 @@ async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_remov
 		&format!("/api/v1/teams/{team}/git-providers"),
 		t,
 		Some(json!({
-			"kind": "gitea", "name": "live", "base_url": format!("http://127.0.0.1:{GITEA_PORT}"), "token": token,
+			"kind": "gitea", "name": "live", "base_url": gitea_origin(), "token": token,
 		})),
 	)
 	.await;
@@ -573,6 +575,7 @@ async fn previews_live_fork_push_after_approval_serves_the_approved_commit_until
 	let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap();
 	let podkit_port = listener.local_addr().unwrap().port();
 	let mut st = state(db.clone());
+	st.outbound.set_allow_private(true);
 	{
 		let config = Arc::make_mut(&mut st.config);
 		config.ingress_port = INGRESS_PORT;
@@ -616,13 +619,13 @@ async fn previews_live_fork_push_after_approval_serves_the_approved_commit_until
 		"--name",
 		"gitea",
 		"-p",
-		&format!("127.0.0.1:{GITEA_PORT}:3000"),
+		&format!("{}:{GITEA_PORT}:3000", gitea_host()),
 		"-e",
 		"GITEA__security__INSTALL_LOCK=true",
 		"-e",
 		"GITEA__database__DB_TYPE=sqlite3",
 		"-e",
-		&format!("GITEA__server__ROOT_URL=http://127.0.0.1:{GITEA_PORT}/"),
+		&format!("GITEA__server__ROOT_URL={}/", gitea_origin()),
 		"-e",
 		"GITEA__server__DISABLE_SSH=true",
 		"-e",
@@ -634,7 +637,7 @@ async fn previews_live_fork_push_after_approval_serves_the_approved_commit_until
 	assert!(started.status.success(), "{}", text(&started));
 	let http = reqwest::Client::new();
 	wait_for("gitea", 180, || async {
-		http.get(format!("http://127.0.0.1:{GITEA_PORT}/api/healthz"))
+		http.get(format!("{}/api/healthz", gitea_origin()))
 			.send()
 			.await
 			.is_ok_and(|r| r.status().is_success())
@@ -742,7 +745,7 @@ async fn previews_live_fork_push_after_approval_serves_the_approved_commit_until
 		&format!("/api/v1/teams/{team}/git-providers"),
 		t,
 		Some(json!({
-			"kind": "gitea", "name": "live", "base_url": format!("http://127.0.0.1:{GITEA_PORT}"),
+			"kind": "gitea", "name": "live", "base_url": gitea_origin(),
 			"token": ops_token,
 		})),
 	)
