@@ -107,7 +107,7 @@ async fn prove(
 	edge: &Value,
 	app: &Deployed,
 ) -> Result<()> {
-	let environment = ctx.get(&app.app_path(ctx, "")).await?["environment_id"].clone();
+	let environment = application(ctx, app).await?["environment_id"].clone();
 	ctx.put(
 		&ctx.team_path(&format!(
 			"/projects/{}/environments/{environment}/servers",
@@ -173,7 +173,7 @@ async fn prove(
 		cut.elapsed().as_secs()
 	);
 	ensure!(
-		ctx.get(&app.app_path(ctx, "")).await?["server_id"] == *target,
+		application(ctx, app).await?["server_id"] == *target,
 		"the application is not on rootful"
 	);
 	ensure!(
@@ -199,6 +199,18 @@ async fn prove(
 		"the domain changed copy again: {after} then {last}"
 	);
 	Ok(())
+}
+
+/// The application, from its project's list: there is no route for one.
+async fn application(ctx: &Ctx, app: &Deployed) -> Result<Value> {
+	let list = ctx
+		.get(&ctx.team_path(&format!("/projects/{}/applications", app.project)))
+		.await?;
+	let id: i64 = app.app.parse()?;
+	list.as_array()
+		.and_then(|l| l.iter().find(|a| a["id"] == id))
+		.cloned()
+		.context("the application is not in its project")
 }
 
 /// The application's move history is one move from `rootless` to `rootful`, and it succeeded.
