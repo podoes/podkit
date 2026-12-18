@@ -1,0 +1,575 @@
+#:schema https://raw.githubusercontent.com/podoes/prova/v0.1.0/prova.schema.json
+[project]
+name = "podkit"
+code = ["agent/src/**", "server/src/**", "cli/src/**", "crates/*/src/**"]
+unmapped = [
+	"**/tests/**",
+	"**/*_tests.rs",
+	"**/tests.rs",
+	"**/live_tests.rs",
+	"crates/core/migrations/**",
+	"crates/core/src/tests/**",
+	"crates/ui/static/**",
+	"server/startup.order",
+	"crates/core/src/lib.rs",
+	"crates/core/src/error.rs",
+	"crates/core/src/db.rs",
+	"crates/core/src/config.rs",
+	"crates/core/src/state.rs",
+	"crates/core/src/change.rs",
+	"crates/core/src/ids.rs",
+	"crates/core/src/maintenance.rs",
+	"crates/core/src/run_flag.rs",
+	"crates/core/src/scope.rs",
+	"crates/core/src/sec_regression.rs",
+	"crates/core/src/validate.rs",
+	"crates/proto/src/lib.rs",
+	"e2e/src/**",
+]
+
+[files]
+bin = "target/e2e-bin"
+scripts = "scripts"
+lab = "e2e/lab"
+docs = "docs"
+
+[lab.vm]
+env = { PODKIT_SETUP_TOKEN = "e2e-setup-token-0123456789abcdef0123" }
+setup = ["bin/podkit-e2e", "bootstrap"]
+
+[lab.vm.provider.nixos]
+nodes = "e2e/lab/vm.nix"
+nix_args = { bins = "target/e2e-bin" }
+packages = ["bash", "curl", "jq", "git", "openssh", "python3"]
+
+[lab.vm.provider.nixos.nixpkgs]
+url = "https://github.com/NixOS/nixpkgs/archive/1c872b8c508bbbfebc1b0b74777ff391ce0a574c.tar.gz"
+sha256 = "1fwh34aq79nsm6pqi2z0nzq6jpdlh5abf3093y01gsn0c4smx7hd"
+
+[[scenario]]
+id = "install.local"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "install.local"]
+
+[[scenario]]
+id = "apps.image.deploy"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "apps.image.deploy"]
+
+[[scenario]]
+id = "servers.remote.rootless"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "servers.remote.rootless"]
+timeout_secs = 900
+
+[[scenario]]
+id = "servers.remote.rootful"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "servers.remote.rootful"]
+timeout_secs = 900
+
+[[scenario]]
+id = "tls.acme.pebble"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
+timeout_secs = 900
+
+[[scenario_set]]
+prefix = "smoke."
+lab = "vm"
+discover = ["bash", "-c", "grep -ho '^section_[a-z_]*' scripts/smoke.d/*.sh | sed 's/^section_//; s/_/-/g'"]
+run = ["bash", "scripts/ui-smoke.sh", "{name}"]
+timeout_secs = 300
+
+[[feature]]
+id = "auth.signin"
+title = "Sign in with a password, a session cookie and a setup token on a fresh instance"
+doc = "docs/registration.md"
+paths = ["crates/core/src/auth/**", "crates/ui/src/pages/accounts/**", "crates/core/src/two_factor/**", "crates/core/src/throttle.rs", "crates/crypto/src/argon2.rs", "crates/ui/src/pages/account_security.rs", "crates/ui/src/pages/profile/**", "crates/ui/src/pages/sign_in.rs"]
+scenarios = ["smoke.auth"]
+
+[[feature]]
+id = "auth.sso"
+title = "Sign in through an external single sign-on provider"
+doc = "docs/registration.md"
+paths = ["crates/core/src/sso/**", "crates/ui/src/pages/settings/authentication.rs", "crates/ui/src/pages/settings/registration.rs"]
+unproven = [
+	{ what = "real IdP", issue = 418, blocks_release = false },
+]
+
+[[feature]]
+id = "admin.instance"
+title = "Instance administrators manage teams, users and instance settings"
+doc = "docs/administration.md"
+paths = ["crates/core/src/admin/**", "crates/core/src/teams/**", "crates/ui/src/pages/settings/**"]
+scenarios = ["smoke.settings"]
+
+[[feature]]
+id = "members.invites"
+title = "Invite members to a team and give them a role"
+doc = "docs/roles.md"
+paths = ["crates/core/src/members/**", "crates/ui/src/pages/settings/members.rs", "crates/ui/src/pages/settings/roles.rs"]
+scenarios = ["smoke.members"]
+
+[[feature]]
+id = "tokens.api"
+title = "Create scoped API tokens and use them from the API and the CLI"
+doc = "docs/api.md"
+paths = ["crates/core/src/auth/tokens/**", "cli/src/**", "crates/crypto/src/token.rs", "crates/ui/src/pages/settings/tokens.rs"]
+scenarios = ["smoke.tokens"]
+
+[[feature]]
+id = "audit.log"
+title = "Record security and lifecycle events in a searchable audit log"
+doc = "docs/administration.md"
+paths = ["crates/core/src/audit/**", "crates/ui/src/pages/settings/audit.rs"]
+unproven = [
+	{ what = "`server.ingress_proxy_failed` audit row proven only with a fake agent", issue = 408, blocks_release = false },
+]
+
+[[feature]]
+id = "projects"
+title = "Group applications, databases and settings into projects"
+doc = "docs/api.md"
+paths = ["crates/core/src/projects/**", "crates/ui/src/pages/projects/**"]
+scenarios = ["smoke.projects", "smoke.projects-grid"]
+failing = [{ scenario = "smoke.projects", issue = 424 }]
+
+[[feature]]
+id = "accounts.avatars"
+title = "Upload and show avatars for accounts and teams"
+doc = "docs/ui.md"
+paths = ["crates/core/src/avatars/**"]
+scenarios = ["smoke.avatars"]
+
+[[feature]]
+id = "replicas"
+title = "Run several replicas of one application"
+doc = "docs/api.md"
+paths = ["crates/core/src/replicas/**"]
+scenarios = ["smoke.replicas"]
+
+[[feature]]
+id = "environments.clone"
+title = "Clone an environment with its applications and settings"
+doc = "docs/environments.md"
+paths = ["crates/core/src/environments/**"]
+scenarios = ["smoke.clone-env"]
+failing = [{ scenario = "smoke.clone-env", issue = 422 }]
+
+[[feature]]
+id = "apps.image"
+title = "Deploy an application from a container image"
+doc = "docs/api.md"
+paths = ["crates/core/src/applications/**", "crates/ui/src/pages/apps/**"]
+scenarios = ["apps.image.deploy", "smoke.apps-image", "smoke.applications", "smoke.app-config"]
+unproven = [
+	{ what = "deploy losing race with delete returns 200", issue = 402, blocks_release = true },
+]
+
+[[feature]]
+id = "deployments"
+title = "Deploy, track and roll back application deployments"
+doc = "docs/canary.md"
+paths = ["crates/core/src/deployments/**", "crates/core/src/jobs/**"]
+scenarios = ["smoke.deployments"]
+
+[[feature]]
+id = "canary"
+title = "Promote a new version gradually with a canary ramp"
+doc = "docs/canary.md"
+paths = ["crates/core/src/canary/**"]
+unproven = [
+	{ what = "one 502 in ~125 requests during promotion", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "health_gate"
+title = "Hold a deployment until the new container passes its health check"
+doc = "docs/canary.md"
+paths = ["crates/core/src/health_gate/**"]
+scenarios = ["smoke.health-gate"]
+
+[[feature]]
+id = "builds"
+title = "Build images from source with Nixpacks, Railpack or a Dockerfile"
+doc = "docs/builds.md"
+paths = ["crates/core/src/builds/**", "crates/ui/src/pages/settings/builds.rs"]
+scenarios = ["smoke.builds"]
+unproven = [
+	{ what = "remote builder", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "autodeploy"
+title = "Deploy automatically when a git push or an image update arrives"
+doc = "docs/api.md"
+paths = ["crates/core/src/autodeploy/**", "crates/core/src/auto_update/**", "crates/core/src/webhooks/**"]
+scenarios = ["smoke.autodeploy"]
+unproven = [
+	{ what = "Forgejo push live", issue = 416, blocks_release = false },
+]
+
+[[feature]]
+id = "git_providers"
+title = "Connect GitHub, GitLab, Bitbucket and other git providers"
+doc = "docs/bitbucket.md"
+paths = ["crates/core/src/git_providers/**", "crates/ui/src/pages/git_providers/**"]
+scenarios = ["smoke.git-providers"]
+failing = [{ scenario = "smoke.git-providers", issue = 423 }]
+unproven = [
+	{ what = "Bitbucket Cloud", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "previews"
+title = "Create a preview copy of an application for each pull request"
+doc = "docs/previews.md"
+paths = ["crates/core/src/previews/**"]
+scenarios = ["smoke.previews"]
+unproven = [
+	{ what = "preview copy left on app delete", issue = 402, blocks_release = true },
+	{ what = "no cross-team bound", issue = 401, blocks_release = true },
+]
+
+[[feature]]
+id = "templates"
+title = "Install an application or stack from a catalog template"
+doc = "docs/templates.md"
+paths = ["crates/core/src/templates/**", "crates/core/src/catalog/**", "crates/ui/src/pages/templates/**", "crates/core/src/logos.rs"]
+scenarios = ["smoke.templates"]
+unproven = [
+	{ what = "podgate template paths", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "stacks"
+title = "Deploy a multi-service stack from a compose file"
+doc = "docs/stacks.md"
+paths = ["crates/core/src/stacks/**", "crates/ui/src/pages/stacks/**"]
+scenarios = ["smoke.stacks"]
+failing = [{ scenario = "smoke.stacks", issue = 422 }]
+unproven = [
+	{ what = "forced delete on gone server", issue = 402, blocks_release = true },
+]
+
+[[feature]]
+id = "databases"
+title = "Create managed databases and connect them to applications"
+doc = "docs/api.md"
+paths = ["crates/core/src/databases/**", "crates/ui/src/pages/databases/**"]
+scenarios = ["smoke.databases"]
+unproven = [
+	{ what = "forced delete on gone server", issue = 402, blocks_release = true },
+]
+
+[[feature]]
+id = "shared_env"
+title = "Share environment variables and encrypted secrets across applications"
+doc = "docs/secrets.md"
+paths = ["crates/core/src/shared_env/**", "crates/core/src/env_vars/**", "crates/core/src/keygen.rs", "crates/core/src/secret_rotation.rs", "crates/crypto/src/**", "crates/ui/src/pages/shared_env.rs"]
+scenarios = ["smoke.shared-env"]
+failing = [{ scenario = "smoke.shared-env", issue = 422 }]
+
+[[feature]]
+id = "ssh_keys"
+title = "Manage the SSH keys podkit uses to reach servers and git hosts"
+doc = "docs/install.md"
+paths = ["crates/core/src/ssh_keys/**", "crates/ui/src/pages/keys/**"]
+scenarios = ["smoke.ssh-keys"]
+
+[[feature]]
+id = "servers.remote"
+title = "Add a remote server over SSH and run workloads on it through an agent"
+doc = "docs/install.md"
+paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
+scenarios = ["servers.remote.rootless", "servers.remote.rootful", "smoke.servers"]
+
+[[feature]]
+id = "install.local"
+title = "Install podkit on one host and get a working local server"
+doc = "docs/install.md"
+paths = ["server/src/**"]
+scenarios = ["install.local"]
+
+[[feature]]
+id = "server_health"
+title = "Watch server health and metrics, and mark unhealthy servers"
+doc = "docs/server-health.md"
+paths = ["crates/core/src/servers/health.rs", "crates/core/src/metrics/**", "crates/core/src/infrastructure/**", "crates/ui/src/pages/infrastructure/**"]
+scenarios = ["smoke.infrastructure"]
+unproven = [
+	{ what = "writes after server vanished", issue = 401, blocks_release = true },
+]
+
+[[feature]]
+id = "failover"
+title = "Move applications to another server when one goes down"
+doc = "docs/failover.md"
+paths = ["crates/core/src/failover/**"]
+unproven = [
+	{ what = "edge routing to B", issue = 288, blocks_release = false },
+	{ what = "recover with vanished backend", issue = 402, blocks_release = true },
+]
+
+[[feature]]
+id = "sleep"
+title = "Put idle applications to sleep and wake them on the next request"
+doc = "docs/sleep.md"
+paths = ["crates/core/src/sleep/**"]
+unproven = [
+	{ what = "held requests, slept redeploy", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "firewall"
+title = "Apply per-server firewall rules with the podkit firewall daemon"
+doc = "docs/firewall.md"
+paths = ["crates/firewall/src/**", "crates/core/src/firewall/**", "crates/ui/src/pages/firewall/**"]
+scenarios = ["smoke.firewall"]
+
+[[feature]]
+id = "access_rules"
+title = "Allow and deny client addresses per application"
+doc = "docs/abuse-limits.md"
+paths = ["crates/core/src/access_rules/**", "crates/proto/src/access.rs", "crates/proto/src/cidr.rs"]
+scenarios = ["smoke.access-rules"]
+
+[[feature]]
+id = "egress"
+title = "Limit outbound traffic from applications"
+doc = "docs/abuse-limits.md"
+paths = ["crates/core/src/egress/**", "crates/proto/src/egress.rs", "crates/core/src/net/**", "crates/outbound/src/**", "crates/ui/src/pages/settings/egress.rs"]
+unproven = [
+	{ what = "live egress limit", issue = 410, blocks_release = false },
+]
+
+[[feature]]
+id = "networks"
+title = "Create private networks and attach applications to them"
+doc = "docs/networks.md"
+paths = ["crates/core/src/networks/**", "crates/ui/src/pages/networks/**"]
+scenarios = ["smoke.networks"]
+
+[[feature]]
+id = "quotas"
+title = "Limit what a team or project can create and use"
+doc = "docs/quotas.md"
+paths = ["crates/core/src/quotas/**"]
+scenarios = ["smoke.quotas"]
+unproven = [
+	{ what = "quota race lock order", issue = 384, blocks_release = true },
+]
+
+[[feature]]
+id = "registries"
+title = "Store credentials for private container registries"
+doc = "docs/api.md"
+paths = ["crates/core/src/registries/**", "crates/ui/src/pages/registries/**"]
+scenarios = ["smoke.registries"]
+
+[[feature]]
+id = "importers"
+title = "Import projects from other platforms"
+doc = "docs/importers.md"
+paths = ["crates/core/src/importers/**", "crates/ui/src/pages/importers/**"]
+scenarios = ["smoke.importers"]
+
+[[feature]]
+id = "iac"
+title = "Describe a project as code and apply it with podkit iac"
+doc = "docs/api.md"
+paths = ["crates/core/src/iac/**", "crates/core/src/presets/**", "crates/ui/src/pages/iac/**", "crates/ui/src/pages/presets/**"]
+scenarios = ["smoke.iac"]
+unproven = [
+	{ what = "`podkit iac` on podgate", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "models"
+title = "Download and serve AI models from Hugging Face"
+doc = "docs/models-ui.md"
+paths = ["crates/core/src/models/**", "crates/core/src/model_files/**", "crates/core/src/catalog/**", "crates/core/src/links/**", "crates/ui/src/pages/models/**"]
+scenarios = ["smoke.models"]
+unproven = [
+	{ what = "HF search body uncapped", issue = 401, blocks_release = true },
+]
+
+[[feature]]
+id = "cron"
+title = "Schedule recurring jobs for an application"
+doc = "docs/api.md"
+paths = ["crates/core/src/cron/**", "crates/ui/src/pages/cron/**"]
+scenarios = ["smoke.cron"]
+unproven = [
+	{ what = "cron create vs project delete race", issue = 384, blocks_release = true },
+]
+
+[[feature]]
+id = "uptime"
+title = "Check that public URLs stay reachable and alert when they do not"
+doc = "docs/api.md"
+paths = ["crates/core/src/uptime/**", "crates/ui/src/pages/uptime/**"]
+scenarios = ["smoke.uptime"]
+unproven = [
+	{ what = "PUT sslip check 400", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "notifications"
+title = "Send notifications about deployments and incidents"
+doc = "docs/api.md"
+paths = ["crates/core/src/notifications/**", "crates/ui/src/pages/notifications/**"]
+scenarios = ["smoke.notifications"]
+failing = [{ scenario = "smoke.notifications", issue = 423 }]
+
+[[feature]]
+id = "logs"
+title = "Read and search application logs"
+doc = "docs/api.md"
+paths = ["crates/core/src/logs.rs", "crates/core/src/log_search/**", "crates/ui/src/pages/logs/**"]
+scenarios = ["smoke.logs"]
+
+[[feature]]
+id = "terminal"
+title = "Open a shell inside a running container from the dashboard"
+doc = "docs/api.md"
+paths = ["crates/core/src/terminal/**", "crates/ui/src/pages/terminal.rs"]
+scenarios = ["smoke.shell"]
+
+[[feature]]
+id = "volumes"
+title = "Attach persistent volumes to applications and back them up"
+doc = "docs/api.md"
+paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs"]
+unproven = [
+	{ what = "volume backup live", issue = 410, blocks_release = false },
+]
+
+[[feature]]
+id = "backups.control_plane"
+title = "Back up the podkit database and restore it"
+doc = "docs/administration.md"
+paths = ["crates/core/src/control_plane_backup/**", "crates/core/src/backups/**", "crates/ui/src/pages/backups/**", "crates/ui/src/pages/settings/instance_backup.rs"]
+scenarios = ["smoke.backups"]
+
+[[feature]]
+id = "pitr"
+title = "Restore a database to a point in time"
+doc = "docs/pitr.md"
+paths = ["crates/core/src/backups/pitr/**"]
+unproven = [
+	{ what = "live restore", issue = 415, blocks_release = false },
+]
+
+[[feature]]
+id = "scanning"
+title = "Scan images and dependencies for vulnerabilities"
+doc = "docs/api.md"
+paths = ["crates/core/src/scanning/**", "crates/ui/src/pages/security/**"]
+scenarios = ["smoke.scanning"]
+failing = [{ scenario = "smoke.scanning", issue = 422 }]
+
+[[feature]]
+id = "charts"
+title = "Show resource charts in the dashboard"
+doc = "docs/ui.md"
+paths = ["crates/ui/src/charts.rs"]
+scenarios = ["smoke.charts"]
+
+[[feature]]
+id = "mcp"
+title = "Let AI agents manage podkit through an MCP server"
+doc = "docs/mcp.md"
+paths = ["crates/core/src/mcp/**", "crates/core/src/mcp_servers/**", "crates/ui/src/pages/mcp/**"]
+scenarios = ["smoke.mcp"]
+
+[[feature]]
+id = "quadlet"
+title = "Export an application as a Podman Quadlet unit"
+doc = "docs/quadlet.md"
+paths = ["crates/core/src/quadlet/**", "crates/proto/src/quadlet.rs", "crates/ui/src/pages/quadlet.rs"]
+unproven = [
+	{ what = "quadlet export live", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "canvas"
+title = "Arrange and link resources on a canvas"
+doc = "docs/ui.md"
+paths = ["crates/ui/src/pages/canvas/**"]
+scenarios = ["smoke.canvas"]
+
+[[feature]]
+id = "dns_challenge"
+title = "Issue wildcard certificates with the DNS-01 challenge"
+doc = "docs/dns-challenge.md"
+paths = ["crates/core/src/dns_providers/**", "crates/ui/src/pages/dns_providers/**"]
+unproven = [
+	{ what = "DNS-01 path routes", issue = 288, blocks_release = false },
+]
+
+[[feature]]
+id = "tls.acme"
+title = "Issue and renew TLS certificates for custom domains with ACME"
+doc = "docs/gateway.md"
+paths = ["crates/core/src/domains/**", "crates/core/src/edge/**", "agent/src/ingress/**", "agent/src/ingress.rs", "agent/src/gateway/**", "agent/src/podgate.rs", "agent/src/podgate_events.rs"]
+scenarios = ["tls.acme.pebble"]
+unproven = [
+	{ what = "ACME with Traefik on a remote edge", issue = 409, blocks_release = false },
+]
+failing = [{ scenario = "tls.acme.pebble", issue = 421 }]
+
+[[feature]]
+id = "proxy_switch"
+title = "Switch the ingress proxy between Traefik and podgate"
+doc = "docs/dashboard-access.md"
+paths = ["crates/core/src/servers/**", "crates/ui/src/pages/servers/proxy.rs"]
+unproven = [
+	{ what = "retry window decision", issue = 402, blocks_release = true },
+]
+
+[[feature]]
+id = "cloudflare"
+title = "Publish the dashboard and applications through a Cloudflare Tunnel"
+doc = "docs/cloudflare-tunnel.md"
+paths = ["crates/core/src/cloudflare/**", "crates/cloud/src/**", "crates/core/src/billing/**", "crates/billing/src/**", "crates/ui/src/pages/cloudflare/**"]
+unproven = [
+	{ what = "live tunnel", issue = 418, blocks_release = false },
+	{ what = "expired-token trap", issue = 402, blocks_release = true },
+]
+
+[[feature]]
+id = "tailscale"
+title = "Reach applications and servers over a Tailscale network"
+doc = "docs/tailscale.md"
+paths = ["crates/core/src/tailscale/**", "crates/ui/src/pages/settings/tailscale.rs"]
+scenarios = ["smoke.tailscale"]
+unproven = [
+	{ what = "real tailnet", issue = 418, blocks_release = false },
+]
+
+[[feature]]
+id = "remote_routing"
+title = "Route public traffic to applications on remote servers"
+doc = "docs/remote-routing.md"
+paths = ["crates/core/src/routes.rs", "crates/core/src/edge/**"]
+unproven = [
+	{ what = "TLS on remote edge", issue = 409, blocks_release = false },
+]
+
+[[feature]]
+id = "trusted_proxies"
+title = "Resolve the real client address behind trusted proxies"
+doc = "docs/trusted-proxies.md"
+paths = ["crates/core/src/client_ip.rs"]
+unproven = [
+	{ what = "rootless client address", issue = 261, blocks_release = false },
+]
+
+[[feature]]
+id = "ui.polish"
+title = "Keep the dashboard components and layout consistent"
+doc = "docs/ui.md"
+paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/mod.rs", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**"]
+scenarios = ["smoke.polish"]

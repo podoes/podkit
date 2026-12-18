@@ -13,6 +13,7 @@ ENV OPENSSL_STATIC=1 RUSTFLAGS="-C link-arg=-fuse-ld=lld"
 RUN --mount=type=bind,source=crates,target=crates \
     --mount=type=bind,source=agent,target=agent \
     --mount=type=bind,source=cli,target=cli \
+    --mount=type=bind,source=e2e,target=e2e \
     --mount=type=bind,source=server,target=server \
     --mount=type=bind,source=scripts,target=scripts \
     --mount=type=bind,source=.sqlx,target=.sqlx \
@@ -25,6 +26,27 @@ SQLX_OFFLINE=true scripts/build-ordered.sh --locked --release --bin server --bin
 cp ./target/release/server /bin/podkit && \
 cp ./target/release/podkit-agent /bin/podkit-agent-$(uname -m) && \
 cp ./target/release/podkit-firewall /bin/podkit-firewall-$(uname -m)
+
+FROM build AS e2e-runner
+RUN --mount=type=bind,source=crates,target=crates \
+    --mount=type=bind,source=agent,target=agent \
+    --mount=type=bind,source=cli,target=cli \
+    --mount=type=bind,source=e2e,target=e2e \
+    --mount=type=bind,source=server,target=server \
+    --mount=type=bind,source=scripts,target=scripts \
+    --mount=type=bind,source=.sqlx,target=.sqlx \
+    --mount=type=bind,source=Cargo.toml,target=Cargo.toml \
+    --mount=type=bind,source=Cargo.lock,target=Cargo.lock \
+    --mount=type=cache,target=/app/target/ \
+    --mount=type=cache,target=/usr/local/cargo/git/db \
+    --mount=type=cache,target=/usr/local/cargo/registry/ \
+SQLX_OFFLINE=true cargo build --locked --profile e2e -p podkit-e2e && \
+cp ./target/e2e/podkit-e2e /bin/podkit-e2e
+
+# The binaries the end-to-end labs install: `scripts/e2e-bins.sh` writes them to target/e2e-bin.
+FROM scratch AS e2e-bins
+COPY --from=build /bin/podkit /bin/podkit-agent-* /bin/podkit-firewall-* /
+COPY --from=e2e-runner /bin/podkit-e2e /
 
 FROM alpine:3.24 AS final
 

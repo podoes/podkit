@@ -167,7 +167,14 @@ fn totp_card(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> Ma
 						"Turn off",
 						&format!("{base}/totp/disable"),
 						"Turn off the authenticator app?",
-						"Signing in will need only your password again, unless you have a passkey.",
+						&if status.passkeys.is_empty() {
+							"Signing in will need only your password again.".to_owned()
+						} else {
+							format!(
+								"You still have {}: signing in with your password will keep asking for a second step. Remove the passkey as well to sign in with only your password.",
+								passkeys_phrase(status.passkeys.len())
+							)
+						},
 						Variant::Outline,
 					))
 				}
@@ -571,8 +578,33 @@ async fn totp_disable(
 	ReadSignals(sig): ReadSignals<PasswordSignals>,
 ) -> Response {
 	match tf::disable_totp(&s.db, ctx.user.id, &sig.password).await {
-		Ok(()) => done(&cookies, &ctx, "Authenticator app turned off."),
+		Ok(()) => {
+			let left = match tf::status(&s.db, ctx.user.id).await {
+				Ok(status) => status.passkeys.len(),
+				Err(e) => return error::action(&e),
+			};
+			if left == 0 {
+				return done(&cookies, &ctx, "Authenticator app turned off.");
+			}
+			shell::flash(
+				&cookies,
+				Tone::Warning,
+				&format!(
+					"Authenticator app turned off, but you still have {}: signing in with your password still asks for a second step. Remove the passkey to sign in with only your password.",
+					passkeys_phrase(left)
+				),
+			);
+			sse::redirect(&base(&ctx)).into_response()
+		}
 		Err(e) => confirm_failed(&e),
+	}
+}
+
+fn passkeys_phrase(n: usize) -> String {
+	if n == 1 {
+		"a passkey".to_owned()
+	} else {
+		format!("{n} passkeys")
 	}
 }
 

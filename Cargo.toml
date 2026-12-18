@@ -3,6 +3,7 @@ resolver = "2"
 members = [
 	"agent",
 	"cli",
+	"e2e",
 	"crates/billing",
 	"crates/cloud",
 	"crates/core",
@@ -125,3 +126,11 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
+
+# The scenario binary runs in a VM: compile fast, keep backtraces.
+[profile.e2e]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 1
+panic = "unwind"
