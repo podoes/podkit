@@ -69,10 +69,10 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 	.await
 	.context("turn point-in-time recovery on")?;
 	// The container is recreated with the archive settings: a new one runs.
-	running(ctx, project, source, Some(&first)).await?;
+	let container = running(ctx, project, source, Some(&first)).await?;
 	psql(
 		ctx,
-		source,
+		&container,
 		"CREATE TABLE orders (n int, batch text); SELECT pg_switch_wal()",
 	)
 	.await?;
@@ -91,23 +91,23 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 
 	psql(
 		ctx,
-		source,
+		&container,
 		"INSERT INTO orders SELECT g, 'a' FROM generate_series(1, 500) g",
 	)
 	.await?;
-	let noted = rfc3339_now(ctx, source).await?;
+	let noted = rfc3339_now(ctx, &container).await?;
 	// Longer than archive_timeout (60 s): the segment with rows A is complete before rows B.
 	tokio::time::sleep(Duration::from_secs(70)).await;
 	psql(
 		ctx,
-		source,
+		&container,
 		"INSERT INTO orders SELECT g, 'b' FROM generate_series(1, 300) g",
 	)
 	.await?;
 	tokio::time::sleep(Duration::from_secs(3)).await;
-	let after = epoch_now(ctx, source).await?;
+	let after = epoch_now(ctx, &container).await?;
 	tokio::time::sleep(Duration::from_secs(2)).await;
-	psql(ctx, source, "SELECT pg_switch_wal()").await?;
+	psql(ctx, &container, "SELECT pg_switch_wal()").await?;
 	// The archive reaches a segment that closed after rows B were committed.
 	until("the WAL with rows B is archived", 300, || async {
 		let d = ctx.get(&db_path(ctx, project, source, "")).await?;
@@ -118,9 +118,9 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 	})
 	.await?;
 
-	let before_b = restore(ctx, project, source, &noted, "orders-before-b").await?;
-	let a = count(ctx, &before_b, "a").await?;
-	let b = count(ctx, &before_b, "b").await?;
+	let (before_b, copy) = restore(ctx, project, source, &noted, "orders-before-b").await?;
+	let a = count(ctx, &copy, "a").await?;
+	let b = count(ctx, &copy, "b").await?;
 	ensure!(
 		(a.as_str(), b.as_str()) == ("500", "0"),
 		"restored to {noted}: {a} rows A and {b} rows B, want 500 and 0"
@@ -131,14 +131,14 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 		.as_str()
 		.context("the archive has no end")?
 		.to_owned();
-	let at_end = restore(ctx, project, source, &end, "orders-at-end").await?;
-	let a = count(ctx, &at_end, "a").await?;
-	let b = count(ctx, &at_end, "b").await?;
+	let (_, copy) = restore(ctx, project, source, &end, "orders-at-end").await?;
+	let a = count(ctx, &copy, "a").await?;
+	let b = count(ctx, &copy, "b").await?;
 	ensure!(
 		(a.as_str(), b.as_str()) == ("500", "300"),
 		"restored to the end of the archive ({end}): {a} rows A and {b} rows B, want 500 and 300"
 	);
-	let all = psql(ctx, source, "SELECT count(*) FROM orders").await?;
+	let all = psql(ctx, &container, "SELECT count(*) FROM orders").await?;
 	ensure!(all == "800", "the source has {all} rows, want 800");
 	Ok(())
 }
@@ -197,8 +197,14 @@ async fn remove(ctx: &Ctx, project: &str, id: &str) -> Result<()> {
 	.await
 }
 
-/// Restores to `at` as a new database; returns its id once it runs.
-async fn restore(ctx: &Ctx, project: &str, source: &str, at: &str, name: &str) -> Result<String> {
+/// Restores to `at` as a new database; returns its id and its container once it runs.
+async fn restore(
+	ctx: &Ctx,
+	project: &str,
+	source: &str,
+	at: &str,
+	name: &str,
+) -> Result<(String, String)> {
 	let copy = ctx
 		.post(
 			&db_path(ctx, project, source, "/pitr/restore"),
@@ -207,36 +213,36 @@ async fn restore(ctx: &Ctx, project: &str, source: &str, at: &str, name: &str) -
 		.await
 		.with_context(|| format!("restore to {at}"))?["database_id"]
 		.to_string();
-	running(ctx, project, &copy, None).await?;
-	let recovering = psql(ctx, &copy, "SELECT pg_is_in_recovery()").await?;
+	let container = running(ctx, project, &copy, None).await?;
+	let recovering = psql(ctx, &container, "SELECT pg_is_in_recovery()").await?;
 	ensure!(recovering == "f", "{name} has not promoted");
-	Ok(copy)
+	Ok((copy, container))
 }
 
-async fn count(ctx: &Ctx, id: &str, batch: &str) -> Result<String> {
+async fn count(ctx: &Ctx, container: &str, batch: &str) -> Result<String> {
 	psql(
 		ctx,
-		id,
+		container,
 		&format!("SELECT count(*) FROM orders WHERE batch = '{batch}'"),
 	)
 	.await
 }
 
 /// The database's own clock, the one recovery targets are compared with.
-async fn rfc3339_now(ctx: &Ctx, id: &str) -> Result<String> {
+async fn rfc3339_now(ctx: &Ctx, container: &str) -> Result<String> {
 	psql(
 		ctx,
-		id,
+		container,
 		"SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD') || 'T' || \
 		 to_char(clock_timestamp() AT TIME ZONE 'UTC', 'HH24:MI:SS.US') || 'Z'",
 	)
 	.await
 }
 
-async fn epoch_now(ctx: &Ctx, id: &str) -> Result<i64> {
+async fn epoch_now(ctx: &Ctx, container: &str) -> Result<i64> {
 	psql(
 		ctx,
-		id,
+		container,
 		"SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",
 	)
 	.await?
@@ -246,13 +252,15 @@ async fn epoch_now(ctx: &Ctx, id: &str) -> Result<i64> {
 
 /// What `sql` prints in the database's own `psql`. The container is "running" while the image's
 /// first start still restarts the server once, so the first calls can find no socket.
-async fn psql(ctx: &Ctx, id: &str, sql: &str) -> Result<String> {
+async fn psql(ctx: &Ctx, container: &str, sql: &str) -> Result<String> {
 	let cmd = format!(
 		"cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) \
-		 podman exec podkit-db-{id} psql -U podkit -d podkit -tA -c \"{sql}\""
+		 podman exec {container} psql -U podkit -d podkit -tA -c \"{sql}\""
 	);
-	until(&format!("psql answers in database {id}"), 120, || async {
-		Ok(Some(ctx.nodes.ssh("server", &cmd).await?.trim().to_owned()))
-	})
+	until(
+		&format!("psql answers in container {container}"),
+		120,
+		|| async { Ok(Some(ctx.nodes.ssh("server", &cmd).await?.trim().to_owned())) },
+	)
 	.await
 }
