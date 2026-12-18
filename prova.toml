@@ -75,6 +75,18 @@ run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
 timeout_secs = 900
 
 [[scenario]]
+id = "autodeploy.forgejo"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
+timeout_secs = 900
+
+[[scenario]]
+id = "previews.forgejo"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "previews.forgejo"]
+timeout_secs = 900
+
+[[scenario]]
 id = "install.debian"
 lab = "debian"
 run = ["bin/podkit-e2e", "scenario", "install.debian"]
@@ -219,10 +231,7 @@ id = "autodeploy"
 title = "Deploy automatically when a git push or an image update arrives"
 doc = "docs/api.md"
 paths = ["crates/core/src/autodeploy/**", "crates/core/src/auto_update/**", "crates/core/src/webhooks/**"]
-scenarios = ["smoke.autodeploy"]
-unproven = [
-	{ what = "Forgejo push live", issue = 416, blocks_release = false },
-]
+scenarios = ["autodeploy.forgejo", "smoke.autodeploy"]
 
 [[feature]]
 id = "git_providers"
@@ -239,7 +248,7 @@ id = "previews"
 title = "Create a preview copy of an application for each pull request"
 doc = "docs/previews.md"
 paths = ["crates/core/src/previews/**"]
-scenarios = ["smoke.previews"]
+scenarios = ["previews.forgejo", "smoke.previews"]
 unproven = [
 	{ what = "preview copy left on app delete", issue = 402, blocks_release = false },
 	{ what = "no cross-team bound", issue = 401, blocks_release = false },

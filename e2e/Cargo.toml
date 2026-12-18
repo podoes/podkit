@@ -15,10 +15,11 @@ path = "src/main.rs"
 [dependencies]
 cli = { path = "../cli" }
 tokio.workspace = true
-reqwest.workspace = true
+reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
+base64.workspace = true
 futures-util.workspace = true
 
 [dev-dependencies]
