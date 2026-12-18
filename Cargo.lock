@@ -3870,6 +3870,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "podkit-e2e"
+version = "0.1.9"
+dependencies = [
+ "anyhow",
+ "cli",
+ "futures-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "podkit-firewall"
 version = "0.1.9"
 dependencies = [

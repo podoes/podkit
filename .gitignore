@@ -25,3 +25,4 @@ config.toml
 secrets/
 
 .worktrees/
+/.cache

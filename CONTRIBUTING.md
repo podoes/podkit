@@ -41,6 +41,31 @@ cargo test --workspace
 Pre-commit hooks (rustfmt, nixfmt) run automatically via `devenv`'s
 `git-hooks.nix`, so no separate setup is needed inside the devenv shell.
 
+## Testing
+
+A change is done when something runs and proves it. There are three kinds of proof:
+
+- A unit or `#[db_test]` test for the contract of one function.
+- A [prova](https://github.com/podoes/prova) scenario for any behavior a user or operator can observe. `prova.toml` lists every feature, the scenarios that prove it, and the code paths it owns; `e2e / map` fails when a changed source file belongs to no feature.
+- A Verus proof or a TLA+ model for the kernels and protocols in [`verification/README.md`](verification/README.md).
+
+Rules:
+
+- A test names the promise it guards and fails when that promise breaks. Show it failing once with the fix reverted. A test that only re-asserts a constant, a mock's echo, or that a call did not panic is not accepted.
+- Never write "not tested because ..." in an issue or a PR. A claim that has no proof yet is an `unproven` entry in `prova.toml` that names an open issue (label `unproven`). `prova check --release` fails a tag while an entry marked `blocks_release` exists.
+- An issue is closed only with a Proof: the scenario id, test name or model, and the CI run where it passed.
+
+Running each kind:
+
+```sh
+prova check                          # the map against the repo
+scripts/e2e-bins.sh                  # the binaries the labs install (podman)
+prova run --lab vm                   # NixOS VMs; needs KVM, nix, podman, about 10 GB of free RAM
+prova run --lab vm --only apps.image.deploy
+scripts/verus.sh                     # Verus proofs
+scripts/tlc.sh JobClaim              # a TLA+ model
+```
+
 ## Database changes
 
 Migrations live in `crates/core/migrations`. Every `NNNN_name.up.sql`
