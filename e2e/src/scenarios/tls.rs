@@ -28,15 +28,29 @@ pub async fn acme_pebble(ctx: &Ctx) -> Result<()> {
 	app.add_domain(ctx, HOST).await?;
 	app.deploy(ctx).await?;
 
+	// The test CA signs pebble's own server certificate; the certificates pebble issues chain to
+	// a root it makes at every start, which its management port hands out.
 	let ca = reqwest::Certificate::from_pem(&std::fs::read(CA).with_context(|| CA.to_owned())?)?;
+	let root = reqwest::Client::builder()
+		.add_root_certificate(ca)
+		.timeout(Duration::from_secs(10))
+		.build()?
+		.get("https://acme.test:15000/roots/0")
+		.send()
+		.await
+		.context("pebble's root certificate")?
+		.error_for_status()?
+		.bytes()
+		.await?;
+	let issuer = reqwest::Certificate::from_pem(&root)?;
 	let addr: SocketAddr = format!("{ip}:443").parse()?;
 	let client = reqwest::Client::builder()
-		.add_root_certificate(ca)
+		.add_root_certificate(issuer)
 		.resolve(HOST, addr)
 		.timeout(Duration::from_secs(10))
 		.build()?;
 	let served = until(
-		&format!("https://{HOST} serves a certificate from the test CA"),
+		&format!("https://{HOST} serves a certificate from pebble"),
 		180,
 		|| async {
 			let r = client.get(format!("https://{HOST}/")).send().await?;
@@ -53,7 +67,7 @@ pub async fn acme_pebble(ctx: &Ctx) -> Result<()> {
 
 /// What podgate said on the rootless node, for the failure message.
 async fn podgate_logs(ctx: &Ctx) -> String {
-	let cmd = "cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait /run/current-system/sw/bin/sh -c '/run/current-system/sw/bin/podman logs podkit-podgate 2>&1 | grep -v \"Downstream handshake\" | tail -8 | cut -c1-300' 2>&1";
+	let cmd = "cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait /run/current-system/sw/bin/sh -c '/run/current-system/sw/bin/podman logs podkit-podgate 2>&1 | grep -v \"Downstream handshake\" | tail -8 | cut -c1-300; P=/run/current-system/sw/bin/podman; echo ---hosts; $P inspect podkit-podgate --format \"{{.HostsPath}} net={{.HostConfig.NetworkMode}} dns={{.HostConfig.Dns}} extra={{.HostConfig.ExtraHosts}}\"; cat $($P inspect podkit-podgate --format \"{{.HostsPath}}\")' 2>&1";
 	ctx.nodes
 		.ssh("rootless", cmd)
 		.await
