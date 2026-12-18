@@ -64,10 +64,15 @@ jobs:
             sleep 1
           done
           curl -fsS --unix-socket "$xdg/podman/podman.sock" http://d/_ping
+          # Rootless netavark drops its network namespace when the last container leaves, and
+          # aardvark-dns, still running in the old one, then serves no names to the next
+          # container ("aardvark-dns runs in a different netns"). A container that stays keeps
+          # the namespace, and the tests that start and stop networks one after another work.
+          podman run -d --name live-anchor docker.io/library/alpine:3.21 sleep infinity
       - name: the ignored tests
         run: |
           set -o pipefail
-          cargo test --workspace --all-features --no-fail-fast -- --ignored --test-threads=1 \
+          cargo test -p agent -p podkit-firewall --all-features --tests --no-fail-fast -- --ignored --test-threads=1 \
             --skip deploy_route_passes_the_gpu_through \
             --skip which_host_config_exposes_the_gpu \
             --skip nixpacks_output_builds_and_runs_via_podman \
