@@ -40,7 +40,7 @@ mkdir -p "$(dirname "$out")"
 # Keep these in step with TRAEFIK_IMAGE, PODGATE_IMAGE and the busybox the test apps build from.
 images=(
 	docker.io/library/traefik:v3.8.0
-	ghcr.io/podoes/podgate:0.3.0
+	ghcr.io/podoes/podgate:0.3.1
 	docker.io/library/busybox:1.36
 )
 tests=(
