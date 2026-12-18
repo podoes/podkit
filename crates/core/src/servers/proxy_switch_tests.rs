@@ -12,7 +12,7 @@ use sqlx::PgPool;
 use tokio::sync::Notify;
 
 use super::service::{ProxySwitch, set_ingress_proxy};
-use crate::agents::AgentPool;
+use crate::agents::{AgentPool, Claim};
 use crate::error::ServerError;
 use crate::ids::{ServerId, TeamId, UserId};
 use crate::state::AppState;
@@ -201,6 +201,19 @@ impl World {
 	}
 
 	/// The control plane after a restart: the same database and agent, none of the memory.
+	/// One status sync after the attempt of the last one has let go of the server. The retry runs on
+	/// its own task and keeps the server's claim a moment after it records its failure; a sweep
+	/// that meets the claim does nothing, so a test that sweeps on the record alone can wait for an
+	/// attempt that was never made.
+	async fn sweep_when_idle(&self) {
+		let server = super::find(&self.s.db, self.server).await.unwrap().unwrap();
+		until("the last attempt to let go of the server", || async {
+			Claim::new(&self.s, |a| &a.switching, &server).is_some()
+		})
+		.await;
+		super::sync::sweep(&self.s).await;
+	}
+
 	fn restarted(&self) -> AppState {
 		let mut s = self.s.clone();
 		s.agents = Arc::new(AgentPool::new(self.s.config.local_agent_socket.clone()));
@@ -497,7 +510,7 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 
 	// Two checks later the third failure in a row is recorded.
 	for attempts in 2..=3 {
-		super::sync::sweep(&w.s).await;
+		w.sweep_when_idle().await;
 		until("the sync's attempt", || async {
 			w.agent.started.load(Ordering::SeqCst) == attempts
 		})
@@ -537,7 +550,7 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 
 	// It does not try a fourth time, though the agent would answer now.
 	w.agent.fail.store(false, Ordering::SeqCst);
-	super::sync::sweep(&w.s).await;
+	w.sweep_when_idle().await;
 	tokio::time::sleep(Duration::from_millis(200)).await;
 	assert_eq!(w.agent.started.load(Ordering::SeqCst), 3);
 	assert!(
