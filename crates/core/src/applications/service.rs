@@ -937,6 +937,14 @@ pub async fn remove(
 	authorize(&s.db, user, team, Action::Delete, Resource::Application).await?;
 	let app = scope::application(&s.db, team, project, id).await?;
 	crate::mcp_servers::service::ensure_removable(&s.db, app.id).await?;
+	// The rows of its previews go with it, and the copy and the environment each made would be
+	// left behind: they have to be taken down first.
+	let previews = crate::previews::count_for_application(&s.db, app.id).await?;
+	if previews > 0 {
+		return Err(ServerError::Conflict(format!(
+			"{previews} preview(s) of this application are still up; remove them first"
+		)));
+	}
 	let left_on = match force {
 		None => None,
 		Some(typed) => {

@@ -2186,6 +2186,42 @@ async fn previews_removing_by_hand_takes_the_preview_down(db: PgPool) {
 	assert_eq!(removed, 2);
 }
 
+/// Deleting an application deletes the rows of its previews (a foreign key cascade) and would
+/// leave the copy and the environment each one made, so it is refused while one is left.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn previews_an_application_with_previews_is_not_deleted(db: PgPool) {
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	w.send(&r, Ev::Open, 1, &sha(1), None).await;
+	w.send(&r, Ev::Open, 2, &sha(1), Some("bob/fork")).await;
+	let (team, project) = (TeamId(r.team), r.project());
+	let refused = applications::service::remove(&r.st, r.alice, team, project, w.app.id, None)
+		.await
+		.map(|_| ());
+	assert!(
+		matches!(&refused, Err(ServerError::Conflict(m)) if m.contains("2 preview(s)")),
+		"{refused:?}"
+	);
+	assert!(
+		applications::find_by_id(&r.db, w.app.id)
+			.await
+			.unwrap()
+			.is_some(),
+		"the application is still there"
+	);
+	// A preview that never got an environment is forgotten at once; the other is being removed.
+	let two = r.preview(&w, 2).await.unwrap();
+	service::remove(&r.st, r.alice, team, project, w.app.id, two.id)
+		.await
+		.unwrap();
+	assert_eq!(
+		previews::count_for_application(&r.db, w.app.id)
+			.await
+			.unwrap(),
+		1
+	);
+}
+
 // ---- the rules every slice follows ------------------------------------------------------
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
