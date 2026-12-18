@@ -25,4 +25,7 @@ config.toml
 secrets/
 
 .worktrees/
+# TLC writes a trace next to the spec when an invariant fails.
+verification/tla/*_TTrace_*
+/target/tlc
 /.cache

@@ -9,6 +9,8 @@
     valgrind
     # webauthn-rs links OpenSSL.
     openssl
+    # scripts/tlc.sh model-checks verification/tla.
+    tlaplus18
   ];
 
   dotenv.enable = true;
