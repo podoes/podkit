@@ -175,6 +175,7 @@ pub async fn lab() -> Result<()> {
 		eprintln!("warning: the template catalog was not downloaded: {e:#}");
 	}
 	let token = make_token(&url, &session, &team).await?;
+	wait_local_server(&url, &session, &team).await?;
 	export(&[
 		("PODKIT_URL", &url),
 		("PODKIT_EMAIL", EMAIL),
@@ -182,6 +183,22 @@ pub async fn lab() -> Result<()> {
 		("PODKIT_TOKEN", &token),
 		("PODKIT_TEAM", &team),
 	])
+}
+
+/// The scenarios start as soon as the setup ends, and many of them need the team's local server.
+async fn wait_local_server(url: &str, session: &str, team: &str) -> Result<()> {
+	let servers = format!("{url}/api/v1/teams/{team}/servers");
+	for _ in 0..60 {
+		let list = expect(Method::GET, &servers, Some(session), None, &[200]).await?;
+		if list.as_array().is_some_and(|l| {
+			l.iter()
+				.any(|s| s["is_local"] == true && s["status"] == "active")
+		}) {
+			return Ok(());
+		}
+		tokio::time::sleep(Duration::from_secs(2)).await;
+	}
+	bail!("the team's local server did not become active in 120 s")
 }
 
 /// Lab setup for the dogfood instance: remove leftovers of earlier runs and make a throwaway team.
