@@ -74,6 +74,22 @@ lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
 timeout_secs = 900
 
+[[scenario]]
+id = "install.debian"
+lab = "debian"
+run = ["bin/podkit-e2e", "scenario", "install.debian"]
+
+[[scenario]]
+id = "apps.image.deploy.debian"
+lab = "debian"
+run = ["bin/podkit-e2e", "scenario", "apps.image.deploy.debian"]
+
+[[scenario]]
+id = "dogfood.tls.letsencrypt"
+lab = "dogfood"
+needs = ["DOGFOOD_EMAIL", "DOGFOOD_PASSWORD"]
+run = ["bin/podkit-e2e", "scenario", "dogfood.tls.letsencrypt"]
+
 [[scenario_set]]
 prefix = "smoke."
 lab = "vm"
@@ -162,7 +178,7 @@ id = "apps.image"
 title = "Deploy an application from a container image"
 doc = "docs/api.md"
 paths = ["crates/core/src/applications/**", "crates/ui/src/pages/apps/**"]
-scenarios = ["apps.image.deploy", "smoke.apps-image", "smoke.applications", "smoke.app-config"]
+scenarios = ["apps.image.deploy", "apps.image.deploy.debian", "smoke.apps-image", "smoke.applications", "smoke.app-config"]
 unproven = [
 	{ what = "deploy losing race with delete returns 200", issue = 402, blocks_release = true },
 ]
@@ -290,7 +306,7 @@ id = "install.local"
 title = "Install podkit on one host and get a working local server"
 doc = "docs/install.md"
 paths = ["server/src/**"]
-scenarios = ["install.local"]
+scenarios = ["install.local", "install.debian"]
 
 [[feature]]
 id = "server_health"
@@ -514,7 +530,7 @@ id = "tls.acme"
 title = "Issue and renew TLS certificates for custom domains with ACME"
 doc = "docs/gateway.md"
 paths = ["crates/core/src/domains/**", "crates/core/src/edge/**", "agent/src/ingress/**", "agent/src/ingress.rs", "agent/src/gateway/**", "agent/src/podgate.rs", "agent/src/podgate_events.rs"]
-scenarios = ["tls.acme.pebble"]
+scenarios = ["tls.acme.pebble", "dogfood.tls.letsencrypt"]
 unproven = [
 	{ what = "ACME with Traefik on a remote edge", issue = 409, blocks_release = false },
 ]
@@ -573,3 +589,31 @@ title = "Keep the dashboard components and layout consistent"
 doc = "docs/ui.md"
 paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/mod.rs", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**"]
 scenarios = ["smoke.polish"]
+
+[lab.debian]
+env = { PODKIT_SETUP_TOKEN = "e2e-setup-token-0123456789abcdef0123" }
+setup = ["lab/install-debian.sh"]
+setup_timeout_secs = 1800
+
+[lab.debian.provider.cloud-image.nodes.server]
+image_url = "https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-genericcloud-amd64-20261217-2695.qcow2"
+sha512 = "95353a3ba8480eb3560ccbb6cff82738d9d0fb066cc30fff9ce8d6978468f8cb82d5b935b8f150d3f481f33dba62be6b2236e7a79111e33569762269867a2e42"
+memory_mb = 4096
+cpus = 2
+disk_gb = 20
+forward = [8080, 80]
+
+[lab.dogfood]
+env = { PODKIT_URL = "https://dash.podkit.chiko.dev" }
+setup = ["lab/dogfood-upgrade.sh"]
+teardown = ["bin/podkit-e2e", "teardown", "--dogfood"]
+
+[lab.dogfood.provider.ssh]
+key_env = "DOGFOOD_SSH_KEY"
+
+[lab.dogfood.provider.ssh.nodes.server]
+user = "root"
+host = "62.169.19.120"
+ssh_port = 22
+ip = "62.169.19.120"
+host_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFo39Tuz/EYGMZ3fAurAa5PzloYTOkLLN1XzmNK/43jE"

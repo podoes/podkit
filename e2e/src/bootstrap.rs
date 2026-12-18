@@ -96,7 +96,8 @@ async fn login(url: &str, email: &str, password: &str) -> Result<String> {
 }
 
 async fn make_token(url: &str, session: &str, team: &str) -> Result<String> {
-	let body = json!({"name": "e2e", "scopes": ["root"], "project_ids": [], "expires_in_days": 1});
+	let name = format!("e2e-{}", std::env::var("PROVA_RUN_ID").unwrap_or_default());
+	let body = json!({"name": name, "scopes": ["root"], "project_ids": [], "expires_in_days": 1});
 	let v = expect(
 		Method::POST,
 		&format!("{url}/api/v1/teams/{team}/api-tokens"),
@@ -187,14 +188,17 @@ pub async fn lab() -> Result<()> {
 pub async fn dogfood() -> Result<()> {
 	let url = var("PODKIT_URL")?.trim_end_matches('/').to_owned();
 	let session = login(&url, &var("DOGFOOD_EMAIL")?, &var("DOGFOOD_PASSWORD")?).await?;
-	let teams = expect(
+	let (status, teams) = call(
 		Method::GET,
 		&format!("{url}/api/v1/instance/teams?limit=200"),
 		Some(&session),
 		None,
-		&[200],
 	)
 	.await?;
+	if status.as_u16() == 404 {
+		return dogfood_member(&url, &session).await;
+	}
+	anyhow::ensure!(status.as_u16() == 200, "list teams: {status}: {teams}");
 	for t in teams["items"].as_array().into_iter().flatten() {
 		if t["slug"].as_str().is_some_and(|s| s.starts_with("e2e-")) {
 			let id = &t["id"];
@@ -231,6 +235,9 @@ pub async fn dogfood() -> Result<()> {
 
 /// Delete the throwaway team of [`dogfood`].
 pub async fn teardown_dogfood() -> Result<()> {
+	if std::env::var_os("PODKIT_SESSION").is_none() {
+		return Ok(());
+	}
 	let url = var("PODKIT_URL")?.trim_end_matches('/').to_owned();
 	let team = var("PODKIT_TEAM")?;
 	expect(
@@ -242,4 +249,35 @@ pub async fn teardown_dogfood() -> Result<()> {
 	)
 	.await
 	.map(|_| ())
+}
+
+/// An account that is not the instance administrator cannot make teams: use the team `e2e`
+/// the administrator made for it. Scenarios delete what they create, and nothing is torn down.
+async fn dogfood_member(url: &str, session: &str) -> Result<()> {
+	let teams = expect(
+		Method::GET,
+		&format!("{url}/api/v1/teams"),
+		Some(session),
+		None,
+		&[200],
+	)
+	.await?;
+	let Some(team) = teams
+		.as_array()
+		.into_iter()
+		.flatten()
+		.find(|t| t["slug"] == "e2e")
+	else {
+		bail!(
+			"DOGFOOD_EMAIL is not the instance administrator and is in no team with the slug e2e: \
+			 as the administrator, make a team e2e (it gets the local server) and add the account as Owner"
+		);
+	};
+	let team = team["id"].to_string();
+	let token = make_token(url, session, &team).await?;
+	export(&[
+		("PODKIT_URL", url),
+		("PODKIT_TOKEN", &token),
+		("PODKIT_TEAM", &team),
+	])
 }

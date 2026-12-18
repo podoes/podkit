@@ -2,6 +2,7 @@
 
 mod apps;
 mod common;
+mod dogfood;
 mod install;
 mod servers;
 mod tls;
@@ -31,4 +32,10 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("servers.remote.rootless", scenario!(servers::rootless)),
 	("servers.remote.rootful", scenario!(servers::rootful)),
 	("tls.acme.pebble", scenario!(tls::acme_pebble)),
+	("install.debian", scenario!(install::local_server_active)),
+	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
+	(
+		"dogfood.tls.letsencrypt",
+		scenario!(dogfood::tls_letsencrypt),
+	),
 ];
