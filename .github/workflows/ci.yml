@@ -128,6 +128,14 @@ jobs:
           key: verus-0.2026.12.13.c2ee748-rust-1.100.1
       - run: scripts/verus.sh
 
+  formal-tla:
+    name: formal / tla
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - run: scripts/tlc.sh JobClaim
+
   e2e-map:
     name: e2e / map
     runs-on: ubuntu-latest
@@ -200,7 +208,7 @@ jobs:
   publish:
     name: docker / publish
     if: github.event_name == 'push'
-    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit, e2e-map, e2e-vm, formal-verus]
+    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit, e2e-map, e2e-vm, formal-tla, formal-verus]
     runs-on: ubuntu-latest
     permissions:
       contents: read
