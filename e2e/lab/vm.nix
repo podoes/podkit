@@ -13,6 +13,9 @@ let
       cores = 2;
       diskSize = 8192;
       podman.enable = true;
+      # A container made through the API gets a hosts file without the host's entries, so the
+      # test network's names (acme.test) would not resolve inside podgate.
+      containers.containersConf.settings.containers.base_hosts_file = "/etc/hosts";
     };
     environment.systemPackages = with pkgs; [
       git

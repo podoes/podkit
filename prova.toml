@@ -71,7 +71,6 @@ timeout_secs = 900
 [[scenario]]
 id = "tls.acme.pebble"
 lab = "vm"
-needs = ["E2E_ACME_PODGATE"]
 run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
 timeout_secs = 900
 
@@ -535,9 +534,6 @@ title = "Issue certificates for custom domains with the podgate proxy"
 doc = "docs/gateway.md"
 paths = ["agent/src/podgate.rs", "agent/src/podgate_events.rs"]
 scenarios = ["tls.acme.pebble"]
-unproven = [
-	{ what = "podgate cannot create an ACME account against pebble in the VM lab; the scenario is opt in (E2E_ACME_PODGATE=1)", issue = 421, blocks_release = false },
-]
 
 [[feature]]
 id = "proxy_switch"
