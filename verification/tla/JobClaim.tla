@@ -26,12 +26,13 @@ VARIABLES
     claimedBy,  \* claimedBy[j]: the process that claimed j, or "none"
     phase,      \* phase[p]: "new", "locked", "read", "probed", "up", "dead"
     liveness,   \* liveness[p]: p holds pg_advisory_lock(instance), so others cannot take it
+    heartbeat,  \* heartbeat[p]: p's jobs beat within STALE_AFTER; only a dead process stops beating
     executing,  \* executing[j]: a live process is running j right now
     canary,     \* canary[a]: application a has a canary policy
     owners,     \* owners[p]: the claimed_by values recover() read
     gone        \* gone[p]: the owners whose liveness lock recover() could take
 
-vars == <<status, claimedBy, phase, liveness, executing, canary, owners, gone>>
+vars == <<status, claimedBy, phase, liveness, heartbeat, executing, canary, owners, gone>>
 
 Apps == {App[j] : j \in Jobs}
 Exempt(j) == Kind[j] = "preview"
@@ -42,6 +43,7 @@ TypeOK ==
     /\ claimedBy \in [Jobs -> Procs \cup {"none"}]
     /\ phase \in [Procs -> {"new", "locked", "read", "probed", "up", "dead"}]
     /\ liveness \in [Procs -> BOOLEAN]
+    /\ heartbeat \in [Procs -> BOOLEAN]
     /\ executing \in [Jobs -> BOOLEAN]
     /\ canary \in [Apps -> BOOLEAN]
     /\ owners \in [Procs -> SUBSET Procs]
@@ -52,39 +54,43 @@ Init ==
     /\ claimedBy = [j \in Jobs |-> "none"]
     /\ phase = [p \in Procs |-> "new"]
     /\ liveness = [p \in Procs |-> FALSE]
+    /\ heartbeat = [p \in Procs |-> TRUE]
     /\ executing = [j \in Jobs |-> FALSE]
     /\ canary \in [Apps -> BOOLEAN]
     /\ owners = [p \in Procs |-> {}]
     /\ gone = [p \in Procs |-> {}]
 
-(* worker.rs:recover, first statement: SELECT pg_advisory_lock(instance) on a dedicated connection. *)
+(* worker.rs:take_liveness, at start: SELECT pg_advisory_lock(instance) on a dedicated connection. *)
 RecoverLock(p) ==
     /\ phase[p] = "new"
     /\ liveness' = [liveness EXCEPT ![p] = TRUE]
     /\ phase' = [phase EXCEPT ![p] = "locked"]
-    /\ UNCHANGED <<status, claimedBy, executing, canary, owners, gone>>
+    /\ UNCHANGED <<status, claimedBy, executing, canary, owners, gone, heartbeat>>
 
-(* worker.rs:recover: SELECT DISTINCT claimed_by FROM jobs WHERE status = 'running'. *)
+(* worker.rs:reap, first statement: the owners of running jobs whose heartbeat is stale, other than
+   this process. After the start, the keeper runs it again every beat, so a process may begin it
+   again from "up". *)
 RecoverRead(p) ==
-    /\ phase[p] = "locked"
-    /\ owners' = [owners EXCEPT ![p] = {claimedBy[j] : j \in Running}]
+    /\ phase[p] \in {"locked", "up"}
+    /\ owners' = [owners EXCEPT ![p] =
+        {claimedBy[j] : j \in {r \in Running : claimedBy[r] # p /\ (claimedBy[r] = "none" \/ ~heartbeat[claimedBy[r]])}}]
     /\ phase' = [phase EXCEPT ![p] = "read"]
-    /\ UNCHANGED <<status, claimedBy, liveness, executing, canary, gone>>
+    /\ UNCHANGED <<status, claimedBy, liveness, executing, canary, gone, heartbeat>>
 
-(* worker.rs:recover, loop: SELECT pg_try_advisory_lock(owner); free means the owner is gone. *)
+(* worker.rs:reap, loop: SELECT pg_try_advisory_lock(owner); free means the owner is gone. *)
 RecoverProbe(p) ==
     /\ phase[p] = "read"
     /\ gone' = [gone EXCEPT ![p] = {o \in owners[p] \ {"none"} : ~liveness[o]}]
     /\ phase' = [phase EXCEPT ![p] = "probed"]
-    /\ UNCHANGED <<status, claimedBy, liveness, executing, canary, owners>>
+    /\ UNCHANGED <<status, claimedBy, liveness, executing, canary, owners, heartbeat>>
 
-(* worker.rs:recover: UPDATE jobs SET status = 'failed' WHERE status = 'running' AND claimed_by = ANY(gone). *)
+(* worker.rs:reap: UPDATE jobs SET status = 'failed' WHERE status = 'running' AND claimed_by = ANY(gone). *)
 RecoverFail(p) ==
     /\ phase[p] = "probed"
     /\ status' = [j \in Jobs |->
         IF status[j] = "running" /\ claimedBy[j] \in gone[p] THEN "failed" ELSE status[j]]
     /\ phase' = [phase EXCEPT ![p] = "up"]
-    /\ UNCHANGED <<claimedBy, liveness, executing, canary, owners, gone>>
+    /\ UNCHANGED <<claimedBy, liveness, executing, canary, owners, gone, heartbeat>>
 
 (* worker.rs:claim_one: the UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1), inside
    claim()'s transaction under pg_advisory_xact_lock(CLAIM_LOCK), so each claim reads what the last wrote. *)
@@ -102,14 +108,15 @@ Claim(p, j) ==
     /\ status' = [status EXCEPT ![j] = "running"]
     /\ claimedBy' = [claimedBy EXCEPT ![j] = p]
     /\ executing' = [executing EXCEPT ![j] = TRUE]
-    /\ UNCHANGED <<phase, liveness, canary, owners, gone>>
+    /\ UNCHANGED <<phase, liveness, canary, owners, gone, heartbeat>>
 
-(* worker.rs:run_job: UPDATE jobs SET status = $2 ... WHERE id = $1; it does not look at the current status. *)
+(* worker.rs:store_outcome: UPDATE jobs SET status = $2 ... WHERE id = $1 AND status = 'running'; a job
+   that is no longer running keeps its status. *)
 Finish(p, j) ==
     /\ executing[j] /\ claimedBy[j] = p
-    /\ status' = [status EXCEPT ![j] = "done"]
+    /\ status' = [status EXCEPT ![j] = IF status[j] = "running" THEN "done" ELSE status[j]]
     /\ executing' = [executing EXCEPT ![j] = FALSE]
-    /\ UNCHANGED <<claimedBy, phase, liveness, canary, owners, gone>>
+    /\ UNCHANGED <<claimedBy, phase, liveness, canary, owners, gone, heartbeat>>
 
 (* The process dies: its connections close, so its advisory lock is released, and its jobs stop. *)
 Crash(p) ==
@@ -117,7 +124,7 @@ Crash(p) ==
     /\ phase' = [phase EXCEPT ![p] = "dead"]
     /\ liveness' = [liveness EXCEPT ![p] = FALSE]
     /\ executing' = [j \in Jobs |-> IF claimedBy[j] = p THEN FALSE ELSE executing[j]]
-    /\ UNCHANGED <<status, claimedBy, canary, owners, gone>>
+    /\ UNCHANGED <<status, claimedBy, canary, owners, gone, heartbeat>>
 
 (* Fault: the connection that holds the advisory lock drops while the process keeps running its jobs. *)
 DropLiveness(p) ==
@@ -125,17 +132,33 @@ DropLiveness(p) ==
     /\ liveness[p]
     /\ phase[p] # "dead"
     /\ liveness' = [liveness EXCEPT ![p] = FALSE]
-    /\ UNCHANGED <<status, claimedBy, phase, executing, canary, owners, gone>>
+    /\ UNCHANGED <<status, claimedBy, phase, executing, canary, owners, gone, heartbeat>>
+
+(* worker.rs:keep: the liveness connection answers no more, so the process takes the lock again. *)
+Relock(p) ==
+    /\ ConnectionLoss
+    /\ phase[p] \in {"locked", "read", "probed", "up"}
+    /\ ~liveness[p]
+    /\ liveness' = [liveness EXCEPT ![p] = TRUE]
+    /\ UNCHANGED <<status, claimedBy, phase, executing, canary, owners, gone, heartbeat>>
+
+(* A dead process stops beating, and STALE_AFTER passes. A live process always beats (worker.rs:keep
+   runs on its own task over the pool, not over the liveness connection). *)
+Expire(p) ==
+    /\ phase[p] = "dead"
+    /\ heartbeat[p]
+    /\ heartbeat' = [heartbeat EXCEPT ![p] = FALSE]
+    /\ UNCHANGED <<status, claimedBy, phase, liveness, executing, canary, owners, gone>>
 
 (* Fault: an application's canary policy is set or cleared while its deploy runs (applications.canary). *)
 ToggleCanary(a) ==
     /\ CanaryToggles
     /\ canary' = [canary EXCEPT ![a] = ~canary[a]]
-    /\ UNCHANGED <<status, claimedBy, phase, liveness, executing, owners, gone>>
+    /\ UNCHANGED <<status, claimedBy, phase, liveness, executing, owners, gone, heartbeat>>
 
 Next ==
     \/ \E p \in Procs : RecoverLock(p) \/ RecoverRead(p) \/ RecoverProbe(p) \/ RecoverFail(p)
-                        \/ Crash(p) \/ DropLiveness(p)
+                        \/ Crash(p) \/ DropLiveness(p) \/ Relock(p) \/ Expire(p)
     \/ \E p \in Procs, j \in Jobs : Claim(p, j) \/ Finish(p, j)
     \/ \E a \in Apps : ToggleCanary(a)
 

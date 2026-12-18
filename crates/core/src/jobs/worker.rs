@@ -79,40 +79,120 @@ impl Jobs {
 	}
 }
 
+/// How often a process says it is alive, takes its liveness lock again when that connection was
+/// lost, and looks for jobs of processes that are gone.
+const HEARTBEAT_EVERY: Duration = Duration::from_secs(5);
+/// A process whose jobs have not beaten for this long, and whose liveness lock is free, is gone.
+/// Several beats, so a slow database round trip does not make a live process look dead.
+const STALE_AFTER_SECS: f64 = 30.0;
+
+/// A dedicated connection that holds this process's advisory lock for as long as it lives.
+/// With `wait` false, `None` when the lock is held: by an older session of this process that the
+/// database has not noticed is dead yet. Waiting for it would stall the heartbeat, so a beat
+/// tries again at the next one.
+async fn take_liveness(
+	state: &AppState,
+	wait: bool,
+) -> Result<Option<sqlx::PgConnection>, sqlx::Error> {
+	let mut live = sqlx::PgConnection::connect_with(&state.db.connect_options()).await?;
+	if wait {
+		sqlx::query("SELECT pg_advisory_lock($1)")
+			.bind(state.jobs.instance)
+			.execute(&mut live)
+			.await?;
+		return Ok(Some(live));
+	}
+	let taken: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+		.bind(state.jobs.instance)
+		.fetch_one(&mut live)
+		.await?;
+	Ok(taken.then_some(live))
+}
+
 /// Fails every job left `running` by a process that is gone. A process that is still there,
 /// another control plane over the same database, keeps its jobs. Run before the dispatcher.
 pub async fn recover(state: &AppState) -> Result<(), sqlx::Error> {
-	let mut live = sqlx::PgConnection::connect_with(&state.db.connect_options()).await?;
-	sqlx::query("SELECT pg_advisory_lock($1)")
-		.bind(state.jobs.instance)
-		.execute(&mut live)
-		.await?;
-	let owners: Vec<Option<i64>> =
-		sqlx::query_scalar("SELECT DISTINCT claimed_by FROM jobs WHERE status = 'running'")
-			.fetch_all(&state.db)
-			.await?;
+	let Some(mut live) = take_liveness(state, true).await? else {
+		return Ok(());
+	};
+	reap(state, &mut live).await?;
+	*state.jobs.liveness.lock().await = Some(live);
+	Ok(())
+}
+
+/// One beat of this process, every [`HEARTBEAT_EVERY`] until it exits: marks its running jobs
+/// as alive, takes the liveness lock again when its connection was lost, and fails the jobs of
+/// processes that are gone, which a restart of this one would otherwise be the only way to find.
+pub async fn run_keeper(state: AppState) {
+	let mut tick = tokio::time::interval(HEARTBEAT_EVERY);
+	tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+	loop {
+		tick.tick().await;
+		if let Err(e) = keep(&state).await {
+			tracing::error!("job heartbeat failed: {e}");
+		}
+	}
+}
+
+async fn keep(state: &AppState) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE jobs SET heartbeat_at = NOW() WHERE status = 'running' AND claimed_by = $1",
+	)
+	.bind(state.jobs.instance)
+	.execute(&state.db)
+	.await?;
+	let mut slot = state.jobs.liveness.lock().await;
+	let held = match slot.as_mut() {
+		Some(conn) => sqlx::query("SELECT 1").execute(conn).await.is_ok(),
+		None => false,
+	};
+	if !held {
+		*slot = None;
+		tracing::warn!("the liveness connection was lost; taking the lock again");
+		*slot = take_liveness(state, false).await?;
+	}
+	match slot.as_mut() {
+		Some(live) => reap(state, live).await,
+		None => Ok(()),
+	}
+}
+
+/// Fails the running jobs of the processes that are gone: no heartbeat for [`STALE_AFTER_SECS`]
+/// and a free liveness lock. Either alone is not enough: a lost liveness connection frees the
+/// lock of a process that is still running its jobs, and a slow heartbeat is not a death.
+async fn reap(state: &AppState, live: &mut sqlx::PgConnection) -> Result<(), sqlx::Error> {
+	let owners: Vec<Option<i64>> = sqlx::query_scalar(
+		"SELECT DISTINCT claimed_by FROM jobs
+		WHERE status = 'running' AND (claimed_by IS NULL OR claimed_by <> $1)
+			AND (heartbeat_at IS NULL OR heartbeat_at < NOW() - make_interval(secs => $2))",
+	)
+	.bind(state.jobs.instance)
+	.bind(STALE_AFTER_SECS)
+	.fetch_all(&state.db)
+	.await?;
 	let mut gone = Vec::new();
 	for owner in owners.into_iter().flatten() {
 		let free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
 			.bind(owner)
-			.fetch_one(&mut live)
+			.fetch_one(&mut *live)
 			.await?;
 		if free {
 			sqlx::query("SELECT pg_advisory_unlock($1)")
 				.bind(owner)
-				.execute(&mut live)
+				.execute(&mut *live)
 				.await?;
 			gone.push(owner);
 		}
 	}
-	*state.jobs.liveness.lock().await = Some(live);
 	let rows = sqlx::query_as::<_, (JobKind, i64)>(
 		"UPDATE jobs SET status = 'failed', error = $1, finished_at = NOW()
-		WHERE status = 'running' AND (claimed_by IS NULL OR claimed_by = ANY($2))
+		WHERE status = 'running' AND (claimed_by = ANY($2)
+			OR (claimed_by IS NULL AND (heartbeat_at IS NULL OR heartbeat_at < NOW() - make_interval(secs => $3))))
 		RETURNING kind, target_id",
 	)
 	.bind(INTERRUPTED)
 	.bind(&gone)
+	.bind(STALE_AFTER_SECS)
 	.fetch_all(&state.db)
 	.await?;
 	for (kind, target_id) in rows {
@@ -184,7 +264,7 @@ async fn claim_one(
 	instance: i64,
 ) -> Result<Option<Job>, sqlx::Error> {
 	sqlx::query_as::<_, Job>(
-		"UPDATE jobs SET status = 'running', started_at = NOW(), claimed_by = $2 WHERE id = (
+		"UPDATE jobs SET status = 'running', started_at = NOW(), heartbeat_at = NOW(), claimed_by = $2 WHERE id = (
 			SELECT j.id FROM jobs j
 			WHERE j.status = 'queued' AND j.run_after <= NOW()
 				AND NOT EXISTS (SELECT 1 FROM jobs r WHERE r.status = 'running' AND r.lock_key = j.lock_key)
@@ -236,15 +316,13 @@ async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 		Err(JobFailure::Cancelled) => (JobStatus::Cancelled, None),
 		Err(JobFailure::Failed(message)) => (JobStatus::Failed, Some(message.as_str())),
 	};
-	if let Err(e) =
-		sqlx::query("UPDATE jobs SET status = $2, error = $3, finished_at = NOW() WHERE id = $1")
-			.bind(job.id)
-			.bind(status)
-			.bind(error)
-			.execute(&state.db)
-			.await
-	{
-		tracing::error!(job = %job.id, "failed to finalize job: {e}");
+	match store_outcome(&state.db, job.id, status, error).await {
+		Ok(true) => {}
+		Ok(false) => tracing::warn!(
+			job = %job.id,
+			"the job was no longer running when it finished; its stored status stays"
+		),
+		Err(e) => tracing::error!(job = %job.id, "failed to finalize job: {e}"),
 	}
 	if let Err(failure) = &result {
 		fail_target(&state, job.kind, job.target_id, failure).await;
@@ -393,6 +471,25 @@ async fn dispatch(
 		JobKind::ApplicationMove => crate::moves::run::run_move(state, job, token, log).await,
 		JobKind::ServerDrain => crate::moves::run::run_drain(state, job, token, log).await,
 	}
+}
+
+/// Stores how a job ended, unless something else already settled it (a peer that took this
+/// process for dead): a finished job's status is never overwritten. Whether it was stored.
+async fn store_outcome(
+	db: &PgPool,
+	id: JobId,
+	status: JobStatus,
+	error: Option<&str>,
+) -> Result<bool, sqlx::Error> {
+	let stored = sqlx::query(
+		"UPDATE jobs SET status = $2, error = $3, finished_at = NOW() WHERE id = $1 AND status = 'running'",
+	)
+	.bind(id)
+	.bind(status)
+	.bind(error)
+	.execute(db)
+	.await?;
+	Ok(stored.rows_affected() == 1)
 }
 
 /// Cancels a queued job outright or signals a running one. Returns whether
@@ -737,5 +834,133 @@ mod tests {
 				("app:3".to_owned(), "failed".to_owned()),
 			]
 		);
+	}
+	async fn run_as(db: &PgPool, owner: i64, lock: &str, beat: &str) -> JobId {
+		let server = seed_server(db).await;
+		queue(db, server, lock).await;
+		sqlx::query_scalar(
+			"UPDATE jobs SET status = 'running', claimed_by = $2,
+				heartbeat_at = NOW() - make_interval(secs => $3::float8)
+			WHERE lock_key = $1 RETURNING id",
+		)
+		.bind(lock)
+		.bind(owner)
+		.bind(beat.parse::<f64>().unwrap())
+		.fetch_one(db)
+		.await
+		.unwrap()
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_beat_does_not_wait_for_a_stale_session_that_still_holds_the_lock(db: PgPool) {
+		let a = crate::tests::state(db.clone());
+		let job = run_as(&db, a.jobs.instance, "app:1", "300").await;
+		// The old liveness session, which the database has not noticed is dead.
+		let mut old = sqlx::PgConnection::connect_with(&db.connect_options())
+			.await
+			.unwrap();
+		sqlx::query("SELECT pg_advisory_lock($1)")
+			.bind(a.jobs.instance)
+			.execute(&mut old)
+			.await
+			.unwrap();
+
+		tokio::time::timeout(Duration::from_secs(10), keep(&a))
+			.await
+			.expect("the beat waited for the old session's lock")
+			.unwrap();
+
+		let beat: bool = sqlx::query_scalar(
+			"SELECT heartbeat_at > NOW() - INTERVAL '1 minute' FROM jobs WHERE id = $1",
+		)
+		.bind(job)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+		assert!(beat, "the beat did not refresh the heartbeat");
+		assert!(a.jobs.liveness.lock().await.is_none());
+
+		// The old session ends; the next beat takes the lock.
+		drop(old);
+		for _ in 0..50 {
+			keep(&a).await.unwrap();
+			if a.jobs.liveness.lock().await.is_some() {
+				return;
+			}
+			tokio::time::sleep(Duration::from_millis(100)).await;
+		}
+		panic!("the beat never took the lock after the old session ended");
+	}
+
+	async fn status_of(db: &PgPool, id: JobId) -> String {
+		sqlx::query_scalar("SELECT status::text FROM jobs WHERE id = $1")
+			.bind(id)
+			.fetch_one(db)
+			.await
+			.unwrap()
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_peer_keeps_the_job_of_a_process_that_lost_its_liveness_connection(db: PgPool) {
+		let a = crate::tests::state(db.clone());
+		let b = crate::tests::state(db.clone());
+		// A runs the job and beats, but its liveness lock is gone: it never held one here.
+		let job = run_as(&db, a.jobs.instance, "app:1", "1").await;
+
+		recover(&b).await.unwrap();
+		assert_eq!(status_of(&db, job).await, "running");
+
+		// Silent for longer than a beat can be late, with the lock still free: A is gone.
+		sqlx::query("UPDATE jobs SET heartbeat_at = NOW() - INTERVAL '5 minutes'")
+			.execute(&db)
+			.await
+			.unwrap();
+		keep(&b).await.unwrap();
+		assert_eq!(status_of(&db, job).await, "failed");
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_beat_takes_the_liveness_lock_again_and_refreshes_the_heartbeat(db: PgPool) {
+		let a = crate::tests::state(db.clone());
+		let b = crate::tests::state(db.clone());
+		let job = run_as(&db, a.jobs.instance, "app:1", "300").await;
+
+		keep(&a).await.unwrap();
+
+		// B finds A's lock held and its heartbeat fresh: the job stays.
+		recover(&b).await.unwrap();
+		assert_eq!(status_of(&db, job).await, "running");
+		let mut probe = sqlx::PgConnection::connect_with(&db.connect_options())
+			.await
+			.unwrap();
+		let free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+			.bind(a.jobs.instance)
+			.fetch_one(&mut probe)
+			.await
+			.unwrap();
+		assert!(!free, "the beat did not take the liveness lock");
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_job_failed_by_a_peer_is_not_overwritten_when_its_process_finishes(db: PgPool) {
+		let a = crate::tests::state(db.clone());
+		let job = run_as(&db, a.jobs.instance, "app:1", "300").await;
+		recover(&crate::tests::state(db.clone())).await.unwrap();
+		assert_eq!(status_of(&db, job).await, "failed");
+
+		assert!(
+			!store_outcome(&db, job, JobStatus::Succeeded, None)
+				.await
+				.unwrap()
+		);
+		assert_eq!(status_of(&db, job).await, "failed");
+
+		let running = run_as(&db, a.jobs.instance, "app:2", "1").await;
+		assert!(
+			store_outcome(&db, running, JobStatus::Succeeded, None)
+				.await
+				.unwrap()
+		);
+		assert_eq!(status_of(&db, running).await, "succeeded");
 	}
 }
