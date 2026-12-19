@@ -7,6 +7,22 @@ let
   setupToken = "e2e-setup-token-0123456789abcdef0123";
   ca = nodes: nodes.acme.test-support.acme.caCert;
 
+  # Names served from `rootless` over HTTP-01: pebble finds them in the hosts file of `acme`.
+  rootlessHosts = [
+    "whoami.e2e.test"
+    "tpl.e2e.test"
+    "stack.e2e.test"
+    "iac.e2e.test"
+  ];
+
+  # The zone BIND on `acme` holds. A host in it has no address for pebble, so only a TXT record
+  # written over RFC 2136 (the TSIG key `acme.`) can prove it. podgate asks the zone's name
+  # servers, found by an NS lookup through the resolver of the node it runs on, before it tells
+  # the CA to look.
+  dnsZone = "dns.e2e.test";
+  dnsHost = "paths.${dnsZone}";
+  tsigSecret = "cG9ka2l0LXRzaWctc2VjcmV0LWZvci10aGUtdGVzdA==";
+
   # podkit takes a backup target that is plain http only on localhost, so Garage's S3 API is
   # served over https by nginx on `garage`, with a certificate from a CA that only `server` trusts.
   s3 = {
@@ -57,8 +73,9 @@ let
     security.pki.certificateFiles = [ (ca nodes) ];
     environment.etc."podkit-e2e/pebble-ca.pem".source = ca nodes;
     # podkit refuses a custom domain that does not resolve.
-    networking.hosts.${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
+    networking.hosts.${nodes.rootless.networking.primaryIPAddress} = rootlessHosts ++ [ dnsHost ];
     networking.hosts.${nodes.server.networking.primaryIPAddress} = [ "failover.e2e.test" ];
+    networking.hosts.${nodes.acme.networking.primaryIPAddress} = [ "ns.${dnsZone}" ];
     # Containers have no IPv6 route: leave the test network's IPv6 addresses out of /etc/hosts.
     systemd.services.hosts-ipv4-only = {
       wantedBy = [ "multi-user.target" ];
@@ -197,7 +214,12 @@ in
       };
     };
 
-    rootless = { ... }: { imports = [ common ]; };
+    rootless = { nodes, ... }: {
+      imports = [ common ];
+      # Containers resolve through this node's resolver. BIND on `acme` answers for the zone and
+      # forwards every other name to the user-mode network's resolver.
+      networking.nameservers = [ nodes.acme.networking.primaryIPAddress ];
+    };
 
     rootful = { ... }: {
       imports = [ common ];
@@ -271,14 +293,55 @@ in
         };
       };
 
-    acme = { nodes, ... }: {
-      imports = [ "${pkgs.path}/nixos/tests/common/acme/server" ];
-      # pebble finds the application's host name through /etc/hosts.
-      networking.hosts = {
-        ${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
-        ${nodes.server.networking.primaryIPAddress} = [ "failover.e2e.test" ];
+    acme = { nodes, ... }:
+      let
+        zoneFile = pkgs.writeText "${dnsZone}.zone" ''
+          $TTL 60
+          @ IN SOA ns.${dnsZone}. admin.${dnsZone}. 1 3600 600 86400 60
+          @ IN NS ns.${dnsZone}.
+          ns IN A ${nodes.acme.networking.primaryIPAddress}
+        '';
+      in
+      {
+        imports = [ "${pkgs.path}/nixos/tests/common/acme/server" ];
+        # pebble finds the application's host name through /etc/hosts.
+        networking.hosts = {
+          ${nodes.rootless.networking.primaryIPAddress} = rootlessHosts;
+          ${nodes.server.networking.primaryIPAddress} = [ "failover.e2e.test" ];
+        };
+
+        # The name server of `dnsZone`, which takes TSIG-signed updates. It resolves everything
+        # else through the user-mode network (10.0.2.3), so nodes can use it as their only resolver
+        # and pebble, which asks the local resolver, finds the TXT records.
+        services.bind = {
+          enable = true;
+          forwarders = [ "10.0.2.3" ];
+          cacheNetworks = [ "any" ];
+          extraOptions = ''
+            dnssec-validation no;
+            empty-zones-enable no;
+          '';
+          extraConfig = ''
+            key "acme" { algorithm hmac-sha256; secret "${tsigSecret}"; };
+          '';
+          zones.${dnsZone} = {
+            master = true;
+            file = "${dnsZone}.zone";
+            extraConfig = ''
+              allow-update { key "acme"; };
+            '';
+          };
+          # named works in /run/named, where the zone and its journal are writable; the check
+          # builds the configuration in a fake directory.
+          preCheckConfig = ''
+            mkdir -p /tmp/test-fake-directory-for-named-checkconf
+            cp ${zoneFile} /tmp/test-fake-directory-for-named-checkconf/${dnsZone}.zone
+          '';
+        };
+        systemd.services.bind.preStart = ''
+          [ -e /run/named/${dnsZone}.zone ] || install -m 644 ${zoneFile} /run/named/${dnsZone}.zone
+        '';
       };
-    };
 
     garage = { ... }: {
       virtualisation.memorySize = 768;
