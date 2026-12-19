@@ -36,6 +36,9 @@ const KEEP: Duration = Duration::from_mins(15);
 /// How many previews one team keeps at once. A team that plans more loses its own oldest, never
 /// another team's.
 const MAX_KEPT: usize = 8;
+/// How many previews the whole instance keeps at once, each with the plan's text in memory. Past
+/// it the new preview is refused, so one team can never push another's out.
+const MAX_KEPT_TOTAL: usize = 256;
 
 /// What to read, and where it goes.
 #[derive(Clone)]
@@ -93,6 +96,29 @@ fn lock() -> std::sync::MutexGuard<'static, HashMap<String, Kept>> {
 		.unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Drops what expired, and the oldest of `team` when it keeps its limit, so one more preview fits.
+///
+/// # Errors
+/// The instance already keeps [`MAX_KEPT_TOTAL`] previews of other teams.
+fn make_room(kept: &mut HashMap<String, Kept>, team: TeamId) -> AppResult<()> {
+	kept.retain(|_, k| k.at.elapsed() < KEEP);
+	if kept.values().filter(|k| k.team == team).count() >= MAX_KEPT
+		&& let Some(oldest) = kept
+			.iter()
+			.filter(|(_, k)| k.team == team)
+			.min_by_key(|(_, k)| k.at)
+			.map(|(id, _)| id.clone())
+	{
+		kept.remove(&oldest);
+	}
+	if kept.len() >= MAX_KEPT_TOTAL {
+		return Err(ServerError::Conflict(
+			"too many imports are waiting to be applied; try again in a few minutes".to_owned(),
+		));
+	}
+	Ok(())
+}
+
 fn keep(
 	state: &AppState,
 	user: UserId,
@@ -107,16 +133,7 @@ fn keep(
 		.map_err(|_| ServerError::Internal)?;
 	let id = random_id();
 	let mut kept = lock();
-	kept.retain(|_, k| k.at.elapsed() < KEEP);
-	if kept.values().filter(|k| k.team == team).count() >= MAX_KEPT
-		&& let Some(oldest) = kept
-			.iter()
-			.filter(|(_, k)| k.team == team)
-			.min_by_key(|(_, k)| k.at)
-			.map(|(id, _)| id.clone())
-	{
-		kept.remove(&oldest);
-	}
+	make_room(&mut kept, team)?;
 	kept.insert(
 		id.clone(),
 		Kept {
@@ -317,4 +334,47 @@ pub async fn run(
 	}
 	let applied = apply(state, user, team, preview.source, &preview.id, deploy).await?;
 	Ok((preview, Some(applied)))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn kept_for(team: TeamId) -> Kept {
+		Kept {
+			user: UserId(1),
+			team,
+			at: Instant::now(),
+			source: Source::Coolify,
+			file: String::new(),
+			secrets: Vec::new(),
+		}
+	}
+
+	#[test]
+	fn a_team_over_its_limit_loses_its_own_oldest_and_a_full_instance_refuses() {
+		let mine = TeamId(1);
+		let mut kept = HashMap::new();
+		for n in 0..MAX_KEPT {
+			kept.insert(format!("mine-{n}"), kept_for(mine));
+		}
+		make_room(&mut kept, mine).unwrap();
+		assert_eq!(
+			kept.len(),
+			MAX_KEPT - 1,
+			"the team's oldest preview made room for the new one"
+		);
+
+		let mut full = HashMap::new();
+		for n in 0..i64::try_from(MAX_KEPT_TOTAL).unwrap() {
+			full.insert(format!("other-{n}"), kept_for(TeamId(1000 + n)));
+		}
+		let refused = make_room(&mut full, mine).unwrap_err();
+		assert!(matches!(refused, ServerError::Conflict(_)), "{refused:?}");
+		assert_eq!(
+			full.len(),
+			MAX_KEPT_TOTAL,
+			"nobody else's preview was dropped to fit the new one"
+		);
+	}
 }
