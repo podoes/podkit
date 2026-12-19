@@ -68,6 +68,35 @@ pub fn agent_binary() -> std::path::PathBuf {
 		})
 }
 
+/// Names the `podkit-agent` that a gated container runs as its health check, because the agent
+/// in a live test is the test binary itself. The check runs inside the application's image
+/// (`traefik/whoami` has no libc and no loader), so it needs a static binary:
+/// `PODKIT_LIVE_STATIC_AGENT` names one (built for `x86_64-unknown-linux-musl`). Unset, it is the
+/// `podkit-agent` that `cargo build -p agent` leaves next to the test binary, which only runs
+/// where the container can reach the host's libraries (a Nix store the agent binds in).
+///
+/// # Panics
+/// When `cargo build -p agent` fails.
+pub fn use_the_real_agent_for_health_checks() {
+	if let Some(path) = std::env::var_os("PODKIT_LIVE_STATIC_AGENT") {
+		agent::health::set_agent_exe(path.into());
+		return;
+	}
+	let target = std::env::current_exe()
+		.unwrap()
+		.parent()
+		.and_then(std::path::Path::parent)
+		.unwrap()
+		.to_path_buf();
+	let build = std::process::Command::new("cargo")
+		.args(["build", "-p", "agent", "--bin", "podkit-agent"])
+		.env("SQLX_OFFLINE", "true")
+		.status()
+		.expect("cargo build -p agent");
+	assert!(build.success());
+	agent::health::set_agent_exe(target.join("podkit-agent"));
+}
+
 /// The Podman socket a live test runs against: `PODKIT_LIVE_PODMAN_SOCKET`, a service of its
 /// own, never the host's. Unset (or empty) the test has nothing to run on: it says so and
 /// the caller returns, so `--ignored` on a machine without one is a skip, not a panic.
