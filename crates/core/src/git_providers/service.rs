@@ -70,7 +70,7 @@ fn validate_name(name: &str) -> AppResult<String> {
 	Ok(name.to_owned())
 }
 
-/// A provider's address as stored: `http` or `https`, a host, no credentials, query or
+/// A provider's address as stored: `https` (`http` only for loopback), a host, no credentials, query or
 /// trailing slash.
 ///
 /// # Errors
@@ -90,6 +90,23 @@ pub fn normalize_base_url(raw: &str) -> AppResult<String> {
 		|| url.fragment().is_some()
 	{
 		return Err(bad());
+	}
+	// podkit clones through this address with the provider's token, and only over https or ssh
+	// (`docs/outbound.md`): a provider on plain http would connect and then fail every clone.
+	// Loopback never leaves the machine, and the outbound policy refuses it anyway.
+	let loopback = match url.host() {
+		Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
+		Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+		Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+		None => false,
+	};
+	if url.scheme() == "http" && !loopback {
+		return Err(ServerError::Validation(
+			"The address must start with https://. podkit clones through it with the access token, \
+			 and only over https or ssh, so a provider on plain http would connect and then fail \
+			 every clone."
+				.to_owned(),
+		));
 	}
 	Ok(url.as_str().trim_end_matches('/').to_owned())
 }
