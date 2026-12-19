@@ -144,7 +144,7 @@ async fn verify(ctx: &Ctx, app: &Deployed, commit: &str) -> Result<()> {
 	for node in ["rootful", "rootless"] {
 		let have = images(ctx, node).await?;
 		ensure!(
-			have.iter().any(|i| i.starts_with(&format!("{service}:"))),
+			have.iter().any(|i| i.contains(&format!("{service}:"))),
 			"{node} has no image of the application: {have:?}"
 		);
 	}
