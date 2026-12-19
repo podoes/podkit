@@ -208,6 +208,22 @@ impl Session {
 		})
 	}
 
+	/// The page's HTML.
+	pub async fn get(&self, path: &str) -> Result<String> {
+		let r = cli::client()
+			.get(format!("{}{path}", self.base))
+			.header("cookie", &self.cookie)
+			.send()
+			.await
+			.with_context(|| format!("GET {path}"))?;
+		let status = r.status();
+		let text = r.text().await?;
+		if !status.is_success() {
+			bail!("GET {path}: {status}");
+		}
+		Ok(text)
+	}
+
 	/// POST a form's signals to a page, as the page's own script does; the event stream that
 	/// answers.
 	pub async fn post(&self, path: &str, signals: &Value) -> Result<String> {
