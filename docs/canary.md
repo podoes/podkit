@@ -26,6 +26,8 @@ Capacity: with N replicas, a rollout runs 2N containers while the canary ramps (
 
 Promotion has one visible moment: while the final containers start, there are three revisions and podgate shares new sessions evenly between them. The old release takes a third of them for the few seconds the health check takes.
 
+Known limit (#517, podoes/podgate#63): when the old containers stop at the end of a promotion, podgate still lists the stopped container for about a second, and a request it sends there waits for the connection until the client gives up. A busy application can see a few failed requests at that moment, as it can at the end of any rolling deploy on podgate.
+
 A canary needs requests to judge. An application that gets no traffic during the ramp never reaches 100 percent, so its canary always ends in `Canary did not finish in time`; send it traffic, or turn the canary off for it. With `step_percent` 100 the canary starts with every session and is promoted at once, without being judged.
 
 The first deploy of an application, or a deploy where nothing of the application runs, has nothing to roll out beside and goes out directly (the log says so).
