@@ -28,6 +28,97 @@ pub(crate) const GITEA_PORT: u16 = 23000;
 pub(crate) const INGRESS_PORT: u16 = 28080;
 pub(crate) const HTTPS_PORT: u16 = 28081;
 pub(crate) const GITEA_IMAGE: &str = "docker.io/gitea/gitea:1.24-rootless";
+
+/// The machine's own address on its default route, where Gitea listens. The agent's `git clone`
+/// refuses loopback whatever the policy (docs/outbound.md), so Gitea has to sit on an address
+/// the policy can allow: a private one, with the state's `allow_private` on.
+pub(crate) fn gitea_host() -> std::net::IpAddr {
+	let socket = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+	socket
+		.connect("192.0.2.1:9")
+		.expect("this test needs a non-loopback address and a default route");
+	socket.local_addr().unwrap().ip()
+}
+
+/// Gitea speaks HTTPS: the agent clones only `https://` and `ssh://` addresses.
+pub(crate) fn gitea_origin() -> String {
+	format!("https://{}:{GITEA_PORT}", gitea_host())
+}
+
+/// Starts Gitea on [`gitea_host`] with a self-signed certificate, waits for it, and returns a
+/// client that takes that certificate. The git of the agent, which runs in this process, is told
+/// to take it too; the state of the test takes it with `Outbound::accepting_any_certificate`.
+pub(crate) async fn start_gitea(private: &Private) -> reqwest::Client {
+	let host = gitea_host();
+	let certs = private.root().join("certs");
+	std::fs::create_dir_all(&certs).unwrap();
+	let made = Command::new("openssl")
+		.args([
+			"req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+		])
+		.args(["-subj", "/CN=gitea", "-addext"])
+		.arg(format!("subjectAltName=IP:{host}"))
+		.arg("-keyout")
+		.arg(certs.join("key.pem"))
+		.arg("-out")
+		.arg(certs.join("cert.pem"))
+		.output()
+		.expect("openssl");
+	assert!(made.status.success(), "{}", text(&made));
+	// Read by the unprivileged user inside the container, which is not the owner here.
+	for dir_or_file in ["key.pem", "cert.pem", ""] {
+		let path = certs.join(dir_or_file);
+		let perms = if dir_or_file.is_empty() { 0o755 } else { 0o644 };
+		std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(perms))
+			.unwrap();
+	}
+	// SAFETY: the one place that writes the environment, before git is first run in this test.
+	unsafe { std::env::set_var("GIT_SSL_NO_VERIFY", "1") };
+
+	let started = private.podman(&[
+		"run",
+		"-d",
+		"--name",
+		"gitea",
+		"-p",
+		&format!("{host}:{GITEA_PORT}:3000"),
+		"-v",
+		&format!("{}:/certs:ro", certs.display()),
+		"-e",
+		"GITEA__security__INSTALL_LOCK=true",
+		"-e",
+		"GITEA__database__DB_TYPE=sqlite3",
+		"-e",
+		"GITEA__server__PROTOCOL=https",
+		"-e",
+		"GITEA__server__CERT_FILE=/certs/cert.pem",
+		"-e",
+		"GITEA__server__KEY_FILE=/certs/key.pem",
+		"-e",
+		&format!("GITEA__server__ROOT_URL={}/", gitea_origin()),
+		"-e",
+		"GITEA__server__DISABLE_SSH=true",
+		"-e",
+		"GITEA__service__DISABLE_REGISTRATION=true",
+		"-e",
+		"GITEA__webhook__ALLOWED_HOST_LIST=*",
+		GITEA_IMAGE,
+	]);
+	assert!(started.status.success(), "{}", text(&started));
+	let http = reqwest::Client::builder()
+		.danger_accept_invalid_certs(true)
+		.build()
+		.unwrap();
+	wait_for("gitea", 180, || async {
+		http.get(format!("{}/api/healthz", gitea_origin()))
+			.send()
+			.await
+			.is_ok_and(|r| r.status().is_success())
+	})
+	.await;
+	http
+}
+
 const DOCKERFILE: &str =
 	"FROM docker.io/library/alpine:3.21\nCMD [\"sh\", \"-c\", \"while true; do sleep 60; done\"]\n";
 
@@ -73,6 +164,11 @@ impl Private {
 				self.socket().display()
 			))
 			.status();
+	}
+
+	/// The directory of the service and its store.
+	pub(crate) fn root(&self) -> &std::path::Path {
+		&self.root
 	}
 
 	pub(crate) fn socket(&self) -> PathBuf {
@@ -133,7 +229,7 @@ pub(crate) struct Gitea {
 
 impl Gitea {
 	pub(crate) fn url(path: &str) -> String {
-		format!("http://127.0.0.1:{GITEA_PORT}/api/v1{path}")
+		format!("{}/api/v1{path}", gitea_origin())
 	}
 
 	pub(crate) async fn send(
@@ -221,6 +317,8 @@ async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 	let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap();
 	let podkit_port = listener.local_addr().unwrap().port();
 	let mut st = state(db.clone());
+	st.outbound.set_allow_private(true);
+	st.outbound = st.outbound.accepting_any_certificate();
 	{
 		let config = Arc::make_mut(&mut st.config);
 		config.ingress_port = INGRESS_PORT;
@@ -256,36 +354,7 @@ async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 	});
 
 	// Gitea, with an admin and a token.
-	let started = private.podman(&[
-		"run",
-		"-d",
-		"--name",
-		"gitea",
-		"-p",
-		&format!("127.0.0.1:{GITEA_PORT}:3000"),
-		"-e",
-		"GITEA__security__INSTALL_LOCK=true",
-		"-e",
-		"GITEA__database__DB_TYPE=sqlite3",
-		"-e",
-		&format!("GITEA__server__ROOT_URL=http://127.0.0.1:{GITEA_PORT}/"),
-		"-e",
-		"GITEA__server__DISABLE_SSH=true",
-		"-e",
-		"GITEA__service__DISABLE_REGISTRATION=true",
-		"-e",
-		"GITEA__webhook__ALLOWED_HOST_LIST=*",
-		GITEA_IMAGE,
-	]);
-	assert!(started.status.success(), "{}", text(&started));
-	let http = reqwest::Client::new();
-	wait_for("gitea", 180, || async {
-		http.get(format!("http://127.0.0.1:{GITEA_PORT}/api/healthz"))
-			.send()
-			.await
-			.is_ok_and(|r| r.status().is_success())
-	})
-	.await;
+	let http = start_gitea(&private).await;
 	let created = private.podman(&[
 		"exec",
 		"gitea",
@@ -351,7 +420,7 @@ async fn gitea_live_deploys_from_a_provider_and_a_push_redeploys(db: PgPool) {
 		&format!("/api/v1/teams/{team}/git-providers"),
 		t,
 		Some(json!({
-			"kind": "gitea", "name": "live", "base_url": format!("http://127.0.0.1:{GITEA_PORT}"), "token": token,
+			"kind": "gitea", "name": "live", "base_url": gitea_origin(), "token": token,
 		})),
 	)
 	.await;
@@ -512,6 +581,8 @@ async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deplo
 	let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap();
 	let podkit_port = listener.local_addr().unwrap().port();
 	let mut st = state(db.clone());
+	st.outbound.set_allow_private(true);
+	st.outbound = st.outbound.accepting_any_certificate();
 	Arc::make_mut(&mut st.config).public_url =
 		Some(format!("http://host.containers.internal:{podkit_port}"));
 	let app = crate::routes::routes(st.clone()).await.unwrap();
@@ -520,36 +591,7 @@ async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deplo
 		async move { axum::serve(listener, app).await.unwrap() }
 	});
 
-	let started = private.podman(&[
-		"run",
-		"-d",
-		"--name",
-		"gitea",
-		"-p",
-		&format!("127.0.0.1:{GITEA_PORT}:3000"),
-		"-e",
-		"GITEA__security__INSTALL_LOCK=true",
-		"-e",
-		"GITEA__database__DB_TYPE=sqlite3",
-		"-e",
-		&format!("GITEA__server__ROOT_URL=http://127.0.0.1:{GITEA_PORT}/"),
-		"-e",
-		"GITEA__server__DISABLE_SSH=true",
-		"-e",
-		"GITEA__service__DISABLE_REGISTRATION=true",
-		"-e",
-		"GITEA__webhook__ALLOWED_HOST_LIST=*",
-		GITEA_IMAGE,
-	]);
-	assert!(started.status.success(), "{}", text(&started));
-	let http = reqwest::Client::new();
-	wait_for("gitea", 180, || async {
-		http.get(format!("http://127.0.0.1:{GITEA_PORT}/api/healthz"))
-			.send()
-			.await
-			.is_ok_and(|r| r.status().is_success())
-	})
-	.await;
+	let http = start_gitea(&private).await;
 	let created = private.podman(&[
 		"exec",
 		"gitea",
@@ -611,7 +653,7 @@ async fn autodeploy_live_a_failing_status_holds_the_push_and_a_passing_one_deplo
 		&format!("/api/v1/teams/{team}/git-providers"),
 		t,
 		Some(json!({
-			"kind": "gitea", "name": "live", "base_url": format!("http://127.0.0.1:{GITEA_PORT}"), "token": token,
+			"kind": "gitea", "name": "live", "base_url": gitea_origin(), "token": token,
 		})),
 	)
 	.await;

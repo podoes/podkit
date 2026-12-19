@@ -5,6 +5,8 @@
 //! --local-dir` keeps partial files in `/models/.cache`, so running the same
 //! request again resumes. Cancellation is dropping the future (the route does
 //! that when the client disconnects); [`Cleanup`] then removes the container.
+//! When the download ends by itself the container is removed before the
+//! terminal event is sent, so the volume is free the moment the job reports it.
 //!
 //! The token only ever lives in the container's environment. It is never put
 //! in the command line, and every line the container prints is scrubbed of it
@@ -53,20 +55,33 @@ pub async fn run(ctx: Arc<Ctx>, req: ModelDownloadRequest, tx: mpsc::Sender<Even
 	let _ = tx.send(terminal).await;
 }
 
-/// Removes the container when the download ends or is cancelled.
+/// Removes the container when the download is cancelled (the future is dropped).
 struct Cleanup {
 	podman: Podman,
 	name: String,
 }
 
+impl Cleanup {
+	/// Removes the container now and waits for it, so that its volume mount is gone when this
+	/// returns. Dropping afterwards does nothing.
+	async fn finish(mut self) {
+		remove(&self.podman, &std::mem::take(&mut self.name)).await;
+	}
+}
+
 impl Drop for Cleanup {
 	fn drop(&mut self) {
+		if self.name.is_empty() {
+			return;
+		}
 		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		tokio::spawn(async move {
-			if let Err(e) = podman.remove(&name).await {
-				warn!(container = %name, error = %e, "removing downloader container failed");
-			}
-		});
+		tokio::spawn(async move { remove(&podman, &name).await });
+	}
+}
+
+async fn remove(podman: &Podman, name: &str) {
+	if let Err(e) = podman.remove(name).await {
+		warn!(container = %name, error = %e, "removing downloader container failed");
 	}
 }
 
@@ -266,7 +281,6 @@ async fn execute(
 ) -> Result<(), String> {
 	validate(req)?;
 	let podman = ctx.podman();
-	let token = req.token.as_deref();
 
 	ensure_image(&podman, IMAGE, tx).await?;
 	podman
@@ -284,12 +298,26 @@ async fn execute(
 		.create_container(container_spec(req, &name))
 		.await
 		.map_err(|e| format!("downloader create failed: {e}"))?;
-	let _cleanup = Cleanup {
+	let cleanup = Cleanup {
 		podman: podman.clone(),
 		name: name.clone(),
 	};
+	let result = download(ctx, req, tx, &podman, &name).await;
+	cleanup.finish().await;
+	result
+}
+
+/// Starts the created container and follows it to its exit.
+async fn download(
+	ctx: &Ctx,
+	req: &ModelDownloadRequest,
+	tx: &mpsc::Sender<Event>,
+	podman: &Podman,
+	name: &str,
+) -> Result<(), String> {
+	let token = req.token.as_deref();
 	podman
-		.start(&name)
+		.start(name)
 		.await
 		.map_err(|e| format!("downloader start failed: {e}"))?;
 	emit(
@@ -304,7 +332,7 @@ async fn execute(
 	)
 	.await?;
 
-	let mut logs = std::pin::pin!(podman.logs(&name, None, true));
+	let mut logs = std::pin::pin!(podman.logs(name, None, true));
 	let mut ticker = tokio::time::interval(PROGRESS_INTERVAL);
 	let mut tail: VecDeque<String> = VecDeque::new();
 	loop {
@@ -329,14 +357,14 @@ async fn execute(
 				}
 			}
 			_ = ticker.tick() => {
-				if let Some(bytes) = volume_bytes(&ctx.docker, &name).await {
+				if let Some(bytes) = volume_bytes(&ctx.docker, name).await {
 					emit(tx, Event::Progress { bytes }).await?;
 				}
 			}
 		}
 	}
 
-	let code = exit_code(&podman, &name).await?;
+	let code = exit_code(podman, name).await?;
 	if code != 0 {
 		return Err(failure_message(code, &tail));
 	}
