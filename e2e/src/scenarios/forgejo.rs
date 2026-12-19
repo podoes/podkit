@@ -21,7 +21,7 @@ const PASSWORD: &str = "e2e-password-0123456789";
 const PODMAN_PS: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman ps --format '{{.Names}}'";
 
 /// The Dockerfile of the test application: whoami, named `name`.
-fn dockerfile(name: &str) -> String {
+pub(super) fn dockerfile(name: &str) -> String {
 	format!("FROM docker.io/traefik/whoami:v1.10\nENV WHOAMI_NAME={name}\n")
 }
 
@@ -29,14 +29,14 @@ fn dockerfile(name: &str) -> String {
 const CA: &str = "/etc/podkit-e2e/pebble-ca.pem";
 
 /// The lab's Forgejo, as its administrator.
-struct Forgejo {
+pub(super) struct Forgejo {
 	http: reqwest::Client,
-	base: String,
-	token: String,
+	pub(super) base: String,
+	pub(super) token: String,
 }
 
 impl Forgejo {
-	async fn connect(ctx: &Ctx, label: &str) -> Result<Self> {
+	pub(super) async fn connect(ctx: &Ctx, label: &str) -> Result<Self> {
 		let base = ctx
 			.nodes
 			.url("forgejo", 3000)?
@@ -99,7 +99,7 @@ impl Forgejo {
 	}
 
 	/// A private repository of the administrator with a `main` branch; `owner/name`.
-	async fn create_repo(&self, name: &str) -> Result<String> {
+	pub(super) async fn create_repo(&self, name: &str) -> Result<String> {
 		let repo = self
 			.must(
 				Method::POST,
@@ -116,7 +116,13 @@ impl Forgejo {
 	}
 
 	/// Writes `path` on `branch` in one commit; the commit's id.
-	async fn commit(&self, repo: &str, branch: &str, path: &str, text: &str) -> Result<String> {
+	pub(super) async fn commit(
+		&self,
+		repo: &str,
+		branch: &str,
+		path: &str,
+		text: &str,
+	) -> Result<String> {
 		let existing = self
 			.call(
 				Method::GET,
@@ -201,7 +207,7 @@ impl Forgejo {
 			.unwrap_or_default())
 	}
 
-	async fn delete_repo(&self, repo: &str) -> Result<()> {
+	pub(super) async fn delete_repo(&self, repo: &str) -> Result<()> {
 		self.must(Method::DELETE, &format!("/repos/{repo}"), None)
 			.await
 			.map(|_| ())

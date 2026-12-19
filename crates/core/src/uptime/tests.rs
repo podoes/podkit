@@ -1355,6 +1355,60 @@ async fn uptime_a_wildcard_domain_gets_no_check_and_one_made_before_is_dropped(d
 	assert!(targets.iter().any(|t| t.contains("app.example.com")));
 }
 
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn uptime_put_of_an_automatic_check_names_the_url_field_and_keeps_it_automatic(db: PgPool) {
+	let w = world(db).await;
+	let t = Some(w.token.as_str());
+	app_with_domain(&w).await;
+	give_local_address(&w, "93.184.216.34").await;
+	service::reconcile_auto(&w.s).await.unwrap();
+	let base = api(w.team.0);
+	let (_, list) = call(&w.app, "GET", &format!("{base}/checks"), t, None).await;
+	let auto = list
+		.as_array()
+		.unwrap()
+		.iter()
+		.find(|c| c["target"].as_str().unwrap().contains("sslip.io"))
+		.unwrap()
+		.clone();
+	assert_eq!(auto["auto"], true);
+	let id = auto["id"].as_i64().unwrap();
+	let name = auto["name"].clone();
+
+	// A GET answer shows the address as `target`; sending that back without `url` is refused,
+	// and the refusal says which field to set.
+	let (s, body) = call(
+		&w.app,
+		"PUT",
+		&format!("{base}/checks/{id}"),
+		t,
+		Some(json!({ "name": name, "kind": "http", "target": auto["target"] })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+	let error = body["error"].as_str().unwrap();
+	assert!(
+		error.contains("`url`") && error.contains("`target`"),
+		"{error}"
+	);
+
+	let (s, updated) = call(
+		&w.app,
+		"PUT",
+		&format!("{base}/checks/{id}"),
+		t,
+		Some(json!({
+			"name": name, "kind": "http", "url": auto["target"], "expected_status": 0,
+			"interval_secs": 120,
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{updated}");
+	assert_eq!(updated["interval_secs"], 120);
+	assert_eq!(updated["auto"], true, "an edit keeps the check automatic");
+	assert_eq!(updated["target"], auto["target"]);
+}
+
 // --- the API and tenancy ----------------------------------------------------------------------
 
 fn api(team: i64) -> String {
