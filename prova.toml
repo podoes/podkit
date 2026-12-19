@@ -591,9 +591,7 @@ id = "remote_routing"
 title = "Route public traffic to applications on remote servers"
 doc = "docs/remote-routing.md"
 paths = ["crates/core/src/routes.rs", "crates/core/src/edge/**"]
-unproven = [
-	{ what = "TLS on remote edge", issue = 409, blocks_release = false },
-]
+scenarios = ["tls.acme.pebble.edge"]
 
 [[feature]]
 id = "trusted_proxies"
