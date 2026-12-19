@@ -213,9 +213,21 @@ async fn restore(
 		.await
 		.with_context(|| format!("restore to {at}"))?["database_id"]
 		.to_string();
-	let container = running(ctx, project, &copy, None).await?;
-	let recovering = psql(ctx, &container, "SELECT pg_is_in_recovery()").await?;
-	ensure!(recovering == "f", "{name} has not promoted");
+	// The restore job first reports a container it later replaces, so the id is read again with
+	// every attempt: the database counts as restored once the container it has now answers as
+	// promoted.
+	let container = until(&format!("{name} has promoted"), 480, || async {
+		let d = ctx.get(&db_path(ctx, project, &copy, "")).await?;
+		match (d["status"].as_str(), d["container_id"].as_str()) {
+			(Some("failed"), _) => bail!("database {copy} failed: {}", d["status_message"]),
+			(Some("running"), Some(c)) => {
+				let answer = psql_once(ctx, c, "SELECT pg_is_in_recovery()").await;
+				Ok(answer.is_ok_and(|a| a == "f").then(|| c.to_owned()))
+			}
+			_ => Ok(None),
+		}
+	})
+	.await?;
 	Ok((copy, container))
 }
 
@@ -253,16 +265,21 @@ async fn epoch_now(ctx: &Ctx, container: &str) -> Result<i64> {
 /// What `sql` prints in the database's own `psql`. The container is "running" while the image's
 /// first start still restarts the server once, so the first calls can find no socket.
 async fn psql(ctx: &Ctx, container: &str, sql: &str) -> Result<String> {
+	until(
+		&format!("psql answers in container {container}"),
+		120,
+		|| async { Ok(psql_once(ctx, container, sql).await.ok()) },
+	)
+	.await
+}
+
+/// One try of [`psql`]: an error when the container, its socket or the query is not there yet.
+async fn psql_once(ctx: &Ctx, container: &str, sql: &str) -> Result<String> {
 	// Through the user manager: `podman exec` puts the process in the container's cgroup, which
 	// only a process of the user's systemd session may do.
 	let cmd = format!(
 		"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait \
 		 /run/current-system/sw/bin/podman exec {container} psql -U podkit -d podkit -tA -c \"{sql}\""
 	);
-	until(
-		&format!("psql answers in container {container}"),
-		120,
-		|| async { Ok(Some(ctx.nodes.ssh("server", &cmd).await?.trim().to_owned())) },
-	)
-	.await
+	Ok(ctx.nodes.ssh("server", &cmd).await?.trim().to_owned())
 }
