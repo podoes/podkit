@@ -1,9 +1,11 @@
 //! The visitor's address behind the ingress of a rootless server (`docs/trusted-proxies.md`).
 
-use anyhow::{Context, Result, bail, ensure};
-use serde_json::Value;
+use std::time::Duration;
 
-use super::common::{Session, create_app, server_active};
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+
+use super::common::{Deployed, Session, create_app, server_active};
 use super::proxy::AGENT;
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
@@ -74,7 +76,7 @@ async fn seen(ctx: &Ctx, id: &Value, label: &str) -> Result<String> {
 		ctx.nodes.ip(NODE)?
 	);
 	let got = async {
-		app.deploy(ctx).await?;
+		deploy(ctx, &app).await?;
 		until("the application answers the caller", 120, || async {
 			let body = ctx.nodes.ssh(CALLER, &cmd).await?;
 			ensure!(body.contains("Hostname:"), "not the application: {body}");
@@ -107,6 +109,14 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	ssh(format!("{PODMAN} rm -af -t 2"))
 		.await
 		.context("remove the containers")?;
+	// A stale reference count keeps the network namespace, and its pasta, across the removal
+	// (seen in CI); the pause process holds the mount of it, so `system migrate` drops that too.
+	ssh(format!(
+		"pkill -u podkit 'pasta|aardvark-dns|rootlessport'; {PODMAN} system migrate \
+		 && rm -rf /run/user/1000/containers/networks/rootless-netns"
+	))
+	.await
+	.context("drop the rootless network namespace")?;
 	until("the rootless network namespace is gone", 60, || async {
 		let n = ssh("pgrep -u podkit 'pasta|rootlessport' | wc -l".to_owned()).await?;
 		Ok((n.trim() == "0").then_some(()))
@@ -134,4 +144,35 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 		Ok(active.then_some(()))
 	})
 	.await
+}
+
+/// Deploy, and deploy again when the agent was not there for the first try: the server's agent
+/// restarts after earlier scenarios, and a deployment that found it down is failed for good.
+async fn deploy(ctx: &Ctx, app: &Deployed) -> Result<()> {
+	let mut last = String::new();
+	for _ in 0..5 {
+		let id = ctx
+			.post(&app.app_path(ctx, "/deployments"), &json!({}))
+			.await?["id"]
+			.to_string();
+		let status = until("the deployment ends", 300, || async {
+			let d = ctx
+				.get(&app.app_path(ctx, &format!("/deployments/{id}")))
+				.await?;
+			Ok(match d["status"].as_str() {
+				Some("running") => Some(Ok(())),
+				Some(s @ ("failed" | "crashed" | "cancelled")) => {
+					Some(Err(format!("deployment {s}: {}", d["error_message"])))
+				}
+				_ => None,
+			})
+		})
+		.await?;
+		match status {
+			Ok(()) => return Ok(()),
+			Err(e) => last = e,
+		}
+		tokio::time::sleep(Duration::from_secs(15)).await;
+	}
+	bail!("{last}")
 }
