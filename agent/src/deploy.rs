@@ -1048,16 +1048,21 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	if spec.replicas.is_some_and(|r| r.sticky) {
 		labels.extend(ingress::sticky_labels(&spec.service));
 	}
-	labels.extend(domain_labels(
-		&spec.service,
-		routing,
-		spec.replicas.is_some(),
-	));
+	labels.extend(domain_labels(&spec.service, routing, retries(spec)));
 	if spec.ingress.proxy == proto::Proxy::Podgate {
 		ingress::adapt_labels_for_podgate(&mut labels, routing);
 		labels.extend(spec.sleep.map(ingress::sleep_labels).into_iter().flatten());
 	}
 	labels
+}
+
+/// Whether a request that meets a container that just stopped is retried on another one.
+/// Traefik routes to a replica that stopped until its provider hears of the death, so replicas
+/// retry. podgate takes a stopped container out the same way, a moment after it stops, and a
+/// rolling deploy (a canary promotion most of all) stops the old container with the new one
+/// already serving, so every routed service on it retries.
+fn retries(spec: &DeploySpec) -> bool {
+	spec.replicas.is_some() || spec.ingress.proxy == proto::Proxy::Podgate
 }
 
 /// The labels of the routers of `routing` and of the middlewares in front of them: the custom
@@ -2656,14 +2661,21 @@ mod tests {
 			Some("app-1-retry")
 		);
 		assert!(get("traefik.http.middlewares.app-1-retry.retry.attempts").is_some());
-		// A single container has no other replica to retry on, and keeps its labels as they were.
+		// Traefik has no other replica to retry on for a single container, and keeps its labels
+		// as they were.
 		s.replicas = None;
-		assert!(
-			!container_spec(&s, "img", "c", &[])
+		let retried = |s: &DeploySpec| {
+			container_spec(s, "img", "c", &[])
 				.labels
 				.iter()
 				.any(|(k, _)| k.contains("retry"))
-		);
+		};
+		s.ingress.proxy = proto::Proxy::Traefik;
+		assert!(!retried(&s));
+		// podgate drops a stopped container a moment late whatever the replica count: the old
+		// container of a rolling deploy or a canary promotion must not fail a request then.
+		s.ingress.proxy = proto::Proxy::Podgate;
+		assert!(retried(&s));
 	}
 
 	#[test]
