@@ -15,6 +15,9 @@ const CALLER: &str = "server";
 const PODMAN: &str =
 	"cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman";
 const CONF_DIR: &str = "/home/podkit/.config/containers";
+const RUN: &str = "/run/user/1000/containers/networks";
+const HELPERS: &str = "pasta|aardvark-dns|rootlessport";
+const PROBE: &str = "docker.io/traefik/whoami:v1.10";
 
 /// An application on a rootless server is called from another node. Podman's default port
 /// forwarder hands the ingress a container address, and the server's page says so and names the
@@ -97,7 +100,8 @@ async fn seen(ctx: &Ctx, id: &Value, label: &str) -> Result<String> {
 
 /// Turn `rootless_port_forwarder = "pasta"` on or off for the `podkit` user of the node. Podman
 /// reads it when the rootless network namespace is made, so the agent stops, every container is
-/// removed (the ingress is made again by the next deploy), and the agent starts again.
+/// removed (the ingress is made again by the next deploy), the namespace is made new, and the
+/// agent starts again.
 async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
 	// The socket too: a client of the API service would start it again, with the old file.
@@ -109,19 +113,8 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	ssh(format!("{PODMAN} rm -af -t 2"))
 		.await
 		.context("remove the containers")?;
-	// A stale reference count keeps the network namespace, and its pasta, across the removal
-	// (seen in CI); the pause process holds the mount of it, so `system migrate` drops that too.
-	ssh(format!(
-		"pkill -u podkit 'pasta|aardvark-dns|rootlessport'; {PODMAN} system migrate \
-		 && rm -rf /run/user/1000/containers/networks/rootless-netns"
-	))
-	.await
-	.context("drop the rootless network namespace")?;
-	until("the rootless network namespace is gone", 60, || async {
-		let n = ssh("pgrep -u podkit 'pasta|rootlessport' | wc -l".to_owned()).await?;
-		Ok((n.trim() == "0").then_some(()))
-	})
-	.await?;
+	let left = netns_state(ctx).await;
+	eprintln!("rootless networking with no container left (forwarder {on}):\n{left}");
 	let conf = if on {
 		format!(
 			"mkdir -p {CONF_DIR} && printf '[network]\\nrootless_port_forwarder = \"pasta\"\\n' > {CONF_DIR}/containers.conf && chown -R podkit {CONF_DIR}"
@@ -129,7 +122,25 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	} else {
 		format!("rm -f {CONF_DIR}/containers.conf")
 	};
-	ssh(conf).await.context("write containers.conf")?;
+	let mut failure = None;
+	for attempt in 1..=3 {
+		match reset_netns(ctx, &conf).await {
+			Ok(()) => {
+				failure = None;
+				break;
+			}
+			Err(e) => {
+				failure = Some(format!(
+					"attempt {attempt}: {e:#}\n{}",
+					netns_state(ctx).await
+				));
+			}
+		}
+		tokio::time::sleep(Duration::from_secs(5)).await;
+	}
+	if let Some(failure) = failure {
+		bail!("the rootless network does not come back\n{failure}\nbefore the reset:\n{left}");
+	}
 	ssh(format!(
 		"{AGENT} start podman.socket && {AGENT} start podkit-agent.service"
 	))
@@ -144,6 +155,55 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 		Ok(active.then_some(()))
 	})
 	.await
+}
+
+/// Make the rootless network namespace new, and prove that a container can use it. With no
+/// container left, the state Podman keeps for the namespace is only what a reboot clears: the
+/// helper processes (pasta, rootlessport, aardvark-dns), the namespace directory (a stale
+/// reference count keeps the namespace across the removal, seen in CI) and the per-network files
+/// aardvark-dns reads. One of those files can outlive its network (seen in CI, after several
+/// containers of a network were removed at once); the next aardvark-dns, in a new namespace,
+/// then binds the gateway of a bridge that does not exist, and no container on a network with
+/// DNS starts until the file is gone.
+async fn reset_netns(ctx: &Ctx, conf: &str) -> Result<()> {
+	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
+	let gone = || async {
+		let n = ssh(format!("pgrep -u podkit '{HELPERS}' | wc -l")).await?;
+		Ok((n.trim() == "0").then_some(()))
+	};
+	ssh(format!("pkill -u podkit '{HELPERS}'; true")).await?;
+	until("the helper processes are gone", 60, gone).await?;
+	// The pause process holds the mount of the namespace, so `system migrate` drops that too.
+	ssh(format!(
+		"{PODMAN} system migrate && rm -rf {RUN}/rootless-netns {RUN}/aardvark-dns/*"
+	))
+	.await
+	.context("drop the rootless network namespace")?;
+	ssh(conf.to_owned())
+		.await
+		.context("write containers.conf")?;
+	let net = "podkit-e2e-probe";
+	ssh(format!(
+		"{PODMAN} network rm -f {net} >/dev/null 2>&1; \
+		 {PODMAN} network create {net} >/dev/null && {PODMAN} run --rm --network {net} {PROBE} -help >/dev/null; \
+		 rc=$?; {PODMAN} network rm -f {net} >/dev/null 2>&1; [ $rc -lt 125 ]"
+	))
+	.await
+	.context("run a container on a network with DNS")?;
+	until("the probe's network namespace is gone", 60, gone).await
+}
+
+/// What the node's rootless networking holds, for a failure message.
+async fn netns_state(ctx: &Ctx) -> String {
+	let cmd = format!(
+		"{PODMAN} ps -a 2>&1; {PODMAN} network ls 2>&1; ls -la {RUN}/aardvark-dns 2>&1; \
+		 head -n 4 {RUN}/aardvark-dns/* 2>&1; pgrep -a -u podkit '{HELPERS}'; \
+		 journalctl --no-pager -t aardvark-dns -n 10; true"
+	);
+	ctx.nodes
+		.ssh(NODE, &cmd)
+		.await
+		.unwrap_or_else(|e| format!("{e:#}"))
 }
 
 /// Deploy, and deploy again when the agent was not there for the first try: the server's agent
