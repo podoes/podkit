@@ -943,18 +943,15 @@ pub async fn remove(
 	if previews > 0 {
 		return Err(previews_left(previews));
 	}
-	let left_on = match force {
-		None => None,
-		Some(typed) => {
-			if typed != app.slug {
-				return Err(ServerError::Validation(
-					"force must be the application's slug, typed exactly.".to_owned(),
-				));
-			}
-			let server = scope::resource_server(&s.db, team, app.server_id).await?;
-			server_is_dead(s, &server).await?.then_some(server.name)
-		}
-	};
+	let left_on = forced_on_dead_server(
+		s,
+		team,
+		app.server_id,
+		force,
+		&app.slug,
+		"application's slug",
+	)
+	.await?;
 	mark_deleting(s, app.id).await?;
 	if let Err(e) = remove_all(s, team, &app, left_on.is_some()).await {
 		unmark_deleting(s, app.id).await;
@@ -1077,6 +1074,38 @@ async fn unmark_deleting(s: &AppState, app: ApplicationId) {
 /// Never fails; the signature keeps room for the callers' `?`.
 pub async fn server_is_dead(s: &AppState, server: &Server) -> AppResult<bool> {
 	Ok(s.agents.answering(s, server).await.is_none())
+}
+
+/// What a forced delete says it left on `server`.
+pub(crate) fn left_behind(server: &str) -> String {
+	format!("Containers on {server} were not removed; remove them there.")
+}
+
+/// What `?force=true&confirm=` asks of a delete: `typed` must be `expected` (named `what` in the
+/// refusal), and the server must not answer at this moment. The name of the server the delete
+/// then leaves behind, `None` for a delete that proceeds as usual: no force asked, or a server
+/// that answers.
+///
+/// # Errors
+/// [`ServerError::Validation`] when `typed` is not `expected`.
+pub(crate) async fn forced_on_dead_server(
+	s: &AppState,
+	team: TeamId,
+	server: crate::ids::ServerId,
+	force: Option<&str>,
+	expected: &str,
+	what: &str,
+) -> AppResult<Option<String>> {
+	let Some(typed) = force else {
+		return Ok(None);
+	};
+	if typed != expected {
+		return Err(ServerError::Validation(format!(
+			"force must be the {what}, typed exactly."
+		)));
+	}
+	let server = scope::resource_server(&s.db, team, server).await?;
+	Ok(server_is_dead(s, &server).await?.then_some(server.name))
 }
 
 /// How long a delete waits for a cancelled deploy to let go of the application.

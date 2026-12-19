@@ -298,9 +298,6 @@ title = "Deploy a multi-service stack from a compose file"
 doc = "docs/stacks.md"
 paths = ["crates/core/src/stacks/**", "crates/ui/src/pages/stacks/**"]
 scenarios = ["smoke.stacks"]
-unproven = [
-	{ what = "forced delete on gone server", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "databases"
@@ -308,9 +305,6 @@ title = "Create managed databases and connect them to applications"
 doc = "docs/api.md"
 paths = ["crates/core/src/databases/**", "crates/ui/src/pages/databases/**"]
 scenarios = ["smoke.databases"]
-unproven = [
-	{ what = "forced delete on gone server", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "shared_env"

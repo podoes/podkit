@@ -86,7 +86,7 @@ pub(super) async fn remove(
 				"Type the stack's name exactly to confirm.".to_owned(),
 			));
 		}
-		service::remove(&s, ctx.user.id, ctx.team.id, project, id, sig.purge).await?;
+		service::remove(&s, ctx.user.id, ctx.team.id, project, id, sig.purge, None).await?;
 		Ok(stack)
 	}
 	.await;

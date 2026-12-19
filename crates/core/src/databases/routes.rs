@@ -67,6 +67,12 @@ struct SettingsRequest {
 struct RemoveParams {
 	#[serde(default)]
 	purge_data: bool,
+	/// Delete although the server does not answer, leaving its containers where they are.
+	#[serde(default)]
+	force: bool,
+	/// With `force`: the database's name.
+	#[serde(default)]
+	confirm: String,
 }
 
 #[derive(Deserialize)]
@@ -274,15 +280,25 @@ async fn restart(
 
 /// Marks the database `deleting` and queues the removal of its containers;
 /// `?purge_data=true` also deletes the data volume. The row disappears when
-/// the job finishes. Caller must hold `delete database`.
+/// the job finishes. For a server that does not answer, `?force=true&confirm=<the
+/// database's name>` deletes the row at once (`200` with a `note`) and leaves the containers
+/// and volumes where they are. Caller must hold `delete database`.
 async fn remove(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
 	Query(params): Query<RemoveParams>,
-) -> AppResult<(StatusCode, Json<DatabaseResponse>)> {
-	let database = service::remove(&s, user.id, team, project, id, params.purge_data).await?;
-	Ok(accepted(&database))
+) -> AppResult<axum::response::Response> {
+	let force = params.force.then_some(params.confirm.as_str());
+	let removed = service::remove(&s, user.id, team, project, id, params.purge_data, force).await?;
+	Ok(match removed.left_on {
+		Some(server) => Json(serde_json::json!({
+			"id": removed.database.id,
+			"note": crate::applications::service::left_behind(&server),
+		}))
+		.into_response(),
+		None => accepted(&removed.database).into_response(),
+	})
 }
 
 /// Streams the container's stdout/stderr as server-sent events

@@ -18,7 +18,7 @@ stack variables say now. The design and the supported subset are in
 | `PATCH /{id}` | `name`, `compose_yaml`, `env` (set), `unset_env` |
 | `POST /{id}/deploy` | queue a deploy, 202 |
 | `POST /{id}/stop` | stop the services, dependents first |
-| `DELETE /{id}?purge_volumes=true` | remove containers and the network; volumes only with `purge_volumes` |
+| `DELETE /{id}?purge_volumes=true` | remove containers and the network; volumes only with `purge_volumes`. For a server that does not answer, `?force=true&confirm=<slug>` deletes the row and leaves everything on the server (docs/api.md) |
 | `GET /{id}/services/{name}/logs` | SSE logs of one service |
 | `POST /{id}/services/{name}/restart` | recreate one service |
 | `PUT` / `DELETE /{id}/services/{name}/domain` | route a hostname to a service (`{hostname, port?}`) |
