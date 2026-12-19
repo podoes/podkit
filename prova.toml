@@ -192,9 +192,7 @@ id = "audit.log"
 title = "Record security and lifecycle events in a searchable audit log"
 doc = "docs/administration.md"
 paths = ["crates/core/src/audit/**", "crates/ui/src/pages/settings/audit.rs"]
-unproven = [
-	{ what = "`server.ingress_proxy_failed` audit row proven only with a fake agent", issue = 408, blocks_release = false },
-]
+scenarios = ["proxy.switch.live"]
 
 [[feature]]
 id = "projects"
