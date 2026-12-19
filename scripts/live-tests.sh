@@ -32,8 +32,6 @@ command -v nixpacks >/dev/null || skips+=(nixpacks_output_builds_and_runs_via_po
 [ -n "${PODKIT_LIVE_GGUF:-}" ] || skips+=(live_llama_cpu_serves_v1_models_on_the_podkit_network)
 # runs the helper in alpine with nft from /nix/store, and needs a static helper to run in alpine
 [ -n "${PODKIT_LIVE_STATIC_FIREWALL:-}" ] || skips+=(unconfirmed_rules_are_reverted_and_confirmed_ones_stay)
-# #461: one request fails while migrate moves a container off the podkit network
-skips+=(networks_live_environments_are_isolated_and_user_networks_connect)
 skip_args=()
 for s in "${skips[@]}"; do skip_args+=(--skip "$s"); done
 

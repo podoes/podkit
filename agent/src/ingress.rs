@@ -610,6 +610,101 @@ pub(crate) async fn await_routes(
 	}
 }
 
+/// How long [`route_off_system_network`] waits for Traefik to stop using the system network.
+const LEAVE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a reload takes to show in Traefik's API after the nudge that caused it (measured:
+/// 0.6 to 0.7 s), and so how long the routes must stay put before they can be believed.
+const RELOAD_SETTLE: Duration = Duration::from_millis(1000);
+/// The pause between two looks, and the least time between two nudges.
+const LEAVE_POLL: Duration = Duration::from_millis(250);
+
+/// The Traefik services a container's labels define (`traefik.http.services.<name>.`).
+fn traefik_services(labels: &std::collections::HashMap<String, String>) -> Vec<String> {
+	let mut names: Vec<String> = labels
+		.keys()
+		.filter_map(|k| k.strip_prefix("traefik.http.services.")?.split('.').next())
+		.map(str::to_owned)
+		.collect();
+	names.sort();
+	names.dedup();
+	names
+}
+
+/// Before a routed container that has no `traefik.docker.network` label leaves the system
+/// network: waits until Traefik routes it to one of its other networks, so that the address it
+/// is about to lose is not the one requests go to.
+///
+/// Traefik reads a container's addresses on a reload only, and without that label it takes one
+/// of its networks at random on each reload; right after the container leaves it still sends
+/// requests to the address it had on the system network, which is gone, and each of them hangs
+/// until the dial times out (`networks_live` measured one failed request per move). So this
+/// nudges until a reload picks another network, and then leaves the routes alone for
+/// [`RELOAD_SETTLE`], so that a reload that is still on its way cannot pick the system network
+/// again. The disconnect that follows nudges once more, and a container that is on no network
+/// but the others then cannot be routed to the system network any more.
+///
+/// A labelled container is reached on the network its label names, so there is nothing to wait
+/// for: a label that names the system network cannot be switched ahead, Traefik keeps that
+/// address as long as it exists. Best effort and bounded by [`LEAVE_TIMEOUT`]: the container
+/// leaves anyway, as it did before this wait.
+pub(crate) async fn route_off_system_network(podman: &Podman, container: &str) {
+	let Ok(Some(info)) = podman.inspect(container).await else {
+		return;
+	};
+	let labels = info.config.and_then(|c| c.labels).unwrap_or_default();
+	if labels.get("traefik.enable").map(String::as_str) != Some("true")
+		|| labels.contains_key(NETWORK_LABEL)
+		|| !matches!(podman.inspect(TRAEFIK_CONTAINER_NAME).await, Ok(Some(_)))
+	{
+		return;
+	}
+	let networks = info
+		.network_settings
+		.and_then(|n| n.networks)
+		.unwrap_or_default();
+	let Some(system_ip) = networks
+		.get(NETWORK)
+		.and_then(|n| n.ip_address.clone())
+		.filter(|ip| !ip.is_empty())
+	else {
+		return;
+	};
+	let others: Vec<String> = networks
+		.iter()
+		.filter(|(name, _)| name.as_str() != NETWORK)
+		.filter_map(|(_, n)| n.ip_address.clone())
+		.filter(|ip| !ip.is_empty())
+		.collect();
+	if others.is_empty() {
+		return;
+	}
+	for service in traefik_services(&labels) {
+		let started = tokio::time::Instant::now();
+		let mut nudged = started;
+		loop {
+			let servers = routed_servers(podman, &service).await;
+			let off = servers.as_ref().is_some_and(|servers| {
+				!servers.is_empty()
+					&& !routes_to(servers, &system_ip)
+					&& others.iter().any(|ip| routes_to(servers, ip))
+			});
+			if off && nudged.elapsed() >= RELOAD_SETTLE {
+				tracing::info!(%container, %service, waited_ms = started.elapsed().as_millis(), "the proxy routes the container off the system network");
+				break;
+			}
+			if started.elapsed() >= LEAVE_TIMEOUT {
+				warn!(%container, %service, "the proxy still routes the container through the system network");
+				break;
+			}
+			if !off && nudged.elapsed() >= LEAVE_POLL * 2 {
+				let _ = refresh(podman).await;
+				nudged = tokio::time::Instant::now();
+			}
+			tokio::time::sleep(LEAVE_POLL).await;
+		}
+	}
+}
+
 /// The networks that hold routed containers (those with a `traefik.docker.network`
 /// label, which both proxies read), other than the system network.
 ///
@@ -621,14 +716,17 @@ pub(crate) async fn routed_networks(podman: &Podman) -> Result<Vec<String>, Podm
 			.labeled_containers("traefik.enable=true")
 			.await?
 			.iter()
-			.filter_map(|c| {
+			.flat_map(|c| {
 				let networks = c
 					.network_settings
 					.as_ref()
 					.and_then(|n| n.networks.as_ref())
 					.map(|n| n.keys().map(String::as_str).collect::<Vec<_>>())
 					.unwrap_or_default();
-				routed_network(c.labels.as_ref()?.get(NETWORK_LABEL), &networks)
+				routed_networks_of(
+					c.labels.as_ref().and_then(|l| l.get(NETWORK_LABEL)),
+					&networks,
+				)
 			}),
 	))
 }
@@ -811,16 +909,14 @@ pub async fn refresh(podman: &Podman) -> Result<(), PodmanError> {
 	podman.start(REFRESH_CONTAINER_NAME).await
 }
 
-/// The network Traefik reaches a routed container on: the one its label
-/// names, else (a container deployed before the label existed) its
-/// environment network.
-fn routed_network(label: Option<&String>, networks: &[&str]) -> Option<String> {
-	label.cloned().or_else(|| {
-		networks
-			.iter()
-			.find(|n| n.starts_with(proto::ENV_NETWORK_PREFIX))
-			.map(|n| (*n).to_owned())
-	})
+/// The networks Traefik reaches a routed container on: the one its label names. Without a label
+/// (a container deployed before the label existed, or started outside podkit) Traefik takes one
+/// of the container's networks at random on every reload, so it must be on all of them.
+fn routed_networks_of(label: Option<&String>, networks: &[&str]) -> Vec<String> {
+	match label {
+		Some(label) => vec![label.clone()],
+		None => networks.iter().map(|n| (*n).to_owned()).collect(),
+	}
 }
 
 /// The networks Traefik should be on, given the network label of each routed
@@ -2239,17 +2335,16 @@ mod tests {
 	}
 
 	#[test]
-	fn unlabelled_routed_containers_are_reached_on_their_environment_network() {
+	fn an_unlabelled_routed_container_is_reached_on_every_network_it_is_on() {
 		let label = "podkit-env-3".to_string();
 		assert_eq!(
-			routed_network(Some(&label), &["podkit-env-9"]).as_deref(),
-			Some("podkit-env-3")
+			routed_networks_of(Some(&label), &["podkit-env-9", "podkit-net-1"]),
+			["podkit-env-3"]
 		);
 		assert_eq!(
-			routed_network(None, &["podkit", "podkit-env-9"]).as_deref(),
-			Some("podkit-env-9")
+			routed_networks_of(None, &["podkit", "podkit-env-9", "podkit-net-1"]),
+			["podkit", "podkit-env-9", "podkit-net-1"]
 		);
-		assert_eq!(routed_network(None, &["podkit"]), None);
 	}
 
 	#[test]
@@ -3032,5 +3127,20 @@ mod tests {
 		assert!(valid_host("*.example.com", true));
 		assert!(!valid_host("*", true));
 		assert!(!valid_host("*.*.example.com", true));
+	}
+
+	#[test]
+	fn the_services_of_a_container_are_named_once_each_by_its_labels() {
+		let labels = [
+			("traefik.enable", "true"),
+			("traefik.http.routers.web.rule", "Host(`a.test`)"),
+			("traefik.http.services.web.loadbalancer.server.port", "80"),
+			("traefik.http.services.web.loadbalancer.sticky", "true"),
+			("traefik.http.services.api.loadbalancer.server.port", "81"),
+		]
+		.into_iter()
+		.map(|(k, v)| (k.to_owned(), v.to_owned()))
+		.collect();
+		assert_eq!(traefik_services(&labels), ["api", "web"]);
 	}
 }
