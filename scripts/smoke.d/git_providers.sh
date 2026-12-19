@@ -57,7 +57,7 @@ class H(BaseHTTPRequestHandler):
         else:
             body = {"full_name": "smoke/app", "default_branch": "main"}
         data = json.dumps(body).encode()
-        self.send_response(200); self.send_header("content-type", "application/json"); self.end_headers(); self.wfile.write(data)
+        self.send_response(200); self.send_header("content-type", "application/json"); self.send_header("content-length", str(len(data))); self.end_headers(); self.wfile.write(data)
 server = HTTPServer((ip, port), H)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(tls + "/cert.pem", tls + "/key.pem")
