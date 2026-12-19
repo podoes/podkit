@@ -6,6 +6,9 @@ use crate::ctx::Ctx;
 
 pub const TRAEFIK: &str = "podkit-traefik";
 pub const PODGATE: &str = "podkit-podgate";
+/// `systemctl --user` for the `podkit` user of a node, whose agent is a user unit that restarts
+/// itself two seconds after it dies.
+pub const AGENT: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) systemctl --user";
 const PS: &str = "podman ps -a --format '{{.Names}} {{.State}}'";
 
 /// `(name, state)` of every container on `node`, stopped ones included.
