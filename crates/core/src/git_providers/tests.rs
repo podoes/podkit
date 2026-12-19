@@ -294,6 +294,29 @@ fn git_providers_repo_names_and_addresses_are_checked() {
 	}
 }
 
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn git_providers_on_plain_http_are_refused_when_connected_not_at_the_first_clone(db: PgPool) {
+	let (_, app) = world(db.clone(), false).await;
+	let (token, team) = user_with_team(&app, "alice").await;
+	for base_url in ["http://git.example.com", "http://192.168.1.10:3000/"] {
+		let (s, err) = call(
+			&app,
+			"POST",
+			&url(team),
+			Some(token.as_str()),
+			Some(json!({ "kind": "gitea", "name": "home", "base_url": base_url, "token": "t" })),
+		)
+		.await;
+		assert_eq!(s, StatusCode::BAD_REQUEST, "{base_url}: {err}");
+		let message = err["error"].as_str().unwrap();
+		assert!(
+			message.contains("https://") && message.contains("plain http"),
+			"{base_url}: {message}"
+		);
+	}
+	assert_eq!(count(&db, "git_providers").await, 0);
+}
+
 // ---- GitHub: manifest flow, tokens, listing -----------------------------------------------
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
