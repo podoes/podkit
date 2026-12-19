@@ -76,22 +76,9 @@ jobs:
           cargo build -p agent --bin podkit-agent --target x86_64-unknown-linux-musl
           echo "PODKIT_LIVE_STATIC_AGENT=$PWD/target/x86_64-unknown-linux-musl/debug/podkit-agent" >> "$GITHUB_ENV"
       - name: the ignored tests
-        env:
-          LIVE_PACKAGES: -p agent -p podkit-core
-          LIVE_FILTER: traefik_issues_a_wildcard_over_dns_from_an_rfc2136 gitea_live previews_live health_gate_zero_downtime_live replicas_live
-          LIVE_REPEAT: "1"
         run: |
           set -o pipefail
           scripts/live-tests.sh 2>&1 | tee live.log
-      - name: the flaky candidates, repeated
-        if: always()
-        env:
-          LIVE_PACKAGES: -p agent -p podkit-core
-          LIVE_FILTER: networks_live_environments traefik_issues_a_wildcard_over_dns_from_an_rfc2136
-          LIVE_REPEAT: "3"
-        run: |
-          set -o pipefail
-          scripts/live-tests.sh 2>&1 | tee live-networks-run.log
       - if: always()
         run: |
           {

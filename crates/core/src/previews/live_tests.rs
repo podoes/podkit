@@ -388,24 +388,24 @@ async fn previews_live_a_pull_request_gets_a_fresh_postgres_and_closing_it_remov
 			.next()
 			.unwrap()
 			.to_owned();
-		wait_for("the preview URL to answer", 120, || async {
-			http.get(format!("http://127.0.0.1:{INGRESS_PORT}/"))
+		// The page server answers one connection at a time and starts `nc` again between them,
+		// so a request in that gap is a 502: ask until the page itself comes back.
+		wait_for("the preview URL to serve its page", 120, || async {
+			let Ok(res) = http
+				.get(format!("http://127.0.0.1:{INGRESS_PORT}/"))
 				.header("host", &host)
 				.send()
 				.await
-				.is_ok_and(|r| r.status().is_success())
+			else {
+				return false;
+			};
+			res.status().is_success()
+				&& res
+					.text()
+					.await
+					.is_ok_and(|body| body.contains("preview-answers"))
 		})
 		.await;
-		let body = http
-			.get(format!("http://127.0.0.1:{INGRESS_PORT}/"))
-			.header("host", &host)
-			.send()
-			.await
-			.unwrap()
-			.text()
-			.await
-			.unwrap();
-		assert!(body.contains("preview-answers"), "{body}");
 
 		// The pull request carries one comment with the link.
 		let (_, comments) = gitea

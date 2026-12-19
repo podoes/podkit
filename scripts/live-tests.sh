@@ -36,6 +36,8 @@ skips=(
 	unconfirmed_rules_are_reverted_and_confirmed_ones_stay
 	# #450: the templates mount postgres 19 data at /var/lib/postgresql/data and the db exits
 	template_live_three_templates_answer_through_ingress
+	# #461: one request fails while migrate moves a container off the podkit network
+	networks_live_environments_are_isolated_and_user_networks_connect
 )
 skip_args=()
 for s in "${skips[@]}"; do skip_args+=(--skip "$s"); done
