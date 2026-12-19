@@ -174,12 +174,14 @@ pub async fn settings(
 	db: impl PgExecutor<'_>,
 	app: ApplicationId,
 ) -> Result<Option<Policy>, sqlx::Error> {
-	let stored: Option<Json<Policy>> =
+	// An application deleted since the caller loaded it has no policy; the caller's own
+	// insert under it answers not found.
+	let stored: Option<Option<Json<Policy>>> =
 		sqlx::query_scalar("SELECT canary FROM applications WHERE id = $1")
 			.bind(app)
-			.fetch_one(db)
+			.fetch_optional(db)
 			.await?;
-	Ok(stored.map(|Json(policy)| policy))
+	Ok(stored.flatten().map(|Json(policy)| policy))
 }
 
 /// Whether any application on the host of `server`, whichever team's row it is on, has a canary
