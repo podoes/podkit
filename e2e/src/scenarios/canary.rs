@@ -41,18 +41,6 @@ async fn prove(ctx: &Ctx, app: &Deployed) -> Result<()> {
 	app.deploy(ctx).await?;
 	let base = ctx.nodes.url("server", 80)?;
 	expect_page(&base, app.host(), "Hostname:", 60).await?;
-	let plain = Load::start(base.clone(), app.host().to_owned());
-	tokio::time::sleep(Duration::from_secs(3)).await;
-	let redeployed = app.deploy(ctx).await;
-	tokio::time::sleep(TAIL).await;
-	let plain = plain.finish().await?;
-	redeployed?;
-	eprintln!(
-		"a plain redeploy under load: {} requests, {} failed: {:?}",
-		plain.sent,
-		plain.failed.len(),
-		plain.failed
-	);
 	ctx.put(
 		&app.app_path(ctx, "/canary"),
 		&json!({"canary": {"step_percent": 25, "interval_secs": 4, "max_error_permille": 500}}),
@@ -72,9 +60,6 @@ async fn prove(ctx: &Ctx, app: &Deployed) -> Result<()> {
 	tokio::time::sleep(TAIL).await;
 	let tally = load.finish().await?;
 	deployed?;
-	if !tally.failed.is_empty() {
-		podgate_log(ctx).await;
-	}
 
 	eprintln!(
 		"{} requests, {} failed, answered by {:?}",
@@ -104,15 +89,6 @@ async fn prove(ctx: &Ctx, app: &Deployed) -> Result<()> {
 		Ok((running(ctx, "server", &app.app).await? == 1).then_some(()))
 	})
 	.await
-}
-
-/// podgate's own log of the last two minutes, for the report of a failed promotion.
-async fn podgate_log(ctx: &Ctx) {
-	let cmd = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman logs --since 2m podkit-podgate 2>&1 | tail -150";
-	match ctx.nodes.ssh("server", cmd).await {
-		Ok(log) => eprintln!("podgate log:\n{log}"),
-		Err(e) => eprintln!("podgate log: {e:#}"),
-	}
 }
 
 /// What the traffic saw.
