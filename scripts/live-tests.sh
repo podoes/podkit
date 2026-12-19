@@ -18,25 +18,22 @@ set -uo pipefail
 : "${XDG_RUNTIME_DIR:?set XDG_RUNTIME_DIR to the one of the rootless Podman}"
 export PODKIT_LIVE_PODMAN_SOCKET="${PODKIT_LIVE_PODMAN_SOCKET:-$XDG_RUNTIME_DIR/podman/podman.sock}"
 
+# Never runnable on a plain runner: they need hardware or an account (docs/live-tests.md).
 skips=(
 	# an NVIDIA GPU and a CDI spec
 	deploy_route_passes_the_gpu_through
 	which_host_config_exposes_the_gpu
-	# the nixpacks CLI
-	nixpacks_output_builds_and_runs_via_podman
 	# a tailnet auth key
 	tailscale_live_key_is_well_formed
-	# a checkout of Dokploy/templates
-	every_fully_supported_template_translates
-	# a running podkit and its token
-	mcp_live_stdio_lists_projects
-	# a 2.5 GB model
-	live_llama_cpu_serves_v1_models_on_the_podkit_network
-	# runs the helper in alpine from /nix/store of the host, so it needs a NixOS host
-	unconfirmed_rules_are_reverted_and_confirmed_ones_stay
-	# #461: one request fails while migrate moves a container off the podkit network
-	networks_live_environments_are_isolated_and_user_networks_connect
 )
+# Runnable once the workflow has set up what they need; without it they are skipped by name.
+command -v nixpacks >/dev/null || skips+=(nixpacks_output_builds_and_runs_via_podman)
+[ -n "${PODKIT_COMPOSE_CORPUS:-}" ] || skips+=(every_fully_supported_template_translates)
+[ -n "${PODKIT_LIVE_GGUF:-}" ] || skips+=(live_llama_cpu_serves_v1_models_on_the_podkit_network)
+# runs the helper in alpine with nft from /nix/store, and needs a static helper to run in alpine
+[ -n "${PODKIT_LIVE_STATIC_FIREWALL:-}" ] || skips+=(unconfirmed_rules_are_reverted_and_confirmed_ones_stay)
+# #461: one request fails while migrate moves a container off the podkit network
+skips+=(networks_live_environments_are_isolated_and_user_networks_connect)
 skip_args=()
 for s in "${skips[@]}"; do skip_args+=(--skip "$s"); done
 

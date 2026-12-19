@@ -1,8 +1,8 @@
 # The tests marked #[ignore] because they need a real Podman: containers, images, local ports.
 # They run here, against a rootless Podman API socket, on a schedule and on a push to a
 # `live/**` branch (a workflow_dispatch can only start a workflow that is on main). The ones a
-# plain runner cannot run (a GPU, a tailnet, nixpacks, a Dokploy checkout, a running server, a
-# 2.5 GB model) are skipped by name below and listed in docs/live-tests.md.
+# plain runner cannot run (a GPU, a tailnet) are skipped by name in scripts/live-tests.sh and
+# listed in docs/live-tests.md. The 2.5 GB model test runs on the schedule and on a manual run only.
 name: live
 
 on:
@@ -40,8 +40,11 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      GGUF_URL: https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
       SQLX_OFFLINE: "false"
     steps:
+      - name: free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.0
         with:
@@ -75,16 +78,68 @@ jobs:
           sudo apt-get install -y --no-install-recommends musl-tools
           cargo build -p agent --bin podkit-agent --target x86_64-unknown-linux-musl
           echo "PODKIT_LIVE_STATIC_AGENT=$PWD/target/x86_64-unknown-linux-musl/debug/podkit-agent" >> "$GITHUB_ENV"
+      - name: nixpacks
+        run: |
+          v=v1.41.0
+          f="nixpacks-$v-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "$f" "https://github.com/railwayapp/nixpacks/releases/download/$v/$f"
+          echo "0f55de7874507b9cf7502113120bd96f2ab6979f78d10eaf2eb2ade9207b3af6  $f" | sha256sum -c -
+          sudo tar -xzf "$f" -C /usr/local/bin nixpacks
+          nixpacks --version
+      - name: Dokploy templates
+        uses: actions/checkout@v7
+        with:
+          repository: Dokploy/templates
+          ref: 6313a2e2305b6f1b5e7da6811d3b0ee2fcb3f597
+          path: dokploy-templates
+          sparse-checkout: blueprints
+      - name: Dokploy templates path
+        run: echo "PODKIT_COMPOSE_CORPUS=$PWD/dokploy-templates" >> "$GITHUB_ENV"
+      - uses: cachix/install-nix-action@v31
+      - name: nft and a static firewall helper
+        run: |
+          # The firewall test runs the helper in alpine from the host's /nix/store.
+          nft="$(nix build --no-link --print-out-paths github:NixOS/nixpkgs/1c872b8c508bbbfebc1b0b74777ff391ce0a574c#nftables)"
+          echo "PODKIT_TEST_NFT=$nft/bin/nft" >> "$GITHUB_ENV"
+          cargo build -p podkit-firewall --bin podkit-firewall --target x86_64-unknown-linux-musl
+          echo "PODKIT_LIVE_STATIC_FIREWALL=$PWD/target/x86_64-unknown-linux-musl/debug/podkit-firewall" >> "$GITHUB_ENV"
       - name: the ignored tests
         run: |
           set -o pipefail
           scripts/live-tests.sh 2>&1 | tee live.log
+      - name: every test the workflow promises ran
+        run: |
+          missing=0
+          for t in nixpacks_output_builds_and_runs_via_podman every_fully_supported_template_translates \
+            unconfirmed_rules_are_reverted_and_confirmed_ones_stay template_live_three_templates_answer_through_ingress \
+            live_download_of_a_small_gguf; do
+            grep -qE "^test .*::$t \.\.\. ok$|^test $t \.\.\. ok$" live.log || { echo "did not run green: $t"; missing=1; }
+          done
+          exit "$missing"
+      - name: the 2.5 GB model
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: actions/cache@v4
+        with:
+          path: ~/gguf
+          key: gguf-${{ env.GGUF_URL }}
+      - name: the 2.5 GB model test
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -o pipefail
+          mkdir -p ~/gguf
+          if [ ! -f ~/gguf/model.gguf ]; then
+            curl -fsSL -o ~/gguf/model.gguf "$GGUF_URL"
+          fi
+          echo "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5  $HOME/gguf/model.gguf" | sha256sum -c -
+          PODKIT_LIVE_GGUF="$HOME/gguf/model.gguf" LIVE_PACKAGES="-p podkit-core" LIVE_FILTER=live_llama_cpu \
+            scripts/live-tests.sh 2>&1 | tee live-model.log
+          grep -qE "^test .*live_llama_cpu_serves_v1_models_on_the_podkit_network \.\.\. ok$" live-model.log
       - if: always()
         run: |
           {
             echo '### Ignored tests'
             echo '```'
-            grep -E '^test .* \.\.\. ' live.log | sed 's/^test //' | sort -k3 | head -200
+            grep -hE '^test .* \.\.\. ' live.log live-model.log 2>/dev/null | sed 's/^test //' | sort -k3 | head -200
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - if: always()

@@ -7,6 +7,7 @@ mod dogfood;
 mod failover;
 mod forgejo;
 mod install;
+mod mcp;
 mod pitr;
 mod servers;
 mod sleep;
@@ -42,6 +43,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("failover.edge", scenario!(failover::edge)),
+	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
 	(

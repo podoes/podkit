@@ -1,4 +1,5 @@
-//! The stdio relay against a stand-in server, and the live test against a real one.
+//! The stdio relay against a stand-in server. Against the real server it is proven by the
+//! `mcp.stdio` scenario of `e2e/`.
 
 use std::sync::{Arc, Mutex};
 
@@ -125,72 +126,4 @@ async fn mcp_relay_answers_when_the_server_is_down() {
 			.unwrap()
 			.contains("could not reach podkit")
 	);
-}
-
-/// Drives the real `podkit mcp` binary against a running server, as an MCP client does:
-/// initialize, list the tools, call `list_projects`.
-///
-/// Run: `PODKIT_LIVE_URL=http://127.0.0.1:8080 PODKIT_LIVE_TOKEN=pk_… \
-///   cargo test -p cli -- --ignored mcp_live`
-#[tokio::test]
-#[ignore = "needs a running podkit and an API token"]
-async fn mcp_live_stdio_lists_projects() {
-	use std::process::Stdio;
-
-	use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-
-	let url = std::env::var("PODKIT_LIVE_URL").expect("PODKIT_LIVE_URL");
-	let token = std::env::var("PODKIT_LIVE_TOKEN").expect("PODKIT_LIVE_TOKEN");
-	let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_podkit"))
-		.arg("mcp")
-		.env("PODKIT_URL", url)
-		.env("PODKIT_TOKEN", token)
-		.stdin(Stdio::piped())
-		.stdout(Stdio::piped())
-		.spawn()
-		.unwrap();
-	let mut stdin = child.stdin.take().unwrap();
-	let mut stdout = BufReader::new(child.stdout.take().unwrap()).lines();
-
-	let mut ask = async |message: Value| {
-		stdin
-			.write_all(format!("{message}\n").as_bytes())
-			.await
-			.unwrap();
-		let line = stdout.next_line().await.unwrap().expect("a reply");
-		serde_json::from_str::<Value>(&line).unwrap()
-	};
-	let init = ask(json!({
-		"jsonrpc": "2.0", "id": 1, "method": "initialize",
-		"params": {
-			"protocolVersion": "2025-06-18",
-			"capabilities": {},
-			"clientInfo": { "name": "podkit-test", "version": "0" },
-		},
-	}))
-	.await;
-	assert_eq!(init["result"]["serverInfo"]["name"], "podkit", "{init}");
-
-	let tools = ask(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
-	let names: Vec<&str> = tools["result"]["tools"]
-		.as_array()
-		.unwrap()
-		.iter()
-		.map(|t| t["name"].as_str().unwrap())
-		.collect();
-	assert!(names.contains(&"list_projects"), "{names:?}");
-
-	let called = ask(json!({
-		"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-		"params": { "name": "list_projects", "arguments": {} },
-	}))
-	.await;
-	assert_ne!(called["result"]["isError"], json!(true), "{called}");
-	assert!(
-		called["result"]["content"][0]["text"].is_string(),
-		"{called}"
-	);
-
-	drop(stdin);
-	let _ = child.wait().await;
 }

@@ -105,6 +105,11 @@ run = ["bin/podkit-e2e", "scenario", "failover.edge"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "mcp.stdio"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "mcp.stdio"]
+
+[[scenario]]
 id = "install.debian"
 lab = "debian"
 run = ["bin/podkit-e2e", "scenario", "install.debian"]
@@ -432,6 +437,8 @@ paths = ["crates/core/src/models/**", "crates/core/src/model_files/**", "crates/
 scenarios = ["smoke.models"]
 unproven = [
 	{ what = "HF search body uncapped", issue = 401, blocks_release = false },
+	{ what = "GPU passthrough into the container of a deploy", issue = 484, blocks_release = false },
+	{ what = "which HostConfig exposes the GPU", issue = 485, blocks_release = false },
 ]
 
 [[feature]]
@@ -516,8 +523,8 @@ scenarios = ["smoke.charts"]
 id = "mcp"
 title = "Let AI agents manage podkit through an MCP server"
 doc = "docs/mcp.md"
-paths = ["crates/core/src/mcp/**", "crates/core/src/mcp_servers/**", "crates/ui/src/pages/mcp/**"]
-scenarios = ["smoke.mcp"]
+paths = ["crates/core/src/mcp/**", "crates/core/src/mcp_servers/**", "crates/ui/src/pages/mcp/**", "cli/src/lib.rs"]
+scenarios = ["smoke.mcp", "mcp.stdio"]
 
 [[feature]]
 id = "quadlet"
