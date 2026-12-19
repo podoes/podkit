@@ -661,8 +661,11 @@ pub(crate) async fn route_off_system_network(podman: &Podman, container: &str) {
 	let containers = [container];
 	for service in traefik_services(&labels) {
 		let routed = await_routes(podman, &service, &network, &containers);
+		let started = tokio::time::Instant::now();
 		match tokio::time::timeout(LEAVE_TIMEOUT, routed).await {
-			Ok(Ok(())) => {}
+			Ok(Ok(())) => {
+				tracing::info!(%container, %service, waited_ms = started.elapsed().as_millis(), "the proxy routes the container through its own network");
+			}
 			Ok(Err(e)) => {
 				warn!(%container, %service, error = %e, "the proxy does not route the container through its own network yet");
 			}
