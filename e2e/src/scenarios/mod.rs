@@ -2,10 +2,14 @@
 
 mod apps;
 mod common;
+mod containers;
 mod dogfood;
+mod failover;
 mod forgejo;
 mod install;
+mod pitr;
 mod servers;
+mod sleep;
 mod tls;
 
 use anyhow::Result;
@@ -33,8 +37,11 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("servers.remote.rootless", scenario!(servers::rootless)),
 	("servers.remote.rootful", scenario!(servers::rootful)),
 	("tls.acme.pebble", scenario!(tls::acme_pebble)),
+	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
 	("autodeploy.forgejo", scenario!(forgejo::autodeploy)),
 	("previews.forgejo", scenario!(forgejo::previews)),
+	("pitr.restore.garage", scenario!(pitr::restore_garage)),
+	("failover.edge", scenario!(failover::edge)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
 	(

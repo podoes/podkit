@@ -117,6 +117,10 @@ impl Ctx {
 		self.api.post(path, Some(body)).await.map_err(fail)
 	}
 
+	pub async fn put(&self, path: &str, body: &Value) -> Result<Value> {
+		self.api.put(path, body).await.map_err(fail)
+	}
+
 	pub async fn delete(&self, path: &str) -> Result<Value> {
 		self.api.delete(path).await.map_err(fail)
 	}

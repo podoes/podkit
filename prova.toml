@@ -75,6 +75,12 @@ run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
 timeout_secs = 900
 
 [[scenario]]
+id = "sleep.wake.redeploy"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "sleep.wake.redeploy"]
+timeout_secs = 900
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -85,6 +91,18 @@ id = "previews.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "previews.forgejo"]
 timeout_secs = 900
+
+[[scenario]]
+id = "pitr.restore.garage"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
+timeout_secs = 1800
+
+[[scenario]]
+id = "failover.edge"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "failover.edge"]
+timeout_secs = 1800
 
 [[scenario]]
 id = "install.debian"
@@ -327,8 +345,8 @@ id = "failover"
 title = "Move applications to another server when one goes down"
 doc = "docs/failover.md"
 paths = ["crates/core/src/failover/**"]
+scenarios = ["failover.edge"]
 unproven = [
-	{ what = "edge routing to B", issue = 288, blocks_release = false },
 	{ what = "recover with vanished backend", issue = 402, blocks_release = false },
 ]
 
@@ -337,8 +355,9 @@ id = "sleep"
 title = "Put idle applications to sleep and wake them on the next request"
 doc = "docs/sleep.md"
 paths = ["crates/core/src/sleep/**"]
+scenarios = ["sleep.wake.redeploy"]
 unproven = [
-	{ what = "held requests, slept redeploy", issue = 288, blocks_release = false },
+	{ what = "a request held while the agent restarts is not woken", issue = 288, blocks_release = false },
 ]
 
 [[feature]]
@@ -477,9 +496,7 @@ id = "pitr"
 title = "Restore a database to a point in time"
 doc = "docs/pitr.md"
 paths = ["crates/core/src/backups/pitr/**"]
-unproven = [
-	{ what = "live restore", issue = 415, blocks_release = false },
-]
+scenarios = ["pitr.restore.garage"]
 
 [[feature]]
 id = "scanning"

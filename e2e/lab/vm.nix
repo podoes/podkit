@@ -7,6 +7,21 @@ let
   setupToken = "e2e-setup-token-0123456789abcdef0123";
   ca = nodes: nodes.acme.test-support.acme.caCert;
 
+  # podkit takes a backup target that is plain http only on localhost, so Garage's S3 API is
+  # served over https by nginx on `garage`, with a certificate from a CA that only `server` trusts.
+  s3 = {
+    host = "garage.test";
+    bucket = "podkit-pitr";
+    accessKey = "GK0123456789abcdef01234567";
+    secretKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+  };
+  s3Certs = pkgs.runCommand "e2e-s3-certs" { nativeBuildInputs = [ pkgs.minica ]; } ''
+    minica --ca-key ca.key.pem --ca-cert ca.cert.pem --domains ${s3.host}
+    mkdir $out
+    cp ca.cert.pem $out/ca.pem
+    cp ${s3.host}/cert.pem ${s3.host}/key.pem $out/
+  '';
+
   # Podkit clones over https or ssh only, so Forgejo serves https with a certificate the test CA
   # (which every node trusts) signs for its name.
   acmeCerts = "${pkgs.path}/nixos/tests/common/acme/server";
@@ -43,6 +58,7 @@ let
     environment.etc."podkit-e2e/pebble-ca.pem".source = ca nodes;
     # podkit refuses a custom domain that does not resolve.
     networking.hosts.${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
+    networking.hosts.${nodes.server.networking.primaryIPAddress} = [ "failover.e2e.test" ];
     # Containers have no IPv6 route: leave the test network's IPv6 addresses out of /etc/hosts.
     systemd.services.hosts-ipv4-only = {
       wantedBy = [ "multi-user.target" ];
@@ -69,8 +85,12 @@ let
 in
 {
   nodes = {
-    server = { lib, ... }: {
+    server = { lib, nodes, ... }: {
       imports = [ common ];
+      # Two Postgres containers run side by side while a database is restored.
+      virtualisation.memorySize = lib.mkForce 3072;
+      security.pki.certificateFiles = [ "${s3Certs}/ca.pem" ];
+      networking.hosts.${nodes.garage.networking.primaryIPAddress} = [ s3.host ];
       services.postgresql = {
         enable = true;
         package = pkgs.postgresql_18;
@@ -145,6 +165,7 @@ in
         };
         wantedBy = [ "default.target" ];
         path = agentPath;
+        environment.SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
         serviceConfig = {
           ExecStart = "/home/podkit/.podkit/bin/podkit-agent --data-dir /home/podkit/.podkit --podman-socket /run/user/1000/podman/podman.sock";
           Restart = "always";
@@ -166,6 +187,7 @@ in
         };
         wantedBy = [ "default.target" ];
         path = agentPath;
+        environment.SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
         serviceConfig = {
           EnvironmentFile = "/home/podkit/.config/podkit/server.env";
           ExecStart = "/home/podkit/podkit/podkit";
@@ -199,7 +221,8 @@ in
       };
     };
 
-    forgejo = { config, ... }:
+    forgejo =
+      { config, ... }:
       let
         cfg = config.services.forgejo;
       in
@@ -251,7 +274,73 @@ in
     acme = { nodes, ... }: {
       imports = [ "${pkgs.path}/nixos/tests/common/acme/server" ];
       # pebble finds the application's host name through /etc/hosts.
-      networking.hosts.${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
+      networking.hosts = {
+        ${nodes.rootless.networking.primaryIPAddress} = [ "whoami.e2e.test" ];
+        ${nodes.server.networking.primaryIPAddress} = [ "failover.e2e.test" ];
+      };
+    };
+
+    garage = { ... }: {
+      virtualisation.memorySize = 768;
+      virtualisation.diskSize = 4096;
+      services.garage = {
+        enable = true;
+        package = pkgs.garage_2;
+        settings = {
+          replication_factor = 1;
+          db_engine = "sqlite";
+          rpc_bind_addr = "127.0.0.1:3901";
+          rpc_public_addr = "127.0.0.1:3901";
+          rpc_secret = "5c1915fa04d0b6739675c61bf5907eb0fe3d9c69850c83820f51b4d25d13868c";
+          s3_api = {
+            s3_region = "garage";
+            api_bind_addr = "127.0.0.1:3900";
+          };
+        };
+      };
+      services.nginx = {
+        enable = true;
+        virtualHosts.${s3.host} = {
+          onlySSL = true;
+          sslCertificate = "${s3Certs}/cert.pem";
+          sslCertificateKey = "${s3Certs}/key.pem";
+          locations."/" = {
+            proxyPass = "http://127.0.0.1:3900";
+            # The request is signed for this host name and streamed: a base backup is one upload.
+            extraConfig = ''
+              proxy_http_version 1.1;
+              proxy_set_header Host $host;
+              proxy_request_buffering off;
+              proxy_buffering off;
+              client_max_body_size 0;
+            '';
+          };
+        };
+      };
+      systemd.services.garage-e2e-init = {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "garage.service" ];
+        requires = [ "garage.service" ];
+        path = [
+          pkgs.garage_2
+          pkgs.coreutils
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          for _ in $(seq 120); do garage status >/dev/null 2>&1 && break; sleep 1; done
+          garage status >/dev/null
+          if ! garage bucket info ${s3.bucket} >/dev/null 2>&1; then
+            garage layout assign -z e2e -c 1G "$(garage node id -q 2>/dev/null | head -1 | cut -d@ -f1)"
+            garage layout apply --version 1
+            garage key import --yes -n e2e ${s3.accessKey} ${s3.secretKey}
+            garage bucket create ${s3.bucket}
+            garage bucket allow --read --write --owner ${s3.bucket} --key e2e
+          fi
+        '';
+      };
     };
   };
 
