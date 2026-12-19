@@ -56,6 +56,7 @@ pub struct CheckInput {
 	pub name: String,
 	/// `http` or `tcp`.
 	pub kind: String,
+	/// An http check's address. An answer shows it as `target`; a request must send `url`.
 	#[serde(default)]
 	pub url: String,
 	#[serde(default = "default_method")]
@@ -168,6 +169,12 @@ pub fn validate(input: &CheckInput) -> AppResult<Valid> {
 	match kind {
 		Kind::Http => {
 			let raw = input.url.trim();
+			if raw.is_empty() {
+				return Err(ServerError::Validation(
+					"an http check needs a URL (the field is `url`; an answer shows it as `target`)"
+						.to_owned(),
+				));
+			}
 			let url = url::Url::parse(raw).map_err(|_| invalid("URL"))?;
 			if !matches!(url.scheme(), "http" | "https")
 				|| url.host_str().is_none()
