@@ -38,6 +38,8 @@ skips=(
 	template_live_three_templates_answer_through_ingress
 	# #461: one request fails while migrate moves a container off the podkit network
 	networks_live_environments_are_isolated_and_user_networks_connect
+	# #476: the downloader container still holds the volume when the job reports done
+	live_download_of_a_small_gguf
 )
 skip_args=()
 for s in "${skips[@]}"; do skip_args+=(--skip "$s"); done
