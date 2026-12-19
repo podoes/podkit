@@ -363,9 +363,6 @@ title = "Move applications to another server when one goes down"
 doc = "docs/failover.md"
 paths = ["crates/core/src/failover/**"]
 scenarios = ["failover.edge"]
-unproven = [
-	{ what = "recover with vanished backend", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "sleep"
