@@ -7,7 +7,9 @@
 //!
 //! Needs podman, the `alpine:3.21` image and an `nft` binary: `PODKIT_TEST_NFT`, else `nft`
 //! on PATH, else the newest `nftables-*` in `/nix/store`. The host's `/nix/store` is mounted
-//! read-only so the test binary and nft run in any image.
+//! read-only so the test binary and nft run in any image. Where the test binary is not linked
+//! against that store (a plain Linux host), set `PODKIT_LIVE_STATIC_FIREWALL` to a
+//! `podkit-firewall` built for `x86_64-unknown-linux-musl`, which runs in alpine as it is.
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -100,7 +102,8 @@ impl Lab {
 	fn start() -> Self {
 		let _ = podman(&["rm", "-f", "-t", "0", NAME]);
 		let dir = tempfile::tempdir().expect("tempdir");
-		let helper = env!("CARGO_BIN_EXE_podkit-firewall");
+		let helper = std::env::var("PODKIT_LIVE_STATIC_FIREWALL")
+			.unwrap_or_else(|_| env!("CARGO_BIN_EXE_podkit-firewall").to_owned());
 		let work = dir.path().to_string_lossy().into_owned();
 		ok(&[
 			"run",
@@ -201,7 +204,7 @@ fn policy() -> Policy {
 }
 
 #[test]
-#[ignore = "needs podman, alpine:3.21 and nft; run with --ignored"]
+#[ignore = "needs podman, alpine:3.21, and nft from /nix/store; run with --ignored (the live workflow does)"]
 fn unconfirmed_rules_are_reverted_and_confirmed_ones_stay() {
 	let lab = Lab::start();
 

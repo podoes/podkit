@@ -128,23 +128,17 @@ pub struct Config {
 	pub public_url: Option<String>,
 }
 
-/// The ACME overrides only make sense together and only for podgate; refuse anything else
-/// instead of ignoring it, so a misconfigured test cannot quietly order from production.
+/// The ACME overrides only make sense together; refuse a half-set pair instead of ignoring it,
+/// so a misconfigured test cannot quietly order from production.
 ///
 /// # Errors
 /// An override is set without what it needs, or is malformed.
 pub fn check_acme_overrides(
-	proxy: proto::Proxy,
 	acme_email: Option<&str>,
 	directory: Option<&str>,
 	ca_file: Option<&str>,
 ) -> Result<(), String> {
 	if let Some(directory) = directory {
-		if proxy != proto::Proxy::Podgate {
-			return Err(
-				"ACME_DIRECTORY_URL is read by podgate only; set INGRESS_PROXY=podgate".to_owned(),
-			);
-		}
 		if acme_email.is_none() {
 			return Err("ACME_DIRECTORY_URL needs ACME_EMAIL".to_owned());
 		}
@@ -214,40 +208,31 @@ pub struct AppState {
 #[cfg(test)]
 mod acme_override_tests {
 	use super::check_acme_overrides;
-	use proto::Proxy;
 
 	const DIR: Option<&str> = Some("https://pebble:14000/dir");
 
 	#[test]
-	fn an_override_needs_podgate_an_email_and_https() {
-		let ok = |p, e, d, c| check_acme_overrides(p, e, d, c);
-		assert_eq!(
-			ok(Proxy::Podgate, Some("a@b.c"), DIR, Some("/ca.pem")),
-			Ok(())
-		);
-		assert_eq!(ok(Proxy::Podgate, None, None, None), Ok(()));
+	fn an_override_needs_an_email_and_https() {
+		let ok = check_acme_overrides;
+		assert_eq!(ok(Some("a@b.c"), DIR, Some("/ca.pem")), Ok(()));
+		assert_eq!(ok(None, None, None), Ok(()));
 		assert!(
-			ok(Proxy::Traefik, Some("a@b.c"), DIR, None)
-				.unwrap_err()
-				.contains("podgate only")
-		);
-		assert!(
-			ok(Proxy::Podgate, None, DIR, None)
+			ok(None, DIR, None)
 				.unwrap_err()
 				.contains("needs ACME_EMAIL")
 		);
 		assert!(
-			ok(Proxy::Podgate, Some("a@b.c"), Some("http://x/dir"), None)
+			ok(Some("a@b.c"), Some("http://x/dir"), None)
 				.unwrap_err()
 				.contains("https://")
 		);
 		assert!(
-			ok(Proxy::Podgate, Some("a@b.c"), None, Some("/ca.pem"))
+			ok(Some("a@b.c"), None, Some("/ca.pem"))
 				.unwrap_err()
 				.contains("needs ACME_DIRECTORY_URL")
 		);
 		assert!(
-			ok(Proxy::Podgate, Some("a@b.c"), DIR, Some("ca.pem"))
+			ok(Some("a@b.c"), DIR, Some("ca.pem"))
 				.unwrap_err()
 				.contains("absolute")
 		);
