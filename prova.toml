@@ -1,6 +1,7 @@
-#:schema https://raw.githubusercontent.com/podoes/prova/v0.1.0/prova.schema.json
+#:schema https://raw.githubusercontent.com/podoes/prova/v0.1.1/prova.schema.json
 [project]
 name = "podkit"
+issues = "podoes/podkit"
 code = ["agent/src/**", "server/src/**", "cli/src/**", "crates/*/src/**"]
 unmapped = [
 	"**/tests/**",
@@ -135,6 +136,12 @@ run = ["bin/podkit-e2e", "scenario", "proxy.switch.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "trusted.proxies.rootless"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "trusted.proxies.rootless"]
+timeout_secs = 1200
+
+[[scenario]]
 id = "mcp.stdio"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "mcp.stdio"]
@@ -154,6 +161,18 @@ id = "dogfood.tls.letsencrypt"
 lab = "dogfood"
 needs = ["DOGFOOD_EMAIL", "DOGFOOD_PASSWORD"]
 run = ["bin/podkit-e2e", "scenario", "dogfood.tls.letsencrypt"]
+
+[[scenario]]
+id = "builds.remote"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "builds.remote"]
+timeout_secs = 1200
+
+[[scenario]]
+id = "quadlet.export.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "quadlet.export.live"]
+timeout_secs = 900
 
 [[scenario_set]]
 prefix = "smoke."
@@ -204,9 +223,7 @@ id = "audit.log"
 title = "Record security and lifecycle events in a searchable audit log"
 doc = "docs/administration.md"
 paths = ["crates/core/src/audit/**", "crates/ui/src/pages/settings/audit.rs"]
-unproven = [
-	{ what = "`server.ingress_proxy_failed` audit row proven only with a fake agent", issue = 408, blocks_release = false },
-]
+scenarios = ["proxy.switch.live"]
 
 [[feature]]
 id = "projects"
@@ -270,10 +287,7 @@ id = "builds"
 title = "Build images from source with Nixpacks, Railpack or a Dockerfile"
 doc = "docs/builds.md"
 paths = ["crates/core/src/builds/**", "crates/ui/src/pages/settings/builds.rs"]
-scenarios = ["smoke.builds"]
-unproven = [
-	{ what = "remote builder", issue = 288, blocks_release = false },
-]
+scenarios = ["builds.remote", "smoke.builds"]
 
 [[feature]]
 id = "autodeploy"
@@ -460,9 +474,6 @@ title = "Check that public URLs stay reachable and alert when they do not"
 doc = "docs/api.md"
 paths = ["crates/core/src/uptime/**", "crates/ui/src/pages/uptime/**"]
 scenarios = ["smoke.uptime"]
-unproven = [
-	{ what = "PUT sslip check 400", issue = 288, blocks_release = false },
-]
 
 [[feature]]
 id = "notifications"
@@ -534,9 +545,7 @@ id = "quadlet"
 title = "Export an application as a Podman Quadlet unit"
 doc = "docs/quadlet.md"
 paths = ["crates/core/src/quadlet/**", "crates/proto/src/quadlet.rs", "crates/ui/src/pages/quadlet.rs"]
-unproven = [
-	{ what = "quadlet export live", issue = 288, blocks_release = false },
-]
+scenarios = ["quadlet.export.live"]
 
 [[feature]]
 id = "canvas"
@@ -599,18 +608,14 @@ id = "remote_routing"
 title = "Route public traffic to applications on remote servers"
 doc = "docs/remote-routing.md"
 paths = ["crates/core/src/routes.rs", "crates/core/src/edge/**"]
-unproven = [
-	{ what = "TLS on remote edge", issue = 409, blocks_release = false },
-]
+scenarios = ["tls.acme.pebble.edge"]
 
 [[feature]]
 id = "trusted_proxies"
 title = "Resolve the real client address behind trusted proxies"
 doc = "docs/trusted-proxies.md"
-paths = ["crates/core/src/client_ip.rs"]
-unproven = [
-	{ what = "rootless client address", issue = 261, blocks_release = false },
-]
+paths = ["crates/core/src/client_ip.rs", "crates/ui/src/pages/servers/detail.rs"]
+scenarios = ["trusted.proxies.rootless"]
 
 [[feature]]
 id = "ui.polish"

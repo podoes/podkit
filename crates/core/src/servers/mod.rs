@@ -617,6 +617,31 @@ pub async fn record_podman(
 	Ok(())
 }
 
+/// What the agent last said about the server's Podman.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PodmanFacts {
+	pub version: Option<String>,
+	/// `None` until an agent that reports it has answered.
+	pub rootless: Option<bool>,
+}
+
+/// The Podman facts of a server, as `record_podman` stored them.
+///
+/// # Errors
+/// The database rejects the read.
+pub async fn podman_facts(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+) -> Result<PodmanFacts, sqlx::Error> {
+	let (version, rootless) = sqlx::query_as::<_, (Option<String>, Option<bool>)>(
+		"SELECT podman_version, podman_rootless FROM servers WHERE id = $1",
+	)
+	.bind(id)
+	.fetch_one(db)
+	.await?;
+	Ok(PodmanFacts { version, rootless })
+}
+
 /// What the sidebar's agent card says about a team's servers: how many there are, how many
 /// answer, and what the answering ones run. Read from the columns the status sync keeps, so
 /// it never reaches an agent.

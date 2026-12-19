@@ -1424,3 +1424,48 @@ async fn the_local_servers_page_saves_its_public_address_and_a_remote_one_has_no
 		.unwrap();
 	assert_eq!(host, "node9.example.com");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_rootless_server_says_what_its_ingress_tells_the_applications(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let (local, _) = local_server(&db, team).await;
+	let page = |app: &Router| {
+		let url = format!("/teams/{team}/servers/{local}");
+		let cookie = cookie.clone();
+		let app = app.clone();
+		async move { get_html(&app, &url, Some(&cookie)).await.2 }
+	};
+	let set = |version: Option<&'static str>, rootless: Option<bool>| {
+		let db = db.clone();
+		async move {
+			sqlx::query(
+				"UPDATE servers SET podman_version = $2, podman_rootless = $3 WHERE id = $1",
+			)
+			.bind(local)
+			.bind(version)
+			.bind(rootless)
+			.execute(&db)
+			.await
+			.unwrap();
+		}
+	};
+
+	set(Some("5.4.2"), Some(false)).await;
+	assert_not_contains(&page(&app).await, "Rootless Podman.");
+
+	set(None, None).await;
+	assert_not_contains(&page(&app).await, "Rootless Podman.");
+
+	set(Some("5.4.2"), Some(true)).await;
+	let old = page(&app).await;
+	assert_contains(&old, "Rootless Podman.");
+	assert_contains(&old, "cannot keep the address");
+	assert_not_contains(&old, "rootless_port_forwarder");
+
+	set(Some("6.1.4"), Some(true)).await;
+	let new = page(&app).await;
+	assert_contains(&new, "Rootless Podman.");
+	assert_contains(&new, "rootless_port_forwarder = &quot;pasta&quot;");
+	assert_not_contains(&new, "cannot keep the address");
+}

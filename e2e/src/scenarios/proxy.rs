@@ -6,11 +6,14 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::common::{Deployed, create_app, expect_page, server_active, set_proxy};
-use super::containers::{AGENT, PODGATE, TRAEFIK, proxies};
+use super::containers::{PODGATE, TRAEFIK, proxies};
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
 
 const NODE: &str = "rootless";
+
+/// `rootless` runs its agent as a user unit that restarts itself two seconds after it dies.
+pub(super) const AGENT: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) systemctl --user";
 
 /// An application behind Traefik is reached through podgate after the server switches to it,
 /// and through Traefik again after the switch back. A switch whose agent dies in the middle ends
@@ -95,11 +98,34 @@ async fn killed_midway(ctx: &Ctx, id: &Value, app: &Deployed) -> Result<()> {
 		marked(ctx, id).await?,
 		"the server is not marked as switching"
 	);
+	failure_audited(ctx, id).await?;
 
 	start_agent(ctx).await?;
 	settled(ctx, id).await?;
 	runs(ctx, PODGATE).await?;
 	reach(ctx, app).await
+}
+
+/// The control plane wrote the failed switch to the audit log, for an agent that really died.
+async fn failure_audited(ctx: &Ctx, id: &Value) -> Result<()> {
+	let server: i64 = id
+		.as_str()
+		.and_then(|s| s.parse().ok())
+		.or_else(|| id.as_i64())
+		.context("the server id is not a number")?;
+	let path = ctx.team_path("/audit?target_kind=server&action=server.ingress_proxy_failed");
+	until("the failed switch is in the audit log", 30, || async {
+		let page = ctx.get(&path).await?;
+		Ok(page["events"]
+			.as_array()
+			.is_some_and(|events| {
+				events
+					.iter()
+					.any(|e| e["target_id"].as_i64() == Some(server))
+			})
+			.then_some(()))
+	})
+	.await
 }
 
 /// The agent is down when the choice is made: the call answers `200` with neither flag, the

@@ -6,7 +6,8 @@ use anyhow::{Context, Result, ensure};
 use serde_json::json;
 
 use super::common::{Deployed, IMAGE, create_app, expect_page, local_server};
-use super::containers::{AGENT, running};
+use super::containers::running;
+use super::proxy::AGENT;
 use crate::ctx::{Ctx, until};
 
 /// The local server runs podgate. An application set to sleep after 60 seconds of no requests
