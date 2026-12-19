@@ -54,9 +54,11 @@ The agent follows podgate's event feed (`GET /v1/events` on `<data_dir>/podgate/
 - **The first request is slow.** It waits for the container to start, which is the start time of the application plus the time of its health check, if it has one. Size the wake timeout for it.
 - **A request just after it fell asleep can fail.** podgate drops the stopped container from its snapshot a few seconds after the stop: Podman still reports the container's address when the provider first looks. A request in that window goes to the stopped container and fails (`504`, up to 30 seconds). Every later request is held and wakes it.
 - **A deploy wakes it.** A deploy starts the new container, and the application is awake until the next quiet spell. Restarting or stopping it by hand clears the "Sleeping" mark.
-- **After an agent restart.** podgate's `/v1/overview` does not say which applications have a request held, so the agent cannot find them when it comes back. A visitor whose request was held while the agent was down gets a `503` after the wake timeout; the next request wakes the application again.
+- **While the agent restarts.** podgate keeps holding a request while the agent is down and records the wake in its event feed. The agent reads the feed from its saved place (`events.cursor`) when it comes back, so it starts the container then and the held request is answered, provided it comes back before the wake timeout. A request whose wake timeout ends first gets a `503`; the application then wakes when the agent is back, and the next request is answered normally.
 - **Databases do not sleep.** Only applications do. An application that depends on a database starts as before and finds it running.
 
 ## Where it is proven
+
+The scenario `sleep.agent.restart` (VM lab) puts an application to sleep, stops the agent, sends a request and starts the agent: the request is answered `200` and one container runs. With a wake timeout shorter than the time the agent is away, the request gets `503` and the application wakes when the agent is back. `sleep.wake.redeploy` covers waking and a redeploy of a sleeper.
 
 The agent's feed, cursor, log and labels, the control plane's flag, and the refusals have tests. `agent/tests/podgate.rs` has a live test (`podgate_sleeps_an_idle_app_and_wakes_it_with_one_start`, run with `--ignored`) against the real podgate image: an application with `idle_secs=5` is stopped after idle, and a request to it is held, starts the container once and is answered `200`.

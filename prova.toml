@@ -93,6 +93,18 @@ run = ["bin/podkit-e2e", "scenario", "sleep.wake.redeploy"]
 timeout_secs = 900
 
 [[scenario]]
+id = "sleep.agent.restart"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "sleep.agent.restart"]
+timeout_secs = 1800
+
+[[scenario]]
+id = "canary.promote.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "canary.promote.live"]
+timeout_secs = 900
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -241,9 +253,7 @@ id = "canary"
 title = "Promote a new version gradually with a canary ramp"
 doc = "docs/canary.md"
 paths = ["crates/core/src/canary/**"]
-unproven = [
-	{ what = "one 502 in ~125 requests during promotion", issue = 288, blocks_release = false },
-]
+scenarios = ["canary.promote.live"]
 
 [[feature]]
 id = "health_gate"
@@ -357,10 +367,7 @@ id = "sleep"
 title = "Put idle applications to sleep and wake them on the next request"
 doc = "docs/sleep.md"
 paths = ["crates/core/src/sleep/**"]
-scenarios = ["sleep.wake.redeploy"]
-unproven = [
-	{ what = "a request held while the agent restarts is not woken", issue = 288, blocks_release = false },
-]
+scenarios = ["sleep.wake.redeploy", "sleep.agent.restart"]
 
 [[feature]]
 id = "firewall"

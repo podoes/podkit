@@ -1,6 +1,7 @@
 //! The scenarios `prova.toml` names; each is one function, registered here by id.
 
 mod apps;
+mod canary;
 mod common;
 mod containers;
 mod dogfood;
@@ -48,6 +49,8 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	),
 	("tls.acme.pebble.edge", scenario!(tls::acme_pebble_edge)),
 	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
+	("sleep.agent.restart", scenario!(sleep::agent_restart)),
+	("canary.promote.live", scenario!(canary::promote_live)),
 	("autodeploy.forgejo", scenario!(forgejo::autodeploy)),
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
