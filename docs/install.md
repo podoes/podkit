@@ -336,11 +336,14 @@ With rootless Podman (measured on 5.4.2, Debian 13), a container on a network po
 address** as the caller of every published port, not the visitor's: rootless port forwarding hands the connection to
 the network namespace from inside. Traefik and podgate then forward `X-Forwarded-For` and `X-Real-Ip` set to their
 own address. Everything keyed on the caller is affected: the `ipallowlist` middleware matches nobody, the rate limit is
-one bucket for all callers, and the application's own logs show one address. podkit does not work around this. The
-dashboard warns where it matters (Access rules of an application on a rootless server), and **rootful Podman has no
-such problem**: use it for allowlists and per-address rate limits.
+one bucket for all callers, and the application's own logs show one address. **rootful Podman has no such problem.**
+**Podman 6 can keep the address** with one setting, and podkit proves it (`trusted.proxies.rootless`); what it is and
+how to switch it on is in [trusted-proxies.md](trusted-proxies.md#the-application-side-rootless-podman). podkit
+does not change that setting itself: it applies only when the rootless network namespace is made, so every container
+has to stop first. The dashboard says it on the server's page, and warns where it matters (Access rules of an
+application on a rootless server).
 
-What changes it, measured with scratch containers on spare ports (a `traefik/whoami` behind a Traefik, reached from
+On Podman 5, measured with scratch containers on spare ports (a `traefik/whoami` behind a Traefik, reached from
 another host), not on the production proxy ports: a `pasta_options` entry in the user's `containers.conf` that
 forwards a host port straight into the rootless namespace, for example `-t 8080:18080` with the proxy published as
 `-p 18080:80`, kept the visitor's address (`X-Forwarded-For` was the real one). It was not made automatic because it

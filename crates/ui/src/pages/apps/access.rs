@@ -166,7 +166,7 @@ fn number_field(label: &str, signal: &str, placeholder: &str) -> Markup {
 	}
 }
 
-const ROOTLESS_WARNING: &str = "This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman for these rules.";
+const ROOTLESS_WARNING: &str = "This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.";
 
 fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool, rootless: bool) -> Markup {
 	let save = format!(
