@@ -5,9 +5,11 @@ mod builds;
 mod canary;
 mod common;
 mod containers;
+mod dns;
 mod dogfood;
 mod failover;
 mod forgejo;
+mod iac;
 mod install;
 mod mcp;
 mod pitr;
@@ -15,6 +17,7 @@ mod proxy;
 mod quadlet;
 mod servers;
 mod sleep;
+mod templates;
 mod tls;
 mod trusted_proxies;
 
@@ -59,6 +62,12 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),
+	("dns.paths.podgate", scenario!(dns::paths_podgate)),
+	(
+		"templates.paths.podgate",
+		scenario!(templates::paths_podgate),
+	),
+	("iac.podgate", scenario!(iac::podgate)),
 	(
 		"trusted.proxies.rootless",
 		scenario!(trusted_proxies::rootless_client_address),

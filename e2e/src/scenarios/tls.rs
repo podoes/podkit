@@ -170,10 +170,70 @@ async fn answers(client: &reqwest::Client, host: &str) -> bool {
 	r.status().as_u16() == 200 && r.text().await.is_ok_and(|b| b.contains("Hostname:"))
 }
 
+/// `GET https://{host}{path}` on the proxy of `node`, with the certificate pebble issued for
+/// `host`, until the answer is `status` and its body holds `needle`. Returns the body.
+pub(super) async fn expect_https(
+	ctx: &Ctx,
+	node: &str,
+	host: &str,
+	path: &str,
+	status: u16,
+	needle: &str,
+	secs: u64,
+) -> Result<String> {
+	until(
+		&format!("https://{host}{path} answers {status} with {needle:?}"),
+		secs,
+		|| async {
+			let client = pebble_client(host, ctx.nodes.ip(node)?).await?;
+			let r = client.get(format!("https://{host}{path}")).send().await?;
+			let got = r.status().as_u16();
+			let body = r.text().await?;
+			ensure!(
+				got == status && body.contains(needle),
+				"{got}: {}",
+				body.chars().take(200).collect::<String>()
+			);
+			Ok(Some(body))
+		},
+	)
+	.await
+}
+
+/// The container a `whoami` answer came from.
+pub(super) fn hostname_of(body: &str) -> Option<&str> {
+	body.lines().find_map(|l| l.strip_prefix("Hostname: "))
+}
+
+/// `GET http://{path}` on port 80 of `node` as `host`, without following a redirect: the
+/// status and the `Location` header.
+pub(super) async fn plain_http(
+	ctx: &Ctx,
+	node: &str,
+	host: &str,
+	path: &str,
+) -> Result<(u16, String)> {
+	let r = reqwest::Client::builder()
+		.redirect(reqwest::redirect::Policy::none())
+		.timeout(Duration::from_secs(10))
+		.build()?
+		.get(format!("{}{path}", ctx.nodes.url(node, 80)?))
+		.header("host", host)
+		.send()
+		.await?;
+	let location = r
+		.headers()
+		.get("location")
+		.and_then(|v| v.to_str().ok())
+		.unwrap_or_default()
+		.to_owned();
+	Ok((r.status().as_u16(), location))
+}
+
 /// A client that reaches `host` at `ip` and trusts only what pebble issues. The test CA signs
 /// pebble's own server certificate; the certificates pebble issues chain to a root it makes at
 /// every start, which its management port hands out.
-async fn pebble_client(host: &str, ip: &str) -> Result<reqwest::Client> {
+pub(super) async fn pebble_client(host: &str, ip: &str) -> Result<reqwest::Client> {
 	let ca = reqwest::Certificate::from_pem(&std::fs::read(CA).with_context(|| CA.to_owned())?)?;
 	let root = reqwest::Client::builder()
 		.add_root_certificate(ca)
@@ -212,8 +272,8 @@ async fn traefik_logs(ctx: &Ctx, node: &str) -> String {
 }
 
 /// What podgate said on the rootless node, for the failure message.
-async fn podgate_logs(ctx: &Ctx) -> String {
-	let cmd = "cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait /run/current-system/sw/bin/sh -c '/run/current-system/sw/bin/podman logs podkit-podgate 2>&1 | grep -v \"Downstream handshake\" | tail -8 | cut -c1-300; P=/run/current-system/sw/bin/podman; echo ---hosts; $P inspect podkit-podgate --format \"{{.HostsPath}} net={{.HostConfig.NetworkMode}} dns={{.HostConfig.Dns}} extra={{.HostConfig.ExtraHosts}}\"; cat $($P inspect podkit-podgate --format \"{{.HostsPath}}\")' 2>&1";
+pub(super) async fn podgate_logs(ctx: &Ctx) -> String {
+	let cmd = "cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait /run/current-system/sw/bin/sh -c '/run/current-system/sw/bin/podman logs podkit-podgate 2>&1 | grep -v \"Downstream handshake\" | tail -8 | cut -c1-300; P=/run/current-system/sw/bin/podman; echo ---hosts; $P inspect podkit-podgate --format \"{{.HostsPath}} net={{.HostConfig.NetworkMode}} dns={{.HostConfig.Dns}} extra={{.HostConfig.ExtraHosts}}\"; cat $($P inspect podkit-podgate --format \"{{.HostsPath}}\"); echo ---provider; $P logs podkit-podgate-provider 2>&1 | tail -15 | cut -c1-300' 2>&1";
 	ctx.nodes
 		.ssh("rootless", cmd)
 		.await
