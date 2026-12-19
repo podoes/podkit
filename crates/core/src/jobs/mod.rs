@@ -132,6 +132,20 @@ pub async fn enqueue(
 	target_id: i64,
 	lock_key: String,
 ) -> Result<JobId, sqlx::Error> {
+	let id = insert(&state.db, kind, server, target_id, lock_key).await?;
+	state.jobs.notify.notify_one();
+	Ok(id)
+}
+
+/// Inserts a queued job without waking the dispatcher: for a caller that does it inside its own
+/// transaction and notifies once that commits.
+pub async fn insert(
+	db: impl PgExecutor<'_>,
+	kind: JobKind,
+	server: ServerId,
+	target_id: i64,
+	lock_key: String,
+) -> Result<JobId, sqlx::Error> {
 	let id = JobId::generate();
 	sqlx::query(
 		"INSERT INTO jobs (id, kind, server_id, target_id, lock_key) VALUES ($1, $2, $3, $4, $5)",
@@ -141,9 +155,8 @@ pub async fn enqueue(
 	.bind(server)
 	.bind(target_id)
 	.bind(lock_key)
-	.execute(&state.db)
+	.execute(db)
 	.await?;
-	state.jobs.notify.notify_one();
 	Ok(id)
 }
 

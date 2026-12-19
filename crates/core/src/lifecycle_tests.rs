@@ -304,6 +304,101 @@ async fn deleting_an_application_that_never_ran_needs_no_agent(db: PgPool) {
 	assert!(status.is_success(), "{status} {body}");
 }
 
+/// Deploys the application, as the route does.
+async fn deploy_app(w: &World, app: i64) -> (StatusCode, Value) {
+	w.send(
+		"POST",
+		&format!("/projects/{}/applications/{app}/deployments", w.project),
+		None,
+	)
+	.await
+}
+
+async fn open_jobs(w: &World, app: i64) -> i64 {
+	w.count(
+		"SELECT COUNT(*) FROM jobs WHERE kind = 'deploy' AND lock_key = 'app:' || $1::text
+			AND status IN ('queued', 'running')",
+		app,
+	)
+	.await
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_deploy_being_queued_makes_the_delete_wait_and_the_delete_then_cancels_its_job(
+	db: PgPool,
+) {
+	let w = Arc::new(World::new(db.clone()).await);
+	let app = w.create_app("web").await;
+	// The deployment is in, the job is not: the job insert waits for this lock.
+	let mut hold = db.begin().await.unwrap();
+	sqlx::query("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE")
+		.execute(&mut *hold)
+		.await
+		.unwrap();
+	let deploy = tokio::spawn({
+		let w = w.clone();
+		async move { deploy_app(&w, app).await }
+	});
+	until_waiting(&db, 1).await;
+	let delete = tokio::spawn({
+		let w = w.clone();
+		async move { w.delete_app(app).await }
+	});
+	// Before the fix the delete ran to the end here and took the deployment with it.
+	tokio::select! {
+		() = until_waiting(&db, 2) => {}
+		() = async { while !delete.is_finished() { tokio::task::yield_now().await } } => {}
+	}
+	hold.commit().await.unwrap();
+
+	let (status, body) = deploy.await.unwrap();
+	assert!(status.is_success(), "{status} {body}");
+	let (status, body) = delete.await.unwrap();
+	assert!(status.is_success(), "{status} {body}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
+			.await,
+		0
+	);
+	assert_eq!(
+		open_jobs(&w, app).await,
+		0,
+		"no job is left for the deployment the delete took"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_deploy_of_a_deleted_application_is_not_found_and_leaves_no_job(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let app = w.create_app("web").await;
+	let stale = crate::scope::application(
+		&db,
+		crate::ids::TeamId(w.team),
+		crate::ids::ProjectId(w.project),
+		crate::ids::ApplicationId(app),
+	)
+	.await
+	.unwrap();
+	let (status, body) = w.delete_app(app).await;
+	assert!(status.is_success(), "{status} {body}");
+
+	let err = crate::deployments::queue(&w.s, &stale, None, None)
+		.await
+		.unwrap_err();
+	assert!(
+		matches!(err, crate::error::ServerError::ApplicationNotFound),
+		"{err:?}"
+	);
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM jobs WHERE kind = 'deploy' AND lock_key = 'app:' || $1::text",
+			app
+		)
+		.await,
+		0
+	);
+}
+
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn two_default_changes_of_one_application_do_not_break_the_unique_index(db: PgPool) {
 	let w = World::new(db.clone()).await;

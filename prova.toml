@@ -224,9 +224,6 @@ title = "Deploy an application from a container image"
 doc = "docs/api.md"
 paths = ["crates/core/src/applications/**", "crates/ui/src/pages/apps/**"]
 scenarios = ["apps.image.deploy", "apps.image.deploy.debian", "smoke.apps-image", "smoke.applications", "smoke.app-config"]
-unproven = [
-	{ what = "deploy losing race with delete returns 200", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "deployments"
