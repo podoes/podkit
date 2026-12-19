@@ -95,35 +95,18 @@ jobs:
           sparse-checkout: blueprints
       - name: Dokploy templates path
         run: echo "PODKIT_COMPOSE_CORPUS=$PWD/dokploy-templates" >> "$GITHUB_ENV"
-      - uses: cachix/install-nix-action@v31
-      - name: nft and a static firewall helper
-        run: |
-          # The firewall test runs the helper in alpine from the host's /nix/store.
-          nft="$(nix build --no-link --print-out-paths github:NixOS/nixpkgs/1c872b8c508bbbfebc1b0b74777ff391ce0a574c#nftables)"
-          echo "PODKIT_TEST_NFT=$nft/bin/nft" >> "$GITHUB_ENV"
-          cargo build -p podkit-firewall --bin podkit-firewall --target x86_64-unknown-linux-musl
-          echo "PODKIT_LIVE_STATIC_FIREWALL=$PWD/target/x86_64-unknown-linux-musl/debug/podkit-firewall" >> "$GITHUB_ENV"
       - name: the ignored tests
         run: |
           set -o pipefail
           scripts/live-tests.sh 2>&1 | tee live.log
-      - name: every test the workflow promises ran
-        run: |
-          missing=0
-          for t in nixpacks_output_builds_and_runs_via_podman every_fully_supported_template_translates \
-            unconfirmed_rules_are_reverted_and_confirmed_ones_stay template_live_three_templates_answer_through_ingress \
-            live_download_of_a_small_gguf; do
-            grep -qE "^test .*::$t \.\.\. ok$|^test $t \.\.\. ok$" live.log || { echo "did not run green: $t"; missing=1; }
-          done
-          exit "$missing"
       - name: the 2.5 GB model
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         uses: actions/cache@v4
         with:
           path: ~/gguf
           key: gguf-${{ env.GGUF_URL }}
       - name: the 2.5 GB model test
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
           set -o pipefail
           mkdir -p ~/gguf
@@ -134,12 +117,36 @@ jobs:
           PODKIT_LIVE_GGUF="$HOME/gguf/model.gguf" LIVE_PACKAGES="-p podkit-core" LIVE_FILTER=live_llama_cpu \
             scripts/live-tests.sh 2>&1 | tee live-model.log
           grep -qE "^test .*live_llama_cpu_serves_v1_models_on_the_podkit_network \.\.\. ok$" live-model.log
+      - uses: cachix/install-nix-action@v31
+        if: ${{ !cancelled() }}
+      - name: the firewall revert test, with nft from the Nix store
+        if: ${{ !cancelled() }}
+        run: |
+          # It runs the helper in alpine with the host's /nix/store mounted. Installing Nix breaks
+          # the private rootless Podmans (pasta cannot open the netns) of remote_routes and egress,
+          # so this is the last step that touches a Podman.
+          set -o pipefail
+          nft="$(nix build --no-link --print-out-paths github:NixOS/nixpkgs/1c872b8c508bbbfebc1b0b74777ff391ce0a574c#nftables)"
+          cargo build -p podkit-firewall --bin podkit-firewall --target x86_64-unknown-linux-musl
+          PODKIT_TEST_NFT="$nft/bin/nft" \
+            PODKIT_LIVE_STATIC_FIREWALL="$PWD/target/x86_64-unknown-linux-musl/debug/podkit-firewall" \
+            LIVE_PACKAGES="-p podkit-firewall" scripts/live-tests.sh 2>&1 | tee live-firewall.log
+      - name: every test the workflow promises ran
+        if: ${{ !cancelled() }}
+        run: |
+          missing=0
+          for t in nixpacks_output_builds_and_runs_via_podman every_fully_supported_template_translates \
+            unconfirmed_rules_are_reverted_and_confirmed_ones_stay template_live_three_templates_answer_through_ingress \
+            live_download_of_a_small_gguf; do
+            grep -qE "^test .*::$t \.\.\. ok$|^test $t \.\.\. ok$" live.log live-firewall.log || { echo "did not run green: $t"; missing=1; }
+          done
+          exit "$missing"
       - if: always()
         run: |
           {
             echo '### Ignored tests'
             echo '```'
-            grep -hE '^test .* \.\.\. ' live.log live-model.log 2>/dev/null | sed 's/^test //' | sort -k3 | head -200
+            grep -hE '^test .* \.\.\. ' live.log live-firewall.log live-model.log 2>/dev/null | sed 's/^test //' | sort -k3 | head -200
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
