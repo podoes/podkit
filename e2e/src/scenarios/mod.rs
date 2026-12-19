@@ -1,6 +1,7 @@
 //! The scenarios `prova.toml` names; each is one function, registered here by id.
 
 mod apps;
+mod builds;
 mod common;
 mod containers;
 mod dogfood;
@@ -10,6 +11,7 @@ mod install;
 mod mcp;
 mod pitr;
 mod proxy;
+mod quadlet;
 mod servers;
 mod sleep;
 mod tls;
@@ -59,6 +61,8 @@ pub static REGISTRY: &[(&str, Run)] = &[
 		scenario!(trusted_proxies::rootless_client_address),
 	),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
+	("builds.remote", scenario!(builds::remote)),
+	("quadlet.export.live", scenario!(quadlet::export_live)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
 	(

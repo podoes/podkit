@@ -150,6 +150,18 @@ lab = "dogfood"
 needs = ["DOGFOOD_EMAIL", "DOGFOOD_PASSWORD"]
 run = ["bin/podkit-e2e", "scenario", "dogfood.tls.letsencrypt"]
 
+[[scenario]]
+id = "builds.remote"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "builds.remote"]
+timeout_secs = 1200
+
+[[scenario]]
+id = "quadlet.export.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "quadlet.export.live"]
+timeout_secs = 900
+
 [[scenario_set]]
 prefix = "smoke."
 lab = "vm"
@@ -264,10 +276,7 @@ id = "builds"
 title = "Build images from source with Nixpacks, Railpack or a Dockerfile"
 doc = "docs/builds.md"
 paths = ["crates/core/src/builds/**", "crates/ui/src/pages/settings/builds.rs"]
-scenarios = ["smoke.builds"]
-unproven = [
-	{ what = "remote builder", issue = 288, blocks_release = false },
-]
+scenarios = ["builds.remote", "smoke.builds"]
 
 [[feature]]
 id = "autodeploy"
@@ -457,9 +466,6 @@ title = "Check that public URLs stay reachable and alert when they do not"
 doc = "docs/api.md"
 paths = ["crates/core/src/uptime/**", "crates/ui/src/pages/uptime/**"]
 scenarios = ["smoke.uptime"]
-unproven = [
-	{ what = "PUT sslip check 400", issue = 288, blocks_release = false },
-]
 
 [[feature]]
 id = "notifications"
@@ -531,9 +537,7 @@ id = "quadlet"
 title = "Export an application as a Podman Quadlet unit"
 doc = "docs/quadlet.md"
 paths = ["crates/core/src/quadlet/**", "crates/proto/src/quadlet.rs", "crates/ui/src/pages/quadlet.rs"]
-unproven = [
-	{ what = "quadlet export live", issue = 288, blocks_release = false },
-]
+scenarios = ["quadlet.export.live"]
 
 [[feature]]
 id = "canvas"

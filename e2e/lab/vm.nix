@@ -201,6 +201,12 @@ in
 
     rootful = { ... }: {
       imports = [ common ];
+      # The agent clones from Forgejo, whose certificate the test CA signed: git needs the bundle
+      # that holds it, and a system service gets no login shell's variables.
+      systemd.globalEnvironment = {
+        SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+        GIT_SSL_CAINFO = "/etc/ssl/certs/ca-certificates.crt";
+      };
       systemd.sockets.podman.wantedBy = [ "sockets.target" ];
       # podkit writes its unit to /etc/systemd/system, which is a read-only link on NixOS.
       systemd.services.writable-units = {
