@@ -67,6 +67,7 @@ pub async fn set_proxy(ctx: &Ctx, id: &Value, proxy: Value) -> Result<()> {
 }
 
 /// A deployed image application.
+#[derive(Clone)]
 pub struct Deployed {
 	pub project: String,
 	pub app: String,
@@ -102,6 +103,12 @@ pub async fn create_app(ctx: &Ctx, label: &str, server_id: &Value) -> Result<Dep
 		)
 		.await?["id"]
 		.to_string();
+	add_app(ctx, &project, label, server_id).await
+}
+
+/// Create an application in `project`, without deploying.
+pub async fn add_app(ctx: &Ctx, project: &str, label: &str, server_id: &Value) -> Result<Deployed> {
+	let slug = format!("e2e-{}-{label}", ctx.run_id);
 	let app = ctx
 		.post(
 			&ctx.team_path(&format!("/projects/{project}/applications")),
@@ -113,7 +120,7 @@ pub async fn create_app(ctx: &Ctx, label: &str, server_id: &Value) -> Result<Dep
 		.await
 		.context("create the application")?;
 	Ok(Deployed {
-		project,
+		project: project.to_owned(),
 		app: app["id"].to_string(),
 		url: app["url"]
 			.as_str()
@@ -129,6 +136,11 @@ impl Deployed {
 			.post(&self.app_path(ctx, "/deployments"), &json!({}))
 			.await?["id"]
 			.to_string();
+		self.wait_running(ctx, &id).await
+	}
+
+	/// Wait until deployment `id` runs; fails when it ends any other way.
+	pub async fn wait_running(&self, ctx: &Ctx, id: &str) -> Result<()> {
 		until("the deployment runs", 300, || async {
 			let d = ctx
 				.get(&self.app_path(ctx, &format!("/deployments/{id}")))
@@ -145,12 +157,14 @@ impl Deployed {
 	}
 
 	pub async fn add_domain(&self, ctx: &Ctx, hostname: &str) -> Result<()> {
-		ctx.post(
-			&self.app_path(ctx, "/domains"),
-			&json!({"hostname": hostname}),
-		)
-		.await
-		.map(|_| ())
+		self.add_route(ctx, &json!({"hostname": hostname})).await
+	}
+
+	/// Add a domain given as the request body of `POST .../domains`: a path, a DNS provider.
+	pub async fn add_route(&self, ctx: &Ctx, body: &Value) -> Result<()> {
+		ctx.post(&self.app_path(ctx, "/domains"), body)
+			.await
+			.map(|_| ())
 	}
 
 	/// The application's deployments, newest first.
@@ -161,13 +175,19 @@ impl Deployed {
 
 	/// Delete the application and its project.
 	pub async fn delete(&self, ctx: &Ctx) -> Result<()> {
-		ctx.delete(&self.app_path(ctx, ""))
-			.await
-			.context("delete the application")?;
+		self.remove(ctx).await?;
 		ctx.delete(&ctx.team_path(&format!("/projects/{}", self.project)))
 			.await
 			.context("delete the project")?;
 		Ok(())
+	}
+
+	/// Delete the application alone.
+	pub async fn remove(&self, ctx: &Ctx) -> Result<()> {
+		ctx.delete(&self.app_path(ctx, ""))
+			.await
+			.context("delete the application")
+			.map(drop)
 	}
 }
 

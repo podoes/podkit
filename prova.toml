@@ -123,6 +123,24 @@ run = ["bin/podkit-e2e", "scenario", "proxy.switch.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "dns.paths.podgate"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "dns.paths.podgate"]
+timeout_secs = 1500
+
+[[scenario]]
+id = "templates.paths.podgate"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "templates.paths.podgate"]
+timeout_secs = 1500
+
+[[scenario]]
+id = "iac.podgate"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "iac.podgate"]
+timeout_secs = 1200
+
+[[scenario]]
 id = "mcp.stdio"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "mcp.stdio"]
@@ -291,10 +309,7 @@ id = "templates"
 title = "Install an application or stack from a catalog template"
 doc = "docs/templates.md"
 paths = ["crates/core/src/templates/**", "crates/core/src/catalog/**", "crates/ui/src/pages/templates/**", "crates/core/src/logos.rs"]
-scenarios = ["smoke.templates"]
-unproven = [
-	{ what = "podgate template paths", issue = 288, blocks_release = false },
-]
+scenarios = ["smoke.templates", "templates.paths.podgate"]
 
 [[feature]]
 id = "stacks"
@@ -374,7 +389,7 @@ id = "access_rules"
 title = "Allow and deny client addresses per application"
 doc = "docs/abuse-limits.md"
 paths = ["crates/core/src/access_rules/**", "crates/proto/src/access.rs", "crates/proto/src/cidr.rs", "crates/verified/**"]
-scenarios = ["smoke.access-rules"]
+scenarios = ["smoke.access-rules", "dns.paths.podgate"]
 
 [[feature]]
 id = "egress"
@@ -421,10 +436,7 @@ id = "iac"
 title = "Describe a project as code and apply it with podkit iac"
 doc = "docs/api.md"
 paths = ["crates/core/src/iac/**", "crates/core/src/presets/**", "crates/ui/src/pages/iac/**", "crates/ui/src/pages/presets/**"]
-scenarios = ["smoke.iac"]
-unproven = [
-	{ what = "`podkit iac` on podgate", issue = 288, blocks_release = false },
-]
+scenarios = ["smoke.iac", "iac.podgate"]
 
 [[feature]]
 id = "models"
@@ -540,9 +552,7 @@ id = "dns_challenge"
 title = "Issue wildcard certificates with the DNS-01 challenge"
 doc = "docs/dns-challenge.md"
 paths = ["crates/core/src/dns_providers/**", "crates/ui/src/pages/dns_providers/**"]
-unproven = [
-	{ what = "DNS-01 path routes", issue = 288, blocks_release = false },
-]
+scenarios = ["dns.paths.podgate"]
 
 [[feature]]
 id = "tls.acme"

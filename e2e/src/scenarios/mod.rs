@@ -3,15 +3,18 @@
 mod apps;
 mod common;
 mod containers;
+mod dns;
 mod dogfood;
 mod failover;
 mod forgejo;
+mod iac;
 mod install;
 mod mcp;
 mod pitr;
 mod proxy;
 mod servers;
 mod sleep;
+mod templates;
 mod tls;
 
 use anyhow::Result;
@@ -53,6 +56,12 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),
+	("dns.paths.podgate", scenario!(dns::paths_podgate)),
+	(
+		"templates.paths.podgate",
+		scenario!(templates::paths_podgate),
+	),
+	("iac.podgate", scenario!(iac::podgate)),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
