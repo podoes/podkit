@@ -26,12 +26,16 @@ pub fn code(secret_b32: &str, offset: i64) -> String {
 
 /// Turns the authenticator app on for `user`. Returns the secret (base32) and the recovery
 /// codes. The confirming code is the previous step's, so the current one and the next are
-/// still unspent.
+/// still unspent. A step boundary between computing the code and checking it makes the code
+/// two steps old; computing it again gives the previous step of the new moment.
 pub async fn enrol(st: &AppState, user: UserId) -> (String, Vec<String>) {
 	let setup = service::begin_totp(st, user).await.unwrap();
-	let codes = service::confirm_totp(st, user, &code(&setup.secret, -1))
-		.await
-		.unwrap();
+	let codes = match service::confirm_totp(st, user, &code(&setup.secret, -1)).await {
+		Ok(codes) => codes,
+		Err(_) => service::confirm_totp(st, user, &code(&setup.secret, -1))
+			.await
+			.unwrap(),
+	};
 	(setup.secret, codes)
 }
 
