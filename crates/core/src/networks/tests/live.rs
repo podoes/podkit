@@ -642,6 +642,7 @@ async fn scenario(s: &Setup, live: &Live, ids: Arc<std::sync::Mutex<Vec<String>>
 	let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
 	let watcher = {
 		let (flag, client) = (stop.clone(), s.state.http.clone());
+		let (socket, legacy_name) = (live.socket.clone(), legacy.clone());
 		tokio::spawn(async move {
 			let started = Instant::now();
 			let (mut failures, mut total) = (Vec::<String>::new(), 0u32);
@@ -658,9 +659,36 @@ async fn scenario(s: &Setup, live: &Live, ids: Arc<std::sync::Mutex<Vec<String>>
 					Err(e) => Some(e.to_string()),
 				};
 				if let Some(seen) = seen {
+					let at = started.elapsed().as_millis();
+					let ips = podman(
+						&socket,
+						&[
+							"inspect",
+							&legacy_name,
+							"-f",
+							"{{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}",
+						],
+					)
+					.await
+					.unwrap_or_default();
+					let route = podman(
+						&socket,
+						&[
+							"exec",
+							"podkit-traefik",
+							"wget",
+							"-q",
+							"-O",
+							"-",
+							"http://127.0.0.1:8083/api/http/services/legacy@docker",
+						],
+					)
+					.await
+					.unwrap_or_default();
 					failures.push(format!(
-						"request {total} at {} ms: {seen}",
-						started.elapsed().as_millis()
+						"request {total} at {at} ms: {seen}; container on {}; route {}",
+						ips.trim(),
+						route.trim()
 					));
 				}
 				tokio::time::sleep(Duration::from_millis(20)).await;
