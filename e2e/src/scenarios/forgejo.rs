@@ -292,8 +292,9 @@ impl Setup {
 	}
 }
 
-/// The rows of the "Recent pushes" table of an application's Git page, as text: tags dropped,
-/// whitespace squeezed. A push that no rule deploys leaves no row.
+/// What the "Recent pushes" card of an application's Git page says, as text: tags dropped,
+/// whitespace squeezed. Empty when no push reached the application; a push that no rule
+/// deploys leaves no row.
 fn recent_pushes(html: &str) -> Result<String> {
 	let mut out = String::new();
 	let mut in_tag = false;
@@ -310,13 +311,17 @@ fn recent_pushes(html: &str) -> Result<String> {
 	}
 	let text = out.split_whitespace().collect::<Vec<_>>().join(" ");
 	let (_, after) = text
-		.split_once("Recent pushes Commit Branch Result When")
-		.with_context(|| format!("the Git page has no table of recent pushes: {text}"))?;
-	Ok(after
+		.split_once("Recent pushes What became of the latest pushes to this repository.")
+		.with_context(|| format!("the Git page has no card of recent pushes: {text}"))?;
+	let card = after
 		.split_once("Open previews")
-		.map_or(after, |(rows, _)| rows)
-		.trim()
-		.to_owned())
+		.map_or(after, |(c, _)| c)
+		.trim();
+	Ok(if card.starts_with("No pushes yet") {
+		String::new()
+	} else {
+		card.to_owned()
+	})
 }
 
 /// Containers the server runs for applications of podkit, except those of application `except`.
@@ -505,17 +510,30 @@ pub async fn previews(ctx: &Ctx) -> Result<()> {
 mod tests {
 	use super::recent_pushes;
 
+	const HEAD: &str =
+		"<h3>Recent pushes</h3><p>What became of the latest pushes to this repository.</p>";
+
 	#[test]
-	fn recent_pushes_are_the_rows_between_the_two_headings() {
-		let html = "<h3>Recent pushes</h3><p>What became of the latest pushes to this repository.</p>\
-			<table><caption>Recent pushes</caption><tr><th>Commit</th><th>Branch</th>\
+	fn recent_pushes_are_the_rows_of_the_card() {
+		let html = format!(
+			"{HEAD}<table><caption>Recent pushes</caption><tr><th>Commit</th><th>Branch</th>\
 			<th>Result</th><th>When</th></tr>\
 			<tr><td>ac8302f</td><td>set Dockerfile</td><td>main</td><td>Deployed</td></tr></table>\
-			<h3>Open previews</h3><td>#1 e2e preview</td>";
-		assert_eq!(
-			recent_pushes(html).unwrap(),
-			"ac8302f set Dockerfile main Deployed"
+			<h3>Open previews</h3><td>#1 e2e preview</td>"
 		);
+		assert_eq!(
+			recent_pushes(&html).unwrap(),
+			"Recent pushes Commit Branch Result When ac8302f set Dockerfile main Deployed"
+		);
+	}
+
+	#[test]
+	fn a_page_without_pushes_has_none_and_a_page_without_the_card_is_an_error() {
+		let empty = format!(
+			"{HEAD}<p>No pushes yet</p><p>Pushes that reach this application show up here.</p>\
+			<h3>Open previews</h3>"
+		);
+		assert_eq!(recent_pushes(&empty).unwrap(), "");
 		assert!(recent_pushes("<p>nothing</p>").is_err());
 	}
 }
