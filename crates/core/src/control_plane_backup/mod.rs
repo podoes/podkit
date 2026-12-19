@@ -395,8 +395,12 @@ pub async fn sweep(s: &AppState) {
 		warn!("control plane backup scheduler could not advance its schedule: {e}");
 		return;
 	}
-	if let Err(e) = queue(s, None).await {
-		warn!("control plane backup could not be queued: {e}");
+	match queue(s, None).await {
+		Ok(_) => {}
+		Err(ServerError::ServerNotFound) => {
+			tracing::debug!("control plane backup skipped: its server was deleted");
+		}
+		Err(e) => warn!("control plane backup could not be queued: {e}"),
 	}
 }
 
