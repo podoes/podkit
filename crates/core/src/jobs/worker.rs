@@ -86,6 +86,14 @@ const HEARTBEAT_EVERY: Duration = Duration::from_secs(5);
 /// Several beats, so a slow database round trip does not make a live process look dead.
 const STALE_AFTER_SECS: f64 = 30.0;
 
+/// Makes the database drop the liveness session of a process it cannot reach, within about
+/// [`STALE_AFTER_SECS`] (15 s idle, then 3 probes 5 s apart). A host that dies without closing its
+/// sockets (power loss, a partition) would otherwise keep its backend, and so its lock, for the
+/// server's default of two hours, and its jobs would stay `running` that long.
+const LIVENESS_KEEPALIVE: &str = "SELECT set_config('tcp_keepalives_idle', '15', false),
+	set_config('tcp_keepalives_interval', '5', false),
+	set_config('tcp_keepalives_count', '3', false)";
+
 /// A dedicated connection that holds this process's advisory lock for as long as it lives.
 /// With `wait` false, `None` when the lock is held: by an older session of this process that the
 /// database has not noticed is dead yet. Waiting for it would stall the heartbeat, so a beat
@@ -95,6 +103,7 @@ async fn take_liveness(
 	wait: bool,
 ) -> Result<Option<sqlx::PgConnection>, sqlx::Error> {
 	let mut live = sqlx::PgConnection::connect_with(&state.db.connect_options()).await?;
+	sqlx::query(LIVENESS_KEEPALIVE).execute(&mut live).await?;
 	if wait {
 		sqlx::query("SELECT pg_advisory_lock($1)")
 			.bind(state.jobs.instance)
@@ -513,6 +522,21 @@ pub async fn cancel(state: &AppState, id: JobId) -> Result<bool, sqlx::Error> {
 	}))
 }
 
+/// Cancels every queued job and signals every running one that shares `lock_key`: what a
+/// delete does before it takes the row the jobs are about.
+pub async fn cancel_active(state: &AppState, lock_key: &str) -> Result<(), sqlx::Error> {
+	let active: Vec<JobId> = sqlx::query_scalar(
+		"SELECT id FROM jobs WHERE lock_key = $1 AND status IN ('queued', 'running')",
+	)
+	.bind(lock_key)
+	.fetch_all(&state.db)
+	.await?;
+	for job in active {
+		cancel(state, job).await?;
+	}
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -917,6 +941,62 @@ mod tests {
 			.unwrap();
 		keep(&b).await.unwrap();
 		assert_eq!(status_of(&db, job).await, "failed");
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_silent_process_that_still_holds_its_lock_keeps_its_job_until_the_database_drops_it(
+		db: PgPool,
+	) {
+		let (a, b) = (
+			crate::tests::state(db.clone()),
+			crate::tests::state(db.clone()),
+		);
+		let job = run_as(&db, a.jobs.instance, "app:1", "300").await;
+		// A's host is unreachable: it has not beaten for five minutes, and the database has not
+		// noticed that its session is dead.
+		let mut backend = sqlx::PgConnection::connect_with(&db.connect_options())
+			.await
+			.unwrap();
+		sqlx::query("SELECT pg_advisory_lock($1)")
+			.bind(a.jobs.instance)
+			.execute(&mut backend)
+			.await
+			.unwrap();
+		recover(&b).await.unwrap();
+		keep(&b).await.unwrap();
+		assert_eq!(status_of(&db, job).await, "running");
+
+		// The database drops the session: nothing holds the lock and the heartbeat is stale.
+		drop(backend);
+		for _ in 0..50 {
+			keep(&b).await.unwrap();
+			if status_of(&db, job).await == "failed" {
+				return;
+			}
+			tokio::time::sleep(Duration::from_millis(100)).await;
+		}
+		panic!("the job of the process that is gone was never failed");
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn the_liveness_session_asks_the_database_to_drop_it_when_the_host_is_unreachable(
+		db: PgPool,
+	) {
+		let mut live = take_liveness(&crate::tests::state(db.clone()), true)
+			.await
+			.unwrap()
+			.unwrap();
+		let sources: Vec<(String, String)> = sqlx::query_as(
+			"SELECT name, source FROM pg_settings WHERE name LIKE 'tcp_keepalives_%' ORDER BY name",
+		)
+		.fetch_all(&mut live)
+		.await
+		.unwrap();
+		assert_eq!(
+			sources.iter().map(|(_, s)| s.as_str()).collect::<Vec<_>>(),
+			["session", "session", "session"],
+			"{sources:?}"
+		);
 	}
 
 	#[sqlx::test(migrator = "crate::db::MIGRATOR")]

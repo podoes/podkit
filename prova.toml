@@ -34,13 +34,13 @@ lab = "e2e/lab"
 docs = "docs"
 
 [lab.vm]
-env = { PODKIT_SETUP_TOKEN = "e2e-setup-token-0123456789abcdef0123" }
+env = { PODKIT_SETUP_TOKEN = "e2e-setup-token-0123456789abcdef0123", SMOKE_GIT_CA_CERT = "/etc/podkit-e2e/pebble-ca.pem", SMOKE_GIT_CA_KEY = "/etc/podkit-e2e/ca.key.pem" }
 setup = ["bin/podkit-e2e", "bootstrap"]
 
 [lab.vm.provider.nixos]
 nodes = "e2e/lab/vm.nix"
 nix_args = { bins = "target/e2e-bin" }
-packages = ["bash", "curl", "jq", "git", "openssh", "python3"]
+packages = ["bash", "curl", "jq", "git", "openssh", "python3", "openssl"]
 
 [lab.vm.provider.nixos.nixpkgs]
 url = "https://github.com/NixOS/nixpkgs/archive/1c872b8c508bbbfebc1b0b74777ff391ce0a574c.tar.gz"
@@ -224,9 +224,6 @@ title = "Deploy an application from a container image"
 doc = "docs/api.md"
 paths = ["crates/core/src/applications/**", "crates/ui/src/pages/apps/**"]
 scenarios = ["apps.image.deploy", "apps.image.deploy.debian", "smoke.apps-image", "smoke.applications", "smoke.app-config"]
-unproven = [
-	{ what = "deploy losing race with delete returns 200", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "deployments"
@@ -301,9 +298,6 @@ title = "Deploy a multi-service stack from a compose file"
 doc = "docs/stacks.md"
 paths = ["crates/core/src/stacks/**", "crates/ui/src/pages/stacks/**"]
 scenarios = ["smoke.stacks"]
-unproven = [
-	{ what = "forced delete on gone server", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "databases"
@@ -311,9 +305,6 @@ title = "Create managed databases and connect them to applications"
 doc = "docs/api.md"
 paths = ["crates/core/src/databases/**", "crates/ui/src/pages/databases/**"]
 scenarios = ["smoke.databases"]
-unproven = [
-	{ what = "forced delete on gone server", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "shared_env"
@@ -356,9 +347,6 @@ title = "Move applications to another server when one goes down"
 doc = "docs/failover.md"
 paths = ["crates/core/src/failover/**"]
 scenarios = ["failover.edge"]
-unproven = [
-	{ what = "recover with vanished backend", issue = 402, blocks_release = false },
-]
 
 [[feature]]
 id = "sleep"
@@ -390,7 +378,7 @@ title = "Limit outbound traffic from applications"
 doc = "docs/abuse-limits.md"
 paths = ["crates/core/src/egress/**", "crates/proto/src/egress.rs", "crates/core/src/net/**", "crates/outbound/src/**", "crates/ui/src/pages/settings/egress.rs"]
 unproven = [
-	{ what = "live egress limit", issue = 410, blocks_release = false },
+	{ what = "live egress limit (proven by the live workflow, not mapped)", issue = 503, blocks_release = false },
 ]
 
 [[feature]]
@@ -489,7 +477,7 @@ title = "Attach persistent volumes to applications and back them up"
 doc = "docs/api.md"
 paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs"]
 unproven = [
-	{ what = "volume backup live", issue = 410, blocks_release = false },
+	{ what = "volume backup live (proven by the live workflow, not mapped)", issue = 503, blocks_release = false },
 ]
 
 [[feature]]
@@ -582,7 +570,6 @@ doc = "docs/cloudflare-tunnel.md"
 paths = ["crates/core/src/cloudflare/**", "crates/cloud/src/**", "crates/core/src/billing/**", "crates/billing/src/**", "crates/ui/src/pages/cloudflare/**"]
 unproven = [
 	{ what = "live tunnel", issue = 418, blocks_release = false },
-	{ what = "expired-token trap", issue = 402, blocks_release = false },
 ]
 
 [[feature]]

@@ -312,35 +312,15 @@ pub async fn queue_for_move(
 		})?),
 		None => None,
 	};
-	let deployment = insert_from(
-		&state.db,
-		app.id,
+	insert_and_enqueue(
+		state,
+		app,
 		triggered_by,
 		reuse.and_then(|d| d.commit_sha.as_deref()),
 		image_tag,
 		None,
 	)
-	.await?
-	.ok_or_else(being_deleted)?;
-	if let Err(e) = jobs::enqueue(
-		state,
-		JobKind::Deploy,
-		app.server_id,
-		deployment.id.0,
-		format!("app:{}", app.id),
-	)
 	.await
-	{
-		let _ = set_status(
-			&state.db,
-			deployment.id,
-			DeploymentStatus::Failed,
-			Some("failed to queue deploy job"),
-		)
-		.await;
-		return Err(e.into());
-	}
-	Ok(deployment)
 }
 
 /// A deployment for an application that failover put on a new server: it builds the commit
@@ -354,34 +334,50 @@ pub async fn queue_for_failover(
 	app: &Application,
 ) -> Result<Deployment, ServerError> {
 	let live = latest_running(&state.db, app.id).await?;
-	let deployment = insert_from(
-		&state.db,
-		app.id,
+	insert_and_enqueue(
+		state,
+		app,
 		None,
 		live.as_ref().and_then(|d| d.commit_sha.as_deref()),
 		None,
 		None,
 	)
+	.await
+}
+
+/// Inserts the deployment and its Deploy job in one transaction. The deployment's foreign key
+/// holds the application row against a delete until the job is there, so the delete (which
+/// takes that row first, `mark_deleting`) either sees the job and cancels it or finds the
+/// application marked and refuses this one: no job is left for a deployment the delete took.
+async fn insert_and_enqueue(
+	state: &AppState,
+	app: &Application,
+	triggered_by: Option<UserId>,
+	commit_sha: Option<&str>,
+	image_tag: Option<&str>,
+	origin: Option<Origin<'_>>,
+) -> Result<Deployment, ServerError> {
+	let mut tx = state.db.begin().await?;
+	let deployment = insert_from(
+		&mut *tx,
+		app.id,
+		triggered_by,
+		commit_sha,
+		image_tag,
+		origin,
+	)
 	.await?
 	.ok_or_else(being_deleted)?;
-	if let Err(e) = jobs::enqueue(
-		state,
+	jobs::insert(
+		&mut *tx,
 		JobKind::Deploy,
 		app.server_id,
 		deployment.id.0,
 		format!("app:{}", app.id),
 	)
-	.await
-	{
-		let _ = set_status(
-			&state.db,
-			deployment.id,
-			DeploymentStatus::Failed,
-			Some("failed to queue deploy job"),
-		)
-		.await;
-		return Err(e.into());
-	}
+	.await?;
+	tx.commit().await?;
+	state.jobs.notify.notify_one();
 	Ok(deployment)
 }
 
@@ -409,40 +405,8 @@ async fn queue_from(
 		crate::quotas::service::check_builds(state, app).await?;
 	}
 
-	let deployment = insert_from(
-		&state.db,
-		app.id,
-		triggered_by,
-		commit_sha,
-		image_tag,
-		origin,
-	)
-	.await?
-	.ok_or_else(being_deleted)?;
-	if let Err(e) = jobs::enqueue(
-		state,
-		JobKind::Deploy,
-		app.server_id,
-		deployment.id.0,
-		format!("app:{}", app.id),
-	)
-	.await
-	{
-		if let Err(mark) = set_status(
-			&state.db,
-			deployment.id,
-			DeploymentStatus::Failed,
-			Some("failed to queue deploy job"),
-		)
-		.await
-		{
-			tracing::warn!(
-				deployment = deployment.id.0,
-				"failed to mark unqueued deployment failed: {mark}"
-			);
-		}
-		return Err(e.into());
-	}
+	let deployment =
+		insert_and_enqueue(state, app, triggered_by, commit_sha, image_tag, origin).await?;
 	if triggered_by.is_none()
 		&& let Some(ctx) = crate::audit::system_in_project(&state.db, app.project_id).await
 	{

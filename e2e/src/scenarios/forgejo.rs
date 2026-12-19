@@ -292,8 +292,9 @@ impl Setup {
 	}
 }
 
-/// The text of an HTML page, tags dropped and whitespace squeezed, for a failure message.
-fn visible_text(html: &str) -> String {
+/// The rows of the "Recent pushes" table of an application's Git page, as text: tags dropped,
+/// whitespace squeezed. A push that no rule deploys leaves no row.
+fn recent_pushes(html: &str) -> Result<String> {
 	let mut out = String::new();
 	let mut in_tag = false;
 	for c in html.chars() {
@@ -308,13 +309,14 @@ fn visible_text(html: &str) -> String {
 		}
 	}
 	let text = out.split_whitespace().collect::<Vec<_>>().join(" ");
-	text.chars()
-		.rev()
-		.take(2000)
-		.collect::<Vec<_>>()
-		.into_iter()
-		.rev()
-		.collect()
+	let (_, after) = text
+		.split_once("Recent pushes Commit Branch Result When")
+		.with_context(|| format!("the Git page has no table of recent pushes: {text}"))?;
+	Ok(after
+		.split_once("Open previews")
+		.map_or(after, |(rows, _)| rows)
+		.trim()
+		.to_owned())
 }
 
 /// Containers the server runs for applications of podkit, except those of application `except`.
@@ -369,6 +371,34 @@ pub async fn autodeploy(ctx: &Ctx) -> Result<()> {
 	expect_page(&base, s.app.host(), "Name: second", 60).await?;
 
 	s.tear_down(ctx).await
+}
+
+/// What the application itself deployed while its pull request got a preview.
+async fn only_main_deployed_the_app(
+	ctx: &Ctx,
+	s: &Setup,
+	session: &Session,
+	page: &str,
+) -> Result<()> {
+	// Forgejo hands a push on to its webhooks from a queue, so the setup commit to `main`, made
+	// before the application's webhook existed, can still reach it and deploy the application
+	// once (#487). That is a push to the followed branch and a correct deploy. What must never
+	// happen is a deploy that comes from the pull request's branch: it would put the
+	// proposed change in production.
+	let rows = recent_pushes(&session.get(page).await?)?;
+	ensure!(
+		!rows.split_whitespace().any(|w| w == "preview"),
+		"the pull request's branch was handled as a push to deploy: {rows}"
+	);
+	for d in s.app.deployments(ctx).await? {
+		ensure!(
+			d["commit_sha"] == s.first.as_str(),
+			"the application itself deployed {}, which is not the commit of `main` ({}): {d}",
+			d["commit_sha"],
+			s.first
+		);
+	}
+	Ok(())
 }
 
 /// A pull request gets a preview that serves its head, and closing the pull request takes the
@@ -441,13 +471,7 @@ pub async fn previews(ctx: &Ctx) -> Result<()> {
 		app_containers(ctx, &s.app.app).await? == 1,
 		"the server does not run exactly the preview's container besides the application's own"
 	);
-	// Known and not yet explained (#487): the application itself sometimes gets a deployment of
-	// its newest commit while the preview comes up. Its page is printed for the failing runs.
-	let own = s.app.deployments(ctx).await?;
-	if !own.is_empty() {
-		let pushes = session.get(&page).await.map(|h| visible_text(&h));
-		eprintln!("the application itself has deployments: {own:?}\nits git page: {pushes:?}");
-	}
+	only_main_deployed_the_app(ctx, &s, &session, &page).await?;
 
 	s.forgejo.close_pull(&s.repo, number).await?;
 	until("the preview's environment is removed", 300, || async {
@@ -475,4 +499,23 @@ pub async fn previews(ctx: &Ctx) -> Result<()> {
 	}
 
 	s.tear_down(ctx).await
+}
+
+#[cfg(test)]
+mod tests {
+	use super::recent_pushes;
+
+	#[test]
+	fn recent_pushes_are_the_rows_between_the_two_headings() {
+		let html = "<h3>Recent pushes</h3><p>What became of the latest pushes to this repository.</p>\
+			<table><caption>Recent pushes</caption><tr><th>Commit</th><th>Branch</th>\
+			<th>Result</th><th>When</th></tr>\
+			<tr><td>ac8302f</td><td>set Dockerfile</td><td>main</td><td>Deployed</td></tr></table>\
+			<h3>Open previews</h3><td>#1 e2e preview</td>";
+		assert_eq!(
+			recent_pushes(html).unwrap(),
+			"ac8302f set Dockerfile main Deployed"
+		);
+		assert!(recent_pushes("<p>nothing</p>").is_err());
+	}
 }

@@ -359,9 +359,7 @@ pub async fn remove(
 	let removed = service::remove(&s, user.id, team, project, id, force).await?;
 	Ok(Json(DeleteApplicationResponse {
 		id: removed.id,
-		note: removed
-			.left_on
-			.map(|server| format!("Containers on {server} were not removed; remove them there.")),
+		note: removed.left_on.as_deref().map(service::left_behind),
 	}))
 }
 

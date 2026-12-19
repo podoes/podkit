@@ -90,3 +90,24 @@ async fn a_loopback_repository_is_refused_without_a_connection() {
 	}
 	assert_eq!(accepted.load(Ordering::SeqCst), 0);
 }
+
+#[tokio::test]
+async fn a_plain_http_repository_is_refused_with_a_message_that_names_the_scheme() {
+	let (port, accepted) = silent_server().await;
+	for url in [
+		format!("http://127.0.0.1:{port}/acme/app.git"),
+		"http://git.example.com/acme/app.git".to_owned(),
+		"git://git.example.com/acme/app.git".to_owned(),
+	] {
+		let err = clone(&policy(true), &url, Duration::from_secs(30))
+			.await
+			.unwrap_err();
+		let message = err.to_string();
+		assert!(
+			message.contains("https:// or ssh://") && message.contains("plain http://"),
+			"{url}: {message}"
+		);
+		assert!(!message.contains("cannot be reached"), "{url}: {message}");
+	}
+	assert_eq!(accepted.load(Ordering::SeqCst), 0);
+}

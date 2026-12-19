@@ -67,10 +67,23 @@ running app, database and model it connects the container to its environment's
 network (and any network attached to it) and only then disconnects it from
 `podkit`, so its address never disappears. Traefik does not notice a container
 changing networks, so the agent starts a throwaway container after every
-connect and disconnect to make it re-read the addresses (no restart). Before
-that is done, a request can fail for a fraction of a second. In the live test
-(`networks_live`), 64 requests sent 20 ms apart to a moved container all got
-a 200.
+connect and disconnect to make it re-read the addresses (no restart).
+
+Which address Traefik uses depends on the container's `traefik.docker.network`
+label. A container deployed by podkit has one that names its environment network
+(or `podkit`, if it was deployed before environments had networks). With one, the
+move has no gap when the label names the environment network. A container without
+the label gets a random one of its networks on every reload, so Traefik joins all
+of them, and the agent nudges Traefik until it routes the container to an address
+that is not on `podkit`, waits a second for any reload still on its way, and only
+then disconnects it (at most 10 s). In the live test (`networks_live`), requests
+sent 20 ms apart to such a container all get a 200 while it moves.
+
+A container labelled `podkit` cannot be switched ahead: Traefik keeps using the
+`podkit` address while it exists, so a request that arrives in the fraction of a
+second between the disconnect and Traefik's next read can fail (it times out after
+at most 0.5 s). An agent from before this change disconnects at once for every
+container, so upgrade remote agents too.
 
 The first run also replaces a Traefik started by an earlier version (its
 config hash differs): that one is recreated, so ingress is briefly down while

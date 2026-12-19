@@ -85,6 +85,12 @@ struct UpdateStackRequest {
 struct RemoveParams {
 	#[serde(default)]
 	purge_volumes: bool,
+	/// Delete although the server does not answer, leaving its containers where they are.
+	#[serde(default)]
+	force: bool,
+	/// With `force`: the stack's slug.
+	#[serde(default)]
+	confirm: String,
 }
 
 #[derive(Deserialize)]
@@ -318,16 +324,26 @@ async fn stop(
 
 /// Marks the stack `deleting` and queues the removal of its containers and
 /// network; `?purge_volumes=true` also deletes its volumes. The row
-/// disappears when the job finishes. Caller must hold `delete stack`.
+/// disappears when the job finishes. For a server that does not answer,
+/// `?force=true&confirm=<the stack's slug>` deletes the row at once (`200` with a `note`) and
+/// leaves everything where it is. Caller must hold `delete stack`.
 async fn remove(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path((team, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	Query(params): Query<RemoveParams>,
-) -> AppResult<(StatusCode, Json<StackResponse>)> {
-	let (stack, job) =
-		service::remove(&s, user.id, team, project, id, params.purge_volumes).await?;
-	Ok(accepted(&stack, Some(job)))
+) -> AppResult<axum::response::Response> {
+	let force = params.force.then_some(params.confirm.as_str());
+	let removed =
+		service::remove(&s, user.id, team, project, id, params.purge_volumes, force).await?;
+	Ok(match removed.left_on {
+		Some(server) => Json(serde_json::json!({
+			"id": removed.stack.id,
+			"note": crate::applications::service::left_behind(&server),
+		}))
+		.into_response(),
+		None => accepted(&removed.stack, removed.job).into_response(),
+	})
 }
 
 /// Recreates one service whether or not it changed. Caller must hold

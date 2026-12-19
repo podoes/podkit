@@ -178,6 +178,13 @@ impl Denied {
 	pub const fn reason(&self) -> &'static str {
 		self.reason
 	}
+
+	/// Whether a repository address was refused for its scheme (`http://`, `git://`, ...). That
+	/// says nothing about the network, so unlike every other reason a person may be told.
+	#[must_use]
+	pub fn is_unsupported_scheme(&self) -> bool {
+		self.reason == NOT_HTTPS_OR_SSH
+	}
 }
 
 impl std::fmt::Display for Denied {
@@ -347,6 +354,8 @@ impl Resolve for Vetting {
 	}
 }
 
+const NOT_HTTPS_OR_SSH: &str = "not an https or ssh address";
+
 /// The host and port git connects to for `repo_url`: `https://` and `ssh://` addresses and the
 /// scp form (`user@host:path`). `Ok(None)` for an address that opens no connection (`file://`
 /// and plain paths).
@@ -373,7 +382,7 @@ fn git_endpoint(repo_url: &str) -> Result<Option<(String, u16)>, Denied> {
 		return Ok(None);
 	}
 	if repo_url.contains("://") {
-		return Err(Denied::new("not an https or ssh address"));
+		return Err(Denied::new(NOT_HTTPS_OR_SSH));
 	}
 	// scp form: a colon before any slash.
 	match repo_url.split_once(':') {

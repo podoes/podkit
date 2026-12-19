@@ -1141,3 +1141,190 @@ async fn a_tunnel_of_a_hung_agent_is_turned_off_after_one_health_timeout_and_nev
 	);
 	assert_eq!(crate::tests::count(&db, "server_tunnels").await, 0);
 }
+
+/// What a token that expired or was revoked leaves: the sealed one the account holds is refused.
+async fn expire_token(r: &Rig, account: i64) {
+	let sealed = r.s.secrets.encrypt(EXPIRED_TOKEN).unwrap();
+	sqlx::query("UPDATE cloudflare_accounts SET api_token = $2 WHERE id = $1")
+		.bind(account)
+		.bind(sealed)
+		.execute(&r.db)
+		.await
+		.unwrap();
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_tunnel_whose_token_expired_is_forgotten_with_force_and_the_trap_opens(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	r.enable(account).await;
+	let web = r.application("web").await;
+	let (status, made) = r
+		.domain(
+			web,
+			json!({ "hostname": "app.example.com", "via_tunnel": true }),
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{made}");
+	let domain = made_id(&r, "app.example.com").await;
+	expire_token(&r, account).await;
+	let tunnel = format!("/servers/{}/tunnel", r.server);
+	let name: String = sqlx::query_scalar("SELECT name FROM servers WHERE id = $1")
+		.bind(r.server)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+
+	// The trap: the domain, the tunnel and the account all refuse.
+	let (status, _) = r
+		.call(
+			"DELETE",
+			&format!(
+				"/projects/{}/applications/{web}/domains/{domain}",
+				r.project
+			),
+			None,
+		)
+		.await;
+	assert!(!status.is_success(), "{status}");
+	let (status, _) = r.call("DELETE", &tunnel, None).await;
+	assert_eq!(status, StatusCode::CONFLICT);
+	let (status, _) = r
+		.call("DELETE", &format!("/cloudflare-accounts/{account}"), None)
+		.await;
+	assert_eq!(status, StatusCode::CONFLICT);
+
+	// A mistyped name forgets nothing.
+	let (status, body) = r
+		.call("DELETE", &format!("{tunnel}?force=true&confirm=nope"), None)
+		.await;
+	assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+	assert_eq!(
+		body["error"],
+		"force must be the server's name, typed exactly."
+	);
+	assert_eq!(crate::tests::count(&db, "server_tunnels").await, 1);
+
+	let (status, body) = r
+		.call(
+			"DELETE",
+			&format!("{tunnel}?force=true&confirm={name}"),
+			None,
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(body["enabled"], false);
+	let note = body["note"].as_str().unwrap();
+	assert!(
+		note.starts_with("Cloudflare did not delete the tunnel"),
+		"{note}"
+	);
+	assert!(note.contains("1 domain(s)"), "{note}");
+	assert_eq!(crate::tests::count(&db, "server_tunnels").await, 0);
+	assert_eq!(
+		r.cf.tunnels.lock().unwrap().clone(),
+		["tun-1"],
+		"Cloudflare kept it, and the answer says so"
+	);
+	assert_eq!(
+		*r.agent.deletes.lock().unwrap(),
+		1,
+		"cloudflared was stopped"
+	);
+	let diff: Value =
+		sqlx::query_scalar("SELECT diff FROM audit_events WHERE action = 'server.tunnel_disable'")
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_eq!(diff["forced"], json!(true), "{diff}");
+	assert_eq!(diff["deleted_at_cloudflare"], json!(false), "{diff}");
+	assert_eq!(
+		diff["domains_released"],
+		json!(["app.example.com"]),
+		"{diff}"
+	);
+
+	// What was stuck is free: the domain goes without Cloudflare, and so does the account.
+	let (status, body) = r
+		.call(
+			"DELETE",
+			&format!(
+				"/projects/{}/applications/{web}/domains/{domain}",
+				r.project
+			),
+			None,
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	let (status, body) = r
+		.call("DELETE", &format!("/cloudflare-accounts/{account}"), None)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_forced_turn_off_with_a_working_token_deletes_the_tunnel_as_usual(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	r.enable(account).await;
+	let name: String = sqlx::query_scalar("SELECT name FROM servers WHERE id = $1")
+		.bind(r.server)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let (status, body) = r
+		.call(
+			"DELETE",
+			&format!("/servers/{}/tunnel?force=true&confirm={name}", r.server),
+			None,
+		)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(body["note"], Value::Null, "{body}");
+	assert!(r.cf.tunnels.lock().unwrap().is_empty());
+	assert_eq!(crate::tests::count(&db, "server_tunnels").await, 0);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn an_account_whose_token_expired_takes_a_new_one_that_cloudflare_confirms(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	expire_token(&r, account).await;
+	let (status, body) = r.enable(account).await;
+	assert!(!status.is_success(), "{status} {body}");
+
+	let path = format!("/cloudflare-accounts/{account}/token");
+	// A token Cloudflare does not confirm replaces nothing.
+	let (status, body) = r
+		.call("PUT", &path, Some(json!({ "api_token": EXPIRED_TOKEN })))
+		.await;
+	assert!(!status.is_success(), "{status} {body}");
+	let (status, _) = r.enable(account).await;
+	assert!(
+		!status.is_success(),
+		"the old token is still the one stored"
+	);
+
+	let (status, body) = r
+		.call("PUT", &path, Some(json!({ "api_token": API_TOKEN })))
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(body["id"], account);
+	assert!(
+		!body.to_string().contains(API_TOKEN),
+		"the token does not come back"
+	);
+	let (status, body) = r.enable(account).await;
+	assert_eq!(
+		status,
+		StatusCode::OK,
+		"the stored token is the new one: {body}"
+	);
+	let diff: Value = sqlx::query_scalar(
+		"SELECT diff FROM audit_events WHERE action = 'cloudflare_account.token_replace'",
+	)
+	.fetch_one(&db)
+	.await
+	.unwrap();
+	assert!(!diff.to_string().contains(API_TOKEN), "{diff}");
+}
