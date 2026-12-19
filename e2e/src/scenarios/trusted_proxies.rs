@@ -1,6 +1,6 @@
 //! The visitor's address behind the ingress of a rootless server (`docs/trusted-proxies.md`).
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 
 use super::common::{Session, create_app, server_active};
@@ -51,10 +51,16 @@ async fn prove(ctx: &Ctx, id: &Value) -> Result<()> {
 
 	forwarder(ctx, id, true).await?;
 	let after = seen(ctx, id, "rootless-after").await?;
-	ensure!(
-		after == caller,
-		"with rootless_port_forwarder = \"pasta\" the application was told {after}, not {caller}"
-	);
+	if after != caller {
+		let procs = ctx
+			.nodes
+			.ssh(NODE, "pgrep -a -u podkit 'pasta|pesto|rootlessport'; true")
+			.await
+			.unwrap_or_default();
+		bail!(
+			"with rootless_port_forwarder = \"pasta\" the application was told {after}, not {caller}\n{procs}"
+		);
+	}
 	Ok(())
 }
 
@@ -92,16 +98,17 @@ async fn seen(ctx: &Ctx, id: &Value, label: &str) -> Result<String> {
 /// removed (the ingress is made again by the next deploy), and the agent starts again.
 async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
+	// The socket too: a client of the API service would start it again, with the old file.
 	ssh(format!(
-		"{AGENT} stop podkit-agent.service && ({AGENT} stop podman.service || true)"
+		"{AGENT} stop podkit-agent.service && {AGENT} stop podman.socket podman.service"
 	))
 	.await
-	.context("stop the agent")?;
+	.context("stop the agent and the Podman API service")?;
 	ssh(format!("{PODMAN} rm -af -t 2"))
 		.await
 		.context("remove the containers")?;
 	until("the rootless network namespace is gone", 60, || async {
-		let n = ssh("pgrep -u podkit pasta | wc -l".to_owned()).await?;
+		let n = ssh("pgrep -u podkit 'pasta|rootlessport' | wc -l".to_owned()).await?;
 		Ok((n.trim() == "0").then_some(()))
 	})
 	.await?;
@@ -113,9 +120,11 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 		format!("rm -f {CONF_DIR}/containers.conf")
 	};
 	ssh(conf).await.context("write containers.conf")?;
-	ssh(format!("{AGENT} start podkit-agent.service"))
-		.await
-		.context("start the agent")?;
+	ssh(format!(
+		"{AGENT} start podman.socket && {AGENT} start podkit-agent.service"
+	))
+	.await
+	.context("start the Podman socket and the agent")?;
 	until("the server answers again", 300, || async {
 		let list = ctx.get(&ctx.team_path("/servers")).await?;
 		let active = list
