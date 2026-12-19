@@ -416,6 +416,11 @@ pub async fn previews(ctx: &Ctx) -> Result<()> {
 		app_containers(ctx, &s.app.app).await? == 1,
 		"the server does not run exactly the preview's container besides the application's own"
 	);
+	let own = s.app.deployments(ctx).await?;
+	ensure!(
+		own.is_empty(),
+		"nothing deployed the application itself, yet it has deployments: {own:?}"
+	);
 
 	s.forgejo.close_pull(&s.repo, number).await?;
 	until("the preview's environment is removed", 300, || async {
