@@ -57,7 +57,7 @@ this check keep the labels they have until they are redeployed.
 Allow and refuse lists and the rate limit work on the address Traefik sees. Under rootless Podman
 that is the proxy's own address on the `podkit` network, not the visitor's: an allow list matches
 nobody and every caller shares one rate limit. The access rules form warns about this on a rootless
-server. Use rootful Podman for these rules; `docs/install.md` has the measurements and what was tried.
+server. Use rootful Podman for these rules, or Podman 6 with `rootless_port_forwarder = "pasta"` ([trusted-proxies.md](trusted-proxies.md#the-application-side-rootless-podman)); `docs/install.md` has the measurements and what was tried.
 
 ## Custom headers
 

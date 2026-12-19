@@ -13,6 +13,7 @@ mod proxy;
 mod servers;
 mod sleep;
 mod tls;
+mod trusted_proxies;
 
 use anyhow::Result;
 use futures_util::FutureExt;
@@ -53,6 +54,10 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),
+	(
+		"trusted.proxies.rootless",
+		scenario!(trusted_proxies::rootless_client_address),
+	),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),

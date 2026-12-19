@@ -123,6 +123,12 @@ run = ["bin/podkit-e2e", "scenario", "proxy.switch.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "trusted.proxies.rootless"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "trusted.proxies.rootless"]
+timeout_secs = 1200
+
+[[scenario]]
 id = "mcp.stdio"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "mcp.stdio"]
@@ -595,10 +601,8 @@ scenarios = ["tls.acme.pebble.edge"]
 id = "trusted_proxies"
 title = "Resolve the real client address behind trusted proxies"
 doc = "docs/trusted-proxies.md"
-paths = ["crates/core/src/client_ip.rs"]
-unproven = [
-	{ what = "rootless client address", issue = 261, blocks_release = false },
-]
+paths = ["crates/core/src/client_ip.rs", "crates/ui/src/pages/servers/detail.rs"]
+scenarios = ["trusted.proxies.rootless"]
 
 [[feature]]
 id = "ui.polish"
