@@ -130,14 +130,19 @@ async fn prove_edge(ctx: &Ctx, app: &Deployed, edge: &Value) -> Result<()> {
 		},
 	)
 	.await?;
-	let copies = [
-		running(ctx, "rootless", &app.app).await?,
-		running(ctx, "server", &app.app).await?,
-	];
-	ensure!(
-		copies == [1, 0],
-		"copies on rootless and the edge: {copies:?}"
-	);
+	// The redeploy the edge setting caused may still be replacing the first container.
+	until("the application runs on rootless alone", 120, || async {
+		let copies = [
+			running(ctx, "rootless", &app.app).await?,
+			running(ctx, "server", &app.app).await?,
+		];
+		ensure!(
+			copies == [1, 0],
+			"copies on rootless and the edge: {copies:?}"
+		);
+		Ok(Some(()))
+	})
+	.await?;
 	Ok(())
 }
 
