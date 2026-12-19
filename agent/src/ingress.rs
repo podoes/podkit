@@ -543,6 +543,52 @@ fn routes_to(servers: &[String], ip: &str) -> bool {
 			.any(|url| hosts.iter().any(|host| url.starts_with(host)))
 }
 
+/// Every address `container` has, on any network.
+pub(crate) async fn addresses_of(podman: &Podman, container: &str) -> Vec<String> {
+	let info = podman.inspect(container).await.ok().flatten();
+	info.and_then(|i| i.network_settings)
+		.and_then(|n| n.networks)
+		.map(|networks| {
+			networks
+				.into_values()
+				.filter_map(|n| n.ip_address)
+				.filter(|ip| !ip.is_empty())
+				.collect()
+		})
+		.unwrap_or_default()
+}
+
+/// How long a stopped replica gets to leave Traefik's servers.
+const UNROUTE_TIMEOUT: Duration = Duration::from_secs(5);
+/// The pause between two looks at them.
+const UNROUTE_POLL: Duration = Duration::from_millis(100);
+
+/// Whether Traefik still routes `service` to one of `addresses`.
+fn any_routed(servers: &[String], addresses: &[String]) -> bool {
+	addresses.iter().any(|ip| routes_to(servers, ip))
+}
+
+/// Waits until Traefik no longer routes `service` to a container that was stopped and had
+/// `addresses`: its provider drops a server only after the container's die event, so until
+/// then a request sent to it fails, and with several replicas going in a row the retries of one
+/// request can all land on stopped ones. `false` when Traefik cannot say (it does not answer, or
+/// does not know the service) or still lists them after [`UNROUTE_TIMEOUT`].
+pub(crate) async fn await_unrouted(podman: &Podman, service: &str, addresses: &[String]) -> bool {
+	let deadline = tokio::time::Instant::now() + UNROUTE_TIMEOUT;
+	loop {
+		let Some(servers) = routed_servers(podman, service).await else {
+			return false;
+		};
+		if !any_routed(&servers, addresses) {
+			return true;
+		}
+		if tokio::time::Instant::now() >= deadline {
+			return false;
+		}
+		tokio::time::sleep(UNROUTE_POLL).await;
+	}
+}
+
 /// The address of `container` on `network`, `None` while it has none.
 async fn address_on(
 	podman: &Podman,
@@ -2941,6 +2987,11 @@ mod tests {
 		assert!(!routes_to(&servers, "10.89.0.6"));
 		assert!(!routes_to(&servers, ""));
 		assert!(!routes_to(&[], "10.89.0.5"));
+		// A replica with an address on two networks is gone only when both are.
+		let both = ["10.89.0.5".to_owned(), "10.90.0.5".to_owned()];
+		assert!(any_routed(&servers, &both));
+		assert!(!any_routed(&servers, &["10.89.0.50".to_owned()]));
+		assert!(!any_routed(&servers, &[]));
 	}
 
 	#[test]

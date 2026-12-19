@@ -30,7 +30,8 @@ const HEALTH_CHECK_ATTEMPTS: u32 = 3;
 const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 /// Traefik's docker provider polls; give it time to pick the new container up.
 const SWAP_DELAY: Duration = Duration::from_secs(3);
-/// Between two old replicas being retired: longer than Traefik's provider throttle.
+/// Between two old replicas being retired when Traefik cannot say whether it dropped the first:
+/// longer than its provider throttle.
 const RETIRE_GAP: Duration = Duration::from_millis(600);
 const KEEP_IMAGES: usize = 3;
 const FAILURE_LOG_TAIL: u32 = 20;
@@ -354,13 +355,21 @@ async fn execute(
 				}
 				for turn in 0..step.retire_after {
 					if let Some(name) = old.pop_front() {
-						// One at a time, with a pause for Traefik to drop each from its
-						// servers: a retry then always finds a live replica, where
-						// several gone at once could leave a request nowhere to go.
-						if turn > 0 && spec.routing.is_some() {
+						// One at a time, and the next only once Traefik has dropped this
+						// one from its servers: a retry then always finds a live replica,
+						// where several stopped ones still listed could leave a request
+						// nowhere to go.
+						let routed = if spec.routing.is_some() && turn + 1 < step.retire_after {
+							ingress::addresses_of(&podman, &name).await
+						} else {
+							Vec::new()
+						};
+						retire(&podman, &ctx.supervisor, &name, true).await;
+						if !routed.is_empty()
+							&& !ingress::await_unrouted(&podman, service, &routed).await
+						{
 							tokio::time::sleep(RETIRE_GAP).await;
 						}
-						retire(&podman, &ctx.supervisor, &name, true).await;
 					}
 				}
 			}
