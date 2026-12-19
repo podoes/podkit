@@ -34,12 +34,8 @@ skips=(
 	live_llama_cpu_serves_v1_models_on_the_podkit_network
 	# runs the helper in alpine from /nix/store of the host, so it needs a NixOS host
 	unconfirmed_rules_are_reverted_and_confirmed_ones_stay
-	# #450: the templates mount postgres 19 data at /var/lib/postgresql/data and the db exits
-	template_live_three_templates_answer_through_ingress
 	# #461: one request fails while migrate moves a container off the podkit network
 	networks_live_environments_are_isolated_and_user_networks_connect
-	# #476: the downloader container still holds the volume when the job reports done
-	live_download_of_a_small_gguf
 )
 skip_args=()
 for s in "${skips[@]}"; do skip_args+=(--skip "$s"); done
