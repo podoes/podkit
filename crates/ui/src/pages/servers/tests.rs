@@ -768,7 +768,8 @@ async fn the_page_says_why_a_proxy_switch_did_not_end_and_when_podkit_gave_up(db
 	assert_contains(&body, "podkit tries again every 30 seconds");
 	assert!(!body.contains("stopped trying"), "{body}");
 
-	for _ in 0..2 {
+	let last = podkit_core::servers::MAX_PROXY_FAILURES;
+	for _ in 2..last {
 		podkit_core::servers::record_proxy_failure(
 			&db,
 			ServerId(id),
@@ -778,9 +779,20 @@ async fn the_page_says_why_a_proxy_switch_did_not_end_and_when_podkit_gave_up(db
 		.unwrap();
 	}
 	let body = page().await;
+	assert!(!body.contains("stopped trying"), "{body}");
+	podkit_core::servers::record_proxy_failure(
+		&db,
+		ServerId(id),
+		"ingress setup failed: Permission denied",
+	)
+	.await
+	.unwrap();
+	let body = page().await;
 	assert_contains(
 		&body,
-		"podkit stopped trying after 3 failed attempts. Save the choice again to try again.",
+		&format!(
+			"podkit stopped trying after {last} failed attempts. Save the choice again to try again."
+		),
 	);
 }
 

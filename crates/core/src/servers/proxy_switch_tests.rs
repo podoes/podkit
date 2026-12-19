@@ -493,7 +493,9 @@ async fn the_api_answers_202_while_a_switch_has_not_ended_and_200_once_it_has(db
 }
 
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
-async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_failures(db: PgPool) {
+async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_the_last_allowed_failure(
+	db: PgPool,
+) {
 	let w = World::new(db, true).await;
 	w.agent.fail.store(true, Ordering::SeqCst);
 	assert_eq!(
@@ -508,8 +510,9 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 	assert!(state.failed_at.is_some());
 	assert_eq!(state.error.as_deref(), Some(FAILURE));
 
-	// Two checks later the third failure in a row is recorded.
-	for attempts in 2..=3 {
+	// The checks after it record the next failures in a row, up to the last one allowed.
+	let last = usize::try_from(super::MAX_PROXY_FAILURES).unwrap();
+	for attempts in 2..=last {
 		w.sweep_when_idle().await;
 		until("the sync's attempt", || async {
 			w.agent.started.load(Ordering::SeqCst) == attempts
@@ -524,14 +527,17 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 				== i32::try_from(attempts).unwrap()
 		})
 		.await;
-	}
-	assert!(
-		super::proxy_switch(&w.s.db, w.server)
+		let state = super::proxy_switch(&w.s.db, w.server)
 			.await
 			.unwrap()
-			.unwrap()
-			.gave_up()
-	);
+			.unwrap();
+		assert_eq!(
+			state.gave_up(),
+			attempts == last,
+			"{} failures",
+			state.failures
+		);
+	}
 
 	// The server list says it, with the agent's own words.
 	let app = crate::routes::routes(w.s.clone()).await.unwrap();
@@ -545,14 +551,17 @@ async fn a_switch_that_fails_keeps_the_reason_and_the_sync_stops_after_three_fai
 	.await;
 	assert_eq!(status, StatusCode::OK, "{list}");
 	assert_eq!(list[0]["proxy_switch"]["error"], FAILURE);
-	assert_eq!(list[0]["proxy_switch"]["failures"], 3);
+	assert_eq!(
+		list[0]["proxy_switch"]["failures"],
+		super::MAX_PROXY_FAILURES
+	);
 	assert_eq!(list[0]["proxy_switch"]["gave_up"], true);
 
-	// It does not try a fourth time, though the agent would answer now.
+	// It does not try again, though the agent would answer now.
 	w.agent.fail.store(false, Ordering::SeqCst);
 	w.sweep_when_idle().await;
 	tokio::time::sleep(Duration::from_millis(200)).await;
-	assert_eq!(w.agent.started.load(Ordering::SeqCst), 3);
+	assert_eq!(w.agent.started.load(Ordering::SeqCst), last);
 	assert!(
 		w.pending().await,
 		"the switch stays marked, with its reason"

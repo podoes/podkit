@@ -405,9 +405,11 @@ pub async fn set_ingress_proxy(
 	Ok(())
 }
 
-/// Attempts in a row to finish a proxy switch after which the status sync stops trying. A new
-/// choice, or a switch from the dashboard or the API, starts the count again.
-pub const MAX_PROXY_FAILURES: i32 = 3;
+/// Attempts in a row to finish a proxy switch after which the status sync stops trying: the call
+/// itself and then a check every 30 seconds, about five minutes, which an agent that restarts or
+/// is being upgraded gets back within. A new choice, or a switch from the dashboard or the API,
+/// starts the count again.
+pub const MAX_PROXY_FAILURES: i32 = 10;
 
 /// A proxy switch that has not ended, and why the last attempt to end it failed.
 #[derive(Debug, Clone, sqlx::FromRow)]
