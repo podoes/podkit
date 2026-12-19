@@ -100,7 +100,7 @@ async fn try_variant(
 }
 
 #[tokio::test]
-#[ignore = "requires podman.sock, an NVIDIA GPU and a CDI spec"]
+#[ignore = "requires podman.sock, an NVIDIA GPU and a CDI spec; no CI runner has a GPU (#485)"]
 async fn which_host_config_exposes_the_gpu() {
 	let podman = Podman::connect(&local_socket_path()).expect("connect to podman.sock");
 	let mut working = Vec::new();
@@ -120,7 +120,7 @@ async fn which_host_config_exposes_the_gpu() {
 /// The same proof through the agent's HTTP API: `/v1/deploy` with
 /// `DeploySpec.gpus` and a CUDA base image whose command lists the GPUs.
 #[tokio::test]
-#[ignore = "requires podman.sock, an NVIDIA GPU and a CDI spec"]
+#[ignore = "requires podman.sock, an NVIDIA GPU and a CDI spec; no CI runner has a GPU (#484)"]
 async fn deploy_route_passes_the_gpu_through() {
 	use std::sync::Arc;
 

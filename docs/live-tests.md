@@ -14,27 +14,47 @@ header of the script).
 
 ## Known failing
 
-The workflow skips these until their issue is fixed:
+The workflow skips this one until its issue is fixed:
 
 | Test | Issue |
 |---|---|
-| `template_live_three_templates_answer_through_ingress` | [#450](https://github.com/podoes/podkit/issues/450): the templates mount the data of `postgres:19` at `/var/lib/postgresql/data`, and its entrypoint refuses to start |
 | `networks_live_environments_are_isolated_and_user_networks_connect` | [#461](https://github.com/podoes/podkit/issues/461): one request fails while the migrate job moves a container off `podkit` |
-| `live_download_of_a_small_gguf` | [#476](https://github.com/podoes/podkit/issues/476): the downloader container still holds the volume when the job reports done, so an immediate delete gets 409 |
 
-## Not run by that workflow
+## What the workflow sets up
 
-A plain GitHub runner cannot run these, so the workflow skips them by name:
+Some tests need more than a Podman. The workflow installs it, and the script skips such a test by
+name when the thing is missing (a run on your machine without it):
 
-| Test | Needs |
-|---|---|
-| `deploy_route_passes_the_gpu_through`, `which_host_config_exposes_the_gpu` | an NVIDIA GPU and a CDI spec |
-| `nixpacks_output_builds_and_runs_via_podman` | the nixpacks CLI |
-| `tailscale_live_key_is_well_formed` | a tailnet auth key (`TS_LIVE_AUTHKEY`) |
-| `every_fully_supported_template_translates` | a checkout of Dokploy/templates (`PODKIT_COMPOSE_CORPUS`) |
-| `mcp_live_stdio_lists_projects` | a running podkit and its token (`PODKIT_LIVE_URL`, `PODKIT_LIVE_TOKEN`) |
-| `live_llama_cpu_serves_v1_models_on_the_podkit_network` | a 2.5 GB GGUF model |
-| `unconfirmed_rules_are_reverted_and_confirmed_ones_stay` | a NixOS host: it runs the firewall helper in alpine from the host's `/nix/store` |
+| Test | Needs | Where it comes from |
+|---|---|---|
+| `nixpacks_output_builds_and_runs_via_podman` | the `nixpacks` CLI on `PATH` | release v1.41.0, checked against its SHA-256 |
+| `every_fully_supported_template_translates` | a checkout of Dokploy/templates in `PODKIT_COMPOSE_CORPUS` | a sparse checkout of `blueprints/` at commit `6313a2e` |
+| `unconfirmed_rules_are_reverted_and_confirmed_ones_stay` | `nft` from `/nix/store` (`PODKIT_TEST_NFT`) and a static helper (`PODKIT_LIVE_STATIC_FIREWALL`), because it runs the helper in alpine with the host's store mounted | Nix from `cachix/install-nix-action`, nftables from the pinned nixpkgs, and a musl build of `podkit-firewall` |
+| `live_llama_cpu_serves_v1_models_on_the_podkit_network` | the 2.5 GB `Qwen3-4B-Q4_K_M.gguf` in `PODKIT_LIVE_GGUF` | downloaded at a pinned Hugging Face revision, SHA-256 checked, cached by `actions/cache` keyed on its URL. Only the nightly schedule and a manual run (`workflow_dispatch`) do this, a push to `live/**` does not |
+
+After the run, a step fails the job when one of the tests the workflow promises (all of the above
+but the model, and the templates test of #450 and the download test of #476) did not pass, so a
+skip by a missing variable cannot pass silently.
+
+## Run by the e2e VM lab instead
+
+`mcp_live_stdio_lists_projects` is gone. Its promise, that the server's `/mcp` endpoint answers what
+`podkit mcp` relays (initialize, tools/list, a `list_projects` call), is the prova scenario
+`mcp.stdio` (`e2e/src/scenarios/mcp.rs`), which runs the relay against the lab's server on every
+pull request (`e2e / vm`). The relay against a stand-in server stays a normal test in
+`cli/tests/mcp.rs`.
+
+## Not run anywhere: hardware and accounts
+
+| Test | Needs | Issue |
+|---|---|---|
+| `deploy_route_passes_the_gpu_through` | an NVIDIA GPU and a CDI spec | [#484](https://github.com/podoes/podkit/issues/484) |
+| `which_host_config_exposes_the_gpu` | an NVIDIA GPU and a CDI spec | [#485](https://github.com/podoes/podkit/issues/485) |
+| `tailscale_live_key_is_well_formed` | a tailnet auth key (`TS_LIVE_AUTHKEY`); only a key's format is checked, a real tailnet is the point | [#418](https://github.com/podoes/podkit/issues/418) |
+
+No GitHub-hosted runner has a GPU, and no CI secret holds a tailnet key. They stay `#[ignore]`d with
+that reason in the attribute, the script skips them by name, and `prova.toml` lists each as
+`unproven` (`models` for the GPU, `tailscale`) so `prova check` keeps the gap visible.
 
 For a run of a few tests, set `LIVE_PACKAGES` (default `-p agent -p podkit-firewall -p podkit-core -p podkit-ui`),
 `LIVE_FILTER` (test name substrings) and `LIVE_REPEAT` (times each binary runs).
