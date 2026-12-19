@@ -13,7 +13,7 @@ use crate::ctx::{Ctx, until};
 const NODE: &str = "rootless";
 
 /// `rootless` runs its agent as a user unit that restarts itself two seconds after it dies.
-const AGENT: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) systemctl --user";
+pub(super) const AGENT: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) systemctl --user";
 
 /// An application behind Traefik is reached through podgate after the server switches to it,
 /// and through Traefik again after the switch back. A switch whose agent dies in the middle ends

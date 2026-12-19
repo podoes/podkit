@@ -10,3 +10,46 @@ Set it when a reverse proxy sits in front of podkit (Traefik, Caddy, nginx): lis
 address as podkit sees it. podkit then reads the forwarded chain from the right and takes the first
 address that is not a trusted proxy, so a client cannot prepend a fake one. An invalid entry stops
 podkit from starting.
+
+## The application side: rootless Podman
+
+The list above is about the address podkit's own server sees. The applications podkit runs have the same
+question, and under **rootless Podman** the answer is wrong by default: Podman's rootless port forwarder
+(`rootlessport`) hands every connection to a published port to the container from inside the host's network
+namespace. The ingress (Traefik or podgate) is published on the `podkit` network, so it sees its own container
+address as the caller. It then writes that address into `X-Forwarded-For` and `X-Real-Ip`, and every application behind
+it is told the same address for every visitor:
+
+- an `ipallowlist` (access rules) matches nobody, and a refuse list never matches;
+- a per-address rate limit is one bucket shared by all callers;
+- the application's own logs, throttles and geo rules see one address.
+
+Rootful Podman is not affected.
+
+**What to do.**
+
+1. **Rootful Podman**, where you can run it. Nothing to set.
+2. **Podman 6 or later** (with a `passt` that ships `pesto`, 2026-05-07 or newer): in the `podkit` user's
+   `~/.config/containers/containers.conf` set
+
+   ```toml
+   [network]
+   rootless_port_forwarder = "pasta"
+   ```
+
+   Podman reads it when the rootless network namespace is made, so stop every container first (stop `podkit-agent`,
+   `podman rm -af`, start the agent again; the ingress and the applications are made again by the next deploy).
+   Podman marks the setting experimental. On Podman 5 only a `pasta_options` port forward kept the address, and only
+   for fixed host ports; see [install.md](install.md#the-callers-address-rootless).
+3. **Podman 5 on a rootless host.** podkit has no setting that keeps the address for the networks it creates. Put a
+   proxy that is not behind the rootless forwarder in front, and have it pass the address on in `X-Forwarded-For`
+   or PROXY protocol, or move to rootful Podman or Podman 6.
+
+podkit shows this on the server's page: a rootless server says what its ingress tells the applications, and names
+the setting when its Podman is 6 or later. The access rules form warns when an allow list, refuse list or rate limit
+is set on a rootless server.
+
+**Proof.** The scenario `trusted.proxies.rootless` runs in the lab on a rootless server with Podman 6: an application
+(`traefik/whoami`) behind the `podkit` network is called from another node. With the default forwarder the
+`X-Forwarded-For` it receives is not the caller's address. After `rootless_port_forwarder = "pasta"` is set and the
+containers are made again, it is the caller's.
