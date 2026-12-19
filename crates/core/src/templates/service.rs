@@ -462,7 +462,7 @@ async fn deploy_stack(
 			}),
 			Err(e) => {
 				if let Err(clean) =
-					stacks::service::remove(s, user, team, project, stack.id, true).await
+					stacks::service::remove(s, user, team, project, stack.id, true, None).await
 				{
 					tracing::warn!(
 						stack = stack.id.0,

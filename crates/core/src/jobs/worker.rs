@@ -513,6 +513,21 @@ pub async fn cancel(state: &AppState, id: JobId) -> Result<bool, sqlx::Error> {
 	}))
 }
 
+/// Cancels every queued job and signals every running one that shares `lock_key`: what a
+/// delete does before it takes the row the jobs are about.
+pub async fn cancel_active(state: &AppState, lock_key: &str) -> Result<(), sqlx::Error> {
+	let active: Vec<JobId> = sqlx::query_scalar(
+		"SELECT id FROM jobs WHERE lock_key = $1 AND status IN ('queued', 'running')",
+	)
+	.bind(lock_key)
+	.fetch_all(&state.db)
+	.await?;
+	for job in active {
+		cancel(state, job).await?;
+	}
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

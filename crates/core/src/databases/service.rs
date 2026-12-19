@@ -766,9 +766,20 @@ pub async fn restart(
 	.await
 }
 
+/// What a delete did to the database.
+pub struct Removed {
+	/// The row as the delete left it: `deleting`, and gone when `left_on` is set.
+	pub database: Database,
+	/// The server whose containers and volumes were not removed, for a forced delete.
+	pub left_on: Option<String>,
+}
+
 /// Marks the database `deleting` and queues the removal of its containers;
 /// `purge_data` also deletes the data volume. The row disappears when the job
-/// finishes. Caller must hold `delete database`.
+/// finishes. With `force` (the database's name, typed exactly) and a server that does not
+/// answer at this moment, the row goes at once and the containers and volumes stay where they
+/// are: the removal job could only fail. A server that answers is treated as usual. Caller must
+/// hold `delete database`.
 pub async fn remove(
 	s: &AppState,
 	user: UserId,
@@ -776,20 +787,41 @@ pub async fn remove(
 	project: ProjectId,
 	id: DatabaseId,
 	purge_data: bool,
-) -> AppResult<Database> {
+	force: Option<&str>,
+) -> AppResult<Removed> {
 	authorize(&s.db, user, team, Action::Delete, Resource::Database).await?;
 	let mut database = scope::database(&s.db, team, project, id).await?;
+	let left_on = crate::applications::service::forced_on_dead_server(
+		s,
+		team,
+		database.server_id,
+		force,
+		&database.name,
+		"database's name",
+	)
+	.await?;
 
 	databases::set_status(&s.db, database.id, DatabaseStatus::Deleting, None).await?;
 	database.status = DatabaseStatus::Deleting;
 	database.status_message = None;
 
-	let kind = if purge_data {
-		JobKind::DatabasePurge
+	let mut diff = Diff::new()
+		.set("name", database.name.clone())
+		.set("purge_data", purge_data);
+	if let Some(server) = &left_on {
+		jobs::worker::cancel_active(s, &format!("db:{}", database.id)).await?;
+		databases::delete(&s.db, database.id).await?;
+		diff = diff
+			.set("containers_removed", false)
+			.set("server", server.clone());
 	} else {
-		JobKind::DatabaseRemove
-	};
-	queue_or_fail(s, kind, &database, "failed to queue remove job").await?;
+		let kind = if purge_data {
+			JobKind::DatabasePurge
+		} else {
+			JobKind::DatabaseRemove
+		};
+		queue_or_fail(s, kind, &database, "failed to queue remove job").await?;
+	}
 	audit::log(
 		&s.db,
 		user,
@@ -798,12 +830,10 @@ pub async fn remove(
 		Target::new("database", database.id)
 			.named(&database.name)
 			.in_project(project),
-		Diff::new()
-			.set("name", database.name.clone())
-			.set("purge_data", purge_data),
+		diff,
 	)
 	.await;
-	Ok(database)
+	Ok(Removed { database, left_on })
 }
 
 /// The container's log from its agent. `tail` is capped at 5000 lines.

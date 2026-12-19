@@ -813,9 +813,22 @@ pub async fn restart_service(
 	Ok((svc, job))
 }
 
+/// What a delete did to the stack.
+pub struct Removed {
+	/// The row as the delete left it: `deleting`, and gone when `left_on` is set.
+	pub stack: Stack,
+	/// The removal job; none for a forced delete.
+	pub job: Option<JobId>,
+	/// The server whose containers, network and volumes were not removed, for a forced delete.
+	pub left_on: Option<String>,
+}
+
 /// Marks the stack `deleting` and queues the removal of its containers and
 /// network; `purge_volumes` also deletes its volumes. The row disappears when
-/// the job finishes. Caller must hold `delete stack`.
+/// the job finishes. With `force` (the stack's slug, typed exactly) and a server that does not
+/// answer at this moment, the row goes at once and everything stays where it is: the removal
+/// job could only fail. A server that answers is treated as usual. Caller must hold
+/// `delete stack`.
 pub async fn remove(
 	s: &AppState,
 	user: UserId,
@@ -823,19 +836,41 @@ pub async fn remove(
 	project: ProjectId,
 	id: StackId,
 	purge_volumes: bool,
-) -> AppResult<(Stack, JobId)> {
+	force: Option<&str>,
+) -> AppResult<Removed> {
 	authorize(&s.db, user, team, Action::Delete, Resource::Stack).await?;
 	let mut stack = scope::stack(&s.db, team, project, id).await?;
+	let left_on = crate::applications::service::forced_on_dead_server(
+		s,
+		team,
+		stack.server_id,
+		force,
+		&stack.slug,
+		"stack's slug",
+	)
+	.await?;
 
 	stacks::set_status(&s.db, stack.id, StackStatus::Deleting, None).await?;
 	stack.status = StackStatus::Deleting;
 	stack.status_message = None;
-	let kind = if purge_volumes {
-		JobKind::StackPurge
+	let mut diff = Diff::new()
+		.set("name", stack.name.clone())
+		.set("purge_volumes", purge_volumes);
+	let mut job = None;
+	if let Some(server) = &left_on {
+		crate::jobs::worker::cancel_active(s, &format!("stack:{}", stack.id)).await?;
+		stacks::delete(&s.db, stack.id).await?;
+		diff = diff
+			.set("containers_removed", false)
+			.set("server", server.clone());
 	} else {
-		JobKind::StackRemove
-	};
-	let job = queue_or_fail(s, kind, &stack, stack.id.0, "failed to queue remove job").await?;
+		let kind = if purge_volumes {
+			JobKind::StackPurge
+		} else {
+			JobKind::StackRemove
+		};
+		job = Some(queue_or_fail(s, kind, &stack, stack.id.0, "failed to queue remove job").await?);
+	}
 	audit::log(
 		&s.db,
 		user,
@@ -844,12 +879,14 @@ pub async fn remove(
 		Target::new("stack", stack.id)
 			.named(&stack.slug)
 			.in_project(project),
-		Diff::new()
-			.set("name", stack.name.clone())
-			.set("purge_volumes", purge_volumes),
+		diff,
 	)
 	.await;
-	Ok((stack, job))
+	Ok(Removed {
+		stack,
+		job,
+		left_on,
+	})
 }
 
 async fn service_row(db: &PgPool, stack: &Stack, name: &str) -> AppResult<StackService> {

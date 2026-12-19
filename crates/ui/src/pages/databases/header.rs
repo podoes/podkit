@@ -304,7 +304,16 @@ async fn remove(
 		if sig.confirm != found.name {
 			return Ok(false);
 		}
-		service::remove(&s, ctx.user.id, ctx.team.id, project, database, sig.purge).await?;
+		service::remove(
+			&s,
+			ctx.user.id,
+			ctx.team.id,
+			project,
+			database,
+			sig.purge,
+			None,
+		)
+		.await?;
 		Ok::<_, ServerError>(true)
 	}
 	.await;
