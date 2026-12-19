@@ -16,7 +16,7 @@ use crate::ids::DatabaseId;
 use crate::jobs::{Job, JobFailure, JobKind};
 use crate::logs::JobLog;
 use crate::networks;
-use crate::servers::{self, Server};
+use crate::servers;
 use crate::state::AppState;
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
@@ -75,13 +75,12 @@ pub async fn run(
 
 	match job.kind {
 		JobKind::DatabaseProvision => {
-			provision(state, job, cancel, log, &database, &server, &client).await
+			provision(state, job, cancel, log, &database, &client, true).await
 		}
 		JobKind::DatabaseStart => set_running(state, log, &database, &client, true).await,
 		JobKind::DatabaseStop => set_running(state, log, &database, &client, false).await,
 		JobKind::PitrRestore => {
-			crate::backups::pitr::run_restore(state, job, cancel, log, &database, &server, &client)
-				.await
+			crate::backups::pitr::run_restore(state, job, cancel, log, &database, &client).await
 		}
 		JobKind::DatabaseRemove => remove_database(state, log, &database, &client, false).await,
 		JobKind::DatabasePurge => remove_database(state, log, &database, &client, true).await,
@@ -89,14 +88,17 @@ pub async fn run(
 	}
 }
 
+/// Deploys the database's container and records it. With `ready` the database is `running` once
+/// it is up; without it the container id is recorded and the status stays `pending`, for a
+/// container a job still replaces (the server that replays the WAL of a restore to a time).
 pub(crate) async fn provision(
 	state: &AppState,
 	job: &Job,
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 	database: &Database,
-	server: &Server,
 	client: &AgentClient,
+	ready: bool,
 ) -> Result<(), JobFailure> {
 	// Leaves `running` so the status sync does not flag the container this deploy replaces.
 	databases::set_status(&state.db, database.id, DatabaseStatus::Pending, None)
@@ -112,7 +114,7 @@ pub(crate) async fn provision(
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
-		warn!(server = %server.id, "failed to start database deploy stream: {e}");
+		warn!(server = %database.server_id, "failed to start database deploy stream: {e}");
 		failed("server agent unavailable")
 	})?;
 
@@ -128,15 +130,9 @@ pub(crate) async fn provision(
 				image,
 				..
 			})) => {
-				sqlx::query!(
-					"UPDATE databases SET container_id = $2, status = 'running', status_message = NULL,
-						updated_at = NOW() WHERE id = $1",
-					database.id as DatabaseId,
-					container_id,
-				)
-				.execute(&state.db)
-				.await
-				.map_err(|e| db_failure(&e))?;
+				mark_deployed(&state.db, database.id, &container_id, ready)
+					.await
+					.map_err(|e| db_failure(&e))?;
 				crate::scanning::queue(
 					state,
 					database.server_id,
@@ -173,6 +169,26 @@ pub(crate) async fn provision(
 			None => return Err(failed(LOST_CONNECTION)),
 		}
 	}
+}
+
+/// Records the container a deploy started; the database is `running` only when `ready`.
+pub(crate) async fn mark_deployed(
+	db: &sqlx::PgPool,
+	id: DatabaseId,
+	container_id: &str,
+	ready: bool,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE databases SET container_id = $2,
+			status = CASE WHEN $3 THEN 'running' ELSE status END, status_message = NULL,
+			updated_at = NOW() WHERE id = $1",
+	)
+	.bind(id)
+	.bind(container_id)
+	.bind(ready)
+	.execute(db)
+	.await
+	.map(|_| ())
 }
 
 /// What provisioning sends the agent: [`deploy_spec`] on the environment's network and the

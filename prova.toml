@@ -69,10 +69,22 @@ run = ["bin/podkit-e2e", "scenario", "servers.remote.rootful"]
 timeout_secs = 900
 
 [[scenario]]
-id = "tls.acme.pebble"
+id = "tls.acme.pebble.podgate"
 lab = "vm"
-run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble"]
+run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble.podgate"]
 timeout_secs = 900
+
+[[scenario]]
+id = "tls.acme.pebble.traefik"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble.traefik"]
+timeout_secs = 1200
+
+[[scenario]]
+id = "tls.acme.pebble.edge"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble.edge"]
+timeout_secs = 1500
 
 [[scenario]]
 id = "sleep.wake.redeploy"
@@ -103,6 +115,11 @@ id = "failover.edge"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "failover.edge"]
 timeout_secs = 1800
+
+[[scenario]]
+id = "mcp.stdio"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "mcp.stdio"]
 
 [[scenario]]
 id = "install.debian"
@@ -432,6 +449,8 @@ paths = ["crates/core/src/models/**", "crates/core/src/model_files/**", "crates/
 scenarios = ["smoke.models"]
 unproven = [
 	{ what = "HF search body uncapped", issue = 401, blocks_release = false },
+	{ what = "GPU passthrough into the container of a deploy", issue = 484, blocks_release = false },
+	{ what = "which HostConfig exposes the GPU", issue = 485, blocks_release = false },
 ]
 
 [[feature]]
@@ -516,8 +535,8 @@ scenarios = ["smoke.charts"]
 id = "mcp"
 title = "Let AI agents manage podkit through an MCP server"
 doc = "docs/mcp.md"
-paths = ["crates/core/src/mcp/**", "crates/core/src/mcp_servers/**", "crates/ui/src/pages/mcp/**"]
-scenarios = ["smoke.mcp"]
+paths = ["crates/core/src/mcp/**", "crates/core/src/mcp_servers/**", "crates/ui/src/pages/mcp/**", "cli/src/lib.rs"]
+scenarios = ["smoke.mcp", "mcp.stdio"]
 
 [[feature]]
 id = "quadlet"
@@ -549,17 +568,14 @@ id = "tls.acme"
 title = "Issue and renew TLS certificates for custom domains with ACME"
 doc = "docs/gateway.md"
 paths = ["crates/core/src/domains/**", "crates/core/src/edge/**", "agent/src/ingress/**", "agent/src/ingress.rs", "agent/src/gateway/**", "agent/src/podgate.rs", "agent/src/podgate_events.rs"]
-scenarios = ["dogfood.tls.letsencrypt"]
-unproven = [
-	{ what = "ACME with Traefik on a remote edge", issue = 409, blocks_release = false },
-]
+scenarios = ["tls.acme.pebble.traefik", "tls.acme.pebble.edge", "dogfood.tls.letsencrypt"]
 
 [[feature]]
 id = "tls.acme.podgate"
 title = "Issue certificates for custom domains with the podgate proxy"
 doc = "docs/gateway.md"
 paths = ["agent/src/podgate.rs", "agent/src/podgate_events.rs"]
-scenarios = ["tls.acme.pebble"]
+scenarios = ["tls.acme.pebble.podgate"]
 
 [[feature]]
 id = "proxy_switch"
