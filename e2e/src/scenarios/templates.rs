@@ -1,5 +1,5 @@
-//! A template and a stack on hosts of their own, and applications that share a host by path
-//! with a template's application, through podgate.
+//! A catalog template and an imported one on hosts of their own, and an application that shares
+//! a host by path with the catalog template's application, through podgate.
 
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -34,11 +34,10 @@ host = "${{main_domain}}"
 	)
 }
 
-/// One service, one domain, an image: it becomes an application. The restart policy is the
-/// one the catalog's single-service templates use; any other option makes it a stack.
+/// One service with a domain, for the refusal of a template that routes by path.
 const APP_COMPOSE: &str = "services:\n  web:\n    image: traefik/whoami:v1.10\n    restart: unless-stopped\n    expose:\n      - \"80\"\n";
 
-/// Two services: it becomes a stack, and only `web` has a domain.
+/// Two services, and an imported template is always a stack: only `web` has a domain.
 const STACK_COMPOSE: &str = "services:\n  web:\n    image: traefik/whoami:v1.10\n    restart: unless-stopped\n    expose:\n      - \"80\"\n  side:\n    image: traefik/whoami:v1.10\n    restart: unless-stopped\n";
 
 /// What the scenario made in its project, to take away on every path out.
@@ -48,9 +47,9 @@ struct Made {
 	stacks: Vec<i64>,
 }
 
-/// A template's application answers on a host of its own with a certificate from pebble, and an
-/// application of the same team shares the host by path. A template that routes by path is
-/// refused. A template of two services becomes a stack that answers on its host, and a stack
+/// The catalog's gotify (an application) answers on a host of its own with a certificate from
+/// pebble, and an application of the same team shares the host by path. A template that routes
+/// by path is refused. An imported template is a stack that answers on its own host, and a stack
 /// cannot take a host that is already routed.
 pub async fn paths_podgate(ctx: &Ctx) -> Result<()> {
 	let server = enroll(ctx, NODE, "podkit", "/run/user/1000/podman/podman.sock").await?;
@@ -96,21 +95,19 @@ async fn prove(ctx: &Ctx, server: &Value, project: &str, made: &mut Made) -> Res
 		"the refusal does not say why: {route_by_path:#}"
 	);
 
-	let app = import(
-		ctx,
-		project,
-		server,
-		&template("e2e-web", ""),
-		APP_COMPOSE,
-		WEB,
-	)
-	.await?;
+	let app = ctx
+		.post(
+			&ctx.team_path(&format!("/projects/{project}/templates/gotify/deploy")),
+			&json!({ "server_id": server, "inputs": { "main_domain": WEB } }),
+		)
+		.await
+		.context("deploy gotify from the catalog (is the catalog downloaded?)")?;
 	if app["kind"] == "stack" {
 		made.stacks.extend(app["id"].as_i64());
 	}
 	ensure!(
 		app["kind"] == "application",
-		"one service with one domain did not become an application: {app}"
+		"gotify, one service with one domain, did not become an application: {app}"
 	);
 	let template_app = Deployed {
 		project: project.to_owned(),
@@ -132,12 +129,11 @@ async fn prove(ctx: &Ctx, server: &Value, project: &str, made: &mut Made) -> Res
 	.context("an application shares the template's host by path")?;
 	api.deploy(ctx).await?;
 
-	let root = expect_https(ctx, NODE, WEB, "/", 200, "Hostname:", 300).await?;
+	expect_https(ctx, NODE, WEB, "/", 200, "Gotify", 300).await?;
 	let routed = expect_https(ctx, NODE, WEB, "/api/ping", 200, "GET /ping ", 60).await?;
-	let (root, routed) = (hostname_of(&root), hostname_of(&routed));
 	ensure!(
-		root.is_some() && routed.is_some() && root != routed,
-		"the template's application and the path route are one container: {root:?} {routed:?}"
+		hostname_of(&routed).is_some(),
+		"the path route did not reach the whoami application: {routed}"
 	);
 	stack_template(ctx, server, project, made).await
 }
