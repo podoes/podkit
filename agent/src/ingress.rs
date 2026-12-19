@@ -82,7 +82,7 @@ fn traefik_command(
 		// in `traefik --help` (`--providers.providersthrottleduration`,
 		// `--serverstransport.forwardingtimeouts.dialtimeout`).
 		"--providers.providersthrottleduration=200ms".to_string(),
-		"--serverstransport.forwardingtimeouts.dialtimeout=500ms".to_string(),
+		format!("--serverstransport.forwardingtimeouts.dialtimeout={DIAL_TIMEOUT_MS}ms"),
 		// The API on the entrypoint named `traefik`, loopback only (`--api.insecure` serves it
 		// on that entrypoint; `--help`: "Activate API directly on the entryPoint named traefik").
 		"--api.insecure=true".to_string(),
@@ -541,6 +541,52 @@ fn routes_to(servers: &[String], ip: &str) -> bool {
 		&& servers
 			.iter()
 			.any(|url| hosts.iter().any(|host| url.starts_with(host)))
+}
+
+/// Every address `container` has, on any network.
+pub(crate) async fn addresses_of(podman: &Podman, container: &str) -> Vec<String> {
+	let info = podman.inspect(container).await.ok().flatten();
+	info.and_then(|i| i.network_settings)
+		.and_then(|n| n.networks)
+		.map(|networks| {
+			networks
+				.into_values()
+				.filter_map(|n| n.ip_address)
+				.filter(|ip| !ip.is_empty())
+				.collect()
+		})
+		.unwrap_or_default()
+}
+
+/// How long a stopped replica gets to leave Traefik's servers.
+const UNROUTE_TIMEOUT: Duration = Duration::from_secs(5);
+/// The pause between two looks at them.
+const UNROUTE_POLL: Duration = Duration::from_millis(100);
+
+/// Whether Traefik still routes `service` to one of `addresses`.
+fn any_routed(servers: &[String], addresses: &[String]) -> bool {
+	addresses.iter().any(|ip| routes_to(servers, ip))
+}
+
+/// Waits until Traefik no longer routes `service` to a container that was stopped and had
+/// `addresses`: its provider drops a server only after the container's die event, so until
+/// then a request sent to it fails, and with several replicas going in a row the retries of one
+/// request can all land on stopped ones. `false` when Traefik cannot say (it does not answer, or
+/// does not know the service) or still lists them after [`UNROUTE_TIMEOUT`].
+pub(crate) async fn await_unrouted(podman: &Podman, service: &str, addresses: &[String]) -> bool {
+	let deadline = tokio::time::Instant::now() + UNROUTE_TIMEOUT;
+	loop {
+		let Some(servers) = routed_servers(podman, service).await else {
+			return false;
+		};
+		if !any_routed(&servers, addresses) {
+			return true;
+		}
+		if tokio::time::Instant::now() >= deadline {
+			return false;
+		}
+		tokio::time::sleep(UNROUTE_POLL).await;
+	}
 }
 
 /// The address of `container` on `network`, `None` while it has none.
@@ -1166,6 +1212,18 @@ pub(crate) fn valid_host(host: &str, wildcard: bool) -> bool {
 
 /// Attempts per request over the replicas of a service (the first try included).
 const REPLICA_RETRIES: u32 = 3;
+/// How long Traefik waits for a connection to a server before it counts as failed.
+const DIAL_TIMEOUT_MS: u64 = 500;
+/// What the retries of one request wait between attempts, added up (Traefik's retry middleware
+/// backs off from 100 ms), with room for the requests that start late.
+const RETRY_BACKOFF_MS: u64 = 500;
+
+/// The longest a request with every attempt hitting a dead server can take to fail, and so how
+/// long a replica must have been gone from Traefik's servers before the next one stops.
+#[must_use]
+pub(crate) fn retry_span() -> Duration {
+	Duration::from_millis(DIAL_TIMEOUT_MS * u64::from(REPLICA_RETRIES) + RETRY_BACKOFF_MS)
+}
 
 /// Labels that pin a client to one replica: Traefik sets a cookie on the first response
 /// and routes by it afterwards. The label names follow the docker provider's flattening of
@@ -3036,6 +3094,11 @@ mod tests {
 		assert!(!routes_to(&servers, "10.89.0.6"));
 		assert!(!routes_to(&servers, ""));
 		assert!(!routes_to(&[], "10.89.0.5"));
+		// A replica with an address on two networks is gone only when both are.
+		let both = ["10.89.0.5".to_owned(), "10.90.0.5".to_owned()];
+		assert!(any_routed(&servers, &both));
+		assert!(!any_routed(&servers, &["10.89.0.50".to_owned()]));
+		assert!(!any_routed(&servers, &[]));
 	}
 
 	#[test]
