@@ -21,7 +21,7 @@ const RATE: u64 = 40;
 /// old release has just stopped, and podgate may still list it.
 const TAIL: Duration = Duration::from_secs(15);
 /// Failures the report quotes.
-const QUOTED: usize = 10;
+const QUOTED: usize = 40;
 
 /// The local server runs podgate. An application with a canary is deployed twice, so the second
 /// deploy ramps the new revision beside the first (25% of new sessions, four steps of four
@@ -50,10 +50,19 @@ async fn prove(ctx: &Ctx, app: &Deployed) -> Result<()> {
 	let load = Load::start(base, app.host().to_owned());
 	tokio::time::sleep(Duration::from_secs(3)).await;
 	let deployed = app.deploy(ctx).await;
-	eprintln!("the deployment ended at +{:.1}s", load.elapsed());
+	eprintln!(
+		"the deployment ended at +{:.1}s (unix {})",
+		load.elapsed(),
+		std::time::SystemTime::now()
+			.duration_since(std::time::UNIX_EPOCH)
+			.map_or(0, |d| d.as_secs())
+	);
 	tokio::time::sleep(TAIL).await;
 	let tally = load.finish().await?;
 	deployed?;
+	if !tally.failed.is_empty() {
+		podgate_log(ctx).await;
+	}
 
 	eprintln!(
 		"{} requests, {} failed, answered by {:?}",
@@ -83,6 +92,15 @@ async fn prove(ctx: &Ctx, app: &Deployed) -> Result<()> {
 		Ok((running(ctx, "server", &app.app).await? == 1).then_some(()))
 	})
 	.await
+}
+
+/// podgate's own log of the last two minutes, for the report of a failed promotion.
+async fn podgate_log(ctx: &Ctx) {
+	let cmd = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman logs --since 2m podkit-podgate 2>&1 | tail -150";
+	match ctx.nodes.ssh("server", cmd).await {
+		Ok(log) => eprintln!("podgate log:\n{log}"),
+		Err(e) => eprintln!("podgate log: {e:#}"),
+	}
 }
 
 /// What the traffic saw.
@@ -143,6 +161,9 @@ async fn drive(
 					(client.clone(), base.clone(), host.clone(), tally.clone());
 				pending.spawn(async move {
 					let at = started.elapsed().as_secs_f32();
+					let wall = std::time::SystemTime::now()
+						.duration_since(std::time::UNIX_EPOCH)
+						.map_or(0, |d| d.as_secs());
 					let answer = get(&client, &base, &host).await;
 					let mut tally = tally.lock().unwrap();
 					tally.sent += 1;
@@ -150,7 +171,7 @@ async fn drive(
 						Ok(name) => {
 							tally.hosts.insert(name);
 						}
-						Err(why) => tally.failed.push(format!("+{at:.1}s {why}")),
+						Err(why) => tally.failed.push(format!("+{at:.1}s (unix {wall}) {why}")),
 					}
 				});
 			}
@@ -169,9 +190,9 @@ async fn get(client: &reqwest::Client, base: &str, host: &str) -> Result<String,
 		.timeout(Duration::from_secs(10))
 		.send()
 		.await
-		.map_err(|e| format!("{e:#}"))?;
+		.map_err(|e| chain(&e))?;
 	let status = answer.status();
-	let body = answer.text().await.map_err(|e| format!("{e:#}"))?;
+	let body = answer.text().await.map_err(|e| chain(&e))?;
 	if !status.is_success() {
 		return Err(status.to_string());
 	}
@@ -179,4 +200,15 @@ async fn get(client: &reqwest::Client, base: &str, host: &str) -> Result<String,
 		.find_map(|line| line.strip_prefix("Hostname: "))
 		.map(str::to_owned)
 		.ok_or_else(|| "an answer without a Hostname".to_owned())
+}
+
+/// An error and every cause under it: reqwest's own message names none of them.
+fn chain(e: &dyn std::error::Error) -> String {
+	let mut text = e.to_string();
+	let mut source = e.source();
+	while let Some(cause) = source {
+		text = format!("{text}: {cause}");
+		source = cause.source();
+	}
+	text
 }
