@@ -3,18 +3,22 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
 
-use super::common::{create_app, server_active};
+use super::common::{Deployed, create_app, local_server, server_active, set_proxy};
+use super::containers::running;
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
 
 const HOST: &str = "whoami.e2e.test";
+const EDGE_HOST: &str = "failover.e2e.test";
 const CA: &str = "/etc/podkit-e2e/pebble-ca.pem";
 
-/// A custom domain on a remote server gets a certificate from pebble. The lab's `acme` node
-/// resolves the host name to the `rootless` node, so no DNS call is needed.
-pub async fn acme_pebble(ctx: &Ctx) -> Result<()> {
+/// A custom domain on a remote server gets a certificate from pebble, from the podgate the
+/// instance runs by default. The lab's `acme` node resolves the host name to the `rootless`
+/// node, so no DNS call is needed.
+pub async fn acme_pebble_podgate(ctx: &Ctx) -> Result<()> {
 	let id = enroll(
 		ctx,
 		"rootless",
@@ -23,13 +27,148 @@ pub async fn acme_pebble(ctx: &Ctx) -> Result<()> {
 	)
 	.await?;
 	server_active(ctx, "rootless", 300).await?;
-	let ip = ctx.nodes.ip("rootless")?.to_owned();
 	let app = create_app(ctx, "tls", &id).await?;
-	app.add_domain(ctx, HOST).await?;
-	app.deploy(ctx).await?;
+	let served = serve(ctx, &app, HOST, "rootless").await;
+	if let Err(e) = served {
+		return Err(e.context(podgate_logs(ctx).await));
+	}
+	app.delete(ctx).await
+}
 
-	// The test CA signs pebble's own server certificate; the certificates pebble issues chain to
-	// a root it makes at every start, which its management port hands out.
+/// The same with the server on Traefik, which the server's own proxy setting chooses over the
+/// instance's podgate. The server goes back to the instance's proxy on every path out.
+pub async fn acme_pebble_traefik(ctx: &Ctx) -> Result<()> {
+	let id = enroll(
+		ctx,
+		"rootless",
+		"podkit",
+		"/run/user/1000/podman/podman.sock",
+	)
+	.await?;
+	server_active(ctx, "rootless", 300).await?;
+	set_proxy(ctx, &id, json!("traefik")).await?;
+	let ran = traefik_app(ctx, &id).await;
+	let restored = set_proxy(ctx, &id, Value::Null).await;
+	if let (Err(_), Err(e)) = (&ran, &restored) {
+		eprintln!("putting the proxy back also failed: {e:#}");
+	}
+	ran.and(restored)
+}
+
+async fn traefik_app(ctx: &Ctx, id: &Value) -> Result<()> {
+	let app = create_app(ctx, "tls-traefik", id).await?;
+	let proven = serve(ctx, &app, HOST, "rootless").await;
+	let proven = with_traefik_logs(ctx, "rootless", proven).await;
+	let deleted = app.delete(ctx).await;
+	proven.and(deleted)
+}
+
+/// The domain's certificate comes from pebble when Traefik on the edge, the local server, holds
+/// it for an application that runs on `rootless`: both servers run Traefik and the edge sends
+/// the requests to the application's server over its private address. Only the certificate
+/// chain pebble made is trusted, so a 200 is proof that the edge's ACME order succeeded.
+pub async fn acme_pebble_edge(ctx: &Ctx) -> Result<()> {
+	let home = enroll(
+		ctx,
+		"rootless",
+		"podkit",
+		"/run/user/1000/podman/podman.sock",
+	)
+	.await?;
+	let edge = local_server(ctx, 180).await?["id"].clone();
+	server_active(ctx, "rootless", 300).await?;
+	let servers = [home, edge];
+	let ran = match edge_traefik(ctx, &servers).await {
+		Ok(()) => edge_app(ctx, &servers[0], &servers[1]).await,
+		Err(e) => Err(e),
+	};
+	let mut restored = Ok(());
+	for id in &servers {
+		restored = restored.and(set_proxy(ctx, id, Value::Null).await);
+	}
+	if let (Err(_), Err(e)) = (&ran, &restored) {
+		eprintln!("putting the proxies back also failed: {e:#}");
+	}
+	ran.and(restored)
+}
+
+/// Both servers run Traefik, and the application's server has the private address the edge
+/// reaches it at.
+async fn edge_traefik(ctx: &Ctx, servers: &[Value; 2]) -> Result<()> {
+	for id in servers {
+		set_proxy(ctx, id, json!("traefik")).await?;
+	}
+	ctx.put(
+		&ctx.team_path(&format!("/servers/{}/availability", servers[0])),
+		&json!({"private_address": ctx.nodes.ip("rootless")?}),
+	)
+	.await
+	.context("give rootless a private address")
+	.map(drop)
+}
+
+async fn edge_app(ctx: &Ctx, home: &Value, edge: &Value) -> Result<()> {
+	let app = create_app(ctx, "tls-edge", home).await?;
+	let proven = prove_edge(ctx, &app, edge).await;
+	let proven = with_traefik_logs(ctx, "server", proven).await;
+	let deleted = app.delete(ctx).await;
+	proven.and(deleted)
+}
+
+async fn prove_edge(ctx: &Ctx, app: &Deployed, edge: &Value) -> Result<()> {
+	app.add_domain(ctx, EDGE_HOST).await?;
+	app.deploy(ctx).await?;
+	ctx.put(&app.app_path(ctx, "/edge"), &json!({ "server_id": edge }))
+		.await
+		.context("serve the domain from the local server's edge")?;
+	until(
+		"https answers from the edge with pebble's certificate",
+		300,
+		|| async {
+			let client = pebble_client(EDGE_HOST, ctx.nodes.ip("server")?).await?;
+			Ok(answers(&client, EDGE_HOST).await.then_some(()))
+		},
+	)
+	.await?;
+	let copies = [
+		running(ctx, "rootless", &app.app).await?,
+		running(ctx, "server", &app.app).await?,
+	];
+	ensure!(
+		copies == [1, 0],
+		"copies on rootless and the edge: {copies:?}"
+	);
+	Ok(())
+}
+
+/// A custom domain served by whichever proxy `node` runs, certificate from pebble.
+async fn serve(ctx: &Ctx, app: &Deployed, host: &str, node: &str) -> Result<()> {
+	app.add_domain(ctx, host).await?;
+	app.deploy(ctx).await?;
+	let ip = ctx.nodes.ip(node)?;
+	until(
+		&format!("https://{host} serves a certificate from pebble"),
+		180,
+		|| async {
+			let client = pebble_client(host, ip).await?;
+			Ok(answers(&client, host).await.then_some(()))
+		},
+	)
+	.await
+}
+
+/// Whether `host`, resolved to the client's address, answers 200 with the `whoami` page.
+async fn answers(client: &reqwest::Client, host: &str) -> bool {
+	let Ok(r) = client.get(format!("https://{host}/")).send().await else {
+		return false;
+	};
+	r.status().as_u16() == 200 && r.text().await.is_ok_and(|b| b.contains("Hostname:"))
+}
+
+/// A client that reaches `host` at `ip` and trusts only what pebble issues. The test CA signs
+/// pebble's own server certificate; the certificates pebble issues chain to a root it makes at
+/// every start, which its management port hands out.
+async fn pebble_client(host: &str, ip: &str) -> Result<reqwest::Client> {
 	let ca = reqwest::Certificate::from_pem(&std::fs::read(CA).with_context(|| CA.to_owned())?)?;
 	let root = reqwest::Client::builder()
 		.add_root_certificate(ca)
@@ -42,27 +181,29 @@ pub async fn acme_pebble(ctx: &Ctx) -> Result<()> {
 		.error_for_status()?
 		.bytes()
 		.await?;
-	let issuer = reqwest::Certificate::from_pem(&root)?;
 	let addr: SocketAddr = format!("{ip}:443").parse()?;
-	let client = reqwest::Client::builder()
-		.add_root_certificate(issuer)
-		.resolve(HOST, addr)
+	reqwest::Client::builder()
+		.add_root_certificate(reqwest::Certificate::from_pem(&root)?)
+		.resolve(host, addr)
 		.timeout(Duration::from_secs(10))
-		.build()?;
-	let served = until(
-		&format!("https://{HOST} serves a certificate from pebble"),
-		180,
-		|| async {
-			let r = client.get(format!("https://{HOST}/")).send().await?;
-			let body = r.text().await?;
-			Ok(body.contains("Hostname:").then_some(()))
-		},
-	)
-	.await;
-	if let Err(e) = served {
-		return Err(e.context(podgate_logs(ctx).await));
+		.build()
+		.context("build the client")
+}
+
+/// A failure with what Traefik said on `node` attached.
+async fn with_traefik_logs(ctx: &Ctx, node: &str, result: Result<()>) -> Result<()> {
+	match result {
+		Err(e) => Err(e.context(traefik_logs(ctx, node).await)),
+		ok => ok,
 	}
-	app.delete(ctx).await
+}
+
+async fn traefik_logs(ctx: &Ctx, node: &str) -> String {
+	let cmd = "cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait /run/current-system/sw/bin/sh -c '/run/current-system/sw/bin/podman logs podkit-traefik 2>&1 | tail -12 | cut -c1-300' 2>&1";
+	ctx.nodes.ssh(node, cmd).await.map_or_else(
+		|e| format!("no Traefik logs on {node}: {e:#}"),
+		|l| format!("Traefik on {node}:\n{l}"),
+	)
 }
 
 /// What podgate said on the rootless node, for the failure message.

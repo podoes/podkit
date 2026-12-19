@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use super::common::{Deployed, create_app, local_server, server_active};
+use super::common::{Deployed, create_app, local_server, server_active, set_proxy};
 use super::containers::{containers, running};
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
@@ -66,28 +66,6 @@ async fn restore(ctx: &Ctx, servers: &[Value; 3]) -> Result<()> {
 		set_proxy(ctx, id, Value::Null).await?;
 	}
 	Ok(())
-}
-
-async fn set_proxy(ctx: &Ctx, id: &Value, proxy: Value) -> Result<()> {
-	ctx.put(
-		&ctx.team_path(&format!("/servers/{id}/proxy")),
-		&json!({ "proxy": proxy }),
-	)
-	.await
-	.with_context(|| format!("set the proxy of server {id}"))?;
-	until(
-		&format!("the proxy switch of server {id} ends"),
-		300,
-		|| async {
-			let list = ctx.get(&ctx.team_path("/servers")).await?;
-			let server = list
-				.as_array()
-				.and_then(|l| l.iter().find(|s| s["id"] == *id))
-				.context("the server is gone")?;
-			Ok(server["proxy_switch"].is_null().then_some(()))
-		},
-	)
-	.await
 }
 
 async fn run(ctx: &Ctx, home: &Value, target: &Value, edge: &Value) -> Result<()> {
