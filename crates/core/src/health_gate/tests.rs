@@ -848,21 +848,7 @@ async fn health_gate_zero_downtime_live_a_broken_release_never_takes_traffic(db:
 		config.ingress_port = 21951;
 		config.https_port = 21952;
 	}
-	// The health check of a gated container is the agent binary, run inside it: here the agent
-	// is this test, so point at the real one.
-	let target = std::env::current_exe()
-		.unwrap()
-		.parent()
-		.and_then(std::path::Path::parent)
-		.unwrap()
-		.to_path_buf();
-	let build = std::process::Command::new("cargo")
-		.args(["build", "-p", "agent", "--bin", "podkit-agent"])
-		.env("SQLX_OFFLINE", "true")
-		.status()
-		.expect("cargo build -p agent");
-	assert!(build.success());
-	agent::health::set_agent_exe(target.join("podkit-agent"));
+	crate::tests::use_the_real_agent_for_health_checks();
 
 	let podman = agent::podman::Podman::connect(&agent::podman::local_socket_path())
 		.expect("connect to podman.sock");
@@ -871,7 +857,7 @@ async fn health_gate_zero_downtime_live_a_broken_release_never_takes_traffic(db:
 		async move { podman.inspect_image(image).await.ok().flatten().is_some() }
 	};
 	let (had_whoami, had_alpine) = (
-		had("docker.io/traefik/whoami").await,
+		had("docker.io/traefik/whoami:v1.10").await,
 		had("docker.io/library/alpine:3").await,
 	);
 	let data_dir = tempfile::tempdir().unwrap().keep();
@@ -900,7 +886,7 @@ async fn health_gate_zero_downtime_live_a_broken_release_never_takes_traffic(db:
 		Some(&s.token),
 		Some(json!({
 			"name": "zd-live", "slug": "zd-live", "server_id": s.server, "container_port": 80,
-			"image": "docker.io/traefik/whoami",
+			"image": "docker.io/traefik/whoami:v1.10",
 		})),
 	)
 	.await;
@@ -1040,7 +1026,7 @@ async fn health_gate_zero_downtime_live_a_broken_release_never_takes_traffic(db:
 	}
 	let _ = podman.remove(agent::ingress::TRAEFIK_CONTAINER_NAME).await;
 	if !had_whoami {
-		let _ = podman.remove_image("docker.io/traefik/whoami").await;
+		let _ = podman.remove_image("docker.io/traefik/whoami:v1.10").await;
 	}
 	if !had_alpine {
 		let _ = podman.remove_image("docker.io/library/alpine:3").await;

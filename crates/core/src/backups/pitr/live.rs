@@ -470,28 +470,42 @@ async fn restore_at(
 	cleanup
 		.volumes
 		.push(format!("podkit-db-{}-walrestore", copy.id));
+	wait_running(db, copy.id).await;
+	// The database is `running` while the server still replays the WAL; the job then marks the
+	// restore done, recreates the container without the WAL volume and removes the volume.
+	let mut recovering = true;
+	for _ in 0..120 {
+		recovering = sqlx::query_scalar(
+			"SELECT state = 'recovering' FROM pitr_restores WHERE database_id = $1",
+		)
+		.bind(copy.id)
+		.fetch_one(db)
+		.await
+		.unwrap();
+		if !recovering {
+			break;
+		}
+		tokio::time::sleep(Duration::from_secs(2)).await;
+	}
+	assert!(!recovering, "{name} is still recovering");
+	let wal_volume = format!("podkit-db-{}-walrestore", copy.id);
+	for _ in 0..60 {
+		if podman(&["volume", "inspect", &wal_volume]).is_err() {
+			break;
+		}
+		tokio::time::sleep(Duration::from_secs(2)).await;
+	}
+	assert!(
+		podman(&["volume", "inspect", &wal_volume]).is_err(),
+		"the WAL volume of {name} is gone"
+	);
+	// The container of the finished restore: the job recreated it without the WAL volume.
 	let container = wait_running(db, copy.id).await;
 	cleanup.containers.push(container.clone());
 	assert_eq!(
 		psql(&container, "SELECT pg_is_in_recovery()"),
 		"f",
 		"{name} has promoted"
-	);
-	let recovering: bool =
-		sqlx::query_scalar("SELECT state = 'recovering' FROM pitr_restores WHERE database_id = $1")
-			.bind(copy.id)
-			.fetch_one(db)
-			.await
-			.unwrap();
-	assert!(!recovering);
-	assert!(
-		podman(&[
-			"volume",
-			"inspect",
-			&format!("podkit-db-{}-walrestore", copy.id)
-		])
-		.is_err(),
-		"the WAL volume of {name} is gone"
 	);
 	container
 }
