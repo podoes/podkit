@@ -610,6 +610,69 @@ pub(crate) async fn await_routes(
 	}
 }
 
+/// How long [`route_off_system_network`] waits for Traefik to switch to the other address.
+const LEAVE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The Traefik services a container's labels define (`traefik.http.services.<name>.`).
+fn traefik_services(labels: &std::collections::HashMap<String, String>) -> Vec<String> {
+	let mut names: Vec<String> = labels
+		.keys()
+		.filter_map(|k| k.strip_prefix("traefik.http.services.")?.split('.').next())
+		.map(str::to_owned)
+		.collect();
+	names.sort();
+	names.dedup();
+	names
+}
+
+/// Before a routed container leaves the system network: waits until Traefik routes it through
+/// the network it keeps, so the address it is about to lose is no longer the one requests go to.
+///
+/// Traefik reads a container's address once per reload and never hears of a network change, so
+/// right after the container leaves it still sends requests to the old address, which is gone;
+/// each of them hangs until the dial times out (measured by `networks_live`: one failed request
+/// per move). Having joined the new network and been nudged, a reload picks one of its networks
+/// (Traefik takes the first of a map when no `traefik.docker.network` label picks one), so this
+/// nudges again until the routes point at the new address.
+///
+/// A container whose label names the system network cannot be switched before it leaves: Traefik
+/// keeps that address as long as it exists. Best effort and bounded by [`LEAVE_TIMEOUT`]: the
+/// container leaves anyway, as it did before this wait.
+pub(crate) async fn route_off_system_network(podman: &Podman, container: &str) {
+	let Ok(Some(info)) = podman.inspect(container).await else {
+		return;
+	};
+	let labels = info.config.and_then(|c| c.labels).unwrap_or_default();
+	if labels.get("traefik.enable").map(String::as_str) != Some("true") {
+		return;
+	}
+	let networks: Vec<&str> = info
+		.network_settings
+		.as_ref()
+		.and_then(|n| n.networks.as_ref())
+		.map(|n| n.keys().map(String::as_str).collect())
+		.unwrap_or_default();
+	let Some(network) = routed_network(labels.get(NETWORK_LABEL), &networks) else {
+		return;
+	};
+	if network == NETWORK || !matches!(podman.inspect(TRAEFIK_CONTAINER_NAME).await, Ok(Some(_))) {
+		return;
+	}
+	let containers = [container];
+	for service in traefik_services(&labels) {
+		let routed = await_routes(podman, &service, &network, &containers);
+		match tokio::time::timeout(LEAVE_TIMEOUT, routed).await {
+			Ok(Ok(())) => {}
+			Ok(Err(e)) => {
+				warn!(%container, %service, error = %e, "the proxy does not route the container through its own network yet");
+			}
+			Err(_) => {
+				warn!(%container, %service, "the proxy still routes the container through the system network");
+			}
+		}
+	}
+}
+
 /// The networks that hold routed containers (those with a `traefik.docker.network`
 /// label, which both proxies read), other than the system network.
 ///
@@ -3032,5 +3095,20 @@ mod tests {
 		assert!(valid_host("*.example.com", true));
 		assert!(!valid_host("*", true));
 		assert!(!valid_host("*.*.example.com", true));
+	}
+
+	#[test]
+	fn the_services_of_a_container_are_named_once_each_by_its_labels() {
+		let labels = [
+			("traefik.enable", "true"),
+			("traefik.http.routers.web.rule", "Host(`a.test`)"),
+			("traefik.http.services.web.loadbalancer.server.port", "80"),
+			("traefik.http.services.web.loadbalancer.sticky", "true"),
+			("traefik.http.services.api.loadbalancer.server.port", "81"),
+		]
+		.into_iter()
+		.map(|(k, v)| (k.to_owned(), v.to_owned()))
+		.collect();
+		assert_eq!(traefik_services(&labels), ["api", "web"]);
 	}
 }
