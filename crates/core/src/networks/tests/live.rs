@@ -53,6 +53,27 @@ pub(super) async fn podman(socket: &str, args: &[&str]) -> Result<String, String
 	}
 }
 
+/// What `podman <args>` printed, on either stream, whether or not it succeeded: for a failure
+/// message, where Traefik's log goes to stderr.
+pub(super) async fn podman_output(socket: &str, args: &[&str]) -> String {
+	let out = tokio::process::Command::new("podman")
+		.arg("--url")
+		.arg(format!("unix://{socket}"))
+		.args(args)
+		.output()
+		.await;
+	out.map_or_else(
+		|e| e.to_string(),
+		|o| {
+			format!(
+				"{}{}",
+				String::from_utf8_lossy(&o.stdout),
+				String::from_utf8_lossy(&o.stderr)
+			)
+		},
+	)
+}
+
 pub(super) struct Live {
 	pub(super) socket: String,
 }
@@ -210,7 +231,18 @@ impl Setup {
 			tokio::time::sleep(Duration::from_millis(500)).await;
 		}
 		let socket = std::env::var("PODKIT_LIVE_PODMAN_SOCKET").unwrap_or_default();
-		let logs = podman(&socket, &["logs", "--tail", "15", "podkit-traefik"]).await;
+		let logs = podman_output(&socket, &["logs", "--tail", "30", "podkit-traefik"]).await;
+		let backends = podman_output(
+			&socket,
+			&[
+				"ps",
+				"--format",
+				"{{.Names}} {{.Networks}}",
+				"--filter",
+				"label=traefik.enable=true",
+			],
+		)
+		.await;
 		let nets = podman(
 			&socket,
 			&[
@@ -222,7 +254,7 @@ impl Setup {
 		)
 		.await;
 		panic!(
-			"{host} never answered 200 through Traefik: {last:?}\nTraefik on {nets:?}\n{logs:?}"
+			"{host} never answered 200 through Traefik: {last:?}\nTraefik on {nets:?}\nrouted containers:\n{backends}\nTraefik log:\n{logs}"
 		);
 	}
 }

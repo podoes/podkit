@@ -147,10 +147,11 @@ async fn through_the_agent(proxy: Proxy, port: u16) {
 	}
 
 	let (status, body) = delete(format!("/v1/networks/{NET_B}")).await;
-	// Podman 6.2.1 answers 500 "has associated containers", not the 409 of its docs; the agent
-	// passes either on.
+	// The agent refuses first, with its own 409 ("still has containers on it"); a Podman that
+	// is asked anyway answers 500 "has associated containers", not the 409 of its docs.
 	assert!(
-		[409, 500].contains(&status) && body.contains("associated containers"),
+		[409, 500].contains(&status)
+			&& (body.contains("still has containers") || body.contains("associated containers")),
 		"a network that holds an app is refused: {status} {body}"
 	);
 	let on_b = podman.inspect_network(NET_B).await.unwrap().expect("net_b");

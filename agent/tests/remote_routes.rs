@@ -436,13 +436,8 @@ async fn an_app_on_server_b_is_served_through_the_traefik_of_server_a() {
 		assert_eq!(status, 400, "{what}: {message}");
 		assert!(message.contains(&body), "{what}: {message}");
 	};
-	let mut with_http = table(ip, true);
-	with_http.routes[0].routing.http_hosts = vec!["app7.edge.test".to_string()];
-	refused(
-		"http hosts",
-		"http_hosts".to_string(),
-		agent_a.put("/v1/ingress/remote-routes", &with_http).await,
-	);
+	// A problem in one route leaves that route out and keeps the others (the `remote_routes`
+	// unit tests cover each); only a problem in the whole table is refused.
 	let mut podgate = table(ip, true);
 	podgate.ingress.proxy = Proxy::Podgate;
 	refused(

@@ -439,6 +439,54 @@ fn every_template_kept_for_the_tests_parses_validates_and_translates() {
 	}
 }
 
+/// From major 18 on the official `postgres` image keeps its data under
+/// `/var/lib/postgresql/<major>/docker`, and its entrypoint refuses to start
+/// while a volume sits at the old `/var/lib/postgresql/data` (#450).
+fn postgres_from_18(image: &str) -> bool {
+	let Some(tag) = image.strip_prefix("postgres:") else {
+		return false;
+	};
+	let tag = tag.split('@').next().unwrap_or(tag);
+	match tag
+		.split(['-', '.'])
+		.next()
+		.and_then(|m| m.parse::<u32>().ok())
+	{
+		Some(major) => major >= 18,
+		None => tag.starts_with("latest") || tag.starts_with("alpine"),
+	}
+}
+
+#[test]
+fn postgres_18_and_later_is_never_given_a_volume_at_the_old_data_path() {
+	let mut checked = 0;
+	for (id, l) in &load_all().templates {
+		let doc: Value = serde_saphyr::from_str(&l.compose).unwrap();
+		for (name, service) in doc["services"].as_object().unwrap() {
+			let image = service["image"].as_str().unwrap_or_default();
+			if !postgres_from_18(image) {
+				continue;
+			}
+			checked += 1;
+			for volume in service["volumes"].as_array().into_iter().flatten() {
+				let target = match volume {
+					Value::String(short) => short.split(':').nth(1).unwrap_or_default(),
+					long => long["target"].as_str().unwrap_or_default(),
+				};
+				assert_ne!(
+					target.trim_end_matches('/'),
+					"/var/lib/postgresql/data",
+					"{id}: {name} ({image}) mounts its data at the pre-18 path; mount /var/lib/postgresql"
+				);
+			}
+		}
+	}
+	assert!(
+		checked >= 6,
+		"the gallery's postgres services were not found"
+	);
+}
+
 #[test]
 fn the_hand_written_templates_are_there_with_podkit_models_in_mind() {
 	for id in ["n8n", "openclaw", "hermes-agent"] {
