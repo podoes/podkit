@@ -43,6 +43,18 @@ fn client<'a>(s: &'a AppState, token: &'a str) -> Client<'a> {
 	}
 }
 
+/// Checks that `token` is an active Cloudflare API token and seals it.
+async fn verified_seal(s: &AppState, token: &str, account_id: &str) -> AppResult<Vec<u8>> {
+	if token.is_empty() || token.len() > MAX_TOKEN || !token.bytes().all(|b| b.is_ascii_graphic()) {
+		return Err(ServerError::Validation("invalid API token".to_owned()));
+	}
+	client(s, token).verify(account_id).await?;
+	s.secrets.encrypt(token).map_err(|e| {
+		tracing::error!("cannot encrypt a Cloudflare API token: {e}");
+		ServerError::Internal
+	})
+}
+
 /// Saves an account after Cloudflare confirms the token is active; needs `create domain`.
 ///
 /// # Errors
@@ -66,14 +78,7 @@ pub async fn create_account(
 		));
 	}
 	let token = input.api_token.trim();
-	if token.is_empty() || token.len() > MAX_TOKEN || !token.bytes().all(|b| b.is_ascii_graphic()) {
-		return Err(ServerError::Validation("invalid API token".to_owned()));
-	}
-	client(s, token).verify(&account_id).await?;
-	let sealed = s.secrets.encrypt(token).map_err(|e| {
-		tracing::error!("cannot encrypt a Cloudflare API token: {e}");
-		ServerError::Internal
-	})?;
+	let sealed = verified_seal(s, token, &account_id).await?;
 	let account: Account = sqlx::query_as(
 		"INSERT INTO cloudflare_accounts (id, team_id, name, account_id, api_token)
 		VALUES ($1, $2, $3, $4, $5)
@@ -102,6 +107,48 @@ pub async fn create_account(
 		Diff::new()
 			.set("name", account.name.clone())
 			.set("account_id", account.account_id.clone())
+			.secret("api_token"),
+	)
+	.await;
+	Ok(account)
+}
+
+/// Replaces the API token of an account, after Cloudflare confirms the new one is active for the
+/// account: the way out of an expired or revoked token, with the tunnels made with the account
+/// kept. Needs `update domain`.
+///
+/// # Errors
+/// `Forbidden`, `NotFound`, `Validation`, `Cloudflare` when it refuses the token.
+pub async fn replace_token(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	id: CloudflareAccountId,
+	api_token: &str,
+) -> AppResult<Account> {
+	authorize(&s.db, user, team, Action::Update, Resource::Domain).await?;
+	let account = find_account(&s.db, team, id)
+		.await?
+		.ok_or(ServerError::NotFound)?;
+	let sealed = verified_seal(s, api_token.trim(), &account.account_id).await?;
+	let account: Account = sqlx::query_as(
+		"UPDATE cloudflare_accounts SET api_token = $3 WHERE id = $1 AND team_id = $2
+		RETURNING id, team_id, name, account_id, api_token, created_at",
+	)
+	.bind(id)
+	.bind(team)
+	.bind(sealed)
+	.fetch_optional(&s.db)
+	.await?
+	.ok_or(ServerError::NotFound)?;
+	audit::log(
+		&s.db,
+		user,
+		team,
+		"cloudflare_account.token_replace",
+		Target::new("cloudflare_account", account.id.0).named(&account.name),
+		Diff::new()
+			.set("name", account.name.clone())
 			.secret("api_token"),
 	)
 	.await;
@@ -328,52 +375,115 @@ pub async fn enable(
 	Ok(TunnelView { tunnel_id, account })
 }
 
+/// What turning a tunnel off did.
+#[derive(Debug, Clone, Default)]
+pub struct Disabled {
+	/// The agent was asked to stop `cloudflared`.
+	pub asked: bool,
+	/// For a forced one: why Cloudflare did not delete the tunnel, which is then still there.
+	pub left_at_cloudflare: Option<String>,
+	/// For a forced one: the domains taken off the tunnel in podkit alone. Their routes and
+	/// records at Cloudflare stay.
+	pub domains_released: Vec<String>,
+}
+
 /// Stops `cloudflared`, deletes the tunnel at Cloudflare and forgets it; needs `update server`.
 ///
+/// With `force`, the server's name typed exactly, the tunnel is forgotten whatever Cloudflare and
+/// the agent say: the way out of a token that expired or was revoked, where Cloudflare refuses
+/// the delete and every other step that needs the tunnel gone refuses with it. Cloudflare and
+/// the agent are still tried, and what they refused is in the answer. Domains served through the
+/// tunnel are turned off in podkit (their routes and records at Cloudflare are not touched),
+/// where without `force` they refuse the delete.
+///
 /// # Errors
-/// `Forbidden`, `ServerNotFound`, `NotFound` when there is none, `Conflict` while a domain is
-/// served through it, `Cloudflare` when it refuses (the tunnel may still have connections: try
-/// again in a minute).
+/// `Forbidden`, `ServerNotFound`, `NotFound` when there is none, `Validation` for a `force`
+/// that is not the server's name, `Conflict` while a domain is served through it, `Cloudflare`
+/// when it refuses (the tunnel may still have connections: try again in a minute).
 ///
 /// The agent is asked once, at this moment: one that does not answer (the host is gone) is left
-/// alone, so that a tunnel, and with it the server, can still be removed. Returns whether it was
-/// asked; when not, `cloudflared` is still running on the host, if the host is.
+/// alone, so that a tunnel, and with it the server, can still be removed. `asked` says whether it
+/// was; when not, `cloudflared` is still running on the host, if the host is.
 pub async fn disable(
 	s: &AppState,
 	user: UserId,
 	team: TeamId,
 	server: ServerId,
-) -> AppResult<bool> {
+	force: Option<&str>,
+) -> AppResult<Disabled> {
 	authorize(&s.db, user, team, Action::Update, Resource::Server).await?;
 	let server = scope::server(&s.db, team, server).await?;
+	if let Some(typed) = force
+		&& typed != server.name
+	{
+		return Err(ServerError::Validation(
+			"force must be the server's name, typed exactly.".to_owned(),
+		));
+	}
+	let forced = force.is_some();
 	let (tunnel, account) = tunnel_of(&s.db, server.id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
 	let hosts = tunnel_hosts(&s.db, server.id).await?;
-	if !hosts.is_empty() {
+	if !hosts.is_empty() && !forced {
 		return Err(ServerError::Conflict(format!(
 			"domains are still served through this tunnel ({}): turn that off for them first",
 			hosts.iter().take(3).cloned().collect::<Vec<_>>().join(", ")
 		)));
 	}
-	let asked = if let Some(agent) = s.agents.answering(s, &server).await {
-		agent.send(Method::DELETE, "/v1/tunnel").await?;
-		true
+	let mut done = Disabled::default();
+	if let Some(agent) = s.agents.answering(s, &server).await {
+		match agent.send(Method::DELETE, "/v1/tunnel").await {
+			Ok(()) => done.asked = true,
+			Err(e) if forced => {
+				tracing::warn!(server = %server.id, "the agent did not stop cloudflared: {e}");
+			}
+			Err(e) => return Err(e),
+		}
 	} else {
 		tracing::warn!(server = %server.id, "the agent does not answer; its tunnel is removed at Cloudflare only");
-		false
+	}
+	let deleted = match account.token(s) {
+		Ok(token) => {
+			client(s, &token)
+				.delete_tunnel(&account.account_id, &tunnel.tunnel_id)
+				.await
+		}
+		Err(e) => Err(e),
 	};
-	let token = account.token(s)?;
-	client(s, &token)
-		.delete_tunnel(&account.account_id, &tunnel.tunnel_id)
-		.await?;
+	match deleted {
+		Ok(()) => {}
+		Err(e) if forced => done.left_at_cloudflare = Some(e.to_string()),
+		Err(e) => return Err(e),
+	}
+	let mut tx = s.db.begin().await?;
 	sqlx::query("DELETE FROM server_tunnels WHERE server_id = $1")
 		.bind(server.id)
-		.execute(&s.db)
+		.execute(&mut *tx)
 		.await?;
+	if forced {
+		sqlx::query(
+			"UPDATE custom_domains SET via_tunnel = FALSE
+			WHERE via_tunnel AND application_id IN (SELECT id FROM applications WHERE server_id = $1)",
+		)
+		.bind(server.id)
+		.execute(&mut *tx)
+		.await?;
+	}
+	tx.commit().await?;
+	done.domains_released = hosts;
 	// Not asked of an agent that just did not answer: it would cost its whole timeout again.
-	if asked {
+	if done.asked {
 		refresh_proxy(s, &server).await;
+	}
+	let mut diff = Diff::new()
+		.set("tunnel_id", tunnel.tunnel_id.clone())
+		.set("agent_asked", done.asked);
+	if forced {
+		diff = diff
+			.set("forced", true)
+			.set("deleted_at_cloudflare", done.left_at_cloudflare.is_none())
+			.set("domains_released", done.domains_released.clone());
 	}
 	audit::log(
 		&s.db,
@@ -381,12 +491,10 @@ pub async fn disable(
 		team,
 		"server.tunnel_disable",
 		Target::new("server", server.id).named(&server.name),
-		Diff::new()
-			.set("tunnel_id", tunnel.tunnel_id)
-			.set("agent_asked", asked),
+		diff,
 	)
 	.await;
-	Ok(asked)
+	Ok(done)
 }
 
 /// What a domain change needs of Cloudflare, loaded once.
