@@ -347,5 +347,7 @@ in
   driver = { nodes, ... }: {
     security.pki.certificateFiles = [ (ca nodes) ];
     environment.etc."podkit-e2e/pebble-ca.pem".source = ca nodes;
+    # The git providers smoke section signs a certificate for its stand-in with the test CA.
+    environment.etc."podkit-e2e/ca.key.pem".source = "${acmeCerts}/ca.key.pem";
   };
 }

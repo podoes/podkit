@@ -34,13 +34,13 @@ lab = "e2e/lab"
 docs = "docs"
 
 [lab.vm]
-env = { PODKIT_SETUP_TOKEN = "e2e-setup-token-0123456789abcdef0123" }
+env = { PODKIT_SETUP_TOKEN = "e2e-setup-token-0123456789abcdef0123", SMOKE_GIT_CA_CERT = "/etc/podkit-e2e/pebble-ca.pem", SMOKE_GIT_CA_KEY = "/etc/podkit-e2e/ca.key.pem" }
 setup = ["bin/podkit-e2e", "bootstrap"]
 
 [lab.vm.provider.nixos]
 nodes = "e2e/lab/vm.nix"
 nix_args = { bins = "target/e2e-bin" }
-packages = ["bash", "curl", "jq", "git", "openssh", "python3"]
+packages = ["bash", "curl", "jq", "git", "openssh", "python3", "openssl"]
 
 [lab.vm.provider.nixos.nixpkgs]
 url = "https://github.com/NixOS/nixpkgs/archive/1c872b8c508bbbfebc1b0b74777ff391ce0a574c.tar.gz"
