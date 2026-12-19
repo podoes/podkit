@@ -292,10 +292,14 @@ impl Setup {
 	}
 }
 
-/// Containers the server runs for applications of podkit.
-async fn app_containers(ctx: &Ctx) -> Result<usize> {
+/// Containers the server runs for applications of podkit, except those of application `except`.
+async fn app_containers(ctx: &Ctx, except: &str) -> Result<usize> {
+	let own = format!("podkit-app-{except}-");
 	let out = ctx.nodes.ssh("server", PODMAN_PS).await?;
-	Ok(out.lines().filter(|n| n.starts_with("podkit-app-")).count())
+	Ok(out
+		.lines()
+		.filter(|n| n.starts_with("podkit-app-") && !n.starts_with(&own))
+		.count())
 }
 
 /// A push to the branch the application follows deploys it, and the deployment is the pushed
@@ -348,8 +352,8 @@ pub async fn previews(ctx: &Ctx) -> Result<()> {
 	let s = set_up(ctx, "previews").await?;
 	let base = ctx.nodes.url("server", 80)?;
 	ensure!(
-		app_containers(ctx).await? == 0,
-		"an application container already runs on the server"
+		app_containers(ctx, &s.app.app).await? == 0,
+		"an application container of another application already runs on the server"
 	);
 	let environments = ctx.team_path(&format!("/projects/{}/environments", s.app.project));
 	let before = ctx.get(&environments).await?.as_array().map_or(0, Vec::len);
@@ -409,8 +413,8 @@ pub async fn previews(ctx: &Ctx) -> Result<()> {
 		grown.saturating_sub(before)
 	);
 	ensure!(
-		app_containers(ctx).await? == 1,
-		"the server does not run exactly the preview's container"
+		app_containers(ctx, &s.app.app).await? == 1,
+		"the server does not run exactly the preview's container besides the application's own"
 	);
 
 	s.forgejo.close_pull(&s.repo, number).await?;
@@ -420,7 +424,7 @@ pub async fn previews(ctx: &Ctx) -> Result<()> {
 	})
 	.await?;
 	until("the preview's container is gone", 120, || async {
-		Ok((app_containers(ctx).await? == 0).then_some(()))
+		Ok((app_containers(ctx, &s.app.app).await? == 0).then_some(()))
 	})
 	.await?;
 	let left = cli::client()
