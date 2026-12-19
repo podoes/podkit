@@ -9,6 +9,7 @@ mod forgejo;
 mod install;
 mod mcp;
 mod pitr;
+mod proxy;
 mod servers;
 mod sleep;
 mod tls;
@@ -51,6 +52,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("failover.edge", scenario!(failover::edge)),
+	("proxy.switch.live", scenario!(proxy::switch_live)),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),

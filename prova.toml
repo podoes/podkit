@@ -117,6 +117,12 @@ run = ["bin/podkit-e2e", "scenario", "failover.edge"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "proxy.switch.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "proxy.switch.live"]
+timeout_secs = 1500
+
+[[scenario]]
 id = "mcp.stdio"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "mcp.stdio"]
@@ -559,9 +565,7 @@ id = "proxy_switch"
 title = "Switch the ingress proxy between Traefik and podgate"
 doc = "docs/dashboard-access.md"
 paths = ["crates/core/src/servers/**", "crates/ui/src/pages/servers/proxy.rs"]
-unproven = [
-	{ what = "the switch is proven only against a fake agent", issue = 501, blocks_release = false },
-]
+scenarios = ["proxy.switch.live"]
 
 [[feature]]
 id = "cloudflare"
