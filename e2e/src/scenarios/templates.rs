@@ -34,18 +34,18 @@ host = "${{main_domain}}"
 	)
 }
 
-/// One service, one domain, an image: it becomes an application.
-const APP_COMPOSE: &str =
-	"services:\n  web:\n    image: traefik/whoami:v1.10\n    expose:\n      - \"80\"\n";
+/// One service, one domain, an image: it becomes an application. The restart policy is the
+/// one the catalog's single-service templates use; any other option makes it a stack.
+const APP_COMPOSE: &str = "services:\n  web:\n    image: traefik/whoami:v1.10\n    restart: unless-stopped\n    expose:\n      - \"80\"\n";
 
 /// Two services: it becomes a stack, and only `web` has a domain.
-const STACK_COMPOSE: &str = "services:\n  web:\n    image: traefik/whoami:v1.10\n    expose:\n      - \"80\"\n  side:\n    image: traefik/whoami:v1.10\n";
+const STACK_COMPOSE: &str = "services:\n  web:\n    image: traefik/whoami:v1.10\n    restart: unless-stopped\n    expose:\n      - \"80\"\n  side:\n    image: traefik/whoami:v1.10\n    restart: unless-stopped\n";
 
 /// What the scenario made in its project, to take away on every path out.
 #[derive(Default)]
 struct Made {
 	apps: Vec<Deployed>,
-	stack: Option<i64>,
+	stacks: Vec<i64>,
 }
 
 /// A template's application answers on a host of its own with a certificate from pebble, and an
@@ -105,6 +105,9 @@ async fn prove(ctx: &Ctx, server: &Value, project: &str, made: &mut Made) -> Res
 		WEB,
 	)
 	.await?;
+	if app["kind"] == "stack" {
+		made.stacks.extend(app["id"].as_i64());
+	}
 	ensure!(
 		app["kind"] == "application",
 		"one service with one domain did not become an application: {app}"
@@ -146,12 +149,20 @@ async fn prove(ctx: &Ctx, server: &Value, project: &str, made: &mut Made) -> Res
 		STACK,
 	)
 	.await?;
+	let stack_id = stack["id"].as_i64().context("the template has no id")?;
+	if stack["kind"] == "stack" {
+		made.stacks.push(stack_id);
+	} else {
+		made.apps.push(Deployed {
+			project: project.to_owned(),
+			app: stack_id.to_string(),
+			url: String::new(),
+		});
+	}
 	ensure!(
 		stack["kind"] == "stack",
 		"two services did not become a stack: {stack}"
 	);
-	let stack_id = stack["id"].as_i64().context("the stack has no id")?;
-	made.stack = Some(stack_id);
 	let stack_path = ctx.team_path(&format!("/projects/{project}/stacks/{stack_id}"));
 	until("the stack runs", 600, || async {
 		let s = ctx.get(&stack_path).await?;
@@ -201,12 +212,14 @@ async fn import(
 
 /// The stack, the applications, then the project.
 async fn clean(ctx: &Ctx, project: &str, made: &Made) -> Result<()> {
-	if let Some(id) = made.stack {
-		let base = ctx.team_path(&format!("/projects/{project}/stacks"));
+	let base = ctx.team_path(&format!("/projects/{project}/stacks"));
+	for id in &made.stacks {
 		ctx.delete(&format!("{base}/{id}?purge_volumes=true"))
 			.await
 			.context("delete the stack")?;
-		until("the stack is gone", 180, || async {
+	}
+	if !made.stacks.is_empty() {
+		until("the stacks are gone", 180, || async {
 			let list = ctx.get(&base).await?;
 			Ok(list.as_array().is_some_and(Vec::is_empty).then_some(()))
 		})
