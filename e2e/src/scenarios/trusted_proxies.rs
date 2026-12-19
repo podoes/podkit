@@ -109,6 +109,14 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	ssh(format!("{PODMAN} rm -af -t 2"))
 		.await
 		.context("remove the containers")?;
+	// A stale reference count keeps the network namespace, and its pasta, across the removal
+	// (seen in CI); the pause process holds the mount of it, so `system migrate` drops that too.
+	ssh(format!(
+		"pkill -u podkit 'pasta|aardvark-dns|rootlessport'; {PODMAN} system migrate \
+		 && rm -rf /run/user/1000/containers/networks/rootless-netns"
+	))
+	.await
+	.context("drop the rootless network namespace")?;
 	until("the rootless network namespace is gone", 60, || async {
 		let n = ssh("pgrep -u podkit 'pasta|rootlessport' | wc -l".to_owned()).await?;
 		Ok((n.trim() == "0").then_some(()))
