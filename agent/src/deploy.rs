@@ -30,9 +30,6 @@ const HEALTH_CHECK_ATTEMPTS: u32 = 3;
 const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 /// Traefik's docker provider polls; give it time to pick the new container up.
 const SWAP_DELAY: Duration = Duration::from_secs(3);
-/// Between two old replicas being retired when Traefik cannot say whether it dropped the first:
-/// longer than its provider throttle.
-const RETIRE_GAP: Duration = Duration::from_millis(600);
 const KEEP_IMAGES: usize = 3;
 const FAILURE_LOG_TAIL: u32 = 20;
 
@@ -104,6 +101,33 @@ async fn retire(podman: &Podman, supervisor: &Supervisor, name: &str, graceful: 
 	}
 	if let Err(e) = podman.remove(name).await {
 		warn!(container = %name, error = %e, "remove failed");
+	}
+}
+
+/// Retires `names` one at a time. With routing, the next one waits until Traefik has dropped
+/// this one and then for [`ingress::retry_span`]: a stopped replica stays in Traefik's servers
+/// for a moment, a request sent to it times out, and the retry of that request goes on to the
+/// next server. If that one dies a moment later too, and the one after it, all attempts of one
+/// request land on dead replicas and it fails; spacing the deaths by a whole retry span means a
+/// request that met one dying replica has finished before the next one goes.
+async fn retire_in_turns(
+	podman: &Podman,
+	supervisor: &Supervisor,
+	service: &str,
+	routed: bool,
+	names: &[String],
+) {
+	for (turn, name) in names.iter().enumerate() {
+		let addresses = if routed && turn + 1 < names.len() {
+			ingress::addresses_of(podman, name).await
+		} else {
+			Vec::new()
+		};
+		retire(podman, supervisor, name, true).await;
+		if !addresses.is_empty() {
+			ingress::await_unrouted(podman, service, &addresses).await;
+			tokio::time::sleep(ingress::retry_span()).await;
+		}
 	}
 }
 
@@ -353,25 +377,17 @@ async fn execute(
 				if spec.routing.is_some() {
 					tokio::time::sleep(drain_delay(spec)).await;
 				}
-				for turn in 0..step.retire_after {
-					if let Some(name) = old.pop_front() {
-						// One at a time, and the next only once Traefik has dropped this
-						// one from its servers: a retry then always finds a live replica,
-						// where several stopped ones still listed could leave a request
-						// nowhere to go.
-						let routed = if spec.routing.is_some() && turn + 1 < step.retire_after {
-							ingress::addresses_of(&podman, &name).await
-						} else {
-							Vec::new()
-						};
-						retire(&podman, &ctx.supervisor, &name, true).await;
-						if !routed.is_empty()
-							&& !ingress::await_unrouted(&podman, service, &routed).await
-						{
-							tokio::time::sleep(RETIRE_GAP).await;
-						}
-					}
-				}
+				let turns: Vec<String> = (0..step.retire_after)
+					.map_while(|_| old.pop_front())
+					.collect();
+				retire_in_turns(
+					&podman,
+					&ctx.supervisor,
+					service,
+					spec.routing.is_some(),
+					&turns,
+				)
+				.await;
 			}
 		}
 		// What is healthy now stays, even when a later round fails.
@@ -588,12 +604,15 @@ async fn rollout(
 	phase(tx, Phase::Swapping).await?;
 	sync_ingress_networks(&podman).await;
 	tokio::time::sleep(drain_delay(spec)).await;
-	for (turn, name) in beside.iter().chain(&old).enumerate() {
-		if turn > 0 {
-			tokio::time::sleep(RETIRE_GAP).await;
-		}
-		retire(&podman, &ctx.supervisor, name, true).await;
-	}
+	let turns: Vec<String> = beside.iter().chain(&old).cloned().collect();
+	retire_in_turns(
+		&podman,
+		&ctx.supervisor,
+		&spec.service,
+		spec.routing.is_some(),
+		&turns,
+	)
+	.await;
 	cleanup.disarm();
 	if matches!(spec.source, Source::Git { .. }) {
 		prune_images(&podman, &spec.service).await;

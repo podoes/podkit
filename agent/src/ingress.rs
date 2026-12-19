@@ -82,7 +82,7 @@ fn traefik_command(
 		// in `traefik --help` (`--providers.providersthrottleduration`,
 		// `--serverstransport.forwardingtimeouts.dialtimeout`).
 		"--providers.providersthrottleduration=200ms".to_string(),
-		"--serverstransport.forwardingtimeouts.dialtimeout=500ms".to_string(),
+		format!("--serverstransport.forwardingtimeouts.dialtimeout={DIAL_TIMEOUT_MS}ms"),
 		// The API on the entrypoint named `traefik`, loopback only (`--api.insecure` serves it
 		// on that entrypoint; `--help`: "Activate API directly on the entryPoint named traefik").
 		"--api.insecure=true".to_string(),
@@ -1116,6 +1116,18 @@ pub(crate) fn valid_host(host: &str, wildcard: bool) -> bool {
 
 /// Attempts per request over the replicas of a service (the first try included).
 const REPLICA_RETRIES: u32 = 3;
+/// How long Traefik waits for a connection to a server before it counts as failed.
+const DIAL_TIMEOUT_MS: u64 = 500;
+/// What the retries of one request wait between attempts, added up (Traefik's retry middleware
+/// backs off from 100 ms), with room for the requests that start late.
+const RETRY_BACKOFF_MS: u64 = 500;
+
+/// The longest a request with every attempt hitting a dead server can take to fail, and so how
+/// long a replica must have been gone from Traefik's servers before the next one stops.
+#[must_use]
+pub(crate) fn retry_span() -> Duration {
+	Duration::from_millis(DIAL_TIMEOUT_MS * u64::from(REPLICA_RETRIES) + RETRY_BACKOFF_MS)
+}
 
 /// Labels that pin a client to one replica: Traefik sets a cookie on the first response
 /// and routes by it afterwards. The label names follow the docker provider's flattening of
