@@ -868,6 +868,9 @@ async fn disconnect_network(
 			format!("cannot leave network {name:?}"),
 		));
 	}
+	if name == proto::SYSTEM_NETWORK {
+		crate::ingress::route_off_system_network(&ctx.podman(), &req.container).await;
+	}
 	ctx.podman()
 		.disconnect_network(&name, &req.container)
 		.await

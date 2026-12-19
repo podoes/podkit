@@ -31,6 +31,9 @@ const SSH_ALIVE_COUNT: u32 = 4;
 /// What a repository address cannot reach from here is told this, whatever the reason.
 const REFUSED: &str =
 	"the repository address cannot be reached from this server (see docs/outbound.md)";
+/// A scheme tells nothing about the network, so it is named.
+const SCHEME_REFUSED: &str = "the repository address must start with https:// or ssh://, or be \
+	user@host:path; plain http:// is never cloned (see docs/outbound.md)";
 
 /// Failure while fetching or packaging source.
 #[derive(Debug, thiserror::Error)]
@@ -106,7 +109,12 @@ pub async fn prepare_with(
 ) -> Result<Prepared, SourceError> {
 	if let Err(denied) = policy.vet(repo_url).await {
 		tracing::warn!(reason = denied.reason(), "a repository address was refused");
-		return Err(SourceError::Failed(REFUSED.to_owned()));
+		let message = if denied.is_unsupported_scheme() {
+			SCHEME_REFUSED
+		} else {
+			REFUSED
+		};
+		return Err(SourceError::Failed(message.to_owned()));
 	}
 	let src = work.join("src");
 	clone(

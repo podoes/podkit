@@ -304,6 +304,101 @@ async fn deleting_an_application_that_never_ran_needs_no_agent(db: PgPool) {
 	assert!(status.is_success(), "{status} {body}");
 }
 
+/// Deploys the application, as the route does.
+async fn deploy_app(w: &World, app: i64) -> (StatusCode, Value) {
+	w.send(
+		"POST",
+		&format!("/projects/{}/applications/{app}/deployments", w.project),
+		None,
+	)
+	.await
+}
+
+async fn open_jobs(w: &World, app: i64) -> i64 {
+	w.count(
+		"SELECT COUNT(*) FROM jobs WHERE kind = 'deploy' AND lock_key = 'app:' || $1::text
+			AND status IN ('queued', 'running')",
+		app,
+	)
+	.await
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_deploy_being_queued_makes_the_delete_wait_and_the_delete_then_cancels_its_job(
+	db: PgPool,
+) {
+	let w = Arc::new(World::new(db.clone()).await);
+	let app = w.create_app("web").await;
+	// The deployment is in, the job is not: the job insert waits for this lock.
+	let mut hold = db.begin().await.unwrap();
+	sqlx::query("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE")
+		.execute(&mut *hold)
+		.await
+		.unwrap();
+	let deploy = tokio::spawn({
+		let w = w.clone();
+		async move { deploy_app(&w, app).await }
+	});
+	until_waiting(&db, 1).await;
+	let delete = tokio::spawn({
+		let w = w.clone();
+		async move { w.delete_app(app).await }
+	});
+	// Before the fix the delete ran to the end here and took the deployment with it.
+	tokio::select! {
+		() = until_waiting(&db, 2) => {}
+		() = async { while !delete.is_finished() { tokio::task::yield_now().await } } => {}
+	}
+	hold.commit().await.unwrap();
+
+	let (status, body) = deploy.await.unwrap();
+	assert!(status.is_success(), "{status} {body}");
+	let (status, body) = delete.await.unwrap();
+	assert!(status.is_success(), "{status} {body}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM applications WHERE id = $1", app)
+			.await,
+		0
+	);
+	assert_eq!(
+		open_jobs(&w, app).await,
+		0,
+		"no job is left for the deployment the delete took"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_deploy_of_a_deleted_application_is_not_found_and_leaves_no_job(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let app = w.create_app("web").await;
+	let stale = crate::scope::application(
+		&db,
+		crate::ids::TeamId(w.team),
+		crate::ids::ProjectId(w.project),
+		crate::ids::ApplicationId(app),
+	)
+	.await
+	.unwrap();
+	let (status, body) = w.delete_app(app).await;
+	assert!(status.is_success(), "{status} {body}");
+
+	let err = crate::deployments::queue(&w.s, &stale, None, None)
+		.await
+		.unwrap_err();
+	assert!(
+		matches!(err, crate::error::ServerError::ApplicationNotFound),
+		"{err:?}"
+	);
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM jobs WHERE kind = 'deploy' AND lock_key = 'app:' || $1::text",
+			app
+		)
+		.await,
+		0
+	);
+}
+
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn two_default_changes_of_one_application_do_not_break_the_unique_index(db: PgPool) {
 	let w = World::new(db.clone()).await;
@@ -686,9 +781,8 @@ async fn a_clone_of_an_environment_on_a_draining_server_is_refused(db: PgPool) {
 	assert!(status.is_success(), "{status} {body}");
 }
 
-/// A remote server whose agent was never installed, with an application of the team on it that
-/// ran once.
-async fn app_on_dead_server(w: &World) -> (i64, i64) {
+/// A remote server of the team whose agent was never installed.
+async fn dead_server(w: &World) -> i64 {
 	let key = crate::ids::SshKeyId::generate().0;
 	sqlx::query("INSERT INTO ssh_keys (id, team_id, name, algorithm, private_key) VALUES ($1, $2, 'k', 'ed25519', ''::bytea)")
 		.bind(key).bind(w.team).execute(&w.db).await.unwrap();
@@ -698,6 +792,13 @@ async fn app_on_dead_server(w: &World) -> (i64, i64) {
 		VALUES ($1, $2, 'edge', '198.51.100.7', 'root', $3, '/run/podman.sock', FALSE, 'unreachable')",
 	)
 	.bind(remote).bind(w.team).bind(key).execute(&w.db).await.unwrap();
+	remote
+}
+
+/// A remote server whose agent was never installed, with an application of the team on it that
+/// ran once.
+async fn app_on_dead_server(w: &World) -> (i64, i64) {
+	let remote = dead_server(w).await;
 	let app = crate::ids::ApplicationId::generate().0;
 	sqlx::query(
 		"INSERT INTO applications (id, project_id, server_id, name, slug, image, source_kind, container_port)
@@ -857,6 +958,210 @@ async fn a_forced_delete_needs_the_delete_permission(db: PgPool) {
 			.await,
 		1
 	);
+}
+
+/// A database of the team on `server`, with a removal job already queued for it, as a delete
+/// that could not reach the server left it.
+async fn database_on(w: &World, server: i64) -> i64 {
+	let database: i64 = crypto::generate_id();
+	sqlx::query(
+		"INSERT INTO databases (id, project_id, server_id, name, engine, version, credentials, status)
+		VALUES ($1, $2, $3, 'orders', 'postgres', '17', 'x', 'running')",
+	)
+	.bind(database)
+	.bind(w.project)
+	.bind(server)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	database
+}
+
+async fn audit_diff(w: &World, action: &'static str, target: i64) -> Value {
+	sqlx::query_scalar(
+		"SELECT diff FROM audit_events WHERE action = $1 AND target_id = $2 ORDER BY id DESC LIMIT 1",
+	)
+	.bind(action)
+	.bind(target)
+	.fetch_one(&w.db)
+	.await
+	.unwrap()
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_database_on_a_server_that_does_not_answer_is_deleted_only_with_the_forced_delete(
+	db: PgPool,
+) {
+	let w = World::new(db.clone()).await;
+	let server = dead_server(&w).await;
+	let database = database_on(&w, server).await;
+	let path = format!("/projects/{}/databases/{database}", w.project);
+
+	// The plain delete queues the removal, which can only fail: the row stays.
+	let (status, body) = w.send("DELETE", &path, None).await;
+	assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM jobs WHERE kind = 'database_remove' AND target_id = $1 AND status = 'queued'",
+			database
+		)
+		.await,
+		1
+	);
+
+	let (status, body) = w
+		.send("DELETE", &format!("{path}?force=true&confirm=Orders"), None)
+		.await;
+	assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+	assert_eq!(
+		body["error"],
+		"force must be the database's name, typed exactly."
+	);
+	let (status, body) = w.send("DELETE", &format!("{path}?force=true"), None).await;
+	assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM databases WHERE id = $1", database)
+			.await,
+		1,
+		"a wrong confirmation deletes nothing"
+	);
+
+	let (status, body) = w
+		.send("DELETE", &format!("{path}?force=true&confirm=orders"), None)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(
+		body["note"],
+		"Containers on edge were not removed; remove them there."
+	);
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM databases WHERE id = $1", database)
+			.await,
+		0
+	);
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM jobs WHERE target_id = $1 AND status = 'queued'",
+			database
+		)
+		.await,
+		0,
+		"the removal job that could only fail is cancelled"
+	);
+	let diff = audit_diff(&w, "database.delete", database).await;
+	assert_eq!(diff["containers_removed"], json!(false), "{diff}");
+	assert_eq!(diff["server"], "edge", "{diff}");
+
+	// With the server gone from the way, the row is deletable at all: the server can be retired.
+	let (status, body) = w.send("DELETE", &format!("/servers/{server}"), None).await;
+	assert!(status.is_success(), "{status} {body}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_forced_database_delete_is_an_ordinary_one_when_the_agent_answers(db: PgPool) {
+	let w = World::new(db.clone()).await;
+	let host = Host::default();
+	host.serve(&db, &w.s.config.local_agent_socket);
+	let database = database_on(&w, w.local).await;
+	sqlx::query("UPDATE servers SET status = 'unreachable' WHERE id = $1")
+		.bind(w.local)
+		.execute(&db)
+		.await
+		.unwrap();
+
+	let (status, body) = w
+		.send(
+			"DELETE",
+			&format!(
+				"/projects/{}/databases/{database}?force=true&confirm=orders",
+				w.project
+			),
+			None,
+		)
+		.await;
+	assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+	assert_eq!(body["status"], "deleting", "{body}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM databases WHERE id = $1", database)
+			.await,
+		1,
+		"the removal job takes the row when it has removed the containers"
+	);
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM jobs WHERE kind = 'database_remove' AND target_id = $1",
+			database
+		)
+		.await,
+		1
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_stack_on_a_server_that_does_not_answer_is_deleted_only_with_the_forced_delete(
+	db: PgPool,
+) {
+	let w = World::new(db.clone()).await;
+	let server = dead_server(&w).await;
+	let (status, stack) = w
+		.send(
+			"POST",
+			&format!("/projects/{}/stacks", w.project),
+			Some(json!({
+				"name": "Shop",
+				"compose_yaml": "services:\n  web:\n    image: traefik/whoami:v1.10\n    expose: [\"80\"]\n",
+				"env": {},
+				"server_id": server,
+			})),
+		)
+		.await;
+	assert_eq!(status, StatusCode::CREATED, "{stack}");
+	let id = stack["id"].as_i64().unwrap();
+	let slug = stack["slug"].as_str().unwrap().to_owned();
+	let path = format!("/projects/{}/stacks/{id}", w.project);
+
+	let (status, body) = w.send("DELETE", &path, None).await;
+	assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+
+	let (status, body) = w
+		.send("DELETE", &format!("{path}?force=true&confirm=wrong"), None)
+		.await;
+	assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+	assert_eq!(
+		body["error"],
+		"force must be the stack's slug, typed exactly."
+	);
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM stacks WHERE id = $1", id)
+			.await,
+		1
+	);
+
+	let (status, body) = w
+		.send("DELETE", &format!("{path}?force=true&confirm={slug}"), None)
+		.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_eq!(
+		body["note"],
+		"Containers on edge were not removed; remove them there."
+	);
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM stacks WHERE id = $1", id)
+			.await,
+		0
+	);
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM jobs WHERE target_id = $1 AND status = 'queued'",
+			id
+		)
+		.await,
+		0,
+		"the removal job that could only fail is cancelled"
+	);
+	let diff = audit_diff(&w, "stack.delete", id).await;
+	assert_eq!(diff["containers_removed"], json!(false), "{diff}");
+	assert_eq!(diff["server"], "edge", "{diff}");
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

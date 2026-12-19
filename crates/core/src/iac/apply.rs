@@ -494,8 +494,16 @@ impl Cx<'_> {
 
 	async fn database_delete(&mut self, change: &Change) -> AppResult<()> {
 		let id = DatabaseId(self.id_of(change)?);
-		databases::service::remove(self.state, self.user, self.team, self.project, id, false)
-			.await?;
+		databases::service::remove(
+			self.state,
+			self.user,
+			self.team,
+			self.project,
+			id,
+			false,
+			None,
+		)
+		.await?;
 		Ok(())
 	}
 
@@ -684,7 +692,16 @@ impl Cx<'_> {
 
 	async fn stack_delete(&mut self, change: &Change) -> AppResult<()> {
 		let id = StackId(self.id_of(change)?);
-		stacks::service::remove(self.state, self.user, self.team, self.project, id, false).await?;
+		stacks::service::remove(
+			self.state,
+			self.user,
+			self.team,
+			self.project,
+			id,
+			false,
+			None,
+		)
+		.await?;
 		Ok(())
 	}
 

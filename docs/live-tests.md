@@ -12,14 +12,6 @@ It runs the ignored tests of `agent`, `podkit-firewall`, `podkit-core` and `podk
 rootless netavark loses its DNS when a test removes the last container of the namespace (see the
 header of the script).
 
-## Known failing
-
-The workflow skips this one until its issue is fixed:
-
-| Test | Issue |
-|---|---|
-| `networks_live_environments_are_isolated_and_user_networks_connect` | [#461](https://github.com/podoes/podkit/issues/461): one request fails while the migrate job moves a container off `podkit` |
-
 ## What the workflow sets up
 
 Some tests need more than a Podman. The workflow installs it, and the script skips such a test by

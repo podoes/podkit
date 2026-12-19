@@ -1,7 +1,7 @@
 //! `/api/v1/teams/{team}/cloudflare-accounts` and `/api/v1/teams/{team}/servers/{server}/tunnel`.
 //! The use cases are in [`super::service`].
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::post;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -17,6 +17,7 @@ pub fn accounts_router() -> Router<AppState> {
 	Router::new()
 		.route("/", post(create).get(list))
 		.route("/{id}", axum::routing::delete(remove))
+		.route("/{id}/token", axum::routing::put(replace_token))
 }
 
 pub fn tunnel_router() -> Router<AppState> {
@@ -81,6 +82,22 @@ async fn list(
 	Ok(Json(accounts.iter().map(AccountView::from).collect()))
 }
 
+#[derive(Deserialize)]
+struct TokenBody {
+	/// The new token, checked with Cloudflare for the account before it replaces the old one.
+	api_token: String,
+}
+
+async fn replace_token(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, CloudflareAccountId)>,
+	Json(body): Json<TokenBody>,
+) -> AppResult<Json<AccountView>> {
+	let account = service::replace_token(&s, user.id, team, id, &body.api_token).await?;
+	Ok(Json(AccountView::from(&account)))
+}
+
 #[derive(Serialize)]
 struct Removed {
 	id: CloudflareAccountId,
@@ -143,18 +160,45 @@ async fn enable(
 	Ok(Json(Some(view).into()))
 }
 
+#[derive(Deserialize)]
+struct DisableQuery {
+	/// Forget the tunnel although Cloudflare or the agent refuses.
+	#[serde(default)]
+	force: bool,
+	/// With `force`: the server's name.
+	#[serde(default)]
+	confirm: String,
+}
+
 async fn disable(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path((team, server)): Path<(TeamId, ServerId)>,
+	Query(query): Query<DisableQuery>,
 ) -> AppResult<Json<TunnelResponse>> {
-	let asked = service::disable(&s, user.id, team, server).await?;
+	let force = query.force.then_some(query.confirm.as_str());
+	let done = service::disable(&s, user.id, team, server, force).await?;
 	let mut answer = TunnelResponse::from(None);
-	if !asked {
-		answer.note = Some(
+	let mut notes = Vec::new();
+	if !done.asked {
+		notes.push(
 			"The server's agent did not answer, so cloudflared was not stopped on the host; the tunnel is deleted at Cloudflare."
 				.to_owned(),
 		);
+	}
+	if let Some(why) = &done.left_at_cloudflare {
+		notes = vec![format!(
+			"Cloudflare did not delete the tunnel ({why}): it is forgotten here and still exists there, with the routes and DNS records of {} domain(s); remove them in the Cloudflare dashboard. cloudflared {} on the host.",
+			done.domains_released.len(),
+			if done.asked {
+				"was stopped"
+			} else {
+				"may still run"
+			},
+		)];
+	}
+	if !notes.is_empty() {
+		answer.note = Some(notes.join(" "));
 	}
 	Ok(Json(answer))
 }

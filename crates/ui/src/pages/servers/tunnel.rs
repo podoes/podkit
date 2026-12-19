@@ -126,7 +126,7 @@ async fn disable(
 	ctx: TeamCtx,
 	Path((_, id)): Path<(TeamId, ServerId)>,
 ) -> Response {
-	match service::disable(&s, ctx.user.id, ctx.team.id, id).await {
+	match service::disable(&s, ctx.user.id, ctx.team.id, id, None).await {
 		Ok(_) => sse::redirect(&detail_url(ctx.team.id, id)).into_response(),
 		Err(ServerError::ServerNotFound) => error::page(&ctx, &ServerError::ServerNotFound),
 		Err(e) => refuse(&error::message(&e)),

@@ -295,7 +295,7 @@ async fn networks_live_environments_are_isolated_and_user_networks_connect(db: P
 		.arg(&socket)
 		.arg("--socket")
 		.arg(&state.config.local_agent_socket)
-		.stdout(Stdio::null())
+		.stdout(Stdio::inherit())
 		.stderr(Stdio::inherit())
 		.kill_on_drop(true)
 		.spawn()
@@ -674,18 +674,54 @@ async fn scenario(s: &Setup, live: &Live, ids: Arc<std::sync::Mutex<Vec<String>>
 	let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
 	let watcher = {
 		let (flag, client) = (stop.clone(), s.state.http.clone());
+		let (socket, legacy_name) = (live.socket.clone(), legacy.clone());
 		tokio::spawn(async move {
-			let (mut failures, mut total) = (0u32, 0u32);
+			let started = Instant::now();
+			let (mut failures, mut total) = (Vec::<String>::new(), 0u32);
 			while !flag.load(std::sync::atomic::Ordering::Relaxed) {
 				total += 1;
-				let ok = client
+				let seen = match client
 					.get(format!("http://127.0.0.1:{INGRESS_PORT}/"))
 					.header("Host", "legacy.live.test")
 					.send()
 					.await
-					.is_ok_and(|r| r.status() == 200);
-				if !ok {
-					failures += 1;
+				{
+					Ok(r) if r.status() == 200 => None,
+					Ok(r) => Some(r.status().to_string()),
+					Err(e) => Some(e.to_string()),
+				};
+				if let Some(seen) = seen {
+					let at = started.elapsed().as_millis();
+					let ips = podman(
+						&socket,
+						&[
+							"inspect",
+							&legacy_name,
+							"-f",
+							"{{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}",
+						],
+					)
+					.await
+					.unwrap_or_default();
+					let route = podman(
+						&socket,
+						&[
+							"exec",
+							"podkit-traefik",
+							"wget",
+							"-q",
+							"-O",
+							"-",
+							"http://127.0.0.1:8083/api/http/services/legacy@docker",
+						],
+					)
+					.await
+					.unwrap_or_default();
+					failures.push(format!(
+						"request {total} at {at} ms: {seen}; container on {}; route {}",
+						ips.trim(),
+						route.trim()
+					));
 				}
 				tokio::time::sleep(Duration::from_millis(20)).await;
 			}
@@ -696,11 +732,15 @@ async fn scenario(s: &Setup, live: &Live, ids: Arc<std::sync::Mutex<Vec<String>>
 	stop.store(true, std::sync::atomic::Ordering::Relaxed);
 	let (failures, total) = watcher.await.unwrap();
 	eprintln!(
-		"[networks_live] moved {:?}; {failures} failed of {total} requests while it moved",
-		second.moved
+		"[networks_live] moved {:?}; {} failed of {total} requests while it moved: {failures:?}",
+		second.moved,
+		failures.len()
 	);
 	assert!(second.moved.contains(&legacy), "{second:?}");
-	assert_eq!(failures, 0, "requests failed while the container moved");
+	assert!(
+		failures.is_empty(),
+		"requests failed while the container moved: {failures:?}"
+	);
 	let on = networks_of(legacy).await;
 	assert!(!on.split_whitespace().any(|n| n == "podkit"), "{on}");
 	s.answers_through_ingress("legacy.live.test").await;

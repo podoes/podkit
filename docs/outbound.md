@@ -41,7 +41,11 @@ A repository that an application clones is judged by the same rules, but by the 
 it, because git connects by itself: the host of an `https://`, `ssh://` or `user@host:path`
 address is resolved first and refused when it is loopback, link-local or reserved, or private
 while `outbound_private` is `deny`. The setting travels with each build, so a self-hosted git
-server on a private address works once `outbound_private` is `allow`. See `docs/builds.md`.
+server on a private address works once `outbound_private` is `allow`. A plain `http://` or `git://`
+address is never cloned: the clone carries the provider's access token, which must not cross the
+network unencrypted. So a git provider is connected only on an `https://` address (the connection
+is refused with that message when it is typed), and a build whose repository address has another
+scheme fails saying so. See `docs/builds.md`.
 
 A service on the same machine as podkit is not reachable as `localhost`: use the
 machine's LAN address (for example `http://192.168.1.10:8081` for an ntfy
