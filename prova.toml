@@ -572,7 +572,7 @@ title = "Switch the ingress proxy between Traefik and podgate"
 doc = "docs/dashboard-access.md"
 paths = ["crates/core/src/servers/**", "crates/ui/src/pages/servers/proxy.rs"]
 unproven = [
-	{ what = "retry window decision", issue = 402, blocks_release = false },
+	{ what = "the switch is proven only against a fake agent", issue = 501, blocks_release = false },
 ]
 
 [[feature]]
