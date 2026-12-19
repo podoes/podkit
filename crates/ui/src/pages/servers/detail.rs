@@ -15,8 +15,8 @@ use super::{
 	ServerTab, crumbs, detail_url, host_port, human_mb, list_url, local_badge, server_tabs,
 };
 use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, INPUT, LogoSize, dialog, dialog_cancel, dialog_open_button,
-	icon, logo,
+	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, INPUT, LogoSize, banner, dialog, dialog_cancel,
+	dialog_open_button, icon, logo,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -30,6 +30,7 @@ use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::jobs::{Job, JobStatus};
 use podkit_core::metrics::forecast::{self, DiskForecast};
+use podkit_core::servers::PodmanFacts;
 use podkit_core::servers::health::{self, Availability};
 use podkit_core::servers::service;
 use podkit_core::servers::{Server, host_key_fingerprint};
@@ -237,6 +238,33 @@ fn status_region(
 	}
 }
 
+/// What a rootless server's ingress tells the applications behind it (`docs/trusted-proxies.md`).
+/// Podman 6 can keep the visitor's address with one setting; older Podman cannot for the
+/// networks podkit creates. `None` for a rootful server or when the agent has not said.
+fn caller_address_note(podman: &PodmanFacts) -> Option<Markup> {
+	if podman.rootless != Some(true) {
+		return None;
+	}
+	let major = podman
+		.version
+		.as_deref()
+		.and_then(|v| v.split('.').next())
+		.and_then(|m| m.parse::<u32>().ok());
+	let remedy = if major.is_some_and(|m| m >= 6) {
+		"This Podman can keep the visitor's address: set rootless_port_forwarder = \"pasta\" in the [network] section of the podkit user's containers.conf (it needs a passt that ships pesto), then stop every container so the network namespace is made again."
+	} else {
+		"This Podman cannot keep the address for the networks podkit creates. Use rootful Podman, or Podman 6 or later, for allow lists and per-address rate limits."
+	};
+	Some(banner(
+		BannerKind::Info,
+		Some("Rootless Podman."),
+		&format!(
+			"The ingress and every application behind it see a container address instead of the visitor's, so allow lists match nobody and rate limits are shared by all callers. {remedy} See docs/trusted-proxies.md."
+		),
+		None,
+	))
+}
+
 /// Re-run, reset host key and delete: the page's actions. The last two open a confirm.
 fn actions(ctx: &TeamCtx, server: &Server, can_update: bool, can_delete: bool) -> Markup {
 	let base = detail_url(ctx.team.id, server.id);
@@ -385,12 +413,16 @@ async fn detail(
 	let accounts = podkit_core::cloudflare::service::list_accounts(&s, ctx.user.id, ctx.team.id)
 		.await
 		.unwrap_or_default();
+	let podman = podkit_core::servers::podman_facts(&s.db, server.id)
+		.await
+		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
 	let mut crumbs = crumbs(&ctx);
 	crumbs.push((server.name.as_str(), None));
 	let body = html! {
 		div class="ui-page-body" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}" {
 			(header(ctx.team.id, server, ServerTab::Overview, &actions(&ctx, server, can_update, can_delete)))
 			(form_error())
+			@if let Some(note) = caller_address_note(&podman) { (note) }
 			(status_region(&ctx, server, found.bootstrap.as_ref(), disk_forecast(&s, server).await, &availability))
 			(super::availability::section(&ctx, server, &availability, &history))
 			(super::proxy::section(&ctx, server, s.config.ingress_proxy, switching.as_ref()))
