@@ -422,7 +422,7 @@ async fn tailscale_a_failed_start_is_kept_on_the_exposure_and_tells_the_team(db:
 /// --ignored tailscale_live`. The sidecar itself is only proven by reaching the app from a
 /// tailnet device; the steps are in `docs/tailscale.md`.
 #[test]
-#[ignore = "needs a Tailscale account: see docs/tailscale.md"]
+#[ignore = "needs a Tailscale auth key in TS_LIVE_AUTHKEY, no CI secret holds one (#418); see docs/tailscale.md"]
 fn tailscale_live_key_is_well_formed() {
 	let key = std::env::var("TS_LIVE_AUTHKEY").expect("set TS_LIVE_AUTHKEY");
 	assert!(spec::check_auth_key(&key).is_ok());

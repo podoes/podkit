@@ -24,7 +24,6 @@ use crate::databases::{self, Database, engines};
 use crate::ids::{DatabaseId, RestoreDrillId};
 use crate::jobs::{Job, JobFailure};
 use crate::logs::JobLog;
-use crate::servers::Server;
 use crate::state::AppState;
 
 /// How long the new server may take to replay the WAL.
@@ -159,12 +158,11 @@ async fn replay(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 	database: &Database,
-	server: &Server,
 	client: &AgentClient,
 ) -> Result<(), JobFailure> {
 	log.push(LogStream::System, "starting the server to replay the WAL")
 		.await;
-	provision(state, job, cancel, log, database, server, client).await?;
+	provision(state, job, cancel, log, database, client, false).await?;
 	let container = databases::find_by_id(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -199,7 +197,6 @@ pub async fn run(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 	database: &Database,
-	server: &Server,
 	client: &AgentClient,
 ) -> Result<(), JobFailure> {
 	let (source_id, target_time): (DatabaseId, OffsetDateTime) = sqlx::query_as(
@@ -248,7 +245,7 @@ pub async fn run(
 		));
 	};
 
-	let mut replayed = replay(state, job, cancel, log, database, server, client).await;
+	let mut replayed = replay(state, job, cancel, log, database, client).await;
 	if let (Err(JobFailure::Failed(why)), true) = (&replayed, request.plan.target_time.is_some()) {
 		// The target can lie after the last commit in the archive, which Postgres treats as a
 		// failure. The agent only lets it through when the server's log says that is why.
@@ -261,7 +258,7 @@ pub async fn run(
 			data_path: request.plan.data_path.clone(),
 		};
 		if let Ok(Event::Done) = call(client, "/v1/pitr/relax", &relax, cancel, log).await {
-			replayed = replay(state, job, cancel, log, database, server, client).await;
+			replayed = replay(state, job, cancel, log, database, client).await;
 		}
 	}
 	replayed?;
@@ -275,7 +272,7 @@ pub async fn run(
 		"recovery finished; recreating the container",
 	)
 	.await;
-	provision(state, job, cancel, log, database, server, client).await?;
+	provision(state, job, cancel, log, database, client, true).await?;
 	client
 		.send(
 			Method::DELETE,

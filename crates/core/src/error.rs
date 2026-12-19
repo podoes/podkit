@@ -277,6 +277,18 @@ pub fn vanished_parent(code: Option<&str>, constraint: Option<&str>) -> Option<S
 	.find_map(|(suffix, error)| constraint.ends_with(suffix).then_some(error))
 }
 
+/// What a refused delete says: Postgres words it `... violates foreign key constraint "x" on table
+/// "children"`. The constraint's name is no use to the reader, the table is.
+fn still_referenced(message: &str) -> String {
+	let child = message
+		.rsplit_once("on table \"")
+		.and_then(|(_, rest)| rest.strip_suffix('"'));
+	match child {
+		Some(table) => format!("it is still in use: rows in `{table}` refer to it"),
+		None => "it is still in use".to_owned(),
+	}
+}
+
 impl From<sqlx::Error> for ServerError {
 	/// A row inserted for a parent that was deleted meanwhile is the same as any other request
 	/// under a deleted one: a 404, not a 500. One check here covers every insert that points at
@@ -288,6 +300,11 @@ impl From<sqlx::Error> for ServerError {
 		let Some(d) = e.as_database_error() else {
 			return Self::Sqlx(e);
 		};
+		if d.code().as_deref() == Some("23503")
+			&& d.message().starts_with("update or delete on table")
+		{
+			return Self::Conflict(still_referenced(d.message()));
+		}
 		match vanished_parent(d.code().as_deref(), d.constraint()) {
 			Some(gone) => {
 				tracing::warn!(
@@ -425,6 +442,41 @@ pub type AppResult<T> = Result<T, ServerError>;
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// The same constraint answers a 404 when an insert points at a parent that is gone and a 409
+	/// when a delete is refused because rows still point at the parent. Before, the refused
+	/// delete said "server not found" for a server that was there.
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_foreign_key_says_gone_on_insert_and_in_use_on_delete(pool: sqlx::PgPool) {
+		sqlx::raw_sql(
+			"CREATE TABLE fk_parent (id int PRIMARY KEY);
+			CREATE TABLE fk_child (
+				parent int,
+				CONSTRAINT fk_child_server_id_fkey FOREIGN KEY (parent) REFERENCES fk_parent (id)
+			);
+			INSERT INTO fk_parent VALUES (1);
+			INSERT INTO fk_child VALUES (1);",
+		)
+		.execute(&pool)
+		.await
+		.unwrap();
+		let refused = sqlx::query("DELETE FROM fk_parent")
+			.execute(&pool)
+			.await
+			.unwrap_err();
+		assert!(matches!(
+			ServerError::from(refused),
+			ServerError::Conflict(m) if m == "it is still in use: rows in `fk_child` refer to it"
+		));
+		let dangling = sqlx::query("INSERT INTO fk_child VALUES (2)")
+			.execute(&pool)
+			.await
+			.unwrap_err();
+		assert!(matches!(
+			ServerError::from(dangling),
+			ServerError::ServerNotFound
+		));
+	}
 
 	#[tokio::test]
 	async fn internal_errors_do_not_leak_details() {

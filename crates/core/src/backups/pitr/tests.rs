@@ -553,6 +553,45 @@ mod api {
 		}
 	}
 
+	/// The server that replays the WAL of a restore is replaced once recovery has finished, so the
+	/// database is not `running` while it is the one that runs: a client that connects then is
+	/// cut off a second later, and the API names a container that is about to be removed.
+	#[db_test(migrator = "crate::db::MIGRATOR")]
+	async fn a_restore_is_running_only_with_its_final_container(db: PgPool) {
+		let f = Fx::new(db.clone(), "postgres").await;
+		let id = crate::ids::DatabaseId(f.database);
+		sqlx::query("UPDATE databases SET status = 'pending', container_id = NULL WHERE id = $1")
+			.bind(f.database)
+			.execute(&db)
+			.await
+			.unwrap();
+		let row = || async {
+			sqlx::query_as::<_, (String, Option<String>)>(
+				"SELECT status, container_id FROM databases WHERE id = $1",
+			)
+			.bind(f.database)
+			.fetch_one(&db)
+			.await
+			.unwrap()
+		};
+
+		crate::databases::run::mark_deployed(&db, id, "replay", false)
+			.await
+			.unwrap();
+		assert_eq!(
+			row().await,
+			("pending".to_owned(), Some("replay".to_owned()))
+		);
+
+		crate::databases::run::mark_deployed(&db, id, "final", true)
+			.await
+			.unwrap();
+		assert_eq!(
+			row().await,
+			("running".to_owned(), Some("final".to_owned()))
+		);
+	}
+
 	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn point_in_time_recovery_needs_a_target_and_postgres(db: PgPool) {
 		let f = Fx::new(db.clone(), "postgres").await;
