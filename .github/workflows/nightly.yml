@@ -26,6 +26,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      # The runner image's package index is days old, and the prova action installs QEMU from it:
+      # the 404s of a package that was replaced since fail the job (run 50470577933).
+      - run: sudo apt-get update
       - uses: podoes/prova@v0.1.0
         with:
           version: v0.1.0
