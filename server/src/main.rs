@@ -301,7 +301,6 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 		.parse()
 		.map_err(ServerError::Validation)?;
 	check_acme_overrides(
-		ingress_proxy,
 		config.acme_email.as_deref(),
 		config.acme_directory_url.as_deref(),
 		config.acme_ca_file.as_deref(),
