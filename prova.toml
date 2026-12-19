@@ -582,7 +582,6 @@ doc = "docs/cloudflare-tunnel.md"
 paths = ["crates/core/src/cloudflare/**", "crates/cloud/src/**", "crates/core/src/billing/**", "crates/billing/src/**", "crates/ui/src/pages/cloudflare/**"]
 unproven = [
 	{ what = "live tunnel", issue = 418, blocks_release = false },
-	{ what = "expired-token trap", issue = 402, blocks_release = false },
 ]
 
 [[feature]]

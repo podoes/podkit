@@ -29,7 +29,7 @@ curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicati
 curl -s -X DELETE -H "Authorization: Bearer $PK_TOKEN" $T/servers/$SERVER/tunnel   # turn off
 ```
 
-Accounts need the right to create, read and delete domains (`create`, `read`, `delete` on *domain*); a server's tunnel needs `update server`. Each change is in the audit log (`cloudflare_account.create`, `.delete`, `server.tunnel_enable`, `server.tunnel_disable`, `domain.create`, `domain.delete`).
+Accounts need the right to create, read, update (the token) and delete domains (`create`, `read`, `update`, `delete` on *domain*); a server's tunnel needs `update server`. Each change is in the audit log (`cloudflare_account.create`, `.token_replace`, `.delete`, `server.tunnel_enable`, `server.tunnel_disable`, `domain.create`, `domain.delete`).
 
 ## Firewall
 
@@ -42,6 +42,7 @@ None of the server's ports need to be open for a tunneled domain. `cloudflared` 
 - **Cloudflare first.** On adding or removing a tunneled domain, podkit calls Cloudflare before it stores or deletes anything. If Cloudflare refuses, the change fails with Cloudflare's message and nothing is stored.
 - **One tunnel per server.** The routes are every tunneled host of the server's applications, each to `http://podkit-traefik:8081`, and anything else answers 404. Deleting an application removes its hosts from the tunnel and their records; so does removing the domain.
 - **Turning it off** needs no domain on the tunnel. It stops `cloudflared`, deletes the tunnel at Cloudflare and removes the token from the server. The agent is asked once, at that moment: when it does not answer (the host is gone), the tunnel is still deleted at Cloudflare and forgotten, the answer says `cloudflared` was not stopped on the host, and the audit event `server.tunnel_disable` records `agent_asked: false`. That is also the way out when a server with a tunnel has to be deleted. An account cannot be deleted while a tunnel was made with it.
+- **A token that expired or was revoked** makes Cloudflare refuse the delete, and then every step that needs the tunnel gone refuses too: tunneled domains cannot be removed, the account cannot be deleted, and neither can the server. Two ways out. *Replace the token*: `PUT /cloudflare-accounts/{id}/token` with the new token, which podkit checks with Cloudflare for that account first; nothing else changes. Or *forget the tunnel*: `DELETE /servers/{server}/tunnel?force=true&confirm=<the server's name>` tries the agent and Cloudflare as usual, and deletes the tunnel row and turns off `via_tunnel` on the server's domains whatever they answer. The answer's `note` then names what Cloudflare kept: the tunnel, its routes and the DNS records of those domains, which are for you to remove in its dashboard.
 - **Moving an application** with a tunneled domain to another server is refused until the domain is taken off the tunnel. An application served from another server's edge cannot use its server's tunnel.
 - **Token on the server.** The run token is in `<data dir>/tunnel/token` (mode 0600 in a 0700 directory) and mounted read-only into the container, which reads it with `--token-file`: it is in no environment variable and not in `podman inspect`.
 
