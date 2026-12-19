@@ -378,7 +378,7 @@ title = "Limit outbound traffic from applications"
 doc = "docs/abuse-limits.md"
 paths = ["crates/core/src/egress/**", "crates/proto/src/egress.rs", "crates/core/src/net/**", "crates/outbound/src/**", "crates/ui/src/pages/settings/egress.rs"]
 unproven = [
-	{ what = "live egress limit", issue = 410, blocks_release = false },
+	{ what = "live egress limit (proven by the live workflow, not mapped)", issue = 503, blocks_release = false },
 ]
 
 [[feature]]
@@ -477,7 +477,7 @@ title = "Attach persistent volumes to applications and back them up"
 doc = "docs/api.md"
 paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs"]
 unproven = [
-	{ what = "volume backup live", issue = 410, blocks_release = false },
+	{ what = "volume backup live (proven by the live workflow, not mapped)", issue = 503, blocks_release = false },
 ]
 
 [[feature]]
