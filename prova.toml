@@ -267,10 +267,6 @@ title = "Create a preview copy of an application for each pull request"
 doc = "docs/previews.md"
 paths = ["crates/core/src/previews/**"]
 scenarios = ["previews.forgejo", "smoke.previews"]
-unproven = [
-	{ what = "preview copy left on app delete", issue = 402, blocks_release = false },
-	{ what = "no cross-team bound", issue = 401, blocks_release = false },
-]
 
 [[feature]]
 id = "templates"
@@ -336,9 +332,6 @@ title = "Watch server health and metrics, and mark unhealthy servers"
 doc = "docs/server-health.md"
 paths = ["crates/core/src/servers/health.rs", "crates/core/src/metrics/**", "crates/core/src/infrastructure/**", "crates/ui/src/pages/infrastructure/**"]
 scenarios = ["smoke.infrastructure"]
-unproven = [
-	{ what = "writes after server vanished", issue = 401, blocks_release = false },
-]
 
 [[feature]]
 id = "failover"
@@ -430,9 +423,6 @@ title = "Download and serve AI models from Hugging Face"
 doc = "docs/models-ui.md"
 paths = ["crates/core/src/models/**", "crates/core/src/model_files/**", "crates/core/src/catalog/**", "crates/core/src/links/**", "crates/ui/src/pages/models/**"]
 scenarios = ["smoke.models"]
-unproven = [
-	{ what = "HF search body uncapped", issue = 401, blocks_release = false },
-]
 
 [[feature]]
 id = "cron"
@@ -440,9 +430,6 @@ title = "Schedule recurring jobs for an application"
 doc = "docs/api.md"
 paths = ["crates/core/src/cron/**", "crates/ui/src/pages/cron/**"]
 scenarios = ["smoke.cron"]
-unproven = [
-	{ what = "cron create vs project delete race", issue = 384, blocks_release = false },
-]
 
 [[feature]]
 id = "uptime"
