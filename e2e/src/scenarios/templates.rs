@@ -139,7 +139,12 @@ async fn prove(ctx: &Ctx, server: &Value, project: &str, made: &mut Made) -> Res
 		root.is_some() && routed.is_some() && root != routed,
 		"the template's application and the path route are one container: {root:?} {routed:?}"
 	);
+	stack_template(ctx, server, project, made).await
+}
 
+/// A template of two services is a stack that answers on its own host, and cannot take a host an
+/// application routes.
+async fn stack_template(ctx: &Ctx, server: &Value, project: &str, made: &mut Made) -> Result<()> {
 	let stack = import(
 		ctx,
 		project,
