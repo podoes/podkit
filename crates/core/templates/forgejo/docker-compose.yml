@@ -30,7 +30,7 @@ services:
       - POSTGRES_PASSWORD=forgejo
       - POSTGRES_DB=forgejo
     volumes:
-      - forgejo_db:/var/lib/postgresql/data
+      - forgejo_db:/var/lib/postgresql
 volumes:
   forgejo_db:
     driver: local
