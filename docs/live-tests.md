@@ -12,16 +12,6 @@ It runs the ignored tests of `agent`, `podkit-firewall`, `podkit-core` and `podk
 rootless netavark loses its DNS when a test removes the last container of the namespace (see the
 header of the script).
 
-## Known failing
-
-The workflow skips these until their issue is fixed:
-
-| Test | Issue |
-|---|---|
-| `template_live_three_templates_answer_through_ingress` | [#450](https://github.com/podoes/podkit/issues/450): the templates mount the data of `postgres:19` at `/var/lib/postgresql/data`, and its entrypoint refuses to start |
-| `networks_live_environments_are_isolated_and_user_networks_connect` | [#461](https://github.com/podoes/podkit/issues/461): one request fails while the migrate job moves a container off `podkit` |
-| `live_download_of_a_small_gguf` | [#476](https://github.com/podoes/podkit/issues/476): the downloader container still holds the volume when the job reports done, so an immediate delete gets 409 |
-
 ## Not run by that workflow
 
 A plain GitHub runner cannot run these, so the workflow skips them by name:
