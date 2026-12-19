@@ -9,7 +9,7 @@ use time::OffsetDateTime;
 use crate::ids::UserId;
 use crate::state::AppState;
 use crate::tests::{PgPool, call, user_id, user_with_team};
-use crate::two_factor::{service as two_factor, totp};
+use crate::two_factor::totp;
 
 pub const PASSWORD: &str = "correct horse battery";
 
@@ -40,11 +40,8 @@ pub async fn login(
 pub async fn with_totp(st: &AppState, app: &Router, name: &str) -> (UserId, String, Vec<String>) {
 	user_with_team(app, name).await;
 	let user = UserId(user_id(&st.db, name).await);
-	let setup = two_factor::begin_totp(st, user).await.unwrap();
-	let recovery = two_factor::confirm_totp(st, user, &code(&setup.secret, -1))
-		.await
-		.unwrap();
-	(user, setup.secret, recovery)
+	let (secret, recovery) = crate::tests::two_factor::enrol(st, user).await;
+	(user, secret, recovery)
 }
 
 /// Makes a lock last. The wait after the fifth failure is one second, which a loaded machine

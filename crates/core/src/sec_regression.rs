@@ -21,7 +21,7 @@ use crate::notifications::channel::{ChannelFields, ChannelKind};
 use crate::notifications::service as notifications;
 use crate::state::AppState;
 use crate::tests::{PgPool, call, db_test, state, user_id, user_with_team};
-use crate::two_factor::{service as two_factor, totp};
+use crate::two_factor::totp;
 
 const PASSWORD: &str = "correct horse battery";
 
@@ -58,12 +58,9 @@ async fn sec_regression_sec01_wrong_totp_codes_lock_the_login(db: PgPool) {
 	let (st, app) = world(db.clone()).await;
 	user_with_team(&app, "ann").await;
 	let ann = UserId(user_id(&db, "ann").await);
-	let setup = two_factor::begin_totp(&st, ann).await.unwrap();
-	two_factor::confirm_totp(&st, ann, &code(&setup.secret, -1))
-		.await
-		.unwrap();
+	let (secret, _) = crate::tests::two_factor::enrol(&st, ann).await;
 
-	let valid: Vec<String> = (-1..=1).map(|o| code(&setup.secret, o)).collect();
+	let valid: Vec<String> = (-1..=1).map(|o| code(&secret, o)).collect();
 	let login = |code: String| {
 		let app = app.clone();
 		async move {
@@ -94,7 +91,7 @@ async fn sec_regression_sec01_wrong_totp_codes_lock_the_login(db: PgPool) {
 		);
 		tried += 1;
 	}
-	let status = login(code(&setup.secret, 0)).await;
+	let status = login(code(&secret, 0)).await;
 	assert_ne!(
 		status,
 		StatusCode::OK,
