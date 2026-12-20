@@ -1214,6 +1214,9 @@ pub(crate) fn valid_host(host: &str, wildcard: bool) -> bool {
 const REPLICA_RETRIES: u32 = 3;
 /// How long Traefik waits for a connection to a server before it counts as failed.
 const DIAL_TIMEOUT_MS: u64 = 500;
+/// The `podgate.dial_timeout_secs` of a routed container: how long podgate waits for a connection
+/// to a stopped container, whose network is gone, before `retry` sends the request elsewhere.
+pub(crate) const PODGATE_DIAL_TIMEOUT_SECS: u64 = 1;
 /// What the retries of one request wait between attempts, added up (Traefik's retry middleware
 /// backs off from 100 ms), with room for the requests that start late.
 const RETRY_BACKOFF_MS: u64 = 500;
