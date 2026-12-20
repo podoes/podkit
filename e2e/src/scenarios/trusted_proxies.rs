@@ -104,12 +104,7 @@ async fn seen(ctx: &Ctx, id: &Value, label: &str) -> Result<String> {
 /// agent starts again.
 async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
-	// The socket too: a client of the API service would start it again, with the old file.
-	ssh(format!(
-		"{AGENT} stop podkit-agent.service && {AGENT} stop podman.socket podman.service"
-	))
-	.await
-	.context("stop the agent and the Podman API service")?;
+	agent_down(ctx).await?;
 	ssh(format!("{PODMAN} rm -af -t 2"))
 		.await
 		.context("remove the containers")?;
@@ -141,11 +136,33 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	if let Some(failure) = failure {
 		bail!("the rootless network does not come back\n{failure}\nbefore the reset:\n{left}");
 	}
-	ssh(format!(
-		"{AGENT} start podman.socket && {AGENT} start podkit-agent.service"
-	))
-	.await
-	.context("start the Podman socket and the agent")?;
+	agent_up(ctx, id).await
+}
+
+/// Stop the agent and the Podman API service. The socket too: a client of the API service would
+/// start it again, with the old file.
+async fn agent_down(ctx: &Ctx) -> Result<()> {
+	ctx.nodes
+		.ssh(
+			NODE,
+			&format!(
+				"{AGENT} stop podkit-agent.service && {AGENT} stop podman.socket podman.service"
+			),
+		)
+		.await
+		.context("stop the agent and the Podman API service")?;
+	Ok(())
+}
+
+/// Start the Podman socket and the agent, and wait until the control plane sees the server active.
+async fn agent_up(ctx: &Ctx, id: &Value) -> Result<()> {
+	ctx.nodes
+		.ssh(
+			NODE,
+			&format!("{AGENT} start podman.socket && {AGENT} start podkit-agent.service"),
+		)
+		.await
+		.context("start the Podman socket and the agent")?;
 	until("the server answers again", 300, || async {
 		let list = ctx.get(&ctx.team_path("/servers")).await?;
 		let active = list
@@ -155,6 +172,83 @@ async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 		Ok(active.then_some(()))
 	})
 	.await
+}
+
+/// The file aardvark-dns would keep for a network that is gone.
+const STALE: &str = "podkit-e2e-dead";
+
+/// A rootless server recovers from the state netavark leaves after several containers of one
+/// network were removed at once (podkit#520): a file of aardvark-dns for a network that no longer
+/// exists, and no container left. The agent clears it before it creates the first container, and
+/// an application on a network with DNS is deployed and answers a request.
+///
+/// The file is planted by hand, with the agent running and nothing else on the host, because the
+/// lost update that makes netavark leave it cannot be made to happen on demand. The scenario
+/// prints the directory before the deploy, and fails unless the file is there until the agent
+/// creates a container and gone after, so the log shows what the agent was given and what it did.
+pub async fn rootless_dns_recovery(ctx: &Ctx) -> Result<()> {
+	let id = enroll(ctx, NODE, "podkit", "/run/user/1000/podman/podman.sock").await?;
+	server_active(ctx, NODE, 300).await?;
+	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
+
+	agent_down(ctx).await?;
+	ssh(format!("{PODMAN} rm -af -t 2"))
+		.await
+		.context("remove the containers")?;
+	agent_up(ctx, &id).await?;
+	let left = ssh(format!("{PODMAN} ps -aq | wc -l")).await?;
+	ensure!(
+		left.trim() == "0",
+		"the host is not empty before the file is planted: {left}"
+	);
+
+	let dir = format!("{RUN}/aardvark-dns");
+	ssh(format!(
+		"mkdir -p {dir} && printf '10.89.250.1\\n{} 10.89.250.2  {STALE}\\n' > {dir}/{STALE} && chown -R podkit {dir}",
+		"0".repeat(64)
+	))
+	.await
+	.context("plant the stale file")?;
+	let planted = netns_state(ctx).await;
+	eprintln!("a stale aardvark-dns file, no container left, before the deploy:\n{planted}");
+	ensure!(
+		ssh(format!("test -s {dir}/{STALE} && echo yes"))
+			.await?
+			.trim()
+			== "yes",
+		"the stale file is not there before the deploy:\n{planted}"
+	);
+
+	let app = create_app(ctx, "rootless-dns", &id).await?;
+	let answered = async {
+		deploy(ctx, &app).await?;
+		let cmd = format!(
+			"curl -fsS --max-time 10 -H 'Host: {}' http://{}/",
+			app.host(),
+			ctx.nodes.ip(NODE)?
+		);
+		until("the application answers the caller", 120, || async {
+			let body = ctx.nodes.ssh(CALLER, &cmd).await?;
+			ensure!(body.contains("Hostname:"), "not the application: {body}");
+			Ok(Some(()))
+		})
+		.await
+	}
+	.await;
+	let after = netns_state(ctx).await;
+	eprintln!("after the deploy:\n{after}");
+	let deleted = app.delete(ctx).await;
+	answered
+		.with_context(|| format!("deploy on a network with DNS after a stale file:\n{after}"))?;
+	deleted?;
+	ensure!(
+		ssh(format!("test -e {dir}/{STALE} && echo yes; true"))
+			.await?
+			.trim()
+			!= "yes",
+		"the agent left the stale aardvark-dns file of a network that is gone:\n{after}"
+	);
+	Ok(())
 }
 
 /// Make the rootless network namespace new, and prove that a container can use it. With no

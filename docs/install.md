@@ -359,6 +359,16 @@ outbound HTTPS still worked), which is what the same-host name server above need
 address on its own, it applies to the whole rootless namespace only after a restart of every container, and a
 `PublishPort` bound to the host's public address was not tried under it. It is a choice for whoever runs the host.
 
+### Rootless DNS state
+
+Rootless Podman keeps one aardvark-dns file per network in `$XDG_RUNTIME_DIR/containers/networks/aardvark-dns/`.
+When several containers of one network were removed at the same moment, netavark could lose an update and leave
+that file behind for good (netavark issue 1528). Once no container was left, the next one on a network with DNS did
+not start (`Cannot assign requested address`, or `Address already in use`) until the file was removed or the host
+rebooted. The agent now removes the containers of one network one at a time. And before it creates a container
+on a rootless server that has none, and when it starts, it removes the files of networks Podman no longer lists.
+A file of a network that exists is never touched. It proves this with the scenario `rootless.dns.recovery`.
+
 ### Switching the proxy
 
 A server's page and `PUT /api/v1/teams/{team}/servers/{server}/proxy` ([api](api.md)) switch Traefik for
