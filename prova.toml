@@ -297,7 +297,6 @@ title = "Promote a new version gradually with a canary ramp"
 doc = "docs/canary.md"
 paths = ["crates/core/src/canary/**"]
 scenarios = ["canary.promote.live"]
-failing = [{ scenario = "canary.promote.live", issue = 517 }]
 
 [[feature]]
 id = "health_gate"

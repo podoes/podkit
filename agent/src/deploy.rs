@@ -1048,12 +1048,20 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	if spec.replicas.is_some_and(|r| r.sticky) {
 		labels.extend(ingress::sticky_labels(&spec.service));
 	}
+	let podgate = spec.ingress.proxy == proto::Proxy::Podgate;
+	// podgate keeps a revision per deployment, so a container that is stopped while it is still
+	// listed is the only server of its revision: every routed service retries, and the retry
+	// moves to the other revision.
 	labels.extend(domain_labels(
 		&spec.service,
 		routing,
-		spec.replicas.is_some(),
+		spec.replicas.is_some() || podgate,
 	));
-	if spec.ingress.proxy == proto::Proxy::Podgate {
+	if podgate {
+		labels.push((
+			"podgate.dial_timeout_secs".to_string(),
+			ingress::PODGATE_DIAL_TIMEOUT_SECS.to_string(),
+		));
 		ingress::adapt_labels_for_podgate(&mut labels, routing);
 		labels.extend(spec.sleep.map(ingress::sleep_labels).into_iter().flatten());
 	}
@@ -1540,6 +1548,33 @@ mod tests {
 	fn routed_labels_name_the_podgate_revision_of_a_deployment() {
 		let labels = traefik_labels(&spec());
 		assert!(labels.contains(&("podgate.revision".to_string(), "d-9".to_string())));
+	}
+
+	#[test]
+	fn a_routed_service_on_podgate_retries_and_bounds_its_dial() {
+		let mut s = spec();
+		s.ingress.proxy = proto::Proxy::Podgate;
+		let labels = traefik_labels(&s);
+		let service = &s.service;
+		assert_eq!(label(&labels, "podgate.dial_timeout_secs"), Some("1"));
+		assert_eq!(
+			label(
+				&labels,
+				&format!("traefik.http.middlewares.{service}-retry.retry.attempts")
+			),
+			Some("3")
+		);
+		assert_eq!(
+			label(
+				&labels,
+				&format!("traefik.http.routers.{service}.middlewares")
+			),
+			Some(format!("{service}-retry").as_str())
+		);
+
+		let traefik = traefik_labels(&spec());
+		assert_eq!(label(&traefik, "podgate.dial_timeout_secs"), None);
+		assert!(traefik.iter().all(|(k, _)| !k.contains("-retry")));
 	}
 
 	fn sleeping_spec() -> DeploySpec {
