@@ -1,5 +1,6 @@
 //! `podkit-agent`: the per-server daemon the control plane talks to over a unix socket.
 
+pub mod aardvark;
 mod backup;
 pub mod build;
 pub mod build_cache;
