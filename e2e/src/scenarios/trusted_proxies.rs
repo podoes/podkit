@@ -258,7 +258,10 @@ pub async fn rootless_dns_recovery(ctx: &Ctx) -> Result<()> {
 /// aardvark-dns reads. One of those files can outlive its network (seen in CI, after several
 /// containers of a network were removed at once); the next aardvark-dns, in a new namespace,
 /// then binds the gateway of a bridge that does not exist, and no container on a network with
-/// DNS starts until the file is gone.
+/// DNS starts until the file is gone. The agent now clears such a file itself (podkit#520,
+/// `rootless.dns.recovery`), but the containers here are removed by `podman rm -af`, which
+/// removes them in parallel and outside the agent, and the probe below is a plain `podman run`,
+/// so this reset keeps removing the files itself.
 async fn reset_netns(ctx: &Ctx, conf: &str) -> Result<()> {
 	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
 	let gone = || async {
