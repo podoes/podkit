@@ -231,6 +231,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	)
 	.await;
 	agent::egress::spawn(podman.clone());
+	agent::aardvark::clear_stale(&podman).await;
 	agent::scan::sweep(&podman, &args.data_dir).await;
 	agent::railpack::sweep(&podman).await;
 	let supervisor = Supervisor::start(podman.clone(), &args.data_dir).await;

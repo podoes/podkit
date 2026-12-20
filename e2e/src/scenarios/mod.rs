@@ -72,6 +72,10 @@ pub static REGISTRY: &[(&str, Run)] = &[
 		"trusted.proxies.rootless",
 		scenario!(trusted_proxies::rootless_client_address),
 	),
+	(
+		"rootless.dns.recovery",
+		scenario!(trusted_proxies::rootless_dns_recovery),
+	),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
 	("builds.remote", scenario!(builds::remote)),
 	("quadlet.export.live", scenario!(quadlet::export_live)),

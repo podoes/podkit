@@ -800,6 +800,7 @@ impl Podman {
 	/// Podman rejects the spec (name conflict, missing image, ...).
 	#[allow(clippy::too_many_lines, reason = "one block per container setting")]
 	pub async fn create_container(&self, spec: ContainerSpec) -> Result<String, PodmanError> {
+		crate::aardvark::clear_stale(self).await;
 		let exposed_ports = (!spec.published_ports.is_empty()).then(|| {
 			spec.published_ports
 				.iter()
@@ -991,11 +992,21 @@ impl Podman {
 		Ok(())
 	}
 
-	/// Force-removes a container; a missing one is fine.
+	/// Force-removes a container; a missing one is fine. Removals of containers that share a
+	/// network run one at a time (see [`crate::aardvark`]).
 	///
 	/// # Errors
 	/// Podman rejects the removal.
 	pub async fn remove(&self, name: &str) -> Result<(), PodmanError> {
+		let networks = match self.inspect(name).await {
+			Ok(Some(info)) => info
+				.network_settings
+				.and_then(|n| n.networks)
+				.map(|n| n.into_keys().collect())
+				.unwrap_or_default(),
+			_ => Vec::<String>::new(),
+		};
+		let _held = crate::aardvark::hold(networks).await;
 		match self
 			.docker
 			.remove_container(
@@ -1382,10 +1393,12 @@ fn own_oom_score_adj() -> Option<i64> {
 /// `/run/user/<uid>/podman/podman.sock`). Does not verify the socket exists.
 #[must_use]
 pub fn local_socket_path() -> String {
-	match std::env::var("XDG_RUNTIME_DIR").ok() {
-		Some(dir) => format!("{dir}/podman/podman.sock"),
-		None => format!("/run/user/{}/podman/podman.sock", current_uid()),
-	}
+	format!("{}/podman/podman.sock", runtime_dir())
+}
+
+/// The current user's runtime directory: `$XDG_RUNTIME_DIR`, else `/run/user/<uid>`.
+pub(crate) fn runtime_dir() -> String {
+	std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| format!("/run/user/{}", current_uid()))
 }
 
 fn current_uid() -> u32 {

@@ -160,6 +160,12 @@ run = ["bin/podkit-e2e", "scenario", "trusted.proxies.rootless"]
 timeout_secs = 1200
 
 [[scenario]]
+id = "rootless.dns.recovery"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "rootless.dns.recovery"]
+timeout_secs = 900
+
+[[scenario]]
 id = "mcp.stdio"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "mcp.stdio"]
@@ -370,7 +376,7 @@ id = "servers.remote"
 title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"
 paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
-scenarios = ["servers.remote.rootless", "servers.remote.rootful", "smoke.servers"]
+scenarios = ["servers.remote.rootless", "servers.remote.rootful", "rootless.dns.recovery", "smoke.servers"]
 
 [[feature]]
 id = "install.local"
