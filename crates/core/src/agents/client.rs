@@ -23,9 +23,69 @@ use crate::quotas::guard::Admitted;
 /// What `GET /v1/podgate/events` answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PodgateEventsAnswer {
-	Events(proto::PodgateEvents),
+	/// The batch, and what in it could not be read. An entry with a readable `seq` stays in the
+	/// batch as [`proto::PodgateEvent::Other`], so the position moves past it.
+	Events(proto::PodgateEvents, Vec<MalformedEvent>),
 	/// `after` is older than the agent keeps, or from another boot.
 	Gone(proto::PodgateEventsGone),
+}
+
+/// An entry of the agent's event log that this build cannot read: a kind it knows with fields it
+/// does not, from an agent of another version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MalformedEvent {
+	/// Its position in the agent's log, when it has one.
+	pub seq: Option<u64>,
+	pub why: String,
+}
+
+/// A batch read entry by entry, so that one entry that does not parse costs that entry and not
+/// the batch.
+#[derive(serde::Deserialize)]
+struct LenientEvents {
+	boot_id: String,
+	#[serde(default)]
+	latest: u64,
+	events: Vec<serde_json::Value>,
+}
+
+fn lenient_events(
+	bytes: &[u8],
+) -> Result<(proto::PodgateEvents, Vec<MalformedEvent>), serde_json::Error> {
+	let LenientEvents {
+		boot_id,
+		latest,
+		events,
+	} = serde_json::from_slice(bytes)?;
+	let mut kept = Vec::with_capacity(events.len());
+	let mut malformed = Vec::new();
+	for value in events {
+		let seq = value.get("seq").and_then(serde_json::Value::as_u64);
+		match serde_json::from_value::<proto::PodgateEventRecord>(value) {
+			Ok(record) => kept.push(record),
+			Err(e) => {
+				if let Some(seq) = seq {
+					kept.push(proto::PodgateEventRecord {
+						seq,
+						at: 0,
+						event: proto::PodgateEvent::Other,
+					});
+				}
+				malformed.push(MalformedEvent {
+					seq,
+					why: e.to_string(),
+				});
+			}
+		}
+	}
+	Ok((
+		proto::PodgateEvents {
+			boot_id,
+			latest,
+			events: kept,
+		},
+		malformed,
+	))
 }
 
 /// The requests that create a container from a spec carrying limits. They go through
@@ -446,8 +506,8 @@ impl AgentClient {
 				tracing::warn!(%status, "agent returned an error");
 				return Err(ServerError::AgentUnavailable);
 			}
-			serde_json::from_slice(&bytes)
-				.map(PodgateEventsAnswer::Events)
+			lenient_events(&bytes)
+				.map(|(batch, malformed)| PodgateEventsAnswer::Events(batch, malformed))
 				.map_err(unavailable("decode agent response"))
 		})
 		.await

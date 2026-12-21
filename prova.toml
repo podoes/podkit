@@ -403,7 +403,7 @@ scenarios = ["failover.edge"]
 id = "sleep"
 title = "Put idle applications to sleep and wake them on the next request"
 doc = "docs/sleep.md"
-paths = ["crates/core/src/sleep/**"]
+paths = ["crates/core/src/sleep/**", "agent/src/podgate_events.rs"]
 scenarios = ["sleep.wake.redeploy", "sleep.agent.restart"]
 
 [[feature]]

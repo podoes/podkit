@@ -142,10 +142,28 @@ struct Raw {
 	event: PodgateEvent,
 }
 
+/// An entry of podgate's feed: one this build reads, or the JSON of one it cannot (a kind it
+/// knows with fields it does not). The second must not take the others in the poll with it.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Entry {
+	Event(Raw),
+	Unreadable(serde_json::Value),
+}
+
+impl Entry {
+	fn seq(&self) -> Option<u64> {
+		match self {
+			Self::Event(raw) => Some(raw.seq),
+			Self::Unreadable(value) => value.get("seq").and_then(serde_json::Value::as_u64),
+		}
+	}
+}
+
 #[derive(Debug, Deserialize)]
 struct Feed {
 	boot_id: String,
-	events: Vec<Raw>,
+	events: Vec<Entry>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -165,8 +183,9 @@ enum Answer {
 enum Plan {
 	/// The numbers are no longer comparable: start from the newest event, replay nothing.
 	Resync,
-	/// Handle these, oldest first.
-	Handle(Vec<(u64, PodgateEvent)>),
+	/// Handle these, oldest first. `None` is an entry that cannot be read: it is skipped, but
+	/// the position moves past it.
+	Handle(Vec<(u64, Option<PodgateEvent>)>),
 }
 
 fn plan(cursor: &Cursor, answer: Answer) -> Plan {
@@ -176,8 +195,19 @@ fn plan(cursor: &Cursor, answer: Answer) -> Plan {
 		Answer::Events(feed) => Plan::Handle(
 			feed.events
 				.into_iter()
-				.filter(|e| e.seq > cursor.seq)
-				.map(|e| (e.seq, e.event))
+				.filter_map(|entry| {
+					let seq = entry.seq().or_else(|| {
+						warn!(entry = ?entry, "podgate sent an event with no position, skipping it");
+						None
+					})?;
+					(seq > cursor.seq).then_some((
+						seq,
+						match entry {
+							Entry::Event(raw) => Some(raw.event),
+							Entry::Unreadable(_) => None,
+						},
+					))
+				})
 				.collect(),
 		),
 	}
@@ -188,7 +218,7 @@ fn plan(cursor: &Cursor, answer: Answer) -> Plan {
 fn newest(answer: Answer) -> Result<Cursor, u64> {
 	match answer {
 		Answer::Events(feed) => Ok(Cursor {
-			seq: feed.events.last().map_or(0, |e| e.seq),
+			seq: feed.events.iter().filter_map(Entry::seq).max().unwrap_or(0),
 			boot_id: feed.boot_id,
 		}),
 		Answer::Gone(gone) => Err(gone.oldest),
@@ -264,6 +294,29 @@ async fn mark_asleep(data_dir: &Path, prefix: &str, live: &BTreeSet<String>, nam
 	names.retain(|n| !n.starts_with(prefix) || live.contains(n));
 	names.insert(name.to_owned());
 	write_sleeping(data_dir, &names).await;
+}
+
+/// Stops `name` so that it sleeps: recorded first, then stopped. The other way round, the agent
+/// dying between the two leaves a stopped container that no wake may start, and a stop someone
+/// asked for in between (it forgets the name first) would be recorded as sleep afterwards. A
+/// running container with an entry shows as awake and is never woken, so the record can wait for
+/// the stop; one whose stop failed is forgotten again.
+///
+/// # Errors
+/// The stop failed.
+async fn put_to_sleep(
+	data_dir: &Path,
+	prefix: &str,
+	live: &BTreeSet<String>,
+	name: &str,
+	stop: impl AsyncFnOnce() -> Result<(), PodmanError>,
+) -> Result<(), PodmanError> {
+	mark_asleep(data_dir, prefix, live, name).await;
+	if let Err(e) = stop().await {
+		forget(data_dir, name).await;
+		return Err(e);
+	}
+	Ok(())
 }
 
 /// `name` no longer sleeps: it started, or someone stopped or removed it on purpose. Its idle
@@ -348,8 +401,14 @@ impl Sleepers for Host {
 			};
 			// Out of the desired set first, or the supervisor would start it again.
 			self.supervisor.remove(name).await;
-			self.podman.stop(name).await?;
-			mark_asleep(&self.data_dir, &format!("podkit-{service}-"), &live, name).await;
+			put_to_sleep(
+				&self.data_dir,
+				&format!("podkit-{service}-"),
+				&live,
+				name,
+				|| self.podman.stop(name),
+			)
+			.await?;
 			stopped += 1;
 		}
 		Ok(stopped)
@@ -493,7 +552,22 @@ async fn step(
 		Plan::Handle(events) => {
 			let mut at = current;
 			for (seq, event) in events {
-				handle(actions, log, &event).await?;
+				match event {
+					None => warn!(
+						boot_id = %at.boot_id, seq,
+						"podgate sent an event this build cannot read, skipping it"
+					),
+					Some(event) => match handle(actions, log, &event).await {
+						Ok(()) => {}
+						// Podman answered that it will not do it: it would say so again, and the
+						// events behind this one would wait for it for good.
+						Err(e) if !e.is_transient() => warn!(
+							boot_id = %at.boot_id, seq, event = ?event, error = %e,
+							"podman refused what podgate's event asks for, skipping it"
+						),
+						Err(e) => return Err(e.into()),
+					},
+				}
 				at.seq = seq;
 				save_cursor(cursor_path, &at).await;
 				*cursor = Some(at.clone());
@@ -570,7 +644,14 @@ mod tests {
 			{"seq":3,"kind":"canary_regressed","app":"podkit-app-7","revision":"d-4","error_permille":80},
 			{"seq":4,"kind":"revision_drained","app":"podkit-app-7","revision":"d-3"}]}"#;
 		let feed: Feed = serde_json::from_str(body).unwrap();
-		let kinds: Vec<_> = feed.events.iter().map(|e| (e.seq, &e.event)).collect();
+		let kinds: Vec<_> = feed
+			.events
+			.iter()
+			.map(|e| match e {
+				Entry::Event(raw) => (raw.seq, &raw.event),
+				Entry::Unreadable(v) => panic!("unreadable: {v}"),
+			})
+			.collect();
 		assert_eq!(
 			kinds,
 			[
@@ -611,6 +692,7 @@ mod tests {
 		};
 		let seqs: Vec<u64> = events.iter().map(|(seq, _)| *seq).collect();
 		assert_eq!(seqs, [5, 6]);
+		assert!(events.iter().all(|(_, event)| event.is_some()));
 	}
 
 	#[test]
@@ -717,6 +799,10 @@ mod tests {
 	struct Fake {
 		calls: RefCell<Vec<String>>,
 		fail: bool,
+		/// A wake of this service is refused by Podman for good.
+		refused: Option<&'static str>,
+		/// A wake of this service fails because Podman cannot be reached.
+		unreachable: Option<&'static str>,
 	}
 
 	#[allow(
@@ -726,8 +812,11 @@ mod tests {
 	impl Sleepers for Fake {
 		async fn wake(&self, service: &str) -> Result<usize, PodmanError> {
 			self.calls.borrow_mut().push(format!("wake {service}"));
-			if self.fail {
+			if self.fail || self.refused == Some(service) {
 				return Err(PodmanError::Invalid("podman is down".into()));
+			}
+			if self.unreachable == Some(service) {
+				return Err(PodmanError::Io(io::Error::other("podman is restarting")));
 			}
 			Ok(1)
 		}
@@ -881,6 +970,158 @@ mod tests {
 				.await
 				.unwrap();
 		});
+	}
+
+	/// A podgate stand-in on a unix socket that answers its one request with exactly `body`.
+	fn serve_body(socket: &Path, body: String) {
+		let listener = tokio::net::UnixListener::bind(socket).unwrap();
+		tokio::spawn(async move {
+			let (mut stream, _) = listener.accept().await.unwrap();
+			let mut request = [0_u8; 1024];
+			let _ = stream.read(&mut request).await.unwrap();
+			stream
+				.write_all(
+					format!("HTTP/1.0 200 OK\r\ncontent-type: application/json\r\n\r\n{body}")
+						.as_bytes(),
+				)
+				.await
+				.unwrap();
+		});
+	}
+
+	/// What one poll of a feed with `events` does: the cursor it ends at, what the agent did, and
+	/// what it logged.
+	async fn run_step(
+		events: serde_json::Value,
+		fake: &Fake,
+	) -> (Result<(), StepError>, Cursor, Vec<PodgateEventRecord>) {
+		let dir = tempfile::tempdir().unwrap();
+		let socket = dir.path().join("admin.sock");
+		serve_body(
+			&socket,
+			serde_json::json!({"boot_id": "b1", "events": events}).to_string(),
+		);
+		let log = Log::with_boot_id("b".into());
+		let mut at = Some(cursor("b1", 0));
+		let result = step(
+			&socket,
+			&dir.path().join("events.cursor"),
+			&mut at,
+			fake,
+			&log,
+		)
+		.await;
+		(result, at.unwrap(), log.after(0).unwrap().events)
+	}
+
+	#[tokio::test]
+	async fn an_event_podman_refuses_or_nobody_can_read_does_not_stall_the_feed_behind_it() {
+		let fake = Fake {
+			refused: Some("app-7"),
+			..Fake::default()
+		};
+		let (result, at, logged) = run_step(
+			serde_json::json!([
+				{"seq": 1, "kind": "wake_requested", "app": "podkit-app-7"},
+				{"seq": 2, "kind": "app_idle"},
+				{"seq": 3, "kind": "app_idle", "app": "podkit-app-8"},
+			]),
+			&fake,
+		)
+		.await;
+		result.unwrap();
+		assert_eq!(*fake.calls.borrow(), ["wake app-7", "sleep app-8"]);
+		assert_eq!(at.seq, 3, "the position moved past both");
+		assert_eq!(logged.len(), 1);
+		assert_eq!(
+			logged[0].event,
+			PodgateEvent::AppIdle {
+				app: "podkit-app-8".into()
+			}
+		);
+	}
+
+	#[tokio::test]
+	async fn an_unreadable_event_last_in_the_poll_is_passed_so_it_is_not_asked_for_again() {
+		let (result, at, logged) = run_step(
+			serde_json::json!([{"seq": 1, "kind": "wake_requested"}]),
+			&Fake::default(),
+		)
+		.await;
+		result.unwrap();
+		assert_eq!(at.seq, 1);
+		assert!(logged.is_empty());
+	}
+
+	#[tokio::test]
+	async fn an_event_that_failed_because_podman_was_unreachable_is_tried_again() {
+		let fake = Fake {
+			unreachable: Some("app-7"),
+			..Fake::default()
+		};
+		let (result, at, _) = run_step(
+			serde_json::json!([
+				{"seq": 1, "kind": "wake_requested", "app": "podkit-app-7"},
+				{"seq": 2, "kind": "app_idle", "app": "podkit-app-8"},
+			]),
+			&fake,
+		)
+		.await;
+		assert!(result.is_err());
+		assert_eq!(at.seq, 0, "the position stays before it");
+		assert_eq!(
+			*fake.calls.borrow(),
+			["wake app-7"],
+			"nothing behind it ran yet"
+		);
+	}
+
+	#[tokio::test]
+	async fn a_container_is_recorded_asleep_before_it_is_stopped_and_forgotten_when_the_stop_fails()
+	{
+		let dir = tempfile::tempdir().unwrap();
+		tokio::fs::create_dir_all(dir.path().join("podgate"))
+			.await
+			.unwrap();
+		let live = BTreeSet::from(["podkit-app-7-12".to_owned()]);
+		put_to_sleep(
+			dir.path(),
+			"podkit-app-7-",
+			&live,
+			"podkit-app-7-12",
+			async || {
+				assert!(
+					sleeping(dir.path()).await.contains("podkit-app-7-12"),
+					"an agent that dies while the stop runs must still know it is asleep"
+				);
+				Ok(())
+			},
+		)
+		.await
+		.unwrap();
+		assert!(sleeping(dir.path()).await.contains("podkit-app-7-12"));
+
+		forget(dir.path(), "podkit-app-7-12").await;
+		let failed = put_to_sleep(
+			dir.path(),
+			"podkit-app-7-",
+			&live,
+			"podkit-app-7-12",
+			async || Err(PodmanError::Invalid("cannot stop".into())),
+		)
+		.await;
+		assert!(failed.is_err());
+		assert!(
+			sleeping(dir.path()).await.is_empty(),
+			"a container that did not stop is not asleep"
+		);
+	}
+
+	#[test]
+	fn only_answers_that_will_not_change_are_poison() {
+		assert!(PodmanError::Io(io::Error::other("x")).is_transient());
+		assert!(!PodmanError::Invalid("x".into()).is_transient());
+		assert!(!PodmanError::Build("x".into()).is_transient());
 	}
 
 	#[tokio::test]
