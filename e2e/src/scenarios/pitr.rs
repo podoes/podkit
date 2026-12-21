@@ -8,9 +8,10 @@ use serde_json::{Value, json};
 use super::common::local_server;
 use crate::ctx::{Ctx, until};
 
-const BUCKET: &str = "podkit-pitr";
-const ACCESS_KEY: &str = "GK0123456789abcdef01234567";
-const SECRET_KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+pub(super) const BUCKET: &str = "podkit-pitr";
+pub(super) const ACCESS_KEY: &str = "GK0123456789abcdef01234567";
+pub(super) const SECRET_KEY: &str =
+	"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
 /// A database with PITR on archives its WAL into the bucket of the lab's `garage` node. Rows are
 /// written in two batches with the archive running between them; a restore to the time between

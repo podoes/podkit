@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 use crate::ctx::{Ctx, until};
 
 pub const IMAGE: &str = "traefik/whoami:v1.10";
+/// An image with a shell and `nc` that serves on port 80 by itself, for scenarios that look from
+/// inside the container.
+pub const SHELL_IMAGE: &str = "docker.io/library/nginx:1.27-alpine";
 
 /// The team's own server once it is active.
 pub async fn local_server(ctx: &Ctx, secs: u64) -> Result<Value> {
@@ -108,13 +111,24 @@ pub async fn create_app(ctx: &Ctx, label: &str, server_id: &Value) -> Result<Dep
 
 /// Create an application in `project`, without deploying.
 pub async fn add_app(ctx: &Ctx, project: &str, label: &str, server_id: &Value) -> Result<Deployed> {
+	add_image_app(ctx, project, label, server_id, IMAGE).await
+}
+
+/// Create an application of `image` in `project`, without deploying.
+pub async fn add_image_app(
+	ctx: &Ctx,
+	project: &str,
+	label: &str,
+	server_id: &Value,
+	image: &str,
+) -> Result<Deployed> {
 	let slug = format!("e2e-{}-{label}", ctx.run_id);
 	let app = ctx
 		.post(
 			&ctx.team_path(&format!("/projects/{project}/applications")),
 			&json!({
 				"name": format!("E2E {label}"), "slug": slug, "server_id": server_id,
-				"image": IMAGE, "container_port": 80,
+				"image": image, "container_port": 80,
 			}),
 		)
 		.await
