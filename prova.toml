@@ -442,9 +442,6 @@ title = "Limit what a team or project can create and use"
 doc = "docs/quotas.md"
 paths = ["crates/core/src/quotas/**"]
 scenarios = ["smoke.quotas"]
-unproven = [
-	{ what = "quota race lock order", issue = 493, blocks_release = false },
-]
 
 [[feature]]
 id = "registries"

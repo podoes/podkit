@@ -619,6 +619,12 @@ pub async fn remove(s: &AppState, user: UserId, team: TeamId, id: ServerId) -> A
 			named.join(", ")
 		)));
 	}
+	// The scans in id order, before the cascade takes them in the order its plan scans them: a
+	// scan that is merged into an earlier one holds the earlier one and then wants its own row.
+	sqlx::query("SELECT id FROM image_scans WHERE server_id = $1 ORDER BY id FOR UPDATE")
+		.bind(server.id)
+		.fetch_all(&mut *tx)
+		.await?;
 	super::delete(&mut *tx, team, server.id)
 		.await
 		.map_err(|e| {

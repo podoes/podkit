@@ -13,18 +13,20 @@ use crate::teams::delete_tests::{together, until_waiting};
 use crate::tests::{call, count, db_test, rows_pointing_at, server_id, state, user_with_team};
 
 #[derive(Clone)]
-struct World {
+pub(super) struct World {
 	app: Router,
-	db: PgPool,
+	pub(super) state: crate::state::AppState,
+	pub(super) db: PgPool,
 	token: String,
-	team: i64,
+	pub(super) team: i64,
 	local: i64,
 	key: i64,
 }
 
 impl World {
-	async fn new(db: PgPool) -> Self {
-		let app = crate::routes::routes(state(db.clone())).await.unwrap();
+	pub(super) async fn new(db: PgPool) -> Self {
+		let state = state(db.clone());
+		let app = crate::routes::routes(state.clone()).await.unwrap();
 		let (token, team) = user_with_team(&app, "alice").await;
 		let local = server_id(&db, team).await;
 		let key = crate::ids::SshKeyId::generate().0;
@@ -39,6 +41,7 @@ impl World {
 		.unwrap();
 		Self {
 			app,
+			state,
 			db,
 			token,
 			team,
@@ -47,12 +50,17 @@ impl World {
 		}
 	}
 
-	async fn send(&self, method: &str, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+	pub(super) async fn send(
+		&self,
+		method: &str,
+		path: &str,
+		body: Option<Value>,
+	) -> (StatusCode, Value) {
 		let uri = format!("/api/v1/teams/{}{path}", self.team);
 		call(&self.app, method, &uri, Some(&self.token), body).await
 	}
 
-	async fn project(&self, slug: &str) -> i64 {
+	pub(super) async fn project(&self, slug: &str) -> i64 {
 		let (s, p) = self
 			.send(
 				"POST",
@@ -65,7 +73,7 @@ impl World {
 	}
 
 	/// A server of the team that is not the local one, so it can be deleted.
-	async fn remote(&self, name: &str) -> i64 {
+	pub(super) async fn remote(&self, name: &str) -> i64 {
 		let id = crate::ids::ServerId::generate().0;
 		sqlx::query(
 			"INSERT INTO servers
@@ -82,7 +90,7 @@ impl World {
 		id
 	}
 
-	async fn create_environment(&self, project: i64) -> (StatusCode, Value) {
+	pub(super) async fn create_environment(&self, project: i64) -> (StatusCode, Value) {
 		let body = json!({ "name": "qa", "slug": "qa" });
 		self.send(
 			"POST",
@@ -92,7 +100,12 @@ impl World {
 		.await
 	}
 
-	async fn create_app(&self, project: i64, server: i64, slug: &str) -> (StatusCode, Value) {
+	pub(super) async fn create_app(
+		&self,
+		project: i64,
+		server: i64,
+		slug: &str,
+	) -> (StatusCode, Value) {
 		let body = json!({
 			"name": slug, "slug": slug, "server_id": server,
 			"image": "traefik/whoami:v1.10", "container_port": 80,
@@ -105,19 +118,19 @@ impl World {
 		.await
 	}
 
-	async fn delete_project(&self, project: i64) -> (StatusCode, Value) {
+	pub(super) async fn delete_project(&self, project: i64) -> (StatusCode, Value) {
 		self.send("DELETE", &format!("/projects/{project}"), None)
 			.await
 	}
 
-	async fn delete_server(&self, server: i64) -> (StatusCode, Value) {
+	pub(super) async fn delete_server(&self, server: i64) -> (StatusCode, Value) {
 		self.send("DELETE", &format!("/servers/{server}"), None)
 			.await
 	}
 }
 
 /// What a delete in flight holds: the parent's row, locked, not yet removed.
-async fn holding(
+pub(super) async fn holding(
 	db: &PgPool,
 	table: &'static str,
 	id: i64,
@@ -135,7 +148,7 @@ async fn holding(
 
 /// What a create in flight holds: an application inserted and not committed, so a share lock
 /// on its project and its server.
-async fn inserting(
+pub(super) async fn inserting(
 	db: &PgPool,
 	id: i64,
 	project: i64,

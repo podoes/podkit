@@ -27,7 +27,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::change::Change;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, ProjectId, ServerId, TeamId, UserId};
+use crate::ids::{ApplicationId, DeploymentId, ProjectId, ServerId, TeamId, UserId};
 use crate::scope;
 use crate::servers::Server;
 use crate::state::AppState;
@@ -196,6 +196,22 @@ pub async fn settings(
 			.fetch_optional(db)
 			.await?;
 	Ok(stored.flatten().map(|Json(policy)| policy))
+}
+
+/// Whether the running deploy job of `deployment` was claimed for an application with no canary
+/// policy. The one-canary-per-server rule is checked at the claim, so a policy set after it waits
+/// for the application's next deploy.
+pub async fn claimed_plain(
+	db: impl PgExecutor<'_>,
+	deployment: DeploymentId,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM jobs
+		WHERE kind = 'deploy' AND target_id = $1 AND status = 'running' AND canary IS FALSE)",
+	)
+	.bind(deployment.0)
+	.fetch_one(db)
+	.await
 }
 
 /// Whether any application on the host of `server`, whichever team's row it is on, has a canary

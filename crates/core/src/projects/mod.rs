@@ -6,6 +6,8 @@ mod routes;
 pub mod service;
 
 #[cfg(test)]
+mod lock_order_tests;
+#[cfg(test)]
 mod race_tests;
 
 pub use routes::router;
