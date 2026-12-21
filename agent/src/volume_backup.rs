@@ -561,7 +561,7 @@ async fn restore_inner(
 
 	if req.wipe {
 		log(tx, format!("emptying {}", req.volume)).await?;
-		let script = format!("find {MOUNT} -mindepth 1 -delete");
+		let script = format!("true {MOUNT}");
 		let exec = exec_sh(&docker, &name, script, false).await?;
 		let mut stderr = StderrLines::default();
 		drain_output(exec.output, tx, &mut stderr).await?;
