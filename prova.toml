@@ -533,7 +533,7 @@ scenarios = ["smoke.backups"]
 id = "pitr"
 title = "Restore a database to a point in time"
 doc = "docs/pitr.md"
-paths = ["crates/core/src/backups/pitr/**"]
+paths = ["crates/core/src/backups/pitr/**", "agent/src/pitr.rs"]
 scenarios = ["pitr.restore.garage"]
 
 [[feature]]

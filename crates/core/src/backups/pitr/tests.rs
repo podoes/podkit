@@ -346,6 +346,44 @@ fn an_outage_that_uploaded_late_segments_does_not_drop_the_one_the_target_needs(
 	assert_eq!(chosen.wal.len(), 7);
 }
 
+/// A spool that stalled records a completion time for every segment that waited when it
+/// drained: all of them after the target. The choice stops two segments in, short of the commit
+/// the target needs, and what follows must be offered to the restore instead of dropping the
+/// target.
+#[test]
+fn a_stalled_archive_leaves_the_target_in_wal_the_choice_did_not_take() {
+	let bases = [base(1, "000000010000000000000010", at(1, 3, 2))];
+	// Segments 0x10..=0x20 completed every half hour from 03:00, but the spool stalled after
+	// 0x11 and recorded the rest at 11:00, when it drained; the target is 05:10.
+	let mut archive = segments(0x10, 0x20, at(1, 3, 0));
+	for w in &mut archive[2..] {
+		w.completed_at = Some(at(1, 11, 0));
+	}
+	let chosen = plan(&bases, &archive, Some(at(1, 11, 0)), at(1, 5, 10)).unwrap();
+	assert_eq!(chosen.wal.last().unwrap().name, "000000010000000000000013");
+	let further = chosen.further_wal(&archive);
+	assert_eq!(further.first().unwrap().name, "000000010000000000000014");
+	assert_eq!(further.last().unwrap().name, "000000010000000000000020");
+	assert_eq!(chosen.wal.len() + further.len(), archive.len());
+}
+
+#[test]
+fn nothing_follows_a_choice_that_took_the_end_of_the_archive_or_meets_a_gap() {
+	let bases = [base(1, "000000010000000000000010", at(1, 3, 2))];
+	let mut archive = segments(0x10, 0x14, at(1, 3, 0));
+	let until = at(1, 5, 0);
+	let chosen = plan(&bases, &archive, Some(until), until).unwrap();
+	assert!(chosen.further_wal(&archive).is_empty());
+
+	let chosen = plan(&bases, &archive, Some(until), at(1, 3, 10)).unwrap();
+	assert_eq!(chosen.wal.last().unwrap().name, "000000010000000000000012");
+	archive.remove(3);
+	assert!(
+		chosen.further_wal(&archive).is_empty(),
+		"a missing segment ends what can be read on"
+	);
+}
+
 #[test]
 fn a_missing_segment_in_the_middle_is_a_gap_with_its_predecessor_named() {
 	let bases = [base(1, "0000000100000000000000FD", at(1, 3, 2))];
@@ -629,6 +667,59 @@ mod api {
 			.await;
 		assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
 		assert!(body.to_string().contains("Postgres only"), "{body}");
+	}
+
+	/// A backup target whose address the outbound policy never reaches would save and then fail
+	/// at its first restore, so saving it is refused, with the reason and what to use instead.
+	#[db_test(migrator = "crate::db::MIGRATOR")]
+	async fn a_backup_target_on_loopback_is_refused_when_it_is_saved(db: PgPool) {
+		let f = Fx::new(db.clone(), "postgres").await;
+		let url = format!("/api/v1/teams/{}/backup-targets", f.team);
+		let body = |endpoint: &str, name: &str| {
+			json!({
+				"name": name, "endpoint": endpoint, "region": "us-east-1", "bucket": "b",
+				"path_style": true, "prefix": "", "access_key_id": "k", "secret_access_key": "s",
+			})
+		};
+		let before = crate::tests::dbs::target_count(&db).await;
+		for endpoint in [
+			"http://localhost:9000",
+			"https://localhost:9000",
+			"http://127.0.0.1:9000",
+			"https://127.0.0.1:9000",
+			"http://[::1]:9000",
+		] {
+			let (status, answer) = call(
+				&f.app,
+				"POST",
+				&url,
+				Some(&f.token),
+				Some(body(endpoint, "loop")),
+			)
+			.await;
+			assert_eq!(
+				status,
+				StatusCode::UNPROCESSABLE_ENTITY,
+				"{endpoint}: {answer}"
+			);
+			let message = answer["error"].as_str().unwrap();
+			assert!(message.contains("never connects to localhost"), "{message}");
+			assert!(
+				message.contains("private address"),
+				"says what to use: {message}"
+			);
+		}
+		assert_eq!(crate::tests::dbs::target_count(&db).await, before);
+
+		let (status, answer) = call(
+			&f.app,
+			"POST",
+			&url,
+			Some(&f.token),
+			Some(body("https://s3.example.com", "remote")),
+		)
+		.await;
+		assert!(status.is_success(), "{status} {answer}");
 	}
 
 	impl Fx {

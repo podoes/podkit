@@ -7,7 +7,7 @@ section_backups() {
 	local targets="/teams/$TEAM/backup-targets"
 
 	ui_post "$targets" "$(jq -n --arg n "$name" --arg s "$secret" \
-		'{name: $n, endpoint: "http://localhost:9000", region: "us-east-1", bucket: "podkit", prefix: "", path_style: true, access_key_id: "smoke-key", secret_access_key: $s}')"
+		'{name: $n, endpoint: "https://s3.smoke.example.com:9000", region: "us-east-1", bucket: "podkit", prefix: "", path_style: true, access_key_id: "smoke-key", secret_access_key: $s}')"
 	expect_body "window.location.assign" "POST $targets"
 	expect_page "$targets" "$name"
 	! grep -qF -- "$secret" "$BODY" || fail "GET $targets: the secret key is in the page"

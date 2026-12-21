@@ -475,6 +475,13 @@ pub fn request(
 	}
 }
 
+/// What the log says a drill of a point-in-time database rebuilds: the plan is the newest base
+/// backup and all the WAL after it, with no target time, so the copy ends where the archive
+/// does as it is when the job runs.
+fn pitr_what(database: &str) -> String {
+	format!("the newest base backup of {database} and all the WAL archived after it")
+}
+
 /// Runs one `RestoreDrill` job.
 ///
 /// # Errors
@@ -494,16 +501,9 @@ pub async fn run(
 	mark_running(&state.db, id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	let (client, body, what) = if let Some(target) = drill.pitr_target {
+	let (client, body, what) = if drill.pitr_target.is_some() {
 		let (client, body, name) = super::pitr::drill_request(state, id, &drill).await?;
-		(
-			client,
-			body,
-			format!(
-				"{name} restored to {}",
-				super::pitr::target_time_setting(target)
-			),
-		)
+		(client, body, pitr_what(&name))
 	} else {
 		let backup = drill
 			.backup_id

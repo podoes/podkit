@@ -203,6 +203,14 @@ async fn bad_target_input_is_an_inline_message_and_adds_nothing(db: PgPool) {
 			"endpoint must use https",
 		),
 		(
+			json!({ "name": "x", "endpoint": "https://localhost:9000", "path_style": true }),
+			"podkit never connects to localhost",
+		),
+		(
+			json!({ "name": "x", "endpoint": "http://127.0.0.1:9000", "path_style": true }),
+			"podkit never connects to localhost",
+		),
+		(
 			json!({ "name": "x", "endpoint": "nope" }),
 			"That endpoint isn't valid.",
 		),

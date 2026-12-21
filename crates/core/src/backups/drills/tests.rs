@@ -10,7 +10,7 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 
 use super::schedule::{next_due, normalize};
-use super::{DrillStatus, judge, limits, request};
+use super::{DrillStatus, judge, limits, pitr_what, request};
 use crate::databases::{Credentials, Database, DatabaseStatus, EngineKind};
 use crate::error::ServerError;
 use crate::ids::{DatabaseId, EnvironmentId, ProjectId, RestoreDrillId, ServerId};
@@ -18,6 +18,18 @@ use crate::jobs::{JobFailure, JobKind, fail_target};
 use crate::tests::state;
 
 // --- pure pieces ---------------------------------------------------------------------------
+
+/// The drill of a point-in-time database replays everything archived, with no target time; its
+/// log must not say it was restored "to" a time.
+#[test]
+fn a_pitr_drill_log_says_it_replays_all_the_archive_not_a_time() {
+	let what = pitr_what("orders");
+	assert!(!what.contains("restored to"), "{what}");
+	assert_eq!(
+		what,
+		"the newest base backup of orders and all the WAL archived after it"
+	);
+}
 
 #[test]
 fn drill_passes_with_tables_and_at_least_the_source_count() {
