@@ -618,6 +618,24 @@ pub async fn relax(ctx: Arc<Ctx>, req: PitrRelaxRequest, tx: mpsc::Sender<Event>
 	let _ = tx.send(event).await;
 }
 
+/// When Postgres says the last transaction it replayed committed, from a log tail.
+fn last_commit_time(tail: &str) -> Option<&str> {
+	const SAID: &str = "last completed transaction was at log time ";
+	let (_, rest) = tail.rsplit_once(SAID)?;
+	rest.lines().next().map(str::trim).filter(|t| !t.is_empty())
+}
+
+/// Whether the newest container's log tail says the server stopped for want of WAL after the
+/// target. `None` is no container at all: nothing confirms why recovery stopped, so nothing
+/// is let through.
+fn confirm_ended_early(tail: Option<&str>) -> Result<(), String> {
+	match tail {
+		None => Err("found no server of this database to confirm why recovery stopped".to_owned()),
+		Some(tail) if tail.contains(ENDED_EARLY) => Ok(()),
+		Some(_) => Err("the server did not stop for want of WAL after the target".to_owned()),
+	}
+}
+
 async fn relax_inner(
 	ctx: &Ctx,
 	req: &PitrRelaxRequest,
@@ -631,6 +649,14 @@ async fn relax_inner(
 	if !req.data_path.starts_with('/') || req.data_path.contains("..") {
 		return Err(format!("invalid data path {:?}", req.data_path));
 	}
+	if let Some(w) = req.wal.iter().find(|w| !valid_wal_name(&w.name)) {
+		return Err(format!("invalid segment name {:?}", w.name));
+	}
+	let wal_volume = match (&req.wal_volume, req.wal.is_empty()) {
+		(Some(volume), false) if valid_ref(volume, false) => Some(volume.as_str()),
+		(_, true) => None,
+		_ => return Err("more WAL needs a valid WAL volume".to_owned()),
+	};
 	let podman = ctx.podman();
 	let prefix = format!("podkit-{}-", req.service);
 	let newest = podman
@@ -640,31 +666,66 @@ async fn relax_inner(
 		.into_iter()
 		.max_by_key(|c| c.created)
 		.and_then(|c| summary_name(&c).map(str::to_owned));
-	if let Some(name) = newest {
-		let mut tail = String::new();
-		let mut logs = std::pin::pin!(podman.logs(&name, Some(200), false));
-		while let Some(item) = logs.next().await {
-			if let Ok(chunk) = item {
-				tail.push_str(&String::from_utf8_lossy(&chunk.into_bytes()));
+	let tail = match newest {
+		Some(name) => {
+			let mut tail = String::new();
+			let mut logs = std::pin::pin!(podman.logs(&name, Some(200), false));
+			while let Some(item) = logs.next().await {
+				if let Ok(chunk) = item {
+					tail.push_str(&String::from_utf8_lossy(&chunk.into_bytes()));
+				}
 			}
+			Some(tail)
 		}
-		if !tail.contains(ENDED_EARLY) {
-			return Err("the server did not stop for want of WAL after the target".to_owned());
-		}
+		None => None,
+	};
+	confirm_ended_early(tail.as_deref())?;
+	if req.wal.is_empty()
+		&& let Some(at) = tail.as_deref().and_then(last_commit_time)
+	{
+		log(
+			tx,
+			format!(
+				"the last transaction in the archive committed at {at}, before the target: the new database is as of then, not as of the target"
+			),
+		)
+		.await?;
 	}
-	log(
-		tx,
-		"the archive ends before the target time; replaying to its end".to_owned(),
-	)
-	.await?;
 	ensure_image(&podman, &req.image, tx).await?;
 	let (name, _helper) = start_helper(
 		ctx,
 		&podman,
 		&req.image,
 		&req.data_volume,
-		None,
+		wal_volume,
 		&req.data_path,
+	)
+	.await?;
+	if wal_volume.is_some() {
+		log(
+			tx,
+			format!(
+				"the archive holds {} more WAL files after what was fetched; adding them",
+				req.wal.len()
+			),
+		)
+		.await?;
+		for wal in &req.wal {
+			let resp = download(&ctx.http, &wal.url).await?;
+			exec_feed(
+				ctx,
+				&name,
+				format!("set -e; gunzip > {RESTORE_DIR}/{}", wal.name),
+				resp,
+				tx,
+			)
+			.await?;
+		}
+		return Ok(());
+	}
+	log(
+		tx,
+		"the archive ends before the target time; replaying to its end".to_owned(),
 	)
 	.await?;
 	exec_run(
@@ -788,6 +849,28 @@ mod tests {
 		assert!(!valid_wal_name("../000000010000000000000003"));
 		assert!(!valid_wal_name("0000000100000000000000030"));
 		assert!(!valid_wal_name(""));
+	}
+
+	#[test]
+	fn the_last_commit_is_read_from_what_postgres_says_at_the_end_of_recovery() {
+		let tail = "LOG:  redo done at 0/5000060 system usage: CPU: user: 0.00 s\n\
+			LOG:  last completed transaction was at log time 2026-12-20 10:00:01.123456+00\n\
+			FATAL:  recovery ended before configured recovery target was reached\n";
+		assert_eq!(
+			last_commit_time(tail),
+			Some("2026-12-20 10:00:01.123456+00")
+		);
+		assert_eq!(last_commit_time("FATAL: nothing replayed\n"), None);
+	}
+
+	#[test]
+	fn a_server_that_did_not_stop_for_want_of_wal_is_not_let_through() {
+		assert!(confirm_ended_early(Some(&format!("LOG: x\nFATAL: {ENDED_EARLY}\n"))).is_ok());
+		assert!(confirm_ended_early(Some("FATAL: disk full")).is_err());
+		assert!(
+			confirm_ended_early(None).is_err(),
+			"with no container there is nothing to confirm it by"
+		);
 	}
 
 	#[test]

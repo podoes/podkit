@@ -31,6 +31,9 @@ pub struct CreateInput {
 	pub secret_access_key: String,
 }
 
+/// Why a loopback endpoint is refused when a target is saved.
+const LOOPBACK: &str = "podkit never connects to localhost, 127.0.0.0/8 or ::1, because a team could use a backup target to probe the services on the control plane's own machine. Use an address podkit can reach: the storage's hostname, or its private address (private networks need the setting in Settings → Registration).";
+
 fn invalid(what: &str) -> ServerError {
 	ServerError::Validation(format!("invalid {what}"))
 }
@@ -57,6 +60,23 @@ pub(crate) fn parse_endpoint(endpoint: &str) -> Result<Url, ServerError> {
 		_ => Err(ServerError::Validation(
 			"endpoint must use https (http is only allowed for localhost)".to_owned(),
 		)),
+	}
+}
+
+/// Whether `url` names this machine: `localhost`, a name under it, or a loopback address.
+fn names_loopback(url: &Url) -> bool {
+	match url.host() {
+		Some(Host::Domain(d)) => {
+			let d = d.trim_end_matches('.');
+			d.eq_ignore_ascii_case("localhost")
+				|| d.rsplit_once('.')
+					.is_some_and(|(_, tld)| tld.eq_ignore_ascii_case("localhost"))
+		}
+		Some(Host::Ipv4(ip)) => ip.is_loopback(),
+		Some(Host::Ipv6(ip)) => {
+			ip.is_loopback() || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+		}
+		None => false,
 	}
 }
 
@@ -194,6 +214,14 @@ pub async fn create(
 ) -> AppResult<BackupTarget> {
 	authorize(&s.db, user, team, Action::Create, Resource::Backup).await?;
 	validate_input(&mut body)?;
+	// The outbound policy never connects to loopback, so such a target would save and then
+	// fail at its first use (a restore, a base backup's retention), long after anyone is looking.
+	if names_loopback(&parse_endpoint(&body.endpoint)?) {
+		return Err(ServerError::Unprocessable {
+			message: LOOPBACK.to_owned(),
+			issues: serde_json::json!([]),
+		});
+	}
 
 	let secret = s.secrets.encrypt(&body.secret_access_key).map_err(|e| {
 		tracing::error!("failed to encrypt backup target secret: {e}");
@@ -300,6 +328,28 @@ mod tests {
 		];
 		for (endpoint, ok) in cases {
 			assert_eq!(parse_endpoint(endpoint).is_ok(), ok, "{endpoint}");
+		}
+	}
+
+	#[test]
+	fn loopback_endpoints_are_named_as_such() {
+		let cases = [
+			("http://localhost:9000", true),
+			("https://LOCALHOST", true),
+			("https://localhost.:9000", true),
+			("https://minio.localhost", true),
+			("http://127.0.0.1:9000", true),
+			("https://127.1.2.3", true),
+			("http://[::1]:9000", true),
+			("https://[::ffff:127.0.0.1]", true),
+			("https://s3.example.com", false),
+			("https://localhost.example.com", false),
+			("http://10.0.0.5:9000", false),
+			("https://[::2]", false),
+		];
+		for (endpoint, loopback) in cases {
+			let url = Url::parse(endpoint).unwrap();
+			assert_eq!(names_loopback(&url), loopback, "{endpoint}");
 		}
 	}
 

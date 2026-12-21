@@ -36,9 +36,11 @@ fn message(failure: JobFailure) -> String {
 	}
 }
 
-/// # Errors
-/// A message safe to show the database owner.
-pub(crate) async fn access(state: &AppState, database: &Database) -> Result<Access, String> {
+/// The backup target of `database` and its secret, and the team they belong to.
+async fn target_of(
+	state: &AppState,
+	database: &Database,
+) -> Result<(BackupTarget, Zeroizing<String>, TeamId), String> {
 	let target_id = database
 		.backup_target_id
 		.ok_or("the database has no backup target")?;
@@ -60,6 +62,13 @@ pub(crate) async fn access(state: &AppState, database: &Database) -> Result<Acce
 	if target.team_id != team {
 		return Err("backup target belongs to another team".to_owned());
 	}
+	Ok((target, secret, team))
+}
+
+/// # Errors
+/// A message safe to show the database owner.
+pub(crate) async fn access(state: &AppState, database: &Database) -> Result<Access, String> {
+	let (target, secret, team) = target_of(state, database).await?;
 	let server = scope::resource_server(&state.db, team, database.server_id)
 		.await
 		.map_err(|e| match e {
@@ -81,6 +90,46 @@ pub(crate) async fn access(state: &AppState, database: &Database) -> Result<Acce
 		secret,
 		client,
 	})
+}
+
+/// Deletes every object of the database's archive, `<prefix>/pitr/db-<id>/`, from its backup
+/// target: the base backups and the WAL. That path is podkit's own and holds nothing else.
+/// Returns how many objects went, and what is left when one could not be removed. A database
+/// that never archived has no target to ask.
+///
+/// # Errors
+/// Why the target could not be listed or an object not deleted.
+pub(crate) async fn remove_archive(state: &AppState, database: &Database) -> Result<usize, String> {
+	let archived: bool = sqlx::query_scalar(
+		"SELECT $2 OR EXISTS (SELECT 1 FROM pitr_base_backups WHERE database_id = $1)
+			OR EXISTS (SELECT 1 FROM pitr_wal_segments WHERE database_id = $1)",
+	)
+	.bind(database.id)
+	.bind(database.pitr_enabled)
+	.fetch_one(&state.db)
+	.await
+	.map_err(|e| e.to_string())?;
+	if !archived || database.backup_target_id.is_none() {
+		return Ok(0);
+	}
+	let (target, secret, _) = target_of(state, database).await?;
+	let prefix = super::root(&target, database.id);
+	let objects = backups::s3::list(&state.outbound, &target, &secret, &prefix)
+		.await
+		.map_err(|e| format!("cannot list the archive under {prefix}: {e}"))?;
+	let total = objects.len();
+	for (done, object) in objects.iter().enumerate() {
+		backups::s3::delete(&state.outbound, &target, &secret, &object.key)
+			.await
+			.map_err(|e| {
+				format!(
+					"cannot delete {}: {e}; {} of {total} objects under {prefix} are left",
+					object.key,
+					total - done
+				)
+			})?;
+	}
+	Ok(total)
 }
 
 /// What the Backups tab shows of the archive of a point-in-time database.

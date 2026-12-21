@@ -412,6 +412,31 @@ async fn remove_database(
 				.await
 				.map_err(agent_failure)?;
 		}
+		// The data is being destroyed on purpose, and the archive is its history, in a path of
+		// podkit's own. A target that cannot be reached does not hold the deletion back.
+		match crate::backups::pitr::service::remove_archive(state, database).await {
+			Ok(0) => {}
+			Ok(removed) => {
+				log.push(
+					Stream::System,
+					&format!(
+						"removed {removed} point-in-time archive objects from the backup target"
+					),
+				)
+				.await;
+			}
+			Err(why) => {
+				tracing::warn!(
+					database = database.id.0,
+					"point-in-time archive left: {why}"
+				);
+				log.push(
+					Stream::System,
+					&format!("the point-in-time archive was not removed: {why}"),
+				)
+				.await;
+			}
+		}
 	}
 	databases::delete(&state.db, database.id)
 		.await

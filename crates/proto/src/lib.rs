@@ -2506,10 +2506,13 @@ pub struct PitrRestoreRequest {
 	pub plan: PitrPlan,
 }
 
-/// `POST /v1/pitr/relax` body: after a server stopped because its archive ends before the
-/// target time, drop the target from its data directory so that the next start replays the
-/// archive to its end and promotes. Refused unless the server's log says that is why it
+/// `POST /v1/pitr/relax` body: after a server stopped because the WAL it was given ends before
+/// the target time, either add the WAL that follows it (`wal` is not empty) so that the next
+/// start can read on, or drop the target from its data directory so that the next start
+/// replays what there is and promotes. Refused unless the server's log says that is why it
 /// stopped. Streams [`Event::Log`], then [`Event::Done`] or [`Event::Failed`].
+///
+/// An agent from before `wal` existed ignores it and drops the target.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PitrRelaxRequest {
 	/// The database's service name, such as `db-12`.
@@ -2520,6 +2523,12 @@ pub struct PitrRelaxRequest {
 	pub data_volume: String,
 	/// Where the image mounts it.
 	pub data_path: String,
+	/// Podman volume that holds the WAL of the restore; needed with `wal`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub wal_volume: Option<String>,
+	/// WAL to add to `wal_volume`, in order. The target is kept.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub wal: Vec<WalObject>,
 }
 
 /// `POST /v1/pitr/{container}/base` body. Streams [`Event::Log`], then
