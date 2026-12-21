@@ -664,6 +664,55 @@ async fn the_agents_events_flip_the_flag_from_the_stored_position(db: PgPool) {
 	);
 }
 
+/// One entry of the agent's log that this build cannot read (a kind it knows, without the field
+/// it needs) must not hold up the entries behind it: the sweep read the whole batch as one
+/// document, failed, and tried the same batch again every 30 s for good.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_unreadable_event_is_skipped_and_the_one_behind_it_is_applied(db: PgPool) {
+	let w = World::new(db, Some("podgate")).await;
+	let app = w.create_app("shop").await;
+	assert_eq!(
+		w.sleep(app, json!({ "sleep_after_s": 300 })).await.0,
+		StatusCode::OK
+	);
+	let seen = w.agent();
+	sqlx::query(
+		"UPDATE servers SET podgate_events_boot_id = 'b1', podgate_events_seq = 4 WHERE id = $1",
+	)
+	.bind(w.server)
+	.execute(&w.state.db)
+	.await
+	.unwrap();
+
+	seen.lock().unwrap().answers.push((
+		200,
+		json!({ "boot_id": "b1", "latest": 6, "events": [
+			{ "seq": 5, "at": 0, "event": { "kind": "app_idle" } },
+			{ "seq": 6, "at": 0, "event": { "kind": "app_idle", "app": format!("podkit-app-{app}") } },
+		]}),
+	));
+	w.pull().await;
+	assert!(
+		w.sleeping(app).await,
+		"the event behind the poisoned one was applied"
+	);
+	assert_eq!(w.cursor().await.1, Some(6), "the position moved past both");
+
+	// A poisoned entry at the end of a batch is passed as well, so it is not read again.
+	seen.lock().unwrap().answers.push((
+		200,
+		json!({ "boot_id": "b1", "latest": 7, "events": [
+			{ "seq": 7, "at": 0, "event": { "kind": "wake_requested" } },
+		]}),
+	));
+	w.pull().await;
+	assert_eq!(w.cursor().await.1, Some(7));
+	assert!(
+		w.sleeping(app).await,
+		"an event nobody can read changes nothing"
+	);
+}
+
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_new_boot_or_a_410_resumes_from_the_newest_without_replaying(db: PgPool) {
 	let w = World::new(db, Some("podgate")).await;
