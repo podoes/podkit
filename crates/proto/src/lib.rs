@@ -1880,6 +1880,9 @@ pub enum DnsTestStepKind {
 	Remove,
 	/// See that the record is gone.
 	Gone,
+	/// A step a newer agent runs and this build does not know.
+	#[serde(other)]
+	Unknown,
 }
 
 /// How a step of a provider test went.
@@ -1894,6 +1897,9 @@ pub enum DnsTestStatus {
 	Failed,
 	/// It could not be checked or an earlier step failed; `detail` says which.
 	Skipped,
+	/// A status a newer agent reports and this build does not know. Never counts as a success.
+	#[serde(other)]
+	Unknown,
 }
 
 /// One step of a provider test.
@@ -1921,10 +1927,15 @@ pub struct DnsTestReport {
 }
 
 impl DnsTestReport {
-	/// Whether every step that ran worked, and the record is not left behind.
+	/// Whether every step that ran worked, and the record is not left behind. A step whose
+	/// status this build cannot read does not count as worked.
 	#[must_use]
 	pub fn ok(&self) -> bool {
-		!self.left_behind && self.steps.iter().all(|s| s.status != DnsTestStatus::Failed)
+		!self.left_behind
+			&& self
+				.steps
+				.iter()
+				.all(|s| !matches!(s.status, DnsTestStatus::Failed | DnsTestStatus::Unknown))
 	}
 }
 
@@ -3251,6 +3262,37 @@ mod tests {
 		}
 		let json = serde_json::to_string(&BuildOptions::default()).unwrap();
 		assert!(!json.contains("allow_private_git"), "{json}");
+	}
+
+	#[test]
+	fn a_dns_test_report_from_a_newer_agent_is_read_and_never_passes() {
+		let report: DnsTestReport = serde_json::from_str(
+			r#"{"record":"_acme-challenge-podkit-test.example.com","value":"v","left_behind":false,
+			"steps":[
+				{"step":"publish","status":"ok","detail":"added"},
+				{"step":"propagated","status":"ok","detail":"a step of a later agent"},
+				{"step":"gone","status":"degraded","detail":"a status of a later agent"}]}"#,
+		)
+		.unwrap();
+		let seen: Vec<_> = report.steps.iter().map(|s| (s.step, s.status)).collect();
+		assert_eq!(
+			seen,
+			[
+				(DnsTestStepKind::Publish, DnsTestStatus::Ok),
+				(DnsTestStepKind::Unknown, DnsTestStatus::Ok),
+				(DnsTestStepKind::Gone, DnsTestStatus::Unknown),
+			]
+		);
+		assert!(!report.ok());
+		let only_a_new_step: DnsTestReport = serde_json::from_str(
+			r#"{"record":"r","value":"v","left_behind":false,
+			"steps":[{"step":"propagated","status":"ok","detail":"d"}]}"#,
+		)
+		.unwrap();
+		assert!(
+			only_a_new_step.ok(),
+			"a known status of an unknown step is still read as it says"
+		);
 	}
 
 	#[test]

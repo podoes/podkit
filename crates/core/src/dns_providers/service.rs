@@ -463,7 +463,12 @@ pub async fn test(
 	let first_failure = report
 		.steps
 		.iter()
-		.find(|step| step.status == proto::DnsTestStatus::Failed)
+		.find(|step| {
+			matches!(
+				step.status,
+				proto::DnsTestStatus::Failed | proto::DnsTestStatus::Unknown
+			)
+		})
 		.map(|step| step.detail.clone());
 	audit::log(
 		&s.db,

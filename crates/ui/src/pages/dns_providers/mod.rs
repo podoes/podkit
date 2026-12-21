@@ -464,6 +464,7 @@ fn step_label(kind: proto::DnsTestStepKind) -> &'static str {
 		proto::DnsTestStepKind::Visible => "See it on the name server",
 		proto::DnsTestStepKind::Remove => "Remove the record",
 		proto::DnsTestStepKind::Gone => "See that it is gone",
+		proto::DnsTestStepKind::Unknown => "A step this version does not know",
 	}
 }
 
@@ -489,6 +490,7 @@ fn result_card(name: &str, tested: &Tested) -> Markup {
 										proto::DnsTestStatus::Warning => { span class="text-warning" { "warning" } }
 										proto::DnsTestStatus::Failed => { span class="text-destructive" { "failed" } }
 										proto::DnsTestStatus::Skipped => { "not checked" }
+										proto::DnsTestStatus::Unknown => { span class="text-warning" { "unknown" } }
 									}
 								}
 								br;
