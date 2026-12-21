@@ -2,6 +2,7 @@
 //! to the fingerprint it printed for each (`ssh-keygen -lf`).
 
 use super::*;
+use ssh_key::Mpint;
 
 fn fixture(name: &str) -> String {
 	let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ssh_keys/fixtures");
@@ -148,15 +149,18 @@ fn an_imported_rsa_pem_keeps_every_number_of_the_key_in_its_own_slot() {
 		let key = import(&pem).unwrap();
 		let stored = PrivateKey::from_openssh(key.private_openssh.as_str()).unwrap();
 		let pair = stored.key_data().rsa().unwrap();
-		let bytes = |m: &Mpint| m.as_positive_bytes().unwrap().to_vec();
+		let bytes = |m: &Mpint| {
+			let b = m.as_bytes();
+			b.strip_prefix(&[0]).unwrap_or(b).to_vec()
+		};
 		assert_eq!(
 			vec![
-				bytes(&pair.public.n),
-				bytes(&pair.public.e),
-				bytes(&pair.private.d),
-				bytes(&pair.private.p),
-				bytes(&pair.private.q),
-				bytes(&pair.private.iqmp),
+				bytes(pair.public().n()),
+				bytes(pair.public().e()),
+				bytes(pair.private().d()),
+				bytes(pair.private().p()),
+				bytes(pair.private().q()),
+				bytes(pair.private().iqmp()),
 			],
 			pem_rsa_numbers(&pem, pkcs8),
 			"{name}: n, e, d, p, q, iqmp"

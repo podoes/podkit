@@ -254,16 +254,18 @@ Every row is on top of the one before.
 | **after all three** (three runs) | **15.0-15.5 MB** (15380 / 15444 / 15844 KB) | 26.4 MB | |
 
 1. **One crypto stack.** `webauthn-rs` 0.6.2 is built on RustCrypto (`crypto-glue`), so
-   `cargo tree -i openssl-sys` is now empty. It needed `jsonwebtoken` 10 instead of 12 (12
-   wants `rsa` 0.10, which `crypto-glue` cannot share), which also puts `jsonwebtoken` on the
-   `rsa` 0.9 already in the tree. Stored passkeys keep working: the JSON of a passkey saved by
+   `cargo tree -i openssl-sys` is now empty. At the time it needed `jsonwebtoken` 10 instead of 12
+   (12 wants `rsa` 0.10, which `crypto-glue` could not yet share), and `ssh-key` 0.6 kept an
+   `rsa` 0.9 in the tree. Both have since moved: `jsonwebtoken` 12 and `ssh-key` 0.7 are in, so
+   `cargo tree -i rsa` shows one copy (0.10.0) and RUSTSEC-2023-0071 is no longer ignored in
+   `.cargo/audit.toml`. Stored passkeys keep working: the JSON of a passkey saved by
    0.5.4 loads and re-serialises identically in 0.6 (test
    `two_factor_passkey_saved_by_webauthn_rs_0_5_loads_unchanged`, fixture generated with
    0.5.4). In-flight sign-in or registration challenges (minutes old) do not survive the
    upgrade of a running server. Test code: the soft authenticator is now a backend itself
    (`SoftPasskey`), `EncodingKey::from_secret` no longer returns a `Result`.
-   Duplicates left in `cargo tree -d -e normal`: `rsa` 0.9 / 0.10-rc, `p256` 0.13 / 0.14,
-   `sha2` and `base64` in two or three versions; there is one `reqwest`, one `hyper`, one
+   Duplicates left in `cargo tree -d -e normal`: `sha2` (0.10 / 0.11) and `base64` in two or
+   three versions; there is one `reqwest`, one `hyper`, one
    `rustls` (ring), one `tokio`. `ring` is the only TLS provider (no aws-lc).
 2. **Allocator.** glibc gives each thread its own arena and keeps 128 KiB of freed heap.
    `malloc::tune()` sets `M_ARENA_MAX=2` and `M_TRIM_THRESHOLD=64 KiB` before the runtime

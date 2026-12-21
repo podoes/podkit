@@ -8,11 +8,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs8::DecodePrivateKey;
-use rsa::traits::{PrivateKeyParts, PublicKeyParts};
-use ssh_key::Mpint;
-use ssh_key::private::{Ed25519Keypair, KeypairData, RsaKeypair, RsaPrivateKey};
-use ssh_key::public::RsaPublicKey;
-use ssh_key::rand_core::OsRng;
+use ssh_key::getrandom::SysRng;
+use ssh_key::private::{Ed25519Keypair, KeypairData, RsaKeypair};
+use ssh_key::rand_core::UnwrapErr;
 use ssh_key::{Algorithm, HashAlg, LineEnding, PrivateKey};
 use zeroize::Zeroizing;
 
@@ -121,9 +119,11 @@ fn material(key: &PrivateKey) -> Result<Material, KeyError> {
 /// `Generate` when the randomness source or the RSA search fails.
 pub fn generate(kind: Kind) -> Result<Material, KeyError> {
 	let pair = match kind {
-		Kind::Ed25519 | Kind::Ecdsa => KeypairData::Ed25519(Ed25519Keypair::random(&mut OsRng)),
+		Kind::Ed25519 | Kind::Ecdsa => {
+			KeypairData::Ed25519(Ed25519Keypair::random(&mut UnwrapErr(SysRng)))
+		}
 		Kind::Rsa => KeypairData::Rsa(
-			RsaKeypair::random(&mut OsRng, RSA_BITS).map_err(|_| KeyError::Generate)?,
+			RsaKeypair::random(&mut UnwrapErr(SysRng), RSA_BITS).map_err(|_| KeyError::Generate)?,
 		),
 	};
 	let key = PrivateKey::new(pair, COMMENT).map_err(|_| KeyError::Generate)?;
@@ -167,28 +167,8 @@ pub fn import(text: &str) -> Result<Material, KeyError> {
 	material(&key)
 }
 
-/// ssh-key 0.6 converts only from rsa 0.9 keys, so the components cross as bytes.
 fn from_rsa(rsa: &rsa::PrivateKey) -> Result<PrivateKey, KeyError> {
-	fn mpint(bytes: &[u8]) -> Result<Mpint, KeyError> {
-		Mpint::from_positive_bytes(bytes).map_err(|_| KeyError::Unreadable)
-	}
-	let secret = |n: &rsa::BoxedUint| Zeroizing::new(n.to_be_bytes());
-	let [p, q] = rsa.primes() else {
-		return Err(KeyError::Unreadable);
-	};
-	let iqmp = Zeroizing::new(rsa.crt_coefficient().ok_or(KeyError::Unreadable)?);
-	let pair = RsaKeypair {
-		public: RsaPublicKey {
-			e: mpint(&rsa.e_bytes())?,
-			n: mpint(&rsa.n_bytes())?,
-		},
-		private: RsaPrivateKey {
-			d: mpint(&secret(rsa.d()))?,
-			iqmp: mpint(&secret(&iqmp))?,
-			p: mpint(&secret(p))?,
-			q: mpint(&secret(q))?,
-		},
-	};
+	let pair = RsaKeypair::try_from(rsa).map_err(|_| KeyError::Unreadable)?;
 	PrivateKey::new(KeypairData::Rsa(pair), COMMENT).map_err(|_| KeyError::Unreadable)
 }
 
