@@ -27,30 +27,23 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::change::Change;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, ProjectId, ServerId, TeamId, UserId};
+use crate::ids::{ApplicationId, DeploymentId, ProjectId, ServerId, TeamId, UserId};
 use crate::scope;
 use crate::servers::Server;
 use crate::state::AppState;
 
 /// What a canary starts from when the request names no value.
-pub const DEFAULT: Policy = Policy {
-	step_percent: 20,
-	interval_secs: 30,
-	max_error_permille: 20,
-};
+pub const DEFAULT: Policy = Policy::from_kernel(verified::canary::DEFAULT);
 
 /// Why an application with a volume of its own cannot have a canary.
 pub const SIDE_BY_SIDE: &str = "Canary rollouts need the old and the new container side by side, which an application with a volume of its own cannot have.";
 
-/// Seconds a rollout may run on top of the ramp itself.
-const SLACK_S: u64 = 300;
-
 /// The longest ramp a policy may have, `ceil(100 / step) * interval` seconds (24 hours). A
 /// rollout holds one of its server's job places for as long as it runs, so it is bounded.
-pub const MAX_RAMP_SECS: u64 = 86_400;
+pub const MAX_RAMP_SECS: u64 = verified::canary::MAX_RAMP_SECS;
 
 /// The most a rollout may add to the deploy deadline: the longest ramp plus its slack.
-pub const MAX_TIMEOUT_SECS: u64 = MAX_RAMP_SECS + SLACK_S;
+pub const MAX_TIMEOUT_SECS: u64 = verified::canary::MAX_TIMEOUT_SECS;
 
 /// How a canary ramps up and when it is pulled back: podgate's `podgate.canary` fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,20 +57,28 @@ pub struct Policy {
 }
 
 impl Policy {
+	const fn from_kernel(p: verified::canary::Policy) -> Self {
+		Self {
+			step_percent: p.step_percent,
+			interval_secs: p.interval_secs,
+			max_error_permille: p.max_error_permille,
+		}
+	}
+
 	/// # Errors
 	/// [`ServerError::Validation`] naming the field.
 	pub fn validate(&self) -> Result<(), ServerError> {
-		if !(1..=100).contains(&self.step_percent) {
+		if !verified::canary::step_valid(self.step_percent) {
 			return Err(ServerError::Validation(
 				"The step must be between 1 and 100 percent".to_owned(),
 			));
 		}
-		if !(1..=86_400).contains(&self.interval_secs) {
+		if !verified::canary::interval_valid(self.interval_secs) {
 			return Err(ServerError::Validation(
 				"The interval must be between 1 and 86400 seconds".to_owned(),
 			));
 		}
-		if !(1..=1000).contains(&self.max_error_permille) {
+		if !verified::canary::permille_valid(self.max_error_permille) {
 			return Err(ServerError::Validation(
 				"The error limit must be between 1 and 1000 per thousand requests".to_owned(),
 			));
@@ -92,11 +93,11 @@ impl Policy {
 	/// # Errors
 	/// A message that says how to fix the policy.
 	pub fn check_ramp(&self) -> Result<(), String> {
-		let ramp = self.timeout_secs() - SLACK_S;
-		if ramp > MAX_RAMP_SECS {
+		if !verified::canary::ramp_fits(self.step_percent, self.interval_secs) {
+			let ramp = verified::canary::ramp_secs(self.step_percent, self.interval_secs);
 			return Err(format!(
 				"This canary would take {ramp} seconds to reach 100 percent ({} steps of {} seconds); at most {MAX_RAMP_SECS} seconds (24 hours) are allowed. Raise the step or shorten the interval.",
-				100_u32.div_ceil(self.step_percent.max(1)),
+				verified::canary::steps(self.step_percent),
 				self.interval_secs
 			));
 		}
@@ -117,8 +118,23 @@ impl Policy {
 	/// plus slack for the start. The agent computes the same figure.
 	#[must_use]
 	pub fn timeout_secs(&self) -> u64 {
-		u64::from(100_u32.div_ceil(self.step_percent.max(1))) * u64::from(self.interval_secs)
-			+ SLACK_S
+		verified::canary::timeout_secs(self.step_percent, self.interval_secs)
+	}
+}
+
+impl From<verified::canary::Policy> for Policy {
+	fn from(p: verified::canary::Policy) -> Self {
+		Self::from_kernel(p)
+	}
+}
+
+impl From<Policy> for verified::canary::Policy {
+	fn from(p: Policy) -> Self {
+		Self {
+			step_percent: p.step_percent,
+			interval_secs: p.interval_secs,
+			max_error_permille: p.max_error_permille,
+		}
 	}
 }
 
@@ -144,18 +160,16 @@ impl Update {
 	/// `current` with this change applied.
 	#[must_use]
 	pub fn apply(self, current: Option<Policy>) -> Option<Policy> {
-		match self.canary {
-			Change::Keep => current,
-			Change::Clear => None,
-			Change::Set(patch) => {
-				let base = current.unwrap_or(DEFAULT);
-				Some(Policy {
-					step_percent: patch.step_percent.unwrap_or(base.step_percent),
-					interval_secs: patch.interval_secs.unwrap_or(base.interval_secs),
-					max_error_permille: patch.max_error_permille.unwrap_or(base.max_error_permille),
-				})
-			}
-		}
+		let change = match self.canary {
+			Change::Keep => verified::canary::Change::Keep,
+			Change::Clear => verified::canary::Change::Clear,
+			Change::Set(patch) => verified::canary::Change::Set(verified::canary::Patch {
+				step_percent: patch.step_percent,
+				interval_secs: patch.interval_secs,
+				max_error_permille: patch.max_error_permille,
+			}),
+		};
+		verified::canary::apply(change, current.map(Into::into)).map(Into::into)
 	}
 }
 
@@ -182,6 +196,22 @@ pub async fn settings(
 			.fetch_optional(db)
 			.await?;
 	Ok(stored.flatten().map(|Json(policy)| policy))
+}
+
+/// Whether the running deploy job of `deployment` was claimed for an application with no canary
+/// policy. The one-canary-per-server rule is checked at the claim, so a policy set after it waits
+/// for the application's next deploy.
+pub async fn claimed_plain(
+	db: impl PgExecutor<'_>,
+	deployment: DeploymentId,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM jobs
+		WHERE kind = 'deploy' AND target_id = $1 AND status = 'running' AND canary IS FALSE)",
+	)
+	.bind(deployment.0)
+	.fetch_one(db)
+	.await
 }
 
 /// Whether any application on the host of `server`, whichever team's row it is on, has a canary

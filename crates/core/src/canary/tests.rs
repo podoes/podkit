@@ -565,6 +565,110 @@ async fn the_agent_is_told_the_policy_only_for_a_routed_application_with_one(db:
 }
 
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_deploy_claimed_without_a_policy_stays_plain_when_one_is_set_before_it_builds(
+	db: PgPool,
+) {
+	let w = World::new(db, "podgate").await;
+	let (rollout, plain) = (w.create_app("rollout").await, w.create_app("plain").await);
+	let slow = json!({ "canary": { "step_percent": 5, "interval_secs": 300 } });
+	assert_eq!(w.canary(rollout, slow.clone()).await.0, StatusCode::OK);
+	let queue = |app: i64| {
+		let w = &w;
+		async move {
+			deployments::queue(&w.state, &w.stored(app).await, None, None)
+				.await
+				.unwrap()
+		}
+	};
+	let (d_rollout, d_plain) = (queue(rollout).await, queue(plain).await);
+	let first = jobs::worker::claim(&w.db, 2, 1).await.unwrap().unwrap();
+	let second = jobs::worker::claim(&w.db, 2, 1).await.unwrap().unwrap();
+	assert_eq!(
+		(first.target_id, second.target_id),
+		(d_rollout.id.0, d_plain.id.0)
+	);
+
+	// A policy set while the plain deploy is still building would make two rollouts of one server.
+	assert_eq!(w.canary(plain, slow).await.0, StatusCode::OK);
+	let server = crate::servers::find(&w.db, ServerId(w.server))
+		.await
+		.unwrap()
+		.unwrap();
+	let spec = |app: i64, deployment: Deployment| {
+		let (w, server) = (&w, &server);
+		async move {
+			deployments::run::build_spec(&w.state, &w.stored(app).await, &deployment, server)
+				.await
+				.unwrap_or_else(|_| panic!("spec"))
+				.0
+		}
+	};
+	assert_eq!(
+		spec(plain, d_plain).await.canary,
+		None,
+		"the deploy was claimed without a policy and finishes as a plain deploy"
+	);
+	assert!(
+		!jobs::worker::deploy_limit(&w.state, &second).await.canary,
+		"a plain deploy keeps the plain deadline"
+	);
+	assert!(
+		spec(rollout, d_rollout).await.canary.is_some(),
+		"the deploy claimed with a policy rolls out"
+	);
+	assert!(jobs::worker::deploy_limit(&w.state, &first).await.canary);
+
+	// The policy is there for the next deploy of the application.
+	sqlx::query("UPDATE jobs SET status = 'succeeded' WHERE id = $1")
+		.bind(second.id)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let next = queue(plain).await;
+	assert!(spec(plain, next).await.canary.is_some());
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_rollout_keeps_its_place_when_its_policy_is_cleared_while_it_runs(db: PgPool) {
+	let w = World::new(db, "podgate").await;
+	let slow = json!({ "canary": { "step_percent": 5, "interval_secs": 300 } });
+	let (one, two) = (w.create_app("one").await, w.create_app("two").await);
+	for app in [one, two] {
+		assert_eq!(w.canary(app, slow.clone()).await.0, StatusCode::OK);
+	}
+	let queue = |app: i64| {
+		let w = &w;
+		async move {
+			deployments::queue(&w.state, &w.stored(app).await, None, None)
+				.await
+				.unwrap()
+				.id
+				.0
+		}
+	};
+	let (d_one, d_two) = (queue(one).await, queue(two).await);
+	let first = jobs::worker::claim(&w.db, 2, 1).await.unwrap().unwrap();
+	assert_eq!(first.target_id, d_one);
+
+	// The rollout of `one` runs at the agent whatever the application's policy says now.
+	assert_eq!(
+		w.canary(one, json!({ "canary": null })).await.0,
+		StatusCode::OK
+	);
+	assert!(
+		jobs::worker::claim(&w.db, 2, 1).await.unwrap().is_none(),
+		"a second rollout started on a server that still runs one"
+	);
+	sqlx::query("UPDATE jobs SET status = 'succeeded' WHERE id = $1")
+		.bind(first.id)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let second = jobs::worker::claim(&w.db, 2, 1).await.unwrap().unwrap();
+	assert_eq!(second.target_id, d_two);
+}
+
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_canary_deploy_job_gets_the_deploy_deadline_plus_the_policys_own_timeout(db: PgPool) {
 	let w = World::new(db, "podgate").await;
 	let app = w.create_app("shop").await;

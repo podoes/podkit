@@ -238,10 +238,14 @@ pub async fn make(
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::projects::hold(&mut tx, team, project).await?;
-	// The order every path takes: team, project, the team's quota lock, then the application's
-	// row. The other way round deadlocks with an edit of the application (`applications::update`,
-	// `replicas::save`), which holds the quota lock while it waits for the row.
+	// The order every path takes: team, project, the team's quota lock, the server, then the
+	// application's row. The other way round deadlocks with an edit of the application
+	// (`applications::update`, `replicas::save`), which holds the quota lock while it waits for
+	// the row, and with a delete of the server.
 	crate::quotas::service::lock_and_check(s, &mut tx, team, &needs).await?;
+	// The copy points at the application's server: held before the application's row, or a
+	// delete of the server that holds it waits for that row while this waits for the server.
+	crate::servers::hold(&mut tx, app.server_id).await?;
 	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR UPDATE")
 		.bind(app.id)
 		.fetch_optional(&mut *tx)

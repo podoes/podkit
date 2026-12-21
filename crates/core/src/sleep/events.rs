@@ -8,6 +8,12 @@
 //! them from its own log the moment they arrive and ends the deploy, so the control plane has
 //! nothing to wake (`docs/canary.md`).
 //!
+//! An entry of the log that cannot be read (a kind this build knows, with other fields) is logged
+//! with the server and the position and skipped: it would be as unreadable at the next sweep, and
+//! the events behind it would wait for it for good. An event that could not be applied for want of
+//! the database is different, and is read again: [`dispatch`] has one statement and no way to
+//! fail for good.
+//!
 //! A server seen for the first time, an agent that restarted (another `boot_id`) and a position
 //! older than the agent's log all start from the newest event instead of replaying what is left.
 //! The sleeping flags are then read back from the containers, so a missed event is repaired.
@@ -240,11 +246,11 @@ pub async fn pull(state: &AppState, server: &Server, client: &AgentClient, healt
 async fn follow(state: &AppState, server: &Server, client: &AgentClient) -> AppResult<()> {
 	let cursor = load(state, server.id).await?;
 	let after = cursor.as_ref().map_or(u64::MAX, |c| c.seq);
-	let batch = match client.podgate_events(after).await? {
-		PodgateEventsAnswer::Events(batch) => batch,
+	let (batch, malformed) = match client.podgate_events(after).await? {
+		PodgateEventsAnswer::Events(batch, malformed) => (batch, malformed),
 		// Older than the agent keeps: ask from the future for the newest position alone.
 		PodgateEventsAnswer::Gone(_) => match client.podgate_events(u64::MAX).await? {
-			PodgateEventsAnswer::Events(batch) => {
+			PodgateEventsAnswer::Events(batch, _) => {
 				return resync(
 					state,
 					server,
@@ -259,6 +265,17 @@ async fn follow(state: &AppState, server: &Server, client: &AgentClient) -> AppR
 			PodgateEventsAnswer::Gone(_) => return Ok(()),
 		},
 	};
+	// An entry that cannot be read is skipped, not retried: it would be just as unreadable the next
+	// time, and every event behind it would wait for it for good.
+	for bad in &malformed {
+		tracing::warn!(
+			server = %server.id,
+			cursor = ?cursor,
+			seq = ?bad.seq,
+			why = %bad.why,
+			"skipping an unreadable podgate event"
+		);
+	}
 	match plan(cursor.as_ref(), batch) {
 		Plan::Resync(to) => resync(state, server, client, &to).await,
 		Plan::Handle(events, to) => {

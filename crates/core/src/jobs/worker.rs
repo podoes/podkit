@@ -273,7 +273,11 @@ async fn claim_one(
 	instance: i64,
 ) -> Result<Option<Job>, sqlx::Error> {
 	sqlx::query_as::<_, Job>(
-		"UPDATE jobs SET status = 'running', started_at = NOW(), heartbeat_at = NOW(), claimed_by = $2 WHERE id = (
+		"UPDATE jobs SET status = 'running', started_at = NOW(), heartbeat_at = NOW(), claimed_by = $2,
+			canary = CASE WHEN kind = 'deploy' THEN EXISTS (
+				SELECT 1 FROM deployments d JOIN applications a ON a.id = d.application_id
+				WHERE d.id = jobs.target_id AND a.canary IS NOT NULL) END
+		WHERE id = (
 			SELECT j.id FROM jobs j
 			WHERE j.status = 'queued' AND j.run_after <= NOW()
 				AND NOT EXISTS (SELECT 1 FROM jobs r WHERE r.status = 'running' AND r.lock_key = j.lock_key)
@@ -284,10 +288,9 @@ async fn claim_one(
 						SELECT 1 FROM deployments d JOIN applications a ON a.id = d.application_id
 						WHERE d.id = j.target_id AND a.canary IS NOT NULL)
 					AND EXISTS (
-						SELECT 1 FROM jobs r JOIN deployments rd ON rd.id = r.target_id
-							JOIN applications ra ON ra.id = rd.application_id
+						SELECT 1 FROM jobs r
 						WHERE r.status = 'running' AND r.kind = 'deploy' AND r.server_id = j.server_id
-							AND ra.canary IS NOT NULL))
+							AND r.canary))
 			ORDER BY j.id FOR UPDATE SKIP LOCKED LIMIT 1)
 		RETURNING id, kind, server_id, target_id, lock_key, status, error",
 	)
@@ -398,9 +401,11 @@ impl Limit {
 pub(crate) async fn deploy_limit(state: &AppState, job: &Job) -> Limit {
 	let canary = sqlx::query_scalar::<_, Option<sqlx::types::Json<crate::canary::Policy>>>(
 		"SELECT a.canary FROM deployments d JOIN applications a ON a.id = d.application_id
-		WHERE d.id = $1",
+			JOIN jobs j ON j.id = $2
+		WHERE d.id = $1 AND j.canary IS NOT FALSE",
 	)
 	.bind(job.target_id)
+	.bind(job.id)
 	.fetch_optional(&state.db)
 	.await
 	.ok()

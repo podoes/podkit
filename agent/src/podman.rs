@@ -90,6 +90,18 @@ impl PodmanError {
 		}
 	}
 
+	/// Whether trying again later can help: Podman could not be reached, or a file could not be
+	/// read. An answer that refuses the request, or a request that cannot be carried out, will
+	/// be the same next time.
+	#[must_use]
+	pub fn is_transient(&self) -> bool {
+		match self {
+			Self::Api(_) => self.status().is_none(),
+			Self::Io(_) => true,
+			Self::Build(_) | Self::Invalid(_) => false,
+		}
+	}
+
 	/// Podman said the object does not exist.
 	#[must_use]
 	pub fn is_not_found(&self) -> bool {

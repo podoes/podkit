@@ -307,7 +307,7 @@ scenarios = ["smoke.deployments"]
 id = "canary"
 title = "Promote a new version gradually with a canary ramp"
 doc = "docs/canary.md"
-paths = ["crates/core/src/canary/**"]
+paths = ["crates/core/src/canary/**", "crates/verified/src/canary.rs"]
 scenarios = ["canary.promote.live"]
 
 [[feature]]
@@ -387,7 +387,7 @@ scenarios = ["smoke.ssh-keys"]
 id = "servers.remote"
 title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"
-paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
+paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/verified/src/placement.rs", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
 scenarios = ["servers.remote.rootless", "servers.remote.rootful", "rootless.dns.recovery", "smoke.servers"]
 
 [[feature]]
@@ -401,7 +401,7 @@ scenarios = ["install.local", "install.debian"]
 id = "server_health"
 title = "Watch server health and metrics, and mark unhealthy servers"
 doc = "docs/server-health.md"
-paths = ["crates/core/src/servers/health.rs", "crates/core/src/metrics/**", "crates/core/src/infrastructure/**", "crates/ui/src/pages/infrastructure/**"]
+paths = ["crates/core/src/servers/health.rs", "crates/verified/src/health.rs", "crates/core/src/metrics/**", "crates/core/src/infrastructure/**", "crates/ui/src/pages/infrastructure/**"]
 scenarios = ["smoke.infrastructure"]
 
 [[feature]]
@@ -415,7 +415,7 @@ scenarios = ["failover.edge"]
 id = "sleep"
 title = "Put idle applications to sleep and wake them on the next request"
 doc = "docs/sleep.md"
-paths = ["crates/core/src/sleep/**"]
+paths = ["crates/core/src/sleep/**", "agent/src/podgate_events.rs"]
 scenarios = ["sleep.wake.redeploy", "sleep.agent.restart"]
 
 [[feature]]
@@ -452,9 +452,6 @@ title = "Limit what a team or project can create and use"
 doc = "docs/quotas.md"
 paths = ["crates/core/src/quotas/**"]
 scenarios = ["smoke.quotas"]
-unproven = [
-	{ what = "quota race lock order", issue = 493, blocks_release = false },
-]
 
 [[feature]]
 id = "registries"
@@ -541,7 +538,7 @@ scenarios = ["smoke.backups"]
 id = "pitr"
 title = "Restore a database to a point in time"
 doc = "docs/pitr.md"
-paths = ["crates/core/src/backups/pitr/**"]
+paths = ["crates/core/src/backups/pitr/**", "agent/src/pitr.rs"]
 scenarios = ["pitr.restore.garage"]
 
 [[feature]]

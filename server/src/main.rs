@@ -34,6 +34,10 @@ fn worker_threads() -> usize {
 }
 
 fn main() -> AppResult<()> {
+	if matches!(std::env::args().nth(1).as_deref(), Some("--version" | "-V")) {
+		println!("podkit {}", env!("CARGO_PKG_VERSION"));
+		return Ok(());
+	}
 	// The compose reader is this binary started again. It sets its own limits and must
 	// stay one thread, so it runs before the allocator tuning and the async runtime exist.
 	if let Some(code) = podkit_core::stacks::compose::contain::worker_cli() {

@@ -15,7 +15,7 @@ pub async fn tls_letsencrypt(ctx: &Ctx) -> Result<()> {
 	let host = format!("e2e-{}.62-169-19-120.sslip.io", ctx.run_id);
 	app.add_domain(ctx, &host).await?;
 	app.deploy(ctx).await?;
-	until(
+	let issued = until(
 		&format!("https://{host} serves a Let's Encrypt certificate"),
 		300,
 		|| async {
@@ -34,6 +34,18 @@ pub async fn tls_letsencrypt(ctx: &Ctx) -> Result<()> {
 			}
 		},
 	)
-	.await?;
+	.await;
+	if let Err(e) = issued {
+		return Err(e.context(traefik_logs(ctx).await));
+	}
 	app.delete(ctx).await
+}
+
+/// What Traefik on the dogfood host said about certificates, for the failure message: the nightly cannot be opened afterwards.
+async fn traefik_logs(ctx: &Ctx) -> String {
+	let cmd = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman logs --tail 400 podkit-traefik 2>&1 | grep -iE 'acme|certificate|error|rate|e2e-' | tail -25 | cut -c1-300";
+	ctx.nodes
+		.ssh("server", cmd)
+		.await
+		.unwrap_or_else(|e| format!("no traefik logs: {e:#}"))
 }

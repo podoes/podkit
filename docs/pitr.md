@@ -44,9 +44,18 @@ older than that are restorable.
   compressed base is bigger fails its base backups with a message that says so.
 - **Storage grows with writes.** Every segment is stored until retention removes it (below). A
   database that writes a lot stores a lot, at 16 MiB before compression for each segment.
-- **Deleting a database leaves its archive.** The objects under `<prefix>/pitr/db-<id>/` stay in the
-  target, as the dumps of a deleted database do; remove them there. Purging the data also removes the
-  WAL spool volume.
+- **Deleting a database with its data removes its archive.** Purging the data ("Also delete the data",
+  `purge_data=true`) deletes every object under `<prefix>/pitr/db-<id>/` from the target, besides the
+  data and WAL spool volumes: that path is podkit's own, and an archive without its database has no use
+  and grows the bill. The job's log says how many objects went. A target that cannot be reached does not
+  hold the deletion back: the log says the archive was not removed, and the objects stay for you to
+  remove. A delete that keeps the data keeps the archive too. The dumps of a deleted database stay in the
+  target as before.
+- **The backup target is never `localhost`.** podkit's outbound policy (`docs/outbound.md`) does not
+  connect to loopback addresses, so a target on `localhost`, `127.0.0.0/8` or `::1` would save and then
+  fail at its first restore or retention. Saving one is refused with `422`
+  (`podkit never connects to localhost, …`). Use the storage's hostname, or its private address with
+  private networks allowed in Settings → Registration.
 - **The WAL needs the same Postgres.** A restore uses the database's own image and major version.
 - **The destination is fixed while it is on.** Its archive lives in the destination, so changing a
   database's destination is refused until point-in-time recovery is off, and a destination cannot be
@@ -108,18 +117,30 @@ What the job does:
 The server stops replaying at `target_time`: a transaction that committed at or before it is in the
 copy and a later one is not.
 
+**A stalled archive.** The completion time of a segment is the modification time of its file in the
+spool, which is when Postgres archived it. While the spool is full (`WAL archive is behind`) segments
+wait in `pg_wal` and are archived late, so their recorded time is later than their real one, and the
+segments chosen for a target can end before the WAL that holds it. The restore then notices that the
+server stopped short of the target, adds the WAL that follows in the archive and replays on, with the
+target kept, until the target is reached or the archive has no more.
+
 **A time after the last commit.** `restorable_until` is when the last segment was completed, which
 is later than the last commit in it on a quiet database. A `target_time` between the two is not
 "reached" for Postgres, which stops with `recovery ended before configured recovery target was
-reached`. The job then removes the target from the new database's configuration, but only when the
-server's log says that is the reason it stopped, and starts it again to replay to the end of the
-archive. Nothing committed after the target, so the result is the state at the target.
+reached`. The job then adds any WAL the archive holds beyond what was fetched (above). When there is
+none, it removes the target from the new database's configuration, but only when the server's log
+says that is the reason it stopped (no server to read the log from is a failure, not a go-ahead), and
+starts it again to replay to the end of the archive. Nothing in the archive committed after the target,
+so the result is the state at the target. The job's log says when the last transaction of the archive
+committed, so a restore of a time well after it shows that the database is as of then. If the archive
+itself stopped early (a database that was down or whose archiving stalled for good), it is that last
+commit you get, and the log is where it says so.
 
 ## Restore drills
 
 A database with point-in-time recovery on is drilled differently from the others (see "Restore
 drills" in `docs/api.md`): the drill rebuilds the newest base backup and all the WAL after it, replays
-to the end of the archive as it is when the drill runs, in a throwaway container with no network, counts the tables, and compares
+to the end of the archive as it is when the drill runs (its log says "the newest base backup of <db> and all the WAL archived after it", not a time), in a throwaway container with no network, counts the tables, and compares
 them with the count taken when that base backup started, as for a dump. It tests the whole archive,
 base and WAL, not only the dump. The drill's `pitr_target` is the time the archive reaches.
 

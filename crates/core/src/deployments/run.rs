@@ -637,10 +637,17 @@ pub(crate) async fn build_spec(
 			"Sleeping when idle needs the application to be served by its own server's proxy.",
 		));
 	}
-	let canary = crate::canary::settings(&state.db, application.id)
+	let mut canary = crate::canary::settings(&state.db, application.id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.filter(|_| routed);
+	if canary.is_some()
+		&& crate::canary::claimed_plain(&state.db, deployment.id)
+			.await
+			.map_err(|e| db_failure(&e))?
+	{
+		canary = None;
+	}
 	if let Some(policy) = &canary {
 		policy.check_ramp().map_err(failed)?;
 	}

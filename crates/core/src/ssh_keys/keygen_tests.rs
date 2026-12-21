@@ -2,6 +2,7 @@
 //! to the fingerprint it printed for each (`ssh-keygen -lf`).
 
 use super::*;
+use ssh_key::Mpint;
 
 fn fixture(name: &str) -> String {
 	let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ssh_keys/fixtures");
@@ -97,6 +98,73 @@ fn every_supported_format_imports_with_the_fingerprint_ssh_keygen_printed() {
 		if let Some(real) = ssh_keygen_fingerprint(&key.public_key) {
 			assert_eq!(real, key.fingerprint, "{name}");
 		}
+	}
+}
+
+/// One DER element: its content and what follows it.
+fn tlv(der: &[u8]) -> (u8, &[u8], &[u8]) {
+	let (tag, len, mut at) = (der[0], usize::from(der[1]), 2);
+	let len = if len < 0x80 {
+		len
+	} else {
+		let n = len & 0x7f;
+		at += n;
+		der[2..at]
+			.iter()
+			.fold(0, |acc, b| (acc << 8) | usize::from(*b))
+	};
+	(tag, &der[at..at + len], &der[at + len..])
+}
+
+/// The RSA numbers of a PEM key read straight from its DER, in PKCS#1 order: n, e, d, p, q,
+/// iqmp, each without sign padding. PKCS#8 wraps the same PKCS#1 sequence in an octet string.
+fn pem_rsa_numbers(pem: &str, pkcs8: bool) -> Vec<Vec<u8>> {
+	let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
+	let der = STANDARD.decode(body).unwrap();
+	let (_, mut seq, _) = tlv(&der);
+	if pkcs8 {
+		let (_, _version, rest) = tlv(seq);
+		let (_, _algorithm, rest) = tlv(rest);
+		let (tag, octets, _) = tlv(rest);
+		assert_eq!(tag, 0x04);
+		seq = tlv(octets).1;
+	}
+	let mut ints = Vec::new();
+	while !seq.is_empty() {
+		let (tag, content, rest) = tlv(seq);
+		assert_eq!(tag, 0x02);
+		let unsigned = content.strip_prefix(&[0]).unwrap_or(content);
+		ints.push(unsigned.to_vec());
+		seq = rest;
+	}
+	// version, n, e, d, p, q, d mod (p-1), d mod (q-1), iqmp
+	let [_, modulus, exponent, d, p, q, _, _, iqmp] = <[_; 9]>::try_from(ints).unwrap();
+	vec![modulus, exponent, d, p, q, iqmp]
+}
+
+#[test]
+fn an_imported_rsa_pem_keeps_every_number_of_the_key_in_its_own_slot() {
+	for (name, pkcs8) in [("rsa_pkcs1", false), ("rsa_pkcs8", true)] {
+		let pem = fixture(name);
+		let key = import(&pem).unwrap();
+		let stored = PrivateKey::from_openssh(key.private_openssh.as_str()).unwrap();
+		let pair = stored.key_data().rsa().unwrap();
+		let bytes = |m: &Mpint| {
+			let b = m.as_bytes();
+			b.strip_prefix(&[0]).unwrap_or(b).to_vec()
+		};
+		assert_eq!(
+			vec![
+				bytes(pair.public().n()),
+				bytes(pair.public().e()),
+				bytes(pair.private().d()),
+				bytes(pair.private().p()),
+				bytes(pair.private().q()),
+				bytes(pair.private().iqmp()),
+			],
+			pem_rsa_numbers(&pem, pkcs8),
+			"{name}: n, e, d, p, q, iqmp"
+		);
 	}
 }
 

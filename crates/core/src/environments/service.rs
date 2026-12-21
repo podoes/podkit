@@ -166,6 +166,12 @@ pub async fn reorder(
 	scope::project(db, team, project).await?;
 
 	let mut tx = db.begin().await?;
+	// The rows in id order, whatever order `order` names them in: two reorders that update them
+	// in different orders would each hold a row the other wants.
+	sqlx::query("SELECT id FROM environments WHERE project_id = $1 ORDER BY id FOR UPDATE")
+		.bind(project)
+		.fetch_all(&mut *tx)
+		.await?;
 	let current = super::list_by_project(&mut *tx, project).await?;
 	let mut want: Vec<_> = order.iter().map(|i| i.0).collect();
 	let mut have: Vec<_> = current.iter().map(|e| e.id.0).collect();

@@ -15,7 +15,9 @@ use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 
-use super::{Plan, plan, target_time_setting, usable_bases, wal_objects, wal_prefix};
+use super::{
+	Plan, WalObjectInfo, plan, target_time_setting, usable_bases, wal_objects, wal_prefix,
+};
 use crate::agents::AgentClient;
 use crate::backups::drills::{self, Drill};
 use crate::backups::{call, db_failure, failed, s3};
@@ -74,31 +76,33 @@ pub(crate) async fn drill_request(
 		tracing::error!(database = database.id.0, "{e}");
 		failed("failed to read database credentials")
 	})?;
-	let (chosen, spec) = read_archive(state, &database, &access, super::drill_plan).await?;
+	let (chosen, spec, _) = read_archive(state, &database, &access, super::drill_plan).await?;
 	let mut body = drills::request(id, &database, &credentials, String::new());
 	body.pitr = Some(PitrPlan {
 		base_url: presign(&access, &chosen.base.key)?,
-		wal: wal_urls(&access, &chosen)?,
+		wal: wal_urls(&access, &chosen.wal)?,
 		target_time: None,
 		data_path: spec.data_path(&database.version).to_owned(),
 	});
 	Ok((access.client, body, database.name))
 }
 
-/// The base backup and WAL a restore of `database` to `target` reads, and the engine's spec.
+/// The base backup and WAL a restore of `database` to `target` reads, the engine's spec and the
+/// WAL of the archive that follows what it reads.
 async fn read_plan(
 	state: &AppState,
 	database: &Database,
 	access: &super::service::Access,
 	target: OffsetDateTime,
-) -> Result<(Plan, &'static engines::EngineSpec), JobFailure> {
+) -> Result<(Plan, &'static engines::EngineSpec, Vec<WalObjectInfo>), JobFailure> {
 	read_archive(state, database, access, |bases, wal, until| {
 		plan(bases, wal, until, target)
 	})
 	.await
 }
 
-/// Lists what the target holds of the database's archive and has `choose` pick from it.
+/// Lists what the target holds of the database's archive and has `choose` pick from it. The
+/// third part is the WAL of the archive that follows the choice.
 async fn read_archive(
 	state: &AppState,
 	database: &Database,
@@ -108,7 +112,7 @@ async fn read_archive(
 		&[super::WalObjectInfo],
 		Option<OffsetDateTime>,
 	) -> Result<Plan, super::PlanError>,
-) -> Result<(Plan, &'static engines::EngineSpec), JobFailure> {
+) -> Result<(Plan, &'static engines::EngineSpec, Vec<WalObjectInfo>), JobFailure> {
 	let prefix = wal_prefix(&access.target, database.id);
 	let listed = s3::list(&state.outbound, &access.target, &access.secret, &prefix)
 		.await
@@ -122,13 +126,11 @@ async fn read_archive(
 			.fetch_all(&state.db)
 			.await
 			.map_err(|e| db_failure(&e))?;
-	let chosen = choose(
-		&bases,
-		&wal_objects(&prefix, &listed, &completed.into_iter().collect()),
-		database.pitr_archived_until,
-	)
-	.map_err(|e| failed(e.to_string()))?;
-	Ok((chosen, engines::spec(database.engine())))
+	let wal = wal_objects(&prefix, &listed, &completed.into_iter().collect());
+	let chosen =
+		choose(&bases, &wal, database.pitr_archived_until).map_err(|e| failed(e.to_string()))?;
+	let further = chosen.further_wal(&wal);
+	Ok((chosen, engines::spec(database.engine()), further))
 }
 
 fn presign(access: &super::service::Access, key: &str) -> Result<String, JobFailure> {
@@ -137,10 +139,11 @@ fn presign(access: &super::service::Access, key: &str) -> Result<String, JobFail
 		.map_err(|e| failed(e.to_string()))
 }
 
-fn wal_urls(access: &super::service::Access, chosen: &Plan) -> Result<Vec<WalObject>, JobFailure> {
-	chosen
-		.wal
-		.iter()
+fn wal_urls(
+	access: &super::service::Access,
+	wal: &[WalObjectInfo],
+) -> Result<Vec<WalObject>, JobFailure> {
+	wal.iter()
 		.map(|w| {
 			Ok(WalObject {
 				name: w.name.clone(),
@@ -186,6 +189,57 @@ async fn replay(
 	Ok(())
 }
 
+/// The server stopped before the target, which Postgres treats as a failure when the WAL it was
+/// given ends first. The agent only lets it through when the server's log says that is why it
+/// stopped. The first answer is more WAL, when the archive holds any after what was fetched: the
+/// target can lie in it, for the choice of segments goes by recorded completion times. Only when
+/// the whole archive was read does the target go, and the state is the last commit in it.
+#[allow(clippy::too_many_arguments)]
+async fn relax_and_replay(
+	state: &AppState,
+	job: &Job,
+	cancel: &CancellationToken,
+	log: &mut JobLog,
+	database: &Database,
+	client: &AgentClient,
+	access: &super::service::Access,
+	request: &PitrRestoreRequest,
+	further: &[WalObjectInfo],
+	mut replayed: Result<(), JobFailure>,
+) -> Result<(), JobFailure> {
+	let mut stages = Vec::new();
+	if !further.is_empty() {
+		stages.push((
+			Some(wal_restore_volume(database.id)),
+			wal_urls(access, further)?,
+		));
+	}
+	stages.push((None, Vec::new()));
+	for (wal_volume, wal) in stages {
+		let Err(JobFailure::Failed(why)) = &replayed else {
+			break;
+		};
+		log.push(LogStream::System, &format!("recovery stopped: {why}"))
+			.await;
+		let relax = PitrRelaxRequest {
+			service: format!("db-{}", database.id),
+			image: request.image.clone(),
+			data_volume: request.data_volume.clone(),
+			data_path: request.plan.data_path.clone(),
+			wal_volume,
+			wal,
+		};
+		if !matches!(
+			call(client, "/v1/pitr/relax", &relax, cancel, log).await,
+			Ok(Event::Done)
+		) {
+			break;
+		}
+		replayed = replay(state, job, cancel, log, database, client).await;
+	}
+	replayed
+}
+
 /// Runs one `PitrRestore` job for `database`, the new one.
 ///
 /// # Errors
@@ -215,7 +269,7 @@ pub async fn run(
 		.await
 		.map_err(failed)?;
 
-	let (chosen, spec) = read_plan(state, &source, &access, target_time).await?;
+	let (chosen, spec, further) = read_plan(state, &source, &access, target_time).await?;
 	log.push(
 		LogStream::System,
 		&format!(
@@ -234,7 +288,7 @@ pub async fn run(
 		wal_volume: wal_restore_volume(database.id),
 		plan: PitrPlan {
 			base_url: presign(&access, &chosen.base.key)?,
-			wal: wal_urls(&access, &chosen)?,
+			wal: wal_urls(&access, &chosen.wal)?,
 			target_time: (!chosen.to_end).then(|| target_time_setting(target_time)),
 			data_path: spec.data_path(&database.version).to_owned(),
 		},
@@ -246,20 +300,11 @@ pub async fn run(
 	};
 
 	let mut replayed = replay(state, job, cancel, log, database, client).await;
-	if let (Err(JobFailure::Failed(why)), true) = (&replayed, request.plan.target_time.is_some()) {
-		// The target can lie after the last commit in the archive, which Postgres treats as a
-		// failure. The agent only lets it through when the server's log says that is why.
-		log.push(LogStream::System, &format!("recovery stopped: {why}"))
-			.await;
-		let relax = PitrRelaxRequest {
-			service: format!("db-{}", database.id),
-			image: request.image.clone(),
-			data_volume: request.data_volume.clone(),
-			data_path: request.plan.data_path.clone(),
-		};
-		if let Ok(Event::Done) = call(client, "/v1/pitr/relax", &relax, cancel, log).await {
-			replayed = replay(state, job, cancel, log, database, client).await;
-		}
+	if request.plan.target_time.is_some() {
+		replayed = relax_and_replay(
+			state, job, cancel, log, database, client, &access, &request, &further, replayed,
+		)
+		.await;
 	}
 	replayed?;
 

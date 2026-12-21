@@ -11,6 +11,12 @@ cd "$(dirname "$0")/.."
 VERUS_VERSION=0.2026.12.13.c2ee748
 RUST_TOOLCHAIN=1.100.1
 
+# A proof that assumes, admits or trusts a body proves nothing.
+if grep -rnE 'assume|admit|external' crates/verified/src; then
+	echo "crates/verified/src must not use assume, admit or external_body" >&2
+	exit 1
+fi
+
 if ! command -v rustup >/dev/null; then
 	exec nix shell nixpkgs#rustup -c "$0" "$@"
 fi

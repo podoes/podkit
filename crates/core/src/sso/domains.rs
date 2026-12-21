@@ -166,7 +166,10 @@ pub async fn set(
 	if !matches!(scope, Scope::Team(_)) {
 		return Ok(Vec::new());
 	}
-	let wanted = parse(raw)?;
+	let mut wanted = parse(raw)?;
+	// In key order, whatever order the request names them in: two saves that insert the rows in
+	// different orders would each hold a domain the other wants.
+	wanted.sort_unstable();
 	let admin = is_instance_admin(&s.db, user).await?;
 	let mut tx = s.db.begin().await?;
 	sqlx::query("DELETE FROM auth_provider_domains WHERE provider_id = $1 AND domain <> ALL($2)")

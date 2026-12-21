@@ -246,7 +246,7 @@ fn add_card(team: TeamId) -> Markup {
 					"Endpoint"
 					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" inputmode="url"
 						"data-bind:endpoint" "data-attr:placeholder"=(hints);
-					span class="ui-hint" { "Use https. Plain http is only accepted for localhost." }
+					span class="ui-hint" { "Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused." }
 				}
 				div class="ui-pair" {
 					label class=(LABEL) {

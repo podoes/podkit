@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 proto.workspace = true
+verified.workspace = true
 outbound.workspace = true
 tokio.workspace = true
 axum.workspace = true

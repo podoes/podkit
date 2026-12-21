@@ -727,6 +727,29 @@ pub async fn agent_summary(
 	})
 }
 
+/// Holds the server's row for the rest of the transaction, the way [`crate::teams::hold`] holds
+/// a team: a server delete (which takes the row `FOR UPDATE` and then waits for every row that
+/// still points at the server, see [`service::remove`]) waits for it, and one that got there
+/// first is seen as the server being gone.
+///
+/// A transaction that locks a row that points at the server (an application a preview copies)
+/// and only then inserts another one takes this first. Without it the delete holds the server
+/// and waits for the first row, the transaction holds the first row and waits for the server
+/// at its foreign key, and the database aborts one of them as a deadlock victim. The order is
+/// team, project, quota, server, row. `FOR KEY SHARE` is what the foreign key takes, so no writer
+/// conflicts that did not before.
+///
+/// # Errors
+/// `ServerNotFound` when the server is gone.
+pub(crate) async fn hold(tx: &mut sqlx::PgConnection, id: ServerId) -> crate::error::AppResult<()> {
+	sqlx::query_scalar::<_, i64>("SELECT id FROM servers WHERE id = $1 FOR KEY SHARE")
+		.bind(id.0)
+		.fetch_optional(tx)
+		.await?
+		.map(|_| ())
+		.ok_or(crate::error::ServerError::ServerNotFound)
+}
+
 pub async fn delete(
 	db: impl sqlx::PgExecutor<'_>,
 	team: TeamId,
