@@ -6,7 +6,8 @@
 //! reacts to `down` yet; placement and failover (#246, #248) read it.
 //!
 //! The rules are pure ([`after_success`], [`after_failure`], [`guard_holds`]) and take the
-//! time as an argument, so a test moves a clock instead of waiting. [`record`] applies one
+//! time as an argument, so a test moves a clock instead of waiting. They are proven in
+//! `verified::health`; the three functions here only convert to and from it. [`record`] applies one
 //! sweep's checks to the database.
 
 use std::collections::HashMap;
@@ -15,6 +16,7 @@ use std::net::IpAddr;
 use serde::{Deserialize, Serialize};
 use sqlx::PgExecutor;
 use time::{Duration, OffsetDateTime};
+use verified::health::{self as kernel, Health};
 
 use crate::audit::{self, Diff, Target};
 use crate::ids::{ServerId, TeamId};
@@ -57,14 +59,33 @@ impl State {
 	}
 }
 
+impl From<State> for Health {
+	fn from(state: State) -> Self {
+		match state {
+			State::Healthy => Self::Healthy,
+			State::Suspect => Self::Suspect,
+			State::Down => Self::Down,
+			State::Recovering => Self::Recovering,
+		}
+	}
+}
+
+impl From<Health> for State {
+	fn from(health: Health) -> Self {
+		match health {
+			Health::Healthy => Self::Healthy,
+			Health::Suspect => Self::Suspect,
+			Health::Down => Self::Down,
+			Health::Recovering => Self::Recovering,
+		}
+	}
+}
+
 /// The state after a check that succeeded. A server that was down passes through
 /// `Recovering`; any other becomes `Healthy` at once, so a missed check is a blip.
 #[must_use]
 pub fn after_success(current: Option<State>) -> State {
-	match current {
-		Some(State::Down) => State::Recovering,
-		_ => State::Healthy,
-	}
+	kernel::after_success(current.map(Into::into)).into()
 }
 
 /// The state after a check that failed, or `None` for a server that never answered (it has no
@@ -80,12 +101,7 @@ pub fn after_failure(
 	grace: Duration,
 	held: bool,
 ) -> Option<State> {
-	Some(match current? {
-		State::Suspect if !held && silent_for >= grace => State::Down,
-		State::Recovering if held => State::Recovering,
-		State::Healthy | State::Suspect => State::Suspect,
-		State::Down | State::Recovering => State::Down,
-	})
+	kernel::after_failure(current.map(Into::into), silent_for >= grace, held).map(Into::into)
 }
 
 /// Whether so many of a team's servers failed this sweep that the fault is more likely podkit's
@@ -93,7 +109,7 @@ pub fn after_failure(
 /// has nobody to be compared with and goes down after its grace window like any other.
 #[must_use]
 pub fn guard_holds(checked: usize, failed: usize) -> bool {
-	checked >= 2 && failed * 2 > checked
+	kernel::guard_holds(checked, failed)
 }
 
 /// What the control plane knows of a server's reachability, and the two settings beside it.
