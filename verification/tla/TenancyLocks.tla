@@ -16,10 +16,11 @@ CONSTANTS
     Limit,           \* the team's quota for applications
     OldInviteOrder,  \* an invite is locked before the team (what teams::hold fixed)
     NoTeamHold,      \* creates skip teams::hold
-    UnlockedQuota    \* creates skip the quota advisory lock
+    UnlockedQuota,   \* creates skip the quota advisory lock
+    OldPreviewOrder  \* a preview locks the application it copies before the server (what servers::hold fixed)
 
-Txs == {"rm", "app", "preview", "inv", "ql"}
-Res == {"T", "P", "S", "Qa", "Qr", "I"}   \* team row, project row, server row, quota advisory key, quota rows, invite rows
+Txs == {"rm", "app", "preview", "inv", "ql", "srm"}
+Res == {"T", "P", "S", "Qa", "Qr", "I", "A"}   \* team row, project row, server row, quota advisory key, quota rows, invite rows, the application a preview copies
 
 VARIABLES
     pc,         \* pc[t]: index of the next step of t
@@ -43,6 +44,9 @@ Step(o) == [op |-> o, res |-> "T", mode |-> "-"]
 \* Preview: previews/build.rs (teams::hold, projects::hold, lock_and_check, insert).
 \* Invite accept: members/invites.rs lock (the invite, then teams::hold in the fixed order).
 \* Quota write: quotas/service.rs write_limits (teams::hold, then the quota rows).
+\* Server delete: servers/service.rs remove locks the server and then checks the rows that
+\* restrict it (an application the preview holds `FOR UPDATE` conflicts with that check). Its
+\* refusal and its delete end the same way here: only the order of the locks is modelled.
 Prog(t) ==
     CASE t = "rm" ->
             <<L("T", "X"), L("P", "X"), L("S", "X"), Step("Chk"),
@@ -55,12 +59,16 @@ Prog(t) ==
             (IF NoTeamHold THEN <<>> ELSE <<L("T", "K")>>)
             \o <<L("P", "K")>>
             \o (IF UnlockedQuota THEN <<>> ELSE <<L("Qa", "X")>>)
-            \o <<Step("Quota"), L("S", "K"), FK, Step("Ins"), Step("Commit")>>
+            \o <<Step("Quota")>>
+            \o (IF OldPreviewOrder THEN <<L("A", "X"), L("S", "K")>> ELSE <<L("S", "K"), L("A", "X")>>)
+            \o <<FK, Step("Ins"), Step("Commit")>>
       [] t = "inv" ->
             (IF OldInviteOrder THEN <<L("I", "X"), L("T", "K")>> ELSE <<L("T", "K"), L("I", "X")>>)
             \o <<FK, Step("Commit")>>
       [] t = "ql" ->
             <<L("T", "K"), L("Qr", "X"), Step("Commit")>>
+      [] t = "srm" ->
+            <<L("S", "X"), L("A", "K"), Step("Commit")>>
 
 Held(t, r, m) == lk[t][r] = "X" \/ (lk[t][r] = "K" /\ m = "K")
 

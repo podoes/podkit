@@ -194,6 +194,18 @@ pub async fn find_cached(
 /// scan that turned out to be a repeat.
 pub async fn merge_into(db: &PgPool, from: ScanId, to: ScanId) -> Result<(), sqlx::Error> {
 	let mut tx = db.begin().await?;
+	relink(&mut tx, from, to).await?;
+	drop_repeat(&mut tx, from).await?;
+	tx.commit().await
+}
+
+/// The first half of [`merge_into`]: the links of `from` also point at `to`, which they hold with
+/// a share lock until the transaction ends.
+pub(crate) async fn relink(
+	tx: &mut sqlx::PgConnection,
+	from: ScanId,
+	to: ScanId,
+) -> Result<(), sqlx::Error> {
 	sqlx::query(
 		"INSERT INTO scan_links (resource_kind, resource_id, scan_id, deployment_id, created_at)
 		SELECT resource_kind, resource_id, $2, deployment_id, created_at FROM scan_links WHERE scan_id = $1
@@ -202,13 +214,23 @@ pub async fn merge_into(db: &PgPool, from: ScanId, to: ScanId) -> Result<(), sql
 	)
 	.bind(from)
 	.bind(to)
-	.execute(&mut *tx)
+	.execute(tx)
 	.await?;
+	Ok(())
+}
+
+/// The second half of [`merge_into`]. `from` is the newer scan (ids are time-ordered), so a
+/// delete of the server that takes its scans in id order (`servers::service::remove`) waits for
+/// the share lock on `to` before it holds `from`, and the two never wait for each other.
+pub(crate) async fn drop_repeat(
+	tx: &mut sqlx::PgConnection,
+	from: ScanId,
+) -> Result<(), sqlx::Error> {
 	sqlx::query("DELETE FROM image_scans WHERE id = $1")
 		.bind(from)
-		.execute(&mut *tx)
+		.execute(tx)
 		.await?;
-	tx.commit().await
+	Ok(())
 }
 
 /// Rows one statement of [`prune`] deletes: the first prune after an upgrade may have months of
