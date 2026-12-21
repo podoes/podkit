@@ -91,8 +91,11 @@ agent_used_anon_baseline_kb=1280
 # agent hardening) land together and each adds code with no new dependency. One of them alone
 # measured 28296 KB on CI, 66 KB over the budget of 28230 KB, and the others add to it, so the
 # baseline moves to 26000 KB (budget 28600 KB) once for the whole release.
+# The agent had 1.6 KB left under its budget of 9785 KB (9784 KB on CI at 186d7fa). The binary grows
+# in 8 KB steps, and this refactor (one `outbound::install_ring_provider` for 48 rustls installs, no
+# new dependency) measured 9792 KB, so the baseline moves to 8960 KB (budget 9856 KB).
 server_bin_baseline_kb=26000
-agent_bin_baseline_kb=8896
+agent_bin_baseline_kb=8960
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").
 allowed_libs="libc libm libgcc_s ld-linux-*"
