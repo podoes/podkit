@@ -46,13 +46,14 @@ pub async fn limit_live(ctx: &Ctx) -> Result<()> {
 		.await?["id"]
 		.to_string();
 	let proven = prove(ctx, &admin, &project, &server).await;
-	let unlimited = ctx
+	let unlimited = admin
 		.put(
 			&ctx.team_path("/usage/limits"),
 			&json!({"limits": {"memory_mb": null, "cpu_millis": null}}),
 		)
 		.await
-		.map(drop);
+		.map(drop)
+		.map_err(fail);
 	let restored = put_policy(
 		&admin,
 		&json!({
@@ -94,12 +95,14 @@ async fn phases(ctx: &Ctx, admin: &Api, app: &Deployed, server: &Value) -> Resul
 		);
 	}
 
-	ctx.put(
-		&ctx.team_path("/usage/limits"),
-		&json!({"limits": {"memory_mb": 2048, "cpu_millis": 2000}}),
-	)
-	.await
-	.context("limit the team")?;
+	admin
+		.put(
+			&ctx.team_path("/usage/limits"),
+			&json!({"limits": {"memory_mb": 2048, "cpu_millis": 2000}}),
+		)
+		.await
+		.map_err(fail)
+		.context("limit the team")?;
 	put_policy(
 		admin,
 		&json!({
@@ -184,7 +187,8 @@ async fn put_policy(admin: &Api, body: &Value) -> Result<()> {
 		.map_err(fail)
 }
 
-/// The API as the signed-in administrator: the outbound policy refuses an API token.
+/// The API as the signed-in administrator: the outbound policy and a team's limits refuse an API
+/// token.
 async fn admin_api(ctx: &Ctx) -> Result<Api> {
 	let body = json!({
 		"email": std::env::var("PODKIT_EMAIL").context("PODKIT_EMAIL is not set")?,

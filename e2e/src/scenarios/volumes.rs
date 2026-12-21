@@ -3,7 +3,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use super::common::{SHELL_IMAGE, add_image_app, local_server};
+use super::common::{Deployed, SHELL_IMAGE, add_image_app, local_server};
 use super::containers::{exec, sole_running};
 use super::pitr::{ACCESS_KEY, BUCKET, SECRET_KEY};
 use crate::ctx::{Ctx, until};
@@ -54,6 +54,13 @@ pub async fn backup_live(ctx: &Ctx) -> Result<()> {
 
 async fn prove(ctx: &Ctx, project: &str, server: &Value, target: &Value) -> Result<()> {
 	let app = add_image_app(ctx, project, "volumes", server, SHELL_IMAGE).await?;
+	let ran = steps(ctx, &app, target).await;
+	// The application's removal takes its volume with it.
+	let removed = app.remove(ctx).await;
+	ran.and(removed)
+}
+
+async fn steps(ctx: &Ctx, app: &Deployed, target: &Value) -> Result<()> {
 	let volume = ctx
 		.post(
 			&app.app_path(ctx, "/volumes"),
