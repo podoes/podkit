@@ -26,8 +26,6 @@ use crate::supervisor::Supervisor;
 
 /// How often the overview and the agent's event log are read.
 const TICK: Duration = Duration::from_secs(1);
-/// Slack on top of the time the ramp needs: the first judgment, a slow start, a busy proxy.
-const SLACK_SECS: u64 = 300;
 /// How long podgate may take to show the canary after its containers are healthy. A canary it
 /// refuses (no serving old revision to share traffic with, a label it rejects) never shows.
 const SHOW_WITHIN: Duration = Duration::from_secs(30);
@@ -131,11 +129,14 @@ pub fn summary(canary: &Canary) -> String {
 	)
 }
 
-/// How long a canary may take: every step it needs, one interval each, and slack.
+/// How long a canary may take: every step it needs, one interval each, and slack for the first
+/// judgment, a slow start and a busy proxy. The control plane computes the same figure.
 #[must_use]
 pub fn timeout(canary: &Canary) -> Duration {
-	let steps = u64::from(100_u32.div_ceil(canary.step_percent.max(1)));
-	Duration::from_secs(steps * u64::from(canary.interval_secs) + SLACK_SECS)
+	Duration::from_secs(verified::canary::timeout_secs(
+		canary.step_percent,
+		canary.interval_secs,
+	))
 }
 
 /// The canary of an app as podgate's overview shows it.

@@ -132,6 +132,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "verified",
 ]
 
 [[package]]
@@ -3870,6 +3871,7 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "url",
+ "verified",
  "webauthn-authenticator-rs",
  "webauthn-rs",
  "zeroize",

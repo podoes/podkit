@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::ServerId;
 use crate::servers::health::State;
+use verified::placement as kernel;
 
 /// What a resource without limits counts as, in MB and cores; the UI says so.
 pub const DEFAULT_MEMORY_MB: u64 = 256;
@@ -139,6 +140,10 @@ pub struct NoFit(pub String);
 /// than 90 % of its RAM in use. `Spread` takes the lowest reserved memory share, `Binpack`
 /// the highest; ties go to the lower id.
 ///
+/// The choice is made by `verified::placement::pick`, which is proven to return a server that
+/// passes every check whenever one does, and the best of them. The two comparisons of `f64`
+/// (the CPU left, the live memory use) are made here and handed to it as booleans.
+///
 /// # Errors
 /// [`NoFit`] naming the first constraint after which no candidate was left.
 pub fn decide(
@@ -146,97 +151,63 @@ pub fn decide(
 	need: &Requirements,
 	policy: Policy,
 ) -> Result<Choice, NoFit> {
-	if candidates.is_empty() {
-		return Err(NoFit("The environment's pool has no servers.".to_string()));
-	}
-	let mut left: Vec<&Candidate> = candidates.iter().collect();
-	for stage in STAGES {
-		left.retain(|c| (stage.keep)(c, need));
-		if left.is_empty() {
-			return Err(NoFit((stage.refusal)(need)));
+	let slots: Vec<kernel::Slot> = candidates.iter().map(|c| slot(c, need)).collect();
+	match kernel::pick(&slots, need.memory_mb, policy == Policy::Binpack) {
+		kernel::Verdict::NoServers => {
+			Err(NoFit("The environment's pool has no servers.".to_string()))
+		}
+		kernel::Verdict::Refuse(stage) => Err(NoFit(refusal(stage, need))),
+		kernel::Verdict::Pick { index, fitting } => {
+			let best = &candidates[index];
+			let verdict = match policy {
+				Policy::Binpack => "the fullest that still fits",
+				Policy::Spread | Policy::Pinned => "the least reserved",
+			};
+			Ok(Choice {
+				server: best.id,
+				why: format!(
+					"{}: {verdict} of {fitting} fitting ({} of {} MB reserved, needs {} MB).",
+					best.name,
+					best.reserved_memory_mb,
+					best.memory_mb.unwrap_or(0),
+					need.memory_mb,
+				),
+			})
 		}
 	}
-	let ratio = |c: &Candidate| share(c.reserved_memory_mb, c.memory_mb.unwrap_or(1));
-	let best = match policy {
-		Policy::Binpack => left
-			.iter()
-			.copied()
-			.max_by(|a, b| ratio(a).total_cmp(&ratio(b)).then(b.id.0.cmp(&a.id.0))),
-		Policy::Spread | Policy::Pinned => left
-			.iter()
-			.copied()
-			.min_by(|a, b| ratio(a).total_cmp(&ratio(b)).then(a.id.0.cmp(&b.id.0))),
+}
+
+/// What the kernel needs of a candidate: its facts, and the answers of the two checks that
+/// compare `f64`.
+fn slot(c: &Candidate, need: &Requirements) -> kernel::Slot {
+	kernel::Slot {
+		id: c.id.0,
+		healthy: c.health == State::Healthy,
+		draining: c.draining,
+		gpu_ok: !need.gpu || c.gpus > 0,
+		memory_mb: c.memory_mb,
+		has_cpu_threads: c.cpu_threads.is_some(),
+		reserved_memory_mb: c.reserved_memory_mb,
+		cpu_fits: c
+			.cpu_threads
+			.is_some_and(|threads| c.reserved_cpu + need.cpu <= f64::from(threads)),
+		live_ok: c.live_memory.is_none_or(|m| m <= MAX_LIVE_MEMORY),
 	}
-	.expect("left is not empty");
-	let verdict = match policy {
-		Policy::Binpack => "the fullest that still fits",
-		Policy::Spread | Policy::Pinned => "the least reserved",
-	};
-	Ok(Choice {
-		server: best.id,
-		why: format!(
-			"{}: {verdict} of {} fitting ({} of {} MB reserved, needs {} MB).",
-			best.name,
-			left.len(),
-			best.reserved_memory_mb,
-			best.memory_mb.unwrap_or(0),
-			need.memory_mb,
+}
+
+/// The sentence for the check, numbered as in `verified::placement::Verdict::Refuse`, that left
+/// no server.
+fn refusal(stage: u8, need: &Requirements) -> String {
+	match stage {
+		0 => "No server in the pool is healthy.".to_string(),
+		1 => "Every healthy server in the pool is being drained.".to_string(),
+		2 => "No server in the pool that is up has a GPU.".to_string(),
+		3 => "No server in the pool has reported its hardware yet, so its room is unknown."
+			.to_string(),
+		4 => format!(
+			"No server in the pool has {} MB and {} CPU unreserved.",
+			need.memory_mb, need.cpu
 		),
-	})
-}
-
-struct Stage {
-	keep: fn(&Candidate, &Requirements) -> bool,
-	refusal: fn(&Requirements) -> String,
-}
-
-const STAGES: [Stage; 6] = [
-	Stage {
-		keep: |c, _| c.health == State::Healthy,
-		refusal: |_| "No server in the pool is healthy.".to_string(),
-	},
-	Stage {
-		keep: |c, _| !c.draining,
-		refusal: |_| "Every healthy server in the pool is being drained.".to_string(),
-	},
-	Stage {
-		keep: |c, n| !n.gpu || c.gpus > 0,
-		refusal: |_| "No server in the pool that is up has a GPU.".to_string(),
-	},
-	Stage {
-		keep: |c, _| c.memory_mb.is_some() && c.cpu_threads.is_some(),
-		refusal: |_| {
-			"No server in the pool has reported its hardware yet, so its room is unknown."
-				.to_string()
-		},
-	},
-	Stage {
-		keep: fits,
-		refusal: |n| {
-			format!(
-				"No server in the pool has {} MB and {} CPU unreserved.",
-				n.memory_mb, n.cpu
-			)
-		},
-	},
-	Stage {
-		keep: |c, _| c.live_memory.is_none_or(|m| m <= MAX_LIVE_MEMORY),
-		refusal: |_| "Every server in the pool that has room is above 90 % memory use.".to_string(),
-	},
-];
-
-fn fits(c: &Candidate, need: &Requirements) -> bool {
-	let (Some(memory), Some(threads)) = (c.memory_mb, c.cpu_threads) else {
-		return false;
-	};
-	c.reserved_memory_mb + need.memory_mb <= memory
-		&& c.reserved_cpu + need.cpu <= f64::from(threads)
-}
-
-#[allow(
-	clippy::cast_precision_loss,
-	reason = "megabytes of RAM are far below 2^52"
-)]
-fn share(reserved: u64, capacity: u64) -> f64 {
-	reserved as f64 / capacity.max(1) as f64
+		_ => "Every server in the pool that has room is above 90 % memory use.".to_string(),
+	}
 }
