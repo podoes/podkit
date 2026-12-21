@@ -97,6 +97,25 @@ Both binaries go in under a temporary name and are renamed into place. Copying s
 fails with `Text file busy`; a rename works while the old one runs, so this block is the same for a first install
 and an upgrade.
 
+To tell which build is installed or running, ask the binaries. `--version` (or `-V`) prints the version and exits
+before any configuration is read, so it is safe on a host that is serving:
+
+```sh
+pk /home/podkit/podkit/podkit --version                 # podkit 0.1.12
+pk /home/podkit/.podkit/bin/podkit-agent --version      # podkit-agent 0.1.12
+pk /home/podkit/podkit/agents/podkit-firewall-x86_64 --version
+```
+
+The image carries the same version, and the commit it was built from, as OCI labels:
+
+```sh
+podman image inspect ghcr.io/podoes/podkit:$PODKIT_VERSION \
+  --format '{{index .Labels "org.opencontainers.image.version"}} {{index .Labels "org.opencontainers.image.revision"}}'
+```
+
+The version is the release number; two builds of `:main` share it, so for those compare the `revision` label.
+Images published before these labels were added have neither.
+
 ## 3. Secrets and settings
 
 `~/.config/podkit/db.env` and `server.env`, both mode `0600`:

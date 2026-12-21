@@ -13,7 +13,7 @@ use agent::{Ctx, routes};
 use tracing::{info, warn};
 
 const BACKUP_MAX_AGE: Duration = Duration::from_hours(24);
-const USAGE: &str = "usage: podkit-agent [--data-dir <dir>] [--podman-socket <path>] [--socket <path>] [--version]\n       podkit-agent --gateway [--gateway-dir <dir>] [--listen <addr>]\n       podkit-agent --mcp-bridge [--listen <addr>] [--path <path>] -- <command...>";
+const USAGE: &str = "usage: podkit-agent [--data-dir <dir>] [--podman-socket <path>] [--socket <path>] [--version|-V]\n       podkit-agent --gateway [--gateway-dir <dir>] [--listen <addr>]\n       podkit-agent --mcp-bridge [--listen <addr>] [--path <path>] -- <command...>";
 
 struct Args {
 	data_dir: PathBuf,
@@ -21,7 +21,7 @@ struct Args {
 	socket: PathBuf,
 }
 
-/// `None` after `--version`.
+/// `None` after `--version` or `-V`.
 fn parse_args() -> Result<Option<Args>, String> {
 	let (mut data_dir, mut podman_socket, mut socket) = (None, None, None);
 	let mut args = std::env::args().skip(1);
@@ -30,8 +30,8 @@ fn parse_args() -> Result<Option<Args>, String> {
 			Some((flag, value)) => (flag.to_string(), Some(value.to_string())),
 			None => (arg, None),
 		};
-		if flag == "--version" {
-			println!("{}", env!("CARGO_PKG_VERSION"));
+		if flag == "--version" || flag == "-V" {
+			println!("podkit-agent {}", env!("CARGO_PKG_VERSION"));
 			return Ok(None);
 		}
 		let slot = match flag.as_str() {
