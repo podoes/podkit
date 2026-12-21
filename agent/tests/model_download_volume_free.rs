@@ -69,8 +69,7 @@ fn podman(dir: &std::path::Path, fake: Arc<Fake>) -> Podman {
 }
 
 async fn terminal_event_and_whether_the_container_was_gone(exit_code: i64) -> (Event, bool) {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let dir = tempfile::tempdir().unwrap();
 	let fake = Arc::new(Fake {
 		deletes: AtomicUsize::new(0),

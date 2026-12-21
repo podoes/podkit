@@ -133,8 +133,7 @@ mod tests {
 
 	impl Fake {
 		fn new(rootless: bool, containers: &[(&str, &str)], networks: &[&str]) -> Self {
-			#[allow(deprecated)]
-			let _ = rustls::crypto::ring::default_provider().install_default();
+			outbound::install_ring_provider();
 			let containers: Vec<(String, String)> = containers
 				.iter()
 				.map(|(c, n)| ((*c).to_owned(), (*n).to_owned()))

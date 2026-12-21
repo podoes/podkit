@@ -199,8 +199,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 		let (dir, listen) = gateway?;
 		better_tracing::fmt().init();
 		// The gateway never speaks TLS, but its HTTP client needs a provider to be built.
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		return agent::gateway::sidecar::serve(dir, &listen).await;
 	}
 	let Some(args) = parse_args()? else {
@@ -208,10 +207,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	};
 
 	better_tracing::fmt().init();
-	// rustls deprecates its ring provider for lacking post-quantum kx; aws-lc-rs would add a C build.
-	#[allow(deprecated)]
-	let installed = rustls::crypto::ring::default_provider().install_default();
-	if installed.is_err() {
+	if !outbound::install_ring_provider() {
 		warn!("a rustls crypto provider was already installed");
 	}
 

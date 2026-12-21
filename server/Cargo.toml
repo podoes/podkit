@@ -24,7 +24,6 @@ crypto.workspace = true
 sqlx.workspace = true
 outbound.workspace = true
 tokio-util.workspace = true
-rustls.workspace = true
 dotenvy = "0.15.7"
 
 [lints]

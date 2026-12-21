@@ -402,8 +402,7 @@ fn config_errors(logs: &str) -> Vec<&str> {
 #[tokio::test]
 #[ignore = "requires podman, two private stores and local test ports"]
 async fn an_app_on_server_b_is_served_through_the_traefik_of_server_a() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let ip = private_ip();
 	let (store_a, store_b) = (Store::start("a"), Store::start("b"));
 	for store in [&store_a, &store_b] {
@@ -776,8 +775,7 @@ fn b_app(
 #[tokio::test]
 #[ignore = "requires podman and local test ports"]
 async fn the_app_is_routed_when_a_deploy_that_replaces_traefik_returns() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let ip = private_ip();
 	let store = Store::start("race");
 	store.load(agent::ingress::TRAEFIK_IMAGE);

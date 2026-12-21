@@ -412,8 +412,7 @@ mod tests {
 
 	#[tokio::test]
 	async fn the_probe_reads_a_small_error_body_and_not_an_endless_one() {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let http = Outbound::new(false, Vec::new()).unwrap();
 		http.loopback_ok(true);
 		let small = storage_answering(404, "<Error><Code>NoSuchBucket</Code></Error>".into()).await;

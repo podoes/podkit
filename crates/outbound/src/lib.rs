@@ -33,6 +33,20 @@ use reqwest::{Method, RequestBuilder, Response};
 use tokio::net::TcpStream;
 use url::{Host, Url};
 
+/// Makes rustls's ring provider the process default, for every client and server in this
+/// process. Returns `false` when a provider was already installed, which is fine: the first
+/// one stays.
+#[allow(
+	clippy::must_use_candidate,
+	reason = "most callers do not care whether theirs was the first"
+)]
+pub fn install_ring_provider() -> bool {
+	// rustls deprecates its ring provider for lacking post-quantum kx; aws-lc-rs would add a C build.
+	#[allow(deprecated)]
+	let provider = rustls::crypto::ring::default_provider();
+	provider.install_default().is_ok()
+}
+
 /// Connecting gives up after this long, whatever the caller's own timeout says.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// A request without a timeout of its own gives up after this long.

@@ -49,8 +49,7 @@ fn clean() {
 
 fn connect() -> Podman {
 	// reqwest is built with `rustls-no-provider`.
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	Podman::connect(&local_socket_path()).expect("connect to podman.sock")
 }
 

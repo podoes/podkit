@@ -562,8 +562,7 @@ fn creds(source: Source, url: &str) -> Credentials {
 }
 
 async fn imported_from_stub(source: Source, text: &str) -> (Imported, Arc<Stub>) {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let (url, stub) = serve(source, text).await;
 	let request = super::service::Request {
 		source,
@@ -604,8 +603,7 @@ async fn fetching_gives_the_same_import_as_mapping_the_fixture() {
 
 #[tokio::test]
 async fn a_refused_credential_is_an_error_that_does_not_echo_it() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	for (source, text) in [
 		(Source::Coolify, COOLIFY),
 		(Source::Dokploy, DOKPLOY),
@@ -679,8 +677,7 @@ async fn every_failed_import_reads_the_same_whatever_the_address_did() {
 /// read, and nothing reaches it.
 #[tokio::test]
 async fn an_import_does_not_reach_a_forbidden_address() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let (url, stub) = serve(Source::Coolify, COOLIFY).await;
 	let strict = Outbound::new(true, Vec::new()).unwrap();
 	let request = super::service::Request {
@@ -693,8 +690,7 @@ async fn an_import_does_not_reach_a_forbidden_address() {
 }
 
 fn outbound() -> Outbound {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let out = Outbound::new(false, Vec::new()).unwrap();
 	out.loopback_ok(true);
 	out
@@ -702,8 +698,7 @@ fn outbound() -> Outbound {
 
 #[tokio::test]
 async fn an_unreachable_or_wrong_address_is_a_clear_error() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let unreachable = Credentials {
 		url: "http://127.0.0.1:9".into(),
 		token: "t".into(),
@@ -750,8 +745,7 @@ struct World {
 
 impl World {
 	async fn new(db: PgPool, name: &str) -> Self {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let app = app(db.clone()).await;
 		let (token, team) = user_with_team(&app, name).await;
 		crate::tests::server_id(&db, team).await;

@@ -128,8 +128,7 @@ async fn deploy_route_passes_the_gpu_through() {
 	use agent::{Ctx, routes};
 	use proto::{DeploySpec, Event, GpuDevices, GpuRequest, GpuVendor, Ingress, Source, Strategy};
 
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let podman = Podman::connect(&local_socket_path()).expect("connect to podman.sock");
 	let data_dir = tempfile::tempdir().unwrap();
 	let supervisor = Supervisor::start(podman.clone(), data_dir.path()).await;

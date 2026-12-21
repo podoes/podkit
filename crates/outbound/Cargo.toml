@@ -16,10 +16,10 @@ tokio.workspace = true
 url.workspace = true
 bytes.workspace = true
 tracing.workspace = true
+rustls.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
-rustls.workspace = true
 tokio = { workspace = true, features = ["full"] }
 
 [lints]

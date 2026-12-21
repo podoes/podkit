@@ -29,8 +29,7 @@ fn clean() {
 }
 
 fn client() -> reqwest::Client {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	reqwest::Client::new()
 }
 
