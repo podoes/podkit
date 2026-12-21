@@ -1,4 +1,5 @@
 //! `podkit-firewall --uid <agent uid> [--socket PATH] [--state-dir DIR] [--nft PATH]`
+//! `podkit-firewall --version`
 //!
 //! Runs as root under systemd (see `docs/firewall.md`). It binds the socket, gives it to the
 //! agent's user, puts the machine in the last confirmed state and serves.
@@ -87,6 +88,10 @@ fn ctl(socket: &str, request: &str) -> ExitCode {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
 	let cli: Vec<String> = std::env::args().collect();
+	if matches!(cli.get(1).map(String::as_str), Some("--version" | "-V")) {
+		println!("podkit-firewall {}", env!("CARGO_PKG_VERSION"));
+		return ExitCode::SUCCESS;
+	}
 	if let [_, cmd, socket, request] = cli.as_slice()
 		&& cmd == "ctl"
 	{
