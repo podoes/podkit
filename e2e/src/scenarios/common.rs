@@ -111,25 +111,31 @@ pub async fn create_app(ctx: &Ctx, label: &str, server_id: &Value) -> Result<Dep
 
 /// Create an application in `project`, without deploying.
 pub async fn add_app(ctx: &Ctx, project: &str, label: &str, server_id: &Value) -> Result<Deployed> {
-	add_image_app(ctx, project, label, server_id, IMAGE).await
+	add_image_app(ctx, project, label, server_id, IMAGE, json!({})).await
 }
 
-/// Create an application of `image` in `project`, without deploying.
+/// Create an application of `image` in `project`, without deploying; the fields of `extra` (an
+/// object) go into the request as well.
 pub async fn add_image_app(
 	ctx: &Ctx,
 	project: &str,
 	label: &str,
 	server_id: &Value,
 	image: &str,
+	extra: Value,
 ) -> Result<Deployed> {
 	let slug = format!("e2e-{}-{label}", ctx.run_id);
+	let mut body = json!({
+		"name": format!("E2E {label}"), "slug": slug, "server_id": server_id,
+		"image": image, "container_port": 80,
+	});
+	body.as_object_mut()
+		.context("the request is an object")?
+		.extend(extra.as_object().cloned().unwrap_or_default());
 	let app = ctx
 		.post(
 			&ctx.team_path(&format!("/projects/{project}/applications")),
-			&json!({
-				"name": format!("E2E {label}"), "slug": slug, "server_id": server_id,
-				"image": image, "container_port": 80,
-			}),
+			&body,
 		)
 		.await
 		.context("create the application")?;

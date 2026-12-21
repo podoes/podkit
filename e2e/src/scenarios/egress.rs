@@ -77,7 +77,9 @@ pub async fn limit_live(ctx: &Ctx) -> Result<()> {
 }
 
 async fn prove(ctx: &Ctx, admin: &Api, project: &str, server: &Value) -> Result<()> {
-	let app = add_image_app(ctx, project, "egress", server, SHELL_IMAGE).await?;
+	// A limited team's applications must name their CPU and memory.
+	let limits = json!({"memory_limit_mb": 256, "cpu_limit": 0.5});
+	let app = add_image_app(ctx, project, "egress", server, SHELL_IMAGE, limits).await?;
 	app.deploy(ctx).await?;
 	let ran = phases(ctx, admin, &app, server).await;
 	let removed = app.remove(ctx).await;

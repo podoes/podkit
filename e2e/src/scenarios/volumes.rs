@@ -53,7 +53,7 @@ pub async fn backup_live(ctx: &Ctx) -> Result<()> {
 }
 
 async fn prove(ctx: &Ctx, project: &str, server: &Value, target: &Value) -> Result<()> {
-	let app = add_image_app(ctx, project, "volumes", server, SHELL_IMAGE).await?;
+	let app = add_image_app(ctx, project, "volumes", server, SHELL_IMAGE, json!({})).await?;
 	let ran = steps(ctx, &app, target).await;
 	// The application's removal takes its volume with it.
 	let removed = app.remove(ctx).await;
