@@ -10,7 +10,7 @@ It is **off by default** and an explicit choice per application (Settings tab, C
 - **Interval**, at least 1 second. How long podgate watches the canary before the next step.
 - **Error limit**, 1 to 1000 per thousand. The canary is pulled back when this share of its responses are `5xx`, judged over the last interval. podgate judges nothing until the canary has had 20 requests, so a quiet canary neither advances nor regresses.
 
-New canaries start at 20 percent, every 30 seconds, limit 20 per thousand. The settings reach podgate as the label `podgate.canary` on the canary containers of the next deploy; saving restarts nothing.
+New canaries start at 20 percent, every 30 seconds, limit 20 per thousand. The settings reach podgate as the label `podgate.canary` on the canary containers of the next deploy; saving restarts nothing. A deploy that is already running keeps the policy it was started with (it is read once, when the deploy is taken off the queue), so a policy set or cleared meanwhile takes effect from the next deploy of the application.
 
 ## What happens in a deploy
 

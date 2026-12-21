@@ -136,6 +136,7 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: scripts/tlc.sh JobClaim
       - run: scripts/tlc.sh JobClaim JobClaimLoss
+      - run: scripts/tlc.sh JobClaim JobClaimFaults
       - run: scripts/tlc.sh TenancyLocks
 
   e2e-map:
