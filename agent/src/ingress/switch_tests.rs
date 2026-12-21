@@ -49,8 +49,7 @@ struct Fake {
 
 impl Fake {
 	async fn new(behavior: Behavior) -> Self {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let calls = Arc::new(Mutex::new(Vec::<String>::new()));
 		let seen = calls.clone();
 		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| {

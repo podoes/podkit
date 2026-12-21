@@ -89,8 +89,7 @@ async fn web() -> Web {
 }
 
 fn install_crypto() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 }
 
 fn client() -> Outbound {

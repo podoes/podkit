@@ -79,8 +79,7 @@ fn spec(service: &str, host: &str, network: &str, ingress: &Ingress) -> DeploySp
 
 #[allow(clippy::too_many_lines, reason = "one scenario, read top to bottom")]
 async fn through_the_agent(proxy: Proxy, port: u16) {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let socket = common::podman_socket();
 	let podman = Podman::connect(&socket).expect("connect to podman.sock");
 	let proxy_name = match proxy {

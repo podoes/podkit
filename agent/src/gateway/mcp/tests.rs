@@ -72,8 +72,7 @@ struct Harness {
 }
 
 async fn harness() -> Harness {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let seen = Stub::default();
 	let port = serve(
 		Router::new()
