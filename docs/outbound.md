@@ -47,6 +47,11 @@ network unencrypted. So a git provider is connected only on an `https://` addres
 is refused with that message when it is typed), and a build whose repository address has another
 scheme fails saying so. See `docs/builds.md`.
 
+A backup target (an S3 destination) on `localhost`, `127.0.0.0/8` or `::1` is refused when it is
+saved, with `422`: the policy would refuse every request to it later, at the first restore, and a team
+owner who may set a target must not be able to aim podkit at the control plane's own loopback
+services. Use the storage's hostname or private address.
+
 A service on the same machine as podkit is not reachable as `localhost`: use the
 machine's LAN address (for example `http://192.168.1.10:8081` for an ntfy
 container that publishes port 8081), with `outbound_private` on. Only podkit's

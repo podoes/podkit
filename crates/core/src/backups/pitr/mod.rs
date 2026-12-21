@@ -452,6 +452,30 @@ pub fn plan(
 	})
 }
 
+impl Plan {
+	/// The WAL after the last chosen segment, up to the first gap in the archive. A restore
+	/// that stopped for want of WAL before its target reads these on: the choice above goes by
+	/// the completion times recorded for the segments, and a spool that stalled records them
+	/// later than the segments completed, so the target can lie in WAL the choice left out.
+	#[must_use]
+	pub fn further_wal(&self, wal: &[WalObjectInfo]) -> Vec<WalObjectInfo> {
+		let mut last = self.wal.last().map(|w| w.name.as_str());
+		let mut more = Vec::new();
+		for w in wal.iter().filter(|w| w.name.len() == SEGMENT_LEN) {
+			let Some(prev) = last else { break };
+			if w.name.as_str() <= prev {
+				continue;
+			}
+			if next_segment(prev).as_deref() != Some(w.name.as_str()) {
+				break;
+			}
+			more.push(w.clone());
+			last = Some(w.name.as_str());
+		}
+		more
+	}
+}
+
 /// What retention removes from the target and the table.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Expired {
@@ -551,6 +575,8 @@ pub fn drill_plan(
 	plan(bases, wal, archived_until, end)
 }
 
+#[cfg(test)]
+mod archive_tests;
 #[cfg(test)]
 mod live;
 #[cfg(test)]

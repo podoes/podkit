@@ -38,6 +38,7 @@ bcrypt.workspace = true
 hmac.workspace = true
 getrandom.workspace = true
 proto.workspace = true
+verified.workspace = true
 outbound.workspace = true
 podkit-billing = { path = "../billing" }
 podkit-cloud = { path = "../cloud", optional = true }
