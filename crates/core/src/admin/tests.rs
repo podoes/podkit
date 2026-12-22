@@ -1469,7 +1469,7 @@ async fn a_queued_deploy_of_a_removed_member_fails(db: PgPool) {
 	log.finish().await;
 	match refused {
 		Err(crate::jobs::JobFailure::Failed(message)) => {
-			assert!(message.contains("no longer in the team"), "{message}");
+			assert!(message.contains("removed from the team"), "{message}");
 		}
 		other => panic!("{other:?}"),
 	}
