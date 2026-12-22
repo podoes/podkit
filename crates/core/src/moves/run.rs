@@ -520,6 +520,14 @@ pub async fn run_move(
 	let mut stopped: Vec<String> = Vec::new();
 	let mut archives: Vec<(String, VolumeBackupId)> = Vec::new();
 	if method == Method::StopCopy {
+		// Volume backups reach only the servers the application's team owns: refuse before
+		// anything is stopped.
+		if from.team_id != team {
+			return Err(failed(format!(
+				"{} has volumes on a server lent to its team, which volume backups cannot reach: it stays there",
+				app.name
+			)));
+		}
 		let target = mv
 			.backup_target_id
 			.ok_or_else(|| failed("no backup destination was chosen for the volume data"))?;
