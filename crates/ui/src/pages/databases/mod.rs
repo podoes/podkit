@@ -1,8 +1,8 @@
 //! Database pages: an Operate surface, the resource page of one database.
 //!
-//! A header (engine logo, name, status, server and the Start / Stop / Restart actions with a
-//! menu) over a row of tabs, each a page of its own: General (the latest job's log and the
-//! port and limits), Connection (addresses, and the password only through **Reveal**),
+//! A header (engine logo, name, status, address, server, size and the Start / Stop / Restart
+//! actions with a menu) over a row of tabs, each a page of its own: Overview (live figures,
+//! port and limits, who connects and the latest job's log), Connection (addresses, and the password only through **Reveal**),
 //! Backups (schedule, destination, retention, history, restore; see `pages::backups`), Logs
 //! and Advanced (identifiers and the danger zone). The create flow is one page, `create`.
 //!
@@ -131,6 +131,18 @@ pub(crate) fn when(t: OffsetDateTime) -> String {
 	)
 }
 
+/// `03:00 UTC` today, `Nov 18` earlier this year, `2025-11-18` before that.
+pub(crate) fn recent(t: OffsetDateTime) -> String {
+	let now = OffsetDateTime::now_utc();
+	if t.date() == now.date() {
+		format!("{:02}:{:02} UTC", t.hour(), t.minute())
+	} else if t.year() == now.year() {
+		format!("{} {}", &t.month().to_string()[..3], t.day())
+	} else {
+		t.date().to_string()
+	}
+}
+
 /// A signal value as text, whether Datastar sent it as a string, a number or nothing.
 fn lenient<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
 	Ok(match Value::deserialize(d)? {
@@ -213,7 +225,7 @@ impl Tab {
 
 	const fn label(self) -> &'static str {
 		match self {
-			Self::General => "General",
+			Self::General => "Overview",
 			Self::Connection => "Connection",
 			Self::Backups => "Backups",
 			Self::Monitoring => "Monitoring",

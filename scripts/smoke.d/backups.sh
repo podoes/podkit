@@ -21,6 +21,8 @@ section_backups() {
 	base="/teams/$TEAM/projects/$project/databases/$db"
 	expect_page "$base/backups" "No backups yet."
 	expect_page "$base/backups" "Add an S3 destination"
+	expect_page "$targets" "Backup schedules"
+	expect_body "$base/backups" "GET $targets (the database is listed with its Backups tab)"
 	ui_post "$base/backups" '{}'
 	expect_body "configure a backup target first" "POST $base/backups (no target yet)"
 	ui_post "$base/backups/1/restore" '{"confirm":"wrong"}'

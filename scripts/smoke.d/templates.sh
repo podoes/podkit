@@ -93,6 +93,8 @@ section_stacks() {
 	for tab in "" /compose /env /domains /deployments /logs /advanced; do
 		expect_page "$base/$stack$tab" "Smoke"
 	done
+	expect_page "$base/$stack" "Compose file"
+	expect_body "traefik/whoami:v1.10" "GET $base/$stack (compose preview)"
 	wait_for "$base/$stack" "Running" 600
 	expect_page "$base/$stack/logs" "stack-log"
 

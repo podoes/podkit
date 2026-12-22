@@ -14,8 +14,11 @@ use super::{
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, TeamId, UserId};
+use crate::ids::{
+	ApplicationId, BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, TeamId, UserId,
+};
 use crate::jobs::{self, JobKind, JobStatus};
+use crate::projects::graph::db_host_marker;
 use crate::servers::{self, Server};
 use crate::state::AppState;
 use crate::{backups, databases, db, environments, scope};
@@ -179,6 +182,63 @@ fn credentials_of(s: &AppState, database: &Database) -> AppResult<Credentials> {
 
 fn internal_host(database: &Database) -> String {
 	format!("podkit-db-{}", database.id)
+}
+
+/// An application that holds a database's address in one of its variables.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Consumer {
+	pub app: ApplicationId,
+	pub name: String,
+	/// The names of the variables that point at the database.
+	pub keys: Vec<String>,
+}
+
+/// The applications of the database's environment whose own variables hold a URL of it, by
+/// name. It is the same test as the canvas's variable link. The values are read here and
+/// never leave the function. Needs `read database`, `read application` and `read env_var`.
+///
+/// # Errors
+/// `Forbidden`, `DatabaseNotFound` for another team's, or the database failing.
+pub async fn consumers(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	id: DatabaseId,
+) -> AppResult<Vec<Consumer>> {
+	for resource in [Resource::Database, Resource::Application, Resource::EnvVar] {
+		authorize(&s.db, user, team, Action::Read, resource).await?;
+	}
+	let database = scope::database(&s.db, team, project, id).await?;
+	let rows: Vec<(ApplicationId, String, String, Vec<u8>)> = sqlx::query_as(
+		"SELECT a.id, a.name::TEXT, e.key::TEXT, e.value FROM applications a
+		JOIN env_vars e ON e.application_id = a.id
+		WHERE a.project_id = $1 AND a.environment_id = $2
+		ORDER BY a.name, a.id, e.key",
+	)
+	.bind(database.project_id)
+	.bind(database.environment_id)
+	.fetch_all(&s.db)
+	.await?;
+	let marker = db_host_marker(database.id.0);
+	let mut found: Vec<Consumer> = Vec::new();
+	for (app, name, key, value) in rows {
+		let Ok(value) = s.secrets.decrypt(&value) else {
+			continue;
+		};
+		if !value.contains(&marker) {
+			continue;
+		}
+		match found.last_mut() {
+			Some(last) if last.app == app => last.keys.push(key),
+			_ => found.push(Consumer {
+				app,
+				name,
+				keys: vec![key],
+			}),
+		}
+	}
+	Ok(found)
 }
 
 /// Queues `kind` for `database`.
@@ -861,4 +921,100 @@ pub async fn container_logs(
 		tail.min(MAX_TAIL)
 	);
 	client.stream(Method::GET, &path, None::<&()>).await
+}
+
+#[cfg(test)]
+mod tests {
+	use serde_json::json;
+
+	use super::*;
+	use crate::tests::{call, db_test, state, user_with_team};
+
+	#[db_test(migrator = "crate::db::MIGRATOR")]
+	async fn consumers_are_the_applications_of_the_environment_that_hold_its_address(db: PgPool) {
+		let state = state(db.clone());
+		let app = crate::routes::routes(state.clone()).await.unwrap();
+		let (token, team) = user_with_team(&app, "alice").await;
+		let base = format!("/api/v1/teams/{team}/projects");
+		let (_, project) = call(
+			&app,
+			"POST",
+			&base,
+			Some(&token),
+			Some(json!({ "name": "web", "slug": "web" })),
+		)
+		.await;
+		let project = project["id"].as_i64().unwrap();
+		let server: i64 = sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1")
+			.bind(team)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+		let mut databases = Vec::new();
+		for name in ["pg", "other"] {
+			let (s, body) = call(
+				&app,
+				"POST",
+				&format!("{base}/{project}/databases"),
+				Some(&token),
+				Some(json!({ "name": name, "engine": "postgres", "server_id": server })),
+			)
+			.await;
+			assert!(s.is_success(), "{body}");
+			databases.push(body["id"].as_i64().unwrap());
+		}
+		let url = |database: i64| format!("postgres://u:p@podkit-db-{database}:5432/app");
+		for (name, vars) in [
+			(
+				"api",
+				vec![("URL", url(databases[0])), ("REPLICA", url(databases[0]))],
+			),
+			("worker", vec![("URL", url(databases[1]))]),
+			("web", vec![("URL", "https://example.com".to_owned())]),
+		] {
+			let (s, created) = call(
+				&app,
+				"POST",
+				&format!("{base}/{project}/applications"),
+				Some(&token),
+				Some(json!({ "name": name, "slug": name, "server_id": server, "image": "nginx:1.27", "container_port": 80 })),
+			)
+			.await;
+			assert!(s.is_success(), "{created}");
+			let id = created["id"].as_i64().unwrap();
+			for (key, value) in vars {
+				let (s, body) = call(
+					&app,
+					"POST",
+					&format!("{base}/{project}/applications/{id}/env-vars"),
+					Some(&token),
+					Some(json!({ "key": key, "value": value })),
+				)
+				.await;
+				assert!(s.is_success(), "{body}");
+			}
+		}
+		let user: i64 = sqlx::query_scalar("SELECT user_id FROM team_members WHERE team_id = $1")
+			.bind(team)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+
+		let found = consumers(
+			&state,
+			UserId(user),
+			TeamId(team),
+			ProjectId(project),
+			DatabaseId(databases[0]),
+		)
+		.await
+		.unwrap();
+		assert_eq!(
+			found
+				.iter()
+				.map(|c| (c.name.as_str(), c.keys.clone()))
+				.collect::<Vec<_>>(),
+			[("api", vec!["REPLICA".to_owned(), "URL".to_owned()])]
+		);
+	}
 }

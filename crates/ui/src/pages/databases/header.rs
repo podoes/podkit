@@ -1,6 +1,6 @@
 //! The head of a database's page: logo, name, engine and version, status, and the actions
 //! Start, Stop and Restart with a menu that holds Delete (a dialog that asks for the name,
-//! with an optional data purge), over the row of live figures.
+//! with an optional data purge), with a line of address, server, size and live CPU and memory.
 //!
 //! Every action comes back as an SSE stream. A refusal ("a job is running", a missing
 //! permission) lands in the `_action_error` signal, which the header shows, so no tab needs
@@ -12,7 +12,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
 
-use super::{action_error, busy, database_url, engine_label, engine_value, load, project_url};
+use super::{Tab, action_error, busy, database_url, engine_label, engine_value, load, project_url};
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Size,
 	Status as Shape, Variant, button_class, dialog, dropdown_menu, icon, logo, menu_label,
@@ -73,6 +73,7 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Database);
 	let busy = busy(d);
 	let status = database.status;
+	let console = status == DatabaseStatus::Running && Tab::Terminal.allowed(ctx);
 	let can_start = !busy && matches!(status, DatabaseStatus::Stopped | DatabaseStatus::Failed);
 	let can_stop = !busy && status == DatabaseStatus::Running;
 	let post = |action: &str| format!("@post({})", js_string(&format!("{base}/{action}")));
@@ -94,6 +95,9 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } disabled { (icon("refresh-cw")) "Restart" }
 				}
 			}
+			@if console {
+				a class={ (BUTTON_OUTLINE) " ui-app-secondary" } href={ (base) "/terminal" } { (icon("terminal")) "Open console" }
+			}
 			@if can_update || can_delete {
 				(dropdown_menu(
 					"db-menu",
@@ -102,6 +106,9 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 					&icon("ellipsis"),
 					&html! {
 						(menu_label("Database"))
+						@if console {
+							a class={ (MENU_ITEM) " ui-app-collapsed" } href={ (base) "/terminal" } { (icon("terminal")) "Open console" }
+						}
 						@if can_update && can_stop {
 							button type="button" class={ (MENU_ITEM) " ui-app-collapsed" } "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
 							button type="button" class={ (MENU_ITEM_DANGER) " ui-app-collapsed" } "data-on:click"=(post("stop")) { (icon("square")) "Stop" }
@@ -118,8 +125,7 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	}
 }
 
-/// The newest CPU and memory reading, for the figures under the head. Without one (the
-/// sampler has not reached it yet) they read as a dash.
+/// The newest CPU and memory reading, for the head's status line.
 async fn usage(s: &AppState, ctx: &TeamCtx, database: &Database) -> Option<ResourcePoint> {
 	metrics::database(
 		&s.db,
@@ -134,38 +140,46 @@ async fn usage(s: &AppState, ctx: &TeamCtx, database: &Database) -> Option<Resou
 	.and_then(|points| points.last().cloned())
 }
 
+/// The data volume's newest size.
+async fn size(s: &AppState, ctx: &TeamCtx, database: &Database) -> Option<i64> {
+	metrics::extras(
+		&s.db,
+		ctx.user.id,
+		ctx.team.id,
+		metrics::Target::Database(database.project_id, database.id),
+		Range::Hour,
+	)
+	.await
+	.ok()
+	.and_then(|extras| extras.points.iter().rev().find_map(|p| p.db_size))
+}
+
+/// The internal `host:port`, for those who may see the connection details.
+async fn address(s: &AppState, ctx: &TeamCtx, database: &Database) -> Option<String> {
+	service::connection_info(
+		s,
+		ctx.user.id,
+		ctx.team.id,
+		database.project_id,
+		database.id,
+	)
+	.await
+	.ok()
+	.flatten()
+	.map(|info| format!("{}:{}", info.internal_host, info.port))
+}
+
 /// `#db-header`: what polling and the actions re-render.
 pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	let database = &d.database;
 	let base = database_url(ctx.team.id, database.project_id, database.id);
 	let busy = busy(d);
 	let running = database.status == DatabaseStatus::Running;
-	let point = usage(s, ctx, database).await;
+	let point = usage(s, ctx, database).await.filter(|_| running);
+	let size = size(s, ctx, database).await;
+	let address = address(s, ctx, database).await;
 	let security =
 		security::header_badge(s, ctx, database.project_id, Subject::Database(database.id)).await;
-	let dash = || "\u{2014}".to_owned();
-	let figures = [
-		(
-			"CPU",
-			point
-				.as_ref()
-				.and_then(|p| p.cpu)
-				.filter(|_| running)
-				.map_or_else(dash, |c| format!("{c:.1}%")),
-		),
-		(
-			"Memory",
-			point
-				.as_ref()
-				.filter(|_| running)
-				.map_or_else(dash, |p| chrome::bytes(p.mem)),
-		),
-		(
-			"Public port",
-			database.public_port.map_or_else(dash, |p| p.to_string()),
-		),
-		("Server", d.server_name.clone()),
-	];
 	html! {
 		div id="db-header" class="flex flex-col gap-5" {
 			(poll(&format!("{base}/header"), busy))
@@ -182,6 +196,19 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 						span { "A job is running" }
 					}
 					(security)
+					@if let Some(address) = &address {
+						span class="ui-head-ref" { (address) }
+					}
+					span { (d.server_name) }
+					@if let Some(size) = size {
+						span { (chrome::bytes(size)) }
+					}
+					@if let Some(point) = &point {
+						@if let Some(cpu) = point.cpu {
+							span { "CPU " (format!("{cpu:.1}%")) }
+						}
+						span { (chrome::bytes(point.mem)) " memory" }
+					}
 					@if let Some(message) = &database.status_message {
 						span class="ui-head-ref" { (message) }
 					}
@@ -189,7 +216,6 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 				&actions(ctx, d),
 			))
 			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
-			(chrome::stats("Live figures", &figures))
 		}
 	}
 }

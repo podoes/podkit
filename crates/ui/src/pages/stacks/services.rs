@@ -1,6 +1,6 @@
-//! The Services tab: each service of the stack with its image, status, health, domain,
-//! Restart and a link to its logs. While the stack is deploying the card re-renders itself
-//! every few seconds (the header's poll).
+//! The Services tab: each service of the stack with its image, status, health, domain, ports,
+//! a link to its logs and Restart, over the compose file. While the stack is deploying the
+//! services card re-renders itself every few seconds (the header's poll).
 
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -9,8 +9,8 @@ use serde::Deserialize;
 
 use super::frame::{self, Loaded, Tab};
 use crate::components::{
-	LogoSize, MENU_ITEM, Size, Variant, button_class, card, card_content, card_section,
-	dropdown_menu, empty_state, icon, logo, menu_link, table,
+	MENU_ITEM, Size, Variant, button_class, card, card_content, card_section, dropdown_menu,
+	empty_state, icon, table,
 };
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
@@ -48,21 +48,19 @@ fn row(s: &AppState, ctx: &TeamCtx, l: &Loaded, svc: &StackService) -> Vec<Marku
 	);
 	let has_logs = svc.container_id.is_some();
 	let can_restart = can_update && idle;
+	let ports = l.detail.ports.get(&svc.name).filter(|p| !p.is_empty());
 	vec![
 		html! {
-			div class="ui-svc" {
-				(logo(&svc.name, LogoSize::Sm))
-				div class="ui-svc-id" {
-					span class="ui-svc-name" { (svc.name) }
-					span class="ui-svc-image" title=(svc.image) { (svc.image) }
-					@if svc.status == ServiceStatus::Failed {
-						@if let Some(m) = &svc.status_message {
-							span class="ui-svc-err" { (icon("circle-alert")) (m) }
-						}
+			div class="ui-svc-id" {
+				span class="ui-svc-name" { (svc.name) }
+				@if svc.status == ServiceStatus::Failed {
+					@if let Some(m) = &svc.status_message {
+						span class="ui-svc-err" { (icon("circle-alert")) (m) }
 					}
 				}
 			}
 		},
+		html! { span class="ui-mono break-words" { (svc.image) } },
 		html! { (chrome::dot(chrome::service_shape(svc.status), svc.status.label())) },
 		health(svc),
 		html! {
@@ -75,25 +73,50 @@ fn row(s: &AppState, ctx: &TeamCtx, l: &Loaded, svc: &StackService) -> Vec<Marku
 			}
 		},
 		html! {
-			@if has_logs || can_restart {
-				(dropdown_menu(
-					&format!("svc-{}", svc.name),
-					&button_class(Variant::Outline, Size::Icon),
-					&format!("Actions for {}", svc.name),
-					&icon("ellipsis"),
-					&html! {
-						@if has_logs {
-							(menu_link(&format!("{base}/logs?service={}", svc.name), &html! { (icon("terminal")) "Logs" }))
-						}
-						@if can_restart {
+			@if let Some(ports) = ports {
+				span class="ui-mono" { (ports.join(", ")) }
+			} @else {
+				span class="text-muted-foreground" { "none" }
+			}
+		},
+		html! {
+			div class="flex items-center justify-end gap-2" {
+				@if has_logs {
+					a class=(button_class(Variant::Ghost, Size::Sm)) href={ (base) "/logs?service=" (svc.name) }
+						aria-label={ "Logs of " (svc.name) } { "Logs" }
+				}
+				@if can_restart {
+					(dropdown_menu(
+						&format!("svc-{}", svc.name),
+						&button_class(Variant::Outline, Size::Icon),
+						&format!("Actions for {}", svc.name),
+						&icon("ellipsis"),
+						&html! {
 							button type="button" class=(MENU_ITEM) "data-on:click"=(restart)
 								"data-attr:disabled"="$_acting" "data-indicator:_acting" { (icon("refresh-cw")) "Restart" }
-						}
-					},
-				))
+						},
+					))
+				}
 			}
 		},
 	]
+}
+
+/// The compose file as it is stored, with the way to the tab that edits it.
+fn compose_preview(ctx: &TeamCtx, l: &Loaded) -> Markup {
+	let edit = if ctx.perms.can(Action::Update, Resource::Stack) {
+		"Edit"
+	} else {
+		"Open"
+	};
+	card(&html! {
+		(card_section("Compose file", None, Some(&html! {
+			a class=(button_class(Variant::Outline, Size::Sm)) href={ (l.base(ctx.team.id)) "/compose" } { (edit) }
+		})))
+		(card_content(&html! {
+			pre class="ui-compose" tabindex="0" aria-label="Compose file" { code { (l.stack().compose_yaml) } }
+		}))
+	})
 }
 
 pub(super) fn services_card(s: &AppState, ctx: &TeamCtx, l: &Loaded) -> Markup {
@@ -129,7 +152,7 @@ pub(super) fn services_card(s: &AppState, ctx: &TeamCtx, l: &Loaded) -> Markup {
 					@if services.is_empty() {
 						(empty_state("layers", "No services", Some("The compose file defines none."), None))
 					} @else {
-						(table("stack-services-table", "Services of this stack", &["Service", "Status", "Health", "Domain", ""], &rows))
+						(table("stack-services-table", "Services of this stack", &["Service", "Image", "Status", "Health", "Domain", "Ports", ""], &rows))
 					}
 					@if !l.detail.missing_vars.is_empty() {
 						p class="mt-4 text-sm text-warning" {
@@ -154,7 +177,12 @@ pub(super) async fn page(
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 ) -> Result<Markup, Response> {
 	let l = frame::load(&s, &ctx, project, id).await?;
-	let content = services_card(&s, &ctx, &l);
+	let content = html! {
+		div class="flex flex-col gap-6" {
+			(services_card(&s, &ctx, &l))
+			(compose_preview(&ctx, &l))
+		}
+	};
 	Ok(frame::page(&ctx, &l, Tab::Services, &content))
 }
 

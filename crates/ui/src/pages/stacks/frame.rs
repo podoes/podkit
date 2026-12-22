@@ -1,5 +1,5 @@
-//! A stack page's frame: header (logo, name, status, Deploy, Stop, menu), the tab row and
-//! the actions of the header.
+//! A stack page's frame: header (logo, name, status, server, live figures, Edit compose, Stop,
+//! Deploy, menu), the tab row and the actions of the header.
 
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -168,15 +168,14 @@ fn mark(origin: Option<&Origin>, size: LogoSize) -> Markup {
 	}
 }
 
+/// Where the stack came from, when that was not a pasted compose file.
 fn source_line(stack: &Stack, origin: Option<&Origin>) -> Markup {
 	html! {
 		@if let Some(o) = origin {
-			"From the " (o.template.template.name) " template"
+			span { "From the " (o.template.template.name) " template" }
 		} @else if stack.source.starts_with("import:") {
 			// Somebody handed the files in: it is not the catalog's, whatever its id says.
-			"From an imported template file " (badge(Tone::Warning, "Unofficial"))
-		} @else {
-			"Compose file"
+			span class="inline-flex items-center gap-2" { "From an imported template file " (badge(Tone::Warning, "Unofficial")) }
 		}
 	}
 }
@@ -218,32 +217,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 		.iter()
 		.filter(|svc| svc.status != ServiceStatus::Removing)
 		.count();
-	let running = l
-		.detail
-		.services
-		.iter()
-		.filter(|svc| svc.status == ServiceStatus::Running)
-		.count();
-	let live = status == StackStatus::Running;
-	let dash = || "\u{2014}".to_owned();
-	let figures = [
-		("Services", format!("{running} of {services} running")),
-		(
-			"CPU",
-			l.usage
-				.as_ref()
-				.and_then(|p| p.cpu)
-				.filter(|_| live)
-				.map_or_else(dash, |c| format!("{c:.1}%")),
-		),
-		(
-			"Memory",
-			l.usage
-				.as_ref()
-				.filter(|_| live)
-				.map_or_else(dash, |p| chrome::bytes(p.mem)),
-		),
-	];
+	let usage = l.usage.as_ref().filter(|_| status == StackStatus::Running);
 	html! {
 		div id="stack-header" class="flex flex-col gap-5" "data-signals"="{_action_error: '', _acting: false}" {
 			(poll(&poll_url, status.in_flight()))
@@ -254,21 +228,29 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 				&html! {
 					(chrome::dot(chrome::stack_shape(status), status.label()))
 					(l.security)
-					span class="inline-flex items-center gap-2" {
-						(services) @if services == 1 { " service" } @else { " services" }
-						" \u{b7} " (source_line(stack, l.origin.as_ref()))
+					span { (services) @if services == 1 { " service" } @else { " services" } }
+					span { (l.detail.server_name) }
+					(source_line(stack, l.origin.as_ref()))
+					@if let Some(point) = usage {
+						@if let Some(cpu) = point.cpu {
+							span { "CPU " (format!("{cpu:.1}%")) }
+						}
+						span { (chrome::bytes(point.mem)) " memory" }
 					}
 				},
 				&html! {
 					div class="ui-app-actions" {
 						@if can_update {
-							button type="button" class=(BUTTON) disabled[busy]
-								"data-on:click"=(post("/deploy")) "data-indicator:_acting" "data-attr:disabled"="$_acting" {
-								(icon("rocket")) @if status == StackStatus::Pending { "Deploy" } @else { "Redeploy" }
+							@if tab != Tab::Compose {
+								a class={ (BUTTON_OUTLINE) " ui-app-secondary" } href={ (base) "/compose" } { (icon("file-text")) "Edit compose" }
 							}
 							button type="button" class=(BUTTON_OUTLINE) disabled[busy || status != StackStatus::Running]
 								"data-on:click"=(post("/stop")) "data-attr:disabled"="$_acting" {
 								(icon("square")) "Stop"
+							}
+							button type="button" class=(BUTTON) disabled[busy]
+								"data-on:click"=(post("/deploy")) "data-indicator:_acting" "data-attr:disabled"="$_acting" {
+								(icon("rocket")) @if status == StackStatus::Pending { "Deploy" } @else { "Redeploy" }
 							}
 						}
 						@if can_update || can_delete {
@@ -300,7 +282,6 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 				}
 			}
 			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
-			(chrome::stats("Live figures", &figures))
 		}
 	}
 }

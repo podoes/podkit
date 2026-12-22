@@ -237,7 +237,7 @@ async fn creating_queues_the_provision_job_and_opens_the_database(db: PgPool) {
 	assert_contains(&page, &format!("{}/header", f.url(id)));
 	assert_contains(&page, &format!("{}/job-log", f.url(id)));
 	// The tabs: one current page.
-	for tab in ["General", "Connection", "Backups", "Logs", "Advanced"] {
+	for tab in ["Overview", "Connection", "Backups", "Logs", "Advanced"] {
 		assert_contains(&page, tab);
 	}
 	assert_eq!(page_main(&page).matches("aria-current=\"page\"").count(), 1);
@@ -354,7 +354,7 @@ async fn a_read_only_member_sees_no_secrets_or_actions(db: PgPool) {
 	assert_contains(&page, "orders");
 	for hidden in [
 		"Reveal password",
-		"Connection",
+		"/connection",
 		"Restart",
 		"Unsaved changes",
 		"Advanced",
@@ -583,7 +583,7 @@ async fn changing_the_port_or_a_limit_recreates_the_container(db: PgPool) {
 	assert_contains(&body, "CPU limit must be a number.");
 	assert_eq!(job_kinds(&db, id).await.len(), 2);
 
-	// General shows what is saved, and the form to change it.
+	// Overview shows what is saved, and the form to change it.
 	let (_, page) = f.get(&f.url(id)).await;
 	assert_contains(&page, "Network and limits");
 	assert_contains(&page, "15433");
@@ -854,8 +854,8 @@ async fn the_monitoring_tab_charts_the_databases_own_samples_and_the_header_show
 	assert_contains(&page, &format!("{tab}/charts"));
 	assert_contains(&page, "aria-current=\"page\">Monitoring</a>");
 	// The figures under the head are the newest sample.
-	assert_contains(&page, "<dd>2.5%</dd>");
-	assert_contains(&page, "<dd>123 MB</dd>");
+	assert_contains(&page, "<span>CPU 2.5%</span>");
+	assert_contains(&page, "<span>123 MB memory</span>");
 	assert_eq!(page.matches("<h1").count(), 1, "one h1");
 
 	let (s, _, body) = get_html(&f.app, &format!("{tab}/charts?range=24h"), Some(&f.cookie)).await;
@@ -884,7 +884,7 @@ async fn the_logs_tab_streams_only_when_there_is_a_container(db: PgPool) {
 	assert_contains(&page, "id=\"container-log\"");
 	assert_contains(&page, &format!("{logs}/stream"));
 
-	// Without a job General says so instead of opening a stream.
+	// Without a job Overview says so instead of opening a stream.
 	delete_jobs(&db, id).await;
 	let (_, page) = f.get(&f.url(id)).await;
 	assert_contains(&page, "No jobs have run yet.");

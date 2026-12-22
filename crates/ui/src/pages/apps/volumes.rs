@@ -16,7 +16,7 @@ use serde_json::json;
 use super::{AppPath, Tab, app_url, load, page, saved_slot};
 use crate::components::{
 	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section, dialog,
-	dialog_open_button, empty_state, icon,
+	dialog_open_button, empty_state, icon, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -41,8 +41,6 @@ pub fn router() -> Router<AppState> {
 			post(volume_remove),
 		)
 }
-
-const ROW: &str = "ui-card-row";
 
 fn delete_dialog(base: &str, volume: &Volume) -> Markup {
 	let id = format!("volume-delete-{}", volume.id);
@@ -73,6 +71,24 @@ fn delete_dialog(base: &str, volume: &Volume) -> Markup {
 
 /// Each row opens its own confirmation: the dialog names the path it deletes.
 fn volume_list(base: &str, volumes: &[Volume], can_delete: bool) -> Markup {
+	let rows: Vec<Vec<Markup>> = volumes
+		.iter()
+		.map(|volume| {
+			vec![
+				html! { code class="font-mono text-sm break-all" { (volume.mount_path) } },
+				html! { span class="ui-mono break-all" { (volume.name) } },
+				html! {
+					@if can_delete {
+						(dialog_open_button(
+							&format!("volume-delete-{}", volume.id),
+							&button_class(Variant::Ghost, Size::Icon),
+							&html! { (icon("trash-2")) span class="sr-only" { "Delete " (volume.mount_path) } },
+						))
+					}
+				},
+			]
+		})
+		.collect();
 	html! {
 		div id="volume-list" {
 			@if volumes.is_empty() {
@@ -83,23 +99,7 @@ fn volume_list(base: &str, volumes: &[Volume], can_delete: bool) -> Markup {
 					None,
 				))
 			} @else {
-				ul class="ui-card-rows" aria-label="Volumes" {
-					@for volume in volumes {
-						li class=(ROW) {
-							div class="flex min-w-0 flex-col" {
-								code class="font-mono text-sm font-medium break-all" { (volume.mount_path) }
-								span class="text-xs break-all text-muted-foreground" { (volume.name) }
-							}
-							@if can_delete {
-								(dialog_open_button(
-									&format!("volume-delete-{}", volume.id),
-									&button_class(Variant::Ghost, Size::Icon),
-									&html! { (icon("trash-2")) span class="sr-only" { "Delete " (volume.mount_path) } },
-								))
-							}
-						}
-					}
-				}
+				(card_content(&table("volumes-table", "Volumes mounted here", &["Mount path", "Volume", ""], &rows)))
 				@if can_delete {
 					@for volume in volumes { (delete_dialog(base, volume)) }
 				}
@@ -143,11 +143,9 @@ async fn volumes_page(
 		div class="flex flex-col gap-6" data-signals=(json!({ "volume_path": "", "_error": "" }).to_string()) {
 			(saved_slot(&ctx, &base, false))
 			(card(&html! {
-				(card_section("Volumes", Some("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."), None))
-				div class="ui-card-list" {
-					div class="ui-card-slot" { (form_error()) }
-					(volume_list(&base, &list, can_delete))
-				}
+				(card_section("Mounted here", Some("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."), None))
+				div class="ui-card-slot" { (form_error()) }
+				(volume_list(&base, &list, can_delete))
 			}))
 			(backups)
 			@if can_create {

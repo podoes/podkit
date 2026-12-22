@@ -99,7 +99,7 @@ async fn connection_page(
 								(copy_row("Public address", &format!("{host}:{port}")))
 							} @else {
 								p class="ui-hint" {
-									"Not published. Set a public port under General to reach it from outside the server."
+									"Not published. Set a public port on the Overview tab to reach it from outside the server."
 								}
 							}
 						}))
