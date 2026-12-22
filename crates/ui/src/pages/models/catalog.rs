@@ -334,7 +334,7 @@ fn model_card(ctx: &TeamCtx, view: &View, model: &Model, hardware: Option<&Hardw
 	// The same card as `link_card` (one link stretched over it) with a footer under the
 	// logo row: the fit, what would be downloaded, and the button.
 	html! {
-		article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground shadow-xs" {
+		article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground" {
 			div class="ui-link-card-body" {
 				(family_logo(&model.family, LogoSize::Md))
 				div class="flex min-w-0 flex-1 flex-col gap-1" {

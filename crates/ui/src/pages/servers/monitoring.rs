@@ -127,7 +127,7 @@ pub(super) fn server_charts(
 		"Memory",
 		Unit::Bytes,
 		capacity(points, |p| p.mem_total),
-		4,
+		1,
 		"Used",
 		points.iter().map(|p| Some(p.mem_used as f64)).collect(),
 	);
@@ -157,7 +157,7 @@ pub(super) fn server_charts(
 			},
 			Series {
 				label: "Sent",
-				color: 5,
+				color: 3,
 				values: rates(points, |p| p.net_tx),
 			},
 		],

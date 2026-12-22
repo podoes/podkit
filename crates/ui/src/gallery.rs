@@ -34,13 +34,13 @@ use podkit_core::teams::Team;
 /// this page needs them (the real pseudo-classes work everywhere), so they are not in the
 /// app stylesheet. A constant, never user data.
 const FORCED_STATES: &str = r#".ui-states [data-state~="focus"] { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ui-states .ui-field[data-state~="focus"] { border-color: var(--primary); outline-offset: -1px; }
+.ui-states .ui-field[data-state~="focus"] { border-color: var(--ring); outline-offset: 1px; }
 .ui-states .ui-field[data-state~="hover"] { border-color: var(--subtle-foreground); }
 .ui-states .ui-button[data-state~="hover"] { border-color: var(--muted-foreground); background-color: var(--accent); }
 .ui-states .ui-button-default[data-state~="hover"] { border-color: var(--primary-hover); background-color: var(--primary-hover); }
 .ui-states .ui-button-ghost[data-state~="hover"] { border-color: transparent; background-color: var(--secondary); color: var(--foreground); }
-.ui-states .ui-button-danger[data-state~="hover"] { background-color: var(--destructive-soft); border-color: var(--destructive); }
-.ui-states .ui-button-danger-solid[data-state~="hover"] { border-color: var(--destructive); background-color: var(--destructive); filter: brightness(1.1); }
+.ui-states .ui-button-danger[data-state~="hover"] { background-color: var(--destructive-soft); border-color: var(--destructive-mark); }
+.ui-states .ui-button-danger-solid[data-state~="hover"] { border-color: var(--destructive-mark); background-color: var(--destructive-mark); filter: brightness(1.1); }
 .ui-states .ui-button[data-state~="active"] { transform: scale(var(--press-scale)); }
 .ui-states .ui-checkbox[data-state~="hover"], .ui-states .ui-switch[data-state~="hover"] { border-color: var(--muted-foreground); }
 .ui-states .ui-chip[data-state~="hover"] { background-color: var(--accent); color: var(--foreground); }
@@ -159,7 +159,7 @@ fn body(user: &str) -> Markup {
 		"\n"
 		main class="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-8 md:px-8 ui-states" {
 			div class="flex flex-col gap-2" {
-				h1 class="text-2xl font-semibold" { "Design system" }
+				h1 class="text-[length:var(--fs-3xl)] font-semibold" { "Design system" }
 				p class="max-w-3xl text-sm text-muted-foreground" {
 					"Every component in every state, in both color schemes. The spec is docs/design/README.md; this page is the visual check. Hover, focus and active are forced with data-state so they sit side by side; the real states work as well."
 				}

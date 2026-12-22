@@ -15,7 +15,9 @@
 //! - a table of the readings, shown by the `_tables` signal that
 //!   `components::metrics_section` declares (the "data table" toggle).
 //!
-//! Colors are the `chart-1` … `chart-5` tokens, so both color schemes are covered.
+//! Colors are the `chart-1` … `chart-5` tokens, so both color schemes are covered. The sand
+//! ramp is faint from `chart-4` on (under 3:1 on a card), so a line uses 1 to 3; 6 is
+//! `warning` and 7 `destructive-mark`, for series that mean trouble.
 
 use std::fmt::Write as _;
 
@@ -336,6 +338,8 @@ fn stroke_class(color: u8) -> &'static str {
 		2 => "stroke-chart-2",
 		3 => "stroke-chart-3",
 		4 => "stroke-chart-4",
+		6 => "stroke-warning",
+		7 => "stroke-destructive-mark",
 		_ => "stroke-chart-5",
 	}
 }
@@ -346,6 +350,8 @@ fn area_class(color: u8) -> &'static str {
 		2 => "fill-chart-2/15",
 		3 => "fill-chart-3/15",
 		4 => "fill-chart-4/15",
+		6 => "fill-warning/15",
+		7 => "fill-destructive-mark/15",
 		_ => "fill-chart-5/15",
 	}
 }
@@ -356,6 +362,8 @@ fn dot_class(color: u8) -> &'static str {
 		2 => "fill-chart-2",
 		3 => "fill-chart-3",
 		4 => "fill-chart-4",
+		6 => "fill-warning",
+		7 => "fill-destructive-mark",
 		_ => "fill-chart-5",
 	}
 }
@@ -366,6 +374,8 @@ fn swatch_class(color: u8) -> &'static str {
 		2 => "inline-block h-2 w-2 rounded-full bg-chart-2",
 		3 => "inline-block h-2 w-2 rounded-full bg-chart-3",
 		4 => "inline-block h-2 w-2 rounded-full bg-chart-4",
+		6 => "inline-block h-2 w-2 rounded-full bg-warning",
+		7 => "inline-block h-2 w-2 rounded-full bg-destructive-mark",
 		_ => "inline-block h-2 w-2 rounded-full bg-chart-5",
 	}
 }
@@ -745,7 +755,7 @@ pub fn demo(prefix: &str) -> Markup {
 			},
 			Series {
 				label: "Sent",
-				color: 5,
+				color: 3,
 				values: tx,
 			},
 		],
@@ -765,7 +775,7 @@ pub fn demo(prefix: &str) -> Markup {
 	html! {
 		div class="flex flex-col gap-6" "data-signals"="{_tables: false}" {
 			div {
-				button type="button" class="ui-button inline-flex h-8 cursor-pointer items-center justify-center rounded-[length:var(--r-md)] border border-input bg-background px-3 text-sm font-medium text-foreground shadow-xs hover:bg-accent" aria-pressed="false"
+				button type="button" class="ui-button inline-flex h-8 cursor-pointer items-center justify-center rounded-[length:var(--r-sm)] border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent" aria-pressed="false"
 					"data-on:click"="$_tables = !$_tables" "data-attr:aria-pressed"="$_tables ? 'true' : 'false'" { "Data tables" }
 			}
 			(line_chart(&cpu_chart))

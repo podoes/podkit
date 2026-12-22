@@ -27,7 +27,7 @@ pub fn toast_region_with(initial: &Markup) -> Markup {
 const fn tone_icon(tone: Tone) -> (&'static str, &'static str) {
 	match tone {
 		Tone::Neutral => ("info", "text-muted-foreground"),
-		Tone::Progress => ("loader-circle", "text-info"),
+		Tone::Progress => ("loader-circle", "text-warning"),
 		Tone::Success => ("circle-check", "text-success"),
 		Tone::Warning => ("triangle-alert", "text-warning"),
 		Tone::Danger => ("circle-x", "text-destructive"),

@@ -82,7 +82,7 @@ fn initial(page: &Page) -> serde_json::Value {
 }
 
 fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
-	let code = "rounded-sm bg-muted px-1 py-0.5 font-mono text-xs";
+	let code = "rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs";
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&base(ctx.team.id))

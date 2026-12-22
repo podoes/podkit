@@ -183,7 +183,7 @@ async fn new_page(
 	let body = html! {
 		div class="flex flex-col gap-6" "data-signals"=(signals) {
 			div class="flex flex-col gap-1" {
-				h1 class="text-2xl font-semibold tracking-tight" { "New database" }
+				h1 class="text-[length:var(--fs-3xl)] font-semibold" { "New database" }
 				p class="text-sm text-muted-foreground" { "A container on one of your servers, with generated credentials." }
 			}
 			@if picks.servers().is_empty() {

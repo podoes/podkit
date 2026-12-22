@@ -144,7 +144,7 @@ pub fn cpu_and_memory(
 		xs: &xs,
 		series: vec![Series {
 			label: "CPU",
-			color: 2,
+			color: 1,
 			values: points.iter().map(|p| p.cpu).collect(),
 		}],
 	};
@@ -159,7 +159,7 @@ pub fn cpu_and_memory(
 		xs: &xs,
 		series: vec![Series {
 			label: "Memory",
-			color: 4,
+			color: 1,
 			values: points.iter().map(|p| Some(p.mem as f64)).collect(),
 		}],
 	};

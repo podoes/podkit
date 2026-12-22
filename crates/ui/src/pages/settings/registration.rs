@@ -94,9 +94,9 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						p class="text-sm" { (text) }
 						p class="text-sm text-muted-foreground" {
 							"This is set for the whole instance, not for this team. Change it with "
-							code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs" { "REGISTRATION=" (value) }
-							" (or " code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs" { "registration" }
-							" in " code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs" { "config.toml" }
+							code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "REGISTRATION=" (value) }
+							" (or " code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "registration" }
+							" in " code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "config.toml" }
 							") and restart podkit."
 						}
 					}
@@ -112,7 +112,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {
 	let on = status.allow_private;
 	let pinned = status.source == Source::Env;
-	let code = "rounded-sm bg-muted px-1 py-0.5 font-mono text-xs";
+	let code = "rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs";
 	card(&html! {
 		(card_heading("Requests to private networks", Some("Whether podkit may reach addresses on your own network when you point it at one.")))
 		(card_content(&html! {

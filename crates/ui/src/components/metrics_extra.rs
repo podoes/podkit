@@ -181,18 +181,18 @@ fn http_charts(f: &Frame<'_>) -> Markup {
 	}
 	html! {
 		(f.chart("http-requests", "Requests", Unit::Rate("req/s"), vec![
-			("2xx", 2, |p| p.r2xx_rate),
-			("3xx", 1, |p| p.r3xx_rate),
-			("4xx", 4, |p| p.r4xx_rate),
-			("5xx", 5, |p| p.r5xx_rate),
+			("2xx", 1, |p| p.r2xx_rate),
+			("3xx", 3, |p| p.r3xx_rate),
+			("4xx", 6, |p| p.r4xx_rate),
+			("5xx", 7, |p| p.r5xx_rate),
 		]))
 		(f.chart("http-latency", "Response time", Unit::Millis, vec![
-			("p50", 2, |p| p.p50_ms),
-			("p95", 4, |p| p.p95_ms),
+			("p50", 3, |p| p.p50_ms),
+			("p95", 1, |p| p.p95_ms),
 		]))
 		(f.chart("http-traffic", "Traffic", Unit::BytesPerSec, vec![
 			("Received", 1, |p| p.bytes_in_rate),
-			("Sent", 5, |p| p.bytes_out_rate),
+			("Sent", 3, |p| p.bytes_out_rate),
 		]))
 	}
 }
@@ -221,7 +221,7 @@ fn database_charts(f: &Frame<'_>, ops: Ops) -> Markup {
 	};
 	html! {
 		(f.chart("db-connections", "Connections", Unit::Count, vec![("Open", 2, |p| int(p.db_conns))]))
-		(f.chart("db-size", "Data size", Unit::Bytes, vec![("Size", 4, |p| int(p.db_size))]))
+		(f.chart("db-size", "Data size", Unit::Bytes, vec![("Size", 1, |p| int(p.db_size))]))
 		@if f.has(|p| p.db_ops_rate) {
 			(f.chart("db-ops", title, Unit::Rate(unit), vec![(label, 1, |p| p.db_ops_rate)]))
 		}
@@ -237,7 +237,7 @@ fn model_charts(f: &Frame<'_>) -> Markup {
 			(note("No tokens served in this range. They show up here once an app calls this model through the gateway."))
 		}
 		@if f.points.iter().any(|p| p.vram_bytes.is_some()) {
-			(f.chart("vram", "GPU memory", Unit::Bytes, vec![("VRAM", 5, |p| int(p.vram_bytes))]))
+			(f.chart("vram", "GPU memory", Unit::Bytes, vec![("VRAM", 1, |p| int(p.vram_bytes))]))
 		}
 	}
 }
