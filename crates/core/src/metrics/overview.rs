@@ -80,6 +80,32 @@ pub fn rank(rows: &[Busy]) -> Busiest {
 	}
 }
 
+/// The newest memory reading of each `(kind, id)` pair, when one is at most five minutes old.
+/// The caller takes the pairs from a team-scoped read, so no other team's figures are asked for.
+///
+/// # Errors
+/// The database rejects the read.
+pub async fn latest_memory(
+	db: &PgPool,
+	kinds: &[&str],
+	ids: &[i64],
+) -> Result<Vec<(String, i64, i64)>, sqlx::Error> {
+	sqlx::query_as(
+		"SELECT r.kind, r.id, m.mem
+		FROM UNNEST($1::TEXT[], $2::BIGINT[]) AS r(kind, id)
+		CROSS JOIN LATERAL (
+			SELECT mem FROM resource_metrics rm
+			WHERE rm.kind = r.kind AND rm.resource_id = r.id AND NOT rm.rollup
+				AND rm.at > NOW() - INTERVAL '5 minutes'
+			ORDER BY rm.at DESC LIMIT 1
+		) m",
+	)
+	.bind(kinds)
+	.bind(ids)
+	.fetch_all(db)
+	.await
+}
+
 /// The team's resources of `kinds` with their recent figures.
 ///
 /// # Errors

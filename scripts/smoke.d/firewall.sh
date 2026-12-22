@@ -6,7 +6,10 @@ section_firewall() {
 		fail "no local server in team $TEAM"
 	expect_page "/teams/$TEAM/servers/$local_id/firewall" "Firewall"
 	expect_body "Always open" "the always-open list"
-	expect_body "Explicit allows" "the allows section"
+	expect_body "firewall-rules-table" "the rules table"
 	expect_page "/teams/$TEAM/servers/0/firewall" "Not found" 404
+	expect_page "/teams/$TEAM/infrastructure/firewall" "Firewall"
+	expect_body "firewall-rules-table" "the team's read-only rules"
+	expect_page "/teams/0/infrastructure/firewall" "Not found" 404
 	echo "ok   firewall page"
 }

@@ -1,33 +1,38 @@
-//! The Infrastructure overview: a **Monitor** surface. One section per server (state,
-//! hardware, proxy, networks, what runs on it by project and environment, scanner, load),
-//! then the table that answers "what runs where": resource, server, networks, address.
-//! The setup checklist sits on top until it is done or dismissed.
+//! The Infrastructure overview: a **Monitor** surface. Counts, then one row per server (state,
+//! hardware, newest CPU, memory and disk; proxy, networks, residents, scanner and a day of
+//! load under "Details") next to what needs attention, then the busiest resources and the table
+//! that answers "what runs where". The setup checklist sits on top until it is done or
+//! dismissed.
+
+use std::collections::HashMap;
 
 use axum::extract::State;
 use axum::response::Response;
 use maud::{Markup, html};
 
-use super::{busiest, crumbs, setup, setup_url};
+use super::{Tab, busiest, crumbs, setup, setup_url, tabs};
 use crate::charts::sparkline;
 use crate::components::{
-	LogoSize, Size, Status, Tone, Variant, badge, empty_state, link_button, logo, table,
+	BannerKind, Size, Status, Tone, Variant, badge, banner, empty_state, icon, link_button, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
-use crate::pages::servers::{detail_url, hardware_parts, local_badge};
+use crate::pages::servers::{detail_url, hardware_parts, list_url, local_badge, percent};
 use crate::status::status_badge;
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::ids::TeamId;
+use podkit_core::error::ServerError;
+use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::infrastructure::service::{
 	self, NetworkLine, Overview, Place, ProjectGroup, Resident, ScannerLine, ServerCard,
 };
 use podkit_core::metrics::{Range, ServerPoint};
 use podkit_core::servers::ServerStatus;
+use podkit_core::servers::health::{self, Availability, State as Health};
 use podkit_core::state::AppState;
 
 /// A resource's own page.
-pub(super) fn resource_href(team: TeamId, project: i64, kind: &str, id: i64) -> String {
+pub(crate) fn resource_href(team: TeamId, project: i64, kind: &str, id: i64) -> String {
 	let base = format!("/teams/{team}/projects/{project}");
 	match kind {
 		"application" => format!("{base}/apps/{id}"),
@@ -37,7 +42,7 @@ pub(super) fn resource_href(team: TeamId, project: i64, kind: &str, id: i64) -> 
 	}
 }
 
-pub(super) fn kind_label(kind: &str) -> &'static str {
+pub(crate) fn kind_label(kind: &str) -> &'static str {
 	match kind {
 		"application" => "Application",
 		"database" => "Database",
@@ -47,7 +52,7 @@ pub(super) fn kind_label(kind: &str) -> &'static str {
 }
 
 /// The shaped dot for a resource's state, as the shared status component draws it.
-fn state_of(status: &str) -> Status {
+pub(crate) fn state_of(status: &str) -> Status {
 	match status {
 		"running" => Status::Running,
 		"building" => Status::Building,
@@ -67,10 +72,6 @@ fn dot(status: &str) -> Markup {
 			span class="ui-visually-hidden" { (s.label()) }
 		}
 	}
-}
-
-fn percent(used: i64, total: i64) -> Option<f64> {
-	(total > 0).then(|| used as f64 * 100.0 / total as f64)
 }
 
 /// A labelled sparkline with its latest value in text, so the number is not only a picture.
@@ -214,17 +215,47 @@ fn residents(ctx: &TeamCtx, groups: &[ProjectGroup]) -> Markup {
 	}
 }
 
-fn server_section(ctx: &TeamCtx, o: &Overview, card: &ServerCard) -> Markup {
+/// A labelled bar for the newest reading of one figure; the number is text, the bar a picture.
+fn meter(label: &str, value: Option<f64>) -> Markup {
+	html! {
+		div class="ui-infra-meter" {
+			div { span { (label) } b { @if let Some(v) = value { (format!("{v:.0}%")) } @else { "–" } } }
+			progress class="ui-progress" max="100" value=(format!("{:.0}", value.unwrap_or(0.0))) aria-label=(label) {}
+		}
+	}
+}
+
+fn counted(n: usize, one: &str) -> String {
+	if n == 1 {
+		format!("1 {one}")
+	} else {
+		format!("{n} {one}s")
+	}
+}
+
+fn server_row(ctx: &TeamCtx, o: &Overview, card: &ServerCard, draining: bool) -> Markup {
 	let sv = &card.server;
 	let hardware = hardware_parts(sv);
 	let heading = format!("infra-server-{}", sv.id);
+	let last = card.points.last();
+	let resources: usize = card
+		.groups
+		.iter()
+		.flat_map(|g| &g.environments)
+		.map(|e| e.residents.len())
+		.sum();
 	html! {
-		section class="ui-infra-server" aria-labelledby=(heading) {
+		li class="ui-infra-server" aria-labelledby=(heading) {
 			div class="ui-infra-head" {
-				span class="ui-row-logo" { (logo(&sv.name, LogoSize::Md)) }
+				span class="ui-pick-icon" aria-hidden="true" { (icon("server")) }
 				div class="ui-row-main" {
-					h2 id=(heading) class="ui-row-name" {
-						a class="underline-offset-4 hover:underline" href=(detail_url(ctx.team.id, sv.id)) { (sv.name) }
+					div class="ui-infra-title" {
+						h3 id=(heading) class="ui-row-name" {
+							a href=(detail_url(ctx.team.id, sv.id)) { (sv.name) }
+						}
+						(status_badge(sv.status))
+						@if sv.is_local { (local_badge()) }
+						@if draining { (badge(Tone::Warning, "Draining")) }
 					}
 					p class="ui-row-sub" {
 						@if hardware.is_empty() { "Hardware not reported yet." } @else { (hardware.join(" · ")) }
@@ -233,20 +264,138 @@ fn server_section(ctx: &TeamCtx, o: &Overview, card: &ServerCard) -> Markup {
 						@if sv.status != ServerStatus::Active { p class="ui-err" { (message) } }
 					}
 				}
-				div class="ui-row-end" {
-					(status_badge(sv.status))
-					@if sv.is_local { (local_badge()) }
+			}
+			div class="ui-infra-meters" {
+				@if let Some(p) = last {
+					(meter("CPU", p.cpu))
+					(meter("Memory", percent(p.mem_used, p.mem_total)))
+					(meter("Disk", percent(p.disk_used, p.disk_total)))
+				} @else {
+					p class="ui-row-sub" { "No readings yet." }
+				}
+				span class="ui-infra-note" { (counted(resources, "resource")) }
+			}
+			details class="ui-infra-more" {
+				summary { "Details" span class="ui-visually-hidden" { " of " (sv.name) } }
+				dl class="ui-infra-facts" {
+					div { dt { "Proxy" } dd { (proxy_text(o, card)) } }
+					div { dt { "Networks" } dd { (networks_text(ctx, card)) } }
+					@if let Some(line) = &card.scanner {
+						div { dt { "Scanner" } dd { (scanner_text(line)) } }
+					}
+				}
+				(residents(ctx, &card.groups))
+				(load(&card.points))
+			}
+		}
+	}
+}
+
+/// What is wrong, worst first: servers that do not answer or are draining and resources that
+/// failed. `None` when all is well, so the card is left out.
+fn attention(
+	ctx: &TeamCtx,
+	o: &Overview,
+	health: &HashMap<ServerId, Availability>,
+	draining: &[ServerId],
+) -> Option<Markup> {
+	let team = ctx.team.id;
+	let open = |href: String, name: &str| {
+		link_button(
+			Variant::Outline,
+			Size::Sm,
+			&href,
+			&html! { "Open" span class="ui-visually-hidden" { " " (name) } },
+		)
+	};
+	let mut items = Vec::new();
+	for card in &o.servers {
+		let sv = &card.server;
+		let state = health.get(&sv.id).and_then(|a| a.state);
+		let problem = if sv.status == ServerStatus::Unreachable || state == Some(Health::Down) {
+			Some((BannerKind::Error, "is unreachable."))
+		} else if state == Some(Health::Suspect) {
+			Some((BannerKind::Warning, "missed its last check."))
+		} else {
+			None
+		};
+		if let Some((kind, text)) = problem {
+			let action = open(detail_url(team, sv.id), &sv.name);
+			items.push(banner(kind, Some(&sv.name), text, Some(&action)));
+		}
+	}
+	for p in o
+		.places
+		.iter()
+		.filter(|p| state_of(&p.status) == Status::Failed)
+	{
+		let action = open(resource_href(team, p.project_id, &p.kind, p.id), &p.name);
+		items.push(banner(
+			BannerKind::Error,
+			Some(&p.name),
+			"failed.",
+			Some(&action),
+		));
+	}
+	for card in o.servers.iter().filter(|c| draining.contains(&c.server.id)) {
+		items.push(banner(
+			BannerKind::Info,
+			Some(&card.server.name),
+			"is draining: new deploys go elsewhere.",
+			None,
+		));
+	}
+	(!items.is_empty()).then(|| {
+		html! {
+			section class="ui-card" aria-labelledby="infra-attention" {
+				div class="ui-card-h" { h2 id="infra-attention" class="ui-card-title" { "Needs attention" } }
+				div class="ui-card-b" { @for item in &items { (item) } }
+			}
+		}
+	})
+}
+
+fn tiles(o: &Overview, draining: usize) -> Markup {
+	let active = o
+		.servers
+		.iter()
+		.filter(|c| c.server.status == ServerStatus::Active)
+		.count();
+	let kinds: Vec<String> = [
+		("application", "application"),
+		("database", "database"),
+		("model", "model"),
+		("stack", "stack"),
+	]
+	.iter()
+	.filter_map(|(kind, word)| {
+		let n = o.places.iter().filter(|p| p.kind == *kind).count();
+		(n > 0).then(|| counted(n, word))
+	})
+	.collect();
+	let networks = o.servers.iter().flat_map(|c| &c.networks);
+	let environment = networks.clone().filter(|n| n.kind == "environment").count();
+	let total = networks.count();
+	html! {
+		dl class="ui-stats" {
+			div {
+				dt { "Servers" }
+				dd { (o.servers.len()) }
+				dd class="ui-stats-sub" {
+					(active) " active"
+					@if draining > 0 { ", " (draining) " draining" }
 				}
 			}
-			dl class="ui-infra-facts" {
-				div { dt { "Proxy" } dd { (proxy_text(o, card)) } }
-				div { dt { "Networks" } dd { (networks_text(ctx, card)) } }
-				@if let Some(line) = &card.scanner {
-					div { dt { "Scanner" } dd { (scanner_text(line)) } }
-				}
+			div {
+				dt { "Resources" }
+				dd { (o.places.len()) }
+				dd class="ui-stats-sub" { @if kinds.is_empty() { "none yet" } @else { (kinds.join(", ")) } }
 			}
-			(residents(ctx, &card.groups))
-			(load(&card.points))
+			div {
+				dt { "Networks" }
+				dd { (total) }
+				dd class="ui-stats-sub" { (environment) " for environments, " (total - environment) " others" }
+			}
 		}
 	}
 }
@@ -285,8 +434,8 @@ fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 	let rows: Vec<Vec<Markup>> = places.iter().map(|p| place_row(ctx, p)).collect();
 	let can_create = ctx.perms.can(Action::Create, Resource::Project);
 	html! {
-		section class="ui-infra-where" aria-labelledby="infra-where" {
-			h2 id="infra-where" class="ui-infra-h2" { "What runs where" }
+		section class="ui-card" aria-labelledby="infra-where" {
+			div class="ui-card-h" { h2 id="infra-where" class="ui-card-title" { "What runs where" } }
 			@if rows.is_empty() {
 				(empty_state(
 					"rocket",
@@ -300,12 +449,14 @@ fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 					)).as_ref(),
 				))
 			} @else {
-				(table(
-					"what-runs-where",
-					"Every resource with its server, networks and address",
-					&["Resource", "Server", "Networks", "Address"],
-					&rows,
-				))
+				div class="ui-card-b" {
+					(table(
+						"what-runs-where",
+						"Every resource with its server, networks and address",
+						&["Resource", "Server", "Networks", "Address"],
+						&rows,
+					))
+				}
 			}
 		}
 	}
@@ -318,25 +469,57 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	let top = podkit_core::metrics::service::busiest(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.unwrap_or_default();
+	let health = health::for_team(&s.db, ctx.team.id)
+		.await
+		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
+	let draining = podkit_core::moves::draining_servers(&s.db, ctx.team.id)
+		.await
+		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
+	let attention = attention(&ctx, &overview, &health, &draining);
+	let servers_url = list_url(ctx.team.id);
+	let all_servers = link_button(
+		Variant::Outline,
+		Size::Sm,
+		&servers_url,
+		&html! { "All servers" },
+	);
 	let body = html! {
 		div class="ui-page-body" {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "Infrastructure" }
-					p class="ui-lede" { "What the team runs on, and where each resource lives." }
+					p class="ui-lede" { "The servers and networks your projects run on." }
 				}
-				@if !overview.setup.steps.is_empty() {
-					div class="ui-page-actions" {
+				div class="ui-page-actions" {
+					@if !overview.setup.steps.is_empty() {
 						(link_button(Variant::Outline, Size::Md, &setup_url(ctx.team.id), &html! { "Setup" }))
+					}
+					@if ctx.perms.can(Action::Create, Resource::Server) {
+						(link_button(Variant::Default, Size::Md, &format!("{servers_url}?add=true"), &html! { (icon("plus")) "Add server" }))
 					}
 				}
 			}
+			(tabs(ctx.team.id, Tab::Overview))
+			(tiles(&overview, draining.len()))
 			@if overview.setup.shown() { (setup::checklist(&ctx, &overview.setup)) }
-			div class="ui-infra" {
-				@for card in &overview.servers { (server_section(&ctx, &overview, card)) }
-				(busiest::section(&ctx, &top))
-				(what_runs_where(&ctx, &overview.places))
+			div class=(if attention.is_some() { "ui-infra-cols" } else { "ui-infra" }) {
+				section class="ui-card" aria-labelledby="infra-servers" {
+					div class="ui-card-h" {
+						h2 id="infra-servers" class="ui-card-title" { "Servers" }
+						div class="ui-card-action" { (all_servers) }
+					}
+					div class="ui-card-b" {
+						ul class="ui-infra-list" {
+							@for card in &overview.servers {
+								(server_row(&ctx, &overview, card, draining.contains(&card.server.id)))
+							}
+						}
+					}
+				}
+				@if let Some(attention) = &attention { (attention) }
 			}
+			(busiest::section(&ctx, &top))
+			(what_runs_where(&ctx, &overview.places))
 		}
 	};
 	Ok(app_page(&ctx, "Infrastructure", &crumbs(&ctx), &body))

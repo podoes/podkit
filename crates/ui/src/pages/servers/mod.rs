@@ -19,6 +19,7 @@ mod address;
 mod availability;
 mod detail;
 pub(crate) use detail::header;
+pub(crate) use usage::percent;
 mod drain;
 mod grants;
 mod key_picker;
@@ -28,6 +29,7 @@ mod proxy;
 #[cfg(test)]
 mod tests;
 mod tunnel;
+mod usage;
 
 pub fn router() -> Router<AppState> {
 	Router::new()

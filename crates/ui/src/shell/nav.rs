@@ -64,6 +64,11 @@ pub fn server_items(ctx: &TeamCtx) -> Vec<NavItem> {
 			format!("{base}/infrastructure/networks"),
 			"network",
 		),
+		item(
+			"Firewall",
+			format!("{base}/infrastructure/firewall"),
+			"shield",
+		),
 	]
 }
 

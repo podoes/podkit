@@ -404,6 +404,45 @@ async fn metrics_record_stores_the_host_and_each_resource(db: PgPool) {
 	assert_eq!((points[1].cpu, points[1].gpu_util), (None, None));
 }
 
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn metrics_latest_memory_is_the_newest_recent_reading_of_each_asked_pair(db: PgPool) {
+	for (kind, id, age_s, mem) in [
+		("application", 1, 60, 100),
+		("application", 1, 30, 200),
+		("database", 1, 30, 300),
+		("application", 2, 600, 400),
+		("application", 3, 30, 500),
+	] {
+		sqlx::query(
+			"INSERT INTO resource_metrics (kind, resource_id, at, cpu, mem)
+			VALUES ($1, $2, NOW() - make_interval(secs => $3), 1, $4)",
+		)
+		.bind(kind)
+		.bind(i64::from(id))
+		.bind(f64::from(age_s))
+		.bind(i64::from(mem))
+		.execute(&db)
+		.await
+		.unwrap();
+	}
+	let mut got = super::overview::latest_memory(
+		&db,
+		&["application", "application", "database"],
+		&[1, 2, 1],
+	)
+	.await
+	.unwrap();
+	got.sort();
+	// The stale reading of application 2 and the pair nobody asked for are left out.
+	assert_eq!(
+		got,
+		vec![
+			("application".to_owned(), 1, 200),
+			("database".to_owned(), 1, 300)
+		]
+	);
+}
+
 /// Everything team alice owns that has a metrics endpoint.
 pub(super) struct Owned {
 	pub(super) team: i64,

@@ -1,12 +1,14 @@
-//! A server's Firewall tab: whether the root helper is there, what is always open, the
-//! explicit allows, the preview of a change as a diff and the apply with its confirm window.
+//! A server's Firewall tab: whether the root helper is there, the rules as one table (what is
+//! always open, the explicit allows, the drop of the rest), the preview of a change as a diff
+//! and the apply with its confirm window. `/infrastructure/firewall` shows the same table,
+//! read only, for one server of the team at a time.
 //!
 //! Every action calls `firewall::service`, which authorizes, scopes and audits; nothing here
 //! reads the database or decides who may do what. What the page prints from the helper or from
 //! the team's input goes through maud's escaping.
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
@@ -15,20 +17,22 @@ use podkit_firewall::protocol::PreviewInfo;
 use serde::Deserialize;
 use serde_json::json;
 
+use super::infrastructure::{self, Tab};
 use super::servers::{ServerTab, header as server_header};
 use crate::components::{
 	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, TEXTAREA, Tone, Variant,
 	badge, banner, button_class, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	save_bar, save_bar_saved, table,
+	link_button, save_bar, save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::sse::{self, js_string};
 use crate::{error, pages::servers as server_pages};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::firewall::RuleInput;
 use podkit_core::firewall::service::{self, CONFIRM_SECS, Helper, View};
-use podkit_core::firewall::{Rule, RuleInput};
 use podkit_core::ids::{FirewallRuleId, ServerId, TeamId};
+use podkit_core::servers::service as servers;
 use podkit_core::state::AppState;
 
 const OFF_DIALOG: &str = "firewall-off";
@@ -40,6 +44,7 @@ const BODY_ID: &str = "firewall-body";
 pub fn router() -> Router<AppState> {
 	const S: &str = "/teams/{team_id}/servers/{server_id}/firewall";
 	Router::new()
+		.route("/teams/{team_id}/infrastructure/firewall", get(team_page))
 		.route(S, get(page))
 		.route(&format!("{S}/allow"), post(add))
 		.route(&format!("{S}/allow/{{rule_id}}/delete"), post(remove))
@@ -92,7 +97,7 @@ fn sentence(why: &str) -> String {
 	out
 }
 
-fn helper_banner(view: &View, base: &str, can_update: bool) -> Markup {
+fn helper_banner(view: &View, can_update: bool) -> Markup {
 	match &view.helper {
 		Helper::Ready(_) => html! {},
 		Helper::Unreachable(why) => banner(
@@ -107,7 +112,6 @@ fn helper_banner(view: &View, base: &str, can_update: bool) -> Markup {
 					(dialog_open_button(INSTALL_DIALOG, &button_class(Variant::Default, Size::Md), &html! { "Install the helper" }))
 				}
 			});
-			let _ = base;
 			let text = if view.server.is_local {
 				"The server firewall needs a small program that runs as root. On the podkit host you install it yourself: see docs/firewall.md."
 			} else {
@@ -123,62 +127,192 @@ fn helper_banner(view: &View, base: &str, can_update: bool) -> Markup {
 	}
 }
 
-fn defaults(view: &View) -> Markup {
-	let ssh = view.server.ssh_port;
-	let limited = &view.settings.ssh_sources;
-	html! {
-		ul class="ui-fw-always" aria-label="Always open" {
-			li { b { "Replies and loopback" } " Connections that are already open, and the server talking to itself." }
-			li { b { "Ping" } " ICMP, so the server can be found." }
-			li { b { "Web" } " TCP 80 and 443, for the ingress." }
-			li {
-				b { "SSH" } " TCP " (ssh) ", "
-				@if limited.is_empty() { "from anywhere." } @else { "from the ranges below." }
-				" SSH sessions open when you apply stay open, podkit's own among them."
-			}
-		}
-	}
-}
-
-fn rule_row(base: &str, rule: &Rule, can_update: bool) -> Vec<Markup> {
-	let delete = post_to(&format!("{base}/allow/{}/delete", rule.id));
+fn rule_row(
+	port: &str,
+	source: &Markup,
+	target: &str,
+	allow: bool,
+	from: &str,
+	remove: Markup,
+) -> Vec<Markup> {
 	vec![
-		html! { span class="font-mono" { (rule.proto.to_uppercase()) " " (rule.port) } },
+		html! { span class="ui-mono" { (port) } },
+		source.clone(),
+		html! { (target) },
 		html! {
-			@if let Some(s) = &rule.source { code class="font-mono text-xs" { (s) } } @else { "Anywhere" }
+			@if allow { (badge(Tone::Neutral, "Allow")) } @else { (badge(Tone::Danger, "Deny")) }
 		},
-		html! { (rule.note) },
-		html! {
-			@if can_update {
-				button type="button" class=(button_class(Variant::Ghost, Size::Icon)) "data-on:click"=(delete)
-					"data-indicator:_busy" "data-attr:disabled"="$_busy" {
-					(icon("trash-2")) span class="sr-only" { "Remove " (rule.summary()) }
-				}
-			}
-		},
+		html! { (from) },
+		remove,
 	]
 }
 
-fn rules_section(base: &str, view: &View, can_update: bool) -> Markup {
-	let rows: Vec<Vec<Markup>> = view
-		.rules
-		.iter()
-		.map(|r| rule_row(base, r, can_update))
-		.collect();
+/// The whole ruleset as one table: what is always open, the team's explicit allows and the
+/// drop of everything else. `remove` puts a remove button on the team's own rules.
+fn rules_table(base: &str, view: &View, remove: bool) -> Markup {
+	let anywhere = html! { "Anywhere" };
+	let ssh = &view.settings.ssh_sources;
+	let ssh_source = if ssh.is_empty() {
+		anywhere.clone()
+	} else {
+		html! { span class="ui-mono" { (ssh.join(", ")) } }
+	};
+	let ssh_port = format!("{}/tcp", view.server.ssh_port);
+	let mut rows = vec![
+		rule_row("443/tcp", &anywhere, "ingress", true, "podkit", html! {}),
+		rule_row("80/tcp", &anywhere, "ingress", true, "podkit", html! {}),
+		rule_row(
+			&ssh_port,
+			&ssh_source,
+			"SSH",
+			true,
+			if ssh.is_empty() { "podkit" } else { "you" },
+			html! {},
+		),
+	];
+	for rule in &view.rules {
+		let delete = post_to(&format!("{base}/allow/{}/delete", rule.id));
+		let source = html! {
+			@if let Some(s) = &rule.source { span class="ui-mono" { (s) } } @else { "Anywhere" }
+		};
+		let target = if rule.note.is_empty() {
+			"–"
+		} else {
+			&rule.note
+		};
+		rows.push(rule_row(
+			&format!("{}/{}", rule.port, rule.proto),
+			&source,
+			target,
+			true,
+			"you",
+			html! {
+				@if remove {
+					button type="button" class=(button_class(Variant::Ghost, Size::Icon)) "data-on:click"=(delete)
+						"data-indicator:_busy" "data-attr:disabled"="$_busy" {
+						(icon("trash-2")) span class="sr-only" { "Remove " (rule.summary()) }
+					}
+				}
+			},
+		));
+	}
+	rows.push(rule_row(
+		"*",
+		&anywhere,
+		"everything else",
+		false,
+		"default",
+		html! {},
+	));
+	table(
+		"firewall-rules-table",
+		"Firewall rules",
+		&["Port", "Source", "Target", "Action", "Rule from", ""],
+		&rows,
+	)
+}
+
+/// What the table leaves out, and whether it is in force.
+fn rules_note(view: &View) -> Markup {
 	html! {
-		div id="firewall-rules" {
-			@if view.rules.is_empty() {
-				(empty_state(
-					"shield",
-					"No explicit allows.",
-					Some("Only the defaults above are open. Add the ports you publish on purpose, such as a database for a team range."),
-					None,
-				))
-			} @else {
-				(table("firewall-rules-table", "Explicit allows", &["Port", "From", "Note", ""], &rows))
+		p class="ui-infra-note" {
+			@if matches!(&view.helper, Helper::Ready(s) if !s.enabled) {
+				"The firewall is off: these rules are what turning it on would apply. "
+			}
+			"Always open besides these: replies to connections that are already open, loopback and ping. "
+			"Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. "
+			"SSH sessions open when you apply stay open, podkit's own among them."
+		}
+	}
+}
+
+fn rules_section(base: &str, view: &View, can_update: bool) -> Markup {
+	html! {
+		section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title" {
+			div class="ui-card-h" {
+				h2 id="fw-rules-title" class="ui-card-title" { (view.server.name) " rules" }
+				div class="ui-card-action" { (status(view)) }
+			}
+			div class="ui-card-b" {
+				(rules_note(view))
+				(rules_table(base, view, can_update))
 			}
 		}
 	}
+}
+
+/// The rules of one server, read only, under the Infrastructure tabs. Changing them is on the
+/// server's own page.
+async fn team_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Query(query): Query<ServerQuery>,
+) -> Result<Markup, Response> {
+	let list = servers::list(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let chosen = query.server.or_else(|| list.first().map(|s| s.id));
+	let view = match chosen {
+		Some(id) => Some(
+			load(&s, &ctx, id)
+				.await
+				.map_err(|e| error::page(&ctx, &e))?,
+		),
+		None => None,
+	};
+	let can_update = ctx.perms.can(Action::Update, Resource::Server);
+	let here = format!("{}/firewall", infrastructure::overview_url(ctx.team.id));
+	let body = html! {
+		div class="ui-page-body" {
+			header class="ui-page-head" {
+				div class="ui-page-title" {
+					h1 { "Firewall" }
+					p class="ui-lede" { "What reaches each server from outside. podkit writes nftables rules on the server." }
+				}
+				@if let Some(view) = view.as_ref().filter(|_| can_update) {
+					div class="ui-page-actions" {
+						(link_button(
+							Variant::Default,
+							Size::Md,
+							&format!("{}#firewall-add", base_url(ctx.team.id, view.server.id)),
+							&html! { (icon("plus")) "Add rule" },
+						))
+					}
+				}
+			}
+			(infrastructure::tabs(ctx.team.id, Tab::Firewall))
+			@if let Some(view) = &view {
+				@if list.len() > 1 {
+					nav class="ui-srv-pick" aria-label="Server" {
+						@for server in &list {
+							a class="ui-chip" href={ (here) "?server=" (server.id) }
+								aria-current=[(server.id == view.server.id).then_some("true")] { (server.name) }
+						}
+					}
+				}
+				(helper_banner(view, false))
+				(rules_section(&base_url(ctx.team.id, view.server.id), view, false))
+				p {
+					a class="underline underline-offset-4" href=(base_url(ctx.team.id, view.server.id)) {
+						"Manage the firewall of " (view.server.name)
+					}
+				}
+			} @else {
+				(empty_state("shield", "No servers yet", Some("The firewall belongs to a server. Add a server first."), None))
+			}
+		}
+	};
+	let mut crumbs = vec![(
+		"Infrastructure",
+		Some(infrastructure::overview_url(ctx.team.id)),
+	)];
+	crumbs.push(("Firewall", None));
+	Ok(app_page(&ctx, "Firewall", &crumbs, &body))
+}
+
+#[derive(Deserialize)]
+struct ServerQuery {
+	server: Option<ServerId>,
 }
 
 fn add_form(base: &str) -> Markup {
@@ -341,31 +475,30 @@ fn body(ctx: &TeamCtx, view: &View) -> Markup {
 	let pending = matches!(&view.helper, Helper::Ready(s) if s.pending.is_some());
 	html! {
 		div id=(BODY_ID) class="ui-stack" {
-			(helper_banner(view, &base, can_update))
-			section class="ui-stack" aria-labelledby="fw-default-title" {
-				div class="ui-sec-row" {
-					h2 id="fw-default-title" class="ui-sec-h" { "Always open" }
-					(status(view))
+			(helper_banner(view, can_update))
+			(rules_section(&base, view, can_update))
+			@if can_update {
+				section class="ui-card" aria-labelledby="fw-add-title" {
+					div class="ui-card-h" { h2 id="fw-add-title" class="ui-card-title" { "Add an allow" } }
+					div class="ui-card-b" { (add_form(&base)) }
 				}
-				(defaults(view))
-				(ssh_form(&base, can_update))
 			}
-			section class="ui-stack" aria-labelledby="fw-rules-title" {
-				div {
-					h2 id="fw-rules-title" class="ui-sec-h" { "Explicit allows" }
-					p class="ui-lede" { "Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding." }
-				}
-				(rules_section(&base, view, can_update))
-				@if can_update { (add_form(&base)) }
+			section class="ui-card" aria-labelledby="fw-ssh-title" {
+				div class="ui-card-h" { h2 id="fw-ssh-title" class="ui-card-title" { "SSH sources" } }
+				div class="ui-card-b" { (ssh_form(&base, can_update)) }
 			}
 			@if can_update && ready {
-				section class="ui-stack" aria-labelledby="fw-preview-title" {
-					div class="ui-sec-row" {
-						h2 id="fw-preview-title" class="ui-sec-h" { "Preview" }
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post_to(&format!("{base}/preview")))
-							"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Preview changes" }
+				section class="ui-card" aria-labelledby="fw-preview-title" {
+					div class="ui-card-h" {
+						h2 id="fw-preview-title" class="ui-card-title" { "Preview" }
+						div class="ui-card-action" {
+							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post_to(&format!("{base}/preview")))
+								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Preview changes" }
+						}
 					}
-					div id=(PREVIEW_ID) { p class="ui-lede" { "See what applying would change before you apply it." } }
+					div class="ui-card-b" {
+						div id=(PREVIEW_ID) { p class="ui-lede" { "See what applying would change before you apply it." } }
+					}
 				}
 				(apply_dialog(&base, pending))
 				(off_dialog(&base))

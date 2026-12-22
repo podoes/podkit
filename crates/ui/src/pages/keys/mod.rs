@@ -16,7 +16,7 @@ use time::OffsetDateTime;
 
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, MENU_ITEM, MENU_ITEM_DANGER, Size, Tone, Variant, button_class,
-	copy_field, dropdown_menu, empty_state, icon, menu_label, menu_separator, table,
+	copy_field, dropdown_menu, empty_state, icon, link_button, menu_label, menu_separator, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -92,7 +92,8 @@ fn used_by(ctx: &TeamCtx, key: &KeyView) -> Markup {
 	}
 }
 
-fn row_menu(key: &KeyView, can_rotate: bool, can_delete: bool) -> Markup {
+/// "Copy public key" on the row, and a menu for what changes the key.
+fn row_actions(key: &KeyView, can_rotate: bool, can_delete: bool) -> Markup {
 	let open = |dialog: &str| {
 		format!(
 			"$_k_id = {}; $_k_name = {}; $_k_uses = {}; $_rotate_error = ''; $_rotated = false; $_delete_error = ''; el.commandForElement || document.getElementById('{dialog}').showModal()",
@@ -107,6 +108,10 @@ fn row_menu(key: &KeyView, can_rotate: bool, can_delete: bool) -> Markup {
 		js_string(&public)
 	);
 	html! {
+		div class="ui-row-actions" {
+			button type="button" class=(button_class(Variant::Ghost, Size::Sm)) command="show-modal" commandfor=(public)
+				aria-haspopup="dialog" "data-on:click"=(show_public) { "Copy public key" }
+		@if can_rotate || can_delete {
 		(dropdown_menu(
 			&format!("key-menu-{}", key.id.0),
 			&button_class(Variant::Ghost, Size::Icon),
@@ -114,8 +119,6 @@ fn row_menu(key: &KeyView, can_rotate: bool, can_delete: bool) -> Markup {
 			&icon("ellipsis"),
 			&html! {
 				(menu_label("Key"))
-				button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(public)
-					aria-haspopup="dialog" "data-on:click"=(show_public) { (icon("copy")) "Copy public key" }
 				@if can_rotate {
 					button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(dialogs::ROTATE)
 						aria-haspopup="dialog" "data-on:click"=(open(dialogs::ROTATE)) { (icon("refresh-cw")) "Rotate\u{2026}" }
@@ -127,6 +130,8 @@ fn row_menu(key: &KeyView, can_rotate: bool, can_delete: bool) -> Markup {
 				}
 			},
 		))
+		}
+		}
 	}
 }
 
@@ -140,7 +145,6 @@ fn key_table(ctx: &TeamCtx, keys: &[KeyView]) -> Markup {
 		.map(|key| {
 			vec![
 				html! { (key.name) },
-				html! { span class=(Tone::Neutral.badge_class()) { (key.algorithm_label()) } },
 				html! {
 					@if key.fingerprint.is_empty() {
 						span class="text-muted-foreground" { "Not derived yet" }
@@ -148,19 +152,20 @@ fn key_table(ctx: &TeamCtx, keys: &[KeyView]) -> Markup {
 						span class="ui-key-fp" { (key.fingerprint) }
 					}
 				},
+				html! { span class=(Tone::Neutral.badge_class()) { (key.algorithm_label()) } },
 				used_by(ctx, key),
 				html! {
 					@if let Some(at) = key.last_used_at { (relative_time(at, now)) }
 					@else { span class="text-muted-foreground" { "Never" } }
 				},
-				row_menu(key, can_rotate, can_delete),
+				row_actions(key, can_rotate, can_delete),
 			]
 		})
 		.collect();
 	table(
 		"key-list",
 		"SSH keys",
-		&["Name", "Type", "Fingerprint", "Used by", "Last used", ""],
+		&["Name", "Fingerprint", "Type", "Used by", "Last used", ""],
 		&rows,
 	)
 }
@@ -190,29 +195,41 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				div class="ui-page-title" {
 					h1 { "Keys" }
 					p class="ui-lede" {
-						"SSH keys for this team's servers and git deploys. Make or import a key once, then pick it wherever one is asked for."
+						"SSH keys podkit uses to reach servers and clone repositories. Make or import a key once, then pick it wherever one is asked for."
 					}
 				}
 				@if can_create {
 					div class="ui-page-actions" {
-						(dialogs::open_button(dialogs::GENERATE, BUTTON, &html! { (icon("plus")) "Generate key" }))
-						(dialogs::open_button(dialogs::IMPORT, BUTTON_OUTLINE, &html! { (icon("upload")) "Import key" }))
+						(dialogs::open_button(dialogs::IMPORT, BUTTON, &html! { (icon("plus")) "Import key" }))
+						(dialogs::open_button(dialogs::GENERATE, BUTTON_OUTLINE, &html! { (icon("key-round")) "Generate key" }))
 					}
 				}
 			}
-			@if keys.is_empty() {
-				(empty_state(
-					"key-round",
-					"No keys yet.",
-					Some(if can_create {
-						"Generate a key, or import one you already use. Servers log in with it and git repositories are cloned with it."
-					} else {
-						"Ask someone who can manage keys to add one."
-					}),
-					None,
-				))
-			} @else {
-				(key_table(&ctx, &keys))
+			section class="ui-card" aria-labelledby="keys-title" {
+				div class="ui-card-h" { h2 id="keys-title" class="ui-card-title" { "SSH keys" } }
+				@if keys.is_empty() {
+					(empty_state(
+						"key-round",
+						"No keys yet.",
+						Some(if can_create {
+							"Generate a key, or import one you already use. Servers log in with it and git repositories are cloned with it."
+						} else {
+							"Ask someone who can manage keys to add one."
+						}),
+						None,
+					))
+				} @else {
+					div class="ui-card-b" { (key_table(&ctx, &keys)) }
+				}
+			}
+			section class="ui-card" aria-labelledby="tokens-title" {
+				div class="ui-card-h" { h2 id="tokens-title" class="ui-card-title" { "Looking for API tokens?" } }
+				div class="ui-card-b" {
+					p class="ui-lede" { "They are under Settings, next to the rest of what signs in to podkit." }
+					div {
+						(link_button(Variant::Outline, Size::Md, &format!("/teams/{}/settings/api-tokens", ctx.team.id), &html! { "API tokens" }))
+					}
+				}
 			}
 			@for key in &keys { (dialogs::public_dialog(key)) }
 			@if can_create {
