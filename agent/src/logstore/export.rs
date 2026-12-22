@@ -62,6 +62,7 @@ fn stream_name(stream: Stream) -> &'static str {
 		Stream::Stdout => "stdout",
 		Stream::Stderr => "stderr",
 		Stream::System => "system",
+		Stream::Unknown => "unknown",
 	}
 }
 
@@ -117,6 +118,7 @@ fn severity(level: Option<LogLevel>) -> (u8, &'static str) {
 		Some(LogLevel::Info) | None => (9, "INFO"),
 		Some(LogLevel::Warn) => (13, "WARN"),
 		Some(LogLevel::Error) => (17, "ERROR"),
+		Some(LogLevel::Unknown) => (0, "UNSPECIFIED"),
 	}
 }
 

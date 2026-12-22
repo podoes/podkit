@@ -253,7 +253,7 @@ pub fn judge(gate: &HealthGate, sample: &Sample, elapsed: Duration) -> Verdict {
 			"the health check failed {} times in a row",
 			gate.retries
 		)),
-		Sample::Running(Some(HealthStatus::Starting) | None) => {
+		Sample::Running(Some(HealthStatus::Starting | HealthStatus::Unknown) | None) => {
 			if elapsed >= Duration::from_secs(u64::from(gate.gate_timeout_s)) {
 				Verdict::Unhealthy(format!(
 					"the container was not healthy after {}s",

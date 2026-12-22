@@ -244,7 +244,8 @@ pub async fn run(
 				| Event::BaseBackedUp { .. }
 				| Event::TablesCounted { .. }
 				| Event::Built { .. }
-				| Event::Done,
+				| Event::Done
+				| Event::Unknown,
 			)) => {}
 			Some(Err(e)) => {
 				warn!(deployment = deployment.id.0, "deploy stream failed: {e}");
