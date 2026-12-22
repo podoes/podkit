@@ -169,6 +169,10 @@ in
           ACME_CA_FILE=/etc/podkit-e2e/pebble-ca.pem
           OUTBOUND_PRIVATE=allow
           PUBLIC_URL=http://server:8080
+          SMTP_HOST=acme
+          SMTP_PORT=1025
+          SMTP_SECURITY=none
+          SMTP_FROM=podkit@server.e2e.test
           INGRESS_PROXY=podgate
           ENV
         '';
@@ -311,6 +315,17 @@ in
       in
       {
         imports = [ "${pkgs.path}/nixos/tests/common/acme/server" ];
+
+        # Where podkit's own mail goes (`SMTP_HOST` on the server): a sink that keeps what it is
+        # sent and lists it over HTTP, which the password reset scenario reads.
+        systemd.services.mailpit = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            ExecStart = "${pkgs.mailpit}/bin/mailpit --smtp 0.0.0.0:1025 --listen 0.0.0.0:8025";
+            DynamicUser = true;
+            Restart = "always";
+          };
+        };
         # pebble finds the application's host name through /etc/hosts.
         networking.hosts = {
           ${nodes.rootless.networking.primaryIPAddress} = rootlessHosts;

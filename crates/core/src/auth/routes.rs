@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tower_cookies::Cookies;
 use zeroize::Zeroizing;
 
-use super::{AuthUser, SessionToken, cookie, service, session, users};
+use super::{AuthUser, SessionToken, cookie, password, service, session, users};
 use crate::audit::{Diff, Target};
 use crate::throttle::{self, Who};
 use crate::{error::ServerError, state::AppState};
@@ -18,6 +18,9 @@ pub fn router() -> Router<AppState> {
 		.route("/register", post(register))
 		.route("/login", post(login))
 		.route("/logout", post(logout))
+		.route("/password", post(change_password))
+		.route("/password/forgot", post(forgot_password))
+		.route("/password/reset", post(reset_password))
 		.route("/invites/accept", post(accept_invite))
 }
 
@@ -174,17 +177,43 @@ pub fn reached_over_https(headers: &HeaderMap) -> bool {
 		.is_some_and(|proto| proto.trim().eq_ignore_ascii_case("https"))
 }
 
+/// Somebody whose password was checked: who they are, and the version of the password that
+/// was right ([`users`] `password_version`). A session or second step opened for them is
+/// refused when the password was changed or reset in between, so a sign-in that was already
+/// hashing the old password when a reset landed does not outlive it.
+#[derive(Debug, Clone, Copy)]
+pub struct Verified {
+	pub user: crate::ids::UserId,
+	pub(crate) version: i64,
+}
+
+impl Verified {
+	pub(crate) const fn version(&self) -> i64 {
+		self.version
+	}
+
+	pub(crate) const fn new(user: crate::ids::UserId, version: i64) -> Self {
+		Self { user, version }
+	}
+}
+
 /// Checks an email and password and says whose they are; no session is opened.
 pub async fn verify_password(
 	db: &sqlx::PgPool,
 	email: &str,
 	password: String,
-) -> Result<crate::ids::UserId, ServerError> {
-	let found = users::find_by_email(db, email).await?;
+) -> Result<Verified, ServerError> {
+	// The hash and its version come from one row, so the version is the one the hash belongs to.
+	let found = sqlx::query_as::<_, (crate::ids::UserId, String, i64)>(
+		"SELECT id, password_hash, password_version FROM users WHERE email = $1",
+	)
+	.bind(email)
+	.fetch_optional(db)
+	.await?;
 	// An email nobody has is counted and locked like one somebody has, so neither the
 	// answer nor the timing says which exist (SEC-01).
-	let attempt = throttle::begin(db, Who::of_email(found.as_ref().map(|u| u.id), email)).await?;
-	let Some(user) = found else {
+	let attempt = throttle::begin(db, Who::of_email(found.as_ref().map(|u| u.0), email)).await?;
+	let Some((id, hash, version)) = found else {
 		// Run verify anyway to prevent timing-based user enumeration
 		crypto::verify_unknown(Zeroizing::new(password)).await.ok();
 		attempt.fail().await;
@@ -193,19 +222,19 @@ pub async fn verify_password(
 
 	// An account made by an identity provider has a random password nobody knows: this
 	// cannot succeed for it, and says the same as a wrong one.
-	let valid = crypto::verify(Zeroizing::new(password), user.password_hash)
+	let valid = crypto::verify(Zeroizing::new(password), hash)
 		.await
 		.map_err(|e| hashing_failed(&e))?;
 	attempt.finish(valid).await;
 	if !valid {
 		return Err(ServerError::InvalidCredentials);
 	}
-	Ok(user.id)
+	Ok(Verified::new(id, version))
 }
 
 /// Opens a session for `user`, sets the cookie and records the sign-in in the audit log
 /// of the person's teams. Returns the session token. Whatever proves who the person is
-/// (password and second factor, an identity provider, a passkey) has happened before.
+/// (an identity provider, a passkey, a second factor) has happened before.
 pub async fn open_session(
 	s: &AppState,
 	cookies: &Cookies,
@@ -213,7 +242,30 @@ pub async fn open_session(
 	user: crate::ids::UserId,
 	method: session::Method,
 ) -> Result<String, ServerError> {
-	let token = session::create_with(&s.db, user, method).await?;
+	open(s, cookies, headers, user, method, None).await
+}
+
+/// [`open_session`] for somebody whose password was just checked: refused (as wrong
+/// credentials) when the password was changed or reset since.
+pub async fn open_session_verified(
+	s: &AppState,
+	cookies: &Cookies,
+	headers: &HeaderMap,
+	who: &Verified,
+	method: session::Method,
+) -> Result<String, ServerError> {
+	open(s, cookies, headers, who.user, method, Some(who.version)).await
+}
+
+async fn open(
+	s: &AppState,
+	cookies: &Cookies,
+	headers: &HeaderMap,
+	user: crate::ids::UserId,
+	method: session::Method,
+	version: Option<i64>,
+) -> Result<String, ServerError> {
+	let token = session::create_checked(&s.db, user, method, version).await?;
 	cookie::start(cookies, headers, &token);
 	// A full sign-in: the account's wrong guesses so far no longer count.
 	throttle::clear_account(&s.db, user).await;
@@ -239,7 +291,8 @@ pub async fn log_in(
 	body: Credentials,
 ) -> Result<String, ServerError> {
 	let code = body.code.clone();
-	let user = verify_password(&s.db, &body.email, body.password).await?;
+	let who = verify_password(&s.db, &body.email, body.password).await?;
+	let user = who.user;
 	if crate::two_factor::service::enrolled(&s.db, user).await? {
 		let Some(code) = code.filter(|c| !c.trim().is_empty()) else {
 			return Err(ServerError::TwoFactorCodeRequired);
@@ -259,7 +312,74 @@ pub async fn log_in(
 			return Err(ServerError::InvalidCredentials);
 		}
 	}
-	open_session(s, cookies, headers, user, session::Method::Password).await
+	open_session_verified(s, cookies, headers, &who, session::Method::Password).await
+}
+
+#[derive(Deserialize)]
+struct ChangePasswordRequest {
+	current_password: String,
+	new_password: String,
+	/// A code from the authenticator app, or a recovery code; needed for an account with
+	/// two-step verification.
+	#[serde(default)]
+	code: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PasswordChanged {
+	/// How many other sessions were signed out.
+	sessions_ended: u64,
+}
+
+/// Changes the signed-in person's password and signs out their other sessions. A session
+/// only: the token gate keeps API tokens out of `/auth`.
+async fn change_password(
+	State(s): State<AppState>,
+	user: AuthUser,
+	SessionToken(token): SessionToken,
+	Json(body): Json<ChangePasswordRequest>,
+) -> Result<Json<PasswordChanged>, ServerError> {
+	let sessions_ended = password::change(
+		&s,
+		user.id,
+		&token,
+		password::Change {
+			current: &body.current_password,
+			new: &body.new_password,
+			code: body.code.as_deref(),
+		},
+	)
+	.await?;
+	Ok(Json(PasswordChanged { sessions_ended }))
+}
+
+#[derive(Deserialize)]
+struct ForgotPasswordRequest {
+	email: String,
+}
+
+/// Asks for a reset link by email. `202` whether or not the address has an account.
+async fn forgot_password(
+	State(s): State<AppState>,
+	Json(body): Json<ForgotPasswordRequest>,
+) -> Result<StatusCode, ServerError> {
+	password::request_reset(&s, &body.email).await?;
+	Ok(StatusCode::ACCEPTED)
+}
+
+#[derive(Deserialize)]
+struct ResetPasswordRequest {
+	token: String,
+	password: String,
+}
+
+/// Sets a new password with the token from a reset link.
+async fn reset_password(
+	State(s): State<AppState>,
+	Json(body): Json<ResetPasswordRequest>,
+) -> Result<StatusCode, ServerError> {
+	password::reset(&s, &body.token, &body.password).await?;
+	Ok(StatusCode::NO_CONTENT)
 }
 
 async fn logout(

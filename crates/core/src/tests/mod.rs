@@ -17,6 +17,7 @@ pub mod models_env;
 pub mod notifications_ui;
 pub mod registries_ui;
 pub mod scanning;
+pub mod smtp;
 pub mod stacks_ui;
 pub mod tailscale;
 #[cfg(test)]
@@ -226,6 +227,7 @@ pub fn state(db: PgPool) -> AppState {
 			outbound_private: None,
 			deploy_deadline: crate::jobs::worker::DEFAULT_DEPLOY_DEADLINE,
 			public_url: None,
+			smtp: None,
 		}),
 	}
 }

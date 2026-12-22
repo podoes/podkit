@@ -15,6 +15,7 @@ pub mod cookie;
 mod events;
 pub mod flow;
 pub mod origin;
+pub mod password;
 pub mod permission;
 mod routes;
 pub mod service;
@@ -25,8 +26,8 @@ pub mod tokens;
 
 pub use events::record_everywhere;
 pub use routes::{
-	Credentials, log_in, log_out, me_router, open_session, reached_over_https, router,
-	verify_password,
+	Credentials, Verified, log_in, log_out, me_router, open_session, open_session_verified,
+	reached_over_https, router, verify_password,
 };
 
 /// The authenticated caller: a live session, or an API token acting as the user who made

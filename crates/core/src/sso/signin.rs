@@ -18,7 +18,7 @@ use super::{Identity, github, oidc};
 use crate::audit::{self, Diff, Target};
 use crate::auth::flow::{self, Kind as FlowKind, MAX_ATTEMPTS};
 use crate::auth::session::Method;
-use crate::auth::{open_session, record_everywhere, service, users};
+use crate::auth::{open_session, open_session_verified, record_everywhere, service, users};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{AuthProviderId, IdentityId, RoleId, TeamId, UserId};
 use crate::state::{AppState, Registration};
@@ -624,13 +624,14 @@ pub async fn finish_link(
 	let (Some(user), Some(provider)) = (flow.user, flow.provider) else {
 		return Err(ServerError::Internal);
 	};
-	let row = sqlx::query!(
-		"SELECT password_hash, has_password FROM users WHERE id = $1",
-		user.0
+	let (password_hash, has_password, version) = sqlx::query_as::<_, (String, bool, i64)>(
+		"SELECT password_hash, has_password, password_version FROM users WHERE id = $1",
 	)
+	.bind(user.0)
 	.fetch_one(&s.db)
 	.await?;
-	if !row.has_password {
+	let verified = crate::auth::Verified::new(user, version);
+	if !has_password {
 		flow::forget(&s.db, &token).await?;
 		clear(cookies, LINK_COOKIE);
 		return Err(refused(
@@ -640,7 +641,7 @@ pub async fn finish_link(
 	// The outer limit the flow's own five tries lacked: an attacker's identity provider can
 	// start a fresh link flow at will, so the account itself counts too (SEC-01).
 	let attempt = crate::throttle::begin(&s.db, crate::throttle::Who::User(user)).await?;
-	let ok = crypto::verify(Zeroizing::new(password.to_owned()), row.password_hash)
+	let ok = crypto::verify(Zeroizing::new(password.to_owned()), password_hash)
 		.await
 		.map_err(|e| {
 			tracing::error!(error = %format!("{e:#}"), "password check failed");
@@ -660,19 +661,55 @@ pub async fn finish_link(
 
 	flow::forget(&s.db, &token).await?;
 	clear(cookies, LINK_COOKIE);
+	let next = flow.data["next"].as_str().unwrap_or("/").to_owned();
+	// An account with a second factor links only once it is given: a provider linked now would
+	// later sign in without asking for one. The identity waits in the second-step flow.
+	if crate::two_factor::service::enrolled(&s.db, user).await? {
+		let pending = json!({
+			"provider": provider.0, "subject": flow.data["subject"], "email": flow.data["email"],
+			"name": flow.data["name"], "groups": flow.data["groups"],
+		});
+		crate::two_factor::challenge::begin_with(
+			s,
+			cookies,
+			headers,
+			&verified,
+			&next,
+			Some(pending),
+		)
+		.await?;
+		return Ok(Linked::SecondFactor);
+	}
+	let sealed = link_identity(s, provider, user, &flow.data).await?;
+	apply_groups(s, &sealed.provider, user, &groups_of(&flow.data)).await?;
+	open_session_verified(s, cookies, headers, &verified, Method::Password).await?;
+	Ok(Linked::SignedIn(next))
+}
+
+fn groups_of(data: &serde_json::Value) -> Vec<String> {
+	data["groups"]
+		.as_array()
+		.map(|a| {
+			a.iter()
+				.filter_map(|g| g.as_str().map(str::to_owned))
+				.collect()
+		})
+		.unwrap_or_default()
+}
+
+/// Links the provider named in `data` (`subject`, `email`, `name`) to `user` and records it.
+async fn link_identity(
+	s: &AppState,
+	provider: AuthProviderId,
+	user: UserId,
+	data: &serde_json::Value,
+) -> AppResult<Sealed> {
 	let identity = Identity {
-		subject: flow.data["subject"].as_str().unwrap_or_default().to_owned(),
-		email: flow.data["email"].as_str().map(str::to_owned),
+		subject: data["subject"].as_str().unwrap_or_default().to_owned(),
+		email: data["email"].as_str().map(str::to_owned),
 		email_verified: true,
-		name: flow.data["name"].as_str().unwrap_or_default().to_owned(),
-		groups: flow.data["groups"]
-			.as_array()
-			.map(|a| {
-				a.iter()
-					.filter_map(|g| g.as_str().map(str::to_owned))
-					.collect()
-			})
-			.unwrap_or_default(),
+		name: data["name"].as_str().unwrap_or_default().to_owned(),
+		groups: groups_of(data),
 	};
 	let sealed = providers::find_enabled(&s.db, provider).await?;
 	link(s, provider, user, &identity).await?;
@@ -684,14 +721,25 @@ pub async fn finish_link(
 		Diff::new(),
 	)
 	.await;
-	apply_groups(s, &sealed.provider, user, &identity.groups).await?;
-	let next = flow.data["next"].as_str().unwrap_or("/").to_owned();
-	if crate::two_factor::service::enrolled(&s.db, user).await? {
-		crate::two_factor::challenge::begin(s, cookies, headers, user, &next).await?;
-		return Ok(Linked::SecondFactor);
-	}
-	open_session(s, cookies, headers, user, Method::Password).await?;
-	Ok(Linked::SignedIn(next))
+	Ok(sealed)
+}
+
+/// Links the provider sign-in a second step was holding (see [`finish_link`]), now that the
+/// factor was given, and applies its groups.
+///
+/// # Errors
+/// `Internal` when the held identity is malformed; the provider's own failures otherwise.
+pub(crate) async fn complete_link(
+	s: &AppState,
+	user: UserId,
+	held: &serde_json::Value,
+) -> AppResult<()> {
+	let provider = held["provider"]
+		.as_i64()
+		.map(AuthProviderId)
+		.ok_or(ServerError::Internal)?;
+	let sealed = link_identity(s, provider, user, held).await?;
+	apply_groups(s, &sealed.provider, user, &groups_of(held)).await
 }
 
 /// A sign-in linked to an account, for the Security page.

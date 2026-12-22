@@ -100,6 +100,53 @@ still add someone who has an account from the same page; there too, and when
 changing a role, nobody can give a role that can do more than their own or
 change the role of someone who can do more than they can.
 
+**Passwords.** A signed-in person changes their password on Account → Security
+(or `POST /api/v1/auth/password`, see [api.md](api.md#passwords)). It asks for the
+current password, which is counted by the sign-in throttle like a wrong sign-in, and
+for a code from the authenticator app (or a recovery code) when the account has
+two-step verification. A change signs out every other session and keeps the one that
+made it.
+
+A forgotten password is reset by email. This needs a mail relay for the whole
+instance and the instance's own address, so set `SMTP_HOST` (with `SMTP_PORT`,
+`SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD` and the sender `SMTP_FROM`) and
+`PUBLIC_URL`; see `config.default.toml`. It is not a team's relay on purpose: whoever
+administers a team chooses where that team's mail goes, and must not be able to read a
+member's reset link. The relay's address goes through the
+[outbound policy](outbound.md) like any other. Without it the sign-in page has no
+"Forgot your password?" link, and a forgotten password cannot be recovered without
+changing the database by hand.
+
+- The request answers the same whether or not the address has an account (and the mail
+  is sent after the answer), so it cannot be used to find out who has one. At most 10
+  requests per client address in 15 minutes, and at most 3 mails per account per hour;
+  past either, nothing more is sent. Without [`TRUSTED_PROXIES`](trusted-proxies.md)
+  every client behind a reverse proxy has the proxy's address, so they share the
+  10-request budget and one person can use it up for everyone (the same holds for
+  sign-in guesses); set it.
+- The link carries 32 random bytes and only their SHA-256 is stored. It works once,
+  expires after 30 minutes and is built from `PUBLIC_URL`, never from the request's
+  `Host`. Using it, or changing the password, ends every other link of the account.
+- A reset sets the password and signs nobody in. It **ends every session** of the account
+  and drops sign-in steps that were half done, and a sign-in that had checked the old
+  password a moment before cannot open a session after it. It **leaves two-step
+  verification alone** (authenticator app, passkeys, recovery codes), so the next sign-in
+  still asks for a code: whoever reads only the inbox does not get in. A person who lost
+  the factor too signs in with a recovery code; podkit has no administrator action that
+  removes a factor yet ([#546](https://github.com/podoes/podkit/issues/546)).
+- It **does not remove API tokens, passkeys or linked identity-provider sign-ins**. They
+  are not made from the password, scripts rely on them, and a signed-in session can add
+  any of them without the password. If somebody else may have had access, after a reset
+  check Account → Security (passkeys, linked sign-ins, sessions) and the API tokens of
+  each team you are in. The reset page and the mail say so.
+- It lifts the sign-in lockout of an account, except an account with two-step
+  verification, whose lockout also counts the guesses at its second factor and stays.
+
+- An account made by an identity provider has no password a person knows. It cannot
+  change or reset one here (the page says so, and a reset request for it sends no mail):
+  a password would be a way in that the provider's administrator cannot switch off. A
+  suspended account gets no reset mail either.
+
 Sign-in works over plain HTTP, for example in a homelab, but the password and
 session then cross the network unencrypted. Behind an HTTPS reverse proxy
 that sets `X-Forwarded-Proto: https` (Traefik and podgate do), the session cookie is named

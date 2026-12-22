@@ -4,6 +4,9 @@
 //! needs one, but nothing on it belongs to the team, and a team that requires two-step
 //! verification sends its members here until they have set it up.
 //!
+//! Changing the password asks for the current one, and for a code when the account has a
+//! second factor; it signs the account out everywhere else.
+//!
 //! Changes that would weaken the account (turning a factor off, new recovery codes, removing a
 //! passkey) ask for the password again when the account has one. Recovery codes are shown
 //! once, in the response that makes them, and never again.
@@ -44,6 +47,10 @@ use podkit_core::two_factor::{passkeys, totp};
 pub fn router() -> Router<AppState> {
 	Router::new()
 		.route("/teams/{team_id}/account/security", get(page))
+		.route(
+			"/teams/{team_id}/account/security/password",
+			post(password_change),
+		)
 		.route(
 			"/teams/{team_id}/account/security/totp/start",
 			post(totp_start),
@@ -123,6 +130,45 @@ fn browser(user_agent: Option<&str>) -> String {
 }
 
 // --- pieces of the page ----------------------------------------------------------
+
+/// The password card: the form to change it, or why there is none.
+fn password_card(ctx: &TeamCtx, has_password: bool, second_factor: bool) -> Markup {
+	let base = base(ctx);
+	card(&html! {
+		(card_heading("Password", Some("Changing it signs you out of every other session.")))
+		(card_content(&html! {
+			@if has_password {
+				form class="ui-totp-confirm" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&format!("{base}/password"))) ")" } {
+					div class="ui-field-group" {
+						label class=(LABEL) for="pw-current" { "Current password" }
+						input id="pw-current" class=(INPUT) type="password" autocomplete="current-password" required "data-bind:cur";
+					}
+					div class="ui-field-group" {
+						label class=(LABEL) for="pw-new" { "New password" }
+						input id="pw-new" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:npw";
+						p class="ui-hint" { "At least 8 characters." }
+					}
+					div class="ui-field-group" {
+						label class=(LABEL) for="pw-confirm" { "Confirm new password" }
+						input id="pw-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:ncf";
+					}
+					@if second_factor {
+						div class="ui-field-group" {
+							label class=(LABEL) for="pw-code" { "Code from your app, or a recovery code" }
+							input id="pw-code" class=(INPUT) type="text" autocomplete="one-time-code" required spellcheck="false" "data-bind:tfcode";
+						}
+					}
+					(form_error())
+					div class="ui-actions" {
+						button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("check")) span { "Change password" } }
+					}
+				}
+			} @else {
+				p class="text-sm text-muted-foreground" { "This account signs in through an identity provider and has no podkit password. Change it with the provider." }
+			}
+		}))
+	})
+}
 
 /// The authenticator app card; patched whole after a step.
 fn totp_card(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> Markup {
@@ -448,8 +494,9 @@ async fn render(
 			}
 		}
 		(banners)
-		div class="ui-account" "data-signals"=(json!({ "code": "", "_error": "", "pw": "", "_act": "", "_title": "", "_text": "", "_confirm_error": "" }).to_string()) {
+		div class="ui-account" "data-signals"=(json!({ "code": "", "_error": "", "pw": "", "cur": "", "npw": "", "ncf": "", "tfcode": "", "_act": "", "_title": "", "_text": "", "_confirm_error": "" }).to_string()) {
 			(codes_block(revealed, &base))
+			(password_card(ctx, has_password, status.enrolled()))
 			(totp_card(ctx, &status, pending.as_ref()))
 			(recovery_card(ctx, &status))
 			(passkeys_card(ctx, &status, &rp_sync))
@@ -492,6 +539,55 @@ fn done(cookies: &Cookies, ctx: &TeamCtx, message: &str) -> Response {
 async fn card_now(s: &AppState, ctx: &TeamCtx, pending: Option<&Enrollment>) -> AppResult<Markup> {
 	let status = tf::status(&s.db, ctx.user.id).await?;
 	Ok(totp_card(ctx, &status, pending))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PasswordChangeSignals {
+	cur: String,
+	npw: String,
+	ncf: String,
+	tfcode: String,
+}
+
+async fn password_change(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	cookies: Cookies,
+	SessionToken(token): SessionToken,
+	ReadSignals(sig): ReadSignals<PasswordChangeSignals>,
+) -> Response {
+	let refused = |message: &str| {
+		sse::signals(&json!({
+			"_error": message, "cur": "", "npw": "", "ncf": "", "tfcode": "",
+		}))
+		.into_response()
+	};
+	if sig.npw != sig.ncf {
+		return refused("The new passwords don't match.");
+	}
+	let changed = auth::password::change(
+		&s,
+		ctx.user.id,
+		&token,
+		auth::password::Change {
+			current: &sig.cur,
+			new: &sig.npw,
+			code: Some(sig.tfcode.as_str()),
+		},
+	)
+	.await;
+	match changed {
+		Ok(_) => done(
+			&cookies,
+			&ctx,
+			"Password changed. Every other session was signed out.",
+		),
+		Err(ServerError::TwoFactorCodeRequired) => {
+			refused("Enter a code from your app or a recovery code.")
+		}
+		Err(e) => refused(&error::message(&e)),
+	}
 }
 
 async fn totp_start(State(s): State<AppState>, ctx: TeamCtx) -> Response {

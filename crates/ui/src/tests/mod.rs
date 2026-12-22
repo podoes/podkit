@@ -14,6 +14,7 @@ mod firewall;
 mod foreign_team_404;
 mod log_ui;
 mod mcp_servers;
+mod password;
 mod placement;
 mod quota_defaults;
 mod routes;

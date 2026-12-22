@@ -23,6 +23,15 @@ team_creation = "admin"
 # in Settings -> Registration, and without one "allow" for first-user and closed, "deny" for
 # open. Loopback, link-local and metadata addresses are never reachable.
 # outbound_private = "allow"
+# The instance's own mail relay, for mail that goes to a person rather than to a team: the
+# password reset link. Without smtp_host nobody can reset a password by email. Needs smtp_from
+# and public_url. smtp_security is "starttls" (default), "tls" or "none"; smtp_port defaults to 587.
+# smtp_host = "mail.example.com"
+# smtp_port = 587
+# smtp_security = "starttls"
+# smtp_username = ""
+# smtp_password = ""
+# smtp_from = "podkit <podkit@example.com>"
 # Minutes a deploy job may run before it is cancelled (10 to 1440). A canary rollout adds its own
 # timeout to this.
 # deploy_deadline_minutes = 60

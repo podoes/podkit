@@ -136,6 +136,9 @@ ACME_EMAIL=you@example.com                 # without it custom-domain HTTPS is o
 SETUP_TOKEN=<random, 32+ characters>       # the first account needs it; unset, a random one is in the log
 ```
 
+To let people reset a forgotten password by email, also set `SMTP_HOST`, `SMTP_FROM` and `PUBLIC_URL` (and `SMTP_PORT`,
+`SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD` as the relay needs): see [registration](registration.md).
+
 `PUBLIC_URL` is left unset on purpose. It is the address git providers (push webhooks) and emailed invite links use to reach the
 dashboard, and nothing here routes a domain to it: the dashboard listens on `127.0.0.1` only. Until you serve it
 on a domain, deploys are manual and an invite's link is shown once for you to send yourself

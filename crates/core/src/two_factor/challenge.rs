@@ -3,7 +3,7 @@
 //! the person proves the second factor to turn it into a session.
 
 use axum::http::HeaderMap;
-use serde_json::json;
+use serde_json::{Value, json};
 use tower_cookies::{Cookie, Cookies, cookie::SameSite};
 use webauthn_rs::prelude::{PublicKeyCredential, RequestChallengeResponse};
 
@@ -12,7 +12,7 @@ use super::service;
 use crate::audit::{Diff, Target};
 use crate::auth::flow::{self, Kind, MAX_ATTEMPTS};
 use crate::auth::session::Method;
-use crate::auth::{open_session, record_everywhere};
+use crate::auth::{open_session, open_session_verified, record_everywhere};
 use crate::error::{AppResult, ServerError};
 use crate::ids::UserId;
 use crate::state::AppState;
@@ -29,24 +29,51 @@ pub struct Pending {
 	pub next: String,
 	pub totp: bool,
 	pub passkeys: bool,
+	/// The password version the sign-in checked.
+	version: i64,
+	/// A provider sign-in waiting to be linked.
+	link: Option<Value>,
 }
 
-/// Parks the sign-in of `user`, whose password was right, until they give a second factor.
+/// Parks the sign-in of `who`, whose password was right, until they give a second factor.
+///
+/// # Errors
+/// `InvalidCredentials` when the password was changed or reset since it was checked.
 pub async fn begin(
 	s: &AppState,
 	cookies: &Cookies,
 	headers: &HeaderMap,
-	user: UserId,
+	who: &crate::auth::Verified,
 	next: &str,
 ) -> AppResult<()> {
-	let token = flow::start(
+	begin_with(s, cookies, headers, who, next, None).await
+}
+
+/// [`begin`] that also holds `link`, an identity provider sign-in to link to the account
+/// once the second factor is given (see `sso::signin::complete_link`). Nothing is linked
+/// while the step is open: a provider linked early would sign in later without asking for a
+/// factor.
+///
+/// # Errors
+/// As [`begin`].
+pub async fn begin_with(
+	s: &AppState,
+	cookies: &Cookies,
+	headers: &HeaderMap,
+	who: &crate::auth::Verified,
+	next: &str,
+	link: Option<Value>,
+) -> AppResult<()> {
+	// The version rides in the flow so that finishing the step refuses a password that was
+	// changed or reset while it waited.
+	let token = flow::start_checked(
 		&s.db,
 		Kind::SecondFactor,
-		Some(user),
-		None,
-		&json!({ "next": next }),
+		who,
+		&json!({ "next": next, "password_version": who.version(), "link": link }),
 	)
-	.await?;
+	.await?
+	.ok_or(ServerError::InvalidCredentials)?;
 	cookies.add(
 		Cookie::build((COOKIE, token))
 			.http_only(true)
@@ -80,6 +107,8 @@ pub async fn pending(s: &AppState, cookies: &Cookies) -> AppResult<Option<Pendin
 		next: flow.data["next"].as_str().unwrap_or("/").to_owned(),
 		totp: status.totp,
 		passkeys: !status.passkeys.is_empty(),
+		version: flow.data["password_version"].as_i64().unwrap_or(-1),
+		link: Some(flow.data["link"].clone()).filter(|l| !l.is_null()),
 	}))
 }
 
@@ -87,12 +116,25 @@ async fn finish(
 	s: &AppState,
 	cookies: &Cookies,
 	headers: &HeaderMap,
-	user: UserId,
+	pending: &Pending,
 	token: &str,
 ) -> AppResult<()> {
 	flow::forget(&s.db, token).await?;
 	cookies.remove(Cookie::build((COOKIE, "")).path("/").build());
-	open_session(s, cookies, headers, user, Method::Password).await?;
+	let who = crate::auth::Verified::new(pending.user, pending.version);
+	// Checked before anything is linked: a step begun with a password that has since changed
+	// completes nothing.
+	let current = sqlx::query_scalar::<_, i64>("SELECT password_version FROM users WHERE id = $1")
+		.bind(pending.user.0)
+		.fetch_optional(&s.db)
+		.await?;
+	if current != Some(pending.version) {
+		return Err(ServerError::InvalidCredentials);
+	}
+	if let Some(link) = &pending.link {
+		crate::sso::signin::complete_link(s, pending.user, link).await?;
+	}
+	open_session_verified(s, cookies, headers, &who, Method::Password).await?;
 	Ok(())
 }
 
@@ -135,7 +177,7 @@ pub async fn submit_code(
 	if !right {
 		return Err(refuse(s, cookies, pending.user, &token).await);
 	}
-	finish(s, cookies, headers, pending.user, &token).await?;
+	finish(s, cookies, headers, &pending, &token).await?;
 	Ok(pending.next)
 }
 
@@ -166,19 +208,11 @@ pub async fn submit_passkey(
 		.await?
 		.ok_or(ServerError::InvalidCredentials)?;
 	let token = token(cookies).ok_or(ServerError::InvalidCredentials)?;
-	let user = match passkeys::finish_login(
-		&s.db,
-		origin,
-		passkey_flow,
-		"second_factor",
-		credential,
-	)
-	.await
-	{
-		Ok(user) if user == pending.user => user,
+	match passkeys::finish_login(&s.db, origin, passkey_flow, "second_factor", credential).await {
+		Ok(user) if user == pending.user => {}
 		_ => return Err(refuse(s, cookies, pending.user, &token).await),
-	};
-	finish(s, cookies, headers, user, &token).await?;
+	}
+	finish(s, cookies, headers, &pending, &token).await?;
 	Ok(pending.next)
 }
 

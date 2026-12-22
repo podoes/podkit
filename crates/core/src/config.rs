@@ -102,6 +102,33 @@ pub struct ServerConfig {
 	#[config(env = "PUBLIC_URL")]
 	pub public_url: Option<String>,
 
+	/// The instance's own outgoing mail relay, for what podkit sends to a person rather than to
+	/// a team: password reset links. Unset, nobody can reset a password by email (the sign-in
+	/// page says so) and the rest of podkit works as before. Needs `SMTP_FROM` and `PUBLIC_URL`.
+	#[config(env = "SMTP_HOST")]
+	pub smtp_host: Option<String>,
+
+	/// Port of `SMTP_HOST`.
+	#[config(env = "SMTP_PORT", default = 587)]
+	pub smtp_port: i32,
+
+	/// How the connection to `SMTP_HOST` is secured: `starttls` (default, usually port 587),
+	/// `tls` (from the first byte, usually 465) or `none` (a relay on a trusted network only).
+	#[config(env = "SMTP_SECURITY", default = "starttls")]
+	pub smtp_security: String,
+
+	/// Login for `SMTP_HOST`; with `SMTP_PASSWORD`.
+	#[config(env = "SMTP_USERNAME")]
+	pub smtp_username: Option<String>,
+
+	/// Password for `SMTP_USERNAME`.
+	#[config(env = "SMTP_PASSWORD")]
+	pub smtp_password: Option<String>,
+
+	/// The address podkit's mail comes from, like `podkit@example.com`.
+	#[config(env = "SMTP_FROM")]
+	pub smtp_from: Option<String>,
+
 	/// Reverse proxies whose `X-Forwarded-For` / `Forwarded` headers are believed:
 	/// addresses or CIDR ranges, comma-separated (`127.0.0.1, 172.18.0.0/16`). Empty by
 	/// default, so the client address is always the socket peer's.

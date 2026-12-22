@@ -154,6 +154,18 @@ run = ["bin/podkit-e2e", "scenario", "iac.podgate"]
 timeout_secs = 1200
 
 [[scenario]]
+id = "auth.password.change"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "auth.password.change"]
+timeout_secs = 300
+
+[[scenario]]
+id = "auth.password.reset"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "auth.password.reset"]
+timeout_secs = 300
+
+[[scenario]]
 id = "trusted.proxies.rootless"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "trusted.proxies.rootless"]
@@ -222,7 +234,7 @@ id = "auth.signin"
 title = "Sign in with a password, a session cookie and a setup token on a fresh instance"
 doc = "docs/registration.md"
 paths = ["crates/core/src/auth/**", "crates/ui/src/pages/accounts/**", "crates/core/src/two_factor/**", "crates/core/src/throttle.rs", "crates/crypto/src/argon2.rs", "crates/ui/src/pages/account_security.rs", "crates/ui/src/pages/profile/**", "crates/ui/src/pages/sign_in.rs"]
-scenarios = ["smoke.auth"]
+scenarios = ["smoke.auth", "auth.password.change", "auth.password.reset"]
 
 [[feature]]
 id = "auth.sso"

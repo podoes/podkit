@@ -126,6 +126,79 @@ pub struct Config {
 	/// The address git providers can reach podkit at (`PUBLIC_URL`), without a trailing slash.
 	/// `None` on a homelab with no public address: push webhooks cannot be created then.
 	pub public_url: Option<String>,
+	/// The instance's own mail relay (`SMTP_HOST`), for the mail that goes to a person and not
+	/// to a team. `None`: podkit sends no such mail, so there is no emailed password reset.
+	pub smtp: Option<Smtp>,
+}
+
+/// The instance's outgoing mail relay, from `SMTP_*`. Not `Debug`-printable with its password.
+#[derive(Clone)]
+pub struct Smtp {
+	pub host: String,
+	pub port: u16,
+	pub security: crate::notifications::settings::Security,
+	pub username: Option<String>,
+	pub password: Option<String>,
+	pub from: String,
+}
+
+impl std::fmt::Debug for Smtp {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("Smtp")
+			.field("host", &self.host)
+			.field("port", &self.port)
+			.field("from", &self.from)
+			.finish_non_exhaustive()
+	}
+}
+
+impl Smtp {
+	/// The relay the `SMTP_*` settings describe: `None` when `SMTP_HOST` is unset (and nothing
+	/// else of the group is), a refusal when the group is half-set or malformed, so a typo does
+	/// not quietly leave an install with no reset mail.
+	///
+	/// # Errors
+	/// A sentence naming the setting to fix.
+	pub fn resolve(
+		host: Option<&str>,
+		port: i32,
+		security: &str,
+		username: Option<&str>,
+		password: Option<&str>,
+		from: Option<&str>,
+		public_url: Option<&str>,
+	) -> Result<Option<Self>, String> {
+		let host = host.map(str::trim).filter(|h| !h.is_empty());
+		let Some(host) = host else {
+			return if username.is_some() || password.is_some() || from.is_some() {
+				Err("SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM need SMTP_HOST".to_owned())
+			} else {
+				Ok(None)
+			};
+		};
+		let from = from
+			.map(str::trim)
+			.filter(|f| !f.is_empty())
+			.ok_or("SMTP_HOST needs SMTP_FROM")?;
+		from.parse::<lettre::message::Mailbox>()
+			.map_err(|_| "SMTP_FROM is not an email address".to_owned())?;
+		if public_url.is_none() {
+			return Err("SMTP_HOST needs PUBLIC_URL: a reset link must name this site".to_owned());
+		}
+		if username.is_some() != password.is_some() {
+			return Err("SMTP_USERNAME and SMTP_PASSWORD go together".to_owned());
+		}
+		let security = crate::notifications::settings::Security::parse(security)
+			.ok_or("invalid SMTP_SECURITY; use starttls, tls or none")?;
+		Ok(Some(Self {
+			host: host.to_owned(),
+			port: u16::try_from(port).map_err(|_| "invalid SMTP_PORT".to_owned())?,
+			security,
+			username: username.map(str::to_owned),
+			password: password.map(str::to_owned),
+			from: from.to_owned(),
+		}))
+	}
 }
 
 /// The ACME overrides only make sense together; refuse a half-set pair instead of ignoring it,
@@ -207,7 +280,7 @@ pub struct AppState {
 
 #[cfg(test)]
 mod acme_override_tests {
-	use super::check_acme_overrides;
+	use super::{Smtp, check_acme_overrides};
 
 	const DIR: Option<&str> = Some("https://pebble:14000/dir");
 
@@ -236,5 +309,49 @@ mod acme_override_tests {
 				.unwrap_err()
 				.contains("absolute")
 		);
+	}
+
+	const URL: Option<&str> = Some("https://podkit.example.com");
+
+	fn smtp(
+		host: Option<&str>,
+		security: &str,
+		creds: (Option<&str>, Option<&str>),
+		from: Option<&str>,
+		url: Option<&str>,
+	) -> Result<Option<Smtp>, String> {
+		Smtp::resolve(host, 587, security, creds.0, creds.1, from, url)
+	}
+
+	#[test]
+	fn the_instance_relay_is_all_or_nothing() {
+		let from = Some("podkit <podkit@example.com>");
+		assert!(
+			smtp(None, "starttls", (None, None), None, URL)
+				.unwrap()
+				.is_none()
+		);
+		let relay = smtp(
+			Some("mail.example.com"),
+			"tls",
+			(Some("u"), Some("hunter2-secret")),
+			from,
+			URL,
+		)
+		.unwrap()
+		.unwrap();
+		assert_eq!((relay.host.as_str(), relay.port), ("mail.example.com", 587));
+		assert!(!format!("{relay:?}").contains("hunter2-secret"));
+
+		let err = |r: Result<Option<Smtp>, String>| r.unwrap_err();
+		let host = Some("mail.example.com");
+		assert!(
+			err(smtp(None, "starttls", (Some("u"), None), None, URL)).contains("need SMTP_HOST")
+		);
+		assert!(err(smtp(host, "starttls", (None, None), None, URL)).contains("needs SMTP_FROM"));
+		assert!(err(smtp(host, "starttls", (None, None), Some("nope"), URL)).contains("SMTP_FROM"));
+		assert!(err(smtp(host, "starttls", (None, None), from, None)).contains("PUBLIC_URL"));
+		assert!(err(smtp(host, "starttls", (Some("u"), None), from, URL)).contains("go together"));
+		assert!(err(smtp(host, "ssl", (None, None), from, URL)).contains("SMTP_SECURITY"));
 	}
 }
