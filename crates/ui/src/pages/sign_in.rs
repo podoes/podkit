@@ -61,7 +61,7 @@ fn continue_to(url: &str) -> Response {
 			p class="ui-lede" { "One moment. If nothing happens, " a href=(url) { "continue" } "." }
 		}
 	};
-	let mut response = layout::auth_page("Signing you in", None, &card, None).into_response();
+	let mut response = layout::auth_page("Signing you in", None, &card).into_response();
 	if let Ok(value) = header::HeaderValue::from_str(&format!("0; url={url}")) {
 		response.headers_mut().insert(header::REFRESH, value);
 	}
@@ -137,13 +137,7 @@ async fn two_step_page(State(s): State<AppState>, cookies: Cookies) -> Response 
 		@if pending.passkeys { (passkey_script()) }
 	};
 	let signals = "{code: '', recovery: '', _error: ''}";
-	layout::auth_page(
-		"Two-step verification",
-		Some(signals),
-		&card,
-		Some(&layout::auth_meta()),
-	)
-	.into_response()
+	layout::auth_page("Two-step verification", Some(signals), &card).into_response()
 }
 
 async fn two_step_submit(
@@ -315,7 +309,7 @@ fn sign_in_failed(e: &ServerError) -> Response {
 	};
 	(
 		e.status(),
-		layout::auth_page("Sign-in did not work", None, &card, None),
+		layout::auth_page("Sign-in did not work", None, &card),
 	)
 		.into_response()
 }
@@ -361,7 +355,6 @@ async fn link_page(State(s): State<AppState>, cookies: Cookies) -> Response {
 		"Link your account",
 		Some("{password: '', _error: ''}"),
 		&card,
-		Some(&layout::auth_meta()),
 	)
 	.into_response()
 }

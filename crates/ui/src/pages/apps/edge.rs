@@ -1,15 +1,16 @@
-//! The edge of an application: which server's proxy answers its custom domains
-//! (`docs/remote-routing.md`).
+//! The Edge page: what the proxy does in front of an application (`access::proxy_section`) and
+//! which server's proxy answers its custom domains (`docs/remote-routing.md`).
 
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::get;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
+use serde_json::json;
 
-use super::{AppPath, app_url, saved_slot};
+use super::{AppPath, Tab, access, app_url, forbid_unless_allowed, load, page, saved_slot};
 use crate::components::{
 	LABEL, SELECT, Size, Variant, button_class, card, card_content, card_section,
 };
@@ -17,6 +18,7 @@ use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::edge::EdgeView;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, ServerId, TeamId};
@@ -26,17 +28,50 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new().route(
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/edge",
-		post(set),
+		get(edge_page).post(set),
 	)
 }
 
+async fn edge_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Edge)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	let edge = podkit_core::edge::get(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let rules = podkit_core::access_rules::service::get(
+		&s.db,
+		ctx.user.id,
+		ctx.team.id,
+		project.id,
+		app.id,
+	)
+	.await
+	.map_err(|e| error::page(&ctx, &e))?;
+	let servers = podkit_core::servers::service::list(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.unwrap_or_default();
+	let base = app_url(ctx.team.id, project.id, app.id);
+	let content = html! {
+		div class="flex flex-col gap-6" data-signals=(json!({ "edge_server": signal(&edge), "_error": "" }).to_string()) {
+			(saved_slot(&ctx, &base, false))
+			(access::proxy_section(&ctx, &base, &rules))
+			(card_for(&base, &edge, &servers, &app.server_name, ctx.perms.can(Action::Update, Resource::Application)))
+		}
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Edge, &content).await)
+}
+
 /// The signal of the edge select: a server id, or empty for the application's own server.
-pub(super) fn signal(view: &EdgeView) -> String {
+fn signal(view: &EdgeView) -> String {
 	view.edge_server_id
 		.map_or_else(String::new, |id| id.0.to_string())
 }
 
-pub(super) fn card_for(
+fn card_for(
 	base: &str,
 	view: &EdgeView,
 	servers: &[Server],
@@ -80,7 +115,7 @@ pub(super) fn card_for(
 					}
 					(form_error())
 					div class="flex justify-end" {
-						button type="submit" class=(button_class(Variant::Default, Size::Md))
+						button type="submit" class=(button_class(Variant::Outline, Size::Md))
 							"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save edge" }
 					}
 				}

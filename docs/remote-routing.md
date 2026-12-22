@@ -13,7 +13,7 @@ application moves.
 
 1. Give the application's server a **private address** (its page; a LAN or VPC IP) and make sure
    the edge can reach it. The edge needs none.
-2. On the application's Domains tab choose the edge server, or
+2. On the application's Edge page choose the edge server, or
    `PUT /api/v1/teams/{team}/projects/{project}/applications/{app}/edge` with `{"server_id": 7}`
    (`null` for the application's own server).
 3. Point the custom domains' DNS at the **edge**.

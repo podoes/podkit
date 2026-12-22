@@ -608,7 +608,7 @@ async fn creating_an_image_app_shows_the_image_on_general_and_deploys_it(db: PgP
 	// The header says what it runs and from where, and an image is never "cloned": nothing
 	// on its page speaks of a repository or a git provider.
 	assert_contains(&page, "traefik/whoami:v1.10");
-	assert_contains(&page, "Docker image app");
+	assert_contains(&page, "<dt>Image</dt><dd>traefik/whoami:v1.10</dd>");
 	assert_not_contains(&page, "Not cloned yet");
 	let (_, hooks) = f.get(&format!("{app_uri}/webhooks")).await;
 	assert_contains(&hooks, "Deploy on a new image");
@@ -749,13 +749,13 @@ async fn the_general_tab_is_prefilled_and_saving_toasts(db: PgPool) {
 		)
 		.await;
 	assert_contains(&body, "Settings saved");
-	assert_contains(&body, "app-header");
-	assert_contains(&body, "web2.127-0-0-1.sslip.io");
+	assert_contains(&body, "app-phone-head");
+	assert_contains(&body, "<b>Web 2</b>");
 	let (_, page) = f.get(&uri).await;
 	assert_contains(&page, "Web 2");
 	assert_contains(&page, "&quot;container_port&quot;:&quot;8080&quot;");
 
-	// Settings has its own address; the application's root is the Deployments tab.
+	// General has its own address; the application's root is the overview.
 	let (s, _, _) = get_html(&f.app, &uri, Some(&f.cookie)).await;
 	assert_eq!(s, StatusCode::OK);
 }
@@ -846,7 +846,7 @@ async fn the_project_overview_links_apps_with_url_and_latest_status(db: PgPool) 
 	assert_contains(&page, "web.127-0-0-1.sslip.io");
 	assert_contains(&page, "Running");
 	assert_contains(&page, "Not deployed");
-	// The create-resource picker (its own page now) sends "Git repository" and "Docker image"
+	// The create-resource picker (its own page now) sends "Git repository" and "Container image"
 	// to the new page.
 	let (s, page) = f
 		.get(&format!(
@@ -856,7 +856,7 @@ async fn the_project_overview_links_apps_with_url_and_latest_status(db: PgPool) 
 		.await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&page, "Git repository");
-	assert_contains(&page, "Docker image");
+	assert_contains(&page, "Container image");
 	assert_contains(&page, &format!("{}/new?environment=", f.base()));
 	assert_contains(&page, "source=image");
 }
@@ -1146,7 +1146,7 @@ async fn the_header_is_one_fragment_that_polls_only_while_a_deployment_is_in_fli
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn the_menu_offers_rollback_to_a_build_and_delete_behind_dialogs(db: PgPool) {
+async fn the_head_offers_rollback_to_a_build_and_delete_behind_dialogs(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	let (_, page) = f.get(&f.url("")).await;
 	// Nothing to roll back to yet: the entry is there and disabled.
@@ -1158,7 +1158,7 @@ async fn the_menu_offers_rollback_to_a_build_and_delete_behind_dialogs(db: PgPoo
 	f.seed(100, "stopped", Some("img:1"), None).await;
 	f.seed(101, "running", Some("img:2"), Some("c1")).await;
 	let (_, page) = f.get(&f.url("")).await;
-	// The newest build that is not live is the one the menu rolls back to.
+	// The newest build that is not live is the one the head rolls back to.
 	assert_contains(&page, "$_rb = '100'");
 	assert_not_contains(&page, "$_rb = '101'");
 	// The dialog posts to the rollback of whichever id the signal holds.
@@ -1249,7 +1249,7 @@ async fn the_history_lists_deployments_and_polls_only_while_one_is_in_flight(db:
 	assert_not_contains(&page, "abcdef12");
 	assert_contains(&page, ">Webhook<");
 	assert_contains(&page, "1m 15s");
-	assert_contains(&page, "ui-timeline");
+	assert_contains(&page, "ui-deps");
 	assert_not_contains(&page, "data-on-interval");
 
 	f.seed(101, "building", None, None).await;
@@ -1438,6 +1438,8 @@ async fn a_read_only_member_sees_no_buttons_and_forged_deployment_posts_are_refu
 		assert_eq!(s, StatusCode::OK, "{uri}");
 		for control in [
 			">Rollback<",
+			">Go back<",
+			"Roll back</button>",
 			">Cancel<",
 			">Restart<",
 			">Stop<",
@@ -1468,6 +1470,57 @@ async fn a_read_only_member_sees_no_buttons_and_forged_deployment_posts_are_refu
 	assert_eq!(count(&db, "deployments").await, before);
 	assert_eq!(deployment_status(&db, 102).await, "queued");
 	assert_eq!(deployment_status(&db, 101).await, "running");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_overview_shows_the_deploy_in_flight_and_names_versions_by_their_commit(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let overview = f.url("");
+	f.seed(100, "stopped", Some("img:1"), None).await;
+	f.seed(101, "running", Some("img:2"), Some("c1")).await;
+	sqlx::query(
+		"INSERT INTO autodeploy_pushes (application_id, git_ref, message, state, deployment_id)
+		 VALUES ($1, 'main', E'tweak <hero> copy\n\nlong body', 'deployed', 100)",
+	)
+	.bind(f.application)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	// Nothing in flight: no deploy card and nothing to poll.
+	let (_, page) = f.get(&overview).await;
+	assert_contains(&page, "id=\"app-deploying\" hidden");
+	assert_not_contains(&page, "data-on-interval");
+	// The push's subject names the version, escaped, without the message's body.
+	assert_contains(&page, ">tweak &lt;hero&gt; copy</a>");
+	assert_not_contains(&page, "long body");
+	assert_contains(&page, "$_rb = '100'");
+
+	sqlx::query("INSERT INTO resource_metrics (kind, resource_id, at, cpu, mem) VALUES ('application', $1, NOW(), 1, 96 * 1048576)")
+		.bind(f.application)
+		.execute(&db)
+		.await
+		.unwrap();
+	f.seed(102, "building", None, None).await;
+	let (_, page) = f.get(&overview).await;
+	assert_contains(&page, "id=\"deploying-title\"");
+	assert_contains(&page, "The old version is still serving.");
+	// Its readings are still the live ones.
+	assert_contains(&page, "<b>96 MB</b>");
+	assert_contains(&page, "aria-current=\"step\">Build");
+	assert_contains(&page, &format!("{overview}/deployments/102/log-tail"));
+	assert_contains(&page, &format!("{overview}/deployments/102/cancel"));
+	assert_contains(&page, &format!("{overview}/overview/live"));
+	let live = f.page("overview/live").await;
+	assert_contains(&live, "id=\"app-deploying\"");
+	assert_contains(&live, "id=\"app-versions\"");
+
+	// Someone who may only read sees the deploy and cannot stop it.
+	let carol = f.member("carol").await;
+	let (s, _, page) = get_html(&f.app, &overview, Some(&carol)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&page, "id=\"deploying-title\"");
+	assert_not_contains(&page, "/cancel'");
 }
 
 /// Was `text_from_a_failed_build_is_escaped`.
@@ -1732,7 +1785,7 @@ async fn domains_are_added_listed_and_removed_with_dns_help(db: PgPool) {
 	assert_contains(&page, "No custom domains yet.");
 	assert_contains(&page, "DNS setup");
 	// The generated address is always there, over plain HTTP.
-	assert_contains(&page, "Default address");
+	assert_contains(&page, "generated");
 	assert_contains(&page, "web.127-0-0-1.sslip.io");
 	// The local test server is reached as a name, so a CNAME to it.
 	assert_contains(&page, "<strong>CNAME</strong> record");
@@ -2186,7 +2239,7 @@ async fn the_models_tab_says_when_no_model_is_linked(db: PgPool) {
 	assert_eq!(s, StatusCode::FORBIDDEN);
 	assert_contains(&page, "permission");
 	let (_, _, page) = get_html(&f.app, &f.url(""), Some(&carol)).await;
-	assert_not_contains(page_main(&page), &format!("{}/models\"", f.url("")));
+	assert_not_contains(&page, &format!("{}/models\"", f.url("")));
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -2378,13 +2431,13 @@ async fn health_gate_the_timeline_and_header_say_what_the_gate_did(db: PgPool) {
 	)
 	.await;
 	health::seed_gate(&db, 202, "healthy", None, Some(201)).await;
-	let page = f.page("").await;
+	let page = f.page("deployments").await;
 	assert_contains(&page, "Rolled back");
 	assert_contains(&page, "the release crashed 40s after it went live");
 	assert_contains(&page, "Rolled back automatically");
 	assert_contains(&page, "Replaced #201, which went bad");
 	// The header says the live release is the previous image put back.
-	assert_contains(&page, "Rolled back from #201");
+	assert_contains(&f.page("").await, "Rolled back from #201");
 
 	f.seed(203, "deploying", None, None).await;
 	health::seed_gate(&db, 203, "waiting", None, None).await;
@@ -2399,7 +2452,7 @@ async fn health_gate_the_timeline_and_header_say_what_the_gate_did(db: PgPool) {
 	)
 	.await;
 	health::seed_gate(&db, 204, "unhealthy", None, None).await;
-	let page = f.page("").await;
+	let page = f.page("deployments").await;
 	assert_contains(
 		&page,
 		"Never became healthy; the previous container kept serving",
@@ -2409,7 +2462,7 @@ async fn health_gate_the_timeline_and_header_say_what_the_gate_did(db: PgPool) {
 
 // --- replicas -----------------------------------------------------------------------------------
 
-/// The Replicas section's fields, as the form sends them.
+/// The Replicas page's fields, as its form sends them.
 fn replicas_form(extra: Value) -> Value {
 	let mut form = json!({
 		"rp_count": "3", "rp_sticky": true, "rp_surge": "1", "rp_unavail": "0", "rp_shared": false,
@@ -2434,13 +2487,12 @@ async fn stored_replicas(db: &PgPool, app: i64) -> Option<(i32, bool, i32, i32, 
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn replicas_section_is_on_the_general_tab_and_prefilled(db: PgPool) {
+async fn replicas_have_their_own_page_prefilled(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let page = f.page("settings").await;
-	assert_contains(&page, "Replicas");
+	let page = f.page("replicas").await;
 	assert_contains(&page, "&quot;rp_count&quot;:&quot;1&quot;");
 	assert_contains(&page, "&quot;rp_sticky&quot;:false");
-	// The save bar and its dirty dialog watch the new fields like the old ones.
+	// The save bar and its dirty dialog watch the fields.
 	assert_contains(&page, "$rp_count !== $_initial.rp_count");
 	assert_contains(&page, "$rp_sticky !== $_initial.rp_sticky");
 	// Numbers are text inputs with a numeric keyboard, never type=number.
@@ -2455,20 +2507,21 @@ async fn replicas_section_is_on_the_general_tab_and_prefilled(db: PgPool) {
 async fn replicas_saving_stores_the_settings_and_the_page_shows_them_back(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	let uri = f.url("settings");
-	let mut form = f.form("web", json!({}));
-	merge(&mut form, replicas_form(json!({})));
-	assert_contains(&f.post(&uri, &form).await, "Settings saved");
+	assert_contains(
+		&f.post(&uri, &replicas_form(json!({}))).await,
+		"Settings saved",
+	);
 	assert_eq!(
 		stored_replicas(&db, f.application).await,
 		Some((3, true, 1, 0, false))
 	);
-	let page = f.page("settings").await;
+	let page = f.page("replicas").await;
 	assert_contains(&page, "&quot;rp_count&quot;:&quot;3&quot;");
 	assert_contains(&page, "&quot;rp_sticky&quot;:true");
 
-	// A form from before the section existed changes nothing.
-	let old = f.form("web", json!({ "name": "Renamed" }));
-	assert_contains(&f.post(&uri, &old).await, "Settings saved");
+	// Saving the General page changes nothing about the replicas.
+	let general = f.form("web", json!({ "name": "Renamed" }));
+	assert_contains(&f.post(&uri, &general).await, "Settings saved");
 	assert_eq!(
 		stored_replicas(&db, f.application).await,
 		Some((3, true, 1, 0, false))
@@ -2476,7 +2529,7 @@ async fn replicas_saving_stores_the_settings_and_the_page_shows_them_back(db: Pg
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn replicas_a_bad_number_refuses_the_whole_save(db: PgPool) {
+async fn replicas_a_bad_number_stores_nothing(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	let uri = f.url("settings");
 	for (extra, message) in [
@@ -2497,15 +2550,11 @@ async fn replicas_a_bad_number_refuses_the_whole_save(db: PgPool) {
 			"room to move",
 		),
 	] {
-		let mut form = f.form("web", json!({ "name": "Renamed" }));
-		merge(&mut form, replicas_form(extra));
-		let body = f.post(&uri, &form).await;
+		let body = f.post(&uri, &replicas_form(extra)).await;
 		assert_contains(&body, message);
 		assert_not_contains(&body, "Settings saved");
 	}
-	// Nothing was stored, not even the name that was fine.
 	assert_eq!(stored_replicas(&db, f.application).await, None);
-	assert_not_contains(&f.page("settings").await, "Renamed");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -2514,22 +2563,18 @@ async fn replicas_with_volumes_are_refused_until_the_owner_vouches_for_them(db: 
 	podkit_core::volumes::insert(&db, podkit_core::ids::ApplicationId(f.application), "/data")
 		.await
 		.unwrap();
-	let page = f.page("settings").await;
+	let page = f.page("replicas").await;
 	assert_contains(&page, "safe to share");
 	assert_contains(&page, "It has 1 volume");
 
 	let uri = f.url("settings");
-	let mut form = f.form("web", json!({ "name": "Renamed" }));
-	merge(&mut form, replicas_form(json!({})));
-	let body = f.post(&uri, &form).await;
+	let body = f.post(&uri, &replicas_form(json!({}))).await;
 	assert_contains(&body, "An application with volumes runs one replica");
 	assert_not_contains(&body, "Settings saved");
 	assert_eq!(stored_replicas(&db, f.application).await, None);
-	assert_not_contains(&f.page("settings").await, "Renamed");
 
-	let mut form = f.form("web", json!({}));
-	merge(&mut form, replicas_form(json!({ "rp_shared": true })));
-	assert_contains(&f.post(&uri, &form).await, "Settings saved");
+	let vouched = replicas_form(json!({ "rp_shared": true }));
+	assert_contains(&f.post(&uri, &vouched).await, "Settings saved");
 	assert_eq!(
 		stored_replicas(&db, f.application).await,
 		Some((3, true, 1, 0, true))
@@ -2539,40 +2584,49 @@ async fn replicas_with_volumes_are_refused_until_the_owner_vouches_for_them(db: 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn replicas_a_reader_sees_text_and_a_forged_post_changes_nothing(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let mut form = f.form("web", json!({}));
-	merge(&mut form, replicas_form(json!({})));
-	f.post(&f.url("settings"), &form).await;
+	f.post(&f.url("settings"), &replicas_form(json!({}))).await;
 	let carol = f.member("carol").await;
 
-	let (_, _, page) = get_html(&f.app, &f.url("settings"), Some(&carol)).await;
+	let (_, _, page) = get_html(&f.app, &f.url("replicas"), Some(&carol)).await;
 	let main = page_main(&page);
 	assert_contains(main, "Replicas");
 	assert_contains(main, "Sticky sessions");
 	assert_not_contains(main, "Unsaved changes");
 
-	let mut forged = f.form("web", json!({}));
-	merge(&mut forged, replicas_form(json!({ "rp_count": "9" })));
+	let forged = replicas_form(json!({ "rp_count": "9" }));
 	let (_, _, body) = post_signals(&f.app, &f.url("settings"), Some(&carol), &forged).await;
 	assert_contains(&body, "You don't have permission to do that.");
 	assert_eq!(stored_replicas(&db, f.application).await.unwrap().0, 3);
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn replicas_another_team_cannot_reach_or_change_the_settings(db: PgPool) {
+async fn another_team_is_refused_every_settings_page_and_cannot_change_replicas(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let mut form = f.form("web", json!({}));
-	merge(&mut form, replicas_form(json!({})));
-	f.post(&f.url("settings"), &form).await;
+	f.post(&f.url("settings"), &replicas_form(json!({}))).await;
 	let (bob_cookie, bob_team) = ui_session(&f.app, "bob").await;
+	// Bob's own team with alice's project and application: a member there, not of these.
 	let theirs = format!(
-		"/teams/{bob_team}/projects/{}/apps/{}/settings",
+		"/teams/{bob_team}/projects/{}/apps/{}",
 		f.project, f.application
 	);
-	let (s, _, _) = get_html(&f.app, &theirs, Some(&bob_cookie)).await;
-	assert_eq!(s, StatusCode::NOT_FOUND);
-	let mut forged = f.form("web", json!({}));
-	merge(&mut forged, replicas_form(json!({ "rp_count": "9" })));
-	let (_, _, body) = post_signals(&f.app, &theirs, Some(&bob_cookie), &forged).await;
+	for page in [
+		"settings", "edge", "access", "tailnet", "replicas", "canary", "failover", "sleep",
+		"previews",
+	] {
+		let (s, _, _) = get_html(&f.app, &format!("{theirs}/{page}"), Some(&bob_cookie)).await;
+		assert_eq!(s, StatusCode::NOT_FOUND, "{page}");
+		// The same page of her own application opens for its owner.
+		let (s, _, _) = get_html(&f.app, &f.url(page), Some(&f.cookie)).await;
+		assert_eq!(s, StatusCode::OK, "{page}");
+	}
+	let forged = replicas_form(json!({ "rp_count": "9" }));
+	let (_, _, body) = post_signals(
+		&f.app,
+		&format!("{theirs}/settings"),
+		Some(&bob_cookie),
+		&forged,
+	)
+	.await;
 	assert_contains(&body, "That no longer exists.");
 	assert_eq!(stored_replicas(&db, f.application).await.unwrap().0, 3);
 }
@@ -2585,9 +2639,7 @@ async fn replicas_monitoring_lists_them_only_for_a_scaled_application(db: PgPool
 	let (refresh, _, _) = get_html(&f.app, &f.url("monitoring/replicas"), Some(&f.cookie)).await;
 	assert_eq!(refresh, StatusCode::NO_CONTENT);
 
-	let mut form = f.form("web", json!({}));
-	merge(&mut form, replicas_form(json!({})));
-	f.post(&f.url("settings"), &form).await;
+	f.post(&f.url("settings"), &replicas_form(json!({}))).await;
 	let page = f.page("monitoring").await;
 	assert_contains(&page, "id=\"replicas\"");
 	assert_contains(&page, "0 of 3 up");
@@ -2652,7 +2704,7 @@ async fn promote_shows_what_would_be_deployed_and_opens_the_new_deployment(db: P
 	assert_eq!(deployment_image(&db, new).await.as_deref(), Some("img:2"));
 
 	// Its history says where the release came from, and links back.
-	let (_, page) = f.get(&format!("{}/{copy}", f.base())).await;
+	let (_, page) = f.get(&format!("{}/{copy}/deployments", f.base())).await;
 	assert_contains(&page, "Promoted from production");
 	assert_contains(&page, &format!("{}/deployments/101", f.url("")));
 }
@@ -2663,7 +2715,7 @@ async fn quadlet_tab_shows_the_units_and_never_a_value(db: PgPool) {
 	f.set_env("API_KEY", SECRET).await;
 	let page = f.page("quadlet").await;
 	let main = page_main(&page);
-	assert_contains(main, ">Quadlet</a>");
+	assert_contains(&page, &format!("href=\"{}\"", f.url("quadlet")));
 	assert_contains(main, "Generated Quadlet unit");
 	assert_contains(main, &format!("podkit-app-{}.container", f.application));
 	assert_contains(
@@ -2755,13 +2807,13 @@ async fn stored_sleep(db: &PgPool, app: i64) -> (Option<i32>, i32) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn sleep_card_says_why_it_cannot_be_turned_on_while_the_server_runs_traefik(db: PgPool) {
+async fn sleep_page_says_why_it_cannot_be_turned_on_while_the_server_runs_traefik(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	sqlx::query("UPDATE servers SET ingress_proxy = 'traefik'")
 		.execute(&db)
 		.await
 		.unwrap();
-	let page = f.page("settings").await;
+	let page = f.page("sleep").await;
 	assert_contains(&page, "Sleep when idle");
 	assert_contains(&page, "Sleeping when idle needs podgate on this server.");
 	let saved = f
@@ -2788,7 +2840,7 @@ async fn sleep_card_saves_and_the_header_says_sleeping_once_the_agent_reported_i
 		"Saved",
 	);
 	assert_eq!(stored_sleep(&db, f.application).await, (Some(300), 45));
-	let page = f.page("settings").await;
+	let page = f.page("sleep").await;
 	assert_contains(&page, "&quot;sl_idle&quot;:&quot;300&quot;");
 	assert_contains(&page, "&quot;sl_wake&quot;:&quot;45&quot;");
 	assert_not_contains(&page, "Sleeping when idle needs");
@@ -2802,7 +2854,9 @@ async fn sleep_card_saves_and_the_header_says_sleeping_once_the_agent_reported_i
 		.unwrap();
 	let (_, html) = f.get(&header).await;
 	assert_contains(&html, "Sleeping");
+	// The phone head says it too, also on a view without the header.
 	assert_not_contains(&html, ">Running<");
+	assert_not_contains(page_main(&f.page("logs").await), ">Running<");
 
 	// Empty turns it off again.
 	f.post(&uri, &json!({ "sl_idle": "", "sl_wake": "45" }))
@@ -2824,14 +2878,14 @@ async fn stored_canary(db: &PgPool, app: i64) -> Option<(u32, u32, u32)> {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn canary_card_says_why_it_cannot_be_turned_on_while_the_server_runs_traefik(db: PgPool) {
+async fn canary_page_says_why_it_cannot_be_turned_on_while_the_server_runs_traefik(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	sqlx::query("UPDATE servers SET ingress_proxy = 'traefik'")
 		.execute(&db)
 		.await
 		.unwrap();
-	let page = f.page("settings").await;
-	assert_contains(&page, "Canary rollout");
+	let page = f.page("canary").await;
+	assert_contains(&page, "Release new versions to a share of traffic first");
 	assert_contains(&page, "Canary rollouts need podgate on this server.");
 	let saved = f
 		.post(
@@ -2874,7 +2928,7 @@ async fn canary_card_saves_and_the_switch_turns_it_off(db: PgPool) {
 		"Saved",
 	);
 	assert_eq!(stored_canary(&db, f.application).await, Some((25, 10, 30)));
-	let page = f.page("settings").await;
+	let page = f.page("canary").await;
 	assert_contains(&page, "&quot;cn_step&quot;:&quot;25&quot;");
 	assert_contains(&page, "&quot;cn_on&quot;:true");
 	assert_not_contains(&page, "Canary rollouts need");

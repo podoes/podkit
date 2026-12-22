@@ -78,6 +78,7 @@ pub fn sprite() -> Markup {
 				symbol id="cv-ban" viewBox="0 0 24 24" { circle cx="12" cy="12" r="10" {} path d="m4.9 4.9 14.2 14.2" {} }
 				symbol id="cv-unlink" viewBox="0 0 24 24" { path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71" {} path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71" {} path d="M8 2v3" {} path d="M2 8h3" {} path d="M16 19v3" {} path d="M19 16h3" {} }
 				symbol id="cv-zoom-focus" viewBox="0 0 24 24" { circle cx="11" cy="11" r="8" {} path d="m21 21-4.3-4.3" {} path d="M11 8v6" {} path d="M8 11h6" {} }
+				symbol id="cv-zoom-less" viewBox="0 0 24 24" { circle cx="11" cy="11" r="8" {} path d="m21 21-4.3-4.3" {} path d="M8 11h6" {} }
 			}
 		}
 	}
@@ -146,12 +147,10 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 			data-kind=(n.key.kind.slug()) data-env=(n.environment) data-env-name=[env.map(|e| e.name.as_str())]
 			data-status=(status_data(n.status)) data-href=(c.node_href(n.key))
 			data-x=(x) data-y=(y) data-targets=(targets) style={ "--x:" (x) "px;--y:" (y) "px" } {
-			div class="ui-cv-head" {
-				span class="ui-cv-ic" { (node_logo(n)) }
-				a class="ui-cv-open" href=(c.node_href(n.key)) aria-describedby={ "d-" (id) } { (n.name) }
-				button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-more" } tabindex="-1"
-					aria-label={ "Actions for " (n.name) } aria-haspopup="menu" { (icon("ellipsis")) }
-			}
+			span class="ui-cv-ic" { (node_logo(n)) }
+			a class="ui-cv-open" href=(c.node_href(n.key)) aria-describedby={ "d-" (id) } { (n.name) }
+			button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-more" } tabindex="-1"
+				aria-label={ "Actions for " (n.name) } aria-haspopup="menu" { (icon("ellipsis")) }
 			span class="ui-cv-sub" id={ "d-" (id) } { span class="sr-only" { (desc) } (n.detail) }
 			div class="ui-cv-foot" { (status_badge(n.status, flip)) (scan_badge(n)) }
 			span class="ui-cv-port ui-cv-port-in" aria-hidden="true" {}
@@ -261,7 +260,7 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 			svg class="ui-cv-edges" id="cv-edges" width=(w) height=(h) aria-hidden="true" {
 				defs {
 					marker id="cv-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" {
-						path class="ui-cv-arrow" d="M1 1L9 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" {}
+						path d="M1 1L9 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" {}
 					}
 				}
 				@for (e, geom) in c.graph.edges.iter().zip(&c.layout.edges) {
@@ -385,31 +384,49 @@ pub fn list(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 
 // --- the page ----------------------------------------------------------------------------
 
+/// Above the map: the Map | Table switch, then what only the map has.
 fn toolbar(c: &Cx<'_>) -> Markup {
+	let toggle = |key: &str, label: &str, on: bool| {
+		html! {
+			button type="button" class=(button_class(Variant::Outline, Size::Md)) aria-pressed=(on) data-cv-toggle=(key) {
+				span { (label) ": " span data-cv-word { @if on { "on" } @else { "off" } } }
+			}
+		}
+	};
 	html! {
 		div class="ui-cv-bar" role="toolbar" aria-label="Canvas tools" {
 			div class="ui-tabs" role="radiogroup" aria-label="View" {
 				input type="radio" name="cvv" id="cv-v-canvas" value="canvas" checked;
-				label for="cv-v-canvas" class="ui-tab" { "Canvas" }
+				label for="cv-v-canvas" class="ui-tab" { "Map" }
 				input type="radio" name="cvv" id="cv-v-list" value="list";
-				label for="cv-v-list" class="ui-tab" { "List" }
+				label for="cv-v-list" class="ui-tab" { "Table" }
 			}
 			span class="ui-cv-tools" {
-				button type="button" class="ui-chip" aria-pressed="true" data-cv-toggle="labels" { "Link labels" }
-				button type="button" class="ui-chip" aria-pressed="true" data-cv-toggle="nets" { "Networks" }
+				(toggle("labels", "Link labels", false))
+				(toggle("nets", "Networks", true))
 				@if c.can_wire {
-					button type="button" class=(button_class(Variant::Secondary, Size::Sm)) aria-pressed="false" data-cv-connect {
+					button type="button" class=(button_class(Variant::Outline, Size::Md)) aria-pressed="false" data-cv-connect {
 						(cv_icon("plug")) span { "Connect" }
 					}
 				}
-				span class="ui-cv-sp" {}
-				span class="ui-cv-zoom" role="group" aria-label="Zoom" {
-					button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm" } data-cv-zoom="out" aria-label="Zoom out" { (icon("minus")) }
-					output id="cv-zoom-out" aria-label="Zoom level" { "100%" }
-					button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm" } data-cv-zoom="in" aria-label="Zoom in" { (icon("plus")) }
-					button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm" } data-cv-zoom="fit" aria-label="Fit to screen" { (cv_icon("fit")) }
+				span class="ui-cv-hint" id="cv-keys" {
+					@if c.can_wire { "Drag from a handle to connect " }
+					kbd class="ui-kbd" { "Ctrl" } "+ scroll to zoom"
 				}
 			}
+		}
+	}
+}
+
+/// The zoom controls, floating over the map's lower left corner.
+fn zoom() -> Markup {
+	let class = format!("{} ui-button-sm", button_class(Variant::Ghost, Size::Icon));
+	html! {
+		div class="ui-cv-zoom" role="group" aria-label="Zoom" {
+			button type="button" class=(class) data-cv-zoom="out" aria-label="Zoom out" { (cv_icon("zoom-less")) }
+			output id="cv-zoom-out" aria-label="Zoom level" { "100%" }
+			button type="button" class=(class) data-cv-zoom="in" aria-label="Zoom in" { (cv_icon("zoom-focus")) }
+			button type="button" class=(class) data-cv-zoom="fit" aria-label="Fit to screen" { (cv_icon("fit")) }
 		}
 	}
 }
@@ -458,7 +475,7 @@ pub fn summaries(graph: &Graph) -> Vec<Markup> {
 		.collect()
 }
 
-/// The canvas panel: toolbar, viewport, list view, and the shells the server fills in.
+/// The canvas panel: toolbar, map, table view, and the shells the server fills in.
 pub fn panel(c: &Cx<'_>) -> Markup {
 	let n = c.graph.nodes.len();
 	let wire = format!(
@@ -470,23 +487,28 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 		js_string(&c.url("/unlink/preview"))
 	);
 	html! {
-		section class="ui-cv" id="cv" aria-labelledby="cv-h" data-labels="on" data-nets="on"
+		section class="ui-cv" id="cv" aria-labelledby="cv-h" data-labels="off" data-nets="on"
 			data-wire[c.can_wire] "data-on:cv-wire"=(wire) "data-on:cv-unlink"=(unlink) {
 			h2 class="sr-only" id="cv-h" { "Project map" }
 			(toolbar(c))
-			div class="ui-cv-view" id="cv-view" tabindex="0" role="group" data-lod="full" aria-describedby="cv-keys"
-				aria-label={ "Project canvas, " (n) @if n == 1 { " resource" } @else { " resources" } ". Tab visits resources, arrow keys follow links, C connects, plus and minus zoom, F fits, Shift and arrows pan." } {
-				(world(c, &[]))
+			div class="ui-cv-stage" {
+				@if c.can_wire {
+					div class="ui-cv-linking" id="cv-linking" hidden {
+						span {}
+						button type="button" class=(button_class(Variant::Outline, Size::Sm)) data-cv-cancel { "Cancel" }
+					}
+				}
+				(zoom())
+				div class="ui-cv-view" id="cv-view" tabindex="0" role="group" data-lod="full" aria-describedby="cv-keys"
+					aria-label={ "Project canvas, " (n) @if n == 1 { " resource" } @else { " resources" } ". Tab visits resources, arrow keys follow links, C connects, plus and minus zoom, F fits, Shift and arrows pan." } {
+					(world(c, &[]))
+					p class="sr-only" id="cv-live" role="status" aria-live="polite" {}
+				}
 				ul class="ui-cv-legend" aria-label="Link types" {
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path d="M0 4h28" {} } "Variable" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="g" d="M0 4h28" {} } "Model gateway" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="n" d="M0 4h28" {} } "Network" }
 				}
-				p class="ui-cv-hint" id="cv-keys" {
-					@if c.can_wire { "Drag from a handle to connect " }
-					kbd class="ui-kbd" { "Ctrl" } "+ scroll to zoom"
-				}
-				p class="sr-only" id="cv-live" role="status" aria-live="polite" {}
 			}
 			(list(c, &[]))
 		}

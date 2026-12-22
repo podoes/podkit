@@ -1,5 +1,5 @@
-//! The Cron tab: the commands scheduled to run inside this application's container. The
-//! list and its form live in `pages::cron`; this is the tab around them.
+//! The Cron page: the commands scheduled to run inside this application's container. The
+//! list and its form live in `pages::cron`; this is the page around them.
 
 use axum::Router;
 use axum::extract::{Path, State};

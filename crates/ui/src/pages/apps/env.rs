@@ -1,4 +1,4 @@
-//! The Environment tab: variable names, never values.
+//! The Variables page: variable names, never values.
 //!
 //! Variables take effect on the next deploy, so every change shows the same "Saved" banner
 //! with a Redeploy button. Values are write-only: the forms send them, and nothing here (HTML,
@@ -17,8 +17,9 @@ use serde_json::json;
 
 use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
 use crate::components::{
-	INPUT, LABEL, Size, TEXTAREA, Tone, Variant, badge, button_class, card, card_content,
-	card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
+	INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, TEXTAREA, Tone, Variant, badge, button_class,
+	card, card_section, dialog, dialog_cancel, dialog_open_button, dropdown_menu, empty_state,
+	icon, link_button, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -55,6 +56,9 @@ pub fn router() -> Router<AppState> {
 
 const ROW: &str = "ui-card-row";
 
+/// The add dialog's id.
+const ADD: &str = "env-add";
+
 /// Which variables previews may read, and whether this reader may change that.
 struct Marks {
 	available: HashSet<String>,
@@ -73,7 +77,56 @@ impl Marks {
 	}
 }
 
+/// A row's menu: offer the variable to previews or withhold it, and delete it.
+fn row_menu(base: &str, var: &EnvVarKey, on: bool, can_mark: bool, can_delete: bool) -> Markup {
+	if !can_mark && !can_delete {
+		return html! {};
+	}
+	let post = |path: &str| {
+		format!(
+			"@post({})",
+			js_string(&format!("{base}/env/{}/{path}", var.id))
+		)
+	};
+	dropdown_menu(
+		&format!("env-menu-{}", var.id),
+		&button_class(Variant::Ghost, Size::Icon),
+		&format!("Actions for {}", var.key),
+		&icon("ellipsis"),
+		&html! {
+			@if can_mark {
+				button type="button" class=(MENU_ITEM) "data-on:click"=(post(if on { "preview/off" } else { "preview/on" })) {
+					@if on { "Withhold from previews" } @else { "Allow in previews" }
+				}
+			}
+			@if can_delete {
+				button type="button" class=(MENU_ITEM_DANGER) "data-on:click"=(post("delete")) {
+					(icon("trash-2")) "Delete"
+				}
+			}
+		},
+	)
+}
+
 fn env_list(base: &str, keys: &[EnvVarKey], can_delete: bool, marks: &Marks) -> Markup {
+	let rows: Vec<Vec<Markup>> = keys
+		.iter()
+		.map(|var| {
+			let on = marks.available.contains(&var.key);
+			vec![
+				html! { code class="font-mono break-all" { (var.key) } },
+				html! {
+					span aria-hidden="true" { "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}" }
+					span class="sr-only" { "Value hidden" }
+				},
+				html! {
+					@if on { (badge(Tone::Neutral, "In previews")) }
+					@else { span class="text-muted-foreground" { "\u{2014}" } }
+				},
+				row_menu(base, var, on, marks.can_mark, can_delete),
+			]
+		})
+		.collect();
 	html! {
 		div id="env-list" {
 			@if keys.is_empty() {
@@ -84,31 +137,8 @@ fn env_list(base: &str, keys: &[EnvVarKey], can_delete: bool, marks: &Marks) -> 
 					None,
 				))
 			} @else {
-				ul class="ui-card-rows" aria-label="Environment variables" {
-					@for var in keys {
-						li class=(ROW) {
-							div class="flex min-w-0 flex-col" {
-								code class="font-mono text-sm font-medium break-all" { (var.key) }
-								span class="text-xs text-muted-foreground" { "Value hidden" }
-							}
-							div class="flex items-center gap-2" {
-							@let on = marks.available.contains(&var.key);
-							@if on { (badge(Tone::Neutral, "In previews")) }
-							@if marks.can_mark {
-								button type="button" class=(button_class(Variant::Outline, Size::Sm))
-									"data-on:click"={ "@post(" (js_string(&format!("{base}/env/{}/preview/{}", var.id, if on { "off" } else { "on" }))) ")" } {
-									@if on { "Withhold from previews" } @else { "Allow in previews" }
-								}
-							}
-							@if can_delete {
-								button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (var.key) }
-									"data-on:click"={ "@post(" (js_string(&format!("{base}/env/{}/delete", var.id))) ")" } {
-									(icon("trash-2"))
-								}
-							}
-							}
-						}
-					}
+				div class="ui-card-table" {
+					(table("env-table", "Variables of this application", &["Name", "Value", "Previews", ""], &rows))
 				}
 			}
 		}
@@ -117,16 +147,13 @@ fn env_list(base: &str, keys: &[EnvVarKey], can_delete: bool, marks: &Marks) -> 
 
 /// The variables this application inherits from its team, project and environment: name,
 /// where each comes from and whether the application's own variable replaces it. Never values.
-fn inherited_card(ctx: &TeamCtx, inherited: &[Inherited]) -> Markup {
-	let manage = format!("/teams/{}/settings/shared-variables", ctx.team.id);
+fn inherited_card(inherited: &[Inherited]) -> Markup {
 	html! {
 		(card(&html! {
 			(card_section(
 				"Inherited variables",
 				Some("Set once for the team, project or environment. A variable of the same name set here wins."),
-				Some(&html! {
-					a class=(button_class(Variant::Outline, Size::Sm)) href=(manage) { (icon("layers")) "Shared variables" }
-				}),
+				None,
 			))
 			div class="ui-card-list" {
 				div id="inherited-list" {
@@ -219,58 +246,69 @@ async fn env_page(
 	let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
 	let marks = Marks::load(&s, &ctx, project.id, app.id).await;
 
-	let set = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/env"))
-	);
-	let bulk_button = can_create.then(|| {
-		dialog_open_button(
-			"env-bulk",
-			&button_class(Variant::Outline, Size::Sm),
-			&html! { (icon("file-text")) "Edit as .env" },
-		)
-	});
+	let shared = format!("/teams/{}/settings/shared-variables", ctx.team.id);
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(json!({
 			"env_key": "", "env_value": "", "env_bulk": "", "_error": "", "_bulk_error": "", "_bulk_busy": false,
 		}).to_string()) {
+			div class="ui-page-actions" {
+				@if can_create {
+					(dialog_open_button(ADD, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Add variable" }))
+					(dialog_open_button("env-bulk", &button_class(Variant::Outline, Size::Md), &html! { (icon("file-text")) "Edit as .env" }))
+				}
+				(link_button(Variant::Outline, Size::Md, &shared, &html! { (icon("layers")) "Shared variables" }))
+			}
 			(saved_slot(&ctx, &base, false))
 			(card(&html! {
 				(card_section(
-					"Environment variables",
+					"Variables",
 					Some("Values are encrypted and never shown again. Setting a name that exists replaces its value."),
-					bulk_button.as_ref(),
+					None,
 				))
 				div class="ui-card-list" {
 					div class="ui-card-slot" { (form_error()) }
 					(env_list(&base, &keys, can_delete, &marks))
 				}
 			}))
-			(inherited_card(&ctx, &inherited))
+			(inherited_card(&inherited))
 			@if can_create {
-				(card(&html! {
-					(card_section("Add or update a variable", None, None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(set) {
-							label class=(LABEL) {
-								"Name"
-								input class={ (INPUT) " font-mono" } type="text" required maxlength="255" placeholder="DATABASE_URL" autocomplete="off" spellcheck="false" "data-bind:env_key";
-							}
-							label class=(LABEL) {
-								"Value"
-								textarea class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false" "data-bind:env_value" {}
-							}
-							div {
-								button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save variable" }
-							}
-						}
-					}))
-				}))
+				(add_dialog(&base))
 				(bulk_dialog(&base))
 			}
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Env, &content).await)
+}
+
+fn add_dialog(base: &str) -> Markup {
+	let set = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/env"))
+	);
+	dialog(
+		ADD,
+		"Add or update a variable",
+		None,
+		&html! {
+			form id="env-add-form" class="flex flex-col gap-4" "data-on:submit"=(set) {
+				(closer(ADD))
+				label class=(LABEL) {
+					"Name"
+					input class={ (INPUT) " font-mono" } type="text" required autofocus maxlength="255" placeholder="DATABASE_URL" autocomplete="off" spellcheck="false" "data-bind:env_key";
+				}
+				label class=(LABEL) {
+					"Value"
+					textarea class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false" "data-bind:env_value" {}
+				}
+				(form_error())
+			}
+		},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
+			button type="submit" form="env-add-form" class=(button_class(Variant::Default, Size::Md))
+				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save variable" }
+		},
+	)
 }
 
 #[derive(Deserialize, Default)]
@@ -312,6 +350,7 @@ async fn env_set(
 				&Marks::load(&s, &ctx, project, app).await,
 			))
 			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+			.and(close_dialog(ADD))
 			.and(sse::signals(
 				&json!({ "env_key": "", "env_value": "", "_error": "" }),
 			))

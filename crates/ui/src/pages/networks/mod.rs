@@ -171,7 +171,8 @@ fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> M
 		})
 		.collect();
 	html! {
-		div id="network-list" {
+		section id="network-list" class="ui-card" aria-labelledby="networks-title" {
+			div class="ui-card-h" { h2 id="networks-title" class="ui-card-title" { "Networks" } }
 			@if views.is_empty() {
 				(empty_state(
 					"network",
@@ -180,7 +181,9 @@ fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> M
 					None,
 				))
 			} @else {
-				(table("networks-table", "Networks on this server", &["Network", "Kind", "Outbound", "Used by", ""], &rows))
+				div class="ui-card-b" {
+					(table("networks-table", "Networks on this server", &["Network", "Kind", "Outbound", "Used by", ""], &rows))
+				}
 			}
 			@if can_update {
 				@for v in views.iter().filter(|v| v.network.is_user()) { (delete_dialog(base, v)) }
@@ -325,12 +328,9 @@ async fn page(
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals.to_string()) {
 			(server_header(ctx.team.id, server, ServerTab::Networks, &actions))
-			section class="ui-stack" aria-labelledby="networks-title" {
-				div {
-					h2 id="networks-title" class="ui-sec-h" { "Networks" }
-					p class="ui-lede" {
-						"Every environment gets a private network, so production and staging cannot reach each other. Create a network to connect resources on purpose."
-					}
+			div class="ui-stack" {
+				p class="ui-lede" {
+					"Every environment gets a private network, so production and staging cannot reach each other. Create a network to connect resources on purpose."
 				}
 				(policy::warnings(ctx.team.id, &policy.warnings))
 				(list(&ctx, &base, &views, can_update))

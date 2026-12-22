@@ -573,6 +573,36 @@ pub async fn incidents(
 	.await?)
 }
 
+/// An incident and the check it happened to, for the list across the team.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct TeamIncident {
+	pub check_id: UptimeCheckId,
+	pub check_name: String,
+	#[sqlx(flatten)]
+	pub incident: Incident,
+}
+
+/// The incidents of all the team's checks: the open ones first, then the newest. Needs
+/// `read uptime`.
+pub async fn team_incidents(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	limit: i64,
+) -> AppResult<Vec<TeamIncident>> {
+	authorize(db, user, team, Action::Read, Resource::Uptime).await?;
+	Ok(sqlx::query_as::<_, TeamIncident>(
+		"SELECT i.check_id, c.name AS check_name, i.started_at, i.ended_at, i.error
+		FROM uptime_incidents i JOIN uptime_checks c ON c.id = i.check_id
+		WHERE c.team_id = $1
+		ORDER BY i.ended_at IS NOT NULL, i.started_at DESC LIMIT $2",
+	)
+	.bind(team)
+	.bind(limit)
+	.fetch_all(db)
+	.await?)
+}
+
 // --- the status page and the team's settings --------------------------------------------------
 
 /// A team's status page as set.

@@ -19,7 +19,9 @@ use serde_json::json;
 use time::OffsetDateTime;
 use url::form_urlencoded;
 
-use crate::components::{BUTTON, CHECKBOX, INPUT, LABEL, SELECT, chip, chip_group, log_viewer};
+use crate::components::{
+	BUTTON_OUTLINE, CHECKBOX, INPUT, SELECT, chip, chip_group, icon, log_viewer,
+};
 use crate::extract::TeamCtx;
 use crate::live::{Chunk, StoredLine, error_line, stored_log};
 use crate::{error, sse};
@@ -32,12 +34,14 @@ use podkit_core::state::AppState;
 /// The time ranges the page offers: the word in the address, what the chip says, the seconds.
 const RANGES: [(&str, &str, i64); 5] = [
 	("1h", "Last hour", 3600),
-	("6h", "6 hours", 6 * 3600),
-	("24h", "24 hours", 86_400),
-	("7d", "7 days", 7 * 86_400),
-	("30d", "30 days", 30 * 86_400),
+	("6h", "Last 6 hours", 6 * 3600),
+	("24h", "Last 24 hours", 86_400),
+	("7d", "Last 7 days", 7 * 86_400),
+	("30d", "Last 30 days", 30 * 86_400),
 ];
 const DEFAULT_RANGE: &str = "24h";
+/// Sends the search as soon as a pick changes.
+const SUBMIT: &str = "el.form.requestSubmit()";
 /// The levels the page offers: the word in the address and what the chip says.
 const LEVELS: [(&str, &str); 4] = [
 	("any", "Any"),
@@ -64,6 +68,8 @@ pub const LOG_ID: &str = "history-log";
 pub struct Params {
 	/// One source (`app-7`); empty means all of the team's.
 	pub r: String,
+	/// The sources of one project, by its name; `r` wins over it.
+	pub project: String,
 	pub range: String,
 	pub q: String,
 	/// `1` when `q` is a regular expression.
@@ -94,8 +100,15 @@ impl Params {
 		self.regex.as_deref() == Some("1")
 	}
 
-	fn tails(&self) -> bool {
+	pub(super) fn tails(&self) -> bool {
 		self.tail.as_deref() == Some("1")
+	}
+
+	/// The address of this search with the live tail switched the other way.
+	pub(super) fn tail_toggled(&self, base: &str) -> String {
+		let mut next = self.clone();
+		next.tail = (!self.tails()).then(|| "1".to_owned());
+		next.href(base, &[])
 	}
 
 	/// The same search with the source pinned to `fixed`, when the page is one resource's.
@@ -107,19 +120,31 @@ impl Params {
 		p
 	}
 
-	/// The search these parameters ask for, at `now`.
-	fn query(&self, now: OffsetDateTime) -> AppResult<service::Query> {
+	/// The search these parameters ask for, at `now`. `sources` is only read for `project`.
+	fn query(&self, now: OffsetDateTime, sources: &[Source]) -> AppResult<service::Query> {
+		let services = if !self.r.is_empty() {
+			vec![self.r.clone()]
+		} else if self.project.is_empty() {
+			Vec::new()
+		} else {
+			let of_project: Vec<String> = sources
+				.iter()
+				.filter(|s| s.project == self.project)
+				.map(|s| s.service.clone())
+				.collect();
+			// No service at all would mean every one of the team.
+			if of_project.is_empty() {
+				return Err(ServerError::NotFound);
+			}
+			of_project
+		};
 		let secs = RANGES
 			.iter()
 			.find(|(word, ..)| *word == self.range())
 			.map_or(86_400, |(.., secs)| *secs);
 		let now_ms = i64::try_from(now.unix_timestamp_nanos() / 1_000_000).unwrap_or(i64::MAX);
 		Ok(service::Query {
-			services: if self.r.is_empty() {
-				Vec::new()
-			} else {
-				vec![self.r.clone()]
-			},
+			services,
 			since: Some(now_ms - secs * 1000),
 			until: None,
 			text: (!self.q.is_empty()).then(|| self.q.clone()),
@@ -136,6 +161,9 @@ impl Params {
 		let mut out = Vec::new();
 		if !self.r.is_empty() {
 			out.push(("r", self.r.clone()));
+		}
+		if !self.project.is_empty() {
+			out.push(("project", self.project.clone()));
 		}
 		if self.range() != DEFAULT_RANGE {
 			out.push(("range", self.range().to_owned()));
@@ -197,31 +225,59 @@ fn select_option(value: &str, label: &str, selected: bool) -> Markup {
 	html! { option value=(value) selected[selected] { (label) } }
 }
 
-/// The form, the chips and the viewer.
+/// One chip per project and one for all of them; a picked resource marks its project.
+fn project_chips(panel: &Panel<'_>, p: &Params) -> Markup {
+	let mut projects: Vec<&str> = panel.sources.iter().map(|s| s.project.as_str()).collect();
+	projects.sort_unstable();
+	projects.dedup();
+	let on = panel
+		.sources
+		.iter()
+		.find(|s| s.service == p.r)
+		.map_or(p.project.as_str(), |s| s.project.as_str());
+	let href = |project: &str| {
+		let mut next = p.clone();
+		next.r.clear();
+		project.clone_into(&mut next.project);
+		next.href(&panel.action, &panel.keep)
+	};
+	let chips = html! {
+		(chip("All projects", &href(""), on.is_empty(), None))
+		@for project in projects {
+			(chip(project, &href(project), on == project, None))
+		}
+	};
+	chip_group("Project", &chips)
+}
+
+/// The form with its chips, then the viewer.
 pub fn panel(panel: &Panel<'_>, params: &Params) -> Markup {
 	let p = params.pinned(panel.fixed);
-	let chips = |word: &'static str, items: Vec<(&'static str, &'static str)>, on: &str| {
-		let chips = html! {
-			@for (value, label) in &items {
-				(chip(label, &p.href_with(&panel.action, &panel.keep, word, value), *value == on, None))
-			}
-		};
-		chip_group(if word == "range" { "Range" } else { "Level" }, &chips)
+	let team_wide = panel.fixed.is_none();
+	let levels = html! {
+		@for (value, label) in LEVELS {
+			(chip(label, &p.with_level(value).href(&panel.action, &panel.keep), value == p.level(), None))
+		}
 	};
-	let ranges = RANGES.iter().map(|(w, l, _)| (*w, *l)).collect();
 	let stream = p.href(&stream_url(panel.team), &[]);
 	html! {
 		div class="flex flex-col gap-4" {
-			search {
+			search class="ui-card ui-logs-card" {
 				form class="ui-logs-form" method="get" action=(panel.action) aria-label="Search the stored logs" {
 					@for (k, v) in &panel.keep { input type="hidden" name=(k) value=(v); }
-					input type="hidden" name="range" value=(p.range());
 					input type="hidden" name="level" value=(p.level());
+					@if !p.project.is_empty() { input type="hidden" name="project" value=(p.project); }
 					@if let Some(dep) = p.dep { input type="hidden" name="dep" value=(dep); }
-					@if panel.fixed.is_none() {
-						label class=(LABEL) {
-							"Resource"
-							select class=(SELECT) name="r" {
+					// The team page starts the tail from its head.
+					@if team_wide && p.tails() { input type="hidden" name="tail" value="1"; }
+					div class="ui-field-icon ui-logs-q" {
+						(icon("search"))
+						input class=(INPUT) type="search" name="q" value=(p.q) maxlength="500" autocomplete="off" aria-label="Text"
+							autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="error, a request id, a pattern";
+					}
+					@if team_wide {
+						div class="ui-logs-pick" {
+							select class=(SELECT) name="r" aria-label="Resource" "data-on:change"=(SUBMIT) {
 								button { selectedcontent {} }
 								(select_option("", "All resources", p.r.is_empty()))
 								@for source in panel.sources {
@@ -230,29 +286,32 @@ pub fn panel(panel: &Panel<'_>, params: &Params) -> Markup {
 							}
 						}
 					}
-					label class=(LABEL) {
-						"Text"
-						input class=(INPUT) type="search" name="q" value=(p.q) maxlength="500" autocomplete="off"
-							autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="error, a request id, a pattern";
+					div class="ui-logs-range" {
+						select class=(SELECT) name="range" aria-label="Range" "data-on:change"=(SUBMIT) {
+							button { selectedcontent {} }
+							@for (word, label, _) in RANGES {
+								(select_option(word, label, word == p.range()))
+							}
+						}
 					}
+					button type="submit" class=(BUTTON_OUTLINE) { "Search" }
 					div class="ui-logs-checks" {
 						div class="ui-check" {
 							input id="logs-regex" type="checkbox" class=(CHECKBOX) name="regex" value="1" checked[p.is_regex()];
 							label for="logs-regex" class="cursor-pointer" { "Regular expression" }
 						}
-						div class="ui-check" {
-							input id="logs-tail" type="checkbox" class=(CHECKBOX) name="tail" value="1" checked[p.tails()];
-							label for="logs-tail" class="cursor-pointer" { "Live tail" }
+						@if !team_wide {
+							div class="ui-check" {
+								input id="logs-tail" type="checkbox" class=(CHECKBOX) name="tail" value="1" checked[p.tails()];
+								label for="logs-tail" class="cursor-pointer" { "Live tail" }
+							}
 						}
 					}
-					div class="ui-logs-act" {
-						button type="submit" class=(BUTTON) { "Search" }
-					}
 				}
-			}
-			div class="ui-logs-chips" {
-				(chips("range", ranges, p.range()))
-				(chips("level", LEVELS.to_vec(), p.level()))
+				div class="ui-logs-chips" {
+					@if team_wide { (project_chips(panel, &p)) }
+					(chip_group("Level", &levels))
+				}
 			}
 			(log_viewer(LOG_ID, "Stored logs", &stream))
 		}
@@ -260,23 +319,10 @@ pub fn panel(panel: &Panel<'_>, params: &Params) -> Markup {
 }
 
 impl Params {
-	/// The address of this search with one field changed.
-	fn href_with(
-		&self,
-		base: &str,
-		keep: &[(&'static str, &'static str)],
-		key: &str,
-		value: &str,
-	) -> String {
+	fn with_level(&self, level: &str) -> Self {
 		let mut next = self.clone();
-		match key {
-			"range" => value.clone_into(&mut next.range),
-			_ => value.clone_into(&mut next.level),
-		}
-		next.href(
-			base,
-			&keep.iter().map(|(k, v)| (*k, *v)).collect::<Vec<_>>(),
-		)
+		level.clone_into(&mut next.level);
+		next
 	}
 }
 
@@ -421,7 +467,15 @@ pub async fn stream(
 	Query(params): Query<Params>,
 ) -> Response {
 	let now = OffsetDateTime::now_utc();
-	let query = match params.query(now) {
+	let sources = if params.project.is_empty() {
+		Vec::new()
+	} else {
+		match service::sources(&s.db, ctx.user.id, ctx.team.id).await {
+			Ok(sources) => sources,
+			Err(e) => return failure(&e),
+		}
+	};
+	let query = match params.query(now, &sources) {
 		Ok(q) => q,
 		Err(e) => return failure(&e),
 	};
@@ -452,4 +506,38 @@ pub async fn stream(
 		stream::iter(head).boxed()
 	};
 	stored_log(chunks, LOG_ID, s.shutdown.clone())
+}
+
+#[cfg(test)]
+mod tests {
+	use podkit_core::ids::ServerId;
+	use podkit_core::log_search::service::SourceKind;
+
+	use super::*;
+
+	#[test]
+	fn a_project_searches_its_resources_and_an_unknown_one_nothing() {
+		let sources =
+			[("app-1", "shop"), ("db-2", "shop"), ("app-3", "blog")].map(|(id, p)| Source {
+				service: id.to_owned(),
+				kind: SourceKind::Application,
+				name: id.to_owned(),
+				project: p.to_owned(),
+				server: ServerId(1),
+			});
+		let searched = |r: &str, project: &str| {
+			Params {
+				r: r.to_owned(),
+				project: project.to_owned(),
+				..Params::default()
+			}
+			.query(OffsetDateTime::UNIX_EPOCH, &sources)
+			.map(|q| q.services)
+		};
+		assert_eq!(searched("", "shop").unwrap(), ["app-1", "db-2"]);
+		// A picked resource wins over the project.
+		assert_eq!(searched("app-3", "shop").unwrap(), ["app-3"]);
+		// No services means every one of the team, so an unknown project must not give that.
+		assert!(searched("", "gone").is_err());
+	}
 }

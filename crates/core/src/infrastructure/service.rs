@@ -14,7 +14,9 @@ use crate::applications;
 use crate::auth::permission::{Action, Permissions, Resource, authorize, granted};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ServerId, TeamId, UserId};
-use crate::metrics::{Range, ServerPoint, service as metrics_service};
+use crate::metrics::{
+	Range, ServerPoint, overview as metrics_overview, service as metrics_service,
+};
 use crate::networks::service as network_service;
 use crate::servers::{self, Server};
 use crate::state::AppState;
@@ -359,6 +361,57 @@ pub async fn overview(state: &AppState, user: UserId, team: TeamId) -> AppResult
 		places: rows,
 		setup,
 	})
+}
+
+/// A resource on a server, with the memory it last used.
+#[derive(Debug, Clone)]
+pub struct Tenant {
+	pub kind: String,
+	pub id: i64,
+	pub name: String,
+	pub project_id: i64,
+	pub project_name: String,
+	pub environment_name: String,
+	pub server_id: ServerId,
+	pub status: String,
+	/// Bytes at the newest sample; `None` when there is no recent one.
+	pub mem: Option<u64>,
+}
+
+/// Every resource of the team the person may read, with its server, state and memory; needs
+/// `read server`.
+///
+/// # Errors
+/// `Forbidden` without `read server`.
+pub async fn tenants(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Tenant>> {
+	authorize(db, user, team, Action::Read, Resource::Server).await?;
+	let perms = granted(db, user, team).await?;
+	let placed: Vec<Placed> = store::placements(db, team)
+		.await?
+		.into_iter()
+		.filter(|p| resource_for(&p.kind).is_some_and(|r| perms.can(Action::Read, r)))
+		.collect();
+	let kinds: Vec<&str> = placed.iter().map(|p| p.kind.as_str()).collect();
+	let ids: Vec<i64> = placed.iter().map(|p| p.id).collect();
+	let memory: HashMap<(String, i64), u64> = metrics_overview::latest_memory(db, &kinds, &ids)
+		.await?
+		.into_iter()
+		.map(|(kind, id, mem)| ((kind, id), u64::try_from(mem).unwrap_or(0)))
+		.collect();
+	Ok(placed
+		.into_iter()
+		.map(|p| Tenant {
+			mem: memory.get(&(p.kind.clone(), p.id)).copied(),
+			kind: p.kind,
+			id: p.id,
+			name: p.name,
+			project_id: p.project_id,
+			project_name: p.project_name,
+			environment_name: p.environment_name,
+			server_id: p.server_id,
+			status: p.status,
+		})
+		.collect())
 }
 
 /// A step the caller may not see is `NotFound`, like any page of someone else's.

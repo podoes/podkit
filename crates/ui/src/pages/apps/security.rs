@@ -1,4 +1,4 @@
-//! The Security tab: what scanning found in the application's image. The page body is
+//! The Security page: what scanning found in the application's image. The page body is
 //! `pages::security::content`, shared by every kind of resource.
 
 use axum::Router;
@@ -49,8 +49,8 @@ async fn security_page(
 	};
 	let base = app_url(ctx.team.id, project.id, app.id);
 	let content = html! {
-		@if let Some(rules) = &rules { (access::security_card(&base, rules)) }
 		(content)
+		@if let Some(rules) = &rules { (access::security_card(&base, rules)) }
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Security, &content).await)
 }

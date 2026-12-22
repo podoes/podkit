@@ -91,7 +91,7 @@ async fn page(
 	let body = html! {
 		div class="flex flex-col gap-6" data-signals="{_error: '', _busy: false}" {
 			div class="flex flex-col gap-1" {
-				h1 class="text-2xl font-semibold tracking-tight" { "New MCP server" }
+				h1 class="text-[length:var(--fs-3xl)] font-semibold" { "New MCP server" }
 				p class="text-sm text-muted-foreground" {
 					"A server that gives agents tools. Run an image or a repository here, then link it to an agent application; it is never exposed to the internet. Or "
 					a class="underline" href=(templates) { "start from a template" } "."

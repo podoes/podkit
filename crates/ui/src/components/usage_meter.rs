@@ -19,7 +19,7 @@ pub enum MeterLevel {
 }
 
 impl MeterLevel {
-	const fn key(self) -> &'static str {
+	pub(super) const fn key(self) -> &'static str {
 		match self {
 			Self::Ok => "ok",
 			Self::Warn => "warn",

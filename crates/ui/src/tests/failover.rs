@@ -1,4 +1,4 @@
-//! The Settings tab's failover card: what it says while `auto` cannot be turned on, that a
+//! The Failover page: what it says while `auto` cannot be turned on, that a
 //! refused save changes nothing, and that an accepted one shows.
 
 use axum::http::StatusCode;
@@ -39,7 +39,7 @@ async fn the_settings_tab_says_why_failover_cannot_be_on_and_shows_it_once_it_is
 	let application = created["id"].as_i64().unwrap();
 	let base = format!("/teams/{team}/projects/{project}/apps/{application}");
 
-	let (s, _, page) = get_html(&app, &format!("{base}/settings"), Some(&cookie)).await;
+	let (s, _, page) = get_html(&app, &format!("{base}/failover"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&page, "Failover");
 	assert_contains(&page, "It cannot be turned on yet");
@@ -101,6 +101,6 @@ async fn the_settings_tab_says_why_failover_cannot_be_on_and_shows_it_once_it_is
 	assert_contains(&body, "Saved");
 	let (_, view) = call(&app, "GET", &api, Some(&token), None).await;
 	assert_eq!(view["mode"], "auto");
-	let (_, _, page) = get_html(&app, &format!("{base}/settings"), Some(&cookie)).await;
+	let (_, _, page) = get_html(&app, &format!("{base}/failover"), Some(&cookie)).await;
 	assert_not_contains(&page, "It cannot be turned on yet");
 }

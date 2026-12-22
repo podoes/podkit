@@ -160,7 +160,7 @@ async fn new_page(
 	let body = html! {
 		div class="flex flex-col gap-6" data-signals=(blank_signals(&picks, source, &environment)) {
 			div class="flex flex-col gap-1" {
-				h1 class="text-2xl font-semibold tracking-tight" { "New application" }
+				h1 class="text-[length:var(--fs-3xl)] font-semibold" { "New application" }
 				p class="text-sm text-muted-foreground" {
 					@if image { "An image from a registry, pulled and run as a container on one of your servers." }
 					@else if provider { "A repository from a connected git provider, built and run as a container on one of your servers." }

@@ -8,7 +8,9 @@ use time::OffsetDateTime;
 
 use super::{Concurrency, CronRun, CronTask, Kind, RunStatus, Trigger};
 use super::{run_cols, task_cols};
-use crate::ids::{ApplicationId, CronRunId, CronTaskId, EnvironmentId, JobId, ProjectId, ServerId};
+use crate::ids::{
+	ApplicationId, CronRunId, CronTaskId, EnvironmentId, JobId, ProjectId, ServerId, TeamId,
+};
 use crate::jobs::JobKind;
 
 /// A task to insert.
@@ -148,6 +150,26 @@ pub async fn list_tasks(
 	.bind(project)
 	.bind(environment)
 	.bind(application)
+	.fetch_all(db)
+	.await
+}
+
+/// The tasks of every project of the team, by name.
+///
+/// # Errors
+/// A database error.
+pub async fn list_team_tasks(
+	db: impl PgExecutor<'_>,
+	team: TeamId,
+) -> Result<Vec<CronTask>, sqlx::Error> {
+	sqlx::query_as(concat!(
+		"SELECT ",
+		task_cols!(),
+		" FROM cron_tasks
+		WHERE project_id IN (SELECT id FROM projects WHERE team_id = $1)
+		ORDER BY name, id"
+	))
+	.bind(team)
 	.fetch_all(db)
 	.await
 }

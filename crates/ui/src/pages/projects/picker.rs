@@ -1,22 +1,16 @@
-//! The create-resource picker: a page that lists everything an environment can hold, shows
-//! what each choice involves, and sends the pick to the page that creates it. The create
-//! flows themselves belong to the application, database, model and template cards; this
-//! only routes to them.
-//!
-//! A Configure surface (the first step of a two-step flow): the choices on the left, the
-//! selected one explained on the right, one primary action. The selection is a native radio
-//! group; the panel follows the checked radio through `:has()` (`components.css`), so it
-//! needs no script.
+//! The create-resource picker: a page of cards, one per thing an environment can hold, each a
+//! link to the page that creates it. The create flows themselves belong to the application,
+//! database, model and template pages; this only routes to them.
 //!
 //! Every link carries `?environment=<id>` so the flow's header shows the right environment.
-//! The flows must read it to create the resource there (see the hand-off).
+//! The flows must read it to create the resource there.
 //!
 //! What can be created is the [`KINDS`] table: a new kind of resource is one more row, and
-//! [`entries`] never grows.
+//! the page never grows.
 
 use maud::{Markup, html};
 
-use crate::components::{LogoSize, Size, Tone, Variant, badge, button_class, icon, logo};
+use crate::components::{LogoSize, Size, Variant, button_class, icon, logo};
 use crate::extract::TeamCtx;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::environments::Environment;
@@ -25,34 +19,9 @@ use podkit_core::projects::Project;
 
 /// How a choice draws its mark.
 #[derive(Clone, Copy)]
-enum Mark<'a> {
-	Logo(&'a str),
-	Icon(&'a str),
-}
-
-/// One thing that can be created.
-struct Entry<'a> {
-	/// The radio's value and the panel's key.
-	key: &'a str,
-	title: &'a str,
-	/// The line under the title in the list.
-	summary: &'a str,
-	/// What the panel says about it.
-	detail: &'a str,
-	/// What the next page asks for.
-	provide: &'a [&'a str],
-	mark: Mark<'a>,
-	/// `None`: not available yet.
-	href: Option<String>,
-	/// A choice that is several links (a database's engines) instead of one.
-	engines: Vec<Engine<'a>>,
-}
-
-struct Engine<'a> {
-	title: &'a str,
-	what: &'a str,
-	mark: &'a str,
-	href: String,
+enum Mark {
+	Logo(&'static str),
+	Icon(&'static str),
 }
 
 // --- the table ---------------------------------------------------------------------------
@@ -63,12 +32,6 @@ struct Place {
 	project: ProjectId,
 	/// `environment=<id>`, carried by every link.
 	query: String,
-}
-
-impl Place {
-	fn base(&self) -> String {
-		format!("/teams/{}/projects/{}", self.team, self.project)
-	}
 }
 
 /// Where a choice leads.
@@ -86,9 +49,10 @@ enum Link {
 impl Link {
 	fn href(self, at: &Place) -> String {
 		match self {
-			Self::Project { path, extra } => {
-				format!("{}{path}?{}{extra}", at.base(), at.query)
-			}
+			Self::Project { path, extra } => format!(
+				"/teams/{}/projects/{}{path}?{}{extra}",
+				at.team, at.project, at.query
+			),
 			Self::TeamPage { path } => format!(
 				"/teams/{}{path}?project={}&{}",
 				at.team, at.project, at.query
@@ -97,270 +61,159 @@ impl Link {
 	}
 }
 
-/// One engine of a database choice.
-struct EngineRow {
-	key: &'static str,
-	title: &'static str,
-	mark: &'static str,
-	what: &'static str,
-}
-
 /// One row of the table. It is offered to a caller who may `create` any of `needs`.
 struct Kind {
 	key: &'static str,
+	group: &'static str,
 	title: &'static str,
 	summary: &'static str,
-	detail: &'static str,
-	provide: &'static [&'static str],
-	mark: Mark<'static>,
+	mark: Mark,
 	needs: &'static [Resource],
-	/// `None` shows the choice as "Soon", not a link.
-	link: Option<Link>,
-	/// When not empty, the choice is these links, one per engine, to the database page.
-	engines: &'static [EngineRow],
+	link: Link,
 }
 
 impl Kind {
-	fn entry(&self, at: &Place) -> Entry<'static> {
-		let base = at.base();
-		Entry {
-			key: self.key,
-			title: self.title,
-			summary: self.summary,
-			detail: self.detail,
-			provide: self.provide,
-			mark: self.mark,
-			href: self.link.map(|l| l.href(at)),
-			engines: self
-				.engines
-				.iter()
-				.map(|e| Engine {
-					title: e.title,
-					what: e.what,
-					mark: e.mark,
-					href: format!("{base}/databases/new?{}&engine={}", at.query, e.key),
-				})
-				.collect(),
-		}
-	}
-
 	fn allowed(&self, ctx: &TeamCtx) -> bool {
 		self.needs.iter().any(|r| ctx.perms.can(Action::Create, *r))
 	}
 }
 
-const ENGINES: &[EngineRow] = &[
-	EngineRow {
-		key: "postgres",
-		title: "PostgreSQL",
-		mark: "postgres",
-		what: "Relational, the usual default.",
-	},
-	EngineRow {
-		key: "mysql",
-		title: "MySQL",
-		mark: "mysql",
-		what: "Relational, widely hosted.",
-	},
-	EngineRow {
-		key: "mongodb",
-		title: "MongoDB",
-		mark: "mongodb",
-		what: "Document store.",
-	},
-	EngineRow {
-		key: "redis",
-		title: "Redis",
-		mark: "redis",
-		what: "In-memory cache and queue.",
-	},
-];
+/// The headings of the page, in order.
+const GROUPS: [&str; 3] = ["Application", "Database", "More"];
 
-/// Everything an environment can hold, in the order of the list.
+/// A database engine's row: all of them lead to the database form with the engine picked.
+const fn engine(
+	key: &'static str,
+	title: &'static str,
+	summary: &'static str,
+	extra: &'static str,
+) -> Kind {
+	Kind {
+		key,
+		group: "Database",
+		title,
+		summary,
+		mark: Mark::Logo(key),
+		needs: &[Resource::Database],
+		link: Link::Project {
+			path: "/databases/new",
+			extra,
+		},
+	}
+}
+
+/// Everything an environment can hold, in the order of the page.
 const KINDS: &[Kind] = &[
 	Kind {
 		key: "git",
+		group: "Application",
 		title: "Git repository",
-		summary: "GitHub, GitLab or any Git URL",
-		detail: "Builds a Dockerfile or a Nixpacks plan on every push and deploys it behind a domain.",
-		provide: &["Repository URL", "Branch", "Build method and port"],
+		summary: "Build from GitHub, GitLab, Forgejo or any Git URL, and deploy on every push.",
 		mark: Mark::Icon("git-branch"),
 		needs: &[Resource::Application],
-		link: Some(Link::Project {
+		link: Link::Project {
 			path: "/apps/new",
 			extra: "",
-		}),
-		engines: &[],
+		},
 	},
 	Kind {
 		key: "image",
-		title: "Docker image",
-		summary: "From a registry, with auth",
-		detail: "Runs an existing image. It is pulled on deploy; private registries work.",
-		provide: &["Image and tag", "Port", "Registry credentials, if private"],
-		mark: Mark::Logo("docker"),
+		group: "Application",
+		title: "Container image",
+		summary: "Run an image from any OCI registry, private ones included.",
+		mark: Mark::Icon("box"),
 		needs: &[Resource::Application],
-		link: Some(Link::Project {
+		link: Link::Project {
 			path: "/apps/new",
 			extra: "&source=image",
-		}),
-		engines: &[],
+		},
 	},
-	Kind {
-		key: "db",
-		title: "Database",
-		summary: "Postgres, MySQL, MongoDB, Redis",
-		detail: "A managed container with a volume, scheduled backups and a connection string. Pick the engine to continue.",
-		provide: &[],
-		mark: Mark::Icon("database"),
-		needs: &[Resource::Database],
-		link: Some(Link::Project {
-			path: "/databases/new",
-			extra: "&engine=postgres",
-		}),
-		engines: ENGINES,
-	},
+	engine(
+		"postgres",
+		"PostgreSQL",
+		"Relational, the usual default.",
+		"&engine=postgres",
+	),
+	engine(
+		"mysql",
+		"MySQL",
+		"Relational, widely hosted.",
+		"&engine=mysql",
+	),
+	engine("mongodb", "MongoDB", "Document store.", "&engine=mongodb"),
+	engine(
+		"redis",
+		"Redis",
+		"In-memory cache and queue.",
+		"&engine=redis",
+	),
 	Kind {
 		key: "stack",
-		title: "Compose",
-		summary: "Paste or import docker-compose.yml",
-		detail: "Runs several services as one unit, with shared environment and a status per service.",
-		provide: &["A compose file", "A name for the stack"],
+		group: "More",
+		title: "Compose stack",
+		summary: "Paste a compose file and run its services as one unit.",
 		mark: Mark::Icon("layers"),
 		needs: &[Resource::Stack],
-		link: Some(Link::Project {
+		link: Link::Project {
 			path: "/stacks/new",
 			extra: "",
-		}),
-		engines: &[],
+		},
 	},
 	Kind {
 		key: "template",
+		group: "More",
 		title: "Template",
-		summary: "One-click apps from the catalog",
-		detail: "Curated apps with generated secrets and a ready domain. You pick one from the catalog next.",
-		provide: &[
-			"A template from the catalog",
-			"A domain, if you want your own",
-		],
+		summary: "A curated app from the catalog, with generated secrets and a domain.",
 		mark: Mark::Icon("package"),
 		needs: &[Resource::Stack, Resource::Application],
-		link: Some(Link::Project {
+		link: Link::Project {
 			path: "/templates",
 			extra: "",
-		}),
-		engines: &[],
-	},
-	Kind {
-		key: "cron",
-		title: "Scheduled task",
-		summary: "A one-shot container on a cron schedule",
-		detail: "Runs a command in a new container on a schedule and removes it afterwards. It can inherit an application's environment and networks. To run a command inside an app instead, use that app's Cron tab.",
-		provide: &[
-			"An image or an application",
-			"A command",
-			"A cron schedule and time zone",
-		],
-		mark: Mark::Icon("clock"),
-		needs: &[Resource::Cron],
-		link: Some(Link::Project {
-			path: "/cron/new",
-			extra: "&kind=container",
-		}),
-		engines: &[],
+		},
 	},
 	Kind {
 		key: "model",
+		group: "More",
 		title: "Model",
-		summary: "llama.cpp, Ollama, vLLM",
-		detail: "Pick a model from the catalog, download its weights and serve it here behind an OpenAI-compatible endpoint.",
-		provide: &["A model from the catalog", "An engine and context size"],
-		mark: Mark::Logo("huggingface"),
+		summary: "llama.cpp, Ollama or vLLM behind an OpenAI-compatible endpoint.",
+		mark: Mark::Icon("brain"),
 		needs: &[Resource::Model],
-		link: Some(Link::TeamPage {
+		link: Link::TeamPage {
 			path: "/models/catalog",
-		}),
-		engines: &[],
+		},
+	},
+	Kind {
+		key: "cron",
+		group: "More",
+		title: "Scheduled task",
+		summary: "A one-shot container that runs a command on a cron schedule.",
+		mark: Mark::Icon("clock"),
+		needs: &[Resource::Cron],
+		link: Link::Project {
+			path: "/cron/new",
+			extra: "&kind=container",
+		},
 	},
 ];
 
-/// What the caller may create here, in the order of the list.
-fn entries(
-	ctx: &TeamCtx,
-	team: TeamId,
-	project: ProjectId,
-	env: &Environment,
-) -> Vec<Entry<'static>> {
-	let at = Place {
-		team,
-		project,
-		query: format!("environment={}", env.id),
-	};
-	KINDS
-		.iter()
-		.filter(|k| k.allowed(ctx))
-		.map(|k| k.entry(&at))
-		.collect()
-}
-
 // --- the page ----------------------------------------------------------------------------
 
-fn mark_of(mark: &Mark<'_>, size: LogoSize) -> Markup {
+fn mark_of(mark: Mark) -> Markup {
 	match mark {
-		Mark::Logo(name) => logo(name, size),
+		Mark::Logo(name) => logo(name, LogoSize::Md),
 		Mark::Icon(name) => icon(name),
 	}
 }
 
-fn list_item(entry: &Entry<'_>, checked: bool) -> Markup {
-	let id = format!("rt-{}", entry.key);
+fn card(kind: &Kind, at: &Place) -> Markup {
 	html! {
-		label class="ui-pk-item" for=(id) {
-			input type="radio" name="rtype" value=(entry.key) id=(id) checked[checked];
-			span class="ui-pk-ic" aria-hidden="true" { (mark_of(&entry.mark, LogoSize::Sm)) }
-			span class="ui-pk-t" {
-				b { (entry.title) }
-				small { (entry.summary) }
-			}
-			span class="ui-pk-go" aria-hidden="true" { (icon("chevron-right")) }
-		}
-	}
-}
-
-fn panel(entry: &Entry<'_>, cancel: &str) -> Markup {
-	html! {
-		section class="ui-pk-detail" data-panel=(entry.key) aria-label=(entry.title) {
-			span class="ui-pk-big" aria-hidden="true" { (mark_of(&entry.mark, LogoSize::Lg)) }
-			h2 { (entry.title) }
-			p { (entry.detail) }
-			@if entry.engines.is_empty() {
-				ul class="ui-pk-provide" aria-label="You will provide" {
-					@for item in entry.provide { li { (item) } }
+		li {
+			a href=(kind.link.href(at)) class="ui-pk-card" data-kind=(kind.key) {
+				span class="ui-pk-ic" aria-hidden="true" { (mark_of(kind.mark)) }
+				span class="ui-pk-t" {
+					b { (kind.title) }
+					small { (kind.summary) }
 				}
-			} @else {
-				ul class="ui-pk-engines" aria-label="Engines" {
-					@for e in &entry.engines {
-						li {
-							a href=(e.href) class="ui-pk-engine" {
-								span class="ui-pk-ic" aria-hidden="true" { (logo(e.mark, LogoSize::Sm)) }
-								span class="ui-pk-t" { b { (e.title) } small { (e.what) } }
-								span class="ui-pk-go" aria-hidden="true" { (icon("chevron-right")) }
-							}
-						}
-					}
-				}
-			}
-			div class="ui-page-actions" {
-				@if entry.engines.is_empty() {
-					@if let Some(href) = &entry.href {
-						a href=(href) class=(button_class(Variant::Default, Size::Md)) {
-							"Continue" (icon("arrow-right"))
-						}
-					} @else {
-						span class="ui-pk-soon" { (badge(Tone::Neutral, "Soon")) }
-					}
-				}
-				a href=(cancel) class=(button_class(Variant::Ghost, Size::Md)) { "Cancel" }
 			}
 		}
 	}
@@ -375,50 +228,46 @@ pub fn can_create_any(ctx: &TeamCtx) -> bool {
 pub fn open_button(href: &str) -> Markup {
 	html! {
 		a href=(href) class=(button_class(Variant::Default, Size::Md)) {
-			(icon("plus")) "Create resource"
+			(icon("plus")) "Create"
 		}
 	}
 }
 
-/// The body of the picker page.
+/// The body of the picker page: what the caller may create here, by group.
 pub fn page(ctx: &TeamCtx, project: &Project, env: &Environment) -> Markup {
-	let entries = entries(ctx, ctx.team.id, project.id, env);
+	let at = Place {
+		team: ctx.team.id,
+		project: project.id,
+		query: format!("environment={}", env.id),
+	};
+	let allowed: Vec<&Kind> = KINDS.iter().filter(|k| k.allowed(ctx)).collect();
 	let cancel = format!(
 		"/teams/{}/projects/{}/{}",
 		ctx.team.id, project.id, env.slug
 	);
-	let first = entries.iter().position(|e| e.href.is_some()).unwrap_or(0);
-	let templates = entries
-		.iter()
-		.find(|e| e.key == "template")
-		.and_then(|e| e.href.clone());
 	html! {
 		div class="ui-wide ui-pk-page" {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Step 1 of 2" }
-					h1 { "Create resource" }
+					h1 { "Create in " (env.name) }
 					p class="ui-lede" {
-						"in " (project.name) " / " (env.name) " · choose what to run"
+						"Pick what to add. Everything lands in " (project.name) " · " (env.name) "."
 					}
 				}
-				@if let Some(href) = templates {
-					div class="ui-page-actions" {
-						a href=(href) class=(button_class(Variant::Secondary, Size::Md)) {
-							(icon("package")) "Browse templates"
-						}
-					}
+				div class="ui-page-actions" {
+					a href=(cancel) class=(button_class(Variant::Outline, Size::Md)) { "Cancel" }
 				}
 			}
-			div class="ui-pk" {
-				fieldset class="ui-pk-list" {
-					legend class="ui-visually-hidden" { "Resource type" }
-					@for (i, entry) in entries.iter().enumerate() {
-						(list_item(entry, i == first))
+			@for group in GROUPS {
+				@if allowed.iter().any(|k| k.group == group) {
+					section class="ui-pk-section" aria-label=(group) {
+						h2 class="ui-pk-group" { (group) }
+						ul class="ui-pk-grid" {
+							@for kind in allowed.iter().filter(|k| k.group == group) {
+								(card(kind, &at))
+							}
+						}
 					}
-				}
-				div class="ui-pk-panels" {
-					@for entry in &entries { (panel(entry, &cancel)) }
 				}
 			}
 		}
@@ -431,9 +280,9 @@ mod tests {
 
 	#[test]
 	fn a_mark_that_is_an_icon_and_one_that_is_a_logo_both_render() {
-		let html = mark_of(&Mark::Icon("package"), LogoSize::Sm).into_string();
+		let html = mark_of(Mark::Icon("package")).into_string();
 		assert!(html.contains("data-icon=\"package\""), "{html}");
-		let html = mark_of(&Mark::Logo("docker"), LogoSize::Sm).into_string();
+		let html = mark_of(Mark::Logo("redis")).into_string();
 		assert!(html.contains("data-logo="), "{html}");
 	}
 
@@ -452,46 +301,40 @@ mod tests {
 		keys.dedup();
 		assert_eq!(keys.len(), KINDS.len(), "a key is used twice");
 		for kind in KINDS {
-			let entry = kind.entry(&at());
 			assert!(!kind.needs.is_empty(), "{} is offered to nobody", kind.key);
-			if let Some(href) = entry.href {
-				assert!(href.contains("environment=3"), "{} -> {href}", kind.key);
-			}
-			for e in entry.engines {
-				assert!(e.href.contains("environment=3"), "{}", e.href);
-				assert!(e.href.contains("engine="), "{}", e.href);
-			}
+			assert!(GROUPS.contains(&kind.group), "{} is never drawn", kind.key);
+			let href = kind.link.href(&at());
+			assert!(href.contains("environment=3"), "{} -> {href}", kind.key);
 		}
 	}
 
 	#[test]
 	fn followups_picker_table_builds_the_links_the_flows_read() {
 		let at = at();
-		let by = |key: &str| KINDS.iter().find(|k| k.key == key).unwrap().entry(&at);
+		let by = |key: &str| {
+			let kind = KINDS.iter().find(|k| k.key == key).unwrap();
+			kind.link.href(&at)
+		};
+		assert_eq!(by("git"), "/teams/1/projects/2/apps/new?environment=3");
 		assert_eq!(
-			by("git").href.as_deref(),
-			Some("/teams/1/projects/2/apps/new?environment=3")
+			by("image"),
+			"/teams/1/projects/2/apps/new?environment=3&source=image"
 		);
 		assert_eq!(
-			by("image").href.as_deref(),
-			Some("/teams/1/projects/2/apps/new?environment=3&source=image")
+			by("postgres"),
+			"/teams/1/projects/2/databases/new?environment=3&engine=postgres"
 		);
 		assert_eq!(
-			by("db").href.as_deref(),
-			Some("/teams/1/projects/2/databases/new?environment=3&engine=postgres")
-		);
-		assert_eq!(by("db").engines.len(), 4);
-		assert_eq!(
-			by("cron").href.as_deref(),
-			Some("/teams/1/projects/2/cron/new?environment=3&kind=container")
+			by("cron"),
+			"/teams/1/projects/2/cron/new?environment=3&kind=container"
 		);
 		assert_eq!(
-			by("model").href.as_deref(),
-			Some("/teams/1/models/catalog?project=2&environment=3")
+			by("model"),
+			"/teams/1/models/catalog?project=2&environment=3"
 		);
 		assert_eq!(
-			by("template").href.as_deref(),
-			Some("/teams/1/projects/2/templates?environment=3")
+			by("template"),
+			"/teams/1/projects/2/templates?environment=3"
 		);
 	}
 }

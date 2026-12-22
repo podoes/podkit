@@ -17,6 +17,8 @@ use crate::components::{
 };
 use crate::error;
 use crate::extract::TeamCtx;
+use crate::pages::apps::chrome::stats_with_sub;
+use crate::pages::projects::cards::relative_text;
 use crate::sse::js_string;
 use crate::status::poll;
 use podkit_core::auth::permission::{Action, Resource};
@@ -163,6 +165,7 @@ pub async fn content(
 					None,
 				))
 			}
+			@if view.scan.status == ScanStatus::Succeeded { (stat_tiles(&view)) }
 			(scan_card(ctx, project, subject, &found, &view))
 			@if view.scan.status == ScanStatus::Succeeded {
 				(findings_section(ctx, &view, &list, page, query))
@@ -171,6 +174,28 @@ pub async fn content(
 			@if ctx.perms.can(Action::Update, Resource::Scan) { (ignore_dialog(ctx)) }
 		}
 	})
+}
+
+/// The findings that matter at a glance, and how old they are.
+fn stat_tiles(view: &ScanView) -> Markup {
+	let count = |label, severity| (label, view.counts.of_severity(severity).to_string(), None);
+	let scanned = view
+		.scan
+		.rescanned_at
+		.or(view.scan.finished_at)
+		.map_or_else(
+			|| "\u{2014}".to_owned(),
+			|t| relative_text(t, time::OffsetDateTime::now_utc()),
+		);
+	stats_with_sub(
+		"Findings at a glance",
+		&[
+			count("Critical", Severity::Critical),
+			count("High", Severity::High),
+			count("Medium", Severity::Medium),
+			("Last scan", scanned, None),
+		],
+	)
 }
 
 /// What a resource says before its first scan, or with scanning off.
@@ -381,6 +406,7 @@ fn ignore_button(f: &StoredFinding) -> Markup {
 fn finding_row(f: &StoredFinding, can_ignore: bool) -> Vec<Markup> {
 	let severity = Severity::parse(&f.severity).unwrap_or(Severity::Unknown);
 	vec![
+		html! { code { (f.package) } " " span class="text-muted-foreground" { (f.version) } },
 		html! {
 			span class="inline-flex flex-wrap items-center gap-2" {
 				@if let Some(url) = f.url.as_deref().and_then(safe_url) {
@@ -392,7 +418,6 @@ fn finding_row(f: &StoredFinding, can_ignore: bool) -> Vec<Markup> {
 			}
 		},
 		severity_chip(severity),
-		html! { code { (f.package) } " " span class="text-muted-foreground" { (f.version) } },
 		html! { @if let Some(fixed) = &f.fixed_version { code { (fixed) } } @else { span class="text-muted-foreground" { "No fix yet" } } },
 		score(f),
 		html! {
@@ -444,7 +469,7 @@ fn findings_section(
 				(table(
 					"findings",
 					"Findings of the latest scan",
-					&["Vulnerability", "Severity", "Package", "Fixed in", "Score", ""],
+					&["Package", "Vulnerability", "Severity", "Fixed in", "Score", ""],
 					&rows,
 				))
 			}

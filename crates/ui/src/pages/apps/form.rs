@@ -1,4 +1,4 @@
-//! The fields of an application, shared by the create page and the General tab: what the
+//! The fields of an application, shared by the create page and the General page: what the
 //! forms send (`AppSignals`), how that becomes an `AppInput`, and the groups of fields.
 //!
 //! Credentials are write-only. The forms send them to the server; nothing here puts a stored
@@ -54,7 +54,7 @@ pub(super) struct AppSignals {
 	pub container_port: String,
 	pub memory_limit_mb: String,
 	pub cpu_limit: String,
-	/// The Health section (General tab only): `off`, `http` or `command`, empty when the
+	/// The Health section (General page only): `off`, `http` or `command`, empty when the
 	/// page did not have the section, and the checks' numbers as typed.
 	pub hc_mode: String,
 	pub hc_path: String,
@@ -68,8 +68,8 @@ pub(super) struct AppSignals {
 	pub hc_drain: String,
 	pub hc_window: String,
 	pub hc_after: String,
-	/// The Replicas section (General tab only): the count as typed, empty when the page did
-	/// not have the section, the rollout limits as typed, and the two checkboxes.
+	/// The Replicas page's fields: the count as typed, empty when the request did
+	/// not have them, the rollout limits as typed, and the two checkboxes.
 	pub rp_count: String,
 	pub rp_surge: String,
 	pub rp_unavail: String,
@@ -242,7 +242,7 @@ pub(super) fn blank_signals(picks: &Picks, source: &str, environment: &str) -> S
 	.to_string()
 }
 
-/// The signals of the General tab's form.
+/// The signals of the General page's form.
 pub(super) fn prefilled_signals(app: &ApplicationView) -> String {
 	json!({
 		"name": app.name, "slug": app.slug, "repo_url": app.repo_url.as_deref().unwrap_or_default(),
@@ -485,7 +485,7 @@ pub(super) fn build_fields() -> Markup {
 				option value=(BuildStrategy::Dockerfile.as_str()) { "Dockerfile" }
 				option value=(BuildStrategy::Nixpacks.as_str()) { "Nixpacks (detect automatically)" }
 				option value=(BuildStrategy::Railpack.as_str()) { "Railpack (detect automatically)" }
-				option value=(BuildStrategy::Static.as_str()) { "Static site (set it up on the Build tab)" }
+				option value=(BuildStrategy::Static.as_str()) { "Static site (set it up on the Build page)" }
 			}
 		}
 		label class=(LABEL) "data-show"="$build_strategy === 'dockerfile'" {

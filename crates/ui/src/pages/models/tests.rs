@@ -929,7 +929,7 @@ async fn the_hugging_face_token_is_write_only(db: PgPool) {
 	)
 	.await;
 	assert_not_contains(&saved, TOKEN_TEXT);
-	assert_contains(&saved, "window.location.assign");
+	assert_contains(&saved, "location.reload()");
 	assert_eq!(count(&db, "huggingface_tokens").await, 1);
 
 	let (_, page) = s.get(&settings).await;
@@ -967,7 +967,7 @@ async fn the_models_page_lists_models_and_downloads_and_the_sidebar_links_to_it(
 	assert_contains(&page, &s.model_url(model));
 	assert_contains(&page, "acme/open");
 	assert_contains(&page, "50%");
-	assert_contains(&page, "Browse the catalog");
+	assert_contains(&page, "Deploy model");
 
 	// Every page of the shell has the entry.
 	let (_, projects) = s.get(&format!("/teams/{}/projects", s.team)).await;

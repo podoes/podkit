@@ -13,6 +13,7 @@ use super::{Tab, app_url, forbid_unless_allowed, load, page, replica_list};
 use crate::components::{Flavor, MetricsSection, metrics_section, resource_monitoring};
 use crate::extract::TeamCtx;
 use crate::{error, sse};
+use podkit_core::applications::service as applications;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::metrics::service::{Target, extras as load_extras};
 use podkit_core::metrics::{Range, service as metrics_service};
@@ -77,10 +78,13 @@ async fn monitoring_page(
 		refresh_url: &refresh_url,
 		range,
 	};
-	let body = resource_monitoring(Flavor::Application, &points, &extras, range, now());
+	let flavor = Flavor::Application {
+		memory_limit_mb: app.memory_limit_mb,
+	};
+	let body = resource_monitoring(flavor, &points, &extras, range, now());
 	let content = html! {
 		(replica_section(&s, &ctx, project.id, app.id).await)
-		(metrics_section(&section, &body))
+		div class="ui-app-mon" { (metrics_section(&section, &body)) }
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Monitoring, &content).await)
 }
@@ -97,7 +101,7 @@ async fn replica_section(
 	if let Ok(Some(live)) =
 		replicas_service::status(s, ctx.user.id, ctx.team.id, project, app).await
 	{
-		replica_list::section(&live, &refresh)
+		replica_list::section("Replicas", &live, &refresh)
 	} else {
 		html! {}
 	}
@@ -112,7 +116,7 @@ async fn replicas(
 	match replicas_service::status(&s, ctx.user.id, ctx.team.id, project, app).await {
 		Ok(Some(live)) => {
 			let refresh = format!("{}/monitoring/replicas", app_url(ctx.team.id, project, app));
-			sse::patch(&replica_list::section(&live, &refresh)).into_response()
+			sse::patch(&replica_list::section("Replicas", &live, &refresh)).into_response()
 		}
 		Ok(None) => axum::http::StatusCode::NO_CONTENT.into_response(),
 		Err(e) => error::action(&e),
@@ -128,6 +132,11 @@ async fn charts(
 ) -> Response {
 	let range = query.range();
 	let team = ctx.team.id;
+	// The limit line is redrawn with the charts, so the refresh reads it too.
+	let memory_limit_mb = match applications::get(&s.db, ctx.user.id, team, project, app).await {
+		Ok(view) => view.memory_limit_mb,
+		Err(e) => return error::action(&e),
+	};
 	let points = metrics_service::application(&s.db, ctx.user.id, team, project, app, range).await;
 	let extras = load_extras(
 		&s.db,
@@ -139,7 +148,7 @@ async fn charts(
 	.await;
 	match (points, extras) {
 		(Ok(points), Ok(extras)) => sse::patch(&resource_monitoring(
-			Flavor::Application,
+			Flavor::Application { memory_limit_mb },
 			&points,
 			&extras,
 			range,

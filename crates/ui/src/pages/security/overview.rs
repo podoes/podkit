@@ -1,44 +1,55 @@
-//! The team's Security overview: every resource that can be scanned, the riskiest first.
-//! A **Monitor** surface: what is the state, which resource needs a look. It lists; the
-//! resource's own Security tab has the findings.
+//! The team's Security overview: every resource that can be scanned as a card, the riskiest
+//! first, then the latest of the audit log. A **Monitor** surface: what is the state, which
+//! resource needs a look. It lists; the resource's own Security tab has the findings.
 
 use axum::extract::State;
 use axum::response::Response;
 use maud::{Markup, html};
 
 use super::tab_url;
-use crate::components::{empty_state, icon, security_badge, table};
+use crate::components::{
+	Size, Variant, audit_table, card, card_content, card_section, empty_state, icon, link_button,
+	security_badge,
+};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
+use podkit_core::audit::Event;
+use podkit_core::audit::service::Filter;
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::scanning::BadgeState;
 use podkit_core::scanning::service::{self, OverviewRow};
 use podkit_core::state::AppState;
 
-const fn kind_icon(label: &str) -> &'static str {
-	// `const fn` cannot compare strings; the labels are the four the service returns.
-	match label.as_bytes() {
-		b"Application" => "git-branch",
-		b"Database" => "database",
-		b"Model" => "brain",
-		_ => "layers",
+/// How many audit events the page shows; the rest are on the log's own page.
+const EVENTS: i64 = 8;
+
+/// The mark of a scan state: the word beside it is in the badge.
+const fn mark(state: BadgeState) -> (&'static str, &'static str) {
+	match state {
+		BadgeState::Clean => ("ok", "check"),
+		BadgeState::Found(_) | BadgeState::Failed => ("warn", "triangle-alert"),
+		BadgeState::None | BadgeState::Scanning => ("none", "clock"),
 	}
 }
 
-fn row(ctx: &TeamCtx, r: &OverviewRow) -> Vec<Markup> {
+fn resource(ctx: &TeamCtx, r: &OverviewRow) -> Markup {
 	let href = tab_url(ctx.team.id, r.project_id, r.subject);
-	vec![
-		html! { a class="font-medium underline-offset-4 hover:underline" href=(href) { (r.name) } },
-		html! { span class="inline-flex items-center gap-2" { (icon(kind_icon(r.kind_label))) (r.kind_label) } },
-		html! { (r.project_name) },
-		html! {
+	let (state, glyph) = mark(r.badge.state);
+	html! {
+		li class="ui-card ui-scan-card" {
+			span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
+			div class="ui-scan-id" {
+				h2 { a href=(href) { (r.name) } }
+				p { (r.kind_label) " \u{b7} " (r.project_name) }
+			}
 			@if r.badge.state == BadgeState::None {
-				span class="text-muted-foreground" { "Not scanned yet" }
+				span class="text-sm text-muted-foreground" { "Not scanned yet" }
 			} @else {
 				(security_badge(&r.badge, Some(&href)))
 			}
-		},
-	]
+		}
+	}
 }
 
 /// A sentence for the top of the page: how many need attention first.
@@ -55,11 +66,44 @@ fn summary(rows: &[OverviewRow]) -> String {
 	}
 }
 
+fn audit_card(ctx: &TeamCtx, events: &[Event]) -> Markup {
+	let log = format!("/teams/{}/settings/audit", ctx.team.id);
+	let export = link_button(
+		Variant::Outline,
+		Size::Sm,
+		&format!("{log}/export"),
+		&html! { (icon("download")) "Export" },
+	);
+	card(&html! {
+		(card_section("Audit log", None, Some(&export)))
+		@if events.is_empty() {
+			(card_content(&html! { p class="text-sm text-muted-foreground" { "Nothing yet." } }))
+		} @else {
+			(card_content(&audit_table("security-audit", "Latest audit events", ctx.team.id, events)))
+			(card_content(&html! { p class="ui-hint" { a href=(log) class="ui-link" { "See the whole audit log" } } }))
+		}
+	})
+}
+
 pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
 	let rows = service::overview(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let cells: Vec<Vec<Markup>> = rows.iter().map(|r| row(&ctx, r)).collect();
+	let events = if ctx.perms.can(Action::Read, Resource::Audit) {
+		Some(
+			podkit_core::audit::service::list(
+				&s.db,
+				ctx.user.id,
+				ctx.team.id,
+				&Filter::default(),
+				EVENTS,
+			)
+			.await
+			.map_err(|e| error::page(&ctx, &e))?,
+		)
+	} else {
+		None
+	};
 	let body = html! {
 		div class="ui-page-body" {
 			header class="ui-page-head" {
@@ -71,7 +115,7 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					}
 				}
 			}
-			@if cells.is_empty() {
+			@if rows.is_empty() {
 				(empty_state(
 					"shield",
 					"Nothing to scan yet",
@@ -79,13 +123,11 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					None,
 				))
 			} @else {
-				(table(
-					"security-overview",
-					"Resources by security risk",
-					&["Resource", "Type", "Project", "Security"],
-					&cells,
-				))
+				ul class="ui-scan-grid" {
+					@for row in &rows { (resource(&ctx, row)) }
+				}
 			}
+			@if let Some(events) = &events { (audit_card(&ctx, events)) }
 		}
 	};
 	Ok(app_page(&ctx, "Security", &[("Security", None)], &body))

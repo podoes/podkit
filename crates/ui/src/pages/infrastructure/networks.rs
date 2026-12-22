@@ -1,4 +1,4 @@
-//! Every network of every server on one page: who is on it and whether it can reach the
+//! Every network of every server in one table: who is on it and whether it can reach the
 //! outside. Making, importing and deleting networks stays on a server's own Networks tab,
 //! where the agent is; this page is where Infrastructure → Networks leads.
 
@@ -6,10 +6,8 @@ use axum::extract::State;
 use axum::response::Response;
 use maud::{Markup, html};
 
-use super::crumbs;
-use crate::components::{
-	Size, Tone, Variant, badge, card, card_content, card_section, empty_state, link_button, table,
-};
+use super::{Tab, crumbs, tabs};
+use crate::components::{Size, Tone, Variant, badge, empty_state, link_button, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
@@ -19,61 +17,64 @@ use podkit_core::servers::Server;
 use podkit_core::servers::service as server_service;
 use podkit_core::state::AppState;
 
+/// The kind, with whether the network can reach outside when it cannot.
 fn kind_tag(view: &NetworkView) -> Markup {
 	let n = &view.network;
-	if n.is_environment() {
-		badge(Tone::Progress, "Environment")
+	let (tone, kind) = if n.is_environment() {
+		(Tone::Progress, "Environment")
 	} else if n.imported {
-		badge(Tone::Neutral, "Imported")
+		(Tone::Neutral, "Imported")
 	} else {
-		badge(Tone::Neutral, "User")
+		(Tone::Neutral, "User")
+	};
+	if n.internal {
+		badge(Tone::Warning, &format!("{kind} · No outbound"))
+	} else {
+		badge(tone, kind)
 	}
 }
 
-fn rows(views: &[NetworkView]) -> Vec<Vec<Markup>> {
-	views
-		.iter()
-		.map(|v| {
+/// Every network of every server in one table; a server with none is named under it.
+fn table_of(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup {
+	let mut rows = Vec::new();
+	for (server, views) in per_server {
+		let base = format!("{}/networks", detail_url(ctx.team.id, server.id));
+		for (i, v) in views.iter().enumerate() {
 			let names: Vec<&str> = v.members.iter().map(|m| m.name.as_str()).collect();
-			vec![
-				html! { span class="font-medium" { (v.network.name) } },
-				kind_tag(v),
+			rows.push(vec![
 				html! {
-					@if v.network.internal { (badge(Tone::Warning, "No outbound")) } @else { (badge(Tone::Neutral, "Outbound")) }
+					span class="ui-mono" id=[(i == 0).then(|| format!("server-{}", server.id))] { (v.network.name) }
 				},
+				kind_tag(v),
 				html! {
 					@if names.is_empty() { span class="text-muted-foreground" { "Nobody yet" } }
 					@else { (names.join(", ")) }
 				},
-			]
-		})
-		.collect()
-}
-
-fn server_card(ctx: &TeamCtx, server: &Server, views: &[NetworkView]) -> Markup {
-	let manage = link_button(
-		Variant::Outline,
-		Size::Sm,
-		&format!("{}/networks", detail_url(ctx.team.id, server.id)),
-		&html! { "Manage" span class="ui-visually-hidden" { " networks of " (server.name) } },
-	);
+				html! { a class="underline-offset-4 hover:underline" href=(detail_url(ctx.team.id, server.id)) { (server.name) } },
+				link_button(
+					Variant::Ghost,
+					Size::Sm,
+					&base,
+					&html! { "Manage" span class="ui-visually-hidden" { " networks of " (server.name) } },
+				),
+			]);
+		}
+	}
+	let empty = per_server.iter().filter(|(_, views)| views.is_empty());
 	html! {
-		div id={ "server-" (server.id) } class="ui-infra-netcard" {
-			(card(&html! {
-				(card_section(&server.name, Some(&format!("{} on this server.", match views.len() { 1 => "1 network".to_owned(), n => format!("{n} networks") })), Some(&manage)))
-				(card_content(&html! {
-					@if views.is_empty() {
-						p class="ui-infra-note" { "None yet. One appears with the first deploy of an environment." }
-					} @else {
-						(table(
-							&format!("networks-of-{}", server.id),
-							&format!("Networks on {}", server.name),
-							&["Network", "Kind", "Outbound", "Used by"],
-							&rows(views),
-						))
+		section class="ui-card" aria-labelledby="networks-title" {
+			div class="ui-card-h" { h2 id="networks-title" class="ui-card-title" { "Networks" } }
+			div class="ui-card-b" {
+				@if !rows.is_empty() {
+					(table("team-networks", "Networks of every server", &["Network", "Kind", "Members", "Server", ""], &rows))
+				}
+				@for (server, _) in empty {
+					p id={ "server-" (server.id) } class="ui-infra-note" {
+						"No networks on " (server.name) " yet. One appears with the first deploy of an environment. "
+						a class="underline underline-offset-4" href={ (detail_url(ctx.team.id, server.id)) "/networks" } { "Manage" }
 					}
-				}))
-			}))
+				}
+			}
 		}
 	}
 }
@@ -82,12 +83,12 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	let list = server_service::list(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let mut cards = Vec::new();
-	for server in &list {
+	let mut per_server = Vec::with_capacity(list.len());
+	for server in list {
 		let views = network_service::list(&s, ctx.user.id, ctx.team.id, server.id)
 			.await
 			.map_err(|e| error::page(&ctx, &e))?;
-		cards.push(server_card(&ctx, server, &views));
+		per_server.push((server, views));
 	}
 	let body = html! {
 		div class="ui-page-body" {
@@ -97,10 +98,11 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					p class="ui-lede" { "Resources on a network reach each other by name. Each environment has its own; add shared ones where two need to talk." }
 				}
 			}
-			@if cards.is_empty() {
+			(tabs(ctx.team.id, Tab::Networks))
+			@if per_server.is_empty() {
 				(empty_state("server", "No servers yet", Some("Networks belong to a server. Add a server first."), None))
 			} @else {
-				div class="ui-infra" { @for c in &cards { (c) } }
+				(table_of(&ctx, &per_server))
 			}
 		}
 	};

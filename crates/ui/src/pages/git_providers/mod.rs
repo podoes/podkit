@@ -1,10 +1,13 @@
 //! Git providers (Infrastructure → Git providers): the team's GitHub Apps and its GitLab and Gitea servers.
 //! Connect one once, then pick a repository from it when creating an application.
 //!
-//! This is an Operate surface: a table of providers, one menu per row. Everything secret is
+//! This is an Operate surface: a card per provider with its menu, a card that connects each kind
+//! not yet connected, and the repositories the applications clone through them. Everything secret is
 //! write-only: a token travels in a signal once and is cleared; a GitHub App's private key never
 //! reaches the browser at all (GitHub hands it to podkit's server). Nothing on this page is
 //! derived from a stored credential.
+
+use std::collections::BTreeMap;
 
 use axum::Router;
 use axum::extract::State;
@@ -15,8 +18,8 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, MENU_ITEM, MENU_ITEM_DANGER, Size, Tone, Variant, banner,
-	button_class, dropdown_menu, empty_state, icon, menu_label, menu_separator, table,
+	BannerKind, MENU_ITEM, MENU_ITEM_DANGER, Size, Variant, banner, button_class, dropdown_menu,
+	empty_state, icon, menu_label, menu_separator, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -24,8 +27,8 @@ use crate::layout::{Crumb, app_page};
 use crate::pages::projects::cards::relative_time;
 use crate::sse::js_string;
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::git_providers::Kind;
 use podkit_core::git_providers::service::{self, ProviderView};
+use podkit_core::git_providers::{Kind, UsedBy};
 use podkit_core::ids::TeamId;
 use podkit_core::state::AppState;
 
@@ -113,6 +116,7 @@ fn used_by(ctx: &TeamCtx, p: &ProviderView) -> Markup {
 			span class="text-muted-foreground" { "Not used" }
 		} @else {
 			span class="ui-key-uses" {
+				"Used by "
 				@for (i, app) in p.used_by.iter().enumerate() {
 					@if i > 0 { ", " }
 					a class="underline underline-offset-4" href={ (base) "/projects/" (app.project_id) "/apps/" (app.id) } { (app.name) }
@@ -160,32 +164,124 @@ fn row_menu(p: &ProviderView, can_test: bool, can_delete: bool, team: TeamId) ->
 	}
 }
 
-fn provider_table(
-	ctx: &TeamCtx,
-	providers: &[ProviderView],
-	can_test: bool,
-	can_delete: bool,
-) -> Markup {
+fn tile() -> Markup {
+	html! { span class="ui-pick-icon" aria-hidden="true" { (icon("git-branch")) } }
+}
+
+/// One card per connected provider: what it is, who uses it and its menu.
+fn provider_card(ctx: &TeamCtx, p: &ProviderView, can_test: bool, can_delete: bool) -> Markup {
 	let now = OffsetDateTime::now_utc();
-	let rows: Vec<Vec<Markup>> = providers
+	html! {
+		li class="ui-card ui-gp" {
+			div class="ui-gp-head" {
+				(tile())
+				div class="ui-row-main" {
+					h2 class="ui-row-name" { (p.name) }
+					p class="ui-row-sub" { (p.kind.label()) " · " (host_of(&p.base_url)) }
+				}
+				(row_menu(p, can_test, can_delete, ctx.team.id))
+			}
+			div class="ui-gp-foot" {
+				span class="ui-gp-uses" { (used_by(ctx, p)) }
+				span class="ui-infra-note" { "Added " (relative_time(p.created_at, now)) }
+			}
+		}
+	}
+}
+
+/// The name of the service a kind connects to.
+fn service_name(kind: Kind) -> &'static str {
+	match kind {
+		Kind::GithubApp => "GitHub",
+		_ => kind.label(),
+	}
+}
+
+/// A kind nothing is connected to yet, with the button that connects it.
+fn connect_card(kind: Kind, dialog: &str, sub: &str) -> Markup {
+	html! {
+		li class="ui-card ui-gp" {
+			div class="ui-gp-head" {
+				(tile())
+				div class="ui-row-main" {
+					h2 class="ui-row-name" { (service_name(kind)) }
+					p class="ui-row-sub" { (sub) }
+				}
+			}
+			div class="ui-gp-foot" {
+				span class="ui-infra-note" { "Not connected" }
+				(dialogs::open_button(dialog, &button_class(Variant::Default, Size::Sm), &html! {
+					"Connect" span class="ui-visually-hidden" { " " (service_name(kind)) }
+				}))
+			}
+		}
+	}
+}
+
+const KINDS: [(Kind, &str, &str); 4] = [
+	(Kind::GithubApp, dialogs::GITHUB, "GitHub App"),
+	(Kind::Gitlab, dialogs::GITLAB, "gitlab.com or self-managed"),
+	(Kind::Gitea, dialogs::GITEA, "Gitea or Forgejo"),
+	(Kind::Bitbucket, dialogs::BITBUCKET, "Bitbucket Cloud"),
+];
+
+/// The header's menu: connect one more of any kind.
+fn add_menu() -> Markup {
+	html! {
+		(dropdown_menu(
+			"add-provider-menu",
+			&button_class(Variant::Default, Size::Md),
+			"Add provider",
+			&html! { (icon("plus")) "Add provider" },
+			&html! {
+				@for (kind, dialog, _) in KINDS {
+					button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(dialog)
+						aria-haspopup="dialog" "data-on:click"={ "el.commandForElement || document.getElementById('" (dialog) "').showModal()" } {
+						(service_name(kind))
+					}
+				}
+			},
+		))
+	}
+}
+
+/// The repositories the applications clone through a provider, one row each.
+fn repositories(ctx: &TeamCtx, providers: &[ProviderView]) -> Markup {
+	let mut repos: BTreeMap<(&str, &str, i64), Vec<&UsedBy>> = BTreeMap::new();
+	for p in providers {
+		for app in &p.used_by {
+			repos
+				.entry((&app.repo, &p.name, p.id.0))
+				.or_default()
+				.push(app);
+		}
+	}
+	let base = format!("/teams/{}", ctx.team.id);
+	let rows: Vec<Vec<Markup>> = repos
 		.iter()
-		.map(|p| {
+		.map(|((repo, provider, _), apps)| {
 			vec![
-				html! { (p.name) },
-				html! { span class=(Tone::Neutral.badge_class()) { (p.kind.label()) } },
-				html! { span class="ui-key-fp" { (host_of(&p.base_url)) } },
-				used_by(ctx, p),
-				relative_time(p.created_at, now),
-				row_menu(p, can_test, can_delete, ctx.team.id),
+				html! { span class="ui-mono" { (repo) } },
+				html! { (provider) },
+				html! {
+					@for (i, app) in apps.iter().enumerate() {
+						@if i > 0 { ", " }
+						a class="underline underline-offset-4" href={ (base) "/projects/" (app.project_id) "/apps/" (app.id) } { (app.name) }
+					}
+				},
 			]
 		})
 		.collect();
-	table(
-		"provider-list",
-		"Git providers",
-		&["Name", "Type", "Address", "Used by", "Added", ""],
-		&rows,
-	)
+	html! {
+		@if !rows.is_empty() {
+			section class="ui-card" aria-labelledby="repos-title" {
+				div class="ui-card-h" { h2 id="repos-title" class="ui-card-title" { "Repositories in use" } }
+				div class="ui-card-b" {
+					(table("repo-list", "Repositories in use", &["Repository", "Provider", "Apps"], &rows))
+				}
+			}
+		}
+	}
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -220,12 +316,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}
 				}
 				@if can_create {
-					div class="ui-page-actions" {
-						(dialogs::open_button(dialogs::GITHUB, BUTTON, &html! { (icon("plus")) "Connect GitHub" }))
-						(dialogs::open_button(dialogs::GITLAB, BUTTON_OUTLINE, &html! { "GitLab" }))
-						(dialogs::open_button(dialogs::GITEA, BUTTON_OUTLINE, &html! { "Gitea" }))
-						(dialogs::open_button(dialogs::BITBUCKET, BUTTON_OUTLINE, &html! { "Bitbucket" }))
-					}
+					div class="ui-page-actions" { (add_menu()) }
 				}
 			}
 			@if !public {
@@ -247,9 +338,18 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}),
 					None,
 				))
-			} @else {
-				(provider_table(&ctx, &providers, can_update, can_delete))
 			}
+			@if can_create || !providers.is_empty() {
+				ul class="ui-gp-grid" id=[(!providers.is_empty()).then_some("provider-list")] aria-label="Git providers" {
+					@for p in &providers { (provider_card(&ctx, p, can_update, can_delete)) }
+					@if can_create {
+						@for (kind, dialog, sub) in KINDS {
+							@if !providers.iter().any(|p| p.kind == kind) { (connect_card(kind, dialog, sub)) }
+						}
+					}
+				}
+			}
+			(repositories(&ctx, &providers))
 			@if can_create {
 				(dialogs::github_dialog(ctx.team.id, public))
 				(dialogs::token_dialog(ctx.team.id, Kind::Gitlab))

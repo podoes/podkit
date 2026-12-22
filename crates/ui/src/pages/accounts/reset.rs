@@ -7,7 +7,7 @@
 
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::http::header;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use datastar::axum::ReadSignals;
@@ -15,7 +15,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{BUTTON, INPUT, LABEL, icon, reveal_button};
+use crate::components::{BUTTON, BannerKind, INPUT, LABEL, banner, icon, reveal_button};
 use crate::layout::{self, form_banner};
 use crate::{error, sse};
 use podkit_core::auth::password;
@@ -27,63 +27,63 @@ pub fn router() -> Router<AppState> {
 		.route("/login/reset/{token}", get(reset_page).post(reset))
 }
 
+/// The way back under a form or a notice.
 fn back_to_sign_in() -> Markup {
 	html! {
-		a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login" {
-			(icon("arrow-left"))
-			span { "Back to sign in" }
-		}
+		p class="ui-auth-back" { a href="/login" { "Back to sign in" } }
 	}
-}
-
-/// A page with a message and the way back, for what is not a form.
-fn notice(title: &str, text: &str, status: axum::http::StatusCode) -> Response {
-	let card = html! {
-		div class="ui-auth-head" {
-			h1 id="auth-t" { (title) }
-			p class="ui-lede" { (text) }
-		}
-		(back_to_sign_in())
-	};
-	(status, layout::auth_page(title, None, &card, None)).into_response()
 }
 
 // --- asking for a link -----------------------------------------------------------------
 
 async fn forgot_page(State(s): State<AppState>) -> Response {
 	if !password::reset_available(&s) {
-		return notice(
-			"Password reset is not set up",
-			"This podkit instance cannot send email, so it cannot send a reset link. Whoever runs it turns that on with SMTP_HOST.",
-			axum::http::StatusCode::NOT_FOUND,
-		);
+		let card = html! {
+			div class="ui-auth-head" {
+				h1 id="auth-t" { "Reset your password" }
+			}
+			(banner(
+				BannerKind::Warning,
+				Some("Email isn't set up here"),
+				"This podkit instance cannot send email, so it cannot send a reset link. Whoever runs it turns that on with SMTP_HOST.",
+				None,
+			))
+			(back_to_sign_in())
+		};
+		return (
+			StatusCode::NOT_FOUND,
+			layout::auth_page("Password reset is not set up", None, &card),
+		)
+			.into_response();
 	}
 	let card = html! {
 		div class="ui-auth-head" {
 			h1 id="auth-t" { "Reset your password" }
-			p class="ui-lede" { "Enter the email of your account and we will send you a link to choose a new password." }
+			p class="ui-lede" { "We'll email you a link that works for 30 minutes." }
 		}
-		form class="ui-auth-form" "data-show"="!$_sent" "data-on:submit"="evt.preventDefault(); @post('/login/forgot')" {
+		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login/forgot')" {
 			div class="ui-field-group" {
 				label class=(LABEL) for="fp-email" { "Email" }
 				input id="fp-email" class=(INPUT) type="email" autocomplete="username" required autofocus placeholder="you@example.com" "data-bind:email";
 			}
 			(form_banner())
 			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Send the link" }
-				(icon("arrow-right"))
+				span { "Send reset link" }
 			}
 		}
-		p class="ui-lede" role="status" "data-show"="$_sent" style="display: none" {
-			"If an account uses that address, a link is on its way. It works once and expires in 30 minutes."
+		div class="ui-banner ui-banner-ok" role="status" "data-show"="$_sent" style="display: none" {
+			(icon("check"))
+			div class="ui-banner-body" {
+				b { "Check your email" }
+				p { "If an account uses that address, a link is on its way. It works once. Nothing after 5 minutes? Check spam, then ask again." }
+			}
 		}
-		p class="ui-auth-foot" { a href="/login" { "Back to sign in" } }
+		(back_to_sign_in())
 	};
 	layout::auth_page(
 		"Reset your password",
 		Some("{email: '', _error: '', _sent: false}"),
 		&card,
-		Some(&layout::auth_meta()),
 	)
 	.into_response()
 }
@@ -105,7 +105,8 @@ async fn forgot(
 
 // --- choosing the new password -----------------------------------------------------------
 
-const BAD_LINK: &str = "This reset link is not valid any more. Ask for a new one.";
+const BAD_LINK: &str =
+	"This reset link is not valid any more. Links work for 30 minutes and only once.";
 
 /// The page keeps the token out of caches and out of the `Referer` of anything it links to.
 fn private(page: Response) -> Response {
@@ -116,22 +117,40 @@ fn private(page: Response) -> Response {
 	page
 }
 
-async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Response {
-	match password::link_works(&s, &token).await {
-		Ok(true) => {}
-		Ok(false) => {
-			return private(notice(
-				"This link does not work",
-				BAD_LINK,
-				axum::http::StatusCode::NOT_FOUND,
-			));
+/// What a link that no longer works leads to.
+fn dead_link() -> Response {
+	let card = html! {
+		div class="ui-auth-head" {
+			h1 id="auth-t" { "This link does not work" }
 		}
+		(banner(
+			BannerKind::Error,
+			Some("Link expired"),
+			BAD_LINK,
+			None,
+		))
+		a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login/forgot" {
+			span { "Send a new one" }
+		}
+		(back_to_sign_in())
+	};
+	(
+		StatusCode::NOT_FOUND,
+		layout::auth_page("This link does not work", None, &card),
+	)
+		.into_response()
+}
+
+async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Response {
+	let email = match password::link_email(&s, &token).await {
+		Ok(Some(email)) => email,
+		Ok(None) => return private(dead_link()),
 		Err(e) => return error::bare(None, &e),
-	}
+	};
 	let card = html! {
 		div class="ui-auth-head" {
 			h1 id="auth-t" { "Choose a new password" }
-			p class="ui-lede" { "You will be signed out everywhere. Two-step verification, if you use it, still applies the next time you sign in. API tokens, passkeys and linked sign-ins are not removed." }
+			p class="ui-lede" { "For " (email) ". You will be signed out everywhere." }
 		}
 		form class="ui-auth-form" "data-show"="!$_done" "data-on:submit"="evt.preventDefault(); @post(window.location.pathname)" {
 			div class="ui-field-group" {
@@ -140,10 +159,10 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 					input id="rp-pw" class=(INPUT) type="password" autocomplete="new-password" required autofocus minlength="8" "data-bind:password";
 					(reveal_button())
 				}
-				p class="ui-hint" { "At least 8 characters." }
+				p class="ui-hint" { "At least 8 characters. A passphrase works well." }
 			}
 			div class="ui-field-group" {
-				label class=(LABEL) for="rp-confirm" { "Confirm password" }
+				label class=(LABEL) for="rp-confirm" { "Repeat it" }
 				div class="ui-pw" {
 					input id="rp-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
 					(reveal_button())
@@ -152,15 +171,14 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 			(form_banner())
 			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Change password" }
-				(icon("arrow-right"))
 			}
+			p class="ui-auth-foot" { "Two-step verification, if you use it, still applies the next time you sign in. API tokens, passkeys and linked sign-ins are not removed." }
 		}
-		div "data-show"="$_done" style="display: none" role="status" {
+		div class="ui-auth-form" "data-show"="$_done" style="display: none" role="status" {
 			p class="ui-lede" { "Your password is changed and every session was signed out. Sign in with the new one." }
 			p class="ui-hint" { (password::STILL_WORKS) }
 			a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login" {
 				span { "Sign in" }
-				(icon("arrow-right"))
 			}
 		}
 	};
@@ -169,7 +187,6 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 			"Choose a new password",
 			Some("{password: '', confirm: '', _error: '', _done: false}"),
 			&card,
-			Some(&layout::auth_meta()),
 		)
 		.into_response(),
 	)

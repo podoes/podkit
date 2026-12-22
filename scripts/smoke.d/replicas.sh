@@ -1,4 +1,4 @@
-# Smoke section for replicas (roadmap B9): the General tab has the Replicas section, a save
+# Smoke section for replicas (roadmap B9): an application has a Replicas page, a save
 # stores the settings and shows them back, a count over ten is refused whole, and the count
 # goes back to one. Needs no running container: it only exercises the form.
 section_replicas() {
@@ -17,14 +17,12 @@ section_replicas() {
 	ui_post "$base/apps" "$form"
 	app="$(api GET "/api/v1/teams/$TEAM/projects/$project/applications" | jq -er --arg s "$slug" '.[] | select(.slug == $s) | .id')"
 
-	expect_page "$base/apps/$app/settings" "Replicas"
-	save="$(jq -n --arg slug "$slug" '{
-		name: "Smoke replicas app", slug: $slug, repo_url: "", git_ref: "main", image: "traefik/whoami:v1.10",
-		container_port: "80", memory_limit_mb: "", cpu_limit: "",
-		rp_count: "3", rp_sticky: true, rp_surge: "1", rp_unavail: "0", rp_shared: false}')"
+	expect_page "$base/apps/$app/replicas" "Replicas"
+	save='{"rp_count": "3", "rp_sticky": true, "rp_surge": "1", "rp_unavail": "0", "rp_shared": false}'
+
 	ui_post "$base/apps/$app/settings" "$save"
 	grep -qF 'Settings saved' "$BODY" || fail "replicas save: $(head -c 300 "$BODY")"
-	expect_page "$base/apps/$app/settings" "&quot;rp_count&quot;:&quot;3&quot;"
+	expect_page "$base/apps/$app/replicas" "&quot;rp_count&quot;:&quot;3&quot;"
 	echo "ok   POST $base/apps/$app/settings (3 replicas)"
 
 	ui_post "$base/apps/$app/settings" "$(jq '.rp_count = "11"' <<<"$save")"

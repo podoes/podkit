@@ -50,7 +50,7 @@ pub fn tone(severity: Severity) -> Tone {
 
 /// A link target inside podkit, or nothing: what is stored is ours, but a page that links to
 /// whatever a row says would be one bad row from an open redirect.
-fn local(link: Option<&str>) -> Option<&str> {
+pub(super) fn local(link: Option<&str>) -> Option<&str> {
 	link.filter(|l| l.starts_with('/') && !l.starts_with("//") && !l.contains('\\'))
 }
 

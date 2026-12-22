@@ -171,7 +171,7 @@ fn links_card(ctx: &TeamCtx, detail: &Detail, project: ProjectId, linked: &[Link
 	html! {
 		div id="mcp-links" {
 			(card(&html! {
-				(card_section("Linked applications", Some("Link an application from the MCP tab of its own page. It gets the URL and its key on its next deploy."), None))
+				(card_section("Linked applications", Some("Link an application from its MCP page. It gets the URL and its key on its next deploy."), None))
 				(card_content(&html! {
 					@if linked.is_empty() {
 						p class="text-sm text-muted-foreground" { "No application uses this server yet." }

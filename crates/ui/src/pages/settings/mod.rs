@@ -20,9 +20,13 @@ mod team;
 mod tokens;
 mod usage;
 
+/// The theme choice, on Appearance and on Profile.
+pub(crate) use appearance::theme_card;
 /// The settings frame, for pages of other areas that sit among them (the Hugging Face token).
 pub use audit::activity;
-pub use frame::{settings_body, settings_crumbs};
+pub use frame::{head, settings_body, settings_body_with, settings_crumbs};
+/// Revoking a token from the team's MCP page: the same dialog and route as the tokens page.
+pub(crate) use tokens::{revoke_dialog, revoke_open};
 
 pub fn router() -> Router<AppState> {
 	Router::new()

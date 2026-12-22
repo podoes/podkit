@@ -16,6 +16,7 @@ use podkit_core::error::ServerError;
 use podkit_core::ids::{
 	ApplicationId, DatabaseId, EnvironmentId, ModelId, ProjectId, StackId, TeamId, UserId,
 };
+use podkit_core::projects::nav::NavProject;
 use podkit_core::projects::{self, Project};
 use podkit_core::servers::AgentSummary;
 use podkit_core::state::AppState;
@@ -105,9 +106,14 @@ pub struct TeamCtx {
 	pub scope: Option<ProjectScope>,
 	/// Events the user has not read yet, for the bell. Counted on page loads only.
 	pub unread: i64,
-	/// The team's servers at a glance, for the sidebar's agent card. Read on page loads
+	/// The team's servers at a glance, for the sidebar's server card. Read on page loads
 	/// only, and only for someone who may read servers.
 	pub agents: Option<AgentSummary>,
+	/// Memory in use and in total on those servers, in bytes; `None` without recent samples.
+	pub memory: Option<(i64, i64)>,
+	/// The team's projects and their resources' states, for the sidebar. Read on page loads
+	/// only.
+	pub nav: Vec<NavProject>,
 	/// Whether the user may create a team (`TEAM_CREATION`); the switcher offers it only then.
 	pub can_create_team: bool,
 	/// Whether the person is the instance administrator; the menu offers Administration
@@ -237,21 +243,49 @@ async fn is_admin(state: &AppState, parts: &Parts, user: &UiUser) -> bool {
 			.unwrap_or(false)
 }
 
-/// One aggregate over the team's servers, from what the status sync stored: the shell never
+/// A page load, not an action and not a Datastar fragment: only it renders the shell.
+fn is_page_load(parts: &Parts) -> bool {
+	is_navigation(&parts.method) && !parts.headers.contains_key("datastar-request")
+}
+
+/// The sidebar's figures, from what the status sync and the sampler stored: the shell never
 /// reaches an agent. A failure only hides the card.
-async fn agents_of(
+async fn servers_of(
 	state: &AppState,
 	parts: &Parts,
 	perms: &Permissions,
 	team: TeamId,
-) -> Option<AgentSummary> {
-	if is_navigation(&parts.method) && perms.can(Action::Read, Perm::Server) {
-		podkit_core::servers::agent_summary(&state.db, team)
+) -> (Option<AgentSummary>, Option<(i64, i64)>) {
+	if !is_navigation(&parts.method) || !perms.can(Action::Read, Perm::Server) {
+		return (None, None);
+	}
+	let agents = podkit_core::servers::agent_summary(&state.db, team)
+		.await
+		.ok();
+	let memory = if is_page_load(parts) {
+		podkit_core::servers::memory_in_use(&state.db, team)
 			.await
 			.ok()
+			.flatten()
 	} else {
 		None
+	};
+	(agents, memory)
+}
+
+/// The sidebar's projects and resources; a failure only leaves them out.
+async fn nav_of(
+	state: &AppState,
+	parts: &Parts,
+	perms: &Permissions,
+	team: TeamId,
+) -> Vec<NavProject> {
+	if !is_page_load(parts) {
+		return Vec::new();
 	}
+	podkit_core::projects::nav::sidebar(&state.db, perms, team)
+		.await
+		.unwrap_or_default()
 }
 
 /// Whether the switcher offers "New team"; a failed lookup hides it.
@@ -355,7 +389,8 @@ impl FromRequestParts<AppState> for TeamCtx {
 			0
 		};
 
-		let agents = agents_of(state, parts, &perms, team_id).await;
+		let (agents, memory) = servers_of(state, parts, &perms, team_id).await;
+		let nav = nav_of(state, parts, &perms, team_id).await;
 
 		Ok(Self {
 			can_create_team: is_navigation(&parts.method) && may_create_team(state, &user).await,
@@ -368,6 +403,8 @@ impl FromRequestParts<AppState> for TeamCtx {
 			scope,
 			unread,
 			agents,
+			memory,
+			nav,
 		})
 	}
 }

@@ -110,7 +110,7 @@ async fn presets_ui_a_file_handed_in_is_kept_marked_and_shown_whole_before_it_is
 	let w = World::new(db).await;
 	let (status, list) = w.page("").await;
 	assert_eq!(status, StatusCode::OK);
-	assert_contains(page_main(&list), "From the catalog");
+	assert_contains(page_main(&list), "How presets are made");
 	assert_contains(page_main(&list), "Keep a preset from a file");
 
 	let file = json!([{
@@ -250,14 +250,13 @@ async fn presets_ui_saving_a_project_shows_what_is_kept_first(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn presets_ui_the_list_shows_each_preset_as_a_card_of_what_it_holds(db: PgPool) {
+async fn presets_ui_the_list_shows_each_preset_with_what_it_holds(db: PgPool) {
 	let w = World::new(db).await;
 	let kept = w.kept().await;
 	let (status, list) = w.page("").await;
 	assert_eq!(status, StatusCode::OK);
 	let main = page_main(&list);
-	// One card: the whole of it opens the preset's page, and it says what is inside.
-	assert_contains(main, "ui-link-card");
+	// One row: it leads to the preset's page, and says what is inside.
 	assert_contains(main, &format!("href=\"{}\"", w.url(&kept)));
 	assert_contains(main, "1 environment \u{b7} 1 application \u{b7} 1 database");
 	assert_contains(main, "Contains web, main");

@@ -1,9 +1,11 @@
-//! The Git tab of an application cloned from a repository: its Autodeploy section.
+//! The Git page of an application cloned from a repository.
 //!
-//! Three cards. The rules (which pushes deploy, whether to wait for the commit's checks, what
-//! to post back) are one form with the save bar. The freeze windows are listed with their own
-//! small form, since a form cannot hold another. The recent pushes say what became of each
-//! push, and let someone who may deploy send a waiting one now.
+//! Three cards. The repository and its rules (which pushes deploy, whether to wait for the
+//! commit's checks, what to post back) are one form with the save bar. The freeze windows are
+//! listed with their own small form, since a form cannot hold another. The recent pushes say
+//! what became of each push, and let someone who may deploy send a waiting one now.
+//!
+//! The rules' route also takes the Previews page's fields; each page sends only its own.
 //!
 //! The page reads and writes through `autodeploy::service`, which authorizes and scopes.
 
@@ -18,12 +20,14 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::chrome::dot;
-use super::previews_card;
-use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, toast_ok};
+use super::{
+	AppPath, Tab, app_url, forbid_unless_allowed, header, load, page, previews_card, switch_row,
+	toast_ok,
+};
 use crate::components::{
-	CHECKBOX, INPUT, LABEL, SELECT, Size, Status as Shape, TEXTAREA, Tone, Variant, badge,
-	button_class, card, card_content, card_section, empty_state, icon, save_bar, save_bar_saved,
-	table,
+	INPUT, LABEL, LogoSize, SELECT, Size, Status as Shape, TEXTAREA, Tone, Variant, badge,
+	button_class, card, card_content, card_section, empty_state, icon, link_button, logo, save_bar,
+	save_bar_saved, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -36,10 +40,10 @@ use podkit_core::autodeploy::rules::{self, Window};
 use podkit_core::autodeploy::service::{self, FreezeInput, SettingsInput, View};
 use podkit_core::autodeploy::{Freeze, PushRow, Settings, State as PushState};
 use podkit_core::error::ServerError;
+use podkit_core::git_providers::service as git_providers;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
-use podkit_core::previews::service::{
-	self as previews, SettingsInput as PreviewInput, View as PreviewView,
-};
+use podkit_core::previews::service::{self as previews, SettingsInput as PreviewInput};
+use podkit_core::projects::overview::application_mark;
 use podkit_core::state::AppState;
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/git";
@@ -89,7 +93,7 @@ fn text_or_number<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
 	reason = "mirrors the form field names"
 )]
 struct RuleSignals {
-	ad_enabled: bool,
+	ad_enabled: Option<bool>,
 	ad_branches: String,
 	ad_tags: bool,
 	ad_paths: String,
@@ -98,7 +102,7 @@ struct RuleSignals {
 	ad_timeout: String,
 	ad_anyway: bool,
 	ad_status: bool,
-	pv_enabled: bool,
+	pv_enabled: Option<bool>,
 	pv_command: String,
 	#[serde(deserialize_with = "text_or_number")]
 	pv_max: String,
@@ -116,7 +120,7 @@ struct RuleSignals {
 impl RuleSignals {
 	fn previews(&self) -> PreviewInput {
 		PreviewInput {
-			enabled: self.pv_enabled,
+			enabled: self.pv_enabled.unwrap_or_default(),
 			command: self.pv_command.clone(),
 			max_concurrent: self.pv_max.clone(),
 			ttl_days: self.pv_ttl.clone(),
@@ -130,7 +134,7 @@ impl RuleSignals {
 
 	fn input(self) -> SettingsInput {
 		SettingsInput {
-			enabled: self.ad_enabled,
+			enabled: self.ad_enabled.unwrap_or_default(),
 			branches: self.ad_branches,
 			deploy_tags: self.ad_tags,
 			paths: self.ad_paths,
@@ -241,24 +245,10 @@ fn fact(label: &str, value: &Markup) -> Markup {
 	}
 }
 
-pub(super) fn check(id: &str, signal: &str, label: &str, help: Option<&str>) -> Markup {
-	html! {
-		div class="flex flex-col gap-1" {
-			div class="ui-check" {
-				input id=(id) type="checkbox" class=(CHECKBOX) "data-bind"=(signal);
-				label for=(id) class="cursor-pointer" { (label) }
-			}
-			@if let Some(help) = help {
-				span class={ (HELP) " pl-6" } { (help) }
-			}
-		}
-	}
-}
-
 /// The rules as a form.
 fn rules_fields(has_provider: bool) -> Markup {
 	html! {
-		(check("ad-enabled", "ad_enabled", "Deploy when this repository is pushed to", None))
+		(switch_row("ad-enabled", "ad_enabled", "Deploy when this repository is pushed to", None, false))
 		div class="flex flex-col gap-4" "data-show"="$ad_enabled" {
 			label class=(LABEL) {
 				"Branches"
@@ -269,7 +259,7 @@ fn rules_fields(has_provider: bool) -> Markup {
 					" crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref."
 				}
 			}
-			(check("ad-tags", "ad_tags", "Tag pushes count too", Some("Tags are matched against the same patterns.")))
+			(switch_row("ad-tags", "ad_tags", "Tag pushes count too", Some("Tags are matched against the same patterns."), false))
 			label class=(LABEL) {
 				"Only when these files change"
 				textarea class=(TEXTAREA) rows="3" placeholder="api/**\n!docs/**" autocomplete="off" autocapitalize="none"
@@ -282,16 +272,16 @@ fn rules_fields(has_provider: bool) -> Markup {
 			fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" {
 				legend class="mb-2 text-sm font-medium" { "Commit checks" }
 				@if has_provider {
-					(check("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea and Bitbucket statuses. A failed check means nothing deploys and the team is told.")))
+					(switch_row("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea and Bitbucket statuses. A failed check means nothing deploys and the team is told."), false))
 					div class="flex flex-col gap-3" "data-show"="$ad_wait" {
 						label class=(LABEL) {
 							"Wait up to (minutes)"
 							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,4}" autocomplete="off" enterkeyhint="done"
 								"data-bind:ad_timeout";
 						}
-						(check("ad-anyway", "ad_anyway", "When the wait runs out, deploy anyway", Some("Off: the push is dropped and the team is told.")))
+						(switch_row("ad-anyway", "ad_anyway", "When the wait runs out, deploy anyway", Some("Off: the push is dropped and the team is told."), false))
 					}
-					(check("ad-status", "ad_status", "Post the deploy's state on the commit", Some("Pending, success or failure, with a link back to podkit.")))
+					(switch_row("ad-status", "ad_status", "Post the deploy's state on the commit", Some("Pending, success or failure, with a link back to podkit."), false))
 				} @else {
 					p class="text-sm text-muted-foreground" {
 						"This application is not cloned through a git provider, so podkit can't read checks or post a status. "
@@ -515,60 +505,63 @@ fn pushes_card(base: &str, pushes: &[PushRow], can_deploy: bool) -> Markup {
 		div id="autodeploy-pushes" {
 			(card(&html! {
 				(card_section("Recent pushes", Some("What became of the latest pushes to this repository."), None))
-				(card_content(&html! {
-					@if rows.is_empty() {
-						(empty_state("git-branch", "No pushes yet", Some("Pushes that reach this application show up here with what was done about them."), None))
-					} @else {
+				@if rows.is_empty() {
+					(empty_state("git-branch", "No pushes yet", Some("Pushes that reach this application show up here with what was done about them."), None))
+				} @else {
+					div class="ui-card-table" {
 						(table("autodeploy-pushes-table", "Recent pushes", &["Commit", "Branch", "Result", "When", ""], &rows))
 					}
-				}))
+				}
 			}))
+		}
+	}
+}
+
+/// Which repository the application is cloned from, with the way to change it.
+fn repository(app: &ApplicationView, provider: Option<&str>, change: Option<&str>) -> Markup {
+	let (repo, branch) = header::source_ref(app);
+	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
+	html! {
+		div class="flex flex-wrap items-center gap-3" {
+			(logo(mark.unwrap_or(&app.name), LogoSize::Md))
+			div class="min-w-0 flex-1" {
+				p class="font-medium break-all" { (repo) }
+				p class="ui-hint" {
+					@if let Some(name) = provider { (name) " \u{b7} " }
+					@if let Some(branch) = branch { "branch " (branch) }
+				}
+			}
+			@if let Some(href) = change {
+				(link_button(Variant::Outline, Size::Sm, href, &html! { "Change" }))
+			}
 		}
 	}
 }
 
 fn rules_card(
 	base: &str,
+	repository: &Markup,
 	view: &View,
-	previews: &PreviewView,
 	can_edit: bool,
 	has_provider: bool,
 ) -> Markup {
-	let mut initial = rule_signals(view.settings.as_ref().unwrap_or(&Settings::form_default()));
-	if let (Some(map), Some(extra)) = (
-		initial.as_object_mut(),
-		previews_card::signals(&previews.settings)
-			.as_object()
-			.cloned(),
-	) {
-		map.extend(extra);
-	}
+	let initial = rule_signals(view.settings.as_ref().unwrap_or(&Settings::form_default()));
 	let save = format!("evt.preventDefault(); @post({})", js_string(base));
-	let fields: Vec<&str> = RULE_FIELDS
-		.iter()
-		.chain(previews_card::FIELDS)
-		.copied()
-		.collect();
+	let lead = "What a push to the repository does. Without these rules a push to the followed branch deploys at once.";
 	html! {
 		@if can_edit {
 			form class="flex flex-col gap-6" "data-signals"=(initial.to_string()) "data-on:submit"=(save) {
 				(card(&html! {
-					(card_section(
-						"Autodeploy",
-						Some("What a push to the repository does. Without these rules a push to the followed branch deploys at once."),
-						None,
-					))
-					(card_content(&html! { div class="flex flex-col gap-4" { (rules_fields(has_provider)) } }))
+					(card_section("Repository", Some(lead), None))
+					(card_content(&html! { div class="flex flex-col gap-4" { (repository) (rules_fields(has_provider)) } }))
 				}))
-				(previews_card::settings_card(previews, true))
-				(save_bar(&fields))
+				(save_bar(RULE_FIELDS))
 			}
 		} @else {
 			(card(&html! {
-				(card_section("Autodeploy", None, None))
-				(card_content(&rules_summary(view.settings.as_ref())))
+				(card_section("Repository", None, None))
+				(card_content(&html! { div class="flex flex-col gap-4" { (repository) (rules_summary(view.settings.as_ref())) } }))
 			}))
-			(previews_card::settings_card(previews, false))
 		}
 	}
 }
@@ -576,20 +569,16 @@ fn rules_card(
 fn tab_content(
 	base: &str,
 	app: &ApplicationView,
+	repository: &Markup,
 	view: &View,
-	previews: &PreviewView,
 	can_edit: bool,
 	can_deploy: bool,
-	can_remove: bool,
 ) -> Markup {
 	html! {
 		div class="flex flex-col gap-6" data-signals=(page_signals().to_string()) {
-			(rules_card(base, view, previews, can_edit, app.git_provider_id.is_some()))
+			(rules_card(base, repository, view, can_edit, app.git_provider_id.is_some()))
 			(freeze_card(base, &view.freezes, view.frozen_now, can_edit))
 			(pushes_card(base, &view.pushes, can_deploy))
-			@if previews.has_provider || !previews.previews.is_empty() {
-				(previews_card::list_card(base, &previews.previews, can_remove))
-			}
 		}
 	}
 }
@@ -609,18 +598,24 @@ async fn git_page(
 	let view = service::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let previews = previews::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let base = app_url(ctx.team.id, project.id, app.id) + "/git";
+	// The name of the provider the repository is cloned through, if the user may read it.
+	let provider = match app.git_provider_id {
+		Some(id) => git_providers::get(&s, ctx.user.id, ctx.team.id, id)
+			.await
+			.ok()
+			.map(|p| p.name),
+		None => None,
+	};
+	let app_base = app_url(ctx.team.id, project.id, app.id);
+	let can_edit = ctx.perms.can(Action::Update, Resource::Application);
+	let change = can_edit.then(|| format!("{app_base}/settings"));
 	let content = tab_content(
-		&base,
+		&format!("{app_base}/git"),
 		&app,
+		&repository(&app, provider.as_deref(), change.as_deref()),
 		&view,
-		&previews,
-		ctx.perms.can(Action::Update, Resource::Application),
+		can_edit,
 		ctx.perms.can(Action::Create, Resource::Deployment),
-		ctx.perms.can(Action::Delete, Resource::Application),
 	);
 	Ok(page(&s, &ctx, &project, &app, Tab::Git, &content)
 		.await
@@ -634,14 +629,19 @@ async fn save(
 	ReadSignals(sig): ReadSignals<RuleSignals>,
 ) -> Response {
 	let Path((_, project, app)) = path;
-	let preview_input = sig.previews();
+	let preview_input = sig.pv_enabled.map(|_| sig.previews());
 	let result = async {
-		service::save(&s, ctx.user.id, ctx.team.id, project, app, &sig.input()).await?;
-		previews::save(&s, ctx.user.id, ctx.team.id, project, app, &preview_input).await
+		if sig.ad_enabled.is_some() {
+			service::save(&s, ctx.user.id, ctx.team.id, project, app, &sig.input()).await?;
+		}
+		if let Some(input) = &preview_input {
+			previews::save(&s, ctx.user.id, ctx.team.id, project, app, input).await?;
+		}
+		Ok::<_, ServerError>(())
 	}
 	.await;
 	match result {
-		Ok(_) => sse::signals(&json!({ "_error": "" }))
+		Ok(()) => sse::signals(&json!({ "_error": "" }))
 			.and(toast_ok("Saved"))
 			.and(save_bar_saved())
 			.into_response(),

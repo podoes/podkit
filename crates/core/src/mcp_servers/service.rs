@@ -332,6 +332,19 @@ pub async fn list(
 	Ok(mcp_servers::list_in_project(&s.db, project).await?)
 }
 
+/// The MCP servers of every project of the team.
+///
+/// # Errors
+/// `Forbidden` without `read application`.
+pub async fn list_team(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+) -> AppResult<Vec<mcp_servers::TeamListed>> {
+	authorize(&s.db, user, team, Action::Read, Resource::Application).await?;
+	Ok(mcp_servers::list_in_team(&s.db, team).await?)
+}
+
 /// Changes how the server is reached. Takes effect on the next deploy (and, for the path,
 /// at once at the gateway).
 ///

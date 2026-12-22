@@ -426,6 +426,8 @@ async fn password_reset_link_works_once_and_takes_every_other_link_with_it(db: P
 	let first = link_for(&st, &log, "alice").await;
 	let second = link_for(&st, &log, "alice").await;
 
+	// The page a link opens names whose password it changes.
+	assert_eq!(link_email(&st, &first).await.unwrap(), Some(email("alice")));
 	// A password that is too short does not use the link up.
 	let (s, _) = reset_with(&app, &first, "short").await;
 	assert_eq!(s, StatusCode::BAD_REQUEST);
@@ -439,6 +441,7 @@ async fn password_reset_link_works_once_and_takes_every_other_link_with_it(db: P
 	);
 
 	for token in [&first, &second] {
+		assert_eq!(link_email(&st, token).await.unwrap(), None);
 		let (s, _) = reset_with(&app, token, "yet another passphrase").await;
 		assert_eq!(s, StatusCode::BAD_REQUEST);
 	}

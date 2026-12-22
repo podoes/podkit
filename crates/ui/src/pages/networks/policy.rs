@@ -95,7 +95,7 @@ pub fn section(team: TeamId, policy: &Policy) -> Markup {
 				h2 id="policy-title" class="ui-sec-h" { "Who can reach what" }
 				p class="ui-lede" {
 					"Resources on the same network reach each other; nothing reaches across networks. "
-					"The badge says how each is reached from outside the server. Set access rules and internal only on an application's Domains tab."
+					"The badge says how each is reached from outside the server. Set access rules and internal only on an application's Access page."
 				}
 			}
 			@if shown.is_empty() {

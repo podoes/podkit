@@ -62,8 +62,8 @@ fn view(err: &ServerError) -> View {
 		StatusCode::NOT_FOUND => View {
 			status,
 			title: "Not found",
-			heading: "This page doesn’t exist",
-			message: "It may have been deleted or renamed, or you may not have access to it."
+			heading: "This page isn’t here",
+			message: "It may have been deleted or renamed, or it belongs to another team."
 				.to_owned(),
 		},
 		StatusCode::FORBIDDEN => View {
@@ -172,7 +172,7 @@ pub fn message(err: &ServerError) -> String {
 }
 
 /// The page body: the status, what happened, and where to go from here. `path` is what
-/// was asked for (a 404 names it); `back` is where "back" goes; `search` adds the palette
+/// was asked for (a 404 names it); `back` is the way out; `search` adds the palette
 /// button, which only exists inside the team's frame.
 fn body(v: &View, path: Option<&str>, back: (&str, &str), search: bool) -> Markup {
 	html! {
@@ -187,8 +187,11 @@ fn body(v: &View, path: Option<&str>, back: (&str, &str), search: bool) -> Marku
 			}
 			div class="ui-page-actions" {
 				a class={ (BUTTON) } href=(back.0) {
-					(icon("arrow-left"))
 					span { (back.1) }
+				}
+				button type="button" class=(BUTTON_OUTLINE) "data-on:click"="history.back()" {
+					(icon("arrow-left"))
+					span { "Go back" }
 				}
 				@if search {
 					(dialog_open_button("palette", BUTTON_OUTLINE, &html! {
@@ -207,7 +210,7 @@ pub fn page(ctx: &TeamCtx, err: &ServerError) -> Response {
 	let v = view(err);
 	let crumbs = [(v.title, None)];
 	let projects = format!("/teams/{}/projects", ctx.team.id);
-	let main = body(&v, Some(&ctx.path), (&projects, "Back to Projects"), true);
+	let main = body(&v, Some(&ctx.path), (&projects, "Go to projects"), true);
 	(v.status, layout::app_page(ctx, v.title, &crumbs, &main)).into_response()
 }
 

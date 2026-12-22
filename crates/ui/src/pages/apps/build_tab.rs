@@ -1,4 +1,4 @@
-//! The Build tab: how this application's image is built. Its strategy, whether a build may
+//! The Build page: how this application's image is built. Its strategy, whether a build may
 //! reuse the layers of earlier ones, and which server builds it. Applies from the next deploy.
 //!
 //! An application that runs a registry image has nothing to build, and the tab says so. The
@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{AppPath, Tab, app_url, load, page, toast_ok};
+use super::{AppPath, Tab, app_url, choice_card, load, page, switch_row, toast_ok};
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, SELECT, TEXTAREA, card, card_content, card_section, empty_state,
 	save_bar, save_bar_saved,
@@ -183,14 +183,15 @@ fn form(base: &str, view: &AppView, app: &ApplicationView) -> Markup {
 				(card_section("Build", Some("Applies from the next deploy."), None))
 				(card_content(&html! {
 					div class="flex flex-col gap-4" {
-						label class=(LABEL) {
-							"Build strategy"
-							select class=(SELECT) "data-bind:b_strategy" {
-								button { selectedcontent {} }
-								option value=(BuildStrategy::Dockerfile.as_str()) { "Dockerfile" }
-								option value=(BuildStrategy::Nixpacks.as_str()) { "Nixpacks (detect automatically)" }
-								option value=(BuildStrategy::Railpack.as_str()) { "Railpack (detect automatically)" }
-								option value=(BuildStrategy::Static.as_str()) { "Static site" }
+						fieldset class="ui-choice-grid ui-choice-fit" {
+							legend class="sr-only" { "Build strategy" }
+							@for (strategy, title, help) in [
+								(BuildStrategy::Dockerfile, "Dockerfile", "The repository's own build file"),
+								(BuildStrategy::Nixpacks, "Nixpacks", "Detects the language"),
+								(BuildStrategy::Railpack, "Railpack", "Detects the language, built by BuildKit"),
+								(BuildStrategy::Static, "Static site", "Serves a folder"),
+							] {
+								(choice_card("b_strategy", strategy.as_str(), strategy == view.strategy, title, help))
 							}
 						}
 						div class="flex flex-col gap-4" "data-show"="$b_strategy === 'railpack'" {
@@ -200,35 +201,29 @@ fn form(base: &str, view: &AppView, app: &ApplicationView) -> Markup {
 							}
 						}
 						(static_fields())
-						label class=(LABEL) "data-show"="$b_strategy === 'dockerfile'" {
-							"Dockerfile path"
-							input class={ (INPUT) " font-mono" } type="text" placeholder="Dockerfile" autocomplete="off"
-								autocapitalize="none" spellcheck="false" "data-bind:b_dockerfile";
-							span class=(HELP) { "Relative to the repository root." }
-						}
-						label class="flex items-start gap-3 text-sm font-normal" {
-							input type="checkbox" class=(CHECKBOX) "data-bind:b_cache";
-							span class="flex flex-col gap-1" {
-								span class="font-medium" { "Reuse layers from earlier builds" }
+						div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2" {
+							label class=(LABEL) "data-show"="$b_strategy === 'dockerfile'" {
+								"Dockerfile path"
+								input class={ (INPUT) " font-mono" } type="text" placeholder="Dockerfile" autocomplete="off"
+									autocapitalize="none" spellcheck="false" "data-bind:b_dockerfile";
+								span class=(HELP) { "Relative to the repository root." }
+							}
+							label class=(LABEL) {
+								"Build on"
+								select class=(SELECT) "data-bind:b_server" {
+									button { selectedcontent {} }
+									option value="" { "The team's setting (" (team_default(view, app)) ")" }
+									@for server in view.servers.iter().filter(|s| s.status == ServerStatus::Active) {
+										option value=(server.id) { (server.name) }
+									}
+								}
 								span class=(HELP) {
-									"A build then repeats only the steps whose inputs changed. Turn it off to build every step again, "
-									"for example after a base image changed under a tag."
+									"A build on another server is sent to " (app.server_name) " when it is done, so it does not slow that server down."
 								}
 							}
 						}
-						label class=(LABEL) {
-							"Build on"
-							select class=(SELECT) "data-bind:b_server" {
-								button { selectedcontent {} }
-								option value="" { "The team's setting (" (team_default(view, app)) ")" }
-								@for server in view.servers.iter().filter(|s| s.status == ServerStatus::Active) {
-									option value=(server.id) { (server.name) }
-								}
-							}
-							span class=(HELP) {
-								"A build on another server is sent to " (app.server_name) " when it is done, so it does not slow that server down."
-							}
-						}
+						(switch_row("b-cache", "b_cache", "Reuse layers from earlier builds",
+							Some("A build then repeats only the steps whose inputs changed. Turn it off to build every step again, for example after a base image changed under a tag."), false))
 					}
 				}))
 			}))

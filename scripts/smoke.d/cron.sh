@@ -27,6 +27,8 @@ section_cron() {
 	expect_page "$base/cron/$task" "No runs yet."
 	expect_page "$base/apps/$app/cron" "$name"
 	expect_page "$base/cron" "$name"
+	expect_page "/teams/$TEAM/cron" "$name"
+	expect_page "/teams/0/cron" "Not found" 404
 
 	ui_post "$base/cron/$task/pause" '{}'
 	expect_page "$base/cron" "Paused"

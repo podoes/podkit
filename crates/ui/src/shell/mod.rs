@@ -1,10 +1,11 @@
-//! The signed-in frame around every team page: sidebar, header with breadcrumbs, the
-//! command palette, the mobile tab bar, flash messages. `layout::app_page` is the entry
-//! point pages use.
+//! The signed-in frame around every team page: sidebar, header (search, bell, breadcrumbs),
+//! the command palette, the phone's bars and flash messages. `layout::app_page` is the entry
+//! point pages use; a page with a sidebar of its own uses [`place_page`].
 //!
-//! - `nav`: the list of places (one source for the sidebar, the tab bar and the palette);
-//! - `sidebar`: brand, team switcher, navigation and user menu; and the tab bar;
-//! - `header`: breadcrumbs with switchers, the search button, the theme button;
+//! - `nav`: the list of places (one source for the sidebar, the phone's bars and the palette);
+//! - `sidebar`: brand, navigation, the current project's resources, the account menu and the
+//!   tab bar;
+//! - `header`: the search button, the bell, breadcrumbs with switchers and the phone's strips;
 //! - `palette`: the search dialog (results come from `pages::search`);
 //! - `prefs`: the cookie the frame reads (flash).
 
@@ -26,7 +27,46 @@ pub use header::theme_flip;
 pub(super) use prefs::pending_flash;
 use prefs::sidebar_collapsed;
 pub use prefs::{flash, scope};
-pub use sidebar::brand;
+pub use sidebar::{brand, state_mark};
+
+/// A part of the site with a sidebar of its own (an application, the settings): the team's
+/// places give way to this list, so there is one navigation at a time.
+pub struct Place {
+	/// The navigation's accessible name.
+	pub label: &'static str,
+	/// The way out: its label and address.
+	pub back: (String, String),
+	/// What the list is about, above it.
+	pub head: Markup,
+	/// On a phone, who the place is about, above its group pills. A place with one also lists
+	/// the shown group's pages as one menu instead of a second row.
+	pub phone_head: Option<Markup>,
+	/// The pages listed directly.
+	pub top: Vec<nav::NavItem>,
+	/// The pages behind disclosures.
+	pub groups: Vec<nav::PlaceGroup>,
+	/// The address of the page the request is on.
+	pub current: Option<String>,
+}
+
+/// The settings' sidebar, when the request is on a settings page.
+fn settings_place(ctx: &TeamCtx) -> Option<Place> {
+	let (current, true) = nav::location(ctx)? else {
+		return None;
+	};
+	Some(Place {
+		label: "Settings sections",
+		back: (
+			"Back to podkit".to_owned(),
+			format!("/teams/{}/projects", ctx.team.id),
+		),
+		head: html! { p class="ui-side-title" { "Settings" } },
+		phone_head: None,
+		top: Vec::new(),
+		groups: nav::settings_groups(ctx),
+		current: Some(current),
+	})
+}
 
 /// The page head additions for a shell page: hold the first paint until `<main>` is parsed,
 /// so the cross-document view transition never fades to a half-built page.
@@ -45,6 +85,27 @@ const SIDE_COOKIE: &str = "document.cookie = 'sidebar=' + ($_side ? 'collapsed' 
 /// A team page: the frame around `body`. `breadcrumbs` run from the section down to the
 /// current page; the shell adds the team (and, on a project's pages, the environment).
 pub fn app_page(ctx: &TeamCtx, title: &str, breadcrumbs: &[Crumb<'_>], body: &Markup) -> Markup {
+	frame(ctx, title, breadcrumbs, settings_place(ctx).as_ref(), body)
+}
+
+/// A team page inside `place`: the sidebar lists the place's pages.
+pub fn place_page(
+	ctx: &TeamCtx,
+	title: &str,
+	breadcrumbs: &[Crumb<'_>],
+	place: &Place,
+	body: &Markup,
+) -> Markup {
+	frame(ctx, title, breadcrumbs, Some(place), body)
+}
+
+fn frame(
+	ctx: &TeamCtx,
+	title: &str,
+	breadcrumbs: &[Crumb<'_>],
+	place: Option<&Place>,
+	body: &Markup,
+) -> Markup {
 	let collapsed = sidebar_collapsed();
 	layout::document_with_head(
 		title,
@@ -54,9 +115,11 @@ pub fn app_page(ctx: &TeamCtx, title: &str, breadcrumbs: &[Crumb<'_>], body: &Ma
 				"data-signals"={ "{_side: " (collapsed) "}" } "data-class:ui-shell-collapsed"="$_side"
 				"data-effect"=(SIDE_COOKIE) "data-on:keydown__window"=(SIDE_KEY) {
 				a href="#main" class="ui-skip" { "Skip to content" }
-				(sidebar::aside(ctx))
+				(sidebar::aside(ctx, place))
 				div class="ui-shell-main" {
 					(header::bar(ctx, breadcrumbs))
+					(header::crumb_row(ctx, breadcrumbs))
+					(header::phone_nav(ctx, place))
 					main id="main" tabindex="-1" class="ui-page" { (body) }
 				}
 				(sidebar::tab_bar(ctx))

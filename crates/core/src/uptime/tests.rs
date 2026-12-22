@@ -1842,3 +1842,42 @@ async fn followups_uptime_skip_verify_is_kept_for_https_audited_and_used_by_the_
 	assert_eq!(s, StatusCode::CREATED, "{shown}");
 	assert_eq!(shown["tls_skip_verify"], true);
 }
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn uptime_the_team_incidents_put_open_ones_first_and_stop_at_the_team(db: PgPool) {
+	let w = world(db).await;
+	let open = w.check("open", "https://example.com/").await;
+	let over = w.check("over", "https://example.org/").await;
+	sqlx::query(
+		"INSERT INTO uptime_incidents (id, check_id, started_at, ended_at, error) VALUES
+			(1, $1, now() - interval '1 hour', NULL, 'timeout'),
+			(2, $2, now() - interval '1 minute', now(), NULL)",
+	)
+	.bind(open.id)
+	.bind(over.id)
+	.execute(w.db())
+	.await
+	.unwrap();
+	let (_, bob_team) = user_with_team(&w.app, "bob").await;
+	let bob = UserId(user_id(w.db(), "bob").await);
+
+	let seen = service::team_incidents(w.db(), w.user, w.team, 10)
+		.await
+		.unwrap();
+	let seen: Vec<_> = seen
+		.iter()
+		.map(|i| (i.check_name.as_str(), i.incident.ended_at.is_none()))
+		.collect();
+	assert_eq!(seen, [("open", true), ("over", false)]);
+	assert!(
+		service::team_incidents(w.db(), bob, TeamId(bob_team), 10)
+			.await
+			.unwrap()
+			.is_empty()
+	);
+	assert!(
+		service::team_incidents(w.db(), bob, w.team, 10)
+			.await
+			.is_err()
+	);
+}

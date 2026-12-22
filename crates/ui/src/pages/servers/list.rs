@@ -1,10 +1,10 @@
-//! `/teams/{t}/servers`: the team's servers as cards (status, hardware, CPU and memory
-//! sparklines) and the stepped "Add a server" dialog.
+//! `/teams/{t}/servers`: the team's servers as cards (status, hardware, processor and disk
+//! rings, who uses the memory) and the stepped "Add a server" dialog.
 
 use std::collections::HashMap;
 
 use axum::Router;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use datastar::axum::ReadSignals;
@@ -13,21 +13,23 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::key_picker::key_picker;
+use super::usage::{load_ring, memory_of, percent};
 use super::{detail_url, hardware_parts, health_badge, host_port, list_url, local_badge};
-use crate::charts::sparkline;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, LogoSize, Tone, dialog, dialog_cancel,
-	dialog_open_button, icon, logo,
+	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Tone, badge, dialog, dialog_cancel, dialog_open_button,
+	icon,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::live::log_view;
+use crate::pages::infrastructure::{self, Tab};
 use crate::sse::{self, js_string};
 use crate::status::{Status, status_badge};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, SshKeyId, TeamId};
+use podkit_core::infrastructure::service::{self as infrastructure_service, Tenant};
 use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
 use podkit_core::placement::grants::{self, Lent};
 use podkit_core::servers::health::{self, Availability, State as Health};
@@ -53,10 +55,6 @@ pub fn router() -> Router<AppState> {
 		)
 }
 
-fn now() -> i64 {
-	time::OffsetDateTime::now_utc().unix_timestamp()
-}
-
 /// The last hour of one server, or nothing: a server without readings (or one the sampler
 /// cannot reach) is shown without sparklines, never as an error.
 async fn recent(s: &AppState, ctx: &TeamCtx, server: &Server) -> Vec<ServerPoint> {
@@ -65,87 +63,63 @@ async fn recent(s: &AppState, ctx: &TeamCtx, server: &Server) -> Vec<ServerPoint
 		.unwrap_or_default()
 }
 
-fn percent(used: i64, total: i64) -> Option<f64> {
-	(total > 0).then(|| used as f64 * 100.0 / total as f64)
-}
-
-/// A labelled sparkline with its latest value in text, so the number is not only a picture.
-fn figure(label: &str, values: &[Option<f64>], xs: &[i64], from: i64, to: i64) -> Markup {
-	let latest = values.iter().rev().flatten().next();
-	html! {
-		div class="flex min-w-0 flex-col gap-1" {
-			div class="flex items-baseline justify-between text-xs text-muted-foreground" {
-				span { (label) }
-				span class="font-medium text-foreground" {
-					@if let Some(v) = latest { (format!("{v:.0}%")) } @else { "–" }
-				}
-			}
-			(sparkline(xs, values, from, to, Some(100.0)))
-		}
-	}
-}
-
+/// A server's card: state, a ring each for processor and disk, and who uses its memory.
 fn server_card(
 	ctx: &TeamCtx,
 	server: &Server,
 	points: &[ServerPoint],
 	health: Option<Health>,
-	now: i64,
+	draining: bool,
+	tenants: &[Tenant],
 ) -> Markup {
 	let fingerprint = server.host_key.as_deref().and_then(host_key_fingerprint);
 	let hardware = hardware_parts(server);
-	let xs: Vec<i64> = points.iter().map(|p| p.at).collect();
-	let cpu: Vec<Option<f64>> = points.iter().map(|p| p.cpu).collect();
-	let mem: Vec<Option<f64>> = points
-		.iter()
-		.map(|p| percent(p.mem_used, p.mem_total))
-		.collect();
-	// The line starts at the oldest reading, so a young server still fills the row instead
-	// of a sliver at the right edge of an hour.
-	let hour_ago = now - Range::Hour.duration().whole_seconds();
-	let from = xs
-		.first()
-		.copied()
-		.map_or(hour_ago, |t| t.max(hour_ago).min(now - 60));
+	let last = points.last();
+	let gpu = server
+		.hardware
+		.as_ref()
+		.is_some_and(|h| !h.0.gpus.is_empty());
 	html! {
-		li class="ui-row" {
-			span class="ui-row-logo" { (logo(&server.name, LogoSize::Md)) }
-			div class="ui-row-main" {
-				h2 class="ui-row-name" {
-					a href=(detail_url(ctx.team.id, server.id)) class="ui-row-link" { (server.name) }
+		li class={ "ui-srv" @if draining { " ui-srv-draining" } } {
+			div class="ui-srv-head" {
+				span class="ui-pick-icon" aria-hidden="true" { (icon(if gpu { "cpu" } else { "server" })) }
+				div class="ui-row-main" {
+					h2 class="ui-row-name" {
+						a href=(detail_url(ctx.team.id, server.id)) class="ui-row-link" { (server.name) }
+					}
+					p class="ui-row-sub" {
+						"Linux"
+						@if let Some(arch) = &server.arch { " · " (arch) }
+						" · " (host_port(server))
+						@if let Some(version) = &server.agent_version { " · Agent " (version) }
+					}
+					p class="ui-row-sub" {
+						@if hardware.is_empty() { "Hardware not reported yet." } @else { (hardware.join(" · ")) }
+					}
+					@if let Some(fp) = &fingerprint {
+						p class="ui-srv-fp" title=(fp) { (fp) }
+					}
+					@if let Some(message) = &server.status_message {
+						p class="ui-err" { (message) }
+					}
 				}
-				p class="ui-row-sub" {
-					"Linux"
-					@if let Some(arch) = &server.arch { " · " (arch) }
-					" · " (host_port(server))
-					@if let Some(version) = &server.agent_version { " · Agent " (version) }
+				@if let Some(p) = last {
+					div class="ui-srv-rings" {
+						@if let Some(cpu) = p.cpu { (load_ring("Processor", cpu)) }
+						@if let Some(disk) = percent(p.disk_used, p.disk_total) { (load_ring("Disk", disk)) }
+					}
 				}
-				@if let Some(message) = &server.status_message {
-					p class="ui-err" { (message) }
+				div class="ui-row-end" {
+					(status_badge(server.status))
+					(health_badge(health))
+					@if server.is_local { (local_badge()) }
+					@if draining { (badge(Tone::Warning, "Draining")) }
 				}
 			}
-			div class="ui-row-mid" {
-				@if hardware.is_empty() {
-					p class="ui-row-sub" { "Hardware not reported yet." }
-				} @else {
-					p class="ui-row-sub" { (hardware.join(" · ")) }
-				}
-				@if let Some(fp) = &fingerprint {
-					p class="ui-row-fp" title=(fp) { (fp) }
-				}
-			}
-			div class="ui-row-end" {
-				(status_badge(server.status))
-				(health_badge(health))
-				@if server.is_local { (local_badge()) }
-			}
-			@if points.is_empty() {
-				p class="ui-row-sub ui-row-spark" { "No readings yet." }
+			@if let Some(p) = last.filter(|p| p.mem_total > 0) {
+				(memory_of(p, tenants, server.id))
 			} @else {
-				div class="ui-row-spark" {
-					(figure("CPU", &cpu, &xs, from, now))
-					(figure("Memory", &mem, &xs, from, now))
-				}
+				p class="ui-row-sub" { "No readings yet." }
 			}
 		}
 	}
@@ -154,14 +128,14 @@ fn server_card(
 /// A server another team lent to this one: no link and no actions, its owner manages it.
 fn lent_card(server: &Lent) -> Markup {
 	html! {
-		li class="ui-row" {
-			span class="ui-row-logo" { (logo(&server.server_name, LogoSize::Md)) }
-			div class="ui-row-main" {
-				h2 class="ui-row-name" { (server.server_name) }
-				p class="ui-row-sub" { "Lent by " (server.owner_name) }
-			}
-			div class="ui-row-end" {
-				span class=(Tone::Neutral.badge_class()) { "Lent" }
+		li class="ui-srv" {
+			div class="ui-srv-head" {
+				span class="ui-pick-icon" aria-hidden="true" { (icon("server")) }
+				div class="ui-row-main" {
+					h2 class="ui-row-name" { (server.server_name) }
+					p class="ui-row-sub" { "Lent by " (server.owner_name) }
+				}
+				div class="ui-row-end" { (badge(Tone::Neutral, "Lent")) }
 			}
 		}
 	}
@@ -169,24 +143,25 @@ fn lent_card(server: &Lent) -> Markup {
 
 /// The rows. Re-fetched every few seconds while any server is pending, so its badge turns
 /// by itself, and every 30 seconds for the figures.
-fn server_list(
-	ctx: &TeamCtx,
-	servers: &[Server],
-	points: &[Vec<ServerPoint>],
-	health: &HashMap<ServerId, Availability>,
-	lent: &[Lent],
-) -> Markup {
+fn server_list(ctx: &TeamCtx, loaded: &Loaded) -> Markup {
+	let Loaded {
+		servers,
+		points,
+		health,
+		lent,
+		draining,
+		tenants,
+	} = loaded;
 	let pending = servers.iter().any(|s| s.status.in_flight());
 	let rows_url = format!("{}/rows", list_url(ctx.team.id));
-	let now = now();
 	html! {
 		div id="server-list" {
 			@if servers.is_empty() && lent.is_empty() {
 				p class="ui-lede" { "Add a server, or ask the administrator to lend you one." }
 			} @else {
-				ul class="ui-rows ui-reveal" aria-label="Servers" {
+				ul class="ui-srv-list ui-reveal" aria-label="Servers" {
 					@for (server, points) in servers.iter().zip(points) {
-						(server_card(ctx, server, points, health.get(&server.id).and_then(|a| a.state), now))
+						(server_card(ctx, server, points, health.get(&server.id).and_then(|a| a.state), draining.contains(&server.id), tenants))
 					}
 					@for server in lent { (lent_card(server)) }
 				}
@@ -215,12 +190,14 @@ fn rows_poll(url: &str, every: &str) -> Markup {
 	}
 }
 
-type Loaded = (
-	Vec<Server>,
-	Vec<Vec<ServerPoint>>,
-	HashMap<ServerId, Availability>,
-	Vec<Lent>,
-);
+struct Loaded {
+	servers: Vec<Server>,
+	points: Vec<Vec<ServerPoint>>,
+	health: HashMap<ServerId, Availability>,
+	lent: Vec<Lent>,
+	draining: Vec<ServerId>,
+	tenants: Vec<Tenant>,
+}
 
 async fn load(s: &AppState, ctx: &TeamCtx) -> Result<Loaded, Response> {
 	let servers = service::list(&s.db, ctx.user.id, ctx.team.id)
@@ -230,9 +207,18 @@ async fn load(s: &AppState, ctx: &TeamCtx) -> Result<Loaded, Response> {
 	for server in &servers {
 		points.push(recent(s, ctx, server).await);
 	}
-	let health = availability(s, ctx).await?;
-	let lent = lent_to(s, ctx).await?;
-	Ok((servers, points, health, lent))
+	Ok(Loaded {
+		points,
+		health: availability(s, ctx).await?,
+		lent: lent_to(s, ctx).await?,
+		draining: podkit_core::moves::draining_servers(&s.db, ctx.team.id)
+			.await
+			.map_err(|e| error::page(ctx, &ServerError::from(e)))?,
+		tenants: infrastructure_service::tenants(&s.db, ctx.user.id, ctx.team.id)
+			.await
+			.map_err(|e| error::page(ctx, &e))?,
+		servers,
+	})
 }
 
 async fn lent_to(s: &AppState, ctx: &TeamCtx) -> Result<Vec<Lent>, Response> {
@@ -347,8 +333,19 @@ fn add_dialog(ctx: &TeamCtx, keys: &[KeyView], can_create_key: bool) -> Markup {
 	)
 }
 
-async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
-	let (servers, points, health, lent) = load(&s, &ctx).await?;
+#[derive(Deserialize)]
+struct PageQuery {
+	/// The Infrastructure overview's "Add server" lands here with the dialog open.
+	#[serde(default)]
+	add: bool,
+}
+
+async fn page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Query(query): Query<PageQuery>,
+) -> Result<Markup, Response> {
+	let loaded = load(&s, &ctx).await?;
 	let can_create = ctx.perms.can(Action::Create, Resource::Server);
 	// Without `read ssh_key` the picker is empty and only an import is possible.
 	let keys = if can_create && ctx.perms.can(Action::Read, Resource::SshKey) {
@@ -383,9 +380,15 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}
 				}
 			}
-			(server_list(&ctx, &servers, &points, &health, &lent))
+			(infrastructure::tabs(ctx.team.id, Tab::Servers))
+			(server_list(&ctx, &loaded))
 			(rows_poll(&rows_url, "30s"))
-			@if can_create { (add_dialog(&ctx, &keys, can_create_key)) }
+			@if can_create {
+				(add_dialog(&ctx, &keys, can_create_key))
+				@if query.add {
+					div hidden "data-init"={ "document.getElementById('" (DIALOG_ID) "').showModal()" } {}
+				}
+			}
 		}
 	};
 	Ok(app_page(&ctx, "Servers", &super::crumbs(&ctx), &body))
@@ -393,23 +396,9 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 
 /// The polled re-render of the grid.
 async fn rows(State(s): State<AppState>, ctx: TeamCtx) -> Response {
-	match service::list(&s.db, ctx.user.id, ctx.team.id).await {
-		Ok(servers) => {
-			let mut points = Vec::with_capacity(servers.len());
-			for server in &servers {
-				points.push(recent(&s, &ctx, server).await);
-			}
-			let loaded =
-				async { Ok((availability(&s, &ctx).await?, lent_to(&s, &ctx).await?)) }.await;
-			match loaded {
-				Ok((health, lent)) => {
-					sse::patch(&server_list(&ctx, &servers, &points, &health, &lent))
-						.into_response()
-				}
-				Err(response) => response,
-			}
-		}
-		Err(e) => error::action(&e),
+	match load(&s, &ctx).await {
+		Ok(loaded) => sse::patch(&server_list(&ctx, &loaded)).into_response(),
+		Err(response) => response,
 	}
 }
 

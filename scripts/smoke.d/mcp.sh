@@ -5,6 +5,8 @@ section_mcp() {
 	if [[ -z "$project" ]]; then
 		project="$(api POST "/api/v1/teams/$TEAM/projects" '{"name":"Smoke","slug":"smoke"}' | jq -er .id)"
 	fi
+	expect_page "/teams/$TEAM/models/mcp" "Team MCP server"
+	expect_page "/teams/0/models/mcp" "Not found" 404
 	expect_page "/teams/$TEAM/projects/$project/mcp/new" "New MCP server"
 	expect_page "/teams/$TEAM/projects/$project/mcp/0" "Not found" 404
 	api GET "/api/v1/teams/$TEAM/projects/$project/mcp-servers" | jq -e 'type == "array"' >/dev/null ||

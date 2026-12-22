@@ -243,25 +243,20 @@ async fn the_sidebar_section_lists_only_what_the_role_reads(db: PgPool) {
 	let role = member_role(&db, team, "alice").await;
 	revoke_permission(&db, role, "read", "ssh_key").await;
 	revoke_permission(&db, role, "read", "registry").await;
-	let (_, _, body) = get_html(&app, &format!("/teams/{team}/projects"), Some(&cookie)).await;
-	for shown in [
-		"Overview",
-		"Servers",
-		"Networks",
-		"Git providers",
-		"Security",
-		"S3 destinations",
-	] {
-		assert_contains(
-			&body,
-			&format!("<span class=\"ui-nav-label\">{shown}</span>"),
-		);
+	let listed = |body: &str, name: &str| {
+		body.contains(&format!("<span class=\"ui-nav-label\">{name}</span>"))
+	};
+	// The server pages are under Servers; the accounts they use are in the settings.
+	let (_, _, servers) = get_html(&app, &format!("/teams/{team}/servers"), Some(&cookie)).await;
+	for shown in ["Overview", "Servers", "Networks"] {
+		assert!(listed(&servers, shown), "{shown}");
+	}
+	let (_, _, settings) = get_html(&app, &format!("/teams/{team}/settings"), Some(&cookie)).await;
+	for shown in ["Git providers", "Security", "S3 destinations"] {
+		assert!(listed(&settings, shown), "{shown}");
 	}
 	for hidden in ["Keys", "Registries"] {
-		assert_not_contains(
-			&body,
-			&format!("<span class=\"ui-nav-label\">{hidden}</span>"),
-		);
+		assert!(!listed(&settings, hidden), "{hidden}");
 	}
 }
 

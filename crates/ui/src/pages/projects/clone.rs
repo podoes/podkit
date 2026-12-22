@@ -1,4 +1,4 @@
-//! Clone environment: the dialog in the environment tab menu, with the options and a preview
+//! Clone environment: the dialog in the environment menu, with the options and a preview
 //! of what will be created, and the page that follows the clone as its job runs.
 //!
 //! The preview is the server's plan (`environments::clone::service::preview`), patched into
@@ -203,7 +203,7 @@ pub async fn clone_dialog(
 	);
 	dialog(
 		DIALOG_ID,
-		"Clone environment",
+		&format!("Clone {source_name}"),
 		Some(&format!(
 			"Copy {source_name} into a new environment of this project: the same applications, databases, stacks and models, under their own names."
 		)),
@@ -211,7 +211,7 @@ pub async fn clone_dialog(
 			form id="environment-clone-form" class="flex flex-col gap-4" "data-on:submit"=(post)
 				"data-on:input__debounce.300ms"=(preview) "data-on:change__debounce.300ms"=(preview) {
 				label class=(LABEL) {
-					"Name"
+					"New environment"
 					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus
 						name="clone-name" placeholder="e.g. Staging" "data-bind"="cloneName"
 						"data-on:input"="$cloneSlug = $cloneName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
@@ -223,7 +223,7 @@ pub async fn clone_dialog(
 					span class="ui-hint" { "Added to the end of every name, slug and default domain: " code class="font-mono" { "shop-staging" } "." }
 				}
 				fieldset class="ui-clone-options" {
-					legend { "What to copy" }
+					legend { "Copy" }
 					label class="ui-check" {
 						input type="checkbox" class=(CHECKBOX) name="clone-blank" "data-bind"="cloneBlank";
 						span {
@@ -274,7 +274,7 @@ pub async fn clone_dialog(
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="environment-clone-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Clone environment" }
+				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Clone" }
 		},
 	)
 }

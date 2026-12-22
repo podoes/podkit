@@ -18,7 +18,7 @@ use time::OffsetDateTime;
 use super::task_url;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, SELECT, TEXTAREA, card, card_content,
-	card_footer, card_section, icon,
+	card_footer, card_section,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -396,7 +396,6 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 				@for c in Concurrency::ALL {
 					label class="ui-choice" {
 						input type="radio" name="concurrency" value=(c.as_str()) "data-bind:concurrency";
-						span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 						span class="flex flex-col gap-0.5" {
 							span class="text-sm font-medium" { (c.label()) }
 							span class="text-xs text-muted-foreground" { (concurrency_hint(c)) }

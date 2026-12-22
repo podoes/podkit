@@ -1,14 +1,18 @@
 //! Projects: group a team's applications.
 
 pub mod graph;
+pub mod nav;
 pub mod overview;
 mod routes;
 pub mod service;
+pub mod trends;
 
 #[cfg(test)]
 mod lock_order_tests;
 #[cfg(test)]
 mod race_tests;
+#[cfg(test)]
+mod view_tests;
 
 pub use routes::router;
 

@@ -2,6 +2,7 @@
 //! the Backup and Restore jobs that move dumps between a server's agent and
 //! the target bucket.
 
+pub mod coverage;
 pub mod drills;
 pub mod pitr;
 mod routes;

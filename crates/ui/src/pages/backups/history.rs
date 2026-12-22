@@ -4,7 +4,7 @@
 //!
 //! A restore overwrites the live data, so the service refuses it unless the database's name
 //! is typed; the page only asks for it in a dialog. Saving the schedule posts the settings
-//! to this tab's own route, which stores them like the General tab does but answers by
+//! to this tab's own route, which stores them like the Overview tab does but answers by
 //! patching the history section (`#backup-section`): picking a destination is what lets a
 //! backup start, so the section's button and its message change without a reload.
 
@@ -596,7 +596,7 @@ async fn back_up_now(
 	}
 }
 
-/// Saves the schedule form. The settings are stored exactly as the General tab stores them
+/// Saves the schedule form. The settings are stored exactly as the Overview tab stores them
 /// (one service call, so a port or limit changed there is not lost), and the answer patches
 /// the next-runs hint and the history section: with a destination now set, the section
 /// offers **Back up now** without the page being reloaded.

@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use super::TeamMember;
 pub use super::{MemberDetail, Role};
@@ -28,6 +29,32 @@ async fn not_allowed(db: &PgPool, user: UserId, team: TeamId) -> ServerError {
 pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<MemberDetail>> {
 	authorize(db, user, team, Action::Read, Resource::Membership).await?;
 	Ok(super::list_details(db, team).await?)
+}
+
+/// How a member signs in and when they last did, for those who manage memberships.
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+pub struct SignIn {
+	pub user_id: UserId,
+	pub suspended: bool,
+	/// A confirmed authenticator app.
+	pub totp: bool,
+	pub passkey: bool,
+	pub last_sign_in_at: Option<OffsetDateTime>,
+}
+
+/// Each member's [`SignIn`]; needs `update membership`.
+pub async fn sign_ins(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<SignIn>> {
+	authorize(db, user, team, Action::Update, Resource::Membership).await?;
+	Ok(sqlx::query_as(
+		"SELECT u.id AS user_id, u.suspended_at IS NOT NULL AS suspended,
+			EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL) AS totp,
+			EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id) AS passkey,
+			u.last_sign_in_at
+		FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = $1",
+	)
+	.bind(team.0)
+	.fetch_all(db)
+	.await?)
 }
 
 /// The roles a team can assign: built-in ones plus its own; needs `read role`.

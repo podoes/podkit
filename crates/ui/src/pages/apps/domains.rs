@@ -1,4 +1,4 @@
-//! The Domains tab: the generated address, custom domains, and what each is served over.
+//! The Domains page: the generated address, custom domains, and what each is served over.
 //!
 //! The generated hostname (`<slug>.<server>.sslip.io`) answers over plain HTTP through the
 //! ingress. A custom domain gets a Let's Encrypt certificate when the podkit server has an
@@ -9,7 +9,6 @@ use std::net::IpAddr;
 
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
@@ -17,17 +16,19 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::access;
-use super::{AppPath, Tab, app_url, load, page, public_link, saved_slot};
+use super::{
+	AppPath, Tab, app_url, close_dialog, closer, forbid_unless_allowed, load, page, public_link,
+	saved_slot,
+};
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_section, empty_state, icon,
+	card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::js_string;
 use crate::{error, sse};
-use podkit_core::applications::service::ApplicationView;
+use podkit_core::applications::service as applications;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::dns_providers::DnsProvider;
 use podkit_core::domains::Domain;
@@ -48,7 +49,8 @@ pub fn router() -> Router<AppState> {
 		)
 }
 
-const ROW: &str = "ui-card-row";
+/// The add dialog's id.
+const ADD: &str = "domain-add";
 
 /// What a custom domain is served over, as a badge: the word is always there.
 fn https_badge(https: bool) -> Markup {
@@ -59,55 +61,86 @@ fn https_badge(https: bool) -> Markup {
 	}
 }
 
+/// How the certificate of a custom domain is proven.
+fn challenge(domain: &Domain, providers: &[DnsProvider], https: bool) -> String {
+	if let Some(id) = domain.dns_provider_id {
+		let name = providers
+			.iter()
+			.find(|p| p.id == id)
+			.map_or("provider", |p| p.name.as_str());
+		format!("DNS-01 · {name}")
+	} else if domain.wildcard.is_some() {
+		"DNS-01 · wildcard".to_owned()
+	} else if domain.via_tunnel || !https {
+		"\u{2014}".to_owned()
+	} else {
+		"HTTP-01".to_owned()
+	}
+}
+
+/// The custom domains, then the address every application is generated with (`generated`,
+/// which always answers over plain HTTP).
 fn domain_list(
 	base: &str,
 	domains: &[Domain],
 	providers: &[DnsProvider],
 	can_delete: bool,
 	https: bool,
+	generated: &str,
 ) -> Markup {
+	let mut rows: Vec<Vec<Markup>> = domains
+		.iter()
+		.map(|domain| {
+			vec![
+				html! { span class="break-all" { (domain.hostname) } },
+				html! {
+					span class="flex flex-wrap items-center gap-2" {
+						code class="font-mono break-all" { @if domain.path_prefix.is_empty() { "/" } @else { (domain.path_prefix) } }
+						@if domain.strip_prefix { (badge(Tone::Neutral, "prefix stripped")) }
+					}
+				},
+				html! {
+					@if domain.via_tunnel { (badge(Tone::Success, "Cloudflare Tunnel")) } @else { (https_badge(https)) }
+				},
+				html! { code class="font-mono" { (challenge(domain, providers, https)) } },
+				html! {
+					@if can_delete {
+						button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Remove " (domain.address()) }
+							"data-on:click"={ "@post(" (js_string(&format!("{base}/domains/{}/delete", domain.id))) ")" } {
+							(icon("trash-2"))
+						}
+					}
+				},
+			]
+		})
+		.collect();
+	rows.push(vec![
+		html! {
+			a href=(generated) class="inline-flex min-w-0 items-center gap-1 font-medium hover:underline" target="_blank" rel="noopener noreferrer" {
+				span class="break-all" { (generated) }
+				(icon("external-link"))
+			}
+		},
+		html! { code class="font-mono" { "/" } },
+		badge(Tone::Neutral, "HTTP"),
+		html! { "generated" },
+		html! {},
+	]);
 	html! {
-		div id="domain-list" {
+		div id="domain-list" class="ui-card-table" {
+			(table(
+				"domains-table",
+				"Domains of this application",
+				&["Domain", "Path", "Certificate", "Challenge", ""],
+				&rows,
+			))
 			@if domains.is_empty() {
 				(empty_state(
 					"globe",
 					"No custom domains yet.",
-					Some("Point a hostname at this application and add it below."),
+					Some("Point a hostname at this application and add it here."),
 					None,
 				))
-			} @else {
-				ul class="ui-card-rows" aria-label="Custom domains" {
-					@for domain in domains {
-						li class=(ROW) {
-							div class="flex min-w-0 flex-wrap items-center gap-3" {
-								span class="text-sm font-medium break-all" { (domain.address()) }
-								@if domain.via_tunnel {
-									(badge(Tone::Success, "Cloudflare Tunnel"))
-								} @else {
-									(https_badge(https))
-								}
-								@if domain.strip_prefix {
-									(badge(Tone::Neutral, "prefix stripped"))
-								}
-								@if let Some(id) = domain.dns_provider_id {
-									(badge(
-										Tone::Neutral,
-										&format!(
-											"DNS-01 · {}",
-											providers.iter().find(|p| p.id == id).map_or("provider", |p| p.name.as_str())
-										),
-									))
-								}
-							}
-							@if can_delete {
-								button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Remove " (domain.address()) }
-									"data-on:click"={ "@post(" (js_string(&format!("{base}/domains/{}/delete", domain.id))) ")" } {
-									(icon("trash-2"))
-								}
-							}
-						}
-					}
-				}
 			}
 		}
 	}
@@ -144,160 +177,117 @@ fn https_banner() -> Markup {
 	}
 }
 
-fn default_address(s: &AppState, app: &ApplicationView) -> Markup {
-	let link = public_link(s, &app.url);
-	html! {
-		(card(&html! {
-			(card_section("Default address", Some("Generated for every application. It always works, with no DNS to set up."), None))
-			(card_content(&html! {
-				div class="flex flex-wrap items-center justify-between gap-3" {
-					a href=(link) class="inline-flex min-w-0 items-center gap-1 text-sm font-medium hover:underline" target="_blank" rel="noopener noreferrer" {
-						span class="break-all" { (link) }
-						(icon("external-link"))
-					}
-					(badge(Tone::Neutral, "HTTP"))
+/// The dialog that adds a domain: host, how its certificate is proven, and the path it serves.
+fn add_domain_dialog(team: TeamId, providers: &[DnsProvider], tunnel: bool, add: &str) -> Markup {
+	dialog(
+		ADD,
+		"Add a domain",
+		None,
+		&html! {
+			form id="domain-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
+				(closer(ADD))
+				label class=(LABEL) {
+					"Hostname"
+					input class={ (INPUT) " font-mono" } type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
 				}
-			}))
-		}))
-	}
-}
-
-/// The form that adds a domain: host, how its certificate is proven, and the path it serves.
-fn add_domain_card(team: TeamId, providers: &[DnsProvider], tunnel: bool, add: &str) -> Markup {
-	html! {
-		(card(&html! {
-			(card_section("Add a domain", None, None))
-			(card_content(&html! {
-				form class="flex flex-col gap-4" "data-on:submit"=(add) {
-					label class=(LABEL) {
-						"Hostname"
-						input class={ (INPUT) " font-mono" } type="text" required placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
-					}
-					label class=(LABEL) {
-						"Certificate"
-						select class=(SELECT) "data-bind:domain_provider" {
-							button { selectedcontent {} }
-							option value="" { "HTTP-01 (automatic)" }
-							@for p in providers {
-								option value=(p.id) { "DNS-01 via " (p.name) " (" (p.zones.join(", ")) ")" }
-							}
-						}
-						span class="ui-hint" {
-							"A wildcard such as *.example.com is only proven over DNS. "
-							a class="underline" href=(crate::pages::dns_providers::url(team)) { "DNS providers" }
+				label class=(LABEL) {
+					"Certificate"
+					select class=(SELECT) "data-bind:domain_provider" {
+						button { selectedcontent {} }
+						option value="" { "HTTP-01 (automatic)" }
+						@for p in providers {
+							option value=(p.id) { "DNS-01 via " (p.name) " (" (p.zones.join(", ")) ")" }
 						}
 					}
-					label class=(LABEL) {
-						"Path prefix (optional)"
-						input class={ (INPUT) " font-mono" } type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_path";
-						span class="ui-hint" {
-							"Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it."
-						}
-					}
-					label class="flex items-center gap-2 text-sm" {
-						input type="checkbox" class=(CHECKBOX) "data-bind:domain_strip";
-						"Strip the prefix before the request reaches the application"
-					}
-					@if tunnel {
-						label class="flex flex-col gap-1 text-sm" {
-							span class="flex items-center gap-2" {
-								input type="checkbox" class=(CHECKBOX) "data-bind:domain_tunnel";
-								"Serve through the Cloudflare Tunnel"
-							}
-							span class="ui-hint" {
-								"A whole host in a zone of the tunnel's Cloudflare account, with no DNS provider and no path. Cloudflare serves its HTTPS and podkit makes the DNS record. Rules on the caller's address do not work through the tunnel."
-							}
-						}
-					}
-					div {
-						button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add domain" }
+					span class="ui-hint" {
+						"A wildcard such as *.example.com is only proven over DNS. "
+						a class="underline" href=(crate::pages::dns_providers::url(team)) { "DNS providers" }
 					}
 				}
-			}))
-		}))
-	}
+				label class=(LABEL) {
+					"Path prefix (optional)"
+					input class={ (INPUT) " font-mono" } type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_path";
+					span class="ui-hint" {
+						"Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it."
+					}
+				}
+				label class="flex items-center gap-2 text-sm" {
+					input type="checkbox" class=(CHECKBOX) "data-bind:domain_strip";
+					"Strip the prefix before the request reaches the application"
+				}
+				@if tunnel {
+					label class="flex flex-col gap-1 text-sm" {
+						span class="flex items-center gap-2" {
+							input type="checkbox" class=(CHECKBOX) "data-bind:domain_tunnel";
+							"Serve through the Cloudflare Tunnel"
+						}
+						span class="ui-hint" {
+							"A whole host in a zone of the tunnel's Cloudflare account, with no DNS provider and no path. Cloudflare serves its HTTPS and podkit makes the DNS record. Rules on the caller's address do not work through the tunnel."
+						}
+					}
+				}
+				(form_error())
+			}
+		},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
+			button type="submit" form="domain-add-form" class=(button_class(Variant::Default, Size::Md))
+				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add domain" }
+		},
+	)
 }
 
 async fn domains_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
-	parts: Parts,
 	Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
 ) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Domains)?;
 	let (project, app) = load(&s, &ctx, project, app).await?;
 	let list = domains::list(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let rules = podkit_core::access_rules::service::get(
-		&s.db,
-		ctx.user.id,
-		ctx.team.id,
-		project.id,
-		app.id,
-	)
-	.await
-	.map_err(|e| error::page(&ctx, &e))?;
-	let edge = podkit_core::edge::get(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let team_servers = podkit_core::servers::service::list(&s.db, ctx.user.id, ctx.team.id)
-		.await
-		.unwrap_or_default();
 	let base = app_url(ctx.team.id, project.id, app.id);
 	let can_create = ctx.perms.can(Action::Create, Resource::Domain);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Domain);
 	let https = s.config.acme_email.is_some();
-	let tailnet =
-		podkit_core::tailscale::service::view(&s, ctx.user.id, ctx.team.id, project.id, app.id)
-			.await
-			.map_err(|e| error::page(&ctx, &e))?;
+	let generated = public_link(&s, &app.url);
 	let add = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/domains"))
 	);
-	let mut signals = access::signals(&rules);
-	signals.insert("domain_hostname".to_owned(), json!(""));
-	signals.insert("domain_provider".to_owned(), json!(""));
-	signals.insert("domain_path".to_owned(), json!(""));
-	signals.insert("domain_strip".to_owned(), json!(false));
-	signals.insert("domain_tunnel".to_owned(), json!(false));
-	signals.insert("edge_server".to_owned(), json!(super::edge::signal(&edge)));
-	signals.insert("_error".to_owned(), json!(""));
-	if let Some(from) = super::tailnet::signals(&tailnet).as_object() {
-		signals.extend(from.clone());
-	}
+	let signals = json!({
+		"domain_hostname": "", "domain_provider": "", "domain_path": "",
+		"domain_strip": false, "domain_tunnel": false, "_error": "",
+	});
 	let content = html! {
-		div class="flex flex-col gap-6" data-signals=(serde_json::Value::Object(signals).to_string()) {
+		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
+			div class="ui-page-actions" {
+				@if can_create {
+					(dialog_open_button(
+						ADD,
+						&button_class(Variant::Default, Size::Md),
+						&html! { (icon("plus")) "Add domain" },
+					))
+				}
+				a class=(button_class(Variant::Outline, Size::Md)) href=(generated) target="_blank" rel="noopener noreferrer" {
+					(icon("link")) "Generated URL"
+				}
+			}
 			@if !https { (https_banner()) }
 			(saved_slot(&ctx, &base, false))
-			(default_address(&s, &app))
 			(card(&html! {
-				(card_section("Custom domains", Some("Hostnames that route to this application, besides its generated one."), None))
+				(card_section("Domains", Some("Hostnames that route to this application, besides its generated one."), None))
 				div class="ui-card-list" {
 					div class="ui-card-slot" { (form_error()) }
-					(domain_list(&base, &list.domains, &list.providers, can_delete, https))
+					(domain_list(&base, &list.domains, &list.providers, can_delete, https, &generated))
 				}
 			}))
-			@if can_create { (add_domain_card(ctx.team.id, &list.providers, list.tunnel, &add)) }
-			(super::edge::card_for(
-				&base,
-				&edge,
-				&team_servers,
-				&app.server_name,
-				ctx.perms.can(Action::Update, Resource::Application),
-			))
-			(access::section(&ctx, &base, &rules, access::client_ip(&parts)))
-			(super::tailnet::tailnet_card(
-				&base,
-				&tailnet,
-				can_create,
-				ctx.perms.can(Action::Delete, Resource::Domain),
-				&super::tailnet::settings_url(ctx.team.id),
-			))
 			(card(&html! {
 				(card_section("DNS setup", None, None))
 				(card_content(&dns_help(&list.server_host)))
 			}))
+			@if can_create { (add_domain_dialog(ctx.team.id, &list.providers, list.tunnel, &add)) }
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Domains, &content).await)
@@ -350,22 +340,17 @@ async fn domain_add(
 			},
 		)
 		.await?;
-		domains::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
+		refreshed_list(&s, &ctx, project, app).await
 	}
 	.await;
 	match result {
-		Ok(list) => {
-			let base = app_url(ctx.team.id, project, app);
-			let can_delete = ctx.perms.can(Action::Delete, Resource::Domain);
-			let https = s.config.acme_email.is_some();
-			sse::patch(&domain_list(
-				&base,
-				&list.domains,
-				&list.providers,
-				can_delete,
-				https,
-			))
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+		Ok(list) => sse::patch(&list)
+			.and(sse::patch(&saved_slot(
+				&ctx,
+				&app_url(ctx.team.id, project, app),
+				true,
+			)))
+			.and(close_dialog(ADD))
 			.and(sse::signals(&json!({
 				"domain_hostname": "",
 				"domain_provider": "",
@@ -374,10 +359,28 @@ async fn domain_add(
 				"domain_tunnel": false,
 				"_error": ""
 			})))
-			.into_response()
-		}
+			.into_response(),
 		Err(e) => error::action(&e),
 	}
+}
+
+/// The list as it is now, for the two actions that change it.
+async fn refreshed_list(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+) -> Result<Markup, ServerError> {
+	let list = domains::list(&s.db, ctx.user.id, ctx.team.id, project, app).await?;
+	let found = applications::get(&s.db, ctx.user.id, ctx.team.id, project, app).await?;
+	Ok(domain_list(
+		&app_url(ctx.team.id, project, app),
+		&list.domains,
+		&list.providers,
+		ctx.perms.can(Action::Delete, Resource::Domain),
+		s.config.acme_email.is_some(),
+		&public_link(s, &found.url),
+	))
 }
 
 async fn domain_remove(
@@ -387,25 +390,18 @@ async fn domain_remove(
 ) -> Response {
 	let result = async {
 		domains::remove(&s, ctx.user.id, ctx.team.id, project, app, id).await?;
-		domains::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
+		refreshed_list(&s, &ctx, project, app).await
 	}
 	.await;
 	match result {
-		Ok(list) => {
-			let base = app_url(ctx.team.id, project, app);
-			let can_delete = ctx.perms.can(Action::Delete, Resource::Domain);
-			let https = s.config.acme_email.is_some();
-			sse::patch(&domain_list(
-				&base,
-				&list.domains,
-				&list.providers,
-				can_delete,
-				https,
-			))
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+		Ok(list) => sse::patch(&list)
+			.and(sse::patch(&saved_slot(
+				&ctx,
+				&app_url(ctx.team.id, project, app),
+				true,
+			)))
 			.and(sse::signals(&json!({ "_error": "" })))
-			.into_response()
-		}
+			.into_response(),
 		Err(e) => error::action(&e),
 	}
 }

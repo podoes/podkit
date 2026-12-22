@@ -1,4 +1,4 @@
-# Smoke section for the health gate (roadmap A5): the General tab has the Health section, a
+# Smoke section for the health gate (roadmap A5): the General page has the Health section, a
 # save stores the settings and shows them back, a bad number is refused whole, and turning the
 # gate off removes it. Needs no running container: it only exercises the form.
 section_health_gate() {

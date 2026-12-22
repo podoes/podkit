@@ -336,20 +336,19 @@ pub(crate) async fn issue(s: &AppState, email: &str) -> AppResult<bool> {
 	}
 }
 
-/// Whether `token` is a reset link that still works. Nothing is used up.
-pub async fn link_works(s: &AppState, token: &str) -> AppResult<bool> {
+/// The address of the account `token` is a working reset link for, `None` for a link that
+/// does not work. Nothing is used up.
+pub async fn link_email(s: &AppState, token: &str) -> AppResult<Option<String>> {
 	if !crate::members::invites::well_formed(token) {
-		return Ok(false);
+		return Ok(None);
 	}
-	Ok(sqlx::query_scalar::<_, bool>(
-		"SELECT EXISTS (
-			SELECT 1 FROM password_resets r JOIN users u ON u.id = r.user_id
-			WHERE r.token_hash = $1 AND r.expires_at > NOW() AND r.spent_at IS NULL
-				AND u.has_password AND u.suspended_at IS NULL
-		)",
+	Ok(sqlx::query_scalar::<_, String>(
+		"SELECT u.email::TEXT FROM password_resets r JOIN users u ON u.id = r.user_id
+		WHERE r.token_hash = $1 AND r.expires_at > NOW() AND r.spent_at IS NULL
+			AND u.has_password AND u.suspended_at IS NULL",
 	)
 	.bind(digest(token))
-	.fetch_one(&s.db)
+	.fetch_optional(&s.db)
 	.await?)
 }
 
@@ -363,7 +362,7 @@ pub async fn link_works(s: &AppState, token: &str) -> AppResult<bool> {
 pub async fn reset(s: &AppState, token: &str, new: &str) -> AppResult<()> {
 	service::check_password(new)?;
 	// A guess at a token must not cost a password hash.
-	if !link_works(s, token).await? {
+	if link_email(s, token).await?.is_none() {
 		return Err(ServerError::Validation(BAD_LINK.to_owned()));
 	}
 	let hash = service::hash_signup_password(new).await?;

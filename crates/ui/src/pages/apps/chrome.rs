@@ -95,17 +95,9 @@ pub fn head(logo: &Markup, eyebrow: &Markup, name: &str, sub: &Markup, actions: 
 	}
 }
 
-/// The row of figures under the head: a label and a value each. Values that are not known
-/// are an em dash, so the row never changes shape.
-pub fn stats(label: &str, items: &[(&str, String)]) -> Markup {
-	let items: Vec<(&str, String, Option<String>)> = items
-		.iter()
-		.map(|(name, value)| (*name, value.clone(), None))
-		.collect();
-	stats_with_sub(label, &items)
-}
-
-/// [`stats`] where a figure may carry a short line under its number ("2 failed").
+/// The row of figures under the head: a label and a value each, with an optional short line
+/// under the number ("2 failed"). Values that are not known are an em dash, so the row never
+/// changes shape.
 pub fn stats_with_sub(label: &str, items: &[(&str, String, Option<String>)]) -> Markup {
 	html! {
 		dl class="ui-stats" aria-label=(label) {
@@ -180,7 +172,8 @@ mod tests {
 
 	#[test]
 	fn the_stat_row_escapes_and_keeps_its_cells() {
-		let html = stats("Live figures", &[("CPU", "<b>1</b>".to_owned())]).into_string();
+		let html =
+			stats_with_sub("Live figures", &[("CPU", "<b>1</b>".to_owned(), None)]).into_string();
 		assert!(html.contains("aria-label=\"Live figures\""), "{html}");
 		assert!(html.contains("&lt;b&gt;1&lt;/b&gt;"), "{html}");
 		assert!(!html.contains("ui-stats-sub"), "{html}");

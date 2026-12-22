@@ -214,7 +214,7 @@ fn team_fields(view: &TeamView) -> Markup {
 			}
 			span class=(HELP) {
 				"Apps built from a repository are built here and sent to the server that runs them, "
-				"so a build does not slow down what is serving. An app can choose its own on its Build tab."
+				"so a build does not slow down what is serving. An app can choose its own on its Build page."
 			}
 		}
 		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {

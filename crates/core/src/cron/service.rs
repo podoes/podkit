@@ -4,6 +4,8 @@
 //! Anything a person reads or changes goes through here, so another team's task answers
 //! exactly like a missing one.
 
+use std::collections::HashMap;
+
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
@@ -267,6 +269,45 @@ pub async fn list(
 	authorize(db, user, team, Action::Read, Resource::Cron).await?;
 	scope::project(db, team, project).await?;
 	let tasks = store::list_tasks(db, project, environment, application).await?;
+	Ok(views(db, tasks).await?)
+}
+
+/// A task and the name of its project, for the list across the team.
+#[derive(Debug, Clone)]
+pub struct TeamTask {
+	pub project: String,
+	pub view: TaskView,
+}
+
+/// The tasks of every project of the team, by name; needs `read cron`.
+///
+/// # Errors
+/// `Forbidden` without the permission, `NotFound` for a team the person is not in.
+pub async fn list_team(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<TeamTask>> {
+	authorize(db, user, team, Action::Read, Resource::Cron).await?;
+	let tasks = store::list_team_tasks(db, team).await?;
+	let projects: HashMap<ProjectId, String> =
+		sqlx::query_as("SELECT id, name FROM projects WHERE team_id = $1")
+			.bind(team)
+			.fetch_all(db)
+			.await?
+			.into_iter()
+			.collect();
+	Ok(views(db, tasks)
+		.await?
+		.into_iter()
+		.map(|view| TeamTask {
+			project: projects
+				.get(&view.task.project_id)
+				.cloned()
+				.unwrap_or_default(),
+			view,
+		})
+		.collect())
+}
+
+/// What a list shows next to each task.
+async fn views(db: &PgPool, tasks: Vec<CronTask>) -> Result<Vec<TaskView>, sqlx::Error> {
 	let ids: Vec<CronTaskId> = tasks.iter().map(|t| t.id).collect();
 	let mut last = store::latest_runs(db, &ids).await?;
 	let names = application_names(db, &tasks).await?;

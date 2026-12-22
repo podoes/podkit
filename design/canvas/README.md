@@ -241,7 +241,7 @@ Roles and names: nodes are `<li>` in a `<ul aria-label="Resources">`; the name l
 
 ## 7. Screen reader and no-canvas alternative: the list view
 
-The toolbar's **Canvas | List** switch (a native radio group, no JS) swaps the viewport for **one table per environment**. It carries every fact the canvas does, and it is the only view on phones.
+The toolbar's **Map | Table** switch (a native radio group, no JS) swaps the viewport for **one table per environment**. It carries every fact the canvas does, and it is the only view on phones.
 
 | Column | Contents |
 |---|---|
@@ -380,7 +380,7 @@ Utilities used from maud stay as full string literals under `crates/ui/src` so t
 
 ### 11.7 Not in this card
 
-Persisting the *Canvas | List* choice (cookie, mentioned above), the stack expansion (§2.3), ghost nodes (§1.3), unlink confirm dialog, undo after a wire. Open points for chiko: whether *Connect and redeploy* should offer *Connect without redeploying* (stage the change for the next deploy), and whether network wiring between two databases belongs in v1.
+Persisting the *Map | Table* choice (cookie, mentioned above), the stack expansion (§2.3), ghost nodes (§1.3), unlink confirm dialog, undo after a wire. Open points for chiko: whether *Connect and redeploy* should offer *Connect without redeploying* (stage the change for the next deploy), and whether network wiring between two databases belongs in v1.
 
 ## 12. Tokens used
 

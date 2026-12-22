@@ -1,5 +1,5 @@
-//! Registries (Infrastructure): the container-registry logins a team has saved, as cards and
-//! an add form with a login test. Image applications, stacks and templates pick one instead
+//! Registries (Infrastructure): the container-registry logins a team has saved, as a table and
+//! an add dialog with a login test. Image applications, stacks and templates pick one instead
 //! of pasting credentials again.
 //!
 //! The password is write-only: the forms post it once, and no page, signal or response
@@ -16,8 +16,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Size, Variant, button_class, card, card_content,
-	card_footer, card_section, dialog, empty_state, icon,
+	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Size, Variant, button_class, dialog, dialog_cancel,
+	dialog_open_button, empty_state, icon, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -54,17 +54,13 @@ fn registries_url(team: TeamId) -> String {
 	format!("/teams/{team}/registries")
 }
 
-fn mark() -> Markup {
-	html! { span class="ui-pick-icon" aria-hidden="true" { (icon("package")) } }
-}
-
 // --- the page -----------------------------------------------------------------------------
 
 fn test_id(registry: RegistryId) -> String {
 	format!("registry-test-{registry}")
 }
 
-/// The line a login test answers with, under its button. Patched in place by id; empty and
+/// The line a login test answers with, under the row's buttons. Patched in place by id; empty and
 /// hidden until a test has run.
 fn test_line(id: &str, outcome: Option<&LoginOutcome>) -> Markup {
 	let tone = outcome.map(|o| {
@@ -81,13 +77,13 @@ fn test_line(id: &str, outcome: Option<&LoginOutcome>) -> Markup {
 	}
 }
 
-fn registry_card(
+fn registry_row(
 	team: TeamId,
 	registry: &Registry,
 	used_by: i64,
 	can_edit: bool,
 	can_delete: bool,
-) -> Markup {
+) -> Vec<Markup> {
 	let id = registry.id;
 	let open_delete = format!(
 		"$_del_id = {}; $_del_name = {}; $_delete_error = ''; el.commandForElement || document.getElementById('delete-registry-dialog').showModal()",
@@ -104,13 +100,22 @@ fn registry_card(
 		"@post({})",
 		js_string(&format!("{}/{id}/test", registries_url(team)))
 	);
-	html! {
-		article class="ui-card ui-dest" {
-			div class="ui-dest-head" {
-				(mark())
-				div class="ui-dest-id" {
-					h2 title=(registry.name) { (registry.name) }
-					p { (registry.url) }
+	vec![
+		html! { (registry.name) },
+		html! { span class="ui-mono" { (registry.url) } },
+		html! { span class="ui-mono" { (registry.username) } },
+		html! {
+			@if used_by == 0 { "Nothing yet" }
+			@else if used_by == 1 { "1 application or stack" }
+			@else { (used_by) " applications and stacks" }
+		},
+		html! {
+			div class="ui-row-actions" {
+				@if can_edit {
+					button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(test)
+						"data-indicator:_testing" "data-attr:disabled"="$_testing" { "Test login" }
+					button type="button" class=(button_class(Variant::Ghost, Size::Sm)) command="show-modal" commandfor="edit-registry-dialog"
+						aria-haspopup="dialog" "data-on:click"=(open_edit) { "Edit" }
 				}
 				@if can_delete {
 					button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (registry.name) }
@@ -119,35 +124,9 @@ fn registry_card(
 					}
 				}
 			}
-			dl class="ui-dest-facts" {
-				dt { "Registry" }
-				dd class="ui-mono" { (registry.url) }
-				dt { "Username" }
-				dd class="ui-mono" { (registry.username) }
-				dt { "Used by" }
-				dd {
-					@if used_by == 0 { "Nothing yet" }
-					@else if used_by == 1 { "1 application or stack" }
-					@else { (used_by) " applications and stacks" }
-				}
-			}
 			(test_line(&test_id(id), None))
-			@if can_edit {
-				div class="flex flex-wrap gap-2" {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test)
-						"data-indicator:_testing" "data-attr:disabled"="$_testing" {
-						(icon("zap"))
-						"Test login"
-					}
-					button type="button" class=(BUTTON_OUTLINE) command="show-modal" commandfor="edit-registry-dialog"
-						aria-haspopup="dialog" "data-on:click"=(open_edit) {
-						(icon("pencil"))
-						"Edit"
-					}
-				}
-			}
-		}
-	}
+		},
+	]
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
@@ -211,7 +190,9 @@ fn edit_dialog(team: TeamId) -> Markup {
 	)
 }
 
-fn add_card(team: TeamId) -> Markup {
+const ADD_DIALOG: &str = "add-registry-dialog";
+
+fn add_dialog(team: TeamId) -> Markup {
 	let post = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&registries_url(team))
@@ -220,43 +201,42 @@ fn add_card(team: TeamId) -> Markup {
 		"@post({})",
 		js_string(&format!("{}/test", registries_url(team)))
 	);
-	card(&html! {
-		form id="add-registry" "data-on:submit"=(post) {
-			(card_section("Add a registry", Some("The password is stored encrypted and never shown again."), None))
-			(card_content(&html! {
-				div class="ui-pair" {
-					label class=(LABEL) {
-						"Name"
-						input class=(INPUT) type="text" required maxlength="60" placeholder="GitHub packages" autocomplete="off" "data-bind:name";
-					}
-					label class=(LABEL) {
-						"Registry"
-						input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url"
-							placeholder="ghcr.io" "data-bind:url";
-						span class="ui-hint" { "The host images are pulled from, such as ghcr.io or registry.example.com:5000." }
-					}
+	dialog(
+		ADD_DIALOG,
+		"Add a registry",
+		Some("The password is stored encrypted and never shown again."),
+		&html! {
+			form id="add-registry" class="flex flex-col gap-4" "data-on:submit"=(post) {
+				label class=(LABEL) {
+					"Name"
+					input class=(INPUT) type="text" required maxlength="60" placeholder="GitHub packages" autocomplete="off" autofocus "data-bind:name";
 				}
-				div class="ui-pair" {
-					label class=(LABEL) {
-						"Username"
-						input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:username";
-					}
-					label class=(LABEL) {
-						"Password or token"
-						input class=(INPUT) type="password" required autocomplete="new-password" spellcheck="false" "data-bind:password";
-					}
+				label class=(LABEL) {
+					"Registry"
+					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url"
+						placeholder="ghcr.io" "data-bind:url";
+					span class="ui-hint" { "The host images are pulled from, such as ghcr.io or registry.example.com:5000." }
+				}
+				label class=(LABEL) {
+					"Username"
+					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:username";
+				}
+				label class=(LABEL) {
+					"Password or token"
+					input class=(INPUT) type="password" required autocomplete="new-password" spellcheck="false" "data-bind:password";
 				}
 				p role="status" class="text-sm" "data-show"="$_test" "data-text"="$_test" style="display: none"
 					"data-class:text-success"="$_test_ok" "data-class:text-destructive"="!$_test_ok" {}
 				(form_error())
-			}))
-			(card_footer(&html! {
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test) "data-indicator:_testing"
-					"data-attr:disabled"="$_testing" { (icon("zap")) "Test login" }
-				button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add registry" }
-			}))
-		}
-	})
+			}
+		},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
+			button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test) "data-indicator:_testing"
+				"data-attr:disabled"="$_testing" { (icon("zap")) "Test login" }
+			button type="submit" form="add-registry" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add registry" }
+		},
+	)
 }
 
 async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -274,8 +254,16 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	})
 	.to_string();
 
+	let registries: Vec<Vec<Markup>> = rows
+		.iter()
+		.map(|(registry, used_by)| {
+			registry_row(ctx.team.id, registry, *used_by, can_edit, can_delete)
+		})
+		.collect();
+	// Closing the add dialog forgets the typed password.
+	let on_close = "$password = ''; $_test = ''; $_error = ''";
 	let body = html! {
-		div class="ui-dests" "data-signals"=(signals) {
+		div class="ui-page-body" "data-signals"=(signals) "data-on:close__capture"=(on_close) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "Registries" }
@@ -283,22 +271,28 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 						"Logins for private container registries such as GitHub Packages or your own. Save one here and pick it on an image application, a stack or a template."
 					}
 				}
-			}
-			@if rows.is_empty() {
-				(empty_state(
-					"package",
-					"No registries yet.",
-					Some(if can_create { "Add a login below, test it, and pick it when you create an image application." } else { "Ask someone who can manage infrastructure to add one." }),
-					None,
-				))
-			} @else {
-				div class="ui-dest-grid" {
-					@for (registry, used_by) in &rows {
-						(registry_card(ctx.team.id, registry, *used_by, can_edit, can_delete))
+				@if can_create {
+					div class="ui-page-actions" {
+						(dialog_open_button(ADD_DIALOG, BUTTON, &html! { (icon("plus")) "Add registry" }))
 					}
 				}
 			}
-			@if can_create { (add_card(ctx.team.id)) }
+			section class="ui-card" aria-labelledby="registries-title" {
+				div class="ui-card-h" { h2 id="registries-title" class="ui-card-title" { "Registries" } }
+				@if rows.is_empty() {
+					(empty_state(
+						"package",
+						"No registries yet.",
+						Some(if can_create { "Add a login, test it, and pick it when you create an image application." } else { "Ask someone who can manage infrastructure to add one." }),
+						None,
+					))
+				} @else {
+					div class="ui-card-b" {
+						(table("registry-list", "Saved registries", &["Registry", "Host", "Account", "Used by", ""], &registries))
+					}
+				}
+			}
+			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
 			@if can_edit { (edit_dialog(ctx.team.id)) }
 		}
@@ -354,7 +348,7 @@ async fn test_new(
 	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" })).into_response()
 }
 
-/// Tries a saved login from the team's local server and answers on the card.
+/// Tries a saved login from the team's local server and answers on the row.
 async fn test_saved(
 	State(s): State<AppState>,
 	ctx: TeamCtx,

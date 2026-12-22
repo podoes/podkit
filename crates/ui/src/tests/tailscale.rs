@@ -181,7 +181,7 @@ async fn tailscale_other_teams_get_a_404_and_change_nothing(db: PgPool) {
 	let cookie = ui_login(&s.app, "bob").await;
 	let (status, _, _) = get_html(
 		&s.app,
-		&format!("/teams/{bob_team}/projects/{bob_project}/apps/{id}/tailnet"),
+		&format!("/teams/{bob_team}/projects/{bob_project}/apps/{id}/tailnet/card"),
 		Some(&cookie),
 	)
 	.await;
@@ -197,13 +197,13 @@ async fn tailscale_pages_show_the_card_and_escape_what_they_show(db: PgPool) {
 		"/teams/{team}/projects/{}/apps/{}",
 		s.project, s.application
 	);
-	let domains = format!("{base}/domains");
+	let tailnet = format!("{base}/tailnet");
 
 	// Without a key the card points to Settings.
-	let (status, _, page) = get_html(&s.app, &domains, Some(&cookie)).await;
+	let (status, _, page) = get_html(&s.app, &tailnet, Some(&cookie)).await;
 	assert_eq!(status, StatusCode::OK);
 	let main = page_main(&page);
-	assert_contains(main, "Private access (Tailscale)");
+	assert_contains(main, "Tailscale");
 	assert_contains(main, &format!("/teams/{team}/settings/tailscale"));
 	assert_eq!(main.matches("<h1").count(), 1);
 
@@ -216,7 +216,7 @@ async fn tailscale_pages_show_the_card_and_escape_what_they_show(db: PgPool) {
 	)
 	.await;
 	assert_eq!(status, StatusCode::OK);
-	let (_, _, page) = get_html(&s.app, &domains, Some(&cookie)).await;
+	let (_, _, page) = get_html(&s.app, &tailnet, Some(&cookie)).await;
 	assert_contains(page_main(&page), "Turn on");
 	let (status, _, _) = post_signals(
 		&s.app,
@@ -233,7 +233,7 @@ async fn tailscale_pages_show_the_card_and_escape_what_they_show(db: PgPool) {
 		.execute(&s.db)
 		.await
 		.unwrap();
-	let (_, _, page) = get_html(&s.app, &domains, Some(&cookie)).await;
+	let (_, _, page) = get_html(&s.app, &tailnet, Some(&cookie)).await;
 	assert_contains(page_main(&page), "&lt;b&gt;boom&lt;/b&gt;");
 	assert_not_contains(page_main(&page), "<b>boom</b>");
 	assert_not_contains(&page, "tskey-auth-k");

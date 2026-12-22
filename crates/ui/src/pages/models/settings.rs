@@ -29,7 +29,8 @@ pub fn router() -> Router<AppState> {
 		)
 }
 
-fn status_region(ctx: &TeamCtx, configured: bool) -> Markup {
+/// Whether a token is set and the form to change it, on this page and on Models.
+pub(super) fn status_region(ctx: &TeamCtx, configured: bool) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::ModelFile);
 	let base = format!("{}/settings/token", models_url(ctx.team.id));
 	html! {
@@ -97,8 +98,8 @@ async fn set(
 	axum::Form(sig): axum::Form<TokenSignals>,
 ) -> Response {
 	match token::store(&s, ctx.user.id, ctx.team.id, &sig.token).await {
-		// A fresh page, so the typed token leaves the form too.
-		Ok(()) => sse::redirect(&format!("{}/settings", models_url(ctx.team.id))).into_response(),
+		// A fresh page, so the typed token leaves the form too: this one or Models.
+		Ok(()) => sse::reload().into_response(),
 		Err(e) => error::action(&e),
 	}
 }

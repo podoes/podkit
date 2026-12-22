@@ -1,4 +1,4 @@
-//! The project's scheduled tasks, and the card the Cron tab of an application shows.
+//! The project's scheduled tasks, and what the Cron page of an application shows.
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -47,7 +47,7 @@ fn crumbs<'a>(ctx: &TeamCtx, project: &'a projects::Project, last: &'a str) -> V
 	]
 }
 
-/// The tasks of an application: what the Cron tab lists, with its one primary action.
+/// The tasks of an application: what its Cron page lists, with its one primary action.
 pub fn tab_card(
 	ctx: &TeamCtx,
 	project: ProjectId,
@@ -62,15 +62,15 @@ pub fn tab_card(
 		Kind::Exec,
 		Some(app.id),
 	);
-	let add = html! {
-		@if can_create {
-			a href=(new) class=(button_class(Variant::Outline, Size::Sm)) { (icon("plus")) "Add a task" }
-		}
-	};
 	html! {
-		div id="cron-tab" {
+		div id="cron-tab" class="flex flex-col gap-6" {
+			@if can_create {
+				div class="ui-page-actions" {
+					a href=(new) class=(button_class(Variant::Default, Size::Md)) { (icon("plus")) "Add a task" }
+				}
+			}
 			(card(&html! {
-				(card_section("Scheduled commands", Some("Commands run inside this app's container on a schedule, for example php artisan schedule:run."), Some(&add)))
+				(card_section("Scheduled commands", Some("Commands run inside this app's container on a schedule, for example php artisan schedule:run."), None))
 				@if tasks.is_empty() {
 					(card_content(&empty_state(
 						"clock",
@@ -79,7 +79,9 @@ pub fn tab_card(
 						None,
 					)))
 				} @else {
-					(card_content(&task_table(ctx, project, "app-cron-table", "Scheduled commands of this application", tasks)))
+					div class="ui-card-table" {
+						(task_table(ctx, "app-cron-table", "Scheduled commands of this application", tasks.iter().map(|t| (t, None))))
+					}
 				}
 			}))
 		}
@@ -137,7 +139,7 @@ async fn list_page(
 					None,
 				))
 			} @else {
-				(card(&card_content(&task_table(&ctx, project.id, "cron-table", "Scheduled tasks of this project", &tasks))))
+				(card(&card_content(&task_table(&ctx, "cron-table", "Scheduled tasks of this project", tasks.iter().map(|t| (t, None))))))
 			}
 		}
 	};

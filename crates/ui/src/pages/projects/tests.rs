@@ -130,8 +130,8 @@ async fn the_grid_shows_projects_with_counts_logos_and_the_forms(db: PgPool) {
 	let (_, _, body) = get_html(&app, &list, Some(&cookie)).await;
 	assert_contains(&body, "Web shop");
 	assert_contains(&body, "web-shop");
-	assert_contains(&body, "Nothing deployed yet");
-	assert_contains(&body, "1 environment");
+	assert_contains(&body, "ui-proj-envs");
+	assert_contains(&body, ">production</li>");
 	assert_contains(&body, "Never deployed");
 	assert_contains(&body, "No resources yet");
 	assert_contains(
@@ -141,7 +141,7 @@ async fn the_grid_shows_projects_with_counts_logos_and_the_forms(db: PgPool) {
 
 	seed_app_and_database(&db, team, id).await;
 	let (_, _, body) = get_html(&app, &list, Some(&cookie)).await;
-	assert_contains(&body, "1 application · 1 database");
+	assert_contains(&body, "2 resources");
 	assert_contains(&body, "data-logo=\"postgresql\"");
 	assert_contains(&body, "Contains Storefront, orders");
 }
@@ -158,6 +158,54 @@ async fn the_grid_shows_five_logos_and_the_rest_as_a_count(db: PgPool) {
 	// One application and six databases: seven logos, five drawn.
 	assert_eq!(page_main(&body).matches("data-logo=").count(), 5);
 	assert_contains(&body, ">+2<");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_grid_filters_by_name_and_sorts_on_the_page_and_the_fragment(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	make_project(&app, &cookie, team, "Alpha", "alpha").await;
+	make_project(&app, &cookie, team, "Beta", "beta").await;
+	// Beta deployed; Alpha never did.
+	let beta = project_id(&db, "beta").await;
+	seed_app_and_database(&db, team, beta).await;
+	insert_deployment(&db, 5001, 4001, "running", Some("img:1"), None).await;
+	let list = format!("/teams/{team}/projects");
+	let order = |body: &str| {
+		let grid = &body[body.find("id=\"project-grid\"").expect("the grid")..];
+		(grid.find(">Alpha</a>"), grid.find(">Beta</a>"))
+	};
+
+	// Most recently deployed first, unless sorted by name.
+	let (_, _, body) = get_html(&app, &list, Some(&cookie)).await;
+	let (alpha, beta_at) = order(&body);
+	assert!(beta_at < alpha, "{body}");
+	let (_, _, body) = get_html(&app, &format!("{list}?sort=name"), Some(&cookie)).await;
+	let (alpha, beta_at) = order(&body);
+	assert!(alpha < beta_at, "{body}");
+
+	let fragment = |q: &str| {
+		format!(
+			"{list}/grid?{}",
+			signals_query(&json!({ "q": q, "sort": "recent" }))
+		)
+	};
+	let (s, _, body) = get_html(&app, &fragment("ALPH"), Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, ">Alpha</a>");
+	assert_not_contains(&body, ">Beta</a>");
+	assert_not_contains(&body, "<main");
+	let (_, _, body) = get_html(&app, &fragment("<i>"), Some(&cookie)).await;
+	assert_contains(&body, "No projects match");
+	assert_contains(&body, "see all 2 projects");
+	assert_contains(&body, "Clear filter");
+	assert_not_contains(&body, "<i>");
+
+	// Another team's grid is the 404 page.
+	let (mallory, _) = ui_session(&app, "mallory").await;
+	let (s, _, body) = get_html(&app, &fragment(""), Some(&mallory)).await;
+	assert_eq!(s, StatusCode::NOT_FOUND);
+	assert_not_contains(&body, "Alpha");
 }
 
 /// Was `creating_rejects_bad_and_duplicate_input_with_a_message`.
@@ -501,7 +549,7 @@ async fn a_member_without_create_and_delete_sees_no_actions_and_forged_posts_fai
 			"Delete",
 			"Rename",
 			"New environment",
-			"Create resource",
+			"production/create\"",
 			"Create environment",
 		] {
 			assert_not_contains(main, action);
@@ -549,7 +597,7 @@ async fn a_member_without_create_and_delete_sees_no_actions_and_forged_posts_fai
 	assert_contains(&body, "Delete");
 	assert_contains(&body, "Rename");
 	let (_, _, body) = get_html(&app, &format!("{list}/{project}"), Some(&owner)).await;
-	assert_contains(&body, "Create resource");
+	assert_contains(&body, "production/create\"");
 	assert_contains(&body, "New environment");
 }
 
@@ -636,7 +684,7 @@ async fn the_environment_lists_resources_with_logos_status_and_links(db: PgPool)
 		assert_contains(main, "aria-current=\"page\"");
 	}
 	let (_, _, body) = get_html(&app, &format!("/teams/{team}/projects"), Some(&cookie)).await;
-	assert_contains(&body, "1 application · 1 database · 1 model");
+	assert_contains(&body, "3 resources");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -910,13 +958,14 @@ async fn the_picker_page_routes_each_kind_to_its_create_flow(db: PgPool) {
 	assert_contains(&body, "<title>Create resource");
 	let main = page_main(&body);
 	assert_eq!(main.matches("<h1").count(), 1, "{main}");
-	assert_contains(main, "Step 1 of 2");
-	// Every kind is an entry of the radio group, the first one checked.
-	for key in ["git", "image", "db", "stack", "template", "model"] {
-		assert_contains(main, &format!("value=\"{key}\""));
-		assert_contains(main, &format!("data-panel=\"{key}\""));
+	assert_contains(main, "Create in production");
+	// Every kind is a card that links straight to its form.
+	for key in [
+		"git", "image", "postgres", "mysql", "mongodb", "redis", "stack", "template", "model",
+		"cron",
+	] {
+		assert_contains(main, &format!("data-kind=\"{key}\""));
 	}
-	assert_eq!(main.matches("checked").count(), 1, "{main}");
 	assert_contains(
 		main,
 		&format!("href=\"{base}/apps/new?environment={prod}\""),
@@ -938,7 +987,6 @@ async fn the_picker_page_routes_each_kind_to_its_create_flow(db: PgPool) {
 		main,
 		&format!("href=\"{base}/templates?environment={prod}\""),
 	);
-	assert_not_contains(main, "Soon");
 	// Docker images link to the image create form.
 	assert_contains(
 		main,
@@ -963,7 +1011,7 @@ async fn the_picker_page_is_for_people_who_can_create_and_is_the_404_for_other_t
 	// A member who cannot create anything reads the project but gets the refusal here.
 	let (s, _, body) = get_html(&app, &uri, Some(&carol)).await;
 	assert_eq!(s, StatusCode::FORBIDDEN);
-	assert_not_contains(&body, "Step 1 of 2");
+	assert_not_contains(&body, "Create in production");
 	let (s, _, _) = get_html(&app, &uri, Some(&owner)).await;
 	assert_eq!(s, StatusCode::OK);
 
@@ -1000,8 +1048,14 @@ async fn a_resource_is_a_row_with_its_status_shape_and_the_figures_a_hover_revea
 
 	let (_, _, body) = get_html(&app, &uri, Some(&cookie)).await;
 	let main = page_main(&body);
+	// The application is a card, the database a row.
 	assert_contains(main, "<ul class=\"ui-res-list\"");
-	assert_eq!(main.matches("<li class=\"ui-res\"").count(), 2, "{main}");
+	assert_eq!(main.matches("<li class=\"ui-res\"").count(), 1, "{main}");
+	assert_eq!(
+		main.matches("<li class=\"ui-res ui-res-row\"").count(),
+		1,
+		"{main}"
+	);
 	assert_contains(main, "data-status=\"building\"");
 	assert_contains(main, "data-status=\"running\"");
 	// Reachable from the keyboard: the figures are in the row, not only in a tooltip.
@@ -1138,9 +1192,9 @@ async fn a_running_application_with_a_build_on_its_way_shows_both_and_counts_as_
 	assert_contains(main, "data-resource=\"5001\" data-status=\"running\"");
 	assert_contains(main, "class=\"ui-res-next\" data-status=\"building\"");
 	assert_contains(main, "Building\u{2026}");
-	// The stats count it as running and in progress, and the summary says both.
-	assert_contains(main, "<dt>Running</dt><dd>2</dd>");
-	assert_contains(main, "<dt>In progress</dt><dd>1</dd>");
+	// The banner names what is on its way, and the summary counts it as running and building.
+	assert_contains(main, "class=\"ui-res-deploy\"");
+	assert_contains(main, "The old version is still serving");
 	assert_contains(main, "2 running · 1 building");
 	// Still changing: the region polls, and the page remembers both states.
 	assert_contains(&body, "data-on-interval__duration.3s");
@@ -1163,11 +1217,11 @@ async fn a_running_application_with_a_build_on_its_way_shows_both_and_counts_as_
 	assert_not_contains(&body, "ui-res-next");
 	assert_not_contains(&body, "data-on-interval__duration.3s");
 	assert_contains(&body, "application:5001=running;database:6001=running");
-	// The poll refreshes the stats, the summary and the activity with the rows.
-	assert_contains(&body, "id=\"env-stats\"");
+	// The poll refreshes the banner, the summary and the activity with the rows.
+	assert_contains(&body, "id=\"env-deploy\"");
+	assert_not_contains(&body, "ui-res-deploy\"");
 	assert_contains(&body, "id=\"env-summary\"");
 	assert_contains(&body, "id=\"env-activity\"");
-	assert_contains(&body, "<dt>In progress</dt><dd>0</dd>");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -1186,7 +1240,7 @@ async fn deploys_this_week_count_and_say_what_failed_or_rolled_back(db: PgPool) 
 	age_deployment(&db, 4003, 10).await;
 	let (_, _, body) = get_html(&app, &uri, Some(&cookie)).await;
 	let main = page_main(&body);
-	assert_contains(main, "<dt>Deploys this week</dt><dd>2</dd></div>");
+	assert_contains(main, "2 deploys this week</p>");
 
 	insert_deployment(&db, 5001, 4004, "failed", None, None).await;
 	insert_deployment(&db, 5001, 4005, "crashed", Some("img:5"), None).await;
@@ -1199,7 +1253,7 @@ async fn deploys_this_week_count_and_say_what_failed_or_rolled_back(db: PgPool) 
 	let (_, _, body) = get_html(&app, &uri, Some(&cookie)).await;
 	assert_contains(
 		page_main(&body),
-		"<dt>Deploys this week</dt><dd>4</dd><dd class=\"ui-stats-sub\">2 failed · 1 rolled back</dd>",
+		"4 deploys this week · 2 failed · 1 rolled back",
 	);
 }
 
@@ -1279,7 +1333,7 @@ async fn the_activity_panel_lists_deployments_and_log_events_the_viewer_may_read
 	assert_not_contains(main, "Stopped database");
 	assert_not_contains(main, "/settings/audit");
 	assert_contains(main, "All deployments");
-	assert_contains(main, "<dt>Deploys this week</dt><dd>2</dd>");
+	assert_contains(main, "2 deploys this week");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -1302,7 +1356,7 @@ async fn without_deployments_or_the_log_there_is_no_activity_panel_and_no_week(d
 	let main = page_main(&body);
 	assert_contains(main, "Shop");
 	assert_not_contains(main, "env-activity");
-	assert_not_contains(main, "Deploys this week");
+	assert_not_contains(main, "this week");
 }
 
 #[test]

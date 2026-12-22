@@ -137,7 +137,7 @@ fn absolute(t: OffsetDateTime) -> String {
 
 /// "5 min ago" and the like; a date once it is more than a month old. Negative gaps
 /// (clock skew) read as "just now".
-fn relative_text(at: OffsetDateTime, now: OffsetDateTime) -> String {
+pub fn relative_text(at: OffsetDateTime, now: OffsetDateTime) -> String {
 	let secs = (now - at).whole_seconds();
 	match secs {
 		..60 => "just now".to_owned(),

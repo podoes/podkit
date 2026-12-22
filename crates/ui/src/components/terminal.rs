@@ -1,8 +1,8 @@
 //! Terminal: a shell in a running container, drawn by the vendored xterm.js and driven by
 //! `terminal.js` over the WebSocket `/ws/terminal/{resource}`.
 //!
-//! The markup is the frame only: a status line, the tools (Copy, Paste, Full screen and, once
-//! the session is over, Reconnect) and the empty screen the script fills. It works without
+//! The markup is the frame only: a status line, the tools (Copy, Copy session log, Paste, Full
+//! screen and, once the session is over, Reconnect) and the empty screen the script fills. It works without
 //! script only as far as saying so. The colors are `--term-*` tokens in `components.css`.
 //!
 //! The server decides who may open one; this component only builds the address, and the page
@@ -36,6 +36,7 @@ pub fn terminal(t: &Terminal<'_>) -> Markup {
 				}
 				div class="ui-terminal-tools" role="toolbar" aria-label="Terminal tools" {
 					button type="button" class=(TOOL) data-act="copy" { "Copy" }
+					button type="button" class=(TOOL) data-act="log" { "Copy session log" }
 					button type="button" class=(TOOL) data-act="paste" { "Paste" }
 					button type="button" class=(TOOL) data-act="reconnect" hidden { "Reconnect" }
 					button type="button" class=(TOOL) data-act="full" aria-pressed="false" {

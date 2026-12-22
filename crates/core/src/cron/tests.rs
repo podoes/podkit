@@ -24,9 +24,9 @@ use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 
 use super::run::{self, Outcome};
-use super::{RunStatus, Trigger, scheduler, store};
+use super::{RunStatus, Trigger, scheduler, service, store};
 use crate::error::ServerError;
-use crate::ids::{CronRunId, CronTaskId, JobId};
+use crate::ids::{CronRunId, CronTaskId, JobId, TeamId, UserId};
 use crate::state::AppState;
 use crate::tests::{call, count, state, user_id, user_with_team};
 
@@ -1666,4 +1666,69 @@ async fn a_server_with_scheduled_tasks_alerts_or_firewall_rules_is_not_deleted_s
 		.unwrap();
 	let (status, answer) = fx.call("DELETE", &url, None).await;
 	assert!(status.is_success(), "{status} {answer}");
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn cron_the_team_list_spans_its_projects_and_no_other_team(db: PgPool) {
+	let fx = Fx::new(db).await;
+	fx.create(fx.exec_body("laravel")).await;
+	let (s, project) = call(
+		&fx.router,
+		"POST",
+		&format!("/api/v1/teams/{}/projects", fx.team),
+		Some(&fx.token),
+		Some(json!({ "name": "api", "slug": "api" })),
+	)
+	.await;
+	assert!(s.is_success(), "{project}");
+	let project = project["id"].as_i64().unwrap();
+	let env = crate::tests::scalar(
+		&fx.db,
+		"SELECT id FROM environments WHERE project_id = $1 LIMIT 1",
+		Some(project),
+	)
+	.await;
+	let mut body = fx.container_body("backup");
+	body["environment_id"] = json!(env);
+	let (s, task) = call(
+		&fx.router,
+		"POST",
+		&format!("/api/v1/teams/{}/projects/{project}/cron", fx.team),
+		Some(&fx.token),
+		Some(body),
+	)
+	.await;
+	assert!(s.is_success(), "{task}");
+
+	let (_, bob_team) = user_with_team(&fx.router, "bob").await;
+	let alice = UserId(user_id(&fx.db, "alice").await);
+	let bob = UserId(user_id(&fx.db, "bob").await);
+	let rows = service::list_team(&fx.db, alice, TeamId(fx.team))
+		.await
+		.unwrap();
+	let seen: Vec<_> = rows
+		.iter()
+		.map(|t| {
+			(
+				t.view.task.name.as_str(),
+				t.project.as_str(),
+				t.view.application.as_deref(),
+			)
+		})
+		.collect();
+	assert_eq!(
+		seen,
+		[("backup", "api", None), ("laravel", "web", Some("shop"))]
+	);
+	assert!(
+		service::list_team(&fx.db, bob, TeamId(bob_team))
+			.await
+			.unwrap()
+			.is_empty()
+	);
+	assert!(
+		service::list_team(&fx.db, bob, TeamId(fx.team))
+			.await
+			.is_err()
+	);
 }

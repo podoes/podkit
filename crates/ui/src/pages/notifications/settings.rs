@@ -14,15 +14,16 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use tower_cookies::Cookies;
 
+use super::history::local;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge,
-	button_class, card, card_content, card_footer, card_section, dialog, empty_state, icon,
-	save_bar_in, save_bar_saved_in, table,
+	button_class, card, card_content, card_footer, card_section, dialog, dialog_cancel,
+	dialog_open_button, empty_state, icon, link_button, save_bar_in, save_bar_saved_in, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 use crate::pages::projects::cards::relative_time;
-use crate::pages::settings::{settings_body, settings_crumbs};
+use crate::pages::settings::settings_crumbs;
 use crate::sse::js_string;
 use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -33,13 +34,14 @@ use podkit_core::ids::{
 use podkit_core::notifications::alerts::{Metric, MetricAlert};
 use podkit_core::notifications::channel::{Channel, ChannelFields, ChannelKind};
 use podkit_core::notifications::service::{
-	self, AlertInput, AlertTargets, ChannelEdit, DeliveryRow, Rule, RuleInput, SmtpInput,
+	self, AlertInput, AlertTargets, ChannelEdit, DeliveryRow, FeedItem, Rule, RuleInput, SmtpInput,
 };
 use podkit_core::notifications::settings::{Security, Settings, Smtp};
 use podkit_core::notifications::{EventKind, Severity};
 use podkit_core::state::AppState;
 
 const BASE: &str = "/teams/{team_id}/settings/notifications";
+const ADD_CHANNEL: &str = "add-channel-dialog";
 
 pub fn router() -> Router<AppState> {
 	let p = |suffix: &str| format!("{BASE}{suffix}");
@@ -105,6 +107,7 @@ struct Data {
 	scopes: Vec<service::ProjectScope>,
 	recent: Vec<DeliveryRow>,
 	dead: Vec<DeliveryRow>,
+	feed: Vec<FeedItem>,
 }
 
 async fn load(s: &AppState, ctx: &TeamCtx) -> Result<Data, ServerError> {
@@ -120,6 +123,7 @@ async fn load(s: &AppState, ctx: &TeamCtx) -> Result<Data, ServerError> {
 		scopes: service::scopes(&s.db, user, team).await?,
 		recent,
 		dead,
+		feed: service::feed(&s.db, user, team, 5).await?,
 	})
 }
 
@@ -187,83 +191,89 @@ fn kind_options() -> Markup {
 	}
 }
 
-fn add_channel_card(team: TeamId) -> Markup {
+fn add_channel_dialog(team: TeamId) -> Markup {
 	let post = format!("evt.preventDefault(); {}", post_to(team, "/channels"));
-	card(&html! {
-		form id="add-channel" aria-label="Add a channel" "data-on:submit"=(post) {
-			(card_section("Add a channel", Some("Secrets are stored encrypted and never shown again."), None))
-			(card_content(&html! {
+	let body = html! {
+		form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" "data-on:submit"=(post) "data-indicator:_ch_busy" {
+			div class="ui-pair" {
+				label class=(LABEL) {
+					"Name"
+					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" placeholder="Team chat" "data-bind:ch_name";
+				}
+				label class=(LABEL) {
+					"Type"
+					select class=(SELECT) "data-bind:ch_kind" { (kind_options()) }
+				}
+			}
+			(only_for(&["discord", "slack", "webhook"], &html! {
+				label class=(LABEL) {
+					"Webhook URL"
+					input class=(INPUT) type="url" autocomplete="off" spellcheck="false" inputmode="url" "data-bind:ch_url";
+					span class="ui-hint" { "It carries a token, so it is stored encrypted like a password." }
+				}
+			}))
+			(only_for(&["webhook"], &html! {
+				label class=(LABEL) {
+					"Signing secret"
+					input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_signing";
+					span class="ui-hint" { "Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters." }
+				}
+			}))
+			(only_for(&["telegram"], &html! {
 				div class="ui-pair" {
 					label class=(LABEL) {
-						"Name"
-						input class=(INPUT) type="text" required maxlength="60" autocomplete="off" placeholder="Team chat" "data-bind:ch_name";
+						"Bot token"
+						input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_token";
 					}
 					label class=(LABEL) {
-						"Type"
-						select class=(SELECT) "data-bind:ch_kind" { (kind_options()) }
+						"Chat ID"
+						input class=(INPUT) type="text" autocomplete="off" spellcheck="false" placeholder="-1001234567890" "data-bind:ch_chat";
 					}
 				}
-				(only_for(&["discord", "slack", "webhook"], &html! {
-					label class=(LABEL) {
-						"Webhook URL"
-						input class=(INPUT) type="url" autocomplete="off" spellcheck="false" inputmode="url" "data-bind:ch_url";
-						span class="ui-hint" { "It carries a token, so it is stored encrypted like a password." }
-					}
-				}))
-				(only_for(&["webhook"], &html! {
-					label class=(LABEL) {
-						"Signing secret"
-						input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_signing";
-						span class="ui-hint" { "Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters." }
-					}
-				}))
-				(only_for(&["telegram"], &html! {
-					div class="ui-pair" {
-						label class=(LABEL) {
-							"Bot token"
-							input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_token";
-						}
-						label class=(LABEL) {
-							"Chat ID"
-							input class=(INPUT) type="text" autocomplete="off" spellcheck="false" placeholder="-1001234567890" "data-bind:ch_chat";
-						}
-					}
-				}))
-				(only_for(&["ntfy"], &html! {
-					div class="ui-pair" {
-						label class=(LABEL) {
-							"Server"
-							input class=(INPUT) type="url" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://ntfy.sh" "data-bind:ch_server";
-						}
-						label class=(LABEL) {
-							"Topic"
-							input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind:ch_topic";
-						}
-					}
-					label class=(LABEL) {
-						"Access token (optional)"
-						input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_token";
-						span class="ui-hint" { "Only for a topic that needs a login. Anyone who knows an open topic's name can read it." }
-					}
-				}))
-				(only_for(&["email"], &html! {
-					label class=(LABEL) {
-						"Send to"
-						input class=(INPUT) type="email" autocomplete="off" "data-bind:ch_to";
-						span class="ui-hint" { "Uses the team's email server below." }
-					}
-				}))
-				(err_line("_ch_error"))
 			}))
-			(card_footer(&html! {
-				button type="submit" class=(BUTTON) "data-indicator:_ch_busy" "data-attr:disabled"="$_ch_busy" { "Add channel" }
+			(only_for(&["ntfy"], &html! {
+				div class="ui-pair" {
+					label class=(LABEL) {
+						"Server"
+						input class=(INPUT) type="url" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://ntfy.sh" "data-bind:ch_server";
+					}
+					label class=(LABEL) {
+						"Topic"
+						input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind:ch_topic";
+					}
+				}
+				label class=(LABEL) {
+					"Access token (optional)"
+					input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_token";
+					span class="ui-hint" { "Only for a topic that needs a login. Anyone who knows an open topic's name can read it." }
+				}
 			}))
+			(only_for(&["email"], &html! {
+				label class=(LABEL) {
+					"Send to"
+					input class=(INPUT) type="email" autocomplete="off" "data-bind:ch_to";
+					span class="ui-hint" { "Uses the team's email server, further down this page." }
+				}
+			}))
+			(err_line("_ch_error"))
 		}
-	})
+	};
+	let footer = html! {
+		(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
+		button type="submit" form="add-channel" class=(BUTTON) "data-attr:disabled"="$_ch_busy" { "Add channel" }
+	};
+	dialog(
+		ADD_CHANNEL,
+		"Add a channel",
+		Some("Secrets are stored encrypted and never shown again."),
+		&body,
+		&footer,
+	)
 }
 
+/// The last test of a channel, which the Send test button patches by its id.
 fn test_line(id: NotificationChannelId, ok: Option<bool>, message: Option<&str>) -> Markup {
-	let tone = ok.map(|ok| {
+	let tone = ok.map_or("text-muted-foreground", |ok| {
 		if ok {
 			"text-success"
 		} else {
@@ -271,26 +281,58 @@ fn test_line(id: NotificationChannelId, ok: Option<bool>, message: Option<&str>)
 		}
 	});
 	html! {
-		p id={ "channel-test-" (id) } class={ "text-sm " (tone.unwrap_or_default()) } role="status" hidden[ok.is_none()] {
-			@if let Some(message) = message { (message) }
+		p id={ "channel-test-" (id) } class={ "text-sm " (tone) } role="status" {
+			(message.unwrap_or("Not tested"))
 		}
 	}
 }
 
-fn channel_card(
+/// What the rules send to a channel, by the groups of their events.
+fn sends(channel: &Channel, rules: &[Rule]) -> String {
+	let mine = || {
+		rules
+			.iter()
+			.filter(|r| r.enabled && r.channel_ids.contains(&channel.id.0))
+			.flat_map(|r| &r.kinds)
+	};
+	let kinds: Vec<EventKind> = EventKind::ALL
+		.into_iter()
+		.filter(|k| mine().any(|m| m == k.as_str()))
+		.collect();
+	if kinds.len() == EventKind::ALL.len() {
+		return "everything".to_owned();
+	}
+	let mut groups: Vec<String> = Vec::new();
+	for kind in kinds {
+		let group = kind.group().to_lowercase();
+		if !groups.contains(&group) {
+			groups.push(group);
+		}
+	}
+	if groups.is_empty() {
+		"nothing yet".to_owned()
+	} else {
+		groups.join(", ")
+	}
+}
+
+fn channel_row(
 	team: TeamId,
 	channel: &Channel,
+	data: &Data,
 	can_edit: bool,
 	can_delete: bool,
 	now: OffsetDateTime,
-) -> Markup {
+) -> Vec<Markup> {
 	let id = channel.id;
 	let open_delete = format!(
 		"$_del_url = {}; $_del_name = {}; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()",
 		js_string(&format!("{}/channels/{id}/delete", page_url(team))),
 		js_string(&channel.name)
 	);
-	let (last, message) = match (channel.last_test_ok, &channel.last_test_error) {
+	let no_smtp = channel.kind == ChannelKind::Email && data.smtp.is_none();
+	let (ok, message) = match (channel.last_test_ok, &channel.last_test_error) {
+		_ if no_smtp => (Some(false), Some("SMTP not set up".to_owned())),
 		(Some(true), _) => (Some(true), Some("Last test: sent.".to_owned())),
 		(Some(false), error) => (
 			Some(false),
@@ -301,13 +343,35 @@ fn channel_card(
 		),
 		(None, _) => (None, None),
 	};
-	html! {
-		article class="ui-card ui-dest" {
-			div class="ui-dest-head" {
-				span class="ui-pick-icon" aria-hidden="true" { (icon("bell")) }
-				div class="ui-dest-id" {
-					h3 title=(channel.name) { (channel.name) }
-					p { (channel.kind.label()) }
+	vec![
+		html! {
+			span class="font-medium" { (channel.name) }
+			" "
+			@if !channel.enabled { (badge(Tone::Neutral, "Off")) }
+			p class="ui-hint ui-mono" { (channel.hint) }
+		},
+		html! { (badge(Tone::Neutral, channel.kind.label())) },
+		html! { (sends(channel, &data.rules)) },
+		html! {
+			(test_line(id, ok, message.as_deref()))
+			@if let Some(at) = channel.last_test_at.filter(|_| !no_smtp) {
+				p class="ui-hint" { (relative_time(at, now)) }
+			}
+		},
+		html! {
+			div class="ui-notif-act" {
+				@if can_edit {
+					@if no_smtp {
+						a class=(button_class(Variant::Outline, Size::Sm)) href="#smtp" { "Set up SMTP" }
+					} @else {
+						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(post_to(team, &format!("/channels/{id}/test")))
+							"data-indicator:_testing" "data-attr:disabled"="$_testing" { "Send test" }
+					}
+					@if channel.enabled {
+						button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(post_to(team, &format!("/channels/{id}/disable"))) { "Turn off" }
+					} @else {
+						button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(post_to(team, &format!("/channels/{id}/enable"))) { "Turn on" }
+					}
 				}
 				@if can_delete {
 					button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (channel.name) }
@@ -316,54 +380,116 @@ fn channel_card(
 					}
 				}
 			}
-			dl class="ui-dest-facts" {
-				dt { "Sends to" }
-				dd class="ui-mono" { (channel.hint) }
-				dt { "State" }
-				dd {
-					@if channel.enabled { (badge(Tone::Success, "On")) } @else { (badge(Tone::Neutral, "Off")) }
+		},
+	]
+}
+
+fn channels_card(ctx: &TeamCtx, data: &Data, now: OffsetDateTime) -> Markup {
+	let can_create = ctx.perms.can(Action::Create, Resource::Notification);
+	let can_edit = ctx.perms.can(Action::Update, Resource::Notification);
+	let can_delete = ctx.perms.can(Action::Delete, Resource::Notification);
+	let rows: Vec<Vec<Markup>> = data
+		.channels
+		.iter()
+		.map(|c| channel_row(ctx.team.id, c, data, can_edit, can_delete, now))
+		.collect();
+	html! {
+		section id="channels" aria-label="Channels" {
+			(card(&html! {
+				(card_section("Channels", Some("Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own."), None))
+				@if rows.is_empty() {
+					(empty_state("bell", "No channels yet.",
+						Some(if can_create { "Press Add channel, then Send test, then point a rule at it." } else { "Ask someone who can manage notifications to add one." }),
+						None))
+				} @else {
+					(card_content(&table("channels-table", "Notification channels", &["Channel", "Kind", "Sends", "Last test", ""], &rows)))
 				}
-				@if let Some(at) = channel.last_test_at {
-					dt { "Last test" }
-					dd { (relative_time(at, now)) }
-				}
-			}
-			(test_line(id, last, message.as_deref()))
-			@if can_edit {
-				div class="flex flex-wrap gap-2" {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/channels/{id}/test")))
-						"data-indicator:_testing" "data-attr:disabled"="$_testing" { (icon("zap")) "Send test" }
-					@if channel.enabled {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/channels/{id}/disable"))) { "Turn off" }
-					} @else {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/channels/{id}/enable"))) { "Turn on" }
-					}
-				}
-			}
+			}))
 		}
 	}
 }
 
-fn channels_section(ctx: &TeamCtx, data: &Data, now: OffsetDateTime) -> Markup {
-	let can_create = ctx.perms.can(Action::Create, Resource::Notification);
-	let can_edit = ctx.perms.can(Action::Update, Resource::Notification);
-	let can_delete = ctx.perms.can(Action::Delete, Resource::Notification);
-	html! {
-		section class="ui-stack" aria-labelledby="channels-title" id="channels" {
-			h2 id="channels-title" class="ui-sec-h" { "Channels" }
-			p class="ui-lede" { "Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own." }
-			@if data.channels.is_empty() {
-				(empty_state("bell", "No channels yet.",
-					Some(if can_create { "Add one below, press Send test, then point a rule at it." } else { "Ask someone who can manage notifications to add one." }),
-					None))
+/// Whether the rules send an event to a channel: for the whole team, for some projects, or not.
+fn routed(kind: EventKind, channel: &Channel, rules: &[Rule]) -> Markup {
+	let mut hits = rules
+		.iter()
+		.filter(|r| {
+			r.enabled
+				&& r.channel_ids.contains(&channel.id.0)
+				&& r.kinds.iter().any(|k| k == kind.as_str())
+		})
+		.peekable();
+	if hits.peek().is_none() {
+		html! { span class="text-muted-foreground" aria-hidden="true" { "—" } span class="ui-visually-hidden" { "Not sent" } }
+	} else if hits.any(|r| r.project_id.is_none()) {
+		html! { span class="ui-notif-tick" { (icon("check")) span class="ui-visually-hidden" { "Sent" } } }
+	} else {
+		html! { "Some projects" }
+	}
+}
+
+/// The rules read the other way round: each event that goes somewhere, by channel. Nothing
+/// is changed here.
+fn routes_card(data: &Data) -> Markup {
+	let sent: Vec<EventKind> = EventKind::ALL
+		.into_iter()
+		.filter(|kind| {
+			data.rules.iter().any(|r| {
+				r.enabled && !r.channel_ids.is_empty() && r.kinds.iter().any(|k| k == kind.as_str())
+			})
+		})
+		.collect();
+	if sent.is_empty() || data.channels.is_empty() {
+		return html! {};
+	}
+	let mut headers = vec!["Event"];
+	headers.extend(data.channels.iter().map(|c| c.name.as_str()));
+	let rows: Vec<Vec<Markup>> = sent
+		.iter()
+		.map(|&kind| {
+			std::iter::once(html! { (kind.label()) })
+				.chain(data.channels.iter().map(|c| routed(kind, c, &data.rules)))
+				.collect()
+		})
+		.collect();
+	card(&html! {
+		(card_section("What goes where", Some("By the rules below. An event no rule sends still shows in the bell."), None))
+		(card_content(&table("routes-table", "Which channels each event reaches", &headers, &rows)))
+	})
+}
+
+fn bell_card(team: TeamId, feed: &[FeedItem], now: OffsetDateTime) -> Markup {
+	let all = link_button(
+		Variant::Outline,
+		Size::Sm,
+		&format!("/teams/{team}/notifications"),
+		&html! { "See all" },
+	);
+	card(&html! {
+		(card_section("In the bell", Some("The newest five, read and unread."), Some(&all)))
+		(card_content(&html! {
+			@if feed.is_empty() {
+				p class="text-sm text-muted-foreground" { "Nothing yet." }
 			} @else {
-				div class="ui-dest-grid" {
-					@for channel in &data.channels { (channel_card(ctx.team.id, channel, can_edit, can_delete, now)) }
+				ul class="ui-notif-bell" {
+					@for note in feed {
+						@let severity = Severity::from_rank(note.severity);
+						li {
+							(badge(tone(severity), severity.label()))
+							div {
+								@if let Some(link) = local(note.link.as_deref()) {
+									a class="ui-link font-medium" href=(link) { (note.title) }
+								} @else {
+									span class="font-medium" { (note.title) }
+								}
+								p class="ui-hint" { (relative_time(note.last_at, now)) }
+							}
+						}
+					}
 				}
 			}
-			@if can_create { (add_channel_card(ctx.team.id)) }
-		}
-	}
+		}))
+	})
 }
 
 /// The signals the two edit forms of the page are bound to; their save bars watch them.
@@ -921,18 +1047,32 @@ fn delete_dialog() -> Markup {
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
 	let data = load(&s, &ctx).await.map_err(|e| error::page(&ctx, &e))?;
 	let now = OffsetDateTime::now_utc();
-	let content = html! {
-		div class="ui-stack ui-notif-sections" "data-signals"=(signals(&data)) {
-			(channels_section(&ctx, &data, now))
+	let can_create = ctx.perms.can(Action::Create, Resource::Notification);
+	let body = html! {
+		div class="ui-page-body" "data-signals"=(signals(&data)) {
+			header class="ui-page-head" {
+				div class="ui-page-title" {
+					h1 { "Notifications" }
+					p class="ui-lede" { "Where podkit tells you about deploys, failures, certificates and alerts." }
+				}
+				@if can_create {
+					div class="ui-page-actions" {
+						(dialog_open_button(ADD_CHANNEL, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Add channel" }))
+					}
+				}
+			}
+			(channels_card(&ctx, &data, now))
+			(routes_card(&data))
+			(bell_card(ctx.team.id, &data.feed, now))
 			(smtp_section(&ctx, &data))
 			(rules_section(&ctx, &data))
 			(alerts_section(&ctx, &data))
 			(noise_section(&ctx))
 			(log_section(&ctx, &data, now))
+			@if can_create { (add_channel_dialog(ctx.team.id)) }
 			@if ctx.perms.can(Action::Delete, Resource::Notification) { (delete_dialog()) }
 		}
 	};
-	let body = settings_body(&ctx, &content);
 	let crumbs: Vec<Crumb<'_>> = settings_crumbs(&ctx, "Notifications");
 	Ok(crate::layout::app_page(
 		&ctx,

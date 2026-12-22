@@ -1,4 +1,4 @@
-# Smoke section for previews (roadmap B2): the Git tab of a git application has a Previews card,
+# Smoke section for previews (roadmap B2): a git application has a Previews page,
 # turning previews on is refused while the application is not cloned through a provider, a bad
 # limit is refused, a variable can be marked "available to previews" and is shown as such, and
 # a bad mark is refused. Needs no git host: it only exercises the forms.
@@ -17,8 +17,8 @@ section_previews() {
 	base="/teams/$TEAM/projects/$project/apps/$app/git"
 	env="/teams/$TEAM/projects/$project/apps/$app/env"
 
-	expect_page "$base" "Previews"
-	echo "ok   GET $base (the Previews card)"
+	expect_page "${base%/git}/previews" "is not cloned through a git provider"
+	echo "ok   GET ${base%/git}/previews"
 
 	form="$(jq -n '{ad_enabled: false, pv_enabled: true, pv_command: "npm run migrate", pv_max: 3, pv_ttl: 7,
 		pv_mem: "", pv_cpu: "", pv_fork: false}')"

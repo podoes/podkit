@@ -52,14 +52,20 @@ fn error_figure(r: &Busy) -> String {
 pub(super) fn section(ctx: &TeamCtx, top: &Busiest) -> Markup {
 	html! {
 		@if !top.is_empty() {
-			section class="ui-infra-where" aria-labelledby="infra-busy" {
-				h2 id="infra-busy" class="ui-infra-h2" { "Busiest resources" }
-				p class="ui-lede" { "Averages over the last hour; restarts over the last 24 hours." }
-				div class="ui-busy" {
-					(list(ctx, "CPU", &top.by_cpu, |r| format_value(Unit::Percent, r.cpu.unwrap_or(0.0))))
-					(list(ctx, "Memory", &top.by_memory, |r| format_value(Unit::Bytes, r.mem.unwrap_or(0.0))))
-					(list(ctx, "5xx responses", &top.by_errors, error_figure))
-					(list(ctx, "Crashes and restarts", &top.by_restarts, |r| r.restarts.to_string()))
+			section class="ui-card" aria-labelledby="infra-busy" {
+				div class="ui-card-h" {
+					div {
+						h2 id="infra-busy" class="ui-card-title" { "Busiest resources" }
+						p class="ui-card-sub" { "Averages over the last hour; restarts over the last 24 hours." }
+					}
+				}
+				div class="ui-card-b" {
+					div class="ui-busy" {
+						(list(ctx, "CPU", &top.by_cpu, |r| format_value(Unit::Percent, r.cpu.unwrap_or(0.0))))
+						(list(ctx, "Memory", &top.by_memory, |r| format_value(Unit::Bytes, r.mem.unwrap_or(0.0))))
+						(list(ctx, "5xx responses", &top.by_errors, error_figure))
+						(list(ctx, "Crashes and restarts", &top.by_restarts, |r| r.restarts.to_string()))
+					}
 				}
 			}
 		}

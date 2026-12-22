@@ -17,6 +17,7 @@ section_databases() {
 	password="$(api GET "/api/v1/teams/$TEAM/projects/$project/databases/$db" | jq -er .connection.password)"
 
 	expect_page "$base/$db" "Network and limits"
+	expect_body "Who connects" "GET $base/$db (who connects)"
 	! grep -qF -- "$password" "$BODY" || fail "GET $base/$db: the password is in the page"
 	expect_page "$base/$db/connection" "Reveal password and URLs"
 	! grep -qF -- "$password" "$BODY" || fail "GET $base/$db/connection: the password is in the page"

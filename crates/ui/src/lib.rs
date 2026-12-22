@@ -222,21 +222,21 @@ struct LoginQuery {
 	team: Option<String>,
 }
 
-/// "Sign in with ...": one button per enabled provider, then a passkey button (shown by
-/// `passkey.js` when the browser can use one).
+/// "Sign in with ...": a passkey button (shown by `passkey.js` when the browser can use one),
+/// then one button per enabled provider.
 fn provider_buttons(buttons: &[podkit_core::sso::providers::Button], next: &str) -> Markup {
 	let query: String = url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
 	html! {
 		div class="ui-auth-alt-actions" {
+			button type="button" class="ui-button ui-button-outline ui-button-lg ui-button-block" data-passkey="login" hidden {
+				(icon("key-round"))
+				span { "Sign in with a passkey" }
+			}
 			@for b in buttons {
 				a class="ui-button ui-button-outline ui-button-lg ui-button-block" href={ "/sso/" (b.id) "/start?next=" (query) } {
 					@if b.kind == podkit_core::sso::Kind::Github { (components::logo("github", components::LogoSize::Sm)) } @else { (icon("key-round")) }
 					span { "Sign in with " (b.name) }
 				}
-			}
-			button type="button" class="ui-button ui-button-outline ui-button-lg ui-button-block" data-passkey="login" hidden {
-				(icon("key-round"))
-				span { "Sign in with a passkey" }
 			}
 			p class="ui-hint" data-passkey-status role="status" {}
 			p class="ui-hint" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS)." }
@@ -262,8 +262,8 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 	);
 	let card = html! {
 		div class="ui-auth-head" {
-			h1 id="auth-t" { "Sign in to podkit" }
-			p class="ui-lede" { "Use the email and password of your podkit account." }
+			h1 id="auth-t" { "Sign in" }
+			p class="ui-lede" { "Welcome back to your podkit." }
 		}
 		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login')" {
 			div class="ui-field-group" {
@@ -279,14 +279,13 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 			}
 			(form_banner())
 			@if auth::password::reset_available(&s) {
-				p class="ui-auth-foot" { a href="/login/forgot" { "Forgot your password?" } }
+				p class="ui-auth-forgot" { a href="/login/forgot" { "Forgot password?" } }
 			}
 			p class="ui-auth-foot" "data-show"="!window.isSecureContext" style="display: none" {
 				"This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines."
 			}
 			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Sign in" }
-				(icon("arrow-right"))
 			}
 		}
 		div class="ui-auth-or" role="separator" { span { "or" } }
@@ -298,7 +297,7 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 			p class="ui-auth-foot" { "Ask an owner to add you if you do not have an account yet." }
 		}
 	};
-	let page = layout::auth_page("Sign in", Some(&signals), &card, Some(&layout::auth_meta()));
+	let page = layout::auth_page("Sign in", Some(&signals), &card);
 	if private {
 		(
 			[

@@ -238,6 +238,10 @@ async fn project_page(
 	let project = service::project(&s, ctx.user.id, ctx.team.id, project)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
+	// The same text as the download. A role that may not export still gets to see the page.
+	let current = service::export(&s, ctx.user.id, ctx.team.id, project.id)
+		.await
+		.ok();
 	let base = iac_url(ctx.team.id, project.id);
 	let plan_post = format!(
 		"evt.preventDefault(); @post({})",
@@ -259,20 +263,28 @@ async fn project_page(
 					}
 				}
 			}
-			(card(&html! {
-				(card_section("Plan a file", Some("Nothing changes until you apply."), None))
-				(card_content(&html! {
-					form id="iac-form" class="flex flex-col gap-4" "data-on:submit"=(plan_post) "data-indicator:_busy" {
-						(form_fields("Delete what the file leaves out. Without it nothing is ever deleted."))
-						(form_error())
-						div class="flex justify-end" {
-							button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" {
-								(icon("file-text")) "Plan"
+			div class="ui-two" {
+				@if let Some(text) = &current {
+					(card(&html! {
+						(card_section("podkit.toml now", Some("What this project looks like as a file."), None))
+						(card_content(&html! { pre class="ui-compose" tabindex="0" { (text) } }))
+					}))
+				}
+				(card(&html! {
+					(card_section("Plan a file", Some("Nothing changes until you apply."), None))
+					(card_content(&html! {
+						form id="iac-form" class="flex flex-col gap-4" "data-on:submit"=(plan_post) "data-indicator:_busy" {
+							(form_fields("Delete what the file leaves out. Without it nothing is ever deleted."))
+							(form_error())
+							div class="flex justify-end" {
+								button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" {
+									(icon("file-text")) "Plan"
+								}
 							}
 						}
-					}
+					}))
 				}))
-			}))
+			}
 			(plan_view::empty())
 			@if can_apply(&ctx) {
 				(apply_dialog(&format!("{base}/apply"), "this project"))

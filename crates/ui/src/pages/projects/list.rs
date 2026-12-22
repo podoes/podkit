@@ -1,28 +1,32 @@
-//! The projects grid: one tile per project with its resource logos, counts and last
-//! deploy, and the dialogs to create, rename and delete one.
+//! The projects grid: one card per project with its resource logos, environments, state and
+//! last deploy, a filter and a sort over them, and the dialogs to create, rename and delete one.
 //!
 //! This is an Explore surface (a team browsing what it runs), so the page is the grid;
 //! the single primary action is "New project".
 
+use std::fmt::Write as _;
+
 use axum::Router;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
+use serde_json::json;
 use time::OffsetDateTime;
 use tower_cookies::Cookies;
 
 use super::cards::{logo_row, relative_time};
 use crate::components::{
-	BUTTON_DANGER, BannerKind, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, Tone, Variant,
-	banner, button_class, dialog, dialog_cancel, dialog_open_button, dropdown_menu, empty_state,
-	icon, link_button, menu_label,
+	BUTTON_DANGER, BannerKind, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Tone,
+	Variant, banner, button_class, dialog, dialog_cancel, dialog_open_button, dropdown_menu,
+	empty_state, icon, link_button, menu_label,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::pages::infrastructure::setup_url;
+use crate::sse::js_string;
 use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
@@ -34,6 +38,7 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new()
 		.route("/teams/{team_id}/projects", get(list_page).post(create))
+		.route("/teams/{team_id}/projects/grid", get(grid_fragment))
 		.route("/teams/{team_id}/projects/rename", post(rename))
 		.route("/teams/{team_id}/projects/delete", post(remove))
 }
@@ -56,26 +61,66 @@ fn crumbs<'a>(ctx: &TeamCtx) -> Vec<Crumb<'a>> {
 	vec![("Projects", Some(list_url(ctx.team.id)))]
 }
 
-fn plural(n: i64, one: &str, many: &str) -> String {
+fn plural(n: usize, one: &str, many: &str) -> String {
 	format!("{n} {}", if n == 1 { one } else { many })
 }
 
-/// "2 applications · 1 database", leaving out what the project doesn't have.
-fn counts_line(card: &ProjectCard) -> String {
-	let mut parts = Vec::new();
-	if card.applications > 0 {
-		parts.push(plural(card.applications, "application", "applications"));
+/// "3 resources · 1 failed": how many there are, then what is worth saying about them.
+fn state_line(card: &ProjectCard) -> String {
+	let n = card.logos.len();
+	if n == 0 {
+		return "No resources yet".to_owned();
 	}
-	if card.databases > 0 {
-		parts.push(plural(card.databases, "database", "databases"));
+	let health = card.health;
+	let mut line = plural(n, "resource", "resources");
+	if health.failed > 0 {
+		let _ = write!(line, " · {} failed", health.failed);
 	}
-	if card.models > 0 {
-		parts.push(plural(card.models, "model", "models"));
+	if health.deploying > 0 {
+		let _ = write!(line, " · {} deploying", health.deploying);
 	}
-	if parts.is_empty() {
-		"Nothing deployed yet".to_owned()
-	} else {
-		parts.join(" · ")
+	if health.failed == 0 && health.deploying == 0 {
+		if health.running == n {
+			line.push_str(if n == 1 {
+				" · running"
+			} else {
+				" · all running"
+			});
+		} else if health.stopped == n {
+			line.push_str(" · stopped");
+		} else if health.running > 0 {
+			let _ = write!(line, " · {} running", health.running);
+		}
+	}
+	line
+}
+
+/// What the grid is narrowed and ordered by: the query string of a page load, or the signals
+/// of a Datastar request.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct View {
+	q: String,
+	/// `name`, else the most recently deployed first.
+	sort: String,
+}
+
+impl View {
+	fn by_name(&self) -> bool {
+		self.sort == "name"
+	}
+
+	/// The cards of `all` (which is in name order) this view shows, in its order.
+	fn pick<'a>(&self, all: &'a [ProjectCard]) -> Vec<&'a ProjectCard> {
+		let q = self.q.trim().to_lowercase();
+		let mut shown: Vec<&ProjectCard> = all
+			.iter()
+			.filter(|c| c.project.name.to_lowercase().contains(&q) || c.project.slug.contains(&q))
+			.collect();
+		if !self.by_name() {
+			shown.sort_by_key(|c| std::cmp::Reverse(c.last_deploy));
+		}
+		shown
 	}
 }
 
@@ -125,7 +170,7 @@ fn project_card(
 	can_delete: bool,
 ) -> Markup {
 	let href = project_href(ctx.team.id, card);
-	let total = card.logos.len();
+	let failed = card.failed_at.filter(|_| card.health.failed > 0);
 	html! {
 		article class="ui-card ui-link-card ui-proj" data-project=(card.project.id) {
 			div class="ui-proj-head" {
@@ -135,37 +180,112 @@ fn project_card(
 					}
 					p class="ui-proj-slug" { (card.project.slug) }
 				}
-				div class="ui-proj-side" {
-					@if total == 0 {
-						span class="ui-proj-none" { "No resources yet" }
-					} @else {
-						(logo_row(&card.logos))
+				(card_menu(card, can_update, can_delete))
+			}
+			@if !card.logos.is_empty() {
+				(logo_row(&card.logos))
+			}
+			ul class="ui-proj-envs" aria-label="Environments" {
+				@for environment in &card.environments {
+					li class="ui-tag ui-tag-neutral" {
+						@if environment.preview { "preview · " }
+						(environment.name)
 					}
-					(card_menu(card, can_update, can_delete))
 				}
 			}
-			dl class="ui-proj-meta" {
-				div {
-					dt { "Resources" }
-					dd { (counts_line(card)) }
-				}
-				div {
-					dt { "Last deploy" }
-					dd {
-						@if let Some(at) = card.last_deploy {
-							(relative_time(at, now))
-						} @else {
-							"Never deployed"
-						}
+			div class="ui-proj-foot" {
+				span { (state_line(card)) }
+				span {
+					@if let Some(at) = failed {
+						"Failed " (relative_time(at, now))
+					} @else if let Some(at) = card.last_deploy {
+						"Deployed " (relative_time(at, now))
+					} @else {
+						"Never deployed"
 					}
-				}
-				div {
-					dt { "Environments" }
-					dd { (plural(card.environments, "environment", "environments")) }
 				}
 			}
 		}
 	}
+}
+
+fn grid_url(team: TeamId) -> String {
+	format!("{}/grid", list_url(team))
+}
+
+/// The cards, or what says the filter found none: what typing and sorting re-render.
+fn project_grid(ctx: &TeamCtx, all: &[ProjectCard], view: &View, now: OffsetDateTime) -> Markup {
+	let can_update = ctx.perms.can(Action::Update, Resource::Project);
+	let can_delete = ctx.perms.can(Action::Delete, Resource::Project);
+	let shown = view.pick(all);
+	let clear = format!("$q = ''; @get({})", js_string(&grid_url(ctx.team.id)));
+	html! {
+		div id="project-grid" {
+			@if shown.is_empty() {
+				(empty_state(
+					"layout-grid",
+					&format!("No projects match \u{201c}{}\u{201d}", view.q.trim()),
+					Some(&format!(
+						"Nothing in this team is called that. Clear the filter to see all {}.",
+						plural(all.len(), "project", "projects")
+					)),
+					Some(&html! {
+						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(clear) {
+							"Clear filter"
+						}
+					}),
+				))
+			} @else {
+				div class="ui-proj-grid ui-reveal" {
+					@for (i, card) in shown.iter().enumerate() {
+						div class="ui-proj-cell" style=(format!("--i:{i}")) {
+							(project_card(ctx, card, now, can_update, can_delete))
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+fn filter_bar(team: TeamId, view: &View) -> Markup {
+	let get = format!("@get({})", js_string(&grid_url(team)));
+	html! {
+		form method="get" action=(list_url(team)) role="search" class="ui-res-filter"
+			"data-on:submit"=(format!("evt.preventDefault(); {get}")) {
+			div class="ui-res-search" {
+				span class="ui-res-search-ic" { (icon("search")) }
+				input type="search" name="q" value=(view.q) class=(INPUT) autocomplete="off"
+					aria-label="Filter projects" placeholder="Filter projects"
+					"data-bind:q" "data-on:input__debounce.150ms"=(get);
+			}
+			select name="sort" class={ (SELECT) " ui-proj-sort" } aria-label="Sort projects"
+				"data-bind:sort" "data-on:change"=(get) {
+				button { selectedcontent {} }
+				option value="recent" selected[!view.by_name()] { "Recently deployed" }
+				option value="name" selected[view.by_name()] { "Name" }
+			}
+			noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Filter" } }
+		}
+	}
+}
+
+async fn load_cards(s: &AppState, ctx: &TeamCtx) -> Result<Vec<ProjectCard>, Response> {
+	overview::cards(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.map_err(|e| error::page(ctx, &e))
+}
+
+/// The grid alone, for the filter and the sort.
+async fn grid_fragment(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	ReadSignals(view): ReadSignals<Option<View>>,
+) -> Result<Response, Response> {
+	let cards = load_cards(&s, &ctx).await?;
+	let view = view.unwrap_or_default();
+	let now = OffsetDateTime::now_utc();
+	Ok(sse::patch(&project_grid(&ctx, &cards, &view, now)).into_response())
 }
 
 fn create_dialog(team: TeamId) -> Markup {
@@ -248,10 +368,12 @@ fn delete_dialog(team: TeamId) -> Markup {
 	)
 }
 
-async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
-	let cards = overview::cards(&s.db, ctx.user.id, ctx.team.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
+async fn list_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Query(view): Query<View>,
+) -> Result<Markup, Response> {
+	let cards = load_cards(&s, &ctx).await?;
 	let can_create = ctx.perms.can(Action::Create, Resource::Project);
 	let can_update = ctx.perms.can(Action::Update, Resource::Project);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Project);
@@ -275,12 +397,18 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 	} else {
 		None
 	};
+	let signals = json!({
+		"name": "", "slug": "", "target": "", "targetName": "", "targetSlug": "", "confirm": "",
+		"_error": "",
+		"q": view.q,
+		"sort": if view.by_name() { "name" } else { "recent" },
+	});
 	let body = html! {
-		div class="ui-wide ui-proj-page" data-signals="{name: '', slug: '', target: '', targetName: '', targetSlug: '', confirm: '', _error: ''}" {
+		div class="ui-wide ui-proj-page" data-signals=(signals.to_string()) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "Projects" }
-					p class="ui-lede" { "Applications, databases and models, grouped by what they are for." }
+					p class="ui-lede" { "Each project holds environments, and each environment its apps, databases and models." }
 				}
 				@if can_create {
 					div class="ui-page-actions" {
@@ -307,30 +435,12 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 					can_create.then_some(&new_button),
 				))
 			} @else {
+				(filter_bar(ctx.team.id, &view))
 				ul class="ui-proj-summary" aria-label="Team summary" {
 					li { b { (cards.len()) } @if cards.len() == 1 { " project" } @else { " projects" } }
 					li { b { (resources) } @if resources == 1 { " resource" } @else { " resources" } }
 				}
-				div id="project-grid" class="ui-proj-grid ui-reveal" {
-					@for (i, card) in cards.iter().enumerate() {
-						div class="ui-proj-cell" style=(format!("--i:{i}")) {
-							(project_card(&ctx, card, now, can_update, can_delete))
-						}
-					}
-					@if can_create {
-						div class="ui-proj-cell" style=(format!("--i:{}", cards.len())) {
-							(dialog_open_button(
-								"project-create",
-								"ui-proj-new",
-								&html! {
-									(icon("plus"))
-									span class="ui-proj-new-t" { "New project" }
-									span class="ui-proj-new-s" { "Group resources by product" }
-								},
-							))
-						}
-					}
-				}
+				(project_grid(&ctx, &cards, &view, now))
 			}
 			@if can_create { (create_dialog(ctx.team.id)) }
 			@if can_update { (rename_dialog(ctx.team.id)) }

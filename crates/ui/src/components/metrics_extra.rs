@@ -7,7 +7,7 @@
 //!
 //! ```ignore
 //! let extras = metrics_service::extras(&s.db, user, team, Target::Application(p, a), range).await?;
-//! metrics_section(&section, &resource_monitoring(Flavor::Application, &points, &extras, range, now))
+//! metrics_section(&section, &resource_monitoring(APP, &points, &extras, range, now))
 //! ```
 //!
 //! and serves the 30-second refresh with `sse::patch` of the same call. Every chart is the same
@@ -26,8 +26,8 @@ use podkit_core::metrics::{Range, ResourcePoint};
 /// What kind of resource a Monitoring tab is for, which decides the extra charts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flavor {
-	/// HTTP through the proxy, and the volumes.
-	Application,
+	/// HTTP through the proxy, and the volumes; the memory limit of the container, if it has one.
+	Application { memory_limit_mb: Option<i32> },
 	/// The same, summed over the services.
 	Stack,
 	/// Connections, data size and activity. `ops` is what the engine counts: transactions for
@@ -181,18 +181,18 @@ fn http_charts(f: &Frame<'_>) -> Markup {
 	}
 	html! {
 		(f.chart("http-requests", "Requests", Unit::Rate("req/s"), vec![
-			("2xx", 2, |p| p.r2xx_rate),
-			("3xx", 1, |p| p.r3xx_rate),
-			("4xx", 4, |p| p.r4xx_rate),
-			("5xx", 5, |p| p.r5xx_rate),
+			("2xx", 1, |p| p.r2xx_rate),
+			("3xx", 3, |p| p.r3xx_rate),
+			("4xx", 6, |p| p.r4xx_rate),
+			("5xx", 7, |p| p.r5xx_rate),
 		]))
 		(f.chart("http-latency", "Response time", Unit::Millis, vec![
-			("p50", 2, |p| p.p50_ms),
-			("p95", 4, |p| p.p95_ms),
+			("p50", 3, |p| p.p50_ms),
+			("p95", 1, |p| p.p95_ms),
 		]))
 		(f.chart("http-traffic", "Traffic", Unit::BytesPerSec, vec![
 			("Received", 1, |p| p.bytes_in_rate),
-			("Sent", 5, |p| p.bytes_out_rate),
+			("Sent", 3, |p| p.bytes_out_rate),
 		]))
 	}
 }
@@ -221,7 +221,7 @@ fn database_charts(f: &Frame<'_>, ops: Ops) -> Markup {
 	};
 	html! {
 		(f.chart("db-connections", "Connections", Unit::Count, vec![("Open", 2, |p| int(p.db_conns))]))
-		(f.chart("db-size", "Data size", Unit::Bytes, vec![("Size", 4, |p| int(p.db_size))]))
+		(f.chart("db-size", "Data size", Unit::Bytes, vec![("Size", 1, |p| int(p.db_size))]))
 		@if f.has(|p| p.db_ops_rate) {
 			(f.chart("db-ops", title, Unit::Rate(unit), vec![(label, 1, |p| p.db_ops_rate)]))
 		}
@@ -237,7 +237,7 @@ fn model_charts(f: &Frame<'_>) -> Markup {
 			(note("No tokens served in this range. They show up here once an app calls this model through the gateway."))
 		}
 		@if f.points.iter().any(|p| p.vram_bytes.is_some()) {
-			(f.chart("vram", "GPU memory", Unit::Bytes, vec![("VRAM", 5, |p| int(p.vram_bytes))]))
+			(f.chart("vram", "GPU memory", Unit::Bytes, vec![("VRAM", 1, |p| int(p.vram_bytes))]))
 		}
 	}
 }
@@ -254,12 +254,18 @@ pub fn resource_monitoring(
 ) -> Markup {
 	let marks = markers(extras);
 	let f = Frame::new(&extras.points, range, now, &marks);
+	let memory_limit = match flavor {
+		Flavor::Application { memory_limit_mb } => {
+			memory_limit_mb.map(|mb| f64::from(mb) * 1024.0 * 1024.0)
+		}
+		_ => None,
+	};
 	metrics_body(
 		&html! {
 			(counters(extras, range))
-			(cpu_and_memory(points, range, now, &marks))
+			(cpu_and_memory(points, range, now, &marks, memory_limit))
 			@match flavor {
-				Flavor::Application | Flavor::Stack => { (http_charts(&f)) (volume_chart(&f)) }
+				Flavor::Application { .. } | Flavor::Stack => { (http_charts(&f)) (volume_chart(&f)) }
 				Flavor::Database { ops } => { (database_charts(&f, ops)) (volume_chart(&f)) }
 				Flavor::Model => { (model_charts(&f)) }
 			}
@@ -273,6 +279,9 @@ mod tests {
 	use super::*;
 
 	const NOW: i64 = 1_700_000_000;
+	const APP: Flavor = Flavor::Application {
+		memory_limit_mb: None,
+	};
 
 	fn base() -> Vec<ResourcePoint> {
 		(0..5)
@@ -328,8 +337,7 @@ mod tests {
 			deploys: vec![deploy(NOW - 1800, "running", Some("abcdef1234567890"))],
 			events: vec![event(NOW - 600, "oom", None)],
 		};
-		let html = resource_monitoring(Flavor::Application, &base(), &extras, Range::Hour, NOW)
-			.into_string();
+		let html = resource_monitoring(APP, &base(), &extras, Range::Hour, NOW).into_string();
 		// CPU, memory, three HTTP charts and the volume: seven figures, each with both markers.
 		assert_eq!(html.matches("<figure").count(), 6, "{html}");
 		assert_eq!(
@@ -355,8 +363,7 @@ mod tests {
 			deploys: vec![deploy(NOW - 60, "<script>alert(1)</script>", None)],
 			events: Vec::new(),
 		};
-		let html = resource_monitoring(Flavor::Application, &base(), &extras, Range::Hour, NOW)
-			.into_string();
+		let html = resource_monitoring(APP, &base(), &extras, Range::Hour, NOW).into_string();
 		assert!(!html.contains("<script>alert"), "{html}");
 	}
 
@@ -386,14 +393,8 @@ mod tests {
 
 	#[test]
 	fn an_app_without_traffic_gets_one_sentence_not_empty_charts() {
-		let html = resource_monitoring(
-			Flavor::Application,
-			&base(),
-			&Extras::default(),
-			Range::Hour,
-			NOW,
-		)
-		.into_string();
+		let html =
+			resource_monitoring(APP, &base(), &Extras::default(), Range::Hour, NOW).into_string();
 		assert!(html.contains("No HTTP traffic recorded"), "{html}");
 		assert!(!html.contains("id=\"chart-http-requests\""), "{html}");
 		assert!(html.contains("id=\"chart-cpu\""), "{html}");

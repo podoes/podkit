@@ -14,8 +14,7 @@ use serde::Deserialize;
 use super::deployments_tab::stream_failure;
 use super::{Tab, app_url, load, page};
 use crate::components::{
-	SELECT, Size, Variant, button_class, card, card_content, card_section, chip, chip_group,
-	empty_state, log_viewer,
+	SELECT, Size, Variant, button_class, chip, chip_group, empty_state, log_viewer,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -91,14 +90,9 @@ async fn logs_page(
 			}
 		},
 	);
-	let content = card(&html! {
-		(card_section(
-			"Logs",
-			Some(if history { "What this application printed, kept after each container is gone." } else { "Output of the running container." }),
-			None,
-		))
-		(card_content(&html! {
-			@if can_history { div class="mb-4" { (mode) } }
+	let content = html! {
+		div class="ui-app-logs flex flex-col gap-4" {
+			@if can_history { (mode) }
 			@if history {
 				(history::panel(
 					&Panel {
@@ -111,29 +105,25 @@ async fn logs_page(
 					&search,
 				))
 			} @else if running {
-				div class="flex flex-col gap-4" {
-					form class="flex flex-wrap items-end gap-3" method="get" action={ (base) "/logs" } {
-						label class="flex flex-col gap-2 text-sm leading-none font-medium sm:w-44" {
-							"Lines"
-							select class=(SELECT) name="tail" "data-on:change"="el.form.requestSubmit()" {
-								button { selectedcontent {} }
-								@for t in TAILS {
-									option value=(t) selected[t == tail] { "Last " (t) }
-								}
+				form class="flex flex-wrap items-center gap-3" method="get" action={ (base) "/logs" } {
+					div class="w-44" {
+						select class=(SELECT) name="tail" aria-label="Lines" "data-on:change"="el.form.requestSubmit()" {
+							button { selectedcontent {} }
+							@for t in TAILS {
+								option value=(t) selected[t == tail] { "Last " (t) " lines" }
 							}
 						}
-						label class="flex flex-col gap-2 text-sm leading-none font-medium sm:w-52" {
-							"Follow"
-							select class=(SELECT) name="follow" "data-on:change"="el.form.requestSubmit()" {
-								button { selectedcontent {} }
-								option value="1" selected[follow] { "Stream new lines" }
-								option value="0" selected[!follow] { "Snapshot only" }
-							}
-						}
-						noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Apply" } }
 					}
-					(log_viewer("runtime-log", "Runtime log", &format!("{base}/logs/stream?tail={tail}&follow={}", u8::from(follow))))
+					div class="w-52" {
+						select class=(SELECT) name="follow" aria-label="Follow" "data-on:change"="el.form.requestSubmit()" {
+							button { selectedcontent {} }
+							option value="1" selected[follow] { "Stream new lines" }
+							option value="0" selected[!follow] { "Snapshot only" }
+						}
+					}
+					noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Apply" } }
 				}
+				(log_viewer("runtime-log", "Runtime log", &format!("{base}/logs/stream?tail={tail}&follow={}", u8::from(follow))))
 			} @else {
 				(empty_state(
 					"scroll-text",
@@ -142,8 +132,8 @@ async fn logs_page(
 					None,
 				))
 			}
-		}))
-	});
+		}
+	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Logs, &content).await)
 }
 

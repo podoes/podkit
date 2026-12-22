@@ -332,6 +332,30 @@ const USER_COLUMNS: &str = "u.id, u.name, u.email, u.created_at, u.last_sign_in_
 		OR EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)) AS two_factor,
 	(SELECT COUNT(*) FROM team_members m WHERE m.user_id = u.id) AS teams";
 
+/// The size of the instance.
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+pub struct Totals {
+	pub teams: i64,
+	pub users: i64,
+	pub without_two_factor: i64,
+}
+
+/// How many teams and people there are, and how many people have no second factor.
+///
+/// # Errors
+/// `NotFound` for anyone but the administrator.
+pub async fn totals(db: &PgPool, admin: UserId) -> AppResult<Totals> {
+	require(db, admin).await?;
+	Ok(sqlx::query_as(
+		"SELECT (SELECT COUNT(*) FROM teams) AS teams, COUNT(*) AS users,
+			COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL)
+				AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)) AS without_two_factor
+		FROM users u",
+	)
+	.fetch_one(db)
+	.await?)
+}
+
 /// The people of this instance, oldest first.
 ///
 /// # Errors

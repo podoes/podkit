@@ -1,5 +1,5 @@
-//! The General tab: what the database is, its port and resource limits, and the log of the
-//! latest job. Saving the port or a limit recreates the container (its data is kept); the
+//! The Overview tab: the figures, the port and resource limits, who connects, and the log of
+//! the latest job. Saving the port or a limit recreates the container (its data is kept); the
 //! same save also stores the backup settings, which the Backups tab edits, so the page's
 //! signals carry them all (see `frame_signals`).
 
@@ -15,20 +15,30 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::header::reloaded;
-use super::{Tab, database_url, engine_label, id, lenient, load, number, page, when};
+use super::{
+	Tab, copy_row, database_url, engine_label, id, lenient, load, number, page, recent, when,
+};
 use crate::components::{
 	INPUT, LABEL, card, card_content, card_section, empty_state, log_viewer, save_bar,
-	save_bar_saved,
+	save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
 use crate::live::job_log;
+use crate::pages::apps::chrome;
+use crate::pages::backups::history::human_size;
 use crate::pages::server_pick::{placed, placed_note};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::databases::service::{self, SettingsInput};
+use podkit_core::backups::BackupStatus;
+use podkit_core::backups::service as backups;
+use podkit_core::backups::targets::service as targets;
+use podkit_core::databases::service::{self, ConnectionInfo, SettingsInput};
+use podkit_core::databases::{Database, DatabaseStatus, EngineKind};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{BackupTargetId, DatabaseId, ProjectId, TeamId};
+use podkit_core::metrics::Range;
+use podkit_core::metrics::service::{self as metrics, Target};
 use podkit_core::placement::service::Kind;
 use podkit_core::state::AppState;
 
@@ -52,6 +62,168 @@ pub fn router() -> Router<AppState> {
 		)
 }
 
+/// The newest connection count and size, and how much the data grew over seven days.
+struct Figures {
+	connections: Option<i64>,
+	size: Option<i64>,
+	grown: Option<i64>,
+}
+
+async fn figures(s: &AppState, ctx: &TeamCtx, database: &Database) -> Figures {
+	let target = Target::Database(database.project_id, database.id);
+	let read = async |range| {
+		metrics::extras(&s.db, ctx.user.id, ctx.team.id, target, range)
+			.await
+			.map(|extras| extras.points)
+			.unwrap_or_default()
+	};
+	let hour = read(Range::Hour).await;
+	let size = hour.iter().rev().find_map(|p| p.db_size);
+	let first = read(Range::Week).await.iter().find_map(|p| p.db_size);
+	Figures {
+		connections: hour
+			.iter()
+			.rev()
+			.find_map(|p| p.db_conns)
+			.filter(|_| database.status == DatabaseStatus::Running),
+		size,
+		grown: size.zip(first).map(|(now, then)| now - then),
+	}
+}
+
+/// The tiles under the tabs: connections, size, last backup (for those who may read
+/// backups) and version.
+async fn tiles(s: &AppState, ctx: &TeamCtx, database: &Database) -> Result<Markup, ServerError> {
+	let figures = figures(s, ctx, database).await;
+	let dash = || "\u{2014}".to_owned();
+	let mut items = vec![
+		(
+			"Connections",
+			figures.connections.map_or_else(dash, |c| c.to_string()),
+			None,
+		),
+		(
+			"Size",
+			figures.size.map_or_else(dash, chrome::bytes),
+			figures.grown.map(|grown| match grown.signum() {
+				0 => "No change this week".to_owned(),
+				sign => format!(
+					"{}{} this week",
+					if sign > 0 { "+" } else { "\u{2212}" },
+					chrome::bytes(grown.abs())
+				),
+			}),
+		),
+	];
+	if ctx.perms.can(Action::Read, Resource::Backup) && database.engine != EngineKind::Redis {
+		let overview = backups::overview(
+			&s.db,
+			ctx.user.id,
+			ctx.team.id,
+			database.project_id,
+			database.id,
+		)
+		.await?;
+		let last = overview
+			.entries
+			.iter()
+			.map(|e| &e.backup)
+			.find(|b| b.status == BackupStatus::Succeeded);
+		let (value, sub) = match last {
+			Some(backup) => {
+				let targets = targets::list(&s.db, ctx.user.id, ctx.team.id).await?;
+				let to = targets
+					.iter()
+					.find(|t| Some(t.id) == backup.target_id)
+					.map(|t| format!(" to {}", t.name));
+				// The unit the Backups tab and the schedules table use for the same dump.
+				let size = backup.size_bytes.map(human_size).unwrap_or_default();
+				(
+					recent(backup.created_at),
+					format!("{size}{}", to.unwrap_or_default()),
+				)
+			}
+			None => (
+				"None".to_owned(),
+				if database.backup_schedule.is_some() {
+					"Waiting for the schedule".to_owned()
+				} else {
+					"No schedule".to_owned()
+				},
+			),
+		};
+		items.push(("Last backup", value, Some(sub)));
+	}
+	items.push((
+		"Version",
+		database.version.clone(),
+		Some(engine_label(database.engine).to_owned()),
+	));
+	Ok(html! {
+		div class="ui-joined" { (chrome::stats_with_sub("Database figures", &items)) }
+	})
+}
+
+/// Who holds this database's address. `None` for those who may not read variables.
+async fn who_connects(
+	s: &AppState,
+	ctx: &TeamCtx,
+	database: &Database,
+) -> Result<Option<Markup>, ServerError> {
+	let consumers = match service::consumers(
+		s,
+		ctx.user.id,
+		ctx.team.id,
+		database.project_id,
+		database.id,
+	)
+	.await
+	{
+		Ok(consumers) => consumers,
+		Err(ServerError::Forbidden) => return Ok(None),
+		Err(e) => return Err(e),
+	};
+	let project = super::project_url(ctx.team.id, database.project_id);
+	let rows: Vec<Vec<Markup>> = consumers
+		.iter()
+		.map(|c| {
+			vec![
+				html! { a class="ui-link" href={ (project) "/apps/" (c.app) "/env" } { (c.name) } },
+				html! {
+					span class="ui-mono break-words" { (c.keys.join(", ")) }
+				},
+			]
+		})
+		.collect();
+	Ok(Some(card(&html! {
+		(card_section("Who connects", Some("Applications of this environment with its address in a variable."), None))
+		(card_content(&html! {
+			@if rows.is_empty() {
+				(empty_state("link", "No application points at this database.", Some("Link one on the project's canvas, or put its connection URL in a variable."), None))
+			} @else {
+				(table("db-consumers", "Applications that connect", &["App", "Uses"], &rows))
+			}
+		}))
+	})))
+}
+
+/// The internal and public addresses; the password stays behind **Reveal**.
+fn addresses(info: &ConnectionInfo, base: &str) -> Markup {
+	card(&html! {
+		(card_section("Connection", None, None))
+		(card_content(&html! {
+			(copy_row("Internal address", &format!("{}:{}", info.internal_host, info.port)))
+			@if let Some((host, port)) = &info.public {
+				(copy_row("Public address", &format!("{host}:{port}")))
+			}
+			p class="ui-hint" {
+				"The password and the full connection strings appear only after you reveal them on the "
+				a class="ui-link" href={ (base) "/connection" } { "Connection" } " tab."
+			}
+		}))
+	})
+}
+
 async fn general_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -59,6 +231,7 @@ async fn general_page(
 ) -> Result<Markup, Response> {
 	let (project, d) = load(&s, &ctx, project, database).await?;
 	let database = &d.database;
+	let fail = |e: ServerError| error::page(&ctx, &e);
 	let why = placed(&s, Kind::Database, database.id.0).await;
 	let base = database_url(ctx.team.id, project.id, database.id);
 	let can_update = ctx.perms.can(Action::Update, Resource::Database);
@@ -66,52 +239,69 @@ async fn general_page(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/settings"))
 	);
+	let tiles = tiles(&s, &ctx, database).await.map_err(fail)?;
+	let consumers = who_connects(&s, &ctx, database).await.map_err(fail)?;
+	let info = if can_update {
+		service::connection_info(&s, ctx.user.id, ctx.team.id, project.id, database.id)
+			.await
+			.map_err(fail)?
+	} else {
+		None
+	};
+	let details = card(&html! {
+		(card_section("Details", None, None))
+		(card_content(&html! {
+			dl class="ui-facts ui-facts-col" {
+				(fact("Engine", engine_label(database.engine)))
+				(fact("Version", &database.version))
+				div {
+					dt { "Server" }
+					dd { (d.server_name) (placed_note(why.as_ref())) }
+				}
+				(fact("Public port", &database.public_port.map_or_else(|| "Not published".to_owned(), |p| p.to_string())))
+				(fact("Memory limit", &database.memory_limit_mb.map_or_else(|| "No limit".to_owned(), |m| format!("{m} MB"))))
+				(fact("CPU limit", &database.cpu_limit.map_or_else(|| "No limit".to_owned(), |c| format!("{c} cores"))))
+			}
+		}))
+	});
 
 	let content = html! {
 		div class="flex flex-col gap-6" {
-			div class="ui-two" {
-			(card(&html! {
-				(card_section("Details", None, None))
-				(card_content(&html! {
-					dl class="ui-facts ui-facts-col" {
-						(fact("Engine", engine_label(database.engine)))
-						(fact("Version", &database.version))
-						div {
-							dt { "Server" }
-							dd { (d.server_name) (placed_note(why.as_ref())) }
-						}
-						(fact("Public port", &database.public_port.map_or_else(|| "Not published".to_owned(), |p| p.to_string())))
-						(fact("Memory limit", &database.memory_limit_mb.map_or_else(|| "No limit".to_owned(), |m| format!("{m} MB"))))
-						(fact("CPU limit", &database.cpu_limit.map_or_else(|| "No limit".to_owned(), |c| format!("{c} cores"))))
-					}
-				}))
-			}))
+			(tiles)
 			@if can_update {
-				form "data-on:submit"=(save) {
-					(card(&html! {
-						(card_section("Network and limits", Some("Changing the public port or a limit recreates the container; its data is kept."), None))
-						(card_content(&html! {
-							label class=(LABEL) {
-								"Public port"
-								input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
-								span class="ui-hint" { "Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
-							}
-							div class="ui-pair" {
+				div class="ui-two" {
+					form "data-on:submit"=(save) {
+						(card(&html! {
+							(card_section("Network and limits", Some("Changing the public port or a limit recreates the container; its data is kept."), None))
+							(card_content(&html! {
 								label class=(LABEL) {
-									"Memory limit in MB"
-									input class=(INPUT) type="text" inputmode="numeric" placeholder="No limit" "data-bind:memory_limit_mb";
+									"Public port"
+									input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
+									span class="ui-hint" { "Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
 								}
-								label class=(LABEL) {
-									"CPU limit in cores"
-									input class=(INPUT) type="text" inputmode="decimal" placeholder="No limit" "data-bind:cpu_limit";
+								div class="ui-pair" {
+									label class=(LABEL) {
+										"Memory limit in MB"
+										input class=(INPUT) type="text" inputmode="numeric" placeholder="No limit" "data-bind:memory_limit_mb";
+									}
+									label class=(LABEL) {
+										"CPU limit in cores"
+										input class=(INPUT) type="text" inputmode="decimal" placeholder="No limit" "data-bind:cpu_limit";
+									}
 								}
-							}
+							}))
 						}))
-					}))
-					(save_bar(&["public_port", "memory_limit_mb", "cpu_limit"]))
+						(save_bar(&["public_port", "memory_limit_mb", "cpu_limit"]))
+					}
+					div class="ui-stack" {
+						@if let Some(info) = &info { (addresses(info, &base)) }
+						(details)
+					}
 				}
+			} @else {
+				(details)
 			}
-			}
+			@if let Some(consumers) = &consumers { (consumers) }
 			(card(&html! {
 				(card_section("Latest job", Some("What podkit did most recently to this database."), None))
 				(card_content(&html! {

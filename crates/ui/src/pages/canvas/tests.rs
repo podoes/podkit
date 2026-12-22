@@ -159,6 +159,13 @@ async fn canvas_page_draws_the_nodes_the_list_and_the_keyboard_model(db: PgPool)
 	assert_contains(main, "Project map");
 	assert_contains(main, "/static/canvas.js?v=");
 	assert_contains(main, "data-wire");
+	// The head switches back to the environment's resource list and creates in it.
+	let env_url = format!("/teams/{}/projects/{}/production", ui.team, ui.project);
+	assert_contains(
+		main,
+		&format!("<a class=\"ui-range-link\" href=\"{env_url}\">"),
+	);
+	assert_contains(main, &format!("href=\"{env_url}/create\""));
 	// The environment page leads here.
 	let (_, env_page) = ui
 		.get(&format!("/teams/{}/projects/{}", ui.team, ui.project))

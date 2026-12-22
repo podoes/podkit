@@ -66,7 +66,7 @@ pub fn chips(live: &Live) -> Markup {
 /// `refresh` is the Datastar endpoint that answers with a patch of this section; the section
 /// asks for it every 30 seconds while the tab is visible.
 #[must_use]
-pub fn section(live: &Live, refresh: &str) -> Markup {
+pub fn section(title: &str, live: &Live, refresh: &str) -> Markup {
 	let rows: Vec<Vec<Markup>> = live
 		.rows
 		.iter()
@@ -88,7 +88,7 @@ pub fn section(live: &Live, refresh: &str) -> Markup {
 		section id="replicas" aria-labelledby="replicas-title" class="flex flex-col gap-4"
 			"data-on-interval__duration.30s"=(on_interval) {
 			div class="ui-range-bar" {
-				h2 id="replicas-title" class="ui-sec-h" { "Replicas" }
+				h2 id="replicas-title" class="ui-sec-h" { (title) }
 				(verdict(live))
 			}
 			@if live.rows.is_empty() {
@@ -152,14 +152,14 @@ mod tests {
 	#[test]
 	fn replicas_table_shows_restarts_cpu_and_memory() {
 		let live = live(vec![row(1, ReplicaState::Running)], 1);
-		let html = section(&live, "/x/monitoring/replicas").into_string();
+		let html = section("Replicas", &live, "/x/monitoring/replicas").into_string();
 		assert!(html.contains("Restarts"), "{html}");
 		assert!(html.contains("1.2%") || html.contains("1.3%"), "{html}");
 		assert!(html.contains("50.0 MB"), "{html}");
 		assert!(html.contains("podkit-app-1-9-r1"), "{html}");
 		assert_eq!(html.matches("<h1").count(), 0);
 		// Nothing running yet is said, not an empty table.
-		let none = section(&live_empty(), "/x").into_string();
+		let none = section("Replicas", &live_empty(), "/x").into_string();
 		assert!(none.contains("No replica is running yet"), "{none}");
 		assert!(!none.contains("<table"), "{none}");
 	}

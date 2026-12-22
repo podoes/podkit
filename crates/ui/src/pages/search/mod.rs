@@ -36,7 +36,7 @@ pub const LIST_ID: &str = "palette-list";
 struct Entry {
 	icon: &'static str,
 	label: String,
-	/// Where it lives ("web-shop · production"), shown quietly after the label.
+	/// What it is and where it lives ("Application · web-shop · production"), under the label.
 	detail: Option<String>,
 	href: String,
 }
@@ -72,48 +72,54 @@ fn contains(haystack: &str, needle: &str) -> bool {
 	needle.is_empty() || haystack.to_lowercase().contains(&needle.to_lowercase())
 }
 
+/// Resources the query found, then the pages and actions that match it.
 fn groups(ctx: &TeamCtx, q: &str, hits: &[Hit]) -> Vec<Group> {
 	let q = q.trim();
 	let team = ctx.team.id;
 	let mut out = Vec::new();
 
-	for (kind, heading) in [
-		(Kind::Project, "Projects"),
-		(Kind::Environment, "Environments"),
-		(Kind::Application, "Applications"),
-		(Kind::Database, "Databases"),
-		(Kind::Model, "Models"),
-		(Kind::Server, "Servers"),
-	] {
-		let entries: Vec<Entry> = hits
-			.iter()
-			.filter(|h| h.kind == kind)
-			.map(|h| entry(team, h))
-			.collect();
-		if !entries.is_empty() {
-			out.push(Group { heading, entries });
-		}
-	}
-
-	let pages: Vec<Entry> = nav::places(ctx)
-		.into_iter()
-		.chain(nav::settings_items(ctx))
-		.filter(|i| contains(i.label, q))
-		.map(|i| Entry {
-			icon: i.icon,
-			label: i.label.to_owned(),
-			detail: None,
-			href: i.href,
-		})
-		.collect();
-	if !pages.is_empty() {
+	let resources: Vec<Entry> = [
+		Kind::Project,
+		Kind::Environment,
+		Kind::Application,
+		Kind::Database,
+		Kind::Model,
+		Kind::Server,
+	]
+	.into_iter()
+	.flat_map(|kind| hits.iter().filter(move |h| h.kind == kind))
+	.map(|h| entry(team, h))
+	.collect();
+	if !resources.is_empty() {
 		out.push(Group {
-			heading: "Pages",
-			entries: pages,
+			heading: "Resources",
+			entries: resources,
 		});
 	}
 
-	let mut actions: Vec<Entry> = Vec::new();
+	let page = |detail: Option<&str>, i: nav::NavItem| Entry {
+		icon: i.icon,
+		label: i.label.to_owned(),
+		detail: detail.map(str::to_owned),
+		href: i.href,
+	};
+	let mut actions: Vec<Entry> = nav::places(ctx)
+		.into_iter()
+		.filter(|i| contains(i.label, q))
+		.map(|i| page(None, i))
+		.collect();
+	// A settings page also matches its group's name, so "team" finds General.
+	for group in nav::settings_groups(ctx) {
+		let detail = format!("Settings · {}", group.label);
+		let by_group = contains(group.label, q);
+		actions.extend(
+			group
+				.items
+				.into_iter()
+				.filter(|i| by_group || contains(i.label, q))
+				.map(|i| page(Some(&detail), i)),
+		);
+	}
 	if !q.is_empty() && ctx.perms.can(Action::Create, Resource::Deployment) {
 		actions.extend(
 			hits.iter()
@@ -133,7 +139,7 @@ fn groups(ctx: &TeamCtx, q: &str, hits: &[Hit]) -> Vec<Group> {
 	);
 	if !actions.is_empty() {
 		out.push(Group {
-			heading: "Actions",
+			heading: "Pages and actions",
 			entries: actions,
 		});
 	}
@@ -179,11 +185,21 @@ fn static_actions(ctx: &TeamCtx) -> Vec<Entry> {
 }
 
 fn entry(team: TeamId, hit: &Hit) -> Entry {
-	let place = match (&hit.project, &hit.environment) {
-		(Some((_, p)), Some((_, e))) => Some(format!("{p} · {e}")),
-		(Some((_, p)), None) => Some(p.clone()),
-		_ => None,
+	let kind = match hit.kind {
+		Kind::Project => "Project",
+		Kind::Environment => "Environment",
+		Kind::Application => "Application",
+		Kind::Database => "Database",
+		Kind::Model => "Model",
+		Kind::Server => "Server",
 	};
+	let mut detail = kind.to_owned();
+	let project = hit.project.as_ref().map(|p| p.1.as_str());
+	let environment = hit.environment.as_ref().map(|e| e.1.as_str());
+	for place in [project, environment].into_iter().flatten() {
+		detail.push_str(" · ");
+		detail.push_str(place);
+	}
 	let (icon_name, href) = match (hit.kind, hit.project.as_ref().map(|(id, _)| *id)) {
 		(Kind::Project, _) => ("folder", format!("/teams/{team}/projects/{}", hit.id)),
 		(Kind::Environment, Some(project)) => (
@@ -208,14 +224,29 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 	Entry {
 		icon: icon_name,
 		label: hit.name.clone(),
-		detail: place,
+		detail: Some(detail),
 		href,
+	}
+}
+
+/// `label` with the part matching the query in bold.
+fn highlighted(label: &str, query: &str) -> Markup {
+	// ASCII folding keeps every byte where it was, so the range cuts `label` too.
+	let found = (!query.is_empty())
+		.then(|| label.to_ascii_lowercase().find(&query.to_ascii_lowercase()))
+		.flatten();
+	if let Some(at) = found {
+		let end = at + query.len();
+		html! { (&label[..at]) b { (&label[at..end]) } (&label[end..]) }
+	} else {
+		html! { (label) }
 	}
 }
 
 /// The listbox. The first option is selected and named by the input's
 /// `aria-activedescendant`; `podkit.js` moves the selection with the arrow keys.
 fn list(groups: &[Group], query: &str) -> Markup {
+	let query = query.trim();
 	let starts: Vec<usize> = groups
 		.iter()
 		.scan(0, |total, g| {
@@ -228,7 +259,7 @@ fn list(groups: &[Group], query: &str) -> Markup {
 		div id=(LIST_ID) role="listbox" aria-label="Results" class="ui-palette-list" data-palette-list {
 			@if groups.is_empty() {
 				div role="option" aria-disabled="true" aria-selected="false" class="ui-palette-empty" {
-					@if query.trim().is_empty() { "Nothing to show." } @else { "No results for “" (query.trim()) "”." }
+					@if query.is_empty() { "Nothing to show." } @else { "No results for “" (query) "”." }
 				}
 			}
 			@for (group, start) in groups.iter().zip(starts) {
@@ -238,9 +269,11 @@ fn list(groups: &[Group], query: &str) -> Markup {
 						@let n = start + i;
 						a id={ "palette-opt-" (n) } href=(e.href) role="option" aria-selected=(if n == 0 { "true" } else { "false" }) tabindex="-1" class="ui-palette-option" {
 							(icon(e.icon))
-							span class="min-w-0 flex-1 truncate" { (e.label) }
-							@if let Some(detail) = &e.detail {
-								span class="ui-palette-detail truncate" { (detail) }
+							span class="ui-palette-text" {
+								span class="ui-palette-name truncate" { (highlighted(&e.label, query)) }
+								@if let Some(detail) = &e.detail {
+									span class="ui-palette-detail truncate" { (detail) }
+								}
 							}
 						}
 					}

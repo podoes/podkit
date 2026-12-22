@@ -23,16 +23,10 @@ pub fn stepper(label: &str, steps: &[&str], current: &Current<'_>) -> Markup {
 				@let n = i + 1;
 				@match current {
 					Current::At(at) => {
-						li class="ui-step" aria-current=[(*at == n).then_some("step")] {
-							span class="ui-step-num" aria-hidden="true" { (n) }
-							span { (step) }
-						}
+						li class="ui-step" aria-current=[(*at == n).then_some("step")] { (step) }
 					}
 					Current::Signal(signal) => {
-						li class="ui-step" "data-attr:aria-current"={ "$" (signal) " == " (n) " ? 'step' : null" } {
-							span class="ui-step-num" aria-hidden="true" { (n) }
-							span { (step) }
-						}
+						li class="ui-step" "data-attr:aria-current"={ "$" (signal) " == " (n) " ? 'step' : null" } { (step) }
 					}
 				}
 			}

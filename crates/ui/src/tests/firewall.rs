@@ -380,6 +380,32 @@ async fn firewall_the_page_shows_the_rules_the_diff_and_escapes_what_was_typed(d
 }
 
 #[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn firewall_the_team_page_reads_the_rules_and_changes_nothing(db: PgPool) {
+	let s = Setup::new(db).await;
+	serve(&s.state, false, false);
+	s.add(&input("tcp", "5432", "10.0.0.0/24", "pg"))
+		.await
+		.unwrap();
+	let url = format!("/teams/{}/infrastructure/firewall", s.team);
+	let (status, _, html) = get_html(&s.app, &url, Some(&s.cookie)).await;
+	assert_eq!(status, StatusCode::OK);
+	for text in ["5432/tcp", "10.0.0.0/24", "everything else"] {
+		assert_contains(&html, text);
+	}
+	assert_not_contains(&html, "/allow");
+	assert_not_contains(&html, "Preview changes");
+
+	// Bob cannot pick alice's server from his own page.
+	let (bob_cookie, bob_team) = ui_session(&s.app, "bob").await;
+	let url = format!(
+		"/teams/{bob_team}/infrastructure/firewall?server={}",
+		s.server
+	);
+	let (status, _, _) = get_html(&s.app, &url, Some(&bob_cookie)).await;
+	assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
 async fn firewall_adding_removing_and_limiting_ssh_are_audited(db: PgPool) {
 	let s = Setup::new(db).await;
 	serve(&s.state, false, false);

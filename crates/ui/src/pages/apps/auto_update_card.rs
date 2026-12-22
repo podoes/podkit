@@ -1,4 +1,4 @@
-//! The Auto-update section of an image application, on its Webhooks tab beside "Deploy on a
+//! The Auto-update section of an image application, on its Webhooks page beside "Deploy on a
 //! new image": the pull side of the same question, podkit asking the registry instead of being
 //! told. One card holds the settings (a form with the save bar) and the state of the last
 //! check with Check now; the autodeploy freeze card follows it, since a freeze holds an
@@ -16,8 +16,8 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
 use super::chrome::dot;
-use super::git_tab::{check, stamp};
-use super::{AppPath, app_url, toast_ok};
+use super::git_tab::stamp;
+use super::{AppPath, app_url, switch_row, toast_ok};
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Status as Shape, Variant, button_class, card, card_content,
 	card_section, save_bar, save_bar_saved,
@@ -108,7 +108,7 @@ fn offset_label(minutes: i64) -> String {
 
 fn fields() -> Markup {
 	html! {
-		(check("au-enabled", "au_enabled", "Keep this image up to date", Some("podkit checks the tag and redeploys when it names a new image.")))
+		(switch_row("au-enabled", "au_enabled", "Keep this image up to date", Some("podkit checks the tag and redeploys when it names a new image."), false))
 		div class="flex flex-col gap-4" "data-show"="$au_enabled" {
 			label class=(LABEL) {
 				"Check"
@@ -116,7 +116,7 @@ fn fields() -> Markup {
 					@for i in Interval::ALL { option value=(i.as_str()) { (i.label()) } }
 				}
 			}
-			(check("au-window", "au_window", "Only in a maintenance window", Some("Scheduled checks, and the deploys they start, happen only inside the window. Check now does not wait for it.")))
+			(switch_row("au-window", "au_window", "Only in a maintenance window", Some("Scheduled checks, and the deploys they start, happen only inside the window. Check now does not wait for it."), false))
 			div class="flex flex-col gap-4" "data-show"="$au_window" {
 				div class="ui-pair" {
 					label class=(LABEL) {

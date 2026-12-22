@@ -1,5 +1,6 @@
-//! `/teams/{t}/models`: the team's models and downloads, as an Explore surface: a grid of
-//! logo cards for the models, a table for the weights fetched onto servers.
+//! `/teams/{t}/models`: what the GPU servers are doing, the team's models and the weights
+//! fetched onto servers as tables, how an application calls a model, and the Hugging Face
+//! token.
 
 use std::collections::HashMap;
 
@@ -9,20 +10,22 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use maud::{Markup, html};
 
-use super::{catalog_url, crumbs, download_url, human_bytes, model_url, models_url};
+use super::{catalog_url, crumbs, download_url, human_bytes, model_url, section_tabs, settings};
 use crate::components::{
-	LogoSize, Size, Variant, button_class, empty_state, icon, logo, progress, table,
+	Size, Variant, button_class, card, card_content, card_section, empty_state, icon, progress,
+	table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::status::{Status, status_badge};
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::ids::ProjectId;
-use podkit_core::model_files::{ModelFile, ModelFileStatus};
+use podkit_core::ids::{ProjectId, ServerId};
+use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
+use podkit_core::model_files::{ModelFile, ModelFileStatus, token};
 use podkit_core::models::engines;
 use podkit_core::models::service as models_service;
-use podkit_core::projects::overview::model_mark;
+use podkit_core::servers::{self, Server};
 use podkit_core::state::AppState;
 use podkit_core::{model_files, projects};
 
@@ -61,36 +64,135 @@ pub(super) fn progress_bar(file: &ModelFile) -> Markup {
 	)
 }
 
-fn model_cards(
-	ctx: &TeamCtx,
-	rows: &[podkit_core::models::Model],
-	project_names: &HashMap<ProjectId, String>,
-) -> Markup {
+/// One reading of a GPU server, as a figure over a bar.
+fn meter(name: &str, figure: &str, percent: u64) -> Markup {
 	html! {
-		ul class="ui-rows ui-rows-3 ui-reveal" aria-label="Models" {
-			@for m in rows {
-				li class="ui-row" {
-					span class="ui-row-logo" { (logo(model_mark(m.engine), LogoSize::Md)) }
-					div class="ui-row-main" {
-						h3 class="ui-row-name" {
-							a href=(model_url(ctx.team.id, m.project_id, m.id)) class="ui-row-link" { (m.name) }
+		div class="ui-usage-row" {
+			div class="ui-usage-head" {
+				span class="ui-usage-name" { (name) }
+				span class="ui-usage-fig" { (figure) }
+			}
+			progress class="ui-progress" max="100" value=(percent.min(100)) aria-label=(name) aria-valuetext=(figure) {}
+		}
+	}
+}
+
+#[allow(
+	clippy::cast_possible_truncation,
+	clippy::cast_sign_loss,
+	reason = "clamped to 0..=100"
+)]
+fn whole_percent(value: f64) -> u64 {
+	value.clamp(0.0, 100.0).round() as u64
+}
+
+/// A server with a GPU: what it has, whether containers can use it, and the newest reading.
+/// A figure the agent has not reported is left out.
+fn gpu_row(server: &Server, latest: Option<&ServerPoint>) -> Markup {
+	let gpus = server.hardware.as_ref().map_or(&[][..], |h| &h.0.gpus);
+	let names: Vec<&str> = gpus.iter().map(|g| g.name.as_str()).collect();
+	let note = if servers::gpu_capable(server) {
+		if gpus.iter().any(|g| g.vendor == "nvidia") {
+			"CDI passthrough to Podman".to_owned()
+		} else {
+			"Passed through to Podman".to_owned()
+		}
+	} else {
+		let vendor = if gpus.iter().any(|g| g.vendor == "nvidia") {
+			proto::GpuVendor::Nvidia
+		} else {
+			proto::GpuVendor::Amd
+		};
+		servers::gpu_problem(server, vendor)
+	};
+	let total: u64 = gpus.iter().map(|g| g.vram_mb * 1_000_000).sum();
+	let used = latest
+		.and_then(|p| p.vram_used)
+		.and_then(|v| u64::try_from(v).ok())
+		.or_else(|| {
+			gpus.iter()
+				.map(|g| g.vram_used_mb.map(|mb| mb * 1_000_000))
+				.sum()
+		});
+	html! {
+		li class="ui-gpu" {
+			span class="ui-gpu-ic" { (icon("cpu")) }
+			div class="min-w-0" {
+				p class="font-medium" { (server.name) " · " (names.join(", ")) }
+				p class="text-xs text-muted-foreground" { (note) }
+			}
+			div class="ui-gpu-meters" {
+				@if total > 0 {
+					@match used {
+						Some(used) => {
+							(meter("VRAM", &format!("{} / {}", human_bytes(used), human_bytes(total)), used * 100 / total))
 						}
-						p class="ui-row-sub" {
-							(project_names.get(&m.project_id).map_or("", String::as_str))
-							" · " (m.served_name)
+						None => {
+							div class="ui-usage-row" {
+								div class="ui-usage-head" {
+									span class="ui-usage-name" { "VRAM" }
+									span class="ui-usage-fig" { (human_bytes(total)) }
+								}
+							}
 						}
 					}
-					div class="ui-row-end" {
-						(status_badge(m.status))
-						span class="ui-row-sub" { (engines::spec(m.engine).label) }
-					}
+				}
+				@if let Some(load) = latest.and_then(|p| p.gpu_util) {
+					(meter("Load", &format!("{load:.0}%"), whole_percent(load)))
 				}
 			}
 		}
 	}
 }
 
-fn downloads_table(ctx: &TeamCtx, files: &[ModelFile]) -> Markup {
+fn gpu_card(ctx: &TeamCtx, gpus: &[(&Server, Option<ServerPoint>)]) -> Markup {
+	let action = html! {
+		a class=(button_class(Variant::Outline, Size::Sm)) href={ "/teams/" (ctx.team.id) "/servers" } { "Servers" }
+	};
+	card(&html! {
+		(card_section("GPU servers", None, Some(&action)))
+		(card_content(&html! {
+			ul class="ui-gpus" {
+				@for (server, latest) in gpus { (gpu_row(server, latest.as_ref())) }
+			}
+		}))
+	})
+}
+
+fn models_card(
+	ctx: &TeamCtx,
+	rows: &[podkit_core::models::Model],
+	project_names: &HashMap<ProjectId, String>,
+	server_names: &HashMap<ServerId, &str>,
+) -> Markup {
+	let cells: Vec<Vec<Markup>> = rows
+		.iter()
+		.map(|m| {
+			vec![
+				html! {
+					a class="hover:underline" href=(model_url(ctx.team.id, m.project_id, m.id)) { (m.name) }
+					span class="block text-xs font-normal text-muted-foreground" { (m.served_name) }
+				},
+				html! { span class="ui-tag ui-tag-neutral" { (engines::spec(m.engine).label) } },
+				html! { (project_names.get(&m.project_id).map_or("", String::as_str)) },
+				html! { (server_names.get(&m.server_id).copied().unwrap_or_default()) },
+				status_badge(m.status),
+			]
+		})
+		.collect();
+	card(&html! {
+		(card_section("Deployed models", None, None))
+		(card_content(&html! {
+			@if rows.is_empty() {
+				p class="text-sm text-muted-foreground" { "No model is set up yet. Downloaded weights below can start one." }
+			} @else {
+				(table("models", "Deployed models", &["Model", "Runtime", "Project", "Server", "Status"], &cells))
+			}
+		}))
+	})
+}
+
+fn downloads_card(ctx: &TeamCtx, files: &[ModelFile]) -> Markup {
 	let rows: Vec<Vec<Markup>> = files
 		.iter()
 		.map(|f| {
@@ -107,24 +209,53 @@ fn downloads_table(ctx: &TeamCtx, files: &[ModelFile]) -> Markup {
 			]
 		})
 		.collect();
-	table(
-		"downloads",
-		"Downloads",
-		&["Repository", "Status", "Size"],
-		&rows,
-	)
+	card(&html! {
+		(card_section("Downloads", Some("Weights fetched from Hugging Face onto a server. A model serves one of these."), None))
+		(card_content(&html! {
+			@if files.is_empty() {
+				p class="text-sm text-muted-foreground" { "Nothing downloaded yet." }
+			} @else {
+				(table("downloads", "Downloads", &["Repository", "Status", "Size"], &rows))
+			}
+		}))
+	})
+}
+
+/// The call a linked application makes, with the two variables a link gives it.
+fn endpoint_card(served_name: &str) -> Markup {
+	let example = format!(
+		"curl \"$OPENAI_BASE_URL/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{{\"model\": \"{served_name}\", \"messages\": [{{\"role\": \"user\", \"content\": \"hi\"}}]}}'"
+	);
+	card(&html! {
+		(card_section("OpenAI-compatible endpoint", Some("From an application linked to a model. The link sets both variables on its next deploy."), None))
+		(card_content(&html! {
+			pre class="ui-model-curl" tabindex="0" aria-label="Example request" { (example) }
+		}))
+	})
+}
+
+fn settings_card(ctx: &TeamCtx, configured: bool) -> Markup {
+	card(&html! {
+		(card_section("Settings", Some("The Hugging Face token: for gated models and to avoid rate limits. Stored encrypted and never shown again."), None))
+		(card_content(&settings::status_region(ctx, configured)))
+	})
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Response> {
+	let fail = |e| error::page(&ctx, &e);
 	let rows = models_service::list_team(&s, ctx.user.id, ctx.team.id)
 		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let files = if ctx.perms.can(Action::Read, Resource::ModelFile) {
-		model_files::service::list(&s, ctx.user.id, ctx.team.id)
+		.map_err(fail)?;
+	let (files, token) = if ctx.perms.can(Action::Read, Resource::ModelFile) {
+		let files = model_files::service::list(&s, ctx.user.id, ctx.team.id)
 			.await
-			.map_err(|e| error::page(&ctx, &e))?
+			.map_err(fail)?;
+		let token = token::is_configured(&s, ctx.user.id, ctx.team.id)
+			.await
+			.map_err(fail)?;
+		(files, Some(token))
 	} else {
-		Vec::new()
+		(Vec::new(), None)
 	};
 	let project_names: HashMap<ProjectId, String> =
 		projects::service::list(&s.db, ctx.user.id, ctx.team.id)
@@ -133,26 +264,52 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 			.into_iter()
 			.map(|p| (p.project.id, p.project.name))
 			.collect();
+	let team_servers = if ctx.perms.can(Action::Read, Resource::Server) {
+		servers::service::list(&s.db, ctx.user.id, ctx.team.id)
+			.await
+			.map_err(fail)?
+	} else {
+		Vec::new()
+	};
+	let mut gpus = Vec::new();
+	for server in &team_servers {
+		if server
+			.hardware
+			.as_ref()
+			.is_some_and(|h| !h.0.gpus.is_empty())
+		{
+			let points =
+				metrics_service::server(&s.db, ctx.user.id, ctx.team.id, server.id, Range::Hour)
+					.await
+					.map_err(fail)?;
+			gpus.push((server, points.into_iter().next_back()));
+		}
+	}
+	let server_names: HashMap<ServerId, &str> = team_servers
+		.iter()
+		.map(|x| (x.id, x.name.as_str()))
+		.collect();
 
 	let can_download = ctx.perms.can(Action::Create, Resource::ModelFile);
-	let browse = html! { (icon("search")) "Browse the catalog" };
+	let deploy = html! { (icon("plus")) "Deploy model" };
 	let body = html! {
-		div class="ui-page-body" {
+		div class="ui-page-body" data-signals="{_error: ''}" {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
-					h1 { "Models" }
+					h1 { "AI models" }
 					p class="ui-lede" {
-						"Inference engines running on your servers. Each one serves an OpenAI-compatible API to the applications you link it to."
+						"Open models on your own servers, reached by your apps through the podkit gateway."
 					}
 				}
 				div class="ui-page-actions" {
 					@if can_download {
-						a class=(button_class(Variant::Default, Size::Md)) href=(catalog_url(ctx.team.id)) { (browse) }
-					}
-					a class=(button_class(Variant::Outline, Size::Md)) href={ (models_url(ctx.team.id)) "/settings" } {
-						(icon("settings")) "Settings"
+						a class=(button_class(Variant::Default, Size::Md)) href=(catalog_url(ctx.team.id)) { (deploy) }
 					}
 				}
+			}
+			(section_tabs(&ctx, false))
+			@if !gpus.is_empty() {
+				(gpu_card(&ctx, &gpus))
 			}
 			@if rows.is_empty() && files.is_empty() {
 				(empty_state(
@@ -160,26 +317,19 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 					"No models yet",
 					Some("Pick one from the catalog to download and start it."),
 					can_download.then(|| html! {
-						a class=(button_class(Variant::Default, Size::Md)) href=(catalog_url(ctx.team.id)) { (browse) }
+						a class=(button_class(Variant::Default, Size::Md)) href=(catalog_url(ctx.team.id)) { (deploy) }
 					}).as_ref(),
 				))
 			} @else {
-				section class="ui-stack" aria-labelledby="models-heading" {
-					h2 id="models-heading" class="ui-sec-h" { "Your models" }
-					@if rows.is_empty() {
-						p class="ui-lede" { "No model is set up yet. Downloaded weights below can start one." }
-					} @else {
-						(model_cards(&ctx, &rows, &project_names))
-					}
+				(models_card(&ctx, &rows, &project_names, &server_names))
+				(downloads_card(&ctx, &files))
+			}
+			div class="ui-two ui-two-wide" {
+				@if let Some(model) = rows.first() {
+					(endpoint_card(&model.served_name))
 				}
-				section class="ui-stack" aria-labelledby="downloads-heading" {
-					h2 id="downloads-heading" class="ui-sec-h" { "Downloads" }
-					p class="ui-lede" { "Weights fetched from Hugging Face onto a server. A model serves one of these." }
-					@if files.is_empty() {
-						p class="ui-lede" { "Nothing downloaded yet." }
-					} @else {
-						(downloads_table(&ctx, &files))
-					}
+				@if let Some(configured) = token {
+					(settings_card(&ctx, configured))
 				}
 			}
 		}

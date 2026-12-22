@@ -5,7 +5,7 @@
 //! - The region is focusable and named, so the keyboard scrolls it (arrows, PgUp/PgDn,
 //!   Home/End) once Tab has reached it.
 //! - Every line carries `data-lv` (`INFO`, `ERR`, `DEBUG`, ...), which colors it and which
-//!   the filter chips (All, Info, Warn, Error) key on: the chip sets `data-filter` on the
+//!   the level filter (All, Info, Warn, Error) keys on: a press sets `data-filter` on the
 //!   region and `components.css` hides the other levels. No round trip.
 //! - Search hides the lines that do not match; lines that arrive later are filtered as they
 //!   land.
@@ -99,9 +99,9 @@ pub fn log_viewer_titled(
 					}
 				}
 				div class="ui-logbar-filter" {
-					div class="flex flex-wrap items-center gap-2" role="group" aria-label="Show log levels" {
+					div class="ui-seg" role="group" aria-label="Show log levels" {
 						@for (word, level) in FILTERS {
-							button type="button" class="ui-chip" aria-pressed=(if level.is_none() { "true" } else { "false" })
+							button type="button" class="ui-seg-btn" aria-pressed=(if level.is_none() { "true" } else { "false" })
 								"data-on:click"=(filter_script(&scroll_id, level)) { (word) }
 						}
 					}
@@ -115,6 +115,7 @@ pub fn log_viewer_titled(
 			}
 			div id=(scroll_id) class="ui-log" tabindex="0" role="region" aria-label=(label) "data-init"=(apply_script()) {
 				div id=(id) "data-init"=(load) {}
+				p class="ui-log-none" { "No lines match. Change the level or the search." }
 			}
 			p class="sr-only" role="status" "data-text"="$_copied ? 'Copied the log' : ''" {}
 		}

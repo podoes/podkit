@@ -1,8 +1,8 @@
-//! The Advanced tab: identifiers for the API, and the danger zone.
+//! The Advanced page: identifiers for the API, and the danger zone.
 //!
 //! Deleting an application stops and removes its containers and volumes, so it sits behind
-//! a dialog that asks for the slug to be typed. The dialog itself is part of every tab's
-//! frame (the header's menu opens it too); this tab holds the explanation and a button.
+//! a dialog that asks for the slug to be typed. The dialog itself is part of every page's
+//! frame (the header's menu opens it too); this page holds the explanation and a button.
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::create::copy_row;
-use super::{Tab, forbid_unless_allowed, load, page, project_url};
+use super::{Tab, app_url, forbid_unless_allowed, load, page, project_url};
 use crate::components::{
 	Size, Variant, button_class, card, card_content, card_section, dialog_open_button, icon,
 };
@@ -46,6 +46,8 @@ async fn advanced_page(
 	forbid_unless_allowed(&ctx, Tab::Advanced)?;
 	let (project, app) = load(&s, &ctx, project, app).await?;
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Application);
+	let can_move = super::move_app::allowed(&ctx);
+	let base = app_url(ctx.team.id, project.id, app.id);
 	let content = html! {
 		div class="flex flex-col gap-6" {
 			(card(&html! {
@@ -57,24 +59,38 @@ async fn advanced_page(
 					}
 				}))
 			}))
-			@if can_delete {
+			@if can_delete || can_move {
 				div class="ui-danger-zone" {
 					(card(&html! {
 						(card_section("Danger zone", None, None))
 						(card_content(&html! {
-							div class="flex flex-wrap items-center justify-between gap-4" {
-								div class="flex max-w-prose flex-col gap-1" {
-									p class="text-sm font-medium" { "Delete this application" }
-									p class="text-sm text-muted-foreground" {
-										"Stops and removes its containers and volumes, and its history. You will be asked to type "
-										strong class="font-mono" { (app.slug) } " to confirm."
+							@if can_move {
+								div class="ui-danger-row" {
+									div class="flex max-w-prose flex-col gap-1" {
+										p class="text-sm font-medium" { "Move to another server" }
+										p class="text-sm text-muted-foreground" { "Its settings, variables, domains and history come with it." }
+									}
+									button type="button" class=(button_class(Variant::Outline, Size::Md)) command="show-modal" commandfor=(super::move_app::DIALOG)
+										"data-on:click"=(super::move_app::open_action(&base)) {
+										(icon("server")) "Move"
 									}
 								}
-								(dialog_open_button(
-									"delete-dialog",
-									&button_class(Variant::Destructive, Size::Md),
-									&html! { (icon("trash-2")) "Delete application" },
-								))
+							}
+							@if can_delete {
+								div class="ui-danger-row" {
+									div class="flex max-w-prose flex-col gap-1" {
+										p class="text-sm font-medium" { "Delete this application" }
+										p class="text-sm text-muted-foreground" {
+											"Stops and removes its containers and volumes, and its history. You will be asked to type "
+											strong class="font-mono" { (app.slug) } " to confirm."
+										}
+									}
+									(dialog_open_button(
+										"delete-dialog",
+										&button_class(Variant::Destructive, Size::Md),
+										&html! { (icon("trash-2")) "Delete application" },
+									))
+								}
 							}
 						}))
 					}))

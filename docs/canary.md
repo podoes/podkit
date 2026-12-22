@@ -2,7 +2,7 @@
 
 An application on a podgate server can roll a new release out as a **canary**: the new containers start beside the running ones, podgate sends them a small share of the sessions, and the share grows step by step while their responses stay healthy. When the new release answers too many requests with a server error, it is pulled back, the deploy fails, and the running release has never stopped serving. Traefik cannot split traffic between two releases, so a server that runs it refuses the setting.
 
-It is **off by default** and an explicit choice per application (Settings tab, Canary rollout, or `PUT /api/v1/teams/{team}/projects/{project}/applications/{app}/canary`, see [api.md](api.md#canary-rollouts-and-the-deploy-diff)).
+It is **off by default** and an explicit choice per application (the application's Canary page, or `PUT /api/v1/teams/{team}/projects/{project}/applications/{app}/canary`, see [api.md](api.md#canary-rollouts-and-the-deploy-diff)).
 
 ## What you set
 
@@ -67,4 +67,4 @@ The Deploy button opens a confirmation that shows what the deploy would change c
 
 ## How it relates to the health gate
 
-The health gate (Settings tab) judges the new containers before the swap and watches the release after it. A canary adds a judgment of real traffic before the swap. Both apply: a canary container must pass the gate before it receives any traffic, and a promoted release is watched like any other.
+The health gate (the application's General page) judges the new containers before the swap and watches the release after it. A canary adds a judgment of real traffic before the swap. Both apply: a canary container must pass the gate before it receives any traffic, and a promoted release is watched like any other.

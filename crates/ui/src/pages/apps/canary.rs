@@ -1,24 +1,24 @@
-//! Canary rollouts (`docs/canary.md`): roll a new release out beside the running one and promote
+//! The Canary page (`docs/canary.md`): roll a new release out beside the running one and promote
 //! it only while podgate sees it stay healthy.
 
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::get;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{AppPath, app_url, saved_slot};
-use crate::components::{
-	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
+use super::{
+	AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot, switch_row,
 };
+use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
-use crate::layout::form_error;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::canary::{Patch, Update, View};
 use podkit_core::change::Change;
 use podkit_core::error::ServerError;
@@ -28,11 +28,11 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new().route(
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/canary",
-		post(set),
+		get(canary_page).post(set),
 	)
 }
 
-pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
+fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/canary"))
@@ -43,46 +43,32 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 		"cn_step": shown.step_percent.to_string(),
 		"cn_interval": shown.interval_secs.to_string(),
 		"cn_limit": shown.max_error_permille.to_string(),
+		"_error": "",
 	})
 	.to_string();
-	card(&html! {
-		(card_section(
-			"Canary rollout",
-			Some("Start a new release beside the running one and give it more of the traffic step by step. It is pulled back, and the running release keeps serving, when too many of its responses are server errors."),
-			None,
-		))
+	let body = html! {
 		(card_content(&html! {
-			div class="flex flex-col gap-4" data-signals=(signals) {
+			div class="flex flex-col gap-4" {
 				@if can_update {
-					form class="flex flex-col gap-4" "data-on:submit"=(save) {
-						label class="flex items-center gap-3 text-sm" {
-							input type="checkbox" switch role="switch" class="ui-switch" "data-bind:cn_on";
-							"Roll releases out as a canary"
+					(switch_row("cn-on", "cn_on", "Release new versions to a share of traffic first", None, false))
+					div class="grid grid-cols-1 gap-4 sm:grid-cols-3" "data-show"="$cn_on" {
+						label class=(LABEL) {
+							"Step (percent of sessions)"
+							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
+								autocomplete="off" "data-bind:cn_step";
+							span class=(HELP) { "1 to 100. The first share, and what each interval adds." }
 						}
-						div class="grid grid-cols-1 gap-4 sm:grid-cols-3" {
-							label class=(LABEL) {
-								"Step (percent of sessions)"
-								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-									autocomplete="off" "data-bind:cn_step";
-								span class=(HELP) { "1 to 100. The first share, and what each interval adds." }
-							}
-							label class=(LABEL) {
-								"Interval (seconds)"
-								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-									autocomplete="off" "data-bind:cn_interval";
-								span class=(HELP) { "How long the canary is watched before the next step." }
-							}
-							label class=(LABEL) {
-								"Error limit (per thousand)"
-								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-									autocomplete="off" "data-bind:cn_limit";
-								span class=(HELP) { "1 to 1000 server errors per thousand responses." }
-							}
+						label class=(LABEL) {
+							"Interval (seconds)"
+							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
+								autocomplete="off" "data-bind:cn_interval";
+							span class=(HELP) { "How long the canary is watched before the next step." }
 						}
-						(form_error())
-						div class="flex justify-end" {
-							button type="submit" class=(button_class(Variant::Default, Size::Md))
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save canary settings" }
+						label class=(LABEL) {
+							"Error limit (per thousand)"
+							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
+								autocomplete="off" "data-bind:cn_limit";
+							span class=(HELP) { "1 to 1000 server errors per thousand responses." }
 						}
 					}
 				} @else {
@@ -94,13 +80,8 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 						} @else { "New releases replace the running one directly." }
 					}
 				}
-				@if view.canary.is_none() && !view.refusals.is_empty() {
-					div class="flex flex-col gap-1" {
-						p class="text-sm font-medium" { "A canary cannot be turned on yet" }
-						ul class="list-disc pl-5 text-sm text-muted-foreground" {
-							@for why in &view.refusals { li { (why) } }
-						}
-					}
+				@if view.canary.is_none() {
+					(refusals("A canary cannot be turned on yet", &view.refusals))
 				}
 				p class="text-xs text-muted-foreground" {
 					"Applies from the next deploy. The deploy stays running while the canary ramps up"
@@ -109,7 +90,42 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 				}
 			}
 		}))
-	})
+	};
+	let head = card_section(
+		"Canary",
+		Some(
+			"Start a new release beside the running one and give it more of the traffic step by step. It is pulled back, and the running release keeps serving, when too many of its responses are server errors.",
+		),
+		None,
+	);
+	html! {
+		@if can_update {
+			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
+				(card(&html! { (head) (body) }))
+				(save_bar(&["cn_on", "cn_step", "cn_interval", "cn_limit"]))
+			}
+		} @else {
+			(card(&html! { (head) (body) }))
+		}
+	}
+}
+
+async fn canary_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Canary)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	let view = podkit_core::canary::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let base = app_url(ctx.team.id, project.id, app.id);
+	let content = html! {
+		(saved_slot(&ctx, &base, false))
+		(card_for(&base, &view, ctx.perms.can(Action::Update, Resource::Application)))
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Canary, &content).await)
 }
 
 #[derive(Deserialize, Default)]
@@ -159,9 +175,10 @@ async fn set(
 	}
 	.await;
 	match result {
-		Ok(_) => {
-			sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true)).into_response()
-		}
+		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
+			.and(sse::signals(&json!({ "_error": "" })))
+			.and(save_bar_saved())
+			.into_response(),
 		Err(e) => error::action(&e),
 	}
 }

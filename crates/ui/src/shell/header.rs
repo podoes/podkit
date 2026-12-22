@@ -1,5 +1,6 @@
-//! The strip above the page: sidebar toggle (a drawer button on small screens), breadcrumbs
-//! with a switcher on the team, project and environment, and the search button.
+//! The strip above the page: search, the bell and the breadcrumbs with a switcher on the
+//! team, project and environment. On a phone, also the back button, the account menu and the
+//! strip that stands for a place's sidebar.
 //!
 //! Breadcrumbs follow the hierarchy: team › project › environment › resource. The caller
 //! passes the part from the section down (`Projects › api › Settings`); the shell puts the
@@ -9,7 +10,9 @@
 
 use maud::{Markup, html};
 
-use super::sidebar::team_items;
+use super::Place;
+use super::nav::{self, NavItem};
+use super::sidebar::{team_items, user_menu};
 use crate::components::{
 	MENU_ITEM, MarkSize, bell, dialog_open_button, dropdown_menu, icon, kbd, menu_label, menu_link,
 	menu_separator, team_mark,
@@ -235,28 +238,129 @@ fn breadcrumbs(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 	}
 }
 
-/// The header bar. `crumbs` run from the section down to the current page.
+/// The header: on a phone the way back and the page's name, then search, the bell and (on a
+/// phone) the account menu.
 pub fn bar(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
+	// The page above this one, for the phone's back button.
+	let up = crumbs
+		.iter()
+		.rev()
+		.find_map(|(label, href)| Some((*label, href.as_deref()?)));
+	let title = crumbs
+		.last()
+		.map_or(ctx.team.name.as_str(), |(label, _)| label);
 	html! {
 		header class="ui-bar ui-vt-header" {
-			(breadcrumbs(ctx, crumbs))
+			@if let Some((label, href)) = up {
+				a class="ui-icon-btn ui-bar-back" href=(href) aria-label={ "Back to " (label) } { (icon("chevron-left")) }
+			} @else {
+				a class="ui-bar-back" href=(projects_url(ctx)) aria-label={ (ctx.team.name) " projects" } {
+					(team_mark(&ctx.team, MarkSize::Medium))
+				}
+			}
+			p class="ui-bar-title" aria-hidden="true" { (title) }
+			(dialog_open_button("palette", SEARCH_BUTTON, &html! {
+				(icon("search"))
+				span class="ui-search-label" { "Search apps, servers, settings" }
+				span class="ui-search-kbd" aria-hidden="true" { (kbd("Ctrl K")) }
+			}))
 			div class="ui-bar-actions" {
-				(dialog_open_button("palette", SEARCH_BUTTON, &html! {
-					(icon("search"))
-					span class="ui-search-label" { "Search or jump to…" }
-					span class="ui-search-kbd" aria-hidden="true" { (kbd("Ctrl K")) }
-				}))
 				(bell(ctx.team.id.0, ctx.unread))
-				(theme_flip())
+				div class="ui-bar-account" { (user_menu(ctx, "top-user-menu")) }
 			}
 		}
 	}
 }
 
-/// One button that turns the theme to the other one. A form posting to `/theme`, so it works
-/// without script. Both buttons are in the page and CSS shows the one that applies: the sun
-/// (go light) while the page is dark, the moon (go dark) while it is light, whether the page
-/// follows the system or the user chose.
+/// The breadcrumbs, under the header. A phone shows them only inside a project, where they
+/// hold the project and environment switchers.
+pub fn crumb_row(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
+	html! {
+		div class={ "ui-crumbrow" @if ctx.scope.is_none() { " ui-crumbrow-team" } } {
+			(breadcrumbs(ctx, crumbs))
+		}
+	}
+}
+
+/// The phone's version of a place's sidebar (and of the Servers pages): a row of group pills,
+/// then the pages of the group being shown, as a row or (see [`Place::phone_head`]) a menu.
+pub fn phone_nav(ctx: &TeamCtx, place: Option<&Place>) -> Markup {
+	let area;
+	let here;
+	let (label, top, groups, current) = if let Some(place) = place {
+		(
+			place.label,
+			&place.top[..],
+			&place.groups[..],
+			place.current.as_deref(),
+		)
+	} else {
+		area = nav::area_items(ctx);
+		here = nav::location(ctx)
+			.map(|(href, _)| href)
+			.filter(|href| area.iter().any(|i| &i.href == href));
+		if here.is_none() {
+			return html! {};
+		}
+		("Servers", &area[..], &[][..], here.as_deref())
+	};
+	let holds = |items: &[NavItem]| items.iter().any(|i| current == Some(i.href.as_str()));
+	let shown = groups.iter().find(|g| holds(&g.items));
+	let items = shown.map_or(top, |g| &g.items[..]);
+	let head = place.and_then(|p| p.phone_head.as_ref());
+	let is_current = |i: &NavItem| current == Some(i.href.as_str());
+	html! {
+		nav class="ui-placenav" aria-label=(label) {
+			@if let Some(head) = head { (head) }
+			@if !groups.is_empty() {
+				ul {
+					@if let Some(first) = top.first() {
+						li { a class="ui-pill" href=(first.href) aria-current=[shown.is_none().then_some("true")] { "Run" } }
+					}
+					@for group in groups {
+						@if let Some(first) = group.items.first() {
+							li {
+								a class="ui-pill" href=(first.href) aria-current=[shown.is_some_and(|g| g.label == group.label).then_some("true")] {
+									// The phone frame's word for an application's settings.
+									@if head.is_some() && group.label == "Settings" { "Configure" } @else { (group.label) }
+								}
+							}
+						}
+					}
+				}
+			}
+			@if head.is_some() {
+				(dropdown_menu(
+					"phone-pages",
+					"ui-placenav-select",
+					"Page of this application",
+					&html! {
+						span { (items.iter().find(|i| is_current(i)).map_or("Pages", |i| i.label)) }
+						(icon("chevron-down"))
+					},
+					&html! {
+						@for item in items {
+							a href=(item.href) class=(MENU_ITEM) aria-current=[is_current(item).then_some("page")] { (item.label) }
+						}
+					},
+				))
+			} @else {
+				ul class="ui-placenav-links" {
+					@for item in items {
+						li {
+							a href=(item.href) aria-current=[is_current(item).then_some("page")] { (item.label) }
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+/// One button that turns the theme to the other one, on the pages with no account menu. A
+/// form posting to `/theme`, so it works without script. Both buttons are in the page and CSS
+/// shows the one that applies: the sun (go light) while the page is dark, the moon (go dark)
+/// while it is light, whether the page follows the system or the user chose.
 pub fn theme_flip() -> Markup {
 	html! {
 		form method="post" action="/theme" class="contents" {

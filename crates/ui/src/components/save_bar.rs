@@ -1,6 +1,6 @@
 //! Save bar: the one place a settings form is saved from. It appears, sliding up from the
 //! bottom edge of the page, only while the form differs from what it was when the page
-//! loaded, says "Unsaved changes" and offers Discard and Save. While the form is clean no
+//! loaded, says how many fields changed and offers Discard and Save. While the form is clean no
 //! save button is on screen at all.
 //!
 //! The form lists the Datastar signals its fields are bound to (`data-bind:<name>`) and puts
@@ -79,17 +79,21 @@ fn bar(fields: &[&str], initial: &str, busy: &str, error: &str) -> Markup {
 		"{}; ${error} = ''",
 		join("; ", &|n| format!("${n} = ${initial}.{n}"))
 	);
+	let count = format!(
+		"(n => n === 1 ? '1 change' : n + ' changes')(${initial} === '' ? 0 : [{}].filter(Boolean).length)",
+		join(", ", &|n| format!("${n} !== ${initial}.{n}"))
+	);
 	let signals = format!("{{{initial}: ''}}");
 	html! {
 		div class="ui-save-bar" data-save-bar "data-signals"=(signals) "data-effect"=(snapshot)
 				"data-attr:data-dirty"=(dirty) {
 			(guard_script())
 			div class="ui-save-msg" {
-				span class="ui-save-title" { "Unsaved changes" }
+				span class="ui-save-title" "data-text"=(count) { "Unsaved changes" }
 				p class="text-sm text-destructive" role="alert" "data-show"={ "$" (error) } "data-text"={ "$" (error) } style="display: none" {}
 			}
 			div class="ui-save-act" {
-				button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(discard) { "Discard" }
+				button type="button" class=(button_class(Variant::Ghost, Size::Md)) "data-on:click"=(discard) { "Discard" }
 				button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator"=(busy) "data-attr:disabled"={ "$" (busy) } { "Save" }
 			}
 		}

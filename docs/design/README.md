@@ -8,39 +8,36 @@ Code: tokens in `crates/ui/src/theme.css`, platform-feature rules in
 `crates/ui/src/components.css`, components in `crates/ui/src/components/` (one file each).
 Assets are vendored in `crates/ui/static/` and listed in `NOTICE`.
 
-**Current look: Warm dark** (page D of the "Podkit PaaS dashboard" design). A warm
-brown-black neutral (`#141210` page, `#1E1B18` panels, `#2E2A25` hairlines) with one teal
-signal (`#4FD1B5`, text `#6FE0C8`); Inter for text, JetBrains Mono for code-like values and
-Sora for display type (brand, page and section titles, the big numbers of stat cards). The
-sidebar groups its places under Build, Infrastructure, Observe and Admin; figures under a
-head are stat cards (`.ui-stats`); a project's resources are service cards (`.ui-res`);
-the environments of a project are chips. The light scheme is the same system on a warm
-paper white with a darker teal, since the design has no light page of its own. The token
-values in `theme.css` are the reference; the older Quiet numbers further down are kept
-where they still hold.
+**Current look: Warm dark**, the podoes design system (`tokens.json`, version 3). Warm grey
+grounds, one orange for actions and places, sand for charts, a rose for danger. Inter for
+text, JetBrains Mono for code-like values and Sora for display type (brand, page, card and
+section titles, the big numbers of stat cards). The design has one theme; the light scheme is
+the same system on warm paper. The values in `theme.css` are the reference. One sidebar at a
+time: the team's places, or an application's or the settings' own list; figures under a head are stat
+cards (`.ui-stats`); a project's resources are service cards (`.ui-res`); the environments
+of a project are chips.
 
 **Brand.** podkit is made by podoes and shares its design system: the tokens here are that
 system's `tokens.json`. Both names are lowercase, also at the start of a sentence. The logo
 is the peeker, two eyes lifting the lid of a container, next to the word podkit in Sora 600
 (`shell::brand`); hovering it plays the peek once, and reduced motion skips it. The box and
-lid are always the podoes orange (`--brand`, `#E4521B`). Orange is the team colour and
-appears in the logo only: teal stays the colour of buttons, links and active states, since
-orange sits too close to warning and destructive. On a light page the eyes are white with a
-dark edge. The tab icon is the mark on a dark tile (`/static/favicon.svg`, a 32 px PNG and
-an Apple touch icon). The README banners, the social preview image and the mark as files
-are in `docs/brand/`.
+lid are always the podoes orange (`--brand`, `#E4521B`). Orange is also the action colour,
+with four jobs: the main button, where you are, what is switched on, and what is moving right
+now. If something is none of those it is not orange, and there is one main button per view.
+On a light page the eyes are white with a dark edge. The tab icon is the mark on a dark tile
+(`/static/favicon.svg`, a 32 px PNG and an Apple touch icon). The README banners, the social
+preview image and the mark as files are in `docs/brand/`.
 
 ## Principles
 
-1. **Quiet and dense enough to work in.** podkit is an operator's tool for a homelab:
-   neutral surfaces, 1px borders, small type, generous whitespace between groups. Color
-   means state (running, failed), never decoration.
+1. **Quiet and dense enough to work in.** podkit is an operator's tool for a homelab: warm
+   grey surfaces, 1px borders, small type, generous whitespace between groups. Orange marks
+   what can be pressed or where you are; the status colours mean state (running, failed).
+   Nothing is colored for decoration.
 2. **Dark first, light kept.** The default look is dark. A system that asks for light, or
    a user who picks it, gets the matching light values. Both are designed, not inverted.
-3. **Look like Dokploy, think like a form.** The reference is Dokploy's shadcn neutral
-   palette, left sidebar and logo cards. Coolify is the contrast: busier, more color,
-   heavier chrome. We take Dokploy's restraint. (We do not copy either product's images or
-   layouts; only the principles.)
+3. **Only show what is wrong.** In a list of apps a running one can stay quiet and the failed
+   one gets a mark and a word. Prefer a picture that answers something over a row of numbers.
 4. **Server-rendered, native first.** `<dialog>`, `popover`, `command`/`commandfor`,
    anchor positioning, `@starting-style`, view transitions, container queries and `:has()`
    do the work. Script is for what the platform lacks (`podkit.js`, ~150 lines) and
@@ -55,51 +52,86 @@ are in `docs/brand/`.
 
 ## Tokens
 
-All colors are semantic CSS variables in `theme.css`, shadcn "neutral" values in oklch,
-each written once as `light-dark(light, dark)`. Use them as utilities (`bg-card`,
+All colors are semantic CSS variables in `theme.css`, the design's values in oklch, each
+written once as `light-dark(light, dark)`. Use them as utilities (`bg-card`,
 `text-muted-foreground`, `border-border`, `ring-ring/50`). Never write a literal color in a
 template or in `components.css`.
 
 ### Color
 
+The names are shadcn/ui's plus the design's; the design's own name is in brackets where it
+differs.
+
 | Token | Use | Light | Dark |
 |---|---|---|---|
-| `background` / `foreground` | page, default text | `oklch(1 0 0)` / `oklch(0.145 0 0)` | `oklch(0.145 0 0)` / `oklch(0.985 0 0)` |
-| `card` / `card-foreground` | cards, panels | `oklch(1 0 0)` | `oklch(0.205 0 0)` |
-| `popover` / `popover-foreground` | menus, dialogs, tooltips, toasts | `oklch(1 0 0)` | `oklch(0.205 0 0)` |
-| `primary` / `primary-foreground` | the one main action | `oklch(0.205 0 0)` | `oklch(0.922 0 0)` |
-| `secondary` | supporting buttons | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` |
-| `muted` / `muted-foreground` | quiet surfaces, secondary text | `oklch(0.97 0 0)` / `oklch(0.5 0 0)` | `oklch(0.269 0 0)` / `oklch(0.708 0 0)` |
-| `accent` | hover and selected rows | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` |
-| `destructive` / `destructive-foreground` | delete, stop, failed | `oklch(0.577 0.245 27.3)` | `oklch(0.704 0.191 22.2)` |
-| `success` | healthy, done | `oklch(0.5 0.14 150)` | `oklch(0.75 0.17 150)` |
-| `warning` | needs attention | `oklch(0.52 0.13 70)` | `oklch(0.82 0.15 85)` |
-| `info` | in progress | `oklch(0.5 0.17 255)` | `oklch(0.74 0.12 250)` |
-| `border` | 1px dividers, card edges | `oklch(0.922 0 0)` | `oklch(1 0 0 / 10%)` |
-| `input` | form control borders | `oklch(0.922 0 0)` | `oklch(1 0 0 / 15%)` |
-| `ring` | focus ring | `oklch(0.708 0 0)` | `oklch(0.556 0 0)` |
-| `sidebar` | the left navigation | one step off the page (`0.985` light, `0.201` dark); its text, current item, border and ring are the page's own `foreground`, `accent`, `border` and `ring` | |
-| `chart-1` … `chart-5` | data series, in this order | see `theme.css` | |
+| `background` | page ground (`bg`) | `#F5F1EA` | `#141210` |
+| `card` | cards and panels (`surface`) | `#FFFFFF` | `#1C1916` |
+| `popover` | menus, dialogs, toasts (`surface-raised`) | `#FFFFFF` | `#26211D` |
+| `sidebar` | the left navigation | `#FBF9F5` | `#1F1B18` |
+| `field` | fill of inputs, dropdowns and the search box; pair with a `border-emphasis` / `input` edge | `#FFFFFF` | `#2A2521` |
+| `secondary` | quiet surfaces; `muted` is the same value | `#EFE9E0` | `#26211D` |
+| `accent` | hovered rows, current item (`surface-selected`) | `#EBE4D9` | `#322C27` |
+| `muted-strong` | the picked part of a segmented control, neutral tags, track of a meter (`surface-strong`) | `#EEE8DF` | `#3A332C` |
+| `log` | log and terminal panes (`bg-sunken`) | `#EFEAE1` | `#0F0D0B` |
+| `overlay` | dialog backdrop | `#141210` 35% | `#000000` 65% |
+| `grid` | chart grid lines, canvas dots | `#E6E0D5` | `#2A2521` |
+| `ink-strong` | headings and the main name in a row | `#0A0908` | `#FFFFFF` |
+| `foreground` | body text (`ink`) | `#141210` | `#EDE8E1` |
+| `ink-soft` | secondary values, nav items, quiet buttons | `#3D3831` | `#CFC8BD` |
+| `muted-foreground` | captions, notes, placeholders; `subtle-foreground` is the same value | `#635B50` | `#A39B90` |
+| `ink-disabled` | disabled text, separators, scrollbar thumb; never text to be read | `#A29A8E` | `#6E665B` |
+| `primary` | orange fills and lines: the main button, what is switched on, progress (`action`) | `#E4521A` | `#E4521A` |
+| `primary-foreground` | text on an orange fill: dark in both themes (white is 3.8:1) | `#141210` | `#141210` |
+| `primary-hover` | hover of an orange fill | `#F0703C` | `#F58B5E` |
+| `primary-text` | orange words and icons (`action-text`) | `#AD3D10` | `#F58B5E` |
+| `primary-soft` | a picked card or tinted tile (`action-soft`) | `#FCE9DF` | `#2C180F` |
+| `primary-border` | quiet orange outline, decorative (`action-border`) | `#EEB399` | `#7A3416` |
+| `ring` | focus ring | `#AD3D10` | `#F58B5E` |
+| `success` | text for running and healthy | `#17663F` | `#8FD3AE` |
+| `success-mark` | its dot or fill | `#1F8A55` | `#4DBB82` |
+| `warning` | text and mark for building, deploying, degraded | `#7A5200` | `#F0B95A` |
+| `destructive` | text for failed and errors (a rose, so it reads apart from the orange) | `#B3174A` | `#FF8FA6` |
+| `destructive-mark` | its dot, outline or fill (`danger`) | `#B3174A` | `#F2426B` |
+| `destructive-foreground` | text on a `destructive-mark` fill | `#FFFFFF` | `#141210` |
+| `info` | the design has no in-progress blue: quiet grey | `#635B50` | `#A39B90` |
+| `border` | dividers and card outlines, decorative | `#E4DDD1` | `#322D27` |
+| `border-strong` | outline of menus and dialogs, dashed empty states, decorative | `#CDC4B6` | `#4A4239` |
+| `border-emphasis` | edge of checkboxes, secondary buttons, dropdowns (3:1); `input` is the same value | `#857B6E` | `#857B6E` |
+| `chart-1` | charts, the main series (`data-1`) | `#483C30` | `#E2D2BA` |
+| `chart-2` | second (`data-2`) | `#665543` | `#BFA98A` |
+| `chart-3` | third (`data-3`) | `#957F64` | `#957F64` |
+| `chart-4` | fourth, label it outside the bar (`data-4`) | `#BFA98A` | `#665543` |
+| `chart-5` | the rest, label it (`data-5`) | `#E2D2BA` | `#483C30` |
+| `chart-6` | monogram tints only | `#7A7166` | `#A39B90` |
+| `brand` | the logo box and lid; the same orange as `primary` | `#E4521A` | `#E4521A` |
 
-Text and its background keep at least 4.5:1 (3:1 for large text and UI borders).
-`muted-foreground` on `background`, `card` and `muted` passes in both schemes; do not use it
-on `accent` for anything small.
+The soft tints (`success-soft`, `warning-soft`, `destructive-soft`, `info-soft`) sit behind a
+message or a count, with the matching text colour. `ansi-blue`, `ansi-magenta` and
+`ansi-cyan` are only for the web terminal. `brand-*` draws the logo's eyes.
 
-### Radius, spacing, type, shadow, motion
+Text keeps at least 4.5:1 on every ground, control edges and the focus ring 3:1.
+`border` and `border-strong` are decoration (under 3:1): never the only sign that something
+can be typed in or pressed. A control edge is not used on `muted-strong` (3.0:1 in dark).
+`chart-4` and `chart-5`, the dim end of the sand ramp, are close to the card, so a
+line chart uses `chart-1` to `chart-3`, and `warning` / `destructive-mark` for 4xx and 5xx.
+
+### Radius, spacing, type, shadow, scrollbars, motion
 
 | Token | Value | Notes |
 |---|---|---|
-| Radius | the podoes corner scale: `--r-lg` 18px (cards, panels), `--r-md` 14px (buttons, inputs, tabs, chips), `--r-sm` 12px (nav items, logo tiles, icon buttons), `--r-xs` 8px (keyboard hints, small tags, focus rings) | in a template, `rounded-[length:var(--r-lg)]` and so on, never Tailwind's own `rounded-md`/`-lg`/`-xl`, which do not follow the tokens; badges `rounded-full`; the checkbox keeps 5px so it never reads as a radio |
+| Radius | rounder as things get bigger: `--r-xs` 7px (tags, keyboard hints, letter tiles, focus rings), `--r-sm` 10px (buttons, nav items, menu rows, chips), `--r-md` 11px (inputs, dropdowns, segmented controls), `--r-lg` 16px (cards, panels, dialogs, toasts), `--r-xl` 18px (the floating sidebar), `--r-pill` (switches, dots, scrollbars, tab counts) | in a template, `rounded-[length:var(--r-lg)]` and so on, never Tailwind's own `rounded-md`/`-lg`/`-xl`, which do not follow the tokens; the checkbox keeps 6px so it never reads as a radio |
 | Spacing | Tailwind's 4px scale | inside a card `px-6`/`py-6`, between its blocks `gap-5`, form fields `gap-2` (label to control) and `gap-4` (field to field), sections of a page `gap-6` or `gap-10` |
 | Font | Inter (`--font-sans`), JetBrains Mono (`--font-mono`), Sora (`--font-display`) | variable woff2 (latin subset), `font-display: swap`; mono for ids, hashes, branches, log lines, keys; display for the brand, page titles, card and section titles, stat numbers |
-| Type scale | `--fs-xs` 12 · `--fs-sm` 13 · `--fs-md` 14 (default for UI) · `--fs-lg` 15 · `--fs-xl` 17 (card, dialog and section titles) · `--fs-3xl` 28 (page title) · 26 (stat numbers) | weights 400, 500 (labels, buttons), 600 (titles); never bold above 600 |
-| Shadows | `--sh-1` controls (none in dark), `--sh-2` menus and raised cards, `--sh-3` dialogs and toasts | in dark the border does most of the work |
+| Type scale | `--fs-xs` 12 · `--fs-sm` 13 (notes) · `--fs-md` 14 (UI and labels) · `--fs-lg` 15 · `--fs-xl` 18 (card, dialog and section titles) · `--fs-2xl` 20 · `--fs-3xl` 34 (page title) · `--fs-4xl` 48 · 26 (stat numbers) | weights 400, 500 (labels, buttons), 600 (titles); never above 600; nothing below 12 px but the letters in small app tiles; labels are written like sentences, not in capitals |
+| Shadows | `--sh-1` the lit top edge of a card (a faint drop in light), `--sh-2` what floats a little (the sidebar), `--sh-3` what opens on top (menus, dialogs, toasts, tooltips) | cards have a border and `--sh-1`, never a drop shadow |
+| Scrollbars | 12px bar with a round `ink-disabled` thumb, `border-emphasis` on hover, orange while dragged; 8px inside panes | drawn once in `theme.css`; setting `scrollbar-width` or `scrollbar-color` on an element turns these off in Chrome, so only hide a bar (`none`) that way |
 | Motion | `--dur-1` 90ms, `--dur-2` 160ms, `--dur-3` 240ms, `--ease-out` | see Motion |
 | Widths | page content `max-w-4xl` (forms, detail) to `max-w-7xl` (lists, gallery); dialogs 32rem, wide 48rem | |
 
-Layout: a left sidebar (`sidebar` tokens) 15rem wide from `md` up (3.5rem folded to icons), a
-modal drawer below `md`; a header strip with breadcrumb, search and the sidebar toggle;
-content on `background`. The shell is described in "App shell" below.
+Layout: a floating sidebar (`sidebar` tokens) 256px wide with 14px of page around it, hidden to
+a 64px icon rail by its own button or `[`; below 760px it gives way to a floating header and tab
+bar. Beside it search and the bell over the breadcrumbs, then the content on `background`. The
+shell is described in "App shell" below.
 
 ## Theme
 
@@ -109,8 +141,8 @@ renders `<html class="dark">` or `class="light"` (no class means system) and a m
 `<meta name="color-scheme">`. The class is in the first byte of the response, so nothing
 flashes on load or on reload. Do not add script to apply the theme.
 
-Dark is the base in CSS; light applies when the system asks for it and there is no `dark`
-class, or when `light` is chosen.
+Both schemes are written in one `light-dark()` value per token, so there is no separate
+light stylesheet; only the shadows are repeated for light.
 
 ## Components
 
@@ -131,8 +163,9 @@ General do's and don'ts:
 ### Button (`button.rs`)
 
 Variants: `Default` (the main action), `Secondary`, `Outline` (usual second button),
-`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (32px), `Md`
-(36), `Lg` (40), `Icon` (36 square); 44px minimum on touch screens (handled in CSS).
+`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (34px), `Md`
+(40), `Lg` (44), `Icon` (40 square); 44px minimum on touch screens (handled in CSS). Fields are
+42px high.
 `BUTTON`, `BUTTON_OUTLINE`, `BUTTON_DANGER` are the legacy constants (default, outline, and
 a quiet bordered destructive). `link_button` renders an `<a>` styled as a button.
 Do: use `Destructive` only behind a confirmation dialog. Don't: put two `Default` buttons
@@ -147,7 +180,7 @@ side by side; use a button for navigation (use a link).
 `text_field`, `textarea_field`, `select_field`, `checkbox_field`, `switch_field` render a
 whole group (label for the control, help, error, `aria-describedby`, `aria-invalid`).
 `help_text(id, text)` is muted; `error_text(id, text)` is `role="alert"`.
-Invalid styling uses `:user-invalid`: a field turns red after the user touched it, never on
+Invalid styling uses `:user-invalid`: a field turns rose after the user touched it, never on
 load; a server-side error sets `aria-invalid="true"` and renders `error_text`.
 The select is a native `<select>`; with `appearance: base-select` support (Chrome, Safari)
 the picker is styled too, elsewhere the platform picker stays. Passwords are never echoed.
@@ -174,16 +207,17 @@ It is decorative; the title carries the name. Add marks in
 ### Badge and status dot (`badge.rs`)
 
 `badge(Tone, text)` labels a fact. `status_dot(Status)` and `status_badge(Status)` show the
-state of something that runs: **Running**, **Building**, **Failed**, **Stopped**,
-**Pending**. Status colors:
+state of something that runs as a shaped mark and its word, with no pill: **Running**,
+**Building**, **Deploying**, **Failed**, **Stopped**, **Pending**, **Unreachable**. Status colors:
 
 | Status | Tone | Dot | Meaning |
 |---|---|---|---|
-| Running | success | green | healthy and serving |
-| Building | info | blue, pulsing | podkit is working on it |
-| Failed | destructive | red | it ended in error; say why next to it |
-| Stopped | neutral | grey | deliberately not running, or cancelled |
-| Pending | warning | amber | waiting on something outside podkit (DNS, a host key) |
+| Running | success | green disc | healthy and serving |
+| Building, Deploying | warning | amber open ring, turning | podkit is working on it |
+| Unreachable | warning | amber triangle | podkit cannot talk to the host |
+| Failed | destructive | rose diamond | it ended in error; say why next to it |
+| Stopped | neutral | grey ring | deliberately not running, or cancelled |
+| Pending | neutral | grey dashed ring | waiting on something outside podkit (DNS, a host key) |
 
 Page-specific enums (deployment, server, backup) map onto these through `ui::status`.
 
@@ -201,6 +235,22 @@ its own width every row becomes a block and each cell shows its column name. Tru
 cells with `truncate` and a `title`, never wrap them into narrow columns. Do: right-align
 nothing but numbers; put row actions in a last-column menu.
 
+### Segmented control, radio card, disclosure, file input
+
+Markup only, styled in `components.css`. `ui-seg` with `ui-seg-btn` (`aria-pressed`), or
+`ui-range` with `ui-range-link` (`aria-current`), for two to four views or ranges; the theme
+toggle, the metrics range and the log levels use it. Tabs are for the sections of a page.
+`ui-choice-grid` holds `ui-choice` labels around a native radio: a card per option. Plain
+radios and checkboxes are painted without a class. `details.ui-disclosure` folds away what most
+people never touch. A file input keeps the native control, with its button drawn.
+
+### Steps, ring, memory bar, meters (`stepper.rs`, `ring.rs`, `memory_bar.rs`, `progress.rs`, `usage_meter.rs`)
+
+`stepper(label, steps, current)` is a bar per step over its name. `ring(label, percent,
+MeterLevel)` is a server row's percentage. `memory_bar(&[(name, bytes)], total)` shows who uses
+a server's memory, largest first, five parts at most. A progress bar is orange while something
+moves; a quota meter is sand, turning amber and rose with its words.
+
 ### Chart and metrics section (`ui/charts.rs`, `components/metrics.rs`)
 
 Charts are inline SVG drawn on the server, with no library and no script. `line_chart(&Chart)`
@@ -210,7 +260,7 @@ title and each series' latest value, an `<svg role="img">` with five y ticks and
 steps, breaks the line rather than being bridged), and a hover `<title>` per reading. It is
 described by `aria-describedby` to a visually hidden sentence (count, latest, average, min,
 max) and has a table of the readings (at most 30 rows) behind the `_tables` signal. Series
-colors are `chart-1` … `chart-5`, in that order; a percentage of a whole fixes its axis at
+colors are `chart-1` … `chart-3`, plus `warning` and `destructive-mark` for trouble; a percentage of a whole fixes its axis at
 100, a byte count takes the capacity (or ticks at powers of two). `sparkline` is a card's
 decoration: no axes, `aria-hidden`, the number sits beside it in text.
 
@@ -225,7 +275,7 @@ readings (say so instead), or put a figure in a chart that is not in its table.
 
 ### Dialog (`dialog.rs`)
 
-A native modal `<dialog>`. `dialog_open_button(id, class, label)` renders the invoker
+A native modal `<dialog>`, on the popover surface with its actions at the end. `dialog_open_button(id, class, label)` renders the invoker
 (`command="show-modal" commandfor=…`) plus a Datastar fallback for browsers without invoker
 commands. The browser provides the inert page, focus trap, focus return, Esc and
 `::backdrop`; do not add `role="dialog"`, `aria-modal`, a focus trap or an Esc handler.
@@ -254,8 +304,8 @@ only place something needed is said (touch users do not see it).
 ### Toast region and toast (`toast.rs`)
 
 `toast_region()` is on every page (`<section id="toasts" aria-live="polite">`).
-`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`); a
-`Danger` toast is `role="alert"`. Each has a Dismiss button. Toasts confirm a result; they
+`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`); the tone is a
+filled icon tile; a `Danger` toast is `role="alert"`. Each has a Dismiss button. Toasts confirm a result; they
 never carry the only copy of an error: show it inline too. Not for long messages.
 
 ### Skeleton (`skeleton.rs`)
@@ -290,7 +340,8 @@ plus text; icon-only needs an `aria-label` on its control.
 
 ### Theme toggle (`theme_toggle.rs`)
 
-Three-button group (system, light, dark) in the header; a form posting to `/theme`.
+Three-button group (system, light, dark); a form posting to `/theme`. The shell offers the same
+choice in the account menu.
 
 ## App shell
 
@@ -299,15 +350,23 @@ Code: `crates/ui/src/shell/` (`nav`, `sidebar`, `header`, `palette`, `prefs`), e
 the palette's key handling is section 5 of `podkit.js`. Pages live in
 `crates/ui/src/pages/<area>/` (one `router()` per area, merged in `lib.rs`).
 
-- **Sidebar:** team switcher on top (a menu), the nav (Projects, Templates, Models; then an
-  **Infrastructure** section with Overview, Servers, Networks, Keys, Registries, Git providers,
-  Security and S3 destinations; then Settings: Team, Members, Registration, Hugging Face token,
-  API tokens, Appearance), the
-  user menu at the bottom (theme, sign out). `shell::nav` is the one list; a link the role may not
-  use is not rendered, and the palette uses the same list. It folds to icons (the panel button in
-  the header; the choice is the `sidebar` cookie, so the server renders the folded state in the
-  first byte and nothing jumps). Below `md` the same content is a modal `<dialog>` drawer opened
-  from the header; Esc, a click outside or its close button close it.
+- **Sidebar:** the brand with the hide button; the team switcher; Projects, Servers (with
+  Overview and Networks under it while on one of them), Models, Templates, Uptime, Logs; then,
+  inside a project, its name and the resources of the environment in view, marked only when one
+  is deploying, starting or failed. At the foot the server card (servers answering, memory in
+  use, Podman), the account menu (teams, Account, theme, sign out), a letter per project, "new
+  project" and Settings. The hidden state is the `sidebar` cookie, so the server renders it in
+  the first byte and nothing jumps.
+- **A sidebar per place:** inside an application or the settings the list is that place's own
+  (`shell::Place`), with a way back, so there is never a second menu beside it. Settings groups
+  Team, Connections, This podkit and You (`nav::settings_groups`); an application lists
+  Overview, Deployments, Logs, Monitoring, Terminal and the groups Settings, Network, Scale,
+  Protect and Connect. Entries for a card on another page are anchors. A link the role may not
+  use is not rendered, and the palette uses the same lists.
+- **Phone:** the header holds the way back (or the team's mark), the page's name, search, the
+  bell and the account menu; the tab bar holds Projects, Servers, Models, Templates and
+  Settings. A place's sidebar becomes a strip of group pills over a row of its pages; the
+  Servers tab's row also reaches Overview, Networks, Uptime and Logs.
 - **Breadcrumbs:** team › project › environment › resource. Pass only the part from the section
   down; the shell adds the team and, on a project's pages (`ctx.scope`), the environment, and puts
   a switcher menu on team, project and environment. `?environment=<id>` picks the environment in
@@ -328,33 +387,36 @@ the palette's key handling is section 5 of `podkit.js`. Pages live in
 ## Projects and environments
 
 Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service reads in
-`projects::overview`; rules at the end of `components.css`.
+`projects::{overview,trends}`; rules at the end of `components.css`.
 
-- **Projects grid** (`/teams/{t}/projects`, an Explore surface): one logo card per project: name
-  and slug, up to five resource logos then "+N", counts, environments and last deploy. The whole
-  card leads to the project's default environment (a stretched link); a menu holds Rename and
-  Delete, each a dialog (delete asks for the slug). New project is a dialog; success redirects
-  to the new project and leaves a toast (`shell::flash`). No projects: an empty state with the
-  same action. Projects have no description yet (there is no column), so the card shows the slug.
-- **Environment** (`/teams/{t}/projects/{p}` and `/{env_slug}`, an Operate surface): the title, one
-  primary action (**Create**, which opens the picker), environment tabs (links, one `aria-current`)
-  with a "+" and an actions menu (rename, delete dialogs; a refusal such as "still has
-  resources" is the dialog's inline error), a search box and a type filter, and a grid of
-  resource cards. `?environment=<id>` still picks one by id. An environment's slug cannot be
-  `apps`, `databases`, `models` or `environments`: those are the project's other pages.
+- **Projects grid** (`/teams/{t}/projects`, an Explore surface): a name filter and a sort (most
+  recently deployed, or name), then one logo card per project: name and slug, up to five resource
+  logos then "+N", environments, how many resources there are and how they are doing, and the last
+  deploy or failure. The whole card leads to the project's default environment (a stretched link);
+  a menu holds Rename and Delete, each a dialog (delete asks for the slug). New project is a
+  dialog; success redirects to the new project and leaves a toast (`shell::flash`). No projects: an
+  empty state with the same action. Projects have no description yet (there is no column), so the
+  card shows the slug.
+- **Environment** (`/teams/{t}/projects/{p}` and `/{env_slug}`, an Operate surface): the title
+  beside a menu of the environments (switch, new, clone, rename, delete; a refusal such as "still
+  has resources" is the dialog's inline error), one primary action (**Create**, which opens the
+  picker), the deployment on its way, the last day's requests and the memory in use when there are
+  figures, a search box and a type filter, a card per application and stack, a row per database and
+  model, and recent activity. `?environment=<id>` still picks one by id. An environment's slug
+  cannot be `apps`, `databases`, `models` or `environments`: those are the project's other pages.
 - **Resource card**: logo (the git host's mark or Docker's for an application, the engine's for a
-  database, Ollama's or Hugging Face's for a model, else the name's monogram), name, a type
-  badge, status dot with its word, last deployment (applications) or update (models), the engine
-  or repository, and the application's public URL. While any shown resource is changing the grid
-  re-fetches itself every 3 seconds with the current filter and stops when nothing changes.
+  database, Ollama's or Hugging Face's for a model, else the name's monogram), name, status dot
+  with its word, last deployment (applications) or update (models and stacks), the engine or
+  repository, the application's public URL, CPU and memory, and memory over the last day. While any
+  shown resource is changing the list re-fetches itself every 3 seconds with the current filter and
+  stops when nothing changes.
 - **Filter**: a real GET form (`?q=&type=`), enhanced by Datastar to patch the grid in place
   (`GET .../{env}/resources`, signals `q` and `type`). A filter that matches nothing says so and
   offers to clear it.
-- **Create-resource picker**: a wide modal `<dialog>` listing what the caller may create, grouped
-  as Application (Git repository), Database (PostgreSQL, MySQL, MongoDB, Redis), Compose and
-  templates, and Model. Every link carries `?environment=<id>`. Options whose page does not exist
-  yet show a "Soon" badge and are not links (`COMPOSE_HREF`, `TEMPLATES_HREF`); the Docker image
-  option stays hidden until its API exists (`DOCKER_IMAGE_READY`).
+- **Create-resource picker** (`/{env_slug}/create`): a page of cards for what the caller may
+  create, grouped as Application (Git repository, Container image), Database (PostgreSQL, MySQL,
+  MongoDB, Redis) and More (Compose stack, Template, Model, Scheduled task). Every link carries
+  `?environment=<id>`. The cards are the `KINDS` table in `picker.rs`.
 - **Width**: a list page puts `ui-wide` on its root so the shell's wrapper grows from 4xl to 80rem.
 
 ## Empty, loading and error patterns
@@ -383,7 +445,7 @@ Motion explains a change; it never decorates and never delays. Durations 120–2
   (`@starting-style`); exit uses `transition-behavior: allow-discrete` where supported.
 - Page navigation: a 140ms cross-fade (`@view-transition { navigation: auto }`); elements
   that should stay put can carry `.ui-vt-chrome`.
-- A pressed button moves 1px; a progress dot pulses; a skeleton pulses.
+- A pressed button moves 1px; a working mark turns; a live log dot pulses; a skeleton pulses.
 - **`prefers-reduced-motion: reduce`:** transforms and the view transition are off, and a
   global rule shortens every animation and transition to ~0ms. New motion must sit inside
   `@media (prefers-reduced-motion: no-preference)` or be a plain fade.

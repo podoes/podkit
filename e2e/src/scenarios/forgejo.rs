@@ -302,9 +302,14 @@ impl Setup {
 /// whitespace squeezed. Empty when no push reached the application; a push that no rule
 /// deploys leaves no row.
 fn recent_pushes(html: &str) -> Result<String> {
+	// The card ends with its table; what follows is the page's own dialogs.
+	let start = html.find("Recent pushes").unwrap_or(0);
+	let end = html[start..]
+		.find("</table>")
+		.map_or(html.len(), |at| start + at);
 	let mut out = String::new();
 	let mut in_tag = false;
-	for c in html.chars() {
+	for c in html[..end].chars() {
 		match c {
 			'<' => in_tag = true,
 			'>' => {
@@ -319,10 +324,7 @@ fn recent_pushes(html: &str) -> Result<String> {
 	let (_, after) = text
 		.split_once("Recent pushes What became of the latest pushes to this repository.")
 		.with_context(|| format!("the Git page has no card of recent pushes: {text}"))?;
-	let card = after
-		.split_once("Open previews")
-		.map_or(after, |(c, _)| c)
-		.trim();
+	let card = after.trim();
 	Ok(if card.starts_with("No pushes yet") {
 		String::new()
 	} else {
@@ -525,7 +527,7 @@ mod tests {
 			"{HEAD}<table><caption>Recent pushes</caption><tr><th>Commit</th><th>Branch</th>\
 			<th>Result</th><th>When</th></tr>\
 			<tr><td>ac8302f</td><td>set Dockerfile</td><td>main</td><td>Deployed</td></tr></table>\
-			<h3>Open previews</h3><td>#1 e2e preview</td>"
+			<dialog>Delete the preview</dialog>"
 		);
 		assert_eq!(
 			recent_pushes(&html).unwrap(),
@@ -537,7 +539,7 @@ mod tests {
 	fn a_page_without_pushes_has_none_and_a_page_without_the_card_is_an_error() {
 		let empty = format!(
 			"{HEAD}<p>No pushes yet</p><p>Pushes that reach this application show up here.</p>\
-			<h3>Open previews</h3>"
+			<dialog>Delete the preview</dialog>"
 		);
 		assert_eq!(recent_pushes(&empty).unwrap(), "");
 		assert!(recent_pushes("<p>nothing</p>").is_err());

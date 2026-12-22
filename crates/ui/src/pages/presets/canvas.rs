@@ -88,7 +88,7 @@ fn world(graph: &Graph) -> Markup {
 					svg class="ui-cv-edges" width=(l.width) height=(l.height) aria-hidden="true" {
 						defs {
 							marker id="cv-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" {
-								path class="ui-cv-arrow" d="M1 1L9 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" {}
+								path d="M1 1L9 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" {}
 							}
 						}
 						@for (e, geom) in graph.edges.iter().zip(&l.edges) {
@@ -101,10 +101,8 @@ fn world(graph: &Graph) -> Markup {
 						@for n in &graph.nodes {
 							@let (x, y) = l.pos.get(&n.key).copied().unwrap_or((0, 0));
 							li class="ui-cv-node" style={ "--x:" (x) "px;--y:" (y) "px" } {
-								div class="ui-cv-head" {
-									span class="ui-cv-ic" { (node_logo(n)) }
-									span class="ui-cv-open" { (n.name) }
-								}
+								span class="ui-cv-ic" { (node_logo(n)) }
+								span class="ui-cv-open" { (n.name) }
 								span class="ui-cv-sub" {
 									span class="sr-only" { (n.key.kind.label()) ". " }
 									(n.detail)

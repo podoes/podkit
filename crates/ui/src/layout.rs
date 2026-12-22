@@ -87,40 +87,31 @@ pub fn form_banner() -> Markup {
 	}
 }
 
-/// A page on its own, with no sidebar: sign-in, sign-up, registration closed. A centered
-/// column holding the brand, `card` and, below it, `meta` (a list of facts). `signals` is the
-/// page's initial Datastar signals, if it has a form.
-pub fn auth_page(
-	title: &str,
-	signals: Option<&str>,
-	card: &Markup,
-	meta: Option<&Markup>,
-) -> Markup {
+/// A page on its own, with no sidebar: sign-in, sign-up, password reset. The brand and what
+/// podkit is on one side, `card` on the other; a narrow screen keeps only the brand above the
+/// card. `signals` is the page's initial Datastar signals, if it has a form.
+pub fn auth_page(title: &str, signals: Option<&str>, card: &Markup) -> Markup {
 	document(
 		title,
 		&html! {
 			main id="main" class="ui-auth" data-signals=[signals] {
-				div class="ui-auth-wrap" {
+				div class="ui-auth-aside" {
+					(shell::brand("/"))
+					div class="ui-auth-pitch" {
+						p class="ui-auth-claim" { "Your apps, on your own servers, on Podman." }
+						p { "A small PaaS for homelabs and small servers. The control plane idles at about 13 MB." }
+					}
+					p class="ui-auth-by" { "podkit " (env!("CARGO_PKG_VERSION")) " · by podoes · AGPL" }
+				}
+				div class="ui-auth-side" {
 					section class="ui-auth-card" aria-labelledby="auth-t" {
-						(shell::brand("/"))
 						(card)
 					}
-					@if let Some(meta) = meta { (meta) }
+					div class="ui-auth-theme" { (shell::theme_flip()) }
 				}
-				div class="ui-auth-theme" { (shell::theme_flip()) }
 			}
 		},
 	)
-}
-
-/// The facts under the sign-in card: which podkit this is and how people sign in to it.
-pub fn auth_meta() -> Markup {
-	html! {
-		dl class="ui-auth-meta" aria-label="This server" {
-			div { dt { "Version" } dd { "podkit " (env!("CARGO_PKG_VERSION")) } }
-			div { dt { "Sign-in" } dd { "Local password" } }
-		}
-	}
 }
 
 fn sign_out() -> Markup {

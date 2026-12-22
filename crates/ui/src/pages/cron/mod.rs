@@ -1,5 +1,6 @@
-//! Scheduled tasks: the project's list, a task's page (settings, next runs, run history with
-//! the log), the create form, and the Cron tab of an application (its exec tasks).
+//! Scheduled tasks: the team's and the project's lists, a task's page (settings, next runs,
+//! run history with the log), the create form, and the Cron tab of an application (its exec
+//! tasks).
 //!
 //! A task is a command on a cron schedule, run inside an app's container (`exec`) or in a
 //! one-shot container. Everything a person does goes through `podkit_core::cron::service`, which
@@ -9,10 +10,11 @@ use std::fmt::Write as _;
 
 use axum::Router;
 use maud::{Markup, html};
+use time::OffsetDateTime;
 
 use crate::components::{Status as Shape, table};
 use crate::extract::TeamCtx;
-use crate::pages::apps::chrome;
+use crate::pages::apps::{app_url, chrome};
 use podkit_core::cron::service::TaskView;
 use podkit_core::cron::{CronRun, Kind, RunStatus, schedule};
 use podkit_core::ids::{ApplicationId, CronTaskId, ProjectId, TeamId};
@@ -21,6 +23,7 @@ use podkit_core::state::AppState;
 mod form;
 mod list;
 mod runs;
+mod team;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -30,6 +33,7 @@ pub use list::tab_card;
 pub fn router() -> Router<AppState> {
 	Router::new()
 		.merge(list::router())
+		.merge(team::router())
 		.merge(form::router())
 		.merge(view::router())
 		.merge(runs::router())
@@ -78,7 +82,7 @@ pub(super) fn run_dot(status: RunStatus) -> Markup {
 }
 
 /// The state of a task's newest run, or why there is none.
-fn last_cell(task: &TaskView) -> Markup {
+fn last_cell(task: &TaskView, now: OffsetDateTime) -> Markup {
 	html! {
 		@if !task.task.enabled {
 			span class="ui-badge" data-status="stopped" {
@@ -86,18 +90,36 @@ fn last_cell(task: &TaskView) -> Markup {
 				span { "Paused" }
 			}
 		} @else if let Some(run) = &task.last_run {
-			(run_dot(run.status))
+			@if let (RunStatus::Running, Some(start)) = (run.status, run.started_at) {
+				(chrome::dot(shape(run.status), &format!("Running {}", duration_text((now - start).whole_seconds().max(0)))))
+			} @else {
+				(run_dot(run.status))
+			}
 		} @else {
 			span class="text-muted-foreground" { "Never run" }
 		}
 	}
 }
 
-fn next_cell(task: &TaskView) -> String {
-	match (task.task.enabled, task.task.next_run_at) {
-		(true, Some(t)) => schedule::local_text(t, &task.task.timezone),
-		(false, _) => "Paused".to_owned(),
-		(true, None) => "\u{2014}".to_owned(),
+/// `in 6 min`, `in 14 h`: how far off the next run is.
+fn in_text(at: OffsetDateTime, now: OffsetDateTime) -> String {
+	match (at - now).whole_seconds() {
+		s if s <= 0 => "due now".to_owned(),
+		s if s < 60 => "in under a minute".to_owned(),
+		s if s < 3600 => format!("in {} min", s / 60),
+		s if s < 86_400 => format!("in {} h", s / 3600),
+		s => format!("in {} d", s / 86_400),
+	}
+}
+
+/// How far off the next run is; its date in the task's zone on hover.
+fn next_cell(task: &TaskView, now: OffsetDateTime) -> Markup {
+	html! {
+		@match (task.task.enabled, task.task.next_run_at) {
+			(true, Some(t)) => span class="whitespace-nowrap" title=(schedule::local_text(t, &task.task.timezone)) { (in_text(t, now)) },
+			(false, _) => "Paused",
+			(true, None) => "\u{2014}",
+		}
 	}
 }
 
@@ -115,36 +137,57 @@ fn target(task: &TaskView) -> Markup {
 	}
 }
 
-/// The list of tasks as a table, shared by the project page and an application's tab.
-pub(super) fn task_table(
+/// What a task runs in, as a column: the application, or the image.
+fn app_cell(team: TeamId, task: &TaskView) -> Markup {
+	let app = task.task.application_id.zip(task.application.as_deref());
+	let link = app.map(|(id, name)| {
+		let href = format!("{}/cron", app_url(team, task.task.project_id, id));
+		html! { a class="ui-link" href=(href) { (name) } }
+	});
+	html! {
+		@match (task.task.kind, link, &task.task.image) {
+			(Kind::Exec, Some(link), _) => (link),
+			(Kind::Container, Some(link), Some(image)) => { span class="ui-mono break-all" { (image) } " with " (link) "'s settings" },
+			(Kind::Container, Some(link), None) => { "image of " (link) },
+			(Kind::Container, None, Some(image)) => span class="ui-mono break-all" { (image) },
+			(Kind::Exec, None, _) => "its app",
+			(Kind::Container, None, None) => "one-shot container",
+		}
+	}
+}
+
+/// The tasks as a table, shared by the team's and the project's pages and an application's
+/// tab. A task may carry its project's name, shown under the application.
+pub(super) fn task_table<'a>(
 	ctx: &TeamCtx,
-	project: ProjectId,
 	id: &str,
 	caption: &str,
-	tasks: &[TaskView],
+	tasks: impl IntoIterator<Item = (&'a TaskView, Option<&'a str>)>,
 ) -> Markup {
+	let now = OffsetDateTime::now_utc();
 	let rows: Vec<Vec<Markup>> = tasks
-		.iter()
-		.map(|t| {
-			let href = task_url(ctx.team.id, project, t.task.id);
+		.into_iter()
+		.map(|(t, project)| {
+			let href = task_url(ctx.team.id, t.task.project_id, t.task.id);
 			vec![
+				html! { a class="ui-link font-medium" href=(href) { (t.task.name) } },
 				html! {
-					a class="ui-link font-medium" href=(href) { (t.task.name) }
-					p class="ui-hint" { (target(t)) }
+					(app_cell(ctx.team.id, t))
+					@if let Some(project) = project { p class="ui-hint" { (project) } }
 				},
 				html! {
 					code { (t.task.schedule) }
 					p class="ui-hint" { (t.task.timezone) }
 				},
-				html! { span class="whitespace-nowrap" { (next_cell(t)) } },
-				last_cell(t),
+				last_cell(t, now),
+				next_cell(t, now),
 			]
 		})
 		.collect();
 	table(
 		id,
 		caption,
-		&["Task", "Schedule", "Next run", "Last run"],
+		&["Job", "App", "Schedule", "Last run", "Next"],
 		&rows,
 	)
 }

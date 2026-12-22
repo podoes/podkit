@@ -27,9 +27,10 @@ use time::OffsetDateTime;
 use crate::testing::{
 	assert_contains, assert_not_contains, get_html, page_main, post_signals, ui_login, ui_session,
 };
+use crate::tests::infrastructure_ui::{seed_estate, seed_memory};
 use crate::tests::{
-	PgPool, call, count, db_test, project_id, seed_application_on, server_id, set_hardware, state,
-	user_with_team,
+	PgPool, call, count, db_test, member_role, project_id, revoke_permission, seed_application_on,
+	server_id, set_hardware, state, user_with_team,
 };
 use podkit_core::ids::ServerId;
 use podkit_core::jobs::{JobKind, latest_for};
@@ -797,7 +798,7 @@ async fn the_page_says_why_a_proxy_switch_did_not_end_and_when_podkit_gave_up(db
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn the_cards_show_os_arch_hardware_and_sparklines(db: PgPool) {
+async fn the_cards_show_os_arch_hardware_rings_and_memory(db: PgPool) {
 	let (app, _) = app_and_state(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;
 	let (local, _) = local_server(&db, team).await;
@@ -816,16 +817,51 @@ async fn the_cards_show_os_arch_hardware_and_sparklines(db: PgPool) {
 	assert_contains(main, "32 GB RAM");
 	assert_contains(main, "500 GB disk");
 	assert_contains(main, "RTX 4090 24 GB");
-	// CPU 17% is the newest of 10, 11, …, 17; memory 4 of 16 GiB is 25%.
-	assert_contains(main, ">17%<");
-	assert_contains(main, ">25%<");
-	assert!(main.matches("<svg").count() >= 2, "{main}");
+	// CPU 17% is the newest of 10, 11, …, 17; 100 of 500 GiB of disk is 20%.
+	assert_contains(main, "<b>17%</b>Processor");
+	assert_contains(main, "<b>20%</b>Disk");
+	assert_contains(main, "4 GB of 16 GB memory");
+	assert_contains(main, "12 GB free");
+	assert_contains(main, "<li>system and other: 4 GB</li>");
 	assert_not_contains(main, "<title>");
-	// A decorative picture: its numbers are in the text beside it.
-	assert_contains(main, "aria-hidden=\"true\" focusable=\"false\"");
-	// The whole row is one link to the server (a stretched link).
+	// The whole card is one link to the server (a stretched link).
 	assert_contains(main, &format!("href=\"/teams/{team}/servers/{local}\""));
 	assert_contains(main, "ui-row-link");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_servers_memory_is_named_only_after_what_the_role_reads(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let estate = seed_estate(&db, team).await;
+	sample(&db, estate.server, 1, false).await;
+	seed_memory(&db, "application", estate.storefront, 1 << 30).await;
+	seed_memory(&db, "database", 9130, 2 << 30).await;
+	let page = format!("/teams/{team}/servers/{}", estate.server);
+
+	let (_, _, body) = get_html(&app, &page, Some(&cookie)).await;
+	let main = page_main(&body);
+	assert_contains(main, "Runs here");
+	assert_contains(main, "<li>Storefront: 1 GB</li>");
+	assert_contains(main, "<li>orders: 2 GB</li>");
+	assert_contains(main, "<li>system and other: 1 GB</li>");
+
+	let role = member_role(&db, team, "alice").await;
+	revoke_permission(&db, role, "read", "database").await;
+	let (_, _, body) = get_html(&app, &page, Some(&cookie)).await;
+	let main = page_main(&body);
+	assert_not_contains(main, "orders");
+	assert_contains(main, "<li>system and other: 3 GB</li>");
+
+	// Another team's pages name none of it.
+	let (bob_cookie, bob_team) = ui_session(&app, "bob").await;
+	let (_, _, theirs) = get_html(
+		&app,
+		&format!("/teams/{bob_team}/servers"),
+		Some(&bob_cookie),
+	)
+	.await;
+	assert_not_contains(&theirs, "Storefront");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

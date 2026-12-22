@@ -39,6 +39,18 @@ pub struct Api(pub Router);
 /// Protocol revisions this server speaks, newest first.
 const VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
+/// The tools this server offers: each one's name, and whether it only reads.
+#[must_use]
+pub fn tool_names() -> Vec<(String, bool)> {
+	service::tools()
+		.iter()
+		.filter_map(|t| {
+			let name = t["name"].as_str()?.to_owned();
+			Some((name, t["annotations"]["readOnlyHint"] == true))
+		})
+		.collect()
+}
+
 /// `POST /mcp`. Mounted outside the JSON API so it can answer in JSON-RPC, but it only
 /// takes API tokens (a session is a person, not an agent).
 pub fn router(api: Router) -> Router<AppState> {

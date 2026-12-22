@@ -126,6 +126,20 @@ pub async fn seed_estate(db: &PgPool, team: i64) -> Estate {
 	}
 }
 
+/// One memory reading of a resource, taken now.
+pub async fn seed_memory(db: &PgPool, kind: &str, id: i64, bytes: i64) {
+	sqlx::query(
+		"INSERT INTO resource_metrics (kind, resource_id, at, cpu, mem)
+		 VALUES ($1, $2, NOW(), 1, $3)",
+	)
+	.bind(kind)
+	.bind(id)
+	.bind(bytes)
+	.execute(db)
+	.await
+	.unwrap();
+}
+
 /// A saved registry login of `team`, with placeholder ciphertext.
 pub async fn seed_registry(db: &PgPool, team: i64) {
 	sqlx::query(

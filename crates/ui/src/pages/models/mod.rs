@@ -11,9 +11,10 @@ use axum::Router;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use crate::components::{LogoSize, Tone, logo};
+use crate::components::{LogoSize, TabItem, Tone, logo, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::catalog::fit::{Fit, FitKind};
 use podkit_core::ids::{ModelFileId, ModelId, ProjectId, TeamId};
 use podkit_core::state::AppState;
@@ -53,6 +54,28 @@ fn download_url(team: TeamId, file: ModelFileId) -> String {
 
 pub(crate) fn model_url(team: TeamId, project: ProjectId, model: ModelId) -> String {
 	format!("/teams/{team}/projects/{project}/models/{model}")
+}
+
+/// The two pages of the Models entry, each only for who may read it.
+pub(crate) fn section_tabs(ctx: &TeamCtx, on_mcp: bool) -> Markup {
+	let models = models_url(ctx.team.id);
+	let mcp = format!("{models}/mcp");
+	let mut items = Vec::with_capacity(2);
+	if ctx.perms.can(Action::Read, Resource::Model) {
+		items.push(TabItem {
+			label: "Models",
+			href: &models,
+			current: !on_mcp,
+		});
+	}
+	if ctx.perms.can(Action::Read, Resource::Application) {
+		items.push(TabItem {
+			label: "MCP",
+			href: &mcp,
+			current: on_mcp,
+		});
+	}
+	tabs("Models sections", &items)
 }
 
 fn crumbs<'a>(ctx: &TeamCtx, trail: Vec<Crumb<'a>>) -> Vec<Crumb<'a>> {

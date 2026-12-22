@@ -23,13 +23,14 @@ section_templates() {
 
 	# The gallery: one page of cards, categories, search, a category, a template.
 	expect_page "$gallery" "Search templates"
+	expect_page "/teams/$TEAM/presets" "How presets are made"
 	expect_page "$gallery" "data-grid-nav"
 	expect_page "$gallery" "loading=\"lazy\""
 	expect_page "$gallery?q=gotify" "Gotify"
 	expect_absent "Umami"
 	expect_page "$gallery?q=%3Cscript%3E" "No template matches"
 	expect_absent "<script>alert"
-	expect_page "$gallery?category=database" "aria-current=\"page\""
+	expect_page "$gallery?category=database" "class=\"ui-chip\" aria-current=\"page\"><span>Databases"
 	expect_page "$gallery/gotify" "Variables"
 	expect_page "$gallery/no-such-template" "Not found" 404
 	expect_page "/teams/0/templates" "Not found" 404
@@ -92,6 +93,8 @@ section_stacks() {
 	for tab in "" /compose /env /domains /deployments /logs /advanced; do
 		expect_page "$base/$stack$tab" "Smoke"
 	done
+	expect_page "$base/$stack" "Compose file"
+	expect_body "traefik/whoami:v1.10" "GET $base/$stack (compose preview)"
 	wait_for "$base/$stack" "Running" 600
 	expect_page "$base/$stack/logs" "stack-log"
 

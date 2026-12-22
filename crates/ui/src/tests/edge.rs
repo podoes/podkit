@@ -1,4 +1,4 @@
-//! The Domains tab's edge card: who may pick another server to answer the custom domains, and
+//! The Edge page's server card: who may pick another server to answer the custom domains, and
 //! what the page says when a server cannot take it.
 
 use axum::http::StatusCode;
@@ -51,7 +51,7 @@ async fn the_domains_tab_offers_another_server_as_the_edge_and_refuses_one_that_
 	let application = created["id"].as_i64().unwrap();
 	let base = format!("/teams/{team}/projects/{project}/apps/{application}");
 
-	let (s, _, page) = get_html(&app, &format!("{base}/domains"), Some(&cookie)).await;
+	let (s, _, page) = get_html(&app, &format!("{base}/edge"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&page, "Edge server");
 	assert_contains(&page, "edge-box");

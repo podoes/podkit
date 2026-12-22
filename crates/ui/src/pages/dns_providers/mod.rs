@@ -1,6 +1,6 @@
 //! DNS providers (team settings): how an ACME challenge gets answered by DNS, for the wildcard
 //! and internal-only certificates HTTP-01 cannot get. A table of the team's providers and one
-//! form that adds a provider or, after **Edit**, changes it.
+//! dialog that adds a provider or, from **Edit**, changes it.
 //!
 //! The secret is write-only: the form posts it once, and no page, signal or response carries it
 //! back. Left empty on an edit it keeps the stored one. A provider is sent to the team's servers
@@ -18,7 +18,8 @@ use serde_json::json;
 
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, TEXTAREA, Variant, button_class, card,
-	card_content, card_footer, card_section, dialog, empty_state, icon, table,
+	card_content, card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
+	table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -43,6 +44,7 @@ pub(crate) fn url(team: TeamId) -> String {
 	format!("/teams/{team}/dns-providers")
 }
 
+const FORM_DIALOG: &str = "dns-provider-dialog";
 const ALGORITHMS: [&str; 3] = ["hmac-sha256", "hmac-sha384", "hmac-sha512"];
 
 /// What the form starts with, and what **Cancel** puts back.
@@ -88,7 +90,7 @@ fn editing(p: &DnsProvider) -> String {
 		}
 	}
 	format!(
-		"{}; document.getElementById('dns-form').scrollIntoView({{ block: 'start' }})",
+		"{}; el.commandForElement || document.getElementById('{FORM_DIALOG}').showModal()",
 		assign(&fields)
 	)
 }
@@ -136,7 +138,8 @@ fn rows(
 								aria-label={ "Test " (p.name) } "data-on:click"=(testing(team, p))
 								"data-indicator:_testing" "data-attr:disabled"="$_testing" { "Test" }
 							button type="button" class=(button_class(Variant::Ghost, Size::Icon))
-								aria-label={ "Edit " (p.name) } "data-on:click"=(editing(p)) {
+								aria-label={ "Edit " (p.name) } command="show-modal" commandfor=(FORM_DIALOG)
+								aria-haspopup="dialog" "data-on:click"=(editing(p)) {
 								(icon("pencil"))
 							}
 						}
@@ -181,20 +184,19 @@ fn delete_dialog(team: TeamId) -> Markup {
 	)
 }
 
-fn form_card(team: TeamId) -> Markup {
+fn form_dialog(team: TeamId) -> Markup {
 	let base = js_string(&url(team));
 	let save = format!(
 		"evt.preventDefault(); $_edit_id ? @post({base} + '/' + $_edit_id) : @post({base})"
 	);
-	let reset = assign(&blank());
-	card(&html! {
-		form id="dns-form" "data-on:submit"=(save) {
-			(card_section(
-				"DNS provider",
-				Some("Answers ACME DNS-01 challenges. The secret is stored encrypted and never shown again."),
-				None,
-			))
-			(card_content(&html! {
+	dialog(
+		FORM_DIALOG,
+		"DNS provider",
+		Some(
+			"Answers ACME DNS-01 challenges. The secret is stored encrypted and never shown again.",
+		),
+		&html! {
+			form id="dns-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
 				label class=(LABEL) {
 					"Name"
 					input class=(INPUT) type="text" required maxlength="60" placeholder="internal-zone" autocomplete="off" "data-bind:name";
@@ -203,7 +205,6 @@ fn form_card(team: TeamId) -> Markup {
 					legend class="ui-visually-hidden" { "Kind" }
 					label class="ui-choice" {
 						input type="radio" name="kind" value="rfc2136" "data-bind:kind";
-						span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 						span class="flex flex-col gap-0.5" {
 							span class="text-sm font-medium" { "RFC 2136" }
 							span class="text-xs text-muted-foreground" { "A dynamic update signed with a TSIG key" }
@@ -211,7 +212,6 @@ fn form_card(team: TeamId) -> Markup {
 					}
 					label class="ui-choice" {
 						input type="radio" name="kind" value="webhook" "data-bind:kind";
-						span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 						span class="flex flex-col gap-0.5" {
 							span class="text-sm font-medium" { "Webhook" }
 							span class="text-xs text-muted-foreground" { "Your service adds and removes the TXT record" }
@@ -255,15 +255,15 @@ fn form_card(team: TeamId) -> Markup {
 					span class="ui-hint" "data-show"="$_edit_id" style="display: none" { "Leave empty to keep the stored secret." }
 				}
 				(form_error())
-			}))
-			(card_footer(&html! {
-				button type="button" class=(BUTTON_OUTLINE) "data-show"="$_edit_id" "data-on:click"=(reset) style="display: none" { "Cancel" }
-				button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-					span "data-text"="$_edit_id ? 'Save changes' : 'Add provider'" { "Add provider" }
-				}
-			}))
-		}
-	})
+			}
+		},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
+			button type="submit" form="dns-form" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
+				span "data-text"="$_edit_id ? 'Save changes' : 'Add provider'" { "Add provider" }
+			}
+		},
+	)
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -287,8 +287,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		"@post({})",
 		js_string(&format!("{}/resend", url(ctx.team.id)))
 	);
+	// Closing the form dialog puts it back to "add", with no typed secret.
+	let on_close = assign(&blank());
 	let body = html! {
-		div class="ui-dests" "data-signals"=(signals.to_string()) {
+		div class="ui-page-body" "data-signals"=(signals.to_string()) "data-on:close__capture"=(on_close) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "DNS providers" }
@@ -296,10 +298,15 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						"How your servers answer ACME DNS-01 challenges, for wildcard certificates and for hosts that cannot be reached from the internet."
 					}
 				}
-				@if can_update && !providers.is_empty() {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(resend)
-						"data-indicator:_resending" "data-attr:disabled"="$_resending" {
-						(icon("refresh-cw")) "Send again"
+				div class="ui-page-actions" {
+					@if can_update && !providers.is_empty() {
+						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(resend)
+							"data-indicator:_resending" "data-attr:disabled"="$_resending" {
+							(icon("refresh-cw")) "Send again"
+						}
+					}
+					@if can_create {
+						(dialog_open_button(FORM_DIALOG, BUTTON, &html! { (icon("plus")) "Add provider" }))
 					}
 				}
 			}
@@ -308,22 +315,27 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				"Testing " strong "data-text"="$_testing_name" {} ": this publishes a TXT record, looks for it and removes it. It takes a few seconds."
 			}
 			div id="dns-test-result" {}
-			@if providers.is_empty() {
-				(empty_state(
-					"globe",
-					"No DNS providers yet.",
-					Some(if can_create { "Add one below. Its credentials are sent to your servers and used for DNS challenges." } else { "Ask someone who can manage domains to set one up." }),
-					None,
-				))
-			} @else {
-				(card(&card_content(&table(
-					"dns-provider-table",
-					"DNS providers",
-					&["Name", "Kind", "Zones", "Secret", ""],
-					&rows(ctx.team.id, &providers, can_update, can_delete),
-				))))
+			section class="ui-card" aria-labelledby="dns-title" {
+				div class="ui-card-h" { h2 id="dns-title" class="ui-card-title" { "Providers" } }
+				@if providers.is_empty() {
+					(empty_state(
+						"globe",
+						"No DNS providers yet.",
+						Some(if can_create { "Add one. Its credentials are sent to your servers and used for DNS challenges." } else { "Ask someone who can manage domains to set one up." }),
+						None,
+					))
+				} @else {
+					div class="ui-card-b" {
+						(table(
+							"dns-provider-table",
+							"DNS providers",
+							&["Name", "Kind", "Zones", "Secret", ""],
+							&rows(ctx.team.id, &providers, can_update, can_delete),
+						))
+					}
+				}
 			}
-			@if can_create || can_update { (form_card(ctx.team.id)) }
+			@if can_create || can_update { (form_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
 		}
 	};

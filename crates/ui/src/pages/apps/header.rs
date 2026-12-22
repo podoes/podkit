@@ -1,10 +1,11 @@
-//! The head of an application's page: logo, name, type, status, public URL, and the actions
-//! Deploy, Restart, Stop and a menu with Rollback, Promote, Move to another server and Delete.
+//! The head of an application's page: name, status, public URL and source, and the actions
+//! Deploy, Roll back, Stop and a menu with Restart, Promote, Move to another server and Delete.
 //! Delete, Rollback, Promote and Move open dialogs; deleting asks for the slug to be typed.
+//! The application's other views (Deployments, Logs, ...) have a head with the view's name.
 //!
 //! Every action comes back as an SSE stream. A refusal ("not running", "no previous build")
 //! lands in the `_action_error` signal, which the header shows, so no tab needs its own line.
-//! While the newest deployment is in flight the header polls itself.
+//! While the newest deployment is in flight the overview's header polls itself.
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -13,11 +14,10 @@ use axum::routing::{get, post};
 use maud::{Markup, html};
 use serde_json::json;
 
-use super::{AppPath, app_url, chrome, public_link};
+use super::{AppPath, app_url, chrome, phone_head, public_link};
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Size,
-	Status as Shape, Variant, button_class, dialog, dropdown_menu, icon, logo, menu_label,
-	menu_separator,
+	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, Status as Shape,
+	Variant, button_class, dialog, dropdown_menu, icon, menu_label, menu_separator,
 };
 use crate::extract::TeamCtx;
 use crate::pages::security;
@@ -31,12 +31,8 @@ use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::service::{self as deployments, DeploymentView};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
-use podkit_core::metrics::service as metrics;
-use podkit_core::metrics::{Range, ResourcePoint};
-use podkit_core::projects::overview::application_mark;
 use podkit_core::scanning::Subject;
 use podkit_core::state::AppState;
-use time::OffsetDateTime;
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}";
 
@@ -64,9 +60,40 @@ pub(super) fn deployment_url(base: &str, id: podkit_core::ids::DeploymentId) -> 
 
 // --- the header ---------------------------------------------------------------------------
 
-/// Deploy, Restart and Stop, each shown only to someone who may use it and enabled only
-/// while it can work. Refusals the server still gives (a stale page, say) show in the
-/// error line. Restart and Stop fold into the menu on a narrow screen.
+/// The button that opens the deploy dialog. Only for someone who may deploy.
+fn deploy_button(base: &str) -> Markup {
+	html! {
+		button type="button" class=(BUTTON) command="show-modal" commandfor=(super::deploy_diff::DIALOG)
+			"data-on:click"=(super::deploy_diff::open_action(base)) {
+			(icon("rocket")) "Deploy"
+		}
+	}
+}
+
+fn open_dialog(id: &str) -> String {
+	format!(
+		"el.commandForElement || document.getElementById({}).showModal()",
+		js_string(id)
+	)
+}
+
+/// Rolls back to `target`, the newest build that is not live; disabled when there is none.
+fn roll_back_button(target: Option<&DeploymentView>) -> Markup {
+	html! {
+		@if let Some(target) = target {
+			button type="button" class=(BUTTON_OUTLINE) command="show-modal" commandfor="rollback-dialog"
+				"data-on:click"={ "$_action_error = ''; $_rb = '" (target.id) "'; " (open_dialog("rollback-dialog")) } {
+				(icon("undo-2")) "Roll back"
+			}
+		} @else {
+			button type="button" class=(BUTTON_OUTLINE) disabled { (icon("undo-2")) "Roll back" }
+		}
+	}
+}
+
+/// Stop, Roll back and Deploy, with the rest in a menu, each shown only to someone who may use
+/// it and enabled only while it can work. Refusals the server still gives (a stale page, say)
+/// show in the error line. Stop folds into the menu on a narrow screen.
 fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&DeploymentView>) -> Markup {
 	let base = app_url(ctx.team.id, app.project_id, app.id);
 	let can_create = ctx.perms.can(Action::Create, Resource::Deployment);
@@ -77,36 +104,11 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 	let can_restart = can_create && !busy && app.latest.is_some();
 	let post = |action: &str| format!("@post({})", js_string(&format!("{base}/{action}")));
 	let menu_class = button_class(Variant::Outline, Size::Icon);
-	let open = |id: &str| {
-		format!(
-			"el.commandForElement || document.getElementById({}).showModal()",
-			js_string(id)
-		)
-	};
+	let ghost = button_class(Variant::Ghost, Size::Md);
 	let can_move = super::move_app::allowed(ctx);
 	let has_menu = can_create || can_stop || can_delete || can_move;
 	html! {
 		div class="ui-app-actions" {
-			@if can_create {
-				button type="button" class=(BUTTON) command="show-modal" commandfor=(super::deploy_diff::DIALOG)
-					"data-on:click"=(super::deploy_diff::open_action(&base)) {
-					(icon("rocket")) "Deploy"
-				}
-				@if can_restart {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("restart"))
-						"data-attr:disabled"="$_acting" { (icon("refresh-cw")) "Restart" }
-				} @else {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } disabled { (icon("refresh-cw")) "Restart" }
-				}
-			}
-			@if can_stop {
-				@if running {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("stop"))
-						"data-attr:disabled"="$_acting" { (icon("square")) "Stop" }
-				} @else {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } disabled { (icon("square")) "Stop" }
-				}
-			}
 			@if has_menu {
 				(dropdown_menu(
 					"app-menu",
@@ -117,21 +119,15 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 						(menu_label("Application"))
 						@if can_create {
 							@if can_restart {
-								button type="button" class={ (MENU_ITEM) " ui-app-collapsed" } "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
+								button type="button" class=(MENU_ITEM) "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
+							} @else {
+								button type="button" class=(MENU_ITEM) disabled { (icon("refresh-cw")) "Restart" }
 							}
 						}
 						@if can_stop && running {
 							button type="button" class={ (MENU_ITEM_DANGER) " ui-app-collapsed" } "data-on:click"=(post("stop")) { (icon("square")) "Stop" }
 						}
 						@if can_create {
-							@if let Some(target) = rollback_to {
-								button type="button" class=(MENU_ITEM) command="show-modal" commandfor="rollback-dialog"
-									"data-on:click"={ "$_action_error = ''; $_rb = '" (target.id) "'; " (open("rollback-dialog")) } {
-									(icon("undo-2")) "Rollback"
-								}
-							} @else {
-								button type="button" class=(MENU_ITEM) disabled { (icon("undo-2")) "Rollback" }
-							}
 							// Only a running release has an image to promote.
 							@if running {
 								button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(super::promote::DIALOG)
@@ -151,48 +147,46 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 						@if can_delete {
 							(menu_separator())
 							button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor="delete-dialog"
-								"data-on:click"={ "$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; " (open("delete-dialog")) } {
+								"data-on:click"={ "$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; " (open_dialog("delete-dialog")) } {
 								(icon("trash-2")) "Delete"
 							}
 						}
 					},
 				))
 			}
+			@if can_stop {
+				@if running {
+					button type="button" class={ (ghost) " ui-app-secondary" } "data-on:click"=(post("stop"))
+						"data-attr:disabled"="$_acting" { (icon("square")) "Stop" }
+				} @else {
+					button type="button" class={ (ghost) " ui-app-secondary" } disabled { (icon("square")) "Stop" }
+				}
+			}
+			@if can_create {
+				(roll_back_button(rollback_to))
+				(deploy_button(&base))
+			}
 		}
 	}
 }
 
-/// The kind of the application, in words.
-fn source_label(app: &ApplicationView) -> &'static str {
+/// Where the source lives: `owner/repo` and the branch of a Git application, or the image.
+pub(super) fn source_ref(app: &ApplicationView) -> (String, Option<&str>) {
 	match app.source_kind {
-		SourceKind::Git => "Git app",
-		SourceKind::Image => "Docker image app",
+		SourceKind::Git => {
+			let repo = app.git_repo.clone().unwrap_or_else(|| {
+				let url = app.repo_url.as_deref().unwrap_or_default();
+				let url = url.trim_end_matches('/').trim_end_matches(".git");
+				let mut parts = url.rsplit(['/', ':']);
+				let name = parts.next().unwrap_or_default();
+				parts
+					.next()
+					.map_or_else(|| name.to_owned(), |owner| format!("{owner}/{name}"))
+			});
+			(repo, Some(&app.git_ref))
+		}
+		SourceKind::Image => (app.image.clone().unwrap_or_default(), None),
 	}
-}
-
-/// The newest CPU and memory reading, for the figures under the head. Without one (nothing
-/// has run yet, or the sampler has not reached it) they read as a dash.
-async fn usage(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Option<ResourcePoint> {
-	metrics::application(
-		&s.db,
-		ctx.user.id,
-		ctx.team.id,
-		app.project_id,
-		app.id,
-		Range::Hour,
-	)
-	.await
-	.ok()
-	.and_then(|points| points.last().cloned())
-}
-
-/// How long the live deployment has been up: since it finished starting.
-fn uptime(rows: &[DeploymentView]) -> Option<String> {
-	let live = rows
-		.iter()
-		.find(|d| d.status == DeploymentStatus::Running)?;
-	let since = live.finished_at.or(live.started_at)?;
-	Some(chrome::span(OffsetDateTime::now_utc() - since))
 }
 
 /// What the health gate says about the live release: that it passes its check, or that it is
@@ -228,12 +222,75 @@ async fn replica_status(
 		.flatten()
 }
 
+/// The word and dot of the newest deployment, or of an application that is asleep.
+pub(super) async fn state(
+	s: &AppState,
+	app: &ApplicationView,
+	rows: &[DeploymentView],
+) -> (String, Shape) {
+	let newest = rows.first().filter(|d| Some(d.status) == app.latest);
+	let (word, shape) = match (newest, app.latest) {
+		(Some(d), _) => {
+			let (shape, word) = chrome::deployment_state(d);
+			(word, shape)
+		}
+		(None, Some(d)) => (d.label().to_owned(), chrome::deployment_shape(d)),
+		(None, None) => ("Not deployed".to_owned(), Shape::Pending),
+	};
+	if app.latest == Some(DeploymentStatus::Running)
+		&& podkit_core::sleep::is_sleeping(&s.db, app.id).await
+	{
+		("Sleeping".to_owned(), Shape::Stopped)
+	} else {
+		(word, shape)
+	}
+}
+
+fn action_error_line() -> Markup {
+	html! {
+		p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+	}
+}
+
+/// The newest build that is not live, which Roll back goes to.
+fn rollback_target(rows: &[DeploymentView]) -> Option<&DeploymentView> {
+	rows.iter().find(|d| d.can_rollback())
+}
+
+/// `#app-header` of the Deployments page: its name, Roll back and Deploy.
+pub(super) fn deployments_header(
+	ctx: &TeamCtx,
+	app: &ApplicationView,
+	rows: &[DeploymentView],
+) -> Markup {
+	let base = app_url(ctx.team.id, app.project_id, app.id);
+	html! {
+		div id="app-header" class="flex flex-col gap-3" {
+			div class="ui-apphead ui-apphead-view" {
+				h1 { "Deployments" }
+				@if ctx.perms.can(Action::Create, Resource::Deployment) {
+					div class="ui-app-actions" {
+						(roll_back_button(rollback_target(rows)))
+						(deploy_button(&base))
+					}
+				}
+			}
+			(action_error_line())
+		}
+	}
+}
+
+/// The head of a view that has no actions of its own: its name, and the line where a refused
+/// "Redeploy now" says why.
+pub(super) fn view_header(title: &str) -> Markup {
+	html! {
+		div class="ui-apphead ui-apphead-view" { h1 { (title) } }
+		(action_error_line())
+	}
+}
+
 /// `#app-header`: what polling and the actions re-render. `rows` are the newest deployments
-/// (newest first), for the Rollback entry and the uptime.
-#[allow(
-	clippy::too_many_lines,
-	reason = "one markup block: the header is read top to bottom like the page it draws"
-)]
+/// (newest first), for Roll back.
 pub async fn header(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -247,55 +304,12 @@ pub async fn header(
 		.await
 		.then(|| crate::pages::mcp::mcp_url(ctx.team.id, app.project_id, app.id));
 	let busy = app.latest.is_some_and(Status::in_flight);
-	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
-	let rollback_to = rows.iter().find(|d| d.can_rollback());
-	let point = usage(s, ctx, app).await;
 	let security =
 		security::header_badge(s, ctx, app.project_id, Subject::Application(app.id)).await;
 	let running = app.latest == Some(DeploymentStatus::Running);
-	let dash = || "\u{2014}".to_owned();
-	let figures = [
-		(
-			"CPU",
-			point
-				.as_ref()
-				.and_then(|p| p.cpu)
-				.filter(|_| running)
-				.map_or_else(dash, |c| format!("{c:.1}%")),
-		),
-		(
-			"Memory",
-			point
-				.as_ref()
-				.filter(|_| running)
-				.map_or_else(dash, |p| chrome::bytes(p.mem)),
-		),
-		(
-			"Uptime",
-			uptime(rows).filter(|_| running).unwrap_or_else(dash),
-		),
-		("Server", app.server_name.clone()),
-	];
-	let sha = rows
-		.iter()
-		.find(|d| d.status == DeploymentStatus::Running)
-		.and_then(|d| d.commit_sha.as_deref())
-		.map(|sha| sha.get(..7).unwrap_or(sha).to_owned());
-	let newest = rows.first().filter(|d| Some(d.status) == app.latest);
-	let (word, shape) = match (newest, app.latest) {
-		(Some(d), _) => {
-			let (shape, word) = chrome::deployment_state(d);
-			(word, shape)
-		}
-		(None, Some(d)) => (d.label().to_owned(), chrome::deployment_shape(d)),
-		(None, None) => ("Not deployed".to_owned(), Shape::Pending),
-	};
-	let (word, shape) = if running && podkit_core::sleep::is_sleeping(&s.db, app.id).await {
-		("Sleeping".to_owned(), Shape::Stopped)
-	} else {
-		(word, shape)
-	};
+	let (word, shape) = state(s, app, rows).await;
 	let health = live_health(rows);
+	let (source, branch) = source_ref(app);
 	// Only an application set to run several copies has a list; the others pay nothing here.
 	let replicas = replica_status(s, ctx, app, running).await;
 	let kind = podkit_core::templates::service::Kind::Application;
@@ -306,50 +320,41 @@ pub async fn header(
 		.filter(|o| o.newer)
 		.map(|o| o.template);
 	html! {
-		div id="app-header" class="flex flex-col gap-5" {
+		div id="app-header" class="flex flex-col gap-4" {
 			(poll(&format!("{base}/header"), busy))
-			(chrome::head(
-				&logo(mark.unwrap_or(&app.name), LogoSize::Lg),
-				&html! {
-					(icon(if app.source_kind == SourceKind::Git { "git-branch" } else { "container" }))
-					(source_label(app))
-				},
-				&app.name,
-				&html! {
-					(chrome::dot(shape, &word))
-					(health)
-					(security)
-					@if let Some(href) = &mcp_page {
-						a href=(href) class="ui-head-url" {
-							span class="truncate" { "MCP server page" }
-							(icon("arrow-up-right"))
-						}
-					} @else {
-						a href=(link) class="ui-head-url" target="_blank" rel="noopener noreferrer" {
-							span class="truncate" { (link) }
-							(icon("external-link"))
-						}
+			div class="ui-apphead" {
+				div class="ui-apphead-id" {
+					div class="ui-apphead-title" {
+						h1 { (app.name) }
+						(chrome::dot(shape, &word))
+						(health)
+						(security)
 					}
-					@match app.source_kind {
-						SourceKind::Git => {
-							span class="ui-head-ref" {
-								(icon("git-branch"))
-								(app.git_ref)
-								@if let Some(sha) = &sha { " \u{b7} " (sha) }
+					div class="ui-head-sub" {
+						@if let Some(href) = &mcp_page {
+							a href=(href) class="ui-head-url" {
+								span class="truncate" { "MCP server page" }
+								(icon("arrow-up-right"))
+							}
+						} @else {
+							a href=(link) class="ui-head-url" target="_blank" rel="noopener noreferrer" {
+								span class="truncate" { (link) }
+								(icon("external-link"))
 							}
 						}
-						SourceKind::Image => {
-							span class="ui-head-ref" { (app.image.as_deref().unwrap_or_default()) }
+						span class="ui-head-ref" {
+							(source)
+							@if let Some(branch) = branch { ", " (branch) }
 						}
+						span { (app.server_name) }
 					}
-				},
-				&actions(ctx, app, rollback_to),
-			))
+				}
+				(actions(ctx, app, rollback_target(rows)))
+			}
 			@if let Some(t) = &newer {
 				(crate::pages::templates::newer_banner(ctx.team.id, t))
 			}
-			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
-			(chrome::stats("Live figures", &figures))
+			(action_error_line())
 			@if let Some(live) = &replicas {
 				(super::replica_list::chips(live))
 			}
@@ -438,7 +443,9 @@ async fn fragment(State(s): State<AppState>, ctx: TeamCtx, path: AppPath) -> Res
 	match service::get(&s.db, ctx.user.id, ctx.team.id, project, app).await {
 		Ok(view) => {
 			let rows = super::recent_deployments(&s, &ctx, &view).await;
-			sse::patch(&header(&s, &ctx, &view, &rows).await).into_response()
+			sse::patch(&header(&s, &ctx, &view, &rows).await)
+				.and(sse::patch(&phone_head(&s, &view, &rows).await))
+				.into_response()
 		}
 		Err(e) => error::page(&ctx, &e),
 	}

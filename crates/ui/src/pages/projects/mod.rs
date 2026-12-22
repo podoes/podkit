@@ -13,7 +13,7 @@ mod clone;
 mod clone_tests;
 mod environment;
 mod list;
-mod picker;
+pub(crate) mod picker;
 mod pool;
 #[cfg(test)]
 mod tests;

@@ -66,6 +66,11 @@ pub struct UpdateInput {
 #[derive(Debug, Clone)]
 pub struct StackDetail {
 	pub stack: Stack,
+	/// The name of the server the stack runs on.
+	pub server_name: String,
+	/// The container ports of each service of the compose file, as `80` or, when the host
+	/// publishes it, `8080:80`. Empty for a file that does not parse.
+	pub ports: BTreeMap<String, Vec<String>>,
 	pub services: Vec<StackService>,
 	/// Names of the variables set on the stack, never their values.
 	pub env_keys: Vec<String>,
@@ -522,18 +527,30 @@ pub async fn detail(
 		.await
 		.unwrap_or_else(|_| env.clone());
 	let files = files_of(s, &stack)?;
-	let (warnings, missing_vars) = match compose::parse_untrusted(
+	let (warnings, missing_vars, ports) = match compose::parse_untrusted(
 		&stack.compose_yaml,
 		&Inputs {
 			env: &inputs,
 			files: &files,
 		},
 	) {
-		Ok(c) => (c.warnings, c.missing_vars.into_iter().collect()),
-		Err(_) => (Vec::new(), Vec::new()),
+		Ok(c) => (
+			c.warnings,
+			c.missing_vars.into_iter().collect(),
+			c.services
+				.into_iter()
+				.map(|(name, service)| (name, ports_of(&service)))
+				.collect(),
+		),
+		Err(_) => (Vec::new(), Vec::new(), BTreeMap::new()),
 	};
+	let server_name = scope::resource_server(&s.db, team, stack.server_id)
+		.await?
+		.name;
 	let job = jobs::latest_for_stack(&s.db, stack.id.0).await?;
 	Ok(StackDetail {
+		server_name,
+		ports,
 		env_keys: env.into_keys().collect(),
 		services,
 		warnings,
@@ -541,6 +558,19 @@ pub async fn detail(
 		job: job.map(|j| (j.id, j.status)),
 		stack,
 	})
+}
+
+fn ports_of(service: &compose::Service) -> Vec<String> {
+	service
+		.expose
+		.iter()
+		.map(
+			|port| match service.ports.iter().find(|m| m.container == *port) {
+				Some(m) => format!("{}:{port}", m.host),
+				None => port.to_string(),
+			},
+		)
+		.collect()
 }
 
 /// Asks the agent how each service's container is doing and stores what

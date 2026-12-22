@@ -1,6 +1,6 @@
-//! The application's own page and its Deployments tab: a timeline of every attempt to build
-//! and run the application, with the log of the one being looked at beside it (the newest
-//! unless a deployment's link was followed), and the actions on them (Rollback, Cancel).
+//! The application's Deployments view: every attempt to build and run the application as a
+//! list, with the facts and log of the one being looked at beside it (the newest unless a
+//! deployment's link was followed), and the actions on them (Rollback, Cancel).
 //!
 //! Rollback and Cancel follow the same rules the buttons do, so a forged post for a running,
 //! in-flight or imageless deployment is refused with a reason. Both come back as SSE; a refusal
@@ -17,11 +17,10 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::chrome;
-use super::header::{action_error, deployment_url, fail, header};
-use super::{Tab, app_url, load, page, recent_deployments};
+use super::header::{action_error, deployment_url, deployments_header, fail};
+use super::{Tab, app_url, load, page, phone_head, recent_deployments};
 use crate::components::{
-	BUTTON_OUTLINE, BannerKind, Size, Variant, banner, button_class, empty_state, icon,
-	log_viewer_titled,
+	BannerKind, Size, Variant, banner, button_class, empty_state, icon, log_viewer_titled,
 };
 use crate::extract::TeamCtx;
 use crate::live::{error_line, job_log};
@@ -33,8 +32,10 @@ use crate::{error, sse};
 use podkit_core::applications::SourceKind;
 use podkit_core::applications::service::{self as apps, ApplicationView};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::service::{self, DeploymentView, Trigger};
 use podkit_core::error::ServerError;
+use podkit_core::health_gate;
 use podkit_core::ids::{ApplicationId, DeploymentId, ProjectId, TeamId};
 use podkit_core::scanning::service::ScanView;
 use podkit_core::state::AppState;
@@ -44,8 +45,7 @@ const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}";
 pub fn router() -> Router<AppState> {
 	let at = |path: &str| format!("{APP}{path}");
 	Router::new()
-		.route(&at(""), get(overview))
-		.route(&at("/deployments"), get(overview))
+		.route(&at("/deployments"), get(history))
 		.route(&at("/deployments/table"), get(table_fragment))
 		.route(&at("/deployments/{deployment_id}"), get(detail))
 		.route(
@@ -85,11 +85,11 @@ fn duration(d: time::Duration) -> String {
 	}
 }
 
-fn short_sha(sha: &str) -> &str {
+pub(super) fn short_sha(sha: &str) -> &str {
 	sha.get(..7).unwrap_or(sha)
 }
 
-fn trigger_label(t: &Trigger) -> &'static str {
+pub(super) fn trigger_label(t: &Trigger) -> &'static str {
 	match t {
 		Trigger::User => "Manual",
 		Trigger::Webhook => "Webhook",
@@ -97,7 +97,7 @@ fn trigger_label(t: &Trigger) -> &'static str {
 	}
 }
 
-/// What a deployment says about itself in the timeline.
+/// How a deployment came to be, for one that carries no commit message.
 fn title_of(d: &DeploymentView) -> String {
 	if let Some(origin) = &d.promoted_from {
 		return format!("Promoted from {}", origin.environment);
@@ -108,6 +108,11 @@ fn title_of(d: &DeploymentView) -> String {
 		Trigger::AutoRollback => "Rolled back automatically",
 	}
 	.to_owned()
+}
+
+/// What a deployment is called in a list: the commit's message, or how it came to be.
+pub(super) fn message_of(d: &DeploymentView) -> String {
+	d.commit_message.clone().unwrap_or_else(|| title_of(d))
 }
 
 /// Where a promoted deployment came from: the source deployment, linked while it exists, and
@@ -125,7 +130,7 @@ fn origin(team: TeamId, project: ProjectId, d: &DeploymentView) -> Markup {
 	}
 }
 
-// --- the timeline -----------------------------------------------------------------------------
+// --- the list ---------------------------------------------------------------------------------
 
 /// One line under a row when the health gate has something to say: why a release was put
 /// back, what a rollback replaced, or that the deploy kept the old container.
@@ -150,17 +155,56 @@ fn health_note(d: &DeploymentView) -> Option<String> {
 }
 
 /// The button that opens the rollback dialog for deployment `id`.
-fn rollback_button(id: DeploymentId) -> Markup {
+pub(super) fn rollback_button(id: DeploymentId, label: &str) -> Markup {
 	let fallback = "el.commandForElement || document.getElementById('rollback-dialog').showModal()";
 	html! {
 		button type="button" class=(button_class(Variant::Outline, Size::Sm)) command="show-modal" commandfor="rollback-dialog"
 			aria-haspopup="dialog" "data-on:click"={ "$_action_error = ''; $_rb = '" (id) "'; " (fallback) } {
-			"Rollback"
+			(label)
 		}
 	}
 }
 
-fn timeline_row(
+/// Whether the application waits for a health check before a new release takes over.
+pub(super) async fn gated(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> bool {
+	health_gate::service::get(&s.db, ctx.user.id, ctx.team.id, app.project_id, app.id)
+		.await
+		.is_ok_and(|c| c.is_some())
+}
+
+/// The stages a deployment in flight goes through, as far as its status tells them apart,
+/// with the one it is at.
+pub(super) fn stages(d: &DeploymentView, git: bool, gated: bool) -> Markup {
+	let gated = gated || d.gate.is_some();
+	let mut names = vec![if git { "Build" } else { "Pull" }, "Start"];
+	if gated {
+		names.push("Health check");
+	}
+	// `None` while it waits in the queue.
+	let at = match d.status {
+		DeploymentStatus::Queued => None,
+		DeploymentStatus::Building => Some(0),
+		_ if d.waiting_for_health() => Some(2),
+		_ => Some(1),
+	};
+	html! {
+		ol class="ui-stages" aria-label="Stages" {
+			@for (i, name) in names.iter().enumerate() {
+				@let state = match at {
+					Some(now) if i < now => "done",
+					Some(now) if i == now => "now",
+					_ => "next",
+				};
+				li data-state=(state) aria-current=[(state == "now").then_some("step")] {
+					(name)
+					@if state == "done" { span class="sr-only" { " done" } }
+				}
+			}
+		}
+	}
+}
+
+fn row(
 	(team, project): (TeamId, ProjectId),
 	base: &str,
 	d: &DeploymentView,
@@ -173,38 +217,29 @@ fn timeline_row(
 	let (shape, state) = chrome::deployment_state(d);
 	let note = health_note(d);
 	html! {
-		li class="ui-timeline-item" data-status=(shape.key()) data-current=[selected.then_some("")] {
-			span class="ui-timeline-node" data-status=(shape.key()) aria-hidden="true" {
-				span class="ui-dot" data-status=(shape.key()) {}
+		li class="ui-deps-row" data-current=[selected.then_some("")] {
+			a class="ui-deps-id" href=(url) aria-current=[selected.then_some("true")] {
+				code {
+					@if let Some(sha) = &d.commit_sha { (short_sha(sha)) } @else { "#" (d.id) }
+				}
+				span { (message_of(d)) }
 			}
-			div class="ui-tl-body" {
-				p class="ui-tl-title" {
-					a href=(url) aria-current=[selected.then_some("true")] {
-						b { "#" (d.id) } " " (title_of(d))
+			(chrome::dot(shape, &state))
+			span class="ui-deps-trigger" { (trigger_label(&d.trigger)) }
+			span class="ui-deps-when" { (relative_time(d.created_at, now)) }
+			@if d.promoted_from.is_some() {
+				p class="ui-deps-note" { "From " (origin(team, project, d)) }
+			}
+			@if let Some(note) = &note {
+				p class="ui-deps-note" { (note) }
+			}
+			@if (can_update && d.can_cancel()) || (can_create && d.can_rollback()) {
+				div class="ui-deps-actions" {
+					@if can_update && d.can_cancel() {
+						button type="button" class=(button_class(Variant::Outline, Size::Sm))
+							"data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } { "Cancel" }
 					}
-				}
-				@if let Some(sha) = &d.commit_sha {
-					p class="ui-tl-meta" { code { (short_sha(sha)) } }
-				}
-				@if d.promoted_from.is_some() {
-					p class="ui-tl-meta" { "From " (origin(team, project, d)) }
-				}
-				@if let Some(note) = &note {
-					p class="ui-tl-meta" { (note) }
-				}
-				p class="ui-tl-meta2" {
-					span class="ui-tl-state" { (state) }
-					@if let Some(t) = d.duration() { span { (duration(t)) } }
-					(relative_time(d.created_at, now))
-				}
-				@if (can_update && d.can_cancel()) || (can_create && d.can_rollback()) {
-					div class="ui-tl-actions" {
-						@if can_update && d.can_cancel() {
-							button type="button" class=(button_class(Variant::Outline, Size::Sm))
-								"data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } { "Cancel" }
-						}
-						@if can_create && d.can_rollback() { (rollback_button(d.id)) }
-					}
+					@if can_create && d.can_rollback() { (rollback_button(d.id, "Rollback")) }
 				}
 			}
 		}
@@ -231,14 +266,20 @@ fn table(
 	html! {
 		div id="deployments" {
 			(poll(&poll_url, active))
-			ol class="ui-timeline" aria-label="Deployments, newest first" {
-				@for d in rows { (timeline_row((ctx.team.id, app.project_id), &base, d, selected == Some(d.id), now, can_create, can_update)) }
+			div class="ui-deps-head" aria-hidden="true" {
+				span { "Deployment" }
+				span { "Status" }
+				span { "Trigger" }
+				span { "When" }
+			}
+			ol class="ui-deps" aria-label="Deployments, newest first" {
+				@for d in rows { (row((ctx.team.id, app.project_id), &base, d, selected == Some(d.id), now, can_create, can_update)) }
 			}
 		}
 	}
 }
 
-async fn history_rows(
+pub(super) async fn history_rows(
 	s: &AppState,
 	ctx: &TeamCtx,
 	project: ProjectId,
@@ -266,6 +307,7 @@ fn view(
 	rows: &[DeploymentView],
 	chosen: Option<DeploymentId>,
 	scans: &security::DeploymentScans,
+	gated: bool,
 ) -> Markup {
 	let current = chosen
 		.and_then(|id| rows.iter().find(|d| d.id == id))
@@ -274,12 +316,12 @@ fn view(
 	html! {
 		@if let Some(d) = current {
 			div class="ui-dep" {
-				section aria-labelledby="deployments-title" {
-					h2 id="deployments-title" class="ui-dep-h" { "Deployments" }
+				section class="ui-box" aria-labelledby="deployments-title" {
+					h2 id="deployments-title" class="ui-box-title" { "Deployments" }
 					(table(ctx, app, rows, Some(d.id)))
 				}
-				div class="ui-dep-main" {
-					(status_card(ctx, app, d, scans.get(&d.id)))
+				div class="ui-box ui-dep-main" {
+					(status_card(ctx, app, d, scans.get(&d.id), gated))
 					(log_viewer_titled(
 						"build-log",
 						"Build log",
@@ -294,8 +336,8 @@ fn view(
 	}
 }
 
-/// The application's page, and the Deployments tab on its own path: the newest deployment.
-async fn overview(
+/// The Deployments view, showing the newest deployment.
+async fn history(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
@@ -310,11 +352,12 @@ async fn overview(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let scans = scans_of(&s, &ctx, &rows).await;
-	let content = view(&ctx, &app, &rows, None, &scans);
+	let gated = gated(&s, &ctx, &app).await;
+	let content = view(&ctx, &app, &rows, None, &scans, gated);
 	Ok(page(&s, &ctx, &project, &app, Tab::Deployments, &content).await)
 }
 
-/// One deployment chosen from the timeline: the same page with its log.
+/// One deployment chosen from the list: the same page with its log.
 async fn detail(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -329,7 +372,8 @@ async fn detail(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let scans = scans_of(&s, &ctx, &rows).await;
-	let content = view(&ctx, &app, &rows, Some(id), &scans);
+	let gated = gated(&s, &ctx, &app).await;
+	let content = view(&ctx, &app, &rows, Some(id), &scans, gated);
 	Ok(page(&s, &ctx, &project, &app, Tab::Deployments, &content).await)
 }
 
@@ -340,7 +384,7 @@ struct Current {
 }
 
 /// What polling fetches: the history again, with its polling element only while something is
-/// still in flight, and the header (its status and buttons follow the newest deployment).
+/// still in flight, and the head (its buttons follow the newest deployments).
 /// `current` is the deployment being read, so its mark stays put while a newer one builds.
 async fn table_fragment(
 	State(s): State<AppState>,
@@ -362,7 +406,8 @@ async fn table_fragment(
 				.or_else(|| rows.first())
 				.map(|d| d.id);
 			sse::patch(&table(&ctx, &view, &rows, selected))
-				.and(sse::patch(&header(&s, &ctx, &view, &rows).await))
+				.and(sse::patch(&deployments_header(&ctx, &view, &rows)))
+				.and(sse::patch(&phone_head(&s, &view, &rows).await))
 				.into_response()
 		}
 		Err(e) => fail(&e),
@@ -424,20 +469,36 @@ fn fact(label: &str, value: &Markup) -> Markup {
 	}
 }
 
-/// Status, times and the Cancel button of the deployment being read. `#deployment-status` is
-/// what polling re-renders while it is in flight.
+/// Stages, status, times and the Cancel button of the deployment being read.
+/// `#deployment-status` is what polling re-renders while it is in flight.
 fn status_card(
 	ctx: &TeamCtx,
 	app: &ApplicationView,
 	d: &DeploymentView,
 	scan: Option<&ScanView>,
+	gated: bool,
 ) -> Markup {
 	let base = app_url(ctx.team.id, app.project_id, app.id);
 	let url = deployment_url(&base, d.id);
 	let can_update = ctx.perms.can(Action::Update, Resource::Deployment);
 	html! {
-		div id="deployment-status" class="flex flex-col gap-3" {
+		div id="deployment-status" class="flex flex-col gap-4" {
 			(poll(&format!("{url}/status"), d.in_flight()))
+			div class="ui-box-head" {
+				div {
+					h2 class="ui-box-title" {
+						@if d.in_flight() { "Deploying " } @else { "Deployment " }
+						@if let Some(sha) = &d.commit_sha { (short_sha(sha)) } @else { "#" (d.id) }
+					}
+					p class="ui-box-sub" { (message_of(d)) }
+				}
+				@if can_update && d.can_cancel() {
+					button type="button" class="ui-button ui-button-outline ui-cancel" "data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } {
+						(icon("square")) "Cancel deployment"
+					}
+				}
+			}
+			@if d.in_flight() { (stages(d, app.source_kind == SourceKind::Git, gated)) }
 			dl class="ui-facts ui-facts-row" aria-label={ "Deployment #" (d.id) } {
 				(fact("Status", &{
 					let (shape, word) = chrome::deployment_state(d);
@@ -462,13 +523,6 @@ fn status_card(
 				(fact("Duration", &html! {
 					@if let Some(t) = d.duration() { (duration(t)) } @else { "\u{2014}" }
 				}))
-				@if can_update && d.can_cancel() {
-					div class="ui-facts-act" {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } {
-							(icon("square")) "Cancel deployment"
-						}
-					}
-				}
 			}
 			@if let Some(message) = &d.error_message {
 				(banner(BannerKind::Error, Some("This deployment failed."), message, None))
@@ -490,12 +544,14 @@ async fn status_fragment(
 	}
 	.await;
 	match result {
-		// The header's status and buttons depend on the latest status too.
+		// The head's buttons depend on the latest status too.
 		Ok((view, d)) => {
 			let rows = recent_deployments(&s, &ctx, &view).await;
 			let scans = security::deployment_scans(&s, &ctx, &[d.id]).await;
-			sse::patch(&status_card(&ctx, &view, &d, scans.get(&d.id)))
-				.and(sse::patch(&header(&s, &ctx, &view, &rows).await))
+			let gated = gated(&s, &ctx, &view).await;
+			sse::patch(&status_card(&ctx, &view, &d, scans.get(&d.id), gated))
+				.and(sse::patch(&deployments_header(&ctx, &view, &rows)))
+				.and(sse::patch(&phone_head(&s, &view, &rows).await))
 				.into_response()
 		}
 		Err(e) => fail(&e),

@@ -30,7 +30,7 @@ approval". It then checks that `HEAD` is the commit before it builds.
 
 ## A wildcard domain for previews
 
-By default a preview answers at its generated address (`pr-<number>-<name>.<server ip>.sslip.io`) over plain HTTP. An application can instead serve its previews under a domain of yours over HTTPS, with **one** wildcard certificate: on the application's Git tab, give a **wildcard domain** (`preview.example.com`) and a **DNS provider** (see `docs/dns-challenge.md`) whose zones hold it.
+By default a preview answers at its generated address (`pr-<number>-<name>.<server ip>.sslip.io`) over plain HTTP. An application can instead serve its previews under a domain of yours over HTTPS, with **one** wildcard certificate: on the application's Previews page, give a **wildcard domain** (`preview.example.com`) and a **DNS provider** (see `docs/dns-challenge.md`) whose zones hold it.
 
 - Each preview is then served at `pr-<number>-<name>.preview.example.com`, and its link in the pull request and `PODKIT_PREVIEW_URL` say so. Point `*.preview.example.com` at the server in DNS once; podkit does not manage DNS.
 - On Traefik the wildcard certificate (`*.preview.example.com`) is ordered once, by the proxy, over DNS-01. Each preview's domain names that certificate, so opening a pull request orders nothing, and ten open previews are one certificate. It also works for servers that cannot be reached from the internet.
