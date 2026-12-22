@@ -3,7 +3,7 @@
 section_auth() {
 	local got
 	expect_page "/teams/$TEAM/account/security" "Recovery codes"
-	expect_page "/teams/$TEAM/account/security" "Sessions"
+	expect_page "/teams/$TEAM/account/security" "Where you're signed in"
 	expect_page "/teams/$TEAM/account/security" "This device"
 	expect_page "/teams/$TEAM/settings/authentication" "Two-step verification"
 	# A provider that does not exist cannot start a sign-in.

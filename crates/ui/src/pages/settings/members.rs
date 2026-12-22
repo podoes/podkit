@@ -17,8 +17,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, Variant, banner, button_class,
-	card, card_content, card_heading, copy_field, dialog, icon, user_avatar,
+	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, Tone, Variant, badge, banner,
+	button_class, card, copy_field, dialog, dialog_cancel, dialog_open_button, icon, user_avatar,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -30,12 +30,15 @@ use podkit_core::auth::tokens::service::{self as tokens, MemberToken};
 use podkit_core::error::AppResult;
 use podkit_core::ids::{ApiTokenId, RoleId, TeamId, TeamInviteId, UserId};
 use podkit_core::members::invites::{self, Invite, Issued};
-use podkit_core::members::service::{self, MemberDetail, Role};
+use podkit_core::members::service::{self, MemberDetail, Role, SignIn};
 use podkit_core::state::AppState;
 use podkit_core::throttle;
 
-use super::frame::{settings_body, settings_crumbs};
+use super::frame::{head, settings_body_with, settings_crumbs};
 use super::tokens::{expires_cell, when};
+
+const ADD_DIALOG: &str = "add-member-dialog";
+const INVITE_DIALOG: &str = "invite-dialog";
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -86,6 +89,8 @@ struct Data {
 	invites: Vec<Invite>,
 	/// The members' API tokens in this team. Empty for someone who may not read them.
 	tokens: Vec<MemberToken>,
+	/// Second factor and last sign-in. Empty for someone who may not manage memberships.
+	signins: HashMap<UserId, SignIn>,
 }
 
 async fn load(s: &AppState, ctx: &TeamCtx) -> AppResult<Data> {
@@ -102,13 +107,60 @@ async fn load(s: &AppState, ctx: &TeamCtx) -> AppResult<Data> {
 	} else {
 		Vec::new()
 	};
+	let signins = if ctx.perms.can(Action::Update, Resource::Membership) {
+		service::sign_ins(&s.db, ctx.user.id, ctx.team.id)
+			.await?
+			.into_iter()
+			.map(|x| (x.user_id, x))
+			.collect()
+	} else {
+		HashMap::new()
+	};
 	Ok(Data {
 		members,
 		roles,
 		locked,
 		invites,
 		tokens,
+		signins,
 	})
+}
+
+/// Active, locked out (with the way out) or suspended.
+fn member_status(ctx: &TeamCtx, data: &Data, member: UserId) -> Markup {
+	let unlock = format!(
+		"$target = el.dataset.user; @post('{}/unlock')",
+		base(ctx.team.id)
+	);
+	html! {
+		@if let Some(left) = data.locked.get(&member) {
+			span class="ui-tag ui-tag-warning" { "Locked, " (throttle::describe(*left)) " left" }
+			@if ctx.perms.can(Action::Update, Resource::Membership) {
+				" "
+				button type="button" class=(BUTTON_OUTLINE) data-user=(member.0)
+					"data-on:click"=(unlock) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
+					"Unlock"
+				}
+			}
+		} @else if let Some(signin) = data.signins.get(&member) {
+			@if signin.suspended {
+				(badge(Tone::Danger, "Suspended"))
+			} @else {
+				span class="ui-badge" data-status="running" {
+					span class="ui-dot" aria-hidden="true" {}
+					span { "Active" }
+				}
+			}
+		}
+	}
+}
+
+fn two_factor(signin: &SignIn) -> Markup {
+	match (signin.passkey, signin.totp) {
+		(true, _) => badge(Tone::Neutral, "Passkey"),
+		(false, true) => badge(Tone::Neutral, "Authenticator app"),
+		(false, false) => badge(Tone::Warning, "Off"),
+	}
 }
 
 /// The member rows; patched in place after an add or a role change. Someone
@@ -119,21 +171,22 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 		"$target = el.dataset.user; $role = el.value; @post('{}/role')",
 		base(ctx.team.id)
 	);
-	let can_unlock = ctx.perms.can(Action::Update, Resource::Membership);
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Membership);
-	let unlock = format!(
-		"$target = el.dataset.user; @post('{}/unlock')",
-		base(ctx.team.id)
-	);
+	let manage = !data.signins.is_empty();
+	let status = manage || !data.locked.is_empty();
 	html! {
 		div id="member-list" {
 			table class="ui-table" {
 				caption class="ui-visually-hidden" { "Team members" }
 				thead {
 					tr {
-						th scope="col" { "Member" }
+						th scope="col" { "Person" }
 						th scope="col" { "Role" }
-						th scope="col" { "Sign-in" }
+						@if status { th scope="col" { "Status" } }
+						@if manage {
+							th scope="col" { "Two-factor" }
+							th scope="col" { "Last sign-in" }
+						}
 						@if can_remove {
 							th scope="col" { span class="ui-visually-hidden" { "Actions" } }
 						}
@@ -146,7 +199,7 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 								div class="ui-who" {
 									(user_avatar(&m.display_name, m.user_id, m.avatar.as_deref()))
 									div {
-										b { (m.display_name) }
+										b { (m.display_name) @if m.user_id == ctx.user.id { " (you)" } }
 										small { (m.email) }
 									}
 								}
@@ -167,15 +220,16 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 									span class="ui-role-fixed" { (m.role_name) }
 								}
 							}
-							td data-label="Sign-in" {
-								@if let Some(left) = data.locked.get(&m.user_id) {
-									span class="ui-tag ui-tag-warning" { "Locked, " (throttle::describe(*left)) " left" }
-									@if can_unlock {
-										" "
-										button type="button" class=(BUTTON_OUTLINE) data-user=(m.user_id.0)
-											"data-on:click"=(unlock) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-											"Unlock"
-										}
+							@if status {
+								td data-label="Status" { (member_status(ctx, data, m.user_id)) }
+							}
+							@if manage {
+								@let signin = data.signins.get(&m.user_id);
+								td data-label="Two-factor" { @if let Some(x) = signin { (two_factor(x)) } }
+								td data-label="Last sign-in" {
+									@match signin.and_then(|x| x.last_sign_in_at) {
+										Some(at) => { (when(at)) }
+										None => { "Never" }
 									}
 								}
 							}
@@ -332,79 +386,86 @@ fn revoke_token_dialog(team: TeamId) -> Markup {
 	)
 }
 
-fn add_card(ctx: &TeamCtx, data: &Data) -> Markup {
+fn role_field(id: &str, signal: &str, data: &Data) -> Markup {
+	html! {
+		div class="ui-field-group" {
+			label class=(LABEL) for=(id) { "Role" }
+			div class="ui-select-wrap" {
+				select id=(id) class=(SELECT) data-bind=(signal) {
+					button { selectedcontent {} }
+					@for r in &data.roles {
+						option value=(r.id.0) { (r.name) }
+					}
+				}
+				(icon("chevron-down"))
+			}
+		}
+	}
+}
+
+/// The footer of a member dialog: Cancel and the button that submits `form`.
+fn submit_footer(form: &str, label: &str) -> Markup {
+	html! {
+		(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
+		button type="submit" form=(form) class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (label) }
+	}
+}
+
+fn add_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 	let post = format!("evt.preventDefault(); @post('{}')", base(ctx.team.id));
-	card(&html! {
-		(card_heading("Add a member", Some("The person needs a podkit account already. Use the email they signed up with.")))
-		(card_content(&html! {
-			form class="ui-field-row ui-field-row-inv" "data-on:submit"=(post) {
+	dialog(
+		ADD_DIALOG,
+		"Add a member",
+		Some("The person needs a podkit account already. Use the email they signed up with."),
+		&html! {
+			form id="add-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
 				div class="ui-field-group" {
 					label class=(LABEL) for="member-email" { "Email" }
 					input id="member-email" class=(INPUT) type="email" required placeholder="name@example.com" "data-bind:email";
 				}
-				div class="ui-field-group" {
-					label class=(LABEL) for="member-role" { "Role" }
-					div class="ui-select-wrap" {
-						select id="member-role" class=(SELECT) "data-bind:newrole" {
-							button { selectedcontent {} }
-							@for r in &data.roles {
-								option value=(r.id.0) { (r.name) }
-							}
-						}
-						(icon("chevron-down"))
-					}
-				}
-				button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-					(icon("plus"))
-					span { "Add member" }
-				}
+				(role_field("member-role", "newrole", data))
+				(form_error())
 			}
-		}))
-	})
+		},
+		&submit_footer("add-member", "Add member"),
+	)
 }
 
-/// The invite form. The result of the last invite (a link to pass on when no email went out)
-/// is patched into `#invite-result` below it.
-fn invite_card(ctx: &TeamCtx, data: &Data) -> Markup {
+fn invite_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 	let post = format!(
 		"evt.preventDefault(); @post('{}/invites')",
 		base(ctx.team.id)
 	);
-	card(&html! {
-		(card_heading("Invite by email", Some("For someone without a podkit account, or who should join with one. The link lets them sign up even when sign-up is closed, works once and expires in 7 days.")))
-		(card_content(&html! {
-			form class="ui-field-row ui-field-row-inv" "data-on:submit"=(post) {
+	dialog(
+		INVITE_DIALOG,
+		"Invite by email",
+		Some(
+			"For someone without a podkit account, or who should join with one. The link lets them sign up even when sign-up is closed, works once and expires in 7 days.",
+		),
+		&html! {
+			form id="invite-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
 				div class="ui-field-group" {
 					label class=(LABEL) for="invite-email" { "Email" }
 					input id="invite-email" class=(INPUT) type="email" required maxlength="100" placeholder="name@example.com" "data-bind:invemail";
 				}
-				div class="ui-field-group" {
-					label class=(LABEL) for="invite-role" { "Role" }
-					div class="ui-select-wrap" {
-						select id="invite-role" class=(SELECT) "data-bind:invrole" {
-							button { selectedcontent {} }
-							@for r in &data.roles {
-								option value=(r.id.0) { (r.name) }
-							}
-						}
-						(icon("chevron-down"))
-					}
-				}
-				button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-					(icon("plus"))
-					span { "Send invite" }
-				}
+				(role_field("invite-role", "invrole", data))
+				(form_error())
 			}
-			(invite_result(None))
-		}))
-	})
+		},
+		&submit_footer("invite-member", "Send invite"),
+	)
+}
+
+/// Closes a dialog from the server, when what it asked for is done.
+fn close_script(id: &str) -> sse::Events {
+	sse::script(&format!("document.getElementById('{id}')?.close()"))
 }
 
 /// What came of the last invite: nothing, or the link and why it was not emailed. The link is
 /// shown this once; a resend makes a new one.
 fn invite_result(issued: Option<(&Issued, String)>) -> Markup {
 	html! {
-		div id="invite-result" {
+		div id="invite-result" class="ui-slot" {
 			@if let Some((issued, link)) = issued {
 				@if let Some(note) = &issued.note {
 					@let lead = format!("Invite for {} made.", issued.invite.email);
@@ -516,12 +577,20 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		"{{email: '', newrole: '{0}', invemail: '', invrole: '{0}', invite: '', target: '', role: '', token: '', _rm_name: '', _rm_error: '', _tk_name: '', _tk_error: '', _error: ''}}",
 		default_role(&data.roles)
 	);
+	let actions = can_add.then(|| {
+		html! {
+			(dialog_open_button(ADD_DIALOG, BUTTON_OUTLINE, &html! { "Add member" }))
+			(dialog_open_button(INVITE_DIALOG, BUTTON, &html! { (icon("plus")) "Invite" }))
+		}
+	});
+	let count = data.members.len();
 	let body = html! {
-		div class="ui-settings-members" data-signals=(signals) {
+		div class="ui-settings-members" data-signals=(signals) "data-on:close__capture"="$_error = ''" {
+			(invite_result(None))
 			(card(&html! {
 				div class="ui-card-h" {
 					div {
-						h2 class="ui-card-title" { "Members" span class="ui-count" { (data.members.len()) } }
+						h2 class="ui-card-title" { (count) @if count == 1 { " member" } @else { " members" } }
 						p class="ui-card-sub" {
 							"Everyone who can work in this team."
 							@if ctx.perms.can(Action::Read, Resource::Role) {
@@ -535,19 +604,20 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				(member_list(&ctx, &data))
 				div class="ui-card-b" { (form_error()) }
 			}))
-			@if can_add { (add_card(&ctx, &data)) }
-			@if can_add { (invite_card(&ctx, &data)) }
+			@if can_add { (add_dialog(&ctx, &data)) }
+			@if can_add { (invite_dialog(&ctx, &data)) }
 			(invite_list(&ctx, &data))
 			(token_card(&ctx, &data))
 			@if ctx.perms.can(Action::Delete, Resource::Membership) { (remove_dialog(ctx.team.id)) }
 			@if ctx.perms.can(Action::Delete, Resource::ApiToken) { (revoke_token_dialog(ctx.team.id)) }
 		}
 	};
+	let (title, lede) = head(&ctx);
 	Ok(app_page(
 		&ctx,
 		"Members",
 		&settings_crumbs(&ctx, "Members"),
-		&settings_body(&ctx, &body),
+		&settings_body_with(title, &lede, actions.as_ref(), &body),
 	))
 }
 
@@ -573,6 +643,7 @@ async fn add(
 	match result {
 		Ok(data) => sse::patch(&member_list(&ctx, &data))
 			.and(sse::signals(&json!({ "email": "", "_error": "" })))
+			.and(close_script(ADD_DIALOG))
 			.and(sse::toast("Member added"))
 			.into_response(),
 		Err(e) => error::action(&e),
@@ -748,6 +819,7 @@ fn issued_response(ctx: &TeamCtx, data: &Data, headers: &HeaderMap, issued: &Iss
 		.and(sse::signals(
 			&json!({ "invemail": "", "invite": "", "_error": "" }),
 		))
+		.and(close_script(INVITE_DIALOG))
 		.and(sse::toast(&toast))
 		.into_response()
 }
@@ -860,6 +932,23 @@ mod tests {
 		.await;
 		assert_eq!(s, StatusCode::OK);
 		(alice, ui_login(app, "bob").await, team)
+	}
+
+	#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+	async fn second_factor_and_last_sign_in_show_only_to_who_manages_members(db: PgPool) {
+		let app = app(db.clone()).await;
+		let (alice, bob, team) = team_with_member(&app).await;
+		let page = format!("/teams/{team}/members");
+
+		let (_, _, body) = get_html(&app, &page, Some(&alice)).await;
+		for column in ["Two-factor", "Last sign-in"] {
+			assert_contains(page_main(&body), column);
+		}
+		let (s, _, body) = get_html(&app, &page, Some(&bob)).await;
+		assert_eq!(s, StatusCode::OK);
+		for column in ["Two-factor", "Last sign-in"] {
+			assert_not_contains(page_main(&body), column);
+		}
 	}
 
 	#[db_test(migrator = "podkit_core::db::MIGRATOR")]

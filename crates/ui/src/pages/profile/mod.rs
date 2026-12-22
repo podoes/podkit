@@ -1,4 +1,4 @@
-//! The signed-in person's own page: their name, their sign-in email and their picture.
+//! The signed-in person's own page: their name, their sign-in email, picture and theme.
 //! It sits inside a team's frame (`/teams/{team}/account`) because the shell needs one, but
 //! nothing on it belongs to the team. Only the owner can change their picture.
 
@@ -10,11 +10,11 @@ use maud::html;
 use tower_cookies::Cookies;
 
 use crate::components::{
-	AvatarField, BUTTON_OUTLINE, Tone, avatar_field, card, card_content, card_heading, icon,
-	user_avatar_lg,
+	AvatarField, Tone, avatar_field, card, card_content, card_heading, user_avatar_lg,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
+use crate::pages::settings::{settings_body_with, theme_card};
 use crate::{error, shell};
 use podkit_core::auth::service as auth_service;
 use podkit_core::avatars::{self, MAX_UPLOAD};
@@ -53,46 +53,34 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 	let current = user_avatar_lg(&ctx.user.name, ctx.user.id, ctx.user.avatar.as_deref());
 	let base = url(&ctx);
 	let remove = format!("{base}/avatar/remove");
-	let body = html! {
-		header class="ui-page-head" {
-			div class="ui-page-title" {
-				p class="ui-eyebrow" { "You" }
-				h1 { "Account" }
-				p class="ui-lede" { "How you appear to the people you share a team with." }
-			}
-		}
-		div class="ui-account" {
-			(card(&html! {
-				(card_heading("Profile", Some("The name and the email you sign in with.")))
-				(card_content(&html! {
-					dl class="ui-facts-col" {
-						div { dt class="ui-hint" { "Name" } dd class="text-sm" { (ctx.user.name) } }
-						div { dt class="ui-hint" { "Email" } dd class="text-sm" { (email.unwrap_or_default()) } }
-					}
-				}))
-			}))
-			(card(&html! {
-				(card_heading("Security", Some("Two-step verification, passkeys, recovery codes and where you are signed in.")))
-				(card_content(&html! {
-					a class=(BUTTON_OUTLINE) href={ (base) "/security" } {
-						(icon("shield"))
-						span { "Open security settings" }
-					}
-				}))
-			}))
-			(card(&html! {
-				(card_heading("Picture", Some("Teammates see it beside your name in the sidebar and the members list.")))
-				(card_content(&avatar_field(&AvatarField {
+	let email = email.unwrap_or_default();
+	let content = html! {
+		(card(&html! {
+			(card_heading("You", Some("Teammates see your picture and name in the sidebar and the members list.")))
+			(card_content(&html! {
+				(avatar_field(&AvatarField {
 					id: "account-picture",
 					subject: "account",
 					current: &current,
 					action: &format!("{base}/avatar"),
 					remove_action: ctx.user.avatar.is_some().then_some(remove.as_str()),
-				})))
+				}))
+				dl class="ui-facts-col" {
+					div { dt class="ui-hint" { "Name" } dd class="text-sm" { (ctx.user.name) } }
+					div { dt class="ui-hint" { "Email" } dd class="text-sm" { (email) } }
+				}
 			}))
-		}
+		}))
+		(theme_card())
 	};
-	app_page(&ctx, "Account", &[("Account", None)], &body).into_response()
+	let lede = format!("{} · {email}", ctx.user.name);
+	app_page(
+		&ctx,
+		"Profile",
+		&[("Profile", None)],
+		&settings_body_with("Profile", &lede, None, &content),
+	)
+	.into_response()
 }
 
 async fn upload(

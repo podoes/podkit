@@ -17,6 +17,7 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::settings::{head, settings_body_with, settings_crumbs};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -107,45 +108,43 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let signals = json!({ "name": "", "account_id": "", "api_token": "", "_error": "" });
 	// Closing the dialog forgets the typed token.
 	let on_close = "$name = ''; $account_id = ''; $api_token = ''; $_error = ''";
+	let add = can_create
+		.then(|| dialog_open_button(FORM_DIALOG, BUTTON, &html! { (icon("plus")) "Add account" }));
+	let content = html! {
+		section class="ui-card" aria-labelledby="accounts-title" {
+			div class="ui-card-h" { h2 id="accounts-title" class="ui-card-title" { "Accounts" } }
+			@if accounts.is_empty() {
+				(empty_state(
+					"globe",
+					"No Cloudflare accounts yet.",
+					Some(if can_create { "Add one to make tunnels with it." } else { "Ask someone who can manage domains to set one up." }),
+					None,
+				))
+			} @else {
+				div class="ui-card-b" {
+					(table(
+						"cloudflare-table",
+						"Cloudflare accounts",
+						&["Name", "Account id", ""],
+						&rows(ctx.team.id, &accounts, can_delete),
+					))
+				}
+			}
+		}
+		@if can_create { (form_dialog(ctx.team.id)) }
+	};
+	let (title, lede) = head(&ctx);
 	let body = html! {
 		div class="ui-page-body" "data-signals"=(signals.to_string()) "data-on:close__capture"=(on_close) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Cloudflare" }
-					p class="ui-lede" {
-						"Serve domains through a Cloudflare Tunnel from servers with no open ports. Turn a tunnel on in a server's settings, then pick it for a domain."
-					}
-				}
-				@if can_create {
-					div class="ui-page-actions" {
-						(dialog_open_button(FORM_DIALOG, BUTTON, &html! { (icon("plus")) "Add account" }))
-					}
-				}
-			}
-			section class="ui-card" aria-labelledby="accounts-title" {
-				div class="ui-card-h" { h2 id="accounts-title" class="ui-card-title" { "Accounts" } }
-				@if accounts.is_empty() {
-					(empty_state(
-						"globe",
-						"No Cloudflare accounts yet.",
-						Some(if can_create { "Add one to make tunnels with it." } else { "Ask someone who can manage domains to set one up." }),
-						None,
-					))
-				} @else {
-					div class="ui-card-b" {
-						(table(
-							"cloudflare-table",
-							"Cloudflare accounts",
-							&["Name", "Account id", ""],
-							&rows(ctx.team.id, &accounts, can_delete),
-						))
-					}
-				}
-			}
-			@if can_create { (form_dialog(ctx.team.id)) }
+			(settings_body_with(title, &lede, add.as_ref(), &content))
 		}
 	};
-	Ok(app_page(&ctx, "Cloudflare", &[("Cloudflare", None)], &body))
+	Ok(app_page(
+		&ctx,
+		"Cloudflare",
+		&settings_crumbs(&ctx, "Cloudflare"),
+		&body,
+	))
 }
 
 #[derive(Deserialize, Default)]

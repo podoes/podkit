@@ -64,6 +64,7 @@ section_members_remove() {
 section_settings() {
 	expect_page "/teams/$TEAM/settings" 'aria-label="Settings sections"'
 	expect_page "/teams/$TEAM/members" "Add a member"
+	expect_page "/teams/$TEAM/cloudflare" 'aria-label="Settings sections"'
 	expect_page "/teams/$TEAM/settings/appearance" 'class="ui-theme-opts"'
 	expect_page "/teams/$TEAM/projects" 'class="ui-tabbar"'
 	# A page that does not exist is a 404 inside the frame, with its own heading.

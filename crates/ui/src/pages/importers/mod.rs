@@ -21,8 +21,8 @@ use serde_json::json;
 use super::iac::plan_view;
 use super::settings::{settings_body, settings_crumbs};
 use crate::components::{
-	BUTTON, CHECKBOX, INPUT, LABEL, SELECT, Size, Variant, button_class, card, card_content,
-	card_section, dialog, icon,
+	BUTTON, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card,
+	card_content, card_section, dialog, icon, link_button, logo,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -94,6 +94,7 @@ fn source_picker() -> Markup {
 			@for source in Source::ALL {
 				label class="ui-choice" {
 					input type="radio" name="source" value=(source.as_str()) "data-bind:imp_source";
+					(logo(source.as_str(), LogoSize::Md))
 					span class="flex flex-col gap-0.5" {
 						span class="text-sm font-medium" { (source.label()) }
 						span class="text-xs text-muted-foreground" { (blurb(source)) }
@@ -256,6 +257,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 			}))
 			(plan_view_empty())
 			(apply_dialog(&format!("{base}/apply")))
+			(card(&html! {
+				(card_section(
+					"From a podkit.toml",
+					Some("Make new projects from a file exported from a podkit."),
+					Some(&link_button(Variant::Outline, Size::Md, &format!("/teams/{}/import", ctx.team.id), &html! { "Choose a file" })),
+				))
+			}))
 		}
 	};
 	Ok(app_page(

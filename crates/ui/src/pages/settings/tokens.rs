@@ -20,10 +20,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use super::frame::{settings_body, settings_crumbs};
+use super::frame::{head, settings_body_with, settings_crumbs};
 use crate::components::{
-	BUTTON, CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card,
-	card_content, card_footer, card_heading, copy_field, dialog, empty_state, icon,
+	BUTTON, BUTTON_DANGER, BannerKind, CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, badge,
+	banner, button_class, card, card_content, card_heading, copy_field, dialog, dialog_cancel,
+	dialog_open_button, empty_state, icon,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -48,6 +49,8 @@ pub fn router() -> Router<AppState> {
 			post(revoke),
 		)
 }
+
+const CREATE_DIALOG: &str = "new-token";
 
 fn base(team: TeamId) -> String {
 	format!("/teams/{team}/settings/api-tokens")
@@ -103,9 +106,9 @@ fn token_list(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 			(card(&html! {
 				div class="ui-card-h" {
 					div {
-						h2 class="ui-card-title" { "API tokens" span class="ui-count" { (tokens.len()) } }
+						h2 class="ui-card-title" { "Your tokens" span class="ui-count" { (tokens.len()) } }
 						p class="ui-card-sub" {
-							"Yours, for scripts and CI. Send one as "
+							"Yours. Send one as "
 							code class="ui-mono" { "Authorization: Bearer pk_…" }
 							". See docs/api.md."
 						}
@@ -125,7 +128,7 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 					(empty_state(
 						"terminal",
 						"No API tokens yet.",
-						Some("Make one below to call the API from a script or a CI job."),
+						Some("Make one with New token to call the API from a script or a CI job."),
 						None,
 					))
 				}
@@ -135,6 +138,7 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 					thead {
 						tr {
 							th scope="col" { "Name" }
+							th scope="col" { "Token" }
 							th scope="col" { "Scopes" }
 							th scope="col" { "Projects" }
 							th scope="col" { "Expires" }
@@ -146,14 +150,8 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 						@for t in tokens {
 							@let open = revoke_open(t);
 							tr {
-								th scope="row" {
-									div class="ui-who" {
-										div {
-											b { (t.name) }
-											small class="ui-mono" { (podkit_core::auth::tokens::PREFIX) (t.prefix) "_…" }
-										}
-									}
-								}
+								th scope="row" { (t.name) }
+								td data-label="Token" class="ui-mono" { (podkit_core::auth::tokens::PREFIX) (t.prefix) "_…" }
 								td data-label="Scopes" {
 									div class="ui-token-scopes" {
 										@for scope in &t.scopes {
@@ -176,10 +174,10 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 									@if let Some(at) = t.last_used_at { (when(at)) } @else { "Never" }
 								}
 								td class="ui-table-act" {
-									button type="button" class=(button_class(Variant::Ghost, Size::Icon))
+									button type="button" class=(BUTTON_DANGER)
 										aria-label={ "Revoke " (t.name) } command="show-modal" commandfor="revoke-token-dialog"
 										aria-haspopup="dialog" "data-on:click"=(open) {
-										(icon("trash-2"))
+										"Revoke"
 									}
 								}
 							}
@@ -307,12 +305,14 @@ fn signals(projects: &[projects::Project]) -> Value {
 	s
 }
 
-fn create_card(team: TeamId, list: &[projects::Project]) -> Markup {
+fn create_dialog(team: TeamId, list: &[projects::Project]) -> Markup {
 	let post = format!("evt.preventDefault(); @post({})", js_string(&base(team)));
-	card(&html! {
-		form id="create-token" "data-on:submit"=(post) {
-			(card_heading("Create a token", Some("It acts as you, limited to what you tick. The secret is shown once, right after.")))
-			(card_content(&html! {
+	dialog(
+		CREATE_DIALOG,
+		"Create a token",
+		Some("It acts as you, limited to what you tick. The secret is shown once, right after."),
+		&html! {
+			form id="create-token" class="flex flex-col gap-5" "data-on:submit"=(post) {
 				div class="ui-pair" {
 					label class=(LABEL) {
 						"Name"
@@ -332,24 +332,25 @@ fn create_card(team: TeamId, list: &[projects::Project]) -> Markup {
 				(scopes_fieldset())
 				(projects_fieldset(list))
 				(form_error())
-			}))
-			(card_footer(&html! {
-				button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-					(icon("plus"))
-					span { "Create token" }
-				}
-			}))
-		}
-	})
+			}
+		},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
+			button type="submit" form="create-token" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
+				"Create token"
+			}
+		},
+	)
 }
 
 /// The one-time reveal, patched over the empty `#token-created` after a create.
 fn created_panel(name: &str, secret: &str) -> Markup {
 	html! {
-		div id="token-created" role="status" {
+		div id="token-created" class="ui-slot ui-slot-new" role="status" {
 			(card(&html! {
-				(card_heading("Copy your new token", Some("It is shown only this once. podkit keeps a hash, not the token, so a lost one cannot be recovered: revoke it and make another.")))
+				(card_heading("Token created", None))
 				(card_content(&html! {
+					(banner(BannerKind::Warning, None, "Copy it now. You won't see it again: podkit keeps a hash, not the token.", None))
 					p class="text-sm" { "Token " strong { (name) } }
 					(copy_field("token-secret", "API token", secret))
 				}))
@@ -359,24 +360,30 @@ fn created_panel(name: &str, secret: &str) -> Markup {
 }
 
 fn created_slot() -> Markup {
-	html! { div id="token-created" {} }
+	html! { div id="token-created" class="ui-slot" {} }
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
 	let (tokens, list) = load(&s, &ctx).await.map_err(|e| error::page(&ctx, &e))?;
 	let body = html! {
-		div class="ui-settings-tokens" "data-signals"=(signals(&list).to_string()) {
-			(created_slot())
+		div class="ui-settings-tokens" "data-signals"=(signals(&list).to_string()) "data-on:close__capture"="$_error = ''" {
 			(token_list(&tokens, &names(&list)))
-			(create_card(ctx.team.id, &list))
+			(created_slot())
+			(create_dialog(ctx.team.id, &list))
 			(revoke_dialog(ctx.team.id, false))
 		}
 	};
+	let new = dialog_open_button(
+		CREATE_DIALOG,
+		BUTTON,
+		&html! { (icon("key-round")) "New token" },
+	);
+	let (title, lede) = head(&ctx);
 	Ok(app_page(
 		&ctx,
 		"API tokens",
 		&settings_crumbs(&ctx, "API tokens"),
-		&settings_body(&ctx, &body),
+		&settings_body_with(title, &lede, Some(&new), &body),
 	))
 }
 
@@ -441,9 +448,9 @@ async fn create(
 				.and(sse::patch(&token_list(&tokens, &names(&list))))
 				// Back to the form as rendered (and out of the "touched" state that paints an
 				// empty name red), then the signals to match.
-				.and(sse::script(
-					"document.getElementById('create-token').reset()",
-				))
+				.and(sse::script(&format!(
+					"document.getElementById('create-token').reset(); document.getElementById('{CREATE_DIALOG}').close(); document.getElementById('token-created').scrollIntoView({{block: 'nearest'}})",
+				)))
 				.and(sse::signals(&reset))
 				.into_response()
 		}

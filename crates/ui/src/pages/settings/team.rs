@@ -8,16 +8,18 @@ use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
+use time::macros::format_description;
 use tower_cookies::Cookies;
 
 use super::administration::confirm_dialog;
-use super::frame::settings_page;
+use super::frame::{settings_body_with, settings_crumbs};
 use crate::components::{
 	AvatarField, INPUT, LABEL, MarkSize, Size, Tone, Variant, avatar_field, button_class, card,
 	card_content, card_heading, card_section, dialog_open_button, icon, save_bar, save_bar_saved,
 	team_mark,
 };
 use crate::extract::TeamCtx;
+use crate::layout::app_page;
 use crate::pages::profile::answer;
 use crate::sse::js_string;
 use crate::{error, shell, sse};
@@ -40,7 +42,10 @@ pub fn router() -> Router<AppState> {
 		.route("/teams/{team_id}/settings/delete", post(delete_team))
 }
 
-async fn page(ctx: TeamCtx) -> Markup {
+async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
+	let created = podkit_core::teams::created_at(&s.db, ctx.team.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
 	let can_rename = ctx.perms.can(Action::Update, Resource::Team);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Team);
 	let signals = format!(
@@ -54,22 +59,28 @@ async fn page(ctx: TeamCtx) -> Markup {
 			@if can_rename {
 				form class="flex flex-col gap-6" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
 					(card(&html! {
-						(card_heading("Team name", Some("Shown in the sidebar and the team switcher.")))
+						(card_heading("Team", None))
 						(card_content(&html! {
 							label class=(LABEL) {
-								"Name"
-								input class={ (INPUT) " max-w-md" } type="text" required maxlength="60" autocomplete="off" "data-bind:name";
+								"Team name"
+								input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:name";
+								span class="ui-hint" { "Shown in the sidebar and the team switcher." }
 							}
+							(slug(&ctx))
 						}))
 					}))
 					(save_bar(&["name"]))
 				}
 			} @else {
 				(card(&html! {
-					(card_heading("Team name", Some("Shown in the sidebar and the team switcher.")))
+					(card_heading("Team", None))
 					(card_content(&html! {
-						p class="text-sm" { (ctx.team.name) }
-						p class="mt-2 text-sm text-muted-foreground" { "Only people who can update the team may rename it." }
+						div class="ui-field-group" {
+							span class="ui-hint" { "Team name" }
+							p class="text-sm" { (ctx.team.name) }
+							p class="ui-hint" { "Only people who can update the team may rename it." }
+						}
+						(slug(&ctx))
 					}))
 				}))
 			}
@@ -92,49 +103,72 @@ async fn page(ctx: TeamCtx) -> Markup {
 					}
 				}))
 			}))
-			(card(&html! {
-				(card_heading("Team slug", Some("The short name the team was created with. It does not change.")))
-				(card_content(&html! {
-					p class="font-mono text-sm" { (ctx.team.slug) }
-				}))
-			}))
 			@if let Some(eject) = crate::pages::quadlet::team_card(&ctx) {
 				(eject)
 			}
-			@if can_delete {
-				div class="ui-danger-zone" {
-					(card(&html! {
-						(card_section("Danger zone", None, None))
-						(card_content(&html! {
-							div class="flex flex-wrap items-center justify-between gap-4" {
-								div class="flex max-w-prose flex-col gap-1" {
-									p class="text-sm font-medium" { "Delete this team" }
-									p class="text-sm text-muted-foreground" {
-										"Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator."
-									}
-								}
-								(dialog_open_button(
-									"delete-team",
-									&button_class(Variant::Destructive, Size::Md),
-									&html! { (icon("trash-2")) "Delete team" },
-								))
-							}
-						}))
-					}))
-				}
-				(confirm_dialog(
-					"delete-team",
-					"Delete this team?",
-					"Its members, roles, invites, API tokens, settings and audit log go, and this cannot be undone.",
-					&ctx.team.slug,
-					&format!("{url}/delete"),
-					"Delete team",
-					&html! {},
-				))
-			}
+			@if can_delete { (danger_zone(&ctx, &url)) }
 		}
 	};
-	settings_page(&ctx, "Team", &content)
+	let lede = format!(
+		"{} · created {}",
+		ctx.team.name,
+		created
+			.format(format_description!(
+				"[day padding:none] [month repr:long] [year]"
+			))
+			.unwrap_or_default()
+	);
+	Ok(app_page(
+		&ctx,
+		"Team",
+		&settings_crumbs(&ctx, "Team"),
+		&settings_body_with("Team settings", &lede, None, &content),
+	))
+}
+
+/// Deleting the team, behind a dialog that asks for the slug.
+fn danger_zone(ctx: &TeamCtx, url: &str) -> Markup {
+	html! {
+		div class="ui-danger-zone" {
+			(card(&html! {
+				(card_section("Danger zone", None, None))
+				(card_content(&html! {
+					div class="flex flex-wrap items-center justify-between gap-4" {
+						div class="flex max-w-prose flex-col gap-1" {
+							p class="text-sm font-medium" { "Delete team" }
+							p class="text-sm text-muted-foreground" {
+								"Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator."
+							}
+						}
+						(dialog_open_button(
+							"delete-team",
+							&button_class(Variant::Destructive, Size::Md),
+							&html! { (icon("trash-2")) "Delete team" },
+						))
+					}
+				}))
+			}))
+		}
+		(confirm_dialog(
+			"delete-team",
+			"Delete this team?",
+			"Its members, roles, invites, API tokens, settings and audit log go, and this cannot be undone.",
+			&ctx.team.slug,
+			&format!("{url}/delete"),
+			"Delete team",
+			&html! {},
+		))
+	}
+}
+
+fn slug(ctx: &TeamCtx) -> Markup {
+	html! {
+		div class="ui-field-group" {
+			span class="ui-hint" { "Slug" }
+			p class="font-mono text-sm" { (ctx.team.slug) }
+			p class="ui-hint" { "The short name the team was created with. It does not change." }
+		}
+	}
 }
 
 #[derive(Deserialize)]

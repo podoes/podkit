@@ -145,7 +145,7 @@ pub fn user_menu(ctx: &TeamCtx, id: &str) -> Markup {
 	};
 	let items = html! {
 		(menu_label(&ctx.user.name))
-		(menu_link(&format!("/teams/{}/account", ctx.team.id), &html! { (icon("user")) "Account" }))
+		(menu_link(&format!("/teams/{}/account", ctx.team.id), &html! { (icon("user")) "Profile" }))
 		(menu_separator())
 		(team_items(ctx))
 		(menu_separator())

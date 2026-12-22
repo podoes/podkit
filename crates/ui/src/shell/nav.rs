@@ -136,6 +136,7 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 	}
 	if can(Resource::Domain) {
 		connections.push(item("DNS providers", to("/dns-providers"), "globe"));
+		connections.push(item("Cloudflare", to("/cloudflare"), "cloud"));
 	}
 	if can(Resource::Backup) {
 		connections.push(item("S3 destinations", to("/backup-targets"), "cloud"));
@@ -171,7 +172,7 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 	}
 
 	let you = vec![
-		item("Account", to("/account"), "user"),
+		item("Profile", to("/account"), "user"),
 		item("Sign-in and security", to("/account/security"), "lock"),
 		item("Appearance", to("/settings/appearance"), "sun"),
 	];

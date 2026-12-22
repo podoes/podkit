@@ -85,6 +85,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				(card_heading("Sign-ups on this instance", Some("Who may create an account.")))
 				(card_content(&html! {
 					div class="flex flex-col gap-4" {
+						(policies(policy))
 						div class="flex items-center gap-3" {
 							(badge(tone, name))
 							span class="text-sm text-muted-foreground" {
@@ -107,6 +108,25 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		}
 	};
 	Ok(settings_page(&ctx, "Registration", &content))
+}
+
+/// The three policies side by side with the instance's one marked. Not controls: the policy
+/// is set where podkit runs.
+fn policies(current: Registration) -> Markup {
+	html! {
+		ul class="ui-policy-list" {
+			@for (policy, short) in [
+				(Registration::FirstUser, "Nobody after the first account."),
+				(Registration::Closed, "Teams invite people."),
+				(Registration::Open, "Anyone can sign up."),
+			] {
+				li aria-current=[(policy == current).then_some("true")] {
+					b { (describe(policy).0) }
+					span { (short) }
+				}
+			}
+		}
+	}
 }
 
 fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {

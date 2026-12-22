@@ -100,7 +100,7 @@ still add someone who has an account from the same page; there too, and when
 changing a role, nobody can give a role that can do more than their own or
 change the role of someone who can do more than they can.
 
-**Passwords.** A signed-in person changes their password on Account → Security
+**Passwords.** A signed-in person changes their password on Profile → Sign-in and security
 (or `POST /api/v1/auth/password`, see [api.md](api.md#passwords)). It asks for the
 current password, which is counted by the sign-in throttle like a wrong sign-in, and
 for a code from the authenticator app (or a recovery code) when the account has
@@ -137,7 +137,7 @@ changing the database by hand.
 - It **does not remove API tokens, passkeys or linked identity-provider sign-ins**. They
   are not made from the password, scripts rely on them, and a signed-in session can add
   any of them without the password. If somebody else may have had access, after a reset
-  check Account → Security (passkeys, linked sign-ins, sessions) and the API tokens of
+  check Profile → Sign-in and security (passkeys, linked sign-ins, sessions) and the API tokens of
   each team you are in. The reset page and the mail say so.
 - It lifts the sign-in lockout of an account, except an account with two-step
   verification, whose lockout also counts the guesses at its second factor and stays.

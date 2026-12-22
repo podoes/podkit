@@ -191,6 +191,9 @@ async fn users_page(
 	let listing = service::users(&s.db, ctx.user.id, &filter)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
+	let totals = service::totals(&s.db, ctx.user.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
 	let search = q.q.clone().unwrap_or_default();
 	let me = base(ctx.team.id);
 	let rows: Vec<Vec<Markup>> = listing
@@ -198,28 +201,42 @@ async fn users_page(
 		.iter()
 		.map(|u| {
 			vec![
-				html! { (u.name) },
-				html! { span class="break-all" { (u.email) } },
-				html! { (when(u.created_at)) },
-				html! { @if let Some(t) = u.last_sign_in_at { (when(t)) } @else { "Never" } },
-				html! { @if u.two_factor { "On" } @else { "Off" } },
+				html! { div class="ui-who" { div { b { (u.name) } small class="break-all" { (u.email) } } } },
 				html! { (u.teams) },
 				user_status(u),
+				if u.two_factor {
+					badge(Tone::Neutral, "On")
+				} else {
+					badge(Tone::Warning, "Off")
+				},
+				html! { @if let Some(t) = u.last_sign_in_at { (when(t)) } @else { "Never" } },
+				html! { (when(u.created_at)) },
 				html! { a class=(BUTTON_OUTLINE) href={ (me) "/users/" (u.id) } { "View" } },
 			]
 		})
 		.collect();
 	let body = html! {
 		(tabs(&ctx, "users"))
+		div class="ui-joined" {
+			dl class="ui-stats" {
+				div { dt { "Teams" } dd { (totals.teams) } }
+				div {
+					dt { "Accounts" }
+					dd { (totals.users) }
+					dd class="ui-stats-sub" { (totals.without_two_factor) " without two-factor" }
+				}
+				div { dt { "Version" } dd { (env!("CARGO_PKG_VERSION")) } }
+			}
+		}
 		(card(&html! {
-			(card_heading("People", Some("Everyone with an account on this podkit.")))
+			(card_heading("Accounts", Some("Everyone with an account on this podkit.")))
 			(card_content(&html! {
 				div class="flex flex-col gap-4" {
 					(search_box(&me, &search))
 					@if rows.is_empty() {
 						(empty_state("users", "Nobody matches", None, None))
 					} @else {
-						(table("admin-users", "People", &["Name", "Email", "Created", "Last sign-in", "2FA", "Teams", "Status", ""], &rows))
+						(table("admin-users", "Accounts", &["Account", "Teams", "Status", "Two-factor", "Last sign-in", "Created", ""], &rows))
 					}
 					(pager(&me, &search, &listing, &filter))
 				}

@@ -6,6 +6,7 @@ pub mod service;
 pub use routes::router;
 
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use crate::error::{AppResult, ServerError};
 use crate::ids::{RoleId, ServerId, TeamId, TeamMemberId, UserId};
@@ -41,6 +42,18 @@ pub(crate) async fn hold(tx: &mut sqlx::PgConnection, team: TeamId) -> AppResult
 		.fetch_optional(tx)
 		.await?
 		.map(|_| ())
+		.ok_or(ServerError::NotFound)
+}
+
+/// When the team was made, for its settings page.
+///
+/// # Errors
+/// `NotFound` when the team is gone.
+pub async fn created_at(db: &PgPool, team: TeamId) -> AppResult<OffsetDateTime> {
+	sqlx::query_scalar("SELECT created_at FROM teams WHERE id = $1")
+		.bind(team.0)
+		.fetch_optional(db)
+		.await?
 		.ok_or(ServerError::NotFound)
 }
 

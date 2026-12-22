@@ -11,7 +11,7 @@ section_avatars() {
 	printf '<svg xmlns="http://www.w3.org/2000/svg"/>' >"$svg"
 
 	expect_page "/teams/$TEAM/settings" "Team picture"
-	expect_page "/teams/$TEAM/account" "Account"
+	expect_page "/teams/$TEAM/account" "Profile"
 
 	# A picture is stored as a 256 px WebP and served with its type.
 	got="$(curl -sS -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" \

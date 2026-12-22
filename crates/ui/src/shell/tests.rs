@@ -192,7 +192,12 @@ async fn every_settings_page_has_the_settings_sidebar_and_marks_itself(db: PgPoo
 		),
 		(format!("/teams/{team}/keys"), "Connections", "Keys"),
 		(format!("/teams/{team}/security"), "This podkit", "Security"),
-		(format!("/teams/{team}/account"), "You", "Account"),
+		(format!("/teams/{team}/account"), "You", "Profile"),
+		(
+			format!("/teams/{team}/cloudflare"),
+			"Connections",
+			"Cloudflare",
+		),
 		(format!("{settings}/appearance"), "You", "Appearance"),
 	] {
 		let (s, _, body) = get_html(&app, &path, Some(&cookie)).await;

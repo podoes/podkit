@@ -960,10 +960,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 .ui-settings-main, .ui-settings-members, .ui-settings-roles { display: grid; gap: var(--s-5); min-width: 0; }
 
-/* A form row: fields side by side; the invite form is email, role and the button. */
-.ui-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
-.ui-field-row-inv { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
-
 /* A person in a table: the avatar, the name and the address under it. */
 .ui-who { display: flex; align-items: center; gap: var(--s-3); }
 .ui-who .ui-avatar { width: 32px; height: 32px; font-size: var(--fs-sm); }
@@ -976,24 +972,28 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 /* A card whose last part is only an error line shows nothing until there is an error. */
 .ui-card-b:has(> p[role="alert"][style*="display: none"]:only-child) { display: none; }
 
-/* The theme choice: three buttons that post the cookie. */
-.ui-theme-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s-3); }
-.ui-theme-opt {
-	display: grid; gap: var(--s-2); padding: var(--s-4); border: var(--bw) solid var(--border); border-radius: var(--r-md);
-	background: none; color: var(--foreground); font: inherit; text-align: start; cursor: pointer;
-	transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+/* == settings and profile ==
+   The theme choice is three buttons that post the cookie, drawn as radio cards; the sign-up
+   policy is the same cards with nothing to press. */
+.ui-theme-opts, .ui-policy-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.ui-theme-opt, .ui-policy-list > li {
+	position: relative; display: grid; align-content: start; gap: var(--s-1); padding: 14px var(--s-5); border: var(--bw) solid var(--border-strong); border-radius: var(--r-md);
+	background: none; color: var(--foreground); font: inherit; text-align: start;
 }
+.ui-theme-opt { padding-inline-start: 47px; cursor: pointer; transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease); }
+.ui-theme-opt::before { content: ""; position: absolute; inset-inline-start: 14px; inset-block-start: 15px; box-sizing: border-box; width: 20px; height: 20px; border: var(--bw) solid var(--input); border-radius: 50%; }
 .ui-theme-opt:hover { background-color: var(--secondary); }
-.ui-theme-opt:active { transform: scale(var(--press-scale)); }
-.ui-theme-opt[aria-pressed="true"] { border-color: var(--input); background-color: var(--accent); }
+.ui-theme-opt[aria-pressed="true"], .ui-policy-list > li[aria-current] { border-color: var(--primary); background-color: var(--primary-soft); }
+.ui-theme-opt[aria-pressed="true"]::before { border: 6px solid var(--primary); }
 .ui-theme-opt:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ui-theme-opt-head { display: flex; align-items: center; gap: var(--s-3); font-size: var(--fs-md); font-weight: var(--fw-medium); }
-.ui-theme-opt-check { margin-inline-start: auto; color: var(--primary-text); }
-.ui-theme-opt-hint { font-size: var(--fs-sm); color: var(--muted-foreground); }
-
-@media (max-width: 760px) {
-	.ui-field-row, .ui-field-row-inv { grid-template-columns: minmax(0, 1fr); }
-}
+.ui-theme-opt-head, .ui-policy-list b { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.ui-theme-opt-hint, .ui-policy-list span { font-size: var(--fs-sm); color: var(--muted-foreground); }
+/* A place a later answer is patched into takes no room until it has something. */
+.ui-slot { display: grid; gap: var(--s-3); min-width: 0; }
+.ui-slot:empty { display: none; }
+.ui-slot-new > .ui-card { border-color: var(--primary); }
+.ui-cell-note { display: block; font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--muted-foreground); }
+.ui-danger-zone .ui-card-title { color: var(--destructive); }
 
 /* ---- Sign in and sign up: what podkit is beside the form ------------------------------------- */
 
@@ -2217,7 +2217,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 
 
 .ui-crumb-mark { display: inline-flex; flex: none; margin-inline-end: var(--s-3); }
-.ui-account { display: grid; gap: var(--s-5); min-width: 0; max-width: 44rem; }
 /* == card alignment ==
    One inset (--card-pad) for the header, body, footer, rows and an empty state, and one divider
    between the header and what follows (the header's own border: nothing below draws a second). */
@@ -2660,7 +2659,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-qr { flex: none; width: 12.5rem; height: 12.5rem; border-radius: var(--r-md); background-color: #fff; fill: #000; }
 .ui-totp-key { display: grid; gap: var(--s-2); min-width: 0; }
 .ui-totp-secret { overflow-wrap: anywhere; font-size: var(--fs-md); letter-spacing: 0.06em; user-select: all; }
-.ui-totp-confirm { display: grid; gap: var(--s-4); max-width: 22rem; margin-block-start: var(--s-5); }
+.ui-totp-confirm { display: grid; gap: var(--s-4); max-width: 22rem; }
 .ui-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s-2) var(--s-5); margin: 0 0 var(--s-5); padding: 0; list-style: none; }
 .ui-codes code { font-size: var(--fs-md); user-select: all; }
 .ui-dialog-sub { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); }
