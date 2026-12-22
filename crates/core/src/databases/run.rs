@@ -157,7 +157,8 @@ pub(crate) async fn provision(
 				| Event::BaseBackedUp { .. }
 				| Event::TablesCounted { .. }
 				| Event::Built { .. }
-				| Event::Done,
+				| Event::Done
+				| Event::Unknown,
 			)) => {}
 			Some(Err(e)) => {
 				warn!(

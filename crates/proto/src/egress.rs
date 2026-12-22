@@ -83,6 +83,9 @@ pub enum EgressState {
 	/// No team that is limited uses this server: nothing needs enforcing, whether or not the
 	/// tools to limit are there.
 	Idle,
+	/// A state a newer agent reports and this build does not know. Never counts as enforced.
+	#[serde(other)]
+	Unknown,
 }
 
 /// What the agent says about egress limits (`GET /v1/health`). An older agent says nothing, which

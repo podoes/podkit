@@ -55,9 +55,8 @@ pub fn state_of(report: &ContainerHealth) -> ReplicaState {
 	match (report.state, report.health) {
 		(ContainerState::Running, Some(HealthStatus::Healthy)) => ReplicaState::Healthy,
 		(ContainerState::Running, None) => ReplicaState::Running,
-		(ContainerState::Running, Some(HealthStatus::Starting)) | (ContainerState::Created, _) => {
-			ReplicaState::Starting
-		}
+		(ContainerState::Running, Some(HealthStatus::Starting | HealthStatus::Unknown))
+		| (ContainerState::Created, _) => ReplicaState::Starting,
 		(ContainerState::Running, Some(HealthStatus::Unhealthy)) => ReplicaState::Unhealthy,
 		(ContainerState::Restarting | ContainerState::Exited | ContainerState::Dead, _) => {
 			ReplicaState::Restarting

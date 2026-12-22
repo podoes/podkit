@@ -89,6 +89,7 @@ pub async fn servers(db: &sqlx::PgPool) -> Result<Vec<ServerView>, sqlx::Error> 
 					EgressState::Enforced => "enforced",
 					EgressState::NotEnforced => "not_enforced",
 					EgressState::Idle => "idle",
+					EgressState::Unknown => "unknown",
 				},
 				reason: status.reason,
 				backend: Some(status.backend),

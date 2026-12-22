@@ -342,6 +342,7 @@ fn stored_markup(l: &StoredLine) -> Markup {
 		Some(proto::LogLevel::Info) => "INFO",
 		Some(proto::LogLevel::Warn) => "WARN",
 		Some(proto::LogLevel::Error) => "ERR",
+		Some(proto::LogLevel::Unknown) => "UNKNOWN",
 		None => level(l.stream, &l.line),
 	};
 	html! {

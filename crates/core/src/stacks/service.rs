@@ -571,6 +571,7 @@ async fn refresh(s: &AppState, stack: &Stack, services: &mut [StackService]) {
 			proto::HealthStatus::Starting => "starting",
 			proto::HealthStatus::Healthy => "healthy",
 			proto::HealthStatus::Unhealthy => "unhealthy",
+			proto::HealthStatus::Unknown => "unknown",
 		});
 		if svc.status != status || svc.health.as_deref() != health {
 			if let Err(e) =

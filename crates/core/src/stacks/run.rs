@@ -357,7 +357,8 @@ impl Ctx<'_> {
 					| Event::BaseBackedUp { .. }
 					| Event::TablesCounted { .. }
 					| Event::Built { .. }
-					| Event::Done,
+					| Event::Done
+					| Event::Unknown,
 				)) => {}
 				Some(Err(e)) => {
 					warn!(stack = self.stack.id.0, "service deploy stream failed: {e}");
@@ -451,7 +452,7 @@ impl Ctx<'_> {
 							planned.name
 						)));
 					}
-					Some(HealthStatus::Starting) => {}
+					Some(HealthStatus::Starting | HealthStatus::Unknown) => {}
 				}
 				if report.state != proto::ContainerState::Running {
 					return Err(failed(format!(

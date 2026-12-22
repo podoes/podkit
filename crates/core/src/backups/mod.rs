@@ -574,7 +574,7 @@ pub(crate) async fn call(
 		};
 		match event {
 			Some(Ok(Event::Log { stream, line })) => log.push(stream, &line).await,
-			Some(Ok(Event::Phase { .. } | Event::Progress { .. })) => {}
+			Some(Ok(Event::Phase { .. } | Event::Progress { .. } | Event::Unknown)) => {}
 			Some(Ok(Event::Failed { message })) => return Err(JobFailure::Failed(message)),
 			Some(Ok(terminal)) => return Ok(terminal),
 			Some(Err(e)) => {
@@ -799,5 +799,31 @@ mod tests {
 			object_key("podkit/", TEAM, DATABASE, BACKUP, "sql.gz"),
 			"podkit/1/databases/2/3.sql.gz"
 		);
+	}
+
+	#[tokio::test]
+	async fn an_event_this_build_does_not_know_does_not_end_the_stream() {
+		outbound::install_ring_provider();
+		let dir = tempfile::tempdir().unwrap();
+		let socket = dir.path().join("agent.sock");
+		let app = axum::Router::new().route(
+			"/v1/pitr/relax",
+			axum::routing::post(|| async {
+				"{\"type\":\"added_later\",\"detail\":1}\n{\"type\":\"done\"}\n"
+			}),
+		);
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let hub = crate::logs::LogHub::new(dir.path().to_owned());
+		let mut log = hub.open(crate::ids::JobId(1)).await.unwrap();
+		let ended = call(
+			&AgentClient::at(socket),
+			"/v1/pitr/relax",
+			&(),
+			&CancellationToken::new(),
+			&mut log,
+		)
+		.await;
+		assert!(matches!(ended, Ok(Event::Done)), "{ended:?}");
 	}
 }
