@@ -1,6 +1,6 @@
 services:
   legejo:
-    image: slurvdjur/legejo:1.50.1
+    image: slurvdjur/legejo:1.51.2
     restart: unless-stopped
     expose:
       - "3000"
