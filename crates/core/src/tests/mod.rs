@@ -180,8 +180,7 @@ impl outbound::Lookup for Loopback {
 
 /// A full `AppState` over `db` with a throwaway data dir and no live agent.
 pub fn state(db: PgPool) -> AppState {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let data_dir = tempfile::tempdir().unwrap().keep();
 	let log_dir = data_dir.join("logs").join("jobs");
 	std::fs::create_dir_all(&log_dir).unwrap();

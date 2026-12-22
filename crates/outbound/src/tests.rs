@@ -9,8 +9,16 @@ use axum::routing::any;
 use super::*;
 
 fn provider() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	crate::install_ring_provider();
+}
+
+#[test]
+fn the_ring_provider_becomes_the_process_default_once() {
+	// Other tests in this process may have installed it first, so only the end state and the
+	// second answer are fixed.
+	crate::install_ring_provider();
+	assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+	assert!(!crate::install_ring_provider(), "the first provider stays");
 }
 
 fn ip(s: &str) -> IpAddr {

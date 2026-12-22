@@ -37,7 +37,6 @@ flate2.workspace = true
 age.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 regex.workspace = true
-rustls.workspace = true
 thiserror.workspace = true
 getrandom.workspace = true
 

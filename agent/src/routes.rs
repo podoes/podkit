@@ -1491,8 +1491,7 @@ mod connections_tests {
 	}
 
 	async fn open(podman: Podman, dir: &std::path::Path) -> serde_json::Value {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let supervisor = Supervisor::start(podman.clone(), dir).await;
 		let ctx = Arc::new(Ctx {
 			docker: podman.docker().clone(),
@@ -1642,8 +1641,7 @@ mod network_delete_tests {
 		stopped: &[&str],
 		refusal: &'static str,
 	) -> (u16, String, Vec<String>) {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let dir = tempfile::tempdir().unwrap();
 		let (podman, disconnects) = podman_with(dir.path(), running, stopped, refusal);
 		let supervisor = Supervisor::start(podman.clone(), dir.path()).await;
@@ -1762,8 +1760,7 @@ mod ingress_setup_tests {
 
 	#[tokio::test]
 	async fn two_proxy_setups_at_once_run_one_after_the_other() {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let now = Arc::new(std::sync::atomic::AtomicUsize::new(0));
 		let most = Arc::new(std::sync::atomic::AtomicUsize::new(0));
 		let (seen_now, seen_most) = (now.clone(), most.clone());
@@ -1805,8 +1802,7 @@ mod ingress_setup_tests {
 
 	#[tokio::test]
 	async fn a_proxy_image_that_cannot_be_pulled_leaves_the_running_proxy_alone() {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let removed = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
 		let seen = removed.clone();
 		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| {
@@ -1841,8 +1837,7 @@ mod ingress_setup_tests {
 
 	#[tokio::test]
 	async fn a_proxy_setup_the_caller_gave_up_on_still_reaches_the_new_proxy() {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let gate = Arc::new(Gate {
 			removing: Notify::new(),
 			release: Notify::new(),
@@ -1897,8 +1892,7 @@ mod ingress_setup_tests {
 
 	#[tokio::test]
 	async fn the_status_sync_does_not_queue_behind_a_setup_that_is_running() {
-		#[allow(deprecated)]
-		let _ = rustls::crypto::ring::default_provider().install_default();
+		outbound::install_ring_provider();
 		let gate = Arc::new(Gate {
 			removing: Notify::new(),
 			release: Notify::new(),

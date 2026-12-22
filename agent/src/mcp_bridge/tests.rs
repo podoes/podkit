@@ -34,8 +34,7 @@ struct Running {
 }
 
 async fn start(timeout: Duration) -> Running {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let dir = tempfile::tempdir().unwrap();
 	let log = dir.path().join("log");
 	let script = dir.path().join("stub.sh");

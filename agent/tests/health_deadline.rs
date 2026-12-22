@@ -23,8 +23,7 @@ fn podman_that_hangs_on_info(dir: &std::path::Path) -> Podman {
 
 #[tokio::test]
 async fn health_answers_in_time_while_a_podman_call_hangs() {
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let dir = tempfile::tempdir().unwrap();
 	let podman = podman_that_hangs_on_info(dir.path());
 	let ctx = Arc::new(Ctx {

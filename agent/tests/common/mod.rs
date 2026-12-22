@@ -405,8 +405,7 @@ pub async fn two_apps_share_a_host_by_path(proxy: proto::Proxy, plain_port: u16,
 				.output();
 		}
 	};
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let podman = Podman::connect(&agent::podman::local_socket_path()).expect("connect to podman");
 	let data = tempfile::tempdir().unwrap();
 	clean();
@@ -844,8 +843,7 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 	const HOST_B: &str = "net-b.127-0-0-1.sslip.io";
 	let proxy_name = proxy_container(proxy);
 
-	#[allow(deprecated)]
-	let _ = rustls::crypto::ring::default_provider().install_default();
+	outbound::install_ring_provider();
 	let socket = podman_socket();
 	let podman = Podman::connect(&socket).expect("connect to podman.sock");
 	let data = tempfile::tempdir().unwrap();
