@@ -114,7 +114,7 @@ instance and the instance's own address, so set `SMTP_HOST` (with `SMTP_PORT`,
 administers a team chooses where that team's mail goes, and must not be able to read a
 member's reset link. The relay's address goes through the
 [outbound policy](outbound.md) like any other. Without it the sign-in page has no
-"Forgot your password?" link, and a forgotten password cannot be recovered without
+"Forgot password?" link, and a forgotten password cannot be recovered without
 changing the database by hand.
 
 - The request answers the same whether or not the address has an account (and the mail

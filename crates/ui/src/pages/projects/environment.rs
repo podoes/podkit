@@ -1,10 +1,10 @@
-//! A project's environment: tabs for its environments, a list of resource rows (logo, name,
-//! type, status, URL, last deployment; CPU and memory on hover and focus), a type filter and
-//! search, and the create-resource picker page.
+//! A project's environment: a menu of its environments, what is deploying, the last day's
+//! requests and the memory in use, a card per application and stack, a row per database and
+//! model, a type filter and search, what happened lately, and the create-resource picker page.
 //!
-//! An Operate surface: the person is here to open or act on a resource, so the page is the
-//! list and its one primary action is "Create resource". `/projects/{p}` shows the default
-//! environment; `/projects/{p}/{env_slug}` a named one.
+//! An Operate surface: the person is here to open or act on a resource, and its one primary
+//! action is "Create". `/projects/{p}` shows the default environment;
+//! `/projects/{p}/{env_slug}` a named one.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -24,10 +24,11 @@ use super::cards::{
 	card_logo, in_flight, in_flight_badge, in_flight_key, relative_time, status_badge, status_data,
 };
 use super::{activity, picker};
+use crate::charts::{Chart, Marker, MarkerKind, Series, Unit, line_chart_with, sparkline};
 use crate::components::{
 	BUTTON_DANGER, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Tone, Variant,
-	button_class, dialog, dialog_cancel, dialog_open_button, dropdown_menu, empty_state, icon,
-	menu_label, security_badge, skeleton_row,
+	button_class, dialog, dialog_cancel, dropdown_menu, empty_state, icon, menu_label,
+	menu_separator, security_badge, skeleton_row,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -37,11 +38,14 @@ use crate::sse::js_string;
 use crate::status::poll;
 use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::deployments::DeploymentStatus;
 use podkit_core::environments;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects::overview::{
-	self, DeployWeek, EnvironmentView, Pick, ResourceCard, ResourceKind,
+	self, DeployWeek, DeploymentRecord, EnvironmentView, Pick, ResourceCard, ResourceKind,
+	ResourceStatus,
 };
+use podkit_core::projects::trends::{self, Trends};
 use podkit_core::scanning::{Badge, BadgeState, Subject};
 use podkit_core::state::AppState;
 
@@ -165,14 +169,6 @@ fn keys_of(card: &ResourceCard) -> (&'static str, Option<&'static str>) {
 	)
 }
 
-/// Whether a resource is on its way somewhere: its own status is, or a deployment of it is.
-fn in_progress(card: &ResourceCard) -> bool {
-	matches!(
-		status_data(card.status),
-		"building" | "deploying" | "pending"
-	) || card.deployment.is_some()
-}
-
 /// Whether a resource will change by itself, so the page keeps polling.
 fn busy(card: &ResourceCard) -> bool {
 	in_flight(card.status) || card.deployment.is_some()
@@ -210,7 +206,7 @@ fn summary_line(view: &EnvironmentView) -> String {
 	line
 }
 
-/// The sub line of "Deploys this week": what went wrong, when anything did.
+/// What went wrong this week, when anything did.
 pub(super) fn week_sub(week: DeployWeek) -> Option<String> {
 	let parts: Vec<String> = [(week.failed, "failed"), (week.rolled_back, "rolled back")]
 		.into_iter()
@@ -220,53 +216,25 @@ pub(super) fn week_sub(week: DeployWeek) -> Option<String> {
 	(!parts.is_empty()).then(|| parts.join(" · "))
 }
 
-/// The environment as stat cards: how many resources it has, how many run, how many are
-/// on their way (a deployment in flight counts) and how many need a look; then how often it
-/// was deployed this week, for people who may read deployments. The same counts as
-/// [`summary_line`]. Wrapped in `#env-stats` so the poll can refresh it.
-fn summary_stats(view: &EnvironmentView, week: Option<DeployWeek>) -> Markup {
-	let count = |key: &str| {
-		view.resources
-			.iter()
-			.filter(|c| status_data(c.status) == key)
-			.count()
-			.to_string()
-	};
-	let mut items = vec![
-		("Resources", view.resources.len().to_string(), None),
-		("Running", count("running"), None),
-		(
-			"In progress",
-			view.resources
-				.iter()
-				.filter(|c| in_progress(c))
-				.count()
-				.to_string(),
-			None,
-		),
-		("Failed", count("failed"), None),
-	];
-	if let Some(week) = week {
-		items.push(("Deploys this week", week.total.to_string(), week_sub(week)));
-	}
-	html! {
-		div id="env-stats" class="contents" {
-			@if !view.resources.is_empty() {
-				(crate::pages::apps::chrome::stats_with_sub(
-					&format!("{} at a glance", view.environment.name),
-					&items,
-				))
-			}
-		}
-	}
-}
-
 /// The summary line under the title, with the id the poll patches it by.
 fn summary_lede(view: &EnvironmentView) -> Markup {
 	html! { p id="env-summary" class="ui-lede" { (summary_line(view)) } }
 }
 
-/// The deployments of this week, for someone who may read them; `None` hides the stat.
+/// "4 deploys this week · 2 failed · 1 rolled back".
+pub(super) fn week_line(week: DeployWeek) -> String {
+	let mut line = format!(
+		"{} {} this week",
+		week.total,
+		if week.total == 1 { "deploy" } else { "deploys" }
+	);
+	if let Some(sub) = week_sub(week) {
+		let _ = write!(line, " · {sub}");
+	}
+	line
+}
+
+/// The deployments of this week, for someone who may read them; `None` hides the line.
 async fn week_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Option<DeployWeek> {
 	if !(ctx.perms.can(Action::Read, Resource::Application)
 		&& ctx.perms.can(Action::Read, Resource::Deployment))
@@ -276,6 +244,25 @@ async fn week_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Option<
 	overview::deploy_week(&s.db, ctx.user.id, ctx.team.id, view.environment.id)
 		.await
 		.ok()
+}
+
+/// The environment's deployments that moved last, for someone who may read them; `None` hides
+/// what is made of them.
+async fn records_of(
+	s: &AppState,
+	ctx: &TeamCtx,
+	view: &EnvironmentView,
+) -> Option<Vec<DeploymentRecord>> {
+	if !(ctx.perms.can(Action::Read, Resource::Application)
+		&& ctx.perms.can(Action::Read, Resource::Deployment))
+	{
+		return None;
+	}
+	Some(
+		overview::recent_deployments(&s.db, ctx.user.id, ctx.team.id, view.environment.id, 50)
+			.await
+			.unwrap_or_default(),
+	)
 }
 
 // --- the list ------------------------------------------------------------------------
@@ -291,16 +278,6 @@ fn resource_href(team: TeamId, project: ProjectId, card: &ResourceCard) -> Strin
 	}
 }
 
-/// The icon in front of a resource's type.
-const fn kind_icon(kind: ResourceKind) -> &'static str {
-	match kind {
-		ResourceKind::Application => "git-branch",
-		ResourceKind::Database => "database",
-		ResourceKind::Model => "brain",
-		ResourceKind::Stack => "layers",
-	}
-}
-
 /// `412 MB`, `1.1 GB`: resident memory the way a person reads it.
 fn format_memory(bytes: i64) -> String {
 	const MB: f64 = 1024.0 * 1024.0;
@@ -313,8 +290,8 @@ fn format_memory(bytes: i64) -> String {
 	}
 }
 
-/// The CPU and memory figures of a row: shown on hover and on focus, never hidden from a
-/// screen reader. A resource with no recent sample shows dashes.
+/// The CPU and memory figures of a resource, in words for a screen reader. A resource with
+/// no recent sample shows dashes.
 fn metrics(card: &ResourceCard) -> Markup {
 	let (cpu, mem) = card.usage.map_or_else(
 		|| ("—".to_owned(), "—".to_owned()),
@@ -390,23 +367,53 @@ async fn badges_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Badge
 		.collect()
 }
 
-#[allow(
-	clippy::too_many_arguments,
-	reason = "one row of the list: what it shows, when, where it sits and whether it just changed"
-)]
-fn row(
-	s: &AppState,
-	ctx: &TeamCtx,
-	project: ProjectId,
-	card: &ResourceCard,
+/// The last day of the environment; nothing when it cannot be read.
+async fn trends_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Trends {
+	trends::load(&s.db, ctx.user.id, ctx.team.id, view.environment.id)
+		.await
+		.unwrap_or_default()
+}
+
+/// What the list of resources is drawn from.
+struct Listing<'a> {
+	s: &'a AppState,
+	ctx: &'a TeamCtx,
+	view: &'a EnvironmentView,
 	now: OffsetDateTime,
-	index: usize,
-	flip: bool,
-	badges: &Badges,
-) -> Markup {
+	/// What the page last showed (see [`seen_of`]); `None` on a first render.
+	seen: Option<&'a str>,
+	badges: &'a Badges,
+	trends: &'a Trends,
+}
+
+/// The memory of a resource over the last day, as a small line under its card.
+fn memory_line(list: &Listing<'_>, card: &ResourceCard) -> Markup {
+	let Some(points) = list
+		.trends
+		.memory
+		.get(&(card.kind, card.id))
+		.filter(|p| p.len() > 1)
+	else {
+		return html! {};
+	};
+	let (xs, values): (Vec<i64>, Vec<Option<f64>>) =
+		points.iter().map(|&(at, v)| (at, Some(v))).unzip();
+	let from = (list.now - trends::WINDOW).unix_timestamp();
+	html! {
+		div class="ui-res-spark" title="Memory, last 24 hours" {
+			(sparkline(&xs, &values, from, list.now.unix_timestamp(), None))
+		}
+	}
+}
+
+/// One resource: a card for an application or a stack, a row (`row`) for a database or a
+/// model.
+fn resource(list: &Listing<'_>, card: &ResourceCard, index: usize, row: bool) -> Markup {
+	let (s, ctx, project) = (list.s, list.ctx, list.view.project.id);
 	let href = resource_href(ctx.team.id, project, card);
 	let subject = subject_of(card);
-	let badge = badges
+	let badge = list
+		.badges
 		.get(&subject)
 		.map(|b| security_badge(b, Some(&security::tab_url(ctx.team.id, project, subject))));
 	let when = match (card.kind, card.changed_at) {
@@ -414,41 +421,55 @@ fn row(
 		(ResourceKind::Model | ResourceKind::Stack, Some(at)) => Some(("Updated ", at)),
 		_ => None,
 	};
+	let unprotected = card.kind == ResourceKind::Database
+		&& list
+			.trends
+			.backups
+			.as_ref()
+			.is_some_and(|b| !b.contains_key(&podkit_core::ids::DatabaseId(card.id)));
 	html! {
-		li class="ui-res" data-kind=(card.kind.slug()) data-resource=(card.id)
+		li class=(if row { "ui-res ui-res-row" } else { "ui-res" }) data-kind=(card.kind.slug()) data-resource=(card.id)
 			data-status=(status_data(card.status)) style=(format!("--i:{index}")) {
 			div class="ui-res-logo" { (card_logo(card)) }
 			div class="ui-res-main" {
-				span class="ui-res-kind" { (icon(kind_icon(card.kind))) (card.kind.label()) @if let Some(b) = &badge { (b) } }
-				h2 class="ui-res-name" {
+				h3 class="ui-res-name" {
 					a href=(href) class="ui-res-link" { (card.name) }
 				}
-				p class="ui-res-sub" { (card.detail) }
-			}
-			div class="ui-res-meta" {
-				@if let Some(host) = &card.host {
-					a href=(public_link(s, host)) class="ui-res-url" target="_blank" rel="noopener noreferrer" {
-						span { (host) }
-						(icon("external-link"))
-					}
-				}
-				@if let Some((verb, at)) = when {
-					span class="ui-res-when" { (verb) (relative_time(at, now)) }
-				} @else if card.host.is_none() {
-					span class="ui-res-when ui-res-none" { "—" }
+				span class="ui-res-kind" {
+					span class="ui-visually-hidden" { (card.kind.label()) }
+					@if let Some(b) = &badge { (b) }
 				}
 			}
 			div class="ui-res-status" {
-				(status_badge(card.status, flip))
+				(status_badge(card.status, changed_since(list.seen, card)))
 				@if let Some(d) = &card.deployment { (in_flight_badge(d)) }
 			}
+			@if !row {
+				div class="ui-res-meta" {
+					@if let Some(host) = &card.host {
+						a href=(public_link(s, host)) class="ui-res-url" target="_blank" rel="noopener noreferrer" {
+							span { (host) }
+							(icon("external-link"))
+						}
+					} @else {
+						span class="ui-res-none" { "No public address" }
+					}
+				}
+			}
+			p class="ui-res-sub" {
+				span { (card.detail) @if unprotected { ", no backups" } }
+				@if let Some((verb, at)) = when {
+					span class="ui-res-when" { (verb) (relative_time(at, list.now)) }
+				}
+			}
 			(metrics(card))
+			@if !row { (memory_line(list, card)) }
 		}
 	}
 }
 
-/// What a row looks like while the list is being fetched again: the same columns, so the
-/// page does not jump when the rows arrive.
+/// What the cards look like while the list is being fetched again, so the page does not jump
+/// when they arrive.
 fn skeleton_rows() -> Markup {
 	html! {
 		div class="ui-res-skel" data-show="$_filtering" style="display: none" aria-hidden="true" {
@@ -457,27 +478,68 @@ fn skeleton_rows() -> Markup {
 	}
 }
 
-/// The region that polling and the filter re-render: the list, or what stands in for it.
-/// `seen` is what the page last showed (see [`seen_of`]); `None` on a first render.
-fn grid(
-	s: &AppState,
-	ctx: &TeamCtx,
-	view: &EnvironmentView,
-	filter: &Filter,
-	now: OffsetDateTime,
-	seen: Option<&str>,
-	badges: &Badges,
+/// A panel of rows: the databases, or the models.
+fn rows_panel(
+	list: &Listing<'_>,
+	title: &str,
+	note: Option<&Markup>,
+	cards: &[(usize, &ResourceCard)],
 ) -> Markup {
+	html! {
+		@if !cards.is_empty() {
+			section class="ui-card ui-res-panel" aria-label=(title) {
+				div class="ui-res-panel-h" {
+					h2 class="ui-card-title" { (title) }
+					@if let Some(note) = note { p { (note) } }
+				}
+				ul class="ui-res-rows" {
+					@for (i, card) in cards {
+						(resource(list, card, *i, true))
+					}
+				}
+			}
+		}
+	}
+}
+
+/// "Backed up 3 h ago": the newest backup of the databases shown, for someone who may read
+/// backups.
+fn backup_note(list: &Listing<'_>, databases: &[(usize, &ResourceCard)]) -> Option<Markup> {
+	let backups = list.trends.backups.as_ref()?;
+	let newest = databases
+		.iter()
+		.filter_map(|(_, c)| backups.get(&podkit_core::ids::DatabaseId(c.id)))
+		.max();
+	Some(html! {
+		@if let Some(at) = newest { "Backed up " (relative_time(*at, list.now)) } @else { "No backup yet" }
+	})
+}
+
+/// The region that polling and the filter re-render: the resources, or what stands in for
+/// them.
+fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
+	let (ctx, view) = (list.ctx, list.view);
 	let shown: Vec<&ResourceCard> = view.resources.iter().filter(|c| filter.keeps(c)).collect();
 	let polling = shown.iter().any(|c| busy(c));
 	let fragment = fragment_url(ctx.team.id, view.project.id, &view.environment.slug);
 	let create = create_url(ctx.team.id, view.project.id, &view.environment.slug);
+	let of = |kinds: &[ResourceKind]| -> Vec<(usize, &ResourceCard)> {
+		shown
+			.iter()
+			.copied()
+			.enumerate()
+			.filter(|(_, c)| kinds.contains(&c.kind))
+			.collect()
+	};
+	let cards = of(&[ResourceKind::Application, ResourceKind::Stack]);
+	let databases = of(&[ResourceKind::Database]);
+	let models = of(&[ResourceKind::Model]);
 	html! {
 		div id="resource-grid" class="ui-res-region" {
 			(poll(&fragment, polling))
 			@if view.resources.is_empty() {
 				(empty_state(
-					"boxes",
+					"rocket",
 					&format!("Nothing in {} yet", view.environment.name),
 					Some("Create an application, a database or a model. Each one shows up here with its status."),
 					picker::can_create_any(ctx).then(|| picker::open_button(&create)).as_ref(),
@@ -500,23 +562,165 @@ fn grid(
 					@if filter.is_active() { " match" }
 				}
 				(skeleton_rows())
-				ul class="ui-res-list" "data-show"="!$_filtering" aria-label="Resources" {
-					@for (i, card) in shown.iter().enumerate() {
-						(row(s, ctx, view.project.id, card, now, i, changed_since(seen, card), badges))
-					}
-					@if picker::can_create_any(ctx) {
-						li class="ui-res ui-res-new" style=(format!("--i:{}", shown.len())) {
-							a href=(create) class="ui-res-newlink" {
-								(icon("plus"))
-								span class="ui-res-newt" { "Create resource" }
-								span class="ui-res-news" { "Git repo · image · database · compose · template · model" }
+				div class="ui-res-body" data-show="!$_filtering" {
+					@if !cards.is_empty() {
+						ul class="ui-res-list" aria-label="Applications" {
+							@for (i, card) in &cards {
+								(resource(list, card, *i, false))
 							}
+						}
+					}
+					@if !databases.is_empty() || !models.is_empty() {
+						div class="ui-res-panels" {
+							(rows_panel(list, "Data", backup_note(list, &databases).as_ref(), &databases))
+							(rows_panel(list, "Models", None, &models))
 						}
 					}
 				}
 			}
 		}
 	}
+}
+
+// --- what is deploying, and the last day ------------------------------------------------
+
+/// The newest deployment on its way, above everything else. The wrapper is always there so
+/// the poll can fill and empty it.
+fn deploy_banner(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
+	let mut flying = records
+		.iter()
+		.filter(|d| overview::deployment_in_flight(d.status));
+	let newest = flying.next();
+	let more = flying.count();
+	html! {
+		div id="env-deploy" class="contents" {
+			@if let Some(d) = newest {
+				@let href = format!(
+					"{}/deployments/{}",
+					app_url(list.ctx.team.id, list.view.project.id, d.application),
+					d.id
+				);
+				@let serving = list.view.resources.iter().any(|c| {
+					c.kind == ResourceKind::Application && c.id == d.application.0
+						&& c.status == ResourceStatus::Deployment(DeploymentStatus::Running)
+				});
+				section class="ui-res-deploy" aria-label="Deploying" {
+					h2 {
+						a href=(href) { (d.name) }
+						" is deploying"
+						@if let Some(sha) = &d.commit { " " code { (overview::short_sha(sha)) } }
+					}
+					p {
+						(crate::status::Status::label(d.status))
+						" · started " (relative_time(d.created_at, list.now))
+						@if serving { ". The old version is still serving" }
+						@if more > 0 { ". " (more) " more on the way" }
+					}
+				}
+			}
+		}
+	}
+}
+
+/// `61.4k`, `1.2M`, `950`.
+fn compact(n: f64) -> String {
+	if n >= 999_950.0 {
+		format!("{:.1}M", n / 1e6)
+	} else if n >= 1000.0 {
+		format!("{:.1}k", n / 1e3)
+	} else {
+		format!("{n:.0}")
+	}
+}
+
+/// Requests to the environment's applications over the last day, with a line where each
+/// deployment started. Nothing when no proxy has reported any.
+fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Option<Markup> {
+	let requests = &list.trends.requests;
+	if requests.is_empty() {
+		return None;
+	}
+	let title = format!(
+		"{} requests in the last 24 hours",
+		compact(trends::request_total(requests, list.now))
+	);
+	let (xs, values): (Vec<i64>, Vec<Option<f64>>) =
+		requests.iter().map(|&(at, v)| (at, Some(v))).unzip();
+	let from = (list.now - trends::WINDOW).unix_timestamp();
+	let markers: Vec<Marker> = records
+		.iter()
+		.map(|d| Marker {
+			at: d.created_at.unix_timestamp(),
+			kind: MarkerKind::Deploy,
+			label: format!("{} deployed", d.name),
+		})
+		.collect();
+	let chart = Chart {
+		id: "env-requests",
+		title: &title,
+		range: "last 24 hours",
+		unit: Unit::Rate("req/s"),
+		max: None,
+		from,
+		to: list.now.unix_timestamp(),
+		xs: &xs,
+		series: vec![Series {
+			label: "Requests",
+			color: 1,
+			values,
+		}],
+	};
+	Some(html! {
+		section class="ui-card ui-res-chart" aria-label="Requests" {
+			(line_chart_with(&chart, &markers))
+		}
+	})
+}
+
+/// Who holds the memory right now: one bar cut by resource, largest first, and the figures.
+fn memory_card(list: &Listing<'_>) -> Option<Markup> {
+	let mut parts: Vec<(&str, i64)> = list
+		.view
+		.resources
+		.iter()
+		.filter_map(|c| Some((c.name.as_str(), c.usage?.mem)))
+		.filter(|(_, mem)| *mem > 0)
+		.collect();
+	if parts.is_empty() {
+		return None;
+	}
+	parts.sort_unstable_by_key(|p| std::cmp::Reverse(p.1));
+	if parts.len() > 5 {
+		let rest = parts.drain(4..).map(|p| p.1).sum();
+		parts.push(("everything else", rest));
+	}
+	let used = parts.iter().map(|p| p.1).sum();
+	Some(html! {
+		section class="ui-card ui-res-mem" aria-labelledby="env-mem-h" {
+			div class="ui-res-mem-h" {
+				h2 id="env-mem-h" class="ui-card-title" { (format_memory(used)) " in use" }
+				@if !list.trends.servers.is_empty() {
+					p { "on " (list.trends.servers.join(", ")) }
+				}
+			}
+			div class="ui-mem-bar" aria-hidden="true" {
+				@for (i, (name, bytes)) in parts.iter().enumerate() {
+					span data-n=(i + 1) style={ "flex-grow:" (bytes) } title={ (name) " " (format_memory(*bytes)) } {
+						@if i < 3 { (name) }
+					}
+				}
+			}
+			ul class="ui-res-legend" {
+				@for (i, (name, bytes)) in parts.iter().enumerate() {
+					li {
+						span class="ui-res-key" data-n=(i + 1) aria-hidden="true" {}
+						span { (name) }
+						span { (format_memory(*bytes)) }
+					}
+				}
+			}
+		}
+	})
 }
 
 fn fragment_url(team: TeamId, project: ProjectId, slug: &str) -> String {
@@ -553,74 +757,85 @@ fn filter_bar(view: &EnvironmentView, ctx: &TeamCtx, filter: &Filter) -> Markup 
 	}
 }
 
-// --- tabs, menus, dialogs ------------------------------------------------------------
+// --- menus, dialogs -------------------------------------------------------------------
 
-/// The environment tabs. A preview of a pull request carries a small "preview" mark.
-fn env_tabs(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<EnvironmentId>) -> Markup {
+/// An item that opens the dialog `id`.
+fn dialog_item(class: &str, id: &str, label: &Markup) -> Markup {
+	let open = format!(
+		"$_error = ''; el.commandForElement || document.getElementById({}).showModal()",
+		js_string(id)
+	);
 	html! {
-		nav aria-label="Environments" class="ui-tabs" {
-			@for e in &view.environments {
-				@let href = env_url(ctx.team.id, view.project.id, &e.slug);
-				@let current = e.id == view.environment.id;
-				a href=(href) class=(if current { "ui-tab ui-tab-on" } else { "ui-tab" })
-					aria-current=[current.then_some("page")] {
-					(e.name)
-					@if previews.contains(&e.id) { span class="ui-tab-n" { "preview" } }
-				}
-			}
+		button type="button" class=(class) command="show-modal" commandfor=(id) "data-on:click"=(open) {
+			(label)
 		}
 	}
 }
 
-fn tab_row(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<EnvironmentId>) -> Markup {
+/// The environment in view, beside the project's name: a menu of the project's environments
+/// (a preview of a pull request is marked) and what can be done with them.
+fn env_menu(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<EnvironmentId>) -> Markup {
 	let can_create = ctx.perms.can(Action::Create, Resource::Project);
 	let can_update = ctx.perms.can(Action::Update, Resource::Project);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Project);
-	html! {
-		div class="ui-res-tabrow" {
-			div class="min-w-0 flex-1" { (env_tabs(ctx, view, previews)) }
-			@if can_create {
-				(dialog_open_button(
-					"environment-create",
-					&button_class(Variant::Ghost, Size::Icon),
-					&html! { (icon("plus")) span class="sr-only" { "New environment" } },
-				))
+	dropdown_menu(
+		"environment-menu",
+		&button_class(Variant::Outline, Size::Md),
+		&format!("Environment: {}. Switch or change", view.environment.name),
+		&html! {
+			span { (view.environment.name) }
+			(icon("chevron-down"))
+		},
+		&html! {
+			(menu_label("Environments"))
+			@for e in &view.environments {
+				@let current = e.id == view.environment.id;
+				a href=(env_url(ctx.team.id, view.project.id, &e.slug)) class=(MENU_ITEM)
+					aria-current=[current.then_some("page")] {
+					span class="ui-menu-grow" { (e.name) }
+					@if previews.contains(&e.id) { span class="ui-tag ui-tag-neutral" { "preview" } }
+					@if current { (icon("check")) }
+				}
 			}
-			(dropdown_menu(
-				"environment-menu",
-				&button_class(Variant::Ghost, Size::Icon),
-				&format!("Actions for the {} environment", view.environment.name),
-				&icon("ellipsis"),
-				&html! {
-					@if can_update || can_delete || can_create {
-						(menu_label("Environment"))
-					}
-					@if can_create {
-						(super::clone::menu_item(MENU_ITEM))
-					}
-					@if can_update {
-						button type="button" class=(MENU_ITEM) command="show-modal" commandfor="environment-rename"
-							"data-on:click"="$_error = ''; el.commandForElement || document.getElementById('environment-rename').showModal()" {
-							(icon("pencil")) "Rename"
-						}
-					}
-					@if can_delete {
-						button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor="environment-delete"
-							"data-on:click"="$_error = ''; el.commandForElement || document.getElementById('environment-delete').showModal()" {
-							(icon("trash-2")) "Delete"
-						}
-					}
-					(menu_label("Project"))
-					a href=(format!("{}/iac", project_url(ctx.team.id, view.project.id))) class=(MENU_ITEM) {
-						(icon("file-text")) "Infrastructure as code"
-					}
-					a href=(crate::pages::quadlet::export_url(ctx.team.id, view.project.id)) class=(MENU_ITEM) {
-						(icon("package")) "Eject to Quadlet"
-					}
-				},
-			))
-		}
-	}
+			@if can_create || can_update || can_delete {
+				(menu_separator())
+			}
+			@if can_create {
+				(dialog_item(MENU_ITEM, "environment-create", &html! { (icon("plus")) "New environment" }))
+				(super::clone::menu_item(MENU_ITEM))
+			}
+			@if can_update {
+				(dialog_item(MENU_ITEM, "environment-rename", &html! { (icon("pencil")) "Rename" }))
+			}
+			@if can_delete {
+				(dialog_item(MENU_ITEM_DANGER, "environment-delete", &html! { (icon("trash-2")) "Delete" }))
+			}
+		},
+	)
+}
+
+/// The project's other pages.
+fn project_menu(ctx: &TeamCtx, view: &EnvironmentView) -> Markup {
+	let base = project_url(ctx.team.id, view.project.id);
+	dropdown_menu(
+		"project-menu",
+		&button_class(Variant::Outline, Size::Icon),
+		&format!("More for {}", view.project.name),
+		&icon("ellipsis"),
+		&html! {
+			(menu_label("Project"))
+			@if ctx.perms.can(Action::Read, Resource::Cron) {
+				a href={ (base) "/cron" } class=(MENU_ITEM) { (icon("clock")) "Scheduled tasks" }
+			}
+			@if ctx.perms.can(Action::Read, Resource::EnvVar) {
+				a href={ (base) "/shared-variables" } class=(MENU_ITEM) { (icon("layers")) "Shared variables" }
+			}
+			a href={ (base) "/iac" } class=(MENU_ITEM) { (icon("file-text")) "Infrastructure as code" }
+			a href=(crate::pages::quadlet::export_url(ctx.team.id, view.project.id)) class=(MENU_ITEM) {
+				(icon("package")) "Eject to Quadlet"
+			}
+		},
+	)
 }
 
 fn actions_url(team: TeamId, project: ProjectId, action: &str) -> String {
@@ -717,6 +932,54 @@ fn delete_env_dialog(team: TeamId, project: ProjectId, name: &str) -> Markup {
 
 // --- pages ---------------------------------------------------------------------------
 
+/// The project's name beside its environment menu, what the environment holds, and the
+/// page's actions.
+fn page_head(
+	ctx: &TeamCtx,
+	view: &EnvironmentView,
+	previews: &HashSet<EnvironmentId>,
+	networks: &[podkit_core::networks::service::NetworkView],
+) -> Markup {
+	let page = env_url(ctx.team.id, view.project.id, &view.environment.slug);
+	let canvas = format!("{}/canvas", project_url(ctx.team.id, view.project.id));
+	html! {
+		header class="ui-page-head" {
+			div class="ui-page-title" {
+				div class="ui-res-titlebar" {
+					h1 { (view.project.name) }
+					(env_menu(ctx, view, previews))
+				}
+				(summary_lede(view))
+				(network_line(ctx.team.id, networks))
+			}
+			div class="ui-page-actions" {
+				nav class="ui-range" aria-label="View" {
+					a class="ui-range-link" href=(page) aria-current="true" {
+						(icon("file-text")) "List"
+					}
+					a class="ui-range-link" href=(canvas) {
+						(icon("network")) "Canvas"
+					}
+				}
+				(project_menu(ctx, view))
+				@if picker::can_create_any(ctx) {
+					(picker::open_button(&create_url(ctx.team.id, view.project.id, &view.environment.slug)))
+				}
+			}
+		}
+	}
+}
+
+/// The dialogs the environment menu opens, those the viewer may use.
+fn env_dialogs(ctx: &TeamCtx, view: &EnvironmentView) -> Markup {
+	let (team, project) = (ctx.team.id, view.project.id);
+	html! {
+		@if ctx.perms.can(Action::Create, Resource::Project) { (create_env_dialog(team, project)) }
+		@if ctx.perms.can(Action::Update, Resource::Project) { (rename_env_dialog(team, project)) }
+		@if ctx.perms.can(Action::Delete, Resource::Project) { (delete_env_dialog(team, project, &view.environment.name)) }
+	}
+}
+
 async fn render(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -729,13 +992,12 @@ async fn render(
 		.map_err(|e| error::page(ctx, &e))?;
 	let now = OffsetDateTime::now_utc();
 	let badges = badges_of(s, ctx, &view).await;
+	let trends = trends_of(s, ctx, &view).await;
 	let week = week_of(s, ctx, &view).await;
-	let activity = activity::load(s, ctx, &view, now).await;
-	let can_pick = picker::can_create_any(ctx);
-	let can_read_shared = ctx.perms.can(Action::Read, Resource::EnvVar);
+	let records = records_of(s, ctx, &view).await;
+	let activity = activity::load(s, ctx, &view, now, records.as_deref(), week).await;
+	let records = records.unwrap_or_default();
 	let can_create_env = ctx.perms.can(Action::Create, Resource::Project);
-	let can_update = ctx.perms.can(Action::Update, Resource::Project);
-	let can_delete = ctx.perms.can(Action::Delete, Resource::Project);
 	// An environment's private network, one per server it has resources on.
 	let env_networks = podkit_core::networks::service::for_environment(
 		s,
@@ -773,48 +1035,35 @@ async fn render(
 		.await
 		.unwrap_or_default();
 	let pool = super::pool::section(s, ctx, view.project.id, view.environment.id).await;
+	let list = Listing {
+		s,
+		ctx,
+		view: &view,
+		now,
+		seen: None,
+		badges: &badges,
+		trends: &trends,
+	};
+	let requests = requests_card(&list, &records);
+	let memory = memory_card(&list);
 	let body = html! {
 		div class="ui-wide ui-res-page" data-signals=(signals.to_string()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Project" }
-					h1 { (view.project.name) }
-					(summary_lede(&view))
-					(network_line(ctx.team.id, &env_networks))
-				}
-				div class="ui-page-actions" {
-					a class=(button_class(Variant::Ghost, Size::Md)) href={ (project_url(ctx.team.id, view.project.id)) "/canvas" } {
-						(icon("network")) span { "Canvas" }
-					}
-					@if ctx.perms.can(Action::Read, Resource::Cron) {
-						a class=(button_class(Variant::Ghost, Size::Md)) href={ (project_url(ctx.team.id, view.project.id)) "/cron" } {
-							(icon("clock")) span { "Scheduled tasks" }
-						}
-					}
-					@if can_read_shared {
-						a class=(button_class(Variant::Ghost, Size::Md)) href={ (project_url(ctx.team.id, view.project.id)) "/shared-variables" } {
-							(icon("layers")) span { "Shared variables" }
-						}
-					}
-					@if can_pick {
-						(picker::open_button(&create_url(ctx.team.id, view.project.id, &view.environment.slug)))
-					}
+			(page_head(ctx, &view, &previews, &env_networks))
+			(deploy_banner(&list, &records))
+			@if requests.is_some() || memory.is_some() {
+				div class="ui-res-charts" {
+					@if let Some(card) = &requests { (card) }
+					@if let Some(card) = &memory { (card) }
 				}
 			}
-			(summary_stats(&view, week))
-			(tab_row(ctx, &view, &previews))
-			div class="ui-res-split" {
-				div class="ui-res-col" {
-					(filter_bar(&view, ctx, filter))
-					(grid(s, ctx, &view, filter, now, None, &badges))
-				}
-				@if let Some(panel) = &activity { (panel) }
+			@if !view.resources.is_empty() {
+				(filter_bar(&view, ctx, filter))
 			}
+			(grid(&list, filter))
+			@if let Some(panel) = &activity { (panel) }
 			(pool)
-			@if can_create_env { (create_env_dialog(ctx.team.id, view.project.id)) }
+			(env_dialogs(ctx, &view))
 			@if let Some(dialog) = &clone_dialog { (dialog) }
-			@if can_update { (rename_env_dialog(ctx.team.id, view.project.id)) }
-			@if can_delete { (delete_env_dialog(ctx.team.id, view.project.id, &view.environment.name)) }
 		}
 	};
 	Ok(app_page(
@@ -870,14 +1119,30 @@ async fn resources(
 			// change animation, then `seen` catches up so the next poll does not repeat it.
 			let seen = (!sig.seen.is_empty()).then_some(sig.seen.as_str());
 			let badges = badges_of(&s, &ctx, &view).await;
+			let trends = trends_of(&s, &ctx, &view).await;
 			let now = OffsetDateTime::now_utc();
-			let markup = grid(&s, &ctx, &view, &filter, now, seen, &badges);
-			// The stats, the summary and the activity move with the rows: refresh them too.
+			let list = Listing {
+				s: &s,
+				ctx: &ctx,
+				view: &view,
+				now,
+				seen,
+				badges: &badges,
+				trends: &trends,
+			};
+			// What is deploying, the summary and the activity move with the rows: refresh
+			// them too.
 			let week = week_of(&s, &ctx, &view).await;
-			let mut events = sse::patch(&markup)
-				.and(sse::patch(&summary_stats(&view, week)))
+			let records = records_of(&s, &ctx, &view).await;
+			let mut events = sse::patch(&grid(&list, &filter))
+				.and(sse::patch(&deploy_banner(
+					&list,
+					records.as_deref().unwrap_or_default(),
+				)))
 				.and(sse::patch(&summary_lede(&view)));
-			if let Some(panel) = activity::load(&s, &ctx, &view, now).await {
+			if let Some(panel) =
+				activity::load(&s, &ctx, &view, now, records.as_deref(), week).await
+			{
 				events = events.and(sse::patch(&panel));
 			}
 			events

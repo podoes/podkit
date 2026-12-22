@@ -22,13 +22,12 @@ section_projects() {
 	# The grid has a card that leads to the default environment.
 	expect_page "$list" "$name"
 	expect_page "$list" "href=\"$base/production\""
-	expect_page "$list" "Nothing deployed yet"
+	expect_page "$list" "No resources yet"
 
 	# The environment view, by default and by slug; the picker is on it.
 	expect_page "$base" "Nothing in production yet"
-	expect_page "$base/production" "Create resource"
 	expect_page "$base/production" "href=\"$base/production/create\""
-	expect_page "$base/production/create" "Step 1 of 2"
+	expect_page "$base/production/create" "Create in production"
 	expect_page "$base/production/create" "$base/apps/new"
 	expect_page "$base/production/create" "$base/databases/new"
 	expect_page "$base/nope/create" "Not found" 404
@@ -93,8 +92,8 @@ section_projects() {
 	expect_page "$base" "Not found" 404
 }
 
-# The Quiet shapes of the grid and the environment: tiles, rows, the filter fragment's
-# change marker, and the picker's radio group.
+# The shapes of the grid and the environment: project cards, the filter fragment's change
+# marker, and the picker's cards.
 section_projects_grid() {
 	local suffix="$RANDOM$RANDOM" project slug name base list q
 	slug="smoke-tiles-$suffix"
@@ -109,9 +108,9 @@ section_projects_grid() {
 	expect_page "$list" "Team summary"
 
 	expect_page "$base/production" "0 resources in production"
-	expect_page "$base/production/create" 'name="rtype"'
-	expect_page "$base/production/create" 'data-panel="git"'
-	expect_page "$base/production/create" 'data-panel="model"'
+	expect_page "$base/production/create" 'class="ui-pk-card"'
+	expect_page "$base/production/create" 'data-kind="git"'
+	expect_page "$base/production/create" 'data-kind="model"'
 
 	# The fragment answers with the grid, given what the page last showed.
 	q="$(jq -rn '{q: "", type: "all", seen: "application:1=building"} | tojson | @uri')"

@@ -940,6 +940,8 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 			"href=\"{base}\" class=\"ui-nav-link ui-side-project-name\" aria-current=\"page\""
 		),
 	);
+	// The project is the one place marked: Projects is not marked beside it.
+	assert_eq!(side.matches("aria-current=\"page\"").count(), 1, "{side}");
 	let list = section(side, "aria-label=\"Resources in production\"", "</ul>");
 	assert_contains(list, &label("Storefront"));
 	assert_contains(list, "<span class=\"ui-side-word\">Failed</span>");

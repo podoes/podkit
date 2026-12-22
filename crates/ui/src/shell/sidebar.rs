@@ -203,7 +203,15 @@ fn main_nav(ctx: &TeamCtx, tips: &mut Tips) -> Markup {
 	let current = nav::location(ctx)
 		.filter(|(_, settings)| !settings)
 		.map(|(href, _)| href);
-	let current = current.as_deref();
+	// Inside a project its own name marks the place, not Projects as well.
+	let in_project = ctx
+		.scope
+		.as_ref()
+		.is_some_and(|s| ctx.nav.iter().any(|p| p.id == s.project.id));
+	let projects = format!("/teams/{}/projects", ctx.team.id);
+	let current = current
+		.as_deref()
+		.filter(|href| !(in_project && *href == projects));
 	let is_current = |item: &NavItem| current == Some(item.href.as_str());
 	html! {
 		nav class="ui-nav" aria-label="Primary" {

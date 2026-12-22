@@ -56,17 +56,17 @@ async fn can_sign_in(app: &Router, name: &str, password: &str) -> bool {
 async fn password_forgot_link_shows_only_where_mail_can_be_sent(db: PgPool) {
 	let (_, app, _) = world(db.clone(), false).await;
 	let (_, _, login) = get_html(&app, "/login", None).await;
-	assert_not_contains(&login, "Forgot your password?");
+	assert_not_contains(&login, "Forgot password?");
 	let (status, _, page) = get_html(&app, "/login/forgot", None).await;
 	assert_eq!(status, StatusCode::NOT_FOUND);
 	assert_contains(&page, "cannot send email");
 
 	let (_, app, _) = world(db, true).await;
 	let (_, _, login) = get_html(&app, "/login", None).await;
-	assert_contains(&login, "Forgot your password?");
+	assert_contains(&login, "Forgot password?");
 	let (status, _, page) = get_html(&app, "/login/forgot", None).await;
 	assert_eq!(status, StatusCode::OK);
-	assert_contains(&page, "Send the link");
+	assert_contains(&page, "Send reset link");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -117,6 +117,7 @@ async fn password_reset_page_and_form_follow_the_link(db: PgPool) {
 	let (status, headers, page) = get_html(&app, &uri, None).await;
 	assert_eq!(status, StatusCode::OK);
 	assert_contains(&page, "Choose a new password");
+	assert_contains(&page, "For ann@example.com.");
 	assert_eq!(headers[header::CACHE_CONTROL], "no-store");
 	assert_eq!(headers[header::REFERRER_POLICY], "no-referrer");
 

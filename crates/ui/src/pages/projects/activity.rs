@@ -9,6 +9,7 @@ use maud::{Markup, html};
 use time::OffsetDateTime;
 
 use super::cards::relative_time;
+use super::environment::week_line;
 use crate::components::{Status as Shape, audit_event_href, empty_state, icon};
 use crate::extract::TeamCtx;
 use crate::pages::apps::app_url;
@@ -19,7 +20,9 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::health_gate::State as GateState;
 use podkit_core::ids::{ApplicationId, TeamId};
-use podkit_core::projects::overview::{self, DeploymentRecord, EnvironmentView, short_sha};
+use podkit_core::projects::overview::{
+	self, DeployWeek, DeploymentRecord, EnvironmentView, short_sha,
+};
 use podkit_core::state::AppState;
 
 /// How many events the panel lists.
@@ -182,12 +185,19 @@ fn footer_link(
 	}
 }
 
-/// The panel: a card with the feed, or what stands in for an empty one.
-pub fn panel(items: &[Item], now: OffsetDateTime, link: Option<&(&str, String)>) -> Markup {
+/// The panel: a card with the feed, or what stands in for an empty one. `week` is the line
+/// about this week's deployments.
+pub fn panel(
+	items: &[Item],
+	now: OffsetDateTime,
+	link: Option<&(&str, String)>,
+	week: Option<&str>,
+) -> Markup {
 	html! {
 		aside id="env-activity" class="ui-card ui-res-activity" aria-labelledby="env-activity-h" {
 			div class="ui-res-act-h" {
 				h2 id="env-activity-h" class="ui-card-title" { "Activity" }
+				@if let Some(week) = week { p class="ui-res-act-week" { (week) } }
 				@if let Some((label, href)) = link {
 					a href=(href) class="ui-link ui-res-act-all" { (label) (icon("arrow-right")) }
 				}
@@ -227,36 +237,28 @@ pub fn panel(items: &[Item], now: OffsetDateTime, link: Option<&(&str, String)>)
 }
 
 /// The panel for `view`, reading what the viewer may read; `None` when they may read
-/// neither deployments nor the log. A source that fails to load leaves its items out rather
-/// than the page.
+/// neither deployments nor the log. `records` are the environment's latest deployments,
+/// `None` for someone who may not read them. A source that fails to load leaves its items out
+/// rather than the page.
 pub async fn load(
 	s: &AppState,
 	ctx: &TeamCtx,
 	view: &EnvironmentView,
 	now: OffsetDateTime,
+	records: Option<&[DeploymentRecord]>,
+	week: Option<DeployWeek>,
 ) -> Option<Markup> {
-	let can_deploys = ctx.perms.can(Action::Read, Resource::Application)
-		&& ctx.perms.can(Action::Read, Resource::Deployment);
 	let can_audit = ctx.perms.can(Action::Read, Resource::Audit);
-	if !can_deploys && !can_audit {
+	if records.is_none() && !can_audit {
 		return None;
 	}
 	let team = ctx.team.id;
 	let project = view.project.id;
 	let mut items = Vec::new();
 	let mut newest_app = None;
-	if can_deploys {
-		let records = overview::recent_deployments(
-			&s.db,
-			ctx.user.id,
-			team,
-			view.environment.id,
-			i64::try_from(SHOWN).unwrap_or(8),
-		)
-		.await
-		.unwrap_or_default();
+	if let Some(records) = records {
 		newest_app = records.first().map(|d| d.application);
-		for d in &records {
+		for d in records.iter().take(SHOWN) {
 			items.extend(deployment_items(team, project, d));
 		}
 	}
@@ -267,7 +269,11 @@ pub async fn load(
 			.map(|c| (c.kind.slug(), c.id))
 			.collect();
 		targets.push(("environment", view.environment.id.0));
-		let skip: &[&str] = if can_deploys { &DEPLOY_ACTIONS } else { &[] };
+		let skip: &[&str] = if records.is_some() {
+			&DEPLOY_ACTIONS
+		} else {
+			&[]
+		};
 		let events = audit::about(
 			&s.db,
 			ctx.user.id,
@@ -282,7 +288,8 @@ pub async fn load(
 	}
 	let items = merge(items, SHOWN);
 	let link = footer_link(team, project, can_audit, newest_app);
-	Some(panel(&items, now, link.as_ref()))
+	let week = week.map(week_line);
+	Some(panel(&items, now, link.as_ref(), week.as_deref()))
 }
 
 #[cfg(test)]
@@ -381,13 +388,14 @@ mod tests {
 			&items,
 			now,
 			Some(&("Audit log", "/teams/1/settings/audit".to_owned())),
+			None,
 		)
 		.into_string();
 		assert!(html.contains("&lt;b&gt;mid"), "{html}");
 		assert!(!html.contains("<b>mid"), "{html}");
 		assert!(html.contains("1 min ago"), "{html}");
 		assert!(html.contains("Audit log"), "{html}");
-		let empty = panel(&[], now, None).into_string();
+		let empty = panel(&[], now, None, None).into_string();
 		assert!(empty.contains("Nothing yet"), "{empty}");
 	}
 

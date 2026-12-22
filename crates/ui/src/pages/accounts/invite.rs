@@ -93,7 +93,7 @@ fn invalid_page() -> Response {
 	private(
 		(
 			StatusCode::NOT_FOUND,
-			layout::auth_page("Invite not valid", None, &card, None),
+			layout::auth_page("Invite not valid", None, &card),
 		)
 			.into_response(),
 	)
@@ -193,7 +193,6 @@ async fn show(s: &AppState, cookies: &Cookies, headers: &HeaderMap, token: &str)
 			"Accept an invite",
 			Some("{name: '', password: '', confirm: '', _error: ''}"),
 			&card,
-			None,
 		)
 		.into_response(),
 	)

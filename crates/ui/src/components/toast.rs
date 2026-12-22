@@ -31,7 +31,7 @@ const fn tone_icon(tone: Tone) -> (&'static str, &'static str, &'static str) {
 		Tone::Progress => ("loader-circle", "ui-toast-ic", "ui-icon-spin"),
 		Tone::Success => ("check", "ui-toast-ic ui-toast-ic-ok", ""),
 		Tone::Warning => ("triangle-alert", "ui-toast-ic ui-toast-ic-warn", ""),
-		Tone::Danger => ("x", "ui-toast-ic ui-toast-ic-err", ""),
+		Tone::Danger => ("triangle-alert", "ui-toast-ic ui-toast-ic-err", ""),
 	}
 }
 

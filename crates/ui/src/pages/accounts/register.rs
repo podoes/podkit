@@ -34,7 +34,7 @@ fn closed_page() -> Markup {
 			span { "Back to sign in" }
 		}
 	};
-	layout::auth_page("Registration is closed", None, &card, None)
+	layout::auth_page("Registration is closed", None, &card)
 }
 
 async fn page(State(s): State<AppState>) -> Response {
@@ -106,7 +106,6 @@ async fn page(State(s): State<AppState>) -> Response {
 		"Create an account",
 		Some("{name: '', email: '', password: '', confirm: '', setup: '', _error: ''}"),
 		&card,
-		Some(&layout::auth_meta()),
 	)
 	.into_response()
 }

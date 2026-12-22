@@ -5,6 +5,8 @@
 //! of resource the caller may not read is left out, not an error, so a read-only role sees
 //! a smaller grid instead of a refusal.
 
+use std::collections::HashMap;
+
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
@@ -81,20 +83,40 @@ pub struct ResourceLogo {
 	pub mark: Option<&'static str>,
 }
 
+/// One environment of a project, as its card names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectEnvironment {
+	pub name: String,
+	/// Made for a pull request.
+	pub preview: bool,
+}
+
+/// How a project's resources are doing; one that was never deployed is in none of these.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Health {
+	pub running: usize,
+	/// Queued, building, deploying or starting.
+	pub deploying: usize,
+	/// The last settled deployment or provisioning failed or crashed.
+	pub failed: usize,
+	pub stopped: usize,
+}
+
 /// One project of the grid.
 #[derive(Debug, Clone)]
 pub struct ProjectCard {
 	pub project: Project,
 	/// Slug of the project's first environment, where its card leads.
 	pub default_environment: Option<String>,
-	pub environments: i64,
-	pub applications: i64,
-	pub databases: i64,
-	pub models: i64,
+	/// In display order.
+	pub environments: Vec<ProjectEnvironment>,
 	/// One per resource, applications first.
 	pub logos: Vec<ResourceLogo>,
+	pub health: Health,
 	/// When the newest deployment of any application finished (or started).
 	pub last_deploy: Option<OffsetDateTime>,
+	/// When the newest of the applications that are failed now did so.
+	pub failed_at: Option<OffsetDateTime>,
 }
 
 /// One tile of an environment.
@@ -291,85 +313,211 @@ fn db_label(engine: DbEngine) -> &'static str {
 
 // --- the projects grid ---------------------------------------------------------------
 
+#[derive(sqlx::FromRow)]
 struct ProjectRow {
-	project: Project,
-	default_environment: Option<String>,
-	environments: i64,
-	applications: i64,
-	databases: i64,
-	models: i64,
+	id: ProjectId,
+	team_id: TeamId,
+	name: String,
+	slug: String,
 	last_deploy: Option<OffsetDateTime>,
 }
 
-async fn project_rows(db: &PgPool, team: TeamId) -> Result<Vec<ProjectRow>, sqlx::Error> {
-	let rows = sqlx::query!(
-		r#"
-			SELECT p.id AS "id: ProjectId", p.team_id AS "team_id: TeamId", p.name, p.slug,
-				(SELECT e.slug FROM environments e WHERE e.project_id = p.id
-					ORDER BY e.position, e.id LIMIT 1) AS default_environment,
-				(SELECT COUNT(*) FROM environments e WHERE e.project_id = p.id) AS "environments!",
-				(SELECT COUNT(*) FROM applications a WHERE a.project_id = p.id) AS "applications!",
-				(SELECT COUNT(*) FROM databases d WHERE d.project_id = p.id) AS "databases!",
-				(SELECT COUNT(*) FROM models m WHERE m.project_id = p.id) AS "models!",
-				(SELECT MAX(COALESCE(d.finished_at, d.started_at))
-					FROM deployments d JOIN applications a ON a.id = d.application_id
-					WHERE a.project_id = p.id) AS last_deploy
-			FROM projects p
-			WHERE p.team_id = $1
-			ORDER BY p.name, p.id
-		"#,
-		team as TeamId
+#[derive(sqlx::FromRow)]
+struct EnvironmentRow {
+	project: ProjectId,
+	name: String,
+	slug: String,
+	preview: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct StateRow {
+	project: ProjectId,
+	kind: String,
+	name: String,
+	state: String,
+	failed_at: Option<OffsetDateTime>,
+}
+
+/// Which kinds of resource the caller may read.
+#[derive(Debug, Clone, Copy)]
+#[allow(clippy::struct_excessive_bools, reason = "four independent grants")]
+pub(super) struct Readable {
+	pub applications: bool,
+	pub databases: bool,
+	pub models: bool,
+	pub stacks: bool,
+}
+
+impl Readable {
+	pub(super) async fn by(db: &PgPool, user: UserId, team: TeamId) -> Self {
+		Self {
+			applications: can(db, user, team, Resource::Application).await,
+			databases: can(db, user, team, Resource::Database).await,
+			models: can(db, user, team, Resource::Model).await,
+			stacks: can(db, user, team, Resource::Stack).await,
+		}
+	}
+}
+
+/// Every resource of the team with where it stands; a kind the caller may not read is left out.
+async fn states(db: &PgPool, team: TeamId, may: Readable) -> Result<Vec<StateRow>, sqlx::Error> {
+	sqlx::query_as::<_, StateRow>(
+		"SELECT r.project_id AS project, r.kind, r.name, r.state, r.failed_at
+		FROM (
+			SELECT a.project_id, 'application' AS kind, a.id, a.name::TEXT AS name,
+				CASE WHEN EXISTS (SELECT 1 FROM deployments d WHERE d.application_id = a.id
+					AND d.status IN ('queued', 'building', 'deploying')) THEN 'deploying'
+				ELSE COALESCE(l.status, 'idle')::TEXT END AS state,
+				CASE WHEN l.status IN ('failed', 'crashed') THEN l.at END AS failed_at
+			FROM applications a
+			LEFT JOIN LATERAL (
+				SELECT d.status, COALESCE(d.finished_at, d.started_at) AS at FROM deployments d
+				WHERE d.application_id = a.id AND d.status NOT IN ('queued', 'building', 'deploying')
+				ORDER BY d.id DESC LIMIT 1
+			) l ON TRUE
+			WHERE $2
+			UNION ALL
+			SELECT project_id, 'database', id, name::TEXT,
+				CASE status WHEN 'pending' THEN 'deploying' ELSE status END, NULL FROM databases WHERE $3
+			UNION ALL
+			SELECT project_id, 'model', id, name::TEXT,
+				CASE status WHEN 'starting' THEN 'deploying' ELSE status END, NULL FROM models WHERE $4
+			UNION ALL
+			SELECT project_id, 'stack', id, name::TEXT, status, NULL FROM stacks WHERE $5
+		) r
+		JOIN projects p ON p.id = r.project_id
+		WHERE p.team_id = $1
+		ORDER BY r.kind, r.id",
 	)
+	.bind(team)
+	.bind(may.applications)
+	.bind(may.databases)
+	.bind(may.models)
+	.bind(may.stacks)
+	.fetch_all(db)
+	.await
+}
+
+/// Every project of the team with its environments, one logo per resource, how they are doing
+/// and its last deploy; needs `read project`. A kind the caller may not read is left out.
+pub async fn cards(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<ProjectCard>> {
+	authorize(db, user, team, Action::Read, Resource::Project).await?;
+	let may = Readable::by(db, user, team).await;
+	let mut out = bare_cards(db, team, may).await?;
+	let index: HashMap<ProjectId, usize> = out
+		.iter()
+		.enumerate()
+		.map(|(i, c)| (c.project.id, i))
+		.collect();
+	add_environments(db, team, &mut out, &index).await?;
+	add_logos(db, team, may, &mut out, &index).await?;
+	for r in states(db, team, may).await? {
+		let Some(card) = index.get(&r.project).and_then(|i| out.get_mut(*i)) else {
+			continue;
+		};
+		if r.kind == "stack" {
+			card.logos.push(ResourceLogo {
+				kind: ResourceKind::Stack,
+				mark: Some("docker"),
+				name: r.name,
+			});
+		}
+		match r.state.as_str() {
+			"running" => card.health.running += 1,
+			"deploying" => card.health.deploying += 1,
+			"failed" | "crashed" => card.health.failed += 1,
+			"stopped" | "cancelled" => card.health.stopped += 1,
+			_ => {}
+		}
+		card.failed_at = card.failed_at.max(r.failed_at);
+	}
+	Ok(out)
+}
+
+/// The team's projects by name, with nothing about what is in them yet.
+async fn bare_cards(
+	db: &PgPool,
+	team: TeamId,
+	may: Readable,
+) -> Result<Vec<ProjectCard>, sqlx::Error> {
+	let projects = sqlx::query_as::<_, ProjectRow>(
+		"SELECT p.id, p.team_id, p.name, p.slug,
+			(SELECT MAX(COALESCE(d.finished_at, d.started_at))
+				FROM deployments d JOIN applications a ON a.id = d.application_id
+				WHERE a.project_id = p.id) AS last_deploy
+		FROM projects p
+		WHERE p.team_id = $1
+		ORDER BY p.name, p.id",
+	)
+	.bind(team)
 	.fetch_all(db)
 	.await?;
-	Ok(rows
+	Ok(projects
 		.into_iter()
-		.map(|r| ProjectRow {
+		.map(|r| ProjectCard {
 			project: Project {
 				id: r.id,
 				team_id: r.team_id,
 				name: r.name,
 				slug: r.slug,
 			},
-			default_environment: r.default_environment,
-			environments: r.environments,
-			applications: r.applications,
-			databases: r.databases,
-			models: r.models,
-			last_deploy: r.last_deploy,
+			default_environment: None,
+			environments: Vec::new(),
+			logos: Vec::new(),
+			health: Health::default(),
+			last_deploy: if may.applications {
+				r.last_deploy
+			} else {
+				None
+			},
+			failed_at: None,
 		})
 		.collect())
 }
 
-/// Every project of the team with its counts, one logo per resource and its last deploy;
-/// needs `read project`. Counts and logos of a kind the caller may not read are left out.
-pub async fn cards(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<ProjectCard>> {
-	authorize(db, user, team, Action::Read, Resource::Project).await?;
-	let can_apps = can(db, user, team, Resource::Application).await;
-	let can_dbs = can(db, user, team, Resource::Database).await;
-	let can_models = can(db, user, team, Resource::Model).await;
+async fn add_environments(
+	db: &PgPool,
+	team: TeamId,
+	out: &mut [ProjectCard],
+	index: &HashMap<ProjectId, usize>,
+) -> Result<(), sqlx::Error> {
+	let environments = sqlx::query_as::<_, EnvironmentRow>(
+		"SELECT e.project_id AS project, e.name, e.slug,
+			EXISTS (SELECT 1 FROM previews v WHERE v.environment_id = e.id) AS preview
+		FROM environments e JOIN projects p ON p.id = e.project_id
+		WHERE p.team_id = $1
+		ORDER BY e.project_id, e.position, e.id",
+	)
+	.bind(team)
+	.fetch_all(db)
+	.await?;
+	for e in environments {
+		if let Some(card) = index.get(&e.project).and_then(|i| out.get_mut(*i)) {
+			card.default_environment.get_or_insert(e.slug);
+			card.environments.push(ProjectEnvironment {
+				name: e.name,
+				preview: e.preview,
+			});
+		}
+	}
+	Ok(())
+}
 
-	let mut out: Vec<ProjectCard> = project_rows(db, team)
-		.await?
-		.into_iter()
-		.map(|r| ProjectCard {
-			project: r.project,
-			default_environment: r.default_environment,
-			environments: r.environments,
-			applications: if can_apps { r.applications } else { 0 },
-			databases: if can_dbs { r.databases } else { 0 },
-			models: if can_models { r.models } else { 0 },
-			logos: Vec::new(),
-			last_deploy: if can_apps { r.last_deploy } else { None },
-		})
-		.collect();
-
+/// One logo per application, database and model.
+async fn add_logos(
+	db: &PgPool,
+	team: TeamId,
+	may: Readable,
+	out: &mut [ProjectCard],
+	index: &HashMap<ProjectId, usize>,
+) -> AppResult<()> {
 	let mut push = |project: ProjectId, logo: ResourceLogo| {
-		if let Some(card) = out.iter_mut().find(|c| c.project.id == project) {
+		if let Some(card) = index.get(&project).and_then(|i| out.get_mut(*i)) {
 			card.logos.push(logo);
 		}
 	};
-	if can_apps {
+	if may.applications {
 		let apps = sqlx::query!(
 			r#"
 				SELECT a.project_id AS "project_id: ProjectId", a.name, a.repo_url,
@@ -393,7 +541,7 @@ pub async fn cards(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Pro
 			);
 		}
 	}
-	if can_dbs {
+	if may.databases {
 		let dbs = sqlx::query!(
 			r#"
 				SELECT d.project_id AS "project_id: ProjectId", d.name,
@@ -417,7 +565,7 @@ pub async fn cards(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Pro
 			);
 		}
 	}
-	if can_models {
+	if may.models {
 		for m in models::list_by_team(db, team).await? {
 			push(
 				m.project_id,
@@ -429,7 +577,7 @@ pub async fn cards(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Pro
 			);
 		}
 	}
-	Ok(out)
+	Ok(())
 }
 
 async fn can(db: &PgPool, user: UserId, team: TeamId, resource: Resource) -> bool {

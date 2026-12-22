@@ -67,12 +67,12 @@ section_settings() {
 	expect_page "/teams/$TEAM/settings/appearance" 'class="ui-theme-opts"'
 	expect_page "/teams/$TEAM/projects" 'class="ui-tabbar"'
 	# A page that does not exist is a 404 inside the frame, with its own heading.
-	expect_page "/teams/$TEAM/projects/0" "This page doesn’t exist" 404
-	# Signed out, the sign-in page is the bare Quiet column.
+	expect_page "/teams/$TEAM/projects/0" "This page isn’t here" 404
+	# Signed out, the sign-in page stands on its own, outside the frame.
 	local got
 	got="$(curl -sS -o "$BODY" -w '%{http_code}' "$URL/login")"
 	[[ "$got" == 200 ]] || fail "GET $URL/login: status $got"
-	grep -qF 'class="ui-auth"' "$BODY" || fail "GET /login: not the Quiet sign-in page"
-	echo "ok   GET /login (200, Quiet sign-in)"
+	grep -qF 'class="ui-auth"' "$BODY" || fail "GET /login: not the sign-in page"
+	echo "ok   GET /login (200, sign-in)"
 	expect_page "/teams/new" "_slugEdited"
 }

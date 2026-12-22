@@ -387,33 +387,36 @@ the palette's key handling is section 5 of `podkit.js`. Pages live in
 ## Projects and environments
 
 Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service reads in
-`projects::overview`; rules at the end of `components.css`.
+`projects::{overview,trends}`; rules at the end of `components.css`.
 
-- **Projects grid** (`/teams/{t}/projects`, an Explore surface): one logo card per project: name
-  and slug, up to five resource logos then "+N", counts, environments and last deploy. The whole
-  card leads to the project's default environment (a stretched link); a menu holds Rename and
-  Delete, each a dialog (delete asks for the slug). New project is a dialog; success redirects
-  to the new project and leaves a toast (`shell::flash`). No projects: an empty state with the
-  same action. Projects have no description yet (there is no column), so the card shows the slug.
-- **Environment** (`/teams/{t}/projects/{p}` and `/{env_slug}`, an Operate surface): the title, one
-  primary action (**Create**, which opens the picker), environment tabs (links, one `aria-current`)
-  with a "+" and an actions menu (rename, delete dialogs; a refusal such as "still has
-  resources" is the dialog's inline error), a search box and a type filter, and a grid of
-  resource cards. `?environment=<id>` still picks one by id. An environment's slug cannot be
-  `apps`, `databases`, `models` or `environments`: those are the project's other pages.
+- **Projects grid** (`/teams/{t}/projects`, an Explore surface): a name filter and a sort (most
+  recently deployed, or name), then one logo card per project: name and slug, up to five resource
+  logos then "+N", environments, how many resources there are and how they are doing, and the last
+  deploy or failure. The whole card leads to the project's default environment (a stretched link);
+  a menu holds Rename and Delete, each a dialog (delete asks for the slug). New project is a
+  dialog; success redirects to the new project and leaves a toast (`shell::flash`). No projects: an
+  empty state with the same action. Projects have no description yet (there is no column), so the
+  card shows the slug.
+- **Environment** (`/teams/{t}/projects/{p}` and `/{env_slug}`, an Operate surface): the title
+  beside a menu of the environments (switch, new, clone, rename, delete; a refusal such as "still
+  has resources" is the dialog's inline error), one primary action (**Create**, which opens the
+  picker), the deployment on its way, the last day's requests and the memory in use when there are
+  figures, a search box and a type filter, a card per application and stack, a row per database and
+  model, and recent activity. `?environment=<id>` still picks one by id. An environment's slug
+  cannot be `apps`, `databases`, `models` or `environments`: those are the project's other pages.
 - **Resource card**: logo (the git host's mark or Docker's for an application, the engine's for a
-  database, Ollama's or Hugging Face's for a model, else the name's monogram), name, a type
-  badge, status dot with its word, last deployment (applications) or update (models), the engine
-  or repository, and the application's public URL. While any shown resource is changing the grid
-  re-fetches itself every 3 seconds with the current filter and stops when nothing changes.
+  database, Ollama's or Hugging Face's for a model, else the name's monogram), name, status dot
+  with its word, last deployment (applications) or update (models and stacks), the engine or
+  repository, the application's public URL, CPU and memory, and memory over the last day. While any
+  shown resource is changing the list re-fetches itself every 3 seconds with the current filter and
+  stops when nothing changes.
 - **Filter**: a real GET form (`?q=&type=`), enhanced by Datastar to patch the grid in place
   (`GET .../{env}/resources`, signals `q` and `type`). A filter that matches nothing says so and
   offers to clear it.
-- **Create-resource picker**: a wide modal `<dialog>` listing what the caller may create, grouped
-  as Application (Git repository), Database (PostgreSQL, MySQL, MongoDB, Redis), Compose and
-  templates, and Model. Every link carries `?environment=<id>`. Options whose page does not exist
-  yet show a "Soon" badge and are not links (`COMPOSE_HREF`, `TEMPLATES_HREF`); the Docker image
-  option stays hidden until its API exists (`DOCKER_IMAGE_READY`).
+- **Create-resource picker** (`/{env_slug}/create`): a page of cards for what the caller may
+  create, grouped as Application (Git repository, Container image), Database (PostgreSQL, MySQL,
+  MongoDB, Redis) and More (Compose stack, Template, Model, Scheduled task). Every link carries
+  `?environment=<id>`. The cards are the `KINDS` table in `picker.rs`.
 - **Width**: a list page puts `ui-wide` on its root so the shell's wrapper grows from 4xl to 80rem.
 
 ## Empty, loading and error patterns
