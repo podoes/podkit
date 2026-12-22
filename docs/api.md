@@ -76,15 +76,16 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $PODKIT/api/v1/teams/$TEAM
 
 An Owner takes someone out of the team with `DELETE /api/v1/teams/{team}/members/{user_id}` (`204`). It needs `delete membership` and the `root` scope for a token, like every change to members, and goes through the same check and team lock as a role change, so the team's only Owner is never removed (`409`) even when two Owners remove each other at the same moment: one goes, the other stays. Someone cannot remove themselves (`400`) or a member whose role can do more than their own (`400`); someone who is not in the team is `404`.
 
-Removing closes every way back into that team and nothing else:
+Removing ends what the team itself controls, and nothing else:
 
 - **Tokens.** Every API token the person made in this team is deleted in the same transaction, so each stops working at once (`401`). A token that is being made while the removal runs does not survive it. Their tokens in other teams are untouched.
-- **Session.** Their session keeps signing them in, to the teams they are still in. The removed team answers `404` to it on every route, like any team that is not theirs. An open terminal in the team is closed within 15 seconds; an open log or event stream, as for a suspended account, runs until the client closes it.
+- **Session.** Their session keeps signing them in, to the teams they are still in. The removed team answers `404` to it on every route, like any team that is not theirs. An open terminal in the team is closed within 15 seconds.
 - **Invites.** Open invites to their address in this team are deleted, so an old link cannot bring them back, and open invites they sent go if their sender may no longer make them.
-- **Single sign-on.** A provider of this team does not add them again at their next sign-in. An Owner adding them or inviting them is what ends that.
-- **Notifications.** Their read marks for the team are dropped; the team's events are not shown to them (`unread_count` is zero for someone outside the team).
+- **Single sign-on.** A provider of this team does not add them again at their next sign-in, whatever case the provider spells their address in and even if their account is deleted and made again: the removal is remembered by the address in lower case. A sign-in through a provider also finds an existing account whose address differs only in case instead of making a second one (and refuses when two accounts differ only in case and neither is exact). Adding them or inviting them again ends the removal.
+- **Queued deploys.** A deploy they queued and that has not started fails, as for a suspended person. Restores and restore drills they queued still run.
+- **Notifications.** Their read marks for the team are dropped; the team's events are not shown to someone outside the team.
 
-Their account, their other teams and everything they made in this team (applications, deployments, …) stay; what they made stays with the team.
+What stays, because it does not depend on the person being a member: **open log and event streams** they already had (they run until the client closes them or the container ends, as for a suspended account; tracked in #545), **secrets they could read** (an application's webhook secret still starts deploys at `POST /api/v1/webhooks/deploy/{id}`, environment variable values and database passwords they saw are still valid), **scheduled tasks and notification channels they created** (they keep running and keep sending events to their webhook or address), and everything they made in the team (applications, deployments, …), which stays with the team. After removing someone you do not trust, rotate the webhook secrets, database passwords and variables they could see, and review the scheduled tasks and notification channels. Their account and their other teams are untouched.
 
 An Owner lists and revokes the API tokens members made in the team. It needs the `read api_token` and `delete api_token` permissions, which only Owner holds and no role can be given by someone who lacks them, and the `root` scope for a token:
 
@@ -95,7 +96,7 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $M/api-tokens/7   # → {"
 curl -s -X DELETE -H "Authorization: Bearer $SESSION" $M                # remove the member: 204
 ```
 
-A token that is not that member's in this team is `404` (`TokenNotFound`). The audit log records `member.remove` (with `role_id`, `tokens_revoked` and `invites_dropped`), `api_token.revoke` for each token that went with the member (with `user_id` and `reason: "member.remove"`) and `api_token.revoke` with the `user_id` when an Owner revokes one. In the dashboard it is Settings → Members: a remove button per row, and a card of the members' tokens with a revoke button each.
+A token that is not that member's in this team is `404` (`TokenNotFound`). As for removing, a member whose role can do more than the caller's is `400` for revoking and is left out of the lists. The audit log records `member.remove` (with `role_id`, `tokens_revoked` and `invites_dropped`), `api_token.revoke` for each token that went with the member (with `user_id` and `reason: "member.remove"`) and `api_token.revoke` with the `user_id` when an Owner revokes one. In the dashboard it is Settings → Members: a remove button per row, and a card of the members' tokens with a revoke button each.
 
 ## Promote between environments
 

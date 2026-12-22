@@ -1439,6 +1439,42 @@ async fn a_queued_deploy_of_a_suspended_person_fails_and_a_webhook_one_runs(db: 
 	run_queued(None).await.unwrap();
 }
 
+/// A deploy someone queued does not run once an Owner has removed them from the team.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_queued_deploy_of_a_removed_member_fails(db: PgPool) {
+	let st = state(db.clone());
+	fake_agent(&st);
+	let r = Rig::with_state(db, st).await;
+	let (bob, team) = r.person("bob").await;
+	let work = deployed(&r, &bob, team).await;
+	let (alice_id, bob_id) = (r.uid("alice").await, r.uid("bob").await);
+	crate::tests::join_by_invite(&r.app, &bob, team, &r.admin, "alice@example.com", 1).await;
+	let app = crate::applications::find_by_id(&r.db, crate::ids::ApplicationId(work.app))
+		.await
+		.unwrap()
+		.unwrap();
+	let queued = crate::deployments::queue(&r.st, &app, Some(bob_id), None)
+		.await
+		.unwrap();
+	crate::members::service::remove(&r.db, alice_id, crate::ids::TeamId(team), bob_id)
+		.await
+		.unwrap();
+	let job = crate::jobs::latest_for(&r.db, crate::jobs::JobKind::Deploy, queued.id.0)
+		.await
+		.unwrap()
+		.expect("bob's job is still queued");
+	let mut log = r.st.logs.open(job.id).await.unwrap();
+	let refused =
+		crate::deployments::run::run(&r.st, &job, &CancellationToken::new(), &mut log).await;
+	log.finish().await;
+	match refused {
+		Err(crate::jobs::JobFailure::Failed(message)) => {
+			assert!(message.contains("no longer in the team"), "{message}");
+		}
+		other => panic!("{other:?}"),
+	}
+}
+
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn suspending_with_stop_queues_the_stops(db: PgPool) {
 	let st = state(db.clone());

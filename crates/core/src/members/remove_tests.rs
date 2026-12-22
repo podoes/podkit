@@ -7,10 +7,10 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::error::ServerError;
-use crate::ids::{AuthProviderId, TeamId, TeamMemberId, UserId};
+use crate::ids::{AuthProviderId, RoleId, TeamId, TeamMemberId, UserId};
 use crate::members::{self as core, Removal, service as members};
 use crate::sso::providers::Provider;
-use crate::sso::{Kind, signin};
+use crate::sso::{Identity, Kind, signin};
 use crate::tests::api_tokens::{make, secret};
 use crate::tests::{
 	app, call, count, db_test, join_by_invite, signup, state, user_id, user_with_team,
@@ -668,4 +668,373 @@ async fn a_token_made_beside_the_removal_does_not_survive_it(db: PgPool) {
 		.unwrap();
 		assert_eq!(left, 0, "round {round}: {:?}", made.map(|m| m.token.name));
 	}
+}
+
+fn identity(subject: &str, email: &str) -> Identity {
+	Identity {
+		subject: subject.to_owned(),
+		email: Some(email.to_owned()),
+		email_verified: true,
+		name: "Bob".to_owned(),
+		groups: Vec::new(),
+	}
+}
+
+/// A provider that spells the address in other case finds the account, so no second account is
+/// made that the removal would not know.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_provider_spelling_the_address_in_other_case_finds_the_account(db: PgPool) {
+	let sc = scene(&db).await;
+	let st = state(db.clone());
+	let provider = provider(TeamId(sc.team));
+	let users = count(&db, "users").await;
+	let found = signin::resolve(&st, &provider, &identity("sub-1", "BOB@example.com"))
+		.await
+		.unwrap();
+	assert_eq!(found, signin::Resolved::Link(UserId(sc.bob_id)));
+	assert_eq!(
+		count(&db, "users").await,
+		users,
+		"a second account was made"
+	);
+}
+
+/// Two accounts that differ only in case: the exact spelling wins, and with no exact one neither
+/// is picked.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn accounts_differing_only_in_case_are_never_mixed_up(db: PgPool) {
+	let sc = scene(&db).await;
+	let st = state(db.clone());
+	let provider = provider(TeamId(sc.team));
+	let mut ids = Vec::new();
+	for email in ["Dan@example.com", "dAN@example.com"] {
+		let id = UserId::generate();
+		sqlx::query(
+			"INSERT INTO users (id, name, email, password_hash) VALUES ($1, 'dan', $2, 'x')",
+		)
+		.bind(id.0)
+		.bind(email)
+		.execute(&db)
+		.await
+		.unwrap();
+		ids.push(id);
+	}
+	let exact = signin::resolve(&st, &provider, &identity("s-2", "dAN@example.com"))
+		.await
+		.unwrap();
+	assert_eq!(exact, signin::Resolved::Link(ids[1]));
+	let r = signin::resolve(&st, &provider, &identity("s-3", "DAN@example.com")).await;
+	assert!(
+		matches!(&r, Err(ServerError::Validation(m)) if m.contains("different letter case")),
+		"{r:?}"
+	);
+}
+
+/// The removal is remembered by address: deleting the account and signing up again does not let
+/// the provider put the person back.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_removal_outlives_the_account(db: PgPool) {
+	let sc = scene(&db).await;
+	let st = state(db.clone());
+	let (team, admin) = (TeamId(sc.team), UserId(user_id(&db, "alice").await));
+	let provider = provider(team);
+	status(
+		&sc.app,
+		"DELETE",
+		&member_url(sc.team, sc.bob_id),
+		&sc.alice,
+	)
+	.await;
+	crate::admin::service::delete_user(&db, admin, UserId(sc.bob_id))
+		.await
+		.unwrap();
+	signup(&sc.app, "bob").await;
+	let again = UserId(user_id(&db, "bob").await);
+	assert_ne!(again.0, sc.bob_id);
+	signin::apply_groups(&st, &provider, again, &[])
+		.await
+		.unwrap();
+	assert!(!is_member(&db, sc.team, again.0).await);
+}
+
+/// Holds the team's lock the way a writer in flight does while the caller is being removed.
+async fn removed_while_waiting<T: std::fmt::Debug + Send + 'static>(
+	db: &PgPool,
+	team: i64,
+	caller: i64,
+	op: impl std::future::Future<Output = T> + Send + 'static,
+) -> T {
+	let mut tx = db.begin().await.unwrap();
+	core::lock_team(&mut tx, TeamId(team)).await.unwrap();
+	sqlx::query("DELETE FROM team_members WHERE team_id = $1 AND user_id = $2")
+		.bind(team)
+		.bind(caller)
+		.execute(&mut *tx)
+		.await
+		.unwrap();
+	let task = tokio::spawn(op);
+	tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+	assert!(!task.is_finished(), "the writer did not wait for the lock");
+	tx.commit().await.unwrap();
+	task.await.unwrap()
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_member_removed_while_changing_a_role_or_adding_grants_nothing(db: PgPool) {
+	let sc = scene(&db).await;
+	let app = &sc.app;
+	// bob manages members; carol shares zed's team with him, so he may add her.
+	sqlx::query("UPDATE team_members SET role_id = $3 WHERE team_id = $1 AND user_id = $2")
+		.bind(sc.team)
+		.bind(sc.bob_id)
+		.bind(ADMIN)
+		.execute(&db)
+		.await
+		.unwrap();
+	let carol = signup(app, "carol").await;
+	join_by_invite(
+		app,
+		&sc.alice,
+		sc.team,
+		&carol,
+		"carol@example.com",
+		DEVELOPER,
+	)
+	.await;
+	join_by_invite(app, &sc.zed, sc.other, &carol, "carol@example.com", MEMBER).await;
+	let carol_id = user_id(&db, "carol").await;
+	let (team, bob) = (TeamId(sc.team), UserId(sc.bob_id));
+
+	let pool = db.clone();
+	let r = removed_while_waiting(&db, sc.team, sc.bob_id, async move {
+		members::update_role(&pool, bob, team, UserId(carol_id), RoleId(MEMBER)).await
+	})
+	.await;
+	assert!(matches!(r, Err(ServerError::NotFound)), "{r:?}");
+	assert_eq!(
+		crate::tests::member_role(&db, sc.team, "carol").await,
+		DEVELOPER
+	);
+
+	// Back in, as an Admin, then added to nothing while removed: dan joins zed's team too.
+	let dan = signup(app, "dan").await;
+	join_by_invite(app, &sc.zed, sc.other, &dan, "dan@example.com", MEMBER).await;
+	sqlx::query("INSERT INTO team_members (id, team_id, user_id, role_id) VALUES ($1, $2, $3, $4)")
+		.bind(TeamMemberId::generate().0)
+		.bind(sc.team)
+		.bind(sc.bob_id)
+		.bind(ADMIN)
+		.execute(&db)
+		.await
+		.unwrap();
+	let pool = db.clone();
+	let r = removed_while_waiting(&db, sc.team, sc.bob_id, async move {
+		members::add(&pool, bob, team, "dan@example.com", RoleId(MEMBER)).await
+	})
+	.await;
+	assert!(matches!(r, Err(ServerError::NotFound)), "{r:?}");
+	assert!(!is_member(&db, sc.team, user_id(&db, "dan").await).await);
+}
+
+/// A removal beside the deletion or suspension of the people involved neither deadlocks nor
+/// fails with a database error.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn removal_beside_an_account_deletion_does_not_deadlock(db: PgPool) {
+	let sc = scene(&db).await;
+	let admin = UserId(user_id(&db, "alice").await);
+	let target = UserId(sc.bob_id);
+	for round in 0..25 {
+		// Two Owners: `a` removes bob while the administrator deletes `a`.
+		let team = TeamId::generate();
+		sqlx::query("INSERT INTO teams (id, name, slug, logo) VALUES ($1, $2, $2, '')")
+			.bind(team.0)
+			.bind(format!("dl{round}"))
+			.execute(&db)
+			.await
+			.unwrap();
+		let mut owners = Vec::new();
+		for n in 0..2 {
+			let id = UserId::generate();
+			sqlx::query(
+				"INSERT INTO users (id, name, email, password_hash) VALUES ($1, 'o', $2, 'x')",
+			)
+			.bind(id.0)
+			.bind(format!("o{round}-{n}@example.com"))
+			.execute(&db)
+			.await
+			.unwrap();
+			sqlx::query(
+				"INSERT INTO team_members (id, team_id, user_id, role_id) VALUES ($1, $2, $3, $4)",
+			)
+			.bind(TeamMemberId::generate().0)
+			.bind(team.0)
+			.bind(id.0)
+			.bind(OWNER)
+			.execute(&db)
+			.await
+			.unwrap();
+			owners.push(id);
+		}
+		sqlx::query(
+			"INSERT INTO team_members (id, team_id, user_id, role_id) VALUES ($1, $2, $3, $4)",
+		)
+		.bind(TeamMemberId::generate().0)
+		.bind(team.0)
+		.bind(target.0)
+		.bind(MEMBER)
+		.execute(&db)
+		.await
+		.unwrap();
+		let a = owners[0];
+		let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+		let (b1, b2) = (barrier.clone(), barrier);
+		let (d1, d2) = (db.clone(), db.clone());
+		let x = tokio::spawn(async move {
+			b1.wait().await;
+			core::remove(&d1, team, a, target).await
+		});
+		let y = tokio::spawn(async move {
+			b2.wait().await;
+			crate::admin::service::delete_user(&d2, admin, a).await
+		});
+		let (x, y) = (x.await.unwrap(), y.await.unwrap());
+		assert!(x.is_ok(), "round {round}: remove failed: {x:?}");
+		assert!(y.is_ok(), "round {round}: delete_user failed: {y:?}");
+		// Put bob back for the next round's other team.
+		sqlx::query("DELETE FROM team_members WHERE user_id = $1")
+			.bind(target.0)
+			.execute(&db)
+			.await
+			.unwrap();
+	}
+}
+
+/// What the removal does after it commits fails: the member is out all the same, the events are
+/// written and the answer is a 204.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_failed_prune_does_not_lose_the_audit_or_the_answer(db: PgPool) {
+	let sc = scene(&db).await;
+	sqlx::query("UPDATE team_members SET role_id = $3 WHERE team_id = $1 AND user_id = $2")
+		.bind(sc.team)
+		.bind(sc.bob_id)
+		.bind(ADMIN)
+		.execute(&db)
+		.await
+		.unwrap();
+	let (s, _) = call(
+		&sc.app,
+		"POST",
+		&format!("/api/v1/teams/{}/invites", sc.team),
+		Some(&sc.bob),
+		Some(json!({ "email": "erin@example.com", "role_id": MEMBER })),
+	)
+	.await;
+	assert!(s.is_success());
+	// The one thing that makes the prune fail: deleting that invite is refused.
+	sqlx::query(
+		"CREATE FUNCTION refuse_invite_delete() RETURNS trigger AS $$
+		BEGIN RAISE EXCEPTION 'refused'; END $$ LANGUAGE plpgsql",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"CREATE TRIGGER refuse BEFORE DELETE ON team_invites
+		FOR EACH ROW EXECUTE FUNCTION refuse_invite_delete()",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+	assert_eq!(
+		status(
+			&sc.app,
+			"DELETE",
+			&member_url(sc.team, sc.bob_id),
+			&sc.alice
+		)
+		.await,
+		StatusCode::NO_CONTENT
+	);
+	assert!(!is_member(&db, sc.team, sc.bob_id).await);
+	let actions: Vec<String> = sqlx::query_scalar(
+		"SELECT action FROM audit_events WHERE team_id = $1 AND action IN ('member.remove', 'api_token.revoke')",
+	)
+	.bind(sc.team)
+	.fetch_all(&db)
+	.await
+	.unwrap();
+	assert!(actions.contains(&"member.remove".to_owned()), "{actions:?}");
+	assert!(
+		actions.contains(&"api_token.revoke".to_owned()),
+		"{actions:?}"
+	);
+}
+
+/// A custom role given the token permissions does not reach the tokens of a member who can do
+/// more, as it does not remove them.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn token_permissions_do_not_reach_the_tokens_of_a_stronger_role(db: PgPool) {
+	let sc = scene(&db).await;
+	let app = &sc.app;
+	crate::tests::team_role(&db, 901, sc.team, "Auditor").await;
+	sqlx::query(
+		"INSERT INTO role_permissions (role_id, permission_id)
+		SELECT 901, id FROM permissions WHERE action = 'read' OR resource = 'api_token'",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+	let carol = signup(app, "carol").await;
+	join_by_invite(app, &sc.alice, sc.team, &carol, "carol@example.com", 901).await;
+	let alice_id = user_id(&db, "alice").await;
+	let owner_token = make(app, &sc.alice, sc.team, json!({ "name": "owner-ci" })).await;
+	let id = owner_token["id"].as_i64().unwrap();
+
+	let (s, body) = call(
+		app,
+		"GET",
+		&tokens_url(sc.team, alice_id),
+		Some(&carol),
+		None,
+	)
+	.await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+	let (s, body) = call(
+		app,
+		"DELETE",
+		&format!("{}/{id}", tokens_url(sc.team, alice_id)),
+		Some(&carol),
+		None,
+	)
+	.await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+	// The team-wide list leaves the Owner's tokens out and keeps a plain member's.
+	let dan = signup(app, "dan").await;
+	join_by_invite(app, &sc.alice, sc.team, &dan, "dan@example.com", MEMBER).await;
+	make(app, &dan, sc.team, json!({ "name": "dan-ci" })).await;
+	let dan_id = user_id(&db, "dan").await;
+	let (s, list) = call(
+		app,
+		"GET",
+		&format!("/api/v1/teams/{}/members", sc.team),
+		Some(&carol),
+		None,
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{list}");
+	let visible = crate::auth::tokens::service::list_of_members(
+		&db,
+		UserId(user_id(&db, "carol").await),
+		TeamId(sc.team),
+		None,
+	)
+	.await
+	.unwrap();
+	let owners: Vec<_> = visible.iter().map(|t| t.user_id.0).collect();
+	assert!(!owners.contains(&alice_id), "{owners:?}");
+	assert!(owners.contains(&dan_id), "{owners:?}");
+	assert!(
+		!owners.contains(&sc.bob_id),
+		"a Developer outranks the Auditor: {owners:?}"
+	);
 }

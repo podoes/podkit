@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tSELECT id AS \"id: ApiTokenId\", user_id AS \"user_id: UserId\",\n\t\t\t\tname, prefix, scopes, project_ids, expires_at, last_used_at, created_at\n\t\t\tFROM api_tokens\n\t\t\tWHERE team_id = $1 AND ($2::bigint IS NULL OR user_id = $2)\n\t\t\tORDER BY user_id, created_at DESC, id DESC\n\t\t",
+  "query": "\n\t\t\tSELECT t.id AS \"id: ApiTokenId\", t.user_id AS \"user_id: UserId\",\n\t\t\t\tt.name, t.prefix, t.scopes, t.project_ids, t.expires_at, t.last_used_at, t.created_at\n\t\t\tFROM api_tokens t\n\t\t\tWHERE t.team_id = $1 AND ($2::bigint IS NULL OR t.user_id = $2)\n\t\t\tAND NOT EXISTS (\n\t\t\t\tSELECT 1 FROM team_members tm\n\t\t\t\tJOIN role_permissions rp ON rp.role_id = tm.role_id\n\t\t\t\tWHERE tm.team_id = $1 AND tm.user_id = t.user_id\n\t\t\t\tAND rp.permission_id NOT IN (\n\t\t\t\t\tSELECT own.permission_id FROM team_members a\n\t\t\t\t\tJOIN role_permissions own ON own.role_id = a.role_id\n\t\t\t\t\tWHERE a.team_id = $1 AND a.user_id = $3\n\t\t\t\t)\n\t\t\t)\n\t\t\tORDER BY t.user_id, t.created_at DESC, t.id DESC\n\t\t",
   "describe": {
     "columns": [
       {
@@ -106,6 +106,7 @@
     "parameters": {
       "Left": [
         "Int8",
+        "Int8",
         "Int8"
       ]
     },
@@ -121,5 +122,5 @@
       false
     ]
   },
-  "hash": "fcec830cc4bae7796c8f6e73e07cd02865c18eb7facee0ba2549a9cda4c2a327"
+  "hash": "8c51062743983130767eff05145543659b67e430438c87e4d7572347b5446825"
 }

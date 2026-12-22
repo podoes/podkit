@@ -310,6 +310,33 @@ fn clip_name(name: &str) -> String {
 	}
 }
 
+/// The account an address from a provider belongs to. A provider may spell it with other case
+/// than sign-up stored it, and an account it did not find would be made again beside the first
+/// (and a team's removal of the first would not hold). The exact spelling wins; otherwise the one
+/// account that matches without case. Two accounts that differ only in case, with none exact,
+/// belong to nobody here: neither is picked.
+///
+/// # Errors
+/// `Validation` when the address is ambiguous in that way.
+async fn account_of(db: &sqlx::PgPool, email: &str) -> AppResult<Option<UserId>> {
+	if let Some(exact) = users::find_by_email(db, email).await? {
+		return Ok(Some(exact.id));
+	}
+	let found: Vec<i64> = sqlx::query_scalar(
+		"SELECT id FROM users WHERE lower(email) = lower($1) ORDER BY id LIMIT 2",
+	)
+	.bind(email)
+	.fetch_all(db)
+	.await?;
+	match found.as_slice() {
+		[] => Ok(None),
+		[one] => Ok(Some(UserId(*one))),
+		_ => Err(refused(&format!(
+			"More than one account uses {email} in different letter case, so podkit cannot tell which one is yours. Ask an administrator."
+		))),
+	}
+}
+
 /// Decides whose `identity` is. Never links an existing account on the email alone.
 pub async fn resolve(
 	s: &AppState,
@@ -342,11 +369,11 @@ pub async fn resolve(
 		.map_err(|_| refused("The provider gave an email address podkit cannot use."))?
 		.normalize();
 
-	if let Some(existing) = users::find_by_email(&s.db, &email).await? {
-		users::ensure_active(&s.db, existing.id).await?;
+	if let Some(existing) = account_of(&s.db, &email).await? {
+		users::ensure_active(&s.db, existing).await?;
 		// Matching on the email alone would let any provider an administrator can set up
 		// sign in as anyone: the person proves the account is theirs first.
-		return Ok(Resolved::Link(existing.id));
+		return Ok(Resolved::Link(existing));
 	}
 
 	if !provider.jit {
@@ -458,6 +485,10 @@ fn mapped_role(mapping: &[GroupRole], groups: &[String]) -> Option<RoleId> {
 async fn add_member(s: &AppState, team: TeamId, user: UserId, role: RoleId) -> AppResult<bool> {
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
+	// Beside a removal of this person the two meet at the team's lock: either they are added and
+	// then removed, or removed and not added.
+	crate::members::lock_users(&mut tx, &[user]).await?;
+	crate::members::lock_team(&mut tx, team).await?;
 	if crate::members::was_removed(&mut *tx, team, user).await? {
 		return Ok(false);
 	}
@@ -515,7 +546,7 @@ pub async fn apply_groups(
 		(Some(member), Some(role)) if member.role_id != role => {
 			crate::members::ensure_assignable(&s.db, team, role).await?;
 			if !matches!(
-				crate::members::change_role(&s.db, team, user, role).await?,
+				crate::members::change_role(&s.db, team, None, user, role).await?,
 				crate::members::RoleChange::Changed { .. }
 			) {
 				return Ok(());

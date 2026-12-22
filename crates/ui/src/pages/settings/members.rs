@@ -210,7 +210,7 @@ fn remove_dialog(team: TeamId) -> Markup {
 		"remove-member-dialog",
 		"Remove this member?",
 		Some(
-			"They lose access to this team at once, and so do their API tokens in it. Their account and their other teams stay as they are.",
+			"Their API tokens in this team stop working at once and they can open nothing in it again. Log streams they already have open keep running until they close them, and secrets they saw stay known to them: rotate those. Their account and their other teams stay as they are.",
 		),
 		&html! {
 			div class="flex flex-col gap-3" {

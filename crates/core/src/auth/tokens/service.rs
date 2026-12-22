@@ -259,6 +259,23 @@ pub async fn revoke(
 	Ok(id)
 }
 
+/// Refuses acting on a member whose role can do more than `actor`'s, the rule removing a member
+/// has.
+async fn ensure_may_act_on(
+	db: &PgPool,
+	actor: UserId,
+	team: TeamId,
+	their_role: crate::ids::RoleId,
+) -> AppResult<()> {
+	if crate::members::role_within(db, actor, team, their_role).await? {
+		Ok(())
+	} else {
+		Err(ServerError::Validation(
+			"You can't act on the tokens of someone who can do more than you.".to_owned(),
+		))
+	}
+}
+
 /// A token of a member, with whose it is.
 #[derive(Debug, Clone)]
 pub struct MemberToken {
@@ -278,21 +295,35 @@ pub async fn list_of_members(
 	member: Option<UserId>,
 ) -> AppResult<Vec<MemberToken>> {
 	authorize(db, actor, team, Action::Read, Resource::ApiToken).await?;
-	if let Some(member) = member
-		&& !crate::auth::team_gate::is_member(db, member, team).await?
-	{
-		return Err(ServerError::NotFound);
+	if let Some(member) = member {
+		let theirs = crate::members::find(db, team, member)
+			.await?
+			.ok_or(ServerError::NotFound)?;
+		ensure_may_act_on(db, actor, team, theirs.role_id).await?;
 	}
+	// A member whose role can do more than the actor's is left out: their tokens are not the
+	// actor's to see, as they are not theirs to remove.
 	let rows = sqlx::query!(
 		r#"
-			SELECT id AS "id: ApiTokenId", user_id AS "user_id: UserId",
-				name, prefix, scopes, project_ids, expires_at, last_used_at, created_at
-			FROM api_tokens
-			WHERE team_id = $1 AND ($2::bigint IS NULL OR user_id = $2)
-			ORDER BY user_id, created_at DESC, id DESC
+			SELECT t.id AS "id: ApiTokenId", t.user_id AS "user_id: UserId",
+				t.name, t.prefix, t.scopes, t.project_ids, t.expires_at, t.last_used_at, t.created_at
+			FROM api_tokens t
+			WHERE t.team_id = $1 AND ($2::bigint IS NULL OR t.user_id = $2)
+			AND NOT EXISTS (
+				SELECT 1 FROM team_members tm
+				JOIN role_permissions rp ON rp.role_id = tm.role_id
+				WHERE tm.team_id = $1 AND tm.user_id = t.user_id
+				AND rp.permission_id NOT IN (
+					SELECT own.permission_id FROM team_members a
+					JOIN role_permissions own ON own.role_id = a.role_id
+					WHERE a.team_id = $1 AND a.user_id = $3
+				)
+			)
+			ORDER BY t.user_id, t.created_at DESC, t.id DESC
 		"#,
 		team as TeamId,
 		member.map(|m| m.0),
+		actor as UserId,
 	)
 	.fetch_all(db)
 	.await?;
@@ -326,6 +357,10 @@ pub async fn revoke_of_member(
 	id: ApiTokenId,
 ) -> AppResult<ApiTokenId> {
 	authorize(db, actor, team, Action::Delete, Resource::ApiToken).await?;
+	let theirs = crate::members::find(db, team, member)
+		.await?
+		.ok_or(ServerError::TokenNotFound)?;
+	ensure_may_act_on(db, actor, team, theirs.role_id).await?;
 	let gone = sqlx::query!(
 		"DELETE FROM api_tokens WHERE id = $1 AND team_id = $2 AND user_id = $3",
 		id as ApiTokenId,

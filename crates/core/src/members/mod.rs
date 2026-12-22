@@ -73,7 +73,8 @@ pub async fn insert(
 		TeamMember,
 		r#"
 			WITH ended AS (
-				DELETE FROM removed_team_members WHERE team_id = $2 AND user_id = $3
+				DELETE FROM removed_team_members
+				WHERE team_id = $2 AND email = lower((SELECT email FROM users WHERE id = $3))
 			)
 			INSERT INTO team_members (id, team_id, user_id, role_id)
 			VALUES ($1, $2, $3, $4)
@@ -88,8 +89,10 @@ pub async fn insert(
 	.await
 }
 
-/// Whether an Owner removed `user` from `team` and nobody has added them back since: the team's
-/// identity provider does not add them again (see [`remove`]).
+/// Whether an Owner removed `user`'s address from `team` and nobody has added them back since:
+/// the team's identity provider does not add them again (see [`remove`]). Compared without
+/// case, and not tied to the account, so another spelling or a new account for the same address
+/// is the same person.
 pub async fn was_removed(
 	db: impl sqlx::PgExecutor<'_>,
 	team: TeamId,
@@ -97,7 +100,8 @@ pub async fn was_removed(
 ) -> Result<bool, sqlx::Error> {
 	sqlx::query_scalar!(
 		r#"SELECT EXISTS (
-			SELECT 1 FROM removed_team_members WHERE team_id = $1 AND user_id = $2
+			SELECT 1 FROM removed_team_members r
+			WHERE r.team_id = $1 AND r.email = lower((SELECT email FROM users WHERE id = $2))
 		) AS "exists!""#,
 		team as TeamId,
 		user as UserId
@@ -116,6 +120,39 @@ pub enum RoleChange {
 	LastOwner,
 	/// The person is no longer in the team.
 	Gone,
+	/// The caller no longer holds `update membership` in the team.
+	NotAllowed,
+	/// The member's current role, or the new one, can do more than the caller's.
+	Beyond,
+}
+
+/// Whether `user` holds `action resource` in `team` through their role. Read under
+/// [`lock_team`] it is what the writers of a team's members re-ask, so a caller who was removed
+/// or lowered a moment ago does not finish what they started.
+async fn holds(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+	user: UserId,
+	action: &str,
+	resource: &str,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar!(
+		r#"
+			SELECT EXISTS (
+				SELECT 1 FROM team_members tm
+				JOIN role_permissions rp ON rp.role_id = tm.role_id
+				JOIN permissions p ON p.id = rp.permission_id
+				WHERE tm.team_id = $1 AND tm.user_id = $2
+				AND p.action = $3 AND p.resource = $4
+			) AS "exists!"
+		"#,
+		team as TeamId,
+		user as UserId,
+		action,
+		resource
+	)
+	.fetch_one(db)
+	.await
 }
 
 /// Takes the lock every writer of a team's Owners takes first, so counting the Owners and
@@ -130,6 +167,24 @@ pub(crate) async fn lock_team(
 		team as TeamId
 	)
 	.fetch_optional(tx)
+	.await?;
+	Ok(())
+}
+
+/// Holds the rows of `users` against deletion for the transaction, in id order, before any team
+/// lock is taken: [`crate::admin::service::delete_user`] holds a user and then wants their teams,
+/// so a writer that holds a team and then reaches for a user (a foreign key check) would meet it
+/// in a cycle.
+pub(crate) async fn lock_users(
+	tx: &mut sqlx::PgConnection,
+	users: &[UserId],
+) -> Result<(), sqlx::Error> {
+	let ids: Vec<i64> = users.iter().map(|u| u.0).collect();
+	sqlx::query!(
+		"SELECT id FROM users WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
+		&ids
+	)
+	.fetch_all(tx)
 	.await?;
 	Ok(())
 }
@@ -157,17 +212,33 @@ pub(crate) async fn lock_teams_of(
 /// The team's only Owner is not moved off Owner. The check and the write run under
 /// [`lock_team`], so two Owners demoting each other, or a demotion beside an Owner's removal
 /// ([`crate::admin::service::delete_user`]), cannot both pass it.
+///
+/// `by` is the person asking, `None` for the identity provider. Under the lock they must still
+/// hold `update membership`, and neither the member's role nor the new one may do more than
+/// theirs: someone removed or lowered while their request waited does not grant anything.
 pub async fn change_role(
 	db: &sqlx::PgPool,
 	team: TeamId,
+	by: Option<UserId>,
 	user: UserId,
 	role: RoleId,
 ) -> Result<RoleChange, sqlx::Error> {
 	let mut tx = db.begin().await?;
 	lock_team(&mut tx, team).await?;
+	if let Some(by) = by
+		&& !holds(&mut *tx, team, by, "update", "membership").await?
+	{
+		return Ok(RoleChange::NotAllowed);
+	}
 	let Some(current) = find(&mut *tx, team, user).await? else {
 		return Ok(RoleChange::Gone);
 	};
+	if let Some(by) = by
+		&& !(role_within(&mut *tx, by, team, current.role_id).await?
+			&& role_within(&mut *tx, by, team, role).await?)
+	{
+		return Ok(RoleChange::Beyond);
+	}
 	if role != current.role_id && last_owner(&mut *tx, team, current.role_id).await? {
 		return Ok(RoleChange::LastOwner);
 	}
@@ -224,22 +295,9 @@ pub async fn remove(
 	user: UserId,
 ) -> Result<Removal, sqlx::Error> {
 	let mut tx = db.begin().await?;
+	lock_users(&mut tx, &[by, user]).await?;
 	lock_team(&mut tx, team).await?;
-	let allowed = sqlx::query_scalar!(
-		r#"
-			SELECT EXISTS (
-				SELECT 1 FROM team_members tm
-				JOIN role_permissions rp ON rp.role_id = tm.role_id
-				JOIN permissions p ON p.id = rp.permission_id
-				WHERE tm.team_id = $1 AND tm.user_id = $2
-				AND p.action = 'delete' AND p.resource = 'membership'
-			) AS "exists!"
-		"#,
-		team as TeamId,
-		by as UserId
-	)
-	.fetch_one(&mut *tx)
-	.await?;
+	let allowed = holds(&mut *tx, team, by, "delete", "membership").await?;
 	if !allowed {
 		return Ok(Removal::NotAllowed);
 	}
@@ -283,8 +341,9 @@ pub async fn remove(
 	.execute(&mut *tx)
 	.await?;
 	sqlx::query!(
-		"INSERT INTO removed_team_members (team_id, user_id, removed_by) VALUES ($1, $2, $3)
-		ON CONFLICT (team_id, user_id) DO UPDATE SET removed_at = NOW(), removed_by = $3",
+		"INSERT INTO removed_team_members (team_id, email, removed_by)
+		SELECT $1, lower(email), $3 FROM users WHERE id = $2
+		ON CONFLICT (team_id, email) DO UPDATE SET removed_at = NOW(), removed_by = $3",
 		team as TeamId,
 		user as UserId,
 		by as UserId
@@ -292,8 +351,11 @@ pub async fn remove(
 	.execute(&mut *tx)
 	.await?;
 	tx.commit().await?;
-	// What they sent stays only while its sender may still send it.
-	invites::prune(db, team).await?;
+	// What they sent stays only while its sender may still send it. The member is out either way,
+	// so a failure here is logged and the caller still audits and answers.
+	if let Err(e) = invites::prune(db, team).await {
+		tracing::warn!(%team, "failed to prune invites after removing a member: {e}");
+	}
 	Ok(Removal::Removed {
 		role: current.role_id,
 		tokens,
