@@ -10,18 +10,20 @@ use axum::http::Method;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use maud::{Markup, PreEscaped, html};
+use time::{Duration, OffsetDateTime};
 
 use super::assets::ICONS_SVG;
 use super::components::{
-	AvatarField, BUTTON, BannerKind, CHECKBOX, INPUT, LABEL, LogoSize, MENU_ITEM, MENU_ITEM_DANGER,
-	MarkSize, RadioTab, SELECT, SWITCH, Size, Status, TabItem, Tone, Variant, avatar, avatar_field,
-	badge, banner, breadcrumb, button, button_class, card, card_content, card_description,
-	card_footer, card_section, card_title, checkbox_field, copy_field, dialog, dialog_cancel,
-	dialog_open_button, dropdown_menu, empty_state, error_text, help_text, icon, icon_button,
-	icon_with, invalid_text, kbd, kbd_combo, link_button, link_card, logo, menu_label, menu_link,
-	menu_separator, password_field, radio_tabs, select_field, skeleton, skeleton_row, status_badge,
-	status_dot, switch_field, table, tabs, team_mark, text_field, textarea_field, theme_toggle,
-	toast, tooltip,
+	AvatarField, BUTTON, BannerKind, CHECKBOX, Current, INPUT, LABEL, LogoSize, MENU_ITEM,
+	MENU_ITEM_DANGER, MarkSize, MeterLevel, RadioTab, SELECT, SWITCH, Size, Status, TabItem, Tone,
+	Variant, avatar, avatar_field, badge, banner, breadcrumb, button, button_class, card,
+	card_content, card_description, card_footer, card_section, card_title, checkbox_field,
+	copy_field, dialog, dialog_cancel, dialog_open_button, dropdown_menu, empty_state, error_text,
+	help_text, icon, icon_button, icon_with, invalid_text, kbd, kbd_combo, link_button, link_card,
+	logo, memory_bar, menu_label, menu_link, menu_separator, password_field, radio_tabs, ring,
+	select_field, skeleton, skeleton_row, status_badge, status_dot, stepper, switch_field, table,
+	tabs, team_mark, text_field, textarea_field, theme_toggle, toast, tooltip, uptime_strip,
+	usage_meter,
 };
 use super::extract::UiUser;
 use super::{error, layout};
@@ -29,6 +31,7 @@ use podkit_core::error::ServerError;
 use podkit_core::ids::TeamId;
 use podkit_core::state::AppState;
 use podkit_core::teams::Team;
+use podkit_core::uptime::DayStat;
 
 /// Hover, focus and active drawn with `data-state`, so every state sits side by side. Only
 /// this page needs them (the real pseudo-classes work everywhere), so they are not in the
@@ -36,9 +39,8 @@ use podkit_core::teams::Team;
 const FORCED_STATES: &str = r#".ui-states [data-state~="focus"] { outline: 2px solid var(--ring); outline-offset: 2px; }
 .ui-states .ui-field[data-state~="focus"] { border-color: var(--ring); outline-offset: 1px; }
 .ui-states .ui-field[data-state~="hover"] { border-color: var(--subtle-foreground); }
-.ui-states .ui-button[data-state~="hover"] { border-color: var(--muted-foreground); background-color: var(--accent); }
+.ui-states .ui-button[data-state~="hover"] { background-color: var(--accent); }
 .ui-states .ui-button-default[data-state~="hover"] { border-color: var(--primary-hover); background-color: var(--primary-hover); }
-.ui-states .ui-button-ghost[data-state~="hover"] { border-color: transparent; background-color: var(--secondary); color: var(--foreground); }
 .ui-states .ui-button-danger[data-state~="hover"] { background-color: var(--destructive-soft); border-color: var(--destructive-mark); }
 .ui-states .ui-button-danger-solid[data-state~="hover"] { border-color: var(--destructive-mark); background-color: var(--destructive-mark); filter: brightness(1.1); }
 .ui-states .ui-button[data-state~="active"] { transform: scale(var(--press-scale)); }
@@ -260,10 +262,73 @@ fn body(user: &str) -> Markup {
 					(badge(Tone::Danger, "Danger"))
 				})
 			}))
-			(section("status-dot", "Status badge", "State of something that runs: color, a shape of its own and the word. Seven statuses; building and deploying pulse.", |_| {
+			(section("status-dot", "Status badge", "State of something that runs: color, a shape of its own and the word. Seven statuses; building and deploying turn.", |_| {
 				html! {
 					(row(&html! { @for s in Status::ALL { (status_dot(s)) } }))
 					(row(&html! { @for s in Status::ALL { (status_badge(s)) } }))
+				}
+			}))
+			(section("segmented", "Segmented control", "A few views or ranges; the picked one is filled. The theme toggle, the time range and the log levels use it.", |_| {
+				row(&html! {
+					div class="ui-seg" role="group" aria-label="View" {
+						button type="button" class="ui-seg-btn" aria-pressed="true" { "List" }
+						button type="button" class="ui-seg-btn" aria-pressed="false" { "Canvas" }
+					}
+					nav class="ui-range" aria-label="Time range" {
+						a href="#1h" class="ui-range-link" { "1 h" }
+						a href="#24h" class="ui-range-link" aria-current="true" { "24 h" }
+						a href="#7d" class="ui-range-link" { "7 d" }
+					}
+				})
+			}))
+			(section("radio-cards", "Radio and radio card", "One of a few: plain radios, or cards whose whole surface is the label.", radio_cards_demo))
+			(section("disclosure", "Disclosure", "A native details for settings most people never touch; stacked ones share their lines.", |_| {
+				html! {
+					div {
+						details class="ui-disclosure" open {
+							summary { "Health check" }
+							div class="text-sm text-muted-foreground" { "GET /healthz every 10 seconds. Three misses in a row and podkit restarts the app." }
+						}
+						details class="ui-disclosure" {
+							summary { "Labels" }
+							div class="text-sm text-muted-foreground" { "None." }
+						}
+					}
+				}
+			}))
+			(section("server-figures", "Ring and memory bar", "A percentage in a row of a server list, and who is using its memory, largest first.", |_| {
+				const GB: u64 = 1 << 30;
+				html! {
+					(row(&html! {
+						(ring("Processor", 71, MeterLevel::Warn))
+						(ring("Disk", 41, MeterLevel::Ok))
+						(ring("Disk", 100, MeterLevel::Full))
+					}))
+					(memory_bar(&[("postgres", 2 * GB), ("web", GB), ("api", GB / 2), ("worker", GB / 4), ("valkey", GB / 8), ("ollama", GB / 16)], 8 * GB))
+				}
+			}))
+			(section("stepper", "Steps", "Where the person is in a short sequence.", |_| {
+				stepper("Create a model", &["Model", "Server", "Recipe", "Variables", "Deploy"], &Current::At(3))
+			}))
+			(section("usage", "Usage meter and progress", "A quota's figures with a sand bar; an orange bar is something moving.", |_| {
+				html! {
+					(usage_meter("Memory", "1.5 GB", Some("4 GB"), 37, MeterLevel::Ok))
+					(usage_meter("CPU", "3.6 cores", Some("4 cores"), 90, MeterLevel::Warn))
+					(usage_meter("Projects", "5", Some("5"), 100, MeterLevel::Full))
+					(super::components::progress("Download", 64, "2.6 GB of 4.1 GB · 64%"))
+				}
+			}))
+			(section("uptime", "Uptime strip", "One bar per day; a bad day is shorter as well as another colour.", |_| {
+				let today = OffsetDateTime::now_utc().date();
+				let days: Vec<DayStat> = (0..40)
+					.map(|back| DayStat { day: today - Duration::days(back), total: 100, ok: match back { 7 => 40, 19 => 95, _ => 100 } })
+					.collect();
+				uptime_strip(&days, 60, today, "Last 60 days: 99.9% up")
+			}))
+			(section("file", "File input", "The native input with its button drawn.", |p| {
+				html! {
+					label class=(LABEL) { "Compose file" input id=(format!("{p}-f")) type="file" class=(INPUT); }
+					input type="file" class="ui-file" aria-label="Picture";
 				}
 			}))
 			(section("tabs", "Tabs", "Links with aria-current, server-rendered. Scrolls sideways when narrow.", |_| {
@@ -360,7 +425,7 @@ fn body(user: &str) -> Markup {
 				html! { div class="max-w-sm" { (table_demo(&format!("{p}-n"))) } }
 			}))
 			(section("log-viewer", "Log viewer", "Lines carry data-lv (info, warn, error, debug); the chips filter by level; the search box and Follow work as on a live log.", log_demo))
-			(section("overlays-open", "Overlays, drawn open", "A dialog, a menu and a toast as they look open (static copies; the live ones are above).", overlays_open_demo))
+			(section("overlays-open", "Overlays, drawn open", "A dialog and a menu as they look open (static copies; the live ones are above).", overlays_open_demo))
 			(section("loading-error", "Loading and error patterns", "A busy button, an inline error and a banner.", |_| {
 				html! {
 					(row(&html! {
@@ -505,6 +570,33 @@ fn menu_demo(p: &str) -> Markup {
 			&items,
 		))
 	})
+}
+
+fn radio_cards_demo(p: &str) -> Markup {
+	html! {
+		(row(&html! {
+			label class="ui-check" { input type="radio" name=(format!("{p}-r")) checked; "Restart when it crashes" }
+			label class="ui-check" { input type="radio" name=(format!("{p}-r")); "Always restart" }
+			label class="ui-check" { input type="radio" name=(format!("{p}-r")) disabled; "Disabled" }
+		}))
+		fieldset class="ui-choice-grid" {
+			legend class="ui-visually-hidden" { "Restart policy" }
+			label class="ui-choice" {
+				input type="radio" name=(format!("{p}-c")) checked;
+				span class="flex flex-col gap-0.5" {
+					span class="text-sm font-medium" { "Restart when it crashes" }
+					span class="text-xs text-muted-foreground" { "Up to 5 times, then it stops" }
+				}
+			}
+			label class="ui-choice" {
+				input type="radio" name=(format!("{p}-c"));
+				span class="flex flex-col gap-0.5" {
+					span class="text-sm font-medium" { "Always restart" }
+					span class="text-xs text-muted-foreground" { "Even after you reboot the server" }
+				}
+			}
+		}
+	}
 }
 
 fn banner_demo(_: &str) -> Markup {
@@ -657,10 +749,10 @@ fn log_demo(p: &str) -> Markup {
 		let script = format!(
 			"const s = document.getElementById('{scroll}'); {set}; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))"
 		);
-		html! { button type="button" class="ui-chip" aria-pressed=(if level.is_none() { "true" } else { "false" }) "data-on:click"=(script) { (word) } }
+		html! { button type="button" class="ui-seg-btn" aria-pressed=(if level.is_none() { "true" } else { "false" }) "data-on:click"=(script) { (word) } }
 	};
 	html! {
-		div class="flex flex-wrap items-center gap-2" role="group" aria-label="Show log levels" {
+		div class="ui-seg self-start" role="group" aria-label="Show log levels" {
 			(chip("All", None)) (chip("Info", Some("INFO"))) (chip("Warn", Some("WARN"))) (chip("Error", Some("ERR")))
 		}
 		div id=(scroll) class="ui-log h-48" tabindex="0" role="region" aria-label="Build log" {
@@ -704,8 +796,6 @@ fn overlays_open_demo(_: &str) -> Markup {
 				button type="button" class=(MENU_ITEM_DANGER) { (icon("trash-2")) "Delete…" }
 			}
 		}
-		div class="ui-toast ui-inline" { (icon_with("circle-check", "text-success")) div class="ui-toast-body" { p class="ui-toast-title" { "Deployment #148 succeeded" } p class="ui-toast-text" { "shop.acme.dev is live." } } }
-		div class="ui-toast ui-inline" role="alert" { (icon_with("circle-x", "text-destructive")) div class="ui-toast-body" { p class="ui-toast-title" { "Could not reach atlas" } p class="ui-toast-text" { "Retrying in 5 s…" } } }
 	}
 }
 

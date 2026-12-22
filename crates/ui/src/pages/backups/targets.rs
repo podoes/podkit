@@ -178,7 +178,6 @@ fn provider_picker() -> Markup {
 				label class="ui-choice" {
 					input type="radio" name="provider" value=(provider.key()) checked[provider == Provider::Aws]
 						"data-on:change"=(preset(provider));
-					span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 					(provider.mark())
 					span class="flex flex-col gap-0.5" {
 						span class="text-sm font-medium" { (provider.label()) }

@@ -20,7 +20,7 @@ use super::{
 };
 use crate::components::{
 	INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card, card_content, card_section,
-	icon, link_button, logo,
+	link_button, logo,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -115,7 +115,6 @@ fn engine_picker(selected: &str) -> Markup {
 				@let value = engine_value(engine);
 				label class="ui-choice" {
 					input type="radio" name="engine" value=(value) checked[value == selected] "data-bind:engine";
-					span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 					(logo(value, LogoSize::Md))
 					span class="flex flex-col gap-0.5" {
 						span class="text-sm font-medium" { (engine_label(engine)) }

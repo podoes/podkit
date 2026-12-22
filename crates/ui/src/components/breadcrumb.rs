@@ -3,8 +3,6 @@
 
 use maud::{Markup, html};
 
-use super::icon::icon;
-
 /// `(label, Some(href))` for a link, `(label, None)` for the current page.
 pub fn breadcrumb(crumbs: &[(&str, Option<String>)]) -> Markup {
 	html! {
@@ -12,11 +10,11 @@ pub fn breadcrumb(crumbs: &[(&str, Option<String>)]) -> Markup {
 			ol class="flex flex-wrap items-center gap-1.5 text-muted-foreground" {
 				@for (i, (label, href)) in crumbs.iter().enumerate() {
 					li class="inline-flex items-center gap-1.5" {
-						@if i > 0 { span class="text-muted-foreground/60" { (icon("chevron-right")) } }
+						@if i > 0 { span class="text-muted-foreground" aria-hidden="true" { "/" } }
 						@if let Some(href) = href {
 							a href=(href) class="rounded-[length:var(--r-xs)] outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50" { (label) }
 						} @else {
-							span class="font-medium text-foreground" aria-current="page" { (label) }
+							span class="font-semibold text-foreground" aria-current="page" { (label) }
 						}
 					}
 				}

@@ -24,22 +24,23 @@ pub fn toast_region_with(initial: &Markup) -> Markup {
 	}
 }
 
-const fn tone_icon(tone: Tone) -> (&'static str, &'static str) {
+/// The icon of a tone, the classes of its tile, and the classes of the icon itself.
+const fn tone_icon(tone: Tone) -> (&'static str, &'static str, &'static str) {
 	match tone {
-		Tone::Neutral => ("info", "text-muted-foreground"),
-		Tone::Progress => ("loader-circle", "text-warning"),
-		Tone::Success => ("circle-check", "text-success"),
-		Tone::Warning => ("triangle-alert", "text-warning"),
-		Tone::Danger => ("circle-x", "text-destructive"),
+		Tone::Neutral => ("info", "ui-toast-ic", ""),
+		Tone::Progress => ("loader-circle", "ui-toast-ic", "ui-icon-spin"),
+		Tone::Success => ("check", "ui-toast-ic ui-toast-ic-ok", ""),
+		Tone::Warning => ("triangle-alert", "ui-toast-ic ui-toast-ic-warn", ""),
+		Tone::Danger => ("x", "ui-toast-ic ui-toast-ic-err", ""),
 	}
 }
 
 pub fn toast(tone: Tone, title: &str, description: Option<&str>) -> Markup {
-	let (name, color) = tone_icon(tone);
+	let (name, tile_class, motion) = tone_icon(tone);
 	let role = (tone == Tone::Danger).then_some("alert");
 	html! {
 		div class="ui-toast" data-toast role=[role] {
-			(icon_with(name, color))
+			span class=(tile_class) { (icon_with(name, motion)) }
 			div class="ui-toast-body" {
 				p class="ui-toast-title" { (title) }
 				@if let Some(description) = description {

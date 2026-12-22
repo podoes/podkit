@@ -203,7 +203,6 @@ fn form_card(team: TeamId) -> Markup {
 					legend class="ui-visually-hidden" { "Kind" }
 					label class="ui-choice" {
 						input type="radio" name="kind" value="rfc2136" "data-bind:kind";
-						span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 						span class="flex flex-col gap-0.5" {
 							span class="text-sm font-medium" { "RFC 2136" }
 							span class="text-xs text-muted-foreground" { "A dynamic update signed with a TSIG key" }
@@ -211,7 +210,6 @@ fn form_card(team: TeamId) -> Markup {
 					}
 					label class="ui-choice" {
 						input type="radio" name="kind" value="webhook" "data-bind:kind";
-						span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 						span class="flex flex-col gap-0.5" {
 							span class="text-sm font-medium" { "Webhook" }
 							span class="text-xs text-muted-foreground" { "Your service adds and removes the TXT record" }

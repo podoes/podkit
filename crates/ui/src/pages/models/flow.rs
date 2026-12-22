@@ -404,9 +404,9 @@ async fn start_form(
 								}
 							}
 						}
-						details class="text-sm" {
-							summary class="cursor-pointer font-medium select-none" { "Overrides" }
-							div class="mt-4 flex flex-col gap-4" {
+						details class="ui-disclosure" {
+							summary { "Overrides" }
+							div class="flex flex-col gap-4" {
 								label class=(LABEL) {
 									"File or directory inside the download"
 									input class=(INPUT) type="text" maxlength="500" placeholder="found from the files" "data-bind:path";

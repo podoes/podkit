@@ -246,7 +246,7 @@ pub fn checkbox_field(
 				label for=(id) class="cursor-pointer" { (label) }
 			}
 			@if let Some(help) = help {
-				div class="pl-6" { (help_text(&format!("{id}-help"), help)) }
+				div class="pl-[31px]" { (help_text(&format!("{id}-help"), help)) }
 			}
 		}
 	}

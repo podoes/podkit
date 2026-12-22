@@ -119,7 +119,7 @@ line chart uses `chart-1` to `chart-3`, and `warning` / `destructive-mark` for 4
 
 | Token | Value | Notes |
 |---|---|---|
-| Radius | rounder as things get bigger: `--r-xs` 7px (tags, keyboard hints, letter tiles, focus rings), `--r-sm` 10px (buttons, nav items, menu rows, chips), `--r-md` 11px (inputs, dropdowns, segmented controls), `--r-lg` 16px (cards, panels, dialogs, toasts), `--r-xl` 18px (the floating sidebar), `--r-pill` (switches, dots, scrollbars, badges) | in a template, `rounded-[length:var(--r-lg)]` and so on, never Tailwind's own `rounded-md`/`-lg`/`-xl`, which do not follow the tokens; the checkbox keeps 5px so it never reads as a radio |
+| Radius | rounder as things get bigger: `--r-xs` 7px (tags, keyboard hints, letter tiles, focus rings), `--r-sm` 10px (buttons, nav items, menu rows, chips), `--r-md` 11px (inputs, dropdowns, segmented controls), `--r-lg` 16px (cards, panels, dialogs, toasts), `--r-xl` 18px (the floating sidebar), `--r-pill` (switches, dots, scrollbars, tab counts) | in a template, `rounded-[length:var(--r-lg)]` and so on, never Tailwind's own `rounded-md`/`-lg`/`-xl`, which do not follow the tokens; the checkbox keeps 6px so it never reads as a radio |
 | Spacing | Tailwind's 4px scale | inside a card `px-6`/`py-6`, between its blocks `gap-5`, form fields `gap-2` (label to control) and `gap-4` (field to field), sections of a page `gap-6` or `gap-10` |
 | Font | Inter (`--font-sans`), JetBrains Mono (`--font-mono`), Sora (`--font-display`) | variable woff2 (latin subset), `font-display: swap`; mono for ids, hashes, branches, log lines, keys; display for the brand, page titles, card and section titles, stat numbers |
 | Type scale | `--fs-xs` 12 · `--fs-sm` 13 (notes) · `--fs-md` 14 (UI and labels) · `--fs-lg` 15 · `--fs-xl` 18 (card, dialog and section titles) · `--fs-2xl` 20 · `--fs-3xl` 34 (page title) · `--fs-4xl` 48 · 26 (stat numbers) | weights 400, 500 (labels, buttons), 600 (titles); never above 600; nothing below 12 px but the letters in small app tiles; labels are written like sentences, not in capitals |
@@ -163,8 +163,9 @@ General do's and don'ts:
 ### Button (`button.rs`)
 
 Variants: `Default` (the main action), `Secondary`, `Outline` (usual second button),
-`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (32px), `Md`
-(36), `Lg` (40), `Icon` (36 square); 44px minimum on touch screens (handled in CSS).
+`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (34px), `Md`
+(40), `Lg` (44), `Icon` (40 square); 44px minimum on touch screens (handled in CSS). Fields are
+42px high.
 `BUTTON`, `BUTTON_OUTLINE`, `BUTTON_DANGER` are the legacy constants (default, outline, and
 a quiet bordered destructive). `link_button` renders an `<a>` styled as a button.
 Do: use `Destructive` only behind a confirmation dialog. Don't: put two `Default` buttons
@@ -206,13 +207,14 @@ It is decorative; the title carries the name. Add marks in
 ### Badge and status dot (`badge.rs`)
 
 `badge(Tone, text)` labels a fact. `status_dot(Status)` and `status_badge(Status)` show the
-state of something that runs: **Running**, **Building**, **Failed**, **Stopped**,
-**Pending**. Status colors:
+state of something that runs as a shaped mark and its word, with no pill: **Running**,
+**Building**, **Deploying**, **Failed**, **Stopped**, **Pending**, **Unreachable**. Status colors:
 
 | Status | Tone | Dot | Meaning |
 |---|---|---|---|
 | Running | success | green disc | healthy and serving |
-| Building | warning | amber, pulsing | podkit is working on it |
+| Building, Deploying | warning | amber open ring, turning | podkit is working on it |
+| Unreachable | warning | amber triangle | podkit cannot talk to the host |
 | Failed | destructive | rose diamond | it ended in error; say why next to it |
 | Stopped | neutral | grey ring | deliberately not running, or cancelled |
 | Pending | neutral | grey dashed ring | waiting on something outside podkit (DNS, a host key) |
@@ -232,6 +234,22 @@ row a row header, wrapped in a keyboard-focusable named region that scrolls. Bel
 its own width every row becomes a block and each cell shows its column name. Truncate long
 cells with `truncate` and a `title`, never wrap them into narrow columns. Do: right-align
 nothing but numbers; put row actions in a last-column menu.
+
+### Segmented control, radio card, disclosure, file input
+
+Markup only, styled in `components.css`. `ui-seg` with `ui-seg-btn` (`aria-pressed`), or
+`ui-range` with `ui-range-link` (`aria-current`), for two to four views or ranges; the theme
+toggle, the metrics range and the log levels use it. Tabs are for the sections of a page.
+`ui-choice-grid` holds `ui-choice` labels around a native radio: a card per option. Plain
+radios and checkboxes are painted without a class. `details.ui-disclosure` folds away what most
+people never touch. A file input keeps the native control, with its button drawn.
+
+### Steps, ring, memory bar, meters (`stepper.rs`, `ring.rs`, `memory_bar.rs`, `progress.rs`, `usage_meter.rs`)
+
+`stepper(label, steps, current)` is a bar per step over its name. `ring(label, percent,
+MeterLevel)` is a server row's percentage. `memory_bar(&[(name, bytes)], total)` shows who uses
+a server's memory, largest first, five parts at most. A progress bar is orange while something
+moves; a quota meter is sand, turning amber and rose with its words.
 
 ### Chart and metrics section (`ui/charts.rs`, `components/metrics.rs`)
 
@@ -257,7 +275,7 @@ readings (say so instead), or put a figure in a chart that is not in its table.
 
 ### Dialog (`dialog.rs`)
 
-A native modal `<dialog>`. `dialog_open_button(id, class, label)` renders the invoker
+A native modal `<dialog>`, on the popover surface with its actions at the end. `dialog_open_button(id, class, label)` renders the invoker
 (`command="show-modal" commandfor=…`) plus a Datastar fallback for browsers without invoker
 commands. The browser provides the inert page, focus trap, focus return, Esc and
 `::backdrop`; do not add `role="dialog"`, `aria-modal`, a focus trap or an Esc handler.
@@ -286,8 +304,8 @@ only place something needed is said (touch users do not see it).
 ### Toast region and toast (`toast.rs`)
 
 `toast_region()` is on every page (`<section id="toasts" aria-live="polite">`).
-`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`); a
-`Danger` toast is `role="alert"`. Each has a Dismiss button. Toasts confirm a result; they
+`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`); the tone is a
+filled icon tile; a `Danger` toast is `role="alert"`. Each has a Dismiss button. Toasts confirm a result; they
 never carry the only copy of an error: show it inline too. Not for long messages.
 
 ### Skeleton (`skeleton.rs`)
@@ -415,7 +433,7 @@ Motion explains a change; it never decorates and never delays. Durations 120–2
   (`@starting-style`); exit uses `transition-behavior: allow-discrete` where supported.
 - Page navigation: a 140ms cross-fade (`@view-transition { navigation: auto }`); elements
   that should stay put can carry `.ui-vt-chrome`.
-- A pressed button moves 1px; a progress dot pulses; a skeleton pulses.
+- A pressed button moves 1px; a working mark turns; a live log dot pulses; a skeleton pulses.
 - **`prefers-reduced-motion: reduce`:** transforms and the view transition are off, and a
   global rule shortens every animation and transition to ~0ms. New motion must sit inside
   `@media (prefers-reduced-motion: no-preference)` or be a plain fade.

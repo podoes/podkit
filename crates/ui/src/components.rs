@@ -32,11 +32,13 @@ mod image_logo;
 mod kbd;
 mod log_viewer;
 mod logo;
+mod memory_bar;
 mod menu;
 mod metrics;
 mod metrics_extra;
 mod progress;
 mod registry_select;
+mod ring;
 mod save_bar;
 mod security_badge;
 mod skeleton;
@@ -79,6 +81,7 @@ pub use image_logo::{Priority, image_logo};
 pub use kbd::{kbd, kbd_combo};
 pub use log_viewer::{log_viewer, log_viewer_titled};
 pub use logo::{LogoSize, logo};
+pub use memory_bar::memory_bar;
 pub use menu::{MENU_ITEM, MENU_ITEM_DANGER, dropdown_menu, menu_label, menu_link, menu_separator};
 #[allow(unused_imports)]
 pub use metrics::{
@@ -87,6 +90,7 @@ pub use metrics::{
 pub use metrics_extra::{Flavor, Ops, resource_monitoring};
 pub use progress::progress;
 pub use registry_select::{registry_choice, registry_select};
+pub use ring::ring;
 pub use save_bar::{save_bar, save_bar_in, saved as save_bar_saved, saved_in as save_bar_saved_in};
 pub use security_badge::{act_now_marker, security_badge, severity_chip};
 pub use skeleton::{skeleton, skeleton_row};

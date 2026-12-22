@@ -94,7 +94,6 @@ fn source_picker() -> Markup {
 			@for source in Source::ALL {
 				label class="ui-choice" {
 					input type="radio" name="source" value=(source.as_str()) "data-bind:imp_source";
-					span class="ui-choice-check" aria-hidden="true" { (icon("circle-check")) }
 					span class="flex flex-col gap-0.5" {
 						span class="text-sm font-medium" { (source.label()) }
 						span class="text-xs text-muted-foreground" { (blurb(source)) }
