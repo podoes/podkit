@@ -299,7 +299,8 @@ in
         };
       };
 
-    acme = { nodes, ... }:
+    acme =
+      { nodes, ... }:
       let
         zoneFile = pkgs.writeText "${dnsZone}.zone" ''
           $TTL 60
