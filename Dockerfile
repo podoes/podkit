@@ -10,6 +10,10 @@ WORKDIR /app
 RUN apk add --no-cache bash clang lld musl-dev git pkgconf python3 openssl-dev openssl-libs-static
 ENV OPENSSL_STATIC=1 RUSTFLAGS="-C link-arg=-fuse-ld=lld"
 
+# 0 skips the second link that lays out the start-up code (docs/footprint.md): the same program,
+# for builds where only its behaviour is under test.
+ARG ORDERED=1
+
 RUN --mount=type=bind,source=crates,target=crates \
     --mount=type=bind,source=agent,target=agent \
     --mount=type=bind,source=cli,target=cli \
@@ -22,7 +26,7 @@ RUN --mount=type=bind,source=crates,target=crates \
     --mount=type=cache,target=/app/target/ \
     --mount=type=cache,target=/usr/local/cargo/git/db \
     --mount=type=cache,target=/usr/local/cargo/registry/ \
-SQLX_OFFLINE=true scripts/build-ordered.sh --locked --release --bin server --bin podkit-agent --bin podkit-firewall && \
+SQLX_OFFLINE=true $([ "$ORDERED" = 1 ] && echo scripts/build-ordered.sh || echo cargo build) --locked --release --bin server --bin podkit-agent --bin podkit-firewall && \
 cp ./target/release/server /bin/podkit && \
 cp ./target/release/podkit-agent /bin/podkit-agent-$(uname -m) && \
 cp ./target/release/podkit-firewall /bin/podkit-firewall-$(uname -m)
