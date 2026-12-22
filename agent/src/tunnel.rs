@@ -24,7 +24,7 @@ use crate::supervisor::Supervisor;
 /// Name of the container.
 pub const CONTAINER: &str = "podkit-cloudflared";
 /// Pinned image; `renovate.json` rewrites this literal.
-pub const IMAGE: &str = "docker.io/cloudflare/cloudflared:2026.12.0";
+pub const IMAGE: &str = "docker.io/cloudflare/cloudflared:2026.12.2";
 
 const MOUNT: &str = "/etc/cloudflared";
 const TOKEN_FILE: &str = "token";
