@@ -17,7 +17,7 @@ use serde::Deserialize;
 use time::macros::format_description;
 use time::{Date, Duration, OffsetDateTime, Time};
 
-use super::frame::{settings_body, settings_crumbs};
+use super::frame::settings_crumbs;
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Tone, Variant, audit_table, button_class, card, card_content,
 	card_heading, empty_state, icon, save_bar, save_bar_saved,
@@ -168,12 +168,23 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 		.filter(|_| more)
 		.map(|e| format!("{base}?{}", p.query(Some(e.id))));
 
-	let content = html! {
-		div class="flex flex-col gap-6" {
+	let body = html! {
+		div class="ui-page-body" {
+			header class="ui-page-head" {
+				div class="ui-page-title" {
+					h1 { "Audit log" }
+					p class="ui-lede" { "Every change made in this team: who made it, from where, and what changed. Secrets are never recorded, only that they changed." }
+				}
+				div class="ui-page-actions" {
+					a href=(export) download class=(button_class(Variant::Outline, Size::Md)) {
+						(icon("download")) "Export CSV"
+					}
+				}
+			}
 			(card(&html! {
-				(card_heading("Audit log", Some("Every change made in this team: who made it, from where, and what changed. Secrets are never recorded, only that they changed.")))
+				(card_heading("Events", None))
 				(card_content(&html! {
-					(filters(&p, &people, &actions, &base, &export))
+					(filters(&p, &people, &actions, &base))
 					@if events.is_empty() {
 						(empty_state(
 							"history",
@@ -197,7 +208,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 		}
 	};
 	let crumbs = settings_crumbs(&ctx, "Audit log");
-	app_page(&ctx, "Audit log", &crumbs, &settings_body(&ctx, &content)).into_response()
+	app_page(&ctx, "Audit log", &crumbs, &body).into_response()
 }
 
 fn filters(
@@ -205,7 +216,6 @@ fn filters(
 	people: &[podkit_core::members::MemberDetail],
 	actions: &[String],
 	base: &str,
-	export: &str,
 ) -> Markup {
 	html! {
 		form method="get" action=(base) class="ui-audit-filters" {
@@ -253,9 +263,6 @@ fn filters(
 			div class="ui-audit-filters-act" {
 				button type="submit" class=(button_class(Variant::Default, Size::Md)) { "Filter" }
 				a href=(base) class=(button_class(Variant::Ghost, Size::Md)) { "Clear" }
-				a href=(export) download class=(button_class(Variant::Outline, Size::Md)) {
-					(icon("download")) " Export CSV"
-				}
 			}
 		}
 	}

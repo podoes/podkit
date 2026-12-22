@@ -79,7 +79,7 @@ pub fn tab_card(
 						None,
 					)))
 				} @else {
-					(card_content(&task_table(ctx, project, "app-cron-table", "Scheduled commands of this application", tasks)))
+					(card_content(&task_table(ctx, "app-cron-table", "Scheduled commands of this application", tasks.iter().map(|t| (t, None)))))
 				}
 			}))
 		}
@@ -137,7 +137,7 @@ async fn list_page(
 					None,
 				))
 			} @else {
-				(card(&card_content(&task_table(&ctx, project.id, "cron-table", "Scheduled tasks of this project", &tasks))))
+				(card(&card_content(&task_table(&ctx, "cron-table", "Scheduled tasks of this project", tasks.iter().map(|t| (t, None))))))
 			}
 		}
 	};

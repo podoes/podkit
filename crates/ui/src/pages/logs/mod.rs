@@ -1,5 +1,5 @@
 //! Logs: the team's stored container logs, searched across deploys, and how long they are kept
-//! and where they are forwarded.
+//! and where they are forwarded. Also the tabs Logs shares with Uptime and Scheduled jobs.
 //!
 //! One page per team. The search ([`history`]) is a GET form, so a search is a link. The
 //! retention and forwarding form ends in the save bar, like every settings form. The page
@@ -20,8 +20,8 @@ use serde_json::json;
 
 use self::history::{Panel, Params};
 use crate::components::{
-	CHECKBOX, INPUT, LABEL, Tone, card, card_content, card_section, empty_state, save_bar,
-	save_bar_saved,
+	CHECKBOX, INPUT, LABEL, Size, TabItem, Tone, Variant, button_class, card, card_content,
+	card_section, empty_state, icon, save_bar, save_bar_saved, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -45,6 +45,46 @@ pub fn url(team: TeamId) -> String {
 	format!("/teams/{team}/logs")
 }
 
+/// The three pages of what the team watches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Activity {
+	Logs,
+	Uptime,
+	Jobs,
+}
+
+/// Their tabs, without the pages the role may not read.
+pub(crate) fn activity_tabs(ctx: &TeamCtx, current: Activity) -> Markup {
+	let team = ctx.team.id;
+	let pages: Vec<_> = [
+		(Activity::Logs, Resource::Logs, "Logs", url(team)),
+		(
+			Activity::Uptime,
+			Resource::Uptime,
+			"Uptime",
+			format!("/teams/{team}/uptime"),
+		),
+		(
+			Activity::Jobs,
+			Resource::Cron,
+			"Scheduled jobs",
+			format!("/teams/{team}/cron"),
+		),
+	]
+	.into_iter()
+	.filter(|(_, resource, ..)| ctx.perms.can(Action::Read, *resource))
+	.collect();
+	let items: Vec<TabItem<'_>> = pages
+		.iter()
+		.map(|(page, _, label, href)| TabItem {
+			label,
+			href,
+			current: *page == current,
+		})
+		.collect();
+	tabs("Activity sections", &items)
+}
+
 async fn page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -64,16 +104,28 @@ async fn page(
 		fixed: None,
 		sources: &sources,
 	};
+	let tails = params.tails();
 	let body = html! {
-		div class="flex flex-col gap-6" {
+		div class="ui-page-body" {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "Logs" }
 					p class="ui-lede" {
-						"What your containers printed, kept on each server after the container is gone and searchable across deploys."
+						"What your containers printed, searchable across deploys. Kept up to "
+						(settings.retention_days) " days. Times are UTC."
+					}
+				}
+				@if !sources.is_empty() {
+					div class="ui-page-actions" {
+						a href=(params.tail_toggled(&url(ctx.team.id)))
+							class=(button_class(if tails { Variant::Outline } else { Variant::Default }, Size::Md)) {
+							(icon(if tails { "square" } else { "play" }))
+							(if tails { "Stop live tail" } else { "Live tail" })
+						}
 					}
 				}
 			}
+			(activity_tabs(&ctx, Activity::Logs))
 			@if sources.is_empty() {
 				(empty_state(
 					"scroll-text",
@@ -82,10 +134,7 @@ async fn page(
 					None,
 				))
 			} @else {
-				(card(&html! {
-					(card_section("Search", Some("The newest matching lines of the range, oldest first. Times are UTC."), None))
-					(card_content(&history::panel(&panel, &params)))
-				}))
+				(history::panel(&panel, &params))
 			}
 			(settings_card(ctx.team.id, &settings, can_edit))
 		}

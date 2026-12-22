@@ -454,3 +454,39 @@ async fn another_teams_task_is_a_404_page_and_its_posts_change_nothing(db: PgPoo
 	let name = cron_ui::settings(&db, task).await.0;
 	assert_eq!(name, "Laravel scheduler");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_team_page_lists_the_jobs_and_another_team_is_refused(db: PgPool) {
+	let f = Fx::new(&db).await;
+	let task = f.task("Laravel scheduler").await;
+	let url = format!("/teams/{}/cron", f.team);
+
+	let (s, page) = f.get(&url).await;
+	assert_eq!(s, StatusCode::OK, "{page}");
+	let main = page_main(&page);
+	assert_eq!(main.matches("<h1").count(), 1);
+	assert_contains(main, &format!("href=\"{}/{task}\"", f.base()));
+	assert_contains(
+		main,
+		&format!(
+			"href=\"/teams/{}/projects/{}/apps/{}/cron\"",
+			f.team, f.project, f.application
+		),
+	);
+	assert_contains(main, "Shop");
+
+	let (_, mallory_team) = user_with_team(&f.app, "mallory").await;
+	let mallory = ui_login(&f.app, "mallory").await;
+	let (s, _, body) = get_html(&f.app, &url, Some(&mallory)).await;
+	assert_eq!(s, StatusCode::NOT_FOUND);
+	assert_not_contains(&body, "Laravel scheduler");
+	let (s, _, body) = get_html(
+		&f.app,
+		&format!("/teams/{mallory_team}/cron"),
+		Some(&mallory),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(&body, "Laravel scheduler");
+	assert_contains(&body, "No scheduled jobs yet.");
+}

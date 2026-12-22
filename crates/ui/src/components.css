@@ -2424,7 +2424,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-list-row > .ui-list-main { flex: 1 1 16rem; min-width: 0; }
 .ui-list-main p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ui-list-main strong { overflow-wrap: anywhere; }
-.ui-dest-id h3 { overflow: hidden; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
 
 /* == cron == */
 /* Scheduled tasks: the overlap policy is a labelled group of three choice cards. */
@@ -2481,8 +2480,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-probe-row:last-child { border-block-end: 0; }
 .ui-probe-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
 .ui-probe-head > .ui-probe-name { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
-.ui-probe-name a { color: inherit; text-decoration: none; }
-.ui-probe-name a:hover { text-decoration: underline; }
 .ui-probe-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
 
 /* The public status page: a plain page in the reader's own light or dark, one column, no script. */
@@ -2535,13 +2532,8 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 
 /* == wave A design review (DR-A) ==
    Fixes found when the wave A pages were walked in both themes at 1440 and 390 px. */
-/* Sections of the notification settings: the heading, its list and its add form sit 12 px apart, so a section needed more than
-   the same 12 px to its neighbour to read as a group. */
-.ui-notif-sections { gap: var(--s-7); }
 /* Three choice cards share the form's width instead of four 12rem tracks with one empty. */
 .ui-cron-policy .ui-choice-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
-/* A list of checks inside a card: the body's padding and the row's own made the first row 40 px under the header. */
-.ui-card-b:has(> ul > .ui-probe-row) { padding-block: 0; }
 /* A lone chart (an uptime check's response time) takes the whole row, not half of it. */
 #metrics-body > div > :only-child { grid-column: 1 / -1; }
 /* Volume backup settings read as one row of figures, label over value. */
@@ -2587,19 +2579,67 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-terminal:fullscreen { height: 100dvh; border-radius: 0; border: 0; }
 .ui-terminal[data-full] { position: fixed; inset: 0; z-index: 60; height: 100dvh; border-radius: 0; border: 0; }
 @media (max-width: 40rem) { .ui-terminal { height: min(30rem, 65dvh); } }
-/* == logs ==
-   The stored-log search: its form and chips, and the viewer's line with a day and a source. */
-.ui-logs-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s-4); align-items: end; }
-.ui-logs-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); min-height: var(--ctl-h); }
-.ui-logs-act { display: flex; align-items: center; }
+/* == observability (step 10) ==
+   Logs, uptime, security and notifications. */
+/* The stored-log search: its form and chips, and the viewer's line with a day and a source. */
+.ui-logs-card { display: grid; gap: var(--s-4); padding: var(--card-pad); }
+.ui-logs-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.ui-logs-q { flex: 1 1 16rem; min-width: 0; }
+.ui-logs-pick { flex: 1 1 12rem; max-width: 18rem; min-width: 0; }
+.ui-logs-range { flex: 0 1 11rem; }
+.ui-logs-checks { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); width: 100%; }
 .ui-logs-chips { display: grid; gap: var(--s-2); }
-.ui-log-line.ui-log-stored:has(> .ui-log-ts) { grid-template-columns: 14ch 5ch minmax(0, 14ch) minmax(0, 1fr); }
-.ui-log-src { overflow: hidden; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+.ui-log-line.ui-log-stored:has(> .ui-log-ts) { grid-template-columns: 14ch minmax(0, 14ch) 7ch minmax(0, 1fr); grid-template-areas: "ts src lv tx"; padding-block: 5px; border-block-end: var(--bw) solid var(--grid); }
+.ui-log-stored > .ui-log-ts { grid-area: ts; }
+.ui-log-stored > .ui-log-lv { grid-area: lv; }
+.ui-log-stored > .ui-log-tx { grid-area: tx; }
+.ui-log-src { grid-area: src; overflow: hidden; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 40rem) {
-	.ui-log-line.ui-log-stored:has(> .ui-log-ts) { grid-template-columns: 14ch 5ch minmax(0, 1fr); }
-	.ui-log-stored > .ui-log-src { grid-column: 1 / -1; grid-row: 2; }
-	.ui-log-stored > .ui-log-tx { grid-column: 1 / -1; }
+	.ui-log-line.ui-log-stored:has(> .ui-log-ts) { grid-template-columns: auto 7ch minmax(0, 1fr); grid-template-areas: "ts lv src" "tx tx tx"; }
+	.ui-log-stored > .ui-log-ts { display: block; }
 }
+/* One card per uptime check: its state and figures over a bar per day. */
+.ui-up-list { display: grid; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.ui-up { display: grid; gap: var(--s-4); min-width: 0; padding: var(--card-pad); }
+.ui-up[data-down] { border-color: var(--destructive-mark); }
+.ui-up-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); }
+.ui-up-id { flex: 1 1 14rem; min-width: 0; }
+.ui-up-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin: 0; font-family: var(--font-mono); font-size: var(--fs-md); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.ui-up-name a { color: inherit; text-decoration: none; }
+.ui-up-name a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ui-up-sub, .ui-up-error { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ui-up-error { color: var(--destructive); }
+.ui-up-figures { display: flex; gap: var(--s-6); margin: 0; margin-inline-start: auto; text-align: end; font-variant-numeric: tabular-nums; }
+.ui-up-figures dt { color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-up-figures dd { margin: 0; font-weight: var(--fw-bold); }
+@media (max-width: 40rem) { .ui-up .ui-strip { grid-auto-columns: minmax(1px, 1fr); gap: 1px; } }
+.ui-up-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--page-gap); min-width: 0; }
+.ui-up-cols > :only-child { grid-column: 1 / -1; }
+@media (max-width: 68rem) { .ui-up-cols { grid-template-columns: minmax(0, 1fr); } }
+.ui-up-resolved { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--muted-foreground); }
+.ui-up-alerts { display: grid; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.ui-up-alerts li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.ui-up-alerts div { min-width: 0; overflow-wrap: anywhere; }
+.ui-up-alerts p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-up-alerts span { flex: none; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-up-alerts span[data-on] { color: var(--success); }
+/* The security overview: a card per resource with the mark of its newest scan. */
+.ui-scan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.ui-scan-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--card-pad); }
+.ui-scan-mark { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background-color: var(--muted); color: var(--muted-foreground); }
+.ui-scan-mark[data-state="ok"] { background-color: var(--success-soft); color: var(--success); }
+.ui-scan-mark[data-state="warn"] { background-color: var(--warning-soft); color: var(--warning); }
+.ui-scan-id { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.ui-scan-id h2 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.ui-scan-id a { color: inherit; text-decoration: none; }
+.ui-scan-id a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ui-scan-id p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
+/* Notification channels, the read-only event matrix and the latest of the bell. */
+.ui-notif-act { display: flex; justify-content: flex-end; gap: var(--s-2); }
+@container (width < 48rem) { .ui-notif-act { flex-wrap: wrap; justify-content: flex-start; } }
+.ui-notif-tick { color: var(--primary-text); }
+.ui-notif-bell { display: grid; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.ui-notif-bell li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: start; justify-items: start; gap: var(--s-3); min-width: 0; overflow-wrap: anywhere; }
 /* == sso and two-factor (B7) ==
    Sign-in: provider buttons, the "or" rule, the recovery-code fold. Account > Security: lists, the QR code, recovery codes. */
 .ui-button[hidden] { display: none; }

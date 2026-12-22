@@ -48,6 +48,9 @@ pub fn main_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	if can(Resource::Logs) {
 		items.push(item("Logs", format!("{base}/logs"), "scroll-text"));
 	}
+	if can(Resource::Cron) {
+		items.push(item("Scheduled jobs", format!("{base}/cron"), "clock"));
+	}
 	items
 }
 
@@ -72,7 +75,8 @@ pub fn server_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	]
 }
 
-/// Servers, its pages, Uptime and Logs: what the phone's "Servers" tab opens into, as one row.
+/// Servers, its pages and what the team watches: what the phone's "Servers" tab opens into, as
+/// one row.
 pub fn area_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	let main = main_items(ctx);
 	let take = |label| main.iter().find(|i| i.label == label).cloned();
@@ -81,6 +85,7 @@ pub fn area_items(ctx: &TeamCtx) -> Vec<NavItem> {
 		.chain(server_items(ctx))
 		.chain(take("Uptime"))
 		.chain(take("Logs"))
+		.chain(take("Scheduled jobs"))
 		.collect()
 }
 

@@ -444,3 +444,57 @@ fn the_save_bars_watch_signals_that_exist() {
 	assert_eq!(initial.len(), super::detail::EDIT_FIELDS.len());
 	assert_eq!(super::STATUS_FIELDS, ["publish", "title", "auto_checks"]);
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_list_shows_open_incidents_and_which_channels_are_told(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (token, cookie, team) = alice(&app).await;
+	add_check(&app, &token, team, form("Docs")).await;
+	let check = check_id(&db, "Docs").await;
+	sqlx::query(
+		"INSERT INTO uptime_incidents (id, check_id, started_at, error) VALUES (1, $1, now(), 'status 503')",
+	)
+	.bind(check)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	// One channel a rule sends downs to, one no rule names.
+	let settings = format!("/teams/{team}/settings/notifications");
+	for name in ["told", "spare"] {
+		let channel = json!({
+			"ch_name": name, "ch_kind": "discord",
+			"ch_url": format!("https://discord.example/api/webhooks/1/{name}"),
+		});
+		post_signals(
+			&app,
+			&format!("{settings}/channels"),
+			Some(&cookie),
+			&channel,
+		)
+		.await;
+	}
+	let told: i64 = sqlx::query_scalar("SELECT id FROM notification_channels WHERE name = 'told'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let mut rule = json!({ "rule_name": "downs", "rule_min": "info", "rule_scope": "", "ev_uptime_down": true });
+	rule[format!("rch_{told}")] = json!(true);
+	post_signals(&app, &format!("{settings}/rules"), Some(&cookie), &rule).await;
+
+	let (s, _, body) = get_html(&app, &format!("/teams/{team}/uptime"), Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_contains(main, "status 503");
+	assert_contains(main, ", ongoing");
+	assert_contains(main, "<span data-on>On</span>");
+	assert_contains(main, "<span>Off</span>");
+
+	// The same rules, read the other way round on the notifications page.
+	let (s, _, body) = get_html(&app, &settings, Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_contains(main, "What goes where");
+	assert_contains(main, "Uptime check down");
+	assert_contains(main, "nothing yet");
+}

@@ -243,7 +243,14 @@ async fn the_tab_bar_has_five_places_and_the_server_strip_reaches_the_rest(db: P
 	// Logs belong to the servers tab, whose strip lists what the bar has no room for.
 	assert_contains(bar, &current(&format!("/teams/{team}/servers")));
 	let strip = section(&body, "<nav class=\"ui-placenav\"", "</nav>");
-	for page in ["Servers", "Overview", "Networks", "Uptime", "Logs"] {
+	for page in [
+		"Servers",
+		"Overview",
+		"Networks",
+		"Uptime",
+		"Logs",
+		"Scheduled jobs",
+	] {
 		assert_contains(strip, &format!(">{page}</a>"));
 	}
 	assert_contains(strip, "aria-current=\"page\">Logs</a>");
@@ -1052,6 +1059,7 @@ async fn no_page_repeats_an_id(db: PgPool) {
 		format!("{p}/templates?environment={env}"),
 		format!("{t}/templates"),
 		format!("{t}/uptime"),
+		format!("{t}/cron"),
 		format!("{t}/servers"),
 		format!("{t}/servers/{server}"),
 		format!("{t}/servers/{server}/firewall"),
