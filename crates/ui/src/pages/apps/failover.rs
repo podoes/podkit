@@ -1,23 +1,21 @@
-//! Automatic failover of an application (`docs/failover.md`): off, or rescheduled onto the rest
-//! of its environment's pool when its server is down.
+//! The Failover page (`docs/failover.md`): off, or rescheduled onto the rest of the
+//! environment's pool when the application's server is down.
 
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::get;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, app_url, saved_slot};
-use crate::components::{
-	LABEL, SELECT, Size, Variant, button_class, card, card_content, card_section,
-};
+use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot};
+use crate::components::{card, card_content, card_section, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
-use crate::layout::form_error;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::failover::{Mode, View};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::state::AppState;
@@ -25,38 +23,25 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new().route(
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/failover",
-		post(set),
+		get(failover_page).post(set),
 	)
 }
 
-pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
+fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/failover"))
 	);
-	let signals = json!({ "failover_mode": view.mode.as_str() }).to_string();
-	card(&html! {
-		(card_section(
-			"Failover",
-			Some("Start the application on another server of the environment's pool when its server is down."),
-			None,
-		))
+	// Empty, not `off`: that is what an unchecked box with a value sends.
+	let mode = if view.mode == Mode::Auto { "auto" } else { "" };
+	let signals = json!({ "failover_mode": mode, "_error": "" }).to_string();
+	let body = html! {
 		(card_content(&html! {
-			div class="flex flex-col gap-4" data-signals=(signals) {
+			div class="flex flex-col gap-4" {
 				@if can_update {
-					form class="flex flex-col gap-4" "data-on:submit"=(save) {
-						label class=(LABEL) {
-							"When its server is down"
-							select class=(SELECT) "data-bind:failover_mode" {
-								option value="off" { "Leave it" }
-								option value="auto" { "Start it on another server" }
-							}
-						}
-						(form_error())
-						div class="flex justify-end" {
-							button type="submit" class=(button_class(Variant::Default, Size::Md))
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save failover" }
-						}
+					div class="ui-check-row" {
+						input id="failover-on" type="checkbox" switch role="switch" class="ui-switch" value="auto" "data-bind:failover_mode";
+						label for="failover-on" class="ui-check-title" { "Start it on another server if " (server) " goes down" }
 					}
 				} @else {
 					p class="text-sm" {
@@ -64,13 +49,8 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 						@else { "Nothing moves it when its server is down." }
 					}
 				}
-				@if view.mode == Mode::Off && !view.refusals.is_empty() {
-					div class="flex flex-col gap-1" {
-						p class="text-sm font-medium" { "It cannot be turned on yet" }
-						ul class="list-disc pl-5 text-sm text-muted-foreground" {
-							@for why in &view.refusals { li { (why) } }
-						}
-					}
+				@if view.mode == Mode::Off {
+					(refusals("It cannot be turned on yet", &view.refusals))
 				}
 				@if let Some(attempt) = &view.attempt {
 					p class="text-xs text-muted-foreground" {
@@ -88,7 +68,42 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 				}
 			}
 		}))
-	})
+	};
+	let head = card_section(
+		"Failover",
+		Some(
+			"Start the application on another server of the environment's pool when its server is down.",
+		),
+		None,
+	);
+	html! {
+		@if can_update {
+			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
+				(card(&html! { (head) (body) }))
+				(save_bar(&["failover_mode"]))
+			}
+		} @else {
+			(card(&html! { (head) (body) }))
+		}
+	}
+}
+
+async fn failover_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Failover)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	let view = podkit_core::failover::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let base = app_url(ctx.team.id, project.id, app.id);
+	let content = html! {
+		(saved_slot(&ctx, &base, false))
+		(card_for(&base, &view, &app.server_name, ctx.perms.can(Action::Update, Resource::Application)))
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Failover, &content).await)
 }
 
 #[derive(Deserialize, Default)]
@@ -110,9 +125,10 @@ async fn set(
 		Mode::Off
 	};
 	match podkit_core::failover::set(&s, ctx.user.id, ctx.team.id, project, app, mode).await {
-		Ok(_) => {
-			sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true)).into_response()
-		}
+		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
+			.and(sse::signals(&json!({ "_error": "" })))
+			.and(save_bar_saved())
+			.into_response(),
 		Err(e) => error::action(&e),
 	}
 }

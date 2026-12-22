@@ -1,19 +1,136 @@
-//! The Replicas section of the General tab: how many copies of the application run behind its
-//! URL, whether a client sticks to one, and how a deploy replaces them.
+//! The Replicas page: how many copies of the application run behind its URL, whether a client
+//! sticks to one, how a deploy replaces them, and the copies running now.
 //!
-//! The fields are signals of the General form (`rp_*`), so its save bar and dirty dialog cover
-//! them. Nothing here reads the database: `service` hands over [`Settings`].
+//! The fields (`rp_*`) are posted to the settings route, alone: [`save`] stores them.
 
+use axum::Router;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
 use maud::{Markup, html};
 use serde_json::{Map, Value, json};
 
 use super::form::{AppSignals, HELP};
-use crate::components::{CHECKBOX, INPUT, LABEL};
+use super::{
+	AppPath, Tab, app_url, forbid_unless_allowed, load, page, saved_slot, switch_row, toast_ok,
+};
+use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
+use crate::extract::TeamCtx;
+use crate::sse::js_string;
+use crate::{error, sse};
+use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::ids::{ApplicationId, ProjectId};
 use podkit_core::replicas::ReplicaConfig;
-use podkit_core::replicas::service::{ReplicaInput, Settings};
+use podkit_core::replicas::service::{self, ReplicaInput, Settings};
+use podkit_core::state::AppState;
 
-/// The signals the Replicas fields are bound to; the save bar watches them with the others.
-pub(super) const FIELDS: &[&str] = &[
+pub fn router() -> Router<AppState> {
+	Router::new()
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/replicas",
+			get(replicas_page),
+		)
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/replicas/running",
+			get(running),
+		)
+}
+
+/// The heading of the copies running now.
+const RUNNING: &str = "Running now";
+
+/// The table of running copies alone, which the page asks for while it is open.
+async fn running(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Response {
+	match service::status(&s, ctx.user.id, ctx.team.id, project, app).await {
+		Ok(Some(live)) => {
+			let refresh = format!("{}/replicas/running", app_url(ctx.team.id, project, app));
+			sse::patch(&super::replica_list::section(RUNNING, &live, &refresh)).into_response()
+		}
+		Ok(None) => StatusCode::NO_CONTENT.into_response(),
+		Err(e) => error::action(&e),
+	}
+}
+
+async fn replicas_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Replicas)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	let settings = service::settings(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let live = service::status(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let base = app_url(ctx.team.id, project.id, app.id);
+	let can_update = ctx.perms.can(Action::Update, Resource::Application);
+	let lead = "Several copies of the application behind its one URL. Applies from the next deploy. \
+		The first time you go from one replica to several, or turn sticky sessions on or off, \
+		that deploy briefly interrupts the route.";
+	let mut signals = signals(&settings.config);
+	signals.insert("_error".to_owned(), json!(""));
+	let post = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/settings"))
+	);
+	let content = html! {
+		div class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) {
+			(saved_slot(&ctx, &base, false))
+			@if can_update {
+				form class="flex flex-col gap-6" "data-on:submit"=(post) {
+					(card(&html! {
+						(card_section("Replicas", Some(lead), None))
+						(card_content(&html! { div class="flex flex-col gap-4" { (fields(&settings)) } }))
+					}))
+					(save_bar(FIELDS))
+				}
+			} @else {
+				(card(&html! {
+					(card_section("Replicas", None, None))
+					(card_content(&summary(&settings.config)))
+				}))
+			}
+			@if let Some(live) = &live {
+				(super::replica_list::section(RUNNING, live, &format!("{base}/replicas/running")))
+			}
+		}
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Replicas, &content).await)
+}
+
+/// Stores what the Replicas page posted. The service authorizes and refuses what the
+/// application's volumes cannot carry.
+pub(super) async fn save(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+	input: ReplicaInput,
+) -> Response {
+	let result = async {
+		let parsed = input.parse()?;
+		service::save(s, ctx.user.id, ctx.team.id, project, app, &parsed).await
+	}
+	.await;
+	match result {
+		Ok(()) => sse::patch(&saved_slot(ctx, &app_url(ctx.team.id, project, app), true))
+			.and(sse::signals(&json!({ "_error": "" })))
+			.and(toast_ok("Settings saved"))
+			.and(save_bar_saved())
+			.into_response(),
+		Err(e) => error::action(&e),
+	}
+}
+
+/// The signals the Replicas fields are bound to; its save bar watches them.
+const FIELDS: &[&str] = &[
 	"rp_count",
 	"rp_sticky",
 	"rp_surge",
@@ -22,7 +139,7 @@ pub(super) const FIELDS: &[&str] = &[
 ];
 
 /// The initial value of every replica signal.
-pub(super) fn signals(config: &ReplicaConfig) -> Map<String, Value> {
+fn signals(config: &ReplicaConfig) -> Map<String, Value> {
 	let Value::Object(map) = json!({
 		"rp_count": config.replicas.to_string(),
 		"rp_sticky": config.sticky,
@@ -35,7 +152,7 @@ pub(super) fn signals(config: &ReplicaConfig) -> Map<String, Value> {
 	map
 }
 
-/// What the form sent, or `None` when the page predates these fields (nothing to change).
+/// What the Replicas page sent, or `None` when the request has none of its fields.
 pub(super) fn input(sig: &AppSignals) -> Option<ReplicaInput> {
 	if sig.rp_count.is_empty() {
 		return None;
@@ -54,14 +171,14 @@ fn number(label: &str, signal: &str, help: &str) -> Markup {
 		label class=(LABEL) {
 			(label)
 			input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off"
-				enterkeyhint="next" "data-bind"=(signal);
+				required enterkeyhint="next" "data-bind"=(signal);
 			span class=(HELP) { (help) }
 		}
 	}
 }
 
 /// The fields. The rollout limits only show while there is more than one replica to roll.
-pub(super) fn fields(settings: &Settings) -> Markup {
+fn fields(settings: &Settings) -> Markup {
 	html! {
 		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 			(number(
@@ -71,19 +188,11 @@ pub(super) fn fields(settings: &Settings) -> Markup {
 			))
 		}
 		div class="flex flex-col gap-4" "data-show"="Number($rp_count) > 1" {
-			label class="flex items-center gap-2 text-sm font-normal" {
-				input type="checkbox" class=(CHECKBOX) "data-bind:rp_sticky";
-				"Keep a visitor on one replica (cookie)"
-			}
+			(switch_row("rp-sticky", "rp_sticky", "Keep a visitor on one replica (cookie)", None, false))
 			@if settings.volumes > 0 {
-				label class="flex items-center gap-2 text-sm font-normal" {
-					input type="checkbox" class=(CHECKBOX) "data-bind:rp_shared";
-					"This application's volumes are safe to share between replicas"
-				}
-				span class=(HELP) {
-					"It has " (settings.volumes) @if settings.volumes == 1 { " volume" } @else { " volumes" }
-					". Replicas write the same files, so more than one is refused until you vouch for them."
-				}
+				@let count = if settings.volumes == 1 { "1 volume".to_owned() } else { format!("{} volumes", settings.volumes) };
+				(switch_row("rp-shared", "rp_shared", "This application's volumes are safe to share between replicas",
+					Some(&format!("It has {count}. Replicas write the same files, so more than one is refused until you vouch for them.")), false))
 			}
 			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 				(number(
@@ -102,7 +211,7 @@ pub(super) fn fields(settings: &Settings) -> Markup {
 }
 
 /// The settings as text, for someone who may not change them.
-pub(super) fn summary(config: &ReplicaConfig) -> Markup {
+fn summary(config: &ReplicaConfig) -> Markup {
 	html! {
 		@if config.is_scaled() {
 			dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
@@ -178,7 +287,7 @@ mod tests {
 			volumes: 2,
 		})
 		.into_string();
-		assert!(some.contains("data-bind:rp_shared"), "{some}");
+		assert!(some.contains("data-bind=\"rp_shared\""), "{some}");
 		assert!(some.contains("2 volumes"), "{some}");
 		assert!(!some.contains("type=\"number\""), "{some}");
 	}

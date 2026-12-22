@@ -1,5 +1,5 @@
-//! The "Private access (Tailscale)" card of the Domains tab: serve the application on the
-//! team's tailnet, at `https://<name>.<tailnet>.ts.net`, by a sidecar next to it.
+//! The Tailnet page: serve the application on the team's tailnet, at
+//! `https://<name>.<tailnet>.ts.net`, by a sidecar next to it.
 //!
 //! The card is one fragment (`#tailnet-card`). Starting and removing run in a job, so while
 //! the exposure is in flight the card polls itself every 3 seconds and stops when it settles.
@@ -14,9 +14,10 @@ use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{AppPath, app_url};
+use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page};
 use crate::components::{
-	INPUT, LABEL, Size, Tone, Variant, badge, button_class, card, card_content, card_section, icon,
+	BannerKind, INPUT, LABEL, Size, Tone, Variant, badge, banner, button_class, card, card_content,
+	card_section, icon, link_button,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -31,7 +32,11 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/tailnet",
-			get(poll).post(enable),
+			get(tailnet_page).post(enable),
+		)
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/tailnet/card",
+			get(poll),
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/tailnet/remove",
@@ -40,7 +45,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The signals the card binds: the node name field and its own error line.
-pub fn signals(view: &AppView) -> serde_json::Value {
+fn signals(view: &AppView) -> serde_json::Value {
 	serde_json::json!({
 		"tn_hostname": view
 			.exposure
@@ -73,14 +78,14 @@ fn error_line() -> Markup {
 }
 
 /// The card. `base` is the application's address; `settings_url` is where the auth key is set.
-pub fn tailnet_card(
+fn tailnet_card(
 	base: &str,
 	view: &AppView,
 	can_create: bool,
 	can_delete: bool,
 	settings_url: &str,
 ) -> Markup {
-	let poll_url = format!("{base}/tailnet");
+	let poll_url = format!("{base}/tailnet/card");
 	let enable = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/tailnet"))
@@ -90,7 +95,7 @@ pub fn tailnet_card(
 		div id="tailnet-card" {
 			(card(&html! {
 				(card_section(
-					"Private access (Tailscale)",
+					"Tailscale",
 					Some("Serve this application only on your tailnet, with no public route. It gets an https address that only your tailnet devices can open."),
 					None,
 				))
@@ -98,15 +103,32 @@ pub fn tailnet_card(
 					div class="flex flex-col gap-4" {
 						@if let Some(exposure) = &view.exposure {
 							(status::poll(&poll_url, in_flight(exposure)))
-							div class="flex min-w-0 flex-wrap items-center gap-3" {
-								(status_badge(exposure.status))
-								span class="text-sm text-muted-foreground" { "Node " code class="font-mono" { (exposure.hostname) } }
-							}
-							@if let Some(url) = exposure.url() {
-								a href=(url) class="inline-flex min-w-0 items-center gap-1 text-sm font-medium hover:underline" target="_blank" rel="noopener noreferrer" {
-									span class="break-all" { (url) }
-									(icon("external-link"))
+							dl class="ui-facts ui-facts-row" {
+								div {
+									dt { "Tailnet name" }
+									dd {
+										@if let Some(url) = exposure.url() {
+											a href=(url) class="inline-flex min-w-0 items-center gap-1 hover:underline" target="_blank" rel="noopener noreferrer" {
+												span class="break-all" { (url) }
+												(icon("external-link"))
+											}
+										} @else {
+											"Node " code class="font-mono" { (exposure.hostname) }
+										}
+									}
 								}
+								@if !view.settings.tags.is_empty() {
+									div {
+										dt { "Tags" }
+										dd { code class="font-mono break-all" { (view.settings.tags.join(", ")) } }
+									}
+								}
+								div {
+									dt { "State" }
+									dd { (status_badge(exposure.status)) }
+								}
+							}
+							@if exposure.url().is_some() {
 								p class="text-sm text-muted-foreground" { "Open it from a device signed in to the same tailnet." }
 							}
 							@if let Some(message) = &exposure.error {
@@ -127,11 +149,12 @@ pub fn tailnet_card(
 							}
 							p class="text-sm text-muted-foreground" { "Turning it off signs the node out of the tailnet and removes the sidecar and its saved identity." }
 						} @else if !view.settings.has_auth_key {
-							p class="text-sm" {
-								"No auth key is stored yet. Add one in "
-								a href=(settings_url) class="font-medium underline" { "Settings → Tailscale" }
-								", then come back here."
-							}
+							(banner(
+								BannerKind::Warning,
+								None,
+								"No auth key is stored yet. Add one in Settings, then come back here.",
+								Some(&link_button(Variant::Outline, Size::Sm, settings_url, &html! { "Settings \u{2192} Tailscale" })),
+							))
 						} @else if can_create {
 							form class="flex flex-col gap-4" "data-on:submit"=(enable) {
 								label class=(LABEL) for="tn-hostname" {
@@ -157,6 +180,29 @@ pub fn tailnet_card(
 	}
 }
 
+async fn tailnet_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Tailnet)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	let view = service::view(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let card = tailnet_card(
+		&app_url(ctx.team.id, project.id, app.id),
+		&view,
+		ctx.perms.can(Action::Create, Resource::Domain),
+		ctx.perms.can(Action::Delete, Resource::Domain),
+		&settings_url(ctx.team.id),
+	);
+	let content = html! {
+		div data-signals=(signals(&view).to_string()) { (card) }
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Tailnet, &content).await)
+}
+
 async fn refreshed(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -174,7 +220,7 @@ async fn refreshed(
 	))
 }
 
-pub fn settings_url(team: TeamId) -> String {
+fn settings_url(team: TeamId) -> String {
 	format!("/teams/{team}/settings/tailscale")
 }
 

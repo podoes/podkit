@@ -330,7 +330,7 @@ curl -s -X DELETE -H "Authorization: Bearer $PK_TOKEN" $PODKIT/api/v1/teams/$TEA
 
 ## Image auto-update
 
-An application deployed from a registry image (`ghcr.io/me/app:latest`) can be kept up to date with its tag. podkit checks on a schedule which image the tag names, and when it is a new one it redeploys through the normal deploy, so the health gate, the zero-downtime swap and the automatic rollback still apply. It is off until turned on. The web UI has it on the application's Webhooks tab.
+An application deployed from a registry image (`ghcr.io/me/app:latest`) can be kept up to date with its tag. podkit checks on a schedule which image the tag names, and when it is a new one it redeploys through the normal deploy, so the health gate, the zero-downtime swap and the automatic rollback still apply. It is off until turned on. The web UI has it on the application's Webhooks page.
 
 ```sh
 AU=$PODKIT/api/v1/teams/$TEAM/projects/$PROJECT/applications/$APP/auto-update

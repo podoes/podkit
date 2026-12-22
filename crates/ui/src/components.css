@@ -2300,7 +2300,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-save-bar {
 	position: sticky; inset-block-end: var(--s-5); z-index: 5;
 	display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-5);
-	padding: var(--s-3) var(--card-pad); border-radius: var(--r-lg);
+	padding: var(--s-3) var(--card-pad); border: var(--bw) solid var(--border-strong); border-radius: var(--r-lg);
 	background-color: var(--popover); color: var(--popover-foreground); box-shadow: var(--sh-3);
 	transition-property: opacity, transform, display, overlay; transition-duration: var(--dur-2); transition-timing-function: var(--ease-out); transition-behavior: allow-discrete;
 }
@@ -2758,3 +2758,13 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-joined > .ui-stats { display: flex; flex-wrap: wrap; gap: var(--bw); overflow: hidden; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--border); box-shadow: var(--sh-1); }
 .ui-joined > .ui-stats > div { flex: 1 1 10rem; border: 0; border-radius: 0; box-shadow: none; }
 .ui-compose { max-height: 22rem; margin: 0; overflow: auto; padding: var(--s-4); border-radius: var(--r-md); background-color: var(--log); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.7; }
+
+/* == application settings == */
+.ui-danger-zone .ui-card-title { color: var(--destructive); }
+/* A few choice cards fill their row. */
+.ui-choice-fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+/* One irreversible action per row: what it does, then its button. */
+.ui-danger-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.ui-danger-row + .ui-danger-row { padding-top: var(--s-4); border-top: var(--bw) solid var(--border); }
+/* A table that is the card's own content: flush, no second box. */
+.ui-card-table > .ui-table-wrap { border: 0; border-radius: 0 0 var(--r-lg) var(--r-lg); background: none; box-shadow: none; }

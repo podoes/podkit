@@ -1,7 +1,7 @@
-//! The Models tab: the models this application reaches through the gateway.
+//! The Models page: the models this application reaches through the gateway.
 //!
 //! Linking is done from the model's own page (it owns the key, the served name and the
-//! preview of what changes), so this tab lists the links and leads there.
+//! preview of what changes), so this page lists the links and leads there.
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -11,8 +11,8 @@ use maud::{Markup, html};
 
 use super::{Tab, load, page, project_url};
 use crate::components::{
-	LogoSize, Size, Tone, Variant, badge, card, card_content, card_section, empty_state, icon,
-	link_button, logo,
+	LogoSize, Size, Tone, Variant, badge, card, card_section, empty_state, icon, link_button, logo,
+	table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -46,43 +46,52 @@ async fn models_page(
 		"/teams/{}/models/catalog?project={}",
 		ctx.team.id, project.id
 	);
+	let rows: Vec<Vec<Markup>> = linked
+		.iter()
+		.map(|link| {
+			let href = format!("{models}/{}", link.model_id);
+			vec![
+				html! {
+					span class="flex min-w-0 items-center gap-3" {
+						(logo("huggingface", LogoSize::Sm))
+						a class="truncate hover:underline" href=(href) { (link.name) }
+						@if link.is_default { (badge(Tone::Neutral, "default")) }
+					}
+				},
+				html! { code class="font-mono break-all" { "served as " (link.served_name) } },
+				status_line(ResourceStatus::Model(link.status)),
+				html! {
+					a class="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground hover:underline" href=(href) {
+						"Manage" (icon("arrow-up-right"))
+					}
+				},
+			]
+		})
+		.collect();
+	let browse = (can_browse && !rows.is_empty()).then(|| {
+		link_button(
+			Variant::Outline,
+			Size::Sm,
+			&catalog,
+			&html! { (icon("plus")) "Link a model" },
+		)
+	});
 	let content = card(&html! {
 		(card_section(
-			"Models",
+			"Linked models",
 			Some("A linked model is reached through the gateway with this application's own key. Link or unlink one from the model's page; changes apply on the next deploy."),
-			None,
+			browse.as_ref(),
 		))
-		(card_content(&html! {
-			@if linked.is_empty() {
-				(empty_state(
-					"brain",
-					"No model is linked to this application.",
-					Some("Open a model and link this application to let it call the model through the gateway."),
-					can_browse.then(|| link_button(Variant::Outline, Size::Md, &catalog, &html! { "Browse the model catalog" })).as_ref(),
-				))
-			} @else {
-				ul class="flex flex-col" aria-label="Linked models" {
-					@for link in &linked {
-						li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" {
-							div class="flex min-w-0 items-center gap-3" {
-								(logo("huggingface", LogoSize::Sm))
-								div class="flex min-w-0 flex-col gap-0.5" {
-									a class="truncate text-sm font-medium hover:underline" href={ (models) "/" (link.model_id) } { (link.name) }
-									span class="truncate font-mono text-xs text-muted-foreground" { "served as " (link.served_name) }
-								}
-							}
-							div class="flex flex-wrap items-center gap-3" {
-								@if link.is_default { (badge(Tone::Neutral, "default")) }
-								(status_line(ResourceStatus::Model(link.status)))
-								a class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline" href={ (models) "/" (link.model_id) } {
-									"Manage" (icon("arrow-up-right"))
-								}
-							}
-						}
-					}
-				}
-			}
-		}))
+		@if rows.is_empty() {
+			(empty_state(
+				"brain",
+				"No model is linked to this application.",
+				Some("Open a model and link this application to let it call the model through the gateway."),
+				can_browse.then(|| link_button(Variant::Outline, Size::Md, &catalog, &html! { "Browse the model catalog" })).as_ref(),
+			))
+		} @else {
+			div class="ui-card-table" { (table("models-table", "Linked models", &["Model", "Served as", "Status", ""], &rows)) }
+		}
 	});
 	Ok(page(&s, &ctx, &project, &app, Tab::Models, &content).await)
 }

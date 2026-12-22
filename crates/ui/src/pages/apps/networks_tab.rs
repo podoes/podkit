@@ -1,4 +1,4 @@
-//! The Networks tab: the networks this application is on, and attaching others. The panel
+//! The Networks page: the networks this application is on, and attaching others. The panel
 //! and its two actions are shared with the other resource pages (`pages::networks::panel`).
 
 use axum::Router;

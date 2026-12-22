@@ -1,36 +1,48 @@
-//! The Previews section of an application's Git tab: the settings (part of the tab's one form
-//! and its one save bar) and the list of previews with a button to remove one.
+//! The Previews page of an application cloned from a repository: the settings (a form with the
+//! save bar, posted to the Git page's route) and the list of previews with a button to remove
+//! one.
 //!
 //! Everything is read and written through `previews::service`, which authorizes and scopes.
 //! The card says what a preview gets, in one screen: a fresh empty database, only the
 //! variables marked "available to previews", caps lower than production.
 
+use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
+use axum::routing::get;
 use maud::{Markup, html};
 use serde_json::{Value, json};
 
 use super::chrome::dot;
-use super::git_tab::{check, stamp};
+use super::git_tab::stamp;
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Status as Shape, Tone, Variant, badge, button_class, card,
-	card_content, card_section, empty_state, table,
+	card_content, card_section, empty_state, save_bar, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
+use podkit_core::applications::SourceKind;
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, PreviewId, ProjectId, TeamId};
 use podkit_core::previews::service::{self, View};
 use podkit_core::previews::{Preview, Settings, State as PreviewState};
 use podkit_core::state::AppState;
 
-use super::{app_url, toast_ok};
+use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, switch_row, toast_ok};
 
 const HELP: &str = "ui-hint";
 
+pub fn router() -> Router<AppState> {
+	Router::new().route(
+		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/previews",
+		get(previews_page),
+	)
+}
+
 /// The signals of the previews fields; the save bar watches all of them.
-pub const FIELDS: &[&str] = &[
+const FIELDS: &[&str] = &[
 	"pv_enabled",
 	"pv_command",
 	"pv_max",
@@ -43,7 +55,7 @@ pub const FIELDS: &[&str] = &[
 ];
 
 /// The fields' starting values.
-pub fn signals(s: &Settings) -> Value {
+fn signals(s: &Settings) -> Value {
 	json!({
 		"pv_enabled": s.enabled,
 		"pv_command": s.command,
@@ -100,8 +112,9 @@ fn wildcard_fields(view: &View) -> Markup {
 
 fn fields(view: &View) -> Markup {
 	html! {
-		(check("pv-enabled", "pv_enabled", "Make a preview of every pull request", Some("Each pull request gets its own copy of this application at pr-<number>-<name> on your domain, with a fresh empty database. podkit comments the link on the pull request and removes everything when it closes.")))
+		(switch_row("pv-enabled", "pv_enabled", "Make a preview of every pull request", Some("Each pull request gets its own copy of this application at pr-<number>-<name> on your domain, with a fresh empty database. podkit comments the link on the pull request and removes everything when it closes."), false))
 		div class="flex flex-col gap-4" "data-show"="$pv_enabled" {
+			(wildcard_fields(view))
 			label class=(LABEL) {
 				"After it starts, run"
 				input class=(INPUT) type="text" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off"
@@ -116,8 +129,7 @@ fn fields(view: &View) -> Markup {
 				(number_field("Memory (MB)", "pv_mem", "Empty: half of this application's limit, or 512.", "512"))
 				(number_field("CPU cores", "pv_cpu", "Empty: half of this application's limit, or 0.5.", "0.5"))
 			}
-			(wildcard_fields(view))
-			(check("pv-fork", "pv_fork", "Give approved pull requests from forks the preview variables too", Some("Off: a fork gets no variables at all. Either way a fork waits until someone with write access comments /preview.")))
+			(switch_row("pv-fork", "pv_fork", "Give approved pull requests from forks the preview variables too", Some("Off: a fork gets no variables at all. Either way a fork waits until someone with write access comments /preview."), false))
 		}
 	}
 }
@@ -135,9 +147,11 @@ fn summary(view: &View) -> Markup {
 	}
 }
 
-/// The settings card, inside the tab's form.
-pub fn settings_card(view: &View, can_edit: bool) -> Markup {
-	card(&html! {
+/// The settings card; for someone who may edit it, a form that posts to `base`, the Git
+/// page's route.
+fn settings_card(base: &str, view: &View, can_edit: bool) -> Markup {
+	let edit = can_edit && view.has_provider;
+	let body = card(&html! {
 		(card_section(
 			"Previews",
 			Some("A temporary copy of this application for each pull request, with its own empty database."),
@@ -152,7 +166,7 @@ pub fn settings_card(view: &View, can_edit: bool) -> Markup {
 				} @else if can_edit {
 					(fields(view))
 					p class=(HELP) {
-						"Only variables marked \u{201c}available to previews\u{201d} on the Environment tab are copied"
+						"Only variables marked \u{201c}available to previews\u{201d} on the Variables page are copied"
 						@if view.shared_variables > 0 { " (" (view.shared_variables) " now)" }
 						". Previews never join your networks."
 					}
@@ -161,7 +175,42 @@ pub fn settings_card(view: &View, can_edit: bool) -> Markup {
 				}
 			}
 		}))
-	})
+	});
+	if !edit {
+		return body;
+	}
+	let mut signals = signals(&view.settings);
+	signals["_error"] = json!("");
+	let save = format!("evt.preventDefault(); @post({})", js_string(base));
+	html! {
+		form class="flex flex-col gap-6" "data-signals"=(signals.to_string()) "data-on:submit"=(save) {
+			(body)
+			(save_bar(FIELDS))
+		}
+	}
+}
+
+async fn previews_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Previews)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	if app.source_kind != SourceKind::Git {
+		return Err(error::page(&ctx, &ServerError::ApplicationNotFound));
+	}
+	let view = service::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let base = app_url(ctx.team.id, project.id, app.id) + "/git";
+	let content = html! {
+		(settings_card(&base, &view, ctx.perms.can(Action::Update, Resource::Application)))
+		@if view.has_provider || !view.previews.is_empty() {
+			(list_card(&base, &view.previews, ctx.perms.can(Action::Delete, Resource::Application)))
+		}
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Previews, &content).await)
 }
 
 fn shape(state: PreviewState) -> Shape {
@@ -192,17 +241,17 @@ pub fn list_card(base: &str, previews: &[Preview], can_remove: bool) -> Markup {
 					}
 				},
 				html! {
+					@if let Some(url) = safe_link(&p.url) {
+						a class="break-all underline" href=(url) target="_blank" rel="noopener noreferrer" { (url) }
+					}
+				},
+				html! {
 					span class="flex flex-col gap-1" {
 						span class="flex flex-wrap items-center gap-2" {
 							(dot(shape(p.state()), p.state().label()))
 							@if p.from_fork { (badge(Tone::Warning, "Fork")) }
 						}
 						@if !p.detail.is_empty() { span class="text-muted-foreground break-words" { (p.detail) } }
-					}
-				},
-				html! {
-					@if let Some(url) = safe_link(&p.url) {
-						a class="break-all underline" href=(url) target="_blank" rel="noopener noreferrer" { (url) }
 					}
 				},
 				html! { time datetime=(stamp(p.last_activity_at)) { (stamp(p.last_activity_at)) } },
@@ -219,13 +268,13 @@ pub fn list_card(base: &str, previews: &[Preview], can_remove: bool) -> Markup {
 		div id="previews-list" {
 			(card(&html! {
 				(card_section("Open previews", Some("Pull requests that have a preview, or are waiting for one."), None))
-				(card_content(&html! {
-					@if rows.is_empty() {
-						(empty_state("git-pull-request", "No previews", Some("Open a pull request against this repository and its preview shows up here."), None))
-					} @else {
-						(table("previews-table", "Open previews", &["Pull request", "State", "Link", "Last activity", ""], &rows))
+				@if rows.is_empty() {
+					(empty_state("git-pull-request", "No previews", Some("Open a pull request against this repository and its preview shows up here."), None))
+				} @else {
+					div class="ui-card-table" {
+						(table("previews-table", "Open previews", &["Pull request", "URL", "Status", "Updated", ""], &rows))
 					}
-				}))
+				}
 			}))
 		}
 	}
@@ -340,7 +389,7 @@ mod tests {
 			providers: vec![provider],
 			team: TeamId(1),
 		};
-		let html = settings_card(&view, true).into_string();
+		let html = settings_card("/b", &view, true).into_string();
 		assert!(html.contains(r#"data-bind="pv_domain""#), "{html}");
 		assert!(html.contains(r#"data-bind="pv_provider""#), "{html}");
 		assert!(

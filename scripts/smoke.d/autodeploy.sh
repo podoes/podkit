@@ -1,4 +1,4 @@
-# Smoke section for autodeploy (roadmap B1): a git application's Git tab shows the rules, a save
+# Smoke section for autodeploy (roadmap B1): a git application's Git page shows the rules, a save
 # stores them and shows them back, a bad timeout is refused, and a recurring freeze window is added.
 # Needs no git host: it only exercises the forms.
 section_autodeploy() {
@@ -15,7 +15,7 @@ section_autodeploy() {
 		jq -er .id)"
 	base="/teams/$TEAM/projects/$project/apps/$app/git"
 
-	expect_page "$base" "Autodeploy"
+	expect_page "$base" "Deploy when this repository is pushed to"
 	echo "ok   GET $base"
 
 	rules="$(jq -n '{ad_enabled: true, ad_branches: "main\nrelease/*", ad_tags: false,

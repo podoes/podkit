@@ -1,4 +1,4 @@
-//! The MCP tab: the MCP servers this application reaches through the gateway, and the dialog
+//! The MCP page: the MCP servers this application reaches through the gateway, and the dialog
 //! that links another.
 //!
 //! A link has a key of its own; the application gets `MCP_<NAME>_URL`, `MCP_<NAME>_KEY` and
@@ -14,8 +14,8 @@ use serde::Deserialize;
 
 use super::{AppPath, Tab, app_url, load, page};
 use crate::components::{
-	LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content, card_section,
-	dialog, dialog_cancel, dialog_open_button, empty_state, link_button,
+	LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_section, dialog,
+	dialog_cancel, dialog_open_button, empty_state, link_button, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -60,6 +60,23 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 			&html! { "Link an MCP server" },
 		)
 	});
+	let rows: Vec<Vec<Markup>> = links
+		.linked
+		.iter()
+		.map(|link| {
+			let env = mcp_servers::env_name(&link.slug);
+			vec![
+				html! { a class="hover:underline" href=(mcp_url(ctx.team.id, link.project_id, link.mcp_application_id)) { (link.name) } },
+				html! { code class="font-mono break-all" { (env) "_URL, " (env) "_KEY" } },
+				badge(Tone::Neutral, link.transport.as_str()),
+				html! {
+					@if can_link {
+						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(unlink(link.mcp_application_id)) { "Unlink" }
+					}
+				},
+			]
+		})
+		.collect();
 	html! {
 		div id="mcp-links" {
 			(card(&html! {
@@ -68,35 +85,16 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 					Some("A linked server is reached through the gateway with a key of its own for this application. Changes apply on the next deploy."),
 					open.as_ref(),
 				))
-				(card_content(&html! {
-					@if links.linked.is_empty() {
-						(empty_state(
-							"plug",
-							"No MCP server is linked to this application.",
-							Some("Link one that runs on the same server, or make one first. A template is the quickest way."),
-							create.as_ref().map(|href| link_button(Variant::Outline, Size::Md, href, &html! { "New MCP server" })).as_ref(),
-						))
-					} @else {
-						ul class="flex flex-col" aria-label="Linked MCP servers" {
-							@for link in &links.linked {
-								li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 first:border-t-0 first:pt-0" {
-									div class="flex min-w-0 flex-col gap-0.5" {
-										a class="truncate text-sm font-medium hover:underline" href=(mcp_url(ctx.team.id, link.project_id, link.mcp_application_id)) { (link.name) }
-										span class="truncate font-mono text-xs text-muted-foreground" {
-											(mcp_servers::env_name(&link.slug)) "_URL, " (mcp_servers::env_name(&link.slug)) "_KEY"
-										}
-									}
-									div class="flex flex-wrap items-center gap-3" {
-										(badge(Tone::Neutral, link.transport.as_str()))
-										@if can_link {
-											button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(unlink(link.mcp_application_id)) { "Unlink" }
-										}
-									}
-								}
-							}
-						}
-					}
-				}))
+				@if links.linked.is_empty() {
+					(empty_state(
+						"plug",
+						"No MCP server is linked to this application.",
+						Some("Link one that runs on the same server, or make one first. A template is the quickest way."),
+						create.as_ref().map(|href| link_button(Variant::Outline, Size::Md, href, &html! { "New MCP server" })).as_ref(),
+					))
+				} @else {
+					div class="ui-card-table" { (table("mcp-table", "Linked MCP servers", &["Server", "Variables", "Transport", ""], &rows)) }
+				}
 			}))
 			@if can_link && !links.linkable.is_empty() {
 				(dialog(

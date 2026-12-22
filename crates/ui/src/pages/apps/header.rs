@@ -280,10 +280,12 @@ pub(super) fn deployments_header(
 	}
 }
 
-/// The head of a view that has no actions of its own: its name.
+/// The head of a view that has no actions of its own: its name, and the line where a refused
+/// "Redeploy now" says why.
 pub(super) fn view_header(title: &str) -> Markup {
 	html! {
 		div class="ui-apphead ui-apphead-view" { h1 { (title) } }
+		(action_error_line())
 	}
 }
 

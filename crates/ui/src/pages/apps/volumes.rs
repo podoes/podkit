@@ -1,4 +1,4 @@
-//! The Volumes tab: persistent storage mounted into the container.
+//! The Volumes page: persistent storage mounted into the container.
 //!
 //! Deleting a volume deletes its files, so each row has a confirmation dialog that says so
 //! and starts on Cancel. A failure (the agent unreachable, the application still running) is
@@ -13,9 +13,9 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, Tab, app_url, load, page, saved_slot};
+use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
 use crate::components::{
-	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section, dialog,
+	INPUT, LABEL, Size, Variant, button_class, card, card_section, dialog, dialog_cancel,
 	dialog_open_button, empty_state, icon, table,
 };
 use crate::extract::TeamCtx;
@@ -41,6 +41,9 @@ pub fn router() -> Router<AppState> {
 			post(volume_remove),
 		)
 }
+
+/// The add dialog's id.
+const ADD: &str = "volume-add";
 
 fn delete_dialog(base: &str, volume: &Volume) -> Markup {
 	let id = format!("volume-delete-{}", volume.id);
@@ -75,14 +78,14 @@ fn volume_list(base: &str, volumes: &[Volume], can_delete: bool) -> Markup {
 		.iter()
 		.map(|volume| {
 			vec![
-				html! { code class="font-mono text-sm break-all" { (volume.mount_path) } },
-				html! { span class="ui-mono break-all" { (volume.name) } },
+				html! { span class="break-all" { (volume.name) } },
+				html! { code class="font-mono break-all" { (volume.mount_path) } },
 				html! {
 					@if can_delete {
 						(dialog_open_button(
 							&format!("volume-delete-{}", volume.id),
-							&button_class(Variant::Ghost, Size::Icon),
-							&html! { (icon("trash-2")) span class="sr-only" { "Delete " (volume.mount_path) } },
+							&button_class(Variant::Ghost, Size::Sm),
+							&html! { (icon("trash-2")) "Delete" span class="sr-only" { " " (volume.mount_path) } },
 						))
 					}
 				},
@@ -99,13 +102,43 @@ fn volume_list(base: &str, volumes: &[Volume], can_delete: bool) -> Markup {
 					None,
 				))
 			} @else {
-				(card_content(&table("volumes-table", "Volumes mounted here", &["Mount path", "Volume", ""], &rows)))
+				div class="ui-card-table" {
+					(table("volume-table", "Volumes of this application", &["Volume", "Mount path", ""], &rows))
+				}
 				@if can_delete {
 					@for volume in volumes { (delete_dialog(base, volume)) }
 				}
 			}
 		}
 	}
+}
+
+fn add_dialog(base: &str) -> Markup {
+	let add = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/volumes"))
+	);
+	dialog(
+		ADD,
+		"Add a volume",
+		None,
+		&html! {
+			form id="volume-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
+				(closer(ADD))
+				label class=(LABEL) {
+					"Mount path"
+					input class={ (INPUT) " font-mono" } type="text" required autofocus placeholder="/data" autocomplete="off" spellcheck="false" "data-bind:volume_path";
+					span class="text-xs font-normal text-muted-foreground" { "An absolute path inside the container, such as /var/lib/app." }
+				}
+				(form_error())
+			}
+		},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
+			button type="submit" form="volume-add-form" class=(button_class(Variant::Default, Size::Md))
+				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add volume" }
+		},
+	)
 }
 
 async fn volumes_page(
@@ -135,36 +168,23 @@ async fn volumes_page(
 		)
 	};
 
-	let add = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/volumes"))
-	);
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(json!({ "volume_path": "", "_error": "" }).to_string()) {
+			@if can_create {
+				div class="ui-page-actions" {
+					(dialog_open_button(ADD, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Add a volume" }))
+				}
+			}
 			(saved_slot(&ctx, &base, false))
 			(card(&html! {
 				(card_section("Mounted here", Some("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."), None))
-				div class="ui-card-slot" { (form_error()) }
-				(volume_list(&base, &list, can_delete))
+				div class="ui-card-list" {
+					div class="ui-card-slot" { (form_error()) }
+					(volume_list(&base, &list, can_delete))
+				}
 			}))
 			(backups)
-			@if can_create {
-				(card(&html! {
-					(card_section("Add a volume", None, None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(add) {
-							label class=(LABEL) {
-								"Mount path"
-								input class={ (INPUT) " font-mono" } type="text" required placeholder="/data" autocomplete="off" spellcheck="false" "data-bind:volume_path";
-								span class="text-xs font-normal text-muted-foreground" { "An absolute path inside the container, such as /var/lib/app." }
-							}
-							div {
-								button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add volume" }
-							}
-						}
-					}))
-				}))
-			}
+			@if can_create { (add_dialog(&base)) }
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Volumes, &content).await)
@@ -202,6 +222,7 @@ async fn volume_add(
 			let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
 			sse::patch(&volume_list(&base, &list, can_delete))
 				.and(sse::patch(&saved_slot(&ctx, &base, true)))
+				.and(close_dialog(ADD))
 				.and(sse::signals(&json!({ "volume_path": "", "_error": "" })))
 				.into_response()
 		}

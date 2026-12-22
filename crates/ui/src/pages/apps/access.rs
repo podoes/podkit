@@ -1,6 +1,6 @@
-//! The Access part of the Domains tab: whether the application is on the public ingress at
-//! all, who may reach it and how fast (IP lists, a rate limit, a body size, the security
-//! headers) and its basic-auth users.
+//! The access rules of an application, on two pages. Access: whether it is on the public
+//! ingress at all, which addresses may reach it and its basic-auth users. Edge (with the edge
+//! server, `edge`): the rate limit, body size, headers and redirects.
 //!
 //! Traefik does the work: the next deploy writes these settings as middlewares on the
 //! container's labels, so a saved change offers to redeploy, like every other setting of an
@@ -13,16 +13,18 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value, json};
 
-use super::{AppPath, app_url, saved_slot};
+use super::{
+	AppPath, Tab, app_url, choice_card, forbid_unless_allowed, load, page, saved_slot, switch_row,
+};
 use crate::components::{
-	BannerKind, INPUT, LABEL, Size, TEXTAREA, Tone, Variant, badge, banner, button_class, card,
-	card_content, card_section, empty_state, icon, save_bar, save_bar_saved,
+	BannerKind, INPUT, LABEL, Size, TEXTAREA, Variant, banner, button_class, card, card_content,
+	card_section, empty_state, icon, save_bar, save_bar_saved,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -30,6 +32,7 @@ use crate::sse::{self, js_string};
 use crate::{error, sse::Events};
 use podkit_core::access_rules::service::{self as access, AccessView, RulesInput};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::state::AppState;
 
@@ -38,17 +41,17 @@ const HINT: &str = "ui-hint";
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route(APP, post(rules_save))
-		.route(&format!("{APP}/internal/{{state}}"), post(internal_set))
+		.route(APP, get(access_page).post(rules_save))
 		.route(&format!("{APP}/raw"), post(raw_save))
 		.route(&format!("{APP}/users"), post(user_set))
 		.route(&format!("{APP}/users/{{name}}/delete"), post(user_remove))
 }
 
-/// The signals of the rules form; the save bar watches them.
-const FIELDS: &[&str] = &[
-	"acc_allow",
-	"acc_deny",
+/// The signals of the Access page's rules form; its save bar watches them.
+const ACCESS_FIELDS: &[&str] = &["acc_internal", "acc_allow", "acc_deny"];
+
+/// The signals of the Edge page's rules form; its save bar watches them.
+const EDGE_FIELDS: &[&str] = &[
 	"acc_rate",
 	"acc_burst",
 	"acc_body",
@@ -61,11 +64,12 @@ const FIELDS: &[&str] = &[
 	"acc_resp_headers",
 ];
 
-/// The initial value of every signal the section uses.
-pub(super) fn signals(view: &AccessView) -> Map<String, Value> {
+/// The initial value of every signal of the access rules.
+fn signals(view: &AccessView) -> Map<String, Value> {
 	let r = &view.rules;
 	let num = |n: Option<i32>| n.map_or_else(String::new, |n| n.to_string());
 	let Value::Object(map) = json!({
+		"acc_internal": if r.internal_only { "on" } else { "off" },
 		"acc_allow": r.allow_cidrs.join("\n"),
 		"acc_deny": r.deny_cidrs.join("\n"),
 		"acc_rate": num(r.rate_average),
@@ -101,48 +105,20 @@ fn header_lines(headers: &std::collections::BTreeMap<String, String>) -> String 
 		.join("\n")
 }
 
+/// The signals a page declares: `keys` of `view`, and the form's error line.
+fn page_signals(view: &AccessView, keys: &[&str]) -> Map<String, Value> {
+	let mut map = signals(view);
+	map.retain(|k, _| keys.contains(&k.as_str()));
+	map.insert("_error".to_owned(), json!(""));
+	map
+}
+
 /// Where this request came from, for the "add my IP" button.
-pub(super) fn client_ip(parts: &Parts) -> Option<IpAddr> {
+fn client_ip(parts: &Parts) -> Option<IpAddr> {
 	podkit_core::client_ip::client_addr(
 		podkit_core::client_ip::peer_of(&parts.extensions),
 		&parts.headers,
 	)
-}
-
-fn internal_card(base: &str, internal: bool, can_update: bool) -> Markup {
-	let (path, label) = if internal {
-		("off", "Put on the ingress")
-	} else {
-		("on", "Make internal only")
-	};
-	let post = format!(
-		"@post({})",
-		js_string(&format!("{base}/access/internal/{path}"))
-	);
-	html! {
-		div id="access-internal" {
-			(card(&html! {
-				(card_section("Public access", Some("An internal-only application has no public route. It answers only to the other resources on its networks."), None))
-				(card_content(&html! {
-					div class="flex flex-wrap items-center justify-between gap-3" {
-						span class="flex items-center gap-2 text-sm" {
-							@if internal {
-								(badge(Tone::Warning, "Internal only"))
-								"No address on the ingress, so nothing outside the server can reach it."
-							} @else {
-								(badge(Tone::Success, "On the ingress"))
-								"Answers on its default address and its domains."
-							}
-						}
-						@if can_update {
-							button type="button" class=(button_class(Variant::Outline, Size::Md))
-								"data-on:click"=(post) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (label) }
-						}
-					}
-				}))
-			}))
-		}
-	}
 }
 
 fn lines_field(label: &str, signal: &str, help_id: &str, help: &str, placeholder: &str) -> Markup {
@@ -168,40 +144,46 @@ fn number_field(label: &str, signal: &str, placeholder: &str) -> Markup {
 
 const ROOTLESS_WARNING: &str = "This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.";
 
-fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool, rootless: bool) -> Markup {
+/// Who can reach the application: on the public ingress or not, and which addresses.
+fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/access"))
 	);
 	let add_ip = my_ip.map(|ip| {
-		let ip = js_string(&ip.to_string());
+		let quoted = js_string(&ip.to_string());
 		(
-			ip.clone(),
-			format!("$acc_allow = ($acc_allow.split(/[\\s,]+/).includes({ip}) ? $acc_allow : ($acc_allow.trim() + '\\n' + {ip}).trim())"),
+			ip,
+			format!("$acc_allow = ($acc_allow.split(/[\\s,]+/).includes({quoted}) ? $acc_allow : ($acc_allow.trim() + '\\n' + {quoted}).trim())"),
 		)
 	});
+	let internal = view.rules.internal_only;
 	html! {
-		form class="flex flex-col gap-6" "data-on:submit"=(save) aria-labelledby="access-rules-title" {
+		form class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Access rules" {
 			(card(&html! {
-				(card_section("Access rules", Some("Traefik checks these before a request reaches the application. They apply to its default address and every domain, from the next deploy."), None))
+				(card_section("Who can reach it", Some("Applies from the next deploy, to the default address and every domain."), None))
 				(card_content(&html! {
 					@if !can_update {
 						p class="text-sm text-muted-foreground" { "You can read these rules but not change them." }
 					}
+					fieldset class="ui-choice-grid ui-choice-fit" disabled[!can_update] {
+						legend class="sr-only" { "Public access" }
+						(choice_card("acc_internal", "off", !internal, "Public", "On the ingress: answers on its default address and its domains."))
+						(choice_card("acc_internal", "on", internal, "Internal only", "No public route. Only resources on its networks reach it."))
+					}
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
-						legend class="mb-2 text-sm font-medium" id="access-rules-title" { "Who may connect" }
-						@if rootless {
-							div "data-show"="$acc_allow.trim() || $acc_deny.trim() || $acc_rate.trim()" style="display: none" {
+						legend class="sr-only" { "Addresses" }
+						@if view.rootless {
+							div "data-show"="$acc_allow.trim() || $acc_deny.trim()" style="display: none" {
 								(banner(BannerKind::Warning, None, ROOTLESS_WARNING, None))
 							}
 						}
 						(lines_field("Allow only these addresses", "acc_allow", "acc-allow-help",
 							"One address or range (10.0.0.0/8) per line. Empty allows everyone.", "203.0.113.7\n10.0.0.0/8"))
-						@if let Some((_, expr)) = &add_ip {
+						@if let Some((ip, expr)) = &add_ip {
 							div {
 								button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(expr) {
-									"Add my IP"
-									@if let Some(ip) = my_ip { " (" (ip) ")" }
+									"Add my IP (" (ip) ")"
 								}
 							}
 						}
@@ -209,29 +191,42 @@ fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool, rootless: boo
 							"Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.", "198.51.100.0/24"))
 						p class=(HINT) { "Addresses are matched against the connection Traefik sees. Behind another proxy or a NAT that is the proxy's address, not the visitor's." }
 					}
+				}))
+			}))
+			@if can_update { (save_bar(ACCESS_FIELDS)) }
+		}
+	}
+}
+
+/// What the proxy does to a request and its response: limits, headers and redirects.
+fn proxy_form(base: &str, rootless: bool, can_update: bool) -> Markup {
+	let save = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/access"))
+	);
+	html! {
+		form class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Proxy rules" {
+			(card(&html! {
+				(card_section("Proxy", Some("What the proxy does in front of this application. Applies from the next deploy."), None))
+				(card_content(&html! {
+					@if !can_update {
+						p class="text-sm text-muted-foreground" { "You can read these rules but not change them." }
+					}
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
-						legend class="mb-2 text-sm font-medium" { "Limits" }
+						legend class="sr-only" { "Limits and headers" }
+						(switch_row("acc-headers", "acc_headers", "Security headers",
+							Some("HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own."), !can_update))
+						@if rootless {
+							div "data-show"="$acc_rate.trim()" style="display: none" {
+								(banner(BannerKind::Warning, None, ROOTLESS_WARNING, None))
+							}
+						}
 						div class="grid grid-cols-1 gap-4 sm:grid-cols-3" {
 							(number_field("Requests per second", "acc_rate", "No limit"))
 							(number_field("Burst", "acc_burst", "1"))
 							(number_field("Largest request body (MB)", "acc_body", "No limit"))
 						}
 						span class=(HINT) { "The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate." }
-					}
-					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
-						legend class="mb-2 text-sm font-medium" { "Redirects" }
-						(check_row("acc-redirect-https", "acc_redirect_https", "Send HTTP to HTTPS",
-							"On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.", can_update))
-						(check_row("acc-redirect-www", "acc_redirect_www", "Canonical www",
-							"The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.", can_update))
-						(check_row("acc-redirect-permanent", "acc_redirect_permanent", "Permanent redirects",
-							"301 instead of 302, for the redirects here. Browsers remember a 301.", can_update))
-						(lines_field("Redirect by expression", "acc_redirects", "acc-redirects-help",
-							"One per line: expression => target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.",
-							"^https://example.com/old/(.*) => https://example.com/new/${1}"))
-					}
-					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
-						legend class="mb-2 text-sm font-medium" { "Headers" }
 						(lines_field("Request headers", "acc_req_headers", "acc-req-headers-help",
 							"One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.",
 							"X-Forwarded-Team: blue"))
@@ -239,28 +234,26 @@ fn rules_card(base: &str, my_ip: Option<IpAddr>, can_update: bool, rootless: boo
 							"One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.",
 							"X-Robots-Tag: noindex"))
 					}
-					div class="ui-check-row" {
-						input id="acc-headers" type="checkbox" switch role="switch" class="ui-switch" "data-bind:acc_headers" disabled[!can_update];
-						div {
-							label for="acc-headers" class="ui-check-title" { "Security headers" }
-							small { "HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own." }
-						}
+				}))
+			}))
+			(card(&html! {
+				(card_section("Redirects", None, None))
+				(card_content(&html! {
+					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
+						legend class="sr-only" { "Redirects" }
+						(switch_row("acc-redirect-https", "acc_redirect_https", "Send HTTP to HTTPS",
+							Some("On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP."), !can_update))
+						(switch_row("acc-redirect-www", "acc_redirect_www", "Canonical www",
+							Some("The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it."), !can_update))
+						(switch_row("acc-redirect-permanent", "acc_redirect_permanent", "Permanent redirects",
+							Some("301 instead of 302, for the redirects here. Browsers remember a 301."), !can_update))
+						(lines_field("Redirect by expression", "acc_redirects", "acc-redirects-help",
+							"One per line: expression => target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.",
+							"^https://example.com/old/(.*) => https://example.com/new/${1}"))
 					}
 				}))
 			}))
-			@if can_update { (save_bar(FIELDS)) }
-		}
-	}
-}
-
-fn check_row(id: &str, signal: &str, title: &str, help: &str, can_update: bool) -> Markup {
-	html! {
-		div class="ui-check-row" {
-			input id=(id) type="checkbox" switch role="switch" class="ui-switch" "data-bind"=(signal) disabled[!can_update];
-			div {
-				label for=(id) class="ui-check-title" { (title) }
-				small { (help) }
-			}
+			@if can_update { (save_bar(EDGE_FIELDS)) }
 		}
 	}
 }
@@ -284,7 +277,7 @@ fn raw_card(base: &str) -> Markup {
 								"traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com"))
 							(form_error())
 							div {
-								button type="submit" id="access-raw-title" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save labels" }
+								button type="submit" id="access-raw-title" class=(button_class(Variant::Outline, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save labels" }
 							}
 						}
 					}))
@@ -340,7 +333,7 @@ fn users_card(base: &str, users: &[String], can_update: bool) -> Markup {
 							}
 							(form_error())
 							div {
-								button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save user" }
+								button type="submit" class=(button_class(Variant::Outline, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save user" }
 							}
 						}
 					}))
@@ -350,26 +343,51 @@ fn users_card(base: &str, users: &[String], can_update: bool) -> Markup {
 	}
 }
 
-/// The whole section, for the Domains tab.
-pub(super) fn section(
-	ctx: &TeamCtx,
-	base: &str,
-	view: &AccessView,
-	my_ip: Option<IpAddr>,
-) -> Markup {
+/// The proxy rules of the Edge page with their signals, and, for an administrator, the raw
+/// labels. Reads the rules itself, so the caller only places it.
+pub(super) fn proxy_section(ctx: &TeamCtx, base: &str, view: &AccessView) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::Domain);
-	html! {
-		(internal_card(base, view.rules.internal_only, can_update))
-		(rules_card(base, my_ip, can_update, view.rootless))
-		(users_card(base, &view.users, can_update))
-		@if view.raw_labels.is_some() { (raw_card(base)) }
+	let mut signals = page_signals(view, EDGE_FIELDS);
+	if let Some(labels) = &view.raw_labels {
+		signals.insert("acc_raw".to_owned(), json!(labels.join("\n")));
 	}
+	html! {
+		div class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) {
+			(proxy_form(base, view.rootless, can_update))
+			@if view.raw_labels.is_some() { (raw_card(base)) }
+		}
+	}
+}
+
+async fn access_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	parts: Parts,
+	Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Access)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	let view = access::get(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let base = app_url(ctx.team.id, project.id, app.id);
+	let can_update = ctx.perms.can(Action::Update, Resource::Domain);
+	let mut signals = page_signals(&view, ACCESS_FIELDS);
+	signals.insert("acc_user".to_owned(), json!(""));
+	signals.insert("acc_pass".to_owned(), json!(""));
+	let content = html! {
+		div class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) {
+			(saved_slot(&ctx, &base, false))
+			(access_form(&base, &view, client_ip(&parts), can_update))
+			(users_card(&base, &view.users, can_update))
+		}
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Access, &content).await)
 }
 
 /// What the Security tab says about the application's access, with the way to change it.
 pub(super) fn security_card(base: &str, view: &AccessView) -> Markup {
 	let r = &view.rules;
-	let domains = format!("{base}/domains");
 	let line = |on: bool, text: &str| {
 		html! {
 			li class="flex items-center gap-2" {
@@ -394,7 +412,11 @@ pub(super) fn security_card(base: &str, view: &AccessView) -> Markup {
 					(line(r.redirect_https || r.redirect_www || !r.redirect_rules.is_empty(), "Redirects"))
 					(line(!r.request_headers.is_empty() || !r.response_headers.is_empty(), "Custom headers"))
 				}
-				p class="m-0 text-sm" { a class="hover:underline" href=(domains) { "Change access on the Domains tab" } }
+				p class="m-0 text-sm" {
+					a class="ui-link" href={ (base) "/access" } { "Change access" }
+					" or "
+					a class="ui-link" href={ (base) "/edge" } { "change limits, headers and redirects" }
+				}
 			}))
 		}))
 	}
@@ -418,6 +440,7 @@ fn lenient<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
 	reason = "the fields are the page's signals"
 )]
 struct RulesSignals {
+	acc_internal: String,
 	acc_allow: String,
 	acc_deny: String,
 	#[serde(deserialize_with = "lenient")]
@@ -453,37 +476,53 @@ fn saved(ctx: &TeamCtx, base: &str) -> Events {
 	sse::patch(&saved_slot(ctx, base, true))
 }
 
+/// Saves the rules. The Access and Edge pages each send their own fields; the rest keep
+/// what is stored.
 async fn rules_save(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	path: AppPath,
-	ReadSignals(sig): ReadSignals<RulesSignals>,
+	ReadSignals(sent): ReadSignals<Map<String, Value>>,
 ) -> Response {
 	let Path((_, project, app)) = path;
-	let input = RulesInput {
-		allow: sig.acc_allow,
-		deny: sig.acc_deny,
-		rate_average: sig.acc_rate,
-		rate_burst: sig.acc_burst,
-		max_body_mb: sig.acc_body,
-		security_headers: sig.acc_headers,
-		redirect_https: sig.acc_redirect_https,
-		redirect_www: sig.acc_redirect_www,
-		redirect_permanent: sig.acc_redirect_permanent,
-		redirect_rules: sig.acc_redirects,
-		request_headers: sig.acc_req_headers,
-		response_headers: sig.acc_resp_headers,
-	};
 	let result = async {
+		let stored = access::get(&s.db, ctx.user.id, ctx.team.id, project, app).await?;
+		let mut all = signals(&stored);
+		all.extend(sent.clone());
+		let sig: RulesSignals = serde_json::from_value(Value::Object(all))
+			.map_err(|_| ServerError::Validation("The form could not be read.".to_owned()))?;
+		let input = RulesInput {
+			allow: sig.acc_allow,
+			deny: sig.acc_deny,
+			rate_average: sig.acc_rate,
+			rate_burst: sig.acc_burst,
+			max_body_mb: sig.acc_body,
+			security_headers: sig.acc_headers,
+			redirect_https: sig.acc_redirect_https,
+			redirect_www: sig.acc_redirect_www,
+			redirect_permanent: sig.acc_redirect_permanent,
+			redirect_rules: sig.acc_redirects,
+			request_headers: sig.acc_req_headers,
+			response_headers: sig.acc_resp_headers,
+		};
 		access::save(&s.db, ctx.user.id, ctx.team.id, project, app, &input).await?;
+		let internal = sig.acc_internal == "on";
+		if internal != stored.rules.internal_only {
+			access::set_internal(&s.db, ctx.user.id, ctx.team.id, project, app, internal).await?;
+		}
 		access::get(&s.db, ctx.user.id, ctx.team.id, project, app).await
 	}
 	.await;
 	match result {
 		Ok(view) => {
 			let base = app_url(ctx.team.id, project, app);
+			// Only what this page holds: patching the others would create them here, and the
+			// next save would send them.
 			let mut fields = signals(&view);
-			fields.retain(|k, _| FIELDS.contains(&k.as_str()));
+			fields.retain(|k, _| {
+				sent.contains_key(k)
+					&& (ACCESS_FIELDS.contains(&k.as_str()) || EDGE_FIELDS.contains(&k.as_str()))
+			});
 			fields.insert("_error".to_owned(), Value::String(String::new()));
 			sse::signals(&Value::Object(fields))
 				.and(saved(&ctx, &base))
@@ -514,30 +553,6 @@ async fn raw_save(
 			sse::signals(&json!({ "acc_raw": labels, "_error": "" }))
 				.and(saved(&ctx, &base))
 				.and(sse::toast("Raw labels saved"))
-				.into_response()
-		}
-		Err(e) => error::action(&e),
-	}
-}
-
-async fn internal_set(
-	State(s): State<AppState>,
-	ctx: TeamCtx,
-	Path((_, project, app, state)): Path<(TeamId, ProjectId, ApplicationId, String)>,
-) -> Response {
-	let internal = state == "on";
-	let result = async {
-		access::set_internal(&s.db, ctx.user.id, ctx.team.id, project, app, internal).await?;
-		access::get(&s.db, ctx.user.id, ctx.team.id, project, app).await
-	}
-	.await;
-	match result {
-		Ok(view) => {
-			let base = app_url(ctx.team.id, project, app);
-			let can_update = ctx.perms.can(Action::Update, Resource::Domain);
-			sse::patch(&internal_card(&base, view.rules.internal_only, can_update))
-				.and(saved(&ctx, &base))
-				.and(sse::signals(&json!({ "_error": "" })))
 				.into_response()
 		}
 		Err(e) => error::action(&e),
@@ -599,47 +614,61 @@ async fn user_remove(
 mod tests {
 	use super::*;
 
+	fn view(rootless: bool) -> AccessView {
+		AccessView {
+			rules: podkit_core::access_rules::Rules::default(),
+			users: Vec::new(),
+			rootless,
+			raw_labels: None,
+		}
+	}
+
 	#[test]
 	fn the_my_ip_button_names_the_address_and_only_exists_when_it_is_known() {
 		let ip: IpAddr = "203.0.113.7".parse().unwrap();
-		let with = rules_card("/x", Some(ip), true, false).into_string();
+		let with = access_form("/x", &view(false), Some(ip), true).into_string();
 		assert!(with.contains("Add my IP (203.0.113.7)"), "{with}");
 		assert!(
 			with.contains("type=\"button\""),
 			"a helper must not submit the form: {with}"
 		);
-		let without = rules_card("/x", None, true, false).into_string();
+		let without = access_form("/x", &view(false), None, true).into_string();
 		assert!(!without.contains("Add my IP"), "{without}");
 	}
 
 	#[test]
 	fn the_address_warning_is_for_rootless_servers_and_shows_once_a_rule_needs_the_address() {
-		let rootless = rules_card("/x", None, true, true).into_string();
+		let rootless = access_form("/x", &view(true), None, true).into_string();
 		assert!(rootless.contains(ROOTLESS_WARNING), "{rootless}");
 		assert!(
-			rootless.contains(
-				"data-show=\"$acc_allow.trim() || $acc_deny.trim() || $acc_rate.trim()\""
-			),
+			rootless.contains("data-show=\"$acc_allow.trim() || $acc_deny.trim()\""),
 			"{rootless}"
 		);
-		let rootful = rules_card("/x", None, true, false).into_string();
+		let limits = proxy_form("/x", true, true).into_string();
+		assert!(
+			limits.contains("data-show=\"$acc_rate.trim()\""),
+			"{limits}"
+		);
+		let rootful = access_form("/x", &view(false), None, true).into_string();
 		assert!(!rootful.contains("rootless Podman"), "{rootful}");
 	}
 
 	#[test]
 	fn a_reader_gets_a_disabled_form_and_no_save_bar() {
-		let html = rules_card("/x", None, false, false).into_string();
-		assert!(
-			html.contains("You can read these rules but not change them."),
-			"{html}"
-		);
-		assert!(!html.contains("ui-save-bar"), "{html}");
-		assert!(
-			html.contains(
-				"<fieldset class=\"m-0 flex min-w-0 flex-col gap-4 border-0 p-0\" disabled"
-			),
-			"{html}"
-		);
+		let access = access_form("/x", &view(false), None, false).into_string();
+		let proxy = proxy_form("/x", false, false).into_string();
+		for html in [access, proxy] {
+			assert!(
+				html.contains("You can read these rules but not change them."),
+				"{html}"
+			);
+			assert!(!html.contains("ui-save-bar"), "{html}");
+			assert!(
+				html.contains("<fieldset class=\"ui-choice-grid ui-choice-fit\" disabled")
+					|| html.contains("border-0 p-0\" disabled"),
+				"{html}"
+			);
+		}
 	}
 
 	#[test]

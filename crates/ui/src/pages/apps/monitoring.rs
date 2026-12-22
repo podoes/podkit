@@ -101,7 +101,7 @@ async fn replica_section(
 	if let Ok(Some(live)) =
 		replicas_service::status(s, ctx.user.id, ctx.team.id, project, app).await
 	{
-		replica_list::section(&live, &refresh)
+		replica_list::section("Replicas", &live, &refresh)
 	} else {
 		html! {}
 	}
@@ -116,7 +116,7 @@ async fn replicas(
 	match replicas_service::status(&s, ctx.user.id, ctx.team.id, project, app).await {
 		Ok(Some(live)) => {
 			let refresh = format!("{}/monitoring/replicas", app_url(ctx.team.id, project, app));
-			sse::patch(&replica_list::section(&live, &refresh)).into_response()
+			sse::patch(&replica_list::section("Replicas", &live, &refresh)).into_response()
 		}
 		Ok(None) => axum::http::StatusCode::NO_CONTENT.into_response(),
 		Err(e) => error::action(&e),

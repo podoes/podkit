@@ -2,7 +2,7 @@
 
 An application on a podgate server can **sleep**: after a quiet spell podkit stops its container, and the next request starts it again. The visitor of that request waits while it starts, then gets the normal answer. It suits small hosts with applications that are used now and then: a staging site, an internal tool, a demo.
 
-It is **off by default** and an explicit choice per application (Settings tab, Sleep when idle, or `PUT /api/v1/teams/{team}/projects/{project}/applications/{app}/sleep`, see [api.md](api.md#sleep-when-idle)).
+It is **off by default** and an explicit choice per application (the application's Sleep page, or `PUT /api/v1/teams/{team}/projects/{project}/applications/{app}/sleep`, see [api.md](api.md#sleep-when-idle)).
 
 ## What you set
 

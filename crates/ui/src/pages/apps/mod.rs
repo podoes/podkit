@@ -2,8 +2,8 @@
 //!
 //! The overview has a header (name, status, public URL, Deploy / Roll back / Stop and a menu
 //! with Restart, Promote and Delete); the other views are headed by their own name. The
-//! application's pages are listed in the sidebar, which `place` builds. The create flows (a Git repository or a Docker image) are one
-//! page with sections, `create`.
+//! application's pages are listed in the sidebar, which `place` builds. The create flows (a
+//! Git repository or a Docker image) are one page with sections, `create`.
 //!
 //! Credentials are write-only. Nothing here puts a stored deploy key, token, registry
 //! password, environment variable value or the webhook secret (after the create response)
@@ -97,6 +97,8 @@ pub fn router() -> Router<AppState> {
 		.merge(edge::router())
 		.merge(failover::router())
 		.merge(sleep::router())
+		.merge(replicas::router())
+		.merge(previews_card::router())
 		.merge(canary::router())
 		.merge(deploy_diff::router())
 		.merge(access::router())
@@ -173,6 +175,14 @@ enum Tab {
 	Terminal,
 	Env,
 	Domains,
+	Edge,
+	Access,
+	Tailnet,
+	Replicas,
+	Canary,
+	Failover,
+	Sleep,
+	Previews,
 	Volumes,
 	Models,
 	Mcp,
@@ -195,8 +205,16 @@ impl Tab {
 			Self::Deployments => "Deployments",
 			Self::Logs => "Logs",
 			Self::Terminal => "Terminal",
-			Self::Env => "Environment",
+			Self::Env => "Variables",
 			Self::Domains => "Domains",
+			Self::Edge => "Edge",
+			Self::Access => "Access",
+			Self::Tailnet => "Tailnet",
+			Self::Replicas => "Replicas",
+			Self::Canary => "Canary",
+			Self::Failover => "Failover",
+			Self::Sleep => "Sleep",
+			Self::Previews => "Previews",
 			Self::Volumes => "Volumes",
 			Self::Models => "Models",
 			Self::Mcp => "MCP",
@@ -208,7 +226,7 @@ impl Tab {
 			Self::Security => "Security",
 			Self::Build => "Build",
 			Self::Quadlet => "Quadlet",
-			Self::Settings => "Settings",
+			Self::Settings => "General",
 			Self::Advanced => "Advanced",
 		}
 	}
@@ -222,6 +240,14 @@ impl Tab {
 			Self::Terminal => "/terminal",
 			Self::Env => "/env",
 			Self::Domains => "/domains",
+			Self::Edge => "/edge",
+			Self::Access => "/access",
+			Self::Tailnet => "/tailnet",
+			Self::Replicas => "/replicas",
+			Self::Canary => "/canary",
+			Self::Failover => "/failover",
+			Self::Sleep => "/sleep",
+			Self::Previews => "/previews",
 			Self::Volumes => "/volumes",
 			Self::Models => "/models",
 			Self::Mcp => "/mcp",
@@ -245,13 +271,27 @@ impl Tab {
 			Self::Settings | Self::Logs => true,
 			Self::Terminal => can(Action::Create, Resource::Terminal),
 			Self::Env => can(Action::Read, Resource::EnvVar),
-			Self::Domains => can(Action::Read, Resource::Domain),
+			Self::Domains | Self::Access => can(Action::Read, Resource::Domain),
+			// The edge page reads the application's server and its access rules.
+			Self::Edge => {
+				can(Action::Read, Resource::Domain) && can(Action::Read, Resource::Application)
+			}
+			Self::Tailnet => {
+				can(Action::Read, Resource::Domain) && can(Action::Read, Resource::Team)
+			}
 			Self::Overview | Self::Deployments => can(Action::Read, Resource::Deployment),
 			Self::Volumes => can(Action::Read, Resource::Volume),
 			Self::Models => can(Action::Read, Resource::Model),
-			Self::Networks | Self::Monitoring | Self::Mcp | Self::Git | Self::Build => {
-				can(Action::Read, Resource::Application)
-			}
+			Self::Networks
+			| Self::Monitoring
+			| Self::Mcp
+			| Self::Git
+			| Self::Build
+			| Self::Replicas
+			| Self::Canary
+			| Self::Failover
+			| Self::Sleep
+			| Self::Previews => can(Action::Read, Resource::Application),
 			Self::Security => can(Action::Read, Resource::Scan),
 			Self::Cron => can(Action::Read, Resource::Cron),
 			Self::Quadlet => crate::pages::quadlet::tab_allowed(ctx, Resource::Application),
@@ -264,26 +304,20 @@ impl Tab {
 	}
 }
 
-/// One entry of an application's sidebar, when the person may open the page behind it. An
-/// `anchor` names a card on that tab.
+/// One entry of an application's sidebar, when the person may open the page behind it.
 fn entry(
 	ctx: &TeamCtx,
 	app: &ApplicationView,
 	tab: Tab,
 	label: &'static str,
 	icon: &'static str,
-	anchor: &str,
 ) -> Option<NavItem> {
-	let git_only = matches!(tab, Tab::Git | Tab::Build);
+	let git_only = matches!(tab, Tab::Git | Tab::Build | Tab::Previews);
 	if !tab.allowed(ctx) || (git_only && app.source_kind != SourceKind::Git) {
 		return None;
 	}
 	let base = app_url(ctx.team.id, app.project_id, app.id);
-	Some(nav::item(
-		label,
-		format!("{base}{}{anchor}", tab.path()),
-		icon,
-	))
+	Some(nav::item(label, format!("{base}{}", tab.path()), icon))
 }
 
 /// The application's name and state, opening the other applications of its environment.
@@ -332,14 +366,13 @@ fn place(
 	phone_head: Markup,
 ) -> Place {
 	let base = app_url(ctx.team.id, app.project_id, app.id);
-	let e = |tab, label| entry(ctx, app, tab, label, "", "");
-	let at = |tab, label, anchor| entry(ctx, app, tab, label, "", anchor);
+	let e = |tab, label| entry(ctx, app, tab, label, "");
 	let top = [
-		entry(ctx, app, Tab::Overview, "Overview", "house", ""),
-		entry(ctx, app, Tab::Deployments, "Deployments", "rocket", ""),
-		entry(ctx, app, Tab::Logs, "Logs", "scroll-text", ""),
-		entry(ctx, app, Tab::Monitoring, "Monitoring", "activity", ""),
-		entry(ctx, app, Tab::Terminal, "Terminal", "terminal", ""),
+		entry(ctx, app, Tab::Overview, "Overview", "house"),
+		entry(ctx, app, Tab::Deployments, "Deployments", "rocket"),
+		entry(ctx, app, Tab::Logs, "Logs", "scroll-text"),
+		entry(ctx, app, Tab::Monitoring, "Monitoring", "activity"),
+		entry(ctx, app, Tab::Terminal, "Terminal", "terminal"),
 	]
 	.into_iter()
 	.flatten()
@@ -366,20 +399,20 @@ fn place(
 			"network",
 			vec![
 				e(Tab::Networks, "Networks"),
-				at(Tab::Domains, "Edge", "#edge"),
-				at(Tab::Domains, "Tailnet", "#tailnet-card"),
-				at(Tab::Domains, "Access", "#access-internal"),
+				e(Tab::Edge, "Edge"),
+				e(Tab::Tailnet, "Tailnet"),
+				e(Tab::Access, "Access"),
 			],
 		),
 		(
 			"Scale",
 			"layers",
 			vec![
-				at(Tab::Settings, "Replicas", "#replicas"),
-				at(Tab::Settings, "Canary", "#canary"),
-				at(Tab::Settings, "Failover", "#failover"),
-				at(Tab::Settings, "Sleep", "#sleep"),
-				at(Tab::Git, "Previews", "#previews"),
+				e(Tab::Replicas, "Replicas"),
+				e(Tab::Canary, "Canary"),
+				e(Tab::Failover, "Failover"),
+				e(Tab::Sleep, "Sleep"),
+				e(Tab::Previews, "Previews"),
 			],
 		),
 		("Protect", "shield", vec![e(Tab::Security, "Security")]),
@@ -484,9 +517,9 @@ async fn page(
 	};
 	let rows = recent_deployments(s, ctx, app).await;
 	let head = match active {
+		Tab::Overview => header::header(s, ctx, app, &rows).await,
 		Tab::Deployments => header::deployments_header(ctx, app, &rows),
-		Tab::Logs | Tab::Monitoring | Tab::Terminal => header::view_header(active.label()),
-		_ => header::header(s, ctx, app, &rows).await,
+		_ => header::view_header(active.label()),
 	};
 	let body = html! {
 		div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}" {
@@ -541,6 +574,48 @@ fn saved_slot(ctx: &TeamCtx, base: &str, saved: bool) -> Markup {
 					span { (SAVED) }
 					@if can_deploy {
 						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(deploy) { "Redeploy now" }
+					}
+				}
+			}
+		}
+	}
+}
+
+/// An on/off setting bound to `signal`: title and help, with the switch at the end of the row.
+fn switch_row(id: &str, signal: &str, title: &str, help: Option<&str>, disabled: bool) -> Markup {
+	html! {
+		div class="ui-check-row" {
+			input id=(id) type="checkbox" switch role="switch" class="ui-switch" "data-bind"=(signal) disabled[disabled];
+			div class="min-w-0" {
+				label for=(id) class="ui-check-title" { (title) }
+				@if let Some(help) = help { small { (help) } }
+			}
+		}
+	}
+}
+
+/// One option of a radio group bound to `signal`, drawn as a card. Put the cards in a
+/// `.ui-choice-grid` fieldset.
+fn choice_card(signal: &str, value: &str, checked: bool, title: &str, help: &str) -> Markup {
+	html! {
+		label class="ui-choice" {
+			input type="radio" name=(signal) value=(value) "data-bind"=(signal) checked[checked];
+			span class="font-medium" { (title) }
+			span class="ui-hint" { (help) }
+		}
+	}
+}
+
+/// Why a setting cannot be turned on yet.
+fn refusals(title: &str, why: &[String]) -> Markup {
+	html! {
+		@if !why.is_empty() {
+			div class="ui-banner ui-banner-warn" role="status" {
+				(icon("triangle-alert"))
+				div class="ui-banner-body" {
+					b { (title) }
+					ul class="m-0 list-disc pl-5" {
+						@for reason in why { li { (reason) } }
 					}
 				}
 			}

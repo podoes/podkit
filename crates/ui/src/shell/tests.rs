@@ -969,17 +969,14 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 		open,
 		&format!("href=\"{app_url}/settings\" class=\"ui-nav-link\" aria-current=\"page\""),
 	);
-	// Cards on other tabs are anchors, and the cards carry the ids.
-	for anchor in ["#replicas", "#canary", "#failover", "#sleep"] {
-		assert_contains(side, &format!("href=\"{app_url}/settings{anchor}\""));
-		assert_contains(page_main(&body), &format!("id=\"{}\"", &anchor[1..]));
-	}
-	for anchor in ["edge", "tailnet-card", "access-internal"] {
-		assert_contains(side, &format!("href=\"{app_url}/domains#{anchor}\""));
-	}
-	let (_, _, domains) = get_html(&app, &format!("{app_url}/domains"), Some(&cookie)).await;
-	for anchor in ["edge", "tailnet-card", "access-internal"] {
-		assert_contains(page_main(&domains), &format!("id=\"{anchor}\""));
+	// What Network and Scale list are pages of their own.
+	for page in [
+		"edge", "tailnet", "access", "replicas", "canary", "failover", "sleep",
+	] {
+		assert_contains(side, &format!("href=\"{app_url}/{page}\""));
+		let (s, _, body) = get_html(&app, &format!("{app_url}/{page}"), Some(&cookie)).await;
+		assert_eq!(s, StatusCode::OK, "{page}");
+		assert_contains(sidebar(&body), &current(&format!("{app_url}/{page}")));
 	}
 	// The landing page is Overview, not Deployments.
 	let (_, _, landing) = get_html(&app, &app_url, Some(&cookie)).await;

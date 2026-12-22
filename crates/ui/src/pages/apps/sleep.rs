@@ -1,24 +1,22 @@
-//! Sleeping when idle (`docs/sleep.md`): stop the application after a quiet spell, and start it
-//! on the next request. podgate holds that request while the container starts.
+//! The Sleep page (`docs/sleep.md`): stop the application after a quiet spell, and start it on
+//! the next request. podgate holds that request while the container starts.
 
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::get;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{AppPath, app_url, saved_slot};
-use crate::components::{
-	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
-};
+use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot};
+use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
-use crate::layout::form_error;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::change::Change;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
@@ -28,11 +26,11 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new().route(
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/sleep",
-		post(set),
+		get(sleep_page).post(set),
 	)
 }
 
-pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
+fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/sleep"))
@@ -40,36 +38,34 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	let signals = json!({
 		"sl_idle": view.settings.sleep_after_s.map(|s| s.to_string()).unwrap_or_default(),
 		"sl_wake": view.settings.wake_timeout_s.to_string(),
+		"_error": "",
 	})
 	.to_string();
-	card(&html! {
-		(card_section(
-			"Sleep when idle",
-			Some("Stop the application after a quiet spell and start it on the next request. The visitor waits for it to start."),
-			None,
-		))
+	let body = html! {
 		(card_content(&html! {
-			div class="flex flex-col gap-4" data-signals=(signals) {
+			div class="flex flex-col gap-4" {
 				@if can_update {
-					form class="flex flex-col gap-4" "data-on:submit"=(save) {
-						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-							label class=(LABEL) {
-								"Sleep after (seconds without a request)"
-								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-									autocomplete="off" placeholder="Off" "data-bind:sl_idle";
-								span class=(HELP) { "60 to 86400. Empty keeps it awake." }
-							}
-							label class=(LABEL) {
-								"A request waits for it to start (seconds)"
-								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-									autocomplete="off" "data-bind:sl_wake";
-								span class=(HELP) { "1 to 3600. After that the visitor gets a 503." }
-							}
+					// The switch writes the idle time: empty keeps the application awake.
+					div class="ui-check-row" {
+						input id="sleep-on" type="checkbox" switch role="switch" class="ui-switch"
+							"data-effect"="el.checked = $sl_idle !== ''" "data-on:change"="$sl_idle = el.checked ? '3600' : ''";
+						div class="min-w-0" {
+							label for="sleep-on" class="ui-check-title" { "Sleep when idle" }
+							small { "Stops the container when no request comes, and starts it on the next one. The visitor waits for it." }
 						}
-						(form_error())
-						div class="flex justify-end" {
-							button type="submit" class=(button_class(Variant::Default, Size::Md))
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save sleep settings" }
+					}
+					div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+						label class=(LABEL) {
+							"Sleep after (seconds without a request)"
+							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
+								autocomplete="off" placeholder="Off" "data-bind:sl_idle";
+							span class=(HELP) { "60 to 86400. Empty keeps it awake." }
+						}
+						label class=(LABEL) {
+							"A request waits for it to start (seconds)"
+							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
+								autocomplete="off" "data-bind:sl_wake";
+							span class=(HELP) { "1 to 3600. After that the visitor gets a 503." }
 						}
 					}
 				} @else {
@@ -79,13 +75,8 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 						} @else { "It stays awake." }
 					}
 				}
-				@if view.settings.sleep_after_s.is_none() && !view.refusals.is_empty() {
-					div class="flex flex-col gap-1" {
-						p class="text-sm font-medium" { "Sleeping cannot be turned on yet" }
-						ul class="list-disc pl-5 text-sm text-muted-foreground" {
-							@for why in &view.refusals { li { (why) } }
-						}
-					}
+				@if view.settings.sleep_after_s.is_none() {
+					(refusals("Sleeping cannot be turned on yet", &view.refusals))
 				}
 				p class="text-xs text-muted-foreground" {
 					"Applies from the next deploy. An uptime monitor on the application keeps it awake, \
@@ -93,7 +84,36 @@ pub(super) fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 				}
 			}
 		}))
-	})
+	};
+	let head = card_section("Sleep", None, None);
+	html! {
+		@if can_update {
+			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
+				(card(&html! { (head) (body) }))
+				(save_bar(&["sl_idle", "sl_wake"]))
+			}
+		} @else {
+			(card(&html! { (head) (body) }))
+		}
+	}
+}
+
+async fn sleep_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Markup, Response> {
+	forbid_unless_allowed(&ctx, Tab::Sleep)?;
+	let (project, app) = load(&s, &ctx, project, app).await?;
+	let view = podkit_core::sleep::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let base = app_url(ctx.team.id, project.id, app.id);
+	let content = html! {
+		(saved_slot(&ctx, &base, false))
+		(card_for(&base, &view, ctx.perms.can(Action::Update, Resource::Application)))
+	};
+	Ok(page(&s, &ctx, &project, &app, Tab::Sleep, &content).await)
 }
 
 #[derive(Deserialize, Default)]
@@ -133,9 +153,10 @@ async fn set(
 	}
 	.await;
 	match result {
-		Ok(_) => {
-			sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true)).into_response()
-		}
+		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
+			.and(sse::signals(&json!({ "_error": "" })))
+			.and(save_bar_saved())
+			.into_response(),
 		Err(e) => error::action(&e),
 	}
 }

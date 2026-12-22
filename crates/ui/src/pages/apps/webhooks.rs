@@ -1,4 +1,4 @@
-//! The Webhooks tab: the URL a git provider (or, for an image application, a registry or CI
+//! The Webhooks page: the URL a git provider (or, for an image application, a registry or CI
 //! job) calls to deploy, and rotating its
 //! secret. An image application also has its Auto-update section here (`auto_update_card`),
 //! the pull side of the same thing, with the freeze windows that hold it.
@@ -17,8 +17,8 @@ use maud::{Markup, html};
 use super::create::copy_row;
 use super::{Tab, app_url, close_dialog, closer, forbid_unless_allowed, load, origin, page};
 use crate::components::{
-	Size, Variant, button_class, card, card_content, card_section, dialog, dialog_cancel,
-	dialog_open_button, icon,
+	BUTTON_DANGER, Size, Variant, button_class, card, card_content, card_section, dialog,
+	dialog_cancel, dialog_open_button, icon,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -129,20 +129,17 @@ async fn webhooks_page(
 								li { "Send the secret in an " code class="font-mono" { "X-Webhook-Secret" } " header." }
 							}
 						}
+						p class="ui-hint" { "The secret was shown once, when the application was created. It can't be shown again, but you can replace it." }
+						(secret_slot(None))
+						div {
+							(dialog_open_button(
+								"webhook-rotate",
+								BUTTON_DANGER,
+								&html! { (icon("refresh-cw")) "Rotate secret" },
+							))
+						}
 					}
 				}))
-			}))
-			(card(&html! {
-				(card_section(
-					"Secret",
-					Some("The secret was shown once, when the application was created. It can't be shown again, but you can replace it."),
-					Some(&dialog_open_button(
-						"webhook-rotate",
-						&button_class(Variant::Outline, Size::Sm),
-						&html! { (icon("refresh-cw")) "Rotate secret" },
-					)),
-				))
-				(card_content(&secret_slot(None)))
 			}))
 			@if let Some(section) = &auto_update { (section) }
 			(dialog(

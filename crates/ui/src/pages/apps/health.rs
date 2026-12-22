@@ -1,4 +1,4 @@
-//! The Health section of the General tab: whether a deploy waits for the new container to be
+//! The Health section of the General page: whether a deploy waits for the new container to be
 //! healthy before it takes over, how that is checked, and when a release that goes bad right
 //! after is rolled back.
 //!

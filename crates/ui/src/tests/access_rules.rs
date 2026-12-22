@@ -363,7 +363,7 @@ async fn access_rules_basic_auth_hashes_and_passwords_are_never_rendered(db: PgP
 	assert!(hash.starts_with("$2y$"));
 
 	let mut seen = vec![body];
-	for page in ["/domains", "/security", "/networks", ""] {
+	for page in ["/access", "/edge", "/security", "/networks", ""] {
 		let (status, _, html) = get_html(&s.app, &format!("{base}{page}"), Some(&s.cookie)).await;
 		assert_eq!(status, StatusCode::OK, "{page}");
 		seen.push(html);
@@ -380,8 +380,8 @@ async fn access_rules_basic_auth_hashes_and_passwords_are_never_rendered(db: PgP
 		assert_not_contains(body, "$2y$");
 		assert_not_contains(body, PASSWORD);
 	}
-	let (_, _, domains) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
-	assert_contains(page_main(&domains), "ann");
+	let (_, _, access) = get_html(&s.app, &format!("{base}/access"), Some(&s.cookie)).await;
+	assert_contains(page_main(&access), "ann");
 
 	// Nor does the audit log keep them, though it records who added the user.
 	let events: Vec<String> = sqlx::query_scalar(
@@ -472,27 +472,38 @@ async fn access_rules_users_are_added_replaced_and_removed(db: PgPool) {
 // --- the pages ---------------------------------------------------------------------------------
 
 #[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
-async fn access_rules_the_domains_tab_saves_and_shows_the_rules_back(db: PgPool) {
+async fn access_rules_the_access_and_edge_pages_save_and_show_the_rules_back(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web6").await;
 	let base = s.base(id);
-	let (status, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
-	assert_eq!(status, StatusCode::OK);
-	let main = page_main(&html);
-	for needle in [
-		"Access rules",
-		"Public access",
-		"Basic auth",
-		"Security headers",
-		"Allow only these addresses",
+	for (page, needles) in [
+		(
+			"access",
+			&[
+				"Who can reach it",
+				"Internal only",
+				"Basic auth",
+				"Allow only these addresses",
+			][..],
+		),
+		(
+			"edge",
+			&[
+				"Proxy",
+				"Security headers",
+				"Redirects",
+				"Requests per second",
+			][..],
+		),
 	] {
-		assert_contains(main, needle);
+		let (status, _, html) = get_html(&s.app, &format!("{base}/{page}"), Some(&s.cookie)).await;
+		assert_eq!(status, StatusCode::OK, "{page}");
+		let main = page_main(&html);
+		for needle in needles {
+			assert_contains(main, needle);
+		}
+		assert_eq!(main.matches("<h1").count(), 1, "one h1: the page's name");
 	}
-	assert_eq!(
-		main.matches("<h1").count(),
-		1,
-		"one h1: the application's name"
-	);
 
 	let (status, _, body) = post_signals(
 		&s.app,
@@ -520,7 +531,7 @@ async fn access_rules_the_domains_tab_saves_and_shows_the_rules_back(db: PgPool)
 	);
 	assert!(!rules.security_headers);
 
-	let (_, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
+	let (_, _, html) = get_html(&s.app, &format!("{base}/access"), Some(&s.cookie)).await;
 	assert_contains(&html, "10.0.0.0/24");
 	assert_contains(&html, "198.51.100.0/24");
 
@@ -532,10 +543,10 @@ async fn access_rules_the_domains_tab_saves_and_shows_the_rules_back(db: PgPool)
 			.unwrap();
 	assert_eq!(actions.len(), 1);
 
-	// And the Security tab says what is on.
+	// And the Security page says what is on.
 	let (_, _, security) = get_html(&s.app, &format!("{base}/security"), Some(&s.cookie)).await;
 	assert_contains(&security, "IP allow and deny lists");
-	assert_contains(&security, "Change access on the Domains tab");
+	assert_contains(&security, "Change access");
 }
 
 #[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
@@ -572,7 +583,7 @@ async fn access_rules_a_bad_range_is_refused_and_nothing_is_stored(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
-async fn access_rules_the_internal_only_switch_is_an_action_with_an_audit_entry(db: PgPool) {
+async fn access_rules_the_internal_only_choice_is_saved_with_its_own_audit_entry(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web8").await;
 	let base = s.base(id);
@@ -585,13 +596,13 @@ async fn access_rules_the_internal_only_switch_is_an_action_with_an_audit_entry(
 	};
 	let (status, _, body) = post_signals(
 		&s.app,
-		&format!("{base}/access/internal/on"),
+		&format!("{base}/access"),
 		Some(&s.cookie),
-		&json!({}),
+		&json!({ "acc_internal": "on" }),
 	)
 	.await;
 	assert_eq!(status, StatusCode::OK, "{body}");
-	assert_contains(&body, "Internal only");
+	assert_contains(&body, "\"acc_internal\":\"on\"");
 	assert!(internal().await);
 	// Saving the rules does not turn it off again.
 	post_signals(
@@ -608,9 +619,9 @@ async fn access_rules_the_internal_only_switch_is_an_action_with_an_audit_entry(
 	assert_contains(&html, "no public route");
 	post_signals(
 		&s.app,
-		&format!("{base}/access/internal/off"),
+		&format!("{base}/access"),
 		Some(&s.cookie),
-		&json!({}),
+		&json!({ "acc_internal": "off" }),
 	)
 	.await;
 	assert!(!internal().await);
@@ -659,11 +670,13 @@ async fn access_rules_another_teams_application_is_a_404_everywhere(db: PgPool) 
 
 	// Through forged requests, with their own session and their own team in the path.
 	let base = format!("/teams/{bob_team}/projects/{}/apps/{id}", s.project);
-	let (status, _, _) = get_html(&s.app, &format!("{base}/domains"), Some(&bob)).await;
-	assert_eq!(status, StatusCode::NOT_FOUND);
+	for page in ["access", "edge"] {
+		let (status, _, _) = get_html(&s.app, &format!("{base}/{page}"), Some(&bob)).await;
+		assert_eq!(status, StatusCode::NOT_FOUND, "{page}");
+	}
 	let forged = [
 		("access", form(&json!({ "acc_allow": "0.0.0.0/0" }))),
-		("access/internal/on", json!({})),
+		("access", json!({ "acc_internal": "on" })),
 		(
 			"access/users",
 			json!({ "acc_user": "eve", "acc_pass": PASSWORD }),
@@ -677,8 +690,10 @@ async fn access_rules_another_teams_application_is_a_404_everywhere(db: PgPool) 
 	}
 	// And with alice's team in the path, which they are not a member of.
 	let base = s.base(id);
-	let (status, _, _) = get_html(&s.app, &format!("{base}/domains"), Some(&bob)).await;
-	assert_eq!(status, StatusCode::NOT_FOUND);
+	for page in ["access", "edge"] {
+		let (status, _, _) = get_html(&s.app, &format!("{base}/{page}"), Some(&bob)).await;
+		assert_eq!(status, StatusCode::NOT_FOUND, "{page}");
+	}
 	for (path, signals) in &forged {
 		// An action answers in the page's own words, not with a status.
 		let (_, _, body) =
@@ -712,15 +727,16 @@ async fn access_rules_changing_them_needs_update_on_domains_and_a_forged_post_is
 	let base = s.base(id);
 
 	// They can still read the rules, but the form is read-only and has no save bar.
-	let (status, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
-	assert_eq!(status, StatusCode::OK);
-	assert_contains(&html, "You can read these rules but not change them.");
-	assert_not_contains(&html, "ui-save-bar");
-	assert_not_contains(&html, "Make internal only");
+	for page in ["access", "edge"] {
+		let (status, _, html) = get_html(&s.app, &format!("{base}/{page}"), Some(&s.cookie)).await;
+		assert_eq!(status, StatusCode::OK, "{page}");
+		assert_contains(&html, "You can read these rules but not change them.");
+		assert_not_contains(&html, "ui-save-bar");
+	}
 
 	let forged = [
 		("access", form(&json!({ "acc_rate": "1" }))),
-		("access/internal/on", json!({})),
+		("access", json!({ "acc_internal": "on" })),
 		(
 			"access/users",
 			json!({ "acc_user": "eve", "acc_pass": PASSWORD }),
@@ -747,7 +763,7 @@ async fn access_rules_changing_them_needs_update_on_domains_and_a_forged_post_is
 
 // --- redirects, headers and raw labels --------------------------------------------------------
 
-/// The Domains tab, saved with redirects and custom headers, stores them, shows them back, hands
+/// The Edge page, saved with redirects and custom headers, stores them, shows them back, hands
 /// them to the agent, and the agent turns each into the labels Traefik reads.
 #[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
 async fn access_rules_redirects_and_headers_are_saved_shown_back_and_become_labels(db: PgPool) {
@@ -799,7 +815,7 @@ async fn access_rules_redirects_and_headers_are_saved_shown_back_and_become_labe
 		"a name alone removes the header"
 	);
 
-	let (_, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
+	let (_, _, html) = get_html(&s.app, &format!("{base}/edge"), Some(&s.cookie)).await;
 	assert_contains(&html, "Send HTTP to HTTPS");
 	assert_contains(&html, "https://shop.example.com/new/${1}");
 	assert_contains(&html, "X-Robots-Tag: noindex");
@@ -1016,7 +1032,7 @@ async fn access_rules_raw_labels_are_off_by_default_admin_only_checked_and_audit
 
 	// An owner (who may update servers) sees the card, and sets labels that touch only the
 	// application's own middlewares and the middlewares of its routers.
-	let (_, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
+	let (_, _, html) = get_html(&s.app, &format!("{base}/edge"), Some(&s.cookie)).await;
 	assert_contains(&html, "Raw Traefik labels");
 	let ok = format!(
 		"Traefik.HTTP.Middlewares.app-{id}-raw-x.headers.customresponseheaders.X-Secret={secret}\n\
@@ -1070,7 +1086,7 @@ async fn access_rules_raw_labels_are_off_by_default_admin_only_checked_and_audit
 	// Without `update server` the card is gone and a forged post is refused.
 	let role = crate::tests::member_role(&s.db, s.team, "alice").await;
 	crate::tests::revoke_permission(&s.db, role, "update", "server").await;
-	let (_, _, html) = get_html(&s.app, &format!("{base}/domains"), Some(&s.cookie)).await;
+	let (_, _, html) = get_html(&s.app, &format!("{base}/edge"), Some(&s.cookie)).await;
 	assert_not_contains(&html, "Raw Traefik labels");
 	assert_contains(&raw(String::new()).await.to_lowercase(), "permission");
 	assert_eq!(

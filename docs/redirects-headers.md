@@ -1,6 +1,6 @@
 # Redirects, custom headers and raw labels
 
-On the **Domains** tab, under Access rules. They are written as Traefik middlewares and routers at
+On the application's **Edge** page. They are written as Traefik middlewares and routers at
 the next deploy, like the other access rules.
 
 ## Redirects
