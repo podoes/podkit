@@ -93,6 +93,13 @@ pub struct Prepared {
 	service: Option<String>,
 }
 
+impl Prepared {
+	/// Whose terminal it is and in which team.
+	pub fn who(&self) -> (UserId, TeamId) {
+		(self.user, self.team)
+	}
+}
+
 /// An opened terminal: what the end of the session needs to write down.
 pub struct Session {
 	pub id: TerminalSessionId,

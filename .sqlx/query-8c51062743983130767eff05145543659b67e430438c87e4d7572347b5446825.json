@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n\t\t\tSELECT t.id AS \"id: ApiTokenId\", t.user_id AS \"user_id: UserId\",\n\t\t\t\tt.name, t.prefix, t.scopes, t.project_ids, t.expires_at, t.last_used_at, t.created_at\n\t\t\tFROM api_tokens t\n\t\t\tWHERE t.team_id = $1 AND ($2::bigint IS NULL OR t.user_id = $2)\n\t\t\tAND NOT EXISTS (\n\t\t\t\tSELECT 1 FROM team_members tm\n\t\t\t\tJOIN role_permissions rp ON rp.role_id = tm.role_id\n\t\t\t\tWHERE tm.team_id = $1 AND tm.user_id = t.user_id\n\t\t\t\tAND rp.permission_id NOT IN (\n\t\t\t\t\tSELECT own.permission_id FROM team_members a\n\t\t\t\t\tJOIN role_permissions own ON own.role_id = a.role_id\n\t\t\t\t\tWHERE a.team_id = $1 AND a.user_id = $3\n\t\t\t\t)\n\t\t\t)\n\t\t\tORDER BY t.user_id, t.created_at DESC, t.id DESC\n\t\t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ApiTokenId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id: UserId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "prefix",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "prefix"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "scopes",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "scopes"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "project_ids",
+        "type_info": "Int8Array",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "project_ids"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "last_used_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "last_used_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_tokens",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "8c51062743983130767eff05145543659b67e430438c87e4d7572347b5446825"
+}

@@ -21,7 +21,7 @@ use super::pump::{self, Frame};
 use super::service::{self, Caller, Subject};
 use crate::auth::{AuthUser, SessionToken, session, tokens};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ProjectId, TeamId, TerminalSessionId};
+use crate::ids::{ProjectId, TeamId, TerminalSessionId, UserId};
 use crate::state::AppState;
 
 /// `/ws/terminal/{resource}`, mounted at the root next to the UI.
@@ -94,13 +94,14 @@ async fn open(
 		Err(rejection) => return rejection.into_response(),
 	};
 	let (cols, rows) = (q.cols.unwrap_or(80), q.rows.unwrap_or(24));
+	let who = prepared.who();
 	let (session, agent) = match service::open(&s, prepared, cols, rows).await {
 		Ok(opened) => opened,
 		Err(e) => return e.into_response(),
 	};
 	ws.on_upgrade(move |socket| async move {
 		let options = session.options();
-		let outcome = run(socket, agent.socket, options, access_ended(&s, raw)).await;
+		let outcome = run(socket, agent.socket, options, access_ended(&s, raw, who)).await;
 		service::finish(&s, &session, &outcome).await;
 	})
 }
@@ -108,16 +109,28 @@ async fn open(
 /// How often an open terminal asks whether its person may still have it.
 const RECHECK: std::time::Duration = std::time::Duration::from_secs(15);
 
-/// Completes once the credential the terminal was opened with stops working: the session is
+/// Completes once the credential the terminal was opened with stops working (the session is
 /// gone or expired, the token was revoked or expired, or the person was suspended or
-/// deleted. A terminal is a shell in a container, so it does not outlive the access that
-/// opened it by more than [`RECHECK`].
-async fn access_ended(s: &AppState, token: Option<String>) {
+/// deleted) or the person is no longer in the team. A terminal is a shell in a container, so
+/// it does not outlive the access that opened it by more than [`RECHECK`].
+async fn access_ended(s: &AppState, token: Option<String>, who: (UserId, TeamId)) {
+	access_ended_every(s, token, who, RECHECK).await;
+}
+
+async fn access_ended_every(
+	s: &AppState,
+	token: Option<String>,
+	(user, team): (UserId, TeamId),
+	every: std::time::Duration,
+) {
 	let Some(token) = token else { return };
-	let mut tick = tokio::time::interval(RECHECK);
+	let mut tick = tokio::time::interval(every);
 	tick.tick().await;
 	loop {
 		tick.tick().await;
+		if let Ok(false) = crate::auth::team_gate::is_member(&s.db, user, team).await {
+			return;
+		}
 		let valid = if token.starts_with(tokens::PREFIX) {
 			tokens::service::resolve(&s.db, &token).await.map(|_| true)
 		} else {
@@ -273,4 +286,50 @@ async fn get_transcript(
 		bytes,
 	)
 		.into_response())
+}
+
+#[cfg(test)]
+mod access_tests {
+	use std::time::Duration;
+
+	use sqlx::PgPool;
+
+	use super::access_ended_every;
+	use crate::ids::{TeamId, UserId};
+	use crate::tests::{app, db_test, join_by_invite, signup, state, user_id, user_with_team};
+
+	/// An open terminal ends once its person is removed from the team, though their session is
+	/// still good.
+	#[db_test(migrator = "crate::db::MIGRATOR")]
+	async fn an_open_terminal_ends_when_its_person_is_removed_from_the_team(db: PgPool) {
+		let router = app(db.clone()).await;
+		let (alice, team) = user_with_team(&router, "alice").await;
+		let bob = signup(&router, "bob").await;
+		join_by_invite(&router, &alice, team, &bob, "bob@example.com", 4).await;
+		let (alice_id, bob_id) = (
+			UserId(user_id(&db, "alice").await),
+			UserId(user_id(&db, "bob").await),
+		);
+		let who = (bob_id, TeamId(team));
+		let s = state(db.clone());
+		let tick = Duration::from_millis(40);
+
+		let stays = access_ended_every(&s, Some(bob.clone()), who, tick);
+		assert!(
+			tokio::time::timeout(Duration::from_millis(300), stays)
+				.await
+				.is_err(),
+			"ended while the person was still in the team"
+		);
+
+		crate::members::service::remove(&db, alice_id, TeamId(team), bob_id)
+			.await
+			.unwrap();
+		tokio::time::timeout(
+			Duration::from_secs(5),
+			access_ended_every(&s, Some(bob), who, tick),
+		)
+		.await
+		.expect("the terminal outlived the person's membership");
+	}
 }

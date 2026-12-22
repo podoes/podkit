@@ -130,6 +130,8 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 		// Tokens manage tokens, teams get made, members change, invites go out and roles
 		// change, only with `root`.
 		("teams", Some(&"api-tokens"), _) => Scope::Root,
+		// An Owner's view of other members' tokens is token management too, reads included.
+		("teams", Some(&"members"), _) if segments.get(4) == Some(&"api-tokens") => Scope::Root,
 		("teams", Some(&"members" | &"invites" | &"roles"), m) if m != Method::GET => Scope::Root,
 		("teams", None, m) if m != Method::GET => Scope::Root,
 		_ => required_scope(method, &segments),

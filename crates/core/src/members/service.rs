@@ -13,6 +13,17 @@ use crate::auth::{normalize_email_lenient, users};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{RoleId, TeamId, UserId};
 
+/// What to answer a caller who no longer holds the permission they were checked for, a moment
+/// after they did: a stranger to the team (removed meanwhile, or the team is gone) learns nothing
+/// about it, a member is told they lack it.
+async fn not_allowed(db: &PgPool, user: UserId, team: TeamId) -> ServerError {
+	match crate::auth::team_gate::is_member(db, user, team).await {
+		Ok(true) => ServerError::Forbidden,
+		Ok(false) => ServerError::NotFound,
+		Err(e) => e.into(),
+	}
+}
+
 /// The team's members with their roles; needs `read membership`.
 pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<MemberDetail>> {
 	authorize(db, user, team, Action::Read, Resource::Membership).await?;
@@ -75,6 +86,19 @@ pub async fn add(
 
 	let mut tx = db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
+	// Under the team's lock, the caller is asked again: someone removed or lowered while this
+	// waited does not add anybody.
+	super::lock_users(&mut tx, &[user, invitee.id]).await?;
+	super::lock_team(&mut tx, team).await?;
+	if !super::holds(&mut *tx, team, user, "create", "membership").await? {
+		tx.rollback().await?;
+		return Err(not_allowed(db, user, team).await);
+	}
+	if !super::role_within(&mut *tx, user, team, role).await? {
+		return Err(ServerError::Validation(
+			"You can't give someone a role that can do more than yours.".to_owned(),
+		));
+	}
 	let added = super::insert(&mut *tx, team, invitee.id, role).await?;
 	tx.commit().await?;
 	audit::log(
@@ -113,7 +137,9 @@ pub async fn update_role(
 		));
 	}
 	super::ensure_within(db, user, team, role).await?;
-	let (from, dropped) = match super::change_role(db, team, member.user_id, role).await? {
+	let (from, dropped) = match super::change_role(db, team, Some(user), member.user_id, role)
+		.await?
+	{
 		super::RoleChange::Changed { from, dropped } => (from, dropped),
 		super::RoleChange::LastOwner => {
 			return Err(ServerError::Validation(
@@ -123,6 +149,13 @@ pub async fn update_role(
 		}
 		super::RoleChange::Gone => {
 			return Err(ServerError::Validation("member not found".to_string()));
+		}
+		super::RoleChange::NotAllowed => return Err(not_allowed(db, user, team).await),
+		super::RoleChange::Beyond => {
+			return Err(ServerError::Validation(
+				"You can't change the role of someone who can do more than you, or give a role that can do more than yours."
+					.to_owned(),
+			));
 		}
 	};
 	let mut diff = Diff::new().change("role_id", from.0, role.0);
@@ -136,6 +169,70 @@ pub async fn update_role(
 		"member.update",
 		Target::new("member", member.user_id),
 		diff,
+	)
+	.await;
+	Ok(())
+}
+
+/// Removes a member from the team; needs `delete membership`, and the member's role may not
+/// reach further than the caller's own. Their API tokens in the team, the open invites to their
+/// address and their way back in through the team's identity provider go with them; their
+/// account, sessions and other teams stay. Not for oneself. The team's only Owner is not
+/// removed ([`super::remove`] shares the check and the lock with [`super::change_role`]).
+///
+/// # Errors
+/// `Validation` for oneself or a member who can do more than the caller, `NotFound` for
+/// someone who is not a member, `Conflict` for the team's only Owner.
+pub async fn remove(db: &PgPool, user: UserId, team: TeamId, member: UserId) -> AppResult<()> {
+	authorize(db, user, team, Action::Delete, Resource::Membership).await?;
+	if member == user {
+		return Err(ServerError::Validation(
+			"You can't remove yourself. Ask another Owner to do it.".to_owned(),
+		));
+	}
+	let (role, tokens, invites_dropped) = match super::remove(db, team, user, member).await? {
+		super::Removal::Removed {
+			role,
+			tokens,
+			invites_dropped,
+		} => (role, tokens, invites_dropped),
+		super::Removal::LastOwner => {
+			return Err(ServerError::Conflict(
+				"This member is the only Owner of the team. Make someone else an Owner first."
+					.to_owned(),
+			));
+		}
+		super::Removal::Gone => return Err(ServerError::NotFound),
+		super::Removal::NotAllowed => return Err(not_allowed(db, user, team).await),
+		super::Removal::Beyond => {
+			return Err(ServerError::Validation(
+				"You can't remove someone who can do more than you.".to_owned(),
+			));
+		}
+	};
+	for token in &tokens {
+		audit::log(
+			db,
+			user,
+			team,
+			"api_token.revoke",
+			Target::new("api_token", *token),
+			Diff::new()
+				.set("user_id", member.0)
+				.set("reason", "member.remove"),
+		)
+		.await;
+	}
+	audit::log(
+		db,
+		user,
+		team,
+		"member.remove",
+		Target::new("member", member),
+		Diff::new()
+			.set("role_id", role.0)
+			.set("tokens_revoked", tokens.len())
+			.set("invites_dropped", invites_dropped),
 	)
 	.await;
 	Ok(())

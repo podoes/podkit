@@ -72,6 +72,32 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $PODKIT/api/v1/teams/$TEAM
 
 `project_ids` empty or omitted means every project of the team. `expires_in_days` omitted means no expiry.
 
+### Remove a member, and a member's tokens
+
+An Owner takes someone out of the team with `DELETE /api/v1/teams/{team}/members/{user_id}` (`204`). It needs `delete membership` and the `root` scope for a token, like every change to members, and goes through the same check and team lock as a role change, so the team's only Owner is never removed (`409`) even when two Owners remove each other at the same moment: one goes, the other stays. Someone cannot remove themselves (`400`) or a member whose role can do more than their own (`400`); someone who is not in the team is `404`.
+
+Removing ends what the team itself controls, and nothing else:
+
+- **Tokens.** Every API token the person made in this team is deleted in the same transaction, so each stops working at once (`401`). A token that is being made while the removal runs does not survive it. Their tokens in other teams are untouched.
+- **Session.** Their session keeps signing them in, to the teams they are still in. The removed team answers `404` to it on every route, like any team that is not theirs. An open terminal in the team is closed within 15 seconds.
+- **Invites.** Open invites to their address in this team are deleted, so an old link cannot bring them back, and open invites they sent go if their sender may no longer make them.
+- **Single sign-on.** A provider of this team does not add them again at their next sign-in, whatever case the provider spells their address in and even if their account is deleted and made again: the removal is remembered by the address in lower case. A sign-in through a provider also finds an existing account whose address differs only in case instead of making a second one (and refuses when two accounts differ only in case and neither is exact). Adding them or inviting them again ends the removal.
+- **Queued deploys.** A deploy they queued and that has not started fails, as for a suspended person. Restores and restore drills they queued still run.
+- **Notifications.** Their read marks for the team are dropped; the team's events are not shown to someone outside the team.
+
+What stays, because it does not depend on the person being a member: **open log and event streams** they already had (they run until the client closes them or the container ends, as for a suspended account; tracked in #545), **secrets they could read** (an application's webhook secret still starts deploys at `POST /api/v1/webhooks/deploy/{id}`, environment variable values and database passwords they saw are still valid), **scheduled tasks and notification channels they created** (they keep running and keep sending events to their webhook or address), and everything they made in the team (applications, deployments, …), which stays with the team. After removing someone you do not trust, rotate the webhook secrets, database passwords and variables they could see, and review the scheduled tasks and notification channels. Their account and their other teams are untouched.
+
+An Owner lists and revokes the API tokens members made in the team. It needs the `read api_token` and `delete api_token` permissions, which only Owner holds and no role can be given by someone who lacks them, and the `root` scope for a token:
+
+```sh
+M=$PODKIT/api/v1/teams/$TEAM/members/$USER_ID
+curl -s -H "Authorization: Bearer $SESSION" $M/api-tokens            # same shape as the list above, no secrets
+curl -s -X DELETE -H "Authorization: Bearer $SESSION" $M/api-tokens/7   # → {"id": 7}; it stops at once
+curl -s -X DELETE -H "Authorization: Bearer $SESSION" $M                # remove the member: 204
+```
+
+A token that is not that member's in this team is `404` (`TokenNotFound`). As for removing, a member whose role can do more than the caller's is `400` for revoking and is left out of the lists. The audit log records `member.remove` (with `role_id`, `tokens_revoked` and `invites_dropped`), `api_token.revoke` for each token that went with the member (with `user_id` and `reason: "member.remove"`) and `api_token.revoke` with the `user_id` when an Owner revokes one. In the dashboard it is Settings → Members: a remove button per row, and a card of the members' tokens with a revoke button each.
+
 ## Promote between environments
 
 Deploys the image an application runs now to the matching application of another environment of the same project, without building it again. How the match is found and what the target keeps is in [environments.md](environments.md#promote).
@@ -212,7 +238,7 @@ curl -s -H "Authorization: Bearer $PK_TOKEN" $A/moves      # the last ten, newes
 
 `GET …/move?backup_target_id=5` judges volume moves as if that destination were picked. Reading needs `read application` and `read server`; moving needs `update application` and `read server`, plus `create backup` when volumes are copied, and for a token the `write` scope. A move is `queued`, `running`, then `succeeded`, `failed` or `cancelled`; `step` says what it does now or how it ended, `deployment_id` is the deploy it started on the target. While it runs, deploys, restarts and rollbacks of the application answer `409`. The event is `app.move`.
 
-**Draining** a server moves every application that can move to one server you pick, one at a time (quick ones first, the ones that stop last), and marks the server draining: it is left out of the create forms, creating an application, database, stack or model file on it answers `409`, and builds that would go to it run where the application runs. Databases, stacks, models and model files stay, with the reason in the report; scheduled tasks that run an image of their own are pointed at the target. The mark stays after the drain ends, until you take it off.
+**Draining** a server moves every application that can move to one server you pick, one at a time (quick ones first, the ones that stop last), and marks the server draining: it is left out of the create forms, creating an application, database, stack or model file on it answers `409`, and builds that would go to it run where the application runs. Databases, stacks, models and model files stay, with the reason in the report; scheduled tasks that run an image of their own are pointed at the target. The mark stays after the drain ends, until you take it off. Applications that other teams run on a server you lent them move too, as long as their team may use the target (lend it to them first); otherwise they stay and the report says so. One with volumes on a lent server stays too, without being stopped: volume backups do not reach lent servers.
 
 ```sh
 S=$PODKIT/api/v1/teams/$TEAM/servers/$SERVER

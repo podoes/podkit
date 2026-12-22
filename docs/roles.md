@@ -45,6 +45,7 @@ Each cell lists the actions the role has on the resource, as `CRUD`: **C**reate,
 | Terminal | `C---` | `C---` | `C---` | `----` | `----` |
 | Log search | `-RU-` | `-RU-` | `-RU-` | `-R--` | `-R--` |
 | Usage and limits | `-R--` | `-R--` | `-R--` | `-R--` | `-R--` |
+| Members' API tokens | `-R-D` | `----` | `----` | `----` | `----` |
 <!-- matrix:end -->
 
 Choices behind the table:
@@ -77,6 +78,8 @@ Rules:
 - **Everything is audited.** `role.create`, `role.update` (with its name and permissions) and `role.delete` are in the audit log, next to `member.add`, `member.update` and `invite.create` for who got which role.
 - **API tokens** act as their user, limited to their scopes, so a change to a role reaches them too. Changing roles over the API needs the `root` scope, like members and invites.
 - **The only Owner stays Owner.** The last Owner of a team can't be given another role (by the Members page, the API or a single sign-on group); make someone else Owner first. The check and the change run under a lock on the team, so two Owners demoting each other at the same moment, or a demotion beside an Owner's removal (the administrator console deleting an account) can't both pass: one is refused with the same sentence. A database trigger refuses a commit that would leave a team that still exists with no Owner, as a backstop for any path that skips the check. Deleting the team itself is not affected.
+- **Removing a member.** `delete membership` removes a member from the team (Members page, or `DELETE /api/v1/teams/{team}/members/{user_id}`, see [api.md](api.md#remove-a-member-and-a-members-tokens)). The member's role may not do more than the remover's, nobody removes themselves, and the team's only Owner stays: the check is the one a demotion uses, under the same lock. The member's API tokens in the team go with them, and the team's identity provider does not add them again. Secrets they saw are not rotated for you: see [api.md](api.md#remove-a-member-and-a-members-tokens).
+- **Members' API tokens.** `read api_token` and `delete api_token` let an Owner see and revoke the tokens other members made in the team. Only Owner holds them, so Admin does not, and a role can only be given them by someone who holds them. As for removing, nobody sees or revokes the tokens of a member whose role can do more than their own.
 - **Deleting a role** needs the same standing as editing it: you can't delete a role that can do more than yours.
 - **Single sign-on** group mappings name roles by name and work with the team's own roles. A mapping gives its role to whoever the identity provider puts in the group, so it is authority delegated by whoever saves it: to create, change (any field, including switching it off or replacing its secret), or delete a team's provider you must be able to hand out every role it maps, both as it is stored and as it will be (`403 This provider maps a role that can do more than yours.`). An Admin therefore can't touch a provider an Owner mapped to Owner, and nobody can map a role stronger than their own. At sign-in a mapped role is applied only if it is a built-in role or one of the team's own.
 

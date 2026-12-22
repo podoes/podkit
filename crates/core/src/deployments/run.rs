@@ -77,6 +77,25 @@ pub async fn run(
 		return Err(failed(ServerError::AccountSuspended.to_string()));
 	}
 
+	// Nor once an Owner has removed them from the team. Not being a member is not enough: the
+	// owner of a lent server who drains it queues deploys of the borrowing team's applications.
+	let starter_removed: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM deployments d JOIN users u ON u.id = d.triggered_by
+			JOIN removed_team_members r ON r.team_id = $2 AND r.email = lower(u.email)
+			WHERE d.id = $1 AND NOT EXISTS (SELECT 1 FROM team_members m
+				WHERE m.team_id = $2 AND m.user_id = u.id))",
+	)
+	.bind(deployment.id.0)
+	.bind(team.0)
+	.fetch_one(&state.db)
+	.await
+	.map_err(|e| db_failure(&e))?;
+	if starter_removed {
+		return Err(failed(
+			"The person who started this deploy was removed from the team.",
+		));
+	}
+
 	advance(state, &mut deployment, DeploymentStatus::Building).await?;
 
 	// A git application is built before anything starts: on its own server (taking one of

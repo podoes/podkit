@@ -80,21 +80,39 @@ async fn team_of(state: &AppState, app: &Application) -> Result<TeamId, JobFailu
 		.ok_or_else(|| failed("the project is gone"))
 }
 
+/// How the team asking has to stand to the server.
+#[derive(Clone, Copy)]
+enum Use {
+	/// It is the team's own.
+	Own,
+	/// The team has something running on it.
+	Resource,
+	/// The team may place something on it.
+	Placement,
+}
+
 async fn server(
 	state: &AppState,
 	team: TeamId,
 	id: Option<crate::ids::ServerId>,
 	which: &str,
+	how: Use,
 ) -> Result<Server, JobFailure> {
 	let Some(id) = id else {
 		return Err(failed(format!("the {which} server no longer exists")));
 	};
-	scope::server(&state.db, team, id)
-		.await
-		.map_err(|e| match e {
-			ServerError::Sqlx(e) => db_failure(&e),
-			_ => failed(format!("the {which} server no longer exists")),
-		})
+	match how {
+		Use::Own => scope::server(&state.db, team, id).await,
+		Use::Resource => scope::resource_server(&state.db, team, id).await,
+		Use::Placement => scope::placeable_server(&state.db, team, id).await,
+	}
+	.map_err(|e| match e {
+		ServerError::Sqlx(e) => db_failure(&e),
+		_ if matches!(how, Use::Placement) => {
+			failed("the application's team may not use the new server: lend it to that team first")
+		}
+		_ => failed(format!("the {which} server no longer exists")),
+	})
 }
 
 async fn client(state: &AppState, server: &Server) -> Result<AgentClient, JobFailure> {
@@ -400,8 +418,10 @@ pub async fn run_move(
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the application is gone"))?;
 	let team = team_of(state, &app).await?;
-	let from = server(state, team, mv.from_server_id, "old").await?;
-	let to = server(state, team, mv.to_server_id, "new").await?;
+	// The application's team may only have these lent to it (a drain by their owner moves what
+	// others run there), so they are not asked for as its own.
+	let from = server(state, team, mv.from_server_id, "old", Use::Resource).await?;
+	let to = server(state, team, mv.to_server_id, "new", Use::Placement).await?;
 	if app.server_id != from.id {
 		return Err(failed(format!(
 			"{} no longer runs on {}",
@@ -500,6 +520,14 @@ pub async fn run_move(
 	let mut stopped: Vec<String> = Vec::new();
 	let mut archives: Vec<(String, VolumeBackupId)> = Vec::new();
 	if method == Method::StopCopy {
+		// Volume backups reach only the servers the application's team owns: refuse before
+		// anything is stopped.
+		if from.team_id != team {
+			return Err(failed(format!(
+				"{} has volumes on a server lent to its team, which volume backups cannot reach: it stays there",
+				app.name
+			)));
+		}
 		let target = mv
 			.backup_target_id
 			.ok_or_else(|| failed("no backup destination was chosen for the volume data"))?;
@@ -731,8 +759,22 @@ pub async fn run_drain(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the drain is gone"))?;
-	let from = server(state, drain.team_id, Some(drain.server_id), "drained").await?;
-	let to = server(state, drain.team_id, drain.target_server_id, "target").await?;
+	let from = server(
+		state,
+		drain.team_id,
+		Some(drain.server_id),
+		"drained",
+		Use::Own,
+	)
+	.await?;
+	let to = server(
+		state,
+		drain.team_id,
+		drain.target_server_id,
+		"target",
+		Use::Own,
+	)
+	.await?;
 
 	// What is on the server now; the report made at the request may be stale.
 	let mut report: Vec<Item> = service::inventory(
