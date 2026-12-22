@@ -1,12 +1,12 @@
-//! The gallery: the catalog as rows, searched on the server (debounced), grouped by a row of
+//! The gallery: the catalog as cards, searched on the server (debounced), grouped by a row of
 //! category chips, paged. An Explore surface: the list is the page.
 //!
-//! Performance with the whole catalog (480 templates): the server sends one page of 24 rows
-//! at a time, each row as little markup as can say who it is (logo, name, one line, category,
-//! version); rows below the first screen use `content-visibility: auto` with a reserved size
+//! Performance with the whole catalog (480 templates): the server sends one page of 24 cards
+//! at a time, each as little markup as can say what it is (logo, name, one line, category,
+//! version); cards below the first screen use `content-visibility: auto` with a reserved size
 //! (so scrolling never shifts the layout) and lazy-load their logos. The list is
-//! keyboard-navigable: Tab reaches each row's link as usual and the arrow keys move between
-//! rows by their position (`podkit.js`, `data-grid-nav`).
+//! keyboard-navigable: Tab reaches each card's link as usual and the arrow keys move between
+//! cards by their position (`podkit.js`, `data-grid-nav`).
 
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
@@ -23,6 +23,7 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
+use crate::pages::presets::section_tabs;
 use crate::sse::{self, js_string};
 use podkit_core::ids::{ProjectId, TeamId};
 use podkit_core::projects::{self, Project};
@@ -30,9 +31,9 @@ use podkit_core::quotas::service::is_instance_admin;
 use podkit_core::state::AppState;
 use podkit_core::templates::{self, CATEGORIES, Loaded, Status};
 
-/// Rows per page: two columns of twelve.
+/// Cards per page: six rows of four.
 const PAGE_SIZE: usize = 24;
-/// Rows that may be in the first screen; later ones are deferred.
+/// Cards that may be in the first screen; later ones are deferred.
 pub(super) const FIRST_SCREEN: usize = 12;
 /// Longest search text read.
 const MAX_QUERY: usize = 100;
@@ -131,8 +132,42 @@ pub(super) fn status_tag(status: Status) -> Option<(Tone, &'static str)> {
 	}
 }
 
-/// One template as one row: the whole row is the link (the name's `::after` covers it).
-fn row(place: Place, l: &Loaded, index: usize) -> Markup {
+/// The database a template brings along, told by its services' images: the card's second tag.
+/// A template that is itself a database has none.
+fn database_of(l: &Loaded) -> Option<&'static str> {
+	// The first found wins: one that keeps its events in ClickHouse also has a Postgres for
+	// the rest.
+	const KNOWN: [(&str, &str); 9] = [
+		("clickhouse", "ClickHouse"),
+		("clickhouse-server", "ClickHouse"),
+		("postgres", "Postgres"),
+		("pgvector", "Postgres"),
+		("postgis", "Postgres"),
+		("timescaledb", "Postgres"),
+		("mariadb", "MariaDB"),
+		("mysql", "MySQL"),
+		("mongo", "MongoDB"),
+	];
+	if l.template.category == "database" {
+		return None;
+	}
+	KNOWN.iter().find_map(|(name, label)| {
+		l.services
+			.iter()
+			.any(|s| image_name(&s.image) == *name)
+			.then_some(*label)
+	})
+}
+
+/// `ghcr.io/x/postgres:18@sha256:…` is `postgres`.
+fn image_name(image: &str) -> &str {
+	let image = image.split('@').next().unwrap_or_default();
+	let last = image.rsplit('/').next().unwrap_or_default();
+	last.split(':').next().unwrap_or_default()
+}
+
+/// One template as one card: the whole card is the link (the name's `::after` covers it).
+fn card(place: Place, l: &Loaded, index: usize) -> Markup {
 	let t = &l.template;
 	let priority = if index < FIRST_SCREEN {
 		Priority::Normal
@@ -140,17 +175,18 @@ fn row(place: Place, l: &Loaded, index: usize) -> Markup {
 		Priority::Low
 	};
 	html! {
-		li class="ui-link-card ui-tpl-row" {
-			(image_logo(&podkit_core::logos::template_url(l), LogoSize::Md, priority))
-			div class="ui-tpl-main" {
-				h2 {
-					a href=(detail_href(place, &t.id)) class="ui-link-card-link" { (t.name) }
-					@if let Some((tone, label)) = status_tag(t.status) { " " (badge(tone, label)) }
+		li class="ui-link-card ui-tpl-card" {
+			div class="ui-tpl-head" {
+				(image_logo(&podkit_core::logos::template_url(l), LogoSize::Md, priority))
+				div class="ui-tpl-main" {
+					h2 { a href=(detail_href(place, &t.id)) class="ui-link-card-link" { (t.name) } }
+					p { (t.description) }
 				}
-				p { (t.description) }
 			}
 			div class="ui-tpl-meta" {
-				span { (category_label(&t.category)) }
+				span class="ui-tag ui-tag-neutral" { (category_label(&t.category)) }
+				@if let Some(database) = database_of(l) { span class="ui-tag ui-tag-neutral" { (database) } }
+				@if let Some((tone, label)) = status_tag(t.status) { (badge(tone, label)) }
 				@if !t.version.is_empty() { span class="ui-tpl-ver" { (version_label(&t.version)) } }
 			}
 		}
@@ -226,20 +262,19 @@ fn page_of(view: &View, hits: usize) -> (usize, usize) {
 	(view.page.min(pages), pages)
 }
 
-/// The line under the title: how many are shown, and how many there are. It is its own
+/// The line under the title: how many services there are, or how many match. It is its own
 /// region because the title is not part of what search re-renders.
 pub(super) fn count_line(view: &View) -> Markup {
 	let total = templates::search(None, None).len();
-	let hits = in_category(view, &by_text(view)).len();
-	let (page, _) = page_of(view, hits);
-	let shown = hits.saturating_sub((page - 1) * PAGE_SIZE).min(PAGE_SIZE);
-	let filtered = !view.q.is_empty() || view.category.is_some();
 	html! {
 		p id="tpl-count" class="ui-lede" aria-live="polite" {
-			(shown) @if shown == 1 { " template" } @else { " templates" } " shown"
-			@if filtered { " \u{b7} " (hits) " match" }
-			" \u{b7} " (total) " in the catalog"
-			@if let Some(c) = view.category { " \u{b7} in " strong { (category_label(c)) } }
+			@if view.q.is_empty() && view.category.is_none() {
+				(total) " ready-to-run services. Each one is a compose file and a few questions."
+			} @else {
+				(in_category(view, &by_text(view)).len()) " of " (total) " ready-to-run services match"
+				@if let Some(c) = view.category { " in " strong { (category_label(c)) } }
+				"."
+			}
 		}
 	}
 }
@@ -276,7 +311,7 @@ pub(super) fn browser(place: Place, view: &View) -> Markup {
 			} @else {
 				ul class="ui-tpl-list" data-grid-nav {
 					@for (i, l) in shown.enumerate() {
-						(row(place, l, i))
+						(card(place, l, i))
 					}
 				}
 				(pager(place, view, page, pages))
@@ -288,14 +323,13 @@ pub(super) fn browser(place: Place, view: &View) -> Markup {
 fn search_form(place: Place, view: &View) -> Markup {
 	let fragment = format!("{}/results", place.base());
 	let get = format!("@get({})", js_string(&fragment));
-	let total = templates::search(None, None).len();
 	html! {
 		form method="get" action=(place.base()) role="search" class="ui-tpl-search"
 			"data-on:submit"=(format!("evt.preventDefault(); {get}")) {
 			div class="ui-field-icon" {
 				(icon("search"))
 				input type="search" name="q" value=(view.q) class=(INPUT) autocomplete="off" maxlength=(MAX_QUERY)
-					aria-label="Search templates" placeholder={ "Search " (total) " templates: gotify, plausible, n8n\u{2026}" }
+					aria-label="Search templates" placeholder="Search templates"
 					"data-bind:q" "data-on:input__debounce.300ms"=(get);
 			}
 			@if let Some(category) = view.category {
@@ -354,9 +388,10 @@ fn catalog_line(ctx: &TeamCtx, admin: bool) -> Markup {
 		js_string(&format!("/teams/{}/templates/refresh", ctx.team.id))
 	);
 	html! {
-		p class="ui-lede" {
+		p class="ui-tpl-source" {
+			// One flex item, or the row's gap would open before the period.
 			@if !registry.commit.is_empty() {
-				"Catalog " code { (registry.commit.chars().take(7).collect::<String>()) } ". "
+				span { "Catalog " code { (registry.commit.chars().take(7).collect::<String>()) } "." }
 			}
 			@if !registry.errors.is_empty() {
 				(registry.errors.len()) " of its templates cannot be read by this podkit and are left out: it may need an update. "
@@ -409,28 +444,27 @@ fn render(
 		div class="ui-tpl-page" data-signals=(signals.to_string()) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
-					p class="ui-eyebrow" { "One-click apps" }
 					h1 { "Templates" }
-					@if !empty {
-						(count_line(view))
-						(catalog_line(ctx, admin))
-					}
+					@if !empty { (count_line(view)) }
 					@if let Some(p) = project {
-						p class="ui-lede" { "Ready-made services to deploy into " strong { (p.name) } "." }
-					} @else {
-						// The sidebar has no room for a sixth place: presets are reached from here.
-						p class="ui-lede" {
-							"A template is one service. For a whole project at once, see "
-							a href={ "/teams/" (ctx.team.id) "/presets" } { "presets" } "."
+						p class="ui-lede" { "Deploying into " strong { (p.name) } "." }
+					}
+				}
+				@if project.is_none() {
+					div class="ui-page-actions" {
+						a class=(button_class(Variant::Outline, Size::Md)) href={ "/teams/" (ctx.team.id) "/presets" } {
+							(icon("layers")) "Presets"
 						}
 					}
 				}
 			}
+			@if project.is_none() { (section_tabs(ctx.team.id, false)) }
 			@if empty {
 				(no_catalog(ctx, admin))
 			} @else {
 				(search_form(place, view))
 				(browser(place, view))
+				(catalog_line(ctx, admin))
 			}
 		}
 	};
@@ -579,6 +613,13 @@ mod unit {
 			environment: None,
 		};
 		assert_eq!(href(place, &View::default(), 1), "/teams/1/templates");
+	}
+
+	#[test]
+	fn an_image_is_named_without_its_registry_tag_or_digest() {
+		assert_eq!(image_name("postgres:18"), "postgres");
+		assert_eq!(image_name("ghcr.io/x/pgvector:pg17@sha256:ab"), "pgvector");
+		assert_eq!(image_name("localhost:5000/mariadb"), "mariadb");
 	}
 
 	#[test]

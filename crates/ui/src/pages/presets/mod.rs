@@ -20,8 +20,9 @@ use serde_json::{Value, json};
 
 use super::iac::plan_view;
 use crate::components::{
-	BUTTON, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, Tone, Variant, badge, button_class,
-	card, card_content, card_section, dialog, dialog_open_button, icon, logo,
+	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, TabItem, Tone, Variant,
+	badge, button_class, card, card_content, card_section, dialog, dialog_open_button, empty_state,
+	icon, logo, table, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -112,42 +113,64 @@ fn crumbs<'a>(ctx: &TeamCtx, leaf: Option<&'a str>) -> Vec<Crumb<'a>> {
 
 // ----- the list
 
-/// One preset as a card: the logos of what it holds, its name and what it is for, and the
-/// count of its parts. The whole card opens its page, where it is drawn in full and applied.
-fn preset_card(
+/// The tabs Templates and Presets share.
+pub(crate) fn section_tabs(team: TeamId, on_presets: bool) -> Markup {
+	let templates = format!("/teams/{team}/templates");
+	let presets = base(team);
+	tabs(
+		"Templates sections",
+		&[
+			TabItem {
+				label: "Templates",
+				href: &templates,
+				current: !on_presets,
+			},
+			TabItem {
+				label: "Presets",
+				href: &presets,
+				current: on_presets,
+			},
+		],
+	)
+}
+
+/// One preset as a row: its name and what it is for, where it came from, the logos and the
+/// count of its parts, and the way to its page, where it is drawn in full and applied.
+fn preset_row(
 	href: &str,
 	name: &str,
 	description: &str,
 	file: &str,
+	from: &str,
 	tag: Option<Markup>,
 	remove: Option<Markup>,
-) -> Markup {
+) -> Vec<Markup> {
 	let held = canvas::held(file);
-	html! {
-		li {
-			article class="ui-card ui-link-card h-full p-4" {
-				div class="flex h-full flex-col gap-3" {
-					@match &held {
-						Some((logos, _)) => (logos),
-						None => (logo(name, LogoSize::Sm)),
-					}
-					div class="flex min-w-0 flex-1 flex-col gap-1" {
-						h3 class="text-base leading-tight font-semibold" {
-							a href=(href) class="ui-link-card-link outline-hidden" { (name) }
-							@if let Some(tag) = tag { " " (tag) }
-						}
-						@if !description.is_empty() {
-							p class="line-clamp-3 text-sm text-muted-foreground" { (description) }
-						}
-					}
-					div class="flex min-h-7 items-center justify-between gap-3 text-xs text-muted-foreground" {
-						span { @if let Some((_, counts)) = &held { (counts) } }
-						@if let Some(remove) = remove { div class="relative z-10" { (remove) } }
-					}
-				}
+	vec![
+		html! {
+			a class="hover:underline" href=(href) { (name) }
+			@if let Some(tag) = tag { " " (tag) }
+			@if !description.is_empty() {
+				span class="line-clamp-2 max-w-96 text-xs font-normal text-muted-foreground" title=(description) { (description) }
 			}
-		}
-	}
+		},
+		html! { (from) },
+		html! {
+			@match &held {
+				Some((logos, counts)) => {
+					(logos)
+					span class="block text-xs text-muted-foreground" { (counts) }
+				}
+				None => (logo(name, LogoSize::Sm)),
+			}
+		},
+		html! {
+			div class="flex justify-end gap-2" {
+				a class=(button_class(Variant::Outline, Size::Sm)) href=(href) aria-label={ "Use " (name) } { "Use" }
+				@if let Some(remove) = remove { (remove) }
+			}
+		},
+	]
 }
 
 const REMOVE_DIALOG: &str = "preset-remove";
@@ -190,10 +213,64 @@ fn keep_signals() -> String {
 	json!({ "pk_name": "", "pk_file": [], "_error": "", "_busy": false }).to_string()
 }
 
-#[allow(
-	clippy::too_many_lines,
-	reason = "one markup block: the page is read top to bottom like the page it draws"
-)]
+/// The two ways a preset is made, under the words that say so.
+fn how_card(ctx: &TeamCtx, projects: &[podkit_core::projects::service::ProjectSummary]) -> Markup {
+	let here = base(ctx.team.id);
+	let keep_post = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{here}/keep"))
+	);
+	card(&html! {
+		(card_section("How presets are made", None, None))
+		(card_content(&html! {
+			(empty_state(
+				"layers",
+				"Presets for the whole team",
+				Some(&format!(
+					"Save a project as a preset, or hand in a podkit.toml. Everyone in {} can start from it.",
+					ctx.team.name
+				)),
+				None,
+			))
+			div class="ui-two" {
+				div class="ui-stack" {
+					h3 class="font-medium" { "Save a project as a preset" }
+					p class="text-sm text-muted-foreground" { "You read what will be kept before it is saved." }
+					@if projects.is_empty() {
+						p class="text-sm text-muted-foreground" { "This team has no project yet." }
+					} @else {
+						ul class="flex flex-wrap gap-2" {
+							@for p in projects {
+								li {
+									a class=(button_class(Variant::Outline, Size::Sm)) href={ (here) "/save/" (p.project.id) } { (p.project.name) }
+								}
+							}
+						}
+					}
+				}
+				div class="ui-stack" {
+					h3 class="font-medium" { "Keep a preset from a file" }
+					p class="text-sm text-muted-foreground" { "A podkit.toml with one project. It is marked unofficial: nobody here wrote it." }
+					form class="flex flex-col gap-4" data-signals=(keep_signals()) "data-on:submit"=(keep_post) "data-indicator:_busy" {
+						label class=(LABEL) for="pk-name" {
+							"Name"
+							input id="pk-name" class=(INPUT) type="text" required maxlength="120" "data-bind:pk_name";
+						}
+						label class=(LABEL) for="pk-file" {
+							"File"
+							input id="pk-file" class=(INPUT) type="file" required accept=".toml,application/toml,text/plain" "data-bind:pk_file";
+						}
+						(form_error())
+						div class="flex justify-end" {
+							button type="submit" class=(BUTTON_OUTLINE) "data-attr:disabled"="$_busy" { (icon("upload")) "Keep" }
+						}
+					}
+				}
+			}
+		}))
+	})
+}
+
 async fn list(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
 	let kept = service::list_whole(&s, ctx.user.id, ctx.team.id)
 		.await
@@ -205,95 +282,67 @@ async fn list(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let can_keep = ctx.perms.can(Action::Create, Resource::Project);
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Project);
 	let here = base(ctx.team.id);
-	let keep_post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{here}/keep"))
-	);
+	// The team's own first: there are few, and the catalog's list is long.
+	let mut rows: Vec<Vec<Markup>> = kept
+		.iter()
+		.map(|p| {
+			let imported = p.origin == Origin::Imported;
+			preset_row(
+				&format!("{here}/kept/{}", p.id),
+				&p.name,
+				&p.description,
+				&p.file,
+				if imported { "A file" } else { "This team" },
+				imported.then(|| badge(Tone::Warning, "Unofficial")),
+				can_remove.then(|| remove_button(p.id, &p.name)),
+			)
+		})
+		.collect();
+	rows.extend(catalog.iter().map(|p| {
+		preset_row(
+			&format!("{here}/catalog/{}", p.id),
+			&p.name,
+			&p.description,
+			&p.file,
+			"Catalog",
+			None,
+			None,
+		)
+	}));
 	let body = html! {
 		div class="ui-page-body" data-signals=(json!({ "_remove_id": "", "_remove_name": "", "_removing": false }).to_string()) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Whole projects" }
 					h1 { "Presets" }
 					p class="ui-lede" {
-						"A preset is a project somebody described: its environments, databases and applications. Apply one and choose which of your servers each part runs on."
+						"Whole projects, saved so a new one starts the same way: environments, databases and applications."
+					}
+				}
+				@if can_keep {
+					div class="ui-page-actions" {
+						a class=(button_class(Variant::Default, Size::Md)) href="#new-preset" { (icon("plus")) "New preset" }
 					}
 				}
 			}
+			(section_tabs(ctx.team.id, true))
 			(card(&html! {
-				(card_section("From the catalog", Some("Presets that come with the template catalog."), None))
+				(card_section("Presets", Some("Apply one and choose which of your servers each part runs on."), None))
 				(card_content(&html! {
-					@if catalog.is_empty() {
-						p class="text-sm text-muted-foreground" {
-							"None yet. They arrive when the administrator downloads or refreshes the template catalog."
-						}
-					} @else {
-						ul class="ui-card-grid" {
-							@for p in &catalog {
-								(preset_card(&format!("{here}/catalog/{}", p.id), &p.name, &p.description, &p.file, None, None))
-							}
-						}
-					}
-				}))
-			}))
-			(card(&html! {
-				(card_section("This team's", Some("Projects saved as presets here, and preset files handed in."), None))
-				(card_content(&html! {
-					@if kept.is_empty() {
+					@if rows.is_empty() {
 						p class="text-sm text-muted-foreground" { "None yet." }
 					} @else {
-						ul class="ui-card-grid" {
-							@for p in &kept {
-								(preset_card(
-									&format!("{here}/kept/{}", p.id),
-									&p.name,
-									&p.description,
-									&p.file,
-									(p.origin == Origin::Imported).then(|| badge(Tone::Warning, "Unofficial")),
-									can_remove.then(|| remove_button(p.id, &p.name)),
-								))
-							}
+						(table("presets", "Presets", &["Preset", "From", "Holds", ""], &rows))
+					}
+					@if catalog.is_empty() {
+						p class="text-sm text-muted-foreground" {
+							"The catalog's presets arrive when the administrator downloads or refreshes the template catalog."
 						}
 					}
 				}))
 			}))
 			@if can_remove && !kept.is_empty() { (remove_dialog(ctx.team.id)) }
 			@if can_keep {
-				(card(&html! {
-					(card_section("Save a project as a preset", Some("You read what will be kept before it is saved."), None))
-					(card_content(&html! {
-						@if projects.is_empty() {
-							p class="text-sm text-muted-foreground" { "This team has no project yet." }
-						} @else {
-							ul class="flex flex-wrap gap-2" {
-								@for p in &projects {
-									li {
-										a class=(button_class(Variant::Outline, Size::Sm)) href={ (here) "/save/" (p.project.id) } { (p.project.name) }
-									}
-								}
-							}
-						}
-					}))
-				}))
-				(card(&html! {
-					(card_section("Keep a preset from a file", Some("A podkit.toml with one project. It is marked unofficial: nobody here wrote it."), None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" data-signals=(keep_signals()) "data-on:submit"=(keep_post) "data-indicator:_busy" {
-							label class=(LABEL) for="pk-name" {
-								"Name"
-								input id="pk-name" class=(INPUT) type="text" required maxlength="120" "data-bind:pk_name";
-							}
-							label class=(LABEL) for="pk-file" {
-								"File"
-								input id="pk-file" class=(INPUT) type="file" required accept=".toml,application/toml,text/plain" "data-bind:pk_file";
-							}
-							(form_error())
-							div class="flex justify-end" {
-								button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" { (icon("upload")) "Keep" }
-							}
-						}
-					}))
-				}))
+				div id="new-preset" { (how_card(&ctx, &projects)) }
 			}
 		}
 	};

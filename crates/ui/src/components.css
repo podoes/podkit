@@ -1598,33 +1598,54 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-dest-facts dt { color: var(--subtle-foreground); }
 .ui-dest-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 
-/* Template gallery: a search, a row of category chips, then the catalog as rows, two columns
-   from 52rem. Rows below the first screen are not laid out or painted until they scroll near;
-   `contain-intrinsic-size` reserves their height so the scrollbar does not jump (rows have one
+/* == templates, presets, models, MCP ======================================================= */
+
+/* Template gallery: a search, a row of category pills, then the catalog as cards. Cards below
+   the first screen are not laid out or painted until they scroll near;
+   `contain-intrinsic-size` reserves their height so the scrollbar does not jump (cards have one
    height by design: a one-line name, a one-line description). */
-.ui-tpl-layout { display: grid; gap: var(--s-4); }
+.ui-tpl-layout { display: grid; gap: var(--s-5); }
 .ui-tpl-search { display: block; }
-.ui-tpl-cats { display: flex; flex-wrap: wrap; gap: var(--s-1); }
-.ui-tpl-cats .ui-chip:not([aria-current]) { background-color: transparent; }
-.ui-tpl-cats .ui-chip:not([aria-current]):hover { background-color: var(--accent); }
-.ui-tpl-cats .ui-chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ui-tpl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: 0 var(--s-6); margin: 0; padding: 0; list-style: none; }
-.ui-tpl-row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); padding: var(--s-3) var(--s-2); border: 0; border-bottom: var(--bw) solid var(--border); border-radius: 0; }
-.ui-tpl-row:hover { border-color: var(--border); background-color: var(--card); }
+.ui-tpl-cats { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.ui-tpl-cats .ui-chip { border-radius: var(--r-pill); }
+.ui-tpl-cats .ui-chip[aria-current="page"] { border-color: var(--border-emphasis); background-color: var(--accent); color: var(--ink-strong); font-weight: var(--fw-bold); }
+.ui-tpl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.ui-tpl-card { display: grid; align-content: start; gap: var(--s-4); min-width: 0; padding: var(--s-4); border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
+.ui-tpl-head { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: center; gap: var(--s-4); }
 .ui-tpl-main { min-width: 0; }
 .ui-tpl-main h2 { overflow: hidden; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
 .ui-tpl-main p { overflow: hidden; margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
-.ui-tpl-meta { display: grid; justify-items: end; color: var(--subtle-foreground); font-size: var(--fs-xs); }
-.ui-tpl-ver { font-family: var(--font-mono); }
+.ui-tpl-meta { display: flex; align-items: center; gap: var(--s-3); min-width: 0; overflow: hidden; }
+.ui-tpl-ver { overflow: hidden; margin-inline-start: auto; color: var(--subtle-foreground); font-family: var(--font-mono); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
 .ui-tpl-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-.ui-tpl-list > :nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto 3.75rem; }
+.ui-tpl-source { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-tpl-list > :nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto 7rem; }
 @media (max-width: 760px) {
-	.ui-tpl-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--page-pad) * -1); padding-inline: var(--page-pad); }
-	.ui-tpl-row { grid-template-columns: 2.5rem minmax(0, 1fr); }
-	.ui-tpl-meta { grid-column: 2; display: flex; gap: var(--s-3); justify-content: start; margin-top: calc(var(--s-2) * -1); }
+	.ui-tpl-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--page-pad) * -1); padding: 2px var(--page-pad); }
 }
 @media (pointer: coarse) {
 	.ui-tpl-cats .ui-chip { min-height: 2.75rem; }
+}
+
+/* Models: one line per GPU server with its meters, and the example request. */
+.ui-gpus { display: grid; gap: var(--s-5); margin: 0; padding: 0; list-style: none; }
+.ui-gpu { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.6fr); align-items: center; gap: var(--s-4); }
+.ui-gpu-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-md); background-color: var(--accent); color: var(--ink-soft); font-size: 20px; }
+.ui-gpu-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+.ui-model-curl { overflow-x: auto; margin: 0; padding: var(--s-4); border-radius: var(--r-md); background-color: var(--log); font: var(--fs-xs) / 1.8 var(--font-mono); }
+.ui-model-curl:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* The team MCP server: its address beside the tools it offers. */
+.ui-mcp-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--s-5); margin: 0; }
+.ui-mcp-facts dt { margin-block-end: var(--s-2); color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-mcp-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+	.ui-gpu { grid-template-columns: auto minmax(0, 1fr); }
+	.ui-gpu-meters { grid-column: 1 / -1; }
+	.ui-mcp-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+	.ui-gpu-meters { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* The description of a template under its name, ahead of the version. */
@@ -1659,7 +1680,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 /* Rows: models, one line each; the whole row is the link. */
 .ui-rows { display: grid; margin: 0; padding: 0; list-style: none; border-block-start: var(--bw) solid var(--border); }
 .ui-row { position: relative; display: grid; align-items: center; column-gap: var(--s-4); row-gap: var(--s-2); grid-template-columns: 2.5rem minmax(0, 1.3fr) minmax(0, 1.2fr) auto minmax(0, 14rem); min-height: 4.25rem; padding: var(--s-3) var(--s-4); border-block-end: var(--bw) solid var(--border); transition: background-color var(--dur-1) var(--ease); }
-.ui-rows-3 > .ui-row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
 .ui-row:hover { background-color: var(--card); }
 .ui-row-logo { display: grid; place-items: center; }
 .ui-row-main { display: grid; gap: var(--s-1); min-width: 0; }
@@ -1718,7 +1738,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-ustat-u { margin-inline-start: var(--s-1); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--muted-foreground); }
 
 @media (max-width: 760px) {
-	.ui-row, .ui-rows-3 > .ui-row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
+	.ui-row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
 	.ui-fact { grid-template-columns: 1fr; gap: var(--s-1); }
 	.ui-hw-item { border-inline-end: 0; border-block-end: var(--bw) solid var(--border); }
 	.ui-hw-item:last-child { border-block-end: 0; }

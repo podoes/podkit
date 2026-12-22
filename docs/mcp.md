@@ -30,6 +30,8 @@ Running a task executes its command, so the API asks the `deploy` scope for it (
 
 ## Make a token
 
+In the dashboard, **Models → MCP** shows the endpoint, the tools, your tokens (with a button to revoke each) and the MCP servers your own projects run.
+
 Make a token for the agent, with only the scopes it needs, ideally limited to one project and with an expiry (**Settings → API tokens**, or [the API](api.md#api-tokens)). A read-only agent needs just `read`. Keep `delete` for an agent you watch.
 
 ```sh

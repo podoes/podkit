@@ -203,7 +203,15 @@ pub fn places(ctx: &TeamCtx) -> Vec<NavItem> {
 pub fn location(ctx: &TeamCtx) -> Option<(String, bool)> {
 	let places = places(ctx);
 	let settings = settings_items(ctx);
-	let best = current(places.iter().chain(&settings), &ctx.path)?;
+	// Presets is the second tab of Templates and has no entry of its own.
+	let templates = format!("/teams/{}/templates", ctx.team.id);
+	let presets = format!("/teams/{}/presets", ctx.team.id);
+	let path = if is_on(&ctx.path, &presets) {
+		&templates
+	} else {
+		&ctx.path
+	};
+	let best = current(places.iter().chain(&settings), path)?;
 	Some((best.to_owned(), settings.iter().any(|i| i.href == best)))
 }
 

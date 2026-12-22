@@ -121,6 +121,52 @@ mod pages {
 	}
 
 	#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+	async fn mcp_team_page_shows_this_teams_servers_and_tokens_and_refuses_another_team(
+		db: PgPool,
+	) {
+		let s = setup(db).await;
+		let cookie = s.cookie().await;
+		let files = s.mcp("Files").await;
+		let url = format!("/teams/{}/models/mcp", s.team);
+		let api_tokens = format!("/teams/{}/settings/api-tokens", s.team);
+		let form = json!({ "name": "Claude Desktop", "expires": "30", "s_read": true });
+		post_signals(&s.app, &api_tokens, Some(&cookie), &form).await;
+		let token: i64 = sqlx::query_scalar("SELECT id FROM api_tokens")
+			.fetch_one(&s.db)
+			.await
+			.unwrap();
+
+		let (status, _, body) = get_html(&s.app, &url, Some(&cookie)).await;
+		assert_eq!(status, StatusCode::OK, "{body}");
+		assert_contains(&body, "http://llm.podkit.internal:8088/mcp/files");
+		assert_contains(&body, &s.page(files));
+		assert_contains(&body, "list_projects");
+		assert_contains(&body, "Claude Desktop");
+
+		let (_, theirs) = user_with_team(&s.app, "mallory").await;
+		let mallory = ui_login(&s.app, "mallory").await;
+		let (status, _, body) = get_html(&s.app, &url, Some(&mallory)).await;
+		assert_eq!(status, StatusCode::NOT_FOUND);
+		assert_not_contains(&body, "mcp/files");
+		let own = format!("/teams/{theirs}/models/mcp");
+		let (status, _, body) = get_html(&s.app, &own, Some(&mallory)).await;
+		assert_eq!(status, StatusCode::OK, "{body}");
+		assert_not_contains(&body, "mcp/files");
+		assert_not_contains(&body, "Claude Desktop");
+		let revoke = format!("{api_tokens}/{token}/revoke?reload=1");
+		post_signals(&s.app, &revoke, Some(&mallory), &json!({})).await;
+		let (status, _, _) = get_html(&s.app, &url, None).await;
+		assert!(status.is_redirection(), "{status}");
+
+		// The page's revoke button: the same route, answered with a reload.
+		let (status, _, patch) = post_signals(&s.app, &revoke, Some(&cookie), &json!({})).await;
+		assert_eq!(status, StatusCode::OK, "{patch}");
+		assert_contains(&patch, "location.reload()");
+		let (_, _, body) = get_html(&s.app, &url, Some(&cookie)).await;
+		assert_not_contains(&body, "Claude Desktop");
+	}
+
+	#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
 	async fn mcp_resource_pages_refuse_other_teams_and_anonymous_callers(db: PgPool) {
 		let s = setup(db).await;
 		let files = s.mcp("Files").await;

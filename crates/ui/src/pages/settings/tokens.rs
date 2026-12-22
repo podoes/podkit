@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
@@ -144,11 +144,7 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 					}
 					tbody {
 						@for t in tokens {
-							@let open = format!(
-								"$_rev_id = {}; $_rev_name = {}; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()",
-								js_string(&t.id.0.to_string()),
-								js_string(&t.name)
-							);
+							@let open = revoke_open(t);
 							tr {
 								th scope="row" {
 									div class="ui-who" {
@@ -195,10 +191,23 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 	}
 }
 
-fn revoke_dialog(team: TeamId) -> Markup {
+/// What the button that revokes `t` runs: it fills the signals of [`revoke_dialog`], which
+/// says which token it is about, and opens it.
+pub fn revoke_open(t: &ApiToken) -> String {
+	format!(
+		"$_rev_id = {}; $_rev_name = {}; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()",
+		js_string(&t.id.0.to_string()),
+		js_string(&t.name)
+	)
+}
+
+/// The confirmation of a revoke. With `reload` the page is loaded again afterwards; without
+/// it the tokens page's own list is patched.
+pub fn revoke_dialog(team: TeamId, reload: bool) -> Markup {
 	let action = format!(
-		"@post({} + $_rev_id + '/revoke')",
-		js_string(&format!("{}/", base(team)))
+		"@post({} + $_rev_id + '/revoke{}')",
+		js_string(&format!("{}/", base(team))),
+		if reload { "?reload=1" } else { "" }
 	);
 	dialog(
 		"revoke-token-dialog",
@@ -360,7 +369,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 			(created_slot())
 			(token_list(&tokens, &names(&list)))
 			(create_card(ctx.team.id, &list))
-			(revoke_dialog(ctx.team.id))
+			(revoke_dialog(ctx.team.id, false))
 		}
 	};
 	Ok(app_page(
@@ -442,18 +451,28 @@ async fn create(
 	}
 }
 
+#[derive(Debug, Deserialize)]
+struct RevokeQuery {
+	reload: Option<u8>,
+}
+
 async fn revoke(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, token)): Path<(TeamId, ApiTokenId)>,
+	Query(q): Query<RevokeQuery>,
 ) -> Response {
 	let result = async {
 		service::revoke(&s.db, ctx.user.id, ctx.team.id, token).await?;
-		load(&s, &ctx).await
+		if q.reload.is_some() {
+			return Ok(None);
+		}
+		load(&s, &ctx).await.map(Some)
 	}
 	.await;
 	match result {
-		Ok((tokens, list)) => sse::patch(&token_list(&tokens, &names(&list)))
+		Ok(None) => sse::reload().into_response(),
+		Ok(Some((tokens, list))) => sse::patch(&token_list(&tokens, &names(&list)))
 			.and(sse::script(
 				"document.getElementById('revoke-token-dialog')?.close()",
 			))

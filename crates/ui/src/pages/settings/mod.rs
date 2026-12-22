@@ -23,6 +23,8 @@ mod usage;
 /// The settings frame, for pages of other areas that sit among them (the Hugging Face token).
 pub use audit::activity;
 pub use frame::{settings_body, settings_crumbs};
+/// Revoking a token from the team's MCP page: the same dialog and route as the tokens page.
+pub(crate) use tokens::{revoke_dialog, revoke_open};
 
 pub fn router() -> Router<AppState> {
 	Router::new()

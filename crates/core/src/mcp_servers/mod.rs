@@ -28,7 +28,7 @@ use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
 
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, ProjectId, ServerId};
+use crate::ids::{ApplicationId, ProjectId, ServerId, TeamId};
 use crate::links::hash_key;
 use crate::state::AppState;
 
@@ -262,6 +262,34 @@ pub async fn list_in_project(
 		WHERE a.project_id = $1 ORDER BY a.name, a.id",
 	)
 	.bind(project)
+	.fetch_all(db)
+	.await
+}
+
+/// An MCP server of a team, with the project it is in.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct TeamListed {
+	pub application_id: ApplicationId,
+	pub project_id: ProjectId,
+	pub project_name: String,
+	pub name: String,
+	pub slug: String,
+	pub links: i64,
+}
+
+/// The MCP servers of every project of `team`, by name.
+pub async fn list_in_team(
+	db: impl PgExecutor<'_>,
+	team: TeamId,
+) -> Result<Vec<TeamListed>, sqlx::Error> {
+	sqlx::query_as(
+		"SELECT a.id AS application_id, a.project_id, p.name AS project_name, a.name, a.slug,
+			(SELECT COUNT(*) FROM application_mcp_links l WHERE l.mcp_application_id = a.id) AS links
+		FROM mcp_servers m JOIN applications a ON a.id = m.application_id
+		JOIN projects p ON p.id = a.project_id
+		WHERE p.team_id = $1 ORDER BY a.name, a.id",
+	)
+	.bind(team)
 	.fetch_all(db)
 	.await
 }

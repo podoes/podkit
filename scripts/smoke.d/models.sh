@@ -1,6 +1,6 @@
 # Smoke sections for the models area; sourced by scripts/ui-smoke.sh (see its header).
 section_models() {
-	expect_page "/teams/$TEAM/models" "Browse the catalog"
+	expect_page "/teams/$TEAM/models" "Deploy model"
 	expect_page "/teams/$TEAM/models/catalog" "S tier"
 	expect_page "/teams/$TEAM/models/catalog?size=tiny" "Qwen3 4B"
 	expect_page "/teams/$TEAM/models/catalog?tab=advanced" "Search Hugging Face"
@@ -64,7 +64,7 @@ section_models() {
 		return
 	fi
 	ui_post "$page/remove" '{}'
-	wait_for "/teams/$TEAM/models" "Browse the catalog" 120
+	wait_for "/teams/$TEAM/models" "Deploy model" 120
 	while curl -sS -b "$JAR" "$URL/teams/$TEAM/models" | grep -qF "$model_id"; do sleep 3; done
 	ui_post "/teams/$TEAM/models/downloads/$file/delete" '{}'
 	echo "ok   removed the model and its files"
