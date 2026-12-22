@@ -141,6 +141,70 @@ pub async fn update_role(
 	Ok(())
 }
 
+/// Removes a member from the team; needs `delete membership`, and the member's role may not
+/// reach further than the caller's own. Their API tokens in the team, the open invites to their
+/// address and their way back in through the team's identity provider go with them; their
+/// account, sessions and other teams stay. Not for oneself. The team's only Owner is not
+/// removed ([`super::remove`] shares the check and the lock with [`super::change_role`]).
+///
+/// # Errors
+/// `Validation` for oneself or a member who can do more than the caller, `NotFound` for
+/// someone who is not a member, `Conflict` for the team's only Owner.
+pub async fn remove(db: &PgPool, user: UserId, team: TeamId, member: UserId) -> AppResult<()> {
+	authorize(db, user, team, Action::Delete, Resource::Membership).await?;
+	if member == user {
+		return Err(ServerError::Validation(
+			"You can't remove yourself. Ask another Owner to do it.".to_owned(),
+		));
+	}
+	let (role, tokens, invites_dropped) = match super::remove(db, team, user, member).await? {
+		super::Removal::Removed {
+			role,
+			tokens,
+			invites_dropped,
+		} => (role, tokens, invites_dropped),
+		super::Removal::LastOwner => {
+			return Err(ServerError::Conflict(
+				"This member is the only Owner of the team. Make someone else an Owner first."
+					.to_owned(),
+			));
+		}
+		super::Removal::Gone => return Err(ServerError::NotFound),
+		super::Removal::NotAllowed => return Err(ServerError::Forbidden),
+		super::Removal::Beyond => {
+			return Err(ServerError::Validation(
+				"You can't remove someone who can do more than you.".to_owned(),
+			));
+		}
+	};
+	for token in &tokens {
+		audit::log(
+			db,
+			user,
+			team,
+			"api_token.revoke",
+			Target::new("api_token", *token),
+			Diff::new()
+				.set("user_id", member.0)
+				.set("reason", "member.remove"),
+		)
+		.await;
+	}
+	audit::log(
+		db,
+		user,
+		team,
+		"member.remove",
+		Target::new("member", member),
+		Diff::new()
+			.set("role_id", role.0)
+			.set("tokens_revoked", tokens.len())
+			.set("invites_dropped", invites_dropped),
+	)
+	.await;
+	Ok(())
+}
+
 /// Which members are locked out of signing in after too many wrong attempts, and for how many
 /// more seconds; needs `read membership`. Members who are free are left out.
 pub async fn locked(db: &PgPool, user: UserId, team: TeamId) -> AppResult<HashMap<UserId, u64>> {

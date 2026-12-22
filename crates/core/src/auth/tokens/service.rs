@@ -6,6 +6,7 @@ use time::{Duration, OffsetDateTime};
 
 use super::{ApiToken, Grant, PREFIX, Scope};
 use crate::audit::{self, Diff, Target};
+use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApiTokenId, ProjectId, TeamId, UserId};
@@ -135,6 +136,16 @@ pub async fn create(
 	let projects: Vec<i64> = body.project_ids.iter().map(|p| p.0).collect();
 	let mut tx = db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
+	// Waits for a removal of the member that is running, and sees its result: a token never
+	// outlives the membership it was made under (see `members::remove`).
+	sqlx::query_scalar!(
+		"SELECT user_id FROM team_members WHERE team_id = $1 AND user_id = $2 FOR KEY SHARE",
+		team as TeamId,
+		user as UserId,
+	)
+	.fetch_optional(&mut *tx)
+	.await?
+	.ok_or(ServerError::NotFound)?;
 	let row = sqlx::query_as!(
 		Row,
 		r#"
@@ -243,6 +254,97 @@ pub async fn revoke(
 		"api_token.revoke",
 		Target::new("api_token", id),
 		Diff::new(),
+	)
+	.await;
+	Ok(id)
+}
+
+/// A token of a member, with whose it is.
+#[derive(Debug, Clone)]
+pub struct MemberToken {
+	pub user_id: UserId,
+	pub token: ApiToken,
+}
+
+/// The tokens every member of the team made in it, one member's when `member` is given, newest
+/// first; needs `read api_token`, which only an Owner holds by default. Never the secrets.
+///
+/// # Errors
+/// `NotFound` when `member` is not in the team.
+pub async fn list_of_members(
+	db: &PgPool,
+	actor: UserId,
+	team: TeamId,
+	member: Option<UserId>,
+) -> AppResult<Vec<MemberToken>> {
+	authorize(db, actor, team, Action::Read, Resource::ApiToken).await?;
+	if let Some(member) = member
+		&& !crate::auth::team_gate::is_member(db, member, team).await?
+	{
+		return Err(ServerError::NotFound);
+	}
+	let rows = sqlx::query!(
+		r#"
+			SELECT id AS "id: ApiTokenId", user_id AS "user_id: UserId",
+				name, prefix, scopes, project_ids, expires_at, last_used_at, created_at
+			FROM api_tokens
+			WHERE team_id = $1 AND ($2::bigint IS NULL OR user_id = $2)
+			ORDER BY user_id, created_at DESC, id DESC
+		"#,
+		team as TeamId,
+		member.map(|m| m.0),
+	)
+	.fetch_all(db)
+	.await?;
+	Ok(rows
+		.into_iter()
+		.map(|r| MemberToken {
+			user_id: r.user_id,
+			token: Row {
+				id: r.id,
+				name: r.name,
+				prefix: r.prefix,
+				scopes: r.scopes,
+				project_ids: r.project_ids,
+				expires_at: r.expires_at,
+				last_used_at: r.last_used_at,
+				created_at: r.created_at,
+			}
+			.into(),
+		})
+		.collect())
+}
+
+/// Deletes a token another member made in the team; it stops working at once. Needs `delete
+/// api_token`. A token of someone who is not in the team, or of another team, is
+/// `TokenNotFound`.
+pub async fn revoke_of_member(
+	db: &PgPool,
+	actor: UserId,
+	team: TeamId,
+	member: UserId,
+	id: ApiTokenId,
+) -> AppResult<ApiTokenId> {
+	authorize(db, actor, team, Action::Delete, Resource::ApiToken).await?;
+	let gone = sqlx::query!(
+		"DELETE FROM api_tokens WHERE id = $1 AND team_id = $2 AND user_id = $3",
+		id as ApiTokenId,
+		team as TeamId,
+		member as UserId,
+	)
+	.execute(db)
+	.await?
+	.rows_affected();
+	if gone == 0 {
+		return Err(ServerError::TokenNotFound);
+	}
+	audit::log(
+		db,
+		actor,
+		team,
+		"api_token.revoke",
+		Target::new("api_token", id),
+		Diff::new().set("user_id", member.0),
 	)
 	.await;
 	Ok(id)

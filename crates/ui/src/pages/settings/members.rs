@@ -1,6 +1,8 @@
 //! Members page: who is in the team and with which role, adding an existing
 //! user by email, inviting an address by email (with the open invites, resend and
-//! revoke) and changing a role. The roles themselves are on the Roles page.
+//! revoke), changing a role and removing a member. An Owner also sees the API tokens the
+//! members made in the team and revokes them here. The roles themselves are on the Roles
+//! page.
 
 use std::collections::HashMap;
 
@@ -15,21 +17,25 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, banner, card, card_content,
-	card_heading, copy_field, icon, user_avatar,
+	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, Variant, banner, button_class,
+	card, card_content, card_heading, copy_field, dialog, icon, user_avatar,
 };
+use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::{error, sse};
+use crate::sse::{self, js_string};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::auth::tokens::PREFIX;
+use podkit_core::auth::tokens::service::{self as tokens, MemberToken};
 use podkit_core::error::AppResult;
-use podkit_core::ids::{RoleId, TeamId, TeamInviteId, UserId};
+use podkit_core::ids::{ApiTokenId, RoleId, TeamId, TeamInviteId, UserId};
 use podkit_core::members::invites::{self, Invite, Issued};
 use podkit_core::members::service::{self, MemberDetail, Role};
 use podkit_core::state::AppState;
 use podkit_core::throttle;
 
 use super::frame::{settings_body, settings_crumbs};
+use super::tokens::{expires_cell, when};
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -41,6 +47,14 @@ pub fn router() -> Router<AppState> {
 		.route(
 			"/teams/{team_id}/members/unlock",
 			axum::routing::post(unlock),
+		)
+		.route(
+			"/teams/{team_id}/members/remove",
+			axum::routing::post(remove),
+		)
+		.route(
+			"/teams/{team_id}/members/tokens/revoke",
+			axum::routing::post(revoke_token),
 		)
 		.route(
 			"/teams/{team_id}/members/invites",
@@ -70,6 +84,8 @@ struct Data {
 	locked: HashMap<UserId, u64>,
 	/// Open invites, expired ones included.
 	invites: Vec<Invite>,
+	/// The members' API tokens in this team. Empty for someone who may not read them.
+	tokens: Vec<MemberToken>,
 }
 
 async fn load(s: &AppState, ctx: &TeamCtx) -> AppResult<Data> {
@@ -81,11 +97,17 @@ async fn load(s: &AppState, ctx: &TeamCtx) -> AppResult<Data> {
 	};
 	let locked = service::locked(&s.db, ctx.user.id, ctx.team.id).await?;
 	let invites = invites::list(&s.db, ctx.user.id, ctx.team.id).await?;
+	let tokens = if ctx.perms.can(Action::Read, Resource::ApiToken) {
+		tokens::list_of_members(&s.db, ctx.user.id, ctx.team.id, None).await?
+	} else {
+		Vec::new()
+	};
 	Ok(Data {
 		members,
 		roles,
 		locked,
 		invites,
+		tokens,
 	})
 }
 
@@ -98,6 +120,7 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 		base(ctx.team.id)
 	);
 	let can_unlock = ctx.perms.can(Action::Update, Resource::Membership);
+	let can_remove = ctx.perms.can(Action::Delete, Resource::Membership);
 	let unlock = format!(
 		"$target = el.dataset.user; @post('{}/unlock')",
 		base(ctx.team.id)
@@ -111,6 +134,9 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 						th scope="col" { "Member" }
 						th scope="col" { "Role" }
 						th scope="col" { "Sign-in" }
+						@if can_remove {
+							th scope="col" { span class="ui-visually-hidden" { "Actions" } }
+						}
 					}
 				}
 				tbody {
@@ -153,12 +179,157 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 									}
 								}
 							}
+							@if can_remove {
+								td class="ui-table-act" {
+									@if m.user_id != ctx.user.id {
+										@let open = format!(
+											"$target = {}; $_rm_name = {}; $_rm_error = ''",
+											js_string(&m.user_id.0.to_string()),
+											js_string(&m.display_name)
+										);
+										button type="button" class=(button_class(Variant::Ghost, Size::Icon))
+											aria-label={ "Remove " (m.display_name) " from the team" }
+											command="show-modal" commandfor="remove-member-dialog"
+											aria-haspopup="dialog" "data-on:click"=(open) {
+											(icon("trash-2"))
+										}
+									}
+								}
+							}
 						}
 					}
 				}
 			}
 		}
 	}
+}
+
+fn remove_dialog(team: TeamId) -> Markup {
+	let action = format!("@post('{}/remove')", base(team));
+	dialog(
+		"remove-member-dialog",
+		"Remove this member?",
+		Some(
+			"They lose access to this team at once, and so do their API tokens in it. Their account and their other teams stay as they are.",
+		),
+		&html! {
+			div class="flex flex-col gap-3" {
+				p { "Remove " strong class="break-all" "data-text"="$_rm_name" {} " from the team?" }
+				p class="text-sm text-destructive" role="alert" "data-show"="$_rm_error" "data-text"="$_rm_error" style="display: none" {}
+			}
+		},
+		&html! {
+			form method="dialog" {
+				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep them" }
+			}
+			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
+				"data-indicator:_removing" "data-attr:disabled"="$_removing" { "Remove member" }
+		},
+	)
+}
+
+/// What each member's tokens in this team are, for the Owner. Patched whole after a removal
+/// or a revoke.
+fn token_card(ctx: &TeamCtx, data: &Data) -> Markup {
+	let can_revoke = ctx.perms.can(Action::Delete, Resource::ApiToken);
+	let who = |id: UserId| data.members.iter().find(|m| m.user_id == id);
+	html! {
+		div id="member-tokens" {
+			@if ctx.perms.can(Action::Read, Resource::ApiToken) {
+				(card(&html! {
+					div class="ui-card-h" {
+						div {
+							h2 class="ui-card-title" { "Members' API tokens" span class="ui-count" { (data.tokens.len()) } }
+							p class="ui-card-sub" {
+								"What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member."
+							}
+						}
+					}
+					@if data.tokens.is_empty() {
+						div class="ui-card-b" { p class="ui-hint" { "No member has an API token in this team." } }
+					} @else {
+						table class="ui-table" {
+							caption class="ui-visually-hidden" { "API tokens of the team's members" }
+							thead {
+								tr {
+									th scope="col" { "Member" }
+									th scope="col" { "Token" }
+									th scope="col" { "Expires" }
+									th scope="col" { "Last used" }
+									@if can_revoke {
+										th scope="col" { span class="ui-visually-hidden" { "Actions" } }
+									}
+								}
+							}
+							tbody {
+								@for t in &data.tokens {
+									tr {
+										th scope="row" {
+											@if let Some(m) = who(t.user_id) {
+												div class="ui-who" { div { b { (m.display_name) } small { (m.email) } } }
+											}
+										}
+										td data-label="Token" {
+											b { (t.token.name) }
+											" "
+											small class="ui-mono" { (PREFIX) (t.token.prefix) "_…" }
+											div class="ui-token-scopes" {
+												@for scope in &t.token.scopes {
+													span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
+												}
+											}
+										}
+										td data-label="Expires" { (expires_cell(&t.token)) }
+										td data-label="Last used" {
+											@if let Some(at) = t.token.last_used_at { (when(at)) } @else { "Never" }
+										}
+										@if can_revoke {
+											td class="ui-table-act" {
+												@let open = format!(
+													"$target = {}; $token = {}; $_tk_name = {}; $_tk_error = ''",
+													js_string(&t.user_id.0.to_string()),
+													js_string(&t.token.id.0.to_string()),
+													js_string(&t.token.name)
+												);
+												button type="button" class=(button_class(Variant::Ghost, Size::Icon))
+													aria-label={ "Revoke " (t.token.name) }
+													command="show-modal" commandfor="revoke-member-token-dialog"
+													aria-haspopup="dialog" "data-on:click"=(open) {
+													(icon("trash-2"))
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}))
+			}
+		}
+	}
+}
+
+fn revoke_token_dialog(team: TeamId) -> Markup {
+	let action = format!("@post('{}/tokens/revoke')", base(team));
+	dialog(
+		"revoke-member-token-dialog",
+		"Revoke this token?",
+		Some("Anything that uses it stops working at once. This cannot be undone."),
+		&html! {
+			div class="flex flex-col gap-3" {
+				p { "Revoke " strong class="break-all" "data-text"="$_tk_name" {} "?" }
+				p class="text-sm text-destructive" role="alert" "data-show"="$_tk_error" "data-text"="$_tk_error" style="display: none" {}
+			}
+		},
+		&html! {
+			form method="dialog" {
+				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
+			}
+			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
+				"data-indicator:_revoking" "data-attr:disabled"="$_revoking" { "Revoke token" }
+		},
+	)
 }
 
 fn add_card(ctx: &TeamCtx, data: &Data) -> Markup {
@@ -342,7 +513,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let can_add = ctx.perms.can(Action::Create, Resource::Membership) && !data.roles.is_empty();
 
 	let signals = format!(
-		"{{email: '', newrole: '{0}', invemail: '', invrole: '{0}', invite: '', target: '', role: '', _error: ''}}",
+		"{{email: '', newrole: '{0}', invemail: '', invrole: '{0}', invite: '', target: '', role: '', token: '', _rm_name: '', _rm_error: '', _tk_name: '', _tk_error: '', _error: ''}}",
 		default_role(&data.roles)
 	);
 	let body = html! {
@@ -367,6 +538,9 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 			@if can_add { (add_card(&ctx, &data)) }
 			@if can_add { (invite_card(&ctx, &data)) }
 			(invite_list(&ctx, &data))
+			(token_card(&ctx, &data))
+			@if ctx.perms.can(Action::Delete, Resource::Membership) { (remove_dialog(ctx.team.id)) }
+			@if ctx.perms.can(Action::Delete, Resource::ApiToken) { (revoke_token_dialog(ctx.team.id)) }
 		}
 	};
 	Ok(app_page(
@@ -465,6 +639,73 @@ async fn unlock(
 			.and(sse::toast("Sign-in unlocked"))
 			.into_response(),
 		Err(e) => error::action(&e),
+	}
+}
+
+/// Takes the member out of the team. Their tokens go with them, so the token list is redrawn
+/// too. The dialog closes on success and shows the refusal in itself otherwise.
+async fn remove(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	ReadSignals(sig): ReadSignals<UnlockSignals>,
+) -> Response {
+	let Ok(member) = sig.target.parse::<i64>().map(UserId) else {
+		return sse::signals(&json!({ "_rm_error": "Pick a member." })).into_response();
+	};
+	let result = async {
+		service::remove(&s.db, ctx.user.id, ctx.team.id, member).await?;
+		load(&s, &ctx).await
+	}
+	.await;
+	match result {
+		Ok(data) => sse::patch(&member_list(&ctx, &data))
+			.and(sse::patch(&token_card(&ctx, &data)))
+			.and(sse::signals(
+				&json!({ "target": "", "_rm_error": "", "_error": "" }),
+			))
+			.and(sse::script(
+				"document.getElementById('remove-member-dialog')?.close()",
+			))
+			.and(sse::toast("Member removed"))
+			.into_response(),
+		Err(e) => sse::signals(&json!({ "_rm_error": error::message(&e) })).into_response(),
+	}
+}
+
+#[derive(Deserialize)]
+struct TokenSignals {
+	target: String,
+	token: String,
+}
+
+/// Revokes one token of a member; it stops working at once.
+async fn revoke_token(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	ReadSignals(sig): ReadSignals<TokenSignals>,
+) -> Response {
+	let (Ok(member), Ok(token)) = (
+		sig.target.parse::<i64>().map(UserId),
+		sig.token.parse::<i64>().map(ApiTokenId),
+	) else {
+		return sse::signals(&json!({ "_tk_error": "Pick a token." })).into_response();
+	};
+	let result = async {
+		tokens::revoke_of_member(&s.db, ctx.user.id, ctx.team.id, member, token).await?;
+		load(&s, &ctx).await
+	}
+	.await;
+	match result {
+		Ok(data) => sse::patch(&token_card(&ctx, &data))
+			.and(sse::signals(
+				&json!({ "target": "", "token": "", "_tk_error": "" }),
+			))
+			.and(sse::script(
+				"document.getElementById('revoke-member-token-dialog')?.close()",
+			))
+			.and(sse::toast("Token revoked"))
+			.into_response(),
+		Err(e) => sse::signals(&json!({ "_tk_error": error::message(&e) })).into_response(),
 	}
 }
 
@@ -943,5 +1184,94 @@ mod tests {
 		.await;
 		assert_contains(&body, "Role updated");
 		assert_eq!(role_of(&db, team, "carol").await, 901);
+	}
+
+	#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+	async fn an_owner_removes_a_member_and_sees_and_revokes_member_tokens(db: PgPool) {
+		let app = app(db.clone()).await;
+		let (alice, bob, team) = team_with_member(&app).await;
+		let page = format!("/teams/{team}/members");
+		let bob_id = user_id(&db, "bob").await;
+		// A token of bob's, made on his own tokens page.
+		let tokens = format!("/teams/{team}/settings/api-tokens");
+		let form = json!({ "name": "bobs-ci", "expires": "30", "s_read": true });
+		let (_, _, made) = post_signals(&app, &tokens, Some(&bob), &form).await;
+		let secret = made[made.find("pk_").unwrap()..]
+			.chars()
+			.take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+			.collect::<String>();
+		let (s, _) = call(&app, "GET", "/api/v1/teams", Some(&secret), None).await;
+		assert_eq!(s, StatusCode::OK);
+
+		// The Owner sees the token and the controls; bob sees neither.
+		let (_, _, body) = get_html(&app, &page, Some(&alice)).await;
+		assert_contains(&body, "Members' API tokens");
+		assert_contains(&body, "bobs-ci");
+		assert_contains(&body, "remove-member-dialog");
+		let (_, _, body) = get_html(&app, &page, Some(&bob)).await;
+		assert_not_contains(&body, "bobs-ci");
+		assert_not_contains(&body, "remove-member-dialog");
+		assert_not_contains(&body, "Members' API tokens");
+
+		// Not a member with a role that holds neither permission: the actions are refused.
+		let (_, _, body) = post_signals(
+			&app,
+			&format!("{page}/remove"),
+			Some(&bob),
+			&json!({ "target": bob_id.to_string() }),
+		)
+		.await;
+		assert_contains(&body, "_rm_error");
+		assert_eq!(count(&db, "team_members").await, 2);
+
+		// Revoke the token alone: bob stays, the token stops.
+		let token = only_id(&db, "api_tokens").await;
+		let (_, _, body) = post_signals(
+			&app,
+			&format!("{page}/tokens/revoke"),
+			Some(&alice),
+			&json!({ "target": bob_id.to_string(), "token": token.to_string() }),
+		)
+		.await;
+		assert_contains(&body, "Token revoked");
+		assert_eq!(count(&db, "api_tokens").await, 0);
+		assert_eq!(count(&db, "team_members").await, 2);
+		let (s, _) = call(&app, "GET", "/api/v1/teams", Some(&secret), None).await;
+		assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+		// Remove bob: the page redraws without him, and his own page for the team is gone.
+		let (_, _, body) = post_signals(
+			&app,
+			&format!("{page}/remove"),
+			Some(&alice),
+			&json!({ "target": bob_id.to_string() }),
+		)
+		.await;
+		assert_contains(&body, "Member removed");
+		assert_not_contains(&body, "bob@example.com");
+		assert_eq!(count(&db, "team_members").await, 1);
+		let (s, _, _) = get_html(&app, &page, Some(&bob)).await;
+		assert_eq!(s, StatusCode::NOT_FOUND);
+	}
+
+	#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+	async fn removing_the_only_owner_or_oneself_shows_the_refusal_in_the_dialog(db: PgPool) {
+		let app = app(db.clone()).await;
+		let (alice, _, team) = team_with_member(&app).await;
+		let page = format!("/teams/{team}/members");
+		let alice_id = user_id(&db, "alice").await;
+		let (_, _, body) = post_signals(
+			&app,
+			&format!("{page}/remove"),
+			Some(&alice),
+			&json!({ "target": alice_id.to_string() }),
+		)
+		.await;
+		assert_contains(&body, "can't remove yourself");
+		assert_eq!(count(&db, "team_members").await, 2);
+		// No remove button for oneself.
+		let (_, _, body) = get_html(&app, &page, Some(&alice)).await;
+		assert_not_contains(&body, "Remove alice from the team");
+		assert_contains(&body, "Remove bob from the team");
 	}
 }

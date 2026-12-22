@@ -164,11 +164,17 @@ async fn built_in_roles_hold_what_the_docs_say(db: PgPool) {
 	let member = held(&db, MEMBER).await;
 	let viewer = held(&db, VIEWER).await;
 
-	// Admin is Owner without the two permissions on a team's existence.
+	// Admin is Owner without the two permissions on a team's existence, and without the sight
+	// of other members' API tokens, which is the Owner's alone.
 	let missing: BTreeSet<_> = owner.difference(&admin).cloned().collect();
 	assert_eq!(
 		missing,
-		BTreeSet::from(["create team".to_owned(), "delete team".to_owned()])
+		BTreeSet::from([
+			"create team".to_owned(),
+			"delete api_token".to_owned(),
+			"delete team".to_owned(),
+			"read api_token".to_owned(),
+		])
 	);
 	assert!(admin.is_subset(&owner));
 
@@ -578,7 +584,7 @@ async fn permissions_are_known_not_empty_and_never_create_team(db: PgPool) {
 	let (s, list) = call(&app, "GET", "/api/v1/permissions", Some(&alice), None).await;
 	assert_eq!(s, StatusCode::OK);
 	let list = list.as_array().unwrap();
-	assert_eq!(list.len(), 92);
+	assert_eq!(list.len(), 94);
 	assert!(
 		!list
 			.iter()

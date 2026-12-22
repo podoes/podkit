@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO removed_team_members (team_id, user_id, removed_by) VALUES ($1, $2, $3)\n\t\tON CONFLICT (team_id, user_id) DO UPDATE SET removed_at = NOW(), removed_by = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c9b1f07b98f3340f7c9420fc323b6d2c2fe09068175e2dedb838d07a6130b89f"
+}

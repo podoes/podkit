@@ -452,14 +452,18 @@ fn mapped_role(mapping: &[GroupRole], groups: &[String]) -> Option<RoleId> {
 		.map(|m| m.role_id)
 }
 
-/// Adds `user` to `team`; `NotFound` when the team was deleted meanwhile (see
-/// [`crate::teams::hold`]).
-async fn add_member(s: &AppState, team: TeamId, user: UserId, role: RoleId) -> AppResult<()> {
+/// Adds `user` to `team`, unless an Owner removed them from it: that stays until an Owner adds
+/// them again or invites them. Whether they were added. `NotFound` when the team was deleted
+/// meanwhile (see [`crate::teams::hold`]).
+async fn add_member(s: &AppState, team: TeamId, user: UserId, role: RoleId) -> AppResult<bool> {
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
+	if crate::members::was_removed(&mut *tx, team, user).await? {
+		return Ok(false);
+	}
 	crate::members::insert(&mut *tx, team, user, role).await?;
 	tx.commit().await?;
-	Ok(())
+	Ok(true)
 }
 
 /// Puts a person who signed in through a team's provider in that team, and keeps their role
@@ -482,7 +486,9 @@ pub async fn apply_groups(
 	match (member, mapped) {
 		(None, Some(role)) => {
 			crate::members::ensure_assignable(&s.db, team, role).await?;
-			add_member(s, team, user, role).await?;
+			if !add_member(s, team, user, role).await? {
+				return Ok(());
+			}
 			audit::record(
 				&s.db,
 				&ctx,
@@ -494,7 +500,9 @@ pub async fn apply_groups(
 		}
 		(None, None) if provider.group_roles.is_empty() => {
 			let role = default_role(&s.db).await?;
-			add_member(s, team, user, role).await?;
+			if !add_member(s, team, user, role).await? {
+				return Ok(());
+			}
 			audit::record(
 				&s.db,
 				&ctx,
