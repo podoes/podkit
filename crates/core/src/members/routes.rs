@@ -8,14 +8,21 @@ use super::invites::{self, Invite, Issued};
 use super::roles::{self, Grant, Grantable, RoleDetail, RoleInput};
 use super::{MemberDetail, service};
 use crate::auth::AuthUser;
+use crate::auth::tokens::TokenResponse;
+use crate::auth::tokens::service as tokens;
 use crate::error::AppResult;
-use crate::ids::{RoleId, TeamId, TeamInviteId, UserId};
+use crate::ids::{ApiTokenId, RoleId, TeamId, TeamInviteId, UserId};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
 		.route("/members", get(list).post(add))
-		.route("/members/{user_id}", patch(update_role))
+		.route("/members/{user_id}", patch(update_role).delete(remove))
+		.route("/members/{user_id}/api-tokens", get(list_member_tokens))
+		.route(
+			"/members/{user_id}/api-tokens/{token_id}",
+			delete(revoke_member_token),
+		)
 		.route("/members/{user_id}/unlock", post(unlock))
 		.route("/roles", get(list_roles).post(create_role))
 		.route("/roles/{role_id}", put(edit_role).delete(delete_role))
@@ -63,6 +70,11 @@ impl From<&MemberDetail> for MemberResponse {
 				.map(|h| crate::avatars::user_url(m.user_id, h)),
 		}
 	}
+}
+
+#[derive(Serialize)]
+struct RevokedResponse {
+	id: ApiTokenId,
 }
 
 #[derive(Deserialize)]
@@ -125,6 +137,43 @@ async fn update_role(
 ) -> AppResult<StatusCode> {
 	service::update_role(&s.db, user.id, team, member_user, body.role_id).await?;
 	Ok(StatusCode::NO_CONTENT)
+}
+
+/// Removes a member from the team, with their API tokens in it. Caller must hold `delete
+/// membership`; the team's only Owner stays (`409`).
+async fn remove(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, member_user)): Path<(TeamId, UserId)>,
+) -> AppResult<StatusCode> {
+	service::remove(&s.db, user.id, team, member_user).await?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+/// A member's API tokens in this team, without secrets. Caller must hold `read api_token`.
+async fn list_member_tokens(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, member_user)): Path<(TeamId, UserId)>,
+) -> AppResult<Json<Vec<TokenResponse>>> {
+	let found = tokens::list_of_members(&s.db, user.id, team, Some(member_user)).await?;
+	Ok(Json(
+		found
+			.iter()
+			.map(|t| TokenResponse::from(&t.token))
+			.collect(),
+	))
+}
+
+/// Revokes one of a member's tokens in this team; it stops working at once. Caller must hold
+/// `delete api_token`.
+async fn revoke_member_token(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, member_user, id)): Path<(TeamId, UserId, ApiTokenId)>,
+) -> AppResult<Json<RevokedResponse>> {
+	let id = tokens::revoke_of_member(&s.db, user.id, team, member_user, id).await?;
+	Ok(Json(RevokedResponse { id }))
 }
 
 /// Lists the roles assignable within a team: the built-in roles plus any

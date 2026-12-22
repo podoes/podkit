@@ -242,10 +242,10 @@ scenarios = ["smoke.settings"]
 
 [[feature]]
 id = "members.invites"
-title = "Invite members to a team and give them a role"
+title = "Invite members to a team, give them a role and remove them"
 doc = "docs/roles.md"
 paths = ["crates/core/src/members/**", "crates/ui/src/pages/settings/members.rs", "crates/ui/src/pages/settings/roles.rs"]
-scenarios = ["smoke.members"]
+scenarios = ["smoke.members", "smoke.members-remove"]
 
 [[feature]]
 id = "tokens.api"

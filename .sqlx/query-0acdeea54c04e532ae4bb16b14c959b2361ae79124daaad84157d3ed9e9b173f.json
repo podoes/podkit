@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM team_invites\n\t\tWHERE team_id = $1 AND lower(email) = lower((SELECT email FROM users WHERE id = $2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0acdeea54c04e532ae4bb16b14c959b2361ae79124daaad84157d3ed9e9b173f"
+}

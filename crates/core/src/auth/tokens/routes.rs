@@ -35,7 +35,7 @@ struct CreateTokenRequest {
 
 /// Never carries the secret or its hash; `CreatedResponse` adds the secret once.
 #[derive(Serialize)]
-struct TokenResponse {
+pub(crate) struct TokenResponse {
 	id: ApiTokenId,
 	name: String,
 	prefix: String,

@@ -24,6 +24,7 @@ use time::OffsetDateTime;
 use crate::ids::{ApiTokenId, ProjectId, TeamId, UserId};
 
 pub use gate::gate;
+pub(crate) use routes::TokenResponse;
 pub use routes::{expiry, router};
 
 /// Every token starts with this, so a pasted one is recognisable (and scannable).

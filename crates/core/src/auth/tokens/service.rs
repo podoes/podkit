@@ -6,6 +6,7 @@ use time::{Duration, OffsetDateTime};
 
 use super::{ApiToken, Grant, PREFIX, Scope};
 use crate::audit::{self, Diff, Target};
+use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApiTokenId, ProjectId, TeamId, UserId};
@@ -135,6 +136,16 @@ pub async fn create(
 	let projects: Vec<i64> = body.project_ids.iter().map(|p| p.0).collect();
 	let mut tx = db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
+	// Waits for a removal of the member that is running, and sees its result: a token never
+	// outlives the membership it was made under (see `members::remove`).
+	sqlx::query_scalar!(
+		"SELECT user_id FROM team_members WHERE team_id = $1 AND user_id = $2 FOR KEY SHARE",
+		team as TeamId,
+		user as UserId,
+	)
+	.fetch_optional(&mut *tx)
+	.await?
+	.ok_or(ServerError::NotFound)?;
 	let row = sqlx::query_as!(
 		Row,
 		r#"
@@ -243,6 +254,132 @@ pub async fn revoke(
 		"api_token.revoke",
 		Target::new("api_token", id),
 		Diff::new(),
+	)
+	.await;
+	Ok(id)
+}
+
+/// Refuses acting on a member whose role can do more than `actor`'s, the rule removing a member
+/// has.
+async fn ensure_may_act_on(
+	db: &PgPool,
+	actor: UserId,
+	team: TeamId,
+	their_role: crate::ids::RoleId,
+) -> AppResult<()> {
+	if crate::members::role_within(db, actor, team, their_role).await? {
+		Ok(())
+	} else {
+		Err(ServerError::Validation(
+			"You can't act on the tokens of someone who can do more than you.".to_owned(),
+		))
+	}
+}
+
+/// A token of a member, with whose it is.
+#[derive(Debug, Clone)]
+pub struct MemberToken {
+	pub user_id: UserId,
+	pub token: ApiToken,
+}
+
+/// The tokens every member of the team made in it, one member's when `member` is given, newest
+/// first; needs `read api_token`, which only an Owner holds by default. Never the secrets.
+///
+/// # Errors
+/// `NotFound` when `member` is not in the team.
+pub async fn list_of_members(
+	db: &PgPool,
+	actor: UserId,
+	team: TeamId,
+	member: Option<UserId>,
+) -> AppResult<Vec<MemberToken>> {
+	authorize(db, actor, team, Action::Read, Resource::ApiToken).await?;
+	if let Some(member) = member {
+		let theirs = crate::members::find(db, team, member)
+			.await?
+			.ok_or(ServerError::NotFound)?;
+		ensure_may_act_on(db, actor, team, theirs.role_id).await?;
+	}
+	// A member whose role can do more than the actor's is left out: their tokens are not the
+	// actor's to see, as they are not theirs to remove.
+	let rows = sqlx::query!(
+		r#"
+			SELECT t.id AS "id: ApiTokenId", t.user_id AS "user_id: UserId",
+				t.name, t.prefix, t.scopes, t.project_ids, t.expires_at, t.last_used_at, t.created_at
+			FROM api_tokens t
+			WHERE t.team_id = $1 AND ($2::bigint IS NULL OR t.user_id = $2)
+			AND NOT EXISTS (
+				SELECT 1 FROM team_members tm
+				JOIN role_permissions rp ON rp.role_id = tm.role_id
+				WHERE tm.team_id = $1 AND tm.user_id = t.user_id
+				AND rp.permission_id NOT IN (
+					SELECT own.permission_id FROM team_members a
+					JOIN role_permissions own ON own.role_id = a.role_id
+					WHERE a.team_id = $1 AND a.user_id = $3
+				)
+			)
+			ORDER BY t.user_id, t.created_at DESC, t.id DESC
+		"#,
+		team as TeamId,
+		member.map(|m| m.0),
+		actor as UserId,
+	)
+	.fetch_all(db)
+	.await?;
+	Ok(rows
+		.into_iter()
+		.map(|r| MemberToken {
+			user_id: r.user_id,
+			token: Row {
+				id: r.id,
+				name: r.name,
+				prefix: r.prefix,
+				scopes: r.scopes,
+				project_ids: r.project_ids,
+				expires_at: r.expires_at,
+				last_used_at: r.last_used_at,
+				created_at: r.created_at,
+			}
+			.into(),
+		})
+		.collect())
+}
+
+/// Deletes a token another member made in the team; it stops working at once. Needs `delete
+/// api_token`. A token of someone who is not in the team, or of another team, is
+/// `TokenNotFound`.
+pub async fn revoke_of_member(
+	db: &PgPool,
+	actor: UserId,
+	team: TeamId,
+	member: UserId,
+	id: ApiTokenId,
+) -> AppResult<ApiTokenId> {
+	authorize(db, actor, team, Action::Delete, Resource::ApiToken).await?;
+	let theirs = crate::members::find(db, team, member)
+		.await?
+		.ok_or(ServerError::TokenNotFound)?;
+	ensure_may_act_on(db, actor, team, theirs.role_id).await?;
+	let gone = sqlx::query!(
+		"DELETE FROM api_tokens WHERE id = $1 AND team_id = $2 AND user_id = $3",
+		id as ApiTokenId,
+		team as TeamId,
+		member as UserId,
+	)
+	.execute(db)
+	.await?
+	.rows_affected();
+	if gone == 0 {
+		return Err(ServerError::TokenNotFound);
+	}
+	audit::log(
+		db,
+		actor,
+		team,
+		"api_token.revoke",
+		Target::new("api_token", id),
+		Diff::new().set("user_id", member.0),
 	)
 	.await;
 	Ok(id)

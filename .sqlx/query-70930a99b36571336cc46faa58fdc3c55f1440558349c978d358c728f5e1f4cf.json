@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n\t\t\tSELECT EXISTS (\n\t\t\t\tSELECT 1 FROM team_members tm\n\t\t\t\tJOIN role_permissions rp ON rp.role_id = tm.role_id\n\t\t\t\tJOIN permissions p ON p.id = rp.permission_id\n\t\t\t\tWHERE tm.team_id = $1 AND tm.user_id = $2\n\t\t\t\tAND p.action = $3 AND p.resource = $4\n\t\t\t) AS \"exists!\"\n\t\t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "70930a99b36571336cc46faa58fdc3c55f1440558349c978d358c728f5e1f4cf"
+}

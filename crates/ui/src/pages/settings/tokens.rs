@@ -71,7 +71,7 @@ fn scope_signal(scope: Scope) -> String {
 }
 
 /// `2026-11-17 20:03 UTC`: no locale, no JS, same everywhere.
-fn when(t: OffsetDateTime) -> String {
+pub(super) fn when(t: OffsetDateTime) -> String {
 	let t = t.to_offset(time::UtcOffset::UTC);
 	format!(
 		"{}-{:02}-{:02} {:02}:{:02} UTC",
@@ -83,7 +83,7 @@ fn when(t: OffsetDateTime) -> String {
 	)
 }
 
-fn expires_cell(token: &ApiToken) -> Markup {
+pub(super) fn expires_cell(token: &ApiToken) -> Markup {
 	html! {
 		@match token.expires_at {
 			None => { "Never" }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n\t\t\tINSERT INTO team_members (id, team_id, user_id, role_id)\n\t\t\tVALUES ($1, $2, $3, $4)\n\t\t\tRETURNING user_id AS \"user_id: UserId\", role_id AS \"role_id: RoleId\"\n\t\t",
+  "query": "\n\t\t\tWITH ended AS (\n\t\t\t\tDELETE FROM removed_team_members\n\t\t\t\tWHERE team_id = $2 AND email = lower((SELECT email FROM users WHERE id = $3))\n\t\t\t)\n\t\t\tINSERT INTO team_members (id, team_id, user_id, role_id)\n\t\t\tVALUES ($1, $2, $3, $4)\n\t\t\tRETURNING user_id AS \"user_id: UserId\", role_id AS \"role_id: RoleId\"\n\t\t",
   "describe": {
     "columns": [
       {
@@ -39,5 +39,5 @@
       false
     ]
   },
-  "hash": "086ad3fe4824bcc832146c3aae61aefd381f64598aefc4a5b7fe24504c9c235e"
+  "hash": "d7b992257d13d93d49f327c5e6ebec874bc96c429bd1a9a7f51016fad5fd83d3"
 }
