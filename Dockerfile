@@ -48,7 +48,7 @@ FROM scratch AS e2e-bins
 COPY --from=build /bin/podkit /bin/podkit-agent-* /bin/podkit-firewall-* /
 COPY --from=e2e-runner /bin/podkit-e2e /
 
-FROM alpine:3.24 AS final
+FROM alpine:3.25 AS final
 
 ARG UID=10001
 RUN adduser \
