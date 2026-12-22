@@ -334,16 +334,16 @@ async fn login(
 	// Password first. An account with two-step verification is parked until it gives the
 	// second factor; any other gets its session now.
 	let outcome = async {
-		let user = auth::verify_password(&s.db, &email, password).await?;
-		if podkit_core::two_factor::service::enrolled(&s.db, user).await? {
-			podkit_core::two_factor::challenge::begin(&s, &cookies, &headers, user, &next).await?;
+		let who = auth::verify_password(&s.db, &email, password).await?;
+		if podkit_core::two_factor::service::enrolled(&s.db, who.user).await? {
+			podkit_core::two_factor::challenge::begin(&s, &cookies, &headers, &who, &next).await?;
 			return Ok("/login/two-step".to_owned());
 		}
-		auth::open_session(
+		auth::open_session_verified(
 			&s,
 			&cookies,
 			&headers,
-			user,
+			&who,
 			auth::session::Method::Password,
 		)
 		.await?;

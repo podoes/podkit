@@ -131,7 +131,7 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 	let card = html! {
 		div class="ui-auth-head" {
 			h1 id="auth-t" { "Choose a new password" }
-			p class="ui-lede" { "You will be signed out everywhere. Two-step verification, if you use it, still applies the next time you sign in." }
+			p class="ui-lede" { "You will be signed out everywhere. Two-step verification, if you use it, still applies the next time you sign in. API tokens, passkeys and linked sign-ins are not removed." }
 		}
 		form class="ui-auth-form" "data-show"="!$_done" "data-on:submit"="evt.preventDefault(); @post(window.location.pathname)" {
 			div class="ui-field-group" {
@@ -156,7 +156,8 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 			}
 		}
 		div "data-show"="$_done" style="display: none" role="status" {
-			p class="ui-lede" { "Your password is changed. Sign in with the new one." }
+			p class="ui-lede" { "Your password is changed and every session was signed out. Sign in with the new one." }
+			p class="ui-hint" { (password::STILL_WORKS) }
 			a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login" {
 				span { "Sign in" }
 				(icon("arrow-right"))

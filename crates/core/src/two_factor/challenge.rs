@@ -31,22 +31,20 @@ pub struct Pending {
 	pub passkeys: bool,
 }
 
-/// Parks the sign-in of `user`, whose password was right, until they give a second factor.
+/// Parks the sign-in of `who`, whose password was right, until they give a second factor.
+///
+/// # Errors
+/// `InvalidCredentials` when the password was changed or reset since it was checked.
 pub async fn begin(
 	s: &AppState,
 	cookies: &Cookies,
 	headers: &HeaderMap,
-	user: UserId,
+	who: &crate::auth::Verified,
 	next: &str,
 ) -> AppResult<()> {
-	let token = flow::start(
-		&s.db,
-		Kind::SecondFactor,
-		Some(user),
-		None,
-		&json!({ "next": next }),
-	)
-	.await?;
+	let token = flow::start_checked(&s.db, Kind::SecondFactor, who, &json!({ "next": next }))
+		.await?
+		.ok_or(ServerError::InvalidCredentials)?;
 	cookies.add(
 		Cookie::build((COOKIE, token))
 			.http_only(true)

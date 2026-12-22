@@ -52,27 +52,55 @@ pub async fn create_with(
 	user: UserId,
 	method: Method,
 ) -> Result<String, ServerError> {
+	create_checked(db, user, method, None).await
+}
+
+/// [`create_with`] that also needs the account's `password_version` to be `version` (when
+/// given): the password a sign-in checked must still be the account's. The check and the
+/// insert are one statement on the user's row, which a password change or reset also locks,
+/// so one of the two goes first and the other sees it: a session made before a reset is ended
+/// by it, one that would be made after is refused.
+///
+/// # Errors
+/// `AccountSuspended` for a suspended account, `InvalidCredentials` when the password changed.
+pub async fn create_checked(
+	db: impl PgExecutor<'_>,
+	user: UserId,
+	method: Method,
+	version: Option<i64>,
+) -> Result<String, ServerError> {
 	let token = crypto::generate_token(32);
 	let expires_at = OffsetDateTime::now_utc() + SESSION_TTL;
 	let (ip, user_agent) = crate::audit::origin();
-	let made = sqlx::query!(
+	let (made, suspended) = sqlx::query_as::<_, (bool, Option<bool>)>(
 		"WITH who AS (
-			UPDATE users SET last_sign_in_at = NOW() WHERE id = $2 AND suspended_at IS NULL RETURNING id
+			UPDATE users SET last_sign_in_at = NOW()
+			WHERE id = $2 AND suspended_at IS NULL AND ($7::bigint IS NULL OR password_version = $7)
+			RETURNING id
+		), made AS (
+			INSERT INTO sessions (token_hash, user_id, expires_at, method, ip, user_agent)
+			SELECT $1, id, $3, $4, $5, $6 FROM who RETURNING 1
 		)
-		INSERT INTO sessions (token_hash, user_id, expires_at, method, ip, user_agent)
-		SELECT $1, id, $3, $4, $5, $6 FROM who",
-		digest(&token),
-		user.0,
-		expires_at,
-		method.as_str(),
-		ip,
-		user_agent
+		SELECT EXISTS (SELECT 1 FROM made),
+			(SELECT suspended_at IS NOT NULL FROM users WHERE id = $2)",
 	)
-	.execute(db)
-	.await?
-	.rows_affected();
-	if made == 0 {
-		return Err(ServerError::AccountSuspended);
+	.bind(digest(&token))
+	.bind(user.0)
+	.bind(expires_at)
+	.bind(method.as_str())
+	.bind(ip)
+	.bind(user_agent)
+	.bind(version)
+	.fetch_one(db)
+	.await?;
+	if !made {
+		// A suspended account is told so (the password was right); otherwise the password
+		// changed under a sign-in that had checked it.
+		return Err(if suspended == Some(true) || version.is_none() {
+			ServerError::AccountSuspended
+		} else {
+			ServerError::InvalidCredentials
+		});
 	}
 	Ok(token)
 }

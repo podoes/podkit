@@ -80,6 +80,30 @@ pub async fn start(
 	Ok(token)
 }
 
+/// [`start`] for a second step that waits on a password already checked, when the account's
+/// password is still the one that was checked. `None` when it changed. The check holds the
+/// user's row until the flow is in, which a password change or reset also needs before it
+/// deletes the account's flows, so a flow either exists for them to delete or is refused.
+pub async fn start_checked(
+	db: &sqlx::PgPool,
+	kind: Kind,
+	who: &crate::auth::Verified,
+	data: &Value,
+) -> Result<Option<String>, sqlx::Error> {
+	let mut tx = db.begin().await?;
+	let current =
+		sqlx::query_scalar::<_, i64>("SELECT password_version FROM users WHERE id = $1 FOR SHARE")
+			.bind(who.user.0)
+			.fetch_optional(&mut *tx)
+			.await?;
+	if current != Some(who.version) {
+		return Ok(None);
+	}
+	let token = start(&mut *tx, kind, Some(who.user), None, data).await?;
+	tx.commit().await?;
+	Ok(Some(token))
+}
+
 struct Row {
 	user_id: Option<i64>,
 	provider_id: Option<i64>,

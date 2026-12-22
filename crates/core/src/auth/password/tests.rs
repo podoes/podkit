@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::*;
+use crate::auth::{flow, session, verify_password};
 use crate::notifications::settings::Security;
 use crate::state::Smtp;
 use crate::tests::smtp::{self, Transcript};
@@ -411,8 +412,11 @@ async fn password_reset_link_is_random_hashed_public_url_based_and_short_lived(d
 	let (s, _) = reset_with(&app, &first, NEW).await;
 	assert_eq!(s, StatusCode::BAD_REQUEST, "expired");
 	assert_eq!(sign_in(&app, "alice", PASSWORD).await, StatusCode::OK);
-	assert_eq!(purge_expired(&db).await.unwrap(), 1);
-	assert_eq!(count_rows!(&db, "password_resets", alice), 1);
+	assert_eq!(
+		count_rows!(&db, "password_resets", alice),
+		2,
+		"rows stay for the hourly count"
+	);
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
@@ -545,4 +549,250 @@ fn password_reset_email_names_the_expiry_and_no_one() {
 	assert!(!subject.contains('\n'));
 	assert!(body.contains("https://podkit.example.com/login/reset/abc"));
 	assert!(body.contains("2026-12-01 10:05 UTC"), "{body}");
+}
+
+// --- races and the shared lockout ---------------------------------------------------------
+
+/// Spends a link of `name` to reset the password, the way the person does.
+async fn reset_now(st: &AppState, app: &Router, log: &Transcript, name: &str, new: &str) {
+	let token = link_for(st, log, name).await;
+	let (s, body) = reset_with(app, &token, new).await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{body}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_reset_does_not_clear_the_lockout_of_an_account_with_a_second_factor(db: PgPool) {
+	let (st, app, log) = world(db.clone()).await;
+	user_with_team(&app, "alice").await;
+	let alice = UserId(user_id(&db, "alice").await);
+	enrol(&st, alice).await;
+	// Guesses at the factor and the password share the account's counter.
+	for _ in 0..throttle::ACCOUNT_LIMIT {
+		sqlx::query("INSERT INTO auth_failures (subject, at) VALUES ($1, NOW())")
+			.bind(throttle::Who::User(alice).subject())
+			.execute(&db)
+			.await
+			.unwrap();
+	}
+	crate::tests::throttle::hold(&db).await;
+	reset_now(&st, &app, &log, "alice", NEW).await;
+	let (status, _) = login(&app, &email("alice"), NEW, None).await;
+	assert_eq!(
+		status,
+		StatusCode::TOO_MANY_REQUESTS,
+		"a reset gave five fresh guesses"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_reset_does_not_give_the_mail_allowance_back(db: PgPool) {
+	let (st, app, log) = world(db.clone()).await;
+	user_with_team(&app, "alice").await;
+	for _ in 0..RESETS_PER_HOUR {
+		assert!(issue(&st, &email("alice")).await.unwrap());
+	}
+	let token = smtp::token_after(&smtp::text(&log), LINK);
+	assert_eq!(
+		reset_with(&app, &token, NEW).await.0,
+		StatusCode::NO_CONTENT
+	);
+	assert!(
+		!issue(&st, &email("alice")).await.unwrap(),
+		"using a link zeroed the count of mails sent this hour"
+	);
+	assert_eq!(smtp::text(&log).matches("RCPT TO:").count(), 3);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_mail_limit_holds_for_requests_that_overlap(db: PgPool) {
+	let (st, _app, log) = world(db.clone()).await;
+	let alice = {
+		let app = crate::routes::routes(st.clone()).await.unwrap();
+		user_with_team(&app, "alice").await;
+		user_id(&db, "alice").await
+	};
+	// Hold the account's lock the way a request in the middle of its count would.
+	let mut holder = db.begin().await.unwrap();
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('password_resets', $1))")
+		.bind(alice)
+		.execute(&mut *holder)
+		.await
+		.unwrap();
+	let waiting = {
+		let st = st.clone();
+		tokio::spawn(async move { issue(&st, &email("alice")).await })
+	};
+	// A request that counts without the lock never waits on it.
+	let mut waited = false;
+	for _ in 0..200 {
+		let n: i64 = sqlx::query_scalar(
+			"SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
+		)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+		if n > 0 {
+			waited = true;
+			break;
+		}
+		tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+	}
+	assert!(waited, "issuing a link does not take the account's lock");
+	assert!(!waiting.is_finished());
+	holder.rollback().await.unwrap();
+	assert!(waiting.await.unwrap().unwrap());
+	assert_eq!(smtp::text(&log).matches("RCPT TO:").count(), 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_links_are_kept_for_the_hourly_count_and_pruned_after_an_hour(db: PgPool) {
+	let (st, app, log) = world(db.clone()).await;
+	user_with_team(&app, "alice").await;
+	link_for(&st, &log, "alice").await;
+	sqlx::query("UPDATE password_resets SET created_at = NOW() - INTERVAL '40 minutes', expires_at = NOW() - INTERVAL '10 minutes'")
+		.execute(&db)
+		.await
+		.unwrap();
+	assert_eq!(
+		purge_expired(&db).await.unwrap(),
+		0,
+		"still inside the hour it counts for"
+	);
+	sqlx::query("UPDATE password_resets SET created_at = NOW() - INTERVAL '61 minutes'")
+		.execute(&db)
+		.await
+		.unwrap();
+	assert_eq!(purge_expired(&db).await.unwrap(), 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_sign_in_that_checked_the_old_password_cannot_open_a_session_after_a_reset(
+	db: PgPool,
+) {
+	let (st, app, log) = world(db.clone()).await;
+	user_with_team(&app, "alice").await;
+	let alice = UserId(user_id(&db, "alice").await);
+	// The sign-in has checked the password and is about to open its session...
+	let who = verify_password(&db, &email("alice"), PASSWORD.to_owned())
+		.await
+		.unwrap();
+	assert!(
+		session::create_checked(&db, alice, session::Method::Password, Some(who.version))
+			.await
+			.is_ok()
+	);
+	sqlx::query("DELETE FROM sessions")
+		.execute(&db)
+		.await
+		.unwrap();
+	// ...when the reset lands.
+	reset_now(&st, &app, &log, "alice", NEW).await;
+	let late =
+		session::create_checked(&db, alice, session::Method::Password, Some(who.version)).await;
+	assert!(
+		matches!(late, Err(ServerError::InvalidCredentials)),
+		"{late:?}"
+	);
+	assert_eq!(count_rows!(&db, "sessions", alice.0), 0);
+
+	// The same through a change.
+	let who = verify_password(&db, &email("alice"), NEW.to_owned())
+		.await
+		.unwrap();
+	let here = session::create(&db, alice).await.unwrap();
+	change(&app, &here, NEW, "yet another passphrase", None).await;
+	let late =
+		session::create_checked(&db, alice, session::Method::Password, Some(who.version)).await;
+	assert!(
+		matches!(late, Err(ServerError::InvalidCredentials)),
+		"{late:?}"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_second_step_that_waited_on_the_old_password_is_refused_after_a_reset(db: PgPool) {
+	let (st, app, log) = world(db.clone()).await;
+	user_with_team(&app, "alice").await;
+	let alice = user_id(&db, "alice").await;
+	enrol(&st, UserId(alice)).await;
+	let who = verify_password(&db, &email("alice"), PASSWORD.to_owned())
+		.await
+		.unwrap();
+	reset_now(&st, &app, &log, "alice", NEW).await;
+	let parked = flow::start_checked(&db, flow::Kind::SecondFactor, &who, &json!({}))
+		.await
+		.unwrap();
+	assert!(
+		parked.is_none(),
+		"a second step was parked for a password that no longer exists"
+	);
+	assert_eq!(count_rows!(&db, "auth_flows", alice), 0);
+	let fresh = verify_password(&db, &email("alice"), NEW.to_owned())
+		.await
+		.unwrap();
+	assert!(
+		flow::start_checked(&db, flow::Kind::SecondFactor, &fresh, &json!({}))
+			.await
+			.unwrap()
+			.is_some()
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_change_that_was_checking_cannot_overwrite_a_reset_that_landed(db: PgPool) {
+	let (st, app, log) = world(db.clone()).await;
+	let (attacker, _) = user_with_team(&app, "alice").await;
+	let alice = UserId(user_id(&db, "alice").await);
+	// The attacker's change has proved the old password...
+	let checked = verify_change(
+		&st,
+		alice,
+		Change {
+			current: PASSWORD,
+			new: "the attackers passphrase",
+			code: None,
+		},
+	)
+	.await
+	.unwrap();
+	// ...when the owner's reset lands.
+	reset_now(&st, &app, &log, "alice", NEW).await;
+	let late = apply_change(&st, checked, &attacker, "the attackers passphrase").await;
+	assert!(matches!(late, Err(ServerError::Validation(_))), "{late:?}");
+	assert_eq!(
+		sign_in(&app, "alice", NEW).await,
+		StatusCode::OK,
+		"the owner's password stands"
+	);
+	assert_eq!(
+		sign_in(&app, "alice", "the attackers passphrase").await,
+		StatusCode::UNAUTHORIZED
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn password_change_spends_the_links_that_were_out(db: PgPool) {
+	let (st, app, log) = world(db.clone()).await;
+	let (alice, _) = user_with_team(&app, "alice").await;
+	let token = link_for(&st, &log, "alice").await;
+	let (s, body) = change(&app, &alice, PASSWORD, NEW, None).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	let (s, _) = reset_with(&app, &token, "the takeover passphrase").await;
+	assert_eq!(
+		s,
+		StatusCode::BAD_REQUEST,
+		"a link from before the change still works"
+	);
+	assert_eq!(sign_in(&app, "alice", NEW).await, StatusCode::OK);
+}
+
+#[test]
+fn password_reset_mail_and_page_say_what_a_reset_leaves_working() {
+	let (_, body) = email_text(
+		"https://x/login/reset/a",
+		time::macros::datetime!(2026-12-01 10:05 UTC),
+	);
+	for word in ["API tokens", "passkeys", "linked"] {
+		assert!(body.contains(word), "{word}: {body}");
+	}
 }

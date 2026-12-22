@@ -128,7 +128,7 @@ impl Who {
 		}
 	}
 
-	fn subject(&self) -> String {
+	pub(crate) fn subject(&self) -> String {
 		match self {
 			Self::User(id) => format!("u:{}", id.0),
 			Self::Email(email) => {

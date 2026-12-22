@@ -18,7 +18,7 @@ use super::{Identity, github, oidc};
 use crate::audit::{self, Diff, Target};
 use crate::auth::flow::{self, Kind as FlowKind, MAX_ATTEMPTS};
 use crate::auth::session::Method;
-use crate::auth::{open_session, record_everywhere, service, users};
+use crate::auth::{open_session, open_session_verified, record_everywhere, service, users};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{AuthProviderId, IdentityId, RoleId, TeamId, UserId};
 use crate::state::{AppState, Registration};
@@ -585,13 +585,14 @@ pub async fn finish_link(
 	let (Some(user), Some(provider)) = (flow.user, flow.provider) else {
 		return Err(ServerError::Internal);
 	};
-	let row = sqlx::query!(
-		"SELECT password_hash, has_password FROM users WHERE id = $1",
-		user.0
+	let (password_hash, has_password, version) = sqlx::query_as::<_, (String, bool, i64)>(
+		"SELECT password_hash, has_password, password_version FROM users WHERE id = $1",
 	)
+	.bind(user.0)
 	.fetch_one(&s.db)
 	.await?;
-	if !row.has_password {
+	let verified = crate::auth::Verified::new(user, version);
+	if !has_password {
 		flow::forget(&s.db, &token).await?;
 		clear(cookies, LINK_COOKIE);
 		return Err(refused(
@@ -601,7 +602,7 @@ pub async fn finish_link(
 	// The outer limit the flow's own five tries lacked: an attacker's identity provider can
 	// start a fresh link flow at will, so the account itself counts too (SEC-01).
 	let attempt = crate::throttle::begin(&s.db, crate::throttle::Who::User(user)).await?;
-	let ok = crypto::verify(Zeroizing::new(password.to_owned()), row.password_hash)
+	let ok = crypto::verify(Zeroizing::new(password.to_owned()), password_hash)
 		.await
 		.map_err(|e| {
 			tracing::error!(error = %format!("{e:#}"), "password check failed");
@@ -648,10 +649,10 @@ pub async fn finish_link(
 	apply_groups(s, &sealed.provider, user, &identity.groups).await?;
 	let next = flow.data["next"].as_str().unwrap_or("/").to_owned();
 	if crate::two_factor::service::enrolled(&s.db, user).await? {
-		crate::two_factor::challenge::begin(s, cookies, headers, user, &next).await?;
+		crate::two_factor::challenge::begin(s, cookies, headers, &verified, &next).await?;
 		return Ok(Linked::SecondFactor);
 	}
-	open_session(s, cookies, headers, user, Method::Password).await?;
+	open_session_verified(s, cookies, headers, &verified, Method::Password).await?;
 	Ok(Linked::SignedIn(next))
 }
 

@@ -123,7 +123,7 @@ curl -s -X POST -H 'Content-Type: application/json' $PODKIT/api/v1/auth/password
 # → 204
 ```
 
-`forgot` emails a link to `PUBLIC_URL/login/reset/{token}` through the instance's relay (`SMTP_*`). On an instance with no relay it answers `400` (`This instance cannot send email …`), which says something about the instance and nothing about the address. `429` past 10 requests per client address in 15 minutes; an account is sent at most 3 mails an hour, silently. `reset` answers `400` for a link that is unknown, used, expired or whose account cannot reset, and a password that is too short does not use the link up. A reset ends every session of the account but does not sign anybody in; two-step verification still applies at the next sign-in.
+`forgot` emails a link to `PUBLIC_URL/login/reset/{token}` through the instance's relay (`SMTP_*`). On an instance with no relay it answers `400` (`This instance cannot send email …`), which says something about the instance and nothing about the address. `429` past 10 requests per client address in 15 minutes; an account is sent at most 3 mails an hour, silently. `reset` answers `400` for a link that is unknown, used, expired or whose account cannot reset, and a password that is too short does not use the link up. A reset ends every session of the account but does not sign anybody in; two-step verification still applies at the next sign-in, and API tokens, passkeys and linked sign-ins are not removed.
 
 ## Invites
 

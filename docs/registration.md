@@ -120,17 +120,28 @@ changing the database by hand.
 - The request answers the same whether or not the address has an account (and the mail
   is sent after the answer), so it cannot be used to find out who has one. At most 10
   requests per client address in 15 minutes, and at most 3 mails per account per hour;
-  past either, nothing more is sent.
+  past either, nothing more is sent. Without [`TRUSTED_PROXIES`](trusted-proxies.md)
+  every client behind a reverse proxy has the proxy's address, so they share the
+  10-request budget and one person can use it up for everyone (the same holds for
+  sign-in guesses); set it.
 - The link carries 32 random bytes and only their SHA-256 is stored. It works once,
   expires after 30 minutes and is built from `PUBLIC_URL`, never from the request's
-  `Host`. Using it ends every other link of the account.
-- A reset sets the password and signs nobody in. It **ends every session** of the account,
-  and drops sign-in steps that were half done. It **leaves two-step verification alone**
-  (authenticator app, passkeys, recovery codes), so the next sign-in still asks for a
-  code: whoever reads only the inbox does not get in, and a person who lost the factor
-  too uses a recovery code or asks an administrator. It **leaves API tokens alone**: they
-  are not made from the password and scripts rely on them, so revoke any you doubt under
-  Account → Tokens. It lifts a sign-in lockout of the account.
+  `Host`. Using it, or changing the password, ends every other link of the account.
+- A reset sets the password and signs nobody in. It **ends every session** of the account
+  and drops sign-in steps that were half done, and a sign-in that had checked the old
+  password a moment before cannot open a session after it. It **leaves two-step
+  verification alone** (authenticator app, passkeys, recovery codes), so the next sign-in
+  still asks for a code: whoever reads only the inbox does not get in. A person who lost
+  the factor too signs in with a recovery code; podkit has no administrator action that
+  removes a factor yet ([#546](https://github.com/podoes/podkit/issues/546)).
+- It **does not remove API tokens, passkeys or linked identity-provider sign-ins**. They
+  are not made from the password, scripts rely on them, and a signed-in session can add
+  any of them without the password. If somebody else may have had access, after a reset
+  check Account → Security (passkeys, linked sign-ins, sessions) and the API tokens of
+  each team you are in. The reset page and the mail say so.
+- It lifts the sign-in lockout of an account, except an account with two-step
+  verification, whose lockout also counts the guesses at its second factor and stays.
+
 - An account made by an identity provider has no password a person knows. It cannot
   change or reset one here (the page says so, and a reset request for it sends no mail):
   a password would be a way in that the provider's administrator cannot switch off. A
