@@ -5,8 +5,8 @@
 //! disconnects), so everything created along the way is undone by [`Cleanup`]'s
 //! `Drop` as well as by its explicit [`Cleanup::run`] on failure.
 
-use std::collections::{HashSet, VecDeque};
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use bollard::models::ImageSummary;
@@ -36,6 +36,7 @@ const FAILURE_LOG_TAIL: u32 = 20;
 /// Runs a deploy, sending progress on `tx` and exactly one terminal event
 /// ([`Event::Deployed`] or [`Event::Failed`]) unless the client went away.
 pub async fn run(ctx: Arc<Ctx>, spec: DeploySpec, tx: mpsc::Sender<Event>) {
+	failed_tails().remove(&spec.service);
 	let mut cleanup = Cleanup::new(&ctx);
 	let terminal = match Box::pin(execute(&ctx, &spec, &tx, &mut cleanup)).await {
 		Ok(deployed) => deployed,
@@ -351,7 +352,7 @@ async fn execute(
 		let verdict = check_started(&podman, spec, &started, proxy_started, tx).await;
 		if let Some(message) = verdict {
 			if let Some(name) = started.first() {
-				report_container_tail(&podman, name, tx).await;
+				report_container_tail(&podman, &spec.service, name, tx).await;
 			}
 			if !old.is_empty() {
 				log(
@@ -556,7 +557,7 @@ async fn rollout(
 	phase(tx, Phase::HealthCheck).await?;
 	let started: Vec<&String> = beside.iter().collect();
 	if let Some(message) = check_started(&podman, spec, &started, proxy_started, tx).await {
-		report_container_tail(&podman, &beside[0], tx).await;
+		report_container_tail(&podman, &spec.service, &beside[0], tx).await;
 		log(
 			tx,
 			Stream::System,
@@ -598,7 +599,7 @@ async fn rollout(
 	phase(tx, Phase::HealthCheck).await?;
 	let promoted: Vec<&String> = names.iter().collect();
 	if let Some(message) = check_started(&podman, spec, &promoted, proxy_started, tx).await {
-		report_container_tail(&podman, &names[0], tx).await;
+		report_container_tail(&podman, &spec.service, &names[0], tx).await;
 		return Err(format!("promoting the canary failed: {message}"));
 	}
 	phase(tx, Phase::Swapping).await?;
@@ -1427,19 +1428,43 @@ async fn health_check(podman: &Podman, name: &str) -> Result<(), String> {
 	Ok(())
 }
 
+/// The last log lines of each service whose newest deploy failed its health check. The failed
+/// container is removed before the deploy reports, so whoever needs to know why it died (a
+/// restore to a time does) reads it here. The next deploy of the service drops the entry.
+fn failed_tails() -> MutexGuard<'static, HashMap<String, String>> {
+	static TAILS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Mutex::default);
+	TAILS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The log tail of the service's failed deploy, if the newest one failed its health check.
+pub(crate) fn failed_tail(service: &str) -> Option<String> {
+	failed_tails().get(service).cloned()
+}
+
 /// Best effort: show why a container that failed its health check died.
-async fn report_container_tail(podman: &Podman, name: &str, tx: &mpsc::Sender<Event>) {
+async fn report_container_tail(
+	podman: &Podman,
+	service: &str,
+	name: &str,
+	tx: &mpsc::Sender<Event>,
+) {
 	let logs = podman.logs(name, Some(FAILURE_LOG_TAIL), false);
 	let mut logs = std::pin::pin!(logs);
+	let mut lines = Vec::new();
 	while let Some(Ok(output)) = logs.next().await {
 		let stream = match output {
 			bollard::container::LogOutput::StdErr { .. } => Stream::Stderr,
 			_ => Stream::Stdout,
 		};
 		for line in String::from_utf8_lossy(output.as_ref()).lines() {
-			if log(tx, stream, line).await.is_err() {
-				return;
-			}
+			lines.push((stream, line.to_owned()));
+		}
+	}
+	let tail: Vec<&str> = lines.iter().map(|(_, line)| line.as_str()).collect();
+	failed_tails().insert(service.to_owned(), tail.join("\n"));
+	for (stream, line) in lines {
+		if log(tx, stream, &line).await.is_err() {
+			return;
 		}
 	}
 }

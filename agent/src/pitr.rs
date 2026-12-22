@@ -677,7 +677,8 @@ async fn relax_inner(
 			}
 			Some(tail)
 		}
-		None => None,
+		// A deploy that failed its health check removed the container before reporting.
+		None => crate::deploy::failed_tail(&req.service),
 	};
 	confirm_ended_early(tail.as_deref())?;
 	if req.wal.is_empty()
