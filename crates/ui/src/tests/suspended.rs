@@ -85,6 +85,14 @@ pub(super) const PUBLIC: &[(&str, &str)] = &[
 		"an invitation link: the page explains it and asks to sign in",
 	),
 	(
+		"/api/v1/auth/password/forgot",
+		"asks for a reset link: whoever forgot a password has no session",
+	),
+	(
+		"/api/v1/auth/password/reset",
+		"the reset link's token is the credential",
+	),
+	(
 		"/setup",
 		"the first-run page, closed once an account exists",
 	),
