@@ -51,7 +51,7 @@ let
     virtualisation = {
       memorySize = 2048;
       cores = 2;
-      diskSize = 8192;
+      diskSize = 16384; # sparse: a shard pulls every image of its scenarios onto one node
       podman.enable = true;
       # A container made through the API gets a hosts file without the host's entries, so the
       # test network's names (acme.test) would not resolve inside podgate.
@@ -299,7 +299,8 @@ in
         };
       };
 
-    acme = { nodes, ... }:
+    acme =
+      { nodes, ... }:
       let
         zoneFile = pkgs.writeText "${dnsZone}.zone" ''
           $TTL 60
