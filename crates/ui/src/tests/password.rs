@@ -10,7 +10,7 @@ use axum::http::{StatusCode, header};
 use serde_json::json;
 
 use crate::testing::{
-	assert_contains, assert_not_contains, get_html, post_signals, ui_login, ui_session,
+	Browser, assert_contains, assert_not_contains, get_html, post_signals, ui_login, ui_session,
 };
 use crate::tests::{PgPool, call, db_test, state, user_with_team};
 use podkit_core::notifications::settings::Security;
@@ -263,4 +263,48 @@ async fn password_security_page_has_no_form_for_an_identity_provider_account(db:
 	.await;
 	assert_contains(&html, "has no podkit password");
 	assert_not_contains(&html, "Current password");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn password_second_step_begun_with_the_old_password_cannot_finish_after_a_change(db: PgPool) {
+	let (st, app, _) = world(db.clone(), false).await;
+	let (token, _) = user_with_team(&app, "ann").await;
+	let ann = podkit_core::tests::two_factor::uid(&db, "ann").await;
+	let (secret, recovery) = enrol(&st, ann).await;
+
+	// The password is right and the second step is waiting...
+	let mut b = Browser::default();
+	let creds = json!({ "email": "ann@example.com", "password": PASSWORD, "next": "/" });
+	let (_, _, body) = b.post(&app, "/login", &creds).await;
+	assert!(body.contains("/login/two-step"), "{body}");
+	// ...when the password is changed from another session.
+	let (s, body) = call(
+		&app,
+		"POST",
+		"/api/v1/auth/password",
+		Some(&token),
+		Some(json!({
+			"current_password": PASSWORD, "new_password": NEW,
+			"code": podkit_core::tests::two_factor::code(&secret, 1),
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+
+	b.post(
+		&app,
+		"/login/two-step",
+		&json!({ "code": "", "recovery": recovery[0] }),
+	)
+	.await;
+	assert!(
+		!b.has_session(),
+		"the old password's second step opened a session"
+	);
+	let sessions: i64 =
+		sqlx::query_scalar("SELECT COUNT(*) FROM sessions WHERE method = 'password'")
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_eq!(sessions, 1, "only the session that changed the password");
 }

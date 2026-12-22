@@ -188,6 +188,10 @@ pub struct Verified {
 }
 
 impl Verified {
+	pub(crate) const fn version(&self) -> i64 {
+		self.version
+	}
+
 	pub(crate) const fn new(user: crate::ids::UserId, version: i64) -> Self {
 		Self { user, version }
 	}

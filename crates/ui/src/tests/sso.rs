@@ -475,6 +475,56 @@ async fn oidc_an_existing_email_is_linked_only_after_the_password(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn oidc_an_account_with_a_second_factor_is_linked_only_after_the_factor(db: PgPool) {
+	use podkit_core::tests::two_factor::{code, enrol};
+	let (w, app) = world(db.clone()).await;
+	let p = instance_provider(&w).await;
+	user_with_team(&app, "ada").await;
+	let (ada, _) = user_by_email(&db, "ada@example.com").await.unwrap();
+	let (secret, _) = enrol(&w.st, UserId(ada)).await;
+	w.stub.set(|b| b.email = Some("ada@example.com".to_owned()));
+
+	let mut b = Browser::default();
+	b.sso(&app, &w.stub, p.id).await;
+	let (_, _, body) = b
+		.post(&app, "/sso/link", &json!({ "password": PASSWORD }))
+		.await;
+	assert!(body.contains("/login/two-step"), "{body}");
+	assert!(!b.has_session());
+
+	// The second step is abandoned here: nothing was linked, so the provider alone still
+	// signs nobody in, and does not skip the factor.
+	assert_eq!(count(&db, "user_identities").await, 0);
+	let mut other = Browser::default();
+	let (_, headers, _) = other.sso(&app, &w.stub, p.id).await;
+	assert!(
+		headers[header::REFRESH]
+			.to_str()
+			.unwrap()
+			.ends_with("url=/sso/link"),
+		"the provider signed in an account whose factor was never given"
+	);
+	assert!(!other.has_session());
+	assert_eq!(sessions_of(&db, ada, "sso").await, 0);
+
+	// Giving the factor links the identity and signs in.
+	b.post(
+		&app,
+		"/login/two-step",
+		&json!({ "code": code(&secret, 0), "recovery": "" }),
+	)
+	.await;
+	assert!(b.has_session());
+	assert_eq!(count(&db, "user_identities").await, 1);
+	assert!(
+		audit_actions(&db)
+			.await
+			.iter()
+			.any(|a| a == "identity.link")
+	);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn oidc_five_wrong_passwords_end_the_link_attempt(db: PgPool) {
 	let (w, app) = world(db.clone()).await;
 	let p = instance_provider(&w).await;
