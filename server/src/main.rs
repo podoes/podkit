@@ -16,7 +16,7 @@ use podkit_core::config::ServerConfig;
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::jobs::worker::{self, Jobs};
 use podkit_core::logs::LogHub;
-use podkit_core::state::{self, AppState, Config, check_acme_overrides};
+use podkit_core::state::{self, AppState, Config, Smtp, check_acme_overrides};
 use podkit_core::{
 	auth, auto_update, autodeploy, backups, client_ip, db, maintenance, mcp_servers, metrics, net,
 	registries, servers, ssh_keys, templates, volume_backups,
@@ -307,6 +307,11 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 		config.acme_ca_file.as_deref(),
 	)
 	.map_err(ServerError::Validation)?;
+	let public_url = config
+		.public_url
+		.as_deref()
+		.map(|u| u.trim().trim_end_matches('/').to_owned())
+		.filter(|u| !u.is_empty());
 	Ok(Config {
 		registration,
 		team_creation,
@@ -339,11 +344,17 @@ fn resolve_config(config: &ServerConfig) -> AppResult<Config> {
 			.unwrap_or_else(|| "https://podoes.github.io/podkit-templates".to_owned()),
 		model_ready_timeout: None,
 		model_ready_interval: Duration::from_secs(3),
-		public_url: config
-			.public_url
-			.as_deref()
-			.map(|u| u.trim().trim_end_matches('/').to_owned())
-			.filter(|u| !u.is_empty()),
+		smtp: Smtp::resolve(
+			config.smtp_host.as_deref(),
+			config.smtp_port,
+			&config.smtp_security,
+			config.smtp_username.as_deref(),
+			config.smtp_password.as_deref(),
+			config.smtp_from.as_deref(),
+			public_url.as_deref(),
+		)
+		.map_err(ServerError::Validation)?,
+		public_url,
 	})
 }
 

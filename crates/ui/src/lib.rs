@@ -278,6 +278,9 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 				}
 			}
 			(form_banner())
+			@if auth::password::reset_available(&s) {
+				p class="ui-auth-foot" { a href="/login/forgot" { "Forgot your password?" } }
+			}
 			p class="ui-auth-foot" "data-show"="!window.isSecureContext" style="display: none" {
 				"This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines."
 			}

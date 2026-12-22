@@ -14,6 +14,8 @@
 //! - **registrations from one address** (`r:<addr>`): every registration is booked, so one
 //!   address cannot create accounts, or queue password hashes, without bound; [`REGISTER_LIMIT`]
 //!   in the window, then the same growing wait.
+//! - **password reset requests from one address** (`p:<addr>`): every request is booked, known
+//!   email or not, so one address cannot make podkit send mail without bound (`auth::password`).
 //! - **the client address for tokens** (`tip:<addr>`): wrong API tokens, kept apart so a
 //!   script with a revoked token cannot lock its owner out of the sign-in page.
 //!
@@ -46,6 +48,8 @@ pub const ACCOUNT_LIMIT: i64 = 5;
 pub const IP_LIMIT: i64 = 30;
 /// Registrations per client address in the window before a wait is asked for.
 pub const REGISTER_LIMIT: i64 = 30;
+/// Password reset requests per client address in the window before a wait is asked for.
+pub const RESET_LIMIT: i64 = 10;
 /// Wrong API tokens per client address in the window.
 pub const TOKEN_LIMIT: i64 = 30;
 /// The longest wait, in seconds.
@@ -89,6 +93,8 @@ pub enum Who {
 	/// A registration from this client address, counted like [`Who::Setup`]: every one stays
 	/// booked whether or not it made an account.
 	Register(String),
+	/// A password reset request from this client address, counted like [`Who::Register`].
+	Reset(String),
 }
 
 impl Who {
@@ -109,9 +115,15 @@ impl Who {
 		Self::Register(setup_bucket(&client()))
 	}
 
+	/// A password reset request from the current request's address.
+	pub fn reset() -> Self {
+		Self::Reset(setup_bucket(&client()))
+	}
+
 	fn limit(&self) -> i64 {
 		match self {
 			Self::Register(_) => REGISTER_LIMIT,
+			Self::Reset(_) => RESET_LIMIT,
 			Self::User(_) | Self::Email(_) | Self::Setup(_) => ACCOUNT_LIMIT,
 		}
 	}
@@ -129,13 +141,14 @@ impl Who {
 			}
 			Self::Setup(ip) => format!("s:{ip}"),
 			Self::Register(ip) => format!("r:{ip}"),
+			Self::Reset(ip) => format!("p:{ip}"),
 		}
 	}
 
 	const fn user(&self) -> Option<UserId> {
 		match self {
 			Self::User(id) => Some(*id),
-			Self::Email(_) | Self::Setup(_) | Self::Register(_) => None,
+			Self::Email(_) | Self::Setup(_) | Self::Register(_) | Self::Reset(_) => None,
 		}
 	}
 }

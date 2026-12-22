@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tower_cookies::Cookies;
 use zeroize::Zeroizing;
 
-use super::{AuthUser, SessionToken, cookie, service, session, users};
+use super::{AuthUser, SessionToken, cookie, password, service, session, users};
 use crate::audit::{Diff, Target};
 use crate::throttle::{self, Who};
 use crate::{error::ServerError, state::AppState};
@@ -18,6 +18,9 @@ pub fn router() -> Router<AppState> {
 		.route("/register", post(register))
 		.route("/login", post(login))
 		.route("/logout", post(logout))
+		.route("/password", post(change_password))
+		.route("/password/forgot", post(forgot_password))
+		.route("/password/reset", post(reset_password))
 		.route("/invites/accept", post(accept_invite))
 }
 
@@ -260,6 +263,73 @@ pub async fn log_in(
 		}
 	}
 	open_session(s, cookies, headers, user, session::Method::Password).await
+}
+
+#[derive(Deserialize)]
+struct ChangePasswordRequest {
+	current_password: String,
+	new_password: String,
+	/// A code from the authenticator app, or a recovery code; needed for an account with
+	/// two-step verification.
+	#[serde(default)]
+	code: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PasswordChanged {
+	/// How many other sessions were signed out.
+	sessions_ended: u64,
+}
+
+/// Changes the signed-in person's password and signs out their other sessions. A session
+/// only: the token gate keeps API tokens out of `/auth`.
+async fn change_password(
+	State(s): State<AppState>,
+	user: AuthUser,
+	SessionToken(token): SessionToken,
+	Json(body): Json<ChangePasswordRequest>,
+) -> Result<Json<PasswordChanged>, ServerError> {
+	let sessions_ended = password::change(
+		&s,
+		user.id,
+		&token,
+		password::Change {
+			current: &body.current_password,
+			new: &body.new_password,
+			code: body.code.as_deref(),
+		},
+	)
+	.await?;
+	Ok(Json(PasswordChanged { sessions_ended }))
+}
+
+#[derive(Deserialize)]
+struct ForgotPasswordRequest {
+	email: String,
+}
+
+/// Asks for a reset link by email. `202` whether or not the address has an account.
+async fn forgot_password(
+	State(s): State<AppState>,
+	Json(body): Json<ForgotPasswordRequest>,
+) -> Result<StatusCode, ServerError> {
+	password::request_reset(&s, &body.email).await?;
+	Ok(StatusCode::ACCEPTED)
+}
+
+#[derive(Deserialize)]
+struct ResetPasswordRequest {
+	token: String,
+	password: String,
+}
+
+/// Sets a new password with the token from a reset link.
+async fn reset_password(
+	State(s): State<AppState>,
+	Json(body): Json<ResetPasswordRequest>,
+) -> Result<StatusCode, ServerError> {
+	password::reset(&s, &body.token, &body.password).await?;
+	Ok(StatusCode::NO_CONTENT)
 }
 
 async fn logout(

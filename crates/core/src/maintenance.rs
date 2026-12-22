@@ -26,6 +26,9 @@ pub(crate) async fn tick(state: &AppState) {
 	if let Err(e) = crate::auth::flow::purge_expired(&state.db).await {
 		tracing::warn!("failed to purge expired sign-in steps: {e}");
 	}
+	if let Err(e) = crate::auth::password::purge_expired(&state.db).await {
+		tracing::warn!("failed to purge expired password reset links: {e}");
+	}
 	if let Err(e) = crate::throttle::purge_expired(&state.db).await {
 		tracing::warn!("failed to purge old sign-in failures: {e}");
 	}

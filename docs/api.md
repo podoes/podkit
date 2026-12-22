@@ -102,6 +102,29 @@ Registration is throttled per client address like sign-in: 30 registrations from
 
 `201` on success. While no account exists, `setup_token` is required: the one-time token podkit printed in its log when it started (or `SETUP_TOKEN`). Without it the answer is `403` (`a setup token is required …`), with a wrong one `403` (`wrong setup token …`), and wrong ones are throttled like wrong passwords (`429` with `Retry-After`). Once the first account exists the field is ignored and `REGISTRATION` decides. To sign up with an invite, send `"invite": "<token from the link>"` instead; `email` must be the invited address.
 
+## Passwords
+
+Changing a password is for a signed-in person (a session; API tokens get `403`). Resetting a forgotten one needs no sign-in. What each does to sessions, second factors and API tokens is in [registration](registration.md).
+
+```sh
+curl -s -X POST -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' \
+  $PODKIT/api/v1/auth/password \
+  -d '{"current_password":"correct horse battery","new_password":"a brand new passphrase","code":"123456"}'
+# → 200 {"sessions_ended": 2}
+```
+
+`code` is an authenticator app code or a recovery code, needed only when the account has two-step verification (`401` `two-step verification code required` without it, `400` when it is wrong). A wrong current password or a new one shorter than 8 characters is `400`; wrong guesses are throttled like sign-in (`429` with `Retry-After`). Every other session of the account is signed out and the one that sent the request stays. An account made by an identity provider has no password: `400`.
+
+```sh
+curl -s -X POST -H 'Content-Type: application/json' $PODKIT/api/v1/auth/password/forgot -d '{"email":"ada@example.com"}'
+# → 202, with an empty body, whether or not an account uses that address
+curl -s -X POST -H 'Content-Type: application/json' $PODKIT/api/v1/auth/password/reset \
+  -d '{"token":"<token from the link>","password":"a brand new passphrase"}'
+# → 204
+```
+
+`forgot` emails a link to `PUBLIC_URL/login/reset/{token}` through the instance's relay (`SMTP_*`). On an instance with no relay it answers `400` (`This instance cannot send email …`), which says something about the instance and nothing about the address. `429` past 10 requests per client address in 15 minutes; an account is sent at most 3 mails an hour, silently. `reset` answers `400` for a link that is unknown, used, expired or whose account cannot reset, and a password that is too short does not use the link up. A reset ends every session of the account but does not sign anybody in; two-step verification still applies at the next sign-in.
+
 ## Invites
 
 A member with `create membership` invites an address with a role; reading the list needs `read membership`, revoking `delete membership`. The role may not grant anything the inviter's own role does not. API tokens need the `root` scope for every change, like members.

@@ -15,6 +15,7 @@ pub mod cookie;
 mod events;
 pub mod flow;
 pub mod origin;
+pub mod password;
 pub mod permission;
 mod routes;
 pub mod service;

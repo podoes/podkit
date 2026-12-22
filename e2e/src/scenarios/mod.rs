@@ -13,6 +13,7 @@ mod forgejo;
 mod iac;
 mod install;
 mod mcp;
+mod password;
 mod pitr;
 mod proxy;
 mod quadlet;
@@ -83,6 +84,8 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("egress.limit.live", scenario!(egress::limit_live)),
 	("volumes.backup.live", scenario!(volumes::backup_live)),
 	("quadlet.export.live", scenario!(quadlet::export_live)),
+	("auth.password.change", scenario!(password::change)),
+	("auth.password.reset", scenario!(password::reset)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
 	(

@@ -52,12 +52,21 @@ pub(crate) fn check_details<'a>(name: &'a str, password: &str) -> AppResult<&'a 
 			"Name must be 1 to {MAX_NAME_LEN} characters."
 		)));
 	}
+	check_password(password)?;
+	Ok(name)
+}
+
+/// Refuses a password that is too short.
+///
+/// # Errors
+/// `Validation` with a sentence for the person.
+pub(crate) fn check_password(password: &str) -> AppResult<()> {
 	if password.chars().count() < MIN_PASSWORD_LEN {
 		return Err(ServerError::Validation(format!(
 			"Password must be at least {MIN_PASSWORD_LEN} characters."
 		)));
 	}
-	Ok(name)
+	Ok(())
 }
 
 /// Argon2id of a new account's password under the registration permit: a full queue answers as
