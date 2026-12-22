@@ -727,6 +727,32 @@ pub async fn agent_summary(
 	})
 }
 
+/// Memory in use and in total, in bytes, summed over the team's connected servers, from each
+/// one's newest sample of the last five minutes; `None` while none has one. Read for the
+/// sidebar, so it never reaches an agent.
+///
+/// # Errors
+/// The database rejects the read.
+pub async fn memory_in_use(
+	db: impl sqlx::PgExecutor<'_>,
+	team: TeamId,
+) -> Result<Option<(i64, i64)>, sqlx::Error> {
+	let (used, total): (i64, i64) = sqlx::query_as(
+		"SELECT COALESCE(SUM(m.mem_used), 0)::BIGINT, COALESCE(SUM(m.mem_total), 0)::BIGINT
+		FROM servers s
+		CROSS JOIN LATERAL (
+			SELECT mem_used, mem_total FROM server_metrics
+			WHERE server_id = s.id AND NOT rollup AND at > now() - INTERVAL '5 minutes'
+			ORDER BY at DESC LIMIT 1
+		) m
+		WHERE s.team_id = $1 AND s.status = 'active'",
+	)
+	.bind(team)
+	.fetch_one(db)
+	.await?;
+	Ok((total > 0).then_some((used, total)))
+}
+
 /// Holds the server's row for the rest of the transaction, the way [`crate::teams::hold`] holds
 /// a team: a server delete (which takes the row `FOR UPDATE` and then waits for every row that
 /// still points at the server, see [`service::remove`]) waits for it, and one that got there

@@ -304,7 +304,8 @@ async fn scanning_ui_without_read_permission_there_is_no_tab_badge_or_nav_entry(
 	let p = Page::scanned(db).await;
 	let (_, with) = p.get(&p.app("")).await;
 	assert_contains(page_main(&with), "ui-sev-group");
-	assert_contains(page_main(&with), ">Security</a>");
+	let tab = format!("href=\"{}\"", p.app("/security"));
+	assert_contains(&with, &tab);
 
 	p.revoke("read", "scan").await;
 	let (s, body) = p.get(&p.tab("")).await;
@@ -314,7 +315,7 @@ async fn scanning_ui_without_read_permission_there_is_no_tab_badge_or_nav_entry(
 	assert_eq!(s, StatusCode::FORBIDDEN);
 	let (_, without) = p.get(&p.app("")).await;
 	assert_not_contains(&without, "ui-sev-group");
-	assert_not_contains(page_main(&without), ">Security</a>");
+	assert_not_contains(&without, &tab);
 	assert_not_contains(&without, &format!("href=\"/teams/{}/security\"", p.f.team));
 }
 

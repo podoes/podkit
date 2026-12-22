@@ -154,8 +154,8 @@ textarea.ui-field, .ui-textarea { height: auto; min-height: 5.5em; padding-block
 .ui-field[type="number"] { appearance: textfield; }
 .ui-field[type="number"]::-webkit-inner-spin-button, .ui-field[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
 /* Scroll areas inside the page get a thinner bar than the page's own. */
-:is(textarea.ui-field, .ui-log, .ui-palette-list, .ui-sidebar, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
-:is(textarea.ui-field, .ui-log, .ui-palette-list, .ui-sidebar, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
+:is(textarea.ui-field, .ui-log, .ui-palette-list, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(textarea.ui-field, .ui-log, .ui-palette-list, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
 
 /* Invalid once the user touched it (`:user-invalid`), or when the server says so with
    aria-invalid. Never on page load. */
@@ -605,29 +605,28 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* ---- App shell ----------------------------------------------------------------------- */
 
-/* The frame: a sidebar, and beside it the header over the page. The sidebar is part of every
-   page, so it carries `.ui-vt-chrome` and stays put through a page transition. Below 760px
-   the sidebar becomes a strip across the top and the places move to a tab bar at the bottom. */
+/* The frame: a floating sidebar, and beside it the header over the page. The sidebar is part of
+   every page, so it carries `.ui-vt-chrome` and stays put through a page transition. Below
+   760px it gives way to a floating header and tab bar. */
 .ui-shell {
 	display: grid;
-	grid-template-columns: var(--nav-w) minmax(0, 1fr);
+	grid-template-columns: calc(var(--nav-w) + 14px) minmax(0, 1fr);
 	min-height: 100dvh;
 }
 
-.ui-shell-main {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	grid-template-rows: auto 1fr;
-	min-width: 0;
-}
+.ui-shell-main { display: flex; min-width: 0; flex-direction: column; }
+.ui-shell-main > .ui-page { flex: 1; }
 
 .ui-vt-header { view-transition-name: ui-header; }
 
 .ui-sidebar {
-	position: sticky; inset-block-start: 0; display: flex; flex-direction: column; gap: 18px;
-	height: 100dvh; padding: 22px 14px 14px; overflow: auto;
-	border-inline-end: var(--bw) solid var(--border); background-color: var(--sidebar);
+	position: sticky; inset-block-start: 14px; display: flex; flex-direction: column; gap: var(--s-4); align-self: start;
+	height: calc(100dvh - 28px); margin: 14px 0 14px 14px; padding: 14px 12px 10px;
+	border: var(--bw) solid var(--border); border-radius: var(--r-xl); background-color: var(--sidebar); box-shadow: var(--sh-2), var(--sh-1);
 }
+.ui-side-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+/* Padded and pulled back by the same amount, so a focus ring at the edge is not clipped. */
+.ui-side-scroll { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: var(--s-3); margin: -3px; padding: 3px; overflow: hidden auto; }
 
 /* The brand: the podoes peeker (two eyes lifting the lid of a container), then the name in
    the display face. The box and lid are always the brand orange. */
@@ -678,24 +677,27 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	95%, 100% { transform: translate(0, 0); }
 }
 .ui-brand:focus-visible, .ui-nav-link:focus-visible, .ui-team-trigger:focus-visible, .ui-user-trigger:focus-visible,
-.ui-search:focus-visible, .ui-crumb-switch:focus-visible, .ui-crumb-link:focus-visible, .ui-palette-close:focus-visible {
+.ui-search:focus-visible, .ui-crumb-switch:focus-visible, .ui-crumb-link:focus-visible, .ui-palette-close:focus-visible,
+.ui-side-toggle:focus-visible, .ui-side-letter:focus-visible, .ui-agent-card:focus-visible, .ui-bar-back:focus-visible,
+.ui-pill:focus-visible, .ui-placenav-links a:focus-visible {
 	outline: 2px solid var(--ring); outline-offset: 2px;
 }
 
-/* Team switcher and user menu: one button that opens a menu. */
+/* A button that opens a menu: the team, the application, the account. */
 .ui-team-trigger, .ui-user-trigger {
-	display: flex; align-items: center; gap: var(--s-3); width: 100%; padding: var(--s-2) var(--s-3);
-	border: var(--bw) solid transparent; border-radius: var(--r-sm); background: none; color: var(--foreground);
+	display: flex; flex: none; align-items: center; border: var(--bw) solid transparent; background: none; color: var(--foreground);
 	font: inherit; font-size: var(--fs-md); text-align: start; cursor: pointer;
 	transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
-.ui-team-trigger { min-height: 46px; padding: 6px 10px 6px 8px; border-color: var(--border-emphasis); border-radius: var(--r-sm); background-color: color-mix(in oklab, var(--card) 70%, var(--sidebar)); }
+.ui-team-trigger { width: 100%; min-height: 46px; gap: var(--s-3); padding: 6px 10px 6px 8px; border-color: var(--border-emphasis); border-radius: var(--r-md); background-color: var(--card); }
+.ui-user-trigger { width: 34px; height: 34px; justify-content: center; padding: 0; border-radius: 50%; }
+.ui-user-trigger .ui-avatar { width: 30px; height: 30px; border-radius: 50%; font-size: var(--fs-xs); }
 .ui-team-trigger:hover, .ui-user-trigger:hover, .ui-team-trigger[aria-expanded="true"], .ui-user-trigger[aria-expanded="true"] { background-color: var(--accent); }
 .ui-team-trigger:active, .ui-user-trigger:active { transform: scale(var(--press-scale)); }
-.ui-team-name, .ui-user-name { display: grid; min-width: 0; flex: 1; overflow: hidden; line-height: 1.3; }
-.ui-team-title, .ui-user-title, .ui-team-sub, .ui-user-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-team-title, .ui-user-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
-.ui-team-sub, .ui-user-sub { font-size: var(--fs-xs); color: var(--muted-foreground); }
+.ui-team-name { display: grid; min-width: 0; flex: 1; overflow: hidden; line-height: 1.3; }
+.ui-team-title, .ui-team-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-team-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.ui-team-sub { font-size: var(--fs-xs); color: var(--muted-foreground); }
 .ui-team-chev { display: inline-flex; color: var(--subtle-foreground); }
 
 /* The team's tile: its initial on the accent. */
@@ -707,27 +709,66 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-menu-grow { min-width: 0; flex: 1; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-item[aria-current="true"] { font-weight: var(--fw-medium); }
 
-/* The places. Current: a wash, and the icon takes the accent. */
-.ui-nav-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+/* The places. Current: the orange fill, "where you are". */
+.ui-nav, .ui-side-project { display: flex; flex-direction: column; gap: 2px; }
+.ui-nav-list, .ui-nav-sub { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .ui-nav-link {
-	display: flex; align-items: center; gap: var(--s-3); height: 34px; padding-inline: 12px; border-radius: var(--r-sm);
+	position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 35px; padding-inline: 12px; border-radius: var(--r-sm);
 	color: var(--ink-soft); font-size: var(--fs-md); font-weight: var(--fw-medium); text-decoration: none;
 	transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 .ui-nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-nav-link .ui-icon { color: var(--subtle-foreground); transition: color var(--dur-1) var(--ease); }
-.ui-nav-link:hover { background-color: color-mix(in oklab, var(--accent) 60%, transparent); color: var(--foreground); }
-.ui-nav-link:active { background-color: var(--accent); transform: scale(var(--press-scale)); }
-.ui-nav-link[aria-current="page"] { background-color: var(--accent); color: var(--foreground); font-weight: var(--fw-bold); }
-.ui-nav-link[aria-current="page"] .ui-icon { color: var(--primary-text); }
+.ui-nav-link:hover { background-color: var(--accent); color: var(--foreground); }
+.ui-nav-link:active { transform: scale(var(--press-scale)); }
+.ui-nav-link[aria-current="page"] { background-color: var(--primary); color: var(--primary-foreground); font-weight: var(--fw-bold); }
+/* Indented under its parent, with a guide line. */
+.ui-nav-sub { margin-block-start: 2px; margin-inline-start: 19px; padding-inline-start: 9px; border-inline-start: var(--bw) solid var(--border); }
 
-.ui-chrome-foot { display: flex; align-items: center; margin-top: auto; }
-.ui-chrome-foot .ui-avatar { width: 30px; height: 30px; border-radius: 50%; background-color: var(--accent); font-size: var(--fs-xs); }
-/* The account sits at the foot in a card, like the design's agent card. */
-.ui-chrome-foot .ui-user-trigger { min-height: 52px; padding: var(--s-3) 10px; border-color: var(--border); border-radius: var(--r-sm); background-color: color-mix(in oklab, var(--card) 70%, var(--sidebar)); }
+.ui-side-project { padding-block-start: var(--s-3); border-block-start: var(--bw) solid var(--border); }
+.ui-side-project-name { color: var(--foreground); font-family: var(--font-display); font-weight: var(--fw-bold); }
+.ui-side-res .ui-logo { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; }
+.ui-side-res .ui-logo svg { width: 12px; height: 12px; }
+.ui-side-state { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-inline-start: auto; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+.ui-side-busy { color: var(--warning); }
+.ui-side-failed { color: var(--destructive); }
+.ui-nav-link[aria-current="page"] .ui-side-state { color: inherit; }
 
-/* The tab bar is for small screens only. */
-.ui-tabbar { display: none; }
+/* A place of its own: the way back, what it is, its pages. */
+.ui-side-back { min-height: 30px; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-side-title { margin: 0; padding-inline: 12px; font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+.ui-place-groups { margin-block-start: var(--s-2); padding-block-start: var(--s-2); border-block-start: var(--bw) solid var(--border); }
+.ui-place-group > summary { list-style: none; cursor: pointer; }
+.ui-place-group > summary::-webkit-details-marker { display: none; }
+.ui-place-chev { display: inline-flex; margin-inline-start: auto; color: var(--subtle-foreground); transition: rotate var(--dur-2) var(--ease); }
+.ui-place-group[open] .ui-place-chev { rotate: 90deg; }
+.ui-rail-only { display: none; }
+
+/* The foot: the server card, then the account, the projects and Settings. */
+.ui-chrome-foot { display: flex; flex-direction: column; gap: var(--s-3); }
+.ui-side-foot { display: flex; align-items: center; gap: 6px; padding-block-start: var(--s-3); border-block-start: var(--bw) solid var(--border); }
+.ui-side-settings { margin-inline-start: auto; }
+.ui-side-settings[aria-current="page"] { background-color: var(--primary); color: var(--primary-foreground); }
+.ui-side-letters { display: flex; min-width: 0; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ui-side-letter {
+	position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-sm); background-color: var(--secondary);
+	color: var(--ink-soft); font-size: var(--fs-xs); font-weight: var(--fw-bold); text-decoration: none;
+	transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.ui-side-letter:hover { background-color: var(--accent); color: var(--foreground); }
+.ui-side-letter[aria-current="true"] { background-color: var(--foreground); color: var(--background); }
+.ui-side-new { background-color: transparent; color: var(--muted-foreground); }
+.ui-side-letter > .ui-side-letter-mark { position: absolute; inset-block-start: -2px; inset-inline-end: -2px; }
+
+.ui-side-toggle {
+	display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-sm);
+	background: none; color: var(--muted-foreground); cursor: pointer;
+	transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+.ui-side-toggle:hover { background-color: var(--accent); color: var(--foreground); }
+.ui-side-toggle:active { transform: scale(var(--press-scale)); }
+
+/* The tab bar, the phone's back button, title, account and strip are for small screens only. */
+.ui-tabbar, .ui-bar-back, .ui-bar-title, .ui-bar-account, .ui-placenav { display: none; }
 
 /* ---- Header and breadcrumbs ---------------------------------------------------------- */
 
@@ -735,13 +776,14 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
    page never shows through unblurred text. */
 .ui-bar {
 	position: sticky; inset-block-start: 0; z-index: 5; display: flex; align-items: center; gap: var(--s-4);
-	height: var(--bar-h); padding-inline: var(--page-pad); border-block-end: var(--bw) solid var(--border); background-color: var(--background);
+	width: 100%; max-width: var(--page-max); min-height: var(--bar-h); margin-inline: auto; padding: 14px var(--page-pad) 0; background-color: var(--background);
 }
 @supports (backdrop-filter: blur(1px)) {
 	.ui-bar { background-color: color-mix(in oklab, var(--background) 88%, transparent); backdrop-filter: blur(8px); }
 }
 .ui-bar-actions { display: flex; flex: none; align-items: center; gap: var(--s-3); margin-inline-start: auto; }
-.ui-bar-bare { padding-inline: var(--s-6); }
+.ui-bar-bare { max-width: none; padding: 0 var(--s-6); border-block-end: var(--bw) solid var(--border); }
+.ui-crumbrow { display: flex; width: 100%; max-width: var(--page-max); margin-inline: auto; padding: var(--s-4) var(--page-pad) 0; }
 .ui-bar-user { color: var(--muted-foreground); font-size: var(--fs-sm); margin-inline-end: var(--s-3); }
 
 .ui-crumbs { min-width: 0; flex: 1; font-size: var(--fs-md); color: var(--muted-foreground); }
@@ -767,9 +809,9 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-crumb-more { display: none; }
 
 .ui-search {
-	display: flex; flex: none; align-items: center; gap: 10px; min-width: 286px; height: 42px; padding-inline: 14px 10px;
+	display: flex; flex: 0 1 420px; align-items: center; gap: 10px; min-width: 0; height: 44px; padding-inline: 14px 10px;
 	border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-md); background-color: var(--field); color: var(--muted-foreground);
-	font: inherit; font-size: var(--fs-sm); cursor: pointer;
+	font: inherit; font-size: var(--fs-md); cursor: pointer;
 	transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 .ui-search:hover { border-color: var(--input); color: var(--foreground); }
@@ -807,7 +849,11 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 }
 .ui-palette-option .ui-icon { color: var(--muted-foreground); }
 .ui-palette-option[aria-selected="true"] { background-color: var(--accent); }
-.ui-palette-detail { max-width: 45%; color: var(--muted-foreground); font-size: var(--fs-xs); }
+.ui-palette-text { display: grid; min-width: 0; flex: 1; line-height: 1.4; }
+.ui-palette-name b { font-weight: var(--fw-bold); }
+.ui-palette-detail { color: var(--muted-foreground); font-size: var(--fs-xs); }
+/* The key that opens the selected option; decoration, so it is not read out. */
+.ui-palette-option[aria-selected="true"]::after { content: "Enter" / ""; flex: none; padding: 1px 7px; border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-xs); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .ui-palette-empty { padding: var(--s-6) var(--s-5); color: var(--muted-foreground); font-size: var(--fs-sm); }
 
 .ui-palette-foot { display: flex; flex: none; gap: var(--s-5); padding: var(--s-3) var(--s-5); border-block-start: var(--bw) solid var(--border); color: var(--muted-foreground); font-size: var(--fs-xs); }
@@ -841,55 +887,65 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 }
 .ui-skip:focus-visible { translate: 0 0; outline: 2px solid var(--ring); outline-offset: 2px; }
 
-/* ---- Small screens: brand strip on top, tab bar at the bottom ------------------------- */
+/* ---- Small screens: floating header on top, floating tab bar at the bottom ------------- */
 
 @media (max-width: 760px) {
-	:root { --tab-h: 60px; }
+	/* The tab bar and its margin. */
+	:root { --tab-h: 78px; }
 	.ui-shell, .ui-shell-main { display: block; }
+	.ui-sidebar, #side-toggle-tip, #agent-card-tip { display: none; }
 
-	.ui-sidebar {
-		position: sticky; z-index: 20; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-3);
-		height: auto; padding: var(--s-2) var(--s-4); overflow: visible; border-inline-end: 0; border-block-end: var(--bw) solid var(--border);
+	.ui-bar {
+		position: static; gap: var(--s-2); width: auto; min-height: 0; margin: 10px 10px 0; padding: 8px;
+		border: var(--bw) solid var(--border); border-radius: var(--r-xl); backdrop-filter: none; background-color: var(--sidebar);
 	}
-	.ui-brand { min-height: 44px; }
-	.ui-sidebar > .ui-nav { display: none; }
-	.ui-team-trigger { width: auto; min-width: 44px; min-height: 44px; justify-content: center; padding: var(--s-2); }
-	.ui-team-name, .ui-team-chev { display: none; }
-	.ui-chrome-foot { margin-top: 0; margin-inline-start: auto; }
-	.ui-user-trigger { width: 44px; height: 44px; justify-content: center; padding: 0; }
-	.ui-user-name { display: none; }
+	.ui-bar-back { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--r-sm); background-color: var(--secondary); text-decoration: none; }
+	.ui-bar-back.ui-icon-btn { background-color: var(--secondary); }
+	.ui-bar-title { display: block; min-width: 0; flex: 1; overflow: hidden; margin: 0; font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
+	.ui-bar-actions { gap: 0; margin: 0; }
+	.ui-bar-account { display: grid; place-items: center; width: 44px; height: 44px; }
+	.ui-bar .ui-search { flex: none; width: 44px; justify-content: center; padding: 0; border-color: transparent; background: none; }
+	.ui-search-kbd { display: none; }
+	/* Visually hidden, not display:none: the button's accessible name is this label. */
+	.ui-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	.ui-bar-actions .ui-icon-btn { width: 44px; height: 44px; border-color: transparent; }
 
-	.ui-bar { position: static; height: auto; min-height: 44px; padding: var(--s-2) var(--s-4); backdrop-filter: none; background-color: var(--background); }
+	.ui-crumbrow { padding: var(--s-3) var(--s-4) 0; }
+	.ui-crumbrow-team { display: none; }
+	/* The top bar has the team (account menu) and the page's name, so the trail keeps what
+	   switches: the project and the environment. */
+	.ui-crumbrow .ui-crumb:first-child:not(.ui-crumb-more), .ui-crumbrow .ui-crumb:last-child:not(:has(.ui-crumb-switch)) { display: none; }
+	.ui-crumbrow .ui-crumb:first-child:not(.ui-crumb-more) + .ui-crumb::before { content: none; }
 	.ui-crumbs { overflow-x: auto; scrollbar-width: none; }
 	.ui-crumbs { font-size: var(--fs-sm); }
 	.ui-crumbs .ui-crumb-mark { display: none; }
 	.ui-crumb + .ui-crumb::before { padding-inline: var(--s-1); }
-	.ui-bar-actions { gap: 0; }
 	.ui-crumb-link, .ui-crumb-current { max-width: 9rem; }
 	.ui-crumb-more { display: inline-flex; }
 	.ui-crumb-mid { display: none; }
 	.ui-crumb-link, .ui-crumb-switch { min-height: 44px; }
 	.ui-crumb-link { display: inline-flex; align-items: center; }
 	.ui-crumb-switch { width: 44px; }
-	.ui-search { min-width: 0; width: 44px; height: 44px; padding: 0; justify-content: center; }
-	.ui-search-kbd { display: none; }
-	/* Visually hidden, not display:none: the button's accessible name is this label. */
-	.ui-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-	.ui-bar-actions .ui-icon-btn { width: 44px; height: 44px; }
+
+	/* The strip that stands for a place's sidebar: group pills, then that group's pages. */
+	.ui-placenav { display: grid; gap: var(--s-3); grid-template-columns: minmax(0, 1fr); padding: var(--s-3) var(--s-4) 0; }
+	.ui-placenav ul { display: flex; gap: var(--s-2); margin: 0; padding: 3px; overflow-x: auto; scrollbar-width: none; list-style: none; }
+	.ui-pill, .ui-placenav-links a { display: flex; flex: none; align-items: center; min-height: 44px; padding-inline: var(--s-4); white-space: nowrap; text-decoration: none; font-size: var(--fs-sm); color: var(--ink-soft); }
+	.ui-pill { border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-pill); }
+	.ui-pill[aria-current="true"] { background-color: var(--accent); color: var(--foreground); font-weight: var(--fw-bold); }
+	.ui-placenav-links a { border-radius: var(--r-sm); background-color: var(--secondary); }
+	.ui-placenav-links a[aria-current="page"] { background-color: var(--primary); color: var(--primary-foreground); font-weight: var(--fw-bold); }
 
 	.ui-page { padding: var(--s-4) var(--s-4) calc(var(--tab-h) + var(--s-7)); gap: var(--s-4); }
 	.ui-page-head { align-items: stretch; }
 	.ui-page-actions { width: 100%; }
 
 	.ui-tabbar {
-		position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 30; display: block;
-		padding-block-end: env(safe-area-inset-bottom); border-block-start: var(--bw) solid var(--border); background-color: var(--card);
+		position: fixed; inset-inline: 10px; inset-block-end: calc(10px + env(safe-area-inset-bottom)); z-index: 30; display: block; padding: 5px;
+		border: var(--bw) solid var(--border); border-radius: var(--r-xl); background-color: var(--sidebar); box-shadow: var(--sh-2), var(--sh-1);
 	}
-	.ui-tabbar .ui-nav-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 0; }
-	.ui-tabbar .ui-nav-link {
-		flex-direction: column; justify-content: center; gap: 2px; min-height: var(--tab-h); height: auto; padding: var(--s-2) 0;
-		border-radius: 0; font-size: var(--fs-xs); text-align: center;
-	}
+	.ui-tabbar .ui-nav-list { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px; }
+	.ui-tabbar .ui-nav-link { flex-direction: column; justify-content: center; gap: 3px; min-height: 56px; padding: var(--s-2) 0; font-size: var(--fs-xs); text-align: center; }
 	.ui-tabbar .ui-nav-link .ui-icon { width: 20px; height: 20px; }
 	.ui-tabbar .ui-nav-link:focus-visible { outline-offset: -3px; }
 
@@ -897,22 +953,11 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-shell ~ #toasts { bottom: calc(var(--tab-h) + var(--s-4)); }
 	.ui-palette-option { min-height: 3rem; }
 	.ui-palette-foot { display: none; }
+	.ui-palette-option[aria-selected="true"]::after { display: none; }
 }
 
 /* ---- Settings ---------------------------------------------------------------------------- */
 
-/* The sections column beside the page's cards. */
-.ui-settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s-6); align-items: start; }
-.ui-snav ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.ui-snav-link {
-	display: flex; align-items: center; gap: var(--s-3); min-height: var(--ctl-h); padding: var(--s-2) var(--s-3);
-	border-radius: var(--r-md); color: var(--muted-foreground); font-size: var(--fs-sm); text-decoration: none;
-	transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-.ui-snav-link:hover { background-color: var(--secondary); color: var(--foreground); }
-.ui-snav-link:active { transform: scale(var(--press-scale)); }
-.ui-snav-link[aria-current="page"] { background-color: var(--accent); color: var(--foreground); }
-.ui-snav-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .ui-settings-main, .ui-settings-members, .ui-settings-roles { display: grid; gap: var(--s-5); min-width: 0; }
 
 /* A form row: fields side by side; the invite form is email, role and the button. */
@@ -947,9 +992,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-theme-opt-hint { font-size: var(--fs-sm); color: var(--muted-foreground); }
 
 @media (max-width: 760px) {
-	.ui-settings, .ui-field-row, .ui-field-row-inv { grid-template-columns: minmax(0, 1fr); }
-	.ui-snav ul { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; }
-	.ui-snav-link { min-height: 44px; white-space: nowrap; }
+	.ui-field-row, .ui-field-row-inv { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- Sign in and sign up: a column on the bare page ------------------------------------------ */
@@ -1668,7 +1711,7 @@ code.font-mono { font-size: 0.92em; }
 /* On a phone the page you are on keeps its name; the crumbs before it give way first. */
 @media (max-width: 760px) {
 	.ui-crumb:not(:last-child) { flex: 0 1 auto; }
-	.ui-crumb:not(:last-child) .ui-crumb-link { max-width: 5rem; }
+	.ui-crumb:not(:last-child) .ui-crumb-link { max-width: 7rem; }
 	.ui-crumb:last-child { flex: 1 1 auto; min-width: 6rem; }
 }
 
@@ -1750,11 +1793,6 @@ code.font-mono { font-size: 0.92em; }
 .ui-res-kind .ui-sev-act { padding-block: 0; line-height: 0.875rem; }
 
 /* == infrastructure ============================================================================ */
-/* The sidebar's Infrastructure group: a small heading over its own list. */
-.ui-nav { display: flex; flex-direction: column; gap: 16px; }
-.ui-nav-group { display: grid; gap: 6px; }
-.ui-nav-heading { margin: 0; padding-inline: 12px; color: var(--subtle-foreground); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
-
 /* The overview: one section per server, then the table. */
 .ui-infra { display: grid; gap: var(--s-6); min-width: 0; }
 .ui-infra-where, .ui-infra-netcard { min-width: 0; }
@@ -2081,23 +2119,10 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-card-b:has(> .ui-empty:only-child) { padding: 0; }
 
 /* == sidebar rail ==
-   The sidebar folds to a 56 px icon rail (`.ui-shell-collapsed`, set by the `sidebar` cookie on the
-   server and by `[` or the toggle in page.js). Labels give way by max-width and opacity so the
-   change animates with the grid column; below 760 px the strip and tab bar are unchanged. */
-.ui-sidebar .ui-nav-link, .ui-side-toggle, .ui-sidebar .ui-team-trigger, .ui-sidebar .ui-user-trigger, .ui-sidebar .ui-brand { gap: 0; }
-.ui-sidebar .ui-nav-label, .ui-side-toggle .ui-nav-label, .ui-sidebar .ui-brand-name, .ui-sidebar .ui-team-name, .ui-sidebar .ui-user-name { margin-inline-start: 10px; max-width: 14rem; }
-.ui-sidebar .ui-team-name, .ui-sidebar .ui-user-name { margin-inline-end: var(--s-3); }
-.ui-sidebar { overflow-x: hidden; }
-.ui-chrome-foot { flex-direction: column; align-items: stretch; gap: var(--s-2); }
-.ui-side-toggle {
-	display: flex; align-items: center; height: 34px; padding-inline: 12px; border: 0; border-radius: var(--r-sm);
-	background: none; color: var(--muted-foreground); font: inherit; font-size: var(--fs-sm); text-align: start; cursor: pointer;
-	transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-.ui-side-toggle .ui-icon { color: var(--subtle-foreground); }
-.ui-side-toggle:hover { background-color: var(--secondary); color: var(--foreground); }
-.ui-side-toggle:active { background-color: var(--accent); transform: scale(var(--press-scale)); }
-.ui-side-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+   The sidebar hides to a narrow rail of icons (`.ui-shell-collapsed`, set by the `sidebar`
+   cookie on the server and by `[` or the toggle). Labels give way by max-width and opacity, so
+   they stay in the accessibility tree and the change can animate. A group of a place is one
+   icon that opens its first page. */
 .ui-when-collapsed { display: none; }
 .ui-shell-collapsed .ui-when-open { display: none; }
 .ui-shell-collapsed .ui-when-collapsed { display: inline; }
@@ -2105,55 +2130,55 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 @supports (position-area: block-end) {
 	.ui-tip-side { position-area: inline-end; margin-top: 0; margin-inline-start: var(--s-3); position-try-fallbacks: flip-inline; }
 }
-.ui-shell:not(.ui-shell-collapsed) li > .ui-tip-side { display: none !important; }
-@media (max-width: 760px) {
-	.ui-side-toggle, #side-toggle-tip { display: none; }
-}
+.ui-shell:not(.ui-shell-collapsed) [id^="nav-tip-"] { display: none !important; }
+.ui-shell:not(.ui-shell-collapsed) #agent-card-tip { display: none !important; }
 @media (min-width: 761px) {
-	.ui-shell-collapsed { --nav-w: 56px; }
-	.ui-shell-collapsed .ui-sidebar { padding-inline: var(--s-3); }
-	.ui-shell-collapsed .ui-nav-label, .ui-shell-collapsed .ui-brand-name, .ui-shell-collapsed .ui-team-name, .ui-shell-collapsed .ui-user-name {
-		max-width: 0; margin-inline: 0; opacity: 0; flex: none;
+	.ui-shell-collapsed { --nav-w: 64px; }
+	.ui-shell-collapsed .ui-sidebar { padding-inline: 8px; }
+	.ui-shell-collapsed .ui-side-top, .ui-shell-collapsed .ui-side-foot { flex-direction: column; }
+	.ui-shell-collapsed .ui-side-settings { margin: 0; }
+	.ui-shell-collapsed .ui-side-letters, .ui-shell-collapsed .ui-place-group, .ui-shell-collapsed .ui-side-head .ui-team-name,
+	.ui-shell-collapsed .ui-side-head .ui-team-chev, .ui-shell-collapsed .ui-team-chev, .ui-shell-collapsed .ui-agent-text { display: none; }
+	.ui-shell-collapsed .ui-rail-only { display: flex; }
+	.ui-shell-collapsed .ui-rail-only[aria-current="true"] { background-color: var(--accent); color: var(--foreground); }
+	.ui-shell-collapsed .ui-place-groups { border: 0; margin: 0; padding: 0; }
+	.ui-shell-collapsed .ui-nav-sub { margin-inline-start: 0; padding-inline-start: 0; border: 0; }
+	.ui-shell-collapsed .ui-brand, .ui-shell-collapsed .ui-nav-link, .ui-shell-collapsed .ui-team-trigger { justify-content: center; gap: 0; padding-inline: 0; }
+	.ui-shell-collapsed .ui-team-trigger { min-height: 40px; }
+	.ui-shell-collapsed .ui-nav-label, .ui-shell-collapsed .ui-brand-name, .ui-shell-collapsed .ui-side-title, .ui-shell-collapsed .ui-side-word, .ui-shell-collapsed .ui-team-name {
+		max-width: 0; flex: none; margin: 0; padding: 0; overflow: hidden; opacity: 0;
 	}
-	.ui-shell-collapsed .ui-team-chev { display: none; }
-	.ui-shell-collapsed .ui-nav-link, .ui-shell-collapsed .ui-side-toggle, .ui-shell-collapsed .ui-team-trigger,
-	.ui-shell-collapsed .ui-user-trigger, .ui-shell-collapsed .ui-brand { justify-content: center; padding-inline: 0; }
+	.ui-shell-collapsed .ui-side-state { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; gap: 0; }
+	.ui-shell-collapsed .ui-side-project { align-items: stretch; }
+	.ui-shell-collapsed .ui-agent-card { justify-content: center; padding-inline: 0; }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
 	.ui-shell { transition: grid-template-columns var(--dur-3) var(--ease); }
-	.ui-sidebar .ui-nav-label, .ui-side-toggle .ui-nav-label, .ui-sidebar .ui-brand-name, .ui-sidebar .ui-team-name, .ui-sidebar .ui-user-name {
-		transition: max-width var(--dur-3) var(--ease), margin var(--dur-3) var(--ease), opacity var(--dur-2) var(--ease);
-	}
-	.ui-sidebar .ui-nav-link, .ui-side-toggle, .ui-sidebar .ui-team-trigger, .ui-sidebar .ui-user-trigger, .ui-sidebar .ui-brand {
-		transition-property: background-color, border-color, color, transform, padding; transition-duration: var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-3);
-	}
 }
 
-/* == agent card ==
-   At the sidebar's foot, above the account: the Podman the team's agents run and how many
-   servers answer, as a link to the servers page. The rail keeps the dot alone (the tooltip has
-   the figures); below 760 px it is not shown. */
+/* == server card ==
+   At the sidebar's foot: how many servers answer, their memory and the Podman they run, as a
+   link to the servers page. The rail keeps the dot alone (the tooltip has the figures). */
 .ui-agent-card {
-	display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
-	border: var(--bw) solid var(--border); border-radius: var(--r-sm); background-color: color-mix(in oklab, var(--card) 70%, var(--sidebar));
+	display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background-color: var(--secondary);
 	color: var(--foreground); text-decoration: none;
-	transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease), padding var(--dur-3) var(--ease);
+	transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 .ui-agent-card:hover { background-color: var(--accent); }
 .ui-agent-card:active { transform: scale(var(--press-scale)); }
-.ui-agent-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .ui-agent-card > .ui-dot { margin-top: 0.3rem; }
-.ui-agent-text { display: grid; min-width: 0; flex: 1; line-height: 1.35; }
-.ui-agent-title { font-size: var(--fs-xs); font-weight: var(--fw-bold); }
-.ui-agent-line { overflow: hidden; color: var(--muted-foreground); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
-.ui-shell:not(.ui-shell-collapsed) #agent-card-tip { display: none !important; }
-@media (max-width: 760px) {
-	.ui-agent-card, #agent-card-tip { display: none; }
-}
-@media (min-width: 761px) {
-	.ui-shell-collapsed .ui-agent-card { justify-content: center; padding-inline: 0; }
-	.ui-shell-collapsed .ui-agent-text { display: none; }
-}
+.ui-agent-text { display: grid; min-width: 0; flex: 1; gap: 6px; line-height: 1.35; font-size: var(--fs-xs); }
+.ui-agent-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s-3); }
+.ui-agent-title { color: var(--muted-foreground); }
+.ui-agent-mem { font-weight: var(--fw-medium); }
+.ui-agent-bar { appearance: none; display: block; width: 100%; height: 7px; overflow: hidden; border: 0; border-radius: var(--r-pill); background: var(--border-strong); }
+.ui-agent-bar::-webkit-progress-bar { background: var(--border-strong); }
+.ui-agent-bar::-webkit-progress-value { background: var(--chart-1); }
+.ui-agent-bar::-moz-progress-bar { background: var(--chart-1); }
+.ui-agent-line { overflow: hidden; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+
+/* A jump to a card (the application's sidebar) stops below the sticky header. */
+[id]:target { scroll-margin-top: calc(var(--bar-h) + var(--s-4)); }
 
 /* == save bar ==
    Shown only while a form differs from its snapshot (`data-dirty`, set by the bar's own
@@ -2204,18 +2229,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 	.ui-chart-tip { inset: auto; position-anchor: var(--an); position-area: inline-end; margin-inline: var(--s-3); position-try-fallbacks: flip-inline; }
 }
 
-/* == sidebar rail: nav groups ==
-   The Infrastructure heading is wider than the 56 px rail. In the grid it stretched the column, so the
-   centered icons of that group were pushed past the sidebar edge and clipped. The column is now capped
-   to the sidebar, and the heading folds to a hairline (its text stays in the accessibility tree). */
-.ui-nav-group { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 761px) {
-	.ui-shell-collapsed .ui-nav-heading {
-		height: 1px; margin-block: var(--s-2); padding: 0; overflow: hidden; background-color: var(--border);
-		color: transparent; white-space: nowrap;
-	}
-}
-
 /* == infra design review (DR) ==
    Fixes from the designer review of the infra batch.
    One block, appended: nothing above it was reordered. */
@@ -2255,16 +2268,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 	.ui-row > .ui-row-end { grid-column: 2 / -1; justify-content: flex-start; flex-wrap: wrap; }
 }
 
-/* Sidebar rail: centering the icons with `justify-content` flipped at once on click, so a short label
-   (Keys, Models) jumped sideways before the width eased. The icon now stays put in the flow and its
-   side padding eases to the centered value, like the width does. Fixed numbers, not a percentage: a
-   percentage resolves against the column while it is still wide, and overshot by 12 px. */
-@media (min-width: 761px) {
-	.ui-shell-collapsed .ui-nav-link, .ui-shell-collapsed .ui-side-toggle { justify-content: flex-start; padding-inline: calc((var(--nav-w) - 2 * var(--s-3) - 1em) / 2); }
-	.ui-shell-collapsed .ui-brand { justify-content: flex-start; padding-inline: calc((var(--nav-w) - 2 * var(--s-3) - 20px) / 2); }
-	.ui-shell-collapsed .ui-team-trigger, .ui-shell-collapsed .ui-user-trigger { justify-content: flex-start; padding-inline: calc((var(--nav-w) - 2 * var(--s-3) - 24px) / 2); }
-}
-
 /* A stacked table row whose last cell is only a row menu (Keys, Git providers): the menu sits in the
    card's top-right corner instead of taking a row of its own, left-aligned under the values. */
 @container (width < 36rem) {
@@ -2280,10 +2283,11 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-sev-act { padding-inline: var(--s-3); }
 
 /* == notifications == */
-/* The bell: the unread count sits on the icon's top-right corner. Not colour alone: the count is
-   also in the link's accessible name. */
+/* The bell: a square button with the unread count on its corner. Not colour alone: the count
+   is also in the link's accessible name. */
 .ui-bell { position: relative; }
-.ui-bell-count { position: absolute; inset-block-start: 2px; inset-inline-end: 0; min-width: 1.25em; padding-inline: 0.3em; border-radius: var(--r-pill); background-color: var(--destructive-mark); color: var(--destructive-foreground); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1.4; text-align: center; pointer-events: none; }
+@media (min-width: 761px) { .ui-bar .ui-bell { width: 44px; height: 44px; border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-md); } }
+.ui-bell-count { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; min-width: 1.25em; padding-inline: 0.3em; border-radius: var(--r-pill); background-color: var(--primary); color: var(--primary-foreground); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1.4; text-align: center; pointer-events: none; }
 
 /* The notification history: one row per event, unread ones tinted. */
 .ui-notes { display: grid; margin: 0; padding: 0; list-style: none; }

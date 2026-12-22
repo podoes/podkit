@@ -421,7 +421,7 @@ curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicati
 
 A deployment has `status` (`queued`, `building`, `deploying`, `running`, `failed`, `stopped`, `crashed`, `cancelled`) and, when the application has a health gate, `health` (`waiting`, `healthy`, `unhealthy`: the old container kept serving, `rolled_back`: it went live, failed and the previous image was put back) with `health_detail`. Both the list and `GET …/deployments/{id}` carry them.
 
-`POST …/env-vars/bulk` sets every good line of a `.env` text in one transaction, the same rules as the Environment tab's paste box: blank lines and `#` comments are skipped, `export ` is allowed, a value in matching quotes is taken as is, an unquoted one loses a trailing ` # comment`. At most 500 lines. Variables not in the text are left alone. Lines that do not parse are skipped and listed in `errors` by `line` and `message`, never by content. It needs `create env_var` (scope `write`) and is audit-logged as `env_var.bulk_set` with the names only. Values are write-only: no endpoint returns one.
+`POST …/env-vars/bulk` sets every good line of a `.env` text in one transaction, the same rules as the paste box on an application's Variables page: blank lines and `#` comments are skipped, `export ` is allowed, a value in matching quotes is taken as is, an unquoted one loses a trailing ` # comment`. At most 500 lines. Variables not in the text are left alone. Lines that do not parse are skipped and listed in `errors` by `line` and `message`, never by content. It needs `create env_var` (scope `write`) and is audit-logged as `env_var.bulk_set` with the names only. Values are write-only: no endpoint returns one.
 
 ## Sleep when idle
 

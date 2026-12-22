@@ -12,8 +12,8 @@ Assets are vendored in `crates/ui/static/` and listed in `NOTICE`.
 grounds, one orange for actions and places, sand for charts, a rose for danger. Inter for
 text, JetBrains Mono for code-like values and Sora for display type (brand, page, card and
 section titles, the big numbers of stat cards). The design has one theme; the light scheme is
-the same system on warm paper. The values in `theme.css` are the reference. The sidebar groups
-its places under Build, Infrastructure, Observe and Admin; figures under a head are stat
+the same system on warm paper. The values in `theme.css` are the reference. One sidebar at a
+time: the team's places, or an application's or the settings' own list; figures under a head are stat
 cards (`.ui-stats`); a project's resources are service cards (`.ui-res`); the environments
 of a project are chips.
 
@@ -128,10 +128,10 @@ line chart uses `chart-1` to `chart-3`, and `warning` / `destructive-mark` for 4
 | Motion | `--dur-1` 90ms, `--dur-2` 160ms, `--dur-3` 240ms, `--ease-out` | see Motion |
 | Widths | page content `max-w-4xl` (forms, detail) to `max-w-7xl` (lists, gallery); dialogs 32rem, wide 48rem | |
 
-Layout: a left sidebar (`sidebar` tokens) 244px wide, foldable to a 56px icon rail; below
-760px it becomes a strip across the top with a tab bar at the bottom. Beside it a header strip
-with breadcrumb, search, notifications and theme, over the content on `background`. The shell
-is described in "App shell" below.
+Layout: a floating sidebar (`sidebar` tokens) 256px wide with 14px of page around it, hidden to
+a 64px icon rail by its own button or `[`; below 760px it gives way to a floating header and tab
+bar. Beside it search and the bell over the breadcrumbs, then the content on `background`. The
+shell is described in "App shell" below.
 
 ## Theme
 
@@ -340,7 +340,8 @@ plus text; icon-only needs an `aria-label` on its control.
 
 ### Theme toggle (`theme_toggle.rs`)
 
-Three-button group (system, light, dark) in the header; a form posting to `/theme`.
+Three-button group (system, light, dark); a form posting to `/theme`. The shell offers the same
+choice in the account menu.
 
 ## App shell
 
@@ -349,15 +350,23 @@ Code: `crates/ui/src/shell/` (`nav`, `sidebar`, `header`, `palette`, `prefs`), e
 the palette's key handling is section 5 of `podkit.js`. Pages live in
 `crates/ui/src/pages/<area>/` (one `router()` per area, merged in `lib.rs`).
 
-- **Sidebar:** team switcher on top (a menu), the nav (Projects, Templates, Models; then an
-  **Infrastructure** section with Overview, Servers, Networks, Keys, Registries, Git providers,
-  Security and S3 destinations; then Settings: Team, Members, Registration, Hugging Face token,
-  API tokens, Appearance), the
-  user menu at the bottom (theme, sign out). `shell::nav` is the one list; a link the role may not
-  use is not rendered, and the palette uses the same list. It folds to icons (the panel button in
-  the header; the choice is the `sidebar` cookie, so the server renders the folded state in the
-  first byte and nothing jumps). Below `md` the same content is a modal `<dialog>` drawer opened
-  from the header; Esc, a click outside or its close button close it.
+- **Sidebar:** the brand with the hide button; the team switcher; Projects, Servers (with
+  Overview and Networks under it while on one of them), Models, Templates, Uptime, Logs; then,
+  inside a project, its name and the resources of the environment in view, marked only when one
+  is deploying, starting or failed. At the foot the server card (servers answering, memory in
+  use, Podman), the account menu (teams, Account, theme, sign out), a letter per project, "new
+  project" and Settings. The hidden state is the `sidebar` cookie, so the server renders it in
+  the first byte and nothing jumps.
+- **A sidebar per place:** inside an application or the settings the list is that place's own
+  (`shell::Place`), with a way back, so there is never a second menu beside it. Settings groups
+  Team, Connections, This podkit and You (`nav::settings_groups`); an application lists
+  Overview, Deployments, Logs, Monitoring, Terminal and the groups Settings, Network, Scale,
+  Protect and Connect. Entries for a card on another page are anchors. A link the role may not
+  use is not rendered, and the palette uses the same lists.
+- **Phone:** the header holds the way back (or the team's mark), the page's name, search, the
+  bell and the account menu; the tab bar holds Projects, Servers, Models, Templates and
+  Settings. A place's sidebar becomes a strip of group pills over a row of its pages; the
+  Servers tab's row also reaches Overview, Networks, Uptime and Logs.
 - **Breadcrumbs:** team › project › environment › resource. Pass only the part from the section
   down; the shell adds the team and, on a project's pages (`ctx.scope`), the environment, and puts
   a switcher menu on team, project and environment. `?environment=<id>` picks the environment in

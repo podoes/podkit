@@ -60,9 +60,8 @@ section_members_remove() {
 	echo "ok   member $member_id: token 401, session 404, second removal 404"
 }
 
-# The Quiet settings layout, the sign-in page and the error pages.
+# The settings sidebar, the sign-in page and the error pages.
 section_settings() {
-	expect_page "/teams/$TEAM/settings" 'class="ui-snav"'
 	expect_page "/teams/$TEAM/settings" 'aria-label="Settings sections"'
 	expect_page "/teams/$TEAM/members" "Add a member"
 	expect_page "/teams/$TEAM/settings/appearance" 'class="ui-theme-opts"'

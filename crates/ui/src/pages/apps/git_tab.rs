@@ -560,7 +560,7 @@ fn rules_card(
 					))
 					(card_content(&html! { div class="flex flex-col gap-4" { (rules_fields(has_provider)) } }))
 				}))
-				(previews_card::settings_card(previews, true))
+				div id="previews" { (previews_card::settings_card(previews, true)) }
 				(save_bar(&fields))
 			}
 		} @else {
@@ -568,7 +568,7 @@ fn rules_card(
 				(card_section("Autodeploy", None, None))
 				(card_content(&rules_summary(view.settings.as_ref())))
 			}))
-			(previews_card::settings_card(previews, false))
+			div id="previews" { (previews_card::settings_card(previews, false)) }
 		}
 	}
 }

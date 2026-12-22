@@ -141,10 +141,12 @@ fn summary(
 				}
 			}))
 		}))
-		(card(&html! {
-			(card_section("Replicas", None, None))
-			(card_content(&replicas::summary(replica_config)))
-		}))
+		div id="replicas" {
+			(card(&html! {
+				(card_section("Replicas", None, None))
+				(card_content(&replicas::summary(replica_config)))
+			}))
+		}
 		(card(&html! {
 			(card_section("Health", None, None))
 			(card_content(&health::summary(health_config)))
@@ -221,15 +223,17 @@ fn edit_form(
 					}
 				}
 				(section("Runtime", None, &runtime_fields()))
-				(section(
-					"Replicas",
-					Some(
-						"Several copies of the application behind its one URL. Applies from the next deploy. \
-						 The first time you go from one replica to several, or turn sticky sessions on or off, \
-						 that deploy briefly interrupts the route.",
-					),
-					&replicas::fields(replica_settings),
-				))
+				div id="replicas" {
+					(section(
+						"Replicas",
+						Some(
+							"Several copies of the application behind its one URL. Applies from the next deploy. \
+							 The first time you go from one replica to several, or turn sticky sessions on or off, \
+							 that deploy briefly interrupts the route.",
+						),
+						&replicas::fields(replica_settings),
+					))
+				}
 				(section(
 					"Health",
 					Some("Deploys wait for the new container to be healthy before it takes over. Applies from the next deploy."),
@@ -306,9 +310,9 @@ async fn general_page(
 	let content = html! {
 		div class="flex flex-col gap-6" {
 			(content)
-			(super::failover::card_for(&base, &failover, ctx.perms.can(Action::Update, Resource::Application)))
-			(super::sleep::card_for(&base, &sleep, ctx.perms.can(Action::Update, Resource::Application)))
-			(super::canary::card_for(&base, &canary, ctx.perms.can(Action::Update, Resource::Application)))
+			div id="failover" { (super::failover::card_for(&base, &failover, ctx.perms.can(Action::Update, Resource::Application))) }
+			div id="sleep" { (super::sleep::card_for(&base, &sleep, ctx.perms.can(Action::Update, Resource::Application))) }
+			div id="canary" { (super::canary::card_for(&base, &canary, ctx.perms.can(Action::Update, Resource::Application))) }
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Settings, &content).await)

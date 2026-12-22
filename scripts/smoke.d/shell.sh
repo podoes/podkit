@@ -23,6 +23,8 @@ section_shell() {
 		"$(jq -n --arg n "$name" --arg s "smoke-shell-$suffix" '{name: $n, slug: $s}')" | jq -er .id)"
 	expect_page "/teams/$TEAM/projects/$project" 'id="crumb-project" popover'
 	expect_page "/teams/$TEAM/projects/$project" 'id="crumb-environment" popover'
+	# The sidebar lists the project the page is in.
+	expect_page "/teams/$TEAM/projects/$project" 'class="ui-side-project"'
 	expect_page "/teams/$TEAM/search?q=Shell%20smoke%20$suffix" "$name"
 	api DELETE "/api/v1/teams/$TEAM/projects/$project" >/dev/null 2>&1 || true
 

@@ -178,6 +178,9 @@
 		else if (!$("dialog[open]")) p.showModal();
 	});
 
+	/* `?new` (the sidebar's "New project") opens the page's create dialog. */
+	if (new URLSearchParams(location.search).has("new")) $("#project-create")?.showModal();
+
 	/* Theme: the form posts for the cookie; the page changes at once. Works without script too. */
 	d.addEventListener("submit", (e) => {
 		const form = at(e);

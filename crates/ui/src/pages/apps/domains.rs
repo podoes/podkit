@@ -279,13 +279,15 @@ async fn domains_page(
 				}
 			}))
 			@if can_create { (add_domain_card(ctx.team.id, &list.providers, list.tunnel, &add)) }
-			(super::edge::card_for(
-				&base,
-				&edge,
-				&team_servers,
-				&app.server_name,
-				ctx.perms.can(Action::Update, Resource::Application),
-			))
+			div id="edge" {
+				(super::edge::card_for(
+					&base,
+					&edge,
+					&team_servers,
+					&app.server_name,
+					ctx.perms.can(Action::Update, Resource::Application),
+				))
+			}
 			(access::section(&ctx, &base, &rules, access::client_ip(&parts)))
 			(super::tailnet::tailnet_card(
 				&base,

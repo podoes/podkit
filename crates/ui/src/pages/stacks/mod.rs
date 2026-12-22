@@ -69,6 +69,6 @@ pub(super) fn project_url(team: TeamId, project: ProjectId) -> String {
 	format!("/teams/{team}/projects/{project}")
 }
 
-pub(super) fn stack_url(team: TeamId, project: ProjectId, stack: i64) -> String {
+pub(crate) fn stack_url(team: TeamId, project: ProjectId, stack: i64) -> String {
 	format!("/teams/{team}/projects/{project}/stacks/{stack}")
 }

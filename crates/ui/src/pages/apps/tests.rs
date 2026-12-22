@@ -2186,7 +2186,7 @@ async fn the_models_tab_says_when_no_model_is_linked(db: PgPool) {
 	assert_eq!(s, StatusCode::FORBIDDEN);
 	assert_contains(&page, "permission");
 	let (_, _, page) = get_html(&f.app, &f.url(""), Some(&carol)).await;
-	assert_not_contains(page_main(&page), &format!("{}/models\"", f.url("")));
+	assert_not_contains(&page, &format!("{}/models\"", f.url("")));
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -2663,7 +2663,7 @@ async fn quadlet_tab_shows_the_units_and_never_a_value(db: PgPool) {
 	f.set_env("API_KEY", SECRET).await;
 	let page = f.page("quadlet").await;
 	let main = page_main(&page);
-	assert_contains(main, ">Quadlet</a>");
+	assert_contains(&page, &format!("href=\"{}\"", f.url("quadlet")));
 	assert_contains(main, "Generated Quadlet unit");
 	assert_contains(main, &format!("podkit-app-{}.container", f.application));
 	assert_contains(
