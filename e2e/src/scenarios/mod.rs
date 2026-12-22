@@ -7,6 +7,7 @@ mod common;
 mod containers;
 mod dns;
 mod dogfood;
+mod egress;
 mod failover;
 mod forgejo;
 mod iac;
@@ -20,6 +21,7 @@ mod sleep;
 mod templates;
 mod tls;
 mod trusted_proxies;
+mod volumes;
 
 use anyhow::Result;
 use futures_util::FutureExt;
@@ -78,6 +80,8 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
 	("builds.remote", scenario!(builds::remote)),
+	("egress.limit.live", scenario!(egress::limit_live)),
+	("volumes.backup.live", scenario!(volumes::backup_live)),
 	("quadlet.export.live", scenario!(quadlet::export_live)),
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),

@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, until};
 
 pub const TRAEFIK: &str = "podkit-traefik";
 pub const PODGATE: &str = "podkit-podgate";
@@ -18,6 +18,42 @@ pub async fn podman(ctx: &Ctx, node: &str, args: &str) -> Result<String> {
 		)
 	};
 	ctx.nodes.ssh(node, &cmd).await
+}
+
+/// Runs `script` with `sh -c` inside `container` on `node` and returns its stdout. The rootless
+/// agent's containers live in the `podkit` user's systemd session, which `podman exec` must be
+/// part of to join the container's cgroup.
+pub async fn exec(ctx: &Ctx, node: &str, container: &str, script: &str) -> Result<String> {
+	let quoted = format!("'{}'", script.replace('\'', r"'\''"));
+	let cmd = if node == "rootful" {
+		format!("podman exec {container} sh -c {quoted}")
+	} else {
+		format!(
+			"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait \
+			 /run/current-system/sw/bin/podman exec {container} sh -c {quoted}"
+		)
+	};
+	ctx.nodes.ssh(node, &cmd).await
+}
+
+/// The name of the application's one running container on `node`, once it is the only one.
+pub async fn sole_running(ctx: &Ctx, node: &str, app: &str, secs: u64) -> Result<String> {
+	until(
+		&format!("application {app} has one running container on {node}"),
+		secs,
+		|| async {
+			let running: Vec<_> = containers(ctx, node, app)
+				.await?
+				.into_iter()
+				.filter(|(_, state)| state == "running")
+				.collect();
+			let [(name, _)] = running.as_slice() else {
+				return Ok(None);
+			};
+			Ok(Some(name.clone()))
+		},
+	)
+	.await
 }
 
 /// `repository:tag` of every image on `node`.

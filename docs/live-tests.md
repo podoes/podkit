@@ -36,6 +36,14 @@ skip by a missing variable cannot pass silently.
 pull request (`e2e / vm`). The relay against a stand-in server stays a normal test in
 `cli/tests/mcp.rs`.
 
+Two promises of the ignored tests that stay here are also proven through the product, on every pull
+request, by the VM lab (`e2e / vm`), so `prova.toml` maps their features to scenarios:
+
+| Feature | Scenario | What it proves | The ignored test that stays |
+|---|---|---|---|
+| `egress` | `egress.limit.live` (`e2e/src/scenarios/egress.rs`) | An application of a team without limits reaches two services of the lab. After the team gets a memory limit and the administrator blocks one port and then the private ranges, the next deploy refuses what the policy forbids and still connects to what it allows, seen with `podman exec` from inside the container, and the server says it enforces. | `egress_live_limited_networks_are_limited_and_nothing_else_is` (`agent/tests/egress.rs`) also proves the start window, the isolation between networks, IPv6 and the table coming back after the namespace is made anew. |
+| `volumes` | `volumes.backup.live` (`e2e/src/scenarios/volumes.rs`) | Data written into the volume of a running application is backed up through the API to the lab's Garage bucket, the volume is wiped, and a restore brings back the same sha256, the small file, and removes the stray one. | `volume_backup_live_restores_a_file_with_the_same_sha256` (`crates/core`) keeps the agent and job path without a control plane in the loop; the stack and compose volumes are not covered by the scenario. |
+
 ## Not run anywhere: hardware and accounts
 
 | Test | Needs | Issue |

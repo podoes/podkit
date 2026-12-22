@@ -198,6 +198,18 @@ lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "quadlet.export.live"]
 timeout_secs = 900
 
+[[scenario]]
+id = "egress.limit.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "egress.limit.live"]
+timeout_secs = 1200
+
+[[scenario]]
+id = "volumes.backup.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "volumes.backup.live"]
+timeout_secs = 900
+
 [[scenario_set]]
 prefix = "smoke."
 lab = "vm"
@@ -425,9 +437,7 @@ id = "egress"
 title = "Limit outbound traffic from applications"
 doc = "docs/abuse-limits.md"
 paths = ["crates/core/src/egress/**", "crates/proto/src/egress.rs", "crates/core/src/net/**", "crates/outbound/src/**", "crates/ui/src/pages/settings/egress.rs"]
-unproven = [
-	{ what = "live egress limit (proven by the live workflow, not mapped)", issue = 503, blocks_release = false },
-]
+scenarios = ["egress.limit.live"]
 
 [[feature]]
 id = "networks"
@@ -515,9 +525,7 @@ id = "volumes"
 title = "Attach persistent volumes to applications and back them up"
 doc = "docs/api.md"
 paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs"]
-unproven = [
-	{ what = "volume backup live (proven by the live workflow, not mapped)", issue = 503, blocks_release = false },
-]
+scenarios = ["volumes.backup.live"]
 
 [[feature]]
 id = "backups.control_plane"
