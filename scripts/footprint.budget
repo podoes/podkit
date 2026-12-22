@@ -97,7 +97,10 @@ agent_used_anon_baseline_kb=1280
 # Removing a member (#393) and changing or resetting a password (#394) add their routes, pages and
 # checks: CI measured the server at 28632 KB and 28680 KB apart, over the budget of 28600 KB, so
 # the baseline moves to 26208 KB (budget 28828 KB) once for both. No new dependency.
-server_bin_baseline_kb=26208
+# The dashboard redesign (#564) adds pages, markup, CSS and read queries: CI measured the server at
+# 29172 KB against 28780 KB on main, so the baseline moves to 26656 KB (budget 29321 KB). No new
+# dependency.
+server_bin_baseline_kb=26656
 agent_bin_baseline_kb=8960
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").
