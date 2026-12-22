@@ -229,11 +229,14 @@ async fn relax_and_replay(
 			wal_volume,
 			wal,
 		};
-		if !matches!(
-			call(client, "/v1/pitr/relax", &relax, cancel, log).await,
-			Ok(Event::Done)
-		) {
-			break;
+		match call(client, "/v1/pitr/relax", &relax, cancel, log).await {
+			Ok(Event::Done) => {}
+			Err(JobFailure::Failed(e)) => {
+				log.push(LogStream::System, &format!("cannot replay further: {e}"))
+					.await;
+				break;
+			}
+			_ => break,
 		}
 		replayed = replay(state, job, cancel, log, database, client).await;
 	}
