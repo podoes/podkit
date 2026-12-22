@@ -1,8 +1,8 @@
 //! Application pages: an Operate surface, the resource page of one application.
 //!
-//! A header (logo, name, type, status, public URL, Deploy / Restart / Stop and a menu with
-//! Rollback, Promote and Delete) over the page; the application's pages are listed in the
-//! sidebar, which `place` builds. The create flows (a Git repository or a Docker image) are one
+//! The overview has a header (name, status, public URL, Deploy / Roll back / Stop and a menu
+//! with Restart, Promote and Delete); the other views are headed by their own name. The
+//! application's pages are listed in the sidebar, which `place` builds. The create flows (a Git repository or a Docker image) are one
 //! page with sections, `create`.
 //!
 //! Credentials are write-only. Nothing here puts a stored deploy key, token, registry
@@ -34,7 +34,7 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::service as deployments;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
-use podkit_core::projects::overview::ResourceKind;
+use podkit_core::projects::overview::{ResourceKind, application_mark};
 use podkit_core::projects::{self, Project};
 use podkit_core::state::AppState;
 
@@ -63,6 +63,7 @@ mod models_tab;
 mod monitoring;
 mod move_app;
 mod networks_tab;
+mod overview;
 mod previews_card;
 mod promote;
 mod provider_source;
@@ -85,6 +86,7 @@ pub fn router() -> Router<AppState> {
 		.merge(general::router())
 		.merge(build_tab::router())
 		.merge(header::router())
+		.merge(overview::router())
 		.merge(deployments_tab::router())
 		.merge(promote::router())
 		.merge(move_app::router())
@@ -165,6 +167,7 @@ fn crumbs<'a>(ctx: &TeamCtx, project: &'a Project, last: &'a str) -> Vec<Crumb<'
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
+	Overview,
 	Deployments,
 	Logs,
 	Terminal,
@@ -188,6 +191,7 @@ enum Tab {
 impl Tab {
 	const fn label(self) -> &'static str {
 		match self {
+			Self::Overview => "Overview",
 			Self::Deployments => "Deployments",
 			Self::Logs => "Logs",
 			Self::Terminal => "Terminal",
@@ -209,11 +213,11 @@ impl Tab {
 		}
 	}
 
-	/// The path under the application's page. The application's own page is its
-	/// deployments, with the newest one's log beside them.
+	/// The path under the application's page, which itself is the overview.
 	const fn path(self) -> &'static str {
 		match self {
-			Self::Deployments => "",
+			Self::Overview => "",
+			Self::Deployments => "/deployments",
 			Self::Logs => "/logs",
 			Self::Terminal => "/terminal",
 			Self::Env => "/env",
@@ -242,7 +246,7 @@ impl Tab {
 			Self::Terminal => can(Action::Create, Resource::Terminal),
 			Self::Env => can(Action::Read, Resource::EnvVar),
 			Self::Domains => can(Action::Read, Resource::Domain),
-			Self::Deployments => can(Action::Read, Resource::Deployment),
+			Self::Overview | Self::Deployments => can(Action::Read, Resource::Deployment),
 			Self::Volumes => can(Action::Read, Resource::Volume),
 			Self::Models => can(Action::Read, Resource::Model),
 			Self::Networks | Self::Monitoring | Self::Mcp | Self::Git | Self::Build => {
@@ -319,20 +323,20 @@ fn switcher(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 	)
 }
 
-/// The application's sidebar: what it does, then its pages by topic. An application's own
-/// page is its overview; `/deployments` is the same page under its own entry.
-fn place(ctx: &TeamCtx, project: &Project, app: &ApplicationView, active: Tab) -> Place {
+/// The application's sidebar: what it does, then its pages by topic.
+fn place(
+	ctx: &TeamCtx,
+	project: &Project,
+	app: &ApplicationView,
+	active: Tab,
+	phone_head: Markup,
+) -> Place {
 	let base = app_url(ctx.team.id, app.project_id, app.id);
 	let e = |tab, label| entry(ctx, app, tab, label, "", "");
 	let at = |tab, label, anchor| entry(ctx, app, tab, label, "", anchor);
-	let deployments =
-		entry(ctx, app, Tab::Deployments, "Deployments", "rocket", "").map(|i| NavItem {
-			href: format!("{base}/deployments"),
-			..i
-		});
 	let top = [
-		entry(ctx, app, Tab::Deployments, "Overview", "house", ""),
-		deployments,
+		entry(ctx, app, Tab::Overview, "Overview", "house", ""),
+		entry(ctx, app, Tab::Deployments, "Deployments", "rocket", ""),
 		entry(ctx, app, Tab::Logs, "Logs", "scroll-text", ""),
 		entry(ctx, app, Tab::Monitoring, "Monitoring", "activity", ""),
 		entry(ctx, app, Tab::Terminal, "Terminal", "terminal", ""),
@@ -393,18 +397,40 @@ fn place(ctx: &TeamCtx, project: &Project, app: &ApplicationView, active: Tab) -
 	})
 	.filter(|g| !g.items.is_empty())
 	.collect();
-	let current = match active {
-		Tab::Deployments if ctx.path == base => base,
-		Tab::Deployments => format!("{base}/deployments"),
-		tab => format!("{base}{}", tab.path()),
-	};
 	Place {
 		label: "Application sections",
 		back: (project.name.clone(), project_url(ctx.team.id, project.id)),
 		head: switcher(ctx, app),
+		phone_head: Some(phone_head),
 		top,
 		groups,
-		current: Some(current),
+		current: Some(format!("{base}{}", active.path())),
+	}
+}
+
+/// Which application this is, on a phone, where the sidebar is not shown. Polls patch it.
+async fn phone_head(
+	s: &AppState,
+	app: &ApplicationView,
+	rows: &[deployments::DeploymentView],
+) -> Markup {
+	let (word, shape) = header::state(s, app, rows).await;
+	let (source, branch) = header::source_ref(app);
+	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
+	html! {
+		div id="app-phone-head" class="ui-phone-head" {
+			(logo(mark.unwrap_or(&app.name), LogoSize::Lg))
+			div {
+				p {
+					b { (app.name) }
+					(chrome::dot(shape, &word))
+				}
+				p class="ui-head-ref" {
+					(source)
+					@if let Some(branch) = branch { " @ " (branch) }
+				}
+			}
+		}
 	}
 }
 
@@ -440,8 +466,8 @@ async fn recent_deployments(
 		.unwrap_or_default()
 }
 
-/// The page frame of every tab: header, tab row, `content`, and the dialogs the header's
-/// menu opens. The dialogs sit outside the header, which polling re-renders.
+/// The page frame of every view: its head, `content`, and the dialogs the head's actions
+/// open. The dialogs sit outside the head, which polling re-renders.
 async fn page(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -450,16 +476,21 @@ async fn page(
 	active: Tab,
 	content: &Markup,
 ) -> Markup {
-	let rows = recent_deployments(s, ctx, app).await;
-	// The log of this application, on its landing tab, for people who may read it.
-	let activity = if active == Tab::Deployments {
+	// The log of this application, on its overview, for people who may read it.
+	let activity = if active == Tab::Overview {
 		crate::pages::settings::activity(s, ctx, "application", app.id.0).await
 	} else {
 		None
 	};
+	let rows = recent_deployments(s, ctx, app).await;
+	let head = match active {
+		Tab::Deployments => header::deployments_header(ctx, app, &rows),
+		Tab::Logs | Tab::Monitoring | Tab::Terminal => header::view_header(active.label()),
+		_ => header::header(s, ctx, app, &rows).await,
+	};
 	let body = html! {
 		div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}" {
-			(header::header(s, ctx, app, &rows).await)
+			(head)
 			(content)
 			@if let Some((events, all)) = &activity {
 				(crate::components::activity_card(ctx.team.id, events, all))
@@ -468,14 +499,14 @@ async fn page(
 		}
 	};
 	let title = match active {
-		Tab::Deployments => app.name.clone(),
+		Tab::Overview => app.name.clone(),
 		tab => format!("{} · {}", tab.label(), app.name),
 	};
 	place_page(
 		ctx,
 		&title,
 		&crumbs(ctx, project, &app.name),
-		&place(ctx, project, app, active),
+		&place(ctx, project, app, active, phone_head(s, app, &rows).await),
 		&body,
 	)
 }

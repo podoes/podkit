@@ -79,6 +79,8 @@ section_deployments() {
 	app="$(api GET "/api/v1/teams/$TEAM/projects/$project/applications" | jq -er --arg s "$slug" '.[] | select(.slug == $s) | .id')"
 	base="$base/apps/$app"
 
+	expect_page "$base" "Nothing has been deployed yet."
+	expect_page "$base" 'id="app-deploying"'
 	expect_page "$base/deployments" "Nothing has been deployed yet."
 	expect_page "$base/logs" "isn't running"
 	ui_post "$base/stop" '{}'

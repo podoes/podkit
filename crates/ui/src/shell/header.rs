@@ -283,7 +283,7 @@ pub fn crumb_row(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 }
 
 /// The phone's version of a place's sidebar (and of the Servers pages): a row of group pills,
-/// then the pages of the group being shown.
+/// then the pages of the group being shown, as a row or (see [`Place::phone_head`]) a menu.
 pub fn phone_nav(ctx: &TeamCtx, place: Option<&Place>) -> Markup {
 	let area;
 	let here;
@@ -306,8 +306,12 @@ pub fn phone_nav(ctx: &TeamCtx, place: Option<&Place>) -> Markup {
 	};
 	let holds = |items: &[NavItem]| items.iter().any(|i| current == Some(i.href.as_str()));
 	let shown = groups.iter().find(|g| holds(&g.items));
+	let items = shown.map_or(top, |g| &g.items[..]);
+	let head = place.and_then(|p| p.phone_head.as_ref());
+	let is_current = |i: &NavItem| current == Some(i.href.as_str());
 	html! {
 		nav class="ui-placenav" aria-label=(label) {
+			@if let Some(head) = head { (head) }
 			@if !groups.is_empty() {
 				ul {
 					@if let Some(first) = top.first() {
@@ -317,17 +321,35 @@ pub fn phone_nav(ctx: &TeamCtx, place: Option<&Place>) -> Markup {
 						@if let Some(first) = group.items.first() {
 							li {
 								a class="ui-pill" href=(first.href) aria-current=[shown.is_some_and(|g| g.label == group.label).then_some("true")] {
-									(group.label)
+									// The phone frame's word for an application's settings.
+									@if head.is_some() && group.label == "Settings" { "Configure" } @else { (group.label) }
 								}
 							}
 						}
 					}
 				}
 			}
-			ul class="ui-placenav-links" {
-				@for item in shown.map_or(top, |g| &g.items[..]) {
-					li {
-						a href=(item.href) aria-current=[(current == Some(item.href.as_str())).then_some("page")] { (item.label) }
+			@if head.is_some() {
+				(dropdown_menu(
+					"phone-pages",
+					"ui-placenav-select",
+					"Page of this application",
+					&html! {
+						span { (items.iter().find(|i| is_current(i)).map_or("Pages", |i| i.label)) }
+						(icon("chevron-down"))
+					},
+					&html! {
+						@for item in items {
+							a href=(item.href) class=(MENU_ITEM) aria-current=[is_current(item).then_some("page")] { (item.label) }
+						}
+					},
+				))
+			} @else {
+				ul class="ui-placenav-links" {
+					@for item in items {
+						li {
+							a href=(item.href) aria-current=[is_current(item).then_some("page")] { (item.label) }
+						}
 					}
 				}
 			}

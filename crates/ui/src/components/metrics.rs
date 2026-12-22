@@ -122,13 +122,14 @@ pub fn metrics_section(section: &MetricsSection<'_>, body: &Markup) -> Markup {
 
 /// The CPU and memory charts of one resource, with `markers` (deployments, restarts) drawn on
 /// both: the first two charts of every resource's Monitoring tab. `now` is the end of the
-/// window, in unix seconds.
+/// window, in unix seconds. A `memory_limit` in bytes is drawn as a line on the memory chart.
 #[must_use]
 pub fn cpu_and_memory(
 	points: &[ResourcePoint],
 	range: Range,
 	now: i64,
 	markers: &[Marker],
+	memory_limit: Option<f64>,
 ) -> Markup {
 	let from = now - range.duration().whole_seconds();
 	let xs: Vec<i64> = points.iter().map(|p| p.at).collect();
@@ -148,7 +149,7 @@ pub fn cpu_and_memory(
 			values: points.iter().map(|p| p.cpu).collect(),
 		}],
 	};
-	let memory = Chart {
+	let mut memory = Chart {
 		id: "memory",
 		title: "Memory",
 		range: range_phrase(range),
@@ -163,6 +164,13 @@ pub fn cpu_and_memory(
 			values: points.iter().map(|p| Some(p.mem as f64)).collect(),
 		}],
 	};
+	if let Some(limit) = memory_limit {
+		memory.series.push(Series {
+			label: "Limit",
+			color: 8,
+			values: vec![Some(limit); points.len()],
+		});
+	}
 	html! {
 		(line_chart_with(&cpu, markers))
 		(line_chart_with(&memory, markers))
@@ -175,7 +183,7 @@ mod tests {
 
 	/// What the Monitoring tabs showed before the extra charts: CPU and memory, no markers.
 	fn resource_charts(points: &[ResourcePoint], range: Range, now: i64) -> Markup {
-		metrics_body(&cpu_and_memory(points, range, now, &[]), now)
+		metrics_body(&cpu_and_memory(points, range, now, &[], None), now)
 	}
 
 	const NOW: i64 = 1_700_000_000;

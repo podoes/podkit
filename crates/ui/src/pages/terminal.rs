@@ -1,9 +1,10 @@
-//! The Terminal tab's body, shared by applications, databases and stack services: a card with
-//! the terminal in it, or a sentence on why there is none. The page around it is the caller's.
+//! The Terminal tab's body, shared by applications, databases and stack services: the terminal
+//! under a warning about what it is, or a sentence on why there is none. The page around it is
+//! the caller's.
 
 use maud::{Markup, html};
 
-use crate::components::{Terminal, card, card_content, card_section, empty_state, terminal};
+use crate::components::{BannerKind, Terminal, banner, empty_state, terminal};
 use crate::extract::TeamCtx;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::ProjectId;
@@ -16,7 +17,26 @@ pub fn allowed(ctx: &TeamCtx) -> bool {
 	ctx.perms.can(Action::Create, Resource::Terminal)
 }
 
-/// The card. `running` is whether there is a container to open a shell in; `what` names the
+/// The warning over the terminal. `recorded` is the team's transcript option, `None` when it
+/// could not be read: then nothing is claimed either way (#565).
+fn warning(recorded: Option<bool>) -> Markup {
+	// A recording team reads so under the terminal.
+	let audit = if recorded == Some(false) {
+		"Every session is in the audit log, but what you type and see here is not recorded."
+	} else {
+		"Every session is in the audit log."
+	};
+	banner(
+		BannerKind::Warning,
+		None,
+		&format!(
+			"You are inside the running container. Changes made here are lost when it is replaced, except in its volumes. {audit}"
+		),
+		None,
+	)
+}
+
+/// The panel. `running` is whether there is a container to open a shell in; `what` names the
 /// kind ("application") for the sentence when there is not.
 pub async fn panel(
 	s: &AppState,
@@ -27,34 +47,34 @@ pub async fn panel(
 	name: &str,
 	running: bool,
 ) -> Markup {
-	let content = if running {
-		let recorded = service::recording(&s.db, ctx.user.id, ctx.team.id)
-			.await
-			.unwrap_or(false);
-		let socket = format!(
-			"/ws/terminal/{}?team={}&project={}",
-			subject.slug(),
-			ctx.team.id,
-			project
-		);
-		let label = format!("Terminal in {name}");
-		terminal(&Terminal {
-			label: &label,
-			socket: &socket,
-			recorded,
-		})
-	} else {
-		empty_state(
+	if !running {
+		return empty_state(
 			"terminal",
 			&format!("This {what} isn't running."),
 			Some("There is no container to open a shell in. Start it and come back."),
 			None,
-		)
-	};
-	card(&html! {
-		(card_section("Terminal", Some("A shell inside the running container. What you type there is not recorded."), None))
-		(card_content(&content))
-	})
+		);
+	}
+	let recorded = service::recording(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.ok();
+	let socket = format!(
+		"/ws/terminal/{}?team={}&project={}",
+		subject.slug(),
+		ctx.team.id,
+		project
+	);
+	let label = format!("Terminal in {name}");
+	html! {
+		div class="flex flex-col gap-4" {
+			(warning(recorded))
+			(terminal(&Terminal {
+				label: &label,
+				socket: &socket,
+				recorded: recorded == Some(true),
+			}))
+		}
+	}
 }
 
 #[cfg(test)]
@@ -215,6 +235,7 @@ mod tests {
 		let p = page(db).await;
 		let (_, body) = p.get(&p.app_tab(), &p.cookie).await;
 		assert_not_contains(&body, "records what its terminals print");
+		assert_contains(&body, "is not recorded");
 		let token = p.token.clone();
 		let (s, _) = call(
 			&p.app,
@@ -225,7 +246,15 @@ mod tests {
 		)
 		.await;
 		assert_eq!(s, StatusCode::OK);
-		let (_, body) = p.get(&p.app_tab(), &p.cookie).await;
-		assert_contains(&body, "records what its terminals print");
+		let database = format!(
+			"/teams/{}/projects/{}/databases/6001/terminal",
+			p.team, p.project
+		);
+		for uri in [p.app_tab(), database] {
+			let (_, body) = p.get(&uri, &p.cookie).await;
+			assert_contains(&body, "records what its terminals print");
+			// #565: a team that records is never told the opposite on the same page.
+			assert_not_contains(&body, "not recorded");
+		}
 	}
 }

@@ -139,15 +139,29 @@ const start = async (root) => {
 
 	/* Copy and paste. The Clipboard API is withheld over plain HTTP, so copy falls back to a
 	   selected text area and paste to the browser's own shortcut (xterm handles the paste event). */
-	const copy = async () => {
-		const text = term.getSelection();
-		if (!text) return say("Select some text first");
+	const put = async (text) => {
 		try {
 			await navigator.clipboard.writeText(text);
 			say("Copied");
 		} catch {
 			say(legacyCopy(text) ? "Copied" : "Copy failed");
 		}
+	};
+	const copy = () => {
+		const text = term.getSelection();
+		return text ? put(text) : say("Select some text first");
+	};
+	/* Everything this session printed that the scrollback still holds, wrapped lines rejoined. */
+	const copyLog = () => {
+		const buffer = term.buffer.normal;
+		let text = "";
+		for (let i = 0; i < buffer.length; i++) {
+			const line = buffer.getLine(i);
+			if (i && !line.isWrapped) text += "\n";
+			text += line.translateToString(!buffer.getLine(i + 1)?.isWrapped);
+		}
+		text = text.trimEnd();
+		return text ? put(text) : say("Nothing to copy yet");
 	};
 	const paste = async () => {
 		try {
@@ -159,6 +173,7 @@ const start = async (root) => {
 		}
 	};
 	buttons.copy.onclick = copy;
+	buttons.log.onclick = copyLog;
 	buttons.paste.onclick = paste;
 	buttons.reconnect.onclick = () => { term.write("\r\n"); connect(); };
 	/* Ctrl+Shift+C copies the selection; a plain Ctrl+C still goes to the shell. */

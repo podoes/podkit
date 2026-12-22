@@ -115,6 +115,7 @@ pub fn log_viewer_titled(
 			}
 			div id=(scroll_id) class="ui-log" tabindex="0" role="region" aria-label=(label) "data-init"=(apply_script()) {
 				div id=(id) "data-init"=(load) {}
+				p class="ui-log-none" { "No lines match. Change the level or the search." }
 			}
 			p class="sr-only" role="status" "data-text"="$_copied ? 'Copied the log' : ''" {}
 		}

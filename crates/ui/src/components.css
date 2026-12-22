@@ -1063,43 +1063,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	}
 }
 
-/* The deployment history: a rail with the status dot of each deployment as its node. */
-.ui-timeline {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.ui-timeline-item {
-	position: relative;
-	padding-block: 0 1.25rem;
-	padding-inline-start: 1.75rem;
-}
-
-.ui-timeline-item:last-child {
-	padding-block-end: 0;
-}
-
-.ui-timeline-item::before {
-	content: "";
-	position: absolute;
-	inset-block: 1rem -0.25rem;
-	inset-inline-start: 3px;
-	width: 2px;
-	background-color: var(--border);
-}
-
-.ui-timeline-item:last-child::before {
-	display: none;
-}
-
-.ui-timeline-node {
-	position: absolute;
-	inset-block-start: 0.4375rem;
-	inset-inline-start: 0;
-	display: inline-flex;
-}
-
 /* A danger zone is an ordinary card with a warmer edge. */
 .ui-danger-zone > .ui-card {
 	border-color: color-mix(in oklab, var(--destructive-mark) 45%, var(--border));
@@ -1402,22 +1365,131 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 /* A short line under a number ("1 failed"). */
 .ui-stats .ui-stats-sub { margin-top: calc(var(--s-1) * -1); font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: var(--fw-regular); letter-spacing: 0; color: var(--muted-foreground); }
 
-/* The deployments: the history on the left, the log of the one being read on the right. */
-.ui-dep { display: grid; grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.6fr); gap: var(--s-6); align-items: start; }
-.ui-dep-h { margin: 0 0 var(--s-4); font-size: var(--fs-lg); font-weight: var(--fw-bold); }
-.ui-dep-main { display: grid; gap: var(--s-4); min-width: 0; }
-.ui-tl-body { display: grid; gap: var(--s-1); min-width: 0; padding: var(--s-2) var(--s-3); margin: calc(var(--s-2) * -1) calc(var(--s-3) * -1); border-radius: var(--r-md); transition: background-color var(--dur-2) var(--ease-out); }
-.ui-timeline-item[data-current] .ui-tl-body { background-color: var(--secondary); }
-.ui-tl-title { margin: 0; font-size: var(--fs-sm); }
-.ui-tl-title a { color: var(--foreground); text-decoration: none; }
-.ui-tl-title a:hover { text-decoration: underline; }
-.ui-tl-title a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--r-xs); }
-.ui-tl-meta { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
-.ui-tl-meta code { font-family: var(--font-mono); }
-.ui-tl-meta2 { display: flex; flex-wrap: wrap; gap: var(--s-4); margin: 0; color: var(--subtle-foreground); font-size: var(--fs-xs); }
-.ui-tl-meta2 time { margin-inline-start: auto; }
-.ui-tl-state { color: var(--st, var(--muted-foreground)); }
-.ui-tl-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+/* One application's views: the head, the overview's boxes, the deployments, monitoring, logs
+   and, on a phone, what stands for the sidebar. */
+.ui-apphead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-5) var(--s-6); }
+.ui-apphead-id { display: grid; flex: 1 1 16rem; gap: var(--s-3); min-width: 0; }
+.ui-apphead-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); }
+.ui-apphead h1 { min-width: 0; margin: 0; font-size: var(--fs-3xl); font-weight: var(--fw-bold); line-height: 1.15; overflow-wrap: anywhere; }
+.ui-apphead .ui-head-url { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+.ui-apphead .ui-head-url:hover { color: var(--primary-text); }
+.ui-apphead .ui-head-ref { font-family: var(--font-sans); font-size: var(--fs-sm); }
+.ui-button.ui-cancel { border-color: var(--destructive-mark); color: var(--destructive); }
+
+.ui-box { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; padding: var(--card-pad); border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
+.ui-box-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-3) var(--s-5); }
+.ui-box-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.ui-box-sub { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ui-box-link { color: var(--foreground); font-size: var(--fs-sm); text-underline-offset: 3px; }
+
+.ui-deploying { display: flex; flex-direction: column; gap: var(--s-5); min-width: 0; padding: var(--card-pad); border: var(--bw) solid var(--primary); border-radius: var(--r-lg); background-color: var(--card); }
+.ui-deploying > .ui-box-link { align-self: flex-start; }
+.ui-stages { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.ui-stages li { display: grid; align-content: start; gap: var(--s-3); color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-stages li::before { content: ""; height: 5px; border-radius: var(--r-pill); background: var(--muted-strong); }
+.ui-stages li[data-state="done"] { color: var(--foreground); }
+.ui-stages li[data-state="done"]::before { background: var(--primary); }
+.ui-stages li[data-state="now"] { color: var(--ink-strong); font-weight: var(--fw-bold); }
+.ui-stages li[data-state="now"]::before { background: repeating-linear-gradient(90deg, var(--primary) 0 10px, transparent 10px 14px); }
+/* The end of the build log: anchored at the bottom, so the newest lines are the ones shown. */
+/* Five whole lines: the space above and below is a border, so no half line shows in it. */
+.ui-tail { display: flex; flex-direction: column-reverse; box-sizing: content-box; max-height: 9em; overflow: hidden; padding-inline: var(--s-5); border: solid var(--log); border-width: var(--s-4) 0; border-radius: var(--r-md); background-color: var(--log); font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.8; }
+.ui-tail .ui-log-line { padding: 0; }
+.ui-tail > div:empty::after { content: "Waiting for the build log\2026"; color: var(--muted-foreground); }
+
+.ui-figures { display: grid; grid-template-columns: minmax(0, 1.65fr) repeat(2, minmax(0, 1fr)); gap: var(--s-5); }
+.ui-figure-key { display: inline-flex; align-items: center; gap: var(--s-3); color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-figure-key::before { content: ""; width: 3px; height: 14px; background-color: var(--primary); }
+.ui-figure-value { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-figure-value b { margin-inline-end: var(--s-2); color: var(--ink-strong); font-family: var(--font-display); font-size: 32px; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.ui-trend { display: block; width: 100%; height: 7.5rem; margin-top: auto; }
+.ui-trend * { vector-effect: non-scaling-stroke; }
+.ui-figure-none { display: flex; align-items: center; min-height: 7.5rem; margin: auto 0 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-figure-x { display: flex; justify-content: space-between; margin: 0; color: var(--muted-foreground); font-size: var(--fs-xs); }
+.ui-figure-none + .ui-figure-x { visibility: hidden; }
+
+.ui-overview-pair { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--s-5); }
+.ui-versions ul { margin: 0; padding: 0; list-style: none; }
+.ui-version { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, auto) 6rem; align-items: center; gap: var(--s-3) var(--s-5); padding-block: var(--s-4); border-block-start: var(--bw) solid var(--border); }
+.ui-version-id { min-width: 0; }
+.ui-version-id a { color: var(--foreground); font-weight: var(--fw-bold); text-decoration: none; overflow-wrap: anywhere; }
+.ui-version-id a:hover { text-decoration: underline; }
+.ui-version-id p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-version-id code { font-family: var(--font-mono); }
+.ui-version-act { display: flex; justify-content: flex-end; }
+.ui-setup-list { margin: 0; }
+.ui-setup-list > div { display: flex; justify-content: space-between; gap: var(--s-5); padding-block: var(--s-4); border-block-start: var(--bw) solid var(--border); }
+.ui-setup-list dt { color: var(--muted-foreground); }
+.ui-setup-list dd { min-width: 0; margin: 0; text-align: end; overflow-wrap: anywhere; }
+
+.ui-dep { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--s-5); align-items: start; }
+.ui-dep-main .ui-stages { display: flex; flex-wrap: wrap; }
+.ui-dep-main .ui-stages li { display: inline-flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-4); border-radius: var(--r-pill); background-color: var(--secondary); }
+.ui-dep-main .ui-stages li::before { width: 6px; height: 6px; background: currentcolor; }
+.ui-dep-main .ui-stages li[data-state="done"] { color: var(--success); }
+.ui-dep-main .ui-stages li[data-state="done"]::before { content: "\2713"; width: auto; height: auto; background: none; }
+.ui-dep-main .ui-stages li[data-state="now"] { color: var(--warning); }
+.ui-deps-head, .ui-deps-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr); gap: var(--s-2) var(--s-4); padding-inline: var(--s-3); font-size: var(--fs-sm); }
+.ui-deps-head { padding-block-end: var(--s-3); border-block-end: var(--bw) solid var(--border); color: var(--muted-foreground); }
+.ui-deps { margin: calc(var(--s-4) * -1) 0 0; padding: var(--s-4) 0 0; list-style: none; }
+.ui-deps-row { align-items: center; padding-block: var(--s-4); border-block-end: var(--bw) solid var(--border); }
+.ui-deps-row[data-current] { background-color: var(--secondary); }
+.ui-deps-id { display: grid; min-width: 0; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
+.ui-deps-id code { font-family: var(--font-mono); }
+.ui-deps-id span, .ui-deps-trigger, .ui-deps-when, .ui-deps-note { color: var(--muted-foreground); }
+.ui-deps-id:hover span { text-decoration: underline; }
+.ui-deps-note, .ui-deps-actions { grid-column: 1 / -1; margin: 0; }
+.ui-deps-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* Monitoring: the range on its own line, each chart a box with its title over its legend. */
+.ui-app-mon .ui-range-bar { justify-content: flex-start; }
+.ui-app-mon .ui-sec-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ui-app-mon #metrics-body { --chart-h: 132px; }
+.ui-app-mon #metrics-body > .grid { gap: var(--s-5); }
+.ui-app-mon #metrics-body figure { min-width: 0; padding: var(--card-pad); border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); }
+.ui-app-mon figcaption { flex-direction: column; align-items: flex-start; gap: var(--s-3); }
+.ui-app-mon #metrics-body figure h3 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); }
+
+.ui-app-logs .ui-logbox > .ui-log { height: min(40rem, 66dvh); }
+.ui-app-logs .ui-log-line { padding-block: 3px; border-block-end: var(--bw) solid var(--grid); }
+/* A level or a search that leaves no line says so. */
+.ui-log-none { display: none; margin: 0; padding: var(--s-7) var(--s-5); color: var(--muted-foreground); font-family: var(--font-sans); text-align: center; }
+.ui-log:not([data-filter]):has(.ui-log-line):not(:has(.ui-log-line:not([hidden]))) > .ui-log-none,
+.ui-log[data-filter="INFO"]:has(.ui-log-line):not(:has(.ui-log-line:not([hidden], [data-lv="DEBUG"]))) > .ui-log-none,
+.ui-log[data-filter="WARN"]:has(.ui-log-line):not(:has(.ui-log-line:is([data-lv="WARN"], [data-lv="ERR"]):not([hidden]))) > .ui-log-none,
+.ui-log[data-filter="ERR"]:has(.ui-log-line):not(:has(.ui-log-line[data-lv="ERR"]:not([hidden]))) > .ui-log-none { display: block; }
+
+@media (max-width: 1100px) {
+	.ui-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.ui-figures > :first-child { grid-column: 1 / -1; }
+	.ui-overview-pair, .ui-dep { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+	.ui-phone-head { display: flex; align-items: center; gap: var(--s-4); min-width: 0; }
+	.ui-phone-head > div { min-width: 0; }
+	.ui-phone-head p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: 0; }
+	.ui-phone-head b { color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-2xl); overflow-wrap: anywhere; }
+	.ui-placenav-select { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); width: 100%; min-height: 44px; padding-inline: var(--s-5); border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-md); background-color: var(--secondary); color: var(--foreground); font: inherit; cursor: pointer; }
+	/* The phone head names the application, and the menu above the view: the head keeps its
+	   headings for screen readers only. */
+	.ui-apphead h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	/* A view's head that is only its name takes no room. */
+	.ui-apphead-view:not(:has(.ui-app-actions)) { position: absolute; }
+	.ui-apphead-title > h1 + .ui-badge, .ui-apphead .ui-head-ref { display: none; }
+	.ui-apphead-id { flex-basis: 100%; }
+	.ui-apphead .ui-app-actions { width: 100%; }
+	.ui-apphead .ui-app-actions > .ui-button:not(.ui-menu-trigger) { flex: 1; min-height: 44px; }
+	.ui-figures { grid-template-columns: minmax(0, 1fr); }
+	.ui-version { grid-template-columns: minmax(0, 1fr) auto; }
+	.ui-version-act { grid-column: 1 / -1; justify-content: flex-start; }
+	.ui-version-act:empty { display: none; }
+	/* The deployment being read comes before the earlier ones, as compact rows. */
+	.ui-dep-main { order: -1; }
+	.ui-deps-head { display: none; }
+	.ui-deps-row { grid-template-columns: minmax(0, 1fr) auto; }
+	.ui-deps-when { justify-self: end; }
+}
 
 /* Facts, defined once. `.ui-facts` is a list of label/value pairs (`<dl>`): `.ui-fact` lines with hairlines
    between (servers, models, MCP); `-col` stacks bare pairs; `-row` lays figures out in a row that wraps
@@ -1455,10 +1527,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-log-line[data-lv="OK"] > .ui-log-lv { color: var(--success); }
 .ui-log-line[data-lv="DEBUG"] > .ui-log-lv, .ui-log-line[data-lv="DEBUG"] > .ui-log-tx { color: var(--muted-foreground); }
 .ui-log-line[data-lv="ERR"] > .ui-log-lv, .ui-log-line[data-lv="ERR"] > .ui-log-tx { color: var(--destructive); }
-
-@media (max-width: 900px) {
-	.ui-dep { grid-template-columns: minmax(0, 1fr); }
-}
 
 @media (max-width: 760px) {
 	.ui-head-id h1 { font-size: var(--fs-2xl); font-family: var(--font-display); }
@@ -2250,6 +2318,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-chart-row[data-c="5"], .ui-chart-dot[data-c="5"] { --c: var(--chart-5); }
 .ui-chart-row[data-c="6"], .ui-chart-dot[data-c="6"] { --c: var(--warning); }
 .ui-chart-row[data-c="7"], .ui-chart-dot[data-c="7"] { --c: var(--destructive-mark); }
+.ui-chart-row[data-c="8"], .ui-chart-dot[data-c="8"] { --c: var(--input); }
 @supports (position-area: inline-end) {
 	.ui-chart-cross { anchor-name: var(--an); }
 	.ui-chart-tip { inset: auto; position-anchor: var(--an); position-area: inline-end; margin-inline: var(--s-3); position-try-fallbacks: flip-inline; }

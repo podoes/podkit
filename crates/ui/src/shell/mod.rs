@@ -38,6 +38,9 @@ pub struct Place {
 	pub back: (String, String),
 	/// What the list is about, above it.
 	pub head: Markup,
+	/// On a phone, who the place is about, above its group pills. A place with one also lists
+	/// the shown group's pages as one menu instead of a second row.
+	pub phone_head: Option<Markup>,
 	/// The pages listed directly.
 	pub top: Vec<nav::NavItem>,
 	/// The pages behind disclosures.
@@ -58,6 +61,7 @@ fn settings_place(ctx: &TeamCtx) -> Option<Place> {
 			format!("/teams/{}/projects", ctx.team.id),
 		),
 		head: html! { p class="ui-side-title" { "Settings" } },
+		phone_head: None,
 		top: Vec::new(),
 		groups: nav::settings_groups(ctx),
 		current: Some(current),

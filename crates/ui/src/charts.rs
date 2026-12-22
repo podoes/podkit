@@ -17,7 +17,8 @@
 //!
 //! Colors are the `chart-1` … `chart-5` tokens, so both color schemes are covered. The sand
 //! ramp is faint from `chart-4` on (under 3:1 on a card), so a line uses 1 to 3; 6 is
-//! `warning` and 7 `destructive-mark`, for series that mean trouble.
+//! `warning` and 7 `destructive-mark`, for series that mean trouble, and 8 is a limit: a grey
+//! line with no area under it.
 
 use std::fmt::Write as _;
 
@@ -271,7 +272,7 @@ impl Plot {
 }
 
 /// The usual distance between two readings: the median step.
-fn usual_step(xs: &[i64]) -> Option<i64> {
+pub(crate) fn usual_step(xs: &[i64]) -> Option<i64> {
 	let mut steps: Vec<i64> = xs
 		.windows(2)
 		.map(|w| w[1] - w[0])
@@ -340,6 +341,7 @@ fn stroke_class(color: u8) -> &'static str {
 		4 => "stroke-chart-4",
 		6 => "stroke-warning",
 		7 => "stroke-destructive-mark",
+		8 => "stroke-input",
 		_ => "stroke-chart-5",
 	}
 }
@@ -352,6 +354,7 @@ fn area_class(color: u8) -> &'static str {
 		4 => "fill-chart-4/15",
 		6 => "fill-warning/15",
 		7 => "fill-destructive-mark/15",
+		8 => "fill-transparent",
 		_ => "fill-chart-5/15",
 	}
 }
@@ -364,6 +367,7 @@ fn dot_class(color: u8) -> &'static str {
 		4 => "fill-chart-4",
 		6 => "fill-warning",
 		7 => "fill-destructive-mark",
+		8 => "fill-input",
 		_ => "fill-chart-5",
 	}
 }
@@ -376,6 +380,7 @@ fn swatch_class(color: u8) -> &'static str {
 		4 => "inline-block h-2 w-2 rounded-full bg-chart-4",
 		6 => "inline-block h-2 w-2 rounded-full bg-warning",
 		7 => "inline-block h-2 w-2 rounded-full bg-destructive-mark",
+		8 => "inline-block h-2 w-2 rounded-full bg-input",
 		_ => "inline-block h-2 w-2 rounded-full bg-chart-5",
 	}
 }
@@ -704,6 +709,35 @@ pub fn sparkline(
 					path d=(run.iter().enumerate().map(|(i, (t, v))| format!("{}{}", if i == 0 { "M" } else { "L" }, point(*t, *v))).collect::<Vec<_>>().join(" "))
 						class="stroke-chart-2" fill="none" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" {}
 				}
+			}
+		}
+	}
+}
+
+/// The trend on an overview card: the line with its area, two faint rules and a line at each
+/// of `marks` (deployments); no axes, hidden from assistive technology (the card says the
+/// number, and Monitoring has the chart with its table).
+#[must_use]
+pub fn trend(xs: &[i64], values: &[Option<f64>], from: i64, to: i64, marks: &[i64]) -> Markup {
+	let max = values.iter().flatten().copied().fold(0.0, f64::max);
+	let plot = Plot {
+		from,
+		to,
+		// Headroom, so the highest reading does not sit on the top edge.
+		top: if max > 0.0 { max * 1.25 } else { 1.0 },
+	};
+	let base = HEIGHT - BOTTOM;
+	html! {
+		svg viewBox={ "0 0 " (WIDTH) " " (HEIGHT) } class="ui-trend" aria-hidden="true" focusable="false" preserveAspectRatio="none" {
+			@for y in [0.5, HEIGHT / 2.0, base - 0.5] {
+				line x1=(LEFT) x2=(WIDTH) y1=(y) y2=(y) class="ui-chart-grid" {}
+			}
+			@for run in segments(xs, values).iter().filter(|r| r.len() > 1) {
+				path d=(area_path(&plot, run)) class=(area_class(1)) stroke="none" {}
+				path d=(line_path(&plot, run)) class=(stroke_class(1)) fill="none" stroke-width="2" stroke-linejoin="round" {}
+			}
+			@for at in marks.iter().filter(|at| (from..=to).contains(at)) {
+				line x1=(num(plot.x(*at))) x2=(num(plot.x(*at))) y1="0" y2=(base) class="stroke-primary" stroke-width="2" {}
 			}
 		}
 	}

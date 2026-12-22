@@ -608,7 +608,7 @@ async fn creating_an_image_app_shows_the_image_on_general_and_deploys_it(db: PgP
 	// The header says what it runs and from where, and an image is never "cloned": nothing
 	// on its page speaks of a repository or a git provider.
 	assert_contains(&page, "traefik/whoami:v1.10");
-	assert_contains(&page, "Docker image app");
+	assert_contains(&page, "<dt>Image</dt><dd>traefik/whoami:v1.10</dd>");
 	assert_not_contains(&page, "Not cloned yet");
 	let (_, hooks) = f.get(&format!("{app_uri}/webhooks")).await;
 	assert_contains(&hooks, "Deploy on a new image");
@@ -1146,7 +1146,7 @@ async fn the_header_is_one_fragment_that_polls_only_while_a_deployment_is_in_fli
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn the_menu_offers_rollback_to_a_build_and_delete_behind_dialogs(db: PgPool) {
+async fn the_head_offers_rollback_to_a_build_and_delete_behind_dialogs(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	let (_, page) = f.get(&f.url("")).await;
 	// Nothing to roll back to yet: the entry is there and disabled.
@@ -1158,7 +1158,7 @@ async fn the_menu_offers_rollback_to_a_build_and_delete_behind_dialogs(db: PgPoo
 	f.seed(100, "stopped", Some("img:1"), None).await;
 	f.seed(101, "running", Some("img:2"), Some("c1")).await;
 	let (_, page) = f.get(&f.url("")).await;
-	// The newest build that is not live is the one the menu rolls back to.
+	// The newest build that is not live is the one the head rolls back to.
 	assert_contains(&page, "$_rb = '100'");
 	assert_not_contains(&page, "$_rb = '101'");
 	// The dialog posts to the rollback of whichever id the signal holds.
@@ -1249,7 +1249,7 @@ async fn the_history_lists_deployments_and_polls_only_while_one_is_in_flight(db:
 	assert_not_contains(&page, "abcdef12");
 	assert_contains(&page, ">Webhook<");
 	assert_contains(&page, "1m 15s");
-	assert_contains(&page, "ui-timeline");
+	assert_contains(&page, "ui-deps");
 	assert_not_contains(&page, "data-on-interval");
 
 	f.seed(101, "building", None, None).await;
@@ -1438,6 +1438,8 @@ async fn a_read_only_member_sees_no_buttons_and_forged_deployment_posts_are_refu
 		assert_eq!(s, StatusCode::OK, "{uri}");
 		for control in [
 			">Rollback<",
+			">Go back<",
+			"Roll back</button>",
 			">Cancel<",
 			">Restart<",
 			">Stop<",
@@ -1468,6 +1470,57 @@ async fn a_read_only_member_sees_no_buttons_and_forged_deployment_posts_are_refu
 	assert_eq!(count(&db, "deployments").await, before);
 	assert_eq!(deployment_status(&db, 102).await, "queued");
 	assert_eq!(deployment_status(&db, 101).await, "running");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_overview_shows_the_deploy_in_flight_and_names_versions_by_their_commit(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let overview = f.url("");
+	f.seed(100, "stopped", Some("img:1"), None).await;
+	f.seed(101, "running", Some("img:2"), Some("c1")).await;
+	sqlx::query(
+		"INSERT INTO autodeploy_pushes (application_id, git_ref, message, state, deployment_id)
+		 VALUES ($1, 'main', E'tweak <hero> copy\n\nlong body', 'deployed', 100)",
+	)
+	.bind(f.application)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	// Nothing in flight: no deploy card and nothing to poll.
+	let (_, page) = f.get(&overview).await;
+	assert_contains(&page, "id=\"app-deploying\" hidden");
+	assert_not_contains(&page, "data-on-interval");
+	// The push's subject names the version, escaped, without the message's body.
+	assert_contains(&page, ">tweak &lt;hero&gt; copy</a>");
+	assert_not_contains(&page, "long body");
+	assert_contains(&page, "$_rb = '100'");
+
+	sqlx::query("INSERT INTO resource_metrics (kind, resource_id, at, cpu, mem) VALUES ('application', $1, NOW(), 1, 96 * 1048576)")
+		.bind(f.application)
+		.execute(&db)
+		.await
+		.unwrap();
+	f.seed(102, "building", None, None).await;
+	let (_, page) = f.get(&overview).await;
+	assert_contains(&page, "id=\"deploying-title\"");
+	assert_contains(&page, "The old version is still serving.");
+	// Its readings are still the live ones.
+	assert_contains(&page, "<b>96 MB</b>");
+	assert_contains(&page, "aria-current=\"step\">Build");
+	assert_contains(&page, &format!("{overview}/deployments/102/log-tail"));
+	assert_contains(&page, &format!("{overview}/deployments/102/cancel"));
+	assert_contains(&page, &format!("{overview}/overview/live"));
+	let live = f.page("overview/live").await;
+	assert_contains(&live, "id=\"app-deploying\"");
+	assert_contains(&live, "id=\"app-versions\"");
+
+	// Someone who may only read sees the deploy and cannot stop it.
+	let carol = f.member("carol").await;
+	let (s, _, page) = get_html(&f.app, &overview, Some(&carol)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&page, "id=\"deploying-title\"");
+	assert_not_contains(&page, "/cancel'");
 }
 
 /// Was `text_from_a_failed_build_is_escaped`.
@@ -2378,13 +2431,13 @@ async fn health_gate_the_timeline_and_header_say_what_the_gate_did(db: PgPool) {
 	)
 	.await;
 	health::seed_gate(&db, 202, "healthy", None, Some(201)).await;
-	let page = f.page("").await;
+	let page = f.page("deployments").await;
 	assert_contains(&page, "Rolled back");
 	assert_contains(&page, "the release crashed 40s after it went live");
 	assert_contains(&page, "Rolled back automatically");
 	assert_contains(&page, "Replaced #201, which went bad");
 	// The header says the live release is the previous image put back.
-	assert_contains(&page, "Rolled back from #201");
+	assert_contains(&f.page("").await, "Rolled back from #201");
 
 	f.seed(203, "deploying", None, None).await;
 	health::seed_gate(&db, 203, "waiting", None, None).await;
@@ -2399,7 +2452,7 @@ async fn health_gate_the_timeline_and_header_say_what_the_gate_did(db: PgPool) {
 	)
 	.await;
 	health::seed_gate(&db, 204, "unhealthy", None, None).await;
-	let page = f.page("").await;
+	let page = f.page("deployments").await;
 	assert_contains(
 		&page,
 		"Never became healthy; the previous container kept serving",
@@ -2652,7 +2705,7 @@ async fn promote_shows_what_would_be_deployed_and_opens_the_new_deployment(db: P
 	assert_eq!(deployment_image(&db, new).await.as_deref(), Some("img:2"));
 
 	// Its history says where the release came from, and links back.
-	let (_, page) = f.get(&format!("{}/{copy}", f.base())).await;
+	let (_, page) = f.get(&format!("{}/{copy}/deployments", f.base())).await;
 	assert_contains(&page, "Promoted from production");
 	assert_contains(&page, &format!("{}/deployments/101", f.url("")));
 }
@@ -2802,7 +2855,9 @@ async fn sleep_card_saves_and_the_header_says_sleeping_once_the_agent_reported_i
 		.unwrap();
 	let (_, html) = f.get(&header).await;
 	assert_contains(&html, "Sleeping");
+	// The phone head says it too, also on a view without the header.
 	assert_not_contains(&html, ">Running<");
+	assert_not_contains(page_main(&f.page("logs").await), ">Running<");
 
 	// Empty turns it off again.
 	f.post(&uri, &json!({ "sl_idle": "", "sl_wake": "45" }))
