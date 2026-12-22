@@ -25,6 +25,7 @@ use self::view::{Cx, can_wire, panel, seen_of};
 use crate::components::{Size, Variant, button_class, empty_state, icon};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
+use crate::pages::projects::picker;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::error::ServerError;
@@ -93,24 +94,6 @@ fn resources_url(team: TeamId, project: ProjectId, graph: &Graph) -> String {
 	format!("/teams/{team}/projects/{project}/{slug}")
 }
 
-fn lede(graph: &Graph) -> String {
-	let n = graph.nodes.len();
-	let envs = graph
-		.environments
-		.iter()
-		.filter(|e| graph.nodes.iter().any(|node| node.environment == e.id))
-		.count();
-	format!(
-		"{n} {} in {envs} {}",
-		if n == 1 { "resource" } else { "resources" },
-		if envs == 1 {
-			"environment"
-		} else {
-			"environments"
-		},
-	)
-}
-
 fn body(ctx: &TeamCtx, graph: &Graph) -> Markup {
 	let lay = layout(graph);
 	let c = Cx {
@@ -128,12 +111,17 @@ fn body(ctx: &TeamCtx, graph: &Graph) -> Markup {
 		div class="ui-wide ui-cv-page" data-signals=(signals.to_string()) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Project" }
 					h1 { (graph.project.name) }
-					p class="ui-lede" { (lede(graph)) }
 				}
 				div class="ui-page-actions" {
-					a class=(button_class(Variant::Ghost, Size::Md)) href=(back) { (icon("layout-grid")) span { "Resource list" } }
+					nav class="ui-range" aria-label="View" {
+						a class="ui-range-link" href=(back) { (icon("file-text")) "List" }
+						a class="ui-range-link" href=(c.url("")) aria-current="true" { (icon("network")) "Canvas" }
+					}
+					// The empty state has its own create button: one main action per view.
+					@if !graph.nodes.is_empty() && picker::can_create_any(ctx) {
+						(picker::open_button(&format!("{back}/create")))
+					}
 				}
 			}
 			@if graph.nodes.is_empty() {

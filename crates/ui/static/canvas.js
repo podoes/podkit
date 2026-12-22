@@ -6,13 +6,15 @@
    confirm. Vanilla, no dependencies, loaded only on the canvas page. */
 (() => {
 	const d = document, $ = (s, r = d) => r.querySelector(s), $$ = (s, r = d) => [...r.querySelectorAll(s)];
-	const cv = $('#cv'), view = $('#cv-view'), world = $('#cv-world'), live = $('#cv-live'), pop = $('#cv-pop'), menu = $('#cv-menu'), tip = $('#cv-tip');
+	const cv = $('#cv'), view = $('#cv-view'), world = $('#cv-world'), live = $('#cv-live'), pop = $('#cv-pop'), menu = $('#cv-menu'), tip = $('#cv-tip'), linking = $('#cv-linking');
 	if (!cv || !view || !world) return;
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const NW = 208, NH = 92, ZMIN = 0.35, ZMAX = 2;
 	let z = 1, tx = 0, ty = 0, conn = null, hover = null, pan = null, src = null, lastTo = null, fitted = false;
 	const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 	const say = (m) => { live.textContent = ''; setTimeout(() => (live.textContent = m), 30); };
+	/* the bar over the map while a connection is picked by click or keyboard */
+	const prompt = (m) => { if (!linking) return; linking.hidden = !m; linking.firstElementChild.textContent = m || ''; };
 	const nodes = () => $$('.ui-cv-node[data-id]', world);
 	const N = (id) => nodes().find((n) => n.dataset.id === id);
 	const edges = () => $$('.ui-cv-edge[data-from]', world);
@@ -31,10 +33,10 @@
 	const set = (nz, nx, ny, anim) => { z = clamp(nz, ZMIN, ZMAX); tx = nx; ty = ny; apply(anim); };
 	const zoomAt = (f, cx, cy, anim) => { const nz = clamp(z * f, ZMIN, ZMAX), k = nz / z; set(nz, cx - (cx - tx) * k, cy - (cy - ty) * k, anim); };
 	const fit = (b, anim) => {
-		const r = view.getBoundingClientRect(), p = 24;
+		const r = view.getBoundingClientRect(), p = 24, low = 44; /* room for the zoom and legend boxes */
 		b = b || { x: 0, y: 0, w: +world.dataset.w || NW, h: +world.dataset.h || NH };
-		const nz = clamp(Math.min((r.width - 2 * p) / b.w, (r.height - 2 * p) / b.h), ZMIN, 1);
-		set(nz, (r.width - b.w * nz) / 2 - b.x * nz, (r.height - b.h * nz) / 2 - b.y * nz, anim);
+		const nz = clamp(Math.min((r.width - 2 * p) / b.w, (r.height - 2 * p - low) / b.h), ZMIN, 1);
+		set(nz, (r.width - b.w * nz) / 2 - b.x * nz, (r.height - low - b.h * nz) / 2 - b.y * nz, anim);
 	};
 	const reveal = (el) => {
 		const v = view.getBoundingClientRect(), r = el.getBoundingClientRect(), m = 32; let dx = 0, dy = 0;
@@ -46,10 +48,11 @@
 	const centre = (a) => { const r = view.getBoundingClientRect(); zoomAt(a, r.width / 2, r.height / 2, true); };
 
 	d.addEventListener('click', (e) => {
-		const t = e.target.closest('[data-cv-zoom],[data-cv-toggle],.ui-cv-env-zoom'); if (!t || !cv.contains(t)) return;
+		const t = e.target.closest('[data-cv-zoom],[data-cv-toggle],[data-cv-cancel],.ui-cv-env-zoom'); if (!t || !cv.contains(t)) return;
 		const a = t.dataset.cvZoom;
-		if (a === 'in') centre(1.25); else if (a === 'out') centre(0.8); else if (a === 'fit') fit(null, true); else if (a === 'reset') set(1, tx, ty, true);
-		else if (t.dataset.cvToggle) { const on = t.getAttribute('aria-pressed') !== 'true'; t.setAttribute('aria-pressed', on); cv.dataset[t.dataset.cvToggle] = on ? 'on' : 'off'; }
+		if (a === 'in') centre(1.25); else if (a === 'out') centre(0.8); else if (a === 'fit') fit(null, true);
+		else if (t.dataset.cvToggle) { const on = t.getAttribute('aria-pressed') !== 'true', word = on ? 'on' : 'off'; t.setAttribute('aria-pressed', on); $('[data-cv-word]', t).textContent = word; cv.dataset[t.dataset.cvToggle] = word; }
+		else if (t.hasAttribute('data-cv-cancel')) cancel('Connection cancelled');
 		else { const f = t.closest('.ui-cv-env'); fit({ x: f.offsetLeft, y: f.offsetTop, w: f.offsetWidth, h: f.offsetHeight }, true); }
 	});
 	view.addEventListener('wheel', (e) => {
@@ -73,7 +76,7 @@
 		if (via === 'drag') { const p = d.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', 'ui-cv-edge ui-cv-edge-band'); p.id = 'cv-band'; $('#cv-edges').append(p); band(...portOut(s)); }
 		const names = targets(s).map((id) => N(id)?.dataset.name).filter(Boolean);
 		say(names.length ? `Connecting ${s.dataset.name}. Valid targets: ${names.join(', ')}. ${via === 'drag' ? 'Release on one.' : 'Tab or arrow keys to choose, Enter to connect, Escape to cancel.'}` : `${s.dataset.name} has nothing it can connect to.`);
-		if (via !== 'drag') open($('.ui-cv-node[data-drop="candidate"]', world) || s)?.focus();
+		if (via !== 'drag') { prompt(`Pick what to connect ${s.dataset.name} to`); open($('.ui-cv-node[data-drop="candidate"]', world) || s)?.focus(); }
 	};
 	const over = (n) => {
 		if (hover && hover !== n && hover.dataset.prev !== undefined) { hover.dataset.drop = hover.dataset.prev; delete hover.dataset.prev; }
@@ -91,7 +94,7 @@
 	const clear = () => {
 		nodes().forEach((n) => { n.removeAttribute('data-drop'); n.removeAttribute('data-prev'); n.removeAttribute('inert'); });
 		$('#cv-band')?.remove(); tip.removeAttribute('data-on'); cv.classList.remove('is-connecting', 'is-picking'); view.classList.remove('is-dragging');
-		$('[data-cv-connect]')?.setAttribute('aria-pressed', 'false'); conn = hover = null;
+		$('[data-cv-connect]')?.setAttribute('aria-pressed', 'false'); prompt(); conn = hover = null;
 	};
 	const cancel = (msg) => { const s = src; clear(); if (msg) say(msg); if (s) open(s)?.focus({ preventScroll: true }); };
 	/* hands a drop to the server: it answers with the confirm popover, or says why not */
@@ -133,7 +136,7 @@
 	d.addEventListener('click', (e) => {
 		const b = e.target.closest('[data-cv-connect]'); if (!b || !cv.contains(b)) return;
 		if (conn || cv.classList.contains('is-picking')) return cancel('Connection cancelled');
-		say('Pick the first resource, then the one to connect it to.'); b.setAttribute('aria-pressed', 'true'); cv.classList.add('is-picking');
+		say('Pick the first resource, then the one to connect it to.'); b.setAttribute('aria-pressed', 'true'); cv.classList.add('is-picking'); prompt('Pick the first resource');
 	});
 	view.addEventListener('click', (e) => {
 		const a = e.target.closest('.ui-cv-open'); if (!a) return;
@@ -203,7 +206,7 @@
 	const openMenu = (n, btn) => {
 		const items = [link('Open', n.dataset.href)];
 		if (cv.hasAttribute('data-wire') && targets(n).length) items.push(item('plug', 'Connect to…', 'connect'));
-		items.push(item('list', 'Show in list', 'list'));
+		items.push(item('list', 'Show in table', 'list'));
 		showMenu('Actions for ' + n.dataset.name, items, btn || $('.ui-cv-more', n) || n, n);
 	};
 	view.addEventListener('click', (e) => {
