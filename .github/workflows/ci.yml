@@ -160,9 +160,35 @@ jobs:
       - if: github.ref_type == 'tag'
         run: prova check --release
 
-  e2e-vm:
-    name: e2e / vm
+  e2e-bins:
+    name: e2e / binaries
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: e2e-bins
+          build-args: ORDERED=0
+          outputs: type=local,dest=target/e2e-bin
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # An artifact does not keep the executable bit; a tar does.
+      - run: tar -cf e2e-bins.tar -C target/e2e-bin .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-bins
+          path: e2e-bins.tar
+
+  e2e-vm-shard:
+    name: e2e / vm shard
+    needs: [e2e-bins]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: podoes/prova@v0.1.1
@@ -170,22 +196,43 @@ jobs:
           version: v0.1.1
           kvm: true
       - uses: cachix/install-nix-action@v31
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - uses: actions/download-artifact@v4
         with:
-          context: .
-          target: e2e-bins
-          outputs: type=local,dest=target/e2e-bin
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - run: prova run --lab vm
+          name: e2e-bins
+      - run: mkdir -p target/e2e-bin && tar -xf e2e-bins.tar -C target/e2e-bin
+      # An empty list would run the whole lab, so it fails the step.
+      - run: |
+          only=$(scripts/e2e-shard.sh ${{ matrix.shard }} 3)
+          test -n "$only"
+          # shellcheck disable=SC2086 # one word per argument
+          prova run --lab vm $only
       - if: always()
         run: prova report target/prova/vm >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: prova-vm
+          name: prova-vm-${{ matrix.shard }}
           path: target/prova/vm
+
+  # The required check: every shard passed, and together they ran every scenario of the lab.
+  e2e-vm:
+    name: e2e / vm
+    needs: [e2e-vm-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.e2e-vm-shard.result }}" = success
+      - uses: actions/checkout@v7
+      - uses: podoes/prova@v0.1.1
+        with:
+          version: v0.1.1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: prova-vm-*
+          path: reports
+      - run: |
+          diff <(scripts/e2e-shard.sh 1 1 | cut -d' ' -f2 | sort) \
+               <(jq -r '.results[].id' reports/*/report.json | sort)
 
   rust-audit:
     name: rust / audit

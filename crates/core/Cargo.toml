@@ -69,10 +69,10 @@ tempfile.workspace = true
 rustix.workspace = true
 flate2.workspace = true
 tar.workspace = true
-serde-saphyr = "=2.2.0"
+serde-saphyr = "=3.1.0"
 shlex = "=2.0.1"
 tower.workspace = true
-webauthn-rs = { version = "=0.6.2", features = ["danger-allow-state-serialisation"] }
+webauthn-rs = { version = "=0.6.3", features = ["danger-allow-state-serialisation"] }
 qrcode = { version = "0.15.0", default-features = false }
 sha1 = "0.11.0"
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
@@ -85,6 +85,6 @@ age.workspace = true
 outbound = { workspace = true, features = ["test-util"] }
 # Live model-download test runs the real agent in process.
 agent = { path = "../../agent" }
-jsonschema = { version = "=0.64.1", default-features = false }
+jsonschema = { version = "=0.67.0", default-features = false }
 tokio = { workspace = true, features = ["test-util"] }
-webauthn-authenticator-rs = { version = "=0.6.2", features = ["softpasskey"] }
+webauthn-authenticator-rs = { version = "=0.6.3", features = ["softpasskey"] }
