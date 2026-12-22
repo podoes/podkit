@@ -63,7 +63,7 @@ services:
       - zulipRedisData:/data
 
   zulip:
-    image: ghcr.io/zulip/zulip-server:13.3-0
+    image: ghcr.io/zulip/zulip-server:13.5-0
     restart: unless-stopped
     depends_on:
       - database
