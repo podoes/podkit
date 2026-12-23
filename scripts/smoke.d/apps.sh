@@ -28,7 +28,7 @@ section_apps_image() {
 	expect_page "$base/apps/$app" "traefik/whoami:v1.10"
 	expect_absent "$pass" "$secret"
 	expect_page "$base/apps/$app/settings" "Registry credentials are stored."
-	for tab in env domains edge access tailnet replicas canary failover sleep deployments logs volumes models webhooks advanced; do
+	for tab in env domains edge access networks replicas canary availability deployments logs volumes models webhooks advanced; do
 		expect_page "$base/apps/$app/$tab" "Smoke image app"
 		expect_absent "$pass" "$secret"
 	done

@@ -50,7 +50,7 @@ EOF
 	echo "ok   apply without prune keeps what the file leaves out"
 
 	expect_page "/teams/$TEAM/projects/$project/iac" "Infrastructure as code"
-	expect_page "/teams/$TEAM/projects/$project/iac" "Export podkit.toml"
+	expect_page "/teams/$TEAM/projects/$project/iac" "Download podkit.toml"
 	expect_page "/teams/$TEAM/import" "Import projects"
 	expect_page "/teams/$TEAM/projects/$project/iac/export" "version = 1"
 

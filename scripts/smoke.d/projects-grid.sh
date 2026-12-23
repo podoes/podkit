@@ -105,7 +105,6 @@ section_projects_grid() {
 	expect_page "$list" 'id="project-grid"'
 	expect_page "$list" 'class="ui-card ui-link-card ui-proj"'
 	expect_page "$list" "Never deployed"
-	expect_page "$list" "Team summary"
 
 	expect_page "$base/production" "0 resources in production"
 	expect_page "$base/production/create" 'class="ui-pk-card"'

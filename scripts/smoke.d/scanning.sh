@@ -26,7 +26,7 @@ section_scanning() {
 	expect_page "$base/databases/0/security" "Not found" 404
 
 	# The server's settings, and the limits being checked.
-	expect_page "/teams/$TEAM/servers/$server" "Image scanning"
+	expect_page "/teams/$TEAM/servers/$server/settings" "Image scanning"
 	expect_body "scan_cpus" "scan settings on the server page"
 	ui_post "/teams/$TEAM/security/servers/$server" '{"scan_enabled": true, "scan_cpus": 64, "scan_memory": 1024}'
 	expect_body "_scan_error" "an out-of-range CPU cap is refused"

@@ -45,7 +45,7 @@ section_members_remove() {
 		"$URL/api/v1/teams/$TEAM/members/$member_id")"
 	[[ "$code" == 403 ]] || fail "a read token removing a member: status $code, wanted 403"
 	# Removed from the dashboard, as the Owner would.
-	ui_post "/teams/$TEAM/members/remove" "$(jq -n --arg t "$member_id" '{target: $t}')"
+	ui_post "/teams/$TEAM/members/remove" "$(jq -n --arg t "$member_id" --arg e "$email" '{target: $t, confirm: $e}')"
 	expect_body "Member removed" "removing the member"
 	code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $secret" "$URL/api/v1/teams")"
 	[[ "$code" == 401 ]] || fail "the removed member's token: status $code, wanted 401"
