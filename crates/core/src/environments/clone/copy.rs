@@ -19,6 +19,7 @@ use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId,
 use crate::models::{self, ModelStatus, NewModel};
 use crate::networks::{self, ResourceKind};
 use crate::quotas::required::Required;
+use crate::shared_env::resolve;
 use crate::shared_env::{self, Scope};
 use crate::stacks::{self, NewStack};
 use crate::state::AppState;
@@ -72,6 +73,12 @@ pub async fn apply(
 		let id = volumes::copy(&mut *conn, v.id, env.id, v.standalone).await?;
 		cloned.insert(v.id.0, id);
 	}
+	// The clone's databases have new names, so references to them are moved along.
+	let moves: Vec<(&str, String)> = snap
+		.databases
+		.iter()
+		.map(|d| (d.db.name.as_str(), suffixed(&d.db.name, slug, MAX_LEN)))
+		.collect();
 
 	for a in &snap.apps {
 		let old = &a.app;
@@ -118,7 +125,19 @@ pub async fn apply(
 		.execute(&mut *conn)
 		.await?;
 		for v in &a.env_vars {
-			let value = empty.as_deref().unwrap_or(&v.value);
+			// One that does not open is copied as it is: the deploy names it.
+			let renamed = if blank || moves.is_empty() {
+				None
+			} else {
+				s.secrets
+					.decrypt(&v.value)
+					.ok()
+					.and_then(|value| resolve::rename_databases(&value, &moves))
+					.map(|value| s.secrets.encrypt(&value))
+					.transpose()
+					.map_err(|e| internal("encrypt", e))?
+			};
+			let value = empty.as_deref().or(renamed.as_deref()).unwrap_or(&v.value);
 			env_vars::upsert(&mut *conn, new.id, &v.key, value).await?;
 		}
 		for v in &a.volumes {
@@ -176,11 +195,19 @@ pub async fn apply(
 	for st in &snap.stacks {
 		let old = &st.stack;
 		let env_blob = if blank {
-			let vars =
+			let mut vars =
 				stacks::decrypt_env(&s.secrets, old).map_err(|e| internal("stack env", e))?;
-			let blanked: BTreeMap<String, String> =
-				vars.into_keys().map(|k| (k, String::new())).collect();
-			stacks::encrypt_env(&s.secrets, &blanked)?
+			vars.values_mut().for_each(String::clear);
+			stacks::encrypt_env(&s.secrets, &vars)?
+		} else if !moves.is_empty()
+			&& let Ok(mut vars) = stacks::decrypt_env(&s.secrets, old)
+		{
+			for value in vars.values_mut() {
+				if let Some(renamed) = resolve::rename_databases(value, &moves) {
+					*value = renamed;
+				}
+			}
+			stacks::encrypt_env(&s.secrets, &vars)?
 		} else {
 			old.env.clone()
 		};

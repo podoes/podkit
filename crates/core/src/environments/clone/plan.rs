@@ -394,7 +394,7 @@ impl Plan {
 		}
 		if !snap.is_empty() {
 			notes.push(
-				"Variables are copied as written: one that names a resource of the source, such as a database host, still points at it."
+				"Variables are copied as written, except that ${{db.…}} references follow the clone's own databases: one that names a resource of the source, such as a database host, still points at it."
 					.to_owned(),
 			);
 			notes.push(

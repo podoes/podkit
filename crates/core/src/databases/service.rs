@@ -13,6 +13,7 @@ use super::{
 };
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
+use crate::deployments::diff::{self, Fingerprint};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	ApplicationId, BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, TeamId, UserId,
@@ -20,6 +21,7 @@ use crate::ids::{
 use crate::jobs::{self, JobKind, JobStatus};
 use crate::projects::graph::db_host_marker;
 use crate::servers::{self, Server};
+use crate::shared_env::resolve;
 use crate::state::AppState;
 use crate::{backups, databases, db, environments, scope};
 
@@ -180,10 +182,6 @@ fn credentials_of(s: &AppState, database: &Database) -> AppResult<Credentials> {
 	})
 }
 
-fn internal_host(database: &Database) -> String {
-	format!("podkit-db-{}", database.id)
-}
-
 /// An application that holds a database's address in one of its variables.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Consumer {
@@ -193,9 +191,10 @@ pub struct Consumer {
 	pub keys: Vec<String>,
 }
 
-/// The applications of the database's environment whose own variables hold a URL of it, by
-/// name. It is the same test as the canvas's variable link. The values are read here and
-/// never leave the function. Needs `read database`, `read application` and `read env_var`.
+/// The applications of the database's environment whose own variables refer to it or hold a
+/// URL of it, by name. It is the same test as the canvas's variable link. The values are read
+/// here and never leave the function. Needs `read database`, `read application` and
+/// `read env_var`.
 ///
 /// # Errors
 /// `Forbidden`, `DatabaseNotFound` for another team's, or the database failing.
@@ -206,6 +205,65 @@ pub async fn consumers(
 	project: ProjectId,
 	id: DatabaseId,
 ) -> AppResult<Vec<Consumer>> {
+	let (_, holders) = holders(s, user, team, project, id).await?;
+	Ok(holders.into_iter().map(|(consumer, _)| consumer).collect())
+}
+
+/// The consumers that refer to the database and whose last successful deploy did not get what
+/// the reference resolves to now: a redeploy is what brings them up to date. One that was never
+/// deployed is not among them. Needs what [`consumers`] needs.
+///
+/// # Errors
+/// As [`consumers`].
+pub async fn outdated_consumers(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	id: DatabaseId,
+) -> AppResult<Vec<Consumer>> {
+	let (database, holders) = holders(s, user, team, project, id).await?;
+	let mut outdated = Vec::new();
+	for (consumer, references) in holders {
+		if references.is_empty() {
+			continue;
+		}
+		let deployed: Option<sqlx::types::Json<Fingerprint>> = sqlx::query_scalar(
+			"SELECT deployed_config FROM deployments
+			WHERE application_id = $1 AND deployed_config IS NOT NULL ORDER BY id DESC LIMIT 1",
+		)
+		.bind(consumer.app)
+		.fetch_optional(&s.db)
+		.await?;
+		let Some(deployed) = deployed else {
+			continue;
+		};
+		let keys: Vec<String> = references.iter().map(|(k, _)| k.clone()).collect();
+		let now =
+			resolve::app_env(s, database.project_id, database.environment_id, references).await;
+		// A reference that no longer resolves is out of date too: the deploy says why.
+		let stale = now.map_or(true, |env| {
+			env.iter()
+				.filter(|(k, _)| keys.contains(k))
+				.any(|(k, v)| deployed.0.env.get(k) != Some(&diff::env_tag(&s.secrets, v)))
+		});
+		if stale {
+			outdated.push(consumer);
+		}
+	}
+	Ok(outdated)
+}
+
+/// A consumer with those of its variables that refer to the database, decrypted.
+type Holder = (Consumer, Vec<(String, String)>);
+
+async fn holders(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	id: DatabaseId,
+) -> AppResult<(Database, Vec<Holder>)> {
 	for resource in [Resource::Database, Resource::Application, Resource::EnvVar] {
 		authorize(&s.db, user, team, Action::Read, resource).await?;
 	}
@@ -221,24 +279,31 @@ pub async fn consumers(
 	.fetch_all(&s.db)
 	.await?;
 	let marker = db_host_marker(database.id.0);
-	let mut found: Vec<Consumer> = Vec::new();
+	let mut found: Vec<Holder> = Vec::new();
 	for (app, name, key, value) in rows {
 		let Ok(value) = s.secrets.decrypt(&value) else {
 			continue;
 		};
-		if !value.contains(&marker) {
+		let refers = resolve::refers_to_database(&value, &database.name);
+		if !refers && !value.contains(&marker) {
 			continue;
 		}
-		match found.last_mut() {
-			Some(last) if last.app == app => last.keys.push(key),
-			_ => found.push(Consumer {
+		if found.last().is_none_or(|(c, _)| c.app != app) {
+			let consumer = Consumer {
 				app,
 				name,
-				keys: vec![key],
-			}),
+				keys: Vec::new(),
+			};
+			found.push((consumer, Vec::new()));
+		}
+		if let Some((consumer, references)) = found.last_mut() {
+			consumer.keys.push(key.clone());
+			if refers {
+				references.push((key, value));
+			}
 		}
 	}
-	Ok(found)
+	Ok((database, found))
 }
 
 /// Queues `kind` for `database`.
@@ -319,6 +384,12 @@ pub async fn create(
 	let server = placed.server.clone();
 
 	crate::validate::text("name", body.name.trim(), 60)?;
+	// A `${{db.<name>.url}}` reference ends at the braces.
+	if body.name.contains(['{', '}']) {
+		return Err(ServerError::Validation(
+			"name must not contain { or }.".to_owned(),
+		));
+	}
 	let version = engines::spec(body.engine.into()).resolve_version(body.version.as_deref())?;
 	validate_public_port(s, body.public_port)?;
 	let quota_needs = crate::quotas::service::reserved(
@@ -462,7 +533,7 @@ fn connection_of(
 	credentials: Credentials,
 ) -> (Connection, ConnectionInfo) {
 	let engine = engines::spec(database.engine());
-	let host = internal_host(database);
+	let host = databases::internal_host(database.id);
 	let public_port = database
 		.public_port
 		.and_then(|port| u16::try_from(port).ok());
@@ -970,6 +1041,7 @@ mod tests {
 				vec![("URL", url(databases[0])), ("REPLICA", url(databases[0]))],
 			),
 			("worker", vec![("URL", url(databases[1]))]),
+			("jobs", vec![("URL", "${{db.pg.url}}".to_owned())]),
 			("web", vec![("URL", "https://example.com".to_owned())]),
 		] {
 			let (s, created) = call(
@@ -1014,7 +1086,10 @@ mod tests {
 				.iter()
 				.map(|c| (c.name.as_str(), c.keys.clone()))
 				.collect::<Vec<_>>(),
-			[("api", vec!["REPLICA".to_owned(), "URL".to_owned()])]
+			[
+				("api", vec!["REPLICA".to_owned(), "URL".to_owned()]),
+				("jobs", vec!["URL".to_owned()]),
+			]
 		);
 	}
 }

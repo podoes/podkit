@@ -7,12 +7,11 @@ use super::rules::{self, Plan, Step};
 use super::{Edge, Graph, Node, NodeKey, build};
 use crate::auth::permission::authorize;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{
-	ApplicationId, DatabaseId, ModelId, NetworkId, ProjectId, StackId, TeamId, UserId,
-};
+use crate::ids::{ApplicationId, ModelId, NetworkId, ProjectId, StackId, TeamId, UserId};
 use crate::projects::overview::ResourceKind;
+use crate::shared_env::resolve;
 use crate::state::AppState;
-use crate::{databases, deployments, env_vars, links, networks, stacks};
+use crate::{deployments, env_vars, links, networks, stacks};
 
 /// What a plan changed, for the confirmation toast.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,14 +150,12 @@ async fn run(
 			} => {
 				let (consumer, provider) = plan.ends();
 				debug_assert_eq!(consumer, *key);
-				let connection = crate::audit::quiet(databases::service::reveal(
-					s,
-					user,
-					team,
-					project,
-					DatabaseId(provider.id),
-				))
-				.await?;
+				let database = &node(graph, provider)?.name;
+				let reference = resolve::database_url_reference(database).ok_or_else(|| {
+					ServerError::Validation(format!(
+						"{database} can't be referenced: its name holds {{ or }}."
+					))
+				})?;
 				env_vars::service::upsert(
 					s,
 					user,
@@ -166,7 +163,7 @@ async fn run(
 					project,
 					ApplicationId(key.id),
 					name,
-					&connection.internal_url,
+					&reference,
 				)
 				.await?;
 			}

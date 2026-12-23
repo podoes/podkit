@@ -228,7 +228,7 @@ curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volum
 | Request | Needs | What it does |
 |---|---|---|
 | `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file |
-| `GET /volumes/{id}` | `read volume` | with `mounted_by` and, for a file and a caller with `update volume`, `content` |
+| `GET /volumes/{id}` | `read volume` | with `mounted_by` and, for a file and a caller with `update volume` (an API token also needs `read:sensitive`), `content` |
 | `PATCH /volumes/{id}` | `update volume` | `name`, or a file's `content`; redeploys nothing, the answer lists `mounted_by` |
 | `DELETE /volumes/{id}` | `delete volume` | `409` naming the applications while mounted |
 | `PUT /applications/{app}/volumes/{volume}` | `update application`, `read volume` | attach: `mount_path`, `read_only`; `400` for another environment or a data volume on another server, `409` for a taken path |

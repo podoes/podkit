@@ -3121,3 +3121,56 @@ async fn variables_say_which_values_the_running_container_has_not_got(db: PgPool
 	assert_contains(&page, "What you can reference");
 	assert_not_contains(&page, "s3cret-value");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_copy_of_a_connection_string_converts_and_a_new_password_offers_a_redeploy(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let project = format!("/teams/{}/projects/{}", f.team, f.project);
+	let (s, created) = call(
+		&f.app,
+		"POST",
+		&format!("/api/v1{project}/databases"),
+		Some(&f.token),
+		Some(json!({ "name": "main", "engine": "postgres", "server_id": f.server })),
+	)
+	.await;
+	assert!(s.is_success(), "{created}");
+	let id = created["id"].as_i64().unwrap();
+	let (_, shown) = call(
+		&f.app,
+		"GET",
+		&format!("/api/v1{project}/databases/{id}"),
+		Some(&f.token),
+		None,
+	)
+	.await;
+	let url = shown["connection"]["internal_url"]
+		.as_str()
+		.unwrap()
+		.to_owned();
+	f.set_env("DATABASE_URL", &url).await;
+	assert_contains(&f.page("env").await, "copy of main");
+
+	let var: i64 = sqlx::query_scalar("SELECT id FROM env_vars")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	f.post_empty(&f.url(&format!("env/{var}/convert"))).await;
+	assert_not_contains(&f.page("env").await, "copy of main");
+
+	// Deployed with something else than the reference gives now.
+	f.seed(100, "running", Some("img:1"), None).await;
+	sqlx::query(
+		"UPDATE deployments SET deployed_config = '{\"source\":\"\",\"env\":{\"DATABASE_URL\":\"old\"},\"settings\":{}}'::jsonb WHERE id = 100",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+	let page = format!("{project}/databases/{id}");
+	let (_, body) = f.get(&page).await;
+	assert_contains(&body, "Redeploy 1 application");
+	let before = count(&db, "deployments").await;
+	f.post_empty(&format!("{page}/redeploy")).await;
+	assert_eq!(count(&db, "deployments").await, before + 1);
+	assert!(!f.seen.borrow().iter().any(|body| body.contains(&url)));
+}

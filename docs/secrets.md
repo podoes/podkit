@@ -29,6 +29,16 @@ A saved registry (Settings, Registries) is not in the table because its address 
 
 Typing the secret again with the new address stores it for that address. A change that leaves the address alone (a new topic, a new retention) keeps the secret as before. The rule lives in one function, `net::destination::moved`, and each row above asks it.
 
+## Who can write a database reference
+
+`${{db.<name>.url}}` and `${{db.<name>.password}}` give the database's password to the
+application or stack that holds them, where anyone who can read its environment sees it. Saving
+such a value therefore takes what revealing the password takes: permission to view and change
+databases, and for an API token the `read:sensitive` scope. `.host`, `.port`, `.user` and
+`.name` need only the permission to set variables. The
+password is not stored in the variable, and no page, API response or audit entry shows what a
+reference resolved to. See [variable references](environments.md#variable-references).
+
 ## Moving to a new identity
 
 1. Make a post-quantum identity, a string that starts with `AGE-SECRET-KEY-PQ-1`: `podkit generate-key` prints one and needs no configuration. Any age tool with post-quantum support makes one too.

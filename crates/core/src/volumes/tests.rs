@@ -172,6 +172,23 @@ async fn a_file_volume_is_shared_across_servers_and_its_content_stays_private(db
 	let (s, seen) = call(&fx.app, "GET", &uri, Some(&viewer), None).await;
 	assert_eq!(s, StatusCode::OK, "{seen}");
 	assert!(!seen.to_string().contains("S3CR3T"), "{seen}");
+	for (scopes, shown) in [
+		(json!(["read", "write"]), false),
+		(json!(["read:sensitive"]), true),
+	] {
+		let (s, made) = call(
+			&fx.app,
+			"POST",
+			&format!("/api/v1/teams/{}/api-tokens", fx.team),
+			Some(&fx.token),
+			Some(json!({ "name": format!("ci {shown}"), "scopes": scopes })),
+		)
+		.await;
+		assert!(s.is_success(), "{made}");
+		let (s, seen) = call(&fx.app, "GET", &uri, made["secret"].as_str(), None).await;
+		assert_eq!(s, StatusCode::OK, "{seen}");
+		assert_eq!(seen.to_string().contains("S3CR3T"), shown, "{seen}");
+	}
 
 	let (s, body) = fx.send("DELETE", &format!("/volumes/{file}"), None).await;
 	assert_eq!(s, StatusCode::CONFLICT);

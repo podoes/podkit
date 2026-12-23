@@ -94,13 +94,14 @@ pub async fn create(
 	mount_path: &str,
 ) -> AppResult<AppVolume> {
 	authorize(db, user, team, Action::Create, Resource::Volume).await?;
-	let app = scope::application(db, team, project, app).await?;
+	let mut app = scope::application(db, team, project, app).await?;
 	data_allowed(db, &app).await?;
 	if !validate::abs_path(mount_path) {
 		return Err(validation(BAD_PATH));
 	}
 	let mut tx = db.begin().await?;
-	(_, _) = lock_app(&mut tx, app.id).await?;
+	// A move that ended since the first read has changed the server.
+	(app.server_id, app.environment_id) = lock_app(&mut tx, app.id).await?;
 	let volume = super::create_for_app(&mut tx, &app, mount_path)
 		.await
 		.map_err(path_taken)?;
@@ -198,7 +199,8 @@ pub struct Detail {
 	pub summary: Summary,
 	/// The name of a data volume's server.
 	pub server: Option<String>,
-	/// A file volume's content, only for who may update volumes: it may hold secrets.
+	/// A file volume's content, only for who may update volumes, and for an API token only
+	/// with `read:sensitive`: it may hold secrets.
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub content: Option<String>,
 }
@@ -210,6 +212,7 @@ async fn detail(s: &AppState, user: UserId, team: TeamId, volume: Volume) -> App
 		.fetch_optional(&s.db)
 		.await?;
 	let content = if volume.kind == VolumeKind::File
+		&& crate::auth::tokens::require_reveal().is_ok()
 		&& authorize(&s.db, user, team, Action::Update, Resource::Volume)
 			.await
 			.is_ok()

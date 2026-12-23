@@ -12,16 +12,21 @@ use super::{
 	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, build, wire,
 };
 use crate::auth::permission::{Action, Resource};
+use crate::databases;
 use crate::deployments::DeploymentStatus;
+use crate::deployments::diff::{self, Fingerprint};
+use crate::env_vars;
 use crate::environments::Environment;
 use crate::error::ServerError;
-use crate::ids::{ApplicationId, EnvironmentId, NetworkId, ProjectId, ServerId, TeamId, UserId};
+use crate::ids::{
+	ApplicationId, DatabaseId, EnvironmentId, NetworkId, ProjectId, ServerId, TeamId, UserId,
+};
 use crate::projects::Project;
 use crate::projects::overview::{ResourceKind, ResourceStatus};
 use crate::state::AppState;
 use crate::tests::{
-	PgPool, call, count, db_test, member_role, revoke_permission, seed_deployment, seed_model,
-	state, user_id, user_with_team,
+	PgPool, call, count, db_test, insert_deployment, member_role, revoke_permission,
+	seed_deployment, seed_model, state, user_id, user_with_team,
 };
 
 // --- fixtures without a database -----------------------------------------------------------
@@ -767,6 +772,40 @@ impl F {
 		seed_deployment(&self.db, application, "running").await;
 	}
 
+	/// The stored value of the one variable called `key`.
+	async fn value(&self, key: &str) -> String {
+		let stored: Vec<u8> = sqlx::query_scalar("SELECT value FROM env_vars WHERE key = $1")
+			.bind(key)
+			.fetch_one(&self.db)
+			.await
+			.unwrap();
+		self.state.secrets.decrypt(&stored).unwrap()
+	}
+
+	/// Sets a variable of `application` as a person would.
+	async fn set(&self, application: i64, key: &str, value: &str) {
+		env_vars::service::upsert(
+			&self.state,
+			self.user,
+			self.t(),
+			self.p(),
+			ApplicationId(application),
+			key,
+			value,
+		)
+		.await
+		.unwrap();
+	}
+
+	/// The connection string of database `id` as it is stored.
+	async fn url(&self, id: i64) -> String {
+		let database = crate::databases::find_by_id(&self.db, DatabaseId(id))
+			.await
+			.unwrap()
+			.unwrap();
+		crate::databases::internal_url(&self.state.secrets, &database).unwrap()
+	}
+
 	async fn graph(&self) -> Graph {
 		build(&self.state, self.user, self.t(), self.p())
 			.await
@@ -838,15 +877,8 @@ async fn graph_wiring_a_database_writes_the_variable_encrypted_and_redeploys(db:
 	);
 	assert_eq!(count(&f.db, "env_vars").await, 1);
 
-	// The stored value is the database's internal URL, sealed with the server's secrets.
-	let stored: Vec<u8> = sqlx::query_scalar("SELECT value FROM env_vars")
-		.fetch_one(&f.db)
-		.await
-		.unwrap();
-	assert!(!String::from_utf8_lossy(&stored).contains("postgres://"));
-	let plain = f.state.secrets.decrypt(&stored).unwrap();
-	assert!(plain.starts_with("postgres://"), "{plain}");
-	assert!(plain.contains(&super::db_host_marker(pg)), "{plain}");
+	// The stored value is a reference to the database, not a copy of its connection string.
+	assert_eq!(f.value("DATABASE_URL").await, "${{db.main.url}}");
 
 	// The same wire twice, and the wire the other way round, are refused.
 	for (from, to) in [(a(web), d(pg)), (d(pg), a(web))] {
@@ -994,4 +1026,116 @@ async fn graph_another_teams_project_and_resources_are_not_found(db: PgPool) {
 			.is_err()
 	);
 	assert_eq!(count(&f.db, "env_vars").await, 0);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_a_literal_copy_draws_the_edge_converts_and_unwires(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	f.set(web, "OLD_URL", &f.url(pg).await).await;
+	f.set(web, "OTHER", "postgres://elsewhere/app").await;
+	let edge = |g: Graph| {
+		g.edges
+			.iter()
+			.map(|e| (e.from, e.to, e.label.clone()))
+			.collect::<Vec<_>>()
+	};
+	let linked = vec![(a(web), d(pg), "OLD_URL".to_owned())];
+	assert_eq!(edge(f.graph().await), linked, "the literal is a wire");
+
+	let app = ApplicationId(web);
+	let copies = env_vars::service::copies(&f.state, f.user, f.t(), f.p(), app)
+		.await
+		.unwrap();
+	assert_eq!(
+		copies.into_iter().collect::<Vec<_>>(),
+		[("OLD_URL".to_owned(), "main".to_owned())]
+	);
+	let id = env_vars::list(&f.db, app)
+		.await
+		.unwrap()
+		.into_iter()
+		.find(|v| v.key == "OLD_URL")
+		.unwrap()
+		.id;
+	env_vars::service::convert(&f.state, f.user, f.t(), f.p(), app, id)
+		.await
+		.unwrap();
+	assert_eq!(f.value("OLD_URL").await, "${{db.main.url}}");
+	let g = f.graph().await;
+	assert_eq!(edge(g.clone()), linked, "the reference is the same wire");
+	wire::unwire(&f.state, f.user, f.t(), f.p(), &g.edges[0])
+		.await
+		.unwrap();
+	assert!(f.graph().await.edges.is_empty());
+
+	// And a literal is unwired like a reference.
+	f.set(web, "OLD_URL", &f.url(pg).await).await;
+	let g = f.graph().await;
+	wire::unwire(&f.state, f.user, f.t(), f.p(), &g.edges[0])
+		.await
+		.unwrap();
+	assert!(f.graph().await.edges.is_empty());
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_a_new_password_flags_referencing_applications_until_they_deploy(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	f.deployed(web).await;
+	f.set(web, "DATABASE_URL", "${{db.main.url}}").await;
+	let application = crate::applications::find_by_id(&f.db, ApplicationId(web))
+		.await
+		.unwrap()
+		.unwrap();
+	// What a successful deploy records.
+	let deploy = async || {
+		let env = crate::deployments::run::load_env(&f.state, &application)
+			.await
+			.unwrap();
+		let ran = Fingerprint {
+			env: env
+				.iter()
+				.map(|(k, v)| (k.clone(), diff::env_tag(&f.state.secrets, v)))
+				.collect(),
+			..Fingerprint::default()
+		};
+		sqlx::query("UPDATE deployments SET deployed_config = $1")
+			.bind(sqlx::types::Json(ran))
+			.execute(&f.db)
+			.await
+			.unwrap();
+		env
+	};
+	let outdated = async || {
+		databases::service::outdated_consumers(&f.state, f.user, f.t(), f.p(), DatabaseId(pg))
+			.await
+			.unwrap()
+			.into_iter()
+			.map(|c| c.name)
+			.collect::<Vec<_>>()
+	};
+	deploy().await;
+	assert!(outdated().await.is_empty());
+
+	let credentials = serde_json::json!({
+		"username": "podkit", "password": "rotated-password", "database": "podkit",
+	});
+	sqlx::query("UPDATE databases SET credentials = $2 WHERE id = $1")
+		.bind(pg)
+		.bind(f.state.secrets.encrypt(&credentials.to_string()).unwrap())
+		.execute(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(outdated().await, ["web"]);
+	// A deploy that fails records nothing, so the application stays flagged.
+	insert_deployment(&f.db, web, 7, "failed", None, None).await;
+	assert_eq!(outdated().await, ["web"]);
+
+	let env = deploy().await;
+	let (_, url) = env.iter().find(|(k, _)| k == "DATABASE_URL").unwrap();
+	assert!(url.contains(":rotated-password@"), "{url}");
+	assert!(outdated().await.is_empty());
 }

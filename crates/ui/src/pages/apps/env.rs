@@ -5,7 +5,7 @@
 //! signal patch or SSE event) ever carries one back. The list shows each key, its scope and
 //! whether the running containers have the stored value, which is compared by name.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -51,6 +51,10 @@ pub fn router() -> Router<AppState> {
 			post(env_preview),
 		)
 		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/env/{env_var_id}/convert",
+			post(env_convert),
+		)
+		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/env/{env_var_id}/delete",
 			post(env_remove),
 		)
@@ -61,10 +65,14 @@ const ROW: &str = "ui-card-row";
 /// The add dialog's id.
 const ADD: &str = "env-add";
 
-/// Which variables previews may read, and whether this reader may change that.
+/// What the rows say besides their name: which variables previews may read, and which hold a
+/// copy of a database's connection string; and what this reader may change of that.
 struct Marks {
 	available: HashSet<String>,
 	can_mark: bool,
+	/// Variable to the database whose connection string it holds.
+	copies: BTreeMap<String, String>,
+	can_convert: bool,
 }
 
 impl Marks {
@@ -75,6 +83,11 @@ impl Marks {
 				.await
 				.unwrap_or_default(),
 			can_mark: ctx.perms.can(Action::Update, Resource::Application),
+			copies: env_vars::copies(s, ctx.user.id, ctx.team.id, project, app)
+				.await
+				.unwrap_or_default(),
+			can_convert: ctx.perms.can(Action::Create, Resource::EnvVar)
+				&& ctx.perms.can(Action::Update, Resource::Database),
 		}
 	}
 }
@@ -187,11 +200,20 @@ fn attention(ctx: &TeamCtx, base: &str, deployed: Option<&DeployDiff>) -> Markup
 	}
 }
 
-/// The reference syntax of the design. Nothing resolves it yet, so it is shown as coming.
+/// What a value can refer to; secret providers and applications are still to come.
 fn references() -> Markup {
-	let kinds = [
-		("${{db.<name>.url}}", "the database's connection string"),
-		("${{db.<name>.host}}", "its private address"),
+	let now = [
+		("${{shared.<NAME>}}", "a shared variable"),
+		(
+			"${{db.<name>.url}}",
+			"the connection string of a database of this environment",
+		),
+		(
+			"${{db.<name>.host}}",
+			"its private address; also .port, .user, .password and .name",
+		),
+	];
+	let later = [
 		(
 			"${{secret.<provider>.<path>}}",
 			"a value from a secret provider",
@@ -201,13 +223,21 @@ fn references() -> Markup {
 	html! {
 		section class="ui-box" aria-labelledby="references-title" {
 			h2 id="references-title" class="ui-box-title" { "What you can reference" }
-			(later_notice("Variables will be able to point at other resources and at secret providers, resolved at each deploy.", Some(&html! { "paste the value itself, or set it once as a shared variable." })))
-			dl class="ui-env-refs" {
-				@for (syntax, what) in kinds {
-					div {
-						dt { code { (syntax) } }
-						dd { (what) }
-					}
+			p class="text-sm text-muted-foreground" { "A reference in a value is replaced at each deploy." }
+			(reference_list(&now))
+			(later_notice("Variables will also be able to point at other applications and at secret providers.", Some(&html! { "paste the value itself, or set it once as a shared variable." })))
+			(reference_list(&later))
+		}
+	}
+}
+
+fn reference_list(kinds: &[(&str, &str)]) -> Markup {
+	html! {
+		dl class="ui-env-refs" {
+			@for (syntax, what) in kinds {
+				div {
+					dt { code { (syntax) } }
+					dd { (what) }
 				}
 			}
 		}
@@ -226,7 +256,7 @@ fn env_list(
 		.map(|var| {
 			let on = marks.available.contains(&var.key);
 			vec![
-				html! { code class="font-mono break-all" { (var.key) } },
+				name_cell(base, var, marks),
 				html! {
 					span aria-hidden="true" { "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}" }
 					span class="sr-only" { "Value hidden" }
@@ -252,6 +282,27 @@ fn env_list(
 			} @else {
 				div class="ui-card-table" {
 					(table("env-table", "Variables of this application", &["Name", "Value", "Scope", "Deployed value", ""], &rows))
+				}
+			}
+		}
+	}
+}
+
+/// The name, and for a literal copy of a connection string whose it is, with the way to a
+/// reference.
+fn name_cell(base: &str, var: &EnvVarKey, marks: &Marks) -> Markup {
+	let convert = format!(
+		"@post({})",
+		js_string(&format!("{base}/env/{}/convert", var.id))
+	);
+	html! {
+		code class="font-mono break-all" { (var.key) }
+		@if let Some(database) = marks.copies.get(&var.key) {
+			div class="flex flex-wrap items-center gap-2" {
+				span class="text-xs text-muted-foreground break-all" { "copy of " (database) }
+				@if marks.can_convert {
+					button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(convert)
+						aria-label={ "Convert " (var.key) " to a reference to " (database) } { "Convert" }
 				}
 			}
 		}
@@ -559,6 +610,32 @@ async fn env_remove(
 				.and(sse::patch(&saved_slot(&ctx, &base, true)))
 				.and(sse::signals(&json!({ "_error": "" })))
 				.and(sse::toast("Variable deleted"))
+				.into_response()
+		}
+		Err(e) => error::action(&e),
+	}
+}
+
+/// Swaps a literal copy of a connection string for the reference to its database.
+async fn env_convert(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, EnvVarId)>,
+) -> Response {
+	let result = async {
+		env_vars::convert(&s, ctx.user.id, ctx.team.id, project, app, id).await?;
+		env_vars::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
+	}
+	.await;
+	match result {
+		Ok(keys) => {
+			let base = app_url(ctx.team.id, project, app);
+			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
+			patched(&s, &ctx, project, app, &base, &keys, can_delete)
+				.await
+				.and(sse::patch(&saved_slot(&ctx, &base, true)))
+				.and(sse::signals(&json!({ "_error": "" })))
+				.and(sse::toast("Variable now refers to the database"))
 				.into_response()
 		}
 		Err(e) => error::action(&e),

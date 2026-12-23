@@ -28,7 +28,7 @@ only reads. podkit does not lock.
 ## Edit a file volume
 
 Saving new content never redeploys by itself. The next deploy of each application writes it, or use
-**Save and redeploy**. Reading the content needs `update volume`, because it may hold secrets; with
+**Save and redeploy**. Reading the content needs `update volume` (and `read:sensitive` for an API token), because it may hold secrets; with
 `read volume` you see its name, size and who mounts it.
 
 ## Detach and delete

@@ -59,6 +59,25 @@ async fn peers(db: &PgPool, app: &Application) -> Result<Vec<String>, sqlx::Erro
 	.await
 }
 
+/// Whether `team` has chosen a backup destination of its own for every data volume `app` mounts.
+async fn has_own_destinations(
+	db: &PgPool,
+	app: ApplicationId,
+	team: Option<TeamId>,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT NOT EXISTS (SELECT 1 FROM volumes v JOIN volume_mounts m ON m.volume_id = v.id
+			WHERE m.application_id = $1 AND v.kind = 'data'
+			AND NOT EXISTS (SELECT 1 FROM volume_backup_policies p
+				JOIN backup_targets t ON t.id = p.target_id
+				WHERE p.volume_name = v.name AND t.team_id = $2))",
+	)
+	.bind(app)
+	.bind(team)
+	.fetch_one(db)
+	.await
+}
+
 /// Everything [`decide::decide`] looks at, for moving `app` from `from` to `to`.
 ///
 /// # Errors
@@ -88,17 +107,7 @@ pub async fn facts(
 		.await?;
 	let borrowed = from.is_some_and(|s| Some(s.team_id) != team);
 	let backup_target = if borrowed {
-		sqlx::query_scalar(
-			"SELECT NOT EXISTS (SELECT 1 FROM volumes v JOIN volume_mounts m ON m.volume_id = v.id
-				WHERE m.application_id = $1 AND v.kind = 'data'
-				AND NOT EXISTS (SELECT 1 FROM volume_backup_policies p
-					JOIN backup_targets t ON t.id = p.target_id
-					WHERE p.volume_name = v.name AND t.team_id = $2))",
-		)
-		.bind(app.id)
-		.bind(team)
-		.fetch_one(db)
-		.await?
+		has_own_destinations(db, app.id, team).await?
 	} else {
 		backup_target
 	};

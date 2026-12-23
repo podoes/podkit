@@ -1443,8 +1443,10 @@ async fn clone_env_the_copy_needs_one_connection_only(db: PgPool) {
 		.connect_with((*db.connect_options()).clone())
 		.await
 		.unwrap();
+	let mut on_one = state(one);
+	on_one.secrets = f.state.secrets.clone();
 	let clone = service::clone(
-		&state(one),
+		&on_one,
 		f.user,
 		f.team_id(),
 		f.project_id(),
@@ -1490,4 +1492,27 @@ async fn clone_env_shares_a_cloned_volume_between_the_cloned_applications(db: Pg
 	assert_eq!(rows.len(), 1, "{rows:?}");
 	assert_ne!(rows[0].0, shared.0);
 	assert_eq!((rows[0].1, rows[0].2), (2, true));
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn clone_env_references_follow_the_clones_database(db: PgPool) {
+	let f = Fx::new(db).await;
+	env_vars::upsert(
+		&f.db,
+		ApplicationId(5001),
+		"DATABASE_URL",
+		&f.enc("${{db.orders.url}}"),
+	)
+	.await
+	.unwrap();
+	let clone = f.clone(input("Staging", "staging")).await.unwrap();
+	let value: Vec<u8> = sqlx::query_scalar(
+		"SELECT e.value FROM env_vars e JOIN applications a ON a.id = e.application_id
+		WHERE a.environment_id = $1 AND e.key = 'DATABASE_URL'",
+	)
+	.bind(clone.environment_id.unwrap())
+	.fetch_one(&f.db)
+	.await
+	.unwrap();
+	assert_eq!(f.dec(&value), "${{db.orders-staging.url}}");
 }

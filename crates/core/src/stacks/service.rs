@@ -236,7 +236,9 @@ pub async fn effective_env(s: &AppState, stack: &Stack) -> AppResult<BTreeMap<St
 	crate::shared_env::resolve::stack_inputs(s, stack.project_id, stack.environment_id, own)
 		.await
 		.map_err(|e| match e {
-			crate::shared_env::resolve::ResolveError::Missing { .. } => {
+			crate::shared_env::resolve::ResolveError::Missing { .. }
+			| crate::shared_env::resolve::ResolveError::NoDatabase { .. }
+			| crate::shared_env::resolve::ResolveError::DatabaseField { .. } => {
 				ServerError::Validation(e.to_string())
 			}
 			e => {
@@ -378,6 +380,8 @@ pub async fn create(
 	let server = placed.server.clone();
 	let slug = validate_name(&body.name)?;
 	validate_env(&body.env)?;
+	let values = body.env.values().map(String::as_str);
+	crate::shared_env::service::authorize_refs(&s.db, user, team, values).await?;
 	crate::quotas::service::check_create(
 		s,
 		team,
@@ -671,6 +675,8 @@ pub async fn update(
 		env.remove(key);
 	}
 	validate_env(&body.env_set)?;
+	let values = body.env_set.values().map(String::as_str);
+	crate::shared_env::service::authorize_refs(&s.db, user, team, values).await?;
 	let env_set_keys: Vec<String> = body.env_set.keys().cloned().collect();
 	env.extend(body.env_set);
 	validate_env(&env)?;

@@ -4,14 +4,17 @@
 //! Values go in and never come out: callers get an [`EnvVarKey`], which has
 //! no value, not even the encrypted one.
 
+use std::collections::BTreeMap;
+
 use sqlx::PgPool;
 
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, EnvVarId, ProjectId, TeamId, UserId};
+use crate::shared_env::resolve;
 use crate::state::AppState;
-use crate::{scope, shared_env, validate};
+use crate::{databases, scope, shared_env, validate};
 
 /// More pasted lines than this is almost certainly a mistake.
 const MAX_BULK_LINES: usize = 500;
@@ -64,6 +67,7 @@ pub async fn upsert(
 	authorize(&s.db, user, team, Action::Create, Resource::EnvVar).await?;
 	let app = scope::application(&s.db, team, project, app).await?;
 	check_key(key)?;
+	shared_env::service::authorize_refs(&s.db, user, team, [value]).await?;
 	shared_env::service::validate_refs(&s.db, team, app.project_id, app.environment_id, key, value)
 		.await?;
 	let encrypted = seal(s, value)?;
@@ -124,6 +128,72 @@ pub async fn remove(
 	)
 	.await;
 	Ok(id)
+}
+
+/// The variables of the application that hold a literal copy of a connection string of a
+/// database in its environment: variable to database name. Needs `read env_var` and
+/// `read database`. The values are read here and never leave the function.
+pub async fn copies(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	app: ApplicationId,
+) -> AppResult<BTreeMap<String, String>> {
+	authorize(&s.db, user, team, Action::Read, Resource::EnvVar).await?;
+	authorize(&s.db, user, team, Action::Read, Resource::Database).await?;
+	let app = scope::application(&s.db, team, project, app).await?;
+	let mut urls = Vec::new();
+	for database in databases::list_by_environment(&s.db, app.environment_id).await? {
+		if resolve::database_url_reference(&database.name).is_none() {
+			continue;
+		}
+		let url = databases::internal_url(&s.secrets, &database).map_err(|e| {
+			tracing::error!(database = database.id.0, "{e}");
+			ServerError::Internal
+		})?;
+		urls.push((url, database.name));
+	}
+	if urls.is_empty() {
+		return Ok(BTreeMap::new());
+	}
+	Ok(super::list(&s.db, app.id)
+		.await?
+		.into_iter()
+		.filter_map(|var| {
+			let value = s.secrets.decrypt(&var.value).ok()?;
+			let (_, name) = urls.iter().find(|(url, _)| *url == value)?;
+			Some((var.key, name.clone()))
+		})
+		.collect())
+}
+
+/// Swaps a variable's literal copy of a connection string for the reference to the database;
+/// needs what [`copies`] and writing the reference with [`upsert`] need.
+pub async fn convert(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	app: ApplicationId,
+	id: EnvVarId,
+) -> AppResult<EnvVarKey> {
+	let copies = copies(s, user, team, project, app).await?;
+	let var = list(&s.db, user, team, project, app)
+		.await?
+		.into_iter()
+		.find(|v| v.id == id)
+		.ok_or(ServerError::EnvVarNotFound)?;
+	let reference = copies
+		.get(&var.key)
+		.and_then(|name| resolve::database_url_reference(name))
+		.ok_or_else(|| {
+			ServerError::Validation(format!(
+				"{} no longer holds a database's connection string.",
+				var.key
+			))
+		})?;
+	upsert(s, user, team, project, app, &var.key, &reference).await
 }
 
 // --- bulk paste --------------------------------------------------------------
@@ -216,6 +286,8 @@ pub async fn bulk_set(
 		)));
 	}
 	let (entries, errors) = parse_dotenv(text);
+	let values = entries.iter().map(|(_, _, value)| value.as_str());
+	shared_env::service::authorize_refs(&s.db, user, team, values).await?;
 	for (_, key, value) in &entries {
 		shared_env::service::validate_refs(
 			&s.db,

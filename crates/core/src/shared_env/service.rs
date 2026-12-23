@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use sqlx::PgPool;
 
-use super::resolve::{self, ResolveError};
+use super::resolve::{self, RefScope, ResolveError};
 use super::{Level, Scope};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
@@ -103,7 +103,7 @@ pub async fn set(
 	}
 	if !resolve::refs(value).is_empty() {
 		return Err(ServerError::Validation(
-			"A shared variable can't refer to another one with ${{shared.…}}; put the reference in the application's own variable."
+			"A shared variable can't hold a reference such as ${{shared.…}} or ${{db.…}}; put it in the application's own variable."
 				.to_owned(),
 		));
 	}
@@ -381,6 +381,32 @@ pub async fn inherited(
 		.collect())
 }
 
+/// Refuses a value that reads a database's password unless `user` may reveal it: whoever
+/// writes the reference can read what it resolves to from inside the resource.
+///
+/// # Errors
+/// `Forbidden` without `read database` and `update database`, the two revealing takes;
+/// `MissingScope` for an API token without `read:sensitive`.
+pub async fn authorize_refs<'a>(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	values: impl IntoIterator<Item = &'a str>,
+) -> AppResult<()> {
+	let reveals = values.into_iter().any(|v| {
+		resolve::refs(v)
+			.iter()
+			.any(resolve::Reference::reads_password)
+	});
+	if reveals {
+		crate::auth::tokens::require_reveal()?;
+		for action in [Action::Read, Action::Update] {
+			authorize(db, user, team, action, Resource::Database).await?;
+		}
+	}
+	Ok(())
+}
+
 /// Refuses a value of an application's variable that refers to a shared name nothing
 /// sets, with a message naming the missing ones. Called when the value is saved.
 pub async fn validate_refs(
@@ -391,12 +417,20 @@ pub async fn validate_refs(
 	key: &str,
 	value: &str,
 ) -> AppResult<()> {
-	let wanted = resolve::refs(value);
+	let wanted: Vec<&str> = resolve::refs(value)
+		.into_iter()
+		.filter(|r| r.scope == RefScope::Shared)
+		.map(|r| r.name)
+		.collect();
 	if wanted.is_empty() {
 		return Ok(());
 	}
 	let known = resolve::shared_keys(db, team, project, environment).await?;
-	let missing: Vec<String> = wanted.into_iter().filter(|k| !known.contains(k)).collect();
+	let missing: Vec<String> = wanted
+		.into_iter()
+		.filter(|k| !known.contains(*k))
+		.map(str::to_owned)
+		.collect();
 	if missing.is_empty() {
 		return Ok(());
 	}

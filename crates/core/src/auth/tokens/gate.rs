@@ -25,6 +25,23 @@ const DEPLOY_VERBS: [&str; 9] = [
 	"bootstrap",
 ];
 
+tokio::task_local! {
+	/// Set while a request is served for a token without `read:sensitive`.
+	static WITHHOLD: ();
+}
+
+/// Refuses inside a request made by a token without `read:sensitive`: for a service that
+/// would hand out a secret some other way than in its answer.
+///
+/// # Errors
+/// `MissingScope`.
+pub fn require_reveal() -> Result<(), ServerError> {
+	match WITHHOLD.try_with(|()| ()) {
+		Ok(()) => Err(ServerError::MissingScope(Scope::ReadSensitive.as_str())),
+		Err(_) => Ok(()),
+	}
+}
+
 pub async fn gate(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
 	let Some(token) = bearer(&req).filter(|t| t.starts_with(PREFIX)) else {
 		return next.run(req).await;
@@ -45,8 +62,13 @@ pub async fn gate(State(state): State<AppState>, mut req: Request, next: Next) -
 	match result {
 		Ok(grant) => {
 			crate::audit::note_token(grant.token);
+			let reveals = grant.allows(Scope::ReadSensitive);
 			req.extensions_mut().insert(grant);
-			next.run(req).await
+			if reveals {
+				next.run(req).await
+			} else {
+				WITHHOLD.scope((), next.run(req)).await
+			}
 		}
 		Err(e) => e.into_response(),
 	}

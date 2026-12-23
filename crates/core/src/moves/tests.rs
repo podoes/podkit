@@ -617,7 +617,7 @@ async fn choose_own_destination(
 	.await
 	.unwrap();
 	let (project, volume): (i64, i64) = sqlx::query_as(
-		"SELECT a.project_id, v.id FROM volumes v JOIN applications a ON a.id = v.application_id
+		"SELECT a.project_id, v.id FROM volumes v JOIN volume_mounts m ON m.volume_id = v.id JOIN applications a ON a.id = m.application_id
 		WHERE a.id = $1",
 	)
 	.bind(theirs)
