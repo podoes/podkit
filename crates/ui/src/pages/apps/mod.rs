@@ -13,12 +13,10 @@ use axum::Router;
 use axum::extract::Path;
 use axum::http::{HeaderMap, header as http_header};
 use axum::response::Response;
-use datastar::consts::ElementPatchMode;
 use maud::{Markup, html};
 
 use crate::components::{
-	LogoSize, MENU_ITEM, Size, Tone, Variant, button_class, dropdown_menu, icon, logo, menu_label,
-	toast,
+	LogoSize, MENU_ITEM, Size, Variant, button_class, dropdown_menu, icon, logo, menu_label,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -639,17 +637,9 @@ fn refusals(title: &str, why: &[String]) -> Markup {
 	}
 }
 
-/// A success toast, appended to the page's toast region and gone after a few seconds.
+/// A success toast, appended to the page's toast region.
 fn toast_ok(message: &str) -> sse::Events {
-	sse::patch_into(
-		"#toasts",
-		ElementPatchMode::Append,
-		&html! {
-			div class="contents" "data-init"="setTimeout(() => el.remove(), 5000)" {
-				(toast(Tone::Success, message, None))
-			}
-		},
-	)
+	sse::toast(message)
 }
 
 /// Put inside a dialog: it closes that dialog when the server sets the `_close` signal to the

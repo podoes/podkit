@@ -189,7 +189,7 @@ async fn run_now(
 		Ok(section) => sse::patch(&section)
 			.and(sse::toast("Run queued"))
 			.into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -207,7 +207,7 @@ async fn cancel(
 		Ok(section) => sse::patch(&section)
 			.and(sse::toast("Cancelling the run"))
 			.into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 

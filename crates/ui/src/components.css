@@ -1024,7 +1024,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-tabbar .ui-nav-link:focus-visible { outline-offset: -3px; }
 
 	.ui-palette { margin: var(--s-4) var(--s-3) auto; width: calc(100% - var(--s-5)); }
-	.ui-shell ~ #toasts { bottom: calc(var(--tab-h) + var(--s-4)); }
 	.ui-palette-option { min-height: 3rem; }
 	.ui-palette-foot { display: none; }
 	.ui-palette-option[aria-selected="true"]::after { display: none; }

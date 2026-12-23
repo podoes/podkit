@@ -20,7 +20,9 @@
 //! - `guard.js` (loaded by the bar) reads `[data-dirty]` to ask before the page is left (`beforeunload` and
 //!   in-app links), so there is one definition of "unsaved" for both.
 //!
-//! One bar per page: the snapshot signal is named `_initial`.
+//! Signals are page-wide, so two bars must not share a snapshot: a page with more than one edit
+//! form uses [`save_bar_in`] with a scope per form. Debug builds refuse to render a page that
+//! breaks this (see `layout::shared_snapshot`).
 
 use maud::{Markup, html};
 use serde_json::json;
@@ -94,7 +96,7 @@ fn bar(fields: &[&str], initial: &str, busy: &str, error: &str) -> Markup {
 			}
 			div class="ui-save-act" {
 				button type="button" class=(button_class(Variant::Ghost, Size::Md)) "data-on:click"=(discard) { "Discard" }
-				button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator"=(busy) "data-attr:disabled"={ "$" (busy) } { "Save" }
+				button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator"=(busy) "data-attr:disabled"={ "$" (busy) } data-busy-label="Saving…" { "Save" }
 			}
 		}
 	}
