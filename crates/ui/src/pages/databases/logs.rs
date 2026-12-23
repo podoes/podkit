@@ -1,5 +1,6 @@
-//! The Logs tab: the database engine's own output, streamed. A failure to start (no
-//! container, the agent down) is written into the log itself rather than a 500.
+//! The Logs tab: the database engine's own output, streamed, over the log of the latest job.
+//! A failure to start (no container, the agent down) is written into the log itself rather
+//! than a 500.
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -35,7 +36,17 @@ async fn logs_page(
 ) -> Result<Markup, Response> {
 	let (project, d) = load(&s, &ctx, project, database).await?;
 	let base = database_url(ctx.team.id, project.id, d.database.id);
-	let content = card(&html! {
+	let job = card(&html! {
+		(card_section("Latest job", Some("What podkit did most recently to this database."), None))
+		(card_content(&html! {
+			@if d.job.is_some() {
+				(log_viewer("job-log", "Job log", &format!("{base}/job-log")))
+			} @else {
+				p class="ui-hint" { "No jobs have run yet. Provisioning, starting and backing up show their output here." }
+			}
+		}))
+	});
+	let container = card(&html! {
 		(card_section("Container log", Some("The database engine's own output, newest last."), None))
 		(card_content(&html! {
 			@if d.database.container_id.is_some() {
@@ -50,6 +61,7 @@ async fn logs_page(
 			}
 		}))
 	});
+	let content = html! { div class="flex flex-col gap-6" { (container) (job) } };
 	Ok(page(&s, &ctx, &project, &d, Tab::Logs, &content).await)
 }
 

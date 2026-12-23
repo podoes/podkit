@@ -1,7 +1,7 @@
-//! The Overview tab: the figures, the port and resource limits, who connects, and the log of
-//! the latest job. Saving the port or a limit recreates the container (its data is kept); the
-//! same save also stores the backup settings, which the Backups tab edits, so the page's
-//! signals carry them all (see `frame_signals`).
+//! The Overview tab (figures, pooling, connection strings, who connects) and Settings,
+//! General (port and resource limits). Saving the port or a limit recreates the container
+//! (its data is kept); the same save also stores the backup settings, which the Backups tab
+//! edits, so the page's signals carry them all (see `frame_signals`).
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -16,11 +16,12 @@ use time::OffsetDateTime;
 
 use super::header::reloaded;
 use super::{
-	Tab, copy_row, database_url, engine_label, id, lenient, load, number, page, recent, when,
+	Tab, connection, database_url, engine_label, id, lenient, load, number, page, recent, when,
 };
 use crate::components::{
-	INPUT, LABEL, card, card_content, card_section, empty_state, log_viewer, save_bar,
-	save_bar_saved, table,
+	BannerKind, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge, button_class, card,
+	card_content, card_section, empty_state, grid_2, later_controls, notice, save_bar,
+	save_bar_saved, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::live::job_log;
@@ -33,10 +34,11 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
 use podkit_core::backups::service as backups;
 use podkit_core::backups::targets::service as targets;
-use podkit_core::databases::service::{self, ConnectionInfo, SettingsInput};
+use podkit_core::databases::service::{self, DatabaseDetail, SettingsInput};
 use podkit_core::databases::{Database, DatabaseStatus, EngineKind};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{BackupTargetId, DatabaseId, ProjectId, TeamId};
+use podkit_core::jobs::JobStatus;
 use podkit_core::metrics::Range;
 use podkit_core::metrics::service::{self as metrics, Target};
 use podkit_core::placement::service::Kind;
@@ -54,7 +56,7 @@ pub fn router() -> Router<AppState> {
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/databases/{database_id}/settings",
-			post(save),
+			get(settings_page).post(save),
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/databases/{database_id}/schedule",
@@ -100,7 +102,7 @@ async fn tiles(s: &AppState, ctx: &TeamCtx, database: &Database) -> Result<Marku
 		(
 			"Connections",
 			figures.connections.map_or_else(dash, |c| c.to_string()),
-			None,
+			figures.connections.map(|_| "Open now".to_owned()),
 		),
 		(
 			"Size",
@@ -192,36 +194,79 @@ async fn who_connects(
 				html! {
 					span class="ui-mono break-words" { (c.keys.join(", ")) }
 				},
+				// Every application talks to the engine itself: there is no pooler yet.
+				html! { (badge(Tone::Neutral, "Direct")) },
 			]
 		})
 		.collect();
 	Ok(Some(card(&html! {
-		(card_section("Who connects", Some("Applications of this environment with its address in a variable."), None))
+		(card_section("Who connects", None, None))
 		(card_content(&html! {
 			@if rows.is_empty() {
 				(empty_state("link", "No application points at this database.", Some("Link one on the project's canvas, or put its connection URL in a variable."), None))
 			} @else {
-				(table("db-consumers", "Applications that connect", &["App", "Uses"], &rows))
+				(table("db-consumers", "Applications that connect", &["App", "Uses", "Through"], &rows))
 			}
 		}))
 	})))
 }
 
-/// The internal and public addresses; the password stays behind **Reveal**.
-fn addresses(info: &ConnectionInfo, base: &str) -> Markup {
+/// The design's pooling card. PgBouncer has no backend yet, so it says so and every control
+/// in it is off.
+fn pooling() -> Markup {
 	card(&html! {
-		(card_section("Connection", None, None))
+		(card_section("Pooling", None, Some(&soon_tag())))
 		(card_content(&html! {
-			(copy_row("Internal address", &format!("{}:{}", info.internal_host, info.port)))
-			@if let Some((host, port)) = &info.public {
-				(copy_row("Public address", &format!("{host}:{port}")))
-			}
-			p class="ui-hint" {
-				"The password and the full connection strings appear only after you reveal them on the "
-				a class="ui-link" href={ (base) "/connection" } { "Connection" } " tab."
-			}
+			(later_controls("pooling", &html! {
+				label class="flex items-start justify-between gap-4" {
+					span class="flex min-w-0 flex-col gap-0.5" {
+						span class="text-sm font-medium" { "PgBouncer connection pooling" }
+						span class="ui-hint" {
+							"Puts a pooler in front of Postgres. Apps connect to it and share a small pool of real connections."
+						}
+					}
+					input type="checkbox" role="switch" switch class=(SWITCH) disabled;
+				}
+				div class="ui-pool-fields" {
+					label class=(LABEL) {
+						"Pool mode"
+						select class=(SELECT) disabled { option { "Transaction" } }
+					}
+					label class=(LABEL) {
+						"Pool size"
+						input class=(INPUT) type="text" disabled;
+					}
+					label class=(LABEL) {
+						"Max clients"
+						input class=(INPUT) type="text" disabled;
+					}
+				}
+			}))
+			(notice(BannerKind::Info, &html! {
+				"Transaction mode breaks session features like " code { "LISTEN" }
+				" and prepared statements across transactions. Use the direct string for migrations."
+			}, None))
 		}))
 	})
+}
+
+/// What the latest job is doing, when it needs saying: one line that leads to its log.
+fn job_notice(d: &DatabaseDetail, base: &str) -> Option<Markup> {
+	let (_, status) = d.job.as_ref()?;
+	let (kind, word) = match status {
+		JobStatus::Queued | JobStatus::Running => {
+			(BannerKind::Info, "A job is running on this database.")
+		}
+		JobStatus::Failed => (BannerKind::Error, "The latest job on this database failed."),
+		_ => return None,
+	};
+	Some(notice(
+		kind,
+		&html! { (word) },
+		Some(
+			&html! { a class=(button_class(Variant::Outline, Size::Sm)) href={ (base) "/logs" } { "See the job log" } },
+		),
+	))
 }
 
 async fn general_page(
@@ -232,6 +277,45 @@ async fn general_page(
 	let (project, d) = load(&s, &ctx, project, database).await?;
 	let database = &d.database;
 	let fail = |e: ServerError| error::page(&ctx, &e);
+	let base = database_url(ctx.team.id, project.id, database.id);
+	let tiles = tiles(&s, &ctx, database).await.map_err(fail)?;
+	let consumers = who_connects(&s, &ctx, database).await.map_err(fail)?;
+	let connection = if Tab::Connection.allowed(&ctx) {
+		let info = service::connection_info(&s, ctx.user.id, ctx.team.id, project.id, database.id)
+			.await
+			.map_err(fail)?;
+		Some(connection::card_of(info.as_ref(), database, &base))
+	} else {
+		None
+	};
+	let pooled = database.engine == EngineKind::Postgres && connection.is_some();
+
+	let content = html! {
+		div class="flex flex-col gap-6" {
+			@if let Some(notice) = job_notice(&d, &base) { (notice) }
+			(tiles)
+			@if let Some(connection) = &connection {
+				@if pooled {
+					(grid_2(&html! { (pooling()) (connection) }))
+				} @else {
+					(connection)
+				}
+			}
+			@if let Some(consumers) = &consumers { (consumers) }
+		}
+	};
+	Ok(page(&s, &ctx, &project, &d, Tab::General, &content).await)
+}
+
+/// Settings, General: the port and limits (for those who may change them) and what the
+/// database is.
+async fn settings_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
+) -> Result<Markup, Response> {
+	let (project, d) = load(&s, &ctx, project, database).await?;
+	let database = &d.database;
 	let why = placed(&s, Kind::Database, database.id.0).await;
 	let base = database_url(ctx.team.id, project.id, database.id);
 	let can_update = ctx.perms.can(Action::Update, Resource::Database);
@@ -239,15 +323,6 @@ async fn general_page(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/settings"))
 	);
-	let tiles = tiles(&s, &ctx, database).await.map_err(fail)?;
-	let consumers = who_connects(&s, &ctx, database).await.map_err(fail)?;
-	let info = if can_update {
-		service::connection_info(&s, ctx.user.id, ctx.team.id, project.id, database.id)
-			.await
-			.map_err(fail)?
-	} else {
-		None
-	};
 	let details = card(&html! {
 		(card_section("Details", None, None))
 		(card_content(&html! {
@@ -264,57 +339,39 @@ async fn general_page(
 			}
 		}))
 	});
-
 	let content = html! {
-		div class="flex flex-col gap-6" {
-			(tiles)
-			@if can_update {
-				div class="ui-two" {
-					form "data-on:submit"=(save) {
-						(card(&html! {
-							(card_section("Network and limits", Some("Changing the public port or a limit recreates the container; its data is kept."), None))
-							(card_content(&html! {
+		@if can_update {
+			div class="ui-two" {
+				form "data-on:submit"=(save) {
+					(card(&html! {
+						(card_section("Network and limits", Some("Changing the public port or a limit recreates the container; its data is kept."), None))
+						(card_content(&html! {
+							label class=(LABEL) {
+								"Public port"
+								input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
+								span class="ui-hint" { "Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
+							}
+							div class="ui-pair" {
 								label class=(LABEL) {
-									"Public port"
-									input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
-									span class="ui-hint" { "Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
+									"Memory limit in MB"
+									input class=(INPUT) type="text" inputmode="numeric" placeholder="No limit" "data-bind:memory_limit_mb";
 								}
-								div class="ui-pair" {
-									label class=(LABEL) {
-										"Memory limit in MB"
-										input class=(INPUT) type="text" inputmode="numeric" placeholder="No limit" "data-bind:memory_limit_mb";
-									}
-									label class=(LABEL) {
-										"CPU limit in cores"
-										input class=(INPUT) type="text" inputmode="decimal" placeholder="No limit" "data-bind:cpu_limit";
-									}
+								label class=(LABEL) {
+									"CPU limit in cores"
+									input class=(INPUT) type="text" inputmode="decimal" placeholder="No limit" "data-bind:cpu_limit";
 								}
-							}))
+							}
 						}))
-						(save_bar(&["public_port", "memory_limit_mb", "cpu_limit"]))
-					}
-					div class="ui-stack" {
-						@if let Some(info) = &info { (addresses(info, &base)) }
-						(details)
-					}
+					}))
+					(save_bar(&["public_port", "memory_limit_mb", "cpu_limit"]))
 				}
-			} @else {
 				(details)
 			}
-			@if let Some(consumers) = &consumers { (consumers) }
-			(card(&html! {
-				(card_section("Latest job", Some("What podkit did most recently to this database."), None))
-				(card_content(&html! {
-					@if d.job.is_some() {
-						(log_viewer("job-log", "Job log", &format!("{base}/job-log")))
-					} @else {
-						(empty_state("scroll-text", "No jobs have run yet.", Some("Provisioning, starting and backing up show their output here."), None))
-					}
-				}))
-			}))
+		} @else {
+			(details)
 		}
 	};
-	Ok(page(&s, &ctx, &project, &d, Tab::General, &content).await)
+	Ok(page(&s, &ctx, &project, &d, Tab::Settings, &content).await)
 }
 
 fn fact(label: &str, value: &str) -> Markup {
