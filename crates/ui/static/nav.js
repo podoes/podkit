@@ -146,7 +146,7 @@ async function visit(url, how = "push") {
 			(first ?? main)?.focus({ preventScroll: true });
 		} else if (d.activeElement === d.body) main?.focus({ preventScroll: true }); /* its control is gone */
 	};
-	const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const still = matchMedia("(prefers-reduced-motion: reduce)").matches || d.documentElement.dataset.motion === "reduce";
 	if (d.startViewTransition && !still) {
 		const t = d.startViewTransition(apply);
 		t.ready.catch(() => {});

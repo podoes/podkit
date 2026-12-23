@@ -54,12 +54,26 @@ pub fn head(ctx: &TeamCtx) -> (&'static str, String) {
 			"Who may create an account on this podkit, and the settings of the whole instance.",
 		),
 		"settings/authentication" => (
-			"Authentication",
-			"Two-step verification, and sign in through your identity provider.",
+			"Single sign-on",
+			"Sign in through your identity provider, and ask members for a second step.",
 		),
 		"settings/api-tokens" => (
 			"API tokens",
 			"For scripts and CI. A token is shown once and stored hashed.",
+		),
+		"settings/policies" => {
+			return (
+				"Policies",
+				format!("Rules every project in {team} will follow."),
+			);
+		}
+		"settings/secret-providers" => (
+			"Secret providers",
+			"Keep secrets in Vault, OpenBao or Infisical; variables will reference them and podkit will fetch them at deploy.",
+		),
+		"volume-sources" => (
+			"Volume sources",
+			"Storage an admin registers once. Teams will pick a source and a subpath when they make a volume.",
 		),
 		"settings/shared-variables" => (
 			"Shared variables",
@@ -70,7 +84,7 @@ pub fn head(ctx: &TeamCtx) -> (&'static str, String) {
 			"What the team reserves, and the most it may reserve.",
 		),
 		"models/settings" => (
-			"Hugging Face",
+			"Hugging Face token",
 			"For gated models and higher download limits.",
 		),
 		"cloudflare" => (
@@ -84,7 +98,7 @@ pub fn head(ctx: &TeamCtx) -> (&'static str, String) {
 			"Bring apps over from another platform. Nothing changes there; podkit only reads it.",
 		),
 		"settings/administration" => (
-			"This podkit",
+			"Administration",
 			"Instance admin. Only the administrator of this podkit sees this page.",
 		),
 		"account" => (

@@ -12,6 +12,7 @@ mod builds;
 mod egress;
 mod frame;
 mod instance_backup;
+mod later;
 mod members;
 mod registration;
 mod roles;
@@ -20,8 +21,8 @@ mod team;
 mod tokens;
 mod usage;
 
-/// The theme choice, on Appearance and on Profile.
-pub(crate) use appearance::theme_card;
+/// The theme choice and browser habits, on Appearance and on Profile.
+pub(crate) use appearance::{Back, appearance_card};
 /// The settings frame, for pages of other areas that sit among them (the Hugging Face token).
 pub use audit::activity;
 pub use frame::{head, settings_body, settings_body_with, settings_crumbs};
@@ -43,4 +44,5 @@ pub fn router() -> Router<AppState> {
 		.merge(builds::router())
 		.merge(usage::router())
 		.merge(administration::router())
+		.merge(later::router())
 }

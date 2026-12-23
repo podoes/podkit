@@ -146,6 +146,27 @@ pub async fn register(
 	}
 }
 
+/// Changes the caller's own display name. There is deliberately no target argument: a person
+/// renames only themselves. Returns the stored name.
+///
+/// # Errors
+/// `Validation` for an empty or too long name, or one with control characters.
+pub async fn rename_self(db: &PgPool, user: crate::ids::UserId, name: &str) -> AppResult<String> {
+	let name = name.trim();
+	if name.is_empty() || name.chars().count() > MAX_NAME_LEN || name.chars().any(char::is_control)
+	{
+		return Err(ServerError::Validation(format!(
+			"Name must be 1 to {MAX_NAME_LEN} characters."
+		)));
+	}
+	sqlx::query("UPDATE users SET name = $2 WHERE id = $1")
+		.bind(user.0)
+		.bind(name)
+		.execute(db)
+		.await?;
+	Ok(name.to_owned())
+}
+
 /// The email a person signs in with, for their account page.
 pub async fn email_of(db: &PgPool, id: crate::ids::UserId) -> AppResult<Option<String>> {
 	Ok(users::email_of(db, id).await?)

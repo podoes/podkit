@@ -39,7 +39,8 @@ pub fn document_with_head(title: &str, head: &Markup, body: &Markup) -> Markup {
 	let theme = theme::current();
 	html! {
 		(DOCTYPE)
-		html lang="en" class=[theme.html_class()] {
+		// `data-motion` is the person's own "Reduce motion": the stylesheet and nav.js read it.
+		html lang="en" class=[theme.html_class()] data-motion=[crate::shell::reduce_motion().then_some("reduce")] {
 			head {
 				meta charset="utf-8";
 				meta name="viewport" content="width=device-width, initial-scale=1";

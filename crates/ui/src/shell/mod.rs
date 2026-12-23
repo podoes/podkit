@@ -33,7 +33,7 @@ pub use actions::router;
 pub use header::theme_flip;
 pub(super) use prefs::dismissed_deploy;
 pub(super) use prefs::pending_flash;
-use prefs::sidebar_collapsed;
+pub(crate) use prefs::{MOTION, reduce_motion, sidebar_collapsed};
 pub use prefs::{flash, scope};
 pub use sidebar::{brand, state_mark};
 

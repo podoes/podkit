@@ -24,8 +24,8 @@ use tower_cookies::Cookies;
 use super::frame::{settings_body, settings_crumbs};
 use crate::components::{
 	BUTTON, CHECKBOX, INPUT, LABEL, SELECT, Size, TEXTAREA, Tone, Variant, badge, button_class,
-	card, card_content, card_footer, card_heading, copy_field, empty_state, icon, save_bar,
-	save_bar_saved,
+	card, card_content, card_footer, card_heading, copy_field, icon, later_controls, later_table,
+	save_bar, save_bar_saved, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -153,12 +153,13 @@ fn provider_list(
 	list: &[Provider],
 	title: &str,
 	text: &str,
+	add: &Markup,
 ) -> Markup {
 	let base = base(ctx.team.id);
 	card(&html! {
 		(card_heading(title, Some(text)))
 		@if list.is_empty() {
-			div class="ui-card-b" { (empty_state("key-round", "No providers yet.", Some("Add one below."), None)) }
+			div class="ui-card-b" { p class="ui-hint" { "No providers yet." } }
 		} @else {
 			ul class="ui-sec-list" aria-label=(title) {
 				@for p in list {
@@ -175,7 +176,41 @@ fn provider_list(
 				}
 			}
 		}
+		div class="ui-card-b" {
+			// Open when there is nothing to show yet, so the form is what the page offers.
+			details class="ui-disclosure" open[list.is_empty()] {
+				summary { @if matches!(scope, Scope::Instance) { "Add an instance provider" } @else { "Add a team provider" } }
+				(add)
+			}
+		}
 	})
+}
+
+/// The designed controls that nothing backs yet: requiring SSO and SCIM provisioning.
+fn coming(ctx: &TeamCtx) -> Markup {
+	html! {
+		(card(&html! {
+			(card_heading("Require single sign-on", None))
+			(card_content(&html! {
+				(later_controls("require-sso", &html! {
+					div class="ui-check-row" {
+						input id="require-sso-switch" type="checkbox" switch role="switch" class="ui-switch";
+						div {
+							label for="require-sso-switch" class="ui-check-title" { "Require SSO for everyone except Owners " (soon_tag()) }
+							small { "Members of " (ctx.team.name) " will sign in through your provider only." }
+						}
+					}
+				}))
+			}))
+		}))
+		(card(&html! {
+			(card_heading("SCIM provisioning", Some("Your identity provider will add and remove members here by itself.")))
+			(later_table("SCIM tokens", &["Token", "Created", "Last sync"], "No SCIM tokens: this is not available yet."))
+			(card_content(&later_controls("scim", &html! {
+				div { button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("key-round")) "New SCIM token " (soon_tag()) } }
+			})))
+		}))
+	}
 }
 
 /// The fields of the form, bound to signals `p_*`. `team` is the scope for the group mapping.
@@ -318,7 +353,7 @@ fn signals_for(p: Option<&Provider>, groups: &str, domains: &str) -> Value {
 	}
 }
 
-fn add_form(ctx: &TeamCtx, scope: Scope, heading: &str) -> Markup {
+fn add_form(ctx: &TeamCtx, scope: Scope) -> Markup {
 	let post = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!(
@@ -327,15 +362,19 @@ fn add_form(ctx: &TeamCtx, scope: Scope, heading: &str) -> Markup {
 			segment(scope)
 		))
 	);
+	// The team's own form is the page's main action; the instance's is the quieter one.
+	let button = match scope {
+		Scope::Team(_) => BUTTON.to_owned(),
+		Scope::Instance => button_class(Variant::Outline, Size::Md),
+	};
 	html! {
-		form "data-on:submit"=(post) data-signals=(signals_for(None, "", "").to_string()) {
-			(card(&html! {
-				(card_heading(heading, Some("Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save.")))
-				(card_content(&html! { (fields(scope, false)) (form_error()) }))
-				(card_footer(&html! {
-					button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("plus")) span { "Add provider" } }
-				}))
-			}))
+		form class="ui-pref-list" "data-on:submit"=(post) data-signals=(signals_for(None, "", "").to_string()) {
+			p class="ui-hint" { "Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save." }
+			(fields(scope, false))
+			(form_error())
+			div class="ui-actions justify-end" {
+				button type="submit" class=(button) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("plus")) span { "Add provider" } }
+			}
 		}
 	}
 }
@@ -358,19 +397,18 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> axum::response::Result
 		let signals = json!({ "require": pol.required, "grace": pol.grace_days.to_string(), "_error": "" });
 		let content = html! {
 			div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
-				(policy_card(&ctx, &pol, &without, can_edit))
 				@if can_edit {
-					(provider_list(&ctx, team_scope, &team_providers, "Team providers", "Members of this team can sign in with these. People who sign in through one join the team."))
-					(add_form(&ctx, team_scope, "Add a team provider"))
+					(provider_list(&ctx, team_scope, &team_providers, "Team providers", "Members of this team can sign in with these. People who sign in through one join the team.", &add_form(&ctx, team_scope)))
 				}
+				(coming(&ctx))
+				(policy_card(&ctx, &pol, &without, can_edit))
 				@if admin {
-					(provider_list(&ctx, Scope::Instance, &instance_providers, "Instance providers", "Offered on the sign-in page for everyone on this podkit. Only the administrator, the oldest account, manages them."))
-					(add_form(&ctx, Scope::Instance, "Add an instance provider"))
+					(provider_list(&ctx, Scope::Instance, &instance_providers, "Instance providers", "Offered on the sign-in page for everyone on this podkit. Only the administrator, the oldest account, manages them.", &add_form(&ctx, Scope::Instance)))
 					(approvals(&ctx, &pending))
 				}
 			}
 		};
-		Ok(app_page(&ctx, "Authentication", &settings_crumbs(&ctx, "Authentication"), &settings_body(&ctx, &content)))
+		Ok(app_page(&ctx, "Single sign-on", &settings_crumbs(&ctx, "Single sign-on"), &settings_body(&ctx, &content)))
 	}
 	.await;
 	result.map_err(|e| error::page(&ctx, &e))
@@ -420,7 +458,7 @@ async fn edit_page(
 				}))
 			}
 		};
-		Ok(app_page(&ctx, "Authentication", &[("Settings", Some(format!("/teams/{}/settings", ctx.team.id))), ("Authentication", Some(b)), (&p.name, None)], &settings_body(&ctx, &content)))
+		Ok(app_page(&ctx, "Single sign-on", &[("Settings", Some(format!("/teams/{}/settings", ctx.team.id))), ("Single sign-on", Some(b)), (&p.name, None)], &settings_body(&ctx, &content)))
 	}
 	.await;
 	result.map_err(|e| error::page(&ctx, &e))
