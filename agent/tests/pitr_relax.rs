@@ -20,6 +20,7 @@ async fn events(mut rx: mpsc::Receiver<Event>) -> Vec<Event> {
 	all
 }
 
+#[allow(clippy::too_many_lines, reason = "one spec written out, then one flow")]
 #[tokio::test]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET and the network"]
 async fn pitr_relax_confirms_the_reason_after_the_failed_container_is_gone() {
@@ -59,6 +60,7 @@ async fn pitr_relax_confirms_the_reason_after_the_failed_container_is_gone() {
 			name: volume.clone(),
 			path: DATA.to_owned(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		}],
 		published_ports: vec![],
 		memory_bytes: None,

@@ -501,6 +501,8 @@ pub async fn restore(
 							server: source.server_id,
 							label: new,
 							content: None,
+							source: None,
+							size_mb: None,
 							standalone: true,
 						},
 					)

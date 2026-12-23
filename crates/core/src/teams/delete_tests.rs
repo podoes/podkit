@@ -1280,6 +1280,7 @@ async fn only_the_borrower_tables_restrict_a_server(db: PgPool) {
 			"model_files",
 			"models",
 			"stacks",
+			"volume_sources",
 			"volumes"
 		],
 		"a table with a RESTRICT key to servers makes the delete of a lender answer 500 unless admin::service::borrowers counts it: add it there and here, or make the key CASCADE"

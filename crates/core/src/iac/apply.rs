@@ -588,6 +588,9 @@ impl Cx<'_> {
 			kind,
 			server_id: doc.server.as_deref().map(|s| self.server(s)).transpose()?,
 			content: doc.content.as_deref().map(|c| self.plain(c)).transpose()?,
+			source_id: None,
+			subpath: None,
+			size_mb: None,
 		};
 		let made =
 			volumes::service::create_volume(self.state, self.user, self.team, self.project, new)

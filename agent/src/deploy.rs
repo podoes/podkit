@@ -254,7 +254,7 @@ async fn execute(
 	} else {
 		false
 	};
-	for volume in &spec.volumes {
+	for volume in spec.volumes.iter().filter(|v| v.source.is_named()) {
 		podman
 			.ensure_volume(&volume.name)
 			.await
@@ -270,6 +270,14 @@ async fn execute(
 		.service_containers(service)
 		.await
 		.map_err(|e| format!("listing containers failed: {e}"))?;
+	// Before anything is retired: a refused folder must leave the running containers serving.
+	let replaced: Vec<String> = existing
+		.iter()
+		.filter_map(crate::podman::summary_name)
+		.filter(|name| names.iter().any(|n| retires_first(spec.strategy, name, n)))
+		.map(str::to_owned)
+		.collect();
+	crate::sources::preflight(&podman, &spec.volumes, &replaced).await?;
 	for name in existing.iter().filter_map(crate::podman::summary_name) {
 		if names.iter().any(|n| retires_first(spec.strategy, name, n)) {
 			retire(&podman, &ctx.supervisor, name, true).await;
@@ -330,10 +338,12 @@ async fn execute(
 				)
 				.await?;
 			}
-			let id = podman
-				.create_container(container_spec(spec, &image, name, &file_binds))
-				.await
-				.map_err(|e| format!("container create failed: {e}"))?;
+			let id = crate::sources::create(
+				&podman,
+				container_spec(spec, &image, name, &file_binds),
+				&spec.volumes,
+			)
+			.await?;
 			if index == 0 {
 				container_id = Some(id);
 			}
@@ -492,10 +502,7 @@ async fn start_all(
 				policy,
 			);
 		}
-		let id = podman
-			.create_container(container)
-			.await
-			.map_err(|e| format!("container create failed: {e}"))?;
+		let id = crate::sources::create(&podman, container, &spec.volumes).await?;
 		first.get_or_insert(id);
 		cleanup.arm(name.clone());
 		podman
@@ -842,7 +849,8 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 		crate::health::validate(gate)?;
 	}
 	for volume in &spec.volumes {
-		if !valid_name(&volume.name, b"_.-") {
+		crate::sources::validate(volume)?;
+		if volume.source.is_named() && !valid_name(&volume.name, b"_.-") {
 			return Err(format!("invalid volume name {:?}", volume.name));
 		}
 		if !volume.path.starts_with('/') || volume.path.contains(':') {
@@ -1202,10 +1210,7 @@ fn container_spec(
 		binds: spec
 			.volumes
 			.iter()
-			.map(|v| {
-				let mode = if v.read_only { ":ro" } else { "" };
-				format!("{}:{}{mode}", v.name, v.path)
-			})
+			.filter_map(crate::sources::bind)
 			.chain(file_binds.iter().cloned())
 			.chain(bridge.iter().flat_map(|(_, binds)| binds.iter().cloned()))
 			.collect(),
@@ -1220,6 +1225,11 @@ fn container_spec(
 		stop_timeout_s: spec.stop_timeout_s,
 		no_network: false,
 		egress: spec.egress.clone(),
+		tmpfs: spec
+			.volumes
+			.iter()
+			.filter_map(crate::sources::tmpfs)
+			.collect(),
 		options: {
 			let mut options = spec.options.clone();
 			if let Some(gate) = &spec.health {
@@ -2119,6 +2129,7 @@ mod tests {
 			name: "data".to_string(),
 			path: "/data:ro".to_string(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		}];
 		assert!(validate(&bad).is_err());
 	}
@@ -2254,6 +2265,7 @@ mod tests {
 			name: "data".to_string(),
 			path: "/var/lib/data".to_string(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		}];
 		let c = container_spec(&s, "alpine:3", "podkit-app-1-9", &[]);
 		assert_eq!(c.binds, ["data:/var/lib/data"]);
@@ -2914,6 +2926,7 @@ mod tests {
 			name: "podkit-stack-7-data".to_string(),
 			path: "/data".to_string(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		}];
 		let files = vec!["/agent/stack-files/stack-7-db/ab-app.conf:/etc/app.conf:ro".to_string()];
 		let c = container_spec(&spec, "x", "n", &files);

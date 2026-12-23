@@ -18,7 +18,9 @@
 
 use std::fmt::Write as _;
 
-use crate::{DeploySpec, GpuDevices, GpuVendor, HealthCheck, Healthcheck, Restart, Source};
+use crate::{
+	DeploySpec, GpuDevices, GpuVendor, HealthCheck, Healthcheck, Restart, Source, VolumeSource,
+};
 
 /// Where the units go for a rootless Podman (the user podkit-agent runs as).
 pub const ROOTLESS_DIR: &str = "~/.config/containers/systemd";
@@ -119,7 +121,12 @@ pub fn generate(spec: &DeploySpec, options: &Options<'_>) -> Units {
 		.iter()
 		.map(|n| network_unit(&n.name, n.internal))
 		.collect();
-	let volumes = spec.volumes.iter().map(|v| volume_unit(&v.name)).collect();
+	let volumes = spec
+		.volumes
+		.iter()
+		.filter(|v| v.source.is_named())
+		.map(|v| volume_unit(&v.name))
+		.collect();
 
 	let count = spec.replicas.map_or(1, |r| r.count.max(1) as usize);
 	let mut containers = Vec::with_capacity(count);
@@ -452,11 +459,23 @@ fn container_unit(spec: &DeploySpec, options: &Options<'_>, ctx: &Ctx<'_>) -> St
 	// Storage.
 	for volume in &spec.volumes {
 		let mode = if volume.read_only { ":ro" } else { "" };
-		key(
-			&mut out,
-			"Volume",
-			&format!("{}.volume:{}{mode}", volume.name, volume.path),
-		);
+		match &volume.source {
+			VolumeSource::Named => key(
+				&mut out,
+				"Volume",
+				&format!("{}.volume:{}{mode}", volume.name, volume.path),
+			),
+			VolumeSource::HostPath { root, subpath, .. } => {
+				let folder = std::path::Path::new(root).join(subpath);
+				let from = folder.display();
+				key(&mut out, "Volume", &format!("{from}:{}{mode}", volume.path));
+			}
+			VolumeSource::Tmpfs { size_mb } => key(
+				&mut out,
+				"Tmpfs",
+				&format!("{}:size={size_mb}m", volume.path),
+			),
+		}
 	}
 	for (file, mount) in ctx.mounted.iter().zip(&spec.options.files) {
 		key(
@@ -1157,11 +1176,13 @@ mod tests {
 				name: "podkit-db-1-data".into(),
 				path: "/var/lib/postgresql/data".into(),
 				read_only: false,
+				source: crate::VolumeSource::default(),
 			},
 			VolumeMount {
 				name: "models".into(),
 				path: "/models".into(),
 				read_only: true,
+				source: crate::VolumeSource::default(),
 			},
 		];
 		let units = units_of(&s);

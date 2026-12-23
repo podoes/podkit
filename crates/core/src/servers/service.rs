@@ -543,7 +543,11 @@ pub async fn set_availability(
 
 /// What a team keeps that names a server and would go with it: each is listed by what a
 /// person called it, so that the refusal says what to remove first.
-const ATTACHED: [(&str, &str); 6] = [
+const ATTACHED: [(&str, &str); 7] = [
+	(
+		"volume sources",
+		"SELECT name::TEXT FROM volume_sources WHERE server_id = $1 ORDER BY name",
+	),
 	(
 		"standalone volumes",
 		"SELECT label::TEXT FROM volumes WHERE server_id = $1 AND standalone ORDER BY label",

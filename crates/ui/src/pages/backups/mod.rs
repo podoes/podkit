@@ -14,6 +14,7 @@ mod targets;
 #[cfg(test)]
 mod tests;
 mod volume;
+pub(crate) use volume::{kind_of as volume_kind, new_dialog as new_volume_dialog};
 
 pub fn router() -> Router<AppState> {
 	Router::new()

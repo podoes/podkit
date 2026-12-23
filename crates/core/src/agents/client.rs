@@ -741,9 +741,37 @@ impl AgentClient {
 		spec: Admitted<'_, proto::DeploySpec>,
 	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
 		self.require_egress(spec.get().egress.as_ref()).await?;
+		self.require_sources(&spec.get().volumes).await?;
 		let body = encode(Some(spec.get()))?;
 		self.events_of(self.send_request(Method::POST, "/v1/deploy", body)?)
 			.await
+	}
+
+	/// Refuses to send a mount an older agent would turn into an empty named volume.
+	async fn require_sources(&self, volumes: &[proto::VolumeMount]) -> Result<(), ServerError> {
+		if volumes.iter().all(|v| v.source.is_named()) {
+			return Ok(());
+		}
+		self.require_volume_sources().await
+	}
+
+	/// Whether the agent mounts volume sources and tmpfs.
+	///
+	/// # Errors
+	/// It is too old, named by its version, or does not answer.
+	pub async fn require_volume_sources(&self) -> Result<(), ServerError> {
+		let health = self.health().await?;
+		if health
+			.features
+			.iter()
+			.any(|f| f == proto::FEATURE_VOLUME_SOURCES)
+		{
+			return Ok(());
+		}
+		Err(ServerError::Conflict(format!(
+			"this server's agent (version {}) is too old to mount volume sources and tmpfs volumes: update podkit-agent",
+			health.version
+		)))
 	}
 
 	/// Refuses to send a container whose outbound limits are required to an agent that would
@@ -771,6 +799,9 @@ impl AgentClient {
 	) -> Result<BoxStream<'static, Result<proto::Event, ServerError>>, ServerError> {
 		if let proto::CronTarget::Container { egress, .. } = &request.get().target {
 			self.require_egress(egress.as_deref()).await?;
+		}
+		if let proto::CronTarget::Container { volumes, .. } = &request.get().target {
+			self.require_sources(volumes).await?;
 		}
 		let body = encode(Some(request.get()))?;
 		self.events_of(self.send_request(Method::POST, "/v1/cron/run", body)?)

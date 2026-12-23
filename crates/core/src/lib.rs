@@ -102,6 +102,7 @@ pub mod two_factor;
 pub mod uptime;
 pub mod validate;
 pub mod volume_backups;
+pub mod volume_sources;
 pub mod volumes;
 pub mod webhooks;
 

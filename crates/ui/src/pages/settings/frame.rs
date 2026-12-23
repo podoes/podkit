@@ -73,7 +73,7 @@ pub fn head(ctx: &TeamCtx) -> (&'static str, String) {
 		),
 		"volume-sources" => (
 			"Volume sources",
-			"Storage an admin registers once. Teams will pick a source and a subpath when they make a volume.",
+			"Storage an admin registers once. Teams pick a source and a subpath when they make a volume.",
 		),
 		"settings/shared-variables" => (
 			"Shared variables",

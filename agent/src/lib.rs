@@ -40,6 +40,7 @@ pub mod replicas;
 pub mod routes;
 pub mod scan;
 pub mod source;
+pub mod sources;
 pub mod static_site;
 pub mod stats;
 pub mod supervisor;

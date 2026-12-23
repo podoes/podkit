@@ -174,7 +174,10 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 			let shorthand = !volume.standalone
 				&& volume.kind == volumes::VolumeKind::Data
 				&& matches!(of.as_slice(), [only] if !only.read_only);
-			if shorthand {
+			// Volume sources and tmpfs are not part of the file format: left out, so applying
+			// it neither makes a named volume of one nor prunes it.
+			if shorthand || volume.source_id.is_some() || volume.kind == volumes::VolumeKind::Tmpfs
+			{
 				continue;
 			}
 			let content = if volume.kind == volumes::VolumeKind::File {
@@ -273,6 +276,9 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 			hosts.sort();
 			doc_app.domains = hosts;
 			for mount in volumes::mounts_of_app(db, app.id).await? {
+				if mount.source_id.is_some() || mount.kind == volumes::VolumeKind::Tmpfs {
+					continue;
+				}
 				match listed.get(&mount.id.0) {
 					Some(name) => {
 						doc_app.mounts.insert(

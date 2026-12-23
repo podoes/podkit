@@ -136,6 +136,12 @@ pub async fn facts(
 		has_image,
 		volumes: volumes::data_mounts(db, app.id).await?,
 		shared_volumes: volumes::shared_data(db, app.id).await?,
+		sourced_volumes: volumes::mounts_of_app(db, app.id)
+			.await?
+			.into_iter()
+			.filter(|m| m.source_id.is_some())
+			.map(|m| m.label)
+			.collect(),
 		backup_target,
 		borrowed,
 		moving: super::moving(db, app.id).await?,

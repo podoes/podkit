@@ -228,6 +228,7 @@ fn translate(stack: i64, s: &Service, settings: &Settings<'_>) -> Result<DeployS
 				name: volume_name(stack, name),
 				path: target.clone(),
 				read_only: *read_only,
+				source: proto::VolumeSource::default(),
 			}),
 			Mount::File { .. } => None,
 		})

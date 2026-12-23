@@ -106,12 +106,14 @@ impl Snapshot {
 		self.databases
 			.iter()
 			.any(|d| d.db.engine().dump_ext().is_some())
-			|| self
-				.apps
-				.iter()
-				.any(|a| a.volumes.iter().any(|v| v.kind == VolumeKind::Data))
+			|| self.apps.iter().any(|a| a.volumes.iter().any(copies))
 			|| self.stacks.iter().any(|s| !s.volumes.is_empty())
 	}
+}
+
+/// Whether a data copy copies this mount: a Podman volume, not a folder of a volume source.
+pub(super) fn copies(v: &AppVolume) -> bool {
+	v.kind == VolumeKind::Data && v.source_id.is_none()
 }
 
 /// The user networks `kind`/`id` is attached to. Environment networks are made again for
@@ -283,7 +285,7 @@ impl Plan {
 			}
 			links += a.links.len();
 			networks += a.networks.len();
-			let data_mounts = a.volumes.iter().filter(|v| v.kind == VolumeKind::Data);
+			let data_mounts = a.volumes.iter().filter(|v| copies(v));
 			let data = if options.data {
 				data_mounts
 					.clone()
@@ -294,6 +296,12 @@ impl Plan {
 			};
 			if !options.data && data_mounts.count() > 0 {
 				notes.push("volumes start empty".to_owned());
+			}
+			if a.volumes.iter().any(|v| v.source_id.is_some()) {
+				notes.push(
+					"folders of volume sources are not copied; read-only ones are shared"
+						.to_owned(),
+				);
 			}
 			items.push(Item {
 				kind: Kind::Application,

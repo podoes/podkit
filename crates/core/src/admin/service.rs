@@ -164,6 +164,9 @@ pub struct Resources {
 	/// DNS providers, counted only while the team holds the host's last `local` server: nothing
 	/// else would ever drop their secret files from the host.
 	pub dns_providers: i64,
+	/// Volume sources registered on the team's servers, its `local` one included: the folders
+	/// other teams mount must not vanish with this one's server rows.
+	pub volume_sources: i64,
 	/// podkit's own backups run on a server of the team or write to one of its targets.
 	pub control_plane_backup: bool,
 }
@@ -180,6 +183,7 @@ impl Resources {
 			+ self.model_files
 			+ self.tunnels
 			+ self.dns_providers
+			+ self.volume_sources
 			== 0
 			&& !self.control_plane_backup
 	}
@@ -197,6 +201,7 @@ impl Resources {
 			(self.model_files, "model file"),
 			(self.tunnels, "tunnel"),
 			(self.dns_providers, "DNS provider"),
+			(self.volume_sources, "volume source"),
 		];
 		parts
 			.iter()
@@ -714,6 +719,8 @@ async fn resources(db: impl sqlx::PgExecutor<'_>, team: TeamId) -> Result<Resour
 				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1 AND v.standalone) AS volumes,
 			(SELECT COUNT(*) FROM servers s WHERE s.team_id = $1 AND NOT s.is_local) AS servers,
 			(SELECT COUNT(*) FROM model_files f WHERE f.team_id = $1) AS model_files,
+			(SELECT COUNT(*) FROM volume_sources r JOIN servers s ON s.id = r.server_id
+				WHERE s.team_id = $1) AS volume_sources,
 			(SELECT COUNT(*) FROM server_tunnels t
 				JOIN servers s ON s.id = t.server_id
 				JOIN cloudflare_accounts c ON c.id = t.cloudflare_account_id
