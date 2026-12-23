@@ -194,6 +194,7 @@ async fn status(
 	for key in &moved {
 		if let Some(n) = graph.node(*key) {
 			out = out.and(sse::patch(&view::node(&c, n, true)));
+			out = out.and(sse::patch(&view::inspector_status(n, true)));
 		}
 	}
 	if !moved.is_empty() {
@@ -370,6 +371,7 @@ async fn done_response(
 	sse::script("document.getElementById('cv-pop')?.hidePopover()")
 		.and(sse::patch(&view::world(&c, &[])))
 		.and(sse::patch(&view::list(&c, &[])))
+		.and(sse::patch(&view::inspector(&c)))
 		.and(sse::patch(&view::poll(&c)))
 		.and(sse::signals(
 			&json!({ "seen": seen_of(&graph), "_error": "" }),

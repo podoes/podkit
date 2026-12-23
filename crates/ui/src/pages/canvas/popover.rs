@@ -5,7 +5,7 @@
 use maud::{Markup, html};
 
 use super::view::{Cx, cv_icon};
-use crate::components::{BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, SELECT};
+use crate::components::{BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, SELECT, soon_tag};
 use crate::layout::form_error;
 use crate::sse::js_string;
 use podkit_core::projects::graph::rules::{Intent, Plan, Step};
@@ -194,6 +194,10 @@ pub fn popover(
 				}
 				div class="ui-dialog-foot" {
 					button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide" autofocus[unlink] { "Cancel" }
+					@if !unlink && plan.is_some() {
+						// Staging is designed and has no backend yet.
+						button type="button" class=(BUTTON_OUTLINE) disabled { "Add to batch " (soon_tag()) }
+					}
 					@if let Some(plan) = plan {
 						button type="submit" class=(if unlink { BUTTON_DANGER } else { BUTTON }) autofocus[!unlink]
 							"data-indicator:_busy" "data-attr:disabled"="$_busy" { (primary(plan, mode)) }
