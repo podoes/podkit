@@ -118,14 +118,14 @@ pub async fn apply(
 		.execute(&mut *conn)
 		.await?;
 		for v in &a.env_vars {
+			// One that does not open is copied as it is: the deploy names it.
 			let renamed = if blank || moves.is_empty() {
 				None
 			} else {
-				let value = s
-					.secrets
+				s.secrets
 					.decrypt(&v.value)
-					.map_err(|e| internal("variable", e))?;
-				resolve::rename_databases(&value, &moves)
+					.ok()
+					.and_then(|value| resolve::rename_databases(&value, &moves))
 					.map(|value| s.secrets.encrypt(&value))
 					.transpose()
 					.map_err(|e| internal("encrypt", e))?
@@ -184,13 +184,16 @@ pub async fn apply(
 
 	for st in &snap.stacks {
 		let old = &st.stack;
-		let env_blob = if blank || !moves.is_empty() {
+		let env_blob = if blank {
 			let mut vars =
 				stacks::decrypt_env(&s.secrets, old).map_err(|e| internal("stack env", e))?;
+			vars.values_mut().for_each(String::clear);
+			stacks::encrypt_env(&s.secrets, &vars)?
+		} else if !moves.is_empty()
+			&& let Ok(mut vars) = stacks::decrypt_env(&s.secrets, old)
+		{
 			for value in vars.values_mut() {
-				if blank {
-					value.clear();
-				} else if let Some(renamed) = resolve::rename_databases(value, &moves) {
+				if let Some(renamed) = resolve::rename_databases(value, &moves) {
 					*value = renamed;
 				}
 			}
