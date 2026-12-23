@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{Deployment, DeploymentStatus, service};
 use crate::auth::AuthUser;
+use crate::auth::SessionToken;
+use crate::auth::access::StreamAccess;
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DeploymentId, ProjectId, TeamId};
@@ -181,8 +183,10 @@ async fn cancel(
 async fn build_logs(
 	State(s): State<AppState>,
 	user: AuthUser,
+	token: SessionToken,
 	Path((team, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, DeploymentId)>,
 ) -> AppResult<impl IntoResponse> {
 	let job = service::build_log_job(&s.db, user.id, team, project, app, id).await?;
-	Ok(logs::job_sse(&s, job))
+	let access = StreamAccess::watch(&s, token, user.id, team);
+	Ok(logs::job_sse(&s, job, access))
 }

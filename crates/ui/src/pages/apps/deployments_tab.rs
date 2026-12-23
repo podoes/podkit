@@ -32,6 +32,8 @@ use crate::status::poll;
 use crate::{error, sse};
 use podkit_core::applications::SourceKind;
 use podkit_core::applications::service::{self as apps, ApplicationView};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::diff;
@@ -600,10 +602,16 @@ pub(super) fn stream_failure(e: &ServerError, target: &str) -> Response {
 async fn build_log(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, DeploymentId)>,
 ) -> Response {
 	match service::build_log_job(&s.db, ctx.user.id, ctx.team.id, project, app, id).await {
-		Ok(job) => job_log(&s, job, "build-log"),
+		Ok(job) => job_log(
+			&s,
+			job,
+			"build-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => stream_failure(&e, "build-log"),
 	}
 }

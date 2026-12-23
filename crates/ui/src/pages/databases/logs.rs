@@ -13,6 +13,8 @@ use super::{Tab, database_url, load, page};
 use crate::components::{card, card_content, card_section, empty_state, log_viewer};
 use crate::extract::TeamCtx;
 use crate::live::container_log;
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::databases::service;
 use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
 use podkit_core::state::AppState;
@@ -68,11 +70,16 @@ async fn logs_page(
 async fn logs_stream(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 ) -> Response {
 	match service::container_logs(&s, ctx.user.id, ctx.team.id, project, database, 300, true).await
 	{
-		Ok(events) => container_log(events, "container-log", s.shutdown.clone()),
+		Ok(events) => container_log(
+			events,
+			"container-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => log_failure("container-log", &e),
 	}
 }

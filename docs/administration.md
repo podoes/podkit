@@ -57,9 +57,10 @@ Search matches names and emails. A person's page shows their teams and roles.
 
 - **Suspend.** The person cannot sign in (a clear message says why, also through single sign-on), and
   their sessions and API tokens end at once. The check is in the one place every request resolves a
-  session or a token, so it covers the API, the dashboard and the opening of every stream. An
-  already open terminal is closed within 15 seconds. Other streams that are open (log and event
-  streams) are not cut and run until the browser closes them; removing a member from a team has the same gap (an open terminal of theirs in it is closed within 15 seconds). Their teams
+  session or a token, so it covers the API, the dashboard and the opening of every stream. What
+  is already open (a terminal, a log stream, an answer in the model playground) is closed within
+  15 seconds, and so it is when a member is removed from a team, or when the session or token that
+  opened it ends. Their teams
   keep running: suspending a person blocks the person, not the work. A deploy the person queued that has
   not started yet fails when its turn comes; restores and restore drills they queued still run; pushes and other [webhooks](api.md) (which are authenticated
   by the application's secret, not by a person), scheduled tasks, auto-updates, backups and failover
