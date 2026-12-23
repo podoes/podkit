@@ -58,6 +58,10 @@ pub struct ProjectDoc {
 #[serde(deny_unknown_fields)]
 pub struct EnvironmentDoc {
 	pub name: String,
+	/// By volume name: standalone, shared and file volumes. A volume that one application
+	/// made for itself and mounts read and write is that application's `volumes` instead.
+	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+	pub volumes: BTreeMap<String, VolumeDoc>,
 	/// By application name.
 	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
 	pub apps: BTreeMap<String, AppDoc>,
@@ -73,6 +77,37 @@ pub struct EnvironmentDoc {
 	/// By task name.
 	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
 	pub cron: BTreeMap<String, CronDoc>,
+}
+
+/// A volume of an environment: a data volume on a server, or (`kind = "file"`) a text mounted
+/// read only, with no server.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VolumeDoc {
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub kind: Option<String>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub server: Option<String>,
+	/// A file volume's text; a `${secret:NAME}` placeholder when exported. Left out, it is
+	/// not changed.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub content: Option<String>,
+}
+
+impl VolumeDoc {
+	#[must_use]
+	pub fn is_file(&self) -> bool {
+		self.kind.as_deref() == Some("file")
+	}
+}
+
+/// Where an application mounts a volume.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MountDoc {
+	pub path: String,
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub read_only: bool,
 }
 
 /// A scheduled task. Defaults are left out of an export: `UTC`, 300 seconds, `skip`, no
@@ -193,6 +228,9 @@ pub struct AppDoc {
 	/// Mount paths of persistent volumes, sorted.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub volumes: Vec<String>,
+	/// Volumes of the environment's `volumes` section, by name.
+	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+	pub mounts: BTreeMap<String, MountDoc>,
 	/// Environment variables: a `${secret:NAME}` placeholder each when exported.
 	#[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
 	pub env: BTreeMap<String, String>,
@@ -376,11 +414,13 @@ mod tests {
 			registry_password: None,
 			domains: vec!["a.example.com".into()],
 			volumes: vec![],
+			mounts: BTreeMap::new(),
 			env,
 			models: vec![],
 		};
 		let mut environment = EnvironmentDoc {
 			name: "Production".into(),
+			volumes: BTreeMap::new(),
 			apps: BTreeMap::new(),
 			databases: BTreeMap::new(),
 			stacks: BTreeMap::new(),

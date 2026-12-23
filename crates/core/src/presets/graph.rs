@@ -41,6 +41,7 @@ impl<'a> Draft<'a> {
 		let key = NodeKey::new(kind, i64::try_from(self.graph.nodes.len()).unwrap_or(0) + 1);
 		self.at.insert((env.0, kind, name), key);
 		self.graph.nodes.push(Node {
+			secret_changed: false,
 			key,
 			name: name.to_owned(),
 			detail,
@@ -73,6 +74,7 @@ pub fn graph(doc: &Doc) -> Option<Graph> {
 			nodes: Vec::new(),
 			edges: Vec::new(),
 			domains: Vec::new(),
+			placed: HashMap::new(),
 		},
 		at: HashMap::new(),
 	};

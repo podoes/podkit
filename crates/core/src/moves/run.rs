@@ -131,7 +131,11 @@ async fn step(state: &AppState, mv: MoveId, log: &mut JobLog, text: &str) {
 }
 
 /// The containers of `running` on its server: the deployment's own and its replicas'.
-async fn containers(client: &AgentClient, app: ApplicationId, running: &Deployment) -> Vec<String> {
+pub(crate) async fn containers(
+	client: &AgentClient,
+	app: ApplicationId,
+	running: &Deployment,
+) -> Vec<String> {
 	let mut out: Vec<String> = running.container_id.iter().cloned().collect();
 	if let Ok(replicas) = crate::replicas::service::names(client, app.0, running.id.0).await {
 		for r in replicas {
@@ -188,7 +192,7 @@ async fn archive(
 	cancel: &CancellationToken,
 	team: TeamId,
 	app: &Application,
-	volume: &volumes::Volume,
+	volume: &volumes::AppVolume,
 	target: Option<crate::ids::BackupTargetId>,
 	user: Option<UserId>,
 ) -> Result<VolumeBackupId, JobFailure> {
@@ -451,6 +455,9 @@ pub async fn run_move(
 	step(state, mv.id, log, "checking").await;
 
 	// Judged again now: things change between the request and the turn of the job.
+	crate::volumes::settle(&state.db, app.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	let draining = super::draining_servers(&state.db, team)
 		.await
 		.map_err(|e| db_failure(&e))?;
@@ -563,9 +570,11 @@ pub async fn run_move(
 			let ids = containers(from_client, app.id, live).await;
 			stopped = stop_all(from_client, &ids).await?;
 		}
-		for volume in volumes::list(&state.db, app.id)
+		for volume in volumes::mounts_of_app(&state.db, app.id)
 			.await
 			.map_err(|e| db_failure(&e))?
+			.into_iter()
+			.filter(|v| v.kind == volumes::VolumeKind::Data)
 		{
 			step(
 				state,

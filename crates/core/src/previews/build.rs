@@ -176,11 +176,20 @@ pub async fn make(
 			.any(|(k, f)| *k == v.key && matches!(f, Fate::Keep))
 			&& kept.contains(v.key.as_str())
 	});
+	// The copy's volumes are its own, so they go when the preview is taken down.
+	let mounted = volumes::mounts_of_app(&s.db, app.id).await?;
+	let mut own = Vec::new();
+	for mount in &mounted {
+		if let Some(mut volume) = volumes::find(&s.db, mount.id).await? {
+			volume.standalone = false;
+			own.push(volume);
+		}
+	}
 	let snap = Snapshot {
 		environment,
 		servers: HashMap::new(),
 		apps: vec![AppSnap {
-			volumes: volumes::list(&s.db, app.id).await?,
+			volumes: mounted.clone(),
 			app: source,
 			env_vars: app_vars,
 			custom_domains: 0,
@@ -201,6 +210,7 @@ pub async fn make(
 		cron: Vec::new(),
 		shared: Vec::new(),
 		env_networks: Vec::new(),
+		volumes: own,
 	};
 
 	// The preview's application and databases count against the team like any other: a pull

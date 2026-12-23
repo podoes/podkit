@@ -46,6 +46,7 @@ Each cell lists the actions the role has on the resource, as `CRUD`: **C**reate,
 | Log search | `-RU-` | `-RU-` | `-RU-` | `-R--` | `-R--` |
 | Usage and limits | `-R--` | `-R--` | `-R--` | `-R--` | `-R--` |
 | Members' API tokens | `-R-D` | `----` | `----` | `----` | `----` |
+| Secret providers | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
 <!-- matrix:end -->
 
 Choices behind the table:

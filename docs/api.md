@@ -209,6 +209,35 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $T/roles/$ROLE            
 
 The audit log records `role.create`, `role.update` and `role.delete`.
 
+## Volumes
+
+See [volumes.md](volumes.md) for what they are. Under `/api/v1/teams/{team}/projects/{project}`:
+
+```sh
+curl -b "$C" "$P/volumes?environment_id=7"   # read volume; size and mounters, never content
+curl -b "$C" -H 'content-type: application/json' $P/volumes \
+  -d '{"name": "nginx.conf", "kind": "file", "content": "server { listen 80; }\n"}'
+# → {"id": …, "environment_id": …, "server_id": null, "name": "nginx.conf", "kind": "file",
+#    "standalone": true, "size": 22, "podman_name": "podkit-vol-…", "created_at": "…"}
+curl -b "$C" -H 'content-type: application/json' $P/volumes \
+  -d '{"name": "uploads", "kind": "data", "server_id": 1}'
+curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volumes/34 \
+  -d '{"mount_path": "/etc/nginx/nginx.conf", "read_only": true}'
+```
+
+| Request | Needs | What it does |
+|---|---|---|
+| `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file |
+| `GET /volumes/{id}` | `read volume` | with `mounted_by` and, for a file and a caller with `update volume` (an API token also needs `read:sensitive`), `content` |
+| `PATCH /volumes/{id}` | `update volume` | `name`, or a file's `content`; redeploys nothing, the answer lists `mounted_by` |
+| `DELETE /volumes/{id}` | `delete volume` | `409` naming the applications while mounted |
+| `PUT /applications/{app}/volumes/{volume}` | `update application`, `read volume` | attach: `mount_path`, `read_only`; `400` for another environment or a data volume on another server, `409` for a taken path |
+| `DELETE /applications/{app}/volumes/{volume}` | `update application`, `read volume`; `delete volume` when the data goes | detach; a volume made from this application that nothing else mounts is deleted |
+| `GET`, `POST /applications/{app}/volumes` | `read volume`, `create volume` | the application's mounts; `{"mount_path": "/data"}` makes a data volume of its own |
+
+Each `…/volumes/{volume}/backups` route of an application also exists as `…/volumes/{volume}/backups`
+of the project.
+
 ## Move an application, drain a server
 
 Moves an application to another server of the team. It keeps its settings, variables, domains, volumes' contents and history; only its server changes. How it goes depends on the application:
@@ -422,6 +451,35 @@ curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicati
 A deployment has `status` (`queued`, `building`, `deploying`, `running`, `failed`, `stopped`, `crashed`, `cancelled`) and, when the application has a health gate, `health` (`waiting`, `healthy`, `unhealthy`: the old container kept serving, `rolled_back`: it went live, failed and the previous image was put back) with `health_detail`. Both the list and `GET …/deployments/{id}` carry them.
 
 `POST …/env-vars/bulk` sets every good line of a `.env` text in one transaction, the same rules as the paste box on an application's Variables page: blank lines and `#` comments are skipped, `export ` is allowed, a value in matching quotes is taken as is, an unquoted one loses a trailing ` # comment`. At most 500 lines. Variables not in the text are left alone. Lines that do not parse are skipped and listed in `errors` by `line` and `message`, never by content. It needs `create env_var` (scope `write`) and is audit-logged as `env_var.bulk_set` with the names only. Values are write-only: no endpoint returns one.
+
+## Secret providers
+
+```sh
+TEAMS=$PODKIT/api/v1/teams/$TEAM
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"vault","kind":"vault","url":"https://vault.lan:8200","credential":"hvs.…",
+       "assignments":[{"project_id":123}]}' $TEAMS/secret-providers
+# → {"id": 456, "ok": true}
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"reference":"payments/stripe:key"}' $TEAMS/secret-providers/456/test
+# → {"id": 456, "ok": true}
+APP=$TEAMS/projects/$PROJECT/applications/$APP_ID
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" $APP/secrets/check
+# → {"references":["vault.payments/stripe:key"],"changed":[],"failed":[],"checked_at":"…","redeploy":false}
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"redeploy":true}' $APP/secrets
+```
+
+`kind` is `vault`, `openbao` or `infisical`. Vault takes `mount`, `prefix`, `namespace` and, for
+AppRole, `role_id` (the credential is then the secret id); Infisical takes `client_id`,
+`project_id`, `environment` and `path`. An assignment may name an `environment_id`. `PUT
+…/secret-providers/{id}` takes the same body; a `credential` left out keeps the stored one unless
+the address or the way to sign in changes. `ok` is the result of the connection test, with
+`error` saying why when it failed; the provider is saved either way. `POST …/{id}/test` without
+a `reference` tests the connection; with one it says whether the secret is there, never its value.
+`GET …/secret-providers/names/{name}?dir=` lists the names under a folder. Reading needs `read
+secret_provider` (members get names, not addresses), changing and testing `create`, `update` or
+`delete secret_provider`. See [secrets](secrets.md#secrets-from-vault-openbao-and-infisical).
 
 ## Sleep when idle
 

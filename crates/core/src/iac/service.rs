@@ -208,6 +208,7 @@ fn needed(plan: &Plan, deploy: bool) -> Vec<(Do, Resource)> {
 			Kind::Model => add(action, Resource::Model),
 			Kind::Stack => add(action, Resource::Stack),
 			Kind::Cron => add(action, Resource::Cron),
+			Kind::Volume => add(action, Resource::Volume),
 			Kind::App => {
 				add(action, Resource::Application);
 				for f in &change.fields {
@@ -216,6 +217,11 @@ fn needed(plan: &Plan, deploy: bool) -> Vec<(Do, Resource)> {
 						Some("env") => (true, Resource::EnvVar),
 						Some("domain") => (true, Resource::Domain),
 						Some("volume") => (true, Resource::Volume),
+						Some("mount") => {
+							add(Do::Update, Resource::Application);
+							add(Do::Read, Resource::Volume);
+							continue;
+						}
 						Some("link") => {
 							add(Do::Update, Resource::Application);
 							add(Do::Read, Resource::Model);
@@ -371,6 +377,7 @@ fn fresh_project(name: &str) -> ProjectDoc {
 			stacks: std::collections::BTreeMap::new(),
 			models: std::collections::BTreeMap::new(),
 			cron: std::collections::BTreeMap::new(),
+			volumes: std::collections::BTreeMap::new(),
 		},
 	);
 	ProjectDoc {

@@ -205,6 +205,9 @@ pub struct DeleteApplicationResponse {
 	/// For a forced delete: where the containers and volumes were left.
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub note: Option<String>,
+	/// Volumes made from this application that stay because others mount them.
+	#[serde(skip_serializing_if = "Vec::is_empty")]
+	pub kept_volumes: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -362,6 +365,7 @@ pub async fn remove(
 	Ok(Json(DeleteApplicationResponse {
 		id: removed.id,
 		note: removed.left_on.as_deref().map(service::left_behind),
+		kept_volumes: removed.kept_volumes,
 	}))
 }
 

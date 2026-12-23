@@ -7,17 +7,18 @@
 
 use maud::{Markup, html};
 
+use super::batch;
 use crate::components::{
-	LogoSize, Priority, Size, Variant, button_class, icon, image_logo, later_controls,
-	later_notice, table,
+	LogoSize, Priority, Size, Tone, Variant, badge, button_class, dialog, dialog_cancel,
+	dialog_open_button, icon, image_logo, table,
 };
 use crate::pages::apps::app_url;
 use crate::pages::projects::cards::{in_flight, resource_logo, status_badge, status_data};
 use crate::sse::js_string;
 use podkit_core::auth::permission::Action;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
-use podkit_core::projects::graph::layout::{COL_GAP, Layout};
-use podkit_core::projects::graph::{DomainNode, EdgeKind, Graph, Node, NodeKey, rules};
+use podkit_core::projects::graph::layout::{COL_GAP, Layout, route};
+use podkit_core::projects::graph::{DomainNode, Edge, EdgeKind, Graph, Node, NodeKey, rules};
 use podkit_core::projects::overview::ResourceKind;
 
 /// What drawing needs besides the graph.
@@ -27,9 +28,69 @@ pub struct Cx<'a> {
 	pub layout: &'a Layout,
 	/// The caller may change what is wired: handles, Connect and Unlink are drawn.
 	pub can_wire: bool,
+	/// The caller may place nodes: they drag, and Tidy is drawn.
+	pub can_move: bool,
+	/// The staged changes, worked out on the whole project.
+	pub batch: Option<&'a rules::Batch>,
 }
 
-impl Cx<'_> {
+/// Whether a link exists, or a staged change makes or removes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+	Live,
+	Added,
+	Removed,
+}
+
+impl Mark {
+	const fn slug(self) -> Option<&'static str> {
+		match self {
+			Self::Live => None,
+			Self::Added => Some("add"),
+			Self::Removed => Some("remove"),
+		}
+	}
+}
+
+impl<'a> Cx<'a> {
+	/// The project once the staged changes are applied: what may still be wired.
+	pub fn next(&self) -> &'a Graph {
+		self.batch.map_or(self.graph, |b| &b.graph)
+	}
+
+	/// The links in view, then the ones the staged changes would add between them.
+	pub fn links(&self) -> Vec<(&'a Edge, Mark)> {
+		let next = self.next();
+		let mut out: Vec<(&Edge, Mark)> = self
+			.graph
+			.edges
+			.iter()
+			.map(|e| {
+				let kept = next.edges.contains(e);
+				(e, if kept { Mark::Live } else { Mark::Removed })
+			})
+			.collect();
+		if self.batch.is_some() {
+			out.extend(
+				next.edges
+					.iter()
+					.filter(|e| {
+						!self.graph.edges.contains(e)
+							&& self.graph.node(e.from).is_some()
+							&& self.graph.node(e.to).is_some()
+					})
+					.map(|e| (e, Mark::Added)),
+			);
+		}
+		out
+	}
+
+	fn targets(&self, key: NodeKey) -> Vec<NodeKey> {
+		let next = self.next();
+		next.node(key)
+			.map_or_else(Vec::new, |n| rules::targets(next, n))
+	}
+
 	fn project(&self) -> ProjectId {
 		self.graph.project.id
 	}
@@ -130,13 +191,19 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	let (x, y) = c.layout.pos.get(&n.key).copied().unwrap_or((0, 0));
 	let id = n.key.to_string();
 	let desc = format!(
-		"{}, {}{}. ",
+		"{}, {}{}{}. ",
 		n.key.kind.label(),
 		status_data(n.status),
-		scan_words(n).map(|s| format!(", {s}")).unwrap_or_default()
+		scan_words(n).map(|s| format!(", {s}")).unwrap_or_default(),
+		if n.secret_changed {
+			", a secret changed"
+		} else {
+			""
+		}
 	);
+	let redeploys = c.batch.is_some_and(|b| b.redeploys().contains(&n.key));
 	let targets = if c.can_wire {
-		rules::targets(c.graph, n)
+		c.targets(n.key)
 			.iter()
 			.map(ToString::to_string)
 			.collect::<Vec<_>>()
@@ -149,13 +216,22 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 		li class="ui-cv-node" id={ "n-" (id) } data-id=(id) data-name=(n.name)
 			data-kind=(n.key.kind.slug()) data-env=(n.environment) data-env-name=[env.map(|e| e.name.as_str())]
 			data-status=(status_data(n.status)) data-href=(c.node_href(n.key))
-			data-x=(x) data-y=(y) data-targets=(targets) style={ "--x:" (x) "px;--y:" (y) "px" } {
+			data-x=(x) data-y=(y) data-targets=(targets) style={ "--x:" (x) "px;--y:" (y) "px" }
+			// Only the status poll flips, and it never moves a node.
+			data-preserve-attr=[flip.then_some("style data-x data-y")] {
 			span class="ui-cv-ic" { (node_logo(n)) }
 			a class="ui-cv-open" href=(c.node_href(n.key)) aria-describedby={ "d-" (id) } { (n.name) }
 			button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-more" } tabindex="-1"
 				aria-label={ "Actions for " (n.name) } aria-haspopup="menu" { (icon("ellipsis")) }
 			span class="ui-cv-sub" id={ "d-" (id) } { span class="sr-only" { (desc) } (n.detail) }
-			div class="ui-cv-foot" { (status_badge(n.status, flip)) (scan_badge(n)) }
+			@if let Some(net) = n.frame_net() {
+				span class="ui-cv-tag" title=(net.label) { span class="sr-only" { "Network " } (net.label) }
+			}
+			div class="ui-cv-foot" {
+				(status_badge(n.status, flip)) (scan_badge(n))
+				@if n.secret_changed { (badge(Tone::Warning, "Secret changed")) }
+				@if redeploys { span class="ui-cv-redeploys" { "Redeploys" } }
+			}
 			span class="ui-cv-port ui-cv-port-in" aria-hidden="true" {}
 			span class="ui-cv-port ui-cv-port-out" aria-hidden="true" {}
 		}
@@ -250,16 +326,39 @@ fn edge_label(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge) -> String {
 	}
 }
 
+/// What a screen reader is told about a link a staged change touches.
+const fn staged_words(mark: Mark) -> &'static str {
+	match mark {
+		Mark::Live => "",
+		Mark::Added => ", staged",
+		Mark::Removed => ", staged for removal",
+	}
+}
+
 /// The world: frames, links, nodes and labels, in one element the viewport transforms.
 /// `flip` lists the nodes whose status just changed.
 pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 	let (w, h) = (c.layout.width, c.layout.height);
+	// Live and removed links have the layout's geometry, in its order; a staged one gets its
+	// route between the places the nodes already have, so staging moves nothing.
+	let drawn: Vec<_> = c
+		.links()
+		.into_iter()
+		.enumerate()
+		.filter_map(|(i, (e, mark))| {
+			let geom = match c.layout.edges.get(i) {
+				Some(g) => g.clone(),
+				None => route(*c.layout.pos.get(&e.from)?, *c.layout.pos.get(&e.to)?),
+			};
+			(!geom.d.is_empty()).then_some((e, mark, geom.d, geom.mid))
+		})
+		.collect();
 	html! {
 		div class="ui-cv-world" id="cv-world" data-w=(w) data-h=(h)
 			style={ "width:" (w) "px;height:" (h) "px;--cv-gap:" (COL_GAP) "px" } {
 			@for frame in &c.layout.envs {
 				@if let Some(env) = c.graph.environment(frame.env) {
-					section class="ui-cv-env" aria-label={ (env.name) " environment" }
+					section class="ui-cv-env" data-env=(env.id) aria-label={ (env.name) " environment" }
 						style={ "--x:" (frame.rect.x) "px;--y:" (frame.rect.y) "px;--w:" (frame.rect.w) "px;--h:" (frame.rect.h) "px" } {
 						div class="ui-cv-env-h" {
 							h3 class="ui-cv-env-t" { a href=(c.env_href(&env.slug)) { (env.name) } }
@@ -285,11 +384,10 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 						path d="M1 1L9 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" {}
 					}
 				}
-				@for (e, geom) in c.graph.edges.iter().zip(&c.layout.edges) {
-					@if !geom.d.is_empty() {
-						path class="ui-cv-edge" id=(e.dom_id()) d=(geom.d) data-from=(e.from) data-to=(e.to)
-							data-kind=(e.kind.slug()) data-label=(e.label) {}
-					}
+				@for (e, mark, d, _) in &drawn {
+					path class="ui-cv-edge" id={ (e.dom_id()) @if *mark == Mark::Added { "-staged" } } d=(d)
+						data-from=(e.from) data-to=(e.to) data-kind=(e.kind.slug()) data-label=(e.label)
+						data-staged=[mark.slug()] {}
 				}
 				@for (d, geom) in c.graph.domains.iter().zip(&c.layout.routes) {
 					path class="ui-cv-edge" id={ "e-" (d.dom_id()) "-" (d.app) "-route" } d=(geom.d)
@@ -307,14 +405,14 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 							style={ "--x:" (geom.mid.0) "px;--y:" (geom.mid.1) "px" } { (d.path) }
 					}
 				}
-				@for (e, geom) in c.graph.edges.iter().zip(&c.layout.edges) {
-					@if !geom.d.is_empty() {
-						button type="button" class="ui-cv-elabel" data-from=(e.from) data-to=(e.to) data-kind=(e.kind.slug())
-							data-label=(e.label) data-href=(c.edge_href(e)) aria-haspopup="menu" aria-label=(edge_label(c, e))
-							style={ "--x:" (geom.mid.0) "px;--y:" (geom.mid.1) "px" } {
-							@if e.kind == EdgeKind::Gateway { (icon("brain")) }
-							(e.label)
-						}
+				@for (e, mark, _, mid) in &drawn {
+					button type="button" class="ui-cv-elabel" data-from=(e.from) data-to=(e.to) data-kind=(e.kind.slug())
+						data-label=(e.label) data-href=(c.edge_href(e)) data-staged=[mark.slug()] aria-haspopup="menu"
+						aria-label={ (edge_label(c, e)) (staged_words(*mark)) }
+						style={ "--x:" (mid.0) "px;--y:" (mid.1) "px" } {
+						@if e.kind == EdgeKind::Gateway { (icon("brain")) }
+						@if *mark == Mark::Added { "+ " }
+						(e.label)
 					}
 				}
 			}
@@ -355,7 +453,7 @@ fn link_words(e: &podkit_core::projects::graph::Edge) -> String {
 	}
 }
 
-fn connection(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge, outgoing: bool) -> Markup {
+fn connection(c: &Cx<'_>, e: &Edge, mark: Mark, outgoing: bool) -> Markup {
 	let other = if outgoing { e.to } else { e.from };
 	let name = c.graph.node(other).map_or("?", |n| n.name.as_str());
 	let unlink = format!(
@@ -369,14 +467,14 @@ fn connection(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge, outgoing: bool
 	html! {
 		li {
 			div {
-				span class="ui-cv-conn-n" {
+				span class={ "ui-cv-conn-n" @if mark == Mark::Removed { " ui-cv-gone" } } {
 					span aria-hidden="true" { @if outgoing { "\u{2192} " } @else { "\u{2190} " } }
 					span class="sr-only" { @if outgoing { "to " } @else { "from " } }
 					(name)
 				}
-				span class="ui-cv-conn-k" { (link_words(e)) }
+				span class="ui-cv-conn-k" { (link_words(e)) (staged_words(mark)) }
 			}
-			@if c.can_wire {
+			@if c.can_wire && mark != Mark::Removed {
 				button type="button" class={ (button_class(Variant::Outline, Size::Sm)) " ui-cv-off" }
 					aria-haspopup="dialog" aria-label={ "Disconnect " (name) } "data-on:click"=(unlink) { "Disconnect" }
 			}
@@ -387,12 +485,13 @@ fn connection(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge, outgoing: bool
 /// What one node is and what it is wired to, with the changes a person can make from here.
 fn inspect(c: &Cx<'_>, n: &Node, hidden: bool) -> Markup {
 	let id = n.key.to_string();
-	let out: Vec<_> = c.graph.edges.iter().filter(|e| e.from == n.key).collect();
-	let inbound: Vec<_> = c.graph.edges.iter().filter(|e| e.to == n.key).collect();
+	let links = c.links();
+	let out: Vec<_> = links.iter().filter(|(e, _)| e.from == n.key).collect();
+	let inbound: Vec<_> = links.iter().filter(|(e, _)| e.to == n.key).collect();
 	let free: Vec<NodeKey> = if c.can_wire {
-		rules::targets(c.graph, n)
+		c.targets(n.key)
 			.into_iter()
-			.filter(|t| !out.iter().any(|e| e.to == *t))
+			.filter(|t| !c.next().edges.iter().any(|e| e.from == n.key && e.to == *t))
 			.collect()
 	} else {
 		Vec::new()
@@ -449,8 +548,8 @@ fn inspect(c: &Cx<'_>, n: &Node, hidden: bool) -> Markup {
 							}
 						}
 					}
-					@for e in &inbound { (connection(c, e, false)) }
-					@for e in &out { (connection(c, e, true)) }
+					@for (e, mark) in &inbound { (connection(c, e, *mark, false)) }
+					@for (e, mark) in &out { (connection(c, e, *mark, true)) }
 				}
 			}
 			@if !free.is_empty() {
@@ -493,44 +592,30 @@ pub fn inspector(c: &Cx<'_>) -> Markup {
 	}
 }
 
-/// Staging several changes and applying them at once is designed and has no backend.
-fn staged() -> Markup {
-	html! {
-		div class="ui-cv-staged" {
-			(later_notice(
-				"Staged changes: collect several connections, review the steps and apply them together with one redeploy.",
-				Some(&html! { "each change applies as soon as you confirm it." }),
-			))
-			(later_controls("cv-staged", &html! {
-				div class="ui-cv-staged-a" {
-					button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Discard" }
-					button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Apply changes" }
-				}
-			}))
-		}
-	}
-}
-
 // --- the list view -----------------------------------------------------------------------
 
 fn connected_to(c: &Cx<'_>, n: &Node) -> Markup {
 	let name = |k: NodeKey| c.graph.node(k).map_or("?", |m| m.name.as_str());
 	let routes: Vec<&DomainNode> = c.graph.domains.iter().filter(|d| d.app == n.key).collect();
-	let has = c.graph.edges_of(n.key).next().is_some() || !routes.is_empty();
+	let links = c.links();
+	let has = links.iter().any(|(e, _)| e.from == n.key || e.to == n.key) || !routes.is_empty();
 	html! {
 		@if has {
 			ul class="ui-cv-links" {
 				@for d in &routes {
 					li { "from " a class="underline" href=(domains_href(c, d)) { (d.host) (d.path) } }
 				}
-				@for e in c.graph.edges.iter().filter(|e| e.from == n.key) {
-					li {
+				@for (e, mark) in links.iter().filter(|(e, _)| e.from == n.key) {
+					li class=[(*mark == Mark::Removed).then_some("ui-cv-gone")] {
 						"to " b { (name(e.to)) } " "
 						code { @if e.kind == EdgeKind::Gateway { "model gateway" } @else { (e.label) } }
+						(staged_words(*mark))
 					}
 				}
-				@for e in c.graph.edges.iter().filter(|e| e.to == n.key) {
-					li { "from " b { (name(e.from)) } }
+				@for (e, mark) in links.iter().filter(|(e, _)| e.to == n.key) {
+					li class=[(*mark == Mark::Removed).then_some("ui-cv-gone")] {
+						"from " b { (name(e.from)) } (staged_words(*mark))
+					}
 				}
 			}
 		} @else {
@@ -542,7 +627,7 @@ fn connected_to(c: &Cx<'_>, n: &Node) -> Markup {
 fn list_row(c: &Cx<'_>, n: &Node, flip: bool) -> Vec<Markup> {
 	let id = n.key.to_string();
 	let targets = if c.can_wire {
-		rules::targets(c.graph, n)
+		c.targets(n.key)
 	} else {
 		Vec::new()
 	};
@@ -626,6 +711,9 @@ fn toolbar(c: &Cx<'_>) -> Markup {
 				input type="radio" name="cvv" id="cv-v-list" value="list";
 				label for="cv-v-list" class="ui-tab" { "List" }
 			}
+			@if c.can_move {
+				(dialog_open_button("cv-tidy", &button_class(Variant::Outline, Size::Md), &html! { span { "Tidy" } }))
+			}
 			span class="ui-cv-tools" {
 				(toggle("labels", "Link labels", false))
 				(toggle("nets", "Networks", true))
@@ -637,10 +725,35 @@ fn toolbar(c: &Cx<'_>) -> Markup {
 				span class="ui-cv-hint" id="cv-keys" {
 					@if c.can_wire { "Drag from a handle to connect " }
 					kbd class="ui-kbd" { "Ctrl" } "+ scroll to zoom"
+					@if c.can_move { " " kbd class="ui-kbd" { "Alt" } "+ arrows to move" }
 				}
 			}
 		}
 	}
+}
+
+/// Tidy asks first: the places it forgets are the whole team's.
+fn tidy_dialog(c: &Cx<'_>) -> Markup {
+	let whose = match c.graph.environments.as_slice() {
+		[one] => one.name.clone(),
+		_ => "every environment".to_owned(),
+	};
+	let confirm = format!(
+		"el.closest('dialog').close(); @delete({})",
+		js_string(&c.url("/positions"))
+	);
+	dialog(
+		"cv-tidy",
+		"Tidy the canvas?",
+		Some(&format!(
+			"Forgets where nodes were placed in {whose} and goes back to the computed layout. It changes the map for the whole team."
+		)),
+		&html! {},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { span { "Cancel" } }))
+			button type="button" class=(button_class(Variant::Destructive, Size::Md)) data-cv-tidy "data-on:click"=(confirm) { "Tidy" }
+		},
+	)
 }
 
 /// The zoom controls, floating over the map's lower left corner.
@@ -711,10 +824,23 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 		"$cvFrom = evt.detail.from; $cvTo = evt.detail.to; $cvKind = evt.detail.kind; $cvLabel = evt.detail.label; @get({})",
 		js_string(&c.url("/unlink/preview"))
 	);
+	// The staged list outlives a reload and a change of environment.
+	let restore = c.can_wire.then(|| {
+		format!(
+			"(() => {{ const k = {k}; try {{ const v = sessionStorage.getItem(k); if (v) {{ JSON.parse(v); $cvStaged = v; @post({url}) }} }} catch {{ sessionStorage.removeItem(k) }} }})()",
+			k = js_string(&batch::storage_key(c.project())),
+			url = js_string(&c.url("/stage")),
+		)
+	});
+	let place = format!(
+		"$cvNode = evt.detail.node; $cvX = evt.detail.x; $cvY = evt.detail.y; @put({}, {{requestCancellation: 'disabled'}})",
+		js_string(&c.url("/positions"))
+	);
 	html! {
 		section class="ui-cv" id="cv" aria-labelledby="cv-h" data-labels="off" data-nets="on"
-			data-wire[c.can_wire] "data-on:cv-wire"=(wire) "data-on:cv-unlink"=(unlink) {
+			data-wire[c.can_wire] data-move[c.can_move] "data-on:cv-move"=[c.can_move.then_some(place)] "data-on:cv-wire"=(wire) "data-on:cv-unlink"=(unlink) "data-init"=[restore] {
 			h2 class="sr-only" id="cv-h" { "Project map" }
+			p class="sr-only" id="cv-live" role="status" aria-live="polite" {}
 			(toolbar(c))
 			div class="ui-cv-main" {
 			div class="ui-cv-stage" {
@@ -726,14 +852,18 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 				}
 				(zoom())
 				div class="ui-cv-view" id="cv-view" tabindex="0" role="group" data-lod="full" aria-describedby="cv-keys"
-					aria-label={ "Project canvas, " (n) @if n == 1 { " resource" } @else { " resources" } ". Tab visits resources, arrow keys follow links, C connects, plus and minus zoom, F fits, Shift and arrows pan." } {
+					aria-label={ "Project canvas, " (n) @if n == 1 { " resource" } @else { " resources" } ". Tab visits resources, arrow keys follow links, C connects, plus and minus zoom, F fits, Shift and arrows pan."
+						@if c.can_move { " Alt and arrows move a resource, with Shift further." } } {
 					(world(c, &[]))
-					p class="sr-only" id="cv-live" role="status" aria-live="polite" {}
 				}
 				ul class="ui-cv-legend" aria-label="Link types" {
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path d="M0 4h28" {} } "Variable" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="g" d="M0 4h28" {} } "Model gateway" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="n" d="M0 4h28" {} } "Network" }
+					@if c.can_wire {
+						li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="staged" d="M0 4h28" {} } "+ Staged" }
+						li { svg viewBox="0 0 28 8" aria-hidden="true" { path d="M0 4h28" {} } span class="ui-cv-gone" { "- Removing" } }
+					}
 					@if !c.graph.domains.is_empty() {
 						li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="r" d="M0 4h28" {} } "Route" }
 					}
@@ -741,7 +871,8 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 			}
 			(inspector(c))
 			}
-			@if c.can_wire { (staged()) }
+			@if c.can_wire { (batch::bar(c, None, None)) }
+			@if c.can_move { (tidy_dialog(c)) }
 			(list(c, &[]))
 		}
 		div id="cv-pop" class="ui-cv-pop" popover aria-label="Connect resources" {}
@@ -749,6 +880,12 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 		(poll(c))
 		(sprite())
 	}
+}
+
+/// Whether the caller can place nodes. The service checks again on every move.
+pub fn can_move(perms: &crate::extract::TeamCtx) -> bool {
+	use podkit_core::auth::permission::Resource;
+	perms.perms.can(Action::Update, Resource::Project)
 }
 
 /// Whether the caller can change what is wired. The services check again on every action.

@@ -4,6 +4,8 @@
 //! the new environment's slug as a suffix, and what belongs to the source alone is left
 //! out: custom domains, webhooks and git hooks, backup schedules, public database ports.
 
+use std::collections::BTreeMap;
+
 use sqlx::PgConnection;
 
 use super::plan::{Snapshot, suffixed};
@@ -16,6 +18,8 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId, UserId};
 use crate::models::{self, ModelStatus, NewModel};
 use crate::networks::{self, ResourceKind};
+use crate::projects::graph::positions;
+use crate::projects::overview;
 use crate::quotas::required::Required;
 use crate::shared_env::resolve;
 use crate::shared_env::{self, Scope};
@@ -66,6 +70,11 @@ pub async fn apply(
 	};
 	let env = environments::insert(&mut *conn, project, name, slug).await?;
 	let mut pairs = Vec::new();
+	let mut cloned = BTreeMap::new();
+	for v in &snap.volumes {
+		let id = volumes::copy(&mut *conn, v.id, env.id, v.standalone).await?;
+		cloned.insert(v.id.0, id);
+	}
 	// The clone's databases have new names, so references to them are moved along.
 	let moves: Vec<(&str, String)> = snap
 		.databases
@@ -134,7 +143,10 @@ pub async fn apply(
 			env_vars::upsert(&mut *conn, new.id, &v.key, value).await?;
 		}
 		for v in &a.volumes {
-			volumes::insert(&mut *conn, new.id, &v.mount_path).await?;
+			if let Some(volume) = cloned.get(&v.id.0) {
+				volumes::insert_mount(&mut *conn, *volume, new.id, &v.mount_path, v.read_only)
+					.await?;
+			}
 		}
 		for n in &a.networks {
 			networks::upsert_member(&mut *conn, *n, ResourceKind::Application, new.id.0, &[])
@@ -335,6 +347,18 @@ pub async fn apply(
 			user,
 		)
 		.await?;
+	}
+
+	// Canvas places follow the nodes.
+	for pair in &pairs {
+		let kind = match pair.kind {
+			Kind::Application => overview::ResourceKind::Application,
+			Kind::Database => overview::ResourceKind::Database,
+			Kind::Stack => overview::ResourceKind::Stack,
+			Kind::Model => overview::ResourceKind::Model,
+			Kind::Cron => continue,
+		};
+		positions::copy(&mut *conn, env.id, kind, pair.source, pair.id).await?;
 	}
 
 	// The private network of the environment, as private as the source's.

@@ -97,7 +97,43 @@ fn env_of(b: &mut Builder, at: &str, text_: Option<&str>) -> Vec<(String, String
 			),
 		);
 	}
-	entries.into_iter().map(|(_, k, v)| (k, v)).collect()
+	entries
+		.into_iter()
+		.map(|(_, k, v)| {
+			let v = secret_references(b, at, v);
+			(k, v)
+		})
+		.collect()
+}
+
+/// Dokploy's `${{vault.<provider>.<ref>}}` as `${{secret.<provider>.<ref>}}`. It does not export
+/// the providers' credentials, so the report asks for each provider to be made.
+fn secret_references(b: &mut Builder, at: &str, value: String) -> String {
+	if !value.contains("${{") {
+		return value;
+	}
+	let mut parts = value.split("${{");
+	let mut out = parts.next().unwrap_or_default().to_owned();
+	for part in parts {
+		out.push_str("${{");
+		match part.trim_start().strip_prefix("vault.") {
+			Some(rest) if rest.contains("}}") => {
+				if let Some((provider, _)) = rest.split_once('.') {
+					b.check(
+						ObjectKind::Variable,
+						at,
+						format!(
+							"variables read from the secret provider '{provider}': create it under Settings, Secret providers and assign it to this project (Dokploy does not export its credentials)"
+						),
+					);
+				}
+				out.push_str("secret.");
+				out.push_str(rest);
+			}
+			_ => out.push_str(part),
+		}
+	}
+	out
 }
 
 /// A static site as Dokploy serves it: the published directory as it is, no build command.
@@ -133,6 +169,7 @@ fn new_app(port: i32) -> AppDoc {
 		registry_password: None,
 		domains: Vec::new(),
 		volumes: Vec::new(),
+		mounts: std::collections::BTreeMap::new(),
 		env: std::collections::BTreeMap::new(),
 		models: Vec::new(),
 	}
@@ -207,27 +244,31 @@ fn routes(b: &mut Builder, at: &str, row: &Value) -> Routes {
 	out
 }
 
-fn mounts(b: &mut Builder, at: &str, row: &Value) -> Vec<String> {
+/// The paths of the named volumes and the `(path, content)` of the file mounts.
+fn mounts(b: &mut Builder, at: &str, row: &Value) -> (Vec<String>, Vec<(String, String)>) {
 	let mut volumes = Vec::new();
+	let mut files = Vec::new();
 	for m in array(row, "mounts") {
 		let Some(path) = text(m, "mountPath") else {
 			continue;
 		};
 		match text(m, "type").unwrap_or("volume") {
 			"volume" => volumes.push(path.to_owned()),
-			"bind" => b.unmapped(
-				ObjectKind::Volume,
-				at,
-				format!("bind mount {path} is not supported; only named volumes are"),
-			),
+			"file" => files.push((
+				path.to_owned(),
+				m.get("content")
+					.and_then(Value::as_str)
+					.unwrap_or_default()
+					.to_owned(),
+			)),
 			_ => b.unmapped(
 				ObjectKind::Volume,
 				at,
-				format!("file mount {path} is not supported"),
+				format!("bind mount {path} is not supported; only named volumes and files are"),
 			),
 		}
 	}
-	volumes
+	(volumes, files)
 }
 
 /// Settings of an application that podkit has no field for. Reported when they are set.
@@ -345,7 +386,8 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	doc.domains = route.hosts;
 	doc.memory_mb = text(app, "memoryLimit").and_then(memory);
 	doc.cpu = text(app, "cpuLimit").and_then(cpus);
-	doc.volumes = mounts(b, &shown, app);
+	let (volumes, files) = mounts(b, &shown, app);
+	doc.volumes = volumes;
 	let mut credentials = Vec::new();
 
 	let source = text(app, "sourceType").unwrap_or("github");
@@ -550,6 +592,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			app: doc,
 			vars,
 			credentials,
+			files,
 		},
 	);
 }
@@ -612,8 +655,8 @@ fn compose(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			});
 		}
 	}
-	let volumes = mounts(b, &shown, row);
-	if !volumes.is_empty() {
+	let (volumes, files) = mounts(b, &shown, row);
+	if !volumes.is_empty() || !files.is_empty() {
 		b.check(
 			ObjectKind::Stack,
 			&shown,

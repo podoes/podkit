@@ -137,7 +137,7 @@ impl Fx {
 		domains::insert(db, app, "shop.example.com", None, None, ("", false))
 			.await
 			.unwrap();
-		volumes::insert(db, app, "/data").await.unwrap();
+		volumes::seed(db, app, "/data").await.unwrap();
 
 		let credentials = json!({ "username": "podkit", "password": SECRET, "database": "podkit" });
 		sqlx::query(
@@ -452,9 +452,26 @@ async fn clone_env_copies_configuration_links_networks_and_shared_variables(db: 
 	crate::builds::save_static_settings(&f.db, ApplicationId(5001), &site)
 		.await
 		.unwrap();
+	sqlx::query(
+		"INSERT INTO canvas_positions (node_kind, node_id, environment_id, x, y)
+		VALUES ('application', 5001, $1, 640, 320)",
+	)
+	.bind(f.source)
+	.execute(&f.db)
+	.await
+	.unwrap();
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
 	let env = clone.environment_id.unwrap();
 	let app = Fx::cloned_app(&clone);
+
+	// The canvas place goes to the copy, in the new environment.
+	let placed: (i64, i32, i32) =
+		sqlx::query_as("SELECT environment_id, x, y FROM canvas_positions WHERE node_id = $1")
+			.bind(app)
+			.fetch_one(&f.db)
+			.await
+			.unwrap();
+	assert_eq!(placed, (env.0, 640, 320));
 
 	// A static site builds the same way in the clone.
 	assert_eq!(
@@ -468,8 +485,10 @@ async fn clone_env_copies_configuration_links_networks_and_shared_variables(db: 
 	assert_eq!(keys, ["API_KEY", "MODE"]);
 	assert_eq!(f.dec(&vars[0].value), SECRET);
 	// A fresh volume of its own.
-	let new_volumes = volumes::list(&f.db, app).await.unwrap();
-	let old_volumes = volumes::list(&f.db, ApplicationId(5001)).await.unwrap();
+	let new_volumes = volumes::mounts_of_app(&f.db, app).await.unwrap();
+	let old_volumes = volumes::mounts_of_app(&f.db, ApplicationId(5001))
+		.await
+		.unwrap();
 	assert_eq!(new_volumes.len(), 1);
 	assert_eq!(new_volumes[0].mount_path, "/data");
 	assert_ne!(new_volumes[0].name, old_volumes[0].name);
@@ -1179,6 +1198,7 @@ fn clone_env_plan_of_an_empty_environment_is_just_the_environment() {
 		cron: Vec::new(),
 		shared: Vec::new(),
 		env_networks: Vec::new(),
+		volumes: Vec::new(),
 	};
 	let plan = Plan::build(&snap, "Staging", "staging", &Options::default());
 	assert!(plan.items.is_empty());
@@ -1374,6 +1394,7 @@ fn empty_snapshot(f: &Fx) -> plan::Snapshot {
 		cron: Vec::new(),
 		shared: Vec::new(),
 		env_networks: Vec::new(),
+		volumes: Vec::new(),
 	}
 }
 
@@ -1453,6 +1474,41 @@ async fn clone_env_the_copy_needs_one_connection_only(db: PgPool) {
 	.unwrap();
 	assert_eq!(clone.slug, "staging");
 	assert_eq!(count(&db, "applications").await, 2);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn clone_env_shares_a_cloned_volume_between_the_cloned_applications(db: PgPool) {
+	let f = Fx::new(db).await;
+	let shared = volumes::mounts_of_app(&f.db, ApplicationId(5001))
+		.await
+		.unwrap()[0]
+		.id;
+	let other = 5002_i64;
+	sqlx::query(
+		"INSERT INTO applications (id, project_id, environment_id, server_id, name, slug, repo_url, container_port)
+		SELECT 5002, project_id, environment_id, server_id, 'Worker', 'worker', repo_url, container_port
+		FROM applications WHERE id = 5001",
+	)
+	.execute(&f.db)
+	.await
+	.unwrap();
+	volumes::insert_mount(&f.db, shared, ApplicationId(other), "/shared", true)
+		.await
+		.unwrap();
+
+	let clone = f.clone(input("Staging", "staging")).await.unwrap();
+	let rows: Vec<(i64, i64, bool)> = sqlx::query_as(
+		"SELECT v.id, COUNT(*), bool_or(m.read_only) FROM volumes v
+		JOIN volume_mounts m ON m.volume_id = v.id
+		WHERE v.environment_id = $1 GROUP BY v.id",
+	)
+	.bind(clone.environment_id)
+	.fetch_all(&f.db)
+	.await
+	.unwrap();
+	assert_eq!(rows.len(), 1, "{rows:?}");
+	assert_ne!(rows[0].0, shared.0);
+	assert_eq!((rows[0].1, rows[0].2), (2, true));
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

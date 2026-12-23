@@ -5,9 +5,14 @@
 //! A value of the resource may hold references, `${{<scope>.<name>[.<field>]}}`:
 //! `${{shared.KEY}}` is what the shared layers resolve for `KEY`, `${{db.<name>.url}}` (also
 //! `host`, `port`, `user`, `password`, `name`) is read from the database of that name in the
-//! resource's own environment. Text of an unknown scope is left as it is. A reference that
+//! resource's own environment, `${{secret.<provider>.<ref>}}` from an external secret manager
+//! ([`crate::secret_providers`]). Text of an unknown scope is left as it is. A reference that
 //! names nothing is an error, never an empty string. What replaces a reference is never
-//! scanned again, and shared values themselves are literal.
+//! scanned again. A shared value may hold secret references and no other: secrets are read
+//! first, then `shared` takes the filled value.
+//!
+//! Secrets are read only inside a job ([`crate::secret_providers::session`]); anywhere else
+//! their references stay as written.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -19,6 +24,7 @@ use thiserror::Error;
 use super::{Level, SharedVar, visible};
 use crate::databases::{self, Database, engines};
 use crate::ids::{EnvironmentId, ProjectId, TeamId};
+use crate::secret_providers::session::{self, Values};
 use crate::state::AppState;
 
 #[derive(Debug, Error)]
@@ -35,6 +41,12 @@ pub enum ResolveError {
 		"{owner} refers to {reference}: a database reference ends in .url, .host, .port, .user, .password or .name"
 	)]
 	DatabaseField { owner: String, reference: String },
+	#[error("{owner} refers to {reference}: {reason}")]
+	Secret {
+		owner: String,
+		reference: String,
+		reason: String,
+	},
 }
 
 fn describe_missing(owner: &str, keys: &[String]) -> String {
@@ -66,6 +78,8 @@ pub struct Resolved {
 pub enum RefScope {
 	Shared,
 	Db,
+	/// `name` is the provider, `field` the reference it reads.
+	Secret,
 }
 
 /// One `${{<scope>.<name>[.<field>]}}` of a value.
@@ -89,6 +103,7 @@ impl fmt::Display for Reference<'_> {
 		let scope = match self.scope {
 			RefScope::Shared => "shared",
 			RefScope::Db => "db",
+			RefScope::Secret => "secret",
 		};
 		write!(f, "${{{{{scope}.{}", self.name)?;
 		if let Some(field) = self.field {
@@ -114,6 +129,19 @@ fn parse(body: &str) -> Option<Reference<'_>> {
 			Some((name, field)) => (RefScope::Db, name, Some(field)),
 			None => (RefScope::Db, rest, None),
 		},
+		// A provider's name holds no dot; the reference after it may hold anything a path
+		// does, dots and slashes included.
+		"secret" => {
+			let (provider, path) = rest.split_once('.')?;
+			let (provider, path) = (provider.trim(), path.trim());
+			let plain = provider
+				.chars()
+				.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+			if !plain || path.is_empty() {
+				return None;
+			}
+			(RefScope::Secret, provider, Some(path))
+		}
 		_ => return None,
 	};
 	(!name.is_empty()).then_some(Reference { scope, name, field })
@@ -168,6 +196,30 @@ pub fn refers_to_database(text: &str, name: &str) -> bool {
 	refs(text)
 		.iter()
 		.any(|r| r.scope == RefScope::Db && r.name == name)
+}
+
+/// Whether `text` reads from a secret provider.
+#[must_use]
+pub fn holds_secret(text: &str) -> bool {
+	refs(text).iter().any(|r| r.scope == RefScope::Secret)
+}
+
+/// `text` with the secret references `values` holds replaced; everything else as written.
+fn fill(text: &str, values: &Values) -> String {
+	if values.is_empty() || !text.contains("${{") {
+		return text.to_owned();
+	}
+	scan(text, |r| {
+		(r.scope == RefScope::Secret)
+			.then(|| secret_value(values, r))
+			.flatten()
+	})
+}
+
+fn secret_value(values: &Values, r: Reference<'_>) -> Option<String> {
+	values
+		.get(&(r.name.to_owned(), r.field?.to_owned()))
+		.cloned()
 }
 
 /// `${{db.<name>.url}}` of a database called `name`; `None` for a name that no reference can
@@ -299,6 +351,7 @@ pub async fn shared(
 		secrets,
 		crate::previews::policy::restrict_shared(
 			db,
+			secrets,
 			environment,
 			visible(db, team, project, environment).await?,
 		)
@@ -329,7 +382,8 @@ async fn team_of(db: &PgPool, project: ProjectId) -> Result<TeamId, sqlx::Error>
 
 /// The environment of an application: the shared variables it inherits, then its own
 /// (decrypted, in `own`) on top. A reference in an own value is replaced; a key set in
-/// both is the application's. Databases are looked up in `environment` only.
+/// both is the application's. Databases are looked up in `environment` only, and only the
+/// secrets this resource really gets are asked for.
 pub async fn app_env(
 	s: &AppState,
 	project: ProjectId,
@@ -338,28 +392,68 @@ pub async fn app_env(
 ) -> Result<Vec<(String, String)>, ResolveError> {
 	let team = team_of(&s.db, project).await?;
 	let shared = shared(&s.db, &s.secrets, team, project, environment).await?;
-	let lookup: BTreeMap<String, String> = shared
+	let lookup: BTreeMap<&str, &str> = shared
 		.iter()
-		.map(|r| (r.key.clone(), r.value.clone()))
+		.map(|r| (r.key.as_str(), r.value.as_str()))
+		.collect();
+	let inherited: Vec<&Resolved> = shared
+		.iter()
+		.filter(|r| !own.iter().any(|(k, _)| *k == r.key))
 		.collect();
 
 	let databases = referenced_databases(s, environment, &own).await?;
 
-	let mut out: Vec<(String, String)> = shared
-		.into_iter()
-		.filter(|r| !own.iter().any(|(k, _)| *k == r.key))
-		.map(|r| (r.key, r.value))
-		.collect();
-	for (key, value) in own {
-		let value = substitute(&value, |r| match r.scope {
-			RefScope::Shared => lookup.get(r.name).cloned(),
-			RefScope::Db => {
-				let (_, fields) = databases.iter().find(|(name, _)| name == r.name)?;
-				let (_, value) = fields.iter().find(|(f, _)| Some(*f) == r.field)?;
-				Some(value.clone())
+	let session = session::current();
+	let secrets = match &session {
+		Some(session) => {
+			let mut wanted = Vec::new();
+			for r in &inherited {
+				wanted.extend(secret_refs(&format!("shared variable {}", r.key), &r.value));
 			}
-		})
-		.map_err(|missing| {
+			for (key, value) in &own {
+				for r in refs(value) {
+					match r.scope {
+						RefScope::Shared => {
+							if let Some(value) = lookup.get(r.name) {
+								wanted.extend(secret_refs(&format!("env var {key}"), value));
+							}
+						}
+						RefScope::Secret => wanted.push((format!("env var {key}"), r)),
+						RefScope::Db => {}
+					}
+				}
+			}
+			session.fetch(s, project, environment, &wanted).await?
+		}
+		None => Values::new(),
+	};
+
+	let mut out = Vec::with_capacity(inherited.len() + own.len());
+	for r in inherited {
+		let value = fill(&r.value, &secrets);
+		if let Some(session) = &session
+			&& value != r.value
+		{
+			session.note(&r.key, value.clone(), r.value.clone());
+		}
+		out.push((r.key.clone(), value));
+	}
+	for (key, value) in &own {
+		let expand = |secrets: &Values| {
+			substitute(value, |r| match r.scope {
+				RefScope::Shared => lookup.get(r.name).map(|v| fill(v, secrets)),
+				RefScope::Db => {
+					let (_, fields) = databases.iter().find(|(name, _)| name == r.name)?;
+					let (_, value) = fields.iter().find(|(f, _)| Some(*f) == r.field)?;
+					Some(value.clone())
+				}
+				// Nothing fetched outside a job: the reference stays.
+				RefScope::Secret => {
+					secret_value(secrets, r).or_else(|| session.is_none().then(|| r.to_string()))
+				}
+			})
+		};
+		let resolved = expand(&secrets).map_err(|missing| {
 			let owner = format!("env var {key}");
 			match missing.iter().find(|r| r.scope == RefScope::Db) {
 				Some(r) if databases.iter().any(|(name, _)| name == r.name) => {
@@ -378,9 +472,34 @@ pub async fn app_env(
 				},
 			}
 		})?;
-		out.push((key, value));
+		if let Some(session) = &session
+			&& !secrets.is_empty()
+			// What a run outside a job gives, which is what a deployment keeps a tag of.
+			&& let Ok(template) = substitute(value, |r| match r.scope {
+				RefScope::Shared => lookup.get(r.name).map(|v| (*v).to_owned()),
+				RefScope::Db => {
+					let (_, fields) = databases.iter().find(|(name, _)| name == r.name)?;
+					let (_, value) = fields.iter().find(|(f, _)| Some(*f) == r.field)?;
+					Some(value.clone())
+				}
+				RefScope::Secret => Some(r.to_string()),
+			})
+			&& template != resolved
+		{
+			session.note(key, resolved.clone(), template);
+		}
+		out.push((key.clone(), resolved));
 	}
 	Ok(out)
+}
+
+/// The secret references of `value`, each with who refers to it.
+fn secret_refs<'a>(owner: &str, value: &'a str) -> Vec<(String, Reference<'a>)> {
+	refs(value)
+		.into_iter()
+		.filter(|r| r.scope == RefScope::Secret)
+		.map(|r| (owner.to_owned(), r))
+		.collect()
 }
 
 /// The variables a resource gets that has no variables of its own to resolve: the shared ones
@@ -399,6 +518,16 @@ pub async fn inherited_env(
 		.filter(|r| !fixed.iter().any(|(k, _)| *k == r.key))
 		.map(|r| (r.key, r.value))
 		.collect();
+	if let Some(session) = session::current() {
+		let wanted: Vec<_> = out
+			.iter()
+			.flat_map(|(key, value)| secret_refs(&format!("shared variable {key}"), value))
+			.collect();
+		let secrets = session.fetch(s, project, environment, &wanted).await?;
+		for (_, value) in &mut out {
+			*value = fill(value, &secrets);
+		}
+	}
 	out.extend(fixed);
 	Ok(out)
 }
@@ -448,7 +577,9 @@ mod tests {
 		for text in [
 			"${KEY}",
 			"${{secrets.KEY}}",
-			"${{secret.vault.team/app:key@1}}",
+			"${{secret.vault}}",
+			"${{secret.vault. }}",
+			"${{secret.va ult.x}}",
 			"${{shared.}}",
 			"${{shared.KEY.url}}",
 			"${{shared.KEY",
@@ -489,6 +620,18 @@ mod tests {
 			Some("${{db.pg-pr-1.url}} ${{db.other.url}} ${{shared.pg}}")
 		);
 		assert_eq!(rename_databases("${{db.other.url}}", &renames), None);
+	}
+
+	#[test]
+	fn a_secret_reference_holds_a_path_and_spaces_are_trimmed() {
+		let read: Vec<_> = refs("${{ secret.my-vault. team/app.v2:key@1 }}")
+			.iter()
+			.map(|r| (r.scope, r.name, r.field))
+			.collect();
+		assert_eq!(
+			read,
+			[(RefScope::Secret, "my-vault", Some("team/app.v2:key@1"))]
+		);
 	}
 
 	#[test]

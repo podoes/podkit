@@ -371,7 +371,6 @@ fn dokploy_reports_what_podkit_has_no_field_for() {
 		(Level::Unmapped, "build arguments are not supported"),
 		(Level::Unmapped, "a custom start command"),
 		(Level::Unmapped, "bind mount /app/host"),
-		(Level::Unmapped, "file mount /app/config.yml"),
 		(Level::Unmapped, "domain middlewares"),
 		(Level::Unmapped, "a domain with a path"),
 		(Level::Unmapped, "domains for more than one container port"),
@@ -402,9 +401,78 @@ fn dokploy_reports_what_podkit_has_no_field_for() {
 }
 
 #[test]
+fn dokploy_file_mounts_become_file_volumes() {
+	let imported = dokploy::map(&fixture(DOKPLOY), &options());
+	let env = imported
+		.doc
+		.projects
+		.values()
+		.flat_map(|p| p.environments.values())
+		.find(|e| !e.volumes.is_empty())
+		.expect("a file volume");
+	let (name, volume) = env.volumes.iter().next().unwrap();
+	assert!(volume.is_file());
+	let mounted: Vec<&str> = env
+		.apps
+		.values()
+		.filter_map(|a| a.mounts.get(name))
+		.map(|m| m.path.as_str())
+		.collect();
+	assert_eq!(mounted, ["/app/config.yml"]);
+}
+
+#[test]
 fn dokploy_secrets_never_reach_the_file() {
 	let imported = dokploy::map(&fixture(DOKPLOY), &options());
 	assert_secrets_stay_out(&imported, &DOKPLOY_SECRETS, &DOKPLOY_LEFT);
+}
+
+#[test]
+fn dokploy_secret_provider_references_become_ours_and_ask_for_the_provider() {
+	let mut snapshot = fixture(DOKPLOY);
+	for (_, app) in snapshot
+		.0
+		.iter_mut()
+		.filter(|(key, _)| key.starts_with("/api/application.one"))
+	{
+		app["env"] = serde_json::json!(
+			"A=${{vault.prod-vault.apps/web:key}}\nB=${{ vault.inf.TOKEN }}\nC=${{project.KEPT}}"
+		);
+	}
+	let imported = dokploy::map(&snapshot, &options());
+	// Every variable travels sealed; the document only names it.
+	let values: Vec<_> = imported
+		.doc
+		.projects
+		.values()
+		.flat_map(|p| p.environments.values())
+		.flat_map(|e| e.apps.values())
+		.flat_map(|a| a.env.values())
+		.filter_map(|v| match imported.secrets.resolve(v) {
+			crate::iac::objects::Resolved::Known(v) => Some(v),
+			crate::iac::objects::Resolved::Missing(_) => None,
+		})
+		.collect();
+	for expected in [
+		"${{secret.prod-vault.apps/web:key}}",
+		"${{secret.inf.TOKEN }}",
+		"${{project.KEPT}}",
+	] {
+		assert!(
+			values.iter().any(|v| v == expected),
+			"{expected}: {values:?}"
+		);
+	}
+	for provider in ["prod-vault", "inf"] {
+		assert!(
+			imported
+				.report
+				.notes
+				.iter()
+				.any(|n| n.message.contains(&format!("'{provider}': create it"))),
+			"{provider}"
+		);
+	}
 }
 
 // ----- CapRover
@@ -1162,10 +1230,10 @@ fn dokploy_parity_counts_what_mapped_was_left_out_and_has_no_field() {
 			(Stack, 1, 0, 1),
 			(Variable, 4, 1, 0),
 			(Domain, 4, 0, 3),
-			(Volume, 1, 0, 3),
+			(Volume, 2, 0, 1),
 		]
 	);
-	assert_eq!(imported.report.score_percent(), 44);
+	assert_eq!(imported.report.score_percent(), 48);
 }
 
 #[test]

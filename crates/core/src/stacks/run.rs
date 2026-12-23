@@ -393,7 +393,9 @@ impl Ctx<'_> {
 				Ok(row)
 			}
 			Err(message) => {
-				let note = format!("{}: {message}", planned.name);
+				let note = log
+					.redact(&format!("{}: {message}", planned.name))
+					.into_owned();
 				stacks::set_service_state(
 					&self.state.db,
 					row.id,

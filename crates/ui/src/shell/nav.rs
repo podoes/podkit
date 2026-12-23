@@ -120,11 +120,13 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 		"lock",
 	));
 	team.push(item("API tokens", to("/settings/api-tokens"), "terminal"));
-	team.push(soon(
-		"Secret providers",
-		to("/settings/secret-providers"),
-		"key-round",
-	));
+	if can(Resource::SecretProvider) {
+		team.push(item(
+			"Secret providers",
+			to("/settings/secret-providers"),
+			"key-round",
+		));
+	}
 	if can(Resource::Role) {
 		team.push(item("Roles", to("/settings/roles"), "key-round"));
 	}

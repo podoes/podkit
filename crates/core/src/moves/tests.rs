@@ -252,14 +252,9 @@ async fn refusals_say_why(db: PgPool) {
 		.unwrap();
 
 	// Volumes without a destination.
-	sqlx::query(
-		"INSERT INTO volumes (id, application_id, name, mount_path) VALUES ($1, $2, 'podkit-vol-1', '/data')",
-	)
-	.bind(crypto::generate_id())
-	.bind(app)
-	.execute(&s.db)
-	.await
-	.unwrap();
+	crate::volumes::seed(&s.db, crate::ids::ApplicationId(app), "/data")
+		.await
+		.unwrap();
 	let (st, body) = s.move_to(app, json!({ "server_id": s.to })).await;
 	assert_eq!(st, StatusCode::BAD_REQUEST);
 	assert!(body.to_string().contains("backup destination"), "{body}");
@@ -561,14 +556,9 @@ async fn running_application(
 
 /// Gives `app` a volume and `team` a backup destination; returns the destination.
 async fn volume_with_destination(db: &PgPool, app: i64, team: i64) -> i64 {
-	sqlx::query(
-		"INSERT INTO volumes (id, application_id, name, mount_path) VALUES ($1, $2, 'podkit-vol-1', '/data')",
-	)
-	.bind(crypto::generate_id())
-	.bind(app)
-	.execute(db)
-	.await
-	.unwrap();
+	crate::volumes::seed(db, crate::ids::ApplicationId(app), "/data")
+		.await
+		.unwrap();
 	let destination = crypto::generate_id();
 	sqlx::query(
 		"INSERT INTO backup_targets (id, team_id, name, endpoint, region, bucket, access_key_id, secret_access_key)
@@ -627,7 +617,7 @@ async fn choose_own_destination(
 	.await
 	.unwrap();
 	let (project, volume): (i64, i64) = sqlx::query_as(
-		"SELECT a.project_id, v.id FROM volumes v JOIN applications a ON a.id = v.application_id
+		"SELECT a.project_id, v.id FROM volumes v JOIN volume_mounts m ON m.volume_id = v.id JOIN applications a ON a.id = m.application_id
 		WHERE a.id = $1",
 	)
 	.bind(theirs)

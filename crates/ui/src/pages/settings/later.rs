@@ -1,5 +1,4 @@
-//! Designed pages that have no backend yet: team policies, secret providers and volume
-//! sources. They draw the finished layout with the coming-later kit, so people can see what is
+//! Designed pages that have no backend yet: team policies and volume sources. They draw the finished layout with the coming-later kit, so people can see what is
 //! planned and cannot take any of it for working: no handler, no link to an action, no sample
 //! data. The routes check membership like their siblings do (`TeamCtx`).
 
@@ -24,10 +23,6 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new()
 		.route("/teams/{team_id}/settings/policies", get(policies))
-		.route(
-			"/teams/{team_id}/settings/secret-providers",
-			get(secret_providers),
-		)
 		.route("/teams/{team_id}/volume-sources", get(volume_sources))
 }
 
@@ -112,51 +107,6 @@ async fn policies(ctx: TeamCtx) -> Markup {
 	page(&ctx, None, &content)
 }
 
-async fn secret_providers(ctx: TeamCtx) -> Markup {
-	let form = html! {
-		(radio_cards("Kind", &html! {
-			(radio_card("kind", "vault", "Vault", Some("KV v2, AppRole or token."), true, None))
-			(radio_card("kind", "openbao", "OpenBao", Some("Same API as Vault."), false, None))
-			(radio_card("kind", "infisical", "Infisical", Some("Machine identity."), false, None))
-		}))
-		label class=(LABEL) { "Address" input class=(INPUT) type="url" autocomplete="off"; }
-		div class="ui-pair" {
-			label class=(LABEL) { "Role ID" input class=(INPUT) type="text" autocomplete="off"; }
-			label class=(LABEL) { "Secret ID" input class=(INPUT) type="password" autocomplete="off"; }
-		}
-		label class=(LABEL) { "Mount and prefix" input class=(INPUT) type="text" autocomplete="off"; }
-		div class="ui-actions justify-end" {
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Test" }
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Add provider" }
-		}
-	};
-	let content = html! {
-		(later_notice(
-			"Secrets kept in Vault, OpenBao or Infisical, fetched when you deploy.",
-			Some(&html! { "keep them as environment variables, which podkit stores encrypted." }),
-		))
-		(card(&html! {
-			(card_heading("Providers", None))
-			(later_table("Secret providers", &["Provider", "Kind", "Address", "Auth", "Check", "Used by"], "No providers: this is not available yet."))
-		}))
-		(grid_main(&html! {
-			(card(&html! {
-				(card_heading("New provider", None))
-				(card_content(&later_controls("secret-provider", &html! { div class="ui-pref-list" { (form) } })))
-			}))
-			(card(&html! {
-				(card_heading("How you will use it", None))
-				(card_content(&html! {
-					p class="text-sm text-muted-foreground" { "A variable will point at a secret by name:" }
-					div class="ui-code" { pre tabindex="0" aria-label="Planned secret reference" { "${{secret.vault.stripe}}" } }
-					p class="ui-hint" { "The value is fetched at deploy. If it changes later, the app's environment page will say the deployed value is out of date." }
-				}))
-			}))
-		}))
-	};
-	page(&ctx, Some(&later_action("Add provider")), &content)
-}
-
 async fn volume_sources(ctx: TeamCtx) -> Result<Markup, Response> {
 	// The sidebar offers the page to whoever may read volumes, so the route asks the same.
 	if !ctx.perms.can(Action::Read, Resource::Volume) {
@@ -222,11 +172,7 @@ mod tests {
 		let app = app(db).await;
 		let (alice, team) = ui_session(&app, "alice").await;
 		let (bob, _) = ui_session(&app, "bob").await;
-		for path in [
-			"settings/policies",
-			"settings/secret-providers",
-			"volume-sources",
-		] {
+		for path in ["settings/policies", "volume-sources"] {
 			let url = format!("/teams/{team}/{path}");
 			let (status, _, body) = get_html(&app, &url, Some(&alice)).await;
 			assert_eq!(status, StatusCode::OK, "{url}");

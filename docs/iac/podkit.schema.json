@@ -89,7 +89,24 @@
 					"description": "Scheduled tasks, by name.",
 					"type": "object",
 					"additionalProperties": { "$ref": "#/$defs/cron" }
+				},
+				"volumes": {
+					"description": "Standalone, shared and file volumes, by name. Applications mount them with `mounts`.",
+					"type": "object",
+					"additionalProperties": { "$ref": "#/$defs/volume" }
 				}
+			}
+		},
+		"volume": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"description": "`data` (the default) lives on one server; `file` is a text mounted read only, on any server.",
+					"enum": ["data", "file"]
+				},
+				"server": { "$ref": "#/$defs/reference" },
+				"content": { "$ref": "#/$defs/secret" }
 			}
 		},
 		"cron": {
@@ -205,6 +222,19 @@
 					"type": "array",
 					"items": { "type": "string", "pattern": "^/." },
 					"uniqueItems": true
+				},
+				"mounts": {
+					"description": "Volumes of the environment's `volumes` section, by name.",
+					"type": "object",
+					"additionalProperties": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["path"],
+						"properties": {
+							"path": { "type": "string", "pattern": "^/." },
+							"read_only": { "type": "boolean" }
+						}
+					}
 				},
 				"env": {
 					"description": "Environment variables. Values are secrets: ${secret:NAME} placeholders when exported.",

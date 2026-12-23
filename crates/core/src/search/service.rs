@@ -26,7 +26,7 @@ fn pattern(query: &str) -> String {
 	out
 }
 
-/// Projects, environments, applications, databases, models and servers of `team` whose
+/// Projects, environments, applications, databases, models, volumes and servers of `team` whose
 /// name matches `query`, kind by kind, at most a handful of each. A blank query matches
 /// nothing. A kind the caller may not read is skipped silently.
 ///
@@ -175,6 +175,33 @@ pub async fn search(db: &PgPool, user: UserId, team: TeamId, query: &str) -> App
 			project: Some((r.project_id, r.project_name)),
 			environment: Some((r.environment_id, r.environment_name)),
 		}));
+	}
+
+	if perms.can(Action::Read, Resource::Volume) {
+		let rows: Vec<(i64, String, ProjectId, String, EnvironmentId, String)> = sqlx::query_as(
+			"SELECT v.id, v.label::TEXT, p.id, p.name::TEXT, e.id, e.name::TEXT
+			FROM volumes v
+			JOIN environments e ON e.id = v.environment_id
+			JOIN projects p ON p.id = e.project_id
+			WHERE p.team_id = $1 AND v.label ILIKE $2
+			ORDER BY v.label, v.id
+			LIMIT $3",
+		)
+		.bind(team)
+		.bind(&like)
+		.bind(PER_KIND)
+		.fetch_all(db)
+		.await?;
+		hits.extend(
+			rows.into_iter()
+				.map(|(id, name, pid, pname, eid, ename)| Hit {
+					kind: Kind::Volume,
+					id,
+					name,
+					project: Some((pid, pname)),
+					environment: Some((eid, ename)),
+				}),
+		);
 	}
 
 	if perms.can(Action::Read, Resource::Server) {

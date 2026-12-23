@@ -130,7 +130,7 @@ async fn volume_backup_pages_name_the_destination_and_never_show_its_secret(db: 
 async fn volume_backup_page_escapes_the_volume_path(db: PgPool) {
 	let f = fx(db).await;
 	let hostile = "/x<img src=x onerror=alert(1)>";
-	sqlx::query("UPDATE volumes SET mount_path = $2 WHERE id = $1")
+	sqlx::query("UPDATE volume_mounts SET mount_path = $2 WHERE volume_id = $1")
 		.bind(f.volume)
 		.bind(hostile)
 		.execute(&f.db)

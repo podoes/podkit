@@ -101,12 +101,16 @@ pub async fn set(
 			MAX_VALUE_BYTES / 1024
 		)));
 	}
-	if !resolve::refs(value).is_empty() {
+	if resolve::refs(value)
+		.iter()
+		.any(|r| r.scope != RefScope::Secret)
+	{
 		return Err(ServerError::Validation(
 			"A shared variable can't hold a reference such as ${{shared.…}} or ${{db.…}}; put it in the application's own variable."
 				.to_owned(),
 		));
 	}
+	authorize_refs(&s.db, user, scope.team(), [value]).await?;
 	let encrypted = s
 		.secrets
 		.encrypt(value)
@@ -381,28 +385,36 @@ pub async fn inherited(
 		.collect())
 }
 
-/// Refuses a value that reads a database's password unless `user` may reveal it: whoever
-/// writes the reference can read what it resolves to from inside the resource.
+/// Refuses a value that reads a database's password or a provider's secret unless `user` may:
+/// whoever writes the reference can read what it resolves to from inside the resource. A
+/// database's password takes what revealing it takes; a secret takes `read secret_provider`
+/// (the provider's assignments limit where it resolves). An API token needs `read:sensitive`
+/// for either.
 ///
 /// # Errors
-/// `Forbidden` without `read database` and `update database`, the two revealing takes;
-/// `MissingScope` for an API token without `read:sensitive`.
+/// `Forbidden` without `read database` and `update database`, the two revealing takes, or
+/// without `read secret_provider`; `MissingScope` for an API token without `read:sensitive`.
 pub async fn authorize_refs<'a>(
 	db: &PgPool,
 	user: UserId,
 	team: TeamId,
 	values: impl IntoIterator<Item = &'a str>,
 ) -> AppResult<()> {
-	let reveals = values.into_iter().any(|v| {
-		resolve::refs(v)
-			.iter()
-			.any(resolve::Reference::reads_password)
-	});
-	if reveals {
+	let (mut password, mut secret) = (false, false);
+	for r in values.into_iter().flat_map(resolve::refs) {
+		password |= r.reads_password();
+		secret |= r.scope == RefScope::Secret;
+	}
+	if password || secret {
 		crate::auth::tokens::require_reveal()?;
+	}
+	if password {
 		for action in [Action::Read, Action::Update] {
 			authorize(db, user, team, action, Resource::Database).await?;
 		}
+	}
+	if secret {
+		authorize(db, user, team, Action::Read, Resource::SecretProvider).await?;
 	}
 	Ok(())
 }

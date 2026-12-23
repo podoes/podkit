@@ -463,7 +463,7 @@ async fn health_gate_deploy_spec_carries_the_health_config(db: PgPool) {
 async fn health_gate_recreate_keeps_the_volume_and_still_gates(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web2").await;
-	crate::volumes::insert(&s.db, ApplicationId(id), "/data")
+	crate::volumes::seed(&s.db, ApplicationId(id), "/data")
 		.await
 		.unwrap();
 	s.save_config(id, Some(&HealthConfig::default())).await;

@@ -163,6 +163,7 @@ async fn run() -> AppResult<()> {
 		shutdown.clone(),
 	));
 	maintenance::spawn(state.clone());
+	podkit_core::secret_providers::drift::spawn(state.clone());
 	tokio::spawn(signal_shutdown(shutdown.clone()));
 
 	mcp_servers::seal_legacy(&state.db, &state.secrets).await?;

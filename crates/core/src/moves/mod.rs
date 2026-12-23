@@ -456,6 +456,7 @@ pub async fn switch(
 	.rows_affected()
 		== 1;
 	if moved {
+		crate::volumes::follow(&mut tx, app, from, to).await?;
 		sqlx::query(
 			"UPDATE cron_tasks SET server_id = $2, updated_at = NOW() WHERE application_id = $1",
 		)
@@ -497,6 +498,7 @@ pub async fn switch_back(
 	.rows_affected()
 		== 1;
 	if back {
+		crate::volumes::follow(&mut tx, app, to, from).await?;
 		sqlx::query(
 			"UPDATE cron_tasks SET server_id = $2, updated_at = NOW() WHERE application_id = $1",
 		)

@@ -59,6 +59,25 @@ async fn peers(db: &PgPool, app: &Application) -> Result<Vec<String>, sqlx::Erro
 	.await
 }
 
+/// Whether `team` has chosen a backup destination of its own for every data volume `app` mounts.
+async fn has_own_destinations(
+	db: &PgPool,
+	app: ApplicationId,
+	team: Option<TeamId>,
+) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT NOT EXISTS (SELECT 1 FROM volumes v JOIN volume_mounts m ON m.volume_id = v.id
+			WHERE m.application_id = $1 AND v.kind = 'data'
+			AND NOT EXISTS (SELECT 1 FROM volume_backup_policies p
+				JOIN backup_targets t ON t.id = p.target_id
+				WHERE p.volume_name = v.name AND t.team_id = $2))",
+	)
+	.bind(app)
+	.bind(team)
+	.fetch_one(db)
+	.await
+}
+
 /// Everything [`decide::decide`] looks at, for moving `app` from `from` to `to`.
 ///
 /// # Errors
@@ -88,16 +107,7 @@ pub async fn facts(
 		.await?;
 	let borrowed = from.is_some_and(|s| Some(s.team_id) != team);
 	let backup_target = if borrowed {
-		sqlx::query_scalar(
-			"SELECT NOT EXISTS (SELECT 1 FROM volumes v WHERE v.application_id = $1
-				AND NOT EXISTS (SELECT 1 FROM volume_backup_policies p
-					JOIN backup_targets t ON t.id = p.target_id
-					WHERE p.volume_name = v.name AND t.team_id = $2))",
-		)
-		.bind(app.id)
-		.bind(team)
-		.fetch_one(db)
-		.await?
+		has_own_destinations(db, app.id, team).await?
 	} else {
 		backup_target
 	};
@@ -124,7 +134,8 @@ pub async fn facts(
 		slug_taken_on_target,
 		running,
 		has_image,
-		volumes: volumes::list(db, app.id).await?.len(),
+		volumes: volumes::data_mounts(db, app.id).await?,
+		shared_volumes: volumes::shared_data(db, app.id).await?,
 		backup_target,
 		borrowed,
 		moving: super::moving(db, app.id).await?,
@@ -263,7 +274,7 @@ pub async fn plan(
 		});
 	}
 	Ok(Plan {
-		volumes: volumes::list(db, application.id).await?.len(),
+		volumes: volumes::data_mounts(db, application.id).await?,
 		destinations: destinations(db, user, team).await?,
 		history: super::list_moves(db, application.id, HISTORY).await?,
 		application,
@@ -351,7 +362,7 @@ pub async fn start(
 	let to = scope::server(&s.db, team, to).await?;
 	crate::edge::check_move(s, &application, &to).await?;
 	let from = scope::server(&s.db, team, application.server_id).await.ok();
-	let volumes = volumes::list(&s.db, application.id).await?.len();
+	let volumes = volumes::data_mounts(&s.db, application.id).await?;
 	// A destination is only used for volumes; one given without volumes is left out.
 	let backup_target = match backup_target.filter(|_| volumes > 0) {
 		Some(id) => {

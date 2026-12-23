@@ -147,29 +147,29 @@ pub async fn resources(
 	db: impl PgExecutor<'_>,
 	id: EnvironmentId,
 ) -> Result<Vec<(String, String)>, sqlx::Error> {
-	let rows = sqlx::query!(
-		r#"
-			SELECT kind AS "kind!", name AS "name!" FROM (
-				SELECT 'application' AS kind, name, 0 AS ord, id FROM applications
-					WHERE environment_id = $1
-				UNION ALL
-				SELECT 'database', name, 1, id FROM databases WHERE environment_id = $1
-				UNION ALL
-				SELECT 'model', name, 2, id FROM models WHERE environment_id = $1
-				UNION ALL
-				SELECT 'stack', name, 3, id FROM stacks WHERE environment_id = $1
-				UNION ALL
-				SELECT 'scheduled task', name, 4, id FROM cron_tasks WHERE environment_id = $1
-				UNION ALL
-				SELECT 'shared variable', key, 5, id FROM shared_env_vars WHERE environment_id = $1
-			) r
-			ORDER BY ord, id
-		"#,
-		id as EnvironmentId
+	sqlx::query_as(
+		"SELECT kind, name::TEXT FROM (
+			SELECT 'application' AS kind, name, 0 AS ord, id FROM applications
+				WHERE environment_id = $1
+			UNION ALL
+			SELECT 'database', name, 1, id FROM databases WHERE environment_id = $1
+			UNION ALL
+			SELECT 'model', name, 2, id FROM models WHERE environment_id = $1
+			UNION ALL
+			SELECT 'stack', name, 3, id FROM stacks WHERE environment_id = $1
+			UNION ALL
+			SELECT 'volume', label, 4, id FROM volumes
+				WHERE environment_id = $1 AND standalone
+			UNION ALL
+			SELECT 'scheduled task', name, 5, id FROM cron_tasks WHERE environment_id = $1
+			UNION ALL
+			SELECT 'shared variable', key, 6, id FROM shared_env_vars WHERE environment_id = $1
+		) r
+		ORDER BY ord, id",
 	)
+	.bind(id)
 	.fetch_all(db)
-	.await?;
-	Ok(rows.into_iter().map(|r| (r.kind, r.name)).collect())
+	.await
 }
 
 /// The optional `?environment_id=` of a resource list endpoint.

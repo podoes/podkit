@@ -93,8 +93,10 @@ pub struct Facts {
 	pub running: bool,
 	/// Some deployment produced an image, live or not.
 	pub has_image: bool,
-	/// Named volumes (`volumes` rows).
+	/// Data volumes it mounts.
 	pub volumes: usize,
+	/// Its data volumes that other applications mount too, each named with them.
+	pub shared_volumes: Vec<String>,
 	/// There is a destination for the volume data: the caller picked one, or, when
 	/// `borrowed`, the application's team has chosen its own on every volume.
 	pub backup_target: bool,
@@ -252,6 +254,13 @@ pub fn decide(f: &Facts) -> Verdict {
 				if f.volumes == 1 { "" } else { "s" }
 			));
 		}
+	}
+
+	if !f.shared_volumes.is_empty() {
+		refusals.push(format!(
+			"It shares the data volume {}, which stays on {from_name} for them. Detach it on one side first.",
+			f.shared_volumes.join(", ")
+		));
 	}
 
 	// What the owner has to know.

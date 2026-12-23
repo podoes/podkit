@@ -20,7 +20,7 @@ use super::{AdvanceError, RestoreState, advance_restore, object_key, plan_parts}
 use crate::ids::{TeamId, VolumeBackupId, VolumePolicyId, VolumeRestoreId};
 use crate::jobs::{self, JobFailure, JobKind};
 use crate::tests::volume_backups::{CONTAINER, Fx, backed_up};
-use crate::tests::{call, server_id, user_with_team};
+use crate::tests::{call, insert_deployment, server_id, user_with_team};
 
 // --- pure pieces ---------------------------------------------------------------------------
 
@@ -507,7 +507,7 @@ async fn volume_backup_restore_in_place_stops_the_app_then_starts_it(db: PgPool)
 	assert_eq!(restore["status"], "queued");
 	assert_eq!(restore["dest_volume"], f.volume_name);
 	let job = f.restore_job(id).await;
-	assert_eq!(job.lock_key, format!("app:{}", f.application));
+	assert_eq!(job.lock_key, format!("volume:{}", f.volume));
 	f.run(job).await.unwrap();
 
 	assert_eq!(
@@ -538,11 +538,13 @@ async fn volume_backup_restore_into_a_new_volume_leaves_the_app_running(db: PgPo
 	let dest = restore["dest_volume"].as_str().unwrap().to_owned();
 	assert_ne!(dest, f.volume_name);
 	// The new volume is a volume of the application, mounted from its next deploy.
-	let mount: String = sqlx::query_scalar("SELECT mount_path FROM volumes WHERE name = $1")
-		.bind(&dest)
-		.fetch_one(&f.db)
-		.await
-		.unwrap();
+	let mount: String = sqlx::query_scalar(
+		"SELECT m.mount_path FROM volume_mounts m JOIN volumes v ON v.id = m.volume_id WHERE v.name = $1",
+	)
+	.bind(&dest)
+	.fetch_one(&f.db)
+	.await
+	.unwrap();
 	assert_eq!(mount, "/restored");
 	f.run(f.restore_job(id).await).await.unwrap();
 
@@ -822,4 +824,61 @@ async fn volume_backup_deleting_the_destination_keeps_the_history_but_not_the_re
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 	let (s, _) = f.call("POST", "", None).await;
 	assert_eq!(s, StatusCode::BAD_REQUEST, "no destination, no backup");
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn volume_backup_stop_mode_stops_every_application_that_mounts_the_volume(db: PgPool) {
+	let f = Fx::new(db).await;
+	let base = format!(
+		"/api/v1/teams/{}/projects/{}/applications",
+		f.team, f.project
+	);
+	let server = server_id(&f.db, f.team).await;
+	let (s, worker) = call(
+		&f.app,
+		"POST",
+		&base,
+		Some(&f.token),
+		Some(
+			json!({ "name": "worker", "slug": "worker", "server_id": server, "container_port": 80,
+			"image": "docker.io/traefik/whoami" }),
+		),
+	)
+	.await;
+	assert!(s.is_success(), "{worker}");
+	let worker = worker["id"].as_i64().unwrap();
+	let (s, mounted) = call(
+		&f.app,
+		"PUT",
+		&format!("{base}/{worker}/volumes/{}", f.volume),
+		Some(&f.token),
+		Some(json!({ "mount_path": "/data", "read_only": true })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{mounted}");
+	insert_deployment(
+		&f.db,
+		worker,
+		9002,
+		"running",
+		Some("img"),
+		Some("ctr-worker-1"),
+	)
+	.await;
+	f.configure(json!({ "consistency": "stop" })).await;
+	f.agent.clear();
+
+	f.back_up().await.1.unwrap();
+
+	let calls = f.agent.calls();
+	let dump = calls.iter().position(|c| c.starts_with("dump")).unwrap();
+	for container in [CONTAINER, "ctr-worker-1"] {
+		let at = |verb: &str| {
+			calls
+				.iter()
+				.position(|c| *c == format!("{verb} {container}"))
+		};
+		assert!(at("stop").is_some_and(|i| i < dump), "{calls:?}");
+		assert!(at("start").is_some_and(|i| i > dump), "{calls:?}");
+	}
 }

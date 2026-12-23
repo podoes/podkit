@@ -74,11 +74,13 @@ impl<S: Send + Sync> FromRequestParts<S> for VolRoute {
 				stack: StackId(stack.parse().map_err(|_| ServerError::NotFound)?),
 				key: get(&["volume_key"]).ok_or(ServerError::NotFound)?,
 			}
-		} else {
+		} else if get(&["application_id", "app_id"]).is_some() {
 			Vol::App {
 				app: ApplicationId(id(&["application_id", "app_id"])?),
 				volume: VolumeId(id(&["volume_id"])?),
 			}
+		} else {
+			Vol::Volume(VolumeId(id(&["volume_id"])?))
 		};
 		Ok(Self {
 			team: TeamId(id(&["team_id"])?),
