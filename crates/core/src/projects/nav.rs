@@ -25,6 +25,8 @@ pub struct NavResource {
 	pub id: i64,
 	pub environment: EnvironmentId,
 	pub name: String,
+	/// A database's engine (`postgres`, `redis`, ...), for the colour of its tile.
+	pub engine: Option<String>,
 	pub state: NavState,
 }
 
@@ -44,6 +46,7 @@ struct Row {
 	id: Option<i64>,
 	environment: Option<EnvironmentId>,
 	name: Option<String>,
+	engine: Option<String>,
 	busy: Option<bool>,
 	failed: Option<bool>,
 }
@@ -64,12 +67,12 @@ pub async fn sidebar(
 		return Ok(Vec::new());
 	}
 	let rows = sqlx::query_as::<_, Row>(
-		"SELECT p.id AS project, p.name AS project_name, r.kind, r.id, r.environment, r.name,
+		"SELECT p.id AS project, p.name AS project_name, r.kind, r.id, r.environment, r.name, r.engine,
 			r.busy, r.failed
 		FROM projects p
 		LEFT JOIN (
 			SELECT a.project_id, 1 AS rank, 'application' AS kind, a.id, a.environment_id AS environment,
-				a.name::TEXT AS name,
+				a.name::TEXT AS name, NULL::TEXT AS engine,
 				EXISTS (SELECT 1 FROM deployments d WHERE d.application_id = a.id
 					AND d.status IN ('queued', 'building', 'deploying')) AS busy,
 				COALESCE((SELECT d.status IN ('failed', 'crashed') FROM deployments d
@@ -77,13 +80,13 @@ pub async fn sidebar(
 					ORDER BY d.id DESC LIMIT 1), FALSE) AS failed
 			FROM applications a WHERE $2
 			UNION ALL
-			SELECT project_id, 2, 'database', id, environment_id, name::TEXT,
+			SELECT project_id, 2, 'database', id, environment_id, name::TEXT, engine::TEXT,
 				status = 'pending', status = 'failed' FROM databases WHERE $3
 			UNION ALL
-			SELECT project_id, 3, 'model', id, environment_id, name::TEXT,
+			SELECT project_id, 3, 'model', id, environment_id, name::TEXT, NULL,
 				status = 'starting', status = 'failed' FROM models WHERE $4
 			UNION ALL
-			SELECT project_id, 4, 'stack', id, environment_id, name::TEXT,
+			SELECT project_id, 4, 'stack', id, environment_id, name::TEXT, NULL,
 				status = 'deploying', status = 'failed' FROM stacks WHERE $5
 		) r ON r.project_id = p.id
 		WHERE p.team_id = $1
@@ -120,6 +123,7 @@ pub async fn sidebar(
 			id,
 			environment,
 			name,
+			engine: row.engine,
 			state: if row.busy == Some(true) {
 				NavState::Busy
 			} else if row.failed == Some(true) {
