@@ -25,6 +25,9 @@ Paths of the host cannot be mounted. Stacks, templates, databases and models kee
 Two applications that write one data volume can corrupt it. Mount it read only where an application
 only reads. podkit does not lock.
 
+Volumes are also nodes of the [project canvas](ui.md#volumes-on-the-project-canvas), where
+you make and mount them by dragging.
+
 ## Edit a file volume
 
 Saving new content never redeploys by itself. The next deploy of each application writes it, or use

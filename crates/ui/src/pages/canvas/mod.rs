@@ -7,6 +7,7 @@
 //! the database or decides who may do what.
 
 mod batch;
+mod new_volume;
 mod popover;
 #[cfg(test)]
 mod tests;
@@ -19,27 +20,33 @@ use axum::routing::{get, post, put};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use self::popover::Mode;
 use self::view::{Cx, can_move, can_wire, panel, seen_of};
 use crate::components::{
-	MENU_ITEM, Size, Variant, button_class, dropdown_menu, empty_state, icon, menu_label,
-	menu_separator,
+	MENU_ITEM, Size, Variant, button_class, dialog_open_button, dropdown_menu, empty_state, icon,
+	menu_label, menu_separator,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::pages::projects::picker;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::environments::Environment;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, TeamId};
-use podkit_core::projects::graph::rules::{self, Change, MAX_CHANGES, parse_changes};
+use podkit_core::projects::graph::rules::{
+	self, Change, Intent, MAX_CHANGES, MountInput, parse_changes,
+};
 use podkit_core::projects::graph::{
 	self, Edge, EdgeKind, Graph, NodeKey, layout::layout, positions, wire,
 };
+use podkit_core::projects::overview::ResourceKind;
+use podkit_core::servers::Server;
 use podkit_core::state::AppState;
+use podkit_core::volumes::VolumeKind;
 
 /// The value of the environment choice that draws every environment at once.
 const ALL: &str = "all";
@@ -56,6 +63,7 @@ pub fn router() -> Router<AppState> {
 		.route(&format!("{P}/stage"), post(stage))
 		.route(&format!("{P}/apply"), post(apply))
 		.route(&format!("{P}/positions"), put(place).delete(tidy))
+		.route(&format!("{P}/volumes"), post(new_volume::create))
 }
 
 /// What the page and the canvas send back: the two ends, and for an unlink the link's kind and
@@ -93,10 +101,35 @@ struct Signals {
 	x: i32,
 	#[serde(default, rename = "cvY")]
 	y: i32,
+	/// The path and the read-only box of a mount being made.
+	#[serde(default, rename = "cvPath")]
+	path: String,
+	#[serde(default, rename = "cvRo")]
+	read_only: bool,
+}
+
+impl Signals {
+	/// What was typed about a mount, when one end is a volume.
+	fn mount(&self, from: NodeKey, to: NodeKey) -> Option<MountInput> {
+		[from, to]
+			.iter()
+			.any(|k| k.kind == ResourceKind::Volume)
+			.then(|| MountInput {
+				path: self.path.clone(),
+				read_only: self.read_only,
+			})
+	}
 }
 
 const fn no_line() -> i64 {
 	-1
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct PreviewQuery {
+	/// The mount fields are the person's: without it they are prefilled.
+	#[serde(default)]
+	edited: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -176,6 +209,7 @@ impl Signals {
 			to: to.ok_or(ServerError::NotFound)?,
 			kind: EdgeKind::from_slug(&self.kind).ok_or(ServerError::NotFound)?,
 			label: self.label.clone(),
+			read_only: false,
 			network: None,
 		})
 	}
@@ -194,7 +228,7 @@ fn resources_url(team: TeamId, project: ProjectId, graph: &Graph) -> String {
 	format!("/teams/{team}/projects/{project}/{slug}")
 }
 
-fn body(ctx: &TeamCtx, full: Graph, want: &str) -> Markup {
+fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server]) -> Markup {
 	let environments = full.environments.clone();
 	let (graph, shown) = scoped(full, want);
 	let graph = &graph;
@@ -207,12 +241,20 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str) -> Markup {
 		can_move: can_move(ctx),
 		batch: None,
 	};
-	let signals = json!({
+	let mut signals = json!({
 		"cvFrom": "", "cvTo": "", "cvKind": "", "cvLabel": "", "cvPick": false,
 		"cvEnv": shown, "cvStaged": "", "cvAdd": "", "cvFocus": -1,
-		"cvNode": "", "cvX": 0, "cvY": 0,
+		"cvNode": "", "cvX": 0, "cvY": 0, "cvPath": "", "cvRo": false,
 		"seen": seen_of(graph), "_error": "", "_busy": false,
 	});
+	let new_volume = ctx.perms.can(Action::Create, Resource::Volume);
+	if new_volume
+		&& let (Some(all), Value::Object(more)) = (
+			signals.as_object_mut(),
+			new_volume::signals(graph.environments.first()),
+		) {
+		all.extend(more);
+	}
 	let back = resources_url(ctx.team.id, graph.project.id, graph);
 	html! {
 		div class="ui-wide ui-cv-page" data-signals=(signals.to_string()) {
@@ -227,6 +269,13 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str) -> Markup {
 					nav class="ui-range" aria-label="View" {
 						a class="ui-range-link" href=(back) { (icon("file-text")) "List" }
 						a class="ui-range-link" href=(c.url("")) aria-current="true" { (icon("network")) "Canvas" }
+					}
+					@if new_volume {
+						(dialog_open_button(
+							new_volume::ID,
+							&button_class(Variant::Outline, Size::Md),
+							&html! { (icon("hard-drive")) "New volume" },
+						))
 					}
 					// The empty state has its own create button: one main action per view.
 					@if !graph.nodes.is_empty() && picker::can_create_any(ctx) {
@@ -247,6 +296,9 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str) -> Markup {
 				(panel(&c))
 				script defer src=(crate::assets::CANVAS_JS_HREF.as_str()) {}
 			}
+			@if new_volume {
+				(new_volume::markup(&graph.environments, servers, &c.url("/volumes")))
+			}
 		}
 	}
 }
@@ -265,7 +317,10 @@ async fn page(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let title = format!("{} canvas", graph.project.name);
-	let markup = body(&ctx, graph.clone(), &q.env);
+	let servers = new_volume::placeable(&s, &ctx)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let markup = body(&ctx, graph.clone(), &q.env, &servers);
 	Ok(app_page(&ctx, &title, &crumbs_for(&ctx, &graph), &markup))
 }
 
@@ -475,12 +530,97 @@ fn redraw(
 		.and(sse::script(&keep))
 }
 
+/// The fields of the mount a wire from `from` to `to` would make, prefilled unless the person
+/// has `typed` them; `None` for any other wire.
+fn mount_form(
+	before: &rules::Batch,
+	from: NodeKey,
+	to: NodeKey,
+	typed: Option<&Signals>,
+) -> Option<popover::MountForm> {
+	let graph = &before.graph;
+	let Ok(Intent::Mount {
+		volume,
+		path,
+		read_only,
+		..
+	}) = rules::check(graph, graph.node(from)?, graph.node(to)?)
+	else {
+		return None;
+	};
+	let (path, read_only) = typed.map_or((path, read_only), |t| (t.path.clone(), t.read_only));
+	Some(popover::MountForm {
+		path,
+		read_only,
+		data: graph
+			.node(volume)
+			.and_then(|n| n.volume.as_ref())
+			.is_some_and(|v| v.kind == VolumeKind::Data),
+		error: None,
+	})
+}
+
+/// What the popover can confirm for a wire after the `staged` ones. `None` when there is
+/// nothing to: a mount path to put right (the reason goes into `form`), or a picked source.
+async fn offer_of(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	mut staged: Vec<Change>,
+	(from, to): (NodeKey, NodeKey),
+	form: Option<&mut popover::MountForm>,
+	pick: bool,
+) -> Result<Option<popover::Offer>, ServerError> {
+	let mount = form.as_ref().map(|f| MountInput {
+		path: f.path.clone(),
+		read_only: f.read_only,
+	});
+	let change = Change::Wire {
+		from,
+		to,
+		mount: mount.clone(),
+	};
+	staged.push(change.clone());
+	let st = wire::stage(s, ctx.user.id, ctx.team.id, project, &staged).await?;
+	if let Some((at, e)) = st.refused {
+		let last = at + 1 == staged.len();
+		return match (form, e) {
+			// A path that is refused is put right in the popover.
+			(Some(form), e @ ServerError::Validation(_)) if last => {
+				form.error = Some(error::message(&e));
+				Ok(None)
+			}
+			(_, e) if !pick => Err(if last { e } else { stale(at, &e) }),
+			_ => Ok(None),
+		};
+	}
+	let item = st.batch.items.last().ok_or(ServerError::NotFound)?;
+	let now = staged.len() == 1
+		|| wire::preview(
+			s,
+			ctx.user.id,
+			ctx.team.id,
+			project,
+			from,
+			to,
+			mount.as_ref(),
+		)
+		.await
+		.is_ok_and(|(_, alone)| alone == item.plan);
+	Ok(Some(popover::Offer {
+		change,
+		plan: item.plan.clone(),
+		now,
+	}))
+}
+
 /// The confirm popover for a wire: the exact changes, or the reason there are none. With
 /// `cvPick` (the list view) it carries a select of the valid targets.
 async fn wire_preview(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
+	Query(q): Query<PreviewQuery>,
 	ReadSignals(sig): ReadSignals<Signals>,
 ) -> Response {
 	let (from, to) = match sig.ends() {
@@ -494,7 +634,7 @@ async fn wire_preview(
 	if graph.node(from).is_none() {
 		return failure(&ctx, &ServerError::NotFound);
 	}
-	let mut staged = staged_of(&sig);
+	let staged = staged_of(&sig);
 	let before = rules::batch(&graph, &staged);
 	// The list view starts on the first valid target.
 	let to = to.filter(|t| graph.node(*t).is_some()).or_else(|| {
@@ -503,39 +643,22 @@ async fn wire_preview(
 			.then(|| rules::targets(&before.graph, source).first().copied())
 			.flatten()
 	});
+	let mut form = to.and_then(|to| mount_form(&before, from, to, q.edited.then_some(&sig)));
 	let offer = match to {
-		Some(to) => {
-			let change = Change::Wire { from, to };
-			staged.push(change.clone());
-			match wire::stage(&s, ctx.user.id, ctx.team.id, project, &staged).await {
-				Ok(st) => match st.refused {
-					Some((at, e)) if !sig.pick => {
-						let e = if at + 1 < staged.len() {
-							stale(at, &e)
-						} else {
-							e
-						};
-						return failure(&ctx, &e);
-					}
-					Some(_) => None,
-					None => {
-						let Some(item) = st.batch.items.last() else {
-							return failure(&ctx, &ServerError::NotFound);
-						};
-						let now = staged.len() == 1
-							|| wire::preview(&s, ctx.user.id, ctx.team.id, project, from, to)
-								.await
-								.is_ok_and(|(_, alone)| alone == item.plan);
-						Some(popover::Offer {
-							change,
-							plan: item.plan.clone(),
-							now,
-						})
-					}
-				},
-				Err(e) => return failure(&ctx, &e),
-			}
-		}
+		Some(to) => match offer_of(
+			&s,
+			&ctx,
+			project,
+			staged,
+			(from, to),
+			form.as_mut(),
+			sig.pick,
+		)
+		.await
+		{
+			Ok(offer) => offer,
+			Err(e) => return failure(&ctx, &e),
+		},
 		None if sig.pick => None,
 		None => return failure(&ctx, &ServerError::NotFound),
 	};
@@ -548,16 +671,23 @@ async fn wire_preview(
 		can_move: can_move(&ctx),
 		batch: Some(&before),
 	};
-	sse::patch(&popover::popover(
+	let patch = sse::patch(&popover::popover(
 		&c,
 		&Mode::Wire,
 		from,
 		to,
 		offer.as_ref(),
+		form.as_ref(),
 		sig.pick,
-	))
-	.and(sse::script(SHOW))
-	.into_response()
+	));
+	// The fields take what the server prefilled; while the person types they are left alone.
+	let patch = match &form {
+		Some(f) if !q.edited => patch.and(sse::signals(
+			&json!({ "cvPath": f.path, "cvRo": f.read_only }),
+		)),
+		_ => patch,
+	};
+	patch.and(sse::script(SHOW)).into_response()
 }
 
 /// Applies the wire: re-validates on the server, runs the plan, and patches the world.
@@ -573,7 +703,18 @@ async fn wire_apply(
 	}) else {
 		return error::action(&ServerError::NotFound);
 	};
-	match wire::wire(&s, ctx.user.id, ctx.team.id, project, from, to).await {
+	let mount = sig.mount(from, to);
+	match wire::wire(
+		&s,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		from,
+		to,
+		mount.as_ref(),
+	)
+	.await
+	{
 		Ok(done) => done_response(&s, &ctx, project, &sig, &done, false).await,
 		Err(e) => error::action(&e),
 	}
@@ -643,6 +784,7 @@ async fn unlink_preview(
 		edge.from,
 		Some(edge.to),
 		Some(&offer),
+		None,
 		false,
 	))
 	.and(sse::script(SHOW))

@@ -73,6 +73,14 @@ pub async fn apply(
 	let mut cloned = BTreeMap::new();
 	for v in &snap.volumes {
 		let id = volumes::copy(&mut *conn, v.id, env.id, v.standalone).await?;
+		positions::copy(
+			&mut *conn,
+			env.id,
+			overview::ResourceKind::Volume,
+			v.id.0,
+			id.0,
+		)
+		.await?;
 		cloned.insert(v.id.0, id);
 	}
 	// The clone's databases have new names, so references to them are moved along.

@@ -120,8 +120,9 @@ impl Ui {
 	/// A Datastar GET: the signals ride in the `datastar` query parameter.
 	async fn action_get(&self, tail: &str, signals: &Value) -> (StatusCode, String) {
 		self.get(&format!(
-			"{}?datastar={}",
+			"{}{}datastar={}",
 			self.url(tail),
+			if tail.contains('?') { '&' } else { '?' },
 			enc(&signals.to_string())
 		))
 		.await
@@ -673,4 +674,47 @@ async fn canvas_without_update_project_nothing_moves(db: PgPool) {
 	assert_contains(&body, "ui-toast");
 	ui.delete("/positions", &json!({})).await;
 	assert_eq!(count(&ui.db, "canvas_positions").await, 0);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_a_volume_has_no_status_and_its_mount_is_named_by_path(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let conf = ui
+		.api(
+			"volumes",
+			json!({ "name": "conf", "kind": "file", "content": "x" }),
+		)
+		.await;
+	let signals = json!({ "cvFrom": format!("a-{web}"), "cvTo": format!("v-{conf}") });
+	let (_, popover) = ui.action_get("/wire/preview", &signals).await;
+	assert_contains(&popover, "Mount conf into web");
+	assert_contains(&popover, "id=\"cv-mount-path\"");
+
+	// A path the service would refuse keeps the fields, with the reason.
+	let typed = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("v-{conf}"), "cvPath": "data", "cvRo": true,
+	});
+	let (_, refused) = ui.action_get("/wire/preview?edited=true", &typed).await;
+	assert_contains(&refused, "id=\"cv-mount-path\"");
+	assert_contains(&refused, "mount_path must be an absolute path");
+
+	let typed = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("v-{conf}"), "cvPath": "/etc/app", "cvRo": true,
+	});
+	let (status, _) = ui.post("/wire", &typed).await;
+	assert_eq!(status, StatusCode::OK);
+	let (_, html) = ui.get(&ui.url("")).await;
+	let main = page_main(&html);
+	let node = main
+		.split(&format!("id=\"n-v-{conf}\""))
+		.nth(1)
+		.unwrap()
+		.split("</li>")
+		.next()
+		.unwrap();
+	assert_not_contains(node, "ui-badge");
+	assert_not_contains(node, "ui-cv-port-out");
+	assert_contains(main, "data-kind=\"mount\" data-label=\"/etc/app\"");
+	assert_contains(main, "/etc/app ro</button>");
 }

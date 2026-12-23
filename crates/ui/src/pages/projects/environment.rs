@@ -278,6 +278,7 @@ fn resource_href(team: TeamId, project: ProjectId, card: &ResourceCard) -> Strin
 		ResourceKind::Database => format!("{}/databases/{}", project_url(team, project), card.id),
 		ResourceKind::Model => format!("{}/models/{}", project_url(team, project), card.id),
 		ResourceKind::Stack => format!("{}/stacks/{}", project_url(team, project), card.id),
+		ResourceKind::Volume => format!("{}/volumes/{}", project_url(team, project), card.id),
 	}
 }
 
@@ -351,18 +352,20 @@ type Badges = HashMap<Subject, Badge>;
 
 /// The thing a security badge is about: a resource card is one of the four kinds scanning
 /// covers.
-const fn subject_of(card: &ResourceCard) -> Subject {
-	match card.kind {
+/// What the image scan is asked about; a volume runs no image.
+const fn subject_of(card: &ResourceCard) -> Option<Subject> {
+	Some(match card.kind {
 		ResourceKind::Application => Subject::Application(podkit_core::ids::ApplicationId(card.id)),
 		ResourceKind::Database => Subject::Database(podkit_core::ids::DatabaseId(card.id)),
 		ResourceKind::Model => Subject::Model(podkit_core::ids::ModelId(card.id)),
 		ResourceKind::Stack => Subject::Stack(podkit_core::ids::StackId(card.id)),
-	}
+		ResourceKind::Volume => return None,
+	})
 }
 
 /// One query for the whole list. Empty without `read scan`, so the rows carry no badge.
 async fn badges_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Badges {
-	let subjects: Vec<Subject> = view.resources.iter().map(subject_of).collect();
+	let subjects: Vec<Subject> = view.resources.iter().filter_map(subject_of).collect();
 	security::row_badges(s, ctx, &subjects)
 		.await
 		.into_iter()
@@ -483,10 +486,11 @@ fn resource(list: &Listing<'_>, card: &ResourceCard, index: usize, row: bool) ->
 	let (s, ctx, project) = (list.s, list.ctx, list.view.project.id);
 	let href = resource_href(ctx.team.id, project, card);
 	let subject = subject_of(card);
-	let badge = list
-		.badges
-		.get(&subject)
-		.map(|b| security_badge(b, Some(&security::tab_url(ctx.team.id, project, subject))));
+	let badge = subject.and_then(|subject| {
+		list.badges
+			.get(&subject)
+			.map(|b| security_badge(b, Some(&security::tab_url(ctx.team.id, project, subject))))
+	});
 	let when = match (card.kind, card.changed_at) {
 		(ResourceKind::Application, Some(at)) => Some(("Deployed ", at)),
 		(ResourceKind::Model | ResourceKind::Stack, Some(at)) => Some(("Updated ", at)),

@@ -71,7 +71,7 @@ pub fn default_folders(project: ProjectId, resources: &[ResourceRef]) -> Vec<Fol
 			.collect()
 	};
 	let apps = of(&[ResourceKind::Application, ResourceKind::Stack]);
-	let data = of(&[ResourceKind::Database]);
+	let data = of(&[ResourceKind::Database, ResourceKind::Volume]);
 	if resources.len() < DEFAULT_FOLDERS_FROM || apps.is_empty() || data.is_empty() {
 		return Vec::new();
 	}
@@ -98,6 +98,7 @@ struct PrefRow {
 	database_id: Option<i64>,
 	model_id: Option<i64>,
 	stack_id: Option<i64>,
+	volume_id: Option<i64>,
 }
 
 impl PrefRow {
@@ -107,6 +108,7 @@ impl PrefRow {
 			(ResourceKind::Database, self.database_id),
 			(ResourceKind::Model, self.model_id),
 			(ResourceKind::Stack, self.stack_id),
+			(ResourceKind::Volume, self.volume_id),
 		]
 		.into_iter()
 		.find_map(|(kind, id)| Some(ResourceRef { kind, id: id? }))
@@ -119,24 +121,26 @@ impl PrefRow {
 /// The database rejects the read.
 pub async fn load(db: &PgPool, user: UserId, team: TeamId) -> Result<Prefs, sqlx::Error> {
 	let rows = sqlx::query_as::<_, PrefRow>(
-		"SELECT part, id, project, name, open, application_id, database_id, model_id, stack_id
+		"SELECT part, id, project, name, open, application_id, database_id, model_id, stack_id,
+			volume_id
 		FROM (
 			SELECT 1 AS part, position::BIGINT AS sort, id, project_id AS project, name::TEXT, open,
 				NULL::BIGINT AS application_id, NULL::BIGINT AS database_id,
-				NULL::BIGINT AS model_id, NULL::BIGINT AS stack_id
+				NULL::BIGINT AS model_id, NULL::BIGINT AS stack_id, NULL::BIGINT AS volume_id
 			FROM sidebar_folders WHERE user_id = $1 AND team_id = $2
 			UNION ALL
-			SELECT 2, 0, 0, project_id, '', TRUE, NULL, NULL, NULL, NULL
+			SELECT 2, 0, 0, project_id, '', TRUE, NULL, NULL, NULL, NULL, NULL
 			FROM sidebar_spaces WHERE user_id = $1 AND team_id = $2
 			UNION ALL
-			SELECT 3, id, folder_id, 0, '', TRUE, application_id, database_id, model_id, stack_id
+			SELECT 3, id, folder_id, 0, '', TRUE, application_id, database_id, model_id, stack_id, volume_id
 			FROM sidebar_resources WHERE user_id = $1 AND team_id = $2 AND folder_id IS NOT NULL
 			UNION ALL
-			SELECT 4, favourite_position::BIGINT, 0, 0, '', TRUE, application_id, database_id, model_id, stack_id
+			SELECT 4, favourite_position::BIGINT, 0, 0, '', TRUE, application_id, database_id, model_id, stack_id,
+				volume_id
 			FROM sidebar_resources WHERE user_id = $1 AND team_id = $2 AND favourite_position IS NOT NULL
 			UNION ALL
 			(SELECT 5, -(EXTRACT(EPOCH FROM opened_at) * 1000000)::BIGINT, 0, 0, '', TRUE,
-				application_id, database_id, model_id, stack_id
+				application_id, database_id, model_id, stack_id, volume_id
 			FROM sidebar_resources WHERE user_id = $1 AND team_id = $2 AND opened_at IS NOT NULL
 			ORDER BY opened_at DESC LIMIT 20)
 		) rows
@@ -179,6 +183,7 @@ const fn column(kind: ResourceKind) -> &'static str {
 		ResourceKind::Database => "database_id",
 		ResourceKind::Model => "model_id",
 		ResourceKind::Stack => "stack_id",
+		ResourceKind::Volume => "volume_id",
 	}
 }
 
@@ -188,6 +193,7 @@ const fn table(kind: ResourceKind) -> &'static str {
 		ResourceKind::Database => "databases",
 		ResourceKind::Model => "models",
 		ResourceKind::Stack => "stacks",
+		ResourceKind::Volume => "volumes",
 	}
 }
 
@@ -197,6 +203,18 @@ const fn permission(kind: ResourceKind) -> Resource {
 		ResourceKind::Database => Resource::Database,
 		ResourceKind::Model => Resource::Model,
 		ResourceKind::Stack => Resource::Stack,
+		ResourceKind::Volume => Resource::Volume,
+	}
+}
+
+/// The project of a row `x` of [`table`]: a volume belongs to its environment, the others to
+/// their project.
+const fn project_column(kind: ResourceKind) -> &'static str {
+	match kind {
+		ResourceKind::Volume => {
+			"(SELECT e.project_id FROM environments e WHERE e.id = x.environment_id)"
+		}
+		_ => "x.project_id",
 	}
 }
 
@@ -211,9 +229,10 @@ async fn project_of(
 		return Err(ServerError::NotFound);
 	}
 	let sql = format!(
-		"SELECT x.project_id FROM {} x JOIN projects p ON p.id = x.project_id \
+		"SELECT p.id FROM {} x JOIN projects p ON p.id = {} \
 		 WHERE x.id = $1 AND p.team_id = $2",
-		table(r.kind)
+		table(r.kind),
+		project_column(r.kind)
 	);
 	sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql))
 		.bind(r.id)
@@ -230,7 +249,7 @@ fn upsert(kind: ResourceKind, set: &str, value: &str) -> sqlx::AssertSqlSafe<Str
 	sqlx::AssertSqlSafe(format!(
 		"INSERT INTO sidebar_resources (team_id, user_id, {column}, {set}) VALUES ($1, $2, $3, {value}) \
 		 ON CONFLICT (user_id, (COALESCE(application_id, 0)), (COALESCE(database_id, 0)), \
-		 (COALESCE(model_id, 0)), (COALESCE(stack_id, 0))) DO UPDATE SET {set} = EXCLUDED.{set}",
+		 (COALESCE(model_id, 0)), (COALESCE(stack_id, 0)), (COALESCE(volume_id, 0))) DO UPDATE SET {set} = EXCLUDED.{set}",
 		column = column(kind),
 	))
 }
@@ -254,13 +273,14 @@ pub async fn record_open(
 	let column = column(r.kind);
 	let sql = format!(
 		"INSERT INTO sidebar_resources (team_id, user_id, {column}, opened_at) \
-		 SELECT $1, $2, x.id, NOW() FROM {table} x JOIN projects p ON p.id = x.project_id \
+		 SELECT $1, $2, x.id, NOW() FROM {table} x JOIN projects p ON p.id = {project} \
 		 WHERE x.id = $3 AND p.team_id = $1 \
 		 ON CONFLICT (user_id, (COALESCE(application_id, 0)), (COALESCE(database_id, 0)), \
-		 (COALESCE(model_id, 0)), (COALESCE(stack_id, 0))) DO UPDATE SET opened_at = NOW() \
+		 (COALESCE(model_id, 0)), (COALESCE(stack_id, 0)), (COALESCE(volume_id, 0))) DO UPDATE SET opened_at = NOW() \
 		 WHERE sidebar_resources.opened_at IS NULL \
 		 OR sidebar_resources.opened_at < NOW() - INTERVAL '1 minute'",
 		table = table(r.kind),
+		project = project_column(r.kind),
 	);
 	sqlx::query(sqlx::AssertSqlSafe(sql))
 		.bind(team)
@@ -353,13 +373,20 @@ async fn resources_of(
 		ResourceKind::Stack,
 		ResourceKind::Database,
 		ResourceKind::Model,
+		ResourceKind::Volume,
 	] {
 		if !perms.can(Action::Read, permission(kind)) {
 			continue;
 		}
+		let name = if kind == ResourceKind::Volume {
+			"label"
+		} else {
+			"name"
+		};
 		let sql = format!(
-			"SELECT id FROM {} WHERE project_id = $1 ORDER BY name, id",
-			table(kind)
+			"SELECT x.id FROM {} x WHERE {} = $1 ORDER BY x.{name}, x.id",
+			table(kind),
+			project_column(kind)
 		);
 		let ids: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
 			.bind(project)

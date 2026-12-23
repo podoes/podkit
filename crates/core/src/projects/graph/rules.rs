@@ -8,6 +8,8 @@ use super::{Edge, EdgeKind, Graph, NetRef, Node, NodeKey, network_edges};
 use crate::auth::permission::{Action, Resource};
 use crate::ids::NetworkId;
 use crate::projects::overview::{ResourceKind, ResourceStatus};
+use crate::validate;
+use crate::volumes::{VolumeKind, service::BAD_PATH};
 
 /// Why two nodes cannot be wired. The text is what the person reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +26,9 @@ pub enum Change {
 	Wire {
 		from: NodeKey,
 		to: NodeKey,
+		/// What a mount was given; `None` takes the volume's last path, read and write.
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		mount: Option<MountInput>,
 	},
 	Unwire {
 		from: NodeKey,
@@ -31,6 +36,15 @@ pub enum Change {
 		kind: EdgeKind,
 		label: String,
 	},
+}
+
+/// What a person typed about a mount. Untrusted, like the rest of a [`Change`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MountInput {
+	pub path: String,
+	#[serde(default)]
+	pub read_only: bool,
 }
 
 /// The staged list the client sent; empty text is an empty list.
@@ -54,6 +68,13 @@ pub enum Intent {
 	},
 	/// An application reaches the model through the gateway.
 	Gateway { app: NodeKey, model: NodeKey },
+	/// An application mounts the volume.
+	Mount {
+		app: NodeKey,
+		volume: NodeKey,
+		path: String,
+		read_only: bool,
+	},
 	/// Stacks that are not on the environment's network yet join it.
 	Network {
 		a: NodeKey,
@@ -77,6 +98,17 @@ pub enum Step {
 	LinkModel {
 		app: NodeKey,
 		model: NodeKey,
+	},
+	AttachVolume {
+		app: NodeKey,
+		volume: NodeKey,
+		path: String,
+		read_only: bool,
+	},
+	/// Takes the mount away; the volume and its data stay.
+	DetachVolume {
+		app: NodeKey,
+		volume: NodeKey,
 	},
 	/// Rolling redeploy (a first deploy for a resource that never ran is skipped, the
 	/// change applies when it does).
@@ -107,7 +139,10 @@ impl Step {
 			| Self::Redeploy { node }
 			| Self::RemoveVariable { node, .. }
 			| Self::LeaveNetwork { node, .. } => *node,
-			Self::LinkModel { app, .. } | Self::UnlinkModel { app, .. } => *app,
+			Self::LinkModel { app, .. }
+			| Self::UnlinkModel { app, .. }
+			| Self::AttachVolume { app, .. }
+			| Self::DetachVolume { app, .. } => *app,
 		}
 	}
 }
@@ -125,6 +160,7 @@ impl Plan {
 		match &self.intent {
 			Intent::Variable { consumer, provider } => (*consumer, *provider),
 			Intent::Gateway { app, model } => (*app, *model),
+			Intent::Mount { app, volume, .. } => (*app, *volume),
 			Intent::Network { a, b, .. } => (*a, *b),
 		}
 	}
@@ -157,6 +193,10 @@ impl Plan {
 					(Action::Read, Resource::Model),
 				],
 				Step::UnlinkModel { .. } => vec![(Action::Update, Resource::Application)],
+				Step::AttachVolume { .. } | Step::DetachVolume { .. } => vec![
+					(Action::Update, Resource::Application),
+					(Action::Read, Resource::Volume),
+				],
 				Step::Redeploy { node } => match node.kind {
 					ResourceKind::Stack => vec![(Action::Update, Resource::Stack)],
 					_ => vec![(Action::Create, Resource::Deployment)],
@@ -178,6 +218,7 @@ const fn permission(kind: ResourceKind) -> Resource {
 		ResourceKind::Database => Resource::Database,
 		ResourceKind::Model => Resource::Model,
 		ResourceKind::Stack => Resource::Stack,
+		ResourceKind::Volume => Resource::Volume,
 	}
 }
 
@@ -239,6 +280,9 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 	} else {
 		(a, b)
 	};
+	if b.key.kind == ResourceKind::Volume || a.key.kind == ResourceKind::Volume {
+		return mount(graph, a, b);
+	}
 	if a.server != b.server {
 		return refuse(format!(
 			"{} runs on another server than {}. Wiring needs both on one server",
@@ -293,6 +337,86 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 			})
 		}
 	}
+}
+
+/// Whether application `a` may mount volume `b`, short of the path, which the person picks:
+/// [`plan`] checks that.
+fn mount(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
+	let Some(volume) = b
+		.volume
+		.as_ref()
+		.filter(|_| a.key.kind == ResourceKind::Application)
+	else {
+		return refuse("Only apps can mount a volume");
+	};
+	if graph
+		.edges
+		.iter()
+		.any(|e| e.kind == EdgeKind::Mount && e.from == a.key && e.to == b.key)
+	{
+		return refuse(format!("{} already mounts {}", a.name, b.name));
+	}
+	if volume.kind == VolumeKind::Data {
+		if a.server != b.server {
+			return refuse(format!(
+				"{} lives on another server than {}. Use a file volume, or move the application",
+				b.name, a.name
+			));
+		}
+		if let Some(why) = &a.data_refusal {
+			return refuse(why.clone());
+		}
+	}
+	Ok(Intent::Mount {
+		app: a.key,
+		volume: b.key,
+		path: volume
+			.last_path
+			.clone()
+			.unwrap_or_else(|| "/data".to_owned()),
+		read_only: false,
+	})
+}
+
+/// The mount `intent` with what the person typed, once the path is one the service takes and
+/// no other volume of the application has it.
+fn with_input(
+	graph: &Graph,
+	intent: Intent,
+	input: Option<&MountInput>,
+) -> Result<Intent, Refusal> {
+	let Intent::Mount {
+		app,
+		volume,
+		path,
+		read_only,
+	} = intent
+	else {
+		return Ok(intent);
+	};
+	let (path, read_only) = input.map_or((path, read_only), |i| (i.path.clone(), i.read_only));
+	if !validate::abs_path(&path) {
+		return refuse(BAD_PATH);
+	}
+	if let Some(taken) = graph
+		.edges
+		.iter()
+		.find(|e| e.kind == EdgeKind::Mount && e.from == app && e.label == path)
+	{
+		let name = |k: NodeKey| graph.node(k).map_or("a volume", |n| n.name.as_str());
+		return refuse(format!(
+			"{} already mounts {} at {path}, so {} can't go there too",
+			name(app),
+			name(taken.to),
+			name(volume)
+		));
+	}
+	Ok(Intent::Mount {
+		app,
+		volume,
+		path,
+		read_only,
+	})
 }
 
 /// Everything `node` may be wired to, in graph order.
@@ -368,6 +492,22 @@ pub fn plan_of(graph: &Graph, intent: Intent) -> Plan {
 				steps.push(Step::Redeploy { node: *app });
 			}
 		}
+		Intent::Mount {
+			app,
+			volume,
+			path,
+			read_only,
+		} => {
+			steps.push(Step::AttachVolume {
+				app: *app,
+				volume: *volume,
+				path: path.clone(),
+				read_only: *read_only,
+			});
+			if graph.node(*app).is_some_and(ran) {
+				steps.push(Step::Redeploy { node: *app });
+			}
+		}
 		Intent::Network { join, network, .. } => {
 			for node in join {
 				steps.push(Step::JoinNetwork {
@@ -386,11 +526,18 @@ pub fn plan_of(graph: &Graph, intent: Intent) -> Plan {
 }
 
 /// The plan for wiring `from` to `to`.
-pub fn plan(graph: &Graph, from: NodeKey, to: NodeKey) -> Result<Plan, Refusal> {
+pub fn plan(
+	graph: &Graph,
+	from: NodeKey,
+	to: NodeKey,
+	input: Option<&MountInput>,
+) -> Result<Plan, Refusal> {
 	let (Some(a), Some(b)) = (graph.node(from), graph.node(to)) else {
 		return refuse("That resource is not in this project");
 	};
-	check(graph, a, b).map(|intent| plan_of(graph, intent))
+	check(graph, a, b)
+		.and_then(|intent| with_input(graph, intent, input))
+		.map(|intent| plan_of(graph, intent))
 }
 
 /// The plan for undoing the link `edge`, the reverse of what wiring it did.
@@ -424,6 +571,18 @@ pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
 				model: edge.to,
 			}
 		}
+		EdgeKind::Mount => {
+			steps.push(Step::DetachVolume {
+				app: edge.from,
+				volume: edge.to,
+			});
+			Intent::Mount {
+				app: edge.from,
+				volume: edge.to,
+				path: edge.label.clone(),
+				read_only: edge.read_only,
+			}
+		}
 		EdgeKind::Network => {
 			steps.push(Step::LeaveNetwork {
 				node: edge.from,
@@ -451,6 +610,7 @@ pub fn named_edge(from: NodeKey, to: NodeKey, kind: EdgeKind, label: &str) -> Ed
 		to,
 		kind,
 		label: label.to_owned(),
+		read_only: false,
 		network: None,
 	}
 }
@@ -484,6 +644,19 @@ fn overlay(graph: &mut Graph, plan: &Plan) {
 					.edges
 					.push(named_edge(key, *model, EdgeKind::Gateway, "gateway"));
 			}
+			Step::AttachVolume {
+				volume,
+				path,
+				read_only,
+				..
+			} => {
+				let mut edge = named_edge(key, *volume, EdgeKind::Mount, path);
+				edge.read_only = *read_only;
+				graph.edges.push(edge);
+			}
+			Step::DetachVolume { volume, .. } => graph
+				.edges
+				.retain(|e| !(e.from == key && e.to == *volume && e.kind == EdgeKind::Mount)),
 			Step::UnlinkModel { model, .. } => graph
 				.edges
 				.retain(|e| !(e.from == key && e.to == *model && e.kind == EdgeKind::Gateway)),
@@ -577,7 +750,7 @@ pub fn batch(graph: &Graph, changes: &[Change]) -> Batch {
 		let mut refused = None;
 		for (at, change) in changes.iter().enumerate() {
 			let planned = match change {
-				Change::Wire { from, to } => plan(&next, *from, *to),
+				Change::Wire { from, to, mount } => plan(&next, *from, *to, mount.as_ref()),
 				Change::Unwire {
 					from,
 					to,
@@ -595,6 +768,10 @@ pub fn batch(graph: &Graph, changes: &[Change]) -> Batch {
 								EdgeKind::Gateway => {
 									matches!(i.plan.intent, Intent::Gateway { .. })
 								}
+								EdgeKind::Mount => matches!(
+									&i.plan.intent,
+									Intent::Mount { path, .. } if path == label
+								),
 								EdgeKind::Network => false,
 							}
 					});

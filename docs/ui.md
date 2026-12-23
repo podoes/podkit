@@ -46,6 +46,18 @@ and they stay in the bar to retry. There is no rollback.
 The list lives in your browser tab: it survives a reload, and nobody else sees it.
 A batch holds up to 50 changes.
 
+## Volumes on the project canvas
+
+Volumes of a project are nodes on its canvas, with no run status. Drag an application
+onto a volume, or the volume onto the application, and give the path: it starts from
+the path the volume was last mounted at, or `/data`. Tick **Read only** for an
+application that only reads. A running application is redeployed. With a data volume
+its container is recreated, so there is a short downtime.
+
+**Unlink** on the link removes the mount and redeploys. The volume and its data stay.
+**New volume** makes a data volume on a server, or a file volume from text. See
+[volumes](volumes.md).
+
 ## Arranging the project canvas
 
 Drag a node to put it where you want it inside its environment. With a node focused,

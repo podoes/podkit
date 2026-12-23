@@ -2,7 +2,7 @@
 //! environments and the networks they sit on, edges are the links between resources.
 //!
 //! The graph is computed from the tables that already hold the truth (resources, network
-//! memberships, model links, and the env vars an application was given), so the canvas can
+//! memberships, model links, volume mounts, and the env vars an application was given), so the canvas can
 //! never disagree with the pages of the resources themselves. The one thing stored for the
 //! canvas itself is where the team placed nodes.
 //!
@@ -29,14 +29,15 @@ use super::Project;
 use super::overview::{self, Pick, ResourceKind, ResourceStatus};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::environments::{self, Environment};
-use crate::error::AppResult;
-use crate::ids::{EnvironmentId, NetworkId, ProjectId, ServerId, TeamId, UserId};
+use crate::error::{AppResult, ServerError};
+use crate::ids::{ApplicationId, EnvironmentId, NetworkId, ProjectId, ServerId, TeamId, UserId};
 use crate::shared_env::resolve;
 use crate::state::AppState;
+use crate::volumes::{self, VolumeKind};
 use crate::{env_vars, scope};
 
 /// A resource of the graph: its kind and id. The wire format is `a-12`, `d-3`, `m-5`, `s-2`
-/// (application, database, model, stack); it is what `id="n-…"`, `data-targets` and the
+/// (application, database, model, stack), `v-4` a volume; it is what `id="n-…"`, `data-targets` and the
 /// signals carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -46,11 +47,12 @@ pub struct NodeKey {
 }
 
 impl NodeKey {
-	const KINDS: [ResourceKind; 4] = [
+	const KINDS: [ResourceKind; 5] = [
 		ResourceKind::Application,
 		ResourceKind::Database,
 		ResourceKind::Model,
 		ResourceKind::Stack,
+		ResourceKind::Volume,
 	];
 
 	#[must_use]
@@ -64,6 +66,7 @@ impl NodeKey {
 			ResourceKind::Database => 'd',
 			ResourceKind::Model => 'm',
 			ResourceKind::Stack => 's',
+			ResourceKind::Volume => 'v',
 		}
 	}
 
@@ -159,7 +162,8 @@ pub struct Node {
 	pub logo_url: Option<String>,
 	pub status: ResourceStatus,
 	pub environment: EnvironmentId,
-	pub server: ServerId,
+	/// `None` for a file volume, which lives on no server.
+	pub server: Option<ServerId>,
 	/// The networks it is recorded on, an environment's first.
 	pub nets: Vec<NetRef>,
 	/// A database's connection variable (`DATABASE_URL`, `REDIS_URL`).
@@ -167,6 +171,18 @@ pub struct Node {
 	/// The names of the env vars an application has (never the values).
 	pub env_keys: Vec<String>,
 	pub scan: Option<Scan>,
+	/// Set on a volume.
+	pub volume: Option<VolumeData>,
+	/// Why an application cannot mount a data volume, in the words of the volumes service.
+	pub data_refusal: Option<String>,
+}
+
+/// What the rules need to know of a volume.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VolumeData {
+	pub kind: VolumeKind,
+	/// Where it was mounted last: the path the next mount starts from.
+	pub last_path: Option<String>,
 }
 
 impl Node {
@@ -189,7 +205,7 @@ impl Node {
 					.trim_start_matches("http://")
 					.to_owned(),
 			),
-			ResourceKind::Application | ResourceKind::Stack => None,
+			ResourceKind::Application | ResourceKind::Stack | ResourceKind::Volume => None,
 		}
 	}
 
@@ -222,6 +238,8 @@ pub enum EdgeKind {
 	Gateway,
 	/// Two resources share a network a person made, drawn when they sit in different frames.
 	Network,
+	/// An application mounts a volume.
+	Mount,
 }
 
 impl EdgeKind {
@@ -231,12 +249,13 @@ impl EdgeKind {
 			Self::Variable => "env",
 			Self::Gateway => "gateway",
 			Self::Network => "network",
+			Self::Mount => "mount",
 		}
 	}
 
 	#[must_use]
 	pub fn from_slug(slug: &str) -> Option<Self> {
-		[Self::Variable, Self::Gateway, Self::Network]
+		[Self::Variable, Self::Gateway, Self::Network, Self::Mount]
 			.into_iter()
 			.find(|k| k.slug() == slug)
 	}
@@ -248,8 +267,10 @@ pub struct Edge {
 	pub from: NodeKey,
 	pub to: NodeKey,
 	pub kind: EdgeKind,
-	/// The variable name, `gateway`, or the network's name.
+	/// The variable name, `gateway`, the network's name, or the mount path.
 	pub label: String,
+	/// A mount that only reads.
+	pub read_only: bool,
 	/// Set on a network edge: the network it is about.
 	pub network: Option<NetworkId>,
 }
@@ -461,7 +482,7 @@ fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home
 		logo_url: card.logo_url,
 		status: card.status,
 		environment,
-		server: home.server,
+		server: Some(home.server),
 		nets: Vec::new(),
 		var: home
 			.engine
@@ -470,7 +491,142 @@ fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home
 			.filter(|_| card.kind == ResourceKind::Database),
 		env_keys: Vec::new(),
 		scan: None,
+		volume: None,
+		data_refusal: None,
 	}
+}
+
+/// An application got a database's variable when one of its env vars refers to it, or holds a
+/// URL that points at its host. The values are read here and never leave this function; the
+/// names are kept on the nodes. For a caller who may read env vars.
+async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>) -> AppResult<()> {
+	let dbs: Vec<(NodeKey, EnvironmentId, String)> = nodes
+		.iter()
+		.filter(|n| n.key.kind == ResourceKind::Database)
+		.map(|n| (n.key, n.environment, n.name.clone()))
+		.collect();
+	for node in nodes
+		.iter_mut()
+		.filter(|n| n.key.kind == ResourceKind::Application)
+	{
+		let vars = env_vars::list(&s.db, ApplicationId(node.key.id)).await?;
+		for var in vars {
+			node.env_keys.push(var.key.clone());
+			let Ok(value) = s.secrets.decrypt(&var.value) else {
+				continue;
+			};
+			let refs = resolve::refs(&value);
+			for (db, db_env, name) in &dbs {
+				let referred = refs
+					.iter()
+					.any(|r| r.scope == resolve::RefScope::Db && r.name == name);
+				if *db_env == node.environment
+					&& (referred || value.contains(&db_host_marker(db.id)))
+				{
+					edges.push(Edge {
+						from: node.key,
+						to: *db,
+						kind: EdgeKind::Variable,
+						label: var.key.clone(),
+						read_only: false,
+						network: None,
+					});
+				}
+			}
+		}
+		node.env_keys.sort();
+	}
+	Ok(())
+}
+
+fn size_text(bytes: i32) -> String {
+	if bytes < 1024 {
+		format!("{bytes} B")
+	} else {
+		format!("{} KB", bytes.saturating_add(512) / 1024)
+	}
+}
+
+/// The volumes of the project as nodes, with a mount edge per application that mounts one.
+async fn volume_nodes(
+	s: &AppState,
+	project: ProjectId,
+	nodes: &mut Vec<Node>,
+	edges: &mut Vec<Edge>,
+) -> AppResult<()> {
+	let rows = volumes::list_for_environment(&s.db, project, None).await?;
+	if rows.is_empty() {
+		return Ok(());
+	}
+	let ids: Vec<i64> = rows.iter().map(|v| v.id.0).collect();
+	// Oldest first, so the last one seen is the last used path.
+	let mounts: Vec<(i64, i64, String, bool)> = sqlx::query_as(
+		"SELECT volume_id, application_id, mount_path::TEXT, read_only FROM volume_mounts
+		WHERE volume_id = ANY($1) ORDER BY created_at, application_id",
+	)
+	.bind(&ids)
+	.fetch_all(&s.db)
+	.await?;
+	// Only a data volume asks anything of the application that mounts it.
+	if rows.iter().any(|v| v.kind == VolumeKind::Data) {
+		for node in nodes
+			.iter_mut()
+			.filter(|n| n.key.kind == ResourceKind::Application)
+		{
+			match volumes::service::data_allowed(&s.db, ApplicationId(node.key.id)).await {
+				Ok(()) => {}
+				Err(ServerError::Validation(why)) => node.data_refusal = Some(why),
+				Err(e) => return Err(e),
+			}
+		}
+	}
+	for v in rows {
+		let key = NodeKey::new(ResourceKind::Volume, v.id.0);
+		let mut apps = 0;
+		let mut last_path = None;
+		for (_, app, path, read_only) in mounts.iter().filter(|m| m.0 == v.id.0) {
+			apps += 1;
+			last_path = Some(path.clone());
+			let from = NodeKey::new(ResourceKind::Application, *app);
+			if nodes.iter().any(|n| n.key == from) {
+				edges.push(Edge {
+					from,
+					to: key,
+					kind: EdgeKind::Mount,
+					label: path.clone(),
+					read_only: *read_only,
+					network: None,
+				});
+			}
+		}
+		let detail = match v.kind {
+			VolumeKind::File => format!("File \u{b7} {}", size_text(v.content_size)),
+			VolumeKind::Data => format!(
+				"Volume \u{b7} {apps} {}",
+				if apps == 1 { "app" } else { "apps" }
+			),
+		};
+		nodes.push(Node {
+			key,
+			name: v.label,
+			detail,
+			mark: None,
+			logo_url: None,
+			status: ResourceStatus::Volume,
+			environment: v.environment_id,
+			server: v.server_id,
+			nets: Vec::new(),
+			var: None,
+			env_keys: Vec::new(),
+			scan: None,
+			volume: Some(VolumeData {
+				kind: v.kind,
+				last_path,
+			}),
+			data_refusal: None,
+		});
+	}
+	Ok(())
 }
 
 /// The host a database answers to on its environment's network, as it appears in a
@@ -517,47 +673,11 @@ pub async fn build(
 
 	let mut edges = Vec::new();
 
-	// An application got a database's variable when one of its env vars refers to it, or holds
-	// a URL that points at its host. The values are read here and never leave this function.
 	if authorize(&s.db, user, team, Action::Read, Resource::EnvVar)
 		.await
 		.is_ok()
 	{
-		let dbs: Vec<(NodeKey, EnvironmentId, String)> = nodes
-			.iter()
-			.filter(|n| n.key.kind == ResourceKind::Database)
-			.map(|n| (n.key, n.environment, n.name.clone()))
-			.collect();
-		for node in nodes
-			.iter_mut()
-			.filter(|n| n.key.kind == ResourceKind::Application)
-		{
-			let vars = env_vars::list(&s.db, crate::ids::ApplicationId(node.key.id)).await?;
-			for var in vars {
-				node.env_keys.push(var.key.clone());
-				let Ok(value) = s.secrets.decrypt(&var.value) else {
-					continue;
-				};
-				let refs = resolve::refs(&value);
-				for (db, db_env, name) in &dbs {
-					let referred = refs
-						.iter()
-						.any(|r| r.scope == resolve::RefScope::Db && r.name == name);
-					if *db_env == node.environment
-						&& (referred || value.contains(&db_host_marker(db.id)))
-					{
-						edges.push(Edge {
-							from: node.key,
-							to: *db,
-							kind: EdgeKind::Variable,
-							label: var.key.clone(),
-							network: None,
-						});
-					}
-				}
-			}
-			node.env_keys.sort();
-		}
+		variable_edges(s, &mut nodes, &mut edges).await?;
 	}
 
 	for (app, model) in model_links(s, project.id).await? {
@@ -569,9 +689,17 @@ pub async fn build(
 				to,
 				kind: EdgeKind::Gateway,
 				label: "gateway".to_owned(),
+				read_only: false,
 				network: None,
 			});
 		}
+	}
+
+	if authorize(&s.db, user, team, Action::Read, Resource::Volume)
+		.await
+		.is_ok()
+	{
+		volume_nodes(s, project.id, &mut nodes, &mut edges).await?;
 	}
 
 	edges.extend(network_edges(&nodes));
@@ -624,6 +752,7 @@ pub(crate) fn network_edges(nodes: &[Node]) -> Vec<Edge> {
 					to: other.key,
 					kind: EdgeKind::Network,
 					label: net.label.clone(),
+					read_only: false,
 					network: Some(net.id),
 				});
 			}

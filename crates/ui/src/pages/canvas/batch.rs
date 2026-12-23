@@ -36,7 +36,7 @@ pub fn line(graph: &Graph, change: &Change, plan: Option<&Plan>) -> String {
 			.map_or("a deleted resource", |n| n.name.as_str())
 	};
 	let (from, to, unwire) = match change {
-		Change::Wire { from, to } => (*from, *to, false),
+		Change::Wire { from, to, .. } => (*from, *to, false),
 		Change::Unwire { from, to, .. } => (*from, *to, true),
 	};
 	let Some(plan) = plan else {
@@ -57,6 +57,8 @@ pub fn line(graph: &Graph, change: &Change, plan: Option<&Plan>) -> String {
 		(Some(Step::RemoveVariable { key, .. }), _) => {
 			format!("Unlink {a} from {b}, remove {key}")
 		}
+		(Some(Step::AttachVolume { path, .. }), _) => format!("Mount {b} into {a} at {path}"),
+		(Some(Step::DetachVolume { .. }), _) => format!("Unmount {b} from {a}"),
 		(Some(Step::UnlinkModel { .. }), _) => format!("Unlink {a} from {b}"),
 		(Some(Step::LeaveNetwork { network, .. }), _) => format!("Take {a} off {network}"),
 		(_, Intent::Network { .. }) => format!("Put {a} and {b} on one network"),

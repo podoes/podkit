@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::layout::{Layout, Rect, layout};
-use super::rules::{self, Change, Intent, Step};
+use super::rules::{self, Change, Intent, MountInput, Step};
 use super::{
-	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, build, wire,
+	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, VolumeData, build,
+	wire,
 };
 use crate::auth::permission::{Action, Resource};
 use crate::databases;
@@ -28,6 +29,7 @@ use crate::tests::{
 	PgPool, call, count, db_test, insert_deployment, member_role, revoke_permission,
 	seed_deployment, seed_model, state, user_id, user_with_team,
 };
+use crate::volumes::VolumeKind;
 
 // --- fixtures without a database -----------------------------------------------------------
 
@@ -59,11 +61,13 @@ fn node(kind: ResourceKind, id: i64, environment: i64, name: &str) -> Node {
 		logo_url: None,
 		status: ResourceStatus::Deployment(DeploymentStatus::Running),
 		environment: EnvironmentId(environment),
-		server: ServerId(1),
+		server: Some(ServerId(1)),
 		nets: Vec::new(),
 		var: (kind == ResourceKind::Database).then(|| "DATABASE_URL".to_owned()),
 		env_keys: Vec::new(),
 		scan: None,
+		volume: None,
+		data_refusal: None,
 	}
 }
 
@@ -81,6 +85,7 @@ fn edge(from: &Node, to: &Node, kind: EdgeKind, label: &str) -> Edge {
 		to: to.key,
 		kind,
 		label: label.to_owned(),
+		read_only: false,
 		network: None,
 	}
 }
@@ -545,11 +550,11 @@ fn graph_rules_say_why_a_wire_is_refused() {
 fn graph_rules_refuse_another_server() {
 	let mut g = storefront();
 	let at = g.nodes.iter().position(|n| n.key == d(2)).unwrap();
-	g.nodes[at].server = ServerId(2);
+	g.nodes[at].server = Some(ServerId(2));
 	assert!(why(&g, a(1), d(2)).contains("another server"));
 	// The check runs for a model too: the gateway only reaches models on the app's server.
 	let at = g.nodes.iter().position(|n| n.key == m(1)).unwrap();
-	g.nodes[at].server = ServerId(2);
+	g.nodes[at].server = Some(ServerId(2));
 	assert!(why(&g, a(2), m(1)).contains("another server"));
 }
 
@@ -623,7 +628,7 @@ fn graph_variable_name_falls_back_when_the_usual_one_is_taken() {
 #[test]
 fn graph_plans_skip_the_redeploy_of_a_resource_that_never_ran() {
 	let mut g = storefront();
-	let plan = rules::plan(&g, a(1), d(1)).unwrap();
+	let plan = rules::plan(&g, a(1), d(1), None).unwrap();
 	assert_eq!(
 		plan.steps,
 		vec![
@@ -636,14 +641,14 @@ fn graph_plans_skip_the_redeploy_of_a_resource_that_never_ran() {
 	);
 	let at = g.nodes.iter().position(|n| n.key == a(1)).unwrap();
 	g.nodes[at].status = ResourceStatus::NotDeployed;
-	let plan = rules::plan(&g, a(1), d(1)).unwrap();
+	let plan = rules::plan(&g, a(1), d(1), None).unwrap();
 	assert_eq!(plan.steps.len(), 1, "applies on its first deploy");
 }
 
 #[test]
 fn graph_a_plan_names_every_permission_before_it_runs() {
 	let g = storefront();
-	let needs = rules::plan(&g, a(1), d(1)).unwrap().needs();
+	let needs = rules::plan(&g, a(1), d(1), None).unwrap().needs();
 	for need in [
 		(Action::Read, Resource::Project),
 		(Action::Create, Resource::EnvVar),
@@ -814,7 +819,7 @@ impl F {
 	}
 
 	async fn wire(&self, from: NodeKey, to: NodeKey) -> Result<wire::Applied, ServerError> {
-		wire::wire(&self.state, self.user, self.t(), self.p(), from, to).await
+		wire::wire(&self.state, self.user, self.t(), self.p(), from, to, None).await
 	}
 }
 
@@ -1016,13 +1021,13 @@ async fn graph_another_teams_project_and_resources_are_not_found(db: PgPool) {
 	let err = build(&f.state, bob, bob_team, f.p()).await.unwrap_err();
 	assert!(matches!(err, ServerError::ProjectNotFound), "{err:?}");
 	// Alice's resources named inside Bob's own project are not in its graph: 404, no change.
-	let err = wire::wire(&f.state, bob, bob_team, bob_project, a(web), d(pg))
+	let err = wire::wire(&f.state, bob, bob_team, bob_project, a(web), d(pg), None)
 		.await
 		.unwrap_err();
 	assert!(matches!(err, ServerError::NotFound), "{err:?}");
 	// Alice's project through Alice's team, by Bob (not a member): refused.
 	assert!(
-		wire::wire(&f.state, bob, f.t(), f.p(), a(web), d(pg))
+		wire::wire(&f.state, bob, f.t(), f.p(), a(web), d(pg), None)
 			.await
 			.is_err()
 	);
@@ -1144,7 +1149,13 @@ async fn graph_a_new_password_flags_referencing_applications_until_they_deploy(d
 // --- staged batches -----------------------------------------------------------------------------
 
 fn wires(from: NodeKey, to: &[NodeKey]) -> Vec<Change> {
-	to.iter().map(|to| Change::Wire { from, to: *to }).collect()
+	to.iter()
+		.map(|to| Change::Wire {
+			from,
+			to: *to,
+			mount: None,
+		})
+		.collect()
 }
 
 #[test]
@@ -1576,4 +1587,176 @@ async fn graph_tidy_forgets_one_environments_places_only(db: PgPool) {
 		.unwrap();
 	let placed = f.graph().await.placed;
 	assert_eq!(placed.keys().copied().collect::<Vec<_>>(), [web]);
+}
+
+// --- volumes --------------------------------------------------------------------------------
+
+fn vol(id: i64, environment: i64, name: &str, kind: VolumeKind) -> Node {
+	let mut n = node(ResourceKind::Volume, id, environment, name);
+	n.status = ResourceStatus::Volume;
+	n.server = (kind == VolumeKind::Data).then_some(ServerId(1));
+	n.volume = Some(VolumeData {
+		kind,
+		last_path: None,
+	});
+	n
+}
+
+fn v(id: i64) -> NodeKey {
+	NodeKey::new(ResourceKind::Volume, id)
+}
+
+fn mount_wire(from: NodeKey, to: NodeKey, path: &str) -> Change {
+	Change::Wire {
+		from,
+		to,
+		mount: Some(MountInput {
+			path: path.to_owned(),
+			read_only: false,
+		}),
+	}
+}
+
+#[test]
+fn graph_a_drop_on_a_volume_attaches_then_redeploys_from_either_end() {
+	let g = graph(
+		&[(1, "Production")],
+		vec![app(1, 1, "api"), vol(1, 1, "uploads", VolumeKind::Data)],
+		Vec::new(),
+	);
+	let steps = vec![
+		Step::AttachVolume {
+			app: a(1),
+			volume: v(1),
+			path: "/data".to_owned(),
+			read_only: false,
+		},
+		Step::Redeploy { node: a(1) },
+	];
+	for (from, to) in [(a(1), v(1)), (v(1), a(1))] {
+		assert_eq!(rules::plan(&g, from, to, None).unwrap().steps, steps);
+	}
+}
+
+#[test]
+fn graph_a_mount_is_refused_with_its_reason() {
+	let mut other = vol(2, 1, "far", VolumeKind::Data);
+	other.server = Some(ServerId(2));
+	let mut stuck = app(2, 1, "failing-over");
+	stuck.data_refusal = Some("a volume prevents failover".to_owned());
+	let g = graph(
+		&[(1, "Production"), (2, "Staging")],
+		vec![
+			app(1, 1, "api"),
+			stuck,
+			vol(1, 1, "uploads", VolumeKind::Data),
+			other,
+			vol(3, 2, "staged", VolumeKind::File),
+			vol(4, 1, "conf", VolumeKind::File),
+			node(ResourceKind::Stack, 1, 1, "stack"),
+		],
+		Vec::new(),
+	);
+	let why = |from, to, path: &str| {
+		rules::plan(
+			&g,
+			from,
+			to,
+			Some(&MountInput {
+				path: path.to_owned(),
+				read_only: false,
+			}),
+		)
+		.unwrap_err()
+		.0
+	};
+	assert!(why(a(1), v(2), "/x").contains("another server"));
+	assert!(why(a(1), v(3), "/x").contains("Staging"));
+	assert!(why(s(1), v(1), "/x").contains("Only apps"));
+	assert!(why(a(2), v(1), "/x").contains("prevents failover"));
+	assert!(why(a(1), v(4), "data").contains("absolute path"));
+	assert!(why(a(1), v(4), "/a/../etc").contains("absolute path"));
+	// A file volume asks nothing of the server or the failover setting.
+	assert!(rules::plan(&g, a(2), v(4), None).is_ok());
+}
+
+#[test]
+fn graph_two_staged_mounts_on_one_path_are_refused_with_both_named() {
+	let g = graph(
+		&[(1, "Production")],
+		vec![
+			app(1, 1, "api"),
+			vol(1, 1, "uploads", VolumeKind::Data),
+			vol(2, 1, "conf", VolumeKind::File),
+		],
+		Vec::new(),
+	);
+	let batch = rules::batch(
+		&g,
+		&[
+			mount_wire(a(1), v(1), "/srv"),
+			mount_wire(a(1), v(2), "/srv"),
+		],
+	);
+	assert_eq!(batch.items.len(), 1);
+	assert_eq!(
+		batch.refused.unwrap().0,
+		"api already mounts uploads at /srv, so conf can't go there too"
+	);
+	// Unlinking the staged mount takes both lines out.
+	let undone = rules::batch(
+		&g,
+		&[
+			mount_wire(a(1), v(1), "/srv"),
+			Change::Unwire {
+				from: a(1),
+				to: v(1),
+				kind: EdgeKind::Mount,
+				label: "/srv".to_owned(),
+			},
+		],
+	);
+	assert!(undone.changes.is_empty());
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_a_mount_is_drawn_applied_and_unlinked_keeping_the_volume(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let volume = f
+		.post(
+			"volumes",
+			json!({ "name": "nginx.conf", "kind": "file", "content": "x" }),
+		)
+		.await["id"]
+		.as_i64()
+		.unwrap();
+	let input = MountInput {
+		path: "/etc/nginx/nginx.conf".to_owned(),
+		read_only: true,
+	};
+	wire::wire(
+		&f.state,
+		f.user,
+		f.t(),
+		f.p(),
+		a(web),
+		v(volume),
+		Some(&input),
+	)
+	.await
+	.unwrap();
+	let g = f.graph().await;
+	assert_eq!(g.node(v(volume)).unwrap().detail, "File \u{b7} 1 B");
+	let edge = g.edges.iter().find(|e| e.kind == EdgeKind::Mount).unwrap();
+	assert_eq!(
+		(edge.from, edge.to, edge.label.as_str(), edge.read_only),
+		(a(web), v(volume), "/etc/nginx/nginx.conf", true)
+	);
+	wire::unwire(&f.state, f.user, f.t(), f.p(), edge)
+		.await
+		.unwrap();
+	let g = f.graph().await;
+	assert!(g.node(v(volume)).is_some(), "the volume stays");
+	assert!(g.edges.is_empty());
 }

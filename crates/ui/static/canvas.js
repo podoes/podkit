@@ -333,7 +333,7 @@ const boot = (signal) => {
 		const l = e.target.closest('button.ui-cv-elabel'); if (!l) return;
 		$$('.ui-cv-edge.is-sel', world).forEach((p) => p.classList.remove('is-sel'));
 		edges().find((p) => p.dataset.from === l.dataset.from && p.dataset.to === l.dataset.to && p.dataset.kind === l.dataset.kind)?.classList.add('is-sel');
-		const items = [link(l.dataset.kind === 'env' ? 'Open variables' : l.dataset.kind === 'gateway' ? 'Open the model' : 'Open networks', l.dataset.href)];
+		const items = [link(l.dataset.kind === 'env' ? 'Open variables' : l.dataset.kind === 'gateway' ? 'Open the model' : l.dataset.kind === 'mount' ? 'Open the volume' : 'Open networks', l.dataset.href)];
 		/* a link already staged for removal is brought back from the bar */
 		const staged = l.dataset.staged;
 		if (cv.hasAttribute('data-wire') && staged !== 'remove') items.push(item('unlink', staged ? 'Remove from batch' : 'Unlink…', 'unlink', true));

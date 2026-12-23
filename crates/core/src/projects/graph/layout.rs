@@ -3,7 +3,7 @@
 //! a status change moves nothing.
 //!
 //! Columns are roles, from left to right: the domains that lead in, the applications and
-//! stacks, the databases, the models. A column taller than [`column_rows`] continues in the
+//! stacks, the databases and volumes, the models. A column taller than [`column_rows`] continues in the
 //! next one over, so an environment is wider than it is tall however much it holds. Inside a
 //! column the connected resources come first, each level with what uses it where there is
 //! room, and the unconnected ones follow in the order they were made, so adding one moves
@@ -139,7 +139,7 @@ const ROLES: usize = 3;
 const fn role(kind: ResourceKind) -> usize {
 	match kind {
 		ResourceKind::Application | ResourceKind::Stack => 0,
-		ResourceKind::Database => 1,
+		ResourceKind::Database | ResourceKind::Volume => 1,
 		ResourceKind::Model => 2,
 	}
 }

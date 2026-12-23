@@ -8,7 +8,6 @@ use super::{
 	AppVolume, LABEL_CONSTRAINT, MAX_CONTENT, MOUNT_PATH_CONSTRAINT, MOUNTED_CONSTRAINT, Mounter,
 	NewVolume, Volume, VolumeKind,
 };
-use crate::applications::Application;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
@@ -17,7 +16,7 @@ use crate::ids::{ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, User
 use crate::state::AppState;
 use crate::{environments, scope, validate};
 
-const BAD_PATH: &str = "mount_path must be an absolute path other than /";
+pub(crate) const BAD_PATH: &str = "mount_path must be an absolute path other than /";
 
 fn validation(message: impl Into<String>) -> ServerError {
 	ServerError::Validation(message.into())
@@ -38,23 +37,18 @@ fn path_taken(e: sqlx::Error) -> ServerError {
 }
 
 /// What keeps an application with data volumes from getting another: its failover setting and
-/// a canary rollout without shared volumes.
-async fn data_allowed(db: &PgPool, app: &Application) -> AppResult<()> {
-	if crate::failover::is_auto(db, app.id).await? {
+/// a canary rollout without shared volumes. The canvas asks it too, so a staged mount is
+/// refused with the same words.
+pub(crate) async fn data_allowed(db: &PgPool, app: ApplicationId) -> AppResult<()> {
+	if crate::failover::is_auto(db, app).await? {
 		return Err(validation(
 			"This application is set to fail over to another server, which a volume prevents: its data stays on one server. Turn failover off first.",
 		));
 	}
-	let scaled = crate::replicas::config(db, app.id)
+	let scaled = crate::replicas::config(db, app)
 		.await?
 		.is_some_and(|c| c.is_scaled());
-	crate::canary::check_volumes(
-		db,
-		app.id,
-		super::data_mounts(db, app.id).await? + 1,
-		scaled,
-	)
-	.await
+	crate::canary::check_volumes(db, app, super::data_mounts(db, app).await? + 1, scaled).await
 }
 
 /// Locks the application's row until the transaction ends, and refuses one that is being
@@ -95,7 +89,7 @@ pub async fn create(
 ) -> AppResult<AppVolume> {
 	authorize(db, user, team, Action::Create, Resource::Volume).await?;
 	let mut app = scope::application(db, team, project, app).await?;
-	data_allowed(db, &app).await?;
+	data_allowed(db, app.id).await?;
 	if !validate::abs_path(mount_path) {
 		return Err(validation(BAD_PATH));
 	}
@@ -446,7 +440,7 @@ pub async fn attach(
 		return Err(validation(BAD_PATH));
 	}
 	if volume.kind == VolumeKind::Data {
-		data_allowed(db, &app).await?;
+		data_allowed(db, app.id).await?;
 	}
 
 	let mut tx = db.begin().await?;

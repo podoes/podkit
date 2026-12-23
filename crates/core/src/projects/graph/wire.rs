@@ -3,15 +3,15 @@
 //! write path of its own; this only orders them and checks, before the first change, that
 //! the caller may make every one.
 
-use super::rules::{self, Batch, Change, Plan, Step};
+use super::rules::{self, Batch, Change, MountInput, Plan, Step};
 use super::{Edge, Graph, Node, NodeKey, build};
 use crate::auth::permission::authorize;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, ModelId, NetworkId, ProjectId, StackId, TeamId, UserId};
+use crate::ids::{ApplicationId, ModelId, NetworkId, ProjectId, StackId, TeamId, UserId, VolumeId};
 use crate::projects::overview::ResourceKind;
 use crate::shared_env::resolve;
 use crate::state::AppState;
-use crate::{deployments, env_vars, links, networks, stacks};
+use crate::{deployments, env_vars, links, networks, stacks, volumes};
 
 /// What a plan changed, for the confirmation toast.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,11 +47,12 @@ pub async fn preview(
 	project: ProjectId,
 	from: NodeKey,
 	to: NodeKey,
+	mount: Option<&MountInput>,
 ) -> AppResult<(Graph, Plan)> {
 	let graph = build(s, user, team, project).await?;
 	node(&graph, from)?;
 	node(&graph, to)?;
-	let plan = rules::plan(&graph, from, to).map_err(|r| ServerError::Validation(r.0))?;
+	let plan = rules::plan(&graph, from, to, mount).map_err(|r| ServerError::Validation(r.0))?;
 	allowed(s, user, team, &plan).await?;
 	Ok((graph, plan))
 }
@@ -86,8 +87,9 @@ pub async fn wire(
 	project: ProjectId,
 	from: NodeKey,
 	to: NodeKey,
+	mount: Option<&MountInput>,
 ) -> AppResult<Applied> {
-	let (graph, plan) = preview(s, user, team, project, from, to).await?;
+	let (graph, plan) = preview(s, user, team, project, from, to, mount).await?;
 	run(s, user, team, project, &graph, &plan).await
 }
 
@@ -143,7 +145,8 @@ async fn run_step(
 	match step {
 		Step::JoinNetwork { node: key, .. } => {
 			let n = node(graph, *key)?;
-			let net = networks::ensure_environment(&s.db, n.environment, n.server).await?;
+			let server = n.server.ok_or(ServerError::NotFound)?;
+			let net = networks::ensure_environment(&s.db, n.environment, server).await?;
 			networks::service::attach(s, user, team, net.id, net_kind(*key), key.id, &[]).await?;
 		}
 		Step::LeaveNetwork { node: key, network } => {
@@ -192,6 +195,35 @@ async fn run_step(
 				.ok_or(ServerError::EnvVarNotFound)?;
 			env_vars::service::remove(&s.db, user, team, project, ApplicationId(key.id), id)
 				.await?;
+		}
+		Step::AttachVolume {
+			app,
+			volume,
+			path,
+			read_only,
+		} => {
+			volumes::service::attach(
+				&s.db,
+				user,
+				team,
+				project,
+				ApplicationId(app.id),
+				VolumeId(volume.id),
+				path,
+				*read_only,
+			)
+			.await?;
+		}
+		Step::DetachVolume { app, volume } => {
+			volumes::service::unlink(
+				&s.db,
+				user,
+				team,
+				project,
+				ApplicationId(app.id),
+				VolumeId(volume.id),
+			)
+			.await?;
 		}
 		Step::LinkModel { app, model } => {
 			links::service::link(
@@ -356,5 +388,7 @@ fn net_kind(key: NodeKey) -> networks::ResourceKind {
 		ResourceKind::Database => networks::ResourceKind::Database,
 		ResourceKind::Model => networks::ResourceKind::Model,
 		ResourceKind::Stack => networks::ResourceKind::Stack,
+		// A volume joins no network: no plan asks.
+		ResourceKind::Volume => unreachable!("a volume is on no network"),
 	}
 }

@@ -24,13 +24,15 @@ use crate::models::{self, EngineKind as ModelEngine, ModelStatus};
 use crate::stacks::{self, StackStatus};
 use crate::{scope, servers};
 
-/// The three kinds of thing an environment holds.
+/// The kinds of thing an environment holds. A volume has no run status: it is listed beside
+/// the others, not among them ([`environment_view`] leaves it out).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ResourceKind {
 	Application,
 	Database,
 	Model,
 	Stack,
+	Volume,
 }
 
 impl ResourceKind {
@@ -41,6 +43,7 @@ impl ResourceKind {
 			Self::Database => "Database",
 			Self::Model => "Model",
 			Self::Stack => "Stack",
+			Self::Volume => "Volume",
 		}
 	}
 
@@ -52,14 +55,21 @@ impl ResourceKind {
 			Self::Database => "database",
 			Self::Model => "model",
 			Self::Stack => "stack",
+			Self::Volume => "volume",
 		}
 	}
 
 	#[must_use]
 	pub fn from_slug(slug: &str) -> Option<Self> {
-		[Self::Application, Self::Database, Self::Model, Self::Stack]
-			.into_iter()
-			.find(|k| k.slug() == slug)
+		[
+			Self::Application,
+			Self::Database,
+			Self::Model,
+			Self::Stack,
+			Self::Volume,
+		]
+		.into_iter()
+		.find(|k| k.slug() == slug)
 	}
 }
 
@@ -72,6 +82,8 @@ pub enum ResourceStatus {
 	Database(DatabaseStatus),
 	Model(ModelStatus),
 	Stack(StackStatus),
+	/// A volume does not run.
+	Volume,
 }
 
 /// The mark to draw for a resource: `mark` is a name the logo component knows (`github`,

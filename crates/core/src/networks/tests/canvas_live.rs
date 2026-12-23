@@ -129,7 +129,7 @@ async fn scenario(s: &Setup, live: &Live) {
 	let to = NodeKey::new(ResourceKind::Database, database);
 
 	eprintln!("[canvas_live] wiring app -> database through projects::graph::wire");
-	let applied = wire::wire(&s.state, user, team, project, from, to)
+	let applied = wire::wire(&s.state, user, team, project, from, to, None)
 		.await
 		.unwrap_or_else(|e| panic!("wire failed: {e:?}"));
 	assert_eq!(applied.ends, (from, to));
