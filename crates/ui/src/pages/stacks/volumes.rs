@@ -11,12 +11,11 @@ use super::frame::{self, Tab};
 use crate::components::{card, card_section, empty_state};
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::pages::volume_backups::{self as backups, Kind};
+use crate::pages::volume_backups::{self as backups, Kind, Listing};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::state::AppState;
-use podkit_core::volume_backups::subject::Owner;
 
 pub(super) async fn page(
 	State(s): State<AppState>,
@@ -27,7 +26,7 @@ pub(super) async fn page(
 		return Err(error::page(&ctx, &ServerError::Forbidden));
 	}
 	let l = frame::load(&s, &ctx, project, id).await?;
-	let (views, destinations) = backups::views_for(&s, &ctx, l.project.id, Owner::Stack(id))
+	let (views, destinations) = backups::views_for(&s, &ctx, l.project.id, Listing::Stack(id))
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let base = format!("{}/volumes", l.base(ctx.team.id));

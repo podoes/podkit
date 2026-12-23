@@ -103,7 +103,8 @@ pub async fn facts(
 		slug_taken_on_target,
 		running,
 		has_image,
-		volumes: volumes::list(db, app.id).await?.len(),
+		volumes: volumes::data_mounts(db, app.id).await?,
+		shared_volumes: volumes::shared_data(db, app.id).await?,
 		backup_target,
 		moving: super::moving(db, app.id).await?,
 		deploying: exists(
@@ -241,7 +242,7 @@ pub async fn plan(
 		});
 	}
 	Ok(Plan {
-		volumes: volumes::list(db, application.id).await?.len(),
+		volumes: volumes::data_mounts(db, application.id).await?,
 		destinations: destinations(db, user, team).await?,
 		history: super::list_moves(db, application.id, HISTORY).await?,
 		application,
@@ -329,7 +330,7 @@ pub async fn start(
 	let to = scope::server(&s.db, team, to).await?;
 	crate::edge::check_move(s, &application, &to).await?;
 	let from = scope::server(&s.db, team, application.server_id).await.ok();
-	let volumes = volumes::list(&s.db, application.id).await?.len();
+	let volumes = volumes::data_mounts(&s.db, application.id).await?;
 	// A destination is only used for volumes; one given without volumes is left out.
 	let backup_target = match backup_target.filter(|_| volumes > 0) {
 		Some(id) => {

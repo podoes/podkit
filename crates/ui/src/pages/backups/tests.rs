@@ -1143,7 +1143,7 @@ async fn a_volume_has_a_page_of_its_own_inside_its_project(db: PgPool) {
 	.await;
 	assert!(s.is_success(), "create app: {s} {created}");
 	let application = created["id"].as_i64().unwrap();
-	let volume = podkit_core::volumes::insert(
+	let volume = podkit_core::volumes::seed(
 		&db,
 		podkit_core::ids::ApplicationId(application),
 		"/var/<b>uploads",
@@ -1168,7 +1168,9 @@ async fn a_volume_has_a_page_of_its_own_inside_its_project(db: PgPool) {
 		assert_contains(&page.to_lowercase(), &text.to_lowercase());
 	}
 	assert_not_contains(&page, "<b>uploads");
-	assert_contains(&page, "delete-volume-dialog");
+	// Mounted, so it cannot be deleted from here.
+	assert_contains(&page, "Detach first");
+	assert_not_contains(&page, "delete-volume-dialog");
 	for tab in ["files", "backups", "settings"] {
 		let (s, _) = f.get(&format!("{base}/{tab}")).await;
 		assert_eq!(s, StatusCode::OK, "{tab}");

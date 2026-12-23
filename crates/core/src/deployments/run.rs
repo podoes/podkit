@@ -5,8 +5,7 @@
 
 use futures_util::StreamExt;
 use proto::{
-	Build, BuildOptions, DeploySpec, Event, GitAuth, Phase, RegistryAuth, Routing, Source,
-	Strategy, VolumeMount,
+	Build, BuildOptions, DeploySpec, Event, GitAuth, Phase, RegistryAuth, Routing, Source, Strategy,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -536,19 +535,12 @@ pub(crate) async fn build_spec(
 		.map_err(|e| db_failure(&e))?;
 	let custom =
 		super::routing::custom_routing(state, application, edge.as_ref().unwrap_or(server)).await?;
-	let volumes = volumes::list(&state.db, application.id)
+	let (volumes, files) = volumes::spec(&state.db, &state.secrets, application.id)
 		.await
 		.map_err(|e| {
 			tracing::error!("failed to load volumes: {e}");
 			failed("failed to load volumes")
-		})?
-		.into_iter()
-		.map(|v| VolumeMount {
-			name: v.name,
-			path: v.mount_path,
-			read_only: false,
-		})
-		.collect::<Vec<_>>();
+		})?;
 	// A volume can only be mounted by one container at a time, unless the owner marked the
 	// volumes shared: then the copies roll like any others.
 	let replica_config = crate::replicas::config(&state.db, application.id)
@@ -593,7 +585,10 @@ pub(crate) async fn build_spec(
 				.then(|| crate::tailscale::spec::target_alias(application.id)),
 		)
 		.collect();
-	let mut options = proto::ContainerOptions::default();
+	let mut options = proto::ContainerOptions {
+		files,
+		..Default::default()
+	};
 	if let Some(mcp) = mcp
 		.as_ref()
 		.filter(|m| m.transport == crate::mcp_servers::Transport::Stdio)

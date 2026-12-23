@@ -1,24 +1,25 @@
-//! Which volume a backup is about: an application's volume or a stack's, resolved
-//! inside the caller's team so another team's volume is simply not found.
+//! Which volume a backup is about: a data volume or a stack's, resolved inside the
+//! caller's team so another team's volume is simply not found.
 
 use sqlx::PgPool;
 
-use crate::applications::{self, Application};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, ProjectId, ServerId, StackId, TeamId, VolumeId};
 use crate::stacks::compose::{self, Inputs};
 use crate::stacks::{self, Stack, translate};
 use crate::state::AppState;
-use crate::{scope, volumes};
+use crate::volumes::{self, VolumeKind};
+use crate::{scope, volumes::Volume};
 
-/// The volume a request names. An application volume is a row; a stack volume is a
-/// name in its compose file.
+/// The volume a request names. A data volume is a row, named through an application that
+/// mounts it or on its own; a stack volume is a name in its compose file.
 #[derive(Debug, Clone)]
 pub enum Vol {
 	App {
 		app: ApplicationId,
 		volume: VolumeId,
 	},
+	Volume(VolumeId),
 	Stack {
 		stack: StackId,
 		/// The volume's name in the compose file.
@@ -29,7 +30,8 @@ pub enum Vol {
 /// Who runs on the volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owner {
-	App(ApplicationId),
+	/// Every application that mounts the data volume.
+	Volume(VolumeId),
 	Stack(StackId),
 }
 
@@ -39,38 +41,63 @@ pub struct Subject {
 	pub owner: Owner,
 	pub project: ProjectId,
 	pub server: ServerId,
-	/// Name of the application or stack, for messages.
+	/// Name of the mounting applications or the stack, for messages.
 	pub owner_name: String,
 	/// Podman name of the volume.
 	pub volume_name: String,
-	/// Mount path (application) or compose name (stack).
+	/// Mount path or volume name (data volume) or compose name (stack).
 	pub label: String,
 	pub volume_id: Option<VolumeId>,
 	pub stack_id: Option<StackId>,
+	/// The application the volume was named through.
+	pub app: Option<ApplicationId>,
 }
 
 impl Subject {
-	/// The job lock key that serializes work on the same owner: deploys of an
-	/// application and of a stack use the same ones.
+	/// The job lock key that serializes work on the same owner. The job claim treats a
+	/// volume's key as holding the key of every application that mounts it, so a stop-mode
+	/// copy and a deploy of any mounter never run together.
 	#[must_use]
 	pub fn lock_key(&self) -> String {
 		match self.owner {
-			Owner::App(id) => format!("app:{id}"),
+			Owner::Volume(id) => format!("volume:{id}"),
 			Owner::Stack(id) => format!("stack:{id}"),
 		}
 	}
 
-	fn app(app: &Application, volume: &volumes::Volume) -> Self {
-		Self {
-			owner: Owner::App(app.id),
-			project: app.project_id,
-			server: app.server_id,
-			owner_name: app.name.clone(),
-			volume_name: volume.name.clone(),
-			label: volume.mount_path.clone(),
+	async fn volume(
+		db: &PgPool,
+		project: ProjectId,
+		volume: Volume,
+		through: Option<(ApplicationId, String)>,
+	) -> AppResult<Self> {
+		// Only a data volume has a server, and only it has something to back up.
+		let server = volume.server_id.ok_or(ServerError::VolumeNotFound)?;
+		let mounters: Vec<String> = volumes::mounts_of(db, &[volume.id])
+			.await?
+			.into_iter()
+			.map(|m| m.application)
+			.collect();
+		let owner_name = if mounters.is_empty() {
+			volume.label.clone()
+		} else {
+			mounters.join(", ")
+		};
+		let (app, label) = match through {
+			Some((app, path)) => (Some(app), path),
+			None => (None, volume.label.clone()),
+		};
+		Ok(Self {
+			owner: Owner::Volume(volume.id),
+			project,
+			server,
+			owner_name,
+			volume_name: volume.name,
+			label,
 			volume_id: Some(volume.id),
 			stack_id: None,
-		}
+			app,
+		})
 	}
 
 	fn stack(stack: &Stack, key: &str) -> Self {
@@ -83,6 +110,7 @@ impl Subject {
 			label: key.to_owned(),
 			volume_id: None,
 			stack_id: Some(stack.id),
+			app: None,
 		}
 	}
 }
@@ -104,7 +132,7 @@ pub fn stack_volume_keys(state: &AppState, stack: &Stack) -> Vec<String> {
 	.unwrap_or_default()
 }
 
-/// Every volume of an application, each resolved.
+/// Every data volume an application mounts, each resolved.
 ///
 /// # Errors
 /// The application is not in the team's project.
@@ -115,11 +143,19 @@ pub async fn of_application(
 	app: ApplicationId,
 ) -> AppResult<Vec<Subject>> {
 	let app = scope::application(db, team, project, app).await?;
-	Ok(volumes::list(db, app.id)
-		.await?
-		.iter()
-		.map(|v| Subject::app(&app, v))
-		.collect())
+	let mut out = Vec::new();
+	for mount in volumes::mounts_of_app(db, app.id).await? {
+		if mount.kind != VolumeKind::Data {
+			continue;
+		}
+		if let Some(volume) = volumes::find(db, mount.id).await? {
+			out.push(
+				Subject::volume(db, app.project_id, volume, Some((app.id, mount.mount_path)))
+					.await?,
+			);
+		}
+	}
+	Ok(out)
 }
 
 /// Every volume of a stack's compose file, each resolved.
@@ -152,10 +188,25 @@ pub async fn resolve(
 	match vol {
 		Vol::App { app, volume } => {
 			let app = scope::application(&state.db, team, project, *app).await?;
-			let volume = volumes::find(&state.db, app.id, *volume)
+			let mount = volumes::mounts_of_app(&state.db, app.id)
+				.await?
+				.into_iter()
+				.find(|m| m.id == *volume)
+				.ok_or(ServerError::VolumeNotFound)?;
+			let volume = volumes::find(&state.db, mount.id)
 				.await?
 				.ok_or(ServerError::VolumeNotFound)?;
-			Ok(Subject::app(&app, &volume))
+			Subject::volume(
+				&state.db,
+				app.project_id,
+				volume,
+				Some((app.id, mount.mount_path)),
+			)
+			.await
+		}
+		Vol::Volume(id) => {
+			let volume = volumes::service::scoped(&state.db, team, project, *id).await?;
+			Subject::volume(&state.db, project, volume, None).await
 		}
 		Vol::Stack { stack, key } => {
 			let stack = scope::stack(&state.db, team, project, *stack).await?;
@@ -177,22 +228,19 @@ pub async fn of_policy(
 	policy: &super::Policy,
 ) -> Result<Option<Subject>, sqlx::Error> {
 	if let Some(volume_id) = policy.volume_id {
-		let Some(app_id) = sqlx::query_scalar::<_, ApplicationId>(
-			"SELECT application_id FROM volumes WHERE id = $1",
-		)
-		.bind(volume_id)
-		.fetch_optional(&state.db)
-		.await?
-		else {
+		let Some(volume) = volumes::find(&state.db, volume_id).await? else {
 			return Ok(None);
 		};
-		let Some(app) = applications::find_by_id(&state.db, app_id).await? else {
-			return Ok(None);
+		let project: ProjectId =
+			sqlx::query_scalar("SELECT project_id FROM environments WHERE id = $1")
+				.bind(volume.environment_id)
+				.fetch_one(&state.db)
+				.await?;
+		return match Subject::volume(&state.db, project, volume, None).await {
+			Ok(subject) => Ok(Some(subject)),
+			Err(ServerError::Sqlx(e)) => Err(e),
+			Err(_) => Ok(None),
 		};
-		let Some(volume) = volumes::find(&state.db, app.id, volume_id).await? else {
-			return Ok(None);
-		};
-		return Ok(Some(Subject::app(&app, &volume)));
 	}
 	let Some(stack_id) = policy.stack_id else {
 		return Ok(None);

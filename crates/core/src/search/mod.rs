@@ -20,6 +20,7 @@ pub enum Kind {
 	Application,
 	Database,
 	Model,
+	Volume,
 	Server,
 }
 

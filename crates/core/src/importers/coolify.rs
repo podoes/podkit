@@ -314,6 +314,7 @@ fn new_app(port: i32) -> AppDoc {
 		registry_password: None,
 		domains: Vec::new(),
 		volumes: Vec::new(),
+		mounts: std::collections::BTreeMap::new(),
 		env: std::collections::BTreeMap::new(),
 		models: Vec::new(),
 	}
@@ -588,6 +589,7 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 			app: doc,
 			vars: v.vars,
 			credentials: Vec::new(),
+			files: Vec::new(),
 		},
 	);
 	if let Some(key) = key {

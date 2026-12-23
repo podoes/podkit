@@ -1515,3 +1515,30 @@ async fn iac_cron_another_teams_tasks_are_not_in_an_export_or_a_plan(db: PgPool)
 	.await;
 	assert_eq!(s, StatusCode::NOT_FOUND);
 }
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn iac_a_shared_file_volume_is_made_mounted_and_exported_to_the_same_file(db: PgPool) {
+	let w = World::new(db, "alice").await;
+	let mounted = file(&w.server)
+		.replace(
+			"volumes = [\"/data\"]\n",
+			"volumes = [\"/data\"]\n\n[projects.shop.environments.production.apps.web.mounts.conf]\npath = \"/etc/app.conf\"\nread_only = true\n",
+		)
+		+ "\n[projects.shop.environments.production.volumes.conf]\nkind = \"file\"\ncontent = \"listen 80;\"\n";
+	let (s, applied) = w.apply(&mounted, &secrets(), false).await;
+	assert_eq!(s, StatusCode::OK, "{applied}");
+	let row: (String, String, bool) = sqlx::query_as(
+		"SELECT v.label, m.mount_path, m.read_only FROM volume_mounts m
+		JOIN volumes v ON v.id = m.volume_id WHERE v.kind = 'file'",
+	)
+	.fetch_one(&w.db)
+	.await
+	.unwrap();
+	assert_eq!(row, ("conf".to_owned(), "/etc/app.conf".to_owned(), true));
+
+	let exported = w.export().await;
+	assert!(!exported.contains("listen 80"), "{exported}");
+	assert!(exported.contains("volumes.conf]"), "{exported}");
+	let plan = w.plan(&mounted, &secrets(), false).await;
+	assert!(plan["changes"].as_array().unwrap().is_empty(), "{plan}");
+}

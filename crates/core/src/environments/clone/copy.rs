@@ -67,6 +67,11 @@ pub async fn apply(
 	};
 	let env = environments::insert(&mut *conn, project, name, slug).await?;
 	let mut pairs = Vec::new();
+	let mut cloned = BTreeMap::new();
+	for v in &snap.volumes {
+		let id = volumes::copy(&mut *conn, v.id, env.id, v.standalone).await?;
+		cloned.insert(v.id.0, id);
+	}
 
 	for a in &snap.apps {
 		let old = &a.app;
@@ -117,7 +122,10 @@ pub async fn apply(
 			env_vars::upsert(&mut *conn, new.id, &v.key, value).await?;
 		}
 		for v in &a.volumes {
-			volumes::insert(&mut *conn, new.id, &v.mount_path).await?;
+			if let Some(volume) = cloned.get(&v.id.0) {
+				volumes::insert_mount(&mut *conn, *volume, new.id, &v.mount_path, v.read_only)
+					.await?;
+			}
 		}
 		for n in &a.networks {
 			networks::upsert_member(&mut *conn, *n, ResourceKind::Application, new.id.0, &[])

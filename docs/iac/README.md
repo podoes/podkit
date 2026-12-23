@@ -68,6 +68,12 @@ What an application, database, stack, model and network can say is in the
   describes itself in an `[...apps.<name>.static]` table (`image`, `command`, `output`, `spa`). `port`
   is required. `domains` (custom hostnames) and `volumes` (mount paths) are
   lists; `env` is a table. `models` links the application to models of the same project, by name.
+  `volumes = ["/data"]` is a data volume of the application's own.
+- **Volumes** that stand on their own, are shared, or hold a file are in the environment's
+  `volumes` table: `kind = "file"` with `content` (a `${secret:…}` placeholder when exported), or a
+  data volume with a `server`. An application mounts one with
+  `[...apps.<name>.mounts.<volume>]` (`path`, and `read_only = true` to mount it read only).
+  Pruning a volume that is still mounted is refused.
 - **Databases** are made with a generated password, which is not in the file. Leave `version` out for
   the engine's default.
 - **Stacks** hold their compose file inline. A stack made from a template says so in `source`; its
@@ -164,9 +170,10 @@ A name that does not exist is a **plan issue** that says which one, before anyth
 ```
 
 - **`changes`** is what an apply would do now, in the order it would do it: networks, databases,
-  models, stacks, applications; then deletes in the reverse order. Each is `create`, `update` or
+  models, stacks, volumes, applications; then deletes in the reverse order. Each is `create`, `update` or
   `delete`, with the fields that differ. A collection entry is one field: `env.KEY`,
-  `domain.host.example.com`, `volume./data`, `link.<model>`, `member.<env>/<kind>/<name>`.
+  `domain.host.example.com`, `volume./data`, `mount.<volume>`, `link.<model>`,
+  `member.<env>/<kind>/<name>`.
 - **`will_redeploy`** says that applying replaces something that runs. A database and a model are
   started by the apply itself; an application and a stack take the change on their next deploy, and
   the apply deploys them when asked to (`deploy=true`).
@@ -183,8 +190,8 @@ use, so every permission and every rule of those applies.
 
 - **Permissions are checked first.** Before the first change runs, the permission every change in
   the plan needs is checked. A caller who may not do all of it changes nothing, and gets a `403`.
-- **Dependency order, stop at the first error.** Networks, databases, models, stacks, applications,
-  then links, domains and volumes. The first change that fails stops the run; the answer says what
+- **Dependency order, stop at the first error.** Networks, databases, models, stacks, volumes,
+  applications, then links, domains and mounts. The first change that fails stops the run; the answer says what
   was done (`report.applied`), what failed (`report.failed`) and what did not run (`report.not_run`).
   It is `409` then.
 - **Idempotent.** Apply, then apply again: the second plan is empty.

@@ -22,7 +22,7 @@ use crate::shared_env::{self, Scope, SharedVar};
 use crate::stacks::{self, Stack};
 use crate::state::AppState;
 use crate::volume_backups::subject::stack_volume_keys;
-use crate::volumes::{self, Volume};
+use crate::volumes::{self, AppVolume, Volume, VolumeKind};
 use crate::{domains, scope};
 
 /// Longest name or slug a resource may have.
@@ -31,7 +31,8 @@ const MAX_LEN: usize = 60;
 pub struct AppSnap {
 	pub app: Application,
 	pub env_vars: Vec<EnvVar>,
-	pub volumes: Vec<Volume>,
+	/// What it mounts.
+	pub volumes: Vec<AppVolume>,
 	pub custom_domains: usize,
 	pub links: Vec<Link>,
 	/// The user networks it is attached to.
@@ -71,6 +72,8 @@ pub struct Snapshot {
 	pub shared: Vec<SharedVar>,
 	/// The environment's own networks, one per server.
 	pub env_networks: Vec<Network>,
+	/// The volumes to make again, mounted or not.
+	pub volumes: Vec<Volume>,
 }
 
 impl Snapshot {
@@ -81,6 +84,7 @@ impl Snapshot {
 			&& self.stacks.is_empty()
 			&& self.models.is_empty()
 			&& self.cron.is_empty()
+			&& self.volumes.is_empty()
 	}
 
 	/// The server the clone job is queued on: the first resource's.
@@ -93,6 +97,7 @@ impl Snapshot {
 			.or_else(|| self.stacks.first().map(|s| s.stack.server_id))
 			.or_else(|| self.models.first().map(|m| m.model.server_id))
 			.or_else(|| self.cron.first().map(|t| t.server_id))
+			.or_else(|| self.volumes.iter().find_map(|v| v.server_id))
 	}
 
 	/// Whether there is anything a data copy would copy: a dumpable database or a volume.
@@ -101,7 +106,10 @@ impl Snapshot {
 		self.databases
 			.iter()
 			.any(|d| d.db.engine().dump_ext().is_some())
-			|| self.apps.iter().any(|a| !a.volumes.is_empty())
+			|| self
+				.apps
+				.iter()
+				.any(|a| a.volumes.iter().any(|v| v.kind == VolumeKind::Data))
 			|| self.stacks.iter().any(|s| !s.volumes.is_empty())
 	}
 }
@@ -136,7 +144,7 @@ pub async fn load(s: &AppState, team: TeamId, environment: Environment) -> AppRe
 		}
 		apps.push(AppSnap {
 			env_vars: env_vars::list(db, app.id).await?,
-			volumes: volumes::list(db, app.id).await?,
+			volumes: volumes::mounts_of_app(db, app.id).await?,
 			custom_domains: domains::list(db, app.id).await?.len(),
 			links: links::list(db, app.id).await?,
 			networks: user_networks(db, ResourceKind::Application, app.id.0).await?,
@@ -174,6 +182,8 @@ pub async fn load(s: &AppState, team: TeamId, environment: Environment) -> AppRe
 	)
 	.await?;
 	let env_networks = networks::list_by_environment(db, team, environment.id).await?;
+	let volumes =
+		volumes::list_for_environment(db, environment.project_id, Some(environment.id)).await?;
 	Ok(Snapshot {
 		environment,
 		servers,
@@ -184,6 +194,7 @@ pub async fn load(s: &AppState, team: TeamId, environment: Environment) -> AppRe
 		cron,
 		shared,
 		env_networks,
+		volumes,
 	})
 }
 
@@ -272,15 +283,16 @@ impl Plan {
 			}
 			links += a.links.len();
 			networks += a.networks.len();
+			let data_mounts = a.volumes.iter().filter(|v| v.kind == VolumeKind::Data);
 			let data = if options.data {
-				a.volumes
-					.iter()
+				data_mounts
+					.clone()
 					.map(|v| format!("volume {}", v.mount_path))
 					.collect()
 			} else {
 				Vec::new()
 			};
-			if !options.data && !a.volumes.is_empty() {
+			if !options.data && data_mounts.count() > 0 {
 				notes.push("volumes start empty".to_owned());
 			}
 			items.push(Item {

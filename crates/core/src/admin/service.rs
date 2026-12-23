@@ -153,6 +153,8 @@ pub struct Resources {
 	pub databases: i64,
 	pub models: i64,
 	pub stacks: i64,
+	/// Volumes made on their own; the others go with their applications.
+	pub volumes: i64,
 	/// Servers the team added; the `local` server (this host) is not counted.
 	pub servers: i64,
 	/// Model downloads of the team: their volumes stay on the host when the rows go.
@@ -173,6 +175,7 @@ impl Resources {
 			+ self.databases
 			+ self.models
 			+ self.stacks
+			+ self.volumes
 			+ self.servers
 			+ self.model_files
 			+ self.tunnels
@@ -189,6 +192,7 @@ impl Resources {
 			(self.databases, "database"),
 			(self.models, "model"),
 			(self.stacks, "stack"),
+			(self.volumes, "volume"),
 			(self.servers, "server"),
 			(self.model_files, "model file"),
 			(self.tunnels, "tunnel"),
@@ -661,6 +665,8 @@ async fn resources(db: impl sqlx::PgExecutor<'_>, team: TeamId) -> Result<Resour
 			(SELECT COUNT(*) FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1) AS databases,
 			(SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1) AS models,
 			(SELECT COUNT(*) FROM stacks k JOIN projects p ON p.id = k.project_id WHERE p.team_id = $1) AS stacks,
+			(SELECT COUNT(*) FROM volumes v JOIN environments e ON e.id = v.environment_id
+				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1 AND v.standalone) AS volumes,
 			(SELECT COUNT(*) FROM servers s WHERE s.team_id = $1 AND NOT s.is_local) AS servers,
 			(SELECT COUNT(*) FROM model_files f WHERE f.team_id = $1) AS model_files,
 			(SELECT COUNT(*) FROM server_tunnels t
@@ -898,6 +904,10 @@ async fn borrowers(
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
 			SELECT p.team_id FROM cron_tasks r JOIN projects p ON p.id = r.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
+			SELECT p.team_id FROM volumes r JOIN environments e ON e.id = r.environment_id
+				JOIN projects p ON p.id = e.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
 			SELECT r.team_id FROM model_files r JOIN servers s ON s.id = r.server_id

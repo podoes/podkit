@@ -398,16 +398,10 @@ async fn container_target(state: &AppState, task: &CronTask) -> Result<CronTarge
 		tracing::error!("failed to resolve networks: {e}");
 		failed("failed to resolve the application's networks")
 	})?;
-	let volumes = volumes::list(&state.db, app.id)
+	// A one-shot container has no way to carry file volumes (the agent's request has no files).
+	let (volumes, _) = volumes::spec(&state.db, &state.secrets, app.id)
 		.await
-		.map_err(|e| db_failure(&e))?
-		.into_iter()
-		.map(|v| proto::VolumeMount {
-			name: v.name,
-			path: v.mount_path,
-			read_only: false,
-		})
-		.collect();
+		.map_err(|e| db_failure(&e))?;
 	let (memory_bytes, cpu_cores) = limited(
 		state,
 		task,

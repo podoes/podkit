@@ -49,6 +49,8 @@ use podkit_core::projects::overview::{
 use podkit_core::projects::trends::{self, Trends};
 use podkit_core::scanning::{Badge, BadgeState, Subject};
 use podkit_core::state::AppState;
+use podkit_core::volumes::VolumeKind;
+use podkit_core::volumes::service::{self as volumes, Summary};
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -385,6 +387,63 @@ struct Listing<'a> {
 	seen: Option<&'a str>,
 	badges: &'a Badges,
 	trends: &'a Trends,
+	volumes: &'a [Summary],
+}
+
+/// The environment's volumes, for someone who may read them.
+async fn volumes_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Vec<Summary> {
+	volumes::list_in_project(
+		&s.db,
+		ctx.user.id,
+		ctx.team.id,
+		view.project.id,
+		Some(view.environment.id),
+	)
+	.await
+	.unwrap_or_default()
+}
+
+/// The environment's volumes, by the search box: the type filter picks among the other
+/// resources, so it hides them.
+fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
+	let q = filter.q.to_lowercase();
+	let shown: Vec<&Summary> = list
+		.volumes
+		.iter()
+		.filter(|v| filter.kind.is_none() && v.volume.label.to_lowercase().contains(&q))
+		.collect();
+	let base = project_url(list.ctx.team.id, list.view.project.id);
+	html! {
+		@if !shown.is_empty() {
+			section class="ui-card ui-res-panel" aria-label="Volumes" {
+				div class="ui-res-panel-h" { h2 class="ui-card-title" { "Volumes" } }
+				ul class="ui-res-rows" {
+					@for v in shown {
+						@let file = v.volume.kind == VolumeKind::File;
+						li class="ui-res ui-res-row" data-kind="volume" data-resource=(v.volume.id) {
+							div class="ui-res-logo" {
+								span class="ui-res-tile" aria-hidden="true" {
+									(icon(if file { "file-text" } else { "hard-drive" }))
+								}
+							}
+							div class="ui-res-main" {
+								h3 class="ui-res-name" {
+									a href=(format!("{base}/volumes/{}", v.volume.id)) class="ui-res-link" { (v.volume.label) }
+								}
+								span class="ui-res-kind" { span class="ui-visually-hidden" { "Volume" } }
+							}
+							p class="ui-res-sub" {
+								span {
+									(if file { "File" } else { "Data volume" }) " \u{b7} "
+									(v.mounted_by.len()) (if v.mounted_by.len() == 1 { " app" } else { " apps" })
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 /// The memory of a resource over the last day, as a small line under its card.
@@ -611,6 +670,7 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 					}
 				}
 			}
+			(volumes_panel(list, filter))
 		}
 	}
 }
@@ -1145,6 +1205,7 @@ async fn render(
 		.await
 		.unwrap_or_default();
 	let pool = super::pool::section(s, ctx, view.project.id, view.environment.id).await;
+	let volumes = volumes_of(s, ctx, &view).await;
 	let list = Listing {
 		s,
 		ctx,
@@ -1153,6 +1214,7 @@ async fn render(
 		seen: None,
 		badges: &badges,
 		trends: &trends,
+		volumes: &volumes,
 	};
 	let requests = requests_card(&list, &records);
 	let memory = memory_card(&list);
@@ -1230,6 +1292,7 @@ async fn resources(
 			let badges = badges_of(&s, &ctx, &view).await;
 			let trends = trends_of(&s, &ctx, &view).await;
 			let now = OffsetDateTime::now_utc();
+			let volumes = volumes_of(&s, &ctx, &view).await;
 			let list = Listing {
 				s: &s,
 				ctx: &ctx,
@@ -1238,6 +1301,7 @@ async fn resources(
 				seen,
 				badges: &badges,
 				trends: &trends,
+				volumes: &volumes,
 			};
 			// What is deploying, the summary and the activity move with the rows: refresh
 			// them too.

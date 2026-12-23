@@ -15,6 +15,8 @@ use crate::volume_backups::DEFAULT_KEEP;
 /// Who owns the data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owner {
+	/// A data volume no application mounts.
+	Volume(VolumeId),
 	Database(DatabaseId),
 	Application(ApplicationId),
 	Stack(StackId),
@@ -87,17 +89,23 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Cove
 				WHERE database_id = d.id ORDER BY id DESC LIMIT 1) l ON TRUE
 			WHERE p.team_id = $1 AND $2 AND d.engine <> 'redis'
 			UNION ALL
-			SELECT 'application', a.project_id, a.id, a.name::TEXT, v.mount_path::TEXT, v.id,
+			SELECT CASE WHEN m.id IS NULL THEN 'volume' ELSE 'application' END, e.project_id,
+				COALESCE(m.id, v.id), COALESCE(m.name, v.label)::TEXT,
+				COALESCE(m.mount_path, v.label)::TEXT, v.id,
 				vp.schedule::TEXT, COALESCE(vp.keep, $5), vp.target_id, l.status, l.size_bytes,
 				l.created_at,
 				EXISTS (SELECT 1 FROM volume_backups b WHERE b.policy_id = vp.id
 					AND b.status = 'succeeded' AND b.target_id IS NOT NULL)
-			FROM volumes v JOIN applications a ON a.id = v.application_id
-			JOIN projects p ON p.id = a.project_id
+			FROM volumes v JOIN environments e ON e.id = v.environment_id
+			JOIN projects p ON p.id = e.project_id
+			-- The volume is listed once, under the first application that mounts it.
+			LEFT JOIN LATERAL (SELECT a.id, a.name, vm.mount_path FROM volume_mounts vm
+				JOIN applications a ON a.id = vm.application_id
+				WHERE vm.volume_id = v.id ORDER BY a.name, a.id LIMIT 1) m ON TRUE
 			LEFT JOIN volume_backup_policies vp ON vp.volume_id = v.id
 			LEFT JOIN LATERAL (SELECT status, size_bytes, created_at FROM volume_backups
 				WHERE policy_id = vp.id ORDER BY id DESC LIMIT 1) l ON TRUE
-			WHERE p.team_id = $1 AND $3
+			WHERE p.team_id = $1 AND $3 AND v.kind = 'data'
 			UNION ALL
 			SELECT 'stack', s.project_id, s.id, s.name::TEXT, vp.label::TEXT, NULL::BIGINT,
 				vp.schedule::TEXT,
@@ -125,6 +133,7 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Cove
 			owner: match r.kind.as_str() {
 				"database" => Owner::Database(DatabaseId(r.owner)),
 				"application" => Owner::Application(ApplicationId(r.owner)),
+				"volume" => Owner::Volume(VolumeId(r.owner)),
 				_ => Owner::Stack(StackId(r.owner)),
 			},
 			name: r.name,
