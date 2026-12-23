@@ -13,16 +13,20 @@ use serde_json::{Map, Value, json};
 
 use super::form::{AppSignals, HELP};
 use super::{
-	AppPath, Tab, app_url, forbid_unless_allowed, load, page, saved_slot, switch_row, toast_ok,
+	AppPath, Tab, app_url, chrome, forbid_unless_allowed, load, page, replica_list, saved_slot,
+	switch_row, toast_ok,
 };
-use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
+use crate::components::{
+	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar, save_bar_saved, soon_tag,
+	table,
+};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ApplicationId, ProjectId};
 use podkit_core::replicas::ReplicaConfig;
-use podkit_core::replicas::service::{self, ReplicaInput, Settings};
+use podkit_core::replicas::service::{self, Live, ReplicaInput, Settings};
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -40,6 +44,45 @@ pub fn router() -> Router<AppState> {
 /// The heading of the copies running now.
 const RUNNING: &str = "Running now";
 
+/// The copies running now, in a card. `#replicas` is patched every 30 seconds while the tab is
+/// visible. Every copy runs on the application's server.
+fn running_card(server: &str, live: &Live, refresh: &str) -> Markup {
+	let rows: Vec<Vec<Markup>> = live
+		.rows
+		.iter()
+		.map(|row| {
+			vec![
+				html! { code class="font-mono" title=(row.name) { "Replica " (row.number) } },
+				html! { (server) },
+				chrome::dot(replica_list::shape(row.state), row.state.label()),
+				html! { (row.restarts) },
+				html! { (row.cpu.map_or_else(|| "\u{2014}".to_owned(), |c| format!("{c:.1}%"))) },
+				html! { (row.mem.map_or_else(|| "\u{2014}".to_owned(), |m| chrome::bytes(i64::try_from(m).unwrap_or(i64::MAX)))) },
+			]
+		})
+		.collect();
+	let on_interval = format!("document.hidden || @get({})", js_string(refresh));
+	let verdict = live.rollup.label();
+	html! {
+		div id="replicas" "data-on-interval__duration.30s"=(on_interval) {
+			(card(&html! {
+				(card_section(RUNNING, Some(&verdict), None))
+				@if rows.is_empty() {
+					(card_content(&html! {
+						p class="text-sm text-muted-foreground" {
+							"No replica is running yet. They appear here once a deploy has started them."
+						}
+					}))
+				} @else {
+					div class="ui-card-table" {
+						(table("replicas-table", "Replicas of this application", &["Replica", "Server", "Status", "Restarts", "CPU", "Memory"], &rows))
+					}
+				}
+			}))
+		}
+	}
+}
+
 /// The table of running copies alone, which the page asks for while it is open.
 async fn running(
 	State(s): State<AppState>,
@@ -48,8 +91,20 @@ async fn running(
 ) -> Response {
 	match service::status(&s, ctx.user.id, ctx.team.id, project, app).await {
 		Ok(Some(live)) => {
+			let server = match podkit_core::applications::service::get(
+				&s.db,
+				ctx.user.id,
+				ctx.team.id,
+				project,
+				app,
+			)
+			.await
+			{
+				Ok(found) => found.server_name,
+				Err(e) => return error::action(&e),
+			};
 			let refresh = format!("{}/replicas/running", app_url(ctx.team.id, project, app));
-			sse::patch(&super::replica_list::section(RUNNING, &live, &refresh)).into_response()
+			sse::patch(&running_card(&server, &live, &refresh)).into_response()
 		}
 		Ok(None) => StatusCode::NO_CONTENT.into_response(),
 		Err(e) => error::action(&e),
@@ -87,7 +142,7 @@ async fn replicas_page(
 				form class="flex flex-col gap-6" "data-on:submit"=(post) {
 					(card(&html! {
 						(card_section("Replicas", Some(lead), None))
-						(card_content(&html! { div class="flex flex-col gap-4" { (fields(&settings)) } }))
+						(card_content(&html! { div class="flex flex-col gap-4" { (fields(&settings, &app.server_name)) } }))
 					}))
 					(save_bar(FIELDS))
 				}
@@ -98,7 +153,7 @@ async fn replicas_page(
 				}))
 			}
 			@if let Some(live) = &live {
-				(super::replica_list::section(RUNNING, live, &format!("{base}/replicas/running")))
+				(running_card(&app.server_name, live, &format!("{base}/replicas/running")))
 			}
 		}
 	};
@@ -178,14 +233,19 @@ fn number(label: &str, signal: &str, help: &str) -> Markup {
 }
 
 /// The fields. The rollout limits only show while there is more than one replica to roll.
-fn fields(settings: &Settings) -> Markup {
+fn fields(settings: &Settings, server: &str) -> Markup {
 	html! {
-		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+		div class="ui-field-pair" {
 			(number(
 				"Replicas",
 				"rp_count",
-				"Copies to run, 1 to 10. Traefik shares requests between them, round robin.",
+				"1 to 10.",
 			))
+			label class=(LABEL) {
+				span class="flex items-center gap-2" { "Spread across" (soon_tag()) }
+				select class=(SELECT) disabled { option { (server) " only" } }
+				span class=(HELP) { "Traefik shares requests between the copies, round robin. Spreading them over servers is coming later." }
+			}
 		}
 		div class="flex flex-col gap-4" "data-show"="Number($rp_count) > 1" {
 			(switch_row("rp-sticky", "rp_sticky", "Keep a visitor on one replica (cookie)", None, false))
@@ -194,17 +254,21 @@ fn fields(settings: &Settings) -> Markup {
 				(switch_row("rp-shared", "rp_shared", "This application's volumes are safe to share between replicas",
 					Some(&format!("It has {count}. Replicas write the same files, so more than one is refused until you vouch for them.")), false))
 			}
-			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-				(number(
-					"Extra replicas during an update",
-					"rp_surge",
-					"Started next to the old ones, then the old ones go.",
-				))
-				(number(
-					"Replicas that may be down",
-					"rp_unavail",
-					"Used when the extra is 0: old replicas stop first.",
-				))
+			p class="ui-hint" { "Deploys are rolling: a new copy starts, it is waited for, then an old one goes." }
+			details class="ui-disclosure" {
+				summary { "Rollout" }
+				div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2" {
+					(number(
+						"Extra replicas during an update",
+						"rp_surge",
+						"Started next to the old ones, then the old ones go.",
+					))
+					(number(
+						"Replicas that may be down",
+						"rp_unavail",
+						"Used when the extra is 0: old replicas stop first.",
+					))
+				}
 			}
 		}
 	}
@@ -276,16 +340,22 @@ mod tests {
 
 	#[test]
 	fn replicas_fields_offer_the_shared_volume_vouch_only_with_volumes() {
-		let none = fields(&Settings {
-			config: ReplicaConfig::default(),
-			volumes: 0,
-		})
+		let none = fields(
+			&Settings {
+				config: ReplicaConfig::default(),
+				volumes: 0,
+			},
+			"local",
+		)
 		.into_string();
 		assert!(!none.contains("rp_shared"), "{none}");
-		let some = fields(&Settings {
-			config: ReplicaConfig::default(),
-			volumes: 2,
-		})
+		let some = fields(
+			&Settings {
+				config: ReplicaConfig::default(),
+				volumes: 2,
+			},
+			"local",
+		)
 		.into_string();
 		assert!(some.contains("data-bind=\"rp_shared\""), "{some}");
 		assert!(some.contains("2 volumes"), "{some}");

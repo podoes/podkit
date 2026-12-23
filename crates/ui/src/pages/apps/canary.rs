@@ -14,7 +14,10 @@ use super::form::HELP;
 use super::{
 	AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot, switch_row,
 };
-use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
+use crate::components::{
+	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section, later_controls,
+	save_bar, save_bar_saved, soon_tag,
+};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -53,7 +56,7 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 					(switch_row("cn-on", "cn_on", "Release new versions to a share of traffic first", None, false))
 					div class="grid grid-cols-1 gap-4 sm:grid-cols-3" "data-show"="$cn_on" {
 						label class=(LABEL) {
-							"Step (percent of sessions)"
+							"Start with (percent of sessions)"
 							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
 								autocomplete="off" "data-bind:cn_step";
 							span class=(HELP) { "1 to 100. The first share, and what each interval adds." }
@@ -107,7 +110,22 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 		} @else {
 			(card(&html! { (head) (body) }))
 		}
+		(in_progress())
 	}
+}
+
+/// The running rollout with its two decisions: designed, with nothing to show it from yet.
+/// podgate promotes or pulls a canary back on its own.
+fn in_progress() -> Markup {
+	card(&html! {
+		(card_section("Canary in progress", Some("A rollout's shares will show here while it runs, with a button to promote it or pull it back."), Some(&soon_tag())))
+		(card_content(&later_controls("canary-decide", &html! {
+			div class="flex flex-wrap gap-3" {
+				button type="button" class=(button_class(Variant::Secondary, Size::Md)) { "Promote to 100%" }
+				button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Roll back" }
+			}
+		})))
+	})
 }
 
 async fn canary_page(

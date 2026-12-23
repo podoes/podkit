@@ -12,7 +12,9 @@ use serde_json::json;
 
 use super::form::HELP;
 use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot};
-use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
+use crate::components::{
+	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar, save_bar_saved,
+};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -28,6 +30,31 @@ pub fn router() -> Router<AppState> {
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/sleep",
 		get(sleep_page).post(set),
 	)
+}
+
+/// The idle times offered, in seconds. A stored time that is none of them stays an option.
+const IDLE: &[(i32, &str)] = &[
+	(300, "5 minutes"),
+	(900, "15 minutes"),
+	(1800, "30 minutes"),
+	(3600, "1 hour"),
+	(21_600, "6 hours"),
+	(86_400, "24 hours"),
+];
+
+fn idle_field(current: Option<i32>) -> Markup {
+	let other = current.filter(|c| IDLE.iter().all(|(s, _)| s != c));
+	html! {
+		label class=(LABEL) {
+			"Idle for"
+			select class=(SELECT) "data-bind:sl_idle" {
+				button { selectedcontent {} }
+				option value="" { "Never, it stays awake" }
+				@if let Some(seconds) = other { option value=(seconds) { (seconds) " seconds" } }
+				@for (seconds, label) in IDLE { option value=(seconds) { (label) } }
+			}
+		}
+	}
 }
 
 fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
@@ -54,14 +81,11 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 							small { "Stops the container when no request comes, and starts it on the next one. The visitor waits for it." }
 						}
 					}
-					div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-						label class=(LABEL) {
-							"Sleep after (seconds without a request)"
-							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-								autocomplete="off" placeholder="Off" "data-bind:sl_idle";
-							span class=(HELP) { "60 to 86400. Empty keeps it awake." }
-						}
-						label class=(LABEL) {
+					(idle_field(view.settings.sleep_after_s))
+					p class="ui-hint" { "The first request after sleeping waits for the application to start." }
+					details class="ui-disclosure" {
+						summary { "How long a request waits" }
+						label class={ (LABEL) " pt-4" } {
 							"A request waits for it to start (seconds)"
 							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
 								autocomplete="off" "data-bind:sl_wake";

@@ -11,7 +11,10 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot};
-use crate::components::{card, card_content, card_section, save_bar, save_bar_saved};
+use crate::components::{
+	LABEL, SELECT, Size, Variant, card, card_content, card_section, later_controls, link_button,
+	save_bar, save_bar_saved, soon_tag,
+};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -27,6 +30,7 @@ pub fn router() -> Router<AppState> {
 	)
 }
 
+/// `base` is the application's address, for the way to its volumes.
 fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
@@ -49,8 +53,17 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 						@else { "Nothing moves it when its server is down." }
 					}
 				}
+				(later_controls("standby", &html! {
+					label class=(LABEL) {
+						span class="flex items-center gap-2" { "Standby server" (soon_tag()) }
+						select class=(SELECT) { option { "Any healthy server of the environment's pool" } }
+					}
+				}))
 				@if view.mode == Mode::Off {
 					(refusals("It cannot be turned on yet", &view.refusals))
+					@if view.refusals.iter().any(|r| r.contains("volume")) {
+						div { (link_button(Variant::Outline, Size::Sm, &format!("{base}/volumes"), &html! { "Volumes" })) }
+					}
 				}
 				@if let Some(attempt) = &view.attempt {
 					p class="text-xs text-muted-foreground" {
