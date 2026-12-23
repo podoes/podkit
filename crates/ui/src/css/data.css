@@ -7,7 +7,8 @@
 .ui-head.ui-reshead > .ui-head-id { flex-basis: 12rem; }
 @media (max-width: 40rem) {
   .ui-head.ui-reshead:has(> .ui-app-compact) { flex-wrap: nowrap; align-items: flex-start; }
-  .ui-head.ui-reshead:has(> .ui-app-compact) > .ui-head-id { flex-basis: 0; min-width: 0; }
+  .ui-head.ui-reshead:has(> .ui-app-compact) > .ui-head-id { flex: 1 1 0; min-width: 0; }
+  .ui-head.ui-reshead > .ui-app-compact { flex: 0 0 auto; width: auto; margin-inline-start: auto; }
   .ui-reshead .ui-head-sub { overflow-wrap: anywhere; }
 }
 .ui-reshead-kind { margin: 0; color: var(--subtle-foreground); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
