@@ -46,7 +46,7 @@ have no such requirement.
 
 ## Lending a server
 
-The team that owns a server can lend it to another team by the other team's slug (the server's page, or
+The team that owns a server can lend it to another team by the other team's slug (the server's **Settings** tab, or
 `POST /api/v1/teams/{team}/servers/{server}/grants` with `{"team_slug": ".."}`). The other team can then put
 applications, databases, models and stacks on it, pin them there or include the server in a pool, and run,
 stop and delete them. It cannot open a shell, change the firewall, bootstrap, drain, remove or lend on the

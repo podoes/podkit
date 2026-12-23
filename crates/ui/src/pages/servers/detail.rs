@@ -1,6 +1,6 @@
-//! A server's Overview: status and facts (with the hardware the agent reported), what runs on
-//! it, the live bootstrap log, re-run, host key reset (behind a confirm), drain (`super::drain`) and delete
-//! (behind a confirm).
+//! A server's Overview: status and facts (with the hardware the agent reported), its load, drain
+//! (`super::drain`) and the live bootstrap log, plus the frame and the actions its other pages share
+//! (re-run bootstrap, host key reset and delete, the last two behind a confirm).
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -11,24 +11,21 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::usage::memory_of;
+use super::usage::{load_ring, memory_of, percent};
 use super::{
-	ServerTab, crumbs, detail_url, host_port, human_mb, list_url, local_badge, server_tabs,
+	ServerTab, crumbs, detail_url, host_port, human_mb, list_url, local_badge, server_mark,
+	server_tabs,
 };
-use crate::charts::{Unit, format_value};
 use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, INPUT, banner, dialog, dialog_cancel,
-	dialog_open_button, icon, table,
+	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, INPUT, Size, Variant, banner, button_class, dialog,
+	dialog_cancel, icon, later_controls, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::live::{job_log, log_view};
-use crate::pages::infrastructure::{kind_label, resource_href, state_of};
 use crate::pages::projects::cards::relative_time;
-use crate::pages::security;
 use crate::status::{Status, poll, status_badge};
 use crate::{error, sse};
-use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::infrastructure::service::{self as infrastructure_service, Tenant};
@@ -36,14 +33,14 @@ use podkit_core::jobs::{Job, JobStatus};
 use podkit_core::metrics::forecast::{self, DiskForecast};
 use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
 use podkit_core::servers::PodmanFacts;
-use podkit_core::servers::health::{self, Availability};
+use podkit_core::servers::health::{self, Availability, State as HealthState};
 use podkit_core::servers::service;
 use podkit_core::servers::{Server, host_key_fingerprint};
 use podkit_core::state::AppState;
 
 const LOG_ID: &str = "bootstrap-log";
-const RESET_DIALOG: &str = "reset-host-key";
-const DELETE_DIALOG: &str = "delete-server";
+pub(super) const RESET_DIALOG: &str = "reset-host-key";
+pub(super) const DELETE_DIALOG: &str = "delete-server";
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -177,6 +174,10 @@ fn hardware_strip(server: &Server, forecast: Option<DiskForecast>) -> Markup {
 }
 
 /// Status, message, hardware and facts of one server; patched in place by the poll.
+#[allow(
+	clippy::too_many_arguments,
+	reason = "one argument per fact the region shows"
+)]
 fn status_region(
 	ctx: &TeamCtx,
 	server: &Server,
@@ -271,23 +272,7 @@ fn caller_address_note(podman: &PodmanFacts) -> Option<Markup> {
 	))
 }
 
-/// Re-run, reset host key and delete: the page's actions. The last two open a confirm.
-fn actions(ctx: &TeamCtx, server: &Server, can_update: bool, can_delete: bool) -> Markup {
-	let base = detail_url(ctx.team.id, server.id);
-	let rerun = format!("@post('{base}/bootstrap')");
-	html! {
-		(super::drain::open_button(ctx, server))
-		@if can_update {
-			button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(rerun) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("refresh-cw")) "Re-run bootstrap" }
-			(dialog_open_button(RESET_DIALOG, BUTTON_OUTLINE, &html! { (icon("key-round")) "Reset host key" }))
-		}
-		@if can_delete {
-			(dialog_open_button(DELETE_DIALOG, BUTTON_DANGER, &html! { (icon("trash-2")) "Delete server" }))
-		}
-	}
-}
-
-fn reset_dialog(ctx: &TeamCtx, server: &Server) -> Markup {
+pub(super) fn reset_dialog(ctx: &TeamCtx, server: &Server) -> Markup {
 	let reset = format!(
 		"@post('{}/bootstrap?reset_host_key=true')",
 		detail_url(ctx.team.id, server.id)
@@ -312,7 +297,7 @@ fn reset_dialog(ctx: &TeamCtx, server: &Server) -> Markup {
 	)
 }
 
-fn delete_dialog(ctx: &TeamCtx, server: &Server) -> Markup {
+pub(super) fn delete_dialog(ctx: &TeamCtx, server: &Server, here: &[&str]) -> Markup {
 	let post = format!("@post('{}/delete')", detail_url(ctx.team.id, server.id));
 	dialog(
 		DELETE_DIALOG,
@@ -320,6 +305,13 @@ fn delete_dialog(ctx: &TeamCtx, server: &Server) -> Markup {
 		Some("podkit forgets this server. Nothing is removed from the host itself."),
 		&html! {
 			div class="flex flex-col gap-3" {
+				p {
+					@if here.is_empty() {
+						"Nothing of yours runs on it."
+					} @else {
+						"Runs on it now: " (here.join(", ")) ". A server that still runs applications or databases is not deleted."
+					}
+				}
 				p { "Type " strong { (server.name) } " to confirm." }
 				input class=(INPUT) type="text" autocomplete="off" aria-label="Server name" "data-bind:confirm";
 				(action_error("_delete_error"))
@@ -333,13 +325,18 @@ fn delete_dialog(ctx: &TeamCtx, server: &Server) -> Markup {
 }
 
 /// The state beside the server's name; the status poll patches it.
-fn header_badge(server: &Server) -> Markup {
-	html! { span id="server-badge" { (status_badge(server.status)) } }
+fn header_badge(server: &Server, health: Option<HealthState>, draining: bool) -> Markup {
+	html! { span id="server-badge" { (server_mark(server.status, health, draining)) } }
 }
 
-/// The header every page of a server shares: name, state, address, the page's actions and
-/// the tabs.
-pub(crate) fn header(team: TeamId, server: &Server, tab: ServerTab, actions: &Markup) -> Markup {
+fn header_with(
+	team: TeamId,
+	server: &Server,
+	tab: ServerTab,
+	actions: &Markup,
+	health: Option<HealthState>,
+	draining: bool,
+) -> Markup {
 	html! {
 		div class="ui-stack" {
 			header class="ui-page-head" {
@@ -347,7 +344,7 @@ pub(crate) fn header(team: TeamId, server: &Server, tab: ServerTab, actions: &Ma
 					p class="ui-eyebrow" { a href=(list_url(team)) { "Servers" } }
 					div class="ui-srv-title" {
 						h1 { (server.name) }
-						(header_badge(server))
+						(header_badge(server, health, draining))
 						@if server.is_local { (local_badge()) }
 					}
 					p class="ui-lede" {
@@ -364,41 +361,107 @@ pub(crate) fn header(team: TeamId, server: &Server, tab: ServerTab, actions: &Ma
 	}
 }
 
-/// What runs on the server: who uses its memory, and each resource with its state.
-fn runs_here(
+/// The header the pages of other areas share (Networks, Firewall): name, state, address,
+/// their actions and the tabs. They do not load health or drains, so the word is the
+/// server's status alone.
+pub(crate) fn header(team: TeamId, server: &Server, tab: ServerTab, actions: &Markup) -> Markup {
+	header_with(team, server, tab, actions, None, false)
+}
+
+/// What every one of the server's own pages loads and draws around its content: the header
+/// with its actions, and the drain dialog those open.
+pub(super) struct Frame {
+	pub found: service::ServerDetail,
+	pub availability: Availability,
+	pub draining_since: Option<time::OffsetDateTime>,
+}
+
+impl Frame {
+	pub(super) async fn load(
+		s: &AppState,
+		ctx: &TeamCtx,
+		id: ServerId,
+	) -> Result<Self, ServerError> {
+		let found = service::get(&s.db, ctx.user.id, ctx.team.id, id).await?;
+		let availability = load_availability(s, id).await?;
+		let draining_since = podkit_core::moves::draining_since(&s.db, id).await?;
+		Ok(Self {
+			found,
+			availability,
+			draining_since,
+		})
+	}
+
+	pub(super) fn server(&self) -> &Server {
+		&self.found.server
+	}
+
+	pub(super) fn render(
+		&self,
+		ctx: &TeamCtx,
+		tab: ServerTab,
+		title: Option<&str>,
+		content: &Markup,
+	) -> Markup {
+		let server = self.server();
+		let mut crumbs = crumbs(ctx);
+		let url = detail_url(ctx.team.id, server.id);
+		crumbs.push((server.name.as_str(), title.map(|_| url)));
+		if let Some(title) = title {
+			crumbs.push((title, None));
+		}
+		// A server terminal is designed and has no backend, so its button does nothing.
+		let actions = html! {
+			(later_controls("server-terminal", &html! {
+				button type="button" class=(BUTTON_OUTLINE) { (icon("terminal")) "Terminal" (soon_tag()) }
+			}))
+			(super::drain::open_button(ctx, server))
+		};
+		let body = html! {
+			div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}" {
+				(header_with(ctx.team.id, server, tab, &actions, self.availability.state, self.draining_since.is_some()))
+				(form_error())
+				(content)
+				(super::drain::dialog_for(ctx, server))
+			}
+		};
+		let page = match title {
+			Some(title) => format!("{} · {title}", server.name),
+			None => server.name.clone(),
+		};
+		app_page(ctx, &page, &crumbs, &body)
+	}
+}
+
+/// The newest processor, memory and disk figures, who uses the memory, and the way to the
+/// charts and to the list of what runs here.
+fn load_card(
 	ctx: &TeamCtx,
 	server: ServerId,
 	point: Option<&ServerPoint>,
 	tenants: &[Tenant],
 ) -> Markup {
-	let here: Vec<&Tenant> = tenants.iter().filter(|t| t.server_id == server).collect();
-	let rows: Vec<Vec<Markup>> = here
-		.iter()
-		.map(|t| {
-			vec![
-				html! {
-					span class="ui-infra-what" {
-						a class="font-medium underline-offset-4 hover:underline" href=(resource_href(ctx.team.id, t.project_id, &t.kind, t.id)) { (t.name) }
-						span class="ui-row-sub" { (t.project_name) " / " (t.environment_name) }
-					}
-				},
-				html! { (kind_label(&t.kind)) },
-				crate::components::status_badge(state_of(&t.status)),
-				html! {
-					@if let Some(mem) = t.mem { (format_value(Unit::Bytes, mem as f64)) }
-					@else { span class="text-muted-foreground" { "–" } }
-				},
-			]
-		})
-		.collect();
+	let here = tenants.iter().filter(|t| t.server_id == server).count();
+	let base = detail_url(ctx.team.id, server);
 	html! {
 		section class="ui-stack" aria-labelledby="runs-title" {
-			h2 id="runs-title" class="ui-sec-h" { "Runs here" }
-			@if let Some(p) = point.filter(|p| p.mem_total > 0) { (memory_of(p, tenants, server)) }
-			@if rows.is_empty() {
-				p class="ui-lede" { "Nothing runs here yet." }
+			div class="ui-srv-cardhead" {
+				h2 id="runs-title" class="ui-sec-h" { "Runs here" }
+				div class="ui-srv-cardact" {
+					a class=(button_class(Variant::Outline, Size::Sm)) href=(format!("{base}/monitoring")) { "Charts" }
+					a class=(button_class(Variant::Outline, Size::Sm)) href=(format!("{base}/containers")) {
+						(here) @if here == 1 { " resource" } @else { " resources" }
+					}
+				}
+			}
+			@if let Some(p) = point {
+				div class="ui-srv-rings" {
+					@if let Some(cpu) = p.cpu { (load_ring("Processor", cpu)) }
+					@if let Some(disk) = percent(p.disk_used, p.disk_total) { (load_ring("Disk", disk)) }
+				}
+				@if p.mem_total > 0 { (memory_of(p, tenants, server)) }
 			} @else {
-				(table("server-resources", "Resources on this server", &["Resource", "Kind", "State", "Memory"], &rows))
+				p class="ui-lede" { "No readings yet." }
 			}
 		}
 	}
@@ -429,47 +492,14 @@ async fn detail(
 	ctx: TeamCtx,
 	Path((_, id)): Path<(TeamId, ServerId)>,
 ) -> Result<Markup, Response> {
-	let found = service::get(&s.db, ctx.user.id, ctx.team.id, id)
+	let frame = Frame::load(&s, &ctx, id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let server = &found.server;
-	let can_update = ctx.perms.can(Action::Update, Resource::Server) && !server.is_local;
-	let can_delete = ctx.perms.can(Action::Delete, Resource::Server) && !server.is_local;
+	let server = frame.server();
 	let log_url = format!("{}/log", detail_url(ctx.team.id, server.id));
-	let scan_settings = if security::can_see(&ctx) {
-		podkit_core::scanning::service::settings(&s.db, ctx.user.id, ctx.team.id, server.id)
-			.await
-			.ok()
-	} else {
-		None
-	};
-
-	let availability = load_availability(&s, id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let history = health::history(&s.db, ctx.team.id, server.id, super::availability::HISTORY)
-		.await
-		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
-	let switching = podkit_core::servers::proxy_switch(&s.db, server.id)
-		.await
-		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
-	let draining_since = podkit_core::moves::draining_since(&s.db, server.id)
-		.await
-		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
 	let latest_drain = podkit_core::moves::latest_drain(&s.db, server.id)
 		.await
 		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
-
-	let lent = podkit_core::placement::grants::list(&s.db, ctx.user.id, ctx.team.id, server.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-
-	let tunnel = podkit_core::cloudflare::service::tunnel(&s, ctx.user.id, ctx.team.id, server.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let accounts = podkit_core::cloudflare::service::list_accounts(&s, ctx.user.id, ctx.team.id)
-		.await
-		.unwrap_or_default();
 	let podman = podkit_core::servers::podman_facts(&s.db, server.id)
 		.await
 		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
@@ -479,43 +509,24 @@ async fn detail(
 	let points = metrics_service::server(&s.db, ctx.user.id, ctx.team.id, id, Range::Hour)
 		.await
 		.unwrap_or_default();
-	let mut crumbs = crumbs(&ctx);
-	crumbs.push((server.name.as_str(), None));
-	let body = html! {
-		div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}" {
-			(header(ctx.team.id, server, ServerTab::Overview, &actions(&ctx, server, can_update, can_delete)))
-			(form_error())
-			@if let Some(note) = caller_address_note(&podman) { (note) }
-			(status_region(&ctx, server, &podman, found.bootstrap.as_ref(), disk_forecast(&s, server).await, &availability))
-			(runs_here(&ctx, server.id, points.last(), &tenants))
-			(super::availability::section(&ctx, server, &availability, &history))
-			(super::proxy::section(&ctx, server, s.config.ingress_proxy, switching.as_ref()))
-			(super::tunnel::section(&ctx, server, tunnel.as_ref(), &accounts))
-			@if server.is_local {
-				(super::address::section(&ctx, server))
-			}
-			(super::drain::section(&ctx, server, draining_since, latest_drain.as_ref()))
-			(super::grants::section(&ctx, server, &lent))
-			@if let Some(settings) = scan_settings {
-				(security::settings_card(&ctx, server.id, settings))
-			}
-			@if !server.is_local {
-				section class="ui-stack" aria-labelledby="bootstrap-title" {
-					h2 id="bootstrap-title" class="ui-sec-h" { "Bootstrap log" }
-					@if found.bootstrap.is_some() {
-						p class="ui-lede" { "Re-running reinstalls the agent and refreshes its service unit over SSH." }
-						(log_view(LOG_ID, &log_url))
-					} @else {
-						p class="ui-lede" { "No bootstrap has run yet." }
-					}
+	let content = html! {
+		@if let Some(note) = caller_address_note(&podman) { (note) }
+		(status_region(&ctx, server, &podman, frame.found.bootstrap.as_ref(), disk_forecast(&s, server).await, &frame.availability))
+		(load_card(&ctx, server.id, points.last(), &tenants))
+		(super::drain::section(&ctx, server, frame.draining_since, latest_drain.as_ref()))
+		@if !server.is_local {
+			section class="ui-stack" aria-labelledby="bootstrap-title" {
+				h2 id="bootstrap-title" class="ui-sec-h" { "Bootstrap log" }
+				@if frame.found.bootstrap.is_some() {
+					p class="ui-lede" { "Re-running reinstalls the agent and refreshes its service unit over SSH." }
+					(log_view(LOG_ID, &log_url))
+				} @else {
+					p class="ui-lede" { "No bootstrap has run yet." }
 				}
 			}
-			@if can_update { (reset_dialog(&ctx, server)) }
-			@if can_delete { (delete_dialog(&ctx, server)) }
-			(super::drain::dialog_for(&ctx, server))
 		}
 	};
-	Ok(app_page(&ctx, &server.name, &crumbs, &body))
+	Ok(frame.render(&ctx, ServerTab::Overview, None, &content))
 }
 
 async fn load_availability(s: &AppState, id: ServerId) -> Result<Availability, ServerError> {
@@ -530,20 +541,18 @@ async fn status(
 	ctx: TeamCtx,
 	Path((_, id)): Path<(TeamId, ServerId)>,
 ) -> Response {
-	match service::get(&s.db, ctx.user.id, ctx.team.id, id).await {
-		Ok(found) => {
-			let forecast = disk_forecast(&s, &found.server).await;
-			let availability = match load_availability(&s, id).await {
-				Ok(availability) => availability,
-				Err(e) => return error::action(&e),
-			};
-			let podman = match podkit_core::servers::podman_facts(&s.db, found.server.id).await {
+	match Frame::load(&s, &ctx, id).await {
+		Ok(frame) => {
+			let server = frame.server();
+			let forecast = disk_forecast(&s, server).await;
+			let podman = match podkit_core::servers::podman_facts(&s.db, server.id).await {
 				Ok(podman) => podman,
 				Err(e) => return error::action(&ServerError::from(e)),
 			};
+			let draining = frame.draining_since.is_some();
 			sse::patch(&html! {
-				(header_badge(&found.server))
-				(status_region(&ctx, &found.server, &podman, found.bootstrap.as_ref(), forecast, &availability))
+				(header_badge(server, frame.availability.state, draining))
+				(status_region(&ctx, server, &podman, frame.found.bootstrap.as_ref(), forecast, &frame.availability))
 			})
 			.into_response()
 		}

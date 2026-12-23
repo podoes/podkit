@@ -246,10 +246,15 @@ async fn the_sidebar_section_lists_only_what_the_role_reads(db: PgPool) {
 	let listed = |body: &str, name: &str| {
 		body.contains(&format!("<span class=\"ui-nav-label\">{name}</span>"))
 	};
-	// The server pages are under Servers; the accounts they use are in the settings.
+	// The server pages are tabs of Servers; the accounts they use are in the settings.
 	let (_, _, servers) = get_html(&app, &format!("/teams/{team}/servers"), Some(&cookie)).await;
-	for shown in ["Overview", "Servers", "Networks"] {
-		assert!(listed(&servers, shown), "{shown}");
+	for tab in [
+		"infrastructure",
+		"infrastructure/networks",
+		"infrastructure/firewall",
+	] {
+		let href = format!("href=\"/teams/{team}/{tab}\"");
+		assert!(page_main(&servers).contains(&href), "{tab}");
 	}
 	let (_, _, settings) = get_html(&app, &format!("/teams/{team}/settings"), Some(&cookie)).await;
 	for shown in ["Git providers", "Security", "S3 destinations"] {
@@ -554,7 +559,7 @@ async fn the_first_run_overview_is_empty_and_leads_to_the_setup(db: PgPool) {
 	assert_contains(main, &format!("{}?step=proxy", setup_url(team)));
 	// The local server is there, checked and active.
 	assert_contains(main, "Local");
-	assert_contains(main, "Active");
+	assert_contains(main, "Online");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -683,4 +688,34 @@ async fn the_empty_projects_page_offers_the_setup_until_it_is_dismissed(db: PgPo
 	seed_estate(&db, team).await;
 	let (_, _, body) = get_html(&app, &projects, Some(&cookie)).await;
 	assert_not_contains(page_main(&body), "First time here?");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_certificate_about_to_end_is_counted_and_needs_attention(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	for (id, name, days) in [(1_i64, "shop-tls", 3_i32), (2, "docs-tls", 200)] {
+		sqlx::query(
+			"INSERT INTO uptime_checks (id, team_id, name, kind, url, tls_expires_at) \
+			 VALUES ($1, $2, $3, 'http', 'https://example.com', NOW() + make_interval(days => $4))",
+		)
+		.bind(id)
+		.bind(team)
+		.bind(name)
+		.bind(days)
+		.execute(&db)
+		.await
+		.unwrap();
+	}
+
+	let (_, _, body) = get_html(
+		&app,
+		&format!("/teams/{team}/infrastructure"),
+		Some(&cookie),
+	)
+	.await;
+	let main = page_main(&body);
+	assert_contains(main, "Expiring");
+	assert_contains(main, &format!("/teams/{team}/uptime/1"));
+	assert_not_contains(main, &format!("/teams/{team}/uptime/2"));
 }

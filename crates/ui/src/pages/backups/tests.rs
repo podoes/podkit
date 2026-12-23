@@ -559,7 +559,8 @@ async fn another_teams_database_and_backups_are_not_found(db: PgPool) {
 		))
 		.await;
 	assert_eq!(s, StatusCode::NOT_FOUND);
-	assert_not_contains(&page, "orders");
+	// The sidebar lists her own databases, so only the page itself is checked.
+	assert_not_contains(crate::testing::page_main(&page), "orders");
 	// And her team is closed to him.
 	let (s, _, _) = get_html(&f.app, &f.base(), Some(&mcookie)).await;
 	assert_eq!(s, StatusCode::NOT_FOUND);

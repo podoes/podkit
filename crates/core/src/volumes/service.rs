@@ -9,7 +9,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, ProjectId, TeamId, UserId, VolumeId};
+use crate::ids::{ApplicationId, ProjectId, ServerId, TeamId, UserId, VolumeId};
 use crate::state::AppState;
 use crate::{scope, validate};
 
@@ -120,6 +120,41 @@ pub async fn find_in_project(
 	.fetch_optional(db)
 	.await?
 	.ok_or(ServerError::VolumeNotFound)
+}
+
+/// An application volume on one server, with what mounts it.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct ServerVolume {
+	pub name: String,
+	pub mount_path: String,
+	pub application_id: i64,
+	pub application_name: String,
+	pub project_id: i64,
+	pub project_name: String,
+}
+
+/// The volumes of the team's applications that run on `server`; needs `read volume`. A server
+/// lent to other teams also holds their volumes, which this never lists.
+pub async fn on_server(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	server: ServerId,
+) -> AppResult<Vec<ServerVolume>> {
+	authorize(db, user, team, Action::Read, Resource::Volume).await?;
+	Ok(sqlx::query_as(
+		"SELECT v.name, v.mount_path, a.id AS application_id, a.name AS application_name, \
+			 p.id AS project_id, p.name AS project_name \
+		 FROM volumes v \
+		 JOIN applications a ON a.id = v.application_id \
+		 JOIN projects p ON p.id = a.project_id \
+		 WHERE p.team_id = $1 AND a.server_id = $2 \
+		 ORDER BY p.name, a.name, v.mount_path",
+	)
+	.bind(team.0)
+	.bind(server.0)
+	.fetch_all(db)
+	.await?)
 }
 
 /// Removes the volume and its data from the server, then its row. A volume

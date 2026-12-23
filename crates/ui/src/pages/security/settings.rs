@@ -8,7 +8,7 @@ use maud::{Markup, html};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
-use crate::components::{BUTTON, INPUT, LABEL, SWITCH};
+use crate::components::{BUTTON_OUTLINE, INPUT, LABEL, SWITCH};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -76,7 +76,7 @@ pub fn settings_card(ctx: &TeamCtx, server: ServerId, settings: Settings) -> Mar
 				p class="text-sm text-destructive" role="alert" "data-show"="$_scan_error" "data-text"="$_scan_error" style="display: none" {}
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON) "data-indicator:_scan_busy" "data-attr:disabled"="$_scan_busy" { "Save" }
+						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_scan_busy" "data-attr:disabled"="$_scan_busy" { "Save" }
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update scanning may change these." }

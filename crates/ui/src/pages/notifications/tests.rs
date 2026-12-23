@@ -545,3 +545,28 @@ async fn the_bell_counts_unread_and_the_history_marks_them_read(pool: PgPool) {
 	.await;
 	assert_eq!(db::reads_of(&pool, "mallory").await, 0);
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_history_can_be_filtered_by_severity_and_unread(pool: PgPool) {
+	let app = app(pool.clone()).await;
+	let (alice, team) = ui_session(&app, "alice").await;
+	let history = format!("/teams/{team}/notifications");
+	let warned = db::seed_event(&pool, team, "Deploy of shop failed", 1).await;
+	db::seed_event(&pool, team, "Server nas is unreachable", 2).await;
+
+	let (_, _, body) = get_html(&app, &format!("{history}?show=critical"), Some(&alice)).await;
+	let main = page_main(&body);
+	assert_contains(main, "Server nas is unreachable");
+	assert_not_contains(main, "Deploy of shop failed");
+
+	post_signals(
+		&app,
+		&format!("{history}/{warned}/read"),
+		Some(&alice),
+		&json!({}),
+	)
+	.await;
+	let (_, _, body) = get_html(&app, &format!("{history}?show=unread"), Some(&alice)).await;
+	assert_contains(page_main(&body), "Server nas is unreachable");
+	assert_not_contains(page_main(&body), "Deploy of shop failed");
+}

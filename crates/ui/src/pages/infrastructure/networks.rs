@@ -7,11 +7,15 @@ use axum::response::Response;
 use maud::{Markup, html};
 
 use super::{Tab, crumbs, tabs};
-use crate::components::{Size, Tone, Variant, badge, empty_state, link_button, table};
+use crate::components::{
+	Size, Tone, Variant, badge, button_class, dropdown_menu, empty_state, icon, later_notice,
+	later_table, link_button, menu_link, table,
+};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::pages::servers::detail_url;
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::networks::service::{self as network_service, NetworkView};
 use podkit_core::servers::Server;
 use podkit_core::servers::service as server_service;
@@ -79,6 +83,39 @@ fn table_of(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup 
 	}
 }
 
+/// A network is made on one server, so the page's button asks which when there are several.
+fn new_network(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup {
+	let url = |server: &Server| format!("{}/networks", detail_url(ctx.team.id, server.id));
+	let label = html! { (icon("plus")) "New network" };
+	match per_server {
+		[(only, _)] => link_button(Variant::Default, Size::Md, &url(only), &label),
+		_ => dropdown_menu(
+			"team-new-network",
+			&button_class(Variant::Default, Size::Md),
+			"New network",
+			&label,
+			&html! {
+				@for (server, _) in per_server {
+					(menu_link(&url(server), &html! { "On " (server.name) }))
+				}
+			},
+		),
+	}
+}
+
+/// The private network between servers, designed and not built.
+fn mesh() -> Markup {
+	html! {
+		section class="ui-card" aria-labelledby="mesh-title" {
+			div class="ui-card-h" { h2 id="mesh-title" class="ui-card-title" { "Server mesh" } }
+			div class="ui-card-b" {
+				(later_notice("WireGuard between servers, so one network can span them.", None))
+				(later_table("Server mesh", &["Server", "Mesh address", "Latency", "Tunnel"], "No mesh between servers yet."))
+			}
+		}
+	}
+}
+
 pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
 	let list = server_service::list(&s.db, ctx.user.id, ctx.team.id)
 		.await
@@ -97,12 +134,16 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					h1 { "Networks" }
 					p class="ui-lede" { "Resources on a network reach each other by name. Each environment has its own; add shared ones where two need to talk." }
 				}
+				@if ctx.perms.can(Action::Update, Resource::Server) && !per_server.is_empty() {
+					div class="ui-page-actions" { (new_network(&ctx, &per_server)) }
+				}
 			}
 			(tabs(ctx.team.id, Tab::Networks))
 			@if per_server.is_empty() {
 				(empty_state("server", "No servers yet", Some("Networks belong to a server. Add a server first."), None))
 			} @else {
 				(table_of(&ctx, &per_server))
+				(mesh())
 			}
 		}
 	};
