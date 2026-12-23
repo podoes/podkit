@@ -1,2 +1,11 @@
 /* Styles of servers, networks, firewall and models. Added after components.css, in file name order (build.rs);
    shared pieces belong in components.css. */
+
+/* A server's pages. */
+.ui-srv-name { font-family: var(--font-display); font-size: var(--fs-xl); }
+.ui-srv-set { display: grid; gap: var(--s-5); min-width: 0; }
+.ui-srv-set > section { min-width: 0; padding: var(--card-pad); border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
+.ui-srv-set > section:empty { display: none; }
+.ui-srv-cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.ui-srv-cardact { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ui-srv-set > section.ui-srv-danger { border-color: color-mix(in oklab, var(--destructive) 35%, var(--border)); }

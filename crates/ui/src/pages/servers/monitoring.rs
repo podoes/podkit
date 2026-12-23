@@ -211,7 +211,7 @@ async fn page(
 	crumbs.push(("Monitoring", None));
 	let body = html! {
 		div class="ui-page-body" {
-			(header(ctx.team.id, server, ServerTab::Monitoring, &html! {}))
+			(header(ctx.team.id, server, ServerTab::Overview, &html! {}))
 			(metrics_section(&section, &server_charts(server, &points, range, now())))
 		}
 	};

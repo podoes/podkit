@@ -11,7 +11,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::detail_url;
+use super::{detail_url, settings_url};
 use crate::components::{BUTTON, LABEL, SELECT};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -115,7 +115,7 @@ async fn enable(
 	)
 	.await
 	{
-		Ok(_) => sse::redirect(&detail_url(ctx.team.id, id)).into_response(),
+		Ok(_) => sse::redirect(&settings_url(ctx.team.id, id)).into_response(),
 		Err(ServerError::ServerNotFound) => error::page(&ctx, &ServerError::ServerNotFound),
 		Err(e) => refuse(&error::message(&e)),
 	}
@@ -127,7 +127,7 @@ async fn disable(
 	Path((_, id)): Path<(TeamId, ServerId)>,
 ) -> Response {
 	match service::disable(&s, ctx.user.id, ctx.team.id, id, None).await {
-		Ok(_) => sse::redirect(&detail_url(ctx.team.id, id)).into_response(),
+		Ok(_) => sse::redirect(&settings_url(ctx.team.id, id)).into_response(),
 		Err(ServerError::ServerNotFound) => error::page(&ctx, &ServerError::ServerNotFound),
 		Err(e) => refuse(&error::message(&e)),
 	}

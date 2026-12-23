@@ -14,7 +14,7 @@ use serde_json::json;
 
 use super::key_picker::key_picker;
 use super::usage::{load_ring, memory_of, percent};
-use super::{detail_url, hardware_parts, health_badge, host_port, list_url, local_badge};
+use super::{detail_url, hardware_parts, host_port, list_url, local_badge, server_mark};
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Tone, badge, dialog, dialog_cancel, dialog_open_button,
 	icon,
@@ -25,7 +25,7 @@ use crate::layout::{app_page, form_error};
 use crate::live::log_view;
 use crate::pages::infrastructure::{self, Tab};
 use crate::sse::{self, js_string};
-use crate::status::{Status, status_badge};
+use crate::status::Status;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, SshKeyId, TeamId};
@@ -36,7 +36,7 @@ use podkit_core::servers::health::{self, Availability, State as Health};
 use podkit_core::servers::service::{
 	self, DEFAULT_PODMAN_SOCKET_PATH, DEFAULT_SSH_PORT, NewServer,
 };
-use podkit_core::servers::{Server, host_key_fingerprint};
+use podkit_core::servers::Server;
 use podkit_core::ssh_keys::keygen::Kind;
 use podkit_core::ssh_keys::service::{self as key_service, KeyChoice, KeyView, NewKey, Source};
 use podkit_core::state::AppState;
@@ -63,7 +63,8 @@ async fn recent(s: &AppState, ctx: &TeamCtx, server: &Server) -> Vec<ServerPoint
 		.unwrap_or_default()
 }
 
-/// A server's card: state, a ring each for processor and disk, and who uses its memory.
+/// A server's card: what it is, a ring each for processor and disk, one word for how it is
+/// doing, and who uses its memory. The host key is on the server's own page.
 fn server_card(
 	ctx: &TeamCtx,
 	server: &Server,
@@ -72,7 +73,6 @@ fn server_card(
 	draining: bool,
 	tenants: &[Tenant],
 ) -> Markup {
-	let fingerprint = server.host_key.as_deref().and_then(host_key_fingerprint);
 	let hardware = hardware_parts(server);
 	let last = points.last();
 	let gpu = server
@@ -84,8 +84,9 @@ fn server_card(
 			div class="ui-srv-head" {
 				span class="ui-pick-icon" aria-hidden="true" { (icon(if gpu { "cpu" } else { "server" })) }
 				div class="ui-row-main" {
-					h2 class="ui-row-name" {
+					h2 class="ui-row-name ui-srv-name" {
 						a href=(detail_url(ctx.team.id, server.id)) class="ui-row-link" { (server.name) }
+						@if server.is_local { " " (local_badge()) }
 					}
 					p class="ui-row-sub" {
 						"Linux"
@@ -95,9 +96,6 @@ fn server_card(
 					}
 					p class="ui-row-sub" {
 						@if hardware.is_empty() { "Hardware not reported yet." } @else { (hardware.join(" · ")) }
-					}
-					@if let Some(fp) = &fingerprint {
-						p class="ui-srv-fp" title=(fp) { (fp) }
 					}
 					@if let Some(message) = &server.status_message {
 						p class="ui-err" { (message) }
@@ -110,10 +108,7 @@ fn server_card(
 					}
 				}
 				div class="ui-row-end" {
-					(status_badge(server.status))
-					(health_badge(health))
-					@if server.is_local { (local_badge()) }
-					@if draining { (badge(Tone::Warning, "Draining")) }
+					(server_mark(server.status, health, draining))
 				}
 			}
 			@if let Some(p) = last.filter(|p| p.mem_total > 0) {

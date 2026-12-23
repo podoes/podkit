@@ -1,6 +1,7 @@
 //! Servers: the team's podman hosts as cards with live figures, adding one in a stepped
-//! dialog, and a server's pages: Overview (status, hardware, bootstrap log, drain, actions)
-//! and Monitoring (charts from the sampler).
+//! dialog, and a server's pages: Overview (status, hardware, load, drain, bootstrap log),
+//! Containers, Networks, Volumes, Firewall and Settings, with the sampler's charts one step
+//! behind the Overview.
 //!
 //! The SSH private key is write-only: it travels from the form to the create action and is
 //! never rendered back, into HTML or into a signal.
@@ -8,11 +9,12 @@
 use axum::Router;
 use maud::{Markup, html};
 
-use crate::components::{TabItem, Tone, tabs};
+use crate::components::{Status, TabItem, Tone, state_mark, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 use podkit_core::ids::{ServerId, TeamId};
-use podkit_core::servers::Server;
+use podkit_core::servers::health::State as Health;
+use podkit_core::servers::{Server, ServerStatus};
 use podkit_core::state::AppState;
 
 mod address;
@@ -20,12 +22,14 @@ mod availability;
 mod detail;
 pub(crate) use detail::header;
 pub(crate) use usage::percent;
+mod contents;
 mod drain;
 mod grants;
 mod key_picker;
 mod list;
 mod monitoring;
 mod proxy;
+mod settings_page;
 #[cfg(test)]
 mod tests;
 mod tunnel;
@@ -35,6 +39,8 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.merge(list::router())
 		.merge(detail::router())
+		.merge(contents::router())
+		.merge(settings_page::router())
 		.merge(drain::router())
 		.merge(grants::router())
 		.merge(monitoring::router())
@@ -50,6 +56,10 @@ pub(crate) fn list_url(team: TeamId) -> String {
 
 pub(crate) fn detail_url(team: TeamId, server: ServerId) -> String {
 	format!("/teams/{team}/servers/{server}")
+}
+
+fn settings_url(team: TeamId, server: ServerId) -> String {
+	format!("/teams/{team}/servers/{server}/settings")
 }
 
 fn monitoring_url(team: TeamId, server: ServerId) -> String {
@@ -74,11 +84,28 @@ pub(crate) fn local_badge() -> Markup {
 	}
 }
 
-/// The badge for a server's health state; nothing before the server has answered once.
-pub(crate) fn health_badge(state: Option<podkit_core::servers::health::State>) -> Markup {
-	html! {
-		@if let Some(state) = state { (crate::status::status_badge(state)) }
+/// The one word for how a server is doing. What is wrong wins over what was asked for: an
+/// unreachable server that is also draining reads as unreachable, because that is the thing
+/// to act on.
+pub(crate) fn server_state(
+	status: ServerStatus,
+	health: Option<Health>,
+	draining: bool,
+) -> (Status, &'static str) {
+	match (status, health) {
+		(ServerStatus::Unreachable, _) | (_, Some(Health::Down)) => {
+			(Status::Unreachable, "Unreachable")
+		}
+		(ServerStatus::Pending, _) => (Status::Pending, "Pending"),
+		(_, Some(Health::Suspect)) => (Status::Unreachable, "Suspect"),
+		_ if draining => (Status::Unreachable, "Draining"),
+		_ => (Status::Running, "Online"),
 	}
+}
+
+pub(crate) fn server_mark(status: ServerStatus, health: Option<Health>, draining: bool) -> Markup {
+	let (shape, word) = server_state(status, health, draining);
+	state_mark(shape, word)
 }
 
 /// `512 MB`, `16 GB`, `1.5 TB`: sizes as the agent reports them, in MB.
@@ -124,41 +151,32 @@ pub(crate) fn hardware_parts(server: &Server) -> Vec<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ServerTab {
 	Overview,
-	Monitoring,
+	Containers,
 	Networks,
+	Volumes,
 	Firewall,
+	Settings,
 }
 
 fn server_tabs(team: TeamId, server: ServerId, active: ServerTab) -> Markup {
-	let overview = detail_url(team, server);
-	let charts = monitoring_url(team, server);
-	let networks = format!("{overview}/networks");
-	let firewall = format!("{overview}/firewall");
-	tabs(
-		"Server sections",
-		&[
-			TabItem {
-				label: "Overview",
-				href: &overview,
-				current: active == ServerTab::Overview,
-			},
-			TabItem {
-				label: "Monitoring",
-				href: &charts,
-				current: active == ServerTab::Monitoring,
-			},
-			TabItem {
-				label: "Networks",
-				href: &networks,
-				current: active == ServerTab::Networks,
-			},
-			TabItem {
-				label: "Firewall",
-				href: &firewall,
-				current: active == ServerTab::Firewall,
-			},
-		],
-	)
+	let base = detail_url(team, server);
+	let pages = [
+		(ServerTab::Overview, "Overview", base.clone()),
+		(ServerTab::Containers, "Containers", format!("{base}/containers")),
+		(ServerTab::Networks, "Networks", format!("{base}/networks")),
+		(ServerTab::Volumes, "Volumes", format!("{base}/volumes")),
+		(ServerTab::Firewall, "Firewall", format!("{base}/firewall")),
+		(ServerTab::Settings, "Settings", settings_url(team, server)),
+	];
+	let items: Vec<TabItem<'_>> = pages
+		.iter()
+		.map(|(tab, label, href)| TabItem {
+			label,
+			href,
+			current: *tab == active,
+		})
+		.collect();
+	tabs("Server sections", &items)
 }
 
 #[cfg(test)]
@@ -171,5 +189,17 @@ mod unit {
 		assert_eq!(human_mb(16 * 1024), "16 GB");
 		assert_eq!(human_mb(1536), "1.5 GB");
 		assert_eq!(human_mb(2 * 1024 * 1024), "2 TB");
+	}
+
+	#[test]
+	fn a_server_gets_one_word_and_trouble_wins() {
+		let word = |status, health, draining| server_state(status, health, draining).1;
+		assert_eq!(word(ServerStatus::Active, None, false), "Online");
+		assert_eq!(word(ServerStatus::Active, Some(Health::Recovering), false), "Online");
+		assert_eq!(word(ServerStatus::Active, Some(Health::Suspect), true), "Suspect");
+		assert_eq!(word(ServerStatus::Active, Some(Health::Down), true), "Unreachable");
+		assert_eq!(word(ServerStatus::Active, Some(Health::Healthy), true), "Draining");
+		assert_eq!(word(ServerStatus::Pending, None, false), "Pending");
+		assert_eq!(word(ServerStatus::Unreachable, None, true), "Unreachable");
 	}
 }

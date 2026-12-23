@@ -170,7 +170,7 @@ async fn the_list_shows_the_local_server_and_the_form(db: PgPool) {
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&body, "<title>Servers");
 	assert_contains(&body, "Local");
-	assert_contains(&body, "Active");
+	assert_contains(&body, "Online");
 	assert_contains(&body, "Add a server");
 	assert_contains(&body, "Import a key");
 	assert_contains(&body, "%t/podman/podman.sock");
@@ -361,6 +361,8 @@ async fn reset_host_key_sends_the_flag_and_forgets_the_key_a_plain_rerun_keeps_i
 
 	let (_, _, body) = get_html(&app, &page, Some(&cookie)).await;
 	assert_contains(&body, ED25519_FP);
+	// The fingerprint is on the Overview; the actions are under Settings.
+	let (_, _, body) = get_html(&app, &format!("{page}/settings"), Some(&cookie)).await;
 	assert_contains(
 		&body,
 		&format!("@post('{page}/bootstrap?reset_host_key=true')"),
@@ -413,6 +415,11 @@ async fn the_local_server_has_no_bootstrap_or_delete_and_refuses_both(db: PgPool
 	assert_not_contains(&body, "Re-run bootstrap");
 	assert_not_contains(&body, "Delete server");
 	assert_not_contains(&body, "reset-host-key");
+	let (s, _, settings) = get_html(&app, &format!("{page}/settings"), Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(&settings, "Re-run bootstrap");
+	assert_not_contains(&settings, "Delete server");
+	assert_not_contains(&settings, "reset-host-key");
 
 	let (_, _, out) = post_signals(
 		&app,
@@ -441,7 +448,7 @@ async fn deleting_needs_the_exact_name_and_shows_refusals_inline(db: PgPool) {
 	let uri = format!("/teams/{team}/servers/{id}/delete");
 
 	// The delete is behind a confirm dialog that names the server to type.
-	let (_, _, page) = get_html(&app, &format!("/teams/{team}/servers/{id}"), Some(&cookie)).await;
+	let (_, _, page) = get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&cookie)).await;
 	assert_contains(&page, "<dialog id=\"delete-server\"");
 	assert_contains(&page, "commandfor=\"delete-server\"");
 
@@ -465,6 +472,14 @@ async fn deleting_needs_the_exact_name_and_shows_refusals_inline(db: PgPool) {
 	.await;
 	let project = project_id(&db, "shop").await;
 	seed_application_on(&db, project, id).await;
+	// The dialog names what is on the server before anything is typed.
+	let (_, _, page) = get_html(
+		&app,
+		&format!("/teams/{team}/servers/{id}/settings"),
+		Some(&cookie),
+	)
+	.await;
+	assert_contains(page_main(&page), "Runs on it now: ");
 	let (_, _, body) = post_signals(
 		&app,
 		&format!("/teams/{team}/servers/{id}/delete"),
@@ -489,6 +504,9 @@ async fn a_name_with_markup_is_escaped_everywhere(db: PgPool) {
 		format!("/teams/{team}/servers/rows"),
 		format!("/teams/{team}/servers/{id}"),
 		format!("/teams/{team}/servers/{id}/monitoring"),
+		format!("/teams/{team}/servers/{id}/containers"),
+		format!("/teams/{team}/servers/{id}/volumes"),
+		format!("/teams/{team}/servers/{id}/settings"),
 	] {
 		let (s, _, body) = get_html(&app, &uri, Some(&cookie)).await;
 		assert_eq!(s, StatusCode::OK, "{uri}");
@@ -511,6 +529,9 @@ async fn another_teams_server_is_the_404_page_and_cannot_be_touched(db: PgPool) 
 		format!("/teams/{alice_team}/servers/{secret}/monitoring"),
 		format!("/teams/{bob_team}/servers/{secret}"),
 		format!("/teams/{bob_team}/servers/{secret}/monitoring"),
+		format!("/teams/{bob_team}/servers/{secret}/containers"),
+		format!("/teams/{bob_team}/servers/{secret}/volumes"),
+		format!("/teams/{bob_team}/servers/{secret}/settings"),
 		"/teams/999/servers".to_owned(),
 	] {
 		let (s, _, body) = get_html(&app, &uri, Some(&bob)).await;
@@ -596,6 +617,16 @@ async fn a_read_only_member_sees_no_form_or_actions_and_forged_posts_fail(db: Pg
 	assert_not_contains(&page, "Re-run bootstrap");
 	assert_not_contains(&page, "Delete server");
 	assert_not_contains(&page, "reset-host-key");
+	let (s, _, settings) = get_html(
+		&app,
+		&format!("/teams/{team}/servers/{id}/settings"),
+		Some(&carol),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(&settings, "Re-run bootstrap");
+	assert_not_contains(&settings, "Delete server");
+	assert_not_contains(&settings, "reset-host-key");
 
 	// Reading the charts needs only `read server`.
 	let (s, _, mon) = get_html(
@@ -661,7 +692,7 @@ async fn a_server_runs_the_proxy_its_page_sets_and_the_default_without_one(db: P
 			.unwrap()
 	};
 
-	let (_, _, page) = get_html(&app, &format!("/teams/{team}/servers/{id}"), Some(&owner)).await;
+	let (_, _, page) = get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&owner)).await;
 	assert_contains(&page, "Instance default (Traefik)");
 	assert_eq!(
 		state.config.ingress_for(&stored().await).proxy,
@@ -712,7 +743,7 @@ async fn the_page_says_which_proxy_it_is_switching_to_until_the_switch_ends(db: 
 	let (owner, team) = ui_session(&app, "alice").await;
 	let id = add(&app, &owner, team, "edge-1").await;
 	let page = || async {
-		get_html(&app, &format!("/teams/{team}/servers/{id}"), Some(&owner))
+		get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&owner))
 			.await
 			.2
 	};
@@ -747,7 +778,7 @@ async fn the_page_says_why_a_proxy_switch_did_not_end_and_when_podkit_gave_up(db
 	let (owner, team) = ui_session(&app, "alice").await;
 	let id = add(&app, &owner, team, "edge-1").await;
 	let page = || async {
-		get_html(&app, &format!("/teams/{team}/servers/{id}"), Some(&owner))
+		get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&owner))
 			.await
 			.2
 	};
@@ -954,7 +985,7 @@ async fn the_monitoring_tab_draws_every_chart_from_the_samples(db: PgPool) {
 	.await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&body, "<title>");
-	assert_contains(&body, "aria-current=\"page\">Monitoring");
+	assert_contains(&body, "aria-current=\"page\">Overview");
 	for chart in ["cpu", "memory", "disk", "network"] {
 		assert_contains(&body, &format!("id=\"chart-{chart}\""));
 		// Accessible: the picture is described by its summary, the numbers sit in a table.
@@ -1220,6 +1251,7 @@ async fn a_servers_page_shows_its_health_and_saves_the_private_address_and_grace
 	let carol = ui_login(&app, "carol").await;
 	let (id, name) = local_server(&db, team).await;
 	let page_uri = format!("/teams/{team}/servers/{id}");
+	let settings_uri = format!("{page_uri}/settings");
 	let uri = format!("{page_uri}/availability");
 	let now = OffsetDateTime::now_utc();
 	let check = |reached: bool| Probed {
@@ -1230,7 +1262,7 @@ async fn a_servers_page_shows_its_health_and_saves_the_private_address_and_grace
 	};
 
 	// Before the first answer there is nothing to show but the form.
-	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	let (_, _, page) = get_html(&app, &settings_uri, Some(&owner)).await;
 	assert_contains(&page, "Availability");
 	assert_contains(&page, "Private address");
 	assert_not_contains(&page, "Last answered");
@@ -1239,9 +1271,10 @@ async fn a_servers_page_shows_its_health_and_saves_the_private_address_and_grace
 	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
 	assert_contains(&page, "Healthy");
 	assert_contains(&page, "Last answered");
-	assert_contains(&page, "unknown to <strong>healthy</strong>");
+	let (_, _, settings) = get_html(&app, &settings_uri, Some(&owner)).await;
+	assert_contains(&settings, "unknown to <strong>healthy</strong>");
 	let (_, _, list) = get_html(&app, &format!("/teams/{team}/servers"), Some(&owner)).await;
-	assert_contains(page_main(&list), "Healthy");
+	assert_contains(page_main(&list), "Online");
 
 	health::record(&state, &[check(false)], now + time::Duration::seconds(30)).await;
 	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
@@ -1256,7 +1289,7 @@ async fn a_servers_page_shows_its_health_and_saves_the_private_address_and_grace
 	let stored = health::get(&db, ServerId(id)).await.unwrap().unwrap();
 	assert_eq!(stored.private_address, Some("10.0.0.12".parse().unwrap()));
 	assert_eq!(stored.grace_s, 300);
-	let (_, _, page) = get_html(&app, &page_uri, Some(&owner)).await;
+	let (_, _, page) = get_html(&app, &settings_uri, Some(&owner)).await;
 	assert_contains(&page, "10.0.0.12");
 
 	// The number input's signal is a string once the browser has not parsed it.
@@ -1355,8 +1388,8 @@ async fn the_local_servers_page_saves_its_public_address_and_a_remote_one_has_no
 	assert!(s.is_success());
 	let carol = ui_login(&app, "carol").await;
 	let (id, _) = local_server(&db, team).await;
-	let page_uri = format!("/teams/{team}/servers/{id}");
-	let uri = format!("{page_uri}/address");
+	let page_uri = format!("/teams/{team}/servers/{id}/settings");
+	let uri = format!("/teams/{team}/servers/{id}/address");
 	let stored = || async {
 		sqlx::query_scalar::<_, String>("SELECT hostname FROM servers WHERE id = $1")
 			.bind(id)
@@ -1440,7 +1473,7 @@ async fn the_local_servers_page_saves_its_public_address_and_a_remote_one_has_no
 			.unwrap();
 	let (_, _, page) = get_html(
 		&app,
-		&format!("/teams/{team}/servers/{remote}"),
+		&format!("/teams/{team}/servers/{remote}/settings"),
 		Some(&owner),
 	)
 	.await;
@@ -1504,4 +1537,42 @@ async fn a_rootless_server_says_what_its_ingress_tells_the_applications(db: PgPo
 	assert_contains(&new, "Rootless Podman.");
 	assert_contains(&new, "rootless_port_forwarder = &quot;pasta&quot;");
 	assert_not_contains(&new, "cannot keep the address");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let estate = seed_estate(&db, team).await;
+	sqlx::query(
+		"INSERT INTO volumes (id, application_id, name, mount_path) \
+		 VALUES (1, $1, 'podkit-vol-1', '/data')",
+	)
+	.bind(estate.storefront)
+	.execute(&db)
+	.await
+	.unwrap();
+	let page = format!("/teams/{team}/servers/{}", estate.server);
+
+	let (s, _, body) = get_html(&app, &format!("{page}/containers"), Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_contains(main, "aria-current=\"page\">Containers");
+	assert_contains(main, "Storefront");
+	// The container list is designed and has no data source: it says so and shows no rows.
+	assert_contains(main, "Coming later");
+	assert_contains(main, "Containers are not listed yet.");
+
+	let (s, _, body) = get_html(&app, &format!("{page}/volumes"), Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_contains(main, "podkit-vol-1");
+	assert_contains(main, "/data");
+
+	// A role without `read volume` sees no volume, only why.
+	let role = member_role(&db, team, "alice").await;
+	revoke_permission(&db, role, "read", "volume").await;
+	let (_, _, body) = get_html(&app, &format!("{page}/volumes"), Some(&cookie)).await;
+	assert_not_contains(page_main(&body), "podkit-vol-1");
+	assert_contains(page_main(&body), "permission to see volumes");
 }
