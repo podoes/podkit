@@ -155,7 +155,7 @@ async fn seal(
 						.is_ok_and(|v| v.is_empty());
 				if !one {
 					return Err(validation(format!(
-						"{key} takes one secret reference, such as ${{{{secret.vault.path#field}}}}"
+						"{key} takes one secret reference, such as ${{{{secret.vault.path:field}}}}"
 					)));
 				}
 				crate::shared_env::service::authorize_refs(&s.db, user, team, [value]).await?;

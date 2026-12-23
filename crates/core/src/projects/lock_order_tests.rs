@@ -160,7 +160,7 @@ const SERVER_TABLES: [(&str, &str); 28] = [
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn every_table_that_points_at_a_server_has_been_read_for_its_lock_order(db: PgPool) {
 	let found: Vec<(String, String)> = sqlx::query_as(
-		"SELECT DISTINCT c.conrelid::regclass::text,
+		"SELECT DISTINCT c.conrelid::regclass::text COLLATE \"C\",
 			CASE c.confdeltype WHEN 'c' THEN 'CASCADE' WHEN 'r' THEN 'RESTRICT'
 				WHEN 'n' THEN 'SET NULL' ELSE c.confdeltype::text END
 		FROM pg_constraint c WHERE c.contype = 'f' AND c.confrelid = 'servers'::regclass

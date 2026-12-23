@@ -244,11 +244,12 @@ impl Plan {
 		}
 		for step in &self.steps {
 			let more = match step {
-				// A stack's variables are its own: changing the stack covers them.
+				// A stack's variables are its own: changing the stack covers them. Reading the
+				// names in use keeps the wire from overwriting one.
 				Step::SetVariable { node, .. } | Step::RemoveVariable { node, .. }
 					if node.kind == ResourceKind::Stack =>
 				{
-					Vec::new()
+					vec![(Action::Read, Resource::EnvVar)]
 				}
 				Step::SetVariable { .. } if external => vec![
 					(Action::Read, Resource::EnvVar),
