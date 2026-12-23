@@ -1,14 +1,14 @@
 //! The confirm popover of a wire (and of unlinking one): what exactly will change, in the order
-//! it will run. The server builds it from the same [`Plan`] the POST then runs, so what it
+//! it will run. The server builds it from the same [`Plan`] that applying runs, so what it
 //! promises is what happens. A secret's value is never here, only that one is written.
 
 use maud::{Markup, html};
 
 use super::view::{Cx, cv_icon};
-use crate::components::{BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, SELECT, soon_tag};
+use crate::components::{BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, SELECT};
 use crate::layout::form_error;
 use crate::sse::js_string;
-use podkit_core::projects::graph::rules::{Intent, Plan, Step};
+use podkit_core::projects::graph::rules::{Change, Intent, Plan, Step};
 use podkit_core::projects::graph::{Graph, NodeKey};
 
 /// What the popover is about.
@@ -29,21 +29,6 @@ fn redeploys(plan: &Plan) -> Vec<NodeKey> {
 			_ => None,
 		})
 		.collect()
-}
-
-/// The primary button's label.
-fn primary(plan: &Plan, mode: &Mode) -> &'static str {
-	let redeploy = !redeploys(plan).is_empty();
-	match (mode, &plan.intent, redeploy) {
-		(Mode::Wire, Intent::Variable { .. }, true) => "Connect and redeploy",
-		(Mode::Wire, Intent::Variable { .. }, false) => "Connect",
-		(Mode::Wire, Intent::Gateway { .. }, true) => "Link and redeploy",
-		(Mode::Wire, Intent::Gateway { .. }, false) => "Link",
-		(Mode::Wire, Intent::Network { .. }, true) => "Join network and redeploy",
-		(Mode::Wire, Intent::Network { .. }, false) => "Join network",
-		(Mode::Unlink, _, true) => "Unlink and redeploy",
-		(Mode::Unlink, _, false) => "Unlink",
-	}
 }
 
 /// The title, the one-line lead and the exact list of changes.
@@ -127,6 +112,14 @@ fn text(graph: &Graph, plan: &Plan, mode: &Mode) -> (String, Markup, Vec<(&'stat
 	(title, lead, rows)
 }
 
+/// The staged change the popover offers, and whether applying it alone, now, does exactly
+/// what the popover lists (it does not when it leans on a staged change).
+pub struct Offer {
+	pub change: Change,
+	pub plan: Plan,
+	pub now: bool,
+}
+
 /// The popover element, ready to patch into `#cv-pop`.
 ///
 /// With `pick`, it also carries a select of everything `from` may be wired to (the list
@@ -136,9 +129,11 @@ pub fn popover(
 	mode: &Mode,
 	from: NodeKey,
 	to: Option<NodeKey>,
-	plan: Option<&Plan>,
+	offer: Option<&Offer>,
 	pick: bool,
 ) -> Markup {
+	let plan = offer.map(|o| &o.plan);
+	let staged = c.batch.map_or(0, |b| b.changes.len());
 	let unlink = matches!(mode, Mode::Unlink);
 	let (title, lead, rows) = plan.map_or_else(
 		|| {
@@ -148,10 +143,19 @@ pub fn popover(
 				Vec::new(),
 			)
 		},
-		|p| text(c.graph, p, mode),
+		|p| text(c.next(), p, mode),
 	);
-	let post = format!(
-		"evt.preventDefault(); @post({})",
+	// The submit stages; "Apply now" is the one-step flow.
+	let add = offer.map(|o| {
+		let change = serde_json::to_string(&o.change).unwrap_or_default();
+		format!(
+			"evt.preventDefault(); $cvAdd = {}; @post({})",
+			js_string(&change),
+			js_string(&c.url("/stage"))
+		)
+	});
+	let now = format!(
+		"@post({})",
 		js_string(&c.url(if unlink { "/unlink" } else { "/wire" }))
 	);
 	let change = format!(
@@ -159,12 +163,12 @@ pub fn popover(
 		js_string(&c.url("/wire/preview"))
 	);
 	let targets = podkit_core::projects::graph::rules::targets(
-		c.graph,
-		c.graph.node(from).expect("the source is in the graph"),
+		c.next(),
+		c.next().node(from).expect("the source is in the graph"),
 	);
 	html! {
 		div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-labelledby="cv-pop-t" aria-describedby="cv-pop-d" {
-			form "data-on:submit"=(post) {
+			form "data-on:submit"=[add] {
 				div class="ui-dialog-head" {
 					span class={ "ui-dialog-ic" @if unlink { " ui-dialog-ic-err" } } { (if unlink { cv_icon("unlink") } else { cv_icon("plug") }) }
 					div {
@@ -193,14 +197,20 @@ pub fn popover(
 					(form_error())
 				}
 				div class="ui-dialog-foot" {
-					button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide" autofocus[unlink] { "Cancel" }
-					@if !unlink && plan.is_some() {
-						// Staging is designed and has no backend yet.
-						button type="button" class=(BUTTON_OUTLINE) disabled { "Add to batch " (soon_tag()) }
+					@if staged > 0 {
+						button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide"
+							"data-on:click"="setTimeout(() => document.getElementById('cv-batch-h')?.focus(), 0)" {
+							"Review " (staged) " staged"
+						}
 					}
-					@if let Some(plan) = plan {
+					button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide" autofocus[unlink] { "Cancel" }
+					@if let Some(offer) = offer {
+						@if offer.now {
+							button type="button" class=(BUTTON_OUTLINE) data-busy-label="Applying\u{2026}"
+								"data-on:click"=(now) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Apply now" }
+						}
 						button type="submit" class=(if unlink { BUTTON_DANGER } else { BUTTON }) autofocus[!unlink]
-							data-busy-label="Applying\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { (primary(plan, mode)) }
+							"data-attr:disabled"="$_busy" { "Add to batch" }
 					}
 				}
 			}

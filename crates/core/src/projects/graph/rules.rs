@@ -2,13 +2,47 @@
 //! popover's preview, the POST that applies it, and the `data-targets` the canvas lights up.
 //! The client's copy of the rules is a convenience; this is the check.
 
-use super::{EdgeKind, Graph, Node, NodeKey};
+use serde::{Deserialize, Serialize};
+
+use super::{Edge, EdgeKind, Graph, NetRef, Node, NodeKey, network_edges};
 use crate::auth::permission::{Action, Resource};
+use crate::ids::NetworkId;
 use crate::projects::overview::{ResourceKind, ResourceStatus};
 
 /// Why two nodes cannot be wired. The text is what the person reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal(pub String);
+
+/// The most changes one batch holds; the list comes from the client.
+pub const MAX_CHANGES: usize = 50;
+
+/// One staged change as the client keeps it and sends it back. A new kind of intent is one
+/// more variant, or one more field for what a person typed about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Change {
+	Wire {
+		from: NodeKey,
+		to: NodeKey,
+	},
+	Unwire {
+		from: NodeKey,
+		to: NodeKey,
+		kind: EdgeKind,
+		label: String,
+	},
+}
+
+/// The staged list the client sent; empty text is an empty list.
+pub fn parse_changes(text: &str) -> Result<Vec<Change>, Refusal> {
+	if text.is_empty() {
+		return Ok(Vec::new());
+	}
+	match serde_json::from_str::<Vec<Change>>(text) {
+		Ok(changes) if changes.len() <= MAX_CHANGES => Ok(changes),
+		_ => refuse("The staged changes could not be read"),
+	}
+}
 
 /// What a wire means, with the consumer first (a reverse drop is flipped).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +95,21 @@ pub enum Step {
 		node: NodeKey,
 		network: String,
 	},
+}
+
+impl Step {
+	/// The resource the step changes.
+	#[must_use]
+	pub const fn node(&self) -> NodeKey {
+		match self {
+			Self::JoinNetwork { node, .. }
+			| Self::SetVariable { node, .. }
+			| Self::Redeploy { node }
+			| Self::RemoveVariable { node, .. }
+			| Self::LeaveNetwork { node, .. } => *node,
+			Self::LinkModel { app, .. } | Self::UnlinkModel { app, .. } => *app,
+		}
+	}
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -267,7 +316,8 @@ pub fn variable_key(consumer: &Node, provider: &Node) -> String {
 		.var
 		.clone()
 		.unwrap_or_else(|| "DATABASE_URL".to_owned());
-	if !consumer.env_keys.contains(&usual) {
+	let taken = |key: &str| consumer.env_keys.iter().any(|k| k == key);
+	if !taken(&usual) {
 		return usual;
 	}
 	let name: String = provider
@@ -281,7 +331,14 @@ pub fn variable_key(consumer: &Node, provider: &Node) -> String {
 			}
 		})
 		.collect();
-	format!("{}_URL", name.trim_matches('_'))
+	let name = name.trim_matches('_');
+	let mut key = format!("{name}_URL");
+	let mut n = 2;
+	while taken(&key) {
+		key = format!("{name}_{n}_URL");
+		n += 1;
+	}
+	key
 }
 
 /// The ordered changes behind an [`Intent`].
@@ -335,8 +392,12 @@ pub fn plan(graph: &Graph, from: NodeKey, to: NodeKey) -> Result<Plan, Refusal> 
 }
 
 /// The plan for undoing the link `edge`, the reverse of what wiring it did.
-pub fn unplan(graph: &Graph, edge: &super::Edge) -> Result<Plan, Refusal> {
-	if !graph.edges.contains(edge) {
+pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
+	// By what the client can name: a network link's id is the graph's own.
+	let same = |e: &Edge| {
+		(e.from, e.to, e.kind) == (edge.from, edge.to, edge.kind) && e.label == edge.label
+	};
+	if !graph.edges.iter().any(same) {
 		return refuse("That link no longer exists");
 	}
 	let mut steps = Vec::new();
@@ -378,4 +439,190 @@ pub fn unplan(graph: &Graph, edge: &super::Edge) -> Result<Plan, Refusal> {
 		steps.push(Step::Redeploy { node: edge.from });
 	}
 	Ok(Plan { intent, steps })
+}
+
+/// The link `from`/`to` an unwire names.
+#[must_use]
+pub fn named_edge(from: NodeKey, to: NodeKey, kind: EdgeKind, label: &str) -> Edge {
+	Edge {
+		from,
+		to,
+		kind,
+		label: label.to_owned(),
+		network: None,
+	}
+}
+
+/// Makes `graph` what it will be once `plan` has run, so the next change is judged against it.
+fn overlay(graph: &mut Graph, plan: &Plan) {
+	let (_, provider) = plan.ends();
+	for step in &plan.steps {
+		let key = step.node();
+		let at = graph.nodes.iter().position(|n| n.key == key);
+		match step {
+			Step::SetVariable { key: name, .. } => {
+				if let Some(at) = at {
+					graph.nodes[at].env_keys.push(name.clone());
+					graph.nodes[at].env_keys.sort();
+				}
+				graph
+					.edges
+					.push(named_edge(key, provider, EdgeKind::Variable, name));
+			}
+			Step::RemoveVariable { key: name, .. } => {
+				if let Some(at) = at {
+					graph.nodes[at].env_keys.retain(|k| k != name);
+				}
+				graph.edges.retain(|e| {
+					!(e.from == key && e.kind == EdgeKind::Variable && &e.label == name)
+				});
+			}
+			Step::LinkModel { model, .. } => {
+				graph
+					.edges
+					.push(named_edge(key, *model, EdgeKind::Gateway, "gateway"));
+			}
+			Step::UnlinkModel { model, .. } => graph
+				.edges
+				.retain(|e| !(e.from == key && e.to == *model && e.kind == EdgeKind::Gateway)),
+			Step::JoinNetwork { network, .. } => {
+				if let Some(at) = at {
+					// The environment's network may not be made yet, so it has no id to give.
+					graph.nodes[at].nets.push(NetRef {
+						id: NetworkId(0),
+						label: network.clone(),
+						auto: true,
+					});
+				}
+			}
+			Step::LeaveNetwork { network, .. } => {
+				if let Some(at) = at {
+					graph.nodes[at]
+						.nets
+						.retain(|n| n.auto || &n.label != network);
+				}
+				graph.edges.retain(|e| e.kind != EdgeKind::Network);
+				graph.edges.extend(network_edges(&graph.nodes));
+			}
+			Step::Redeploy { .. } => {}
+		}
+	}
+	graph
+		.edges
+		.sort_by(|a, b| (a.from, a.to, a.kind, &a.label).cmp(&(b.from, b.to, b.kind, &b.label)));
+}
+
+/// A change and what it will do, judged after the changes before it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+	pub change: Change,
+	pub plan: Plan,
+}
+
+/// A list of staged changes, worked out against a graph.
+#[derive(Debug, Clone)]
+pub struct Batch {
+	/// The list as it stands: a wire and the unwire of its own link are both gone.
+	pub changes: Vec<Change>,
+	/// The changes that can run, in order; all of them unless `refused`.
+	pub items: Vec<Item>,
+	/// Why `changes[items.len()]` cannot run.
+	pub refused: Option<Refusal>,
+	/// The graph once `items` have run.
+	pub graph: Graph,
+}
+
+impl Batch {
+	/// What to redeploy when the changes are made: each resource once, in the order the
+	/// batch first touches it.
+	#[must_use]
+	pub fn redeploys(&self) -> Vec<NodeKey> {
+		let mut out = Vec::new();
+		for step in self.items.iter().flat_map(|i| &i.plan.steps) {
+			if let Step::Redeploy { node } = step
+				&& !out.contains(node)
+			{
+				out.push(*node);
+			}
+		}
+		out
+	}
+
+	/// The changes in the order they run, with the redeploys last.
+	#[must_use]
+	pub fn steps(&self) -> Vec<Step> {
+		self.items
+			.iter()
+			.flat_map(|i| &i.plan.steps)
+			.filter(|s| !matches!(s, Step::Redeploy { .. }))
+			.cloned()
+			.chain(
+				self.redeploys()
+					.into_iter()
+					.map(|node| Step::Redeploy { node }),
+			)
+			.collect()
+	}
+}
+
+/// Works out `changes` one after the other, each against the graph the earlier ones leave.
+#[must_use]
+pub fn batch(graph: &Graph, changes: &[Change]) -> Batch {
+	let mut changes = changes.to_vec();
+	'again: loop {
+		let mut next = graph.clone();
+		let mut items: Vec<Item> = Vec::new();
+		let mut refused = None;
+		for (at, change) in changes.iter().enumerate() {
+			let planned = match change {
+				Change::Wire { from, to } => plan(&next, *from, *to),
+				Change::Unwire {
+					from,
+					to,
+					kind,
+					label,
+				} => {
+					// Unwiring what an earlier change wires leaves nothing to do for either.
+					let staged = items.iter().position(|i| {
+						matches!(i.change, Change::Wire { .. })
+							&& i.plan.ends() == (*from, *to)
+							&& match kind {
+								EdgeKind::Variable => i.plan.steps.iter().any(
+									|s| matches!(s, Step::SetVariable { key, .. } if key == label),
+								),
+								EdgeKind::Gateway => {
+									matches!(i.plan.intent, Intent::Gateway { .. })
+								}
+								EdgeKind::Network => false,
+							}
+					});
+					if let Some(wired) = staged {
+						changes.remove(at);
+						changes.remove(wired);
+						continue 'again;
+					}
+					unplan(&next, &named_edge(*from, *to, *kind, label))
+				}
+			};
+			match planned {
+				Ok(plan) => {
+					overlay(&mut next, &plan);
+					items.push(Item {
+						change: change.clone(),
+						plan,
+					});
+				}
+				Err(reason) => {
+					refused = Some(reason);
+					break;
+				}
+			}
+		}
+		return Batch {
+			changes,
+			items,
+			refused,
+			graph: next,
+		};
+	}
 }

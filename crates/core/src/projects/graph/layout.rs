@@ -372,7 +372,8 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 /// The path from `from` to `to`. Left to right it leaves the out handle and enters the in
 /// handle; a link back to the left mirrors that, and one inside a column loops out to the
 /// right so it does not cross the nodes between.
-fn route(from: (i32, i32), to: (i32, i32)) -> EdgeGeom {
+#[must_use]
+pub fn route(from: (i32, i32), to: (i32, i32)) -> EdgeGeom {
 	let (y0, y1) = (from.1 + NODE_H / 2, to.1 + NODE_H / 2);
 	if from.0 == to.0 {
 		let x = from.0 + NODE_W;

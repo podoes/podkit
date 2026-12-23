@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::layout::{Layout, Rect, layout};
-use super::rules::{self, Intent, Step};
+use super::rules::{self, Change, Intent, Step};
 use super::{
 	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, build, wire,
 };
@@ -1138,4 +1138,224 @@ async fn graph_a_new_password_flags_referencing_applications_until_they_deploy(d
 	let (_, url) = env.iter().find(|(k, _)| k == "DATABASE_URL").unwrap();
 	assert!(url.contains(":rotated-password@"), "{url}");
 	assert!(outdated().await.is_empty());
+}
+
+// --- staged batches -----------------------------------------------------------------------------
+
+fn wires(from: NodeKey, to: &[NodeKey]) -> Vec<Change> {
+	to.iter().map(|to| Change::Wire { from, to: *to }).collect()
+}
+
+#[test]
+fn graph_batch_judges_each_change_against_the_ones_before_it() {
+	let api = app(1, 1, "api");
+	let g = graph(
+		&[(1, "Production")],
+		vec![api, dbn(1, 1, "main"), dbn(2, 1, "reports")],
+		Vec::new(),
+	);
+	let b = rules::batch(&g, &wires(a(1), &[d(1), d(2)]));
+	assert_eq!(b.refused, None);
+	let redeploy = Step::Redeploy { node: a(1) };
+	assert_eq!(
+		b.steps(),
+		vec![
+			Step::SetVariable {
+				node: a(1),
+				key: "DATABASE_URL".to_owned()
+			},
+			Step::SetVariable {
+				node: a(1),
+				key: "REPORTS_URL".to_owned()
+			},
+			redeploy,
+		]
+	);
+	// The same wire twice clashes with the staged one, not with anything stored.
+	let twice = rules::batch(&g, &wires(a(1), &[d(1), d(1)]));
+	assert_eq!(twice.items.len(), 1);
+	assert_eq!(
+		twice.refused.unwrap().0,
+		"Already connected through DATABASE_URL"
+	);
+	// A name already in use is never overwritten.
+	let mut taken = g;
+	taken.nodes[0].env_keys = vec!["DATABASE_URL".to_owned(), "REPORTS_URL".to_owned()];
+	assert_eq!(
+		rules::batch(&taken, &wires(a(1), &[d(2)])).steps()[0],
+		Step::SetVariable {
+			node: a(1),
+			key: "REPORTS_2_URL".to_owned()
+		}
+	);
+}
+
+#[test]
+fn graph_batch_a_wire_and_its_unwire_cancel() {
+	let g = graph(
+		&[(1, "Production")],
+		vec![app(1, 1, "api"), dbn(1, 1, "main"), dbn(2, 1, "reports")],
+		Vec::new(),
+	);
+	let mut list = wires(a(1), &[d(1), d(2)]);
+	list.push(Change::Unwire {
+		from: a(1),
+		to: d(1),
+		kind: EdgeKind::Variable,
+		label: "DATABASE_URL".to_owned(),
+	});
+	let b = rules::batch(&g, &list);
+	assert_eq!(b.changes, wires(a(1), &[d(2)]));
+	assert_eq!(b.refused, None);
+	// With the first wire gone, the second takes the usual name.
+	assert_eq!(
+		b.steps()[0],
+		Step::SetVariable {
+			node: a(1),
+			key: "DATABASE_URL".to_owned()
+		}
+	);
+}
+
+#[test]
+fn graph_batch_unwires_a_network_link_named_by_its_label() {
+	let mut one = app(1, 1, "one");
+	one.nets = vec![net(1, "left", false), net(2, "right", false)];
+	let mut two = app(2, 1, "two");
+	two.nets = vec![net(2, "right", false)];
+	let edges = super::network_edges(&[one.clone(), two.clone()]);
+	assert_eq!(edges.len(), 1, "drawn across two frames");
+	let g = graph(&[(1, "Production")], vec![one, two], edges);
+	let b = rules::batch(
+		&g,
+		&[Change::Unwire {
+			from: a(1),
+			to: a(2),
+			kind: EdgeKind::Network,
+			label: "right".to_owned(),
+		}],
+	);
+	assert_eq!(b.refused, None);
+	assert!(b.graph.edges.is_empty());
+}
+
+#[test]
+fn graph_batch_the_clients_list_is_parsed_strictly() {
+	let ok = r#"[{"op":"wire","from":"a-1","to":"d-2"}]"#;
+	assert_eq!(rules::parse_changes(ok).unwrap(), wires(a(1), &[d(2)]));
+	let too_long = format!(
+		"[{}]",
+		vec![r#"{"op":"wire","from":"a-1","to":"d-2"}"#; rules::MAX_CHANGES + 1].join(",")
+	);
+	for bad in [
+		r#"[{"op":"wire","from":"a-1","to":"d-2","path":"/x"}]"#,
+		r#"[{"op":"drop","from":"a-1","to":"d-2"}]"#,
+		r#"[{"op":"wire","from":"x-1","to":"d-2"}]"#,
+		"{}",
+		"<script>",
+		&too_long,
+	] {
+		assert!(rules::parse_changes(bad).is_err(), "{bad}");
+	}
+}
+
+impl F {
+	async fn apply(&self, changes: &[Change]) -> wire::Outcome {
+		wire::apply_batch(&self.state, self.user, self.t(), self.p(), changes)
+			.await
+			.unwrap()
+	}
+
+	/// Makes every insert into `table` fail, to stop a change part of the way.
+	async fn break_inserts(&self, table: &str) {
+		sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+			"CREATE FUNCTION broken() RETURNS trigger LANGUAGE plpgsql AS
+				$$ BEGIN RAISE EXCEPTION 'broken'; END $$;
+			CREATE TRIGGER broken BEFORE INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION broken();"
+		)))
+		.execute(&self.db)
+		.await
+		.unwrap();
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_applies_three_wires_with_one_redeploy(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let dbs = [
+		d(f.database("main", None).await),
+		d(f.database("reports", None).await),
+		d(f.database("audit", None).await),
+	];
+	f.deployed(web).await;
+	let before = count(&f.db, "deployments").await;
+
+	let done = f.apply(&wires(a(web), &dbs)).await;
+	assert_eq!(done.applied, 3);
+	assert!(done.failed.is_none() && done.staging.refused.is_none());
+	assert_eq!(done.redeployed, vec!["web"]);
+	assert_eq!(count(&f.db, "deployments").await, before + 1);
+	// What the preview named is what was written.
+	assert_eq!(f.value("DATABASE_URL").await, "${{db.main.url}}");
+	assert_eq!(f.value("REPORTS_URL").await, "${{db.reports.url}}");
+	assert_eq!(f.value("AUDIT_URL").await, "${{db.audit.url}}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_a_missing_permission_for_one_change_runs_none(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	let (_, model) = seed_model(&f.db, f.team, f.project, "qwen", "running", None).await;
+	let role = member_role(&f.db, f.team, "alice").await;
+	// Only the model link needs it; the database wire alone would be allowed.
+	revoke_permission(&f.db, role, "update", "application").await;
+
+	let done = f.apply(&wires(a(web), &[d(pg), m(model)])).await;
+	assert!(
+		matches!(done.staging.refused, Some((1, ServerError::Forbidden))),
+		"{:?}",
+		done.staging.refused
+	);
+	assert_eq!(done.applied, 0);
+	assert_eq!(count(&f.db, "env_vars").await, 0);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_a_failing_change_stops_the_rest_and_keeps_what_ran(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	let later = f.database("later", None).await;
+	let (_, model) = seed_model(&f.db, f.team, f.project, "qwen", "running", None).await;
+	f.deployed(web).await;
+	f.break_inserts("application_models").await;
+	let before = count(&f.db, "deployments").await;
+
+	let list = wires(a(web), &[d(pg), m(model), d(later)]);
+	let done = f.apply(&list).await;
+	assert_eq!(done.applied, 1);
+	assert!(done.failed.is_some());
+	assert_eq!(done.remaining(), &list[1..]);
+	assert_eq!(count(&f.db, "env_vars").await, 1, "the third did not run");
+	// The change that ran is still redeployed.
+	assert_eq!(done.redeployed, vec!["web"]);
+	assert_eq!(count(&f.db, "deployments").await, before + 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_reports_a_redeploy_that_fails_after_its_changes(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	f.deployed(web).await;
+	f.break_inserts("deployments").await;
+
+	let done = f.apply(&wires(a(web), &[d(pg)])).await;
+	assert_eq!(done.applied, 1);
+	assert!(done.failed.is_none() && done.redeployed.is_empty());
+	assert_eq!(done.redeploy_failed.len(), 1);
+	assert_eq!(done.redeploy_failed[0].0, "web");
+	assert_eq!(count(&f.db, "env_vars").await, 1);
 }

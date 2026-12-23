@@ -214,7 +214,8 @@ async fn canvas_the_confirm_popover_lists_the_exact_changes_and_no_secret(db: Pg
 	assert_contains(&body, "Connect web to main");
 	assert_contains(&body, "<code>DATABASE_URL</code>");
 	assert_contains(&body, "Rolling redeploy");
-	assert_contains(&body, "Connect and redeploy");
+	assert_contains(&body, "Add to batch");
+	assert_contains(&body, "Apply now");
 	assert_contains(&body, "Nothing changes until you confirm");
 	assert_contains(&body, "showPopover");
 	// Whatever the credentials are, nothing of them is drawn.
@@ -472,4 +473,115 @@ async fn canvas_the_slug_canvas_is_reserved(db: PgPool) {
 	)
 	.await;
 	assert!(status.is_client_error(), "{status} {v}");
+}
+
+fn wire_text(from: i64, to: i64) -> String {
+	format!(r#"{{"op":"wire","from":"a-{from}","to":"d-{to}"}}"#)
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_staging_draws_pending_links_and_applies_them_with_one_redeploy(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web <img src=x>").await;
+	let main = ui.database("main").await;
+	let other = ui.database("other").await;
+	seed_deployment(&ui.db, web, "running").await;
+	let before = count(&ui.db, "deployments").await;
+
+	let first = json!({ "cvStaged": "", "cvAdd": wire_text(web, main) });
+	let (status, body) = ui.post("/stage", &first).await;
+	assert_eq!(status, StatusCode::OK);
+	assert_contains(&body, "1 staged change");
+	let list = format!("[{},{}]", wire_text(web, main), wire_text(web, other));
+	let held = format!("[{}]", wire_text(web, main));
+	let second = json!({ "cvStaged": held, "cvAdd": wire_text(web, other) });
+	let (_, body) = ui.post("/stage", &second).await;
+	assert_contains(&body, "2 staged changes");
+	assert_contains(&body, "Add OTHER_URL to web &lt;img src=x&gt;");
+	assert_contains(&body, "web &lt;img src=x&gt; redeploys once, at the end");
+	assert_contains(&body, "Apply 2 changes");
+	assert_contains(&body, "data-staged=\"add\"");
+	assert_contains(&body, "+ OTHER_URL");
+	assert_contains(&body, "sessionStorage.setItem(");
+	assert_not_contains(&body, "<img src=x>");
+	assert_eq!(
+		count(&ui.db, "env_vars").await,
+		0,
+		"staging changes nothing"
+	);
+
+	// The preview of a further wire is judged after what is staged.
+	let third = ui.database("third").await;
+	let signals = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("d-{third}"), "cvStaged": list,
+	});
+	let (_, preview) = ui.action_get("/wire/preview", &signals).await;
+	assert_contains(&preview, "<code>THIRD_URL</code>");
+
+	let (_, done) = ui.post("/apply", &json!({ "cvStaged": list })).await;
+	assert_contains(&done, "Applied 2 changes.");
+	assert_contains(&done, "sessionStorage.removeItem(");
+	assert_not_contains(&done, "data-staged");
+	assert_eq!(count(&ui.db, "env_vars").await, 2);
+	assert_eq!(count(&ui.db, "deployments").await, before + 1);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_a_staged_removal_is_struck_and_a_staged_link_can_be_taken_back(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let main = ui.database("main").await;
+	let other = ui.database("other").await;
+	let wired = json!({ "cvFrom": format!("a-{web}"), "cvTo": format!("d-{main}") });
+	ui.post("/wire", &wired).await;
+
+	let unwire = format!(
+		r#"{{"op":"unwire","from":"a-{web}","to":"d-{main}","kind":"env","label":"DATABASE_URL"}}"#
+	);
+	let (_, body) = ui
+		.post("/stage", &json!({ "cvStaged": "", "cvAdd": unwire }))
+		.await;
+	assert_contains(&body, "data-staged=\"remove\"");
+	assert_contains(&body, "Unlink web from main, remove DATABASE_URL");
+	assert_contains(&body, "Nothing redeploys");
+	assert_eq!(count(&ui.db, "env_vars").await, 1);
+
+	// Unlinking a link that is only staged takes it out of the batch.
+	let signals = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("d-{other}"), "cvKind": "env",
+		"cvLabel": "OTHER_URL", "cvStaged": format!("[{}]", wire_text(web, other)),
+	});
+	let (_, gone) = ui.action_get("/unlink/preview", &signals).await;
+	assert_contains(&gone, "<div id=\"cv-batch\"></div>");
+	assert_not_contains(&gone, "data-staged");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_a_bad_staged_list_is_refused_or_dropped(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let main = ui.database("main").await;
+	let held = format!("[{}]", wire_text(web, main));
+
+	// A change that clashes is refused and the list stays.
+	let (_, body) = ui
+		.post(
+			"/stage",
+			&json!({ "cvStaged": held, "cvAdd": wire_text(web, main) }),
+		)
+		.await;
+	assert_contains(&body, "Already connected through DATABASE_URL");
+	assert_not_contains(&body, "cv-batch");
+
+	// A list made stale by another change is shown, named and not applied.
+	let stale = format!("[{},{}]", wire_text(web, main), wire_text(web, main));
+	let (_, body) = ui.post("/apply", &json!({ "cvStaged": stale })).await;
+	assert_contains(&body, "Nothing was applied. Change 2");
+	assert_eq!(count(&ui.db, "env_vars").await, 0);
+
+	let junk = r#"[{"op":"wire","from":"a-1","to":"d-1","x":"<script>"}]"#;
+	let (_, body) = ui.post("/stage", &json!({ "cvStaged": junk })).await;
+	assert_contains(&body, "They were dropped.");
+	assert_contains(&body, "sessionStorage.removeItem(");
+	assert_not_contains(&body, "<script>");
 }

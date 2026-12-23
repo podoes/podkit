@@ -156,7 +156,7 @@ The client lights candidates from a server-rendered `data-targets` list per node
 
 ### 3.3 Confirm popover
 
-Anchored to the target node (right of it, flipped left if it would leave the viewport), `.dlg` skin, 380 px. Light dismiss and Esc cancel. **Focus lands on the primary button**, because nothing destructive is on offer (a wire adds, never removes) and a keyboard user should be able to confirm with one Enter. Closing returns focus to the source node.
+**Add to batch** is the primary button; **Apply now** runs the one change at once, and is left out when the change only makes sense after what is already staged. Anchored to the target node (right of it, flipped left if it would leave the viewport), `.dlg` skin, 380 px. Light dismiss and Esc cancel. **Focus lands on the primary button**, because nothing destructive is on offer (a wire adds, never removes) and a keyboard user should be able to confirm with one Enter. Closing returns focus to the source node.
 
 ```
 (plug)  Connect storefront-api to postgres-16
@@ -174,6 +174,12 @@ Anchored to the target node (right of it, flipped left if it would leave the vie
 The lead sentence is the one-line version for people who read one line; the table is the exact list of changes, ordered as they will run. Primary labels: `Connect and redeploy`, `Link and redeploy`, `Join network`. The variable's **value is never rendered** (secrets are write-only). A new network row reads *"New user network, created for you."*
 
 On confirm the node flips to **Deploying** (240 ms status flip), the link draws in, a toast says *"storefront-api linked to postgres-16. Redeploying"*, and the live status stream moves it back to Running.
+
+### 3.3a Staged changes
+
+The page keeps a list of changes (`cvStaged`, mirrored to `sessionStorage` per project); `POST …/canvas/stage` answers with their combined effect and `…/canvas/apply` runs them. The server stores nothing. Each change is judged against the project with the earlier ones applied, and a wire followed by its unwire cancels out.
+
+On the map a pending link is dashed accent with a `+` label, a pending removal is faint with its label struck through, and a node that will redeploy says **Redeploys**. Positions do not move until Apply. The bar under the map has the count, what redeploys, **Discard**, **Apply n changes** and one line per step with **Remove** (or Delete). After a partial failure it also lists what was applied, what failed and what did not run.
 
 ### 3.4 Removing a link
 

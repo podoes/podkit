@@ -5,7 +5,8 @@
 //! (resources, network memberships, model links, and the env vars an application was given),
 //! so the canvas can never disagree with the pages of the resources themselves.
 //!
-//! - `rules`: which two nodes may be wired and what wiring them changes (pure).
+//! - `rules`: which two nodes may be wired, what wiring them changes, and what a batch of
+//!   staged changes adds up to (pure).
 //! - `layout`: the deterministic layout in columns by role (pure).
 //! - `wire`: applies a plan through the existing services, and undoes it.
 
@@ -18,6 +19,8 @@ mod tests;
 
 use std::collections::HashMap;
 use std::fmt;
+
+use serde::{Deserialize, Serialize};
 
 use super::Project;
 use super::overview::{self, Pick, ResourceKind, ResourceStatus};
@@ -32,7 +35,8 @@ use crate::{env_vars, scope};
 /// A resource of the graph: its kind and id. The wire format is `a-12`, `d-3`, `m-5`, `s-2`
 /// (application, database, model, stack); it is what `id="n-…"`, `data-targets` and the
 /// signals carry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct NodeKey {
 	pub kind: ResourceKind,
 	pub id: i64,
@@ -67,6 +71,20 @@ impl NodeKey {
 		.find(|k| prefix.len() == 1 && prefix.starts_with(Self::prefix(*k)))?;
 		let id: i64 = id.parse().ok()?;
 		(id > 0).then_some(Self { kind, id })
+	}
+}
+
+impl TryFrom<String> for NodeKey {
+	type Error = &'static str;
+
+	fn try_from(text: String) -> Result<Self, Self::Error> {
+		Self::parse(&text).ok_or("not a resource of the canvas")
+	}
+}
+
+impl From<NodeKey> for String {
+	fn from(key: NodeKey) -> Self {
+		key.to_string()
 	}
 }
 
@@ -189,9 +207,11 @@ impl Node {
 	}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum EdgeKind {
 	/// An application got a database's connection variable.
+	#[serde(rename = "env")]
 	Variable,
 	/// An application reaches a model through the podkit gateway.
 	Gateway,
