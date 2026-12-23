@@ -64,6 +64,12 @@ run = ["bin/podkit-e2e", "scenario", "canvas.batch.apply"]
 timeout_secs = 900
 
 [[scenario]]
+id = "canvas.volume.mounts"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "canvas.volume.mounts"]
+timeout_secs = 900
+
+[[scenario]]
 id = "servers.remote.rootless"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "servers.remote.rootless"]
@@ -592,7 +598,7 @@ id = "canvas"
 title = "Arrange and link resources on a canvas"
 doc = "docs/ui.md"
 paths = ["crates/ui/src/pages/canvas/**"]
-scenarios = ["smoke.canvas", "canvas.batch.apply"]
+scenarios = ["smoke.canvas", "canvas.batch.apply", "canvas.volume.mounts"]
 
 [[feature]]
 id = "dns_challenge"
