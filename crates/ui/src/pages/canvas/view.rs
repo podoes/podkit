@@ -8,7 +8,10 @@
 use maud::{Markup, html};
 
 use super::batch;
-use crate::components::{LogoSize, Priority, Size, Variant, button_class, icon, image_logo, table};
+use crate::components::{
+	LogoSize, Priority, Size, Variant, button_class, dialog, dialog_cancel, dialog_open_button,
+	icon, image_logo, table,
+};
 use crate::pages::apps::app_url;
 use crate::pages::projects::cards::{in_flight, resource_logo, status_badge, status_data};
 use crate::sse::js_string;
@@ -25,6 +28,8 @@ pub struct Cx<'a> {
 	pub layout: &'a Layout,
 	/// The caller may change what is wired: handles, Connect and Unlink are drawn.
 	pub can_wire: bool,
+	/// The caller may place nodes: they drag, and Tidy is drawn.
+	pub can_move: bool,
 	/// The staged changes, worked out on the whole project.
 	pub batch: Option<&'a rules::Batch>,
 }
@@ -206,12 +211,17 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 		li class="ui-cv-node" id={ "n-" (id) } data-id=(id) data-name=(n.name)
 			data-kind=(n.key.kind.slug()) data-env=(n.environment) data-env-name=[env.map(|e| e.name.as_str())]
 			data-status=(status_data(n.status)) data-href=(c.node_href(n.key))
-			data-x=(x) data-y=(y) data-targets=(targets) style={ "--x:" (x) "px;--y:" (y) "px" } {
+			data-x=(x) data-y=(y) data-targets=(targets) style={ "--x:" (x) "px;--y:" (y) "px" }
+			// Only the status poll flips, and it never moves a node.
+			data-preserve-attr=[flip.then_some("style data-x data-y")] {
 			span class="ui-cv-ic" { (node_logo(n)) }
 			a class="ui-cv-open" href=(c.node_href(n.key)) aria-describedby={ "d-" (id) } { (n.name) }
 			button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-more" } tabindex="-1"
 				aria-label={ "Actions for " (n.name) } aria-haspopup="menu" { (icon("ellipsis")) }
 			span class="ui-cv-sub" id={ "d-" (id) } { span class="sr-only" { (desc) } (n.detail) }
+			@if let Some(net) = n.frame_net() {
+				span class="ui-cv-tag" title=(net.label) { span class="sr-only" { "Network " } (net.label) }
+			}
 			div class="ui-cv-foot" {
 				(status_badge(n.status, flip)) (scan_badge(n))
 				@if redeploys { span class="ui-cv-redeploys" { "Redeploys" } }
@@ -342,7 +352,7 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 			style={ "width:" (w) "px;height:" (h) "px;--cv-gap:" (COL_GAP) "px" } {
 			@for frame in &c.layout.envs {
 				@if let Some(env) = c.graph.environment(frame.env) {
-					section class="ui-cv-env" aria-label={ (env.name) " environment" }
+					section class="ui-cv-env" data-env=(env.id) aria-label={ (env.name) " environment" }
 						style={ "--x:" (frame.rect.x) "px;--y:" (frame.rect.y) "px;--w:" (frame.rect.w) "px;--h:" (frame.rect.h) "px" } {
 						div class="ui-cv-env-h" {
 							h3 class="ui-cv-env-t" { a href=(c.env_href(&env.slug)) { (env.name) } }
@@ -695,6 +705,9 @@ fn toolbar(c: &Cx<'_>) -> Markup {
 				input type="radio" name="cvv" id="cv-v-list" value="list";
 				label for="cv-v-list" class="ui-tab" { "List" }
 			}
+			@if c.can_move {
+				(dialog_open_button("cv-tidy", &button_class(Variant::Outline, Size::Md), &html! { span { "Tidy" } }))
+			}
 			span class="ui-cv-tools" {
 				(toggle("labels", "Link labels", false))
 				(toggle("nets", "Networks", true))
@@ -706,10 +719,35 @@ fn toolbar(c: &Cx<'_>) -> Markup {
 				span class="ui-cv-hint" id="cv-keys" {
 					@if c.can_wire { "Drag from a handle to connect " }
 					kbd class="ui-kbd" { "Ctrl" } "+ scroll to zoom"
+					@if c.can_move { " " kbd class="ui-kbd" { "Alt" } "+ arrows to move" }
 				}
 			}
 		}
 	}
+}
+
+/// Tidy asks first: the places it forgets are the whole team's.
+fn tidy_dialog(c: &Cx<'_>) -> Markup {
+	let whose = match c.graph.environments.as_slice() {
+		[one] => one.name.clone(),
+		_ => "every environment".to_owned(),
+	};
+	let confirm = format!(
+		"el.closest('dialog').close(); @delete({})",
+		js_string(&c.url("/positions"))
+	);
+	dialog(
+		"cv-tidy",
+		"Tidy the canvas?",
+		Some(&format!(
+			"Forgets where nodes were placed in {whose} and goes back to the computed layout. It changes the map for the whole team."
+		)),
+		&html! {},
+		&html! {
+			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { span { "Cancel" } }))
+			button type="button" class=(button_class(Variant::Destructive, Size::Md)) data-cv-tidy "data-on:click"=(confirm) { "Tidy" }
+		},
+	)
 }
 
 /// The zoom controls, floating over the map's lower left corner.
@@ -788,9 +826,13 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 			url = js_string(&c.url("/stage")),
 		)
 	});
+	let place = format!(
+		"$cvNode = evt.detail.node; $cvX = evt.detail.x; $cvY = evt.detail.y; @put({}, {{requestCancellation: 'disabled'}})",
+		js_string(&c.url("/positions"))
+	);
 	html! {
 		section class="ui-cv" id="cv" aria-labelledby="cv-h" data-labels="off" data-nets="on"
-			data-wire[c.can_wire] "data-on:cv-wire"=(wire) "data-on:cv-unlink"=(unlink) "data-init"=[restore] {
+			data-wire[c.can_wire] data-move[c.can_move] "data-on:cv-move"=[c.can_move.then_some(place)] "data-on:cv-wire"=(wire) "data-on:cv-unlink"=(unlink) "data-init"=[restore] {
 			h2 class="sr-only" id="cv-h" { "Project map" }
 			p class="sr-only" id="cv-live" role="status" aria-live="polite" {}
 			(toolbar(c))
@@ -804,7 +846,8 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 				}
 				(zoom())
 				div class="ui-cv-view" id="cv-view" tabindex="0" role="group" data-lod="full" aria-describedby="cv-keys"
-					aria-label={ "Project canvas, " (n) @if n == 1 { " resource" } @else { " resources" } ". Tab visits resources, arrow keys follow links, C connects, plus and minus zoom, F fits, Shift and arrows pan." } {
+					aria-label={ "Project canvas, " (n) @if n == 1 { " resource" } @else { " resources" } ". Tab visits resources, arrow keys follow links, C connects, plus and minus zoom, F fits, Shift and arrows pan."
+						@if c.can_move { " Alt and arrows move a resource, with Shift further." } } {
 					(world(c, &[]))
 				}
 				ul class="ui-cv-legend" aria-label="Link types" {
@@ -823,6 +866,7 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 			(inspector(c))
 			}
 			@if c.can_wire { (batch::bar(c, None, None)) }
+			@if c.can_move { (tidy_dialog(c)) }
 			(list(c, &[]))
 		}
 		div id="cv-pop" class="ui-cv-pop" popover aria-label="Connect resources" {}
@@ -830,6 +874,12 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 		(poll(c))
 		(sprite())
 	}
+}
+
+/// Whether the caller can place nodes. The service checks again on every move.
+pub fn can_move(perms: &crate::extract::TeamCtx) -> bool {
+	use podkit_core::auth::permission::Resource;
+	perms.perms.can(Action::Update, Resource::Project)
 }
 
 /// Whether the caller can change what is wired. The services check again on every action.

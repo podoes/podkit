@@ -11,8 +11,13 @@
 //! band: bands share a height only where their columns do not meet, so a frame can never
 //! overlap a node that is not in it. Resources on no network fill what is left, column by
 //! column.
+//!
+//! A node the team placed ([`Graph::placed`]) stays where it was put. The others keep the
+//! computed place unless a placed node covers it, and then step down their column to the first
+//! free one. A network frame with a moved member is the bounding box of its members, and may
+//! overlap other nodes.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::{DomainNode, Graph, NetRef, Node, NodeKey};
 use crate::ids::EnvironmentId;
@@ -33,6 +38,12 @@ const ENV_GAP: i32 = 28;
 /// Environments side by side that need more than this would have to be zoomed far out on a
 /// desktop screen: stack them instead.
 const SIDE_BY_SIDE_MAX: i32 = 1600;
+/// The grid placed nodes sit on, and the bounds of a place within its environment's frame:
+/// inside the padding, under the title, and no further than any real project needs.
+pub const SNAP: i32 = 8;
+pub const MIN_PLACE_X: i32 = ENV_PAD;
+pub const MIN_PLACE_Y: i32 = (ENV_HEAD / SNAP + 1) * SNAP;
+pub const MAX_PLACE: i32 = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rect {
@@ -113,6 +124,8 @@ impl Layout {
 /// One environment laid out around its own origin.
 struct Local {
 	env: EnvironmentId,
+	/// The width without the placed nodes.
+	computed_w: i32,
 	w: i32,
 	h: i32,
 	pos: Vec<(NodeKey, i32, i32)>,
@@ -359,13 +372,103 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 	}
 	// Every column ends with the gap that would separate it from what came next.
 	let bottom = sheet.taken.iter().copied().max().unwrap_or(ENV_HEAD);
-	Local {
+	let computed_w = 2 * (ENV_PAD + NET_PAD) + n32(ncols) * (NODE_W + COL_GAP) - COL_GAP;
+	let mut out = Local {
 		env,
-		w: 2 * (ENV_PAD + NET_PAD) + n32(ncols) * (NODE_W + COL_GAP) - COL_GAP,
+		computed_w,
+		w: computed_w,
 		h: (bottom - ROW_GAP + ENV_PAD).max(ENV_HEAD + NODE_H + ENV_PAD),
 		pos: sheet.pos,
 		domains: sheet.domains,
 		nets: sheet.nets,
+	};
+	settle(&graph.placed, &nodes, &mut out);
+	out
+}
+
+/// Moves the placed nodes to their places, the nodes they cover out of the way, and grows the
+/// frames to hold them. Without a placed node nothing changes.
+fn settle(placed: &HashMap<NodeKey, (i32, i32)>, nodes: &[&Node], local: &mut Local) {
+	let mut taken: Vec<(i32, i32)> = Vec::new();
+	let mut moved = HashSet::new();
+	for (key, x, y) in &mut local.pos {
+		if let Some(&at) = placed.get(key) {
+			(*x, *y) = at;
+			taken.push(at);
+			moved.insert(*key);
+		}
+	}
+	if moved.is_empty() {
+		return;
+	}
+	let free = |taken: &[(i32, i32)], x: i32, y: i32| {
+		!taken
+			.iter()
+			.any(|&(a, b)| (a - x).abs() < NODE_W && (b - y).abs() < NODE_H)
+	};
+	// Those nothing landed on stay put, so they are taken before anyone steps down.
+	let fixed = taken.clone();
+	let mut covered = Vec::new();
+	let spots = local
+		.pos
+		.iter_mut()
+		.filter(|(key, ..)| !placed.contains_key(key))
+		.map(|(key, x, y)| (Some(*key), x, y))
+		.chain(local.domains.iter_mut().map(|(_, x, y)| (None, x, y)));
+	for (key, x, y) in spots {
+		if free(&fixed, *x, *y) {
+			taken.push((*x, *y));
+		} else {
+			covered.push((key, x, y));
+		}
+	}
+	for (key, x, y) in covered {
+		while !free(&taken, *x, *y) {
+			*y += STEP;
+		}
+		taken.push((*x, *y));
+		moved.extend(key);
+	}
+
+	for (key, x, y) in &local.pos {
+		if moved.contains(key) {
+			local.w = local.w.max(x + NODE_W + NET_PAD + ENV_PAD);
+			local.h = local.h.max(y + NODE_H + ENV_PAD);
+		}
+	}
+	for (_, x, y) in &local.domains {
+		local.w = local.w.max(x + NODE_W + NET_PAD + ENV_PAD);
+		local.h = local.h.max(y + NODE_H + ENV_PAD);
+	}
+	for (net, rect) in &mut local.nets {
+		let members: HashSet<NodeKey> = nodes
+			.iter()
+			.filter(|n| n.frame_net().is_some_and(|f| f.id == net.id))
+			.map(|n| n.key)
+			.collect();
+		if members.is_disjoint(&moved) {
+			continue;
+		}
+		let at = || {
+			local
+				.pos
+				.iter()
+				.filter(|(key, ..)| members.contains(key))
+				.map(|&(_, x, y)| (x, y))
+		};
+		let (Some(left), Some(top)) = (at().map(|p| p.0).min(), at().map(|p| p.1).min()) else {
+			continue;
+		};
+		let right = at().map(|p| p.0).max().unwrap_or(left) + NODE_W;
+		let bottom = at().map(|p| p.1).max().unwrap_or(top) + NODE_H;
+		*rect = Rect {
+			x: left - NET_PAD,
+			y: top - NET_HEAD,
+			w: right - left + 2 * NET_PAD,
+			h: bottom - top + NET_HEAD + NET_PAD,
+		};
+		local.w = local.w.max(rect.x + rect.w + ENV_PAD);
+		local.h = local.h.max(rect.y + rect.h + ENV_PAD);
 	}
 }
 
@@ -409,8 +512,9 @@ pub fn layout(graph: &Graph) -> Layout {
 		.map(|e| local(graph, e.id))
 		.filter(|l| !l.pos.is_empty())
 		.collect();
+	// Judged on the computed widths, so dragging a node never rearranges the environments.
 	let total: i32 =
-		locals.iter().map(|l| l.w).sum::<i32>() + ENV_GAP * (n32(locals.len()) - 1).max(0);
+		locals.iter().map(|l| l.computed_w).sum::<i32>() + ENV_GAP * (n32(locals.len()) - 1).max(0);
 	let stacked = total > SIDE_BY_SIDE_MAX;
 
 	let mut out = Layout::default();

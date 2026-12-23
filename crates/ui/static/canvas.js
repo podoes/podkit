@@ -3,7 +3,8 @@
    connect gesture (drag a handle, click then click, or the C key), keyboard focus along
    links, and menu and popover placement. A wire is two events on #cv that Datastar turns
    into server requests (cv-wire, cv-unlink); the server answers with the popover to
-   confirm. Vanilla, no dependencies, loaded only on the canvas page.
+   confirm. A node dragged, or moved with Alt and an arrow, is one more event (cv-move): the
+   server stores the place and answers with the map's geometry. Vanilla, no dependencies, loaded only on the canvas page.
    One canvas per page: `boot` takes up the #cv that is there and `signal` takes it all down again
    (document listeners, observers, frames) when the page is left. */
 const boot = (signal) => {
@@ -14,6 +15,8 @@ const boot = (signal) => {
 	const on = (el, type, fn, opts) => el.addEventListener(type, fn, { ...(typeof opts === 'boolean' ? { capture: opts } : opts), signal });
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
 	const NW = 208, NH = 92, ZMIN = 0.35, ZMAX = 2;
+	/* the grid and the bounds of a place inside its environment's frame, as the server has them */
+	const SNAP = 8, MINX = 16, MINY = 48, MAXP = 10000;
 	let z = 1, tx = 0, ty = 0, conn = null, hover = null, pan = null, src = null, lastTo = null, fitted = false;
 	const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 	const say = (m) => { live.textContent = ''; setTimeout(() => (live.textContent = m), 30); };
@@ -72,6 +75,78 @@ const boot = (signal) => {
 	const path = (x0, y0, x1, y1) => { const dx = Math.max(40, (x1 - x0) / 2); return y0 === y1 ? `M${x0} ${y0}L${x1} ${y1}` : `M${x0} ${y0}C${x0 + dx} ${y0} ${x1 - dx} ${y1} ${x1} ${y1}`; };
 	const portOut = (n) => [+n.dataset.x + NW, +n.dataset.y + NH / 2], portIn = (n) => [+n.dataset.x, +n.dataset.y + NH / 2];
 
+	/* placing nodes. `moved` holds the places the server has not answered for yet, relative to
+	   the environment's frame, so no patch in between can take them back. */
+	const moved = new Map();
+	let drag = null, dragged = false;
+	const byId = (id) => d.getElementById('n-' + id);
+	const origin = (n) => { const f = $(`.ui-cv-env[data-env="${n.dataset.env}"]`, world).style; return [parseFloat(f.getPropertyValue('--x')), parseFloat(f.getPropertyValue('--y'))]; };
+	const placeOf = (n) => { const p = moved.get(n.dataset.id), [ox, oy] = origin(n); return p ? { x: p.x, y: p.y } : { x: n.dataset.x - ox, y: n.dataset.y - oy }; };
+	const snap = (v, min) => Math.round(clamp(v, min, MAXP) / SNAP) * SNAP;
+	/* the server's route between two nodes, by their top left corners */
+	const route = ([ax, ay], [bx, by]) => {
+		const y0 = ay + NH / 2, y1 = by + NH / 2, gap = parseInt(world.style.getPropertyValue('--cv-gap'), 10), my = Math.trunc((y0 + y1) / 2);
+		if (ax === bx) { const x = ax + NW, out = x + gap / 2; return { d: `M${x} ${y0}C${out} ${y0} ${out} ${y1} ${x} ${y1}`, mx: x + Math.trunc(gap * 3 / 8), my }; }
+		const [x0, x1, dir] = ax < bx ? [ax + NW, bx, 1] : [ax, bx + NW, -1];
+		const dx = dir * Math.max(40, Math.trunc(Math.abs(x1 - x0) / 2));
+		return { d: y0 === y1 ? `M${x0} ${y0}L${x1} ${y1}` : `M${x0} ${y0}C${x0 + dx} ${y0} ${x1 - dx} ${y1} ${x1} ${y1}`, mx: Math.trunc((x0 + x1) / 2), my };
+	};
+	const at = (n) => [+n.dataset.x, +n.dataset.y];
+	const reroute = (id) => edges().filter((p) => p.dataset.from === id || p.dataset.to === id).forEach((p) => {
+		const a = byId(p.dataset.from), b = byId(p.dataset.to); if (!a || !b) return;
+		const g = route(at(a), at(b)); p.setAttribute('d', g.d);
+		$$(`.ui-cv-elabel[data-from="${p.dataset.from}"][data-to="${p.dataset.to}"]`, world).forEach((l, i) => { l.style.setProperty('--x', g.mx + 'px'); l.style.setProperty('--y', g.my + i * 24 + 'px'); });
+	});
+	/* writes only what differs: the observer below calls this after every patch */
+	const hold = () => moved.forEach((p, id) => {
+		const n = byId(id); if (!n) return;
+		const [ox, oy] = origin(n), x = ox + p.x, y = oy + p.y;
+		if (drag?.live && drag.id === id && !n.hasAttribute('data-moving')) n.setAttribute('data-moving', '');
+		if (+n.dataset.x === x && +n.dataset.y === y) return;
+		n.dataset.x = x; n.dataset.y = y; n.style.setProperty('--x', x + 'px'); n.style.setProperty('--y', y + 'px');
+		reroute(id);
+	});
+	const save = (id) => { const p = moved.get(id); clearTimeout(p.timer); p.timer = 0; fire('cv-move', { node: id, x: p.x, y: p.y }); };
+	const nudge = (n, key, step) => {
+		const id = n.dataset.id, from = placeOf(n), dir = key.slice(5).toLowerCase();
+		const x = dir === 'left' || dir === 'right' ? snap(from.x + (dir === 'left' ? -step : step), MINX) : from.x;
+		const y = dir === 'up' || dir === 'down' ? snap(from.y + (dir === 'up' ? -step : step), MINY) : from.y;
+		if (x === from.x && y === from.y) return say(`${n.dataset.name} cannot go further ${dir}`);
+		clearTimeout(moved.get(id)?.timer);
+		/* a held key saves once, when it rests */
+		moved.set(id, { x, y, timer: setTimeout(() => save(id), 400) });
+		hold(); reveal(n); say(`${n.dataset.name} moved ${dir}`);
+	};
+	const dragTo = (e) => {
+		const { id } = drag, n = byId(id);
+		if (!n) return (drag = null);
+		if (!drag.live) {
+			if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < (e.pointerType === 'touch' ? 10 : 4)) return;
+			drag.live = dragged = true; clearTimeout(moved.get(id)?.timer);
+			view.setPointerCapture(e.pointerId); view.classList.add('is-dragging');
+		}
+		const p = toWorld(e);
+		moved.set(id, { x: snap(drag.at.x + p.x - drag.from.x, MINX), y: snap(drag.at.y + p.y - drag.from.y, MINY), timer: 0 });
+		hold();
+	};
+	/* ends a drag: kept, it is saved; else the node goes back to where it was picked up */
+	const endDrag = (keep) => {
+		const { id, live, at: was, unsaved } = drag; drag = null;
+		if (!live) return;
+		view.classList.remove('is-dragging'); byId(id)?.removeAttribute('data-moving');
+		const p = moved.get(id), changed = keep && (p.x !== was.x || p.y !== was.y);
+		if (!changed) { moved.set(id, { ...was, timer: 0 }); hold(); }
+		if (changed || unsaved) save(id); else moved.delete(id);
+		say(`${byId(id)?.dataset.name} ${changed ? 'moved' : 'left where it was'}`);
+	};
+	on(cv, 'cv-moved', (e) => { const { node, x, y } = e.detail, p = moved.get(node); if (p && !p.timer && drag?.id !== node && p.x === x && p.y === y) moved.delete(node); });
+	on(cv, 'click', (e) => { if (!e.target.closest('[data-cv-tidy]')) return; moved.forEach((p) => clearTimeout(p.timer)); moved.clear(); }, true);
+	on(view, 'focusout', (e) => { const id = e.target.closest('.ui-cv-node[data-id]')?.dataset.id; if (moved.get(id)?.timer) save(id); });
+	/* a link would start the browser's own drag, and a finished drag is not a click */
+	on(view, 'dragstart', (e) => e.preventDefault());
+	on(view, 'click', (e) => { if (dragged && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+	on(d, 'keydown', (e) => { if (e.key === 'Escape' && drag?.live) { e.preventDefault(); e.stopPropagation(); endDrag(false); } }, true);
+
 	/* connect: one state machine, three ways in. The server's data-targets say what is valid;
 	   it checks again when the popover is confirmed. */
 	const ok = (a, b) => a !== b && targets(a).includes(b.dataset.id);
@@ -108,9 +183,16 @@ const boot = (signal) => {
 	const drop = (to) => { const from = src, s = to; lastTo = s; clear(); fire('cv-wire', { from: from.dataset.id, to: s.dataset.id }); };
 
 	on(view, 'pointerdown', (e) => {
+		dragged = false;
 		if (e.button !== 0) return;
 		const port = e.target.closest('.ui-cv-port-out');
 		if (port && cv.hasAttribute('data-wire')) { e.preventDefault(); begin(port.closest('.ui-cv-node'), 'drag'); view.setPointerCapture(e.pointerId); return; }
+		const n = e.target.closest('.ui-cv-node[data-id]');
+		if (n && !conn && !cv.classList.contains('is-picking') && cv.hasAttribute('data-move') && !e.target.closest('button') && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+			const id = n.dataset.id;
+			drag = { id, sx: e.clientX, sy: e.clientY, from: toWorld(e), at: placeOf(n), unsaved: !!moved.get(id)?.timer, live: false };
+			return;
+		}
 		if (conn || e.target.closest('.ui-cv-node,.ui-cv-elabel,button,a')) return;
 		pan = { x: e.clientX, y: e.clientY, tx, ty, moved: false }; view.setPointerCapture(e.pointerId);
 	});
@@ -119,7 +201,10 @@ const boot = (signal) => {
 		last = e; if (raf) return;
 		raf = requestAnimationFrame(() => {
 			raf = 0; e = last;
-			if (conn?.via === 'drag' && view.hasPointerCapture(e.pointerId)) {
+			/* released outside the map before the drag began */
+			if (drag && !(e.buttons & 1)) endDrag(false);
+			else if (drag) dragTo(e);
+			else if (conn?.via === 'drag' && view.hasPointerCapture(e.pointerId)) {
 				const n = d.elementFromPoint(e.clientX, e.clientY)?.closest('.ui-cv-node[data-id]'), good = over(n);
 				if (good) band(...portIn(n), true); else { const p = toWorld(e); band(p.x, p.y, !n); }
 			} else if (pan) {
@@ -131,13 +216,14 @@ const boot = (signal) => {
 	});
 	on(view, 'pointerup', (e) => {
 		view.classList.remove('is-panning');
+		if (drag) { dragTo(e); if (drag) endDrag(true); }
 		if (conn?.via === 'drag') {
 			const n = d.elementFromPoint(e.clientX, e.clientY)?.closest('.ui-cv-node[data-id]');
 			if (n && n !== src) drop(n); else cancel('Connection cancelled');
 		}
 		pan = null;
 	});
-	on(view, 'pointercancel', () => { if (conn?.via === 'drag') cancel(); pan = null; view.classList.remove('is-panning'); });
+	on(view, 'pointercancel', () => { if (drag) endDrag(false); if (conn?.via === 'drag') cancel(); pan = null; view.classList.remove('is-panning'); });
 
 	/* click then click, and keyboard: while connecting, a click or Enter on a node picks it */
 	on(d, 'click', (e) => {
@@ -195,14 +281,18 @@ const boot = (signal) => {
 		e.preventDefault(); select(a.closest('.ui-cv-node'));
 	});
 	on(view, 'dblclick', (e) => { const a = e.target.closest('.ui-cv-open'); if (a && !conn) a.click(); });
-	const watch = new MutationObserver(show);
-	watch.observe(cv, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-status'] });
+	const watch = new MutationObserver(() => { show(); hold(); });
+	watch.observe(cv, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-status', 'data-x', 'data-y'] });
 
 	/* keyboard: Tab visits nodes in reading order, arrows follow links, C connects */
 	const follow = (id, dir) => edges().filter((x) => (dir > 0 ? x.dataset.from : x.dataset.to) === id).map((x) => N(dir > 0 ? x.dataset.to : x.dataset.from)).filter((n) => n && !n.hasAttribute('inert'));
 	on(view, 'keydown', (e) => {
 		const n = e.target.closest?.('.ui-cv-node[data-id]'), k = e.key;
 		if (k === 'Escape' && conn) { e.preventDefault(); return cancel('Connection cancelled'); }
+		/* only with a node focused: elsewhere Alt and an arrow is the browser's */
+		if (n && e.altKey && !e.ctrlKey && !e.metaKey && k.startsWith('Arrow') && !conn && cv.hasAttribute('data-move')) {
+			e.preventDefault(); return nudge(n, k, e.shiftKey ? 10 * SNAP : SNAP);
+		}
 		if (n && !e.altKey && !e.ctrlKey && !e.metaKey) {
 			if ((k === 'c' || k === 'C') && cv.hasAttribute('data-wire')) { e.preventDefault(); return conn ? cancel('Connection cancelled') : begin(n, 'key'); }
 			if (!conn && (k === 'ContextMenu' || k === ' ' || (k === 'F10' && e.shiftKey))) { e.preventDefault(); return openMenu(n); }
@@ -269,7 +359,7 @@ const boot = (signal) => {
 	const sized = new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false); } });
 	sized.observe(view);
 	show(); hl(sel);
-	signal.addEventListener('abort', () => { sized.disconnect(); watch.disconnect(); cancelAnimationFrame(raf); }, { once: true });
+	signal.addEventListener('abort', () => { moved.forEach((p, id) => p.timer && save(id)); sized.disconnect(); watch.disconnect(); cancelAnimationFrame(raf); }, { once: true });
 };
 let page = null;
 /* runs twice safely: whatever was bound before is let go first */

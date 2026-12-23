@@ -132,6 +132,37 @@ impl Ui {
 			testing::post_signals(&self.app, &self.url(tail), Some(&self.cookie), signals).await;
 		(s, body)
 	}
+
+	/// The two other Datastar methods of the canvas: PUT carries the signals in the body,
+	/// DELETE in the query, as GET does.
+	async fn put(&self, tail: &str, signals: &Value) -> (StatusCode, String) {
+		let origin = format!("http://{}", testing::HOST);
+		let (s, _, body) = testing::send(
+			&self.app,
+			"PUT",
+			&self.url(tail),
+			Some(&self.cookie),
+			Some(&signals.to_string()),
+			Some(&origin),
+		)
+		.await;
+		(s, body)
+	}
+
+	async fn delete(&self, tail: &str, signals: &Value) -> (StatusCode, String) {
+		let origin = format!("http://{}", testing::HOST);
+		let uri = format!("{}?datastar={}", self.url(tail), enc(&signals.to_string()));
+		let (s, _, body) = testing::send(
+			&self.app,
+			"DELETE",
+			&uri,
+			Some(&self.cookie),
+			None,
+			Some(&origin),
+		)
+		.await;
+		(s, body)
+	}
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -584,4 +615,62 @@ async fn canvas_a_bad_staged_list_is_refused_or_dropped(db: PgPool) {
 	assert_contains(&body, "They were dropped.");
 	assert_contains(&body, "sessionStorage.removeItem(");
 	assert_not_contains(&body, "<script>");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_a_moved_node_keeps_its_place_and_its_links_follow_until_tidy(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let pg = ui.database("main").await;
+	let wired = json!({ "cvFrom": format!("a-{web}"), "cvTo": format!("d-{pg}") });
+	assert_eq!(ui.post("/wire", &wired).await.0, StatusCode::OK);
+	sqlx::query(
+		"INSERT INTO networks (id, team_id, server_id, name, slug, kind, podman_name)
+		VALUES (9001, $1, $2, 'backend', 'backend', 'user', 'podkit-user-9001')",
+	)
+	.bind(ui.team)
+	.bind(ui.server)
+	.execute(&ui.db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO resource_networks (network_id, resource_kind, resource_id) VALUES (9001, 'database', $1)",
+	)
+	.bind(pg)
+	.execute(&ui.db)
+	.await
+	.unwrap();
+	let (_, computed) = ui.get(&ui.url("")).await;
+	assert_contains(&computed, "class=\"ui-cv-tag\"");
+	assert_contains(&computed, "data-move");
+
+	let moved = json!({ "cvNode": format!("d-{pg}"), "cvX": 800, "cvY": 400 });
+	let (status, body) = ui.put("/positions", &moved).await;
+	assert_eq!(status, StatusCode::OK);
+	// The one environment's frame is at the origin. The edge ends at the node's new in handle.
+	assert_contains(&body, "data-x=\"800\" data-y=\"400\"");
+	assert_contains(&body, " 800 446\"");
+	let (_, after) = ui.get(&ui.url("")).await;
+	assert_contains(&after, "data-x=\"800\" data-y=\"400\"");
+
+	let (status, body) = ui.delete("/positions", &json!({})).await;
+	assert_eq!(status, StatusCode::OK);
+	assert_not_contains(&body, "data-x=\"800\"");
+	assert_eq!(count(&ui.db, "canvas_positions").await, 0);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_without_update_project_nothing_moves(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let role = member_role(&ui.db, ui.team, "alice").await;
+	revoke_permission(&ui.db, role, "update", "project").await;
+	let (_, page) = ui.get(&ui.url("")).await;
+	assert_not_contains(&page, "data-move");
+	assert_not_contains(&page, "cv-tidy");
+	let moved = json!({ "cvNode": format!("a-{web}"), "cvX": 800, "cvY": 400 });
+	let (_, body) = ui.put("/positions", &moved).await;
+	assert_contains(&body, "ui-toast");
+	ui.delete("/positions", &json!({})).await;
+	assert_eq!(count(&ui.db, "canvas_positions").await, 0);
 }

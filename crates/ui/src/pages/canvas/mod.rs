@@ -15,14 +15,14 @@ mod view;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use self::popover::Mode;
-use self::view::{Cx, can_wire, panel, seen_of};
+use self::view::{Cx, can_move, can_wire, panel, seen_of};
 use crate::components::{
 	MENU_ITEM, Size, Variant, button_class, dropdown_menu, empty_state, icon, menu_label,
 	menu_separator,
@@ -36,7 +36,9 @@ use podkit_core::environments::Environment;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, TeamId};
 use podkit_core::projects::graph::rules::{self, Change, MAX_CHANGES, parse_changes};
-use podkit_core::projects::graph::{self, Edge, EdgeKind, Graph, NodeKey, layout::layout, wire};
+use podkit_core::projects::graph::{
+	self, Edge, EdgeKind, Graph, NodeKey, layout::layout, positions, wire,
+};
 use podkit_core::state::AppState;
 
 /// The value of the environment choice that draws every environment at once.
@@ -53,6 +55,7 @@ pub fn router() -> Router<AppState> {
 		.route(&format!("{P}/unlink"), post(unlink_apply))
 		.route(&format!("{P}/stage"), post(stage))
 		.route(&format!("{P}/apply"), post(apply))
+		.route(&format!("{P}/positions"), put(place).delete(tidy))
 }
 
 /// What the page and the canvas send back: the two ends, and for an unlink the link's kind and
@@ -83,6 +86,13 @@ struct Signals {
 	/// The place of a removed line, or -1.
 	#[serde(default = "no_line", rename = "cvFocus")]
 	focus: i64,
+	/// The node being placed, and where in its environment's frame.
+	#[serde(default, rename = "cvNode")]
+	node: String,
+	#[serde(default, rename = "cvX")]
+	x: i32,
+	#[serde(default, rename = "cvY")]
+	y: i32,
 }
 
 const fn no_line() -> i64 {
@@ -194,11 +204,13 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str) -> Markup {
 		graph,
 		layout: &lay,
 		can_wire: can_wire(ctx),
+		can_move: can_move(ctx),
 		batch: None,
 	};
 	let signals = json!({
 		"cvFrom": "", "cvTo": "", "cvKind": "", "cvLabel": "", "cvPick": false,
 		"cvEnv": shown, "cvStaged": "", "cvAdd": "", "cvFocus": -1,
+		"cvNode": "", "cvX": 0, "cvY": 0,
 		"seen": seen_of(graph), "_error": "", "_busy": false,
 	});
 	let back = resources_url(ctx.team.id, graph.project.id, graph);
@@ -291,6 +303,7 @@ async fn status(
 		graph: &graph,
 		layout: &lay,
 		can_wire: can_wire(&ctx),
+		can_move: can_move(&ctx),
 		batch: Some(&batch),
 	};
 	let moved = view::changed(&graph, &sig.seen);
@@ -308,6 +321,83 @@ async fn status(
 	}
 	out.and(sse::signals(&json!({ "seen": seen_of(&graph) })))
 		.into_response()
+}
+
+/// The map alone, as the places now stand, with the staged changes drawn over it.
+async fn map(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	sig: &Signals,
+) -> Result<sse::Events, ServerError> {
+	let full = load(s, ctx, project).await?;
+	let batch = rules::batch(&full, &staged_of(sig));
+	let graph = scoped(full, &sig.env).0;
+	let lay = layout(&graph);
+	let c = Cx {
+		team: ctx.team.id,
+		graph: &graph,
+		layout: &lay,
+		can_wire: can_wire(ctx),
+		can_move: can_move(ctx),
+		batch: Some(&batch),
+	};
+	Ok(sse::patch(&view::world(&c, &[])))
+}
+
+/// Saves where a node was put and answers with the map's final geometry. A refusal says why
+/// and puts the node back.
+async fn place(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project)): Path<(TeamId, ProjectId)>,
+	ReadSignals(sig): ReadSignals<Signals>,
+) -> Response {
+	let Some(node) = NodeKey::parse(&sig.node) else {
+		return failure(&ctx, &ServerError::NotFound);
+	};
+	let saved = positions::save(&s, ctx.user.id, ctx.team.id, project, node, sig.x, sig.y).await;
+	let patch = match map(&s, &ctx, project, &sig).await {
+		Ok(patch) => patch,
+		Err(e) => return failure(&ctx, &e),
+	};
+	// Before the patch: the page stops holding its own place for the node, then takes ours.
+	let settled = sse::script(&format!(
+		"document.getElementById('cv')?.dispatchEvent(new CustomEvent('cv-moved', {{ detail: {{ node: '{node}', x: {}, y: {} }} }}))",
+		sig.x, sig.y
+	));
+	let out = settled.and(patch);
+	match saved {
+		Ok(_) => out,
+		Err(e) => out.and(sse::toast_error(&error::message(&e))),
+	}
+	.into_response()
+}
+
+/// Forgets the places of the environments in view.
+async fn tidy(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project)): Path<(TeamId, ProjectId)>,
+	ReadSignals(sig): ReadSignals<Signals>,
+) -> Response {
+	let full = match load(&s, &ctx, project).await {
+		Ok(g) => g,
+		Err(e) => return failure(&ctx, &e),
+	};
+	let (graph, shown) = scoped(full, &sig.env);
+	let environment = (shown != ALL)
+		.then(|| graph.environments.first().map(|e| e.id))
+		.flatten();
+	if let Err(e) = positions::tidy(&s, ctx.user.id, ctx.team.id, project, environment).await {
+		return failure(&ctx, &e);
+	}
+	match map(&s, &ctx, project, &sig).await {
+		Ok(patch) => patch
+			.and(announce("Canvas tidied: back to the computed layout."))
+			.into_response(),
+		Err(e) => failure(&ctx, &e),
+	}
 }
 
 /// A refusal reads as a toast; a missing page or resource is a real 404, like the page.
@@ -352,6 +442,7 @@ fn redraw(
 		graph: &graph,
 		layout: &lay,
 		can_wire: can_wire(ctx),
+		can_move: can_move(ctx),
 		batch: Some(&staging.batch),
 	};
 	let refused = staging
@@ -454,6 +545,7 @@ async fn wire_preview(
 		graph: &graph,
 		layout: &lay,
 		can_wire: can_wire(&ctx),
+		can_move: can_move(&ctx),
 		batch: Some(&before),
 	};
 	sse::patch(&popover::popover(
@@ -542,6 +634,7 @@ async fn unlink_preview(
 		graph: &st.graph,
 		layout: &lay,
 		can_wire: can_wire(&ctx),
+		can_move: can_move(&ctx),
 		batch: Some(&before),
 	};
 	sse::patch(&popover::popover(

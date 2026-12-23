@@ -187,3 +187,11 @@ a.ui-cv-conn-n:hover { text-decoration: underline; }
 	.ui-cv .ui-cv-node .ui-cv-more { top: 0; right: 0; opacity: 1; width: min(calc(44px / var(--z)), 4.5rem); height: min(calc(44px / var(--z)), 4.5rem); }
 	.ui-cv .ui-cv-node:not(.ui-cv-dom) .ui-cv-open { padding-inline-end: 44px; }
 }
+
+/* A node is dragged to where the team wants it; while it moves it is its own ghost. */
+.ui-cv[data-move] .ui-cv-node[data-id], .ui-cv[data-move] .ui-cv-node[data-id] .ui-cv-open { cursor: grab; }
+.ui-cv[data-move] .ui-cv-node[data-moving], .ui-cv[data-move] .ui-cv-node[data-moving] .ui-cv-open { cursor: grabbing; }
+.ui-cv .ui-cv-node[data-moving] { z-index: 1; opacity: 0.85; border-style: dashed; border-color: var(--primary); box-shadow: var(--sh-1); }
+/* The network a node is on, on its top edge: a moved node may lie over another frame. */
+.ui-cv-tag { position: absolute; inset-block-start: -0.55rem; inset-inline-end: var(--s-4); max-inline-size: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 var(--s-2); border: var(--bw) solid var(--border-strong); border-radius: var(--r-sm); background-color: var(--card); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1rem; }
+[data-lod="overview"] .ui-cv-tag { display: none; }

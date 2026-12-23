@@ -45,3 +45,17 @@ and they stay in the bar to retry. There is no rollback.
 
 The list lives in your browser tab: it survives a reload, and nobody else sees it.
 A batch holds up to 50 changes.
+
+## Arranging the project canvas
+
+Drag a node to put it where you want it inside its environment. With a node focused,
+**Alt** and an arrow key moves it one step, and **Shift** as well moves it ten.
+**Escape** gives up a drag. The places are saved for the whole team, and if two people
+move the same node, the last move wins. A new resource takes the first free place, so
+it never lands on one you moved. A moved node can lie over a network it is not on:
+the small name on each node says which network it is on. Environment clones keep the
+places.
+
+**Tidy** forgets the saved places of the environments in view, for everyone, and
+returns to the automatic layout. It asks first. Moving and tidying need permission to
+update the project.
