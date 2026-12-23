@@ -209,7 +209,7 @@ async fn status(
 fn failure(ctx: &TeamCtx, e: &ServerError) -> Response {
 	match e {
 		ServerError::ProjectNotFound | ServerError::NotFound => error::page(ctx, e),
-		_ => sse::toast(&error::message(e)).into_response(),
+		_ => sse::toast_error(&error::message(e)).into_response(),
 	}
 }
 

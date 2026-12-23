@@ -562,6 +562,7 @@ async fn refreshed(s: &AppState, ctx: &TeamCtx, server: ServerId) -> Response {
 			"fw_ssh": view.settings.ssh_sources.join("\n"), "_error": "",
 		})))
 		.and(save_bar_saved())
+		.and(sse::toast("Firewall settings saved"))
 		.and(sse::script(
 			"document.querySelectorAll('dialog[open]').forEach((d) => d.close())",
 		))
@@ -601,7 +602,7 @@ async fn add(
 	};
 	match service::add(&s, ctx.user.id, ctx.team.id, server, &input).await {
 		Ok(_) => refreshed(&s, &ctx, server).await,
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -612,7 +613,7 @@ async fn remove(
 ) -> Response {
 	match service::remove(&s, ctx.user.id, ctx.team.id, server, rule).await {
 		Ok(()) => refreshed(&s, &ctx, server).await,
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -624,7 +625,7 @@ async fn save_ssh(
 ) -> Response {
 	match service::save_ssh_sources(&s, ctx.user.id, ctx.team.id, server, &sig.fw_ssh).await {
 		Ok(()) => refreshed(&s, &ctx, server).await,
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -635,7 +636,7 @@ async fn preview(
 ) -> Response {
 	match service::preview(&s, ctx.user.id, ctx.team.id, server).await {
 		Ok(p) => sse::patch(&diff_view(&p)).into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
