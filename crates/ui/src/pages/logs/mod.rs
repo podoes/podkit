@@ -21,7 +21,8 @@ use serde_json::json;
 use self::history::{Panel, Params};
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, Size, TabItem, Tone, Variant, button_class, card, card_content,
-	card_section, empty_state, icon, save_bar, save_bar_saved, tabs,
+	card_section, empty_state, icon, later_controls, later_notice, save_bar, save_bar_saved,
+	soon_tag, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -47,25 +48,25 @@ pub fn url(team: TeamId) -> String {
 
 /// The three pages of what the team watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Activity {
+pub(crate) enum Monitoring {
 	Logs,
 	Uptime,
 	Jobs,
 }
 
 /// Their tabs, without the pages the role may not read.
-pub(crate) fn activity_tabs(ctx: &TeamCtx, current: Activity) -> Markup {
+pub(crate) fn monitoring_tabs(ctx: &TeamCtx, current: Monitoring) -> Markup {
 	let team = ctx.team.id;
 	let pages: Vec<_> = [
-		(Activity::Logs, Resource::Logs, "Logs", url(team)),
+		(Monitoring::Logs, Resource::Logs, "Logs", url(team)),
 		(
-			Activity::Uptime,
+			Monitoring::Uptime,
 			Resource::Uptime,
 			"Uptime",
 			format!("/teams/{team}/uptime"),
 		),
 		(
-			Activity::Jobs,
+			Monitoring::Jobs,
 			Resource::Cron,
 			"Scheduled jobs",
 			format!("/teams/{team}/cron"),
@@ -82,7 +83,7 @@ pub(crate) fn activity_tabs(ctx: &TeamCtx, current: Activity) -> Markup {
 			current: *page == current,
 		})
 		.collect();
-	tabs("Activity sections", &items)
+	tabs("Monitoring sections", &items)
 }
 
 async fn page(
@@ -117,6 +118,10 @@ async fn page(
 				}
 				@if !sources.is_empty() {
 					div class="ui-page-actions" {
+						// Alerts on log lines are designed and have no backend.
+						(later_controls("log-alert", &html! {
+							button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("bell")) "Create alert" (soon_tag()) }
+						}))
 						a href=(params.tail_toggled(&url(ctx.team.id)))
 							class=(button_class(if tails { Variant::Outline } else { Variant::Default }, Size::Md)) {
 							(icon(if tails { "square" } else { "play" }))
@@ -125,7 +130,7 @@ async fn page(
 					}
 				}
 			}
-			(activity_tabs(&ctx, Activity::Logs))
+			(monitoring_tabs(&ctx, Monitoring::Logs))
 			@if sources.is_empty() {
 				(empty_state(
 					"scroll-text",
@@ -135,6 +140,7 @@ async fn page(
 				))
 			} @else {
 				(history::panel(&panel, &params))
+				(later_notice("A chart of lines over time, with errors marked, above the results.", None))
 			}
 			(settings_card(ctx.team.id, &settings, can_edit))
 		}

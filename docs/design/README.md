@@ -5,7 +5,8 @@ state and both color schemes. Where this file and the code disagree, fix the one
 wrong in the same change.
 
 Code: tokens in `crates/ui/src/theme.css`, platform-feature rules in
-`crates/ui/src/components.css`, components in `crates/ui/src/components/` (one file each).
+`crates/ui/src/components.css`, one stylesheet per area of the app in `crates/ui/src/css/`
+(added after it in file name order), components in `crates/ui/src/components/` (one file each).
 Assets are vendored in `crates/ui/static/` and listed in `NOTICE`.
 
 **Current look: Warm dark**, the podoes design system (`tokens.json`, version 3). Warm grey
@@ -14,7 +15,7 @@ text, JetBrains Mono for code-like values and Sora for display type (brand, page
 section titles, the big numbers of stat cards). The design has one theme; the light scheme is
 the same system on warm paper. The values in `theme.css` are the reference. One sidebar at a
 time: the team's places, or an application's or the settings' own list; figures under a head are stat
-cards (`.ui-stats`); a project's resources are service cards (`.ui-res`); the environments
+cards (`.ui-stats`: one card cut by dividers); a project's resources are service cards (`.ui-res`); the environments
 of a project are chips.
 
 **Brand.** podkit is made by podoes and shares its design system: the tokens here are that
@@ -163,7 +164,7 @@ General do's and don'ts:
 ### Button (`button.rs`)
 
 Variants: `Default` (the main action), `Secondary`, `Outline` (usual second button),
-`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (34px), `Md`
+`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (36px), `Md`
 (40), `Lg` (44), `Icon` (40 square); 44px minimum on touch screens (handled in CSS). Fields are
 42px high.
 `BUTTON`, `BUTTON_OUTLINE`, `BUTTON_DANGER` are the legacy constants (default, outline, and
@@ -193,6 +194,8 @@ text as a label; use a switch for a form answer (it applies at once).
 `card_content`, `card_footer` (actions at the end), `card_title`, `card_description`.
 A card is a container-query container: its header wraps the action below the text when the
 card is narrow, and a footer stacks. Do: one subject per card. Don't: nest cards.
+The head has no divider: its space separates it from the body, `--card-pad` (22px, 16px on a
+phone) on every side.
 
 ### Logo card (`card.rs`, `logo.rs`)
 
@@ -200,7 +203,8 @@ card is narrow, and a footer stacks. Do: one subject per card. Don't: nest cards
 link covers the whole card, so there is a single tab stop. In wide containers the logo sits
 beside the text, in narrow ones above. Use it in a `ui-card-grid` (auto-fill columns).
 `logo(name, LogoSize::{Sm, Md, Lg})` shows the mark when podkit has one (Simple Icons, in
-the text color, so it reads in both schemes), else a monogram of the name's first letter.
+the text color, so it reads in both schemes), else two letters on one of six solid tints. A
+database engine is always letters on its own tint (Pg, My, Mg, Rd, Vk).
 It is decorative; the title carries the name. Add marks in
 `scripts/vendor-ui-assets.py`, not by hand.
 
@@ -229,11 +233,33 @@ Don't: use it for a client-side panel switch.
 
 ### Table (`table.rs`)
 
+Rows are at least 56px with soft dividers, column names are 13px and muted, `code` and
+`.ui-cell-mono` draw code-like values in mono, and links are ink with a soft underline (orange
+only on hover). A row's actions go behind `row_menu`.
+
 `table(id, caption, headers, rows)`: semantic `<table>`, sticky header, first cell of each
 row a row header, wrapped in a keyboard-focusable named region that scrolls. Below 36rem of
 its own width every row becomes a block and each cell shows its column name. Truncate long
 cells with `truncate` and a `title`, never wrap them into narrow columns. Do: right-align
 nothing but numbers; put row actions in a last-column menu.
+
+### Page layout (`layout_kit.rs`)
+
+`page_head(title, lede, actions)`: the actions stay on the title's line and the lede wraps under
+the title. `grid_2`, `grid_3` and `grid_main` (wide and narrow) become one column below 1000px.
+`stat_strip(label, &[Stat])` is the page's figures in one card. `filter_bar` with `search_field`
+sits over a list. `radio_cards` and `radio_card` are one choice per card, and `code_block(label,
+code)` is text to copy. `notice(kind, body, action)` (`banner.rs`) is a banner with rich text;
+`state_mark(status, word)` and `unchecked_mark(word)` (`badge.rs`) are status shapes with a
+page's own word.
+
+### Coming later (`coming_later.rs`)
+
+For what is designed and has no backend. `later_notice(what, meanwhile)` says so at the top of
+the page or section, `later_controls(id, content)` disables the designed form as a whole and says
+why to assistive technology, `later_empty` and `later_table` are empty lists, and `soon_tag`
+marks a nav item, tab (`tabs_with_soon`) or card. Don't: add sample data, a link or a handler
+inside them.
 
 ### Segmented control, radio card, disclosure, file input
 
@@ -304,9 +330,23 @@ only place something needed is said (touch users do not see it).
 ### Toast region and toast (`toast.rs`)
 
 `toast_region()` is on every page (`<section id="toasts" aria-live="polite">`).
-`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`); the tone is a
-filled icon tile; a `Danger` toast is `role="alert"`. Each has a Dismiss button. Toasts confirm a result; they
-never carry the only copy of an error: show it inline too. Not for long messages.
+`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`; from a handler,
+`sse::toast` when something worked and `sse::toast_error` when it did not); the tone is a
+filled icon tile; a `Danger` toast is `role="alert"`. Each has a Dismiss button.
+
+`feedback.js` runs the stack: bottom right, above the tab bar on a phone and above a visible save
+bar; a manual popover, so it is in the top layer, and moved into an open modal dialog so it stays
+clickable and announced there. A toast leaves after six seconds, paused while the pointer or focus
+is on it; a `Danger` one stays until dismissed. It also shows a toast itself when an action meets a
+network failure or an error status. Toasts confirm a result; they never carry the only copy of an
+error: show it inline too. Not for long messages. A save that stays on its page always confirms.
+
+### Save bar (`save_bar.rs`)
+
+The one way a settings form is saved: it shows only while the form differs from its snapshot.
+Signals are page-wide, so a page with two such forms gives each a scope (`save_bar_in`); debug
+builds refuse to render a page where two bars share a snapshot. Every signal a form posts is
+seeded with the saved value, or saving an untouched field would send it empty.
 
 ### Skeleton (`skeleton.rs`)
 
@@ -345,32 +385,49 @@ choice in the account menu.
 
 ## App shell
 
-Code: `crates/ui/src/shell/` (`nav`, `sidebar`, `header`, `palette`, `prefs`), entered through
-`layout::app_page(ctx, title, crumbs, body)`; rules in the "App shell" part of `components.css`;
-the palette's key handling is section 5 of `podkit.js`. Pages live in
-`crates/ui/src/pages/<area>/` (one `router()` per area, merged in `lib.rs`).
+Code: `crates/ui/src/shell/`, entered through `layout::app_page(ctx, title, crumbs, body)`;
+rules in the "App shell" part of `components.css`; the palette's key handling is section 5 of
+`podkit.js`, and `static/side.js` holds the sidebar's right click, drag and drop and timer.
+Pages live in `crates/ui/src/pages/<area>/` (one `router()` per area, merged in `lib.rs`).
 
-- **Sidebar:** the brand with the hide button; the team switcher; Projects, Servers (with
-  Overview and Networks under it while on one of them), Models, Templates, Uptime, Logs; then,
-  inside a project, its name and the resources of the environment in view, marked only when one
-  is deploying, starting or failed. At the foot the server card (servers answering, memory in
-  use, Podman), the account menu (teams, Account, theme, sign out), a letter per project, "new
-  project" and Settings. The hidden state is the `sidebar` cookie, so the server renders it in
-  the first byte and nothing jumps.
+- **Sidebar, team places:** the brand with the hide button; the favourites; Projects, Servers
+  (counting the ones that do not answer), Models, Templates, Sandboxes and Monitoring (counting
+  checks that are down and scheduled jobs that failed), which unfolds to Logs, Uptime and
+  Scheduled jobs so each is found by its name. Overview and Networks are tabs of Servers.
+- **The current page** is quiet: an `accent` wash, bold text and a short `primary` bar, so it
+  never rests on color alone. Solid orange is the main button's, one per page.
+- **The project in hand** (the page's, else the last one opened): its folders and resources, each
+  with a tile tinted by engine and a word when it is deploying or failed, then what was opened
+  lately in other projects. Every resource has one menu (dots, right click or the menu key):
+  Deploy, Logs, favourite, move to a folder. One that shares its name with another says where it
+  is (its project, or its environment) in the recent items, the favourites' tooltips and the
+  deployment card (`view::whereabouts`). Dragging does the same things and nothing more. A
+  closed folder still shows what is current, busy or failed. Favourites, folders and recent items
+  are per person and team (`podkit_core::sidebar`); until a project is arranged it shows "Apps"
+  and "Data" folders when it has enough of both, and writes nothing.
+- **Foot:** the card about a deployment (in flight with its step, just finished, or failed), else
+  the servers that answer and their memory; then the account menu (teams, New team, Team settings,
+  Profile, theme, sign out), a letter per project with its state, "new project" and Settings. The
+  card, the marks and the letters refresh every 3 seconds while something is in flight, else every
+  20, and not while the tab is hidden or a menu is open. The hidden state is the `sidebar` cookie,
+  so the server renders it in the first byte and nothing jumps.
 - **A sidebar per place:** inside an application or the settings the list is that place's own
   (`shell::Place`), with a way back, so there is never a second menu beside it. Settings groups
   Team, Connections, This podkit and You (`nav::settings_groups`); an application lists
-  Overview, Deployments, Logs, Monitoring, Terminal and the groups Settings, Network, Scale,
-  Protect and Connect. Entries for a card on another page are anchors. A link the role may not
-  use is not rendered, and the palette uses the same lists.
+  Overview, Deployments, Logs, Requests, Monitoring, Terminal, the groups Settings, Network
+  (Domains first) and Scale, then Security and Models & MCP. A group of one page is that page's
+  link. Small settings share a page (Failover & sleep, Models & MCP, the tailnet on Networks);
+  their old addresses redirect. A link the role may not use is not rendered, and the palette uses
+  the same lists. A page that is designed but not built yet is tagged "Soon".
 - **Phone:** the header holds the way back (or the team's mark), the page's name, search, the
-  bell and the account menu; the tab bar holds Projects, Servers, Models, Templates and
-  Settings. A place's sidebar becomes a strip of group pills over a row of its pages; the
-  Servers tab's row also reaches Overview, Networks, Uptime and Logs.
-- **Breadcrumbs:** team › project › environment › resource. Pass only the part from the section
-  down; the shell adds the team and, on a project's pages (`ctx.scope`), the environment, and puts
-  a switcher menu on team, project and environment. `?environment=<id>` picks the environment in
-  view (the first one by default). Narrow: all but the last two fold into a "…" menu.
+  bell and a menu button that opens the whole sidebar as a drawer; the tab bar holds Projects,
+  Servers, Models, Monitoring and Settings. Projects, Templates and Sandboxes also show those three
+  as pills, the favourites and the deployment card. A place's sidebar is also a strip of group
+  pills over its pages.
+- **Trail:** shown only below what the sidebar already says. Top-level, application, project and
+  settings pages have none; a page inside a project shows Projects / project / environment; a
+  server shows the way back to Servers. Pages pass their crumbs as before and the shell decides.
+  Projects are switched with the letters, environments from the project page's own menu.
 - **Command palette:** Ctrl/⌘-K or the header's search button open a native `<dialog>` with a
   combobox. Typing sends `GET /teams/{team}/search?q=` (debounced); the answer is a Datastar patch
   of the listbox. Focus stays in the input, ↑ ↓ move the selection, Enter opens it, Esc closes and
@@ -379,15 +436,21 @@ the palette's key handling is section 5 of `podkit.js`. Pages live in
   is done; none of them mutates.
 - **Flash:** an action leaves a message with `shell::flash(&cookies, Tone, "text")` before it
   redirects; the next page shows it once as a toast and drops the cookie.
-- **Transitions:** same-origin navigations cross-fade; the sidebar (`ui-chrome`) and the header
-  (`ui-header`) keep their place, and `<link rel="expect" href="#main" blocking="render">` holds the
-  first paint until `<main>` is parsed.
+- **Navigation:** `nav.js` moves between shell pages without loading the document: links, GET
+  forms, Back and Forward, and the `redirect`/`reload` of an action fetch the next page and put
+  its `.ui-shell` in place of the old one inside a view transition. Signals are cleared as on a
+  load, the old page's streams and polls stop, the sidebar keeps its scroll and open groups, focus
+  goes to `<main>`, the title is announced, and a thin bar shows after 120ms. Unsaved changes ask
+  first. Anything else (sign-in, a page without the shell, a download, another origin, a new
+  deploy of the assets, passkey pages) is a normal load. A page script must work on both: listen
+  for `podkit:leave` to let go and `podkit:swap` to start again on what arrived.
+  Without script, loads cross-fade (`@view-transition`).
 - **Keyboard:** the first Tab stop is "Skip to content"; then the sidebar in reading order.
 
 ## Projects and environments
 
 Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service reads in
-`projects::{overview,trends}`; rules at the end of `components.css`.
+`projects::{overview,trends}`; rules in `css/projects.css`.
 
 - **Projects grid** (`/teams/{t}/projects`, an Explore surface): a name filter and a sort (most
   recently deployed, or name), then one logo card per project: name and slug, up to five resource
@@ -400,33 +463,51 @@ Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service
 - **Environment** (`/teams/{t}/projects/{p}` and `/{env_slug}`, an Operate surface): the title
   beside a menu of the environments (switch, new, clone, rename, delete; a refusal such as "still
   has resources" is the dialog's inline error), one primary action (**Create**, which opens the
-  picker), the deployment on its way, the last day's requests and the memory in use when there are
-  figures, a search box and a type filter, a card per application and stack, a row per database and
-  model, and recent activity. `?environment=<id>` still picks one by id. An environment's slug
-  cannot be `apps`, `databases`, `models` or `environments`: those are the project's other pages.
-- **Resource card**: logo (the git host's mark or Docker's for an application, the engine's for a
-  database, Ollama's or Hugging Face's for a model, else the name's monogram), name, status dot
-  with its word, last deployment (applications) or update (models and stacks), the engine or
-  repository, the application's public URL, CPU and memory, and memory over the last day. While any
-  shown resource is changing the list re-fetches itself every 3 seconds with the current filter and
-  stops when nothing changes.
+  picker), then, while something deploys, a banner naming it (with the commit title when a push
+  queued it) over the steps Clone, Build, Start, Health check and Switch traffic. Below: the last
+  day's requests with deploys marked and the memory in use, each with an empty state until there are
+  readings; a "Search and filter" disclosure; a compact card per application and stack; then
+  **Data** and **Models and outside services** side by side (buckets and outside services are marked
+  Soon). Activity, the network and summary line, and the servers for Auto placement sit in
+  disclosures at the foot. The dots menu holds the project's other pages, among them Export and
+  import. `?environment=<id>` still picks one by id. An environment's slug cannot be `apps`,
+  `databases`, `models` or `environments`: those are the project's other pages.
+- **Resource card**: a tile (the branch or package icon for an application, the engine's or
+  runtime's logo else), name, status dot with its word, the application's public URL, the engine or
+  repository, last deployment or update, and CPU and memory with a sparkline when there are
+  readings. While any shown resource is changing the list re-fetches itself every 3 seconds with the
+  current filter and stops when nothing changes.
 - **Filter**: a real GET form (`?q=&type=`), enhanced by Datastar to patch the grid in place
   (`GET .../{env}/resources`, signals `q` and `type`). A filter that matches nothing says so and
   offers to clear it.
+- **Needs attention** (over the projects): what failed, each with the way to it, then servers that
+  do not answer and what Monitoring found. It reads what the sidebar knows, and is absent when all
+  is well.
 - **Create-resource picker** (`/{env_slug}/create`): a page of cards for what the caller may
   create, grouped as Application (Git repository, Container image), Database (PostgreSQL, MySQL,
   MongoDB, Redis) and More (Compose stack, Template, Model, Scheduled task). Every link carries
   `?environment=<id>`. The cards are the `KINDS` table in `picker.rs`.
 - **Width**: a list page puts `ui-wide` on its root so the shell's wrapper grows from 4xl to 80rem.
+- **Canvas** (`/{p}/canvas`): the map with an inspector panel for the selected node (status,
+  connections with Disconnect, Connect to, Add domain, Open). A mouse click selects, Enter or a
+  double click opens. It opens with the whole map in view, names keeping their size as it shrinks;
+  a phone starts with the list. `static/canvas.js` boots on each arrival and lets go on `podkit:leave`. Staged
+  changes are marked coming later; each wire still applies when it is confirmed.
+- **Infrastructure as code and export**: `/{p}/iac` pairs the file as it is with a file to plan and
+  apply; `/{p}/iac/bundle` offers the podkit.toml and the Quadlet eject, and marks sealed bundles
+  coming later. `/settings/import` shows one card per source above the importer's form.
+- **Clone**: the dialog lists what is always copied, and buckets and external resources as Soon.
 
 ## Empty, loading and error patterns
 
 - **Empty:** `empty_state` in place of the list, with the single next action. A filtered
   list that matches nothing says so and offers to clear the filter.
-- **Loading:** server-rendered pages are not "loading". For a Datastar action, disable the
-  button with `data-indicator` and show a spinner icon (`ui-icon-spin`) and a present-tense
-  label ("Deploying"). For a region that arrives later, a `skeleton` of its shape inside an
-  `aria-busy` container. Never an indefinite spinner without a timeout message.
+- **Loading:** server-rendered pages are not "loading". `feedback.js` marks the button of any
+  Datastar action or form post as working by itself (spinner, `aria-busy`, further clicks
+  ignored); add `data-busy-label="Deploying…"` for a present-tense label. A lost connection shows
+  "Connection lost, trying again" until a request gets through. For a region that arrives later,
+  a `skeleton` of its shape inside an `aria-busy` container. Never an indefinite spinner without a
+  timeout message.
 - **Error:** next to where it happened. A field error under its field (`error_text`); an
   action error in the form's `_error` signal (`form_error`, `role="alert"`); a page that
   cannot load, the error page with the HTTP status and a way back. Say what failed and what
@@ -443,7 +524,8 @@ Motion explains a change; it never decorates and never delays. Durations 120–2
 
 - Dialog, menu, select picker, toast: fade plus a 0.5rem translate on enter
   (`@starting-style`); exit uses `transition-behavior: allow-discrete` where supported.
-- Page navigation: a 140ms cross-fade (`@view-transition { navigation: auto }`); elements
+- Page navigation: a 140ms cross-fade (`document.startViewTransition` in `nav.js`, and
+  `@view-transition { navigation: auto }` for full loads); elements
   that should stay put can carry `.ui-vt-chrome`.
 - A pressed button moves 1px; a working mark turns; a live log dot pulses; a skeleton pulses.
 - **`prefers-reduced-motion: reduce`:** transforms and the view transition are off, and a
@@ -478,7 +560,7 @@ Baseline widely available features need no fallback. Newer ones degrade as above
 | `command` / `commandfor` | `podkit.js` does the toggle, show-modal and close; the dialog button also has a Datastar fallback that opens it |
 | Anchor positioning | menus become a bottom sheet; tooltips use plain absolute placement |
 | `appearance: base-select` | the platform select |
-| `@view-transition` | instant navigation |
+| `@view-transition`, `startViewTransition` | instant navigation |
 | `closedby` | podkit.js closes on click outside |
 | `light-dark()` | needs a 2024 browser; no fallback |
 

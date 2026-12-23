@@ -85,7 +85,7 @@ async fn git_providers_page_lists_providers_without_secrets_and_escapes_names(db
 	let (s, _, empty) = get_html(&w.app, &w.url(""), Some(&w.cookie)).await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&empty, "<h1>Git providers</h1>");
-	assert_contains(&empty, "No git providers yet.");
+	assert_contains(&empty, "Not connected");
 	assert_contains(&empty, "podkit has no public address.");
 	// Reachable from the sidebar and the palette.
 	assert_contains(&empty, &format!("/teams/{}/git-providers", w.team));
@@ -185,7 +185,7 @@ async fn git_providers_forged_posts_and_other_teams_are_refused(db: PgPool) {
 	)
 	.await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(page_main(&page), "No git providers yet.");
+	assert_contains(page_main(&page), "Not connected");
 	assert_not_contains(page_main(&page), "provider-list");
 	// Alice's page is not hers: the 404 page.
 	let (s, _, _) = get_html(&w.app, &w.url(""), Some(&mallory)).await;

@@ -114,6 +114,9 @@ async fn clone_env_ui_the_environment_menu_offers_the_dialog(db: PgPool) {
 	assert_contains(&page, "id=\"environment-clone\"");
 	assert_contains(&page, "Leave secret values blank");
 	assert_contains(&page, "Copy the data too");
+	// What a clone always takes, and what it cannot take yet.
+	assert_contains(&page, "Volumes and variables");
+	assert_contains(&page, "Storage buckets");
 	assert_contains(&page, "Deploy after cloning");
 	assert_contains(&page, "Name the environment to see what will be created.");
 	assert_contains(&page, "cloneName");

@@ -1,25 +1,27 @@
-//! The Connection tab: how to reach the database from inside podkit and from outside, with a
-//! copy button on every value. The password and the URLs that carry it exist only in the
-//! response to **Reveal**: no page, signal or stored response has them, and a page loaded
-//! after a reveal is as clean as before.
+//! The **Connection strings** card of the Overview: how to reach the database from inside
+//! podkit and from outside, with a copy button on every value. The password and the URLs that
+//! carry it exist only in the response to **Reveal**: no page, signal or stored response has
+//! them, and a page loaded after a reveal is as clean as before. The `/connection` address the
+//! card had when it was a tab redirects to the Overview.
 
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{HeaderValue, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
 use serde_json::json;
 
-use super::{Tab, copy_row, database_url, forbid_unless_allowed, load, page};
+use super::{Tab, copy_row, database_url, engine_label, forbid_unless_allowed};
 use crate::components::{
-	BUTTON_OUTLINE, INPUT, Size, Variant, button_class, card, card_content, card_section, icon,
+	BUTTON_OUTLINE, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
+	icon, later_controls, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
-use podkit_core::databases::EngineKind;
 use podkit_core::databases::service::{self, ConnectionInfo};
+use podkit_core::databases::{Database, EngineKind};
 use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
 use podkit_core::state::AppState;
 
@@ -39,7 +41,7 @@ fn masked(base: &str) -> Markup {
 	let reveal = format!("@post({})", js_string(&format!("{base}/reveal")));
 	html! {
 		div id="db-secret" class="ui-field-group" {
-			label for="db-password" class=(crate::components::LABEL) { "Password" }
+			label for="db-password" class=(LABEL) { "Password" }
 			div class="ui-copy" {
 				input id="db-password" class=(INPUT) type="text" readonly value="••••••••••••••••" tabindex="-1";
 				button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(reveal)
@@ -62,53 +64,64 @@ fn urls_masked() -> Markup {
 	}
 }
 
+/// The Connection tab is gone: its rows are the Overview's **Connection strings** card. The
+/// address still works, and still refuses somebody who may not see the card.
 async fn connection_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Result<Markup, Response> {
+) -> Result<Redirect, Response> {
 	forbid_unless_allowed(&ctx, Tab::Connection)?;
-	let (project, d) = load(&s, &ctx, project, database).await?;
-	let info = service::connection_info(&s, ctx.user.id, ctx.team.id, project.id, d.database.id)
+	let found = service::find(&s.db, ctx.user.id, ctx.team.id, project, database)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let base = database_url(ctx.team.id, project.id, d.database.id);
-	let keyed = d.database.engine != EngineKind::Redis;
+	Ok(Redirect::to(&database_url(ctx.team.id, project, found.id)))
+}
 
-	let content = html! {
-		div class="ui-two" {
-			(card(&html! {
-				(card_section("Credentials", None, Some(&html! { span class="ui-card-note" { "internal network" } })))
-				(card_content(&html! {
-					@if let Some(info) = &info {
-						(internal_rows(info, keyed))
-					}
-					(masked(&base))
-				}))
-			}))
-			div class="ui-stack" {
-				(card(&html! {
-					(card_section("Connection string", None, None))
-					(card_content(&urls_masked()))
-				}))
-				@if let Some(info) = &info {
-					(card(&html! {
-						(card_section("External", None, None))
-						(card_content(&html! {
-							@if let Some((host, port)) = &info.public {
-								(copy_row("Public address", &format!("{host}:{port}")))
-							} @else {
-								p class="ui-hint" {
-									"Not published. Set a public port on the Overview tab to reach it from outside the server."
-								}
-							}
-						}))
-					}))
+/// The Overview's **Connection strings** card: the string applications use (hidden until
+/// **Reveal**), the password, the pooled string PostgreSQL will have, and the parts of the
+/// address under a disclosure. Nothing here holds a secret.
+pub(super) fn card_of(info: Option<&ConnectionInfo>, database: &Database, base: &str) -> Markup {
+	let engine = database.engine;
+	let keyed = engine != EngineKind::Redis;
+	card(&html! {
+		(card_section("Connection strings", None, None))
+		(card_content(&html! {
+			div class="ui-field-group" {
+				p class="text-sm font-medium" { "Direct (apps, migrations, admin)" }
+				(urls_masked())
+				@if let Some(info) = info {
+					p class="ui-hint" { "Straight to " (engine_label(engine)) ", port " (info.port) "." }
 				}
 			}
-		}
-	};
-	Ok(page(&s, &ctx, &project, &d, Tab::Connection, &content).await)
+			(masked(base))
+			@if engine == EngineKind::Postgres {
+				(later_controls("pooled-string", &html! {
+					label class=(LABEL) {
+						span class="flex items-center gap-2" { "Pooled (apps)" (soon_tag()) }
+						input class=(INPUT) type="text" disabled placeholder="Needs connection pooling";
+					}
+				}))
+			}
+			@if let Some(info) = info {
+				details class="ui-disclosure" {
+					summary { "Host, port and user" }
+					div class="ui-field-group mt-3" {
+						(internal_rows(info, keyed))
+						@if let Some((host, port)) = &info.public {
+							(copy_row("Public address", &format!("{host}:{port}")))
+						} @else {
+							p class="ui-hint" {
+								"Not published. Set a public port under "
+								a class="ui-link" href={ (base) "/settings" } { "Settings" }
+								" to reach it from outside the server."
+							}
+						}
+					}
+				}
+			}
+		}))
+	})
 }
 
 fn internal_rows(info: &ConnectionInfo, keyed: bool) -> Markup {

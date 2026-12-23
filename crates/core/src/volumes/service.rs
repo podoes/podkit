@@ -9,7 +9,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, ProjectId, TeamId, UserId, VolumeId};
+use crate::ids::{ApplicationId, ProjectId, ServerId, TeamId, UserId, VolumeId};
 use crate::state::AppState;
 use crate::{scope, validate};
 
@@ -76,6 +76,85 @@ pub async fn list(
 	authorize(db, user, team, Action::Read, Resource::Volume).await?;
 	let app = scope::application(db, team, project, app).await?;
 	Ok(super::list(db, app.id).await?)
+}
+
+/// A volume of a project with what holds it: the application that mounts it and the server
+/// whose disk it is on.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Placed {
+	pub id: VolumeId,
+	pub application_id: ApplicationId,
+	pub application: String,
+	pub server: String,
+	/// The Podman volume's name.
+	pub name: String,
+	pub mount_path: String,
+	pub created_at: time::OffsetDateTime,
+}
+
+/// One volume of `project`, by its id alone; needs `read volume` and `read application`.
+///
+/// # Errors
+/// `Forbidden`, `VolumeNotFound` for another team's or project's, or the database failing.
+pub async fn find_in_project(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	id: VolumeId,
+) -> AppResult<Placed> {
+	authorize(db, user, team, Action::Read, Resource::Volume).await?;
+	authorize(db, user, team, Action::Read, Resource::Application).await?;
+	sqlx::query_as::<_, Placed>(
+		"SELECT v.id, v.application_id, a.name::TEXT AS application, s.name::TEXT AS server,
+			v.name::TEXT AS name, v.mount_path::TEXT AS mount_path, v.created_at
+		FROM volumes v
+		JOIN applications a ON a.id = v.application_id
+		JOIN projects p ON p.id = a.project_id
+		JOIN servers s ON s.id = a.server_id
+		WHERE v.id = $1 AND p.id = $2 AND p.team_id = $3",
+	)
+	.bind(id)
+	.bind(project)
+	.bind(team)
+	.fetch_optional(db)
+	.await?
+	.ok_or(ServerError::VolumeNotFound)
+}
+
+/// An application volume on one server, with what mounts it.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct ServerVolume {
+	pub name: String,
+	pub mount_path: String,
+	pub application_id: i64,
+	pub application_name: String,
+	pub project_id: i64,
+	pub project_name: String,
+}
+
+/// The volumes of the team's applications that run on `server`; needs `read volume`. A server
+/// lent to other teams also holds their volumes, which this never lists.
+pub async fn on_server(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	server: ServerId,
+) -> AppResult<Vec<ServerVolume>> {
+	authorize(db, user, team, Action::Read, Resource::Volume).await?;
+	Ok(sqlx::query_as(
+		"SELECT v.name, v.mount_path, a.id AS application_id, a.name AS application_name, \
+			 p.id AS project_id, p.name AS project_name \
+		 FROM volumes v \
+		 JOIN applications a ON a.id = v.application_id \
+		 JOIN projects p ON p.id = a.project_id \
+		 WHERE p.team_id = $1 AND a.server_id = $2 \
+		 ORDER BY p.name, a.name, v.mount_path",
+	)
+	.bind(team.0)
+	.bind(server.0)
+	.fetch_all(db)
+	.await?)
 }
 
 /// Removes the volume and its data from the server, then its row. A volume

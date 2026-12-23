@@ -14,7 +14,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{human_bytes, model_url, models_url, playground};
+use super::{human_bytes, model_url, models_url, playground, state_of};
 use crate::components::{
 	BUTTON_DANGER, BUTTON_OUTLINE, Flavor, LABEL, LogoSize, MetricsSection, SELECT, Size, TabItem,
 	Tone, Variant, badge, button_class, card, card_content, card_section, dialog,
@@ -23,9 +23,10 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::live::{container_log, job_log, log_view};
+use crate::pages::databases::resource_head;
 use crate::pages::security;
 use crate::sse::js_string;
-use crate::status::{Status, poll, status_badge};
+use crate::status::{Status, poll};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
@@ -182,39 +183,38 @@ fn header(
 	let spec = engines::spec(model.engine);
 	html! {
 		div id="model-status" class="ui-stack" {
-			header class="ui-page-head" {
-				div class="ui-head-id" {
-					(logo(model_mark(model.engine), LogoSize::Lg))
-					div class="ui-page-title" {
-						p class="ui-eyebrow" { "AI model · " (project_name) }
-						h1 { (model.name) }
-						ul class="ui-chips" aria-label="Model details" {
-							li { (status_badge(model.status)) }
-							@if !security.0.is_empty() { li { (security) } }
-							li { (badge(Tone::Neutral, spec.label)) }
-							@if let Some(f) = files {
-								li { (badge(Tone::Neutral, &f.repo)) }
-								li { (badge(Tone::Neutral, &human_bytes(u64::try_from(f.total_bytes).unwrap_or(0)))) }
+			(resource_head(
+				&logo(model_mark(model.engine), LogoSize::Lg),
+				&html! { "AI model · " (project_name) },
+				&model.name,
+				&html! {
+					(state_of(model.status))
+					(security)
+				},
+				&html! {
+					span { (spec.label) }
+					@if let Some(f) = files {
+						span class="ui-head-ref" { (f.repo) }
+						span { (human_bytes(u64::try_from(f.total_bytes).unwrap_or(0))) }
+					}
+					span { (model.context_size) " context" }
+				},
+				(model.status == ModelStatus::Starting)
+					.then_some("Loading the weights. Big models take a few minutes."),
+				&html! {
+					@if can_update && !removing {
+						div class="ui-app-actions" {
+							@if matches!(model.status, ModelStatus::Stopped | ModelStatus::Failed) {
+								button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post("start")) data-busy-label="Starting\u{2026}" { (icon("play")) "Start" }
 							}
-							li { (badge(Tone::Neutral, &format!("{} context", model.context_size))) }
-						}
-						@if model.status == ModelStatus::Starting {
-							p class="ui-lede" { "Loading the weights. Big models take a few minutes." }
+							@if matches!(model.status, ModelStatus::Running | ModelStatus::Starting) {
+								button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("stop")) { (icon("power")) "Stop" }
+							}
+							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("restart")) data-busy-label="Restarting\u{2026}" { (icon("refresh-cw")) "Restart" }
 						}
 					}
-				}
-				@if can_update && !removing {
-					div class="ui-page-actions" {
-						@if matches!(model.status, ModelStatus::Stopped | ModelStatus::Failed) {
-							button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post("start")) { (icon("play")) "Start" }
-						}
-						@if matches!(model.status, ModelStatus::Running | ModelStatus::Starting) {
-							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("stop")) { (icon("power")) "Stop" }
-						}
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
-					}
-				}
-			}
+				},
+			))
 			@if let Some(err) = &model.error {
 				pre class="ui-errbox" role="alert" { (err) }
 			}
@@ -241,13 +241,9 @@ fn facts(rows: &[(&str, Markup)]) -> Markup {
 
 fn general_tab(model: &Model, files: Option<&ModelFile>) -> Markup {
 	let spec = engines::spec(model.engine);
-	html! {
-		section class="ui-stack" aria-labelledby="how-title" {
-			div {
-				h2 id="how-title" class="ui-sec-h" { "How it runs" }
-				p class="ui-lede" { "What this model is served with. Other containers on the server reach it at the internal URL." }
-			}
-			(facts(&[
+	card(&html! {
+		(card_section("How it runs", Some("What this model is served with. Other containers on the server reach it at the internal URL."), None))
+		(card_content(&facts(&[
 				("Engine", html! { (spec.label) }),
 				("Recipe", html! {
 					@if let Some(f) = files {
@@ -259,9 +255,8 @@ fn general_tab(model: &Model, files: Option<&ModelFile>) -> Markup {
 				("Internal URL", html! { code { (model.internal_url()) } }),
 				("Context", html! { (model.context_size) " tokens" }),
 				("Runs on", html! { @if model.gpu { "GPU" } @else { "CPU" } }),
-			]))
-		}
-	}
+		])))
+	})
 }
 
 fn advanced_tab(ctx: &TeamCtx, model: &Model) -> Markup {

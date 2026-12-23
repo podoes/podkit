@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::detail_url;
-use crate::components::{BUTTON, INPUT, LABEL};
+use crate::components::{BUTTON_OUTLINE, INPUT, LABEL};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -63,7 +63,7 @@ pub fn section(ctx: &TeamCtx, server: &Server) -> Markup {
 				p class="text-sm text-destructive" role="alert" "data-show"="$_addr_error" "data-text"="$_addr_error" style="display: none" {}
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON) "data-indicator:_addr_busy" "data-attr:disabled"="$_addr_busy" { "Save" }
+						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_addr_busy" "data-attr:disabled"="$_addr_busy" { "Save" }
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update servers may change this." }

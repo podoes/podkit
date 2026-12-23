@@ -412,7 +412,7 @@ async fn download_then_start_runs_the_whole_create_flow(db: PgPool) {
 	assert_contains(&body, "name=My%20Qwen");
 	assert_eq!(count(&db, "model_files").await, 1);
 	let file = file_id_in(&body);
-	let query = body[body.find('?').unwrap()..body.rfind('\'').unwrap()].to_owned();
+	let query = redirect_query(&body);
 
 	// A second click opens the same download.
 	let again = s
@@ -672,6 +672,25 @@ async fn linking_previews_five_variables_with_the_key_masked(db: PgPool) {
 	}
 	assert_contains(&page, "Storefront");
 	assert_contains(&page, "default");
+
+	// The application's own Models page lists the link, and can take it away too.
+	let app_models = format!("/teams/{}/projects/{}/apps/5001/models", s.team, s.project);
+	let (_, page) = s.get(&app_models).await;
+	assert_contains(&page, "served as");
+	assert_contains(&page, "Unlink");
+	assert_contains(&page, "Usage from Storefront");
+	assert_not_contains(&page, &key);
+	let gone = s
+		.post(&format!("{app_models}/{model}/unlink"), &json!({}))
+		.await;
+	assert_contains(&gone, "Unlinked.");
+	assert_contains(&gone, "No model is linked to this application.");
+	assert_eq!(count(&db, "application_models").await, 0);
+	s.post(
+		&format!("{url}/link"),
+		&json!({ "linkApp": "5001", "linkDefault": false }),
+	)
+	.await;
 
 	let unlinked = s.post(&format!("{url}/unlink?app=5001"), &json!({})).await;
 	assert_contains(&unlinked, "Unlinked.");
@@ -1334,7 +1353,7 @@ async fn the_target_environment_follows_the_flow_into_the_model(db: PgPool) {
 	set_file_status(&db, file, "ready", 2_497_280_256).await;
 
 	// The start form is filled with it, and the model is made there.
-	let query = body[body.find('?').unwrap()..body.rfind('\'').unwrap()].to_owned();
+	let query = redirect_query(&body);
 	let (_, ready) = s
 		.get(&format!(
 			"/teams/{team}/models/downloads/{file}/progress{query}"
@@ -1393,4 +1412,12 @@ fn model_and_download_statuses_have_badges() {
 		assert!(status_badge(status).0.contains(status.label()));
 	}
 	assert!(ModelFileStatus::Downloading.in_flight() && !ModelFileStatus::Ready.in_flight());
+}
+
+/// The query of the address an action's redirect goes to: from its `?` to the closing quote of
+/// the literal in the full-load fallback, which is the last thing the script names.
+fn redirect_query(body: &str) -> String {
+	let script = &body[body.rfind("location.assign('").unwrap()..];
+	let url = &script[script.find('?').unwrap()..];
+	url[..url.find('\'').unwrap()].to_owned()
 }

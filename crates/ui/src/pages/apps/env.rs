@@ -2,7 +2,8 @@
 //!
 //! Variables take effect on the next deploy, so every change shows the same "Saved" banner
 //! with a Redeploy button. Values are write-only: the forms send them, and nothing here (HTML,
-//! signal patch or SSE event) ever carries one back. The list shows keys only.
+//! signal patch or SSE event) ever carries one back. The list shows each key, its scope and
+//! whether the running containers have the stored value, which is compared by name.
 
 use std::collections::HashSet;
 
@@ -17,15 +18,16 @@ use serde_json::json;
 
 use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
 use crate::components::{
-	INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, TEXTAREA, Tone, Variant, badge, button_class,
-	card, card_section, dialog, dialog_cancel, dialog_open_button, dropdown_menu, empty_state,
-	icon, link_button, table,
+	BannerKind, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, TEXTAREA, Tone, Variant, badge,
+	button_class, card, card_section, dialog, dialog_cancel, dialog_open_button, dropdown_menu,
+	empty_state, icon, later_notice, link_button, notice, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::deployments::diff::{self, DeployDiff};
 use podkit_core::env_vars::service::{self as env_vars, BulkReport, EnvVarKey};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, EnvVarId, ProjectId, TeamId};
@@ -108,7 +110,117 @@ fn row_menu(base: &str, var: &EnvVarKey, on: bool, can_mark: bool, can_delete: b
 	)
 }
 
-fn env_list(base: &str, keys: &[EnvVarKey], can_delete: bool, marks: &Marks) -> Markup {
+/// How the deployed containers compare with the stored variables, by name. `None` before a
+/// first successful deploy or when the comparison cannot be made, which leaves the column blank
+/// rather than guessing.
+async fn deployed(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+) -> Option<DeployDiff> {
+	diff::get(s, ctx.user.id, ctx.team.id, project, app)
+		.await
+		.ok()
+		.filter(|d| d.previous.is_some() && d.env.is_some())
+}
+
+/// Whether the running containers have this variable's stored value.
+fn deployed_mark(deployed: Option<&DeployDiff>, key: &str) -> Markup {
+	let Some(env) = deployed.and_then(|d| d.env.as_ref()) else {
+		return html! { span class="text-muted-foreground" { "\u{2014}" } };
+	};
+	if env.changed.iter().any(|k| k == key) {
+		badge(Tone::Warning, "Changed since deploy")
+	} else if env.added.iter().any(|k| k == key) {
+		badge(Tone::Warning, "Not deployed yet")
+	} else {
+		badge(Tone::Neutral, "Current")
+	}
+}
+
+/// What the running containers no longer match. Empty, but present for patches, when they do.
+fn attention(ctx: &TeamCtx, base: &str, deployed: Option<&DeployDiff>) -> Markup {
+	let env = deployed.and_then(|d| d.env.as_ref());
+	let lines: Vec<(&str, &Vec<String>)> = env.map_or_else(Vec::new, |env| {
+		[
+			(
+				"changed since the last deploy, so the running container has the old value",
+				&env.changed,
+			),
+			(
+				"new since the last deploy, so the running container does not have it",
+				&env.added,
+			),
+			(
+				"removed since the last deploy, so the running container still has it",
+				&env.removed,
+			),
+		]
+		.into_iter()
+		.filter(|(_, names)| !names.is_empty())
+		.collect()
+	});
+	let redeploy = format!("@post({})", js_string(&format!("{base}/deploy")));
+	html! {
+		div id="env-attention" {
+			@if !lines.is_empty() {
+				section class="ui-box" aria-labelledby="attention-title" {
+					div class="ui-box-head" {
+						h2 id="attention-title" class="ui-box-title" { "Needs attention" }
+						@if ctx.perms.can(Action::Create, Resource::Deployment) {
+							button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(redeploy) { "Redeploy" }
+						}
+					}
+					@for (why, names) in &lines {
+						(notice(BannerKind::Warning, &html! {
+							@for (i, name) in names.iter().enumerate() {
+								@if i > 0 { ", " }
+								code { (name) }
+							}
+							": " (why) "."
+						}, None))
+					}
+				}
+			}
+		}
+	}
+}
+
+/// The reference syntax of the design. Nothing resolves it yet, so it is shown as coming.
+fn references() -> Markup {
+	let kinds = [
+		("${{db.<name>.url}}", "the database's connection string"),
+		("${{db.<name>.host}}", "its private address"),
+		(
+			"${{secret.<provider>.<path>}}",
+			"a value from a secret provider",
+		),
+		("${{app.<name>.url}}", "another application's private URL"),
+	];
+	html! {
+		section class="ui-box" aria-labelledby="references-title" {
+			h2 id="references-title" class="ui-box-title" { "What you can reference" }
+			(later_notice("Variables will be able to point at other resources and at secret providers, resolved at each deploy.", Some(&html! { "paste the value itself, or set it once as a shared variable." })))
+			dl class="ui-env-refs" {
+				@for (syntax, what) in kinds {
+					div {
+						dt { code { (syntax) } }
+						dd { (what) }
+					}
+				}
+			}
+		}
+	}
+}
+
+fn env_list(
+	base: &str,
+	keys: &[EnvVarKey],
+	can_delete: bool,
+	marks: &Marks,
+	deployed: Option<&DeployDiff>,
+) -> Markup {
 	let rows: Vec<Vec<Markup>> = keys
 		.iter()
 		.map(|var| {
@@ -120,9 +232,10 @@ fn env_list(base: &str, keys: &[EnvVarKey], can_delete: bool, marks: &Marks) -> 
 					span class="sr-only" { "Value hidden" }
 				},
 				html! {
-					@if on { (badge(Tone::Neutral, "In previews")) }
-					@else { span class="text-muted-foreground" { "\u{2014}" } }
+					(badge(Tone::Neutral, "Runtime"))
+					@if on { " " (badge(Tone::Neutral, "In previews")) }
 				},
+				deployed_mark(deployed, &var.key),
 				row_menu(base, var, on, marks.can_mark, can_delete),
 			]
 		})
@@ -138,7 +251,7 @@ fn env_list(base: &str, keys: &[EnvVarKey], can_delete: bool, marks: &Marks) -> 
 				))
 			} @else {
 				div class="ui-card-table" {
-					(table("env-table", "Variables of this application", &["Name", "Value", "Previews", ""], &rows))
+					(table("env-table", "Variables of this application", &["Name", "Value", "Scope", "Deployed value", ""], &rows))
 				}
 			}
 		}
@@ -228,6 +341,22 @@ fn bulk_dialog(base: &str) -> Markup {
 	)
 }
 
+/// The list and what needs attention, as they are after a change.
+async fn patched(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+	base: &str,
+	keys: &[EnvVarKey],
+	can_delete: bool,
+) -> sse::Events {
+	let marks = Marks::load(s, ctx, project, app).await;
+	let deployed = deployed(s, ctx, project, app).await;
+	sse::patch(&env_list(base, keys, can_delete, &marks, deployed.as_ref()))
+		.and(sse::patch(&attention(ctx, base, deployed.as_ref())))
+}
+
 async fn env_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -245,6 +374,7 @@ async fn env_page(
 	let can_create = ctx.perms.can(Action::Create, Resource::EnvVar);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
 	let marks = Marks::load(&s, &ctx, project.id, app.id).await;
+	let deployed = deployed(&s, &ctx, project.id, app.id).await;
 
 	let shared = format!("/teams/{}/settings/shared-variables", ctx.team.id);
 	let content = html! {
@@ -257,6 +387,11 @@ async fn env_page(
 					(dialog_open_button("env-bulk", &button_class(Variant::Outline, Size::Md), &html! { (icon("file-text")) "Edit as .env" }))
 				}
 				(link_button(Variant::Outline, Size::Md, &shared, &html! { (icon("layers")) "Shared variables" }))
+				// Values are write-only in this version, so there is nothing to reveal yet.
+				label class="ui-env-reveal" {
+					input type="checkbox" class="ui-checkbox" disabled;
+					"Reveal values " (soon_tag())
+				}
 			}
 			(saved_slot(&ctx, &base, false))
 			(card(&html! {
@@ -267,9 +402,13 @@ async fn env_page(
 				))
 				div class="ui-card-list" {
 					div class="ui-card-slot" { (form_error()) }
-					(env_list(&base, &keys, can_delete, &marks))
+					(env_list(&base, &keys, can_delete, &marks, deployed.as_ref()))
 				}
 			}))
+			div class="ui-env-pair" {
+				(references())
+				(attention(&ctx, &base, deployed.as_ref()))
+			}
 			(inherited_card(&inherited))
 			@if can_create {
 				(add_dialog(&base))
@@ -343,18 +482,15 @@ async fn env_set(
 		Ok(keys) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
-			sse::patch(&env_list(
-				&base,
-				&keys,
-				can_delete,
-				&Marks::load(&s, &ctx, project, app).await,
-			))
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
-			.and(close_dialog(ADD))
-			.and(sse::signals(
-				&json!({ "env_key": "", "env_value": "", "_error": "" }),
-			))
-			.into_response()
+			patched(&s, &ctx, project, app, &base, &keys, can_delete)
+				.await
+				.and(sse::patch(&saved_slot(&ctx, &base, true)))
+				.and(close_dialog(ADD))
+				.and(sse::signals(
+					&json!({ "env_key": "", "env_value": "", "_error": "" }),
+				))
+				.and(sse::toast("Variable saved"))
+				.into_response()
 		}
 		Err(e) => error::action(&e),
 	}
@@ -385,15 +521,12 @@ async fn env_bulk(
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
 			let mut events = sse::patch(&bulk_report(Some(&report)))
-				.and(sse::patch(&env_list(
-					&base,
-					&keys,
-					can_delete,
-					&Marks::load(&s, &ctx, project, app).await,
-				)))
+				.and(patched(&s, &ctx, project, app, &base, &keys, can_delete).await)
 				.and(sse::signals(&json!({ "_bulk_error": "" })));
 			if report.saved > 0 {
-				events = events.and(sse::patch(&saved_slot(&ctx, &base, true)));
+				events = events
+					.and(sse::patch(&saved_slot(&ctx, &base, true)))
+					.and(sse::toast("Variables imported"));
 			}
 			// Keep the text (and the dialog) when lines were skipped, so they can be fixed.
 			if report.errors.is_empty() {
@@ -421,15 +554,12 @@ async fn env_remove(
 		Ok(keys) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
-			sse::patch(&env_list(
-				&base,
-				&keys,
-				can_delete,
-				&Marks::load(&s, &ctx, project, app).await,
-			))
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
-			.and(sse::signals(&json!({ "_error": "" })))
-			.into_response()
+			patched(&s, &ctx, project, app, &base, &keys, can_delete)
+				.await
+				.and(sse::patch(&saved_slot(&ctx, &base, true)))
+				.and(sse::signals(&json!({ "_error": "" })))
+				.and(sse::toast("Variable deleted"))
+				.into_response()
 		}
 		Err(e) => error::action(&e),
 	}
@@ -455,13 +585,10 @@ async fn env_preview(
 		Ok(keys) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
-			sse::patch(&env_list(
-				&base,
-				&keys,
-				can_delete,
-				&Marks::load(&s, &ctx, project, app).await,
-			))
-			.into_response()
+			patched(&s, &ctx, project, app, &base, &keys, can_delete)
+				.await
+				.and(sse::toast("Preview access updated"))
+				.into_response()
 		}
 		Err(e) => error::action(&e),
 	}

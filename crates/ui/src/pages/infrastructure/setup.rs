@@ -12,7 +12,7 @@ use serde::Deserialize;
 use super::{crumbs, overview_url, setup_url};
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, BannerKind, Current, Size, Tone, Variant, badge, banner, button_class,
-	card, card_content, card_footer, card_section, empty_state, icon, link_button, stepper,
+	card, card_content, empty_state, icon, link_button, stepper,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -66,33 +66,41 @@ pub(super) fn checklist(ctx: &TeamCtx, view: &SetupView) -> Markup {
 		"@post({})",
 		js_string(&format!("{}/dismiss", setup_url(team)))
 	);
-	card(&html! {
-		(card_section(
-			"Set up your infrastructure",
-			Some(&format!("{} of {} steps done. Each one is checked against what you really have.", view.done_count(), view.steps.len())),
-			None,
-		))
-		(card_content(&html! {
-			ol class="ui-todo" aria-label="Setup steps" {
-				@for step in &view.steps {
-					li class="ui-todo-row" {
-						(mark(step.state))
-						div class="ui-todo-main" {
-							a class="ui-todo-name" href=(step_url(team, step.step)) { (step.step.label()) }
-							span class="ui-todo-detail" { (step.checks.first().map_or("", |c| c.detail.as_str())) }
+	let current = view
+		.current
+		.and_then(|c| view.steps.iter().find(|s| s.step == c));
+	html! {
+		section class="ui-card" aria-labelledby="setup-title" {
+			div class="ui-card-h" {
+				div {
+					h2 id="setup-title" class="ui-card-title" { "Set up your infrastructure" }
+					p class="ui-card-sub" {
+						(view.done_count()) " of " (view.steps.len()) " steps done."
+						@if let Some(detail) = current.and_then(|s| s.checks.first()) { " Next: " (detail.detail) }
+					}
+				}
+				div class="ui-card-action" {
+					@if can_update {
+						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(dismiss) { "Dismiss" }
+					}
+					(link_button(Variant::Outline, Size::Md, &next, &html! { "Continue setup" }))
+				}
+			}
+			div class="ui-card-b" {
+				ol class="ui-setup-steps" aria-label="Setup steps" {
+					@for step in &view.steps {
+						li {
+							a href=(step_url(team, step.step)) {
+								(mark(step.state))
+								(step.step.label())
+								span class="ui-visually-hidden" { " (" (step.state.label()) ")" }
+							}
 						}
-						span class="ui-todo-state" { (badge(tone(step.state), step.state.label())) }
 					}
 				}
 			}
-		}))
-		(card_footer(&html! {
-			@if can_update {
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(dismiss) { "Dismiss" }
-			}
-			(link_button(Variant::Default, Size::Md, &next, &html! { "Continue setup" }))
-		}))
-	})
+		}
+	}
 }
 
 /// Where a line of a step leads, and what the link says. A link that creates something is

@@ -15,7 +15,7 @@ section_autodeploy() {
 		jq -er .id)"
 	base="/teams/$TEAM/projects/$project/apps/$app/git"
 
-	expect_page "$base" "Deploy when this repository is pushed to"
+	expect_page "$base" "Deploy on every push to main"
 	echo "ok   GET $base"
 
 	rules="$(jq -n '{ad_enabled: true, ad_branches: "main\nrelease/*", ad_tags: false,

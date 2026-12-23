@@ -13,13 +13,15 @@ use maud::{Markup, html};
 use super::{Tab, busiest, crumbs, setup, setup_url, tabs};
 use crate::charts::sparkline;
 use crate::components::{
-	BannerKind, Size, Status, Tone, Variant, badge, banner, empty_state, icon, link_button, table,
+	BannerKind, Size, Stat, Status, Tone, Variant, badge, banner, empty_state, icon, link_button,
+	stat_strip, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
-use crate::pages::servers::{detail_url, hardware_parts, list_url, local_badge, percent};
-use crate::status::status_badge;
+use crate::pages::servers::{
+	detail_url, hardware_parts, list_url, local_badge, percent, server_mark,
+};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
@@ -30,6 +32,7 @@ use podkit_core::metrics::{Range, ServerPoint};
 use podkit_core::servers::ServerStatus;
 use podkit_core::servers::health::{self, Availability, State as Health};
 use podkit_core::state::AppState;
+use podkit_core::uptime::{self, Check};
 
 /// A resource's own page.
 pub(crate) fn resource_href(team: TeamId, project: i64, kind: &str, id: i64) -> String {
@@ -233,7 +236,13 @@ fn counted(n: usize, one: &str) -> String {
 	}
 }
 
-fn server_row(ctx: &TeamCtx, o: &Overview, card: &ServerCard, draining: bool) -> Markup {
+fn server_row(
+	ctx: &TeamCtx,
+	o: &Overview,
+	card: &ServerCard,
+	health: Option<Health>,
+	draining: bool,
+) -> Markup {
 	let sv = &card.server;
 	let hardware = hardware_parts(sv);
 	let heading = format!("infra-server-{}", sv.id);
@@ -253,9 +262,8 @@ fn server_row(ctx: &TeamCtx, o: &Overview, card: &ServerCard, draining: bool) ->
 						h3 id=(heading) class="ui-row-name" {
 							a href=(detail_url(ctx.team.id, sv.id)) { (sv.name) }
 						}
-						(status_badge(sv.status))
+						(server_mark(sv.status, health, draining))
 						@if sv.is_local { (local_badge()) }
-						@if draining { (badge(Tone::Warning, "Draining")) }
 					}
 					p class="ui-row-sub" {
 						@if hardware.is_empty() { "Hardware not reported yet." } @else { (hardware.join(" · ")) }
@@ -291,13 +299,29 @@ fn server_row(ctx: &TeamCtx, o: &Overview, card: &ServerCard, draining: bool) ->
 	}
 }
 
-/// What is wrong, worst first: servers that do not answer or are draining and resources that
-/// failed. `None` when all is well, so the card is left out.
+/// How long before its end a certificate counts as expiring, when its check sets no warning.
+const EXPIRY_DAYS: i32 = 14;
+
+/// The uptime checks whose certificate has ended or ends within the check's warning window.
+fn expiring(checks: &[Check], now: time::OffsetDateTime) -> Vec<&Check> {
+	checks
+		.iter()
+		.filter(|c| {
+			let days = c.tls_warn_days.unwrap_or(EXPIRY_DAYS);
+			c.tls_expires_at
+				.is_some_and(|at| at <= now + time::Duration::days(days.into()))
+		})
+		.collect()
+}
+
+/// What is wrong, worst first: servers that do not answer or are draining, resources that
+/// failed and certificates about to end. `None` when all is well, so the card is left out.
 fn attention(
 	ctx: &TeamCtx,
 	o: &Overview,
 	health: &HashMap<ServerId, Availability>,
 	draining: &[ServerId],
+	expiring: &[&Check],
 ) -> Option<Markup> {
 	let team = ctx.team.id;
 	let open = |href: String, name: &str| {
@@ -345,6 +369,16 @@ fn attention(
 			None,
 		));
 	}
+	for check in expiring {
+		let href = format!("/teams/{team}/uptime/{}", check.id);
+		let action = open(href, &check.name);
+		items.push(banner(
+			BannerKind::Warning,
+			Some(&check.name),
+			"has a TLS certificate that is about to expire or has expired.",
+			Some(&action),
+		));
+	}
 	(!items.is_empty()).then(|| {
 		html! {
 			section class="ui-card" aria-labelledby="infra-attention" {
@@ -355,11 +389,20 @@ fn attention(
 	})
 }
 
-fn tiles(o: &Overview, draining: usize) -> Markup {
-	let active = o
+/// The page's figures. `expiring` is `None` for someone who may not see uptime checks.
+fn figures(
+	o: &Overview,
+	health: &HashMap<ServerId, Availability>,
+	draining: usize,
+	expiring: Option<usize>,
+) -> Markup {
+	let online = o
 		.servers
 		.iter()
-		.filter(|c| c.server.status == ServerStatus::Active)
+		.filter(|c| {
+			c.server.status == ServerStatus::Active
+				&& health.get(&c.server.id).and_then(|a| a.state) != Some(Health::Down)
+		})
 		.count();
 	let kinds: Vec<String> = [
 		("application", "application"),
@@ -376,28 +419,50 @@ fn tiles(o: &Overview, draining: usize) -> Markup {
 	let networks = o.servers.iter().flat_map(|c| &c.networks);
 	let environment = networks.clone().filter(|n| n.kind == "environment").count();
 	let total = networks.count();
-	html! {
-		dl class="ui-stats" {
-			div {
-				dt { "Servers" }
-				dd { (o.servers.len()) }
-				dd class="ui-stats-sub" {
-					(active) " active"
-					@if draining > 0 { ", " (draining) " draining" }
-				}
-			}
-			div {
-				dt { "Resources" }
-				dd { (o.places.len()) }
-				dd class="ui-stats-sub" { @if kinds.is_empty() { "none yet" } @else { (kinds.join(", ")) } }
-			}
-			div {
-				dt { "Networks" }
-				dd { (total) }
-				dd class="ui-stats-sub" { (environment) " for environments, " (total - environment) " others" }
-			}
-		}
+
+	let servers = o.servers.len().to_string();
+	let server_sub = if draining > 0 {
+		format!("{online} online, {draining} draining")
+	} else {
+		format!("{online} online")
+	};
+	let resources = o.places.len().to_string();
+	let resource_sub = if kinds.is_empty() {
+		"none yet".to_owned()
+	} else {
+		kinds.join(", ")
+	};
+	let network_count = total.to_string();
+	let network_sub = format!(
+		"{environment} for environments, {} others",
+		total - environment
+	);
+	let expiring_count = expiring.map(|n| n.to_string());
+	let mut stats = vec![
+		Stat {
+			label: "Servers",
+			value: &servers,
+			sub: Some(&server_sub),
+		},
+		Stat {
+			label: "Resources",
+			value: &resources,
+			sub: Some(&resource_sub),
+		},
+		Stat {
+			label: "Networks",
+			value: &network_count,
+			sub: Some(&network_sub),
+		},
+	];
+	if let Some(count) = &expiring_count {
+		stats.push(Stat {
+			label: "Expiring",
+			value: count,
+			sub: Some("TLS certificates of uptime checks"),
+		});
 	}
+	stat_strip("Infrastructure figures", &stats)
 }
 
 fn place_row(ctx: &TeamCtx, p: &Place) -> Vec<Markup> {
@@ -433,10 +498,11 @@ fn place_row(ctx: &TeamCtx, p: &Place) -> Vec<Markup> {
 fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 	let rows: Vec<Vec<Markup>> = places.iter().map(|p| place_row(ctx, p)).collect();
 	let can_create = ctx.perms.can(Action::Create, Resource::Project);
+	let heading = html! { h2 id="infra-where" class="ui-card-title" { "What runs where" } };
 	html! {
-		section class="ui-card" aria-labelledby="infra-where" {
-			div class="ui-card-h" { h2 id="infra-where" class="ui-card-title" { "What runs where" } }
-			@if rows.is_empty() {
+		@if rows.is_empty() {
+			section class="ui-card" aria-labelledby="infra-where" {
+				div class="ui-card-h" { (heading) }
 				(empty_state(
 					"rocket",
 					"Nothing runs yet",
@@ -448,7 +514,13 @@ fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 						&html! { "Go to projects" },
 					)).as_ref(),
 				))
-			} @else {
+			}
+		} @else {
+			details class="ui-card ui-infra-where" {
+				summary class="ui-card-h" {
+					(heading)
+					span class="ui-infra-note" { (counted(places.len(), "resource")) }
+				}
 				div class="ui-card-b" {
 					(table(
 						"what-runs-where",
@@ -475,7 +547,25 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	let draining = podkit_core::moves::draining_servers(&s.db, ctx.team.id)
 		.await
 		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
-	let attention = attention(&ctx, &overview, &health, &draining);
+	let checks = if ctx.perms.can(Action::Read, Resource::Uptime) {
+		Some(
+			uptime::service::checks(&s.db, ctx.user.id, ctx.team.id)
+				.await
+				.map_err(|e| error::page(&ctx, &e))?,
+		)
+	} else {
+		None
+	};
+	let expiring = checks
+		.as_deref()
+		.map(|c| expiring(c, time::OffsetDateTime::now_utc()));
+	let attention = attention(
+		&ctx,
+		&overview,
+		&health,
+		&draining,
+		expiring.as_deref().unwrap_or_default(),
+	);
 	let servers_url = list_url(ctx.team.id);
 	let all_servers = link_button(
 		Variant::Outline,
@@ -491,7 +581,7 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					p class="ui-lede" { "The servers and networks your projects run on." }
 				}
 				div class="ui-page-actions" {
-					@if !overview.setup.steps.is_empty() {
+					@if !overview.setup.steps.is_empty() && !overview.setup.shown() {
 						(link_button(Variant::Outline, Size::Md, &setup_url(ctx.team.id), &html! { "Setup" }))
 					}
 					@if ctx.perms.can(Action::Create, Resource::Server) {
@@ -500,7 +590,7 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 				}
 			}
 			(tabs(ctx.team.id, Tab::Overview))
-			(tiles(&overview, draining.len()))
+			(figures(&overview, &health, draining.len(), expiring.as_ref().map(Vec::len)))
 			@if overview.setup.shown() { (setup::checklist(&ctx, &overview.setup)) }
 			div class=(if attention.is_some() { "ui-infra-cols" } else { "ui-infra" }) {
 				section class="ui-card" aria-labelledby="infra-servers" {
@@ -511,7 +601,13 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					div class="ui-card-b" {
 						ul class="ui-infra-list" {
 							@for card in &overview.servers {
-								(server_row(&ctx, &overview, card, draining.contains(&card.server.id)))
+								(server_row(
+									&ctx,
+									&overview,
+									card,
+									health.get(&card.server.id).and_then(|a| a.state),
+									draining.contains(&card.server.id),
+								))
 							}
 						}
 					}

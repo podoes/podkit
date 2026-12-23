@@ -92,7 +92,25 @@ async fn logs_page(
 	);
 	let content = html! {
 		div class="ui-app-logs flex flex-col gap-4" {
-			@if can_history { (mode) }
+			div class="ui-filter" {
+				@if can_history { (mode) }
+				@if running && !history {
+					form class="ui-logs-controls" method="get" action={ (base) "/logs" } {
+						select class={ (SELECT) " ui-logs-pick" } name="tail" aria-label="Lines" "data-on:change"="el.form.requestSubmit()" {
+							button { selectedcontent {} }
+							@for t in TAILS {
+								option value=(t) selected[t == tail] { "Last " (t) " lines" }
+							}
+						}
+						select class={ (SELECT) " ui-logs-pick" } name="follow" aria-label="Follow" "data-on:change"="el.form.requestSubmit()" {
+							button { selectedcontent {} }
+							option value="1" selected[follow] { "Live tail" }
+							option value="0" selected[!follow] { "Snapshot only" }
+						}
+						noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Apply" } }
+					}
+				}
+			}
 			@if history {
 				(history::panel(
 					&Panel {
@@ -105,24 +123,6 @@ async fn logs_page(
 					&search,
 				))
 			} @else if running {
-				form class="flex flex-wrap items-center gap-3" method="get" action={ (base) "/logs" } {
-					div class="w-44" {
-						select class=(SELECT) name="tail" aria-label="Lines" "data-on:change"="el.form.requestSubmit()" {
-							button { selectedcontent {} }
-							@for t in TAILS {
-								option value=(t) selected[t == tail] { "Last " (t) " lines" }
-							}
-						}
-					}
-					div class="w-52" {
-						select class=(SELECT) name="follow" aria-label="Follow" "data-on:change"="el.form.requestSubmit()" {
-							button { selectedcontent {} }
-							option value="1" selected[follow] { "Stream new lines" }
-							option value="0" selected[!follow] { "Snapshot only" }
-						}
-					}
-					noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Apply" } }
-				}
 				(log_viewer("runtime-log", "Runtime log", &format!("{base}/logs/stream?tail={tail}&follow={}", u8::from(follow))))
 			} @else {
 				(empty_state(

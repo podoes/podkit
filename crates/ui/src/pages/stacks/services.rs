@@ -140,7 +140,7 @@ pub(super) fn services_card(s: &AppState, ctx: &TeamCtx, l: &Loaded) -> Markup {
 			(card(&html! {
 				(card_section(
 					"Services",
-					Some("One container per service, on this stack's private network."),
+					None,
 					Some(&html! {
 						span class="text-xs text-muted-foreground" {
 							@if failed > 0 { (failed) " failed \u{b7} " }

@@ -2,6 +2,10 @@
 //! (`document` renders it) so assistive technology finds it in the same place; a toast
 //! is appended to it (Datastar `patch_into("#toasts", Append, ...)`, see `sse::toast`).
 //!
+//! `feedback.js` keeps the region above everything (it is a manual popover, and moves into an
+//! open modal dialog so it stays usable there), takes a toast away after six seconds unless the
+//! pointer or focus is on it, and leaves a `Danger` one until it is dismissed.
+//!
 //! A toast never carries the only copy of an important result: show errors inline too.
 //! `Danger` toasts are announced at once (`role="alert"`), the rest politely, through the
 //! region's `aria-live`. Every toast has a Close button.
@@ -20,7 +24,7 @@ pub fn toast_region() -> Markup {
 /// `ui::shell::flash`).
 pub fn toast_region_with(initial: &Markup) -> Markup {
 	html! {
-		section id="toasts" aria-label="Notifications" aria-live="polite" class="pointer-events-none fixed inset-x-4 bottom-4 z-50 ml-auto flex max-w-sm flex-col gap-2" { (initial) }
+		section id="toasts" aria-label="Notifications" aria-live="polite" class="ui-toasts" { (initial) }
 	}
 }
 

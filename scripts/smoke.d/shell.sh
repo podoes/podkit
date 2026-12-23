@@ -7,7 +7,6 @@ section_shell() {
 	expect_page "/teams/$TEAM/projects" "S3 destinations"
 	expect_page "/teams/$TEAM/projects" 'class="ui-sidebar'
 	expect_page "/teams/$TEAM/projects" 'id="palette"'
-	expect_page "/teams/$TEAM/projects" 'aria-label="Breadcrumb"'
 	expect_page "/teams/0/projects" "Not found" 404
 
 	# The palette's endpoint answers with a patch of its listbox, for this team only.
@@ -15,14 +14,13 @@ section_shell() {
 	expect_page "/teams/$TEAM/search?q=" "Create project"
 	expect_page "/teams/0/search?q=pro" "Not found" 404
 
-	# A project's header has a switcher for the project and its environment, and the
-	# palette finds the project by name.
+	# A project's page switches environment in its own head, and the palette finds the
+	# project by name.
 	local suffix="$RANDOM$RANDOM" project name
 	name="Shell smoke $suffix"
 	project="$(api POST "/api/v1/teams/$TEAM/projects" \
 		"$(jq -n --arg n "$name" --arg s "smoke-shell-$suffix" '{name: $n, slug: $s}')" | jq -er .id)"
-	expect_page "/teams/$TEAM/projects/$project" 'id="crumb-project" popover'
-	expect_page "/teams/$TEAM/projects/$project" 'id="crumb-environment" popover'
+	expect_page "/teams/$TEAM/projects/$project" 'id="environment-menu"'
 	# The sidebar lists the project the page is in.
 	expect_page "/teams/$TEAM/projects/$project" 'class="ui-side-project"'
 	expect_page "/teams/$TEAM/search?q=Shell%20smoke%20$suffix" "$name"

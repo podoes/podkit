@@ -1,0 +1,44 @@
+/* Styles of settings, members, access and sign-in. Added after components.css, in file name order (build.rs);
+   shared pieces belong in components.css. */
+
+/* "Reduce motion" on the profile page: the same stillness the system setting asks for. */
+html[data-motion="reduce"] { scroll-behavior: auto; }
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after {
+	animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+	transition-duration: 0.01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important;
+}
+html[data-motion="reduce"] .ui-skeleton { animation: none; }
+html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]::view-transition-old(*),
+html[data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
+
+/* A card's table of switches and facts. */
+.ui-pref-list { display: grid; gap: var(--s-4); }
+
+/* Password strength: a sand bar under the new password, filled by how long and varied it is. */
+.ui-strength { display: grid; gap: var(--s-2); }
+.ui-strength-head { display: flex; justify-content: space-between; font-size: var(--fs-sm); color: var(--muted-foreground); }
+.ui-strength-head output { color: var(--foreground); }
+.ui-strength-track { height: 6px; border-radius: var(--r-pill); background-color: var(--muted-strong); overflow: hidden; }
+.ui-strength-fill { display: block; height: 100%; border-radius: var(--r-pill); background-color: var(--chart-1); transition: width var(--dur-2) var(--ease-out); }
+
+/* Rows past the first few, folded away. */
+.ui-more > summary { padding: var(--s-4) var(--card-pad); }
+
+/* One member's access, over their tokens. */
+.ui-access-grants { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* A later rules table: the rule's name over what it would stop. */
+.ui-rule code { display: block; }
+.ui-rule small { display: block; margin-block-start: var(--s-1); color: var(--muted-foreground); }
+
+/* A rose inline message under a field. */
+.ui-field-error { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-sm); color: var(--destructive); }
+
+/* A table that is a card's body takes the card's edge, not a second one. */
+.ui-settings-main .ui-card > .ui-table-wrap { border-inline: 0; border-block-end: 0; border-radius: 0; box-shadow: none; }
+
+/* The picked option of a form that is not built yet stays a plain dot, not a dashed ring. */
+.ui-later-set input[type="radio"]:checked { border-style: solid; }
+
+/* The disclosure that ends a card needs no rule under it. */
+.ui-card > :last-child details.ui-disclosure:last-child, .ui-card details.ui-disclosure:last-child { border-block-end: 0; }

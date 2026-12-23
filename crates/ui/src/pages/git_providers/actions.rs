@@ -207,7 +207,7 @@ pub(super) async fn test(
 		Ok(who) => {
 			sse::toast(&format!("Connected as {}. {}", who.login, who.detail)).into_response()
 		}
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 

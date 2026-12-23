@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::detail_url;
-use crate::components::{BUTTON, INPUT, LABEL};
+use crate::components::{BUTTON_OUTLINE, INPUT, LABEL};
 use crate::extract::TeamCtx;
 use crate::pages::projects::cards::relative_time;
 use crate::sse::js_string;
@@ -81,7 +81,7 @@ pub fn section(
 				p class="text-sm text-destructive" role="alert" "data-show"="$_avail_error" "data-text"="$_avail_error" style="display: none" {}
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON) "data-indicator:_avail_busy" "data-attr:disabled"="$_avail_busy" { "Save" }
+						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_avail_busy" "data-attr:disabled"="$_avail_busy" { "Save" }
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update servers may change this." }

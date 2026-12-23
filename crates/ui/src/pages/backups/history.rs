@@ -91,9 +91,14 @@ fn actions(ctx: &TeamCtx, entry: &Entry) -> Markup {
 		backup.id.0,
 		js_string(&label)
 	);
+	let what = match backup.size_bytes {
+		Some(size) => format!("{label}, {}", human_size(size)),
+		None => label.clone(),
+	};
 	let delete = format!(
-		"$backup_id = '{}'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()",
-		backup.id.0
+		"$backup_id = '{}'; $_delete_label = {}; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()",
+		backup.id.0,
+		js_string(&what)
 	);
 	html! {
 		@if can_restore || can_remove {
@@ -431,7 +436,7 @@ async fn pitr_restore(
 
 /// A hidden element that closes the dialog around it when the server sets `_close` to the
 /// dialog's id, so an action can close the form it came from.
-fn closer(id: &str) -> Markup {
+pub(super) fn closer(id: &str) -> Markup {
 	let effect = format!(
 		"if ($_close === {}) {{ el.closest('dialog').close(); $_close = '' }}",
 		js_string(id)
@@ -445,7 +450,9 @@ fn dialog_error() -> Markup {
 	}
 }
 
-fn restore_dialog(base: &str, name: &str) -> Markup {
+/// The typed confirmation of a restore. `base` is the database's Backups address and `users`
+/// the applications that hold its address, so the dialog names what will see the old data.
+pub(super) fn restore_dialog(base: &str, name: &str, users: &[String]) -> Markup {
 	let action = format!(
 		"@post({} + $restore_id + '/restore')",
 		js_string(&format!("{base}/"))
@@ -463,6 +470,13 @@ fn restore_dialog(base: &str, name: &str) -> Markup {
 					"Restoring the backup from " span "data-text"="$_restore_label" {}
 					" overwrites the current data of this database."
 				}
+				@if !users.is_empty() {
+					p {
+						strong { (users.join(", ")) }
+						@if users.len() == 1 { " uses" } @else { " use" }
+						" this database and will see the older data."
+					}
+				}
 				p {
 					"Everything written since that backup is lost. Type "
 					strong class="break-all" { (name) }
@@ -479,7 +493,7 @@ fn restore_dialog(base: &str, name: &str) -> Markup {
 					"data-on:click"="$restore_id = ''; $confirm = ''; $_dialog_error = ''" { "Cancel" }
 			}
 			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action) "data-indicator:_restoring"
-				"data-attr:disabled"={ "$_restoring || " (differs) } disabled { "Restore and overwrite" }
+				"data-attr:disabled"={ "$_restoring || " (differs) } disabled data-busy-label="Queuing\u{2026}" { "Restore and overwrite" }
 		},
 	)
 }
@@ -495,6 +509,7 @@ fn delete_dialog(base: &str) -> Markup {
 		Some("Its file is removed from the destination. This can't be undone."),
 		&html! {
 			(closer("delete-backup-dialog"))
+			p { "The backup of " strong "data-text"="$_delete_label" {} " will be gone." }
 			(dialog_error())
 		},
 		&html! {
@@ -531,6 +546,11 @@ async fn backups_page(
 	let base = backups_url(&ctx, project.id, d.database.id);
 	let can_restore = ctx.perms.can(Action::Update, Resource::Database);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Backup);
+	let users = if can_restore {
+		super::consumer_names(&s, &ctx, project.id, d.database.id).await
+	} else {
+		Vec::new()
+	};
 	let schedule = schedule_card(&s, &ctx, &d).await?;
 	let drills = super::drills::overview_of(&s, &ctx, project.id, d.database.id)
 		.await
@@ -548,7 +568,7 @@ async fn backups_page(
 		div class="ui-two ui-two-wide" {
 			(section(&ctx, &base, &o))
 			(schedule)
-			@if can_restore { (restore_dialog(&base, &d.database.name)) }
+			@if can_restore { (restore_dialog(&base, &d.database.name, &users)) }
 			@if can_delete { (delete_dialog(&base)) }
 		}
 		@if let Some(card) = &pitr_card { (card) }

@@ -285,14 +285,20 @@ async fn the_stack_page_has_a_header_with_status_and_actions_and_every_tab(db: P
 	for tab in [
 		"Services",
 		"Compose",
-		"Environment",
+		"Env",
 		"Domains",
 		"Deployments",
 		"Logs",
-		"Advanced",
+		"Settings",
 	] {
 		assert_contains(main, &format!(">{tab}</a>"));
 	}
+	// The pages that used to be tabs of their own are Settings' and keep their addresses.
+	let (_, advanced) = f.get(&format!("{}/advanced", f.stack(id))).await;
+	for page in ["networks", "security", "quadlet", "advanced"] {
+		assert_contains(&advanced, &format!("{}/{page}\"", f.stack(id)));
+	}
+	assert_contains(page_main(&advanced), "aria-label=\"Stack settings\"");
 	assert_contains(main, "aria-current=\"page\"");
 	assert_contains(main, &format!("@post('{}/deploy')", f.stack(id)));
 	assert_contains(main, &format!("@post('{}/stop')", f.stack(id)));

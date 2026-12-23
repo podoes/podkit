@@ -6,11 +6,12 @@
 //! The flows must read it to create the resource there.
 //!
 //! What can be created is the [`KINDS`] table: a new kind of resource is one more row, and
-//! the page never grows.
+//! the page never grows. A kind that is designed but not built yet is tagged "Soon": its card
+//! links to the page that describes it, when there is one, and is plain text otherwise.
 
 use maud::{Markup, html};
 
-use crate::components::{LogoSize, Size, Variant, button_class, icon, logo};
+use crate::components::{LogoSize, Size, Variant, button_class, icon, logo, soon_tag};
 use crate::extract::TeamCtx;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::environments::Environment;
@@ -32,6 +33,8 @@ struct Place {
 	project: ProjectId,
 	/// `environment=<id>`, carried by every link.
 	query: String,
+	/// The environment's slug, for the pages that name it in their path.
+	env: String,
 }
 
 /// Where a choice leads.
@@ -44,11 +47,24 @@ enum Link {
 	},
 	/// A team-level page that is told the project.
 	TeamPage { path: &'static str },
+	/// A later feature's page, under the environment.
+	SoonInEnv { path: &'static str },
+	/// A later feature's page, under the team.
+	SoonInTeam { path: &'static str },
+	/// A later feature with no page yet.
+	Soon,
 }
 
 impl Link {
-	fn href(self, at: &Place) -> String {
-		match self {
+	const fn soon(self) -> bool {
+		matches!(
+			self,
+			Self::SoonInEnv { .. } | Self::SoonInTeam { .. } | Self::Soon
+		)
+	}
+
+	fn href(self, at: &Place) -> Option<String> {
+		Some(match self {
 			Self::Project { path, extra } => format!(
 				"/teams/{}/projects/{}{path}?{}{extra}",
 				at.team, at.project, at.query
@@ -57,7 +73,13 @@ impl Link {
 				"/teams/{}{path}?project={}&{}",
 				at.team, at.project, at.query
 			),
-		}
+			Self::SoonInEnv { path } => format!(
+				"/teams/{}/projects/{}/{}{path}",
+				at.team, at.project, at.env
+			),
+			Self::SoonInTeam { path } => format!("/teams/{}{path}", at.team),
+			Self::Soon => return None,
+		})
 	}
 }
 
@@ -79,7 +101,7 @@ impl Kind {
 }
 
 /// The headings of the page, in order.
-const GROUPS: [&str; 3] = ["Application", "Database", "More"];
+const GROUPS: [&str; 4] = ["Application", "Database", "Storage", "More"];
 
 /// A database engine's row: all of them lead to the database form with the engine picked.
 const fn engine(
@@ -99,6 +121,27 @@ const fn engine(
 			path: "/databases/new",
 			extra,
 		},
+	}
+}
+
+/// A row for a feature that is designed and not built.
+const fn later(
+	key: &'static str,
+	group: &'static str,
+	title: &'static str,
+	summary: &'static str,
+	icon: &'static str,
+	needs: &'static [Resource],
+	link: Link,
+) -> Kind {
+	Kind {
+		key,
+		group,
+		title,
+		summary,
+		mark: Mark::Icon(icon),
+		needs,
+		link,
 	}
 }
 
@@ -128,6 +171,15 @@ const KINDS: &[Kind] = &[
 			extra: "&source=image",
 		},
 	},
+	later(
+		"upload",
+		"Application",
+		"Upload with podkit up",
+		"Push a local folder from your terminal, with no Git repository.",
+		"upload",
+		&[Resource::Application],
+		Link::Soon,
+	),
 	engine(
 		"postgres",
 		"PostgreSQL",
@@ -146,6 +198,26 @@ const KINDS: &[Kind] = &[
 		"Redis",
 		"In-memory cache and queue.",
 		"&engine=redis",
+	),
+	later(
+		"volume",
+		"Storage",
+		"Volume",
+		"Data kept across deploys, or an encrypted file mounted read only. Today, add one from an application.",
+		"hard-drive",
+		&[Resource::Volume],
+		Link::Soon,
+	),
+	later(
+		"bucket",
+		"Storage",
+		"Storage bucket",
+		"S3-compatible storage hosted by podkit, private by default.",
+		"archive",
+		&[Resource::Volume],
+		Link::SoonInEnv {
+			path: "/buckets/new",
+		},
 	),
 	Kind {
 		key: "stack",
@@ -182,6 +254,35 @@ const KINDS: &[Kind] = &[
 			path: "/models/catalog",
 		},
 	},
+	later(
+		"external",
+		"More",
+		"External resource",
+		"A database or service outside podkit that your applications use.",
+		"link",
+		&[Resource::Database],
+		Link::SoonInEnv {
+			path: "/external/new",
+		},
+	),
+	later(
+		"domain",
+		"More",
+		"Domain",
+		"Route a hostname to an application. Today, add one from an application.",
+		"globe",
+		&[Resource::Domain],
+		Link::Soon,
+	),
+	later(
+		"sandbox",
+		"More",
+		"Sandbox",
+		"A short-lived container for untrusted code.",
+		"terminal",
+		&[Resource::Application],
+		Link::SoonInTeam { path: "/sandboxes" },
+	),
 	Kind {
 		key: "cron",
 		group: "More",
@@ -206,14 +307,19 @@ fn mark_of(mark: Mark) -> Markup {
 }
 
 fn card(kind: &Kind, at: &Place) -> Markup {
+	let body = html! {
+		span class="ui-pk-ic" aria-hidden="true" { (mark_of(kind.mark)) }
+		span class="ui-pk-t" {
+			b { (kind.title) @if kind.link.soon() { " " (soon_tag()) } }
+			small { (kind.summary) }
+		}
+	};
 	html! {
 		li {
-			a href=(kind.link.href(at)) class="ui-pk-card" data-kind=(kind.key) {
-				span class="ui-pk-ic" aria-hidden="true" { (mark_of(kind.mark)) }
-				span class="ui-pk-t" {
-					b { (kind.title) }
-					small { (kind.summary) }
-				}
+			@if let Some(href) = kind.link.href(at) {
+				a href=(href) class="ui-pk-card" data-kind=(kind.key) { (body) }
+			} @else {
+				div class="ui-pk-card ui-pk-off" data-kind=(kind.key) { (body) }
 			}
 		}
 	}
@@ -221,7 +327,7 @@ fn card(kind: &Kind, at: &Place) -> Markup {
 
 /// Whether the caller may create anything here at all; the button is hidden otherwise.
 pub fn can_create_any(ctx: &TeamCtx) -> bool {
-	KINDS.iter().any(|k| k.allowed(ctx))
+	KINDS.iter().any(|k| !k.link.soon() && k.allowed(ctx))
 }
 
 /// The button that opens the picker.
@@ -239,6 +345,7 @@ pub fn page(ctx: &TeamCtx, project: &Project, env: &Environment) -> Markup {
 		team: ctx.team.id,
 		project: project.id,
 		query: format!("environment={}", env.id),
+		env: env.slug.clone(),
 	};
 	let allowed: Vec<&Kind> = KINDS.iter().filter(|k| k.allowed(ctx)).collect();
 	let cancel = format!(
@@ -291,6 +398,7 @@ mod tests {
 			team: TeamId(1),
 			project: ProjectId(2),
 			query: "environment=3".to_owned(),
+			env: "production".to_owned(),
 		}
 	}
 
@@ -303,8 +411,10 @@ mod tests {
 		for kind in KINDS {
 			assert!(!kind.needs.is_empty(), "{} is offered to nobody", kind.key);
 			assert!(GROUPS.contains(&kind.group), "{} is never drawn", kind.key);
-			let href = kind.link.href(&at());
-			assert!(href.contains("environment=3"), "{} -> {href}", kind.key);
+			if !kind.link.soon() {
+				let href = kind.link.href(&at()).unwrap();
+				assert!(href.contains("environment=3"), "{} -> {href}", kind.key);
+			}
 		}
 	}
 
@@ -313,7 +423,7 @@ mod tests {
 		let at = at();
 		let by = |key: &str| {
 			let kind = KINDS.iter().find(|k| k.key == key).unwrap();
-			kind.link.href(&at)
+			kind.link.href(&at).unwrap()
 		};
 		assert_eq!(by("git"), "/teams/1/projects/2/apps/new?environment=3");
 		assert_eq!(
@@ -336,5 +446,7 @@ mod tests {
 			by("template"),
 			"/teams/1/projects/2/templates?environment=3"
 		);
+		assert_eq!(by("bucket"), "/teams/1/projects/2/production/buckets/new");
+		assert_eq!(by("sandbox"), "/teams/1/sandboxes");
 	}
 }

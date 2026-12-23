@@ -17,14 +17,13 @@ use super::chrome::dot;
 use super::git_tab::stamp;
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Status as Shape, Tone, Variant, badge, button_class, card,
-	card_content, card_section, empty_state, save_bar, table,
+	card_content, card_section, empty_state, save_bar, soon_tag, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use podkit_core::applications::SourceKind;
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, PreviewId, ProjectId, TeamId};
 use podkit_core::previews::service::{self, View};
 use podkit_core::previews::{Preview, Settings, State as PreviewState};
@@ -112,24 +111,32 @@ fn wildcard_fields(view: &View) -> Markup {
 
 fn fields(view: &View) -> Markup {
 	html! {
-		(switch_row("pv-enabled", "pv_enabled", "Make a preview of every pull request", Some("Each pull request gets its own copy of this application at pr-<number>-<name> on your domain, with a fresh empty database. podkit comments the link on the pull request and removes everything when it closes."), false))
+		(switch_row("pv-enabled", "pv_enabled", "A preview environment for each pull request", Some("Each pull request gets its own copy of this application at pr-<number>-<name>, with a fresh empty database. podkit comments the link on the pull request and removes everything when it closes."), false))
 		div class="flex flex-col gap-4" "data-show"="$pv_enabled" {
 			(wildcard_fields(view))
+			(number_field("Delete previews: when the pull request closes, or after this many idle days", "pv_ttl", "A preview with no new commit for this long is removed too.", "7"))
 			label class=(LABEL) {
-				"After it starts, run"
-				input class=(INPUT) type="text" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off"
-					spellcheck="false" placeholder="npm run migrate && npm run seed" "data-bind"="pv_command";
-				span class=(HELP) { "Runs once inside the preview, for migrations and seed data. The preview's database starts empty, so this is how it gets its tables." }
+				span class="flex items-center gap-2" { "Databases for previews" (soon_tag()) }
+				select class=(SELECT) disabled { option { "A fresh, empty database" } }
+				span class=(HELP) { "Copying another environment's schema is coming later." }
 			}
-			div class="ui-pair" {
-				(number_field("Open previews at most", "pv_max", "More pull requests wait for a free place.", "3"))
-				(number_field("Remove after (days idle)", "pv_ttl", "A preview with no new commit for this long is removed.", "7"))
+			details class="ui-disclosure" {
+				summary { "Commands and limits" }
+				div class="flex flex-col gap-4 pt-4" {
+					label class=(LABEL) {
+						"After it starts, run"
+						input class=(INPUT) type="text" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off"
+							spellcheck="false" placeholder="npm run migrate && npm run seed" "data-bind"="pv_command";
+						span class=(HELP) { "Runs once inside the preview, for migrations and seed data. The preview's database starts empty, so this is how it gets its tables." }
+					}
+					(number_field("Open previews at most", "pv_max", "More pull requests wait for a free place.", "3"))
+					div class="ui-pair" {
+						(number_field("Memory (MB)", "pv_mem", "Empty: half of this application's limit, or 512.", "512"))
+						(number_field("CPU cores", "pv_cpu", "Empty: half of this application's limit, or 0.5.", "0.5"))
+					}
+					(switch_row("pv-fork", "pv_fork", "Give approved pull requests from forks the preview variables too", Some("Off: a fork gets no variables at all. Either way a fork waits until someone with write access comments /preview."), false))
+				}
 			}
-			div class="ui-pair" {
-				(number_field("Memory (MB)", "pv_mem", "Empty: half of this application's limit, or 512.", "512"))
-				(number_field("CPU cores", "pv_cpu", "Empty: half of this application's limit, or 0.5.", "0.5"))
-			}
-			(switch_row("pv-fork", "pv_fork", "Give approved pull requests from forks the preview variables too", Some("Off: a fork gets no variables at all. Either way a fork waits until someone with write access comments /preview."), false))
 		}
 	}
 }
@@ -152,11 +159,7 @@ fn summary(view: &View) -> Markup {
 fn settings_card(base: &str, view: &View, can_edit: bool) -> Markup {
 	let edit = can_edit && view.has_provider;
 	let body = card(&html! {
-		(card_section(
-			"Previews",
-			Some("A temporary copy of this application for each pull request, with its own empty database."),
-			None,
-		))
+		(card_section("Previews", None, None))
 		(card_content(&html! {
 			div class="flex flex-col gap-4" {
 				@if !view.has_provider {
@@ -198,7 +201,11 @@ async fn previews_page(
 	forbid_unless_allowed(&ctx, Tab::Previews)?;
 	let (project, app) = load(&s, &ctx, project, app).await?;
 	if app.source_kind != SourceKind::Git {
-		return Err(error::page(&ctx, &ServerError::ApplicationNotFound));
+		let content = super::git_tab::no_repository(
+			&app_url(ctx.team.id, project.id, app.id),
+			"are no pull requests to preview",
+		);
+		return Ok(page(&s, &ctx, &project, &app, Tab::Previews, &content).await);
 	}
 	let view = service::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
 		.await
@@ -269,7 +276,7 @@ pub fn list_card(base: &str, previews: &[Preview], can_remove: bool) -> Markup {
 			(card(&html! {
 				(card_section("Open previews", Some("Pull requests that have a preview, or are waiting for one."), None))
 				@if rows.is_empty() {
-					(empty_state("git-pull-request", "No previews", Some("Open a pull request against this repository and its preview shows up here."), None))
+					(empty_state("git-branch", "No previews", Some("Open a pull request against this repository and its preview shows up here."), None))
 				} @else {
 					div class="ui-card-table" {
 						(table("previews-table", "Open previews", &["Pull request", "URL", "Status", "Updated", ""], &rows))

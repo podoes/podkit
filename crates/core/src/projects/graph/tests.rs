@@ -8,7 +8,9 @@ use time::OffsetDateTime;
 
 use super::layout::{Layout, Rect, layout};
 use super::rules::{self, Intent, Step};
-use super::{Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, build, wire};
+use super::{
+	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, build, wire,
+};
 use crate::auth::permission::{Action, Resource};
 use crate::deployments::DeploymentStatus;
 use crate::environments::Environment;
@@ -90,6 +92,17 @@ fn graph(envs: &[(i64, &str)], nodes: Vec<Node>, mut edges: Vec<Edge>) -> Graph 
 		environments: envs.iter().map(|(id, name)| env(*id, name)).collect(),
 		nodes,
 		edges,
+		domains: Vec::new(),
+	}
+}
+
+fn domain(id: i64, app: &Node, host: &str) -> DomainNode {
+	DomainNode {
+		id,
+		app: app.key,
+		host: host.to_owned(),
+		path: String::new(),
+		detail: "HTTP-01",
 	}
 }
 
@@ -220,6 +233,28 @@ fn assert_clean(g: &Graph, l: &Layout) {
 			}
 		}
 	}
+	for (id, &(x, y)) in &l.domains {
+		let r = Rect {
+			x,
+			y,
+			w: 208,
+			h: 92,
+		};
+		for (key, node) in &nodes {
+			assert!(!node.overlaps(&r), "domain {id} overlaps {key}");
+		}
+		for frame in &l.nets {
+			assert!(
+				!frame.rect.overlaps(&r),
+				"domain {id} sits in {}",
+				frame.net.label
+			);
+		}
+		for (other, &spot) in &l.domains {
+			assert!(other == id || spot != (x, y), "two domains on one spot");
+		}
+	}
+	assert_eq!(l.domains.len(), g.domains.len());
 	assert_eq!(l.edges.len(), g.edges.len());
 	assert!(l.edges.iter().all(|e| e.d.starts_with('M')));
 }
@@ -261,18 +296,95 @@ fn graph_layout_puts_a_consumer_left_of_its_provider() {
 }
 
 #[test]
-fn graph_layout_layers_chains_diamonds_and_cycles() {
-	let g = shapes();
+fn graph_layout_puts_roles_in_columns_from_left_to_right() {
+	let api = app(1, 1, "api");
+	let web = app(2, 1, "web");
+	let pg = dbn(3, 1, "postgres");
+	let llm = node(ResourceKind::Model, 4, 1, "llm");
+	let edges = vec![edge(&api, &pg, EdgeKind::Variable, "DATABASE_URL")];
+	let domains = vec![
+		domain(7, &api, "api.example.com"),
+		domain(8, &api, "example.com"),
+	];
+	let mut g = graph(&[(1, "Production")], vec![llm, pg, web, api], edges);
+	g.domains = domains;
 	let l = layout(&g);
-	let col = |i: i64| l.pos[&a(i)].0;
-	// A chain is one column per step.
-	assert!(col(1) < col(2) && col(2) < col(3));
-	// A diamond's tip is right of both of its sides, and they share a column.
-	assert_eq!(col(5), col(6));
-	assert!(col(4) < col(5) && col(5) < col(7));
-	// A cycle is broken by edge order: it still lays out, with one end right of the other.
-	assert_ne!(col(8), col(9));
 	assert_clean(&g, &l);
+	// Domains, applications, databases, models: connected or not.
+	assert!(l.domains[&7].0 < l.pos[&a(1)].0);
+	assert_eq!(l.pos[&a(1)].0, l.pos[&a(2)].0);
+	assert!(l.pos[&a(1)].0 < l.pos[&d(3)].0);
+	assert!(l.pos[&d(3)].0 < l.pos[&m(4)].0);
+	// What is connected comes first and level with what it uses.
+	assert_eq!(l.pos[&a(1)].1, l.pos[&d(3)].1);
+	assert!(l.pos[&a(1)].1 < l.pos[&a(2)].1);
+	assert_eq!(l.domains[&7].1, l.pos[&a(1)].1);
+	assert!(l.routes.iter().all(|r| r.d.starts_with('M')));
+}
+
+#[test]
+fn graph_layout_wraps_unconnected_resources_into_a_landscape_grid() {
+	for count in [30, 100] {
+		let nodes = (1..=count).map(|i| app(i, 1, &format!("a{i}"))).collect();
+		let g = graph(&[(1, "Production")], nodes, Vec::new());
+		let l = layout(&g);
+		assert_clean(&g, &l);
+		let columns: std::collections::HashSet<i32> = l.pos.values().map(|p| p.0).collect();
+		assert!(columns.len() > 1, "{count} nodes in one column");
+		assert!(l.width >= l.height, "{count}: {}x{}", l.width, l.height);
+	}
+}
+
+#[test]
+fn graph_layout_adding_a_resource_moves_no_other() {
+	let mut g = storefront();
+	let before = layout(&g);
+	// On no network: that band is drawn last, column by column, so it grows downwards.
+	g.nodes.push(app(900, 1, "new"));
+	g.nodes.push(dbn(901, 1, "new-db"));
+	let after = layout(&g);
+	for (key, at) in &before.pos {
+		// The second environment moves aside as a whole when the first one grows.
+		if g.node(*key).unwrap().environment == EnvironmentId(1) {
+			assert_eq!(after.pos[key], *at, "{key} moved");
+		}
+	}
+}
+
+#[test]
+fn graph_layout_levels_providers_with_consumers_and_loops_inside_a_column() {
+	let one = app(1, 1, "one");
+	let two = app(2, 1, "two");
+	let first = dbn(3, 1, "first");
+	let second = dbn(4, 1, "second");
+	// Wired the other way round from their age: the providers follow their consumers.
+	let edges = vec![
+		edge(&one, &second, EdgeKind::Variable, "A"),
+		edge(&two, &first, EdgeKind::Variable, "B"),
+		edge(&one, &two, EdgeKind::Network, "shared"),
+	];
+	let g = graph(&[(1, "Production")], vec![one, two, first, second], edges);
+	let l = layout(&g);
+	assert_clean(&g, &l);
+	assert_eq!(l.pos[&d(4)].1, l.pos[&a(1)].1);
+	assert_eq!(l.pos[&d(3)].1, l.pos[&a(2)].1);
+	let at = g
+		.edges
+		.iter()
+		.position(|e| e.kind == EdgeKind::Network)
+		.unwrap();
+	assert!(
+		l.edges[at].mid.0 > l.pos[&a(1)].0 + 208,
+		"the loop goes out to the right"
+	);
+}
+
+#[test]
+fn graph_shows_one_environment_at_a_time() {
+	let g = storefront().only(EnvironmentId(2));
+	assert_eq!(g.environments.len(), 1);
+	assert_eq!(g.nodes.len(), 2);
+	assert_eq!(g.edges.len(), 1);
 }
 
 #[test]
@@ -311,24 +423,14 @@ fn graph_layout_has_no_overlaps_on_the_fixtures() {
 
 #[test]
 fn graph_layout_stacks_environments_when_side_by_side_would_be_too_wide() {
-	// Six columns per environment: far wider than two of them side by side may be.
+	// Four columns per environment: far wider than two of them side by side may be.
 	let mut nodes = Vec::new();
-	let mut edges = Vec::new();
 	for env in 1..=2 {
-		let first = nodes.len();
-		for i in 0..6 {
+		for i in 0..20 {
 			nodes.push(app(env * 100 + i, env, &format!("e{env}-{i}")));
 		}
-		for i in 0..5 {
-			edges.push(edge(
-				&nodes[first + i],
-				&nodes[first + i + 1],
-				EdgeKind::Variable,
-				"X",
-			));
-		}
 	}
-	let g = graph(&[(1, "Production"), (2, "Staging")], nodes, edges);
+	let g = graph(&[(1, "Production"), (2, "Staging")], nodes, Vec::new());
 	let l = layout(&g);
 	assert_eq!(
 		l.envs[0].rect.x, l.envs[1].rect.x,
@@ -384,7 +486,14 @@ fn graph_layout_random_graphs_never_overlap_and_are_stable() {
 		}
 		let names: Vec<(i64, String)> = (1..=envs).map(|e| (e, format!("env{e}"))).collect();
 		let names: Vec<(i64, &str)> = names.iter().map(|(i, n)| (*i, n.as_str())).collect();
-		let g = graph(&names, nodes, edges);
+		let mut g = graph(&names, nodes, edges);
+		for i in 0..i64::try_from(rng.next(8)).unwrap() {
+			let n = usize::try_from(rng.next(u64::try_from(total).unwrap())).unwrap();
+			if g.nodes[n].key.kind == ResourceKind::Application {
+				let new = domain(i + 1, &g.nodes[n], "x.example.com");
+				g.domains.push(new);
+			}
+		}
 		let l = layout(&g);
 		assert_clean(&g, &l);
 		assert_eq!(l, layout(&g), "round {round}");

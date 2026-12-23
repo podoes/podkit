@@ -7,14 +7,17 @@
 
 use maud::{Markup, html};
 
-use crate::components::{LogoSize, Priority, Size, Variant, button_class, icon, image_logo, table};
+use crate::components::{
+	LogoSize, Priority, Size, Variant, button_class, icon, image_logo, later_controls,
+	later_notice, table,
+};
 use crate::pages::apps::app_url;
 use crate::pages::projects::cards::{in_flight, resource_logo, status_badge, status_data};
 use crate::sse::js_string;
 use podkit_core::auth::permission::Action;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::projects::graph::layout::{COL_GAP, Layout};
-use podkit_core::projects::graph::{EdgeKind, Graph, Node, NodeKey, rules};
+use podkit_core::projects::graph::{DomainNode, EdgeKind, Graph, Node, NodeKey, rules};
 use podkit_core::projects::overview::ResourceKind;
 
 /// What drawing needs besides the graph.
@@ -159,6 +162,25 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	}
 }
 
+/// The page of an application's domains.
+fn domains_href(c: &Cx<'_>, d: &DomainNode) -> String {
+	format!("{}/domains", c.node_href(d.app))
+}
+
+/// A hostname that leads in, left of its application. It is a link to the application's
+/// domains, not a resource: there is nothing to wire and no panel.
+fn domain_node(c: &Cx<'_>, d: &DomainNode) -> Markup {
+	let (x, y) = c.layout.domains.get(&d.id).copied().unwrap_or((0, 0));
+	let id = d.dom_id();
+	html! {
+		li class="ui-cv-node ui-cv-dom" id={ "n-" (id) } data-x=(x) data-y=(y) style={ "--x:" (x) "px;--y:" (y) "px" } {
+			span class="ui-cv-ic" { (icon("globe")) }
+			a class="ui-cv-open" href=(domains_href(c, d)) title=(d.host) { span class="sr-only" { "Domain " } (d.host) }
+			span class="ui-cv-sub" { (d.detail) @if !d.path.is_empty() { " · " (d.path) } }
+		}
+	}
+}
+
 /// `6 resources · 4 running · 1 failed`.
 fn env_summary(graph: &Graph, env: podkit_core::ids::EnvironmentId) -> String {
 	use std::fmt::Write as _;
@@ -269,11 +291,22 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 							data-kind=(e.kind.slug()) data-label=(e.label) {}
 					}
 				}
+				@for (d, geom) in c.graph.domains.iter().zip(&c.layout.routes) {
+					path class="ui-cv-edge" id={ "e-" (d.dom_id()) "-" (d.app) "-route" } d=(geom.d)
+						data-from=(d.dom_id()) data-to=(d.app) data-kind="route" {}
+				}
 			}
 			ul class="ui-cv-nodes" aria-label="Resources" {
+				@for d in &c.graph.domains { (domain_node(c, d)) }
 				@for n in reading_order(c) { (node(c, n, flip.contains(&n.key))) }
 			}
 			div class="ui-cv-elabels" {
+				@for (d, geom) in c.graph.domains.iter().zip(&c.layout.routes) {
+					@if !d.path.is_empty() {
+						span class="ui-cv-elabel" data-from=(d.dom_id()) data-to=(d.app)
+							style={ "--x:" (geom.mid.0) "px;--y:" (geom.mid.1) "px" } { (d.path) }
+					}
+				}
 				@for (e, geom) in c.graph.edges.iter().zip(&c.layout.edges) {
 					@if !geom.d.is_empty() {
 						button type="button" class="ui-cv-elabel" data-from=(e.from) data-to=(e.to) data-kind=(e.kind.slug())
@@ -290,14 +323,206 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 	}
 }
 
+// --- the inspector -----------------------------------------------------------------------
+
+/// The node the panel opens on: one that is changing, else the first application, else the
+/// first node in reading order.
+pub fn default_selection(c: &Cx<'_>) -> Option<NodeKey> {
+	let nodes = reading_order(c);
+	nodes
+		.iter()
+		.find(|n| in_flight(n.status))
+		.or_else(|| {
+			nodes
+				.iter()
+				.find(|n| n.key.kind == ResourceKind::Application)
+		})
+		.or_else(|| nodes.first())
+		.map(|n| n.key)
+}
+
+/// The status of a node as the inspector shows it, with the id the status poll patches.
+pub fn inspector_status(n: &Node, flip: bool) -> Markup {
+	html! { span class="ui-cv-is" id={ "cv-is-" (n.key) } { (status_badge(n.status, flip)) } }
+}
+
+/// What a link means, beside its other end: "variable · `DATABASE_URL`".
+fn link_words(e: &podkit_core::projects::graph::Edge) -> String {
+	match e.kind {
+		EdgeKind::Variable => format!("variable \u{b7} {}", e.label),
+		EdgeKind::Gateway => "model gateway".to_owned(),
+		EdgeKind::Network => format!("network \u{b7} {}", e.label),
+	}
+}
+
+fn connection(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge, outgoing: bool) -> Markup {
+	let other = if outgoing { e.to } else { e.from };
+	let name = c.graph.node(other).map_or("?", |n| n.name.as_str());
+	let unlink = format!(
+		"$cvFrom = {}; $cvTo = {}; $cvKind = {}; $cvLabel = {}; @get({})",
+		js_string(&e.from.to_string()),
+		js_string(&e.to.to_string()),
+		js_string(e.kind.slug()),
+		js_string(&e.label),
+		js_string(&c.url("/unlink/preview"))
+	);
+	html! {
+		li {
+			div {
+				span class="ui-cv-conn-n" {
+					span aria-hidden="true" { @if outgoing { "\u{2192} " } @else { "\u{2190} " } }
+					span class="sr-only" { @if outgoing { "to " } @else { "from " } }
+					(name)
+				}
+				span class="ui-cv-conn-k" { (link_words(e)) }
+			}
+			@if c.can_wire {
+				button type="button" class={ (button_class(Variant::Outline, Size::Sm)) " ui-cv-off" }
+					aria-haspopup="dialog" aria-label={ "Disconnect " (name) } "data-on:click"=(unlink) { "Disconnect" }
+			}
+		}
+	}
+}
+
+/// What one node is and what it is wired to, with the changes a person can make from here.
+fn inspect(c: &Cx<'_>, n: &Node, hidden: bool) -> Markup {
+	let id = n.key.to_string();
+	let out: Vec<_> = c.graph.edges.iter().filter(|e| e.from == n.key).collect();
+	let inbound: Vec<_> = c.graph.edges.iter().filter(|e| e.to == n.key).collect();
+	let free: Vec<NodeKey> = if c.can_wire {
+		rules::targets(c.graph, n)
+			.into_iter()
+			.filter(|t| !out.iter().any(|e| e.to == *t))
+			.collect()
+	} else {
+		Vec::new()
+	};
+	let preview = c.url("/wire/preview");
+	let pick = format!(
+		"$cvFrom = {}; $cvTo = ''; $cvPick = true; @get({})",
+		js_string(&id),
+		js_string(&preview)
+	);
+	html! {
+		section class="ui-cv-insp-s" data-inspect=(id) hidden[hidden] aria-label={ (n.name) " details" } {
+			div class="ui-cv-insp-h" {
+				span class="ui-cv-ic" { (node_logo(n)) }
+				div {
+					h2 { (n.name) }
+					p { (n.detail) }
+				}
+			}
+			(inspector_status(n, false))
+			@let address = n.private_address();
+			@if address.is_some() || !n.nets.is_empty() {
+				dl class="ui-cv-insp-d" {
+					@if let Some(address) = &address {
+						dt { "Private address" }
+						dd { (address) }
+					}
+					@if !n.nets.is_empty() {
+						dt { "Networks" }
+						dd {
+							@for (i, net) in n.nets.iter().enumerate() {
+								@if i > 0 { ", " }
+								(net.label)
+							}
+						}
+					}
+				}
+			}
+			h3 { "Connections" }
+			@let routes: Vec<&DomainNode> = c.graph.domains.iter().filter(|d| d.app == n.key).collect();
+			@if out.is_empty() && inbound.is_empty() && routes.is_empty() {
+				p class="ui-cv-none" { "Nothing is connected yet." }
+			} @else {
+				ul class="ui-cv-conns" {
+					@for d in &routes {
+						li {
+							div {
+								a class="ui-cv-conn-n" href=(domains_href(c, d)) {
+									span aria-hidden="true" { "\u{2190} " }
+									span class="sr-only" { "from " }
+									(d.host)
+								}
+								span class="ui-cv-conn-k" { "route" @if !d.path.is_empty() { " · " (d.path) } }
+							}
+						}
+					}
+					@for e in &inbound { (connection(c, e, false)) }
+					@for e in &out { (connection(c, e, true)) }
+				}
+			}
+			@if !free.is_empty() {
+				h3 class="ui-cv-wide" { "Connect to" }
+				div class="ui-cv-chips ui-cv-wide" {
+					@for t in &free {
+						@let name = c.graph.node(*t).map_or("?", |m| m.name.as_str());
+						@let wire = format!(
+							"$cvFrom = {}; $cvTo = {}; $cvPick = false; @get({})",
+							js_string(&id), js_string(&t.to_string()), js_string(&preview)
+						);
+						button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label={ "Connect to " (name) }
+							"data-on:click"=(wire) { "+" (name) }
+					}
+				}
+			}
+			div class="ui-cv-insp-a" {
+				@if !free.is_empty() {
+					button type="button" class={ (button_class(Variant::Outline, Size::Md)) " ui-cv-narrow" }
+						aria-haspopup="dialog" "data-on:click"=(pick) { (cv_icon("plug")) "Connect\u{2026}" }
+				}
+				@if c.can_wire && n.key.kind == ResourceKind::Application {
+					a class=(button_class(Variant::Outline, Size::Md)) href={ (c.node_href(n.key)) "/domains" } {
+						(icon("globe")) "Add domain"
+					}
+				}
+				a class=(button_class(Variant::Outline, Size::Md)) href=(c.node_href(n.key)) { "Open " (n.name) }
+			}
+		}
+	}
+}
+
+/// The panel beside the map: a section per node, of which `canvas.js` shows the selected one.
+pub fn inspector(c: &Cx<'_>) -> Markup {
+	let first = default_selection(c);
+	html! {
+		aside class="ui-cv-insp" id="cv-inspector" aria-label="Selected resource" {
+			@for n in reading_order(c) { (inspect(c, n, Some(n.key) != first)) }
+		}
+	}
+}
+
+/// Staging several changes and applying them at once is designed and has no backend.
+fn staged() -> Markup {
+	html! {
+		div class="ui-cv-staged" {
+			(later_notice(
+				"Staged changes: collect several connections, review the steps and apply them together with one redeploy.",
+				Some(&html! { "each change applies as soon as you confirm it." }),
+			))
+			(later_controls("cv-staged", &html! {
+				div class="ui-cv-staged-a" {
+					button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Discard" }
+					button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Apply changes" }
+				}
+			}))
+		}
+	}
+}
+
 // --- the list view -----------------------------------------------------------------------
 
 fn connected_to(c: &Cx<'_>, n: &Node) -> Markup {
 	let name = |k: NodeKey| c.graph.node(k).map_or("?", |m| m.name.as_str());
-	let has = c.graph.edges_of(n.key).next().is_some();
+	let routes: Vec<&DomainNode> = c.graph.domains.iter().filter(|d| d.app == n.key).collect();
+	let has = c.graph.edges_of(n.key).next().is_some() || !routes.is_empty();
 	html! {
 		@if has {
 			ul class="ui-cv-links" {
+				@for d in &routes {
+					li { "from " a class="underline" href=(domains_href(c, d)) { (d.host) (d.path) } }
+				}
 				@for e in c.graph.edges.iter().filter(|e| e.from == n.key) {
 					li {
 						"to " b { (name(e.to)) } " "
@@ -399,7 +624,7 @@ fn toolbar(c: &Cx<'_>) -> Markup {
 				input type="radio" name="cvv" id="cv-v-canvas" value="canvas" checked;
 				label for="cv-v-canvas" class="ui-tab" { "Map" }
 				input type="radio" name="cvv" id="cv-v-list" value="list";
-				label for="cv-v-list" class="ui-tab" { "Table" }
+				label for="cv-v-list" class="ui-tab" { "List" }
 			}
 			span class="ui-cv-tools" {
 				(toggle("labels", "Link labels", false))
@@ -491,6 +716,7 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 			data-wire[c.can_wire] "data-on:cv-wire"=(wire) "data-on:cv-unlink"=(unlink) {
 			h2 class="sr-only" id="cv-h" { "Project map" }
 			(toolbar(c))
+			div class="ui-cv-main" {
 			div class="ui-cv-stage" {
 				@if c.can_wire {
 					div class="ui-cv-linking" id="cv-linking" hidden {
@@ -508,8 +734,14 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path d="M0 4h28" {} } "Variable" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="g" d="M0 4h28" {} } "Model gateway" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="n" d="M0 4h28" {} } "Network" }
+					@if !c.graph.domains.is_empty() {
+						li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="r" d="M0 4h28" {} } "Route" }
+					}
 				}
 			}
+			(inspector(c))
+			}
+			@if c.can_wire { (staged()) }
 			(list(c, &[]))
 		}
 		div id="cv-pop" class="ui-cv-pop" popover aria-label="Connect resources" {}

@@ -92,6 +92,10 @@ async fn importers_ui_the_page_has_one_h1_a_form_and_no_credential(db: PgPool) {
 		assert_contains(main, label);
 	}
 	assert_contains(main, "type=\"password\"");
+	// One card with its own Start per source, the two file based ones leading to their pages.
+	assert_eq!(main.matches("ui-import-card\"").count(), 5);
+	assert_contains(main, "Compose file");
+	assert_contains(main, &format!("href=\"/teams/{}/import\"", w.team));
 	assert_contains(main, "settings/import/plan");
 	// The sidebar of the settings lists it.
 	assert_contains(&body, &format!("/teams/{}/settings/import", w.team));

@@ -12,13 +12,11 @@
 use axum::Router;
 use axum::extract::Path;
 use axum::http::{HeaderMap, header as http_header};
-use axum::response::Response;
-use datastar::consts::ElementPatchMode;
+use axum::response::{Redirect, Response};
 use maud::{Markup, html};
 
 use crate::components::{
-	LogoSize, MENU_ITEM, Size, Tone, Variant, button_class, dropdown_menu, icon, logo, menu_label,
-	toast,
+	LogoSize, MENU_ITEM, Size, Variant, button_class, dropdown_menu, icon, logo, menu_label,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -27,7 +25,7 @@ use crate::shell::nav::{self, NavItem, PlaceGroup};
 use crate::shell::{Place, place_page, state_mark};
 use crate::sse;
 use crate::sse::js_string;
-use crate::status::status_badge;
+use crate::status::Status as _;
 use podkit_core::applications::SourceKind;
 use podkit_core::applications::service::{self, ApplicationView};
 use podkit_core::auth::permission::{Action, Resource};
@@ -41,6 +39,7 @@ use podkit_core::state::AppState;
 mod access;
 mod advanced;
 mod auto_update_card;
+mod availability;
 mod build_tab;
 mod canary;
 pub mod chrome;
@@ -70,6 +69,7 @@ mod provider_source;
 mod quadlet_tab;
 mod replica_list;
 mod replicas;
+mod requests;
 mod security;
 mod sleep;
 mod tailnet;
@@ -91,10 +91,12 @@ pub fn router() -> Router<AppState> {
 		.merge(promote::router())
 		.merge(move_app::router())
 		.merge(logs::router())
+		.merge(requests::router())
 		.merge(terminal_tab::router())
 		.merge(env::router())
 		.merge(domains::router())
 		.merge(edge::router())
+		.merge(availability::router())
 		.merge(failover::router())
 		.merge(sleep::router())
 		.merge(replicas::router())
@@ -172,20 +174,18 @@ enum Tab {
 	Overview,
 	Deployments,
 	Logs,
+	Requests,
 	Terminal,
 	Env,
 	Domains,
 	Edge,
 	Access,
-	Tailnet,
 	Replicas,
 	Canary,
-	Failover,
-	Sleep,
+	Availability,
 	Previews,
 	Volumes,
 	Models,
-	Mcp,
 	Networks,
 	Cron,
 	Git,
@@ -204,20 +204,18 @@ impl Tab {
 			Self::Overview => "Overview",
 			Self::Deployments => "Deployments",
 			Self::Logs => "Logs",
+			Self::Requests => "Requests",
 			Self::Terminal => "Terminal",
 			Self::Env => "Variables",
 			Self::Domains => "Domains",
 			Self::Edge => "Edge",
 			Self::Access => "Access",
-			Self::Tailnet => "Tailnet",
 			Self::Replicas => "Replicas",
 			Self::Canary => "Canary",
-			Self::Failover => "Failover",
-			Self::Sleep => "Sleep",
+			Self::Availability => "Failover & sleep",
 			Self::Previews => "Previews",
 			Self::Volumes => "Volumes",
-			Self::Models => "Models",
-			Self::Mcp => "MCP",
+			Self::Models => "Models & MCP",
 			Self::Networks => "Networks",
 			Self::Cron => "Cron",
 			Self::Git => "Git",
@@ -237,20 +235,18 @@ impl Tab {
 			Self::Overview => "",
 			Self::Deployments => "/deployments",
 			Self::Logs => "/logs",
+			Self::Requests => "/requests",
 			Self::Terminal => "/terminal",
 			Self::Env => "/env",
 			Self::Domains => "/domains",
 			Self::Edge => "/edge",
 			Self::Access => "/access",
-			Self::Tailnet => "/tailnet",
 			Self::Replicas => "/replicas",
 			Self::Canary => "/canary",
-			Self::Failover => "/failover",
-			Self::Sleep => "/sleep",
+			Self::Availability => "/availability",
 			Self::Previews => "/previews",
 			Self::Volumes => "/volumes",
 			Self::Models => "/models",
-			Self::Mcp => "/mcp",
 			Self::Networks => "/networks",
 			Self::Cron => "/cron",
 			Self::Git => "/git",
@@ -269,6 +265,8 @@ impl Tab {
 		let can = |action, resource| ctx.perms.can(action, resource);
 		match self {
 			Self::Settings | Self::Logs => true,
+			// What the proxy would record is the application's output in another form.
+			Self::Requests => can(Action::Read, Resource::Logs),
 			Self::Terminal => can(Action::Create, Resource::Terminal),
 			Self::Env => can(Action::Read, Resource::EnvVar),
 			Self::Domains | Self::Access => can(Action::Read, Resource::Domain),
@@ -276,21 +274,18 @@ impl Tab {
 			Self::Edge => {
 				can(Action::Read, Resource::Domain) && can(Action::Read, Resource::Application)
 			}
-			Self::Tailnet => {
-				can(Action::Read, Resource::Domain) && can(Action::Read, Resource::Team)
-			}
 			Self::Overview | Self::Deployments => can(Action::Read, Resource::Deployment),
 			Self::Volumes => can(Action::Read, Resource::Volume),
-			Self::Models => can(Action::Read, Resource::Model),
+			Self::Models => {
+				can(Action::Read, Resource::Model) || can(Action::Read, Resource::Application)
+			}
 			Self::Networks
 			| Self::Monitoring
-			| Self::Mcp
 			| Self::Git
 			| Self::Build
 			| Self::Replicas
 			| Self::Canary
-			| Self::Failover
-			| Self::Sleep
+			| Self::Availability
 			| Self::Previews => can(Action::Read, Resource::Application),
 			Self::Security => can(Action::Read, Resource::Scan),
 			Self::Cron => can(Action::Read, Resource::Cron),
@@ -329,12 +324,19 @@ fn switcher(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 		.into_iter()
 		.flat_map(|p| &p.resources)
 		.filter(|r| r.kind == ResourceKind::Application && r.environment == app.environment_id);
+	// A neutral tile with the kind of source: the state is the mark beside its word, not a colour.
+	let source = match app.source_kind {
+		SourceKind::Git => "git-branch",
+		SourceKind::Image => "package",
+	};
 	let trigger = html! {
-		(logo(&app.name, LogoSize::Md))
+		span class="ui-side-tile" aria-hidden="true" { (icon(source)) }
 		span class="ui-team-name" {
 			span class="ui-team-title" { (app.name) }
 			span class="ui-team-sub" {
-				@if let Some(status) = app.latest { (status_badge(status)) } @else { "Not deployed" }
+				@if let Some(status) = app.latest {
+					(chrome::dot(chrome::deployment_shape(status), status.label()))
+				} @else { "Not deployed" }
 			}
 		}
 		span class="ui-team-chev" { (icon("chevrons-up-down")) }
@@ -384,7 +386,6 @@ fn place(
 			vec![
 				e(Tab::Settings, "General"),
 				e(Tab::Env, "Variables"),
-				e(Tab::Domains, "Domains"),
 				e(Tab::Volumes, "Volumes"),
 				e(Tab::Build, "Build"),
 				e(Tab::Git, "Git"),
@@ -398,9 +399,9 @@ fn place(
 			"Network",
 			"network",
 			vec![
+				e(Tab::Domains, "Domains"),
 				e(Tab::Networks, "Networks"),
 				e(Tab::Edge, "Edge"),
-				e(Tab::Tailnet, "Tailnet"),
 				e(Tab::Access, "Access"),
 			],
 		),
@@ -410,16 +411,16 @@ fn place(
 			vec![
 				e(Tab::Replicas, "Replicas"),
 				e(Tab::Canary, "Canary"),
-				e(Tab::Failover, "Failover"),
-				e(Tab::Sleep, "Sleep"),
+				e(Tab::Availability, "Failover & sleep"),
 				e(Tab::Previews, "Previews"),
 			],
 		),
-		("Protect", "shield", vec![e(Tab::Security, "Security")]),
+		// One page each, so the sidebar shows them as links.
+		("Security", "shield", vec![e(Tab::Security, "Security")]),
 		(
-			"Connect",
-			"link",
-			vec![e(Tab::Models, "Models"), e(Tab::Mcp, "MCP")],
+			"Models & MCP",
+			"brain",
+			vec![e(Tab::Models, "Models & MCP")],
 		),
 	]
 	.into_iter()
@@ -441,6 +442,12 @@ fn place(
 	}
 }
 
+/// The application's tile: the mark of what it is built with, else its initials.
+fn app_tile(app: &ApplicationView) -> Markup {
+	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
+	logo(mark.unwrap_or(&app.name), LogoSize::Lg)
+}
+
 /// Which application this is, on a phone, where the sidebar is not shown. Polls patch it.
 async fn phone_head(
 	s: &AppState,
@@ -449,10 +456,9 @@ async fn phone_head(
 ) -> Markup {
 	let (word, shape) = header::state(s, app, rows).await;
 	let (source, branch) = header::source_ref(app);
-	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
 	html! {
 		div id="app-phone-head" class="ui-phone-head" {
-			(logo(mark.unwrap_or(&app.name), LogoSize::Lg))
+			(app_tile(app))
 			div {
 				p {
 					b { (app.name) }
@@ -468,6 +474,20 @@ async fn phone_head(
 }
 
 // --- loading and the frame -----------------------------------------------------------------
+
+/// Sends the address a page used to have to the page it is part of now. It looks the
+/// application up first, so a caller who may not see it is told it does not exist.
+async fn moved_to(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+	page: &str,
+) -> Result<Redirect, Response> {
+	let (project, app) = load(s, ctx, project, app).await?;
+	let base = app_url(ctx.team.id, project.id, app.id);
+	Ok(Redirect::to(&format!("{base}/{page}")))
+}
 
 async fn load(
 	s: &AppState,
@@ -525,8 +545,12 @@ async fn page(
 		div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}" {
 			(head)
 			(content)
+			// The design's overview has no audit table, so it waits behind a disclosure.
 			@if let Some((events, all)) = &activity {
-				(crate::components::activity_card(ctx.team.id, events, all))
+				details class="ui-app-activity" {
+					summary { "Activity: who changed this application, and when" }
+					(crate::components::activity_card(ctx.team.id, events, all))
+				}
 			}
 			(header::dialogs(ctx, app))
 		}
@@ -623,17 +647,9 @@ fn refusals(title: &str, why: &[String]) -> Markup {
 	}
 }
 
-/// A success toast, appended to the page's toast region and gone after a few seconds.
+/// A success toast, appended to the page's toast region.
 fn toast_ok(message: &str) -> sse::Events {
-	sse::patch_into(
-		"#toasts",
-		ElementPatchMode::Append,
-		&html! {
-			div class="contents" "data-init"="setTimeout(() => el.remove(), 5000)" {
-				(toast(Tone::Success, message, None))
-			}
-		},
-	)
+	sse::toast(message)
 }
 
 /// Put inside a dialog: it closes that dialog when the server sets the `_close` signal to the

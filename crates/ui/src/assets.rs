@@ -22,6 +22,8 @@ static PODKIT_JS: &str = include_str!("../static/podkit.js");
 static PAGE_JS: &str = include_str!("../static/page.js");
 static CANVAS_JS: &str = include_str!("../static/canvas.js");
 static CHARTS_JS: &str = include_str!("../static/charts.js");
+static NAV_JS: &str = include_str!("../static/nav.js");
+static FEEDBACK_JS: &str = include_str!("../static/feedback.js");
 static GUARD_JS: &str = include_str!("../static/guard.js");
 static TERMINAL_JS: &str = include_str!("../static/terminal.js");
 // xterm.js 6.0.0 and its fit add-on 0.11.0 (MIT, see LICENSE-xterm.txt), as published on npm.
@@ -29,6 +31,7 @@ static XTERM_JS: &str = include_str!("../static/xterm.js");
 static XTERM_FIT_JS: &str = include_str!("../static/xterm-fit.js");
 static XTERM_CSS: &str = include_str!("../static/xterm.css");
 static PASSKEY_JS: &str = include_str!("../static/passkey.js");
+static SIDE_JS: &str = include_str!("../static/side.js");
 // Inter, JetBrains Mono and Sora, the latin subsets of the variable fonts as
 // published by Fontsource 5.3.0 (OFL, see LICENSE-fonts-OFL.txt).
 static INTER: &[u8] = include_bytes!("../static/fonts/inter-latin-wght-normal.woff2");
@@ -76,9 +79,17 @@ pub static CHARTS_JS_HREF: LazyLock<String> =
 	LazyLock::new(|| hashed("/static/charts.js", CHARTS_JS));
 /// Loaded only by pages with a dialog or a save bar (see [`guard_script`]).
 pub static GUARD_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/guard.js", GUARD_JS));
+/// In-app navigation between the shell's pages.
+pub static NAV_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/nav.js", NAV_JS));
+/// Busy buttons, toasts and the connection notice.
+pub static FEEDBACK_JS_HREF: LazyLock<String> =
+	LazyLock::new(|| hashed("/static/feedback.js", FEEDBACK_JS));
 /// Loaded only by the pages that use passkeys (see [`passkey_script`]).
 pub static PASSKEY_JS_HREF: LazyLock<String> =
 	LazyLock::new(|| hashed("/static/passkey.js", PASSKEY_JS));
+
+/// The sidebar's right click, drag and drop and drawer; every page with the shell loads it.
+pub static SIDE_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/side.js", SIDE_JS));
 
 /// The tag a page with a passkey button emits; once per page, and no other page loads it.
 pub fn passkey_script() -> maud::Markup {
@@ -125,11 +136,14 @@ pub fn router() -> Router<AppState> {
 		.route("/static/canvas.js", get(canvas_js))
 		.route("/static/charts.js", get(charts_js))
 		.route("/static/guard.js", get(guard_js))
+		.route("/static/nav.js", get(nav_js))
+		.route("/static/feedback.js", get(feedback_js))
 		.route("/static/terminal.js", get(terminal_js))
 		.route("/static/xterm.js", get(xterm_js))
 		.route("/static/xterm-fit.js", get(xterm_fit_js))
 		.route("/static/xterm.css", get(xterm_css))
 		.route("/static/passkey.js", get(passkey_js))
+		.route("/static/side.js", get(side_js))
 		.route("/static/favicon.svg", get(favicon_svg))
 		.route("/static/favicon-32.png", get(favicon_png))
 		.route("/static/apple-touch-icon.png", get(apple_touch_icon))
@@ -139,6 +153,26 @@ pub fn router() -> Router<AppState> {
 			get(mono),
 		)
 		.route("/static/fonts/sora-latin-wght-normal.woff2", get(display))
+}
+
+async fn nav_js() -> impl IntoResponse {
+	(
+		[
+			(header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+			(header::CACHE_CONTROL, IMMUTABLE),
+		],
+		NAV_JS,
+	)
+}
+
+async fn feedback_js() -> impl IntoResponse {
+	(
+		[
+			(header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+			(header::CACHE_CONTROL, IMMUTABLE),
+		],
+		FEEDBACK_JS,
+	)
 }
 
 async fn icons() -> impl IntoResponse {
@@ -235,6 +269,10 @@ async fn xterm_css() -> impl IntoResponse {
 
 async fn passkey_js() -> impl IntoResponse {
 	script(PASSKEY_JS)
+}
+
+async fn side_js() -> impl IntoResponse {
+	script(SIDE_JS)
 }
 
 fn script(body: &'static str) -> impl IntoResponse {

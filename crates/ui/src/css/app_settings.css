@@ -1,0 +1,23 @@
+/* Styles of an application's settings pages. Added after components.css, in file name order (build.rs);
+   shared pieces belong in components.css. */
+
+/* The application switcher's tile: the source's icon on a neutral ground. */
+.ui-side-tile { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: var(--r-xs); background-color: var(--muted-strong); color: var(--ink-soft); }
+
+/* A row of short fields beside a long one, as on Replicas; one column when narrow. */
+.ui-field-pair { display: grid; grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+@media (max-width: 40rem) { .ui-field-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Facts with the label over the value, several to a line. */
+.ui-fact-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--s-4); margin: 0; }
+.ui-fact-cols dt { color: var(--muted-foreground); font-size: var(--fs-xs); }
+.ui-fact-cols dd { margin: 0; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ui-fact-cols code, .ui-fact-cols .ui-mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
+
+/* A switch whose whole line is the setting, with the switch at the far end. */
+.ui-switch-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 44px; font-weight: var(--fw-medium); }
+
+/* A label with its "Soon" tag is as tall as one without, so fields in a row line up. */
+.ui-label-soon { display: flex; align-items: center; gap: var(--s-3); height: 1lh; }
+/* Beside each other only while each label still fits on its line. */
+.ui-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: start; gap: var(--s-4); }

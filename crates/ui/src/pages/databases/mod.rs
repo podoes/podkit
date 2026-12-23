@@ -1,10 +1,12 @@
 //! Database pages: an Operate surface, the resource page of one database.
 //!
-//! A header (engine logo, name, status, address, server, size and the Start / Stop / Restart
-//! actions with a menu) over a row of tabs, each a page of its own: Overview (live figures,
-//! port and limits, who connects and the latest job's log), Connection (addresses, and the password only through **Reveal**),
-//! Backups (schedule, destination, retention, history, restore; see `pages::backups`), Logs
-//! and Advanced (identifiers and the danger zone). The create flow is one page, `create`.
+//! A head (engine logo, kind, name with its status, then address, server and size, with
+//! Restart, Open console and a menu) over a row of tabs, each a page of its own: Overview
+//! (figures, pooling, the connection strings and who connects), Data and Upgrade (designed,
+//! coming later), Backups (see `pages::backups`), Monitoring, Logs (with the latest job)
+//! and Settings, whose pages are the port and limits, the networks, security, the Quadlet
+//! units, the terminal, and the identifiers with the danger zone. The create flow is one
+//! page, `create`.
 //!
 //! The password is write-only in spirit: no page and no signal carries it. It exists in the
 //! response to the **Reveal** action and nowhere else, and that response may not be stored.
@@ -15,7 +17,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use crate::components::{TabItem, copy_field, tabs};
+use crate::components::{TabItem, copy_field, tabs_with_soon};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::{error, sse};
@@ -30,6 +32,7 @@ use podkit_core::projects::Project;
 use podkit_core::state::AppState;
 
 mod advanced;
+mod coming;
 mod connection;
 mod create;
 mod general;
@@ -42,7 +45,7 @@ mod quadlet_tab;
 mod security;
 mod terminal_tab;
 pub(crate) use general::{SettingsSignals, schedule_hint};
-pub(crate) use header::reloaded;
+pub(crate) use header::{reloaded, resource_head};
 
 #[cfg(test)]
 mod tests;
@@ -60,6 +63,7 @@ pub fn router() -> Router<AppState> {
 		.merge(security::router())
 		.merge(quadlet_tab::router())
 		.merge(advanced::router())
+		.merge(coming::router())
 }
 
 // --- urls and small pieces ----------------------------------------------------
@@ -195,43 +199,58 @@ pub(crate) fn action_error(msg: &str) -> sse::Events {
 
 // --- the tabs ---------------------------------------------------------------------------
 
+/// Every page of a database. The row shows the design's seven; what used to be tabs of their
+/// own (networks, security, quadlet, terminal and the danger zone) are the pages of
+/// **Settings**, at the addresses they always had.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tab {
 	General,
+	Data,
 	Connection,
 	Backups,
+	Upgrade,
 	Monitoring,
+	Logs,
+	Settings,
 	Networks,
 	Security,
-	Logs,
 	Terminal,
 	Quadlet,
 	Advanced,
 }
 
 impl Tab {
-	const ALL: [Self; 10] = [
+	const ROW: [Self; 7] = [
 		Self::General,
-		Self::Connection,
+		Self::Data,
 		Self::Backups,
+		Self::Upgrade,
 		Self::Monitoring,
+		Self::Logs,
+		Self::Settings,
+	];
+
+	const SETTINGS: [Self; 6] = [
+		Self::Settings,
 		Self::Networks,
 		Self::Security,
-		Self::Logs,
-		Self::Terminal,
 		Self::Quadlet,
+		Self::Terminal,
 		Self::Advanced,
 	];
 
 	const fn label(self) -> &'static str {
 		match self {
 			Self::General => "Overview",
+			Self::Data => "Data",
 			Self::Connection => "Connection",
 			Self::Backups => "Backups",
+			Self::Upgrade => "Upgrade",
 			Self::Monitoring => "Monitoring",
+			Self::Logs => "Logs",
+			Self::Settings => "Settings",
 			Self::Networks => "Networks",
 			Self::Security => "Security",
-			Self::Logs => "Logs",
 			Self::Terminal => "Terminal",
 			Self::Quadlet => "Quadlet",
 			Self::Advanced => "Advanced",
@@ -242,25 +261,42 @@ impl Tab {
 	const fn path(self) -> &'static str {
 		match self {
 			Self::General => "",
+			Self::Data => "/data",
 			Self::Connection => "/connection",
 			Self::Backups => "/backups",
+			Self::Upgrade => "/upgrade",
 			Self::Monitoring => "/monitoring",
+			Self::Logs => "/logs",
+			Self::Settings => "/settings",
 			Self::Networks => "/networks",
 			Self::Security => "/security",
-			Self::Logs => "/logs",
 			Self::Terminal => "/terminal",
 			Self::Quadlet => "/quadlet",
 			Self::Advanced => "/advanced",
 		}
 	}
 
-	/// What a person must be allowed for the tab to be shown (and its page to open).
+	/// Whether the design has this page for the engine: tables for the SQL engines, the
+	/// major upgrade for PostgreSQL.
+	pub(crate) const fn applies(self, engine: EngineKind) -> bool {
+		match self {
+			Self::Data => matches!(engine, EngineKind::Postgres | EngineKind::Mysql),
+			Self::Upgrade => matches!(engine, EngineKind::Postgres),
+			_ => true,
+		}
+	}
+
+	/// What a person must be allowed for the tab to be shown (and its page to open). The
+	/// rows of tables and an upgrade are as sensitive as the password, so they need the same
+	/// permission as the connection strings.
 	pub(crate) fn allowed(self, ctx: &TeamCtx) -> bool {
 		let can = |action, resource| ctx.perms.can(action, resource);
 		match self {
-			Self::General | Self::Logs => true,
+			Self::General | Self::Logs | Self::Settings => true,
 			Self::Terminal => can(Action::Create, Resource::Terminal),
-			Self::Connection => can(Action::Update, Resource::Database),
+			Self::Connection | Self::Data | Self::Upgrade => {
+				can(Action::Update, Resource::Database)
+			}
 			Self::Backups => can(Action::Read, Resource::Backup),
 			Self::Monitoring | Self::Networks => can(Action::Read, Resource::Database),
 			Self::Security => can(Action::Read, Resource::Scan),
@@ -274,9 +310,11 @@ impl Tab {
 
 fn tab_row(ctx: &TeamCtx, database: &Database, active: Tab) -> Markup {
 	let base = database_url(ctx.team.id, database.project_id, database.id);
-	let links: Vec<(Tab, String)> = Tab::ALL
+	let shown = |t: &Tab| t.allowed(ctx) && t.applies(database.engine);
+	let in_settings = Tab::SETTINGS.contains(&active);
+	let links: Vec<(Tab, String)> = Tab::ROW
 		.into_iter()
-		.filter(|t| t.allowed(ctx))
+		.filter(shown)
 		.map(|t| (t, format!("{base}{}", t.path())))
 		.collect();
 	let items: Vec<TabItem<'_>> = links
@@ -284,10 +322,22 @@ fn tab_row(ctx: &TeamCtx, database: &Database, active: Tab) -> Markup {
 		.map(|(tab, href)| TabItem {
 			label: tab.label(),
 			href,
-			current: *tab == active,
+			current: *tab == active || (in_settings && *tab == Tab::Settings),
 		})
 		.collect();
-	tabs("Database sections", &items)
+	html! {
+		(tabs_with_soon("Database sections", &items, &["Data", "Upgrade"]))
+		@if in_settings {
+			nav class="ui-range ui-subnav" aria-label="Database settings" {
+				@for tab in Tab::SETTINGS.into_iter().filter(shown) {
+					a class="ui-range-link" href={ (base) (tab.path()) }
+						aria-current=[(tab == active).then_some("page")] {
+						@if tab == Tab::Settings { "General" } @else { (tab.label()) }
+					}
+				}
+			}
+		}
+	}
 }
 
 /// A tab's page that needs `tab.allowed` before anything is read.
@@ -348,7 +398,7 @@ fn frame_signals(database: &Database) -> String {
 		"pitr_base_schedule": database.pitr_base_schedule.clone(),
 		"pitr_time": "", "pitr_name": "", "_pitr_error": "",
 		"confirm": "", "purge": false, "restore_id": "", "backup_id": "",
-		"_restore_label": "", "_error": "", "_action_error": "", "_acting": false,
+		"_restore_label": "", "_delete_label": "", "_error": "", "_action_error": "", "_acting": false,
 		"_delete_error": "", "_reveal_error": "", "_dialog_error": "", "_close": "",
 	})
 	.to_string()
@@ -375,12 +425,27 @@ pub(crate) async fn page(
 	{
 		scope.environment = env.clone();
 	}
+	// Named in the delete dialog; somebody who may not read variables just gets no names.
+	let users: Vec<String> = if ctx.perms.can(Action::Delete, Resource::Database) {
+		podkit_core::databases::service::consumers(
+			s,
+			ctx.user.id,
+			ctx.team.id,
+			database.project_id,
+			database.id,
+		)
+		.await
+		.map(|found| found.into_iter().map(|c| c.name).collect())
+		.unwrap_or_default()
+	} else {
+		Vec::new()
+	};
 	let body = html! {
 		div class="flex flex-col gap-6" data-signals=(frame_signals(database)) {
 			(header::header(s, &ctx, d).await)
 			(tab_row(&ctx, database, active))
 			(content)
-			(header::dialogs(&ctx, database))
+			(header::dialogs(&ctx, database, &users))
 		}
 	};
 	let title = match active {

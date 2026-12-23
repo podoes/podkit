@@ -67,4 +67,4 @@ The Deploy button opens a confirmation that shows what the deploy would change c
 
 ## How it relates to the health gate
 
-The health gate (the application's General page) judges the new containers before the swap and watches the release after it. A canary adds a judgment of real traffic before the swap. Both apply: a canary container must pass the gate before it receives any traffic, and a promoted release is watched like any other.
+The health gate (the application's Advanced page) judges the new containers before the swap and watches the release after it. A canary adds a judgment of real traffic before the swap. Both apply: a canary container must pass the gate before it receives any traffic, and a promoted release is watched like any other.

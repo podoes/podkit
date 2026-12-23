@@ -127,8 +127,8 @@ fn groups(ctx: &TeamCtx, q: &str, hits: &[Hit]) -> Vec<Group> {
 				.map(|h| Entry {
 					icon: "rocket",
 					label: format!("Deploy {}", h.name),
-					detail: Some("Opens the application".to_owned()),
-					href: entry(team, h).href,
+					detail: Some("Opens the deployments tab".to_owned()),
+					href: format!("{}?tab=deployments", entry(team, h).href),
 				}),
 		);
 	}
@@ -207,7 +207,7 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 			format!("/teams/{team}/projects/{project}?environment={}", hit.id),
 		),
 		(Kind::Application, Some(project)) => (
-			"rocket",
+			"git-branch",
 			crate::pages::apps::app_url(team, project, ApplicationId(hit.id)),
 		),
 		(Kind::Database, Some(project)) => (

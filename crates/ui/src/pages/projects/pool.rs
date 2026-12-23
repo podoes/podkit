@@ -12,7 +12,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::components::{BUTTON, CHECKBOX};
+use crate::components::{BUTTON_OUTLINE, CHECKBOX};
 use crate::extract::TeamCtx;
 use crate::pages::server_pick::Picks;
 use crate::sse::js_string;
@@ -98,7 +98,7 @@ pub(super) async fn section(
 					}
 					p class="text-sm text-destructive" role="alert" "data-show"="$_pool_error" "data-text"="$_pool_error" style="display: none" {}
 					div {
-						button type="submit" class=(BUTTON) "data-indicator:_pool_busy" "data-attr:disabled"="$_pool_busy" { "Save servers" }
+						button type="submit" class=(BUTTON_OUTLINE) data-busy-label="Saving\u{2026}" "data-indicator:_pool_busy" "data-attr:disabled"="$_pool_busy" { "Save servers" }
 					}
 				}
 			} @else if picks.pool().is_empty() {

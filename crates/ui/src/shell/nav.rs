@@ -10,10 +10,24 @@ pub struct NavItem {
 	pub label: &'static str,
 	pub href: String,
 	pub icon: &'static str,
+	/// The page is a preview of something that is coming later.
+	pub soon: bool,
 }
 
 pub fn item(label: &'static str, href: String, icon: &'static str) -> NavItem {
-	NavItem { label, href, icon }
+	NavItem {
+		label,
+		href,
+		icon,
+		soon: false,
+	}
+}
+
+fn soon(label: &'static str, href: String, icon: &'static str) -> NavItem {
+	NavItem {
+		soon: true,
+		..item(label, href, icon)
+	}
 }
 
 /// A collapsible group of a place's sidebar ("Connections", "Scale").
@@ -24,8 +38,8 @@ pub struct PlaceGroup {
 	pub items: Vec<NavItem>,
 }
 
-/// The sidebar's top places: projects, servers, models and templates, then what the team
-/// watches.
+/// The sidebar's top places. Monitoring is one entry for what the team watches, whose pages
+/// are listed under it ([`monitoring_items`]); Servers' own pages are tabs of it too.
 pub fn main_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	let base = format!("/teams/{}", ctx.team.id);
 	let can = |resource| ctx.perms.can(Action::Read, resource);
@@ -42,19 +56,31 @@ pub fn main_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	if can(Resource::Project) {
 		items.push(item("Templates", format!("{base}/templates"), "package"));
 	}
-	if can(Resource::Uptime) {
-		items.push(item("Uptime", format!("{base}/uptime"), "globe"));
+	if can(Resource::Project) {
+		items.push(soon("Sandboxes", format!("{base}/sandboxes"), "terminal"));
 	}
-	if can(Resource::Logs) {
-		items.push(item("Logs", format!("{base}/logs"), "scroll-text"));
-	}
-	if can(Resource::Cron) {
-		items.push(item("Scheduled jobs", format!("{base}/cron"), "clock"));
+	if let Some(first) = monitoring_items(ctx).into_iter().next() {
+		items.push(item("Monitoring", first.href, "activity"));
 	}
 	items
 }
 
-/// The pages that belong to Servers, listed under it while the request is on one of them.
+/// The pages Monitoring stands for, the one it opens first.
+pub fn monitoring_items(ctx: &TeamCtx) -> Vec<NavItem> {
+	let base = format!("/teams/{}", ctx.team.id);
+	let can = |resource| ctx.perms.can(Action::Read, resource);
+	[
+		(Resource::Logs, "Logs", "logs", "scroll-text"),
+		(Resource::Uptime, "Uptime", "uptime", "globe"),
+		(Resource::Cron, "Scheduled jobs", "cron", "clock"),
+	]
+	.into_iter()
+	.filter(|(resource, ..)| can(*resource))
+	.map(|(_, label, page, icon)| item(label, format!("{base}/{page}"), icon))
+	.collect()
+}
+
+/// The pages that belong to Servers, which are tabs of its page.
 pub fn server_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	let base = format!("/teams/{}", ctx.team.id);
 	if !ctx.perms.can(Action::Read, Resource::Server) {
@@ -75,22 +101,9 @@ pub fn server_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	]
 }
 
-/// Servers, its pages and what the team watches: what the phone's "Servers" tab opens into, as
-/// one row.
-pub fn area_items(ctx: &TeamCtx) -> Vec<NavItem> {
-	let main = main_items(ctx);
-	let take = |label| main.iter().find(|i| i.label == label).cloned();
-	take("Servers")
-		.into_iter()
-		.chain(server_items(ctx))
-		.chain(take("Uptime"))
-		.chain(take("Logs"))
-		.chain(take("Scheduled jobs"))
-		.collect()
-}
-
 /// The settings sidebar: the team, what it connects to, this installation and the person.
 /// The one list of settings pages; a group with nothing the role may open is left out.
+#[allow(clippy::too_many_lines, reason = "one table of the settings pages")]
 pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 	let base = format!("/teams/{}", ctx.team.id);
 	let can = |resource| ctx.perms.can(Action::Read, resource);
@@ -100,16 +113,22 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 	if can(Resource::Membership) {
 		team.push(item("Members", to("/members"), "users"));
 	}
-	if can(Resource::Role) {
-		team.push(item("Roles", to("/settings/roles"), "key-round"));
-	}
-	team.push(item("Registration", to("/settings/registration"), "shield"));
+	team.push(soon("Policies", to("/settings/policies"), "shield"));
 	team.push(item(
-		"Authentication",
+		"Single sign-on",
 		to("/settings/authentication"),
 		"lock",
 	));
 	team.push(item("API tokens", to("/settings/api-tokens"), "terminal"));
+	team.push(soon(
+		"Secret providers",
+		to("/settings/secret-providers"),
+		"key-round",
+	));
+	if can(Resource::Role) {
+		team.push(item("Roles", to("/settings/roles"), "key-round"));
+	}
+	team.push(item("Registration", to("/settings/registration"), "shield"));
 	if can(Resource::EnvVar) {
 		team.push(item(
 			"Shared variables",
@@ -136,10 +155,18 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 	}
 	if can(Resource::Domain) {
 		connections.push(item("DNS providers", to("/dns-providers"), "globe"));
-		connections.push(item("Cloudflare", to("/cloudflare"), "cloud"));
 	}
 	if can(Resource::Backup) {
 		connections.push(item("S3 destinations", to("/backup-targets"), "cloud"));
+	}
+	if can(Resource::Volume) {
+		connections.push(soon("Volume sources", to("/volume-sources"), "hard-drive"));
+	}
+	if can(Resource::Notification) {
+		connections.push(item("Notifications", to("/settings/notifications"), "bell"));
+	}
+	if can(Resource::Domain) {
+		connections.push(item("Cloudflare", to("/cloudflare"), "cloud"));
 	}
 	connections.push(item("Tailscale", to("/settings/tailscale"), "network"));
 	if can(Resource::Model) {
@@ -149,26 +176,24 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 			"key-round",
 		));
 	}
-	if can(Resource::Notification) {
-		connections.push(item("Notifications", to("/settings/notifications"), "bell"));
-	}
 
 	let mut here = Vec::new();
-	if can(Resource::Scan) {
-		here.push(item("Security", to("/security"), "shield"));
-	}
-	if can(Resource::Server) {
-		here.push(item("Builds", to("/settings/builds"), "wrench"));
-	}
-	if ctx.perms.can(Action::Create, Resource::Project) {
-		here.push(item("Import", to("/settings/import"), "upload"));
-	}
 	if ctx.instance_admin {
 		here.push(item(
 			"Administration",
 			to("/settings/administration"),
 			"shield",
 		));
+	}
+	if can(Resource::Scan) {
+		here.push(item("Security", to("/security"), "shield"));
+	}
+	if ctx.perms.can(Action::Create, Resource::Project) {
+		here.push(item("As code", to("/import"), "file-text"));
+		here.push(item("Import", to("/settings/import"), "upload"));
+	}
+	if can(Resource::Server) {
+		here.push(item("Builds", to("/settings/builds"), "wrench"));
 	}
 
 	let you = vec![
@@ -179,7 +204,7 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 
 	[
 		("Team", "users", team),
-		("Connections", "network", connections),
+		("Connections", "link", connections),
 		("This podkit", "server", here),
 		("You", "user", you),
 	]
@@ -197,9 +222,14 @@ pub fn settings_items(ctx: &TeamCtx) -> Vec<NavItem> {
 		.collect()
 }
 
-/// The places outside settings that the palette offers: the sidebar's and the server pages.
+/// The places outside settings that the palette offers: the sidebar's, with Monitoring's pages
+/// by name, and the server pages.
 pub fn places(ctx: &TeamCtx) -> Vec<NavItem> {
-	let mut items = main_items(ctx);
+	let mut items: Vec<NavItem> = main_items(ctx)
+		.into_iter()
+		.filter(|i| i.label != "Monitoring")
+		.collect();
+	items.extend(monitoring_items(ctx));
 	items.extend(server_items(ctx));
 	items
 }
@@ -207,16 +237,18 @@ pub fn places(ctx: &TeamCtx) -> Vec<NavItem> {
 /// The sidebar's place or settings page the request is on: the longest match of both lists, so
 /// `/models/settings` is a settings page and not Models. The flag says it is a settings page.
 pub fn location(ctx: &TeamCtx) -> Option<(String, bool)> {
+	location_of(ctx, &ctx.path)
+}
+
+/// [`location`] for another path than the request's: what re-renders the sidebar is told the
+/// page it is on.
+pub fn location_of(ctx: &TeamCtx, at: &str) -> Option<(String, bool)> {
 	let places = places(ctx);
 	let settings = settings_items(ctx);
 	// Presets is the second tab of Templates and has no entry of its own.
 	let templates = format!("/teams/{}/templates", ctx.team.id);
 	let presets = format!("/teams/{}/presets", ctx.team.id);
-	let path = if is_on(&ctx.path, &presets) {
-		&templates
-	} else {
-		&ctx.path
-	};
+	let path = if is_on(at, &presets) { &templates } else { at };
 	let best = current(places.iter().chain(&settings), path)?;
 	Some((best.to_owned(), settings.iter().any(|i| i.href == best)))
 }
@@ -226,39 +258,53 @@ pub fn settings_entry(ctx: &TeamCtx) -> NavItem {
 	item(
 		"Settings",
 		format!("/teams/{}/settings", ctx.team.id),
-		"settings",
+		"sliders-horizontal",
 	)
 }
 
-/// The phone tab for the servers area: Servers, or the first page of it the person may read.
-fn area_entry(ctx: &TeamCtx) -> Option<NavItem> {
-	area_items(ctx).into_iter().next()
+/// The sidebar place that stands for the page `href` of the palette's lists: a page of
+/// Monitoring or of Servers marks its one entry.
+pub fn main_entry(ctx: &TeamCtx, href: &str) -> String {
+	let stands_for = |label: &str| {
+		main_items(ctx)
+			.into_iter()
+			.find(|i| i.label == label)
+			.map(|i| i.href)
+	};
+	let entry = if monitoring_items(ctx).iter().any(|i| i.href == href) {
+		stands_for("Monitoring")
+	} else if server_items(ctx).iter().any(|i| i.href == href) {
+		stands_for("Servers")
+	} else {
+		None
+	};
+	entry.unwrap_or_else(|| href.to_owned())
 }
 
-/// The phone's tab bar: projects, the servers area, models, templates and settings.
+/// The phone's tab bar: projects, servers, models, monitoring and settings. Templates and
+/// Sandboxes are a row over the projects (`header::phone_strip`).
 pub fn tab_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	let main = main_items(ctx);
 	let take = |label| main.iter().find(|i| i.label == label).cloned();
-	take("Projects")
+	["Projects", "Servers", "Models", "Monitoring"]
 		.into_iter()
-		.chain(area_entry(ctx))
-		.chain(take("Models"))
-		.chain(take("Templates"))
+		.filter_map(take)
 		.chain([settings_entry(ctx)])
 		.collect()
 }
 
-/// The entry of [`tab_items`] the request is on: every settings page marks "Settings" and
-/// every page of the servers area marks its tab.
+/// The entry of [`tab_items`] the request is on: every settings page marks "Settings", a
+/// page of Servers or Monitoring its tab, and Templates and Sandboxes mark "Projects".
 pub fn tab_current(ctx: &TeamCtx) -> Option<String> {
 	let (best, settings) = location(ctx)?;
 	if settings {
-		Some(settings_entry(ctx).href)
-	} else if area_items(ctx).iter().any(|i| i.href == best) {
-		area_entry(ctx).map(|i| i.href)
-	} else {
-		Some(best)
+		return Some(settings_entry(ctx).href);
 	}
+	let base = format!("/teams/{}", ctx.team.id);
+	if best == format!("{base}/templates") || best == format!("{base}/sandboxes") {
+		return Some(format!("{base}/projects"));
+	}
+	Some(main_entry(ctx, &best))
 }
 
 /// The item whose page `path` is on: the longest href that is `path` or a parent of it,

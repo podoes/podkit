@@ -1,4 +1,4 @@
-//! Tests of the frame every team page sits in: the sidebar, the header's switchers, the
+//! Tests of the frame every team page sits in: the sidebar, the header's trail, the
 //! command palette's search, the settings pages and the flash message.
 //!
 //! Old tests of pages that now render inside the shell are kept where they were (each
@@ -7,9 +7,10 @@
 use axum::Router;
 use axum::http::{StatusCode, header};
 use serde_json::json;
+use tower::ServiceExt;
 
 use crate::testing::{
-	assert_contains, assert_not_contains, get_html, page_main, post_signals, send, ui_login,
+	HOST, assert_contains, assert_not_contains, get_html, page_main, post_signals, send, ui_login,
 	ui_session,
 };
 use crate::tests::{PgPool, app, call, db_test, team_name, user_id, user_with_team};
@@ -50,6 +51,12 @@ async fn team_with_member(app: &Router) -> (String, String, i64) {
 	.await;
 	assert_eq!(s, StatusCode::OK);
 	(alice, ui_login(app, "bob").await, team)
+}
+
+/// The trail under the header, if the page has one.
+fn trail(html: &str) -> Option<&str> {
+	html.contains("aria-label=\"Breadcrumb\"")
+		.then(|| section(html, "<nav aria-label=\"Breadcrumb\"", "</nav>"))
 }
 
 /// The markup of the first element whose opening tag holds `marker`, up to the next `close`.
@@ -118,6 +125,7 @@ async fn every_team_page_renders_inside_the_shell(db: PgPool) {
 		format!("/teams/{team}/settings"),
 		format!("/teams/{team}/settings/registration"),
 		format!("/teams/{team}/settings/appearance"),
+		format!("/teams/{team}/logs"),
 	] {
 		let (s, _, body) = get_html(&app, &path, Some(&cookie)).await;
 		assert_eq!(s, StatusCode::OK, "{path}");
@@ -128,7 +136,8 @@ async fn every_team_page_renders_inside_the_shell(db: PgPool) {
 			"id=\"palette\"",
 			"<main id=\"main\"",
 			"<link rel=\"expect\" href=\"#main\" blocking=\"render\">",
-			"aria-label=\"Breadcrumb\"",
+			"/static/side.js",
+			"id=\"side-poll\"",
 		] {
 			assert!(body.contains(marker), "{path}: missing {marker}");
 		}
@@ -151,15 +160,25 @@ async fn the_sidebar_lists_the_places_and_marks_the_current_one(db: PgPool) {
 		"Servers",
 		"Models",
 		"Templates",
-		"Uptime",
+		"Sandboxes",
+		"Monitoring",
 		"Logs",
-		"Overview",
-		"Networks",
+		"Uptime",
+		"Scheduled jobs",
 	] {
 		assert_contains(side, &label(place));
 	}
-	// The settings pages have their own sidebar.
-	for page in ["General", "Members", "Keys", "Registries", "Appearance"] {
+	// The servers' own pages are tabs on those pages, and the settings pages have their own
+	// sidebar.
+	for page in [
+		"Overview",
+		"Networks",
+		"General",
+		"Members",
+		"Keys",
+		"Registries",
+		"Appearance",
+	] {
 		assert_not_contains(side, &label(page));
 	}
 	let here = current(&format!("/teams/{team}/servers"));
@@ -171,9 +190,8 @@ async fn the_sidebar_lists_the_places_and_marks_the_current_one(db: PgPool) {
 	assert_contains(menu, &format!("href=\"/teams/{team}/account\""));
 	assert_contains(menu, "name=\"theme\" value=\"dark\"");
 	assert_contains(side, "action=\"/logout\"");
-	// The server pages are listed only while on one of them.
-	let (_, _, projects) = get_html(&app, &format!("/teams/{team}/projects"), Some(&cookie)).await;
-	assert_not_contains(sidebar(&projects), &label("Networks"));
+	// Sandboxes is designed and not built, and says so.
+	assert_contains(side, "<span class=\"ui-later-tag\">Soon</span>");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -231,12 +249,12 @@ async fn every_settings_page_has_the_settings_sidebar_and_marks_itself(db: PgPoo
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn the_tab_bar_has_five_places_and_the_server_strip_reaches_the_rest(db: PgPool) {
+async fn the_tab_bar_has_five_places_and_the_drawer_reaches_the_rest(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;
-	let (_, _, body) = get_html(&app, &format!("/teams/{team}/logs"), Some(&cookie)).await;
+	let (_, _, body) = get_html(&app, &format!("/teams/{team}/uptime"), Some(&cookie)).await;
 	let bar = tab_bar(&body);
-	let order: Vec<usize> = ["Projects", "Servers", "Models", "Templates", "Settings"]
+	let order: Vec<usize> = ["Projects", "Servers", "Models", "Monitoring", "Settings"]
 		.iter()
 		.map(|t| {
 			bar.find(&label(t))
@@ -245,20 +263,17 @@ async fn the_tab_bar_has_five_places_and_the_server_strip_reaches_the_rest(db: P
 		.collect();
 	assert!(order.is_sorted(), "{bar}");
 	assert_eq!(bar.matches("class=\"ui-nav-link\"").count(), 5, "{bar}");
-	// Logs belong to the servers tab, whose strip lists what the bar has no room for.
-	assert_contains(bar, &current(&format!("/teams/{team}/servers")));
-	let strip = section(&body, "<nav class=\"ui-placenav\"", "</nav>");
-	for page in [
-		"Servers",
-		"Overview",
-		"Networks",
-		"Uptime",
-		"Logs",
-		"Scheduled jobs",
-	] {
-		assert_contains(strip, &format!(">{page}</a>"));
+	assert_eq!(bar.matches("aria-current=\"page\"").count(), 1, "{bar}");
+	// Templates and Sandboxes have no tab: the header's menu button opens the sidebar, which
+	// has every place, and the account menu with the teams.
+	assert_contains(
+		&body,
+		"aria-label=\"Menu\" command=\"toggle-popover\" commandfor=\"side\"",
+	);
+	assert_contains(&body, "<aside id=\"side\" popover");
+	for place in ["Templates", "Sandboxes"] {
+		assert_contains(sidebar(&body), &label(place));
 	}
-	assert_contains(strip, "aria-current=\"page\">Logs</a>");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -363,7 +378,7 @@ async fn the_server_card_counts_the_servers_and_their_memory_for_server_readers_
 // --- breadcrumbs and switchers --------------------------------------------------------
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn the_header_switches_team_project_and_environment(db: PgPool) {
+async fn a_trail_shows_only_below_what_the_sidebar_already_says(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (token, team) = user_with_team(&app, "alice").await;
 	let cookie = ui_login(&app, "alice").await;
@@ -378,61 +393,50 @@ async fn the_header_switches_team_project_and_environment(db: PgPool) {
 	)
 	.await;
 	assert!(s.is_success(), "{staging}");
-	let staging = staging["id"].as_i64().unwrap();
+	let server = crate::tests::server_id(&db, team).await;
+	let t = format!("/teams/{team}");
+	let base = format!("{t}/projects/{api}");
 
-	let (s, _, body) = get_html(
-		&app,
-		&format!("/teams/{team}/projects/{api}"),
-		Some(&cookie),
-	)
-	.await;
-	assert_eq!(s, StatusCode::OK);
-	// team, project, environment each have a switcher; "Projects" is the sidebar's job here.
-	for id in ["crumb-team", "crumb-project", "crumb-environment"] {
-		assert_contains(&body, &format!("id=\"{id}\" popover"));
-	}
-	assert_eq!(body.matches("aria-label=\"Breadcrumb\"").count(), 1);
-	let crumbs = &body[body.find("aria-label=\"Breadcrumb\"").unwrap()..];
-	let crumbs = &crumbs[..crumbs.find("</nav>").unwrap()];
-	assert_not_contains(crumbs, ">Projects</a>");
-	// The project switcher lists the siblings, the environment switcher keeps the project.
-	assert_contains(
-		crumbs,
-		&format!(
-			"href=\"/teams/{team}/projects/{api}\" class=\"ui-menu-item\" aria-current=\"true\""
-		),
-	);
-	assert_contains(crumbs, "<span class=\"min-w-0 flex-1 truncate\">web</span>");
-	assert_contains(
-		crumbs,
-		&format!("href=\"/teams/{team}/projects/{api}/staging\""),
-	);
-	// The first environment is in view by default, the chosen one when asked for.
-	assert_contains(
-		crumbs,
-		"<span class=\"ui-crumb-current\" aria-current=\"page\">production</span>",
-	);
-	for uri in [
-		format!("/teams/{team}/projects/{api}?environment={staging}"),
-		format!("/teams/{team}/projects/{api}/staging"),
+	// Top-level pages, the project's own page and settings name themselves.
+	for path in [
+		format!("{t}/projects"),
+		format!("{t}/servers"),
+		base.clone(),
+		format!("{base}/staging"),
+		format!("{t}/settings"),
+		format!("{t}/members"),
 	] {
-		let (_, _, body) = get_html(&app, &uri, Some(&cookie)).await;
+		let (s, _, body) = get_html(&app, &path, Some(&cookie)).await;
+		assert_eq!(s, StatusCode::OK, "{path}");
+		assert!(trail(&body).is_none(), "{path}");
+	}
+	// Every project is still one click away, and the environment too, from the project page.
+	let (_, _, body) = get_html(&app, &base, Some(&cookie)).await;
+	assert_contains(
+		sidebar(&body),
+		&format!("class=\"ui-side-letter\" href=\"{base}\""),
+	);
+	assert_contains(&body, &format!("href=\"{base}/staging\""));
+
+	// A page inside the project says where it is, each step a link.
+	let (s, _, body) = get_html(&app, &format!("{base}/apps/new"), Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let steps = trail(&body).expect("a trail");
+	for (href, name) in [
+		(format!("{t}/projects"), "Projects"),
+		(base.clone(), "api"),
+		(format!("{base}/production"), "production"),
+	] {
 		assert_contains(
-			&body,
-			"<span class=\"ui-crumb-current\" aria-current=\"page\">staging</span>",
+			steps,
+			&format!("href=\"{href}\" class=\"ui-crumb-link\">{name}</a>"),
 		);
 	}
-
-	// On a page below the project the project and environment are links back.
-	let (s, _, body) = get_html(
-		&app,
-		&format!("/teams/{team}/projects/{api}/apps/new"),
-		Some(&cookie),
-	)
-	.await;
+	// A server's page leads back to the list.
+	let (s, _, body) = get_html(&app, &format!("{t}/servers/{server}"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&body, "id=\"crumb-environment\" popover");
-	assert_contains(&body, "class=\"ui-crumb-link\">production</a>");
+	let steps = trail(&body).expect("a way back");
+	assert_contains(steps, &format!("href=\"{t}/servers\""));
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -448,7 +452,7 @@ async fn an_unknown_path_is_the_404_page_for_a_browser_and_bare_for_the_api(db: 
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn another_teams_project_gets_the_404_page_and_no_switchers(db: PgPool) {
+async fn another_teams_project_gets_the_404_page_and_is_listed_nowhere(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (alice_token, alice_team) = user_with_team(&app, "alice").await;
 	let (bob_token, bob_team) = user_with_team(&app, "bob").await;
@@ -466,9 +470,9 @@ async fn another_teams_project_gets_the_404_page_and_no_switchers(db: PgPool) {
 		.await;
 		assert_eq!(s, StatusCode::NOT_FOUND, "team {team}");
 		assert_not_contains(&body, "secret-plan");
-		assert_not_contains(&body, "crumb-environment");
+		assert!(trail(&body).is_none());
 	}
-	// Her own project page does not list his projects in its switcher.
+	// Her own project page does not list his projects anywhere.
 	let (_, _, body) = get_html(
 		&app,
 		&format!("/teams/{alice_team}/projects/{mine}"),
@@ -634,7 +638,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	let with_flash = format!("{alice}; {flash_pair}");
 	let (s, h, body) = get_html(&app, &page, Some(&with_flash)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&body, "data-flash");
+	assert_contains(&body, "class=\"ui-toast\"");
 	assert_contains(&body, "Team renamed to Orbit Labs.");
 	// (`js_string` writes the space as an escape.)
 	assert_contains(&body, "name: 'Orbit\\u0020Labs'");
@@ -647,7 +651,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	);
 	// Without the cookie there is no message.
 	let (_, h, body) = get_html(&app, &page, Some(&alice)).await;
-	assert_not_contains(&body, "data-flash");
+	assert_not_contains(&body, "class=\"ui-toast\"");
 	assert!(h.get_all(header::SET_COOKIE).iter().next().is_none());
 
 	assert_eq!(team_name(&db, team).await, "Orbit Labs");
@@ -976,7 +980,14 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 	);
 	// What Network and Scale list are pages of their own.
 	for page in [
-		"edge", "tailnet", "access", "replicas", "canary", "failover", "sleep",
+		"domains",
+		"networks",
+		"edge",
+		"access",
+		"replicas",
+		"canary",
+		"availability",
+		"models",
 	] {
 		assert_contains(side, &format!("href=\"{app_url}/{page}\""));
 		let (s, _, body) = get_html(&app, &format!("{app_url}/{page}"), Some(&cookie)).await;
@@ -986,6 +997,112 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 	// The landing page is Overview, not Deployments.
 	let (_, _, landing) = get_html(&app, &app_url, Some(&cookie)).await;
 	assert_contains(sidebar(&landing), &current(&app_url));
+}
+
+// --- the sidebar's own actions ------------------------------------------------------------
+
+/// A form post, as the sidebar's name fields send it.
+async fn post_form(app: &Router, uri: &str, cookie: &str, form: &str) -> (StatusCode, String) {
+	let req = axum::http::Request::post(uri)
+		.header(header::HOST, HOST)
+		.header(header::ORIGIN, format!("http://{HOST}"))
+		.header(header::COOKIE, cookie)
+		.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+		.header("datastar-request", "true")
+		.body(axum::body::Body::from(form.to_owned()))
+		.unwrap();
+	let resp = app.clone().oneshot(req).await.unwrap();
+	let status = resp.status();
+	let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+		.await
+		.unwrap();
+	(status, String::from_utf8(bytes.to_vec()).unwrap())
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn favourites_and_folders_are_kept_and_another_teams_ids_are_refused(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (token, team) = user_with_team(&app, "alice").await;
+	let cookie = ui_login(&app, "alice").await;
+	let api = project(&app, &token, team, "api", "api").await;
+	crate::tests::seed_app_and_database(&db, team, api).await;
+	let (bob_token, bob_team) = user_with_team(&app, "bob").await;
+	let bob = ui_login(&app, "bob").await;
+	let theirs = project(&app, &bob_token, bob_team, "theirs", "theirs").await;
+	let side = format!("/teams/{team}/side");
+	let query = format!("at=%2Fteams%2F{team}%2Fprojects");
+	let fav = format!("{side}/favourite?ref=application:5001&on=true&{query}");
+	let project_page = format!("/teams/{team}/projects/{api}");
+
+	// A favourite is kept and drawn on the next page.
+	let (s, _, body) = post_signals(&app, &fav, Some(&cookie), &json!({})).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "id=\"side-fav-application-5001\"");
+	let (_, _, page) = get_html(&app, &project_page, Some(&cookie)).await;
+	assert_contains(sidebar(&page), "id=\"side-fav-application-5001\"");
+
+	// A new folder, then the application moved into it.
+	let (s, body) = post_form(
+		&app,
+		&format!("{side}/folder?project={api}&{query}&p={api}"),
+		&cookie,
+		"name=Frontend",
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "Frontend");
+	let folder: i64 = sqlx::query_scalar("SELECT id FROM sidebar_folders WHERE name = 'Frontend'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let (_, _, body) = post_signals(
+		&app,
+		&format!("{side}/move?ref=application:5001&folder={folder}&{query}&p={api}"),
+		Some(&cookie),
+		&json!({}),
+	)
+	.await;
+	assert_contains(&body, "Take out of Frontend");
+
+	// Somebody else cannot reach her sidebar, and his ids are not hers.
+	let count = "sidebar_resources";
+	let before = crate::tests::count(&db, count).await;
+	let (_, _, body) = post_signals(&app, &fav, Some(&bob), &json!({})).await;
+	assert_not_contains(&body, "Storefront");
+	let foreign = format!("/teams/{bob_team}/side/favourite?ref=application:5001&on=true");
+	let (s, _, body) = post_signals(&app, &foreign, Some(&bob), &json!({})).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(&body, "Storefront");
+	let (_, body) = post_form(
+		&app,
+		&format!("/teams/{bob_team}/side/folder?project={api}"),
+		&bob,
+		"name=Mine",
+	)
+	.await;
+	assert_not_contains(&body, "Storefront");
+	let (_, _, body) = post_signals(
+		&app,
+		&format!("/teams/{bob_team}/side/folder/{folder}?project={theirs}&op=delete"),
+		Some(&bob),
+		&json!({}),
+	)
+	.await;
+	assert_not_contains(&body, "Storefront");
+	assert_eq!(crate::tests::count(&db, count).await, before);
+	assert_eq!(crate::tests::count(&db, "sidebar_folders").await, 1);
+
+	// A form posted from another site is refused like every other change.
+	let (s, _, _) = send(
+		&app,
+		"POST",
+		&fav,
+		Some(&cookie),
+		Some("{}"),
+		Some("http://evil.example"),
+	)
+	.await;
+	assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
 // --- ids and scripts ------------------------------------------------------------------------
@@ -1087,7 +1204,8 @@ async fn no_page_repeats_an_id(db: PgPool) {
 		"/logs",
 		"/volumes",
 		"/cron",
-		"/mcp",
+		"/models",
+		"/availability",
 		"/webhooks",
 		"/advanced",
 		"/build",

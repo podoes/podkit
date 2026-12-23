@@ -1,0 +1,18 @@
+/* Styles of logs, uptime, requests, notifications and jobs. Added after components.css, in file name order (build.rs);
+   shared pieces belong in components.css. */
+
+/* The log search: project and level chips share a line where there is room. */
+.ui-logs-chips { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-6); }
+.ui-logs-chips [role="group"] > span { width: auto; }
+
+/* The notification history: the state mark leads each row; unread is a rule at its edge and the
+   word "New", so the list does not turn into a block of colour. */
+.ui-notes .ui-note { grid-template-columns: 6.5rem minmax(0, 1fr) auto; box-shadow: inset 3px 0 0 transparent; }
+.ui-notes .ui-note[data-unread] { background-color: transparent; box-shadow: inset 3px 0 0 var(--primary); }
+.ui-note-none { padding: var(--s-4) var(--card-pad); color: var(--muted-foreground); }
+@media (max-width: 40rem) { .ui-notes .ui-note { grid-template-columns: minmax(0, 1fr); } }
+
+/* The Security page's resource list, closed until it has something to say. */
+.ui-sec-scans > summary { min-height: 44px; cursor: pointer; }
+.ui-sec-scans:not([open]) > summary { padding-bottom: 20px; }
+.ui-sec-scans > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }

@@ -22,7 +22,7 @@ use super::iac::plan_view;
 use super::settings::{settings_body, settings_crumbs};
 use crate::components::{
 	BUTTON, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card,
-	card_content, card_section, dialog, icon, link_button, logo,
+	card_content, card_section, dialog, icon, logo,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -87,6 +87,46 @@ fn blurb(source: Source) -> &'static str {
 	}
 }
 
+fn start_card(mark: &Markup, title: &str, hint: &str, start: &Markup) -> Markup {
+	html! {
+		li class="ui-card ui-import-card" {
+			(mark)
+			div {
+				h2 { (title) }
+				p { (hint) }
+			}
+			(start)
+		}
+	}
+}
+
+/// One card per place to bring things from. A platform's card picks it in the form below and
+/// puts the keyboard in the address field.
+fn sources(ctx: &TeamCtx, ready: bool) -> Markup {
+	let start = button_class(Variant::Outline, Size::Md);
+	let projects = format!("/teams/{}/projects", ctx.team.id);
+	html! {
+		ul class="ui-import-cards" aria-label="Import from" {
+			@for source in Source::ALL {
+				@let pick = format!(
+					"$imp_source = '{}'; const f = document.getElementById('imp-url'); f?.scrollIntoView({{ block: 'center' }}); f?.focus()",
+					source.as_str()
+				);
+				(start_card(&logo(source.as_str(), LogoSize::Md), source.label(), blurb(source), &html! {
+					button type="button" class=(start) disabled[!ready] aria-label={ "Start with " (source.label()) } "data-on:click"=(pick) { "Start" }
+				}))
+			}
+			(start_card(&logo("Compose", LogoSize::Md), "Compose file", "Paste it into a project", &html! {
+				a class=(start) href=(projects) aria-label="Start with a Compose file" { "Start" }
+			}))
+			(start_card(&logo("podkit", LogoSize::Md), "podkit export", "A podkit.toml from another podkit", &html! {
+				a class=(start) href={ "/teams/" (ctx.team.id) "/import" } aria-label="Start with a podkit export" { "Start" }
+			}))
+		}
+	}
+}
+
+/// Which platform the form reads, under the cards.
 fn source_picker() -> Markup {
 	html! {
 		fieldset class="ui-choice-grid" {
@@ -94,11 +134,7 @@ fn source_picker() -> Markup {
 			@for source in Source::ALL {
 				label class="ui-choice" {
 					input type="radio" name="source" value=(source.as_str()) "data-bind:imp_source";
-					(logo(source.as_str(), LogoSize::Md))
-					span class="flex flex-col gap-0.5" {
-						span class="text-sm font-medium" { (source.label()) }
-						span class="text-xs text-muted-foreground" { (blurb(source)) }
-					}
+					span class="text-sm font-medium" { (source.label()) }
 				}
 			}
 		}
@@ -195,7 +231,7 @@ fn apply_dialog(post_to: &str) -> Markup {
 				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Not yet" }
 			}
 			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_applying" "data-attr:disabled"="$_applying" { "Import" }
+				data-busy-label="Importing\u{2026}" "data-indicator:_applying" "data-attr:disabled"="$_applying" { "Import" }
 		},
 	)
 }
@@ -233,10 +269,11 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	);
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals(first)) {
+			(sources(&ctx, !servers.is_empty()))
 			(card(&html! {
 				(card_section(
 					"Import from another platform",
-					Some("Read a Coolify, Dokploy or CapRover instance, see what podkit would make and what it cannot, then import. The source is only read."),
+					Some("podkit reads the instance, shows what it would make and what it cannot, then imports. The source is only read."),
 					None,
 				))
 				(card_content(&html! {
@@ -247,7 +284,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 							(form(&servers))
 							(form_error())
 							div class="flex justify-end" {
-								button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" {
+								button type="submit" class=(BUTTON) data-busy-label="Reading\u{2026}" "data-attr:disabled"="$_busy" {
 									(icon("upload")) "Read and plan"
 								}
 							}
@@ -257,13 +294,6 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 			}))
 			(plan_view_empty())
 			(apply_dialog(&format!("{base}/apply")))
-			(card(&html! {
-				(card_section(
-					"From a podkit.toml",
-					Some("Make new projects from a file exported from a podkit."),
-					Some(&link_button(Variant::Outline, Size::Md, &format!("/teams/{}/import", ctx.team.id), &html! { "Choose a file" })),
-				))
-			}))
 		}
 	};
 	Ok(app_page(
@@ -357,7 +387,8 @@ async fn apply(
 		Ok(applied) => match applied.outcome {
 			ImportOutcome::Done(done) => closing(
 				sse::patch(&result(&plan_view::imported_inner(&done)))
-					.and(sse::signals(&json!({ "imp_id": "", "_error": "" }))),
+					.and(sse::signals(&json!({ "imp_id": "", "_error": "" })))
+					.and(sse::toast("Import finished.")),
 			),
 			ImportOutcome::Refused(plans) => {
 				closing(sse::patch(&result(&plan_view::projects_inner(&plans))))

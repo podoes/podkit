@@ -8,14 +8,15 @@ use serde_json::json;
 
 use super::{project_url, stack_url};
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, LogoSize, MENU_ITEM_DANGER, Priority, Size, TabItem, Tone,
-	Variant, badge, banner, button_class, dropdown_menu, icon, image_logo, logo, menu_link,
-	menu_separator, tabs,
+	BUTTON, BUTTON_OUTLINE, BannerKind, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Priority, Size,
+	TabItem, Tone, Variant, badge, banner, button_class, dropdown_menu, icon, image_logo,
+	menu_link, menu_separator, tabs,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::pages::apps::chrome;
+use crate::pages::databases::resource_head;
 use crate::pages::security;
 use crate::sse::{self, js_string};
 use crate::status::{Status, poll};
@@ -34,6 +35,7 @@ use podkit_core::templates::service::Origin;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Tab {
+	Settings,
 	Services,
 	Compose,
 	Environment,
@@ -54,7 +56,7 @@ impl Tab {
 		match self {
 			Self::Services => "Services",
 			Self::Compose => "Compose",
-			Self::Environment => "Environment",
+			Self::Environment => "Env",
 			Self::Domains => "Domains",
 			Self::Volumes => "Volumes",
 			Self::Deployments => "Deployments",
@@ -65,6 +67,7 @@ impl Tab {
 			Self::Security => "Security",
 			Self::Quadlet => "Quadlet",
 			Self::Advanced => "Advanced",
+			Self::Settings => "Settings",
 		}
 	}
 
@@ -79,14 +82,17 @@ impl Tab {
 			Self::Logs => "/logs",
 			Self::Terminal => "/terminal",
 			Self::Monitoring => "/monitoring",
-			Self::Networks => "/networks",
+			// The row links to the first of Settings' pages the role may open.
+			Self::Networks | Self::Settings => "/networks",
 			Self::Security => "/security",
 			Self::Quadlet => "/quadlet",
 			Self::Advanced => "/advanced",
 		}
 	}
 
-	const ALL: [Self; 13] = [
+	/// The tab row. Networks, security, the units, the terminal and removal are the pages of
+	/// **Settings**, at the addresses they had.
+	const ROW: [Self; 9] = [
 		Self::Services,
 		Self::Compose,
 		Self::Environment,
@@ -94,13 +100,28 @@ impl Tab {
 		Self::Volumes,
 		Self::Deployments,
 		Self::Logs,
-		Self::Terminal,
 		Self::Monitoring,
+		Self::Settings,
+	];
+
+	const SETTINGS: [Self; 5] = [
 		Self::Networks,
 		Self::Security,
 		Self::Quadlet,
+		Self::Terminal,
 		Self::Advanced,
 	];
+
+	fn allowed(self, ctx: &TeamCtx) -> bool {
+		match self {
+			Self::Advanced => ctx.perms.can(Action::Delete, Resource::Stack),
+			Self::Security => ctx.perms.can(Action::Read, Resource::Scan),
+			Self::Quadlet => crate::pages::quadlet::tab_allowed(ctx, Resource::Stack),
+			Self::Volumes => ctx.perms.can(Action::Read, Resource::Backup),
+			Self::Terminal => crate::pages::terminal::allowed(ctx),
+			_ => true,
+		}
+	}
 }
 
 /// A stack with its project, loaded for a page.
@@ -164,7 +185,9 @@ fn mark(origin: Option<&Origin>, size: LogoSize) -> Markup {
 			size,
 			Priority::Normal,
 		),
-		None => logo("docker", size),
+		None => {
+			html! { span class="ui-pick-icon" data-logo="docker" aria-hidden="true" { (icon("layers")) } }
+		}
 	}
 }
 
@@ -221,13 +244,15 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 	html! {
 		div id="stack-header" class="flex flex-col gap-5" "data-signals"="{_action_error: '', _acting: false}" {
 			(poll(&poll_url, status.in_flight()))
-			(chrome::head(
+			(resource_head(
 				&mark(l.origin.as_ref(), LogoSize::Lg),
-				&html! { (icon("layers")) "Compose stack" },
+				&html! { "Compose stack" },
 				&stack.name,
 				&html! {
 					(chrome::dot(chrome::stack_shape(status), status.label()))
 					(l.security)
+				},
+				&html! {
 					span { (services) @if services == 1 { " service" } @else { " services" } }
 					span { (l.detail.server_name) }
 					(source_line(stack, l.origin.as_ref()))
@@ -238,19 +263,16 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 						span { (chrome::bytes(point.mem)) " memory" }
 					}
 				},
+				None,
 				&html! {
 					div class="ui-app-actions" {
 						@if can_update {
 							@if tab != Tab::Compose {
 								a class={ (BUTTON_OUTLINE) " ui-app-secondary" } href={ (base) "/compose" } { (icon("file-text")) "Edit compose" }
 							}
-							button type="button" class=(BUTTON_OUTLINE) disabled[busy || status != StackStatus::Running]
-								"data-on:click"=(post("/stop")) "data-attr:disabled"="$_acting" {
-								(icon("square")) "Stop"
-							}
 							button type="button" class=(BUTTON) disabled[busy]
-								"data-on:click"=(post("/deploy")) "data-indicator:_acting" "data-attr:disabled"="$_acting" {
-								(icon("rocket")) @if status == StackStatus::Pending { "Deploy" } @else { "Redeploy" }
+								"data-on:click"=(post("/deploy")) data-busy-label="Deploying\u{2026}" "data-indicator:_acting" "data-attr:disabled"="$_acting" {
+								(icon("rocket")) "Deploy"
 							}
 						}
 						@if can_update || can_delete {
@@ -263,6 +285,12 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 									(menu_link(&format!("{base}/compose"), &html! { (icon("file-text")) "Compose file" }))
 									(menu_link(&format!("{base}/logs"), &html! { (icon("terminal")) "Logs" }))
 									(menu_link(&format!("{base}/env"), &html! { (icon("key-round")) "Environment" }))
+									@if can_update {
+										button type="button" class=(MENU_ITEM) disabled[busy || status != StackStatus::Running]
+											"data-on:click"=(post("/stop")) "data-attr:disabled"="$_acting" {
+											(icon("square")) "Stop"
+										}
+									}
 									@if can_delete {
 										(menu_separator())
 										a href={ (base) "/advanced" } class=(MENU_ITEM_DANGER) { (icon("trash-2")) "Remove stack" }
@@ -288,27 +316,41 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 
 fn tab_row(ctx: &TeamCtx, l: &Loaded, active: Tab) -> Markup {
 	let base = l.base(ctx.team.id);
-	let hrefs: Vec<(Tab, String)> = Tab::ALL
+	let in_settings = Tab::SETTINGS.contains(&active);
+	let pages: Vec<Tab> = Tab::SETTINGS
 		.into_iter()
-		.filter(|t| match t {
-			Tab::Advanced => ctx.perms.can(Action::Delete, Resource::Stack),
-			Tab::Security => ctx.perms.can(Action::Read, Resource::Scan),
-			Tab::Quadlet => crate::pages::quadlet::tab_allowed(ctx, Resource::Stack),
-			Tab::Volumes => ctx.perms.can(Action::Read, Resource::Backup),
-			Tab::Terminal => crate::pages::terminal::allowed(ctx),
-			_ => true,
+		.filter(|t| t.allowed(ctx))
+		.collect();
+	let hrefs: Vec<(Tab, String)> = Tab::ROW
+		.into_iter()
+		.filter(|t| t.allowed(ctx))
+		.filter_map(|t| {
+			let path = match t {
+				Tab::Settings => pages.first()?.path(),
+				t => t.path(),
+			};
+			Some((t, format!("{base}{path}")))
 		})
-		.map(|t| (t, format!("{base}{}", t.path())))
 		.collect();
 	let items: Vec<TabItem<'_>> = hrefs
 		.iter()
 		.map(|(t, href)| TabItem {
 			label: t.label(),
 			href,
-			current: *t == active,
+			current: *t == active || (in_settings && *t == Tab::Settings),
 		})
 		.collect();
-	tabs("Stack sections", &items)
+	html! {
+		(tabs("Stack sections", &items))
+		@if in_settings {
+			nav class="ui-range ui-subnav" aria-label="Stack settings" {
+				@for tab in &pages {
+					a class="ui-range-link" href={ (base) (tab.path()) }
+						aria-current=[(*tab == active).then_some("page")] { (tab.label()) }
+				}
+			}
+		}
+	}
 }
 
 /// The page: header, tabs, then the tab's own content.

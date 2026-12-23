@@ -3,8 +3,8 @@
 use maud::{DOCTYPE, Markup, html};
 
 use super::assets::{
-	APPLE_TOUCH_ICON_HREF, FAVICON_PNG_HREF, FAVICON_SVG_HREF, FONT_DISPLAY_HREF, FONT_MONO_HREF,
-	FONT_SANS_HREF, PAGE_JS_HREF, PODKIT_JS_HREF,
+	APPLE_TOUCH_ICON_HREF, FAVICON_PNG_HREF, FAVICON_SVG_HREF, FEEDBACK_JS_HREF, FONT_DISPLAY_HREF,
+	FONT_MONO_HREF, FONT_SANS_HREF, NAV_JS_HREF, PAGE_JS_HREF, PODKIT_JS_HREF,
 };
 use super::components::{BUTTON_OUTLINE, icon, toast, toast_region, toast_region_with};
 use super::extract::TeamCtx;
@@ -13,6 +13,17 @@ use super::{APP_CSS_HREF, DATASTAR_PATH, shell, theme};
 /// One breadcrumb: a label and, for every crumb but the last, where it links.
 pub type Crumb<'a> = (&'a str, Option<String>);
 
+/// The snapshot signal that two save bars of `page` both use, if any. The second bar would
+/// compare its fields with the first form's snapshot and always report changes.
+#[cfg(debug_assertions)]
+fn shared_snapshot(page: &str) -> Option<&str> {
+	let mut seen = std::collections::HashSet::new();
+	page.split("data-save-bar data-signals=\"{")
+		.skip(1)
+		.filter_map(|rest| rest.split_once(':').map(|(name, _)| name))
+		.find(|name| !seen.insert(*name))
+}
+
 /// A complete HTML document with no chrome (login page, error fallback).
 pub fn document(title: &str, body: &Markup) -> Markup {
 	document_with_head(title, &html! {}, body)
@@ -20,10 +31,16 @@ pub fn document(title: &str, body: &Markup) -> Markup {
 
 /// A document with extra elements in `<head>`.
 pub fn document_with_head(title: &str, head: &Markup, body: &Markup) -> Markup {
+	// Every page passes here, so every page test checks that its save bars do not collide.
+	#[cfg(debug_assertions)]
+	if let Some(signal) = shared_snapshot(&body.0) {
+		panic!("two save bars of one page share the snapshot signal {signal}: use save_bar_in");
+	}
 	let theme = theme::current();
 	html! {
 		(DOCTYPE)
-		html lang="en" class=[theme.html_class()] {
+		// `data-motion` is the person's own "Reduce motion": the stylesheet and nav.js read it.
+		html lang="en" class=[theme.html_class()] data-motion=[crate::shell::reduce_motion().then_some("reduce")] {
 			head {
 				meta charset="utf-8";
 				meta name="viewport" content="width=device-width, initial-scale=1";
@@ -41,9 +58,12 @@ pub fn document_with_head(title: &str, head: &Markup, body: &Markup) -> Markup {
 				link rel="preload" href=(FONT_DISPLAY_HREF) "as"="font" type="font/woff2" crossorigin;
 				link rel="stylesheet" href=(*APP_CSS_HREF);
 				(head)
+				// Before Datastar: it wraps the `fetch` of Datastar's first requests.
+				script type="module" src=(*FEEDBACK_JS_HREF) {}
 				script type="module" src=(DATASTAR_PATH) {}
 				script type="module" src=(*PODKIT_JS_HREF) {}
 				script type="module" src=(*PAGE_JS_HREF) {}
+				script type="module" src=(*NAV_JS_HREF) {}
 			}
 			body class="min-h-screen font-sans" {
 				(body)
@@ -57,16 +77,10 @@ pub fn document_with_head(title: &str, head: &Markup, body: &Markup) -> Markup {
 	}
 }
 
-/// The message an action left for this page, as a toast. It goes away by itself, except an
-/// error, which stays until dismissed.
+/// The message an action left for this page, as a toast. `feedback.js` treats it as any other.
 fn flash_toast() -> Option<Markup> {
 	let flash = shell::pending_flash()?;
-	let keep = flash.tone == super::components::Tone::Danger;
-	Some(html! {
-		div class="contents" data-flash "data-init"=(if keep { "" } else { "setTimeout(() => el.remove(), 6000)" }) {
-			(toast(flash.tone, &flash.message, None))
-		}
-	})
+	Some(toast(flash.tone, &flash.message, None))
 }
 
 /// Shows the `_error` signal that action handlers patch on failure.
@@ -146,4 +160,30 @@ pub fn bare_page(user: Option<&str>, title: &str, body: &Markup) -> Markup {
 /// `breadcrumbs` run from the section down to the current page.
 pub fn app_page(ctx: &TeamCtx, title: &str, breadcrumbs: &[Crumb<'_>], body: &Markup) -> Markup {
 	shell::app_page(ctx, title, breadcrumbs, body)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::components::{save_bar, save_bar_in};
+
+	#[test]
+	fn two_bars_with_one_snapshot_are_found() {
+		let two = |a: Markup, b: Markup| [a.into_string(), b.into_string()].concat();
+		assert_eq!(
+			shared_snapshot(&two(save_bar(&["a"]), save_bar(&["b"]))),
+			Some("_initial")
+		);
+		assert_eq!(
+			shared_snapshot(&two(save_bar_in("x", &["a"]), save_bar_in("y", &["b"]))),
+			None
+		);
+		assert_eq!(shared_snapshot(&save_bar(&["a"]).into_string()), None);
+	}
+
+	#[test]
+	#[should_panic(expected = "share the snapshot")]
+	fn a_page_with_two_such_bars_does_not_render() {
+		let _ = document("x", &html! { (save_bar(&["a"])) (save_bar(&["b"])) });
+	}
 }

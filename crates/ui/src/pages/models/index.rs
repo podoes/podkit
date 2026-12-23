@@ -10,15 +10,18 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use maud::{Markup, html};
 
-use super::{catalog_url, crumbs, download_url, human_bytes, model_url, section_tabs, settings};
+use super::{
+	catalog_url, crumbs, download_state, download_url, human_bytes, model_url, section_tabs,
+	settings, state_of,
+};
 use crate::components::{
-	Size, Variant, button_class, card, card_content, card_section, empty_state, icon, progress,
-	table,
+	SWITCH, Size, Variant, button_class, card, card_content, card_section, empty_state, icon,
+	later_controls, progress, soon_tag, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
-use crate::status::{Status, status_badge};
+use crate::status::Status;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, ServerId};
 use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
@@ -176,7 +179,7 @@ fn models_card(
 				html! { span class="ui-tag ui-tag-neutral" { (engines::spec(m.engine).label) } },
 				html! { (project_names.get(&m.project_id).map_or("", String::as_str)) },
 				html! { (server_names.get(&m.server_id).copied().unwrap_or_default()) },
-				status_badge(m.status),
+				state_of(m.status),
 			]
 		})
 		.collect();
@@ -200,7 +203,7 @@ fn downloads_card(ctx: &TeamCtx, files: &[ModelFile]) -> Markup {
 				html! {
 					a class="font-medium break-all hover:underline" href=(download_url(ctx.team.id, f.id)) { (f.repo) }
 				},
-				status_badge(f.status),
+				download_state(f.status),
 				if f.status.in_flight() {
 					progress_bar(f)
 				} else {
@@ -227,17 +230,30 @@ fn endpoint_card(served_name: &str) -> Markup {
 		"curl \"$OPENAI_BASE_URL/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{{\"model\": \"{served_name}\", \"messages\": [{{\"role\": \"user\", \"content\": \"hi\"}}]}}'"
 	);
 	card(&html! {
-		(card_section("OpenAI-compatible endpoint", Some("From an application linked to a model. The link sets both variables on its next deploy."), None))
+		(card_section("OpenAI-compatible endpoint", None, None))
 		(card_content(&html! {
 			pre class="ui-model-curl" tabindex="0" aria-label="Example request" { (example) }
+			p class="ui-hint" { "From an application linked to a model; the link sets both variables on its next deploy." }
 		}))
 	})
 }
 
 fn settings_card(ctx: &TeamCtx, configured: bool) -> Markup {
 	card(&html! {
-		(card_section("Settings", Some("The Hugging Face token: for gated models and to avoid rate limits. Stored encrypted and never shown again."), None))
-		(card_content(&settings::status_region(ctx, configured)))
+		(card_section("Settings", None, None))
+		(card_content(&html! {
+			div class="flex flex-col gap-1" {
+				p class="text-sm font-medium" { "Hugging Face token" }
+				p class="ui-hint" { "For gated models and higher rate limits. Stored encrypted and never shown again." }
+			}
+			(settings::status_region(ctx, configured))
+			(later_controls("idle-unload", &html! {
+				label class="flex items-center justify-between gap-4 border-t border-border pt-4" {
+					span class="flex items-center gap-2 text-sm font-medium" { "Unload models idle for 15 minutes" (soon_tag()) }
+					input type="checkbox" role="switch" switch class=(SWITCH) disabled;
+				}
+			}))
+		}))
 	})
 }
 

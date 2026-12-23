@@ -588,6 +588,29 @@ pub struct KeyUsage {
 	pub output_7d: i64,
 }
 
+/// What one application sent through its keys, over every model, in the last 24 hourly buckets.
+#[derive(Debug, Clone, Default, sqlx::FromRow)]
+pub struct AppUsage {
+	pub requests_24h: i64,
+	pub input_24h: i64,
+	pub output_24h: i64,
+}
+
+pub async fn usage_for_app(
+	db: impl PgExecutor<'_>,
+	app: ApplicationId,
+) -> Result<AppUsage, sqlx::Error> {
+	sqlx::query_as(
+		"SELECT COALESCE(SUM(requests), 0)::BIGINT AS requests_24h,
+			COALESCE(SUM(input_tokens), 0)::BIGINT AS input_24h,
+			COALESCE(SUM(output_tokens), 0)::BIGINT AS output_24h
+		FROM model_usage WHERE application_id = $1 AND hour >= NOW() - INTERVAL '24 hours'",
+	)
+	.bind(app)
+	.fetch_one(db)
+	.await
+}
+
 /// Usage of `model` over the last 7 days, per key, busiest first. Counters
 /// are kept per hour, so "24 h" means the last 24 hourly buckets.
 pub async fn usage_for_model(

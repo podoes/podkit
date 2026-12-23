@@ -19,6 +19,11 @@ use crate::components::Tone;
 
 const FLASH: &str = "flash";
 const SIDEBAR: &str = "sidebar";
+/// `reduce` when the person asked this browser to keep still (set on their profile).
+pub const MOTION: &str = "motion";
+/// The deployment card the person closed, and the project they were last in (`id:env`).
+const DISMISSED: &str = "side_dismissed";
+const PROJECT: &str = "side_project";
 /// A message longer than this is cut; flash is for one short sentence.
 const MAX_FLASH: usize = 200;
 
@@ -33,6 +38,9 @@ pub struct Flash {
 struct Prefs {
 	flash: Option<Flash>,
 	sidebar_collapsed: bool,
+	reduce_motion: bool,
+	dismissed: Option<i64>,
+	project: Option<(i64, i64)>,
 }
 
 tokio::task_local! {
@@ -44,11 +52,26 @@ pub fn pending_flash() -> Option<Flash> {
 	CURRENT.try_with(|p| p.flash.clone()).ok().flatten()
 }
 
+/// The deployment whose card the person closed.
+pub fn dismissed_deploy() -> Option<i64> {
+	CURRENT.try_with(|p| p.dismissed).ok().flatten()
+}
+
+/// The project and environment the person was last in.
+pub fn last_project() -> Option<(i64, i64)> {
+	CURRENT.try_with(|p| p.project).ok().flatten()
+}
+
 /// Whether the browser asked for the icon rail. The toggle (`shell`) writes the `sidebar` cookie when
 /// the toggle is used; reading it here lets the first byte of the page already be the right
 /// width, so nothing jumps on load.
 pub fn sidebar_collapsed() -> bool {
 	CURRENT.try_with(|p| p.sidebar_collapsed).unwrap_or(false)
+}
+
+/// Whether this browser asked for no motion, on top of what the system says.
+pub fn reduce_motion() -> bool {
+	CURRENT.try_with(|p| p.reduce_motion).unwrap_or(false)
 }
 
 const fn tone_name(tone: Tone) -> &'static str {
@@ -128,6 +151,12 @@ fn prefs_from(headers: &HeaderMap) -> Prefs {
 	Prefs {
 		flash: cookie_value(headers, FLASH).and_then(decode),
 		sidebar_collapsed: cookie_value(headers, SIDEBAR) == Some("collapsed"),
+		reduce_motion: cookie_value(headers, MOTION) == Some("reduce"),
+		dismissed: cookie_value(headers, DISMISSED).and_then(|v| v.parse().ok()),
+		project: cookie_value(headers, PROJECT).and_then(|v| {
+			let (project, environment) = v.split_once(':')?;
+			Some((project.parse().ok()?, environment.parse().ok()?))
+		}),
 	}
 }
 

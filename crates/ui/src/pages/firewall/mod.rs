@@ -22,7 +22,7 @@ use super::servers::{ServerTab, header as server_header};
 use crate::components::{
 	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, TEXTAREA, Tone, Variant,
 	badge, banner, button_class, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	link_button, save_bar, save_bar_saved, table,
+	later_notice, link_button, save_bar, save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -226,12 +226,15 @@ fn rules_note(view: &View) -> Markup {
 	}
 }
 
-fn rules_section(base: &str, view: &View, can_update: bool) -> Markup {
+fn rules_section(base: &str, view: &View, can_update: bool, pick: Option<&Markup>) -> Markup {
 	html! {
 		section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title" {
 			div class="ui-card-h" {
 				h2 id="fw-rules-title" class="ui-card-title" { (view.server.name) " rules" }
-				div class="ui-card-action" { (status(view)) }
+				div class="ui-card-action" {
+					(status(view))
+					@if let Some(pick) = pick { (pick) }
+				}
 			}
 			div class="ui-card-b" {
 				(rules_note(view))
@@ -262,6 +265,16 @@ async fn team_page(
 	};
 	let can_update = ctx.perms.can(Action::Update, Resource::Server);
 	let here = format!("{}/firewall", infrastructure::overview_url(ctx.team.id));
+	let pick = view.as_ref().filter(|_| list.len() > 1).map(|view| {
+		html! {
+			nav class="ui-srv-pick" aria-label="Server" {
+				@for server in &list {
+					a class="ui-chip" href={ (here) "?server=" (server.id) }
+						aria-current=[(server.id == view.server.id).then_some("true")] { (server.name) }
+				}
+			}
+		}
+	});
 	let body = html! {
 		div class="ui-page-body" {
 			header class="ui-page-head" {
@@ -282,16 +295,9 @@ async fn team_page(
 			}
 			(infrastructure::tabs(ctx.team.id, Tab::Firewall))
 			@if let Some(view) = &view {
-				@if list.len() > 1 {
-					nav class="ui-srv-pick" aria-label="Server" {
-						@for server in &list {
-							a class="ui-chip" href={ (here) "?server=" (server.id) }
-								aria-current=[(server.id == view.server.id).then_some("true")] { (server.name) }
-						}
-					}
-				}
 				(helper_banner(view, false))
-				(rules_section(&base_url(ctx.team.id, view.server.id), view, false))
+				(rules_section(&base_url(ctx.team.id, view.server.id), view, false, pick.as_ref()))
+				(later_notice("Team policies that add rules to every server, such as no public database ports.", None))
 				p {
 					a class="underline underline-offset-4" href=(base_url(ctx.team.id, view.server.id)) {
 						"Manage the firewall of " (view.server.name)
@@ -476,7 +482,7 @@ fn body(ctx: &TeamCtx, view: &View) -> Markup {
 	html! {
 		div id=(BODY_ID) class="ui-stack" {
 			(helper_banner(view, can_update))
-			(rules_section(&base, view, can_update))
+			(rules_section(&base, view, can_update, None))
 			@if can_update {
 				section class="ui-card" aria-labelledby="fw-add-title" {
 					div class="ui-card-h" { h2 id="fw-add-title" class="ui-card-title" { "Add an allow" } }
@@ -562,6 +568,7 @@ async fn refreshed(s: &AppState, ctx: &TeamCtx, server: ServerId) -> Response {
 			"fw_ssh": view.settings.ssh_sources.join("\n"), "_error": "",
 		})))
 		.and(save_bar_saved())
+		.and(sse::toast("Firewall settings saved"))
 		.and(sse::script(
 			"document.querySelectorAll('dialog[open]').forEach((d) => d.close())",
 		))
@@ -601,7 +608,7 @@ async fn add(
 	};
 	match service::add(&s, ctx.user.id, ctx.team.id, server, &input).await {
 		Ok(_) => refreshed(&s, &ctx, server).await,
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -612,7 +619,7 @@ async fn remove(
 ) -> Response {
 	match service::remove(&s, ctx.user.id, ctx.team.id, server, rule).await {
 		Ok(()) => refreshed(&s, &ctx, server).await,
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -624,7 +631,7 @@ async fn save_ssh(
 ) -> Response {
 	match service::save_ssh_sources(&s, ctx.user.id, ctx.team.id, server, &sig.fw_ssh).await {
 		Ok(()) => refreshed(&s, &ctx, server).await,
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -635,7 +642,7 @@ async fn preview(
 ) -> Response {
 	match service::preview(&s, ctx.user.id, ctx.team.id, server).await {
 		Ok(p) => sse::patch(&diff_view(&p)).into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 

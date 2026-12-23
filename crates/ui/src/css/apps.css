@@ -1,0 +1,41 @@
+/* Styles of application and stack pages. Added after components.css, in file name order (build.rs);
+   shared pieces belong in components.css. */
+
+/* The audit log of an application, closed until asked for. */
+.ui-app-activity > summary { display: flex; align-items: center; min-height: 44px; color: var(--muted-foreground); cursor: pointer; }
+.ui-app-activity[open] > summary { margin-block-end: var(--s-4); }
+
+/* "What changes" on the Deployments page: live against the next deploy. */
+.ui-app-changes { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ui-app-changes th, .ui-app-changes td { padding: var(--s-3) var(--s-4) var(--s-3) 0; border-block-start: var(--bw) solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.ui-app-changes thead th { border-block-start: 0; color: var(--muted-foreground); font-weight: var(--fw-regular); }
+.ui-app-changes tbody th { font-weight: var(--fw-regular); }
+.ui-app-changes code { font-family: var(--font-mono); }
+.ui-app-changes td[data-changed] { color: var(--warning); }
+@media (max-width: 760px) {
+	.ui-app-changes thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.ui-app-changes tr { display: grid; border-block-start: var(--bw) solid var(--border); padding-block: var(--s-3); }
+	.ui-app-changes th, .ui-app-changes td { padding: 0; border: 0; }
+	.ui-app-changes td:nth-child(2)::before { content: "Live: "; color: var(--muted-foreground); }
+	.ui-app-changes td:nth-child(3)::before { content: "Next: "; color: var(--muted-foreground); }
+}
+
+/* The Requests view's filter line: the query takes the room, the pickers their own width. */
+.ui-requests-query { flex: 1 1 16rem; min-width: 0; }
+.ui-requests-pick { width: auto; min-width: 9rem; }
+
+/* The Logs view: what to show and how much on one line. */
+.ui-logs-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-inline-start: auto; }
+.ui-logs-controls .ui-logs-pick { width: auto; min-width: 12rem; }
+
+/* Variables: the reveal switch sits at the far end of the actions, the two cards below side by
+   side. */
+.ui-env-reveal { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 44px; margin-inline-start: auto; color: var(--muted-foreground); }
+.ui-env-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--s-5); align-items: stretch; }
+.ui-env-refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s-4) var(--s-5); margin: 0; }
+.ui-env-refs dt, .ui-env-refs dd { margin: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.ui-env-refs dt { color: var(--muted-foreground); font-family: var(--font-mono); }
+
+/* A choice of the create page that is not built yet and has no page of its own. */
+.ui-pk-off { border-style: dashed; box-shadow: none; }
+.ui-pk-off:hover { border-color: var(--border); background-color: var(--card); }

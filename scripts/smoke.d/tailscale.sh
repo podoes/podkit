@@ -10,12 +10,12 @@ section_tailscale() {
 	base="/teams/$TEAM/projects/$project/apps/$app"
 
 	expect_page "/teams/$TEAM/settings/tailscale" "Tailscale"
-	expect_page "$base/tailnet" "Tailscale"
+	expect_page "$base/networks" "Tailscale"
 
 	ui_post "/teams/$TEAM/settings/tailscale" '{"ts_key":"tskey-auth-smoke","ts_login_server":"","ts_tags":"tag:podkit"}'
 	expect_page "/teams/$TEAM/settings/tailscale" "tag:podkit"
 	expect_absent "tskey-auth-smoke"
 	[[ "$(api GET "/api/v1/teams/$TEAM/tailscale" | jq -er .auth_key_set)" == "true" ]] || fail "auth key not stored"
 	api GET "/api/v1/teams/$TEAM/tailscale" | grep -q "tskey-auth-smoke" && fail "auth key was read back"
-	expect_page "$base/tailnet" "Turn on"
+	expect_page "$base/networks" "Turn on"
 }

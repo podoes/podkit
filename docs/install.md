@@ -238,7 +238,7 @@ server `local` (only the administrator's teams get it, see [registration](regist
 
 The address podkit generates for an application on `local` is built from `127.0.0.1`
 (`<app>.127-0-0-1.sslip.io`) until the server is told the address it is reached at from outside, so it cannot work
-from anywhere else. Set it on the server's page (**Public address**) or with
+from anywhere else. Set it on the server's **Settings** tab (**Public address**) or with
 `PUT /api/v1/teams/{team}/servers/{server}/address` and `{"address": "203.0.113.7"}`; the generated names then use it
 (`<app>.<address>.sslip.io`). An application takes its generated name into its Traefik router when it is deployed, so
 redeploy it after setting the address: until then the name answers `404` and its uptime check shows as down. No uptime
@@ -393,7 +393,7 @@ A file of a network that exists is never touched. It proves this with the scenar
 
 ### Switching the proxy
 
-A server's page and `PUT /api/v1/teams/{team}/servers/{server}/proxy` ([api](api.md)) switch Traefik for
+A server's **Settings** tab and `PUT /api/v1/teams/{team}/servers/{server}/proxy` ([api](api.md)) switch Traefik for
 podgate and back. Both proxies bind ports 80 and 443, so the new one cannot start while the old one runs. Everything
 the proxy serves is unreachable in between: the routed applications and, when it is served by that proxy, the dashboard
 itself. Measured on the VPS (v0.1.7, Traefik to podgate and back, image already on the host): 10.0 to 11.0 seconds going
@@ -414,7 +414,7 @@ seconds, as soon as the agent answers). Upgrade the agent first, or send the swi
 
 The control plane runs the switch on its own task and marks the server as switching until the agent has set the new
 proxy up. A control plane that stops in the middle, or an agent that fails, leaves the mark, and the status sync
-finishes the switch. The server's page shows **Switching** meanwhile; reload it once the proxy is back. A second switch
+finishes the switch. The server's **Settings** tab shows **Switching** meanwhile; reload it once the proxy is back. A second switch
 while one runs on the host answers `409`: servers that share a host share its proxy, so the claim is per host.
 
 **What only an agent from this change (0.1.8 and later) does.** A 0.1.7 agent also reports `detached-proxy-switch`, but

@@ -157,3 +157,24 @@ async fn a_member_who_posts_the_defaults_form_changes_nothing(db: PgPool) {
 		0
 	);
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_form_is_filled_with_everything_it_saves(db: PgPool) {
+	let app = app(db).await;
+	let (alice, alice_team) = ui_session(&app, "alice").await;
+	let (s, _, body) = get_html(
+		&app,
+		&format!("/teams/{alice_team}/settings/usage"),
+		Some(&alice),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK);
+	// A field the page leaves empty comes back as "cannot be empty" and nothing is saved.
+	for (name, value) in defaults_form(&json!({})).as_object().unwrap() {
+		let value = value.as_str().unwrap();
+		assert_contains(&body, &format!("{name}: '{value}'"));
+		assert_contains(&body, &format!("${name} !== $_initial_defaults.{name}"));
+	}
+	// Each form has a snapshot of its own, or one would be compared with the other's values.
+	assert_contains(&body, "$_initial_limits");
+}

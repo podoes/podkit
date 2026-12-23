@@ -96,7 +96,7 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $M/api-tokens/7   # → {"
 curl -s -X DELETE -H "Authorization: Bearer $SESSION" $M                # remove the member: 204
 ```
 
-A token that is not that member's in this team is `404` (`TokenNotFound`). As for removing, a member whose role can do more than the caller's is `400` for revoking and is left out of the lists. The audit log records `member.remove` (with `role_id`, `tokens_revoked` and `invites_dropped`), `api_token.revoke` for each token that went with the member (with `user_id` and `reason: "member.remove"`) and `api_token.revoke` with the `user_id` when an Owner revokes one. In the dashboard it is Settings → Members: a remove button per row, and a card of the members' tokens with a revoke button each.
+A token that is not that member's in this team is `404` (`TokenNotFound`). As for removing, a member whose role can do more than the caller's is `400` for revoking and is left out of the lists. The audit log records `member.remove` (with `role_id`, `tokens_revoked` and `invites_dropped`), `api_token.revoke` for each token that went with the member (with `user_id` and `reason: "member.remove"`) and `api_token.revoke` with the `user_id` when an Owner revokes one. In the dashboard it is Settings → Members: "Remove from team" in a row's menu, confirmed by typing the member's email address, and a card of the members' tokens with a revoke button each.
 
 ## Promote between environments
 

@@ -240,7 +240,7 @@ async fn the_database_form_places_with_auto_on_a_pool_server(db: PgPool) {
 
 	let id = database_id(&db, "orders").await;
 	let page = w
-		.get(a, &format!("{}/databases/{id}", World::project(a)))
+		.get(a, &format!("{}/databases/{id}/settings", World::project(a)))
 		.await;
 	assert_contains(
 		&page,
@@ -338,7 +338,7 @@ async fn lending_a_server_shows_it_to_the_other_team_without_actions_and_revokin
 	let (a, b) = (&w.alice, &w.bob);
 	let detail = format!("/teams/{}/servers/{}", a.id, a.server);
 
-	let page = w.get(a, &detail).await;
+	let page = w.get(a, &format!("{detail}/settings")).await;
 	assert_contains(page_main(&page), "Lent to other teams");
 	assert_contains(page_main(&page), "Not lent to any team.");
 
@@ -368,7 +368,7 @@ async fn lending_a_server_shows_it_to_the_other_team_without_actions_and_revokin
 	let body = w.create_database(b, "tenant", &a.server.to_string()).await;
 	assert_contains(&body, "window.location.assign");
 	assert_eq!(w.server_of("databases", "tenant").await, a.server);
-	let page = w.get(a, &detail).await;
+	let page = w.get(a, &format!("{detail}/settings")).await;
 	assert_contains(page_main(&page), "1 resource there");
 
 	let revoke = format!("{}/{}/revoke", World::grants_url(a, a.server), b.id);

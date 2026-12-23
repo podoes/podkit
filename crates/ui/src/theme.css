@@ -109,6 +109,14 @@
 	--ink-disabled: light-dark(oklch(0.690 0.020 78.2), oklch(0.514 0.020 76.0));
 	--success-mark: light-dark(oklch(0.562 0.125 156.1), oklch(0.713 0.132 157.7));
 	--destructive-mark: light-dark(oklch(0.499 0.187 10.1), oklch(0.647 0.211 12.1));
+	--tile-blue: light-dark(oklch(0.486 0.085 244.5), oklch(0.486 0.085 244.5));
+	--tile-red: light-dark(oklch(0.486 0.129 23.2), oklch(0.486 0.129 23.2));
+	--tile-green: light-dark(oklch(0.495 0.067 137.7), oklch(0.495 0.067 137.7));
+	--tile-amber: light-dark(oklch(0.491 0.074 73.4), oklch(0.491 0.074 73.4));
+	--tile-plum: light-dark(oklch(0.452 0.054 342.4), oklch(0.452 0.054 342.4));
+	--tile-teal: light-dark(oklch(0.487 0.063 190.9), oklch(0.487 0.063 190.9));
+	--tile-neutral: light-dark(oklch(0.441 0.020 70.2), oklch(0.441 0.020 70.2));
+	--tile-ink: light-dark(oklch(1.000 0 0), oklch(1.000 0 0));
 	--ansi-blue: light-dark(oklch(0.476 0.166 262.3), oklch(0.766 0.103 262.1));
 	--ansi-magenta: light-dark(oklch(0.478 0.159 323.6), oklch(0.775 0.105 319.3));
 	--ansi-cyan: light-dark(oklch(0.489 0.097 234.8), oklch(0.810 0.076 228.5));
@@ -157,11 +165,11 @@
 
 	--nav-w: 256px;
 	--bar-h: 70px;
-	--ctl-h: 36px;
+	--ctl-h: 40px;
 	--page-max: 1200px;
 	--page-pad: var(--s-7);
 	--page-gap: var(--s-6);
-	--card-pad: 18px;
+	--card-pad: 22px;
 	--bw: 1px;
 	--icon-sw: 1.75;
 	--press-scale: 0.98;

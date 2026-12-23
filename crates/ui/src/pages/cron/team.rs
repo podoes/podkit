@@ -11,7 +11,7 @@ use crate::components::{card, card_content, card_section, empty_state};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
-use crate::pages::logs::{Activity, activity_tabs};
+use crate::pages::logs::{Monitoring, monitoring_tabs};
 use podkit_core::cron::service;
 use podkit_core::state::AppState;
 
@@ -31,7 +31,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					p class="ui-lede" { "Every cron job across the team's apps." }
 				}
 			}
-			(activity_tabs(&ctx, Activity::Jobs))
+			(monitoring_tabs(&ctx, Monitoring::Jobs))
 			@if tasks.is_empty() {
 				(empty_state(
 					"clock",

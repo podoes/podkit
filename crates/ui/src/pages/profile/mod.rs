@@ -1,20 +1,28 @@
-//! The signed-in person's own page: their name, their sign-in email, picture and theme.
-//! It sits inside a team's frame (`/teams/{team}/account`) because the shell needs one, but
-//! nothing on it belongs to the team. Only the owner can change their picture.
+//! The signed-in person's own page: their name, their sign-in email, picture and how podkit
+//! looks. It sits inside a team's frame (`/teams/{team}/account`) because the shell needs one,
+//! but nothing on it belongs to the team. Only the owner can change their name and picture.
+//!
+//! The email is shown read-only: it is what a person signs in with and where a password reset
+//! goes, and there is no confirmed way yet to prove a new address is theirs.
 
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Multipart, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use datastar::axum::ReadSignals;
 use maud::html;
+use serde::Deserialize;
+use serde_json::json;
 use tower_cookies::Cookies;
 
 use crate::components::{
-	AvatarField, Tone, avatar_field, card, card_content, card_heading, user_avatar_lg,
+	AvatarField, INPUT, LABEL, Tone, avatar_field, card, card_content, card_heading, save_bar,
+	save_bar_saved, user_avatar_lg,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
-use crate::pages::settings::{settings_body_with, theme_card};
+use crate::pages::settings::{Back, appearance_card, settings_body_with};
+use crate::sse::{self, js_string};
 use crate::{error, shell};
 use podkit_core::auth::service as auth_service;
 use podkit_core::avatars::{self, MAX_UPLOAD};
@@ -23,7 +31,7 @@ use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/teams/{team_id}/account", get(page))
+		.route("/teams/{team_id}/account", get(page).post(rename))
 		.route(
 			"/teams/{team_id}/account/avatar",
 			post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD + 64 * 1024)),
@@ -54,24 +62,37 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 	let base = url(&ctx);
 	let remove = format!("{base}/avatar/remove");
 	let email = email.unwrap_or_default();
+	let signals = json!({ "pname": ctx.user.name, "_error": "", "_busy": false }).to_string();
 	let content = html! {
-		(card(&html! {
-			(card_heading("You", Some("Teammates see your picture and name in the sidebar and the members list.")))
-			(card_content(&html! {
-				(avatar_field(&AvatarField {
-					id: "account-picture",
-					subject: "account",
-					current: &current,
-					action: &format!("{base}/avatar"),
-					remove_action: ctx.user.avatar.is_some().then_some(remove.as_str()),
+		div class="flex flex-col gap-6" data-signals=(signals) {
+			(card(&html! {
+				(card_heading("You", Some("Teammates see your picture and name in the sidebar and the members list.")))
+				(card_content(&html! {
+					(avatar_field(&AvatarField {
+						id: "account-picture",
+						subject: "account",
+						current: &current,
+						action: &format!("{base}/avatar"),
+						remove_action: ctx.user.avatar.is_some().then_some(remove.as_str()),
+					}))
+					form class="ui-pref-list" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
+						label class=(LABEL) {
+							"Name"
+							input class=(INPUT) type="text" required maxlength="60" autocomplete="name" "data-bind:pname";
+						}
+						div class="ui-field-group" {
+							label class=(LABEL) for="account-email" { "Email" }
+							input id="account-email" class=(INPUT) type="email" readonly value=(email) aria-describedby="account-email-why";
+							p id="account-email-why" class="ui-hint" {
+								"It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours."
+							}
+						}
+						(save_bar(&["pname"]))
+					}
 				}))
-				dl class="ui-facts-col" {
-					div { dt class="ui-hint" { "Name" } dd class="text-sm" { (ctx.user.name) } }
-					div { dt class="ui-hint" { "Email" } dd class="text-sm" { (email) } }
-				}
 			}))
-		}))
-		(theme_card())
+			(appearance_card(&ctx, Back::Account))
+		}
 	};
 	let lede = format!("{} · {email}", ctx.user.name);
 	app_page(
@@ -81,6 +102,29 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 		&settings_body_with("Profile", &lede, None, &content),
 	)
 	.into_response()
+}
+
+#[derive(Deserialize)]
+struct NameSignals {
+	pname: String,
+}
+
+async fn rename(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	cookies: Cookies,
+	ReadSignals(sig): ReadSignals<NameSignals>,
+) -> Response {
+	match auth_service::rename_self(&s.db, ctx.user.id, &sig.pname).await {
+		Ok(_) => {
+			shell::flash(&cookies, Tone::Success, "Your name was updated.");
+			sse::signals(&json!({ "_error": "" }))
+				.and(save_bar_saved())
+				.and(sse::redirect(&url(&ctx)))
+				.into_response()
+		}
+		Err(e) => error::action(&e),
+	}
 }
 
 async fn upload(
@@ -104,3 +148,6 @@ async fn remove(State(s): State<AppState>, ctx: TeamCtx, cookies: Cookies) -> Re
 	let result = avatars::service::clear_user(&s.db, ctx.user.id, ctx.user.id).await;
 	answer(&cookies, &url(&ctx), result, "Your picture was removed.")
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,13 +1,15 @@
-//! Generates the web UI stylesheet into `$OUT_DIR/app.css`, in three parts:
+//! Generates the web UI stylesheet into `$OUT_DIR/app.css`, in four parts:
 //!
 //! 1. `src/theme.css`: the design tokens and fonts;
 //! 2. `src/components.css`: hand-written rules for what utilities cannot express
 //!    (top layer, anchor positioning, `@starting-style`, view transitions, ...);
-//! 3. the utilities: encre-css scans the templates under `src` for
+//! 3. `src/css/*.css`, in file name order: one stylesheet per area of the app, so that two
+//!    changes to different areas never touch the same file;
+//! 4. the utilities: encre-css scans the templates under `src` for
 //!    Tailwind-compatible classes and emits only the CSS they use.
 //!
 //! A class in a template must be a utility encre-css knows or a `.class` defined in
-//! `components.css`; anything else fails the build instead of silently styling nothing.
+//! `components.css` or a file of `src/css`; anything else fails the build instead of silently styling nothing.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -41,9 +43,18 @@ fn main() {
 	let theme = fs::read_to_string(Path::new(UI_DIR).join("theme.css")).expect("read theme.css");
 	let components =
 		fs::read_to_string(Path::new(UI_DIR).join("components.css")).expect("read components.css");
-	let own_classes = css_classes(&components);
 	assert_balanced("theme.css", &theme);
 	assert_balanced("components.css", &components);
+	let mut hand_written = squeeze(&components);
+	let mut own_classes = css_classes(&components);
+	// The directory is below `src`, so the rerun rule above covers it.
+	let areas = stylesheets(&Path::new(UI_DIR).join("css"));
+	for (name, css) in &areas {
+		assert_balanced(name, css);
+		own_classes.extend(css_classes(css));
+		hand_written.push('\n');
+		hand_written.push_str(&squeeze(css));
+	}
 	let tokens = color_tokens(&theme);
 	let full = encre_config(&tokens, encre_css::Preflight::default());
 	let check = encre_config(&tokens, encre_css::Preflight::None);
@@ -60,7 +71,7 @@ fn main() {
 	unknown.dedup();
 	assert!(
 		unknown.is_empty(),
-		"neither encre-css nor components.css generates CSS for these classes in src: {unknown:?}"
+		"neither encre-css nor a hand-written stylesheet generates CSS for these classes in src: {unknown:?}"
 	);
 
 	let utilities = without_moz_focusring(&encre_css::generate(
@@ -70,9 +81,27 @@ fn main() {
 	let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("app.css");
 	fs::write(
 		out,
-		format!("{}\n{}\n{utilities}", squeeze(&theme), squeeze(&components)),
+		format!("{}\n{hand_written}\n{utilities}", squeeze(&theme)),
 	)
 	.expect("write app.css");
+}
+
+/// Every `*.css` directly in `dir` with its contents, in file name order, so the cascade does
+/// not depend on the order the file system lists them in.
+fn stylesheets(dir: &Path) -> Vec<(String, String)> {
+	let mut paths: Vec<PathBuf> = fs::read_dir(dir)
+		.expect("read src/css")
+		.map(|entry| entry.expect("read src/css entry").path())
+		.filter(|path| path.extension().is_some_and(|e| e == "css"))
+		.collect();
+	paths.sort();
+	paths
+		.iter()
+		.map(|path| {
+			let css = fs::read_to_string(path).expect("read area stylesheet");
+			(path.display().to_string(), css)
+		})
+		.collect()
 }
 
 /// Removes the preflight rule `:-moz-focusring { outline: auto }`. Only Firefox knows that

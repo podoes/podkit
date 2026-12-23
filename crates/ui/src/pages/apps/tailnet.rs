@@ -1,4 +1,4 @@
-//! The Tailnet page: serve the application on the team's tailnet, at
+//! The tailnet part of the Networks page: serve the application on the team's tailnet, at
 //! `https://<name>.<tailnet>.ts.net`, by a sidecar next to it.
 //!
 //! The card is one fragment (`#tailnet-card`). Starting and removing run in a job, so while
@@ -8,20 +8,21 @@
 
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page};
+use super::{AppPath, app_url, moved_to};
 use crate::components::{
 	BannerKind, INPUT, LABEL, Size, Tone, Variant, badge, banner, button_class, card, card_content,
-	card_section, icon, link_button,
+	card_section, dialog, dialog_cancel, icon, link_button,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse, status};
+use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::state::AppState;
@@ -32,7 +33,7 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/tailnet",
-			get(tailnet_page).post(enable),
+			get(moved).post(enable),
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/tailnet/card",
@@ -52,6 +53,7 @@ fn signals(view: &AppView) -> serde_json::Value {
 			.as_ref()
 			.map_or(view.suggested_hostname.as_str(), |e| e.hostname.as_str()),
 		"_tn_error": "",
+		"_tn_want": false,
 	})
 }
 
@@ -77,6 +79,52 @@ fn error_line() -> Markup {
 	}
 }
 
+/// The switch row at the top of the card. Turning it on only opens the form below it; nothing
+/// is changed until the form is sent.
+fn expose_row(on: bool, disabled: bool, on_change: Option<&str>) -> Markup {
+	html! {
+		div class="ui-check-row" {
+			input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" checked[on] disabled[disabled]
+				"data-on:change"=[on_change];
+			div class="min-w-0" {
+				label for="tn-expose" class="ui-check-title" { "Expose on the tailnet" }
+				small { "Reachable at an https address from your devices on Tailscale, with no public route." }
+			}
+		}
+	}
+}
+
+/// The node's address, its tags and how it is doing.
+fn exposure_facts(exposure: &Exposure, tags: &[String]) -> Markup {
+	html! {
+		dl class="ui-fact-cols" {
+			div {
+				dt { "Tailnet name" }
+				dd {
+					@if let Some(url) = exposure.url() {
+						a href=(url) class="inline-flex min-w-0 items-center gap-1 hover:underline" target="_blank" rel="noopener noreferrer" {
+							span class="break-all" { (url) }
+							(icon("external-link"))
+						}
+					} @else {
+						"Node " code class="font-mono" { (exposure.hostname) }
+					}
+				}
+			}
+			@if !tags.is_empty() {
+				div {
+					dt { "Tags" }
+					dd { code class="font-mono break-all" { (tags.join(", ")) } }
+				}
+			}
+			div {
+				dt { "State" }
+				dd { (status_badge(exposure.status)) }
+			}
+		}
+	}
+}
+
 /// The card. `base` is the application's address; `settings_url` is where the auth key is set.
 fn tailnet_card(
 	base: &str,
@@ -94,40 +142,16 @@ fn tailnet_card(
 	html! {
 		div id="tailnet-card" {
 			(card(&html! {
-				(card_section(
-					"Tailscale",
-					Some("Serve this application only on your tailnet, with no public route. It gets an https address that only your tailnet devices can open."),
-					None,
-				))
+				(card_section("Tailscale", None, None))
 				(card_content(&html! {
 					div class="flex flex-col gap-4" {
 						@if let Some(exposure) = &view.exposure {
 							(status::poll(&poll_url, in_flight(exposure)))
-							dl class="ui-facts ui-facts-row" {
-								div {
-									dt { "Tailnet name" }
-									dd {
-										@if let Some(url) = exposure.url() {
-											a href=(url) class="inline-flex min-w-0 items-center gap-1 hover:underline" target="_blank" rel="noopener noreferrer" {
-												span class="break-all" { (url) }
-												(icon("external-link"))
-											}
-										} @else {
-											"Node " code class="font-mono" { (exposure.hostname) }
-										}
-									}
-								}
-								@if !view.settings.tags.is_empty() {
-									div {
-										dt { "Tags" }
-										dd { code class="font-mono break-all" { (view.settings.tags.join(", ")) } }
-									}
-								}
-								div {
-									dt { "State" }
-									dd { (status_badge(exposure.status)) }
-								}
-							}
+							// Unticking asks first; the box only goes off when the node is gone.
+							(expose_row(true, !can_delete || exposure.status == ExposureStatus::Removing, Some(
+								"el.checked = true; document.getElementById('tailnet-off').showModal()"
+							)))
+							(exposure_facts(exposure, &view.settings.tags))
 							@if exposure.url().is_some() {
 								p class="text-sm text-muted-foreground" { "Open it from a device signed in to the same tailnet." }
 							}
@@ -138,17 +162,31 @@ fn tailnet_card(
 								p class="text-sm text-muted-foreground" { "The sidecar is starting and joining the tailnet. This can take a minute while its image is pulled." }
 							}
 							(error_line())
-							div class="flex flex-wrap gap-3" {
-								@if exposure.status == ExposureStatus::Failed && can_create {
+							@if exposure.status == ExposureStatus::Failed && can_create {
+								div {
 									button type="button" class=(button_class(Variant::Default, Size::Md))
 										"data-on:click"={ "$tn_hostname = " (js_string(&exposure.hostname)) "; @post(" (js_string(&format!("{base}/tailnet"))) ")" } { "Try again" }
 								}
-								@if can_delete && exposure.status != ExposureStatus::Removing {
-									button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(remove) { "Turn off" }
-								}
 							}
-							p class="text-sm text-muted-foreground" { "Turning it off signs the node out of the tailnet and removes the sidecar and its saved identity." }
+							@if can_delete {
+								(dialog(
+									"tailnet-off",
+									"Take it off the tailnet?",
+									Some(&format!(
+										"{} stops answering your devices. The node is signed out of the tailnet, and the sidecar and its saved identity are removed.",
+										exposure.url().unwrap_or_else(|| exposure.hostname.clone())
+									)),
+									&html! {},
+									&html! {
+										(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Keep it" }))
+										form method="dialog" {
+											button class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(remove) { "Turn off" }
+										}
+									},
+								))
+							}
 						} @else if !view.settings.has_auth_key {
+							(expose_row(false, true, None))
 							(banner(
 								BannerKind::Warning,
 								None,
@@ -156,7 +194,8 @@ fn tailnet_card(
 								Some(&link_button(Variant::Outline, Size::Sm, settings_url, &html! { "Settings \u{2192} Tailscale" })),
 							))
 						} @else if can_create {
-							form class="flex flex-col gap-4" "data-on:submit"=(enable) {
+							(expose_row(false, false, Some("$_tn_want = el.checked")))
+							form class="flex flex-col gap-4" "data-on:submit"=(enable) "data-show"="$_tn_want" style="display: none" {
 								label class=(LABEL) for="tn-hostname" {
 									"Node name"
 								}
@@ -171,6 +210,7 @@ fn tailnet_card(
 								}
 							}
 						} @else {
+							(expose_row(false, true, None))
 							p class="text-sm text-muted-foreground" { "This application is not on the tailnet." }
 						}
 					}
@@ -180,27 +220,32 @@ fn tailnet_card(
 	}
 }
 
-async fn tailnet_page(
-	State(s): State<AppState>,
-	ctx: TeamCtx,
-	Path((_, project, app)): AppPath,
+/// The card with its signals, for the Networks page.
+pub(super) async fn section(
+	s: &AppState,
+	ctx: &TeamCtx,
+	app: &ApplicationView,
 ) -> Result<Markup, Response> {
-	forbid_unless_allowed(&ctx, Tab::Tailnet)?;
-	let (project, app) = load(&s, &ctx, project, app).await?;
-	let view = service::view(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+	let view = service::view(s, ctx.user.id, ctx.team.id, app.project_id, app.id)
 		.await
-		.map_err(|e| error::page(&ctx, &e))?;
+		.map_err(|e| error::page(ctx, &e))?;
 	let card = tailnet_card(
-		&app_url(ctx.team.id, project.id, app.id),
+		&app_url(ctx.team.id, app.project_id, app.id),
 		&view,
 		ctx.perms.can(Action::Create, Resource::Domain),
 		ctx.perms.can(Action::Delete, Resource::Domain),
 		&settings_url(ctx.team.id),
 	);
-	let content = html! {
-		div data-signals=(signals(&view).to_string()) { (card) }
-	};
-	Ok(page(&s, &ctx, &project, &app, Tab::Tailnet, &content).await)
+	Ok(html! { div data-signals=(signals(&view).to_string()) { (card) } })
+}
+
+/// Where this page's address leads now.
+async fn moved(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Redirect, Response> {
+	moved_to(&s, &ctx, project, app, "networks").await
 }
 
 async fn refreshed(

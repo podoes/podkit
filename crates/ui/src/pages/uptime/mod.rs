@@ -28,7 +28,7 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::pages::logs::{Activity, activity_tabs};
+use crate::pages::logs::{Monitoring, monitoring_tabs};
 use crate::pages::projects::cards::relative_time;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -358,7 +358,7 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 					}
 				}
 			}
-			(activity_tabs(&ctx, Activity::Uptime))
+			(monitoring_tabs(&ctx, Monitoring::Uptime))
 			@if rows.is_empty() {
 				(empty_state(
 					"globe",
@@ -415,6 +415,7 @@ async fn save_status(
 	.await;
 	match saved {
 		Ok(()) => save_bar_saved_in("status")
+			.and(sse::toast("Status page saved"))
 			.and(sse::redirect(&list_url(ctx.team.id)))
 			.into_response(),
 		Err(e) => sse::signals(&serde_json::json!({ "_status_error": error::message(&e) }))

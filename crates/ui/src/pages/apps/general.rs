@@ -1,6 +1,7 @@
-//! The General page: the application's source, build, port, limits and health check. Someone
-//! who may update it gets the form; anyone else gets the same facts as text. Changes apply on
-//! the next deploy, and credentials are write-only: the hints say whether one is stored.
+//! The General page: the application's name, source, build and port. Someone who may update it
+//! gets the form; anyone else gets the same facts as text, with the limits and health check too,
+//! whose form is on the Advanced page. Changes apply on the next deploy, and credentials are
+//! write-only: the hints say whether one is stored.
 //!
 //! The Replicas page posts to this page's route too, with its own fields alone.
 
@@ -15,13 +16,13 @@ use serde_json::json;
 use super::form::{
 	AppSignals, build_fields, clear_credentials, deploy_key_field, git_source_fields,
 	git_token_hint, identity_fields, image_source_fields, load_keys, prefilled_signals,
-	registry_hint, runtime_fields,
+	registry_hint,
 };
 use super::health;
 use super::provider_source::{provider_fields, provider_label};
 use super::replicas;
 use super::{AppPath, Tab, app_url, load, page, phone_head, toast_ok};
-use crate::components::{card, card_content, card_section, save_bar, save_bar_saved};
+use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::pages::server_pick::{placed, placed_note};
 use crate::{error, sse};
@@ -52,8 +53,6 @@ const SAVE_FIELDS: &[&str] = &[
 	"registry_username",
 	"registry_password",
 	"container_port",
-	"memory_limit_mb",
-	"cpu_limit",
 ];
 
 pub fn router() -> Router<AppState> {
@@ -153,12 +152,20 @@ fn section(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
 	})
 }
 
-/// Every signal the form's fields are bound to: the application's and the Health section's.
-fn form_signals(app: &ApplicationView, health: Option<&HealthConfig>) -> String {
-	let mut signals: serde_json::Map<String, serde_json::Value> =
-		serde_json::from_str(&prefilled_signals(app)).unwrap_or_default();
-	signals.extend(health::signals(health));
-	serde_json::Value::Object(signals).to_string()
+/// The one runtime setting of this page: the port. The limits are still in the page's signals,
+/// so saving here sends them back unchanged.
+fn port_field(base: &str) -> Markup {
+	html! {
+		label class=(LABEL) {
+			"Container port"
+			input class=(INPUT) type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000"
+				autocomplete="off" "data-bind:container_port";
+			span class=(super::form::HELP) { "The port the application listens on inside its container." }
+		}
+		p class="ui-hint" {
+			"Memory, processor and the health check are on " a class="ui-link" href=(format!("{base}/advanced")) { "Advanced" } "."
+		}
+	}
 }
 
 #[allow(
@@ -173,16 +180,14 @@ fn edit_form(
 	registries: &[Registry],
 	team: TeamId,
 	provider: Option<&str>,
-	health_config: Option<&HealthConfig>,
 	why: Option<&(Policy, String)>,
 ) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		crate::sse::js_string(&format!("{base}/settings"))
 	);
-	let watched: Vec<&str> = SAVE_FIELDS.iter().chain(health::FIELDS).copied().collect();
 	html! {
-		div class="flex flex-col gap-6" data-signals=(form_signals(app, health_config)) {
+		div class="flex flex-col gap-6" data-signals=(prefilled_signals(app)) {
 			form class="flex flex-col gap-6" "data-on:submit"=(save) {
 				(section(
 					"Application",
@@ -202,13 +207,8 @@ fn edit_form(
 						(section("Build", None, &build_fields()))
 					}
 				}
-				(section("Runtime", None, &runtime_fields()))
-				(section(
-					"Health",
-					Some("Deploys wait for the new container to be healthy before it takes over. Applies from the next deploy."),
-					&health::fields(),
-				))
-				(save_bar(&watched))
+				(section("Runtime", None, &port_field(base)))
+				(save_bar(SAVE_FIELDS))
 			}
 		}
 	}
@@ -229,11 +229,6 @@ async fn general_page(
 			.map(|p| p.name),
 		None => None,
 	};
-	let health_config =
-		health_gate::service::get(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
-			.await
-			.ok()
-			.flatten();
 	let why = placed(&s, Kind::Application, app.id.0).await;
 	let content = if ctx.perms.can(Action::Update, Resource::Application) {
 		let (keys, can_create_key) = load_keys(&s, &ctx).await;
@@ -248,10 +243,14 @@ async fn general_page(
 			&registries,
 			ctx.team.id,
 			provider.as_deref(),
-			health_config.as_ref(),
 			why.as_ref(),
 		)
 	} else {
+		let health_config =
+			health_gate::service::get(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
+				.await
+				.ok()
+				.flatten();
 		html! { div class="flex flex-col gap-6" { (summary(&app, provider.as_deref(), health_config.as_ref(), why.as_ref())) } }
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Settings, &content).await)
@@ -273,21 +272,7 @@ async fn save(
 		// The stored kind decides the fields; a client cannot change it.
 		let current = service::get(&s.db, ctx.user.id, ctx.team.id, project, app).await?;
 		let input = sig.input(Some(current.source_kind))?;
-		// The health fields are checked before anything is stored, so a bad number cannot
-		// leave the application half saved.
-		let health = health::input(&sig).map(|form| form.parse()).transpose()?;
 		service::update(&s, ctx.user.id, ctx.team.id, project, app, input).await?;
-		if let Some(parsed) = health {
-			health_gate::service::save(
-				&s.db,
-				ctx.user.id,
-				ctx.team.id,
-				project,
-				app,
-				parsed.as_ref(),
-			)
-			.await?;
-		}
 		service::get(&s.db, ctx.user.id, ctx.team.id, project, app).await
 	}
 	.await;

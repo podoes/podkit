@@ -14,9 +14,9 @@ use tower_cookies::Cookies;
 use super::administration::confirm_dialog;
 use super::frame::{settings_body_with, settings_crumbs};
 use crate::components::{
-	AvatarField, INPUT, LABEL, MarkSize, Size, Tone, Variant, avatar_field, button_class, card,
-	card_content, card_heading, card_section, dialog_open_button, icon, save_bar, save_bar_saved,
-	team_mark,
+	AvatarField, INPUT, LABEL, MarkSize, SELECT, Size, Tone, Variant, avatar_field, button_class,
+	card, card_content, card_heading, card_section, dialog_open_button, icon, later_controls,
+	save_bar, save_bar_saved, soon_tag, team_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -67,6 +67,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 								span class="ui-hint" { "Shown in the sidebar and the team switcher." }
 							}
 							(slug(&ctx))
+							(default_server())
 						}))
 					}))
 					(save_bar(&["name"]))
@@ -84,6 +85,8 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}))
 				}))
 			}
+			(smtp_card(&s, &ctx))
+			(integrations_card(&ctx))
 			(card(&html! {
 				(card_heading("Team picture", Some("Shown beside the team's name in the sidebar and the team switcher.")))
 				(card_content(&html! {
@@ -164,11 +167,92 @@ fn danger_zone(ctx: &TeamCtx, url: &str) -> Markup {
 fn slug(ctx: &TeamCtx) -> Markup {
 	html! {
 		div class="ui-field-group" {
-			span class="ui-hint" { "Slug" }
-			p class="font-mono text-sm" { (ctx.team.slug) }
-			p class="ui-hint" { "The short name the team was created with. It does not change." }
+			label class=(LABEL) for="team-slug" { "Slug" }
+			input id="team-slug" class={ (INPUT) " font-mono" } type="text" readonly value=(ctx.team.slug) aria-describedby="team-slug-why";
+			p id="team-slug-why" class="ui-hint" { "The short name the team was created with. It does not change." }
 		}
 	}
+}
+
+/// Designed, not built: every application picks its server when it is made.
+fn default_server() -> Markup {
+	later_controls(
+		"default-server",
+		&html! {
+			label class=(LABEL) {
+				span { "Default server for new apps " (soon_tag()) }
+				select class=(SELECT) { option { "Chosen for each app" } }
+			}
+		},
+	)
+}
+
+/// The instance's mail relay, read-only: it comes from the environment, so it is shown and
+/// not edited. Its address and login are the administrator's business; everyone else sees
+/// only whether mail works.
+fn smtp_card(s: &AppState, ctx: &TeamCtx) -> Markup {
+	let relay = s.config.smtp.as_ref();
+	let field = |id: &str, label: &str, value: &str| {
+		html! {
+			div class="ui-field-group" {
+				label class=(LABEL) for=(id) { (label) }
+				input id=(id) class={ (INPUT) " font-mono" } type="text" readonly value=(value);
+			}
+		}
+	};
+	card(&html! {
+		(card_heading("Email (SMTP)", Some("Sends password resets and invitations. Alert emails have their own channel under Notifications.")))
+		(card_content(&html! {
+			@match relay {
+				Some(relay) if ctx.instance_admin => {
+					div class="ui-pair" {
+						(field("smtp-host", "SMTP host", &relay.host))
+						(field("smtp-port", "Port", &relay.port.to_string()))
+					}
+					div class="ui-pair" {
+						(field("smtp-user", "Username", relay.username.as_deref().unwrap_or("None")))
+						(field("smtp-password", "Password", if relay.password.is_some() { "Set, never shown" } else { "None" }))
+					}
+					(field("smtp-from", "Send as", &relay.from))
+					p class="ui-hint" { "Set with the SMTP_* variables where podkit runs; restart to change it." }
+				}
+				Some(_) => { p class="text-sm" { "Email is set up on this podkit. Its administrator manages it." } }
+				None => {
+					p class="text-sm" { "Email is not set up, so podkit cannot send password resets or invitations." }
+					p class="ui-hint" { "Whoever runs podkit turns it on with SMTP_HOST, SMTP_FROM and PUBLIC_URL." }
+				}
+			}
+			(later_controls("smtp-test", &html! {
+				div { button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Send a test email " (soon_tag()) } }
+			}))
+		}))
+	})
+}
+
+/// The integrations whose keys live on pages of their own.
+fn integrations_card(ctx: &TeamCtx) -> Markup {
+	let base = format!("/teams/{}", ctx.team.id);
+	let row = |title: &str, text: &str, href: String| {
+		html! {
+			li class="ui-sec-item" {
+				div class="ui-sec-main" { b { (title) } small class="ui-hint" { (text) } }
+				div class="ui-actions" {
+					a class=(button_class(Variant::Outline, Size::Md)) href=(href) {
+						"Manage" span class="ui-visually-hidden" { " " (title) }
+					}
+				}
+			}
+		}
+	};
+	card(&html! {
+		(card_heading("Integrations", Some("Keys podkit uses on your behalf.")))
+		ul class="ui-sec-list" aria-label="Integrations" {
+			(row("Tailscale auth key", "Puts applications on your tailnet.", format!("{base}/settings/tailscale")))
+			@if ctx.perms.can(Action::Read, Resource::Model) {
+				(row("Hugging Face token", "For gated models and higher download limits.", format!("{base}/models/settings")))
+			}
+		}
+	})
 }
 
 #[derive(Deserialize)]

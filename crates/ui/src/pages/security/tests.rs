@@ -371,7 +371,7 @@ async fn scanning_ui_scan_again_queues_one_and_needs_create_permission(db: PgPoo
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn scanning_ui_the_server_page_sets_scanning_and_its_limits(db: PgPool) {
 	let p = Page::scanned(db).await;
-	let server = format!("/teams/{}/servers/{}", p.f.team, p.f.server);
+	let server = format!("/teams/{}/servers/{}/settings", p.f.team, p.f.server);
 	let (_, body) = p.get(&server).await;
 	assert_contains(page_main(&body), "Image scanning");
 	assert_contains(page_main(&body), "data-bind:scan_enabled");

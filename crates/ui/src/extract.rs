@@ -8,7 +8,7 @@ use axum::extract::{FromRequestParts, RawPathParams};
 use axum::http::{Method, request::Parts};
 use axum::response::{IntoResponse, Redirect, Response};
 
-use super::{error, sse};
+use super::{error, shell, sse};
 use podkit_core::auth::permission::{self, Action, Permissions, Resource as Perm};
 use podkit_core::auth::{SessionToken, session, users};
 use podkit_core::environments::{self, Environment};
@@ -19,6 +19,7 @@ use podkit_core::ids::{
 use podkit_core::projects::nav::NavProject;
 use podkit_core::projects::{self, Project};
 use podkit_core::servers::AgentSummary;
+use podkit_core::sidebar::{self, LiveDeploy, Prefs as SidePrefs, ResourceRef};
 use podkit_core::state::AppState;
 use podkit_core::teams::{self, Team};
 
@@ -114,6 +115,12 @@ pub struct TeamCtx {
 	/// The team's projects and their resources' states, for the sidebar. Read on page loads
 	/// only.
 	pub nav: Vec<NavProject>,
+	/// How the person arranged the sidebar. Like the two below, read on page loads only.
+	pub side: SidePrefs,
+	/// The deployment the sidebar's card is about.
+	pub live: Option<LiveDeploy>,
+	/// Uptime checks down and scheduled jobs that failed, for Monitoring's badge.
+	pub wrong: sidebar::Wrong,
 	/// Whether the user may create a team (`TEAM_CREATION`); the switcher offers it only then.
 	pub can_create_team: bool,
 	/// Whether the person is the instance administrator; the menu offers Administration
@@ -121,12 +128,11 @@ pub struct TeamCtx {
 	pub instance_admin: bool,
 }
 
-/// A project page's place in the hierarchy: the project, its siblings, and the
+/// A project page's place in the hierarchy: the project and the
 /// environment in view (`?environment=<id>`, else the project's first).
 #[derive(Debug, Clone)]
 pub struct ProjectScope {
 	pub project: Project,
-	pub projects: Vec<Project>,
 	pub environments: Vec<Environment>,
 	pub environment: Environment,
 }
@@ -198,12 +204,6 @@ impl ProjectScope {
 		let project = projects::service::find(&state.db, user, team, project_id)
 			.await
 			.ok()?;
-		let projects = projects::service::list(&state.db, user, team)
-			.await
-			.ok()?
-			.into_iter()
-			.map(|s| s.project)
-			.collect();
 		let environments = environments::service::list(&state.db, user, team, project_id)
 			.await
 			.ok()?;
@@ -227,7 +227,6 @@ impl ProjectScope {
 			.clone();
 		Some(Self {
 			project,
-			projects,
 			environments,
 			environment,
 		})
@@ -288,6 +287,53 @@ async fn nav_of(
 		.unwrap_or_default()
 }
 
+impl Resource {
+	fn side_ref(self) -> ResourceRef {
+		use podkit_core::projects::overview::ResourceKind as Kind;
+		let (kind, id) = match self {
+			Self::App(id) => (Kind::Application, id.0),
+			Self::Database(id) => (Kind::Database, id.0),
+			Self::Stack(id) => (Kind::Stack, id.0),
+			Self::Model(id) => (Kind::Model, id.0),
+		};
+		ResourceRef { kind, id }
+	}
+}
+
+impl TeamCtx {
+	/// What the sidebar says beyond the project list. A failure only leaves it out: none of
+	/// it may fail a page.
+	async fn load_side(&mut self, state: &AppState) {
+		let (db, team) = (&state.db, self.team.id);
+		self.side = sidebar::load(db, self.user.id, team)
+			.await
+			.unwrap_or_default();
+		self.live = sidebar::live_deploy(db, &self.perms, team, shell::dismissed_deploy())
+			.await
+			.unwrap_or_default();
+		self.wrong = sidebar::wrong_count(db, &self.perms, team)
+			.await
+			.unwrap_or_default();
+	}
+
+	/// Everything the sidebar shows, for the requests that only re-render it (they are not
+	/// page loads, so the extractor read none of it).
+	pub async fn load_shell(&mut self, state: &AppState) {
+		let (db, team) = (&state.db, self.team.id);
+		self.nav = podkit_core::projects::nav::sidebar(db, &self.perms, team)
+			.await
+			.unwrap_or_default();
+		if self.perms.can(Action::Read, Perm::Server) {
+			self.agents = podkit_core::servers::agent_summary(db, team).await.ok();
+			self.memory = podkit_core::servers::memory_in_use(db, team)
+				.await
+				.ok()
+				.flatten();
+		}
+		self.load_side(state).await;
+	}
+}
+
 /// Whether the switcher offers "New team"; a failed lookup hides it.
 async fn may_create_team(state: &AppState, user: &UiUser) -> bool {
 	teams::service::can_create(&state.db, state.config.team_creation, user.id)
@@ -298,6 +344,10 @@ async fn may_create_team(state: &AppState, user: &UiUser) -> bool {
 impl FromRequestParts<AppState> for TeamCtx {
 	type Rejection = Response;
 
+	#[allow(
+		clippy::too_many_lines,
+		reason = "one read of everything a team page needs"
+	)]
 	async fn from_request_parts(
 		parts: &mut Parts,
 		state: &AppState,
@@ -392,7 +442,7 @@ impl FromRequestParts<AppState> for TeamCtx {
 		let (agents, memory) = servers_of(state, parts, &perms, team_id).await;
 		let nav = nav_of(state, parts, &perms, team_id).await;
 
-		Ok(Self {
+		let mut ctx = Self {
 			can_create_team: is_navigation(&parts.method) && may_create_team(state, &user).await,
 			instance_admin: is_admin(state, parts, &user).await,
 			user,
@@ -405,7 +455,25 @@ impl FromRequestParts<AppState> for TeamCtx {
 			agents,
 			memory,
 			nav,
-		})
+			side: SidePrefs::default(),
+			live: None,
+			wrong: sidebar::Wrong::default(),
+		};
+		if is_page_load(parts) {
+			// Noted before the sidebar is read, so this page is already among the recent.
+			if let Some(resource) = resource {
+				let _ = sidebar::record_open(
+					&state.db,
+					&ctx.perms,
+					ctx.user.id,
+					team_id,
+					resource.side_ref(),
+				)
+				.await;
+			}
+			ctx.load_side(state).await;
+		}
+		Ok(ctx)
 	}
 }
 

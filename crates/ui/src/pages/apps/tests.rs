@@ -2219,6 +2219,23 @@ async fn names_are_escaped_on_the_config_tabs(db: PgPool) {
 // --- models and webhooks -------------------------------------------------------------------------------
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn an_application_without_a_repository_is_told_why_there_is_no_git_page(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	f.create_image("img", json!({})).await;
+	let id: i64 = sqlx::query_scalar("SELECT id FROM applications WHERE slug = 'img'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	for page in ["git", "previews"] {
+		let url = format!("/teams/{}/projects/{}/apps/{id}/{page}", f.team, f.project);
+		let (s, _, html) = get_html(&f.app, &url, Some(&f.cookie)).await;
+		assert_eq!(s, StatusCode::OK, "{page}");
+		assert_contains(&html, "No repository");
+		assert_not_contains(&html, "ui-save-bar");
+	}
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_models_tab_says_when_no_model_is_linked(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	let page = f.page("models").await;
@@ -2229,17 +2246,19 @@ async fn the_models_tab_says_when_no_model_is_linked(db: PgPool) {
 		&format!("/teams/{}/models/catalog?project={}", f.team, f.project),
 	);
 
-	// Taking away read model closes the tab, and its page.
+	// Taking away read model leaves the MCP servers on the page; without either it is closed.
 	let carol = f.member("carol").await;
 	let (s, _, page) = get_html(&f.app, &f.url("models"), Some(&carol)).await;
 	assert_eq!(s, StatusCode::OK);
 	assert_not_contains(&page, "Browse the model catalog");
 	revoke_permission(&db, 2, "read", "model").await;
 	let (s, _, page) = get_html(&f.app, &f.url("models"), Some(&carol)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(page_main(&page), "No model is linked");
+	assert_contains(page_main(&page), "MCP");
+	revoke_permission(&db, 2, "read", "application").await;
+	let (s, _, _) = get_html(&f.app, &f.url("models"), Some(&carol)).await;
 	assert_eq!(s, StatusCode::FORBIDDEN);
-	assert_contains(&page, "permission");
-	let (_, _, page) = get_html(&f.app, &f.url(""), Some(&carol)).await;
-	assert_not_contains(&page, &format!("{}/models\"", f.url("")));
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -2287,10 +2306,10 @@ fn health_form(extra: Value) -> Value {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn health_gate_section_is_on_the_general_tab_and_prefilled(db: PgPool) {
+async fn health_gate_section_is_on_the_advanced_page_and_prefilled(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let page = f.page("settings").await;
-	assert_contains(&page, "Health");
+	let page = f.page("advanced").await;
+	assert_contains(&page, "Health check");
 	assert_contains(&page, "Wait for the new container");
 	assert_contains(&page, "&quot;hc_mode&quot;:&quot;off&quot;");
 	// The save bar and its dirty dialog watch the new fields like the old ones.
@@ -2305,7 +2324,7 @@ async fn health_gate_section_is_on_the_general_tab_and_prefilled(db: PgPool) {
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn health_gate_saving_stores_the_settings_and_the_page_shows_them_back(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let uri = f.url("settings");
+	let uri = f.url("advanced");
 	let mut form = f.form("web", json!({}));
 	merge(&mut form, health_form(json!({})));
 	assert_contains(&f.post(&uri, &form).await, "Settings saved");
@@ -2313,7 +2332,7 @@ async fn health_gate_saving_stores_the_settings_and_the_page_shows_them_back(db:
 		health::settings(&db, f.application).await,
 		Some(("http".into(), "/up".into(), 204, 2, 10))
 	);
-	let page = f.page("settings").await;
+	let page = f.page("advanced").await;
 	assert_contains(&page, "&quot;hc_mode&quot;:&quot;http&quot;");
 	assert_contains(&page, "&quot;hc_path&quot;:&quot;/up&quot;");
 	assert_contains(&page, "&quot;hc_wait&quot;:&quot;45&quot;");
@@ -2336,9 +2355,26 @@ async fn health_gate_saving_stores_the_settings_and_the_page_shows_them_back(db:
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_runtime_form_changes_only_limits_and_health(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let before = f.page("settings").await;
+	let sent = json!({
+		"memory_limit_mb": "256", "cpu_limit": "1.5",
+		// Nothing else a client sends may reach the application.
+		"name": "Renamed", "container_port": "9999",
+	});
+	assert_contains(&f.post(&f.url("advanced"), &sent).await, "Settings saved");
+	let page = f.page("settings").await;
+	assert_contains(&page, "&quot;memory_limit_mb&quot;:&quot;256&quot;");
+	assert_not_contains(&page, "Renamed");
+	assert_not_contains(&page, "9999");
+	assert_contains(&before, "&quot;memory_limit_mb&quot;:&quot;&quot;");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn health_gate_a_bad_number_refuses_the_whole_save(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let uri = f.url("settings");
+	let uri = f.url("advanced");
 	for (extra, message) in [
 		(
 			json!({ "hc_interval": "abc" }),
@@ -2348,15 +2384,18 @@ async fn health_gate_a_bad_number_refuses_the_whole_save(db: PgPool) {
 		(json!({ "hc_retries": "99" }), "retries must be between"),
 		(json!({ "hc_wait": "1" }), "deploy wait must be between"),
 	] {
-		let mut form = f.form("web", json!({ "name": "Renamed" }));
+		let mut form = f.form("web", json!({ "memory_limit_mb": "512" }));
 		merge(&mut form, health_form(extra));
 		let body = f.post(&uri, &form).await;
 		assert_contains(&body, message);
 		assert_not_contains(&body, "Settings saved");
 	}
-	// Nothing was stored, not even the name that was fine.
+	// Nothing was stored, not even the limit that was fine.
 	assert_eq!(health::settings(&db, f.application).await, None);
-	assert_not_contains(&f.page("settings").await, "Renamed");
+	assert_contains(
+		&f.page("advanced").await,
+		"&quot;memory_limit_mb&quot;:&quot;&quot;",
+	);
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -2367,9 +2406,10 @@ async fn health_gate_a_reader_sees_text_and_a_forged_post_changes_nothing(db: Pg
 		&mut form,
 		health_form(json!({ "hc_command": "<script>alert(1)</script>", "hc_mode": "command" })),
 	);
-	f.post(&f.url("settings"), &form).await;
+	f.post(&f.url("advanced"), &form).await;
 	let carol = f.member("carol").await;
 
+	// Someone who cannot update reads the settings as text on the General page.
 	let (_, _, page) = get_html(&f.app, &f.url("settings"), Some(&carol)).await;
 	let main = page_main(&page);
 	assert_contains(main, "Health");
@@ -2381,7 +2421,7 @@ async fn health_gate_a_reader_sees_text_and_a_forged_post_changes_nothing(db: Pg
 
 	let mut forged = f.form("web", json!({}));
 	merge(&mut forged, health_form(json!({ "hc_mode": "off" })));
-	let (_, _, body) = post_signals(&f.app, &f.url("settings"), Some(&carol), &forged).await;
+	let (_, _, body) = post_signals(&f.app, &f.url("advanced"), Some(&carol), &forged).await;
 	assert_contains(&body, "You don't have permission to do that.");
 	assert_eq!(
 		health::settings(&db, f.application).await.unwrap().0,
@@ -2394,10 +2434,10 @@ async fn health_gate_another_team_cannot_reach_or_change_the_settings(db: PgPool
 	let f = Fixture::with_web(&db).await;
 	let mut form = f.form("web", json!({}));
 	merge(&mut form, health_form(json!({})));
-	f.post(&f.url("settings"), &form).await;
+	f.post(&f.url("advanced"), &form).await;
 	let (bob_cookie, bob_team) = ui_session(&f.app, "bob").await;
 	let theirs = format!(
-		"/teams/{bob_team}/projects/{}/apps/{}/settings",
+		"/teams/{bob_team}/projects/{}/apps/{}/advanced",
 		f.project, f.application
 	);
 	let (s, _, body) = get_html(&f.app, &theirs, Some(&bob_cookie)).await;
@@ -2610,7 +2650,14 @@ async fn another_team_is_refused_every_settings_page_and_cannot_change_replicas(
 		f.project, f.application
 	);
 	for page in [
-		"settings", "edge", "access", "tailnet", "replicas", "canary", "failover", "sleep",
+		"settings",
+		"edge",
+		"access",
+		"networks",
+		"replicas",
+		"canary",
+		"availability",
+		"models",
 		"previews",
 	] {
 		let (s, _, _) = get_html(&f.app, &format!("{theirs}/{page}"), Some(&bob_cookie)).await;
@@ -2618,6 +2665,19 @@ async fn another_team_is_refused_every_settings_page_and_cannot_change_replicas(
 		// The same page of her own application opens for its owner.
 		let (s, _, _) = get_html(&f.app, &f.url(page), Some(&f.cookie)).await;
 		assert_eq!(s, StatusCode::OK, "{page}");
+	}
+	// An address a page used to have leads its owner on, and tells nobody else it exists.
+	for (old, new) in [
+		("failover", "availability"),
+		("sleep", "availability"),
+		("mcp", "models"),
+		("tailnet", "networks"),
+	] {
+		let (s, _, _) = get_html(&f.app, &format!("{theirs}/{old}"), Some(&bob_cookie)).await;
+		assert_eq!(s, StatusCode::NOT_FOUND, "{old}");
+		let (s, headers, _) = get_html(&f.app, &f.url(old), Some(&f.cookie)).await;
+		assert_eq!(s, StatusCode::SEE_OTHER, "{old}");
+		assert_eq!(headers[axum::http::header::LOCATION], f.url(new).as_str());
 	}
 	let forged = replicas_form(json!({ "rp_count": "9" }));
 	let (_, _, body) = post_signals(
@@ -2813,7 +2873,7 @@ async fn sleep_page_says_why_it_cannot_be_turned_on_while_the_server_runs_traefi
 		.execute(&db)
 		.await
 		.unwrap();
-	let page = f.page("sleep").await;
+	let page = f.page("availability").await;
 	assert_contains(&page, "Sleep when idle");
 	assert_contains(&page, "Sleeping when idle needs podgate on this server.");
 	let saved = f
@@ -2840,7 +2900,7 @@ async fn sleep_card_saves_and_the_header_says_sleeping_once_the_agent_reported_i
 		"Saved",
 	);
 	assert_eq!(stored_sleep(&db, f.application).await, (Some(300), 45));
-	let page = f.page("sleep").await;
+	let page = f.page("availability").await;
 	assert_contains(&page, "&quot;sl_idle&quot;:&quot;300&quot;");
 	assert_contains(&page, "&quot;sl_wake&quot;:&quot;45&quot;");
 	assert_not_contains(&page, "Sleeping when idle needs");
@@ -2964,4 +3024,58 @@ async fn deploy_asks_for_what_would_change_and_shows_names_never_values(db: PgPo
 	assert_contains(&body, "Names only; values are never shown.");
 	assert_not_contains(&body, "hunter2");
 	assert_not_contains(&body, "postgres://");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_release_that_was_taken_over_reads_replaced_and_missing_uptime_says_so(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	f.seed(100, "stopped", Some("img:1"), None).await;
+	f.seed(101, "running", Some("img:2"), Some("c1")).await;
+
+	let (_, page) = f.get(&f.url("")).await;
+	assert_contains(&page, ">Replaced</span>");
+	assert_contains(&page, ">Live</span>");
+	// No check watches it: an honest prompt, not an invented strip.
+	assert_contains(&page, "No uptime check watches this application");
+	assert_not_contains(&page, "ui-uptime");
+	// The audit log is still there, behind a disclosure.
+	assert_contains(&page, "class=\"ui-app-activity\"");
+
+	let list = f.page("deployments").await;
+	assert_contains(&list, ">Replaced</span>");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn requests_says_it_is_coming_and_is_the_404_for_another_team(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let page = f.page("requests").await;
+	assert_contains(&page, "Coming later");
+	assert_contains(&page, "No requests are recorded yet.");
+	assert_contains(&page, "disabled");
+	let (_, bob_team) = ui_session(&f.app, "bob").await;
+	let stranger = ui_login(&f.app, "bob").await;
+	assert_ne!(bob_team, f.team);
+	let (status, _, _) = get_html(&f.app, &f.url("/requests"), Some(&stranger)).await;
+	assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn variables_say_which_values_the_running_container_has_not_got(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	f.set_env("KEEP", "s3cret-value").await;
+	f.set_env("FRESH", "v").await;
+	f.seed(100, "running", Some("img:1"), None).await;
+	sqlx::query(
+		"UPDATE deployments SET deployed_config = '{\"source\":\"\",\"env\":{\"KEEP\":\"old\"},\"settings\":{}}'::jsonb WHERE id = 100",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	let page = f.page("env").await;
+	assert_contains(&page, "Changed since deploy");
+	assert_contains(&page, "Not deployed yet");
+	assert_contains(&page, "Needs attention");
+	assert_contains(&page, "What you can reference");
+	assert_not_contains(&page, "s3cret-value");
 }

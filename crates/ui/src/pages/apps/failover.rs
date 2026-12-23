@@ -3,18 +3,22 @@
 
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot};
-use crate::components::{card, card_content, card_section, save_bar, save_bar_saved};
+use super::{AppPath, app_url, moved_to, refusals, saved_slot};
+use crate::components::{
+	LABEL, SELECT, Size, Variant, card, card_content, card_section, later_controls, link_button,
+	save_bar_in, save_bar_saved_in, soon_tag,
+};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::failover::{Mode, View};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
@@ -23,10 +27,11 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new().route(
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/failover",
-		get(failover_page).post(set),
+		get(moved).post(set),
 	)
 }
 
+/// `base` is the application's address, for the way to its volumes.
 fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
@@ -34,7 +39,7 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 	);
 	// Empty, not `off`: that is what an unchecked box with a value sends.
 	let mode = if view.mode == Mode::Auto { "auto" } else { "" };
-	let signals = json!({ "failover_mode": mode, "_error": "" }).to_string();
+	let signals = json!({ "failover_mode": mode, "_failover_error": "" }).to_string();
 	let body = html! {
 		(card_content(&html! {
 			div class="flex flex-col gap-4" {
@@ -49,8 +54,17 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 						@else { "Nothing moves it when its server is down." }
 					}
 				}
+				(later_controls("standby", &html! {
+					label class=(LABEL) {
+						span class="flex items-center gap-2" { "Standby server" (soon_tag()) }
+						select class=(SELECT) { option { "Any healthy server of the environment's pool" } }
+					}
+				}))
 				@if view.mode == Mode::Off {
 					(refusals("It cannot be turned on yet", &view.refusals))
+					@if view.refusals.iter().any(|r| r.contains("volume")) {
+						div { (link_button(Variant::Outline, Size::Sm, &format!("{base}/volumes"), &html! { "Volumes" })) }
+					}
 				}
 				@if let Some(attempt) = &view.attempt {
 					p class="text-xs text-muted-foreground" {
@@ -80,7 +94,7 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 		@if can_update {
 			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
 				(card(&html! { (head) (body) }))
-				(save_bar(&["failover_mode"]))
+				(save_bar_in("failover", &["failover_mode"]))
 			}
 		} @else {
 			(card(&html! { (head) (body) }))
@@ -88,22 +102,27 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 	}
 }
 
-async fn failover_page(
+/// The card and its form, for the page it shares.
+pub(super) async fn section(
+	s: &AppState,
+	ctx: &TeamCtx,
+	app: &ApplicationView,
+) -> Result<Markup, Response> {
+	let view = podkit_core::failover::get(s, ctx.user.id, ctx.team.id, app.project_id, app.id)
+		.await
+		.map_err(|e| error::page(ctx, &e))?;
+	let base = app_url(ctx.team.id, app.project_id, app.id);
+	let can_update = ctx.perms.can(Action::Update, Resource::Application);
+	Ok(card_for(&base, &view, &app.server_name, can_update))
+}
+
+/// Where this page's address leads now.
+async fn moved(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, app)): AppPath,
-) -> Result<Markup, Response> {
-	forbid_unless_allowed(&ctx, Tab::Failover)?;
-	let (project, app) = load(&s, &ctx, project, app).await?;
-	let view = podkit_core::failover::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let base = app_url(ctx.team.id, project.id, app.id);
-	let content = html! {
-		(saved_slot(&ctx, &base, false))
-		(card_for(&base, &view, &app.server_name, ctx.perms.can(Action::Update, Resource::Application)))
-	};
-	Ok(page(&s, &ctx, &project, &app, Tab::Failover, &content).await)
+) -> Result<Redirect, Response> {
+	moved_to(&s, &ctx, project, app, "availability").await
 }
 
 #[derive(Deserialize, Default)]
@@ -126,9 +145,10 @@ async fn set(
 	};
 	match podkit_core::failover::set(&s, ctx.user.id, ctx.team.id, project, app, mode).await {
 		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
-			.and(sse::signals(&json!({ "_error": "" })))
-			.and(save_bar_saved())
+			.and(sse::signals(&json!({ "_failover_error": "" })))
+			.and(save_bar_saved_in("failover"))
+			.and(sse::toast("Settings saved"))
 			.into_response(),
-		Err(e) => error::action(&e),
+		Err(e) => sse::signals(&json!({ "_failover_error": error::message(&e) })).into_response(),
 	}
 }

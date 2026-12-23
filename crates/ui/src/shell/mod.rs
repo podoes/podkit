@@ -3,29 +3,37 @@
 //! point pages use; a page with a sidebar of its own uses [`place_page`].
 //!
 //! - `nav`: the list of places (one source for the sidebar, the phone's bars and the palette);
-//! - `sidebar`: brand, navigation, the current project's resources, the account menu and the
-//!   tab bar;
-//! - `header`: the search button, the bell, breadcrumbs with switchers and the phone's strips;
+//! - `sidebar`: brand, navigation, the account menu and the tab bar; `resources` (favourites,
+//!   the project in hand, recents) and `foot` (the live card, the project letters) are its
+//!   parts that change by themselves, drawn for a `view` and re-rendered by `actions`;
+//! - `header`: the search button, the bell, the short trail and the phone's strips;
 //! - `palette`: the search dialog (results come from `pages::search`);
 //! - `prefs`: the cookie the frame reads (flash).
 
 use maud::{Markup, html};
 
+use super::assets::SIDE_JS_HREF;
 use super::components::discard_confirm;
 use super::extract::TeamCtx;
 use super::layout::{self, Crumb};
 
+mod actions;
+mod foot;
 mod header;
 pub mod nav;
 mod palette;
 mod prefs;
+mod resources;
 mod sidebar;
 #[cfg(test)]
 mod tests;
+pub(crate) mod view;
 
+pub use actions::router;
 pub use header::theme_flip;
+pub(super) use prefs::dismissed_deploy;
 pub(super) use prefs::pending_flash;
-use prefs::sidebar_collapsed;
+pub(crate) use prefs::{MOTION, reduce_motion, sidebar_collapsed};
 pub use prefs::{flash, scope};
 pub use sidebar::{brand, state_mark};
 
@@ -71,7 +79,10 @@ fn settings_place(ctx: &TeamCtx) -> Option<Place> {
 /// The page head additions for a shell page: hold the first paint until `<main>` is parsed,
 /// so the cross-document view transition never fades to a half-built page.
 fn head_extra() -> Markup {
-	html! { link rel="expect" href="#main" blocking="render"; }
+	html! {
+		link rel="expect" href="#main" blocking="render";
+		script type="module" src=(*SIDE_JS_HREF) {}
+	}
 }
 
 /// The sidebar's fold state is the client-only `_side` signal: the toggle and the `[` key flip
@@ -86,6 +97,31 @@ const SIDE_COOKIE: &str = "document.cookie = 'sidebar=' + ($_side ? 'collapsed' 
 /// current page; the shell adds the team (and, on a project's pages, the environment).
 pub fn app_page(ctx: &TeamCtx, title: &str, breadcrumbs: &[Crumb<'_>], body: &Markup) -> Markup {
 	frame(ctx, title, breadcrumbs, settings_place(ctx).as_ref(), body)
+}
+
+/// An application's Requests page sits after its Logs, wherever the caller's list has those.
+fn with_requests(place: &Place) -> Option<Place> {
+	if place.label != "Application sections" {
+		return None;
+	}
+	let at = place.top.iter().position(|i| i.label == "Logs")?;
+	let href = format!("{}/requests", place.top[at].href.strip_suffix("/logs")?);
+	if place.top.iter().any(|i| i.href == href) {
+		return None;
+	}
+	let mut top = place.top.clone();
+	let mut requests = nav::item("Requests", href, "globe");
+	requests.soon = true;
+	top.insert(at + 1, requests);
+	Some(Place {
+		label: place.label,
+		back: place.back.clone(),
+		head: place.head.clone(),
+		phone_head: place.phone_head.clone(),
+		top,
+		groups: place.groups.clone(),
+		current: place.current.clone(),
+	})
 }
 
 /// A team page inside `place`: the sidebar lists the place's pages.
@@ -107,6 +143,9 @@ fn frame(
 	body: &Markup,
 ) -> Markup {
 	let collapsed = sidebar_collapsed();
+	let extended = place.and_then(with_requests);
+	let place = extended.as_ref().or(place);
+	let view = view::View::of_page(ctx, place.is_some());
 	layout::document_with_head(
 		title,
 		&head_extra(),
@@ -115,13 +154,15 @@ fn frame(
 				"data-signals"={ "{_side: " (collapsed) "}" } "data-class:ui-shell-collapsed"="$_side"
 				"data-effect"=(SIDE_COOKIE) "data-on:keydown__window"=(SIDE_KEY) {
 				a href="#main" class="ui-skip" { "Skip to content" }
-				(sidebar::aside(ctx, place))
+				(sidebar::aside(ctx, place, &view))
 				div class="ui-shell-main" {
 					(header::bar(ctx, breadcrumbs))
-					(header::crumb_row(ctx, breadcrumbs))
-					(header::phone_nav(ctx, place))
+					(header::crumb_row(ctx, breadcrumbs, place))
+					(header::phone_nav(place))
+					(header::phone_strip(ctx, &view))
 					main id="main" tabindex="-1" class="ui-page" { (body) }
 				}
+				(foot::poll(ctx, &view))
 				(sidebar::tab_bar(ctx))
 				(palette::dialog(ctx))
 				(discard_confirm())

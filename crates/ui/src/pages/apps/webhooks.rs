@@ -18,7 +18,7 @@ use super::create::copy_row;
 use super::{Tab, app_url, close_dialog, closer, forbid_unless_allowed, load, origin, page};
 use crate::components::{
 	BUTTON_DANGER, Size, Variant, button_class, card, card_content, card_section, dialog,
-	dialog_cancel, dialog_open_button, icon,
+	dialog_cancel, dialog_open_button, icon, later_controls, later_notice, later_table, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -39,6 +39,27 @@ pub fn router() -> Router<AppState> {
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/webhooks/rotate",
 			post(rotate),
 		)
+}
+
+/// Webhooks podkit would call itself. Designed, with nothing behind it yet: the team's
+/// notification channels are what sends deploy results today.
+fn outgoing(team: TeamId) -> Markup {
+	let meanwhile = html! {
+		a class="ui-link" href=(format!("/teams/{team}/settings/notifications")) { "send deploy results to a notification channel" }
+		"."
+	};
+	card(&html! {
+		(card_section("Outgoing", None, Some(&soon_tag())))
+		(card_content(&html! {
+			div class="flex flex-col gap-4" {
+				(later_notice("Endpoints of your own that podkit calls when a deploy of this application succeeds or fails.", Some(&meanwhile)))
+				(later_controls("webhooks-outgoing", &html! {
+					button type="button" class=(button_class(Variant::Outline, Size::Sm)) { (icon("plus")) "Add endpoint" }
+					(later_table("Outgoing webhooks", &["Endpoint", "Events", "Last delivery"], "No endpoints."))
+				}))
+			}
+		}))
+	})
 }
 
 /// Where the new secret lands after a rotation. Empty until then.
@@ -115,7 +136,7 @@ async fn webhooks_page(
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals="{_rotating: false, _error: ''}" {
 			(card(&html! {
-				(card_section(title, Some(lead), None))
+				(card_section("Incoming", Some(&format!("{title}. {lead}")), None))
 				(card_content(&html! {
 					div class="flex flex-col gap-4" {
 						(copy_row("Webhook URL", &url))
@@ -141,6 +162,7 @@ async fn webhooks_page(
 					}
 				}))
 			}))
+			(outgoing(ctx.team.id))
 			@if let Some(section) = &auto_update { (section) }
 			(dialog(
 				"webhook-rotate",

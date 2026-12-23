@@ -14,7 +14,7 @@ use time::{Duration, OffsetDateTime};
 
 use super::chrome;
 use super::deployments_tab::{
-	gated, history_rows, message_of, rollback_button, short_sha, stages, stream_failure,
+	gated, history_rows, message_of, rollback_button, short_sha, stages, state_in, stream_failure,
 	trigger_label,
 };
 use super::header::{deployment_url, fail};
@@ -35,7 +35,10 @@ use podkit_core::ids::{DeploymentId, ProjectId, TeamId};
 use podkit_core::metrics::Range;
 use podkit_core::metrics::ext::ExtPoint;
 use podkit_core::metrics::service::{self as metrics, Target};
+use podkit_core::projects::graph::{self, EdgeKind, NodeKey};
+use podkit_core::projects::overview::ResourceKind;
 use podkit_core::state::AppState;
+use podkit_core::volumes::service as volumes;
 use podkit_core::{autodeploy, replicas, uptime};
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}";
@@ -241,7 +244,7 @@ fn versions(
 				ul {
 					@for d in rows.iter().take(VERSIONS) {
 						@let url = deployment_url(&base, d.id);
-						@let (shape, word) = chrome::deployment_state(d);
+						@let (shape, word) = state_in(rows, d);
 						li class="ui-version" {
 							div class="ui-version-id" {
 								a href=(url) { (message_of(d)) }
@@ -250,7 +253,7 @@ fn versions(
 									(trigger_label(&d.trigger)) ", " (relative_time(d.created_at, now))
 								}
 							}
-							(chrome::dot(shape, if d.status == DeploymentStatus::Running { "Live" } else { &word }))
+							(chrome::dot(shape, &word))
 							div class="ui-version-act" {
 								@if shape == Shape::Failed {
 									a class=(crate::components::button_class(Variant::Outline, crate::components::Size::Sm)) href=(url) { "See why" }
@@ -322,6 +325,10 @@ async fn setup(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 		),
 	));
 	rows.push(("Server", app.server_name.clone()));
+	let uses = uses(s, ctx, app).await;
+	if !uses.is_empty() {
+		rows.push(("Uses", uses.join(", ")));
+	}
 	html! {
 		section class="ui-box" aria-labelledby="setup-title" {
 			div class="ui-box-head" {
@@ -342,6 +349,30 @@ async fn setup(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 	}
 }
 
+/// The names of what the application uses: the databases and models linked to it and the
+/// paths of its volumes. Only what the reader may see, and nothing when the lookup fails,
+/// which must not take the page down.
+async fn uses(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Vec<String> {
+	let (user, team) = (ctx.user.id, ctx.team.id);
+	let mut names = Vec::new();
+	if let Ok(g) = graph::build(s, user, team, app.project_id).await {
+		let me = NodeKey::new(ResourceKind::Application, app.id.0);
+		for edge in g.edges_of(me) {
+			if edge.from == me
+				&& edge.kind != EdgeKind::Network
+				&& let Some(node) = g.node(edge.to)
+				&& !names.contains(&node.name)
+			{
+				names.push(node.name.clone());
+			}
+		}
+	}
+	if let Ok(list) = volumes::list(&s.db, user, team, app.project_id, app.id).await {
+		names.extend(list.into_iter().map(|v| v.mount_path));
+	}
+	names
+}
+
 // --- uptime ---------------------------------------------------------------------------------
 
 /// The application's uptime over the last [`UPTIME_DAYS`] days, when one of the team's checks
@@ -356,7 +387,10 @@ async fn uptime_card(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Mark
 		.iter()
 		.find(|c| c.application_id == Some(app.id) && c.enabled)
 	else {
-		return html! {};
+		return uptime_prompt(
+			ctx,
+			"No uptime check watches this application, so there is no history to show.",
+		);
 	};
 	let days = uptime::service::check_days(&s.db, user, team, check.id, UPTIME_DAYS, now).await;
 	let incidents = uptime::service::incidents(&s.db, user, team, check.id, 100).await;
@@ -367,7 +401,10 @@ async fn uptime_card(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Mark
 		(ok + f64::from(d.ok), total + f64::from(d.total))
 	});
 	if total <= 0.0 {
-		return html! {};
+		return uptime_prompt(
+			ctx,
+			"The check has not run yet. Its results show up here once it has.",
+		);
 	}
 	let since = now - Duration::days(UPTIME_DAYS);
 	let outages: Vec<Duration> = incidents
@@ -392,6 +429,22 @@ async fn uptime_card(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Mark
 				span class="ui-box-sub" { (summary) }
 			}
 			(uptime_strip(&days, UPTIME_DAYS, now.date(), &label))
+		}
+	}
+}
+
+/// The card before there is history: why it is empty and where to set a check up.
+fn uptime_prompt(ctx: &TeamCtx, why: &str) -> Markup {
+	html! {
+		section class="ui-box" aria-labelledby="uptime-title" {
+			div class="ui-box-head" {
+				h2 id="uptime-title" class="ui-box-title" { "Uptime" }
+				a class="ui-box-link" href={ "/teams/" (ctx.team.id) "/uptime" } {
+					@if ctx.perms.can(Action::Create, Resource::Uptime) { "Add a check" }
+					@else { "Uptime checks" }
+				}
+			}
+			p class="ui-box-sub" { (why) }
 		}
 	}
 }

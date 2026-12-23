@@ -672,12 +672,14 @@ async fn the_environment_lists_resources_with_logos_status_and_links(db: PgPool)
 		assert_contains(main, "Pending");
 		assert_contains(main, "Not deployed");
 		assert_contains(main, "Running");
-		// A type badge on each, a logo on each (a mark or the monogram).
+		// A type word on each and a tile on each: the source's icon for an application, the
+		// engine's or the runtime's logo for the rest.
 		for kind in ["Application", "Database", "Model"] {
 			assert_contains(main, &format!(">{kind}<"));
 		}
 		assert_eq!(main.matches("data-resource=").count(), 3, "{main}");
-		assert!(main.matches("data-logo=").count() >= 3, "{main}");
+		assert_eq!(main.matches("data-source=").count(), 1, "{main}");
+		assert!(main.matches("data-logo=").count() >= 2, "{main}");
 		assert_contains(main, "data-logo=\"postgresql\"");
 		assert_contains(main, "data-logo=\"huggingface\"");
 		assert_contains(main, ".sslip.io");
@@ -688,7 +690,7 @@ async fn the_environment_lists_resources_with_logos_status_and_links(db: PgPool)
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn a_resource_without_a_known_mark_gets_a_monogram(db: PgPool) {
+async fn an_application_card_shows_its_source_and_the_grid_its_initials(db: PgPool) {
 	let app = app(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;
 	make_project(&app, &cookie, team, "Shop", "shop").await;
@@ -701,8 +703,11 @@ async fn a_resource_without_a_known_mark_gets_a_monogram(db: PgPool) {
 		Some(&cookie),
 	)
 	.await;
-	assert_contains(page_main(&body), "data-logo=\"monogram\"");
-	assert_contains(page_main(&body), ">Ze<");
+	// The card's tile says where the code comes from; the projects grid lettered it.
+	assert_contains(page_main(&body), "data-source=\"git-branch\"");
+	let (_, _, grid) = get_html(&app, &format!("/teams/{team}/projects"), Some(&cookie)).await;
+	assert_contains(page_main(&grid), "data-logo=\"monogram\"");
+	assert_contains(page_main(&grid), ">Ze<");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -962,7 +967,7 @@ async fn the_picker_page_routes_each_kind_to_its_create_flow(db: PgPool) {
 	// Every kind is a card that links straight to its form.
 	for key in [
 		"git", "image", "postgres", "mysql", "mongodb", "redis", "stack", "template", "model",
-		"cron",
+		"cron", "upload", "volume", "bucket", "external", "domain", "sandbox",
 	] {
 		assert_contains(main, &format!("data-kind=\"{key}\""));
 	}
@@ -1194,6 +1199,41 @@ async fn a_running_application_with_a_build_on_its_way_shows_both_and_counts_as_
 	assert_contains(main, "Building\u{2026}");
 	// The banner names what is on its way, and the summary counts it as running and building.
 	assert_contains(main, "class=\"ui-res-deploy\"");
+	// A git source without a health check: four steps, the same on the application's page.
+	for step in ["Clone", "Build", "Start", "Switch traffic"] {
+		assert_contains(main, step);
+	}
+	assert_not_contains(main, "Health check");
+	// A ready-made image is pulled, never cloned or built, and a health check adds its step.
+	sqlx::query("UPDATE applications SET source_kind = 'image', image = 'nginx:1', repo_url = NULL WHERE id = 5001")
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query("INSERT INTO application_health (application_id, kind) VALUES (5001, 'http')")
+		.execute(&db)
+		.await
+		.unwrap();
+	let (_, _, image) = get_html(&app, &uri, Some(&cookie)).await;
+	let image = page_main(&image);
+	for step in ["Pull", "Start", "Health check", "Switch traffic"] {
+		assert_contains(image, &format!(">{step}</li>"));
+	}
+	assert_not_contains(image, ">Clone</li>");
+	// A push names the deployment by the first line of its commit.
+	sqlx::query(
+		"INSERT INTO autodeploy_pushes (application_id, git_ref, message, state, deployment_id) \
+		 SELECT application_id, 'refs/heads/main', $1, 'deployed', id FROM deployments WHERE status = 'building'",
+	)
+	.bind("Cache <the> prices\n\nLong body")
+	.execute(&db)
+	.await
+	.unwrap();
+	let (_, _, titled) = get_html(&app, &uri, Some(&cookie)).await;
+	assert_contains(
+		page_main(&titled),
+		"\u{201c}Cache &lt;the&gt; prices\u{201d}",
+	);
+	assert_not_contains(&titled, "Long body");
 	assert_contains(main, "The old version is still serving");
 	assert_contains(main, "2 running · 1 building");
 	// Still changing: the region polls, and the page remembers both states.
@@ -1375,4 +1415,36 @@ fn the_week_sub_line_names_only_what_went_wrong() {
 		week_sub(week(1, 3)).as_deref(),
 		Some("1 failed · 3 rolled back")
 	);
+}
+
+// --- needs attention --------------------------------------------------------------------
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn what_failed_is_named_over_the_projects_and_nothing_is_when_all_is_well(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (_, team) = user_with_team(&app, "alice").await;
+	let cookie = ui_login(&app, "alice").await;
+	make_project(&app, &cookie, team, "Shop", "shop").await;
+	let project = project_id(&db, "shop").await;
+	seed_app_and_database(&db, team, project).await;
+	let page = format!("/teams/{team}/projects");
+	// The team's own server has no agent in this test, which is a line of its own.
+	let (_, _, body) = get_html(&app, &page, Some(&cookie)).await;
+	assert_not_contains(page_main(&body), " failed ");
+
+	set_database_status(&db, "failed").await;
+	let (s, _, body) = get_html(&app, &page, Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_contains(main, "Needs attention");
+	assert_contains(main, "in Shop, production");
+	assert_contains(
+		main,
+		&format!("href=\"/teams/{team}/projects/{project}/databases/"),
+	);
+
+	// Another team sees nothing of it.
+	let (bob, theirs) = ui_session(&app, "bob").await;
+	let (_, _, body) = get_html(&app, &format!("/teams/{theirs}/projects"), Some(&bob)).await;
+	assert_not_contains(page_main(&body), "in Shop");
 }

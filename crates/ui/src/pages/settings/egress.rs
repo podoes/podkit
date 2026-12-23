@@ -237,8 +237,13 @@ fn change_of(sig: &HashMap<String, Value>) -> Result<Change, ServerError> {
 	})
 }
 
+/// The save bar shows the error, but it is hidden while the fields are unchanged, as they are
+/// when a team is exempted: the toast says it either way.
 fn refused(e: &ServerError) -> Response {
-	sse::signals(&json!({ "_egress_error": error::message(e) })).into_response()
+	let message = error::message(e);
+	sse::signals(&json!({ "_egress_error": message }))
+		.and(sse::toast_error(&message))
+		.into_response()
 }
 
 fn saved(cookies: &Cookies, team: TeamId) -> Response {

@@ -7,7 +7,9 @@ use time::OffsetDateTime;
 use super::BackupStatus;
 use crate::auth::permission::{Action, Resource, authorize, granted};
 use crate::error::AppResult;
-use crate::ids::{ApplicationId, BackupTargetId, DatabaseId, ProjectId, StackId, TeamId, UserId};
+use crate::ids::{
+	ApplicationId, BackupTargetId, DatabaseId, ProjectId, StackId, TeamId, UserId, VolumeId,
+};
 use crate::volume_backups::DEFAULT_KEEP;
 
 /// Who owns the data.
@@ -35,6 +37,8 @@ pub struct Covered {
 	pub name: String,
 	/// The mount path of an application volume or the compose name of a stack volume.
 	pub volume: Option<String>,
+	/// An application volume's id, which is its page's address.
+	pub volume_id: Option<VolumeId>,
 	pub schedule: Option<String>,
 	pub keep: i32,
 	pub target: Option<BackupTargetId>,
@@ -50,6 +54,7 @@ struct Row {
 	owner: i64,
 	name: String,
 	volume: Option<String>,
+	volume_id: Option<VolumeId>,
 	schedule: Option<String>,
 	keep: i32,
 	target: Option<BackupTargetId>,
@@ -72,7 +77,7 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Cove
 	let rows = sqlx::query_as::<_, Row>(
 		"SELECT * FROM (
 			SELECT 'database' AS kind, d.project_id, d.id AS owner, d.name::TEXT AS name,
-				NULL::TEXT AS volume, d.backup_schedule::TEXT AS schedule, d.backup_keep AS keep,
+				NULL::TEXT AS volume, NULL::BIGINT AS volume_id, d.backup_schedule::TEXT AS schedule, d.backup_keep AS keep,
 				d.backup_target_id AS target, l.status AS last_status, l.size_bytes AS last_size,
 				l.created_at AS last_at,
 				EXISTS (SELECT 1 FROM backups b WHERE b.database_id = d.id
@@ -82,7 +87,7 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Cove
 				WHERE database_id = d.id ORDER BY id DESC LIMIT 1) l ON TRUE
 			WHERE p.team_id = $1 AND $2 AND d.engine <> 'redis'
 			UNION ALL
-			SELECT 'application', a.project_id, a.id, a.name::TEXT, v.mount_path::TEXT,
+			SELECT 'application', a.project_id, a.id, a.name::TEXT, v.mount_path::TEXT, v.id,
 				vp.schedule::TEXT, COALESCE(vp.keep, $5), vp.target_id, l.status, l.size_bytes,
 				l.created_at,
 				EXISTS (SELECT 1 FROM volume_backups b WHERE b.policy_id = vp.id
@@ -94,7 +99,8 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Cove
 				WHERE policy_id = vp.id ORDER BY id DESC LIMIT 1) l ON TRUE
 			WHERE p.team_id = $1 AND $3
 			UNION ALL
-			SELECT 'stack', s.project_id, s.id, s.name::TEXT, vp.label::TEXT, vp.schedule::TEXT,
+			SELECT 'stack', s.project_id, s.id, s.name::TEXT, vp.label::TEXT, NULL::BIGINT,
+				vp.schedule::TEXT,
 				vp.keep, vp.target_id, l.status, l.size_bytes, l.created_at,
 				EXISTS (SELECT 1 FROM volume_backups b WHERE b.policy_id = vp.id
 					AND b.status = 'succeeded' AND b.target_id IS NOT NULL)
@@ -123,6 +129,7 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Cove
 			},
 			name: r.name,
 			volume: r.volume,
+			volume_id: r.volume_id,
 			schedule: r.schedule,
 			keep: r.keep,
 			target: r.target,

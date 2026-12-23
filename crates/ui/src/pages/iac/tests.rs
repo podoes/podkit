@@ -124,7 +124,7 @@ async fn iac_ui_the_project_page_exports_a_file_without_secrets(db: PgPool) {
 	let main = page_main(&body);
 	assert_eq!(main.matches("<h1").count(), 1);
 	assert_contains(main, "Infrastructure as code");
-	assert_contains(main, "Export podkit.toml");
+	assert_contains(main, "Download podkit.toml");
 	assert_contains(main, "iac/export");
 	assert_contains(&body, "iac-apply");
 	assert_not_contains(&body, SECRET);
@@ -140,6 +140,21 @@ async fn iac_ui_the_project_page_exports_a_file_without_secrets(db: PgPool) {
 	assert_contains(&file, "version = 1");
 	assert_contains(&file, "${secret:");
 	assert_not_contains(&file, SECRET);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn iac_ui_the_export_page_offers_the_file_and_marks_bundles_as_later(db: PgPool) {
+	let w = World::new(db, "alice").await;
+	let (s, _, body) = get_html(&w.app, &w.page("/bundle"), Some(&w.cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_eq!(main.matches("<h1").count(), 1);
+	assert_contains(main, "Download podkit.toml");
+	assert_contains(main, "iac/export");
+	assert_contains(main, "Coming later");
+	// Nothing on the page can send a bundle or a passphrase anywhere.
+	assert_not_contains(main, "<form");
+	assert_contains(main, "class=\"ui-later-set\" id=\"bundle-export\" disabled");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

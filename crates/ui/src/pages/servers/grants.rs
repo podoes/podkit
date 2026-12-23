@@ -13,7 +13,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::detail_url;
-use crate::components::{BUTTON, BUTTON_OUTLINE, INPUT, LABEL};
+use crate::components::{BUTTON_OUTLINE, INPUT, LABEL};
 use crate::extract::TeamCtx;
 use crate::pages::projects::cards::relative_time;
 use crate::sse::js_string;
@@ -116,7 +116,7 @@ pub fn section(ctx: &TeamCtx, server: &Server, grants: &[Grant]) -> Markup {
 					}
 					p class="text-sm text-destructive" role="alert" "data-show"="$_grant_error" "data-text"="$_grant_error" style="display: none" {}
 					div {
-						button type="submit" class=(BUTTON) "data-indicator:_grant_busy" "data-attr:disabled"="$_grant_busy" { "Lend this server" }
+						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_grant_busy" "data-attr:disabled"="$_grant_busy" { "Lend this server" }
 					}
 				}
 			}

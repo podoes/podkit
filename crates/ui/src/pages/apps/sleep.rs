@@ -3,7 +3,7 @@
 
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
@@ -11,11 +11,14 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot};
-use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
+use super::{AppPath, app_url, moved_to, refusals, saved_slot};
+use crate::components::{
+	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved_in,
+};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::change::Change;
 use podkit_core::error::ServerError;
@@ -26,8 +29,33 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new().route(
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/sleep",
-		get(sleep_page).post(set),
+		get(moved).post(set),
 	)
+}
+
+/// The idle times offered, in seconds. A stored time that is none of them stays an option.
+const IDLE: &[(i32, &str)] = &[
+	(300, "5 minutes"),
+	(900, "15 minutes"),
+	(1800, "30 minutes"),
+	(3600, "1 hour"),
+	(21_600, "6 hours"),
+	(86_400, "24 hours"),
+];
+
+fn idle_field(current: Option<i32>) -> Markup {
+	let other = current.filter(|c| IDLE.iter().all(|(s, _)| s != c));
+	html! {
+		label class=(LABEL) {
+			"Idle for"
+			select class=(SELECT) "data-bind:sl_idle" {
+				button { selectedcontent {} }
+				option value="" { "Never, it stays awake" }
+				@if let Some(seconds) = other { option value=(seconds) { (seconds) " seconds" } }
+				@for (seconds, label) in IDLE { option value=(seconds) { (label) } }
+			}
+		}
+	}
 }
 
 fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
@@ -38,7 +66,7 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	let signals = json!({
 		"sl_idle": view.settings.sleep_after_s.map(|s| s.to_string()).unwrap_or_default(),
 		"sl_wake": view.settings.wake_timeout_s.to_string(),
-		"_error": "",
+		"_sleep_error": "",
 	})
 	.to_string();
 	let body = html! {
@@ -54,14 +82,11 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 							small { "Stops the container when no request comes, and starts it on the next one. The visitor waits for it." }
 						}
 					}
-					div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-						label class=(LABEL) {
-							"Sleep after (seconds without a request)"
-							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-								autocomplete="off" placeholder="Off" "data-bind:sl_idle";
-							span class=(HELP) { "60 to 86400. Empty keeps it awake." }
-						}
-						label class=(LABEL) {
+					(idle_field(view.settings.sleep_after_s))
+					p class="ui-hint" { "The first request after sleeping waits for the application to start." }
+					details class="ui-disclosure" {
+						summary { "How long a request waits" }
+						label class={ (LABEL) " pt-4" } {
 							"A request waits for it to start (seconds)"
 							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
 								autocomplete="off" "data-bind:sl_wake";
@@ -90,7 +115,7 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 		@if can_update {
 			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
 				(card(&html! { (head) (body) }))
-				(save_bar(&["sl_idle", "sl_wake"]))
+				(save_bar_in("sleep", &["sl_idle", "sl_wake"]))
 			}
 		} @else {
 			(card(&html! { (head) (body) }))
@@ -98,22 +123,27 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	}
 }
 
-async fn sleep_page(
+/// The card and its form, for the page it shares.
+pub(super) async fn section(
+	s: &AppState,
+	ctx: &TeamCtx,
+	app: &ApplicationView,
+) -> Result<Markup, Response> {
+	let view = podkit_core::sleep::get(s, ctx.user.id, ctx.team.id, app.project_id, app.id)
+		.await
+		.map_err(|e| error::page(ctx, &e))?;
+	let base = app_url(ctx.team.id, app.project_id, app.id);
+	let can_update = ctx.perms.can(Action::Update, Resource::Application);
+	Ok(card_for(&base, &view, can_update))
+}
+
+/// Where this page's address leads now.
+async fn moved(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, app)): AppPath,
-) -> Result<Markup, Response> {
-	forbid_unless_allowed(&ctx, Tab::Sleep)?;
-	let (project, app) = load(&s, &ctx, project, app).await?;
-	let view = podkit_core::sleep::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let base = app_url(ctx.team.id, project.id, app.id);
-	let content = html! {
-		(saved_slot(&ctx, &base, false))
-		(card_for(&base, &view, ctx.perms.can(Action::Update, Resource::Application)))
-	};
-	Ok(page(&s, &ctx, &project, &app, Tab::Sleep, &content).await)
+) -> Result<Redirect, Response> {
+	moved_to(&s, &ctx, project, app, "availability").await
 }
 
 #[derive(Deserialize, Default)]
@@ -154,10 +184,11 @@ async fn set(
 	.await;
 	match result {
 		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
-			.and(sse::signals(&json!({ "_error": "" })))
-			.and(save_bar_saved())
+			.and(sse::signals(&json!({ "_sleep_error": "" })))
+			.and(save_bar_saved_in("sleep"))
+			.and(sse::toast("Settings saved"))
 			.into_response(),
-		Err(e) => error::action(&e),
+		Err(e) => sse::signals(&json!({ "_sleep_error": error::message(&e) })).into_response(),
 	}
 }
 

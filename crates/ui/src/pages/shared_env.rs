@@ -387,6 +387,7 @@ async fn set(
 			.and(sse::signals(
 				&json!({ "sv_key": "", "sv_value": "", "_error": "" }),
 			))
+			.and(sse::toast("Variable saved"))
 			.into_response()
 		}
 		Err(e) => error::action(&e),
@@ -416,6 +417,7 @@ async fn remove(State(s): State<AppState>, ctx: TeamCtx, Path(p): Path<Params>) 
 			))
 			.and(sse::patch(&slot))
 			.and(sse::signals(&json!({ "_error": "" })))
+			.and(sse::toast("Variable deleted"))
 			.into_response()
 		}
 		Err(e) => error::action(&e),

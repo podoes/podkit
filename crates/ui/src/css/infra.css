@@ -1,0 +1,20 @@
+/* Styles of servers, networks, firewall and models. Added after components.css, in file name order (build.rs);
+   shared pieces belong in components.css. */
+
+/* A server's pages. */
+.ui-srv-name { font-family: var(--font-display); font-size: var(--fs-xl); }
+.ui-srv-set { display: grid; gap: var(--s-5); min-width: 0; }
+.ui-srv-set > section { min-width: 0; padding: var(--card-pad); border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
+.ui-srv-set > section:empty { display: none; }
+.ui-srv-cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.ui-srv-cardact { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ui-srv-set > section.ui-srv-danger { border-color: color-mix(in oklab, var(--destructive) 35%, var(--border)); }
+.ui-srv-danger .ui-row-actions { flex-wrap: wrap; justify-content: flex-start; }
+
+/* The Infrastructure overview. */
+.ui-setup-steps { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.ui-setup-steps a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border: var(--bw) solid var(--border); border-radius: var(--r-md); color: var(--foreground); font-size: var(--fs-sm); text-decoration: none; }
+.ui-setup-steps a:hover { border-color: var(--border-strong); }
+.ui-infra-where > summary { min-height: 44px; cursor: pointer; }
+.ui-infra-where:not([open]) > summary { padding-bottom: 20px; }
+.ui-infra-where > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }

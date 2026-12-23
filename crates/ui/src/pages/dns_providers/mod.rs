@@ -18,8 +18,8 @@ use serde_json::json;
 
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, TEXTAREA, Variant, button_class, card,
-	card_content, card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	table,
+	card_content, card_heading, card_section, dialog, dialog_cancel, dialog_open_button,
+	empty_state, icon, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -295,7 +295,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				div class="ui-page-title" {
 					h1 { "DNS providers" }
 					p class="ui-lede" {
-						"How your servers answer ACME DNS-01 challenges, for wildcard certificates and for hosts that cannot be reached from the internet."
+						"For ACME DNS-01 certificates, wildcards and hosts that cannot be reached from the internet."
 					}
 				}
 				div class="ui-page-actions" {
@@ -329,12 +329,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						(table(
 							"dns-provider-table",
 							"DNS providers",
-							&["Name", "Kind", "Zones", "Secret", ""],
+							&["Provider", "Kind", "Zones", "Secret", ""],
 							&rows(ctx.team.id, &providers, can_update, can_delete),
 						))
 					}
 				}
 			}
+			(cloudflare_card(ctx.team.id))
 			@if can_create || can_update { (form_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
 		}
@@ -345,6 +346,18 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		&[("DNS providers", None)],
 		&body,
 	))
+}
+
+/// The design's Cloudflare card: the tunnel settings live on their own page.
+fn cloudflare_card(team: TeamId) -> Markup {
+	card(&html! {
+		(card_heading("Cloudflare", Some("podkit can publish an app through a Cloudflare Tunnel, so the server needs no open ports.")))
+		(card_content(&html! {
+			div {
+				a class=(BUTTON_OUTLINE) href={ "/teams/" (team) "/cloudflare" } { "Set up Cloudflare" }
+			}
+		}))
+	})
 }
 
 #[derive(Deserialize, Default)]

@@ -187,7 +187,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	})
 	.to_string();
 	// A finished action has changed what the list shows; closing its dialog reloads it.
-	let on_close = "($_gen_done || $_imp_done || $_rotated) && window.location.reload(); $imp_key = ''; $_error = ''";
+	let on_close = "($_gen_done || $_imp_done || $_rotated) && (window.podkit?.reload ? window.podkit.reload() : window.location.reload()); $imp_key = ''; $_error = ''";
 
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) "data-on:close__capture"=(on_close) {
@@ -195,13 +195,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				div class="ui-page-title" {
 					h1 { "Keys" }
 					p class="ui-lede" {
-						"SSH keys podkit uses to reach servers and clone repositories. Make or import a key once, then pick it wherever one is asked for."
+						"SSH keys podkit uses to reach servers and clone repositories."
 					}
 				}
 				@if can_create {
 					div class="ui-page-actions" {
-						(dialogs::open_button(dialogs::IMPORT, BUTTON, &html! { (icon("plus")) "Import key" }))
-						(dialogs::open_button(dialogs::GENERATE, BUTTON_OUTLINE, &html! { (icon("key-round")) "Generate key" }))
+						(dialogs::open_button(dialogs::IMPORT, BUTTON, &html! { (icon("plus")) "Add key" }))
+						(dialogs::open_button(dialogs::GENERATE, BUTTON_OUTLINE, &html! { (icon("key-round")) "Generate" }))
 					}
 				}
 			}
