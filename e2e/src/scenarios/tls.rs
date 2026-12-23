@@ -6,8 +6,10 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-use super::common::{Deployed, create_app, local_server, server_active, set_proxy};
-use super::containers::running;
+use super::common::{
+	Deployed, Session, add_app, create_app, local_server, server_active, set_proxy,
+};
+use super::containers::{podman, running, sole_running};
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
 
@@ -90,6 +92,101 @@ pub async fn acme_pebble_edge(ctx: &Ctx) -> Result<()> {
 		eprintln!("putting the proxies back also failed: {e:#}");
 	}
 	ran.and(restored)
+}
+
+/// A live domain pointed from one application at another on the canvas: the request reaches the
+/// new application, served with the very certificate the old one had.
+pub async fn repoint_live(ctx: &Ctx) -> Result<()> {
+	let id = enroll(
+		ctx,
+		"rootless",
+		"podkit",
+		"/run/user/1000/podman/podman.sock",
+	)
+	.await?;
+	server_active(ctx, "rootless", 300).await?;
+	set_proxy(ctx, &id, json!("traefik")).await?;
+	let ran = repoint_apps(ctx, &id).await;
+	let restored = set_proxy(ctx, &id, Value::Null).await;
+	if let (Err(_), Err(e)) = (&ran, &restored) {
+		eprintln!("putting the proxy back also failed: {e:#}");
+	}
+	ran.and(restored)
+}
+
+async fn repoint_apps(ctx: &Ctx, server: &Value) -> Result<()> {
+	let old = create_app(ctx, "repoint", server).await?;
+	let new = add_app(ctx, &old.project, "repoint-new", server).await?;
+	let proven = repoint(ctx, &old, &new).await;
+	let proven = with_traefik_logs(ctx, "rootless", proven).await;
+	let new_gone = new.remove(ctx).await;
+	proven.and(new_gone).and(old.delete(ctx).await)
+}
+
+/// The certificate `host` is served with, and the `Hostname:` of who answered.
+async fn served_by(client: &reqwest::Client, host: &str) -> Result<(Vec<u8>, String)> {
+	let r = client.get(format!("https://{host}/")).send().await?;
+	let certificate = r
+		.extensions()
+		.get::<reqwest::tls::TlsInfo>()
+		.and_then(reqwest::tls::TlsInfo::peer_certificate)
+		.context("the answer carries no certificate")?
+		.to_vec();
+	let body = r.error_for_status()?.text().await?;
+	let by = hostname_of(&body)
+		.context("not a whoami answer")?
+		.to_owned();
+	Ok((certificate, by))
+}
+
+async fn repoint(ctx: &Ctx, old: &Deployed, new: &Deployed) -> Result<()> {
+	old.add_domain(ctx, HOST).await?;
+	old.deploy(ctx).await?;
+	new.deploy(ctx).await?;
+	let ip = ctx.nodes.ip("rootless")?;
+	let (certificate, _) = until("the old application serves the domain", 180, || async {
+		let client = pebble_client(HOST, ip).await?;
+		served_by(&client, HOST).await.map(Some)
+	})
+	.await?;
+
+	let domain = ctx.get(&old.app_path(ctx, "/domains")).await?[0]["id"].to_string();
+	let session = Session::open(ctx).await?;
+	session
+		.post(
+			&ctx.team_path(&format!("/projects/{}/canvas/wire", old.project)),
+			&json!({"cvFrom": format!("w-{domain}"), "cvTo": format!("a-{}", new.app)}),
+		)
+		.await
+		.context("point the domain at the new application")?;
+	// The new application first; its success redeploys the old one without the domain.
+	let queued = new.deployments(ctx).await?;
+	ensure!(
+		queued.len() == 2,
+		"the re-point queued no deployment: {queued:?}"
+	);
+	new.wait_running(ctx, &queued[0]["id"].to_string()).await?;
+	let released = until("the old application is redeployed", 120, || async {
+		let list = old.deployments(ctx).await?;
+		Ok((list.len() == 2).then(|| list[0]["id"].to_string()))
+	})
+	.await?;
+	old.wait_running(ctx, &released).await?;
+
+	let container = sole_running(ctx, "rootless", &new.app, 60).await?;
+	let inspect = format!("inspect -f '{{{{.Config.Hostname}}}}' {container}");
+	let want = podman(ctx, "rootless", &inspect).await?.trim().to_owned();
+	until("the new application answers alone", 120, || async {
+		let client = pebble_client(HOST, ip).await?;
+		// Several requests: while both claimed the host, either could answer one.
+		for _ in 0..5 {
+			let (served, by) = served_by(&client, HOST).await?;
+			ensure!(by == want, "{by} answered, not {want}");
+			ensure!(served == certificate, "the certificate changed");
+		}
+		Ok(Some(()))
+	})
+	.await
 }
 
 /// Both servers run Traefik, and the application's server has the private address the edge
@@ -249,6 +346,7 @@ pub(super) async fn pebble_client(host: &str, ip: &str) -> Result<reqwest::Clien
 	let addr: SocketAddr = format!("{ip}:443").parse()?;
 	reqwest::Client::builder()
 		.add_root_certificate(reqwest::Certificate::from_pem(&root)?)
+		.tls_info(true)
 		.resolve(host, addr)
 		.timeout(Duration::from_secs(10))
 		.build()

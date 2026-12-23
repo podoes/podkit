@@ -58,6 +58,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 		scenario!(tls::acme_pebble_traefik),
 	),
 	("tls.acme.pebble.edge", scenario!(tls::acme_pebble_edge)),
+	("domains.repoint.live", scenario!(tls::repoint_live)),
 	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),

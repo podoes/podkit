@@ -100,6 +100,12 @@ run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble.edge"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "domains.repoint.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "domains.repoint.live"]
+timeout_secs = 1200
+
+[[scenario]]
 id = "sleep.wake.redeploy"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "sleep.wake.redeploy"]
@@ -598,7 +604,7 @@ id = "canvas"
 title = "Arrange and link resources on a canvas"
 doc = "docs/ui.md"
 paths = ["crates/ui/src/pages/canvas/**"]
-scenarios = ["smoke.canvas", "canvas.batch.apply", "canvas.volume.mounts"]
+scenarios = ["smoke.canvas", "canvas.batch.apply", "canvas.volume.mounts", "domains.repoint.live"]
 
 [[feature]]
 id = "dns_challenge"
