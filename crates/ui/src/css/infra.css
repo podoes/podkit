@@ -9,3 +9,11 @@
 .ui-srv-cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .ui-srv-cardact { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ui-srv-set > section.ui-srv-danger { border-color: color-mix(in oklab, var(--destructive) 35%, var(--border)); }
+
+/* The Infrastructure overview. */
+.ui-setup-steps { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.ui-setup-steps a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border: var(--bw) solid var(--border); border-radius: var(--r-md); color: var(--foreground); font-size: var(--fs-sm); text-decoration: none; }
+.ui-setup-steps a:hover { border-color: var(--border-strong); }
+.ui-infra-where > summary { min-height: 44px; cursor: pointer; }
+.ui-infra-where:not([open]) > summary { padding-bottom: 20px; }
+.ui-infra-where > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }
