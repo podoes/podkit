@@ -309,7 +309,9 @@ async fn edit(
 	ReadSignals(sig): ReadSignals<form::Signals>,
 ) -> Response {
 	match service::update(&s, ctx.user.id, ctx.team.id, id, &sig.input()).await {
+		// The toast stays through the redirect, which swaps the page in place.
 		Ok(_) => save_bar_saved()
+			.and(sse::toast("Check saved"))
 			.and(sse::redirect(&url(ctx.team.id, id)))
 			.into_response(),
 		Err(e) => error::action(&e),

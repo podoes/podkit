@@ -52,7 +52,8 @@ const legacyCopy = (text) => {
 	try { return document.execCommand("copy"); } finally { field.remove(); }
 };
 
-const start = async (root) => {
+/* `gone` fires when the page is left: the socket closes and nothing keeps listening. */
+const start = async (root, gone) => {
 	const $ = (s) => root.querySelector(s);
 	const screen = $("[data-screen]");
 	const state = $("[data-state]");
@@ -78,6 +79,7 @@ const start = async (root) => {
 		show("error", "The terminal could not load");
 		return;
 	}
+	if (gone.aborted) return;
 	const term = new Terminal({
 		fontFamily: getComputedStyle(root).getPropertyValue("--font-mono"),
 		fontSize: 13,
@@ -93,8 +95,9 @@ const start = async (root) => {
 
 	/* Light/dark can change under us (the toggle, or the system). */
 	const retheme = () => (term.options.theme = themeOf(root));
-	new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-	matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+	const themed = new MutationObserver(retheme);
+	themed.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+	matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme, { signal: gone });
 
 	let ws = null;
 	let gen = 0;
@@ -206,19 +209,37 @@ const start = async (root) => {
 		}
 		setFull(on);
 	};
-	document.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === root));
+	document.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === root), { signal: gone });
 	root.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && root.hasAttribute("data-full")) setFull(false);
 	});
 
 	let frame = 0;
-	new ResizeObserver(() => {
+	const sized = new ResizeObserver(() => {
 		cancelAnimationFrame(frame);
 		frame = requestAnimationFrame(refit);
-	}).observe(screen);
+	});
+	sized.observe(screen);
+	gone.addEventListener("abort", () => {
+		gen++; /* the socket's close is ours, not a lost connection */
+		ws?.close();
+		themed.disconnect();
+		sized.disconnect();
+		term.dispose();
+	});
 
 	root.dataset.ready = "";
 	connect();
 };
 
-for (const root of document.querySelectorAll("[data-terminal]")) start(root);
+let page = new AbortController();
+const boot = () => {
+	for (const root of document.querySelectorAll("[data-terminal]")) start(root, page.signal);
+};
+/* nav.js replaces the page without loading this script again. */
+addEventListener("podkit:leave", () => {
+	page.abort();
+	page = new AbortController();
+});
+addEventListener("podkit:swap", boot);
+boot();

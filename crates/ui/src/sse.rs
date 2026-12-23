@@ -7,7 +7,9 @@ use std::fmt::Write as _;
 use axum::response::{IntoResponse, Response, Sse, sse::Event};
 use datastar::consts::ElementPatchMode;
 use datastar::prelude::*;
-use maud::{Markup, html};
+use maud::Markup;
+
+use super::components::{self, Tone};
 
 pub struct Events(Vec<Event>);
 
@@ -47,9 +49,12 @@ pub(super) fn js_string(s: &str) -> String {
 	out
 }
 
-/// Navigates the browser to `url`.
+/// Navigates the browser to `url`: in place when `nav.js` is on the page, so nothing
+/// reloads, and as a full load otherwise (sign-in and other pages without the shell).
 pub fn redirect(url: &str) -> Events {
-	let script = format!("window.location.assign({})", js_string(url));
+	let url = js_string(url);
+	let script =
+		format!("window.podkit?.go ? window.podkit.go({url}) : window.location.assign({url})");
 	Events(vec![ExecuteScript::new(script).write_as_axum_sse_event()])
 }
 
@@ -64,7 +69,10 @@ pub fn script(js: &str) -> Events {
 /// Reloads the current page, for an action that changes what most of it shows.
 pub fn reload() -> Events {
 	Events(vec![
-		ExecuteScript::new("window.location.reload()".to_owned()).write_as_axum_sse_event(),
+		ExecuteScript::new(
+			"window.podkit?.reload ? window.podkit.reload() : window.location.reload()".to_owned(),
+		)
+		.write_as_axum_sse_event(),
 	])
 }
 
@@ -97,12 +105,22 @@ pub fn patch_into(selector: &str, mode: ElementPatchMode, markup: &Markup) -> Ev
 	])
 }
 
-/// A short message in the corner that removes itself after a few seconds.
+/// Says in a toast that an action worked. `feedback.js` takes it away after a few seconds.
 pub fn toast(msg: &str) -> Events {
-	let markup = html! {
-		div class="pointer-events-auto rounded-[length:var(--r-md)] border border-border bg-card px-4 py-3 text-sm text-card-foreground" role="status" "data-init"="setTimeout(() => el.remove(), 4000)" { (msg) }
-	};
-	patch_into("#toasts", ElementPatchMode::Append, &markup)
+	append_toast(Tone::Success, msg)
+}
+
+/// Says in a toast that an action did not work. It stays until it is dismissed.
+pub fn toast_error(msg: &str) -> Events {
+	append_toast(Tone::Danger, msg)
+}
+
+fn append_toast(tone: Tone, msg: &str) -> Events {
+	patch_into(
+		"#toasts",
+		ElementPatchMode::Append,
+		&components::toast(tone, msg, None),
+	)
 }
 
 #[cfg(test)]
