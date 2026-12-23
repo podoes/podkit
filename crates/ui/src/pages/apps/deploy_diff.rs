@@ -149,6 +149,73 @@ fn body_markup(diff: &DeployDiff) -> Markup {
 	}
 }
 
+/// The Deployments page's "What changes" card: the same comparison as the dialog, as a table of
+/// what is live against what the next deploy would run. Nothing before a first successful
+/// deploy, when there is nothing to compare with.
+pub(super) fn changes_card(diff: &DeployDiff) -> Markup {
+	let Some(previous) = &diff.previous else {
+		return html! {};
+	};
+	let live = previous
+		.commit_sha
+		.as_deref()
+		.map_or_else(|| format!("#{}", previous.deployment), |s| short(s).to_owned());
+	let env = diff.env.as_ref().map(|env| {
+		let parts = [
+			("added", &env.added),
+			("changed", &env.changed),
+			("removed", &env.removed),
+		]
+		.into_iter()
+		.filter(|(_, names)| !names.is_empty())
+		.map(|(word, names)| format!("{word}: {}", names.join(", ")))
+		.collect::<Vec<_>>();
+		if parts.is_empty() {
+			"unchanged".to_owned()
+		} else {
+			parts.join(" \u{b7} ")
+		}
+	});
+	html! {
+		section class="ui-box" aria-labelledby="changes-title" {
+			div {
+				h2 id="changes-title" class="ui-box-title" { "What changes" }
+				p class="ui-box-sub" { "What deploying now would change compared with what last went live. Variable names only, never a value." }
+			}
+			table class="ui-app-changes" {
+				thead {
+					tr {
+						th scope="col" { "Setting" }
+						th scope="col" { "Live (" (live) ")" }
+						th scope="col" { "Next deploy" }
+					}
+				}
+				tbody {
+					tr {
+						th scope="row" { "Source" }
+						td { code { (diff.source_was.as_ref().unwrap_or(&diff.source)) } }
+						td data-changed[diff.source_was.is_some()] { code { (diff.source) } }
+					}
+					@if let Some(env) = &env {
+						tr {
+							th scope="row" { "Variables" }
+							td { "as deployed" }
+							td data-changed[env != "unchanged"] { (env) }
+						}
+					}
+					@for change in &diff.settings {
+						tr {
+							th scope="row" { (change.name) }
+							td { (change.from.as_deref().unwrap_or("not set")) }
+							td data-changed { (change.to) }
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 /// The dialog's body, asked for each time it opens.
 async fn body(
 	State(s): State<AppState>,

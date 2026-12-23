@@ -530,8 +530,12 @@ async fn page(
 		div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}" {
 			(head)
 			(content)
+			// The design's overview has no audit table, so it waits behind a disclosure.
 			@if let Some((events, all)) = &activity {
-				(crate::components::activity_card(ctx.team.id, events, all))
+				details class="ui-app-activity" {
+					summary { "Activity: who changed this application, and when" }
+					(crate::components::activity_card(ctx.team.id, events, all))
+				}
 			}
 			(header::dialogs(ctx, app))
 		}

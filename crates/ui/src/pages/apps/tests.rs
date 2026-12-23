@@ -2965,3 +2965,22 @@ async fn deploy_asks_for_what_would_change_and_shows_names_never_values(db: PgPo
 	assert_not_contains(&body, "hunter2");
 	assert_not_contains(&body, "postgres://");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_release_that_was_taken_over_reads_replaced_and_missing_uptime_says_so(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	f.seed(100, "stopped", Some("img:1"), None).await;
+	f.seed(101, "running", Some("img:2"), Some("c1")).await;
+
+	let (_, page) = f.get(&f.url("")).await;
+	assert_contains(&page, ">Replaced</span>");
+	assert_contains(&page, ">Live</span>");
+	// No check watches it: an honest prompt, not an invented strip.
+	assert_contains(&page, "No uptime check watches this application");
+	assert_not_contains(&page, "ui-uptime");
+	// The audit log is still there, behind a disclosure.
+	assert_contains(&page, "class=\"ui-app-activity\"");
+
+	let list = f.page("deployments").await;
+	assert_contains(&list, ">Replaced</span>");
+}

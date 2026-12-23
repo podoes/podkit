@@ -20,7 +20,8 @@ use super::chrome;
 use super::header::{action_error, deployment_url, deployments_header, fail};
 use super::{Tab, app_url, load, page, phone_head, recent_deployments};
 use crate::components::{
-	BannerKind, Size, Variant, banner, button_class, empty_state, icon, log_viewer_titled,
+	BannerKind, Size, Status as Shape, Variant, banner, button_class, empty_state, icon,
+	log_viewer_titled,
 };
 use crate::extract::TeamCtx;
 use crate::live::{error_line, job_log};
@@ -33,6 +34,7 @@ use podkit_core::applications::SourceKind;
 use podkit_core::applications::service::{self as apps, ApplicationView};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
+use podkit_core::deployments::diff;
 use podkit_core::deployments::service::{self, DeploymentView, Trigger};
 use podkit_core::error::ServerError;
 use podkit_core::health_gate;
@@ -165,6 +167,23 @@ pub(super) fn rollback_button(id: DeploymentId, label: &str) -> Markup {
 	}
 }
 
+/// The word and shape of one row of a list, newest first: a release that stopped because a
+/// newer one took over reads "Replaced", which is what happened to it.
+pub(super) fn state_in(rows: &[DeploymentView], d: &DeploymentView) -> (Shape, String) {
+	let replaced = d.status == DeploymentStatus::Stopped
+		&& rows
+			.iter()
+			.take_while(|r| r.id != d.id)
+			.any(|r| r.status == DeploymentStatus::Running);
+	if replaced {
+		(Shape::Stopped, "Replaced".to_owned())
+	} else if d.status == DeploymentStatus::Running && !d.rolled_back() {
+		(Shape::Running, "Live".to_owned())
+	} else {
+		chrome::deployment_state(d)
+	}
+}
+
 /// Whether the application waits for a health check before a new release takes over.
 pub(super) async fn gated(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> bool {
 	health_gate::service::get(&s.db, ctx.user.id, ctx.team.id, app.project_id, app.id)
@@ -176,26 +195,38 @@ pub(super) async fn gated(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) ->
 /// with the one it is at.
 pub(super) fn stages(d: &DeploymentView, git: bool, gated: bool) -> Markup {
 	let gated = gated || d.gate.is_some();
-	let mut names = vec![if git { "Build" } else { "Pull" }, "Start"];
+	let mut names: Vec<&str> = if git {
+		vec!["Clone", "Build", "Start"]
+	} else {
+		vec!["Pull", "Start"]
+	};
+	let start = names.len() - 1;
 	if gated {
 		names.push("Health check");
 	}
-	// `None` while it waits in the queue.
+	names.push("Switch traffic");
+	let healthy = d
+		.gate
+		.as_ref()
+		.is_some_and(|g| g.state == health_gate::State::Healthy);
+	// The steps being worked on; `None` while it waits in the queue. Cloning and building are
+	// one job to the worker, so the two are current together rather than guessed apart.
 	let at = match d.status {
 		DeploymentStatus::Queued => None,
-		DeploymentStatus::Building => Some(0),
-		_ if d.waiting_for_health() => Some(2),
-		_ => Some(1),
+		DeploymentStatus::Building => Some(0..=start.saturating_sub(1)),
+		_ if d.waiting_for_health() => Some(start + 1..=start + 1),
+		_ if healthy => Some(names.len() - 1..=names.len() - 1),
+		_ => Some(start..=start),
 	};
 	html! {
 		ol class="ui-stages" aria-label="Stages" {
 			@for (i, name) in names.iter().enumerate() {
-				@let state = match at {
-					Some(now) if i < now => "done",
-					Some(now) if i == now => "now",
+				@let state = match &at {
+					Some(now) if i < *now.start() => "done",
+					Some(now) if now.contains(&i) => "now",
 					_ => "next",
 				};
-				li data-state=(state) aria-current=[(state == "now").then_some("step")] {
+				li data-state=(state) aria-current=[at.as_ref().is_some_and(|now| *now.end() == i).then_some("step")] {
 					(name)
 					@if state == "done" { span class="sr-only" { " done" } }
 				}
@@ -207,6 +238,7 @@ pub(super) fn stages(d: &DeploymentView, git: bool, gated: bool) -> Markup {
 fn row(
 	(team, project): (TeamId, ProjectId),
 	base: &str,
+	rows: &[DeploymentView],
 	d: &DeploymentView,
 	selected: bool,
 	now: OffsetDateTime,
@@ -214,7 +246,7 @@ fn row(
 	can_update: bool,
 ) -> Markup {
 	let url = deployment_url(base, d.id);
-	let (shape, state) = chrome::deployment_state(d);
+	let (shape, state) = state_in(rows, d);
 	let note = health_note(d);
 	html! {
 		li class="ui-deps-row" data-current=[selected.then_some("")] {
@@ -273,7 +305,7 @@ fn table(
 				span { "When" }
 			}
 			ol class="ui-deps" aria-label="Deployments, newest first" {
-				@for d in rows { (row((ctx.team.id, app.project_id), &base, d, selected == Some(d.id), now, can_create, can_update)) }
+				@for d in rows { (row((ctx.team.id, app.project_id), &base, rows, d, selected == Some(d.id), now, can_create, can_update)) }
 			}
 		}
 	}
@@ -353,8 +385,20 @@ async fn history(
 		.map_err(|e| error::page(&ctx, &e))?;
 	let scans = scans_of(&s, &ctx, &rows).await;
 	let gated = gated(&s, &ctx, &app).await;
-	let content = view(&ctx, &app, &rows, None, &scans, gated);
+	let content = html! {
+		(view(&ctx, &app, &rows, None, &scans, gated))
+		(changes(&s, &ctx, &app).await)
+	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Deployments, &content).await)
+}
+
+/// What the next deploy would change. Informational: a spec that cannot be built (no server,
+/// a missing variable) leaves the card out, and the deploy itself says why.
+async fn changes(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Markup {
+	diff::get(s, ctx.user.id, ctx.team.id, app.project_id, app.id)
+		.await
+		.map(|d| super::deploy_diff::changes_card(&d))
+		.unwrap_or_default()
 }
 
 /// One deployment chosen from the list: the same page with its log.
@@ -373,7 +417,10 @@ async fn detail(
 		.map_err(|e| error::page(&ctx, &e))?;
 	let scans = scans_of(&s, &ctx, &rows).await;
 	let gated = gated(&s, &ctx, &app).await;
-	let content = view(&ctx, &app, &rows, Some(id), &scans, gated);
+	let content = html! {
+		(view(&ctx, &app, &rows, Some(id), &scans, gated))
+		(changes(&s, &ctx, &app).await)
+	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Deployments, &content).await)
 }
 
