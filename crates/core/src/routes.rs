@@ -14,8 +14,8 @@ use crate::{
 	control_plane_backup, cron, databases, deployments, dns_providers, domains, edge, egress,
 	env_vars, environments, failover, git_providers, iac, importers, links, log_search, logos, mcp,
 	mcp_servers, members, metrics, model_files, models, moves, networks, notifications, presets,
-	projects, quadlet, quotas, registries, scanning, servers, sleep, ssh_keys, stacks, tailscale,
-	teams, templates, terminal, uptime, volume_backups, volumes, webhooks,
+	projects, quadlet, quotas, registries, scanning, secret_providers, servers, sleep, ssh_keys,
+	stacks, tailscale, teams, templates, terminal, uptime, volume_backups, volumes, webhooks,
 };
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/applications/{application_id}";
@@ -166,6 +166,10 @@ pub async fn routes_with(
 			backups::targets::router(),
 		)
 		.nest("/teams/{team_id}/dns-providers", dns_providers::router())
+		.nest(
+			"/teams/{team_id}/secret-providers",
+			secret_providers::router(),
+		)
 		.nest(
 			"/teams/{team_id}/cloudflare-accounts",
 			cloudflare::accounts_router(),
