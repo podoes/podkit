@@ -34,7 +34,6 @@ async fn page(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let server = frame.server();
-	let database = |e: sqlx::Error| error::page(&ctx, &ServerError::from(e));
 	let can_update = ctx.perms.can(Action::Update, Resource::Server) && !server.is_local;
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Server) && !server.is_local;
 	let scan_settings = if security::can_see(&ctx) {
@@ -46,10 +45,10 @@ async fn page(
 	};
 	let history = health::history(&s.db, ctx.team.id, id, super::availability::HISTORY)
 		.await
-		.map_err(database)?;
+		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
 	let switching = podkit_core::servers::proxy_switch(&s.db, id)
 		.await
-		.map_err(database)?;
+		.map_err(|e| error::page(&ctx, &ServerError::from(e)))?;
 	let lent = podkit_core::placement::grants::list(&s.db, ctx.user.id, ctx.team.id, id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
