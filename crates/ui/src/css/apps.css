@@ -30,3 +30,15 @@
 /* The Requests view's filter line: the query takes the room, the pickers their own width. */
 .ui-requests-query { flex: 1 1 16rem; min-width: 0; }
 .ui-requests-pick { width: auto; min-width: 9rem; }
+
+/* The Logs view: what to show and how much on one line. */
+.ui-logs-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-inline-start: auto; }
+.ui-logs-pick { width: auto; min-width: 10rem; }
+
+/* Variables: the reveal switch sits at the far end of the actions, the two cards below side by
+   side. */
+.ui-env-reveal { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 44px; margin-inline-start: auto; color: var(--muted-foreground); }
+.ui-env-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--s-5); align-items: stretch; }
+.ui-env-refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s-4) var(--s-5); margin: 0; }
+.ui-env-refs dt, .ui-env-refs dd { margin: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.ui-env-refs dt { color: var(--muted-foreground); font-family: var(--font-mono); }

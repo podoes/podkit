@@ -2998,3 +2998,24 @@ async fn requests_says_it_is_coming_and_is_the_404_for_another_team(db: PgPool) 
 	let (status, _, _) = get_html(&f.app, &f.url("/requests"), Some(&stranger)).await;
 	assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn variables_say_which_values_the_running_container_has_not_got(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	f.set_env("KEEP", "s3cret-value").await;
+	f.set_env("FRESH", "v").await;
+	f.seed(100, "running", Some("img:1"), None).await;
+	sqlx::query(
+		"UPDATE deployments SET deployed_config = '{\"source\":\"\",\"env\":{\"KEEP\":\"old\"},\"settings\":{}}'::jsonb WHERE id = 100",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	let page = f.page("env").await;
+	assert_contains(&page, "Changed since deploy");
+	assert_contains(&page, "Not deployed yet");
+	assert_contains(&page, "Needs attention");
+	assert_contains(&page, "What you can reference");
+	assert_not_contains(&page, "s3cret-value");
+}
