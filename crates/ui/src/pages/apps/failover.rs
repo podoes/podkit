@@ -128,6 +128,7 @@ async fn set(
 		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
 			.and(sse::signals(&json!({ "_error": "" })))
 			.and(save_bar_saved())
+			.and(sse::toast("Settings saved"))
 			.into_response(),
 		Err(e) => error::action(&e),
 	}

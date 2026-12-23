@@ -223,7 +223,7 @@ async fn set_enabled(
 ) -> Response {
 	match service::set_enabled(&s.db, ctx.user.id, ctx.team.id, project, task, on).await {
 		Ok(_) => sse::redirect(&super::task_url(ctx.team.id, project, task)).into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -250,6 +250,6 @@ async fn delete(
 ) -> Response {
 	match service::remove(&s, ctx.user.id, ctx.team.id, project, task).await {
 		Ok(_) => sse::redirect(&cron_url(ctx.team.id, project)).into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
