@@ -16,6 +16,7 @@ mod later;
 mod members;
 mod registration;
 mod roles;
+pub(crate) mod secret_providers;
 mod tailscale;
 mod team;
 mod tokens;
@@ -47,4 +48,5 @@ pub fn router() -> Router<AppState> {
 		.merge(administration::router())
 		.merge(volume_sources::router())
 		.merge(later::router())
+		.merge(secret_providers::router())
 }

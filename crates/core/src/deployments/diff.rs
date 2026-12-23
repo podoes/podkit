@@ -152,6 +152,24 @@ impl Fingerprint {
 	}
 }
 
+impl Fingerprint {
+	/// Tags the variables that read a secret as they are written, not as they resolved
+	/// (`templates`: name, value, text): the diff fetches no secret, so it compares the text.
+	pub fn keep_references(
+		&mut self,
+		spec: &DeploySpec,
+		templates: &[(String, String, String)],
+		secrets: &SecretBox,
+	) {
+		for (name, value, template) in templates {
+			// podkit's own variables may have replaced it since.
+			if spec.env.iter().any(|(k, v)| k == name && v == value) {
+				self.env.insert(name.clone(), env_tag(secrets, template));
+			}
+		}
+	}
+}
+
 /// One setting that differs. `from` is absent for a setting the last deployment did not have.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Change {

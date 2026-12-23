@@ -81,7 +81,7 @@
 @media (min-width: 1100px) {
 	.ui-cv-main { grid-template-columns: minmax(0, 1fr) 21.5rem; }
 }
-.ui-cv:has(#cv-v-list:checked) .ui-cv-insp, .ui-cv:has(#cv-v-list:checked) .ui-cv-staged { display: none; }
+.ui-cv:has(#cv-v-list:checked) .ui-cv-insp { display: none; }
 .ui-cv:has(#cv-v-list:checked) .ui-cv-main { display: none; }
 .ui-cv-insp { min-width: 0; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
 .ui-cv-insp-s { display: grid; gap: var(--s-4); justify-items: start; padding: var(--card-pad); }
@@ -106,8 +106,20 @@
 .ui-cv-chip:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .ui-cv-insp-a { display: grid; gap: var(--s-3); justify-self: stretch; }
 .ui-cv-insp-a > .ui-cv-narrow { display: none; }
-.ui-cv-staged { display: grid; gap: var(--s-3); }
-.ui-cv-staged-a { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-3); }
+/* The review bar of staged changes, under the map and the list */
+.ui-cv-batch { display: grid; gap: var(--s-4); padding: var(--s-5); border: var(--bw) solid var(--border-strong); border-radius: var(--r-xl); background-color: var(--card); }
+.ui-cv-batch-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.ui-cv-batch-head h3 { font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--ink-strong); }
+.ui-cv-batch-head p, .ui-cv-batch-end { font-size: var(--fs-sm); color: var(--muted-foreground); }
+.ui-cv-batch-a { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.ui-cv-batch-list { margin: 0; padding: 0; list-style: none; counter-reset: cv-step; border-top: var(--bw) solid var(--border); }
+.ui-cv-batch-list li { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-3) 0; border-bottom: var(--bw) solid var(--border); font-size: var(--fs-sm); counter-increment: cv-step; }
+.ui-cv-batch-list li::before { content: counter(cv-step); min-width: 2ch; color: var(--subtle-foreground); }
+.ui-cv-batch-list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-cv-batch-report { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-4); margin: 0; font-size: var(--fs-sm); }
+.ui-cv-batch-report dd { margin: 0; overflow-wrap: anywhere; }
+.ui-cv-batch-report dt { color: var(--muted-foreground); }
+.ui-cv-batch-err { font-size: var(--fs-sm); color: var(--destructive); }
 
 @media (pointer: coarse) {
 	.ui-cv-chip { min-height: 44px; }
@@ -120,7 +132,7 @@
 	.ui-cv .ui-cv-bar { display: flex; }
 	.ui-cv .ui-cv-list { display: none; }
 	.ui-cv:has(#cv-v-list:checked) .ui-cv-list, .ui-cv:not([data-picked]) .ui-cv-list { display: grid; }
-	.ui-cv:not([data-picked]) :is(.ui-cv-main, .ui-cv-staged) { display: none; }
+	.ui-cv:not([data-picked]) .ui-cv-main { display: none; }
 	.ui-cv .ui-cv-bar .ui-tabs { flex: 1 1 100%; }
 	.ui-cv .ui-cv-bar .ui-tab { flex: 1 1 0; justify-content: center; min-height: 44px; }
 	.ui-cv .ui-cv-tools, .ui-cv .ui-cv-legend { display: none; }
@@ -175,3 +187,11 @@ a.ui-cv-conn-n:hover { text-decoration: underline; }
 	.ui-cv .ui-cv-node .ui-cv-more { top: 0; right: 0; opacity: 1; width: min(calc(44px / var(--z)), 4.5rem); height: min(calc(44px / var(--z)), 4.5rem); }
 	.ui-cv .ui-cv-node:not(.ui-cv-dom) .ui-cv-open { padding-inline-end: 44px; }
 }
+
+/* A node is dragged to where the team wants it; while it moves it is its own ghost. */
+.ui-cv[data-move] .ui-cv-node[data-id], .ui-cv[data-move] .ui-cv-node[data-id] .ui-cv-open { cursor: grab; }
+.ui-cv[data-move] .ui-cv-node[data-moving], .ui-cv[data-move] .ui-cv-node[data-moving] .ui-cv-open { cursor: grabbing; }
+.ui-cv .ui-cv-node[data-moving] { z-index: 1; opacity: 0.85; border-style: dashed; border-color: var(--primary); box-shadow: var(--sh-1); }
+/* The network a node is on, on its top edge: a moved node may lie over another frame. */
+.ui-cv-tag { position: absolute; inset-block-start: -0.55rem; inset-inline-end: var(--s-4); max-inline-size: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 var(--s-2); border: var(--bw) solid var(--border-strong); border-radius: var(--r-sm); background-color: var(--card); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1rem; }
+[data-lod="overview"] .ui-cv-tag { display: none; }

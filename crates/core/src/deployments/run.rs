@@ -208,7 +208,26 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
-				let ran = deployments::diff::Fingerprint::of(&spec, &application, &state.secrets);
+				let mut ran =
+					deployments::diff::Fingerprint::of(&spec, &application, &state.secrets);
+				if let Some(session) = crate::secret_providers::session::current() {
+					ran.keep_references(&spec, &session.templates(), &state.secrets);
+					if let Err(e) = session
+						.record(
+							state,
+							team,
+							application.project_id,
+							deployment.id,
+							application.id,
+						)
+						.await
+					{
+						warn!(
+							deployment = deployment.id.0,
+							"failed to keep what the deployment read from secret providers: {e}"
+						);
+					}
+				}
 				if let Err(e) = deployments::diff::store(&state.db, deployment.id, &ran).await {
 					warn!(
 						deployment = deployment.id.0,
@@ -246,6 +265,7 @@ pub async fn run(
 				return Ok(());
 			}
 			Some(Ok(Event::Failed { message })) => {
+				let message = log.redact(&message).into_owned();
 				follow_health(
 					state,
 					&deployment,

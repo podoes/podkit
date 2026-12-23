@@ -14,8 +14,9 @@ use crate::{
 	control_plane_backup, cron, databases, deployments, dns_providers, domains, edge, egress,
 	env_vars, environments, failover, git_providers, iac, importers, links, log_search, logos, mcp,
 	mcp_servers, members, metrics, model_files, models, moves, networks, notifications, presets,
-	projects, quadlet, quotas, registries, scanning, servers, sleep, ssh_keys, stacks, tailscale,
-	teams, templates, terminal, uptime, volume_backups, volume_sources, volumes, webhooks,
+	projects, quadlet, quotas, registries, scanning, secret_providers, servers, sleep, ssh_keys,
+	stacks, tailscale, teams, templates, terminal, uptime, volume_backups, volume_sources, volumes,
+	webhooks,
 };
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/applications/{application_id}";
@@ -144,6 +145,10 @@ pub async fn routes_with(
 		)
 		.nest(&format!("{APP}/deployments"), deployments::router())
 		.nest(&format!("{APP}/auto-update"), auto_update::router())
+		.nest(
+			&format!("{APP}/secrets"),
+			secret_providers::routes::application_router(),
+		)
 		.nest(&format!("{APP}/env-vars"), env_vars::router())
 		.nest(&format!("{APP}/domains"), domains::router())
 		.nest(&format!("{APP}/edge"), edge::router())
@@ -179,6 +184,10 @@ pub async fn routes_with(
 			backups::targets::router(),
 		)
 		.nest("/teams/{team_id}/dns-providers", dns_providers::router())
+		.nest(
+			"/teams/{team_id}/secret-providers",
+			secret_providers::router(),
+		)
 		.nest(
 			"/teams/{team_id}/cloudflare-accounts",
 			cloudflare::accounts_router(),

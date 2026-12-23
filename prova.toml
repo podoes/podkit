@@ -48,6 +48,12 @@ url = "https://github.com/NixOS/nixpkgs/archive/1c872b8c508bbbfebc1b0b74777ff391
 sha256 = "1fwh34aq79nsm6pqi2z0nzq6jpdlh5abf3093y01gsn0c4smx7hd"
 
 [[scenario]]
+id = "secrets.openbao.rotate"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "secrets.openbao.rotate"]
+timeout_secs = 900
+
+[[scenario]]
 id = "install.local"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "install.local"]
@@ -56,6 +62,12 @@ run = ["bin/podkit-e2e", "scenario", "install.local"]
 id = "apps.image.deploy"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "apps.image.deploy"]
+
+[[scenario]]
+id = "canvas.batch.apply"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "canvas.batch.apply"]
+timeout_secs = 900
 
 [[scenario]]
 id = "servers.remote.rootless"
@@ -395,6 +407,16 @@ paths = ["crates/core/src/shared_env/**", "crates/core/src/env_vars/**", "crates
 scenarios = ["smoke.shared-env"]
 
 [[feature]]
+id = "secret_providers"
+title = "Variables read secrets from Vault, OpenBao and Infisical at deploy and notice a rotation"
+doc = "docs/secrets.md"
+paths = ["crates/core/src/secret_providers/**", "crates/ui/src/pages/settings/secret_providers.rs", "crates/ui/src/pages/settings/secret_providers/**"]
+scenarios = ["secrets.openbao.rotate"]
+unproven = [
+	{ what = "Infisical against a real instance", issue = 418, blocks_release = false },
+]
+
+[[feature]]
 id = "ssh_keys"
 title = "Manage the SSH keys podkit uses to reach servers and git hosts"
 doc = "docs/install.md"
@@ -592,7 +614,7 @@ id = "canvas"
 title = "Arrange and link resources on a canvas"
 doc = "docs/ui.md"
 paths = ["crates/ui/src/pages/canvas/**"]
-scenarios = ["smoke.canvas"]
+scenarios = ["smoke.canvas", "canvas.batch.apply"]
 
 [[feature]]
 id = "dns_challenge"

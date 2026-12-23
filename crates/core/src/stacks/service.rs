@@ -238,7 +238,8 @@ pub async fn effective_env(s: &AppState, stack: &Stack) -> AppResult<BTreeMap<St
 		.map_err(|e| match e {
 			crate::shared_env::resolve::ResolveError::Missing { .. }
 			| crate::shared_env::resolve::ResolveError::NoDatabase { .. }
-			| crate::shared_env::resolve::ResolveError::DatabaseField { .. } => {
+			| crate::shared_env::resolve::ResolveError::DatabaseField { .. }
+			| crate::shared_env::resolve::ResolveError::Secret { .. } => {
 				ServerError::Validation(e.to_string())
 			}
 			e => {

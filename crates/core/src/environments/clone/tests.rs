@@ -452,9 +452,26 @@ async fn clone_env_copies_configuration_links_networks_and_shared_variables(db: 
 	crate::builds::save_static_settings(&f.db, ApplicationId(5001), &site)
 		.await
 		.unwrap();
+	sqlx::query(
+		"INSERT INTO canvas_positions (node_kind, node_id, environment_id, x, y)
+		VALUES ('application', 5001, $1, 640, 320)",
+	)
+	.bind(f.source)
+	.execute(&f.db)
+	.await
+	.unwrap();
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
 	let env = clone.environment_id.unwrap();
 	let app = Fx::cloned_app(&clone);
+
+	// The canvas place goes to the copy, in the new environment.
+	let placed: (i64, i32, i32) =
+		sqlx::query_as("SELECT environment_id, x, y FROM canvas_positions WHERE node_id = $1")
+			.bind(app)
+			.fetch_one(&f.db)
+			.await
+			.unwrap();
+	assert_eq!(placed, (env.0, 640, 320));
 
 	// A static site builds the same way in the clone.
 	assert_eq!(

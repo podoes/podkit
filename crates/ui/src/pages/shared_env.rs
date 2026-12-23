@@ -22,6 +22,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::pages::apps::app_url;
+use crate::pages::settings::secret_providers;
 use crate::pages::settings::{settings_body, settings_crumbs};
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -229,6 +230,8 @@ async fn render(s: &AppState, ctx: &TeamCtx, scope: Scope) -> Result<Markup, Res
 		),
 	};
 	let set = format!("evt.preventDefault(); @post({})", js_string(&base));
+	let (suggest, suggestions) =
+		secret_providers::suggestions(ctx.team.id, "sv-value", "sv_value", None);
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(json!({
 			"sv_key": "", "sv_value": "", "sv_secret": true, "_error": "",
@@ -237,7 +240,7 @@ async fn render(s: &AppState, ctx: &TeamCtx, scope: Scope) -> Result<Markup, Res
 			(card(&html! {
 				(card_section(
 					&format!("Shared variables ({what})"),
-					Some(&format!("{inherits} Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{{{shared.NAME}}}}.")),
+					Some(&format!("{inherits} Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{{{shared.NAME}}}}; a value may hold ${{{{secret.…}}}} references.")),
 					None,
 				))
 				div class="ui-card-list" {
@@ -256,8 +259,10 @@ async fn render(s: &AppState, ctx: &TeamCtx, scope: Scope) -> Result<Markup, Res
 							}
 							label class=(LABEL) {
 								"Value"
-								textarea class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false" "data-bind:sv_value" {}
+								textarea id="sv-value" class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false"
+									"data-bind:sv_value" "data-on:input__debounce.300ms"=(suggest) {}
 							}
+							(suggestions)
 							label class="ui-check" {
 								input type="checkbox" class=(CHECKBOX) "data-bind:sv_secret";
 								"Secret: hide the value once saved"

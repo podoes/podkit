@@ -369,6 +369,27 @@ fn previews_plan_a_reference_is_moved_to_the_previews_own_database() {
 }
 
 #[test]
+fn previews_plan_a_rewritten_value_that_reads_a_secret_still_needs_the_mark() {
+	let value = "${{db.orders.url}}?key=${{secret.vault.app:key}}";
+	let allowed = Settings {
+		fork_variables: true,
+		..Settings::default()
+	};
+	for (marked, from_fork, settings, expected) in [
+		(false, false, Settings::default(), Some(Why::NotMarked)),
+		(true, true, Settings::default(), Some(Why::Fork)),
+		(true, true, allowed, None),
+		(true, false, Settings::default(), None),
+	] {
+		let plan = plan_of(&[var("DSN", value, marked)], from_fork, &settings);
+		match expected {
+			Some(why) => assert_eq!(fate(&plan, "DSN"), &Fate::Drop(why)),
+			None => assert!(matches!(fate(&plan, "DSN"), Fate::Rewrite { .. })),
+		}
+	}
+}
+
+#[test]
 fn previews_plan_a_database_the_variables_use_is_made_again_empty_and_never_reached() {
 	let vars = [
 		var(

@@ -3,7 +3,7 @@
 //! write path of its own; this only orders them and checks, before the first change, that
 //! the caller may make every one.
 
-use super::rules::{self, Plan, Step};
+use super::rules::{self, Batch, Change, Plan, Step};
 use super::{Edge, Graph, Node, NodeKey, build};
 use crate::auth::permission::authorize;
 use crate::error::{AppResult, ServerError};
@@ -106,10 +106,6 @@ pub async fn unwire(
 	run(s, user, team, project, &graph, &plan).await
 }
 
-#[allow(
-	clippy::too_many_lines,
-	reason = "one flat match over the steps reads better than six helpers"
-)]
 async fn run(
 	s: &AppState,
 	user: UserId,
@@ -120,108 +116,237 @@ async fn run(
 ) -> AppResult<Applied> {
 	let mut redeployed = Vec::new();
 	for step in &plan.steps {
-		match step {
-			Step::JoinNetwork { node: key, .. } => {
-				let n = node(graph, *key)?;
-				let net = networks::ensure_environment(&s.db, n.environment, n.server).await?;
-				networks::service::attach(s, user, team, net.id, net_kind(*key), key.id, &[])
-					.await?;
-			}
-			Step::LeaveNetwork { node: key, network } => {
-				let n = node(graph, *key)?;
-				let net = n
-					.nets
-					.iter()
-					.find(|m| !m.auto && &m.label == network)
-					.ok_or(ServerError::NotFound)?;
-				networks::service::detach(
-					s,
-					user,
-					team,
-					NetworkId(net.id.0),
-					net_kind(*key),
-					key.id,
-				)
-				.await?;
-			}
-			Step::SetVariable {
-				node: key,
-				key: name,
-			} => {
-				let (consumer, provider) = plan.ends();
-				debug_assert_eq!(consumer, *key);
-				let database = &node(graph, provider)?.name;
-				let reference = resolve::database_url_reference(database).ok_or_else(|| {
-					ServerError::Validation(format!(
-						"{database} can't be referenced: its name holds {{ or }}."
-					))
-				})?;
-				env_vars::service::upsert(
-					s,
-					user,
-					team,
-					project,
-					ApplicationId(key.id),
-					name,
-					&reference,
-				)
-				.await?;
-			}
-			Step::RemoveVariable {
-				node: key,
-				key: name,
-			} => {
-				let vars =
-					env_vars::service::list(&s.db, user, team, project, ApplicationId(key.id))
-						.await?;
-				let id = vars
-					.iter()
-					.find(|v| &v.key == name)
-					.map(|v| v.id)
-					.ok_or(ServerError::EnvVarNotFound)?;
-				env_vars::service::remove(&s.db, user, team, project, ApplicationId(key.id), id)
-					.await?;
-			}
-			Step::LinkModel { app, model } => {
-				links::service::link(
-					s,
-					user,
-					team,
-					project,
-					ApplicationId(app.id),
-					ModelId(model.id),
-					false,
-				)
-				.await?;
-			}
-			Step::UnlinkModel { app, model } => {
-				links::service::unlink(
-					s,
-					user,
-					team,
-					project,
-					ApplicationId(app.id),
-					ModelId(model.id),
-				)
-				.await?;
-			}
-			Step::Redeploy { node: key } => {
-				match key.kind {
-					ResourceKind::Stack => {
-						stacks::service::deploy(s, user, team, project, StackId(key.id)).await?;
-					}
-					_ => {
-						deployments::service::deploy(s, user, team, project, ApplicationId(key.id))
-							.await?;
-					}
-				}
-				redeployed.push(node(graph, *key)?.name.clone());
-			}
+		run_step(s, user, team, project, graph, plan.ends(), step).await?;
+		if let Step::Redeploy { node: key } = step {
+			redeployed.push(node(graph, *key)?.name.clone());
 		}
 	}
 	Ok(Applied {
 		redeployed,
 		ends: plan.ends(),
+	})
+}
+
+#[allow(
+	clippy::too_many_lines,
+	reason = "one flat match over the steps reads better than six helpers"
+)]
+async fn run_step(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	graph: &Graph,
+	ends: (NodeKey, NodeKey),
+	step: &Step,
+) -> AppResult<()> {
+	match step {
+		Step::JoinNetwork { node: key, .. } => {
+			let n = node(graph, *key)?;
+			let net = networks::ensure_environment(&s.db, n.environment, n.server).await?;
+			networks::service::attach(s, user, team, net.id, net_kind(*key), key.id, &[]).await?;
+		}
+		Step::LeaveNetwork { node: key, network } => {
+			let n = node(graph, *key)?;
+			let net = n
+				.nets
+				.iter()
+				.find(|m| !m.auto && &m.label == network)
+				.ok_or(ServerError::NotFound)?;
+			networks::service::detach(s, user, team, NetworkId(net.id.0), net_kind(*key), key.id)
+				.await?;
+		}
+		Step::SetVariable {
+			node: key,
+			key: name,
+		} => {
+			let (consumer, provider) = ends;
+			debug_assert_eq!(consumer, *key);
+			let database = &node(graph, provider)?.name;
+			let reference = resolve::database_url_reference(database).ok_or_else(|| {
+				ServerError::Validation(format!(
+					"{database} can't be referenced: its name holds {{ or }}."
+				))
+			})?;
+			env_vars::service::upsert(
+				s,
+				user,
+				team,
+				project,
+				ApplicationId(key.id),
+				name,
+				&reference,
+			)
+			.await?;
+		}
+		Step::RemoveVariable {
+			node: key,
+			key: name,
+		} => {
+			let vars =
+				env_vars::service::list(&s.db, user, team, project, ApplicationId(key.id)).await?;
+			let id = vars
+				.iter()
+				.find(|v| &v.key == name)
+				.map(|v| v.id)
+				.ok_or(ServerError::EnvVarNotFound)?;
+			env_vars::service::remove(&s.db, user, team, project, ApplicationId(key.id), id)
+				.await?;
+		}
+		Step::LinkModel { app, model } => {
+			links::service::link(
+				s,
+				user,
+				team,
+				project,
+				ApplicationId(app.id),
+				ModelId(model.id),
+				false,
+			)
+			.await?;
+		}
+		Step::UnlinkModel { app, model } => {
+			links::service::unlink(
+				s,
+				user,
+				team,
+				project,
+				ApplicationId(app.id),
+				ModelId(model.id),
+			)
+			.await?;
+		}
+		Step::Redeploy { node: key } => match key.kind {
+			ResourceKind::Stack => {
+				stacks::service::deploy(s, user, team, project, StackId(key.id)).await?;
+			}
+			_ => {
+				deployments::service::deploy(s, user, team, project, ApplicationId(key.id)).await?;
+			}
+		},
+	}
+	Ok(())
+}
+
+/// A batch worked out against the project as it is now.
+#[derive(Debug)]
+pub struct Staging {
+	/// The project before any of the batch.
+	pub graph: Graph,
+	pub batch: Batch,
+	/// The first change that cannot run, by its place in `batch.changes`, and why.
+	pub refused: Option<(usize, ServerError)>,
+}
+
+/// Works `changes` out against a fresh graph and the caller's permissions. Changes nothing.
+///
+/// # Errors
+/// As [`build`].
+pub async fn stage(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	changes: &[Change],
+) -> AppResult<Staging> {
+	let graph = build(s, user, team, project).await?;
+	let batch = rules::batch(&graph, changes);
+	let mut refused = None;
+	for (at, item) in batch.items.iter().enumerate() {
+		match allowed(s, user, team, &item.plan).await {
+			Ok(()) => {}
+			Err(e @ ServerError::Forbidden) => {
+				refused = Some((at, e));
+				break;
+			}
+			Err(e) => return Err(e),
+		}
+	}
+	let refused = refused.or_else(|| {
+		batch
+			.refused
+			.as_ref()
+			.map(|r| (batch.items.len(), ServerError::Validation(r.0.clone())))
+	});
+	Ok(Staging {
+		graph,
+		batch,
+		refused,
+	})
+}
+
+/// How applying a batch went. Changes before `applied` are made, the one at `applied` is the
+/// one that `failed`, and those after it did not run. A refused batch ran nothing.
+#[derive(Debug)]
+pub struct Outcome {
+	pub staging: Staging,
+	pub applied: usize,
+	pub failed: Option<ServerError>,
+	pub redeployed: Vec<String>,
+	/// Redeploys that did not start, although their changes are made.
+	pub redeploy_failed: Vec<(String, ServerError)>,
+}
+
+impl Outcome {
+	/// The changes still to be made.
+	#[must_use]
+	pub fn remaining(&self) -> &[Change] {
+		&self.staging.batch.changes[self.applied..]
+	}
+}
+
+/// Re-validates the whole batch and every permission it needs, then runs it: the changes in
+/// order, then one redeploy of each resource whose changes ran. A failing change stops the
+/// ones after it; what is made stays, and is still redeployed.
+///
+/// # Errors
+/// As [`build`]. A change that fails is part of the [`Outcome`].
+pub async fn apply_batch(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	changes: &[Change],
+) -> AppResult<Outcome> {
+	let staging = stage(s, user, team, project, changes).await?;
+	let mut applied = 0;
+	let mut failed = None;
+	let mut touched = Vec::new();
+	if staging.refused.is_none() {
+		'batch: for item in &staging.batch.items {
+			for step in &item.plan.steps {
+				if matches!(step, Step::Redeploy { .. }) {
+					continue;
+				}
+				let ends = item.plan.ends();
+				if let Err(e) = run_step(s, user, team, project, &staging.graph, ends, step).await {
+					failed = Some(e);
+					break 'batch;
+				}
+				touched.push(step.node());
+			}
+			applied += 1;
+		}
+	}
+	let mut redeployed = Vec::new();
+	let mut redeploy_failed = Vec::new();
+	for key in staging.batch.redeploys() {
+		if !touched.contains(&key) {
+			continue;
+		}
+		let name = node(&staging.graph, key)?.name.clone();
+		let step = Step::Redeploy { node: key };
+		match run_step(s, user, team, project, &staging.graph, (key, key), &step).await {
+			Ok(()) => redeployed.push(name),
+			Err(e) => redeploy_failed.push((name, e)),
+		}
+	}
+	Ok(Outcome {
+		staging,
+		applied,
+		failed,
+		redeployed,
+		redeploy_failed,
 	})
 }
 

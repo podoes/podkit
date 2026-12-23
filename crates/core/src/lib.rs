@@ -84,6 +84,7 @@ pub mod run_flag;
 pub mod scanning;
 pub mod scope;
 pub mod search;
+pub mod secret_providers;
 pub mod secret_rotation;
 pub mod servers;
 pub mod shared_env;

@@ -1,4 +1,4 @@
-//! Designed pages that have no backend yet: team policies and secret providers. They draw the finished layout with the coming-later kit, so people can see what is
+//! Designed pages that have no backend yet: team policies. They draw the finished layout with the coming-later kit, so people can see what is
 //! planned and cannot take any of it for working: no handler, no link to an action, no sample
 //! data. The routes check membership like their siblings do (`TeamCtx`).
 
@@ -8,40 +8,24 @@ use maud::{Markup, html};
 
 use super::frame::{head, settings_body_with, settings_crumbs};
 use crate::components::{
-	BannerKind, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_heading,
-	grid_main, icon, later_controls, later_notice, later_table, notice, radio_card, radio_cards,
-	soon_tag,
+	BannerKind, card, card_content, card_heading, later_notice, notice, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
-	Router::new()
-		.route("/teams/{team_id}/settings/policies", get(policies))
-		.route(
-			"/teams/{team_id}/settings/secret-providers",
-			get(secret_providers),
-		)
+	Router::new().route("/teams/{team_id}/settings/policies", get(policies))
 }
 
-fn page(ctx: &TeamCtx, actions: Option<&Markup>, content: &Markup) -> Markup {
+fn page(ctx: &TeamCtx, content: &Markup) -> Markup {
 	let (title, lede) = head(ctx);
 	app_page(
 		ctx,
 		title,
 		&settings_crumbs(ctx, title),
-		&settings_body_with(title, &lede, actions, content),
+		&settings_body_with(title, &lede, None, content),
 	)
-}
-
-/// The page's main action, drawn and switched off.
-fn later_action(label: &str) -> Markup {
-	html! {
-		button type="button" class=(button_class(Variant::Default, Size::Md)) disabled {
-			(icon("plus")) span { (label) } (soon_tag())
-		}
-	}
 }
 
 /// What a rule will do, one row each. These are the planned rules, not the team's: nothing
@@ -103,52 +87,7 @@ async fn policies(ctx: TeamCtx) -> Markup {
 			}))
 		}))
 	};
-	page(&ctx, None, &content)
-}
-
-async fn secret_providers(ctx: TeamCtx) -> Markup {
-	let form = html! {
-		(radio_cards("Kind", &html! {
-			(radio_card("kind", "vault", "Vault", Some("KV v2, AppRole or token."), true, None))
-			(radio_card("kind", "openbao", "OpenBao", Some("Same API as Vault."), false, None))
-			(radio_card("kind", "infisical", "Infisical", Some("Machine identity."), false, None))
-		}))
-		label class=(LABEL) { "Address" input class=(INPUT) type="url" autocomplete="off"; }
-		div class="ui-pair" {
-			label class=(LABEL) { "Role ID" input class=(INPUT) type="text" autocomplete="off"; }
-			label class=(LABEL) { "Secret ID" input class=(INPUT) type="password" autocomplete="off"; }
-		}
-		label class=(LABEL) { "Mount and prefix" input class=(INPUT) type="text" autocomplete="off"; }
-		div class="ui-actions justify-end" {
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Test" }
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Add provider" }
-		}
-	};
-	let content = html! {
-		(later_notice(
-			"Secrets kept in Vault, OpenBao or Infisical, fetched when you deploy.",
-			Some(&html! { "keep them as environment variables, which podkit stores encrypted." }),
-		))
-		(card(&html! {
-			(card_heading("Providers", None))
-			(later_table("Secret providers", &["Provider", "Kind", "Address", "Auth", "Check", "Used by"], "No providers: this is not available yet."))
-		}))
-		(grid_main(&html! {
-			(card(&html! {
-				(card_heading("New provider", None))
-				(card_content(&later_controls("secret-provider", &html! { div class="ui-pref-list" { (form) } })))
-			}))
-			(card(&html! {
-				(card_heading("How you will use it", None))
-				(card_content(&html! {
-					p class="text-sm text-muted-foreground" { "A variable will point at a secret by name:" }
-					div class="ui-code" { pre tabindex="0" aria-label="Planned secret reference" { "${{secret.vault.stripe}}" } }
-					p class="ui-hint" { "The value is fetched at deploy. If it changes later, the app's environment page will say the deployed value is out of date." }
-				}))
-			}))
-		}))
-	};
-	page(&ctx, Some(&later_action("Add provider")), &content)
+	page(&ctx, &content)
 }
 
 #[cfg(test)]
@@ -163,20 +102,18 @@ mod tests {
 		let app = app(db).await;
 		let (alice, team) = ui_session(&app, "alice").await;
 		let (bob, _) = ui_session(&app, "bob").await;
-		for path in ["settings/policies", "settings/secret-providers"] {
-			let url = format!("/teams/{team}/{path}");
-			let (status, _, body) = get_html(&app, &url, Some(&alice)).await;
-			assert_eq!(status, StatusCode::OK, "{url}");
-			let main = page_main(&body);
-			assert_contains(main, "Coming later");
-			// No form posts and no action is wired, so nothing can look as if it saved.
-			assert_not_contains(main, "@post(");
-			assert_not_contains(main, "method=\"post\"");
+		let url = format!("/teams/{team}/settings/policies");
+		let (status, _, body) = get_html(&app, &url, Some(&alice)).await;
+		assert_eq!(status, StatusCode::OK, "{url}");
+		let main = page_main(&body);
+		assert_contains(main, "Coming later");
+		// No form posts and no action is wired, so nothing can look as if it saved.
+		assert_not_contains(main, "@post(");
+		assert_not_contains(main, "method=\"post\"");
 
-			let (status, _, _) = get_html(&app, &url, Some(&bob)).await;
-			assert_eq!(status, StatusCode::NOT_FOUND, "another team's {url}");
-			let (status, _, _) = get_html(&app, &url, None).await;
-			assert_ne!(status, StatusCode::OK, "signed out {url}");
-		}
+		let (status, _, _) = get_html(&app, &url, Some(&bob)).await;
+		assert_eq!(status, StatusCode::NOT_FOUND, "another team's {url}");
+		let (status, _, _) = get_html(&app, &url, None).await;
+		assert_ne!(status, StatusCode::OK, "signed out {url}");
 	}
 }
