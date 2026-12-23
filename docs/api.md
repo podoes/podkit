@@ -209,6 +209,35 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $T/roles/$ROLE            
 
 The audit log records `role.create`, `role.update` and `role.delete`.
 
+## Volumes
+
+See [volumes.md](volumes.md) for what they are. Under `/api/v1/teams/{team}/projects/{project}`:
+
+```sh
+curl -b "$C" "$P/volumes?environment_id=7"   # read volume; size and mounters, never content
+curl -b "$C" -H 'content-type: application/json' $P/volumes \
+  -d '{"name": "nginx.conf", "kind": "file", "content": "server { listen 80; }\n"}'
+# → {"id": …, "environment_id": …, "server_id": null, "name": "nginx.conf", "kind": "file",
+#    "standalone": true, "size": 22, "podman_name": "podkit-vol-…", "created_at": "…"}
+curl -b "$C" -H 'content-type: application/json' $P/volumes \
+  -d '{"name": "uploads", "kind": "data", "server_id": 1}'
+curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volumes/34 \
+  -d '{"mount_path": "/etc/nginx/nginx.conf", "read_only": true}'
+```
+
+| Request | Needs | What it does |
+|---|---|---|
+| `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file |
+| `GET /volumes/{id}` | `read volume` | with `mounted_by` and, for a file and a caller with `update volume`, `content` |
+| `PATCH /volumes/{id}` | `update volume` | `name`, or a file's `content`; redeploys nothing, the answer lists `mounted_by` |
+| `DELETE /volumes/{id}` | `delete volume` | `409` naming the applications while mounted |
+| `PUT /applications/{app}/volumes/{volume}` | `update application`, `read volume` | attach: `mount_path`, `read_only`; `400` for another environment or a data volume on another server, `409` for a taken path |
+| `DELETE /applications/{app}/volumes/{volume}` | `update application`, `read volume`; `delete volume` when the data goes | detach; a volume made from this application that nothing else mounts is deleted |
+| `GET`, `POST /applications/{app}/volumes` | `read volume`, `create volume` | the application's mounts; `{"mount_path": "/data"}` makes a data volume of its own |
+
+Each `…/volumes/{volume}/backups` route of an application also exists as `…/volumes/{volume}/backups`
+of the project.
+
 ## Move an application, drain a server
 
 Moves an application to another server of the team. It keeps its settings, variables, domains, volumes' contents and history; only its server changes. How it goes depends on the application:
