@@ -57,7 +57,7 @@ impl At {
 	}
 }
 
-async fn parts(state: &AppState, mut ctx: TeamCtx, view: &View) -> Response {
+async fn parts(state: &AppState, mut ctx: TeamCtx, view: &View) -> sse::Events {
 	ctx.load_shell(state).await;
 	let mut events = sse::patch(&foot::card(&ctx, view))
 		.and(sse::patch(&header::phone_strip(&ctx, view)))
@@ -69,19 +69,24 @@ async fn parts(state: &AppState, mut ctx: TeamCtx, view: &View) -> Response {
 			.and(sse::patch(&resources::project_section(&ctx, view)))
 			.and(sse::patch(&foot::project_letters(&ctx, view)));
 	}
-	events.into_response()
+	events
 }
 
-/// The parts again, or a toast saying why nothing changed.
-async fn answer(state: &AppState, ctx: TeamCtx, view: &View, done: AppResult<()>) -> Response {
+/// The parts again and a toast saying what was done (nothing to say for opening or closing a
+/// folder, which shows itself), or a toast saying why nothing changed.
+async fn answer(state: &AppState, ctx: TeamCtx, view: &View, done: AppResult<&str>) -> Response {
 	match done {
-		Ok(()) => parts(state, ctx, view).await,
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Ok("") => parts(state, ctx, view).await.into_response(),
+		Ok(said) => parts(state, ctx, view)
+			.await
+			.and(sse::toast(said))
+			.into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
 async fn refresh(State(s): State<AppState>, ctx: TeamCtx, Query(at): Query<At>) -> Response {
-	parts(&s, ctx, &at.view()).await
+	parts(&s, ctx, &at.view()).await.into_response()
 }
 
 /// `application:7`.
@@ -113,6 +118,13 @@ async fn favourite(
 		Ok(r) => sidebar::set_favourite(&s.db, &ctx.perms, ctx.user.id, ctx.team.id, r, q.on).await,
 		Err(e) => Err(e),
 	};
+	let done = done.map(|()| {
+		if q.on {
+			"Added to favourites."
+		} else {
+			"Removed from favourites."
+		}
+	});
 	answer(&s, ctx, &at.view(), done).await
 }
 
@@ -132,7 +144,15 @@ async fn move_to(
 	let done = match reference(&q.r#ref) {
 		Ok(r) => {
 			let folder = q.folder.parse().ok();
-			sidebar::move_to(&s.db, &ctx.perms, ctx.user.id, ctx.team.id, r, folder).await
+			sidebar::move_to(&s.db, &ctx.perms, ctx.user.id, ctx.team.id, r, folder)
+				.await
+				.map(|()| {
+					if folder.is_some() {
+						"Moved to the folder."
+					} else {
+						"Taken out of the folder."
+					}
+				})
 		}
 		Err(e) => Err(e),
 	};
@@ -166,7 +186,7 @@ async fn create_folder(
 		&form.name,
 	)
 	.await
-	.map(|_| ());
+	.map(|_| "Folder created.");
 	answer(&s, ctx, &at.view(), done).await
 }
 
@@ -195,6 +215,11 @@ async fn change_folder(
 		"delete" => Some(FolderChange::Delete),
 		_ => None,
 	};
+	let said = match q.op.as_str() {
+		"rename" => "Folder renamed.",
+		"delete" => "Folder removed.",
+		_ => "",
+	};
 	let done = match change {
 		Some(change) => {
 			sidebar::change_folder(
@@ -210,10 +235,12 @@ async fn change_folder(
 		}
 		None => Err(ServerError::NotFound),
 	};
-	answer(&s, ctx, &at.view(), done).await
+	answer(&s, ctx, &at.view(), done.map(|()| said)).await
 }
 
 async fn clear_recents(State(s): State<AppState>, ctx: TeamCtx, Query(at): Query<At>) -> Response {
-	let done = sidebar::clear_recents(&s.db, ctx.user.id, ctx.team.id).await;
+	let done = sidebar::clear_recents(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.map(|()| "Recent items cleared.");
 	answer(&s, ctx, &at.view(), done).await
 }

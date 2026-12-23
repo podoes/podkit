@@ -804,8 +804,8 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 /* A count of what wants attention, and the tag of a page that is coming later. */
 .ui-side-badge { display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; margin-inline-start: auto; padding-inline: 6px; border-radius: var(--r-pill); background-color: color-mix(in oklab, var(--warning) 20%, transparent); color: var(--warning); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 .ui-nav-link[aria-current="page"] .ui-side-badge { background-color: color-mix(in oklab, var(--primary-foreground) 18%, transparent); color: inherit; }
-.ui-side-soon { flex: none; margin-inline-start: auto; padding: 1px 7px; border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-pill); color: var(--muted-foreground); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
-.ui-nav-link[aria-current="page"] .ui-side-soon { border-color: currentColor; color: inherit; }
+.ui-nav-link > .ui-later-tag { margin-inline-start: auto; }
+.ui-nav-link[aria-current="page"] > .ui-later-tag { border-color: currentColor; color: inherit; }
 
 /* A resource's tile: its letters on the colour of its engine. The engines keep their own
    colours in both themes, dark enough for white letters; an app is neutral. */
@@ -2436,7 +2436,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 	.ui-shell-collapsed .ui-side-settings { margin: 0; }
 	.ui-shell-collapsed .ui-side-letters, .ui-shell-collapsed .ui-place-group, .ui-shell-collapsed .ui-side-head .ui-team-name,
 	.ui-shell-collapsed .ui-side-head .ui-team-chev, .ui-shell-collapsed .ui-team-chev, .ui-shell-collapsed .ui-side-card,
-	.ui-shell-collapsed .ui-side-projectbox, .ui-shell-collapsed .ui-side-soon, .ui-shell-collapsed .ui-fav-name,
+	.ui-shell-collapsed .ui-side-projectbox, .ui-shell-collapsed .ui-nav-link > .ui-later-tag, .ui-shell-collapsed .ui-fav-name,
 	.ui-shell-collapsed .ui-fav-item > .ui-side-more { display: none; }
 	/* The places first, then the favourites as bare tiles with their marks. */
 	.ui-shell-collapsed .ui-side-scroll > .ui-favs { order: 1; padding-block-start: var(--s-3); border-block-start: var(--bw) solid var(--border); }

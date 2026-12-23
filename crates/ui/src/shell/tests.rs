@@ -190,7 +190,7 @@ async fn the_sidebar_lists_the_places_and_marks_the_current_one(db: PgPool) {
 	assert_contains(menu, "name=\"theme\" value=\"dark\"");
 	assert_contains(side, "action=\"/logout\"");
 	// Sandboxes is designed and not built, and says so.
-	assert_contains(side, "<span class=\"ui-side-soon\">Soon</span>");
+	assert_contains(side, "<span class=\"ui-later-tag\">Soon</span>");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

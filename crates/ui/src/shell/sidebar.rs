@@ -15,7 +15,7 @@ use super::nav::{self, NavItem, PlaceGroup};
 use super::view::View;
 use super::{foot, resources};
 use crate::components::{
-	MENU_ITEM, MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator,
+	MENU_ITEM, MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator, soon_tag,
 	team_mark, user_avatar,
 };
 use crate::extract::TeamCtx;
@@ -80,7 +80,7 @@ fn link(item: &NavItem, current: bool, tips: &mut Tips, extra: &Markup) -> Marku
 			(icon(item.icon))
 			span class="ui-nav-label" { (item.label) }
 			(extra)
-			@if item.soon { span class="ui-side-soon" { "Soon" } }
+			@if item.soon { (soon_tag()) }
 		}
 		(tip(&id, item.label))
 	}
@@ -305,7 +305,7 @@ fn place_group(group: &PlaceGroup, current: Option<&str>, tips: &mut Tips) -> Ma
 					li {
 						a href=(item.href) class="ui-nav-link" aria-current=[(current == Some(item.href.as_str())).then_some("page")] {
 							span class="ui-nav-label" { (item.label) }
-							@if item.soon { span class="ui-side-soon" { "Soon" } }
+							@if item.soon { (soon_tag()) }
 						}
 					}
 				}
