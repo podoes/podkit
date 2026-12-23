@@ -678,9 +678,10 @@ async fn environments_migration_backfills_and_round_trips(db: PgPool) {
 	let (_token, team) = user_with_team(&app, "alice").await;
 	let server = server_id(&db, team).await;
 
-	// Back to the shape before 0034 (undoing 0119, 0097, 0085, 0059, 0055, 0054, 0052, 0050, 0048, 0040 and 0036, which
+	// Back to the shape before 0034 (undoing 0123, 0119, 0097, 0085, 0059, 0055, 0054, 0052, 0050, 0048, 0040 and 0036, which
 	// depend on it, first), then seed it the way it used to be filled.
 	for down in [
+		include_str!("../../migrations/0123_canvas_positions.down.sql"),
 		include_str!("../../migrations/0119_sidebar.down.sql"),
 		include_str!("../../migrations/0097_server_pools.down.sql"),
 		include_str!("../../migrations/0085_template_deploys.down.sql"),
