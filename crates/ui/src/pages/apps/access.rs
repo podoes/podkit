@@ -23,13 +23,15 @@ use super::{
 	AppPath, Tab, app_url, choice_card, forbid_unless_allowed, load, page, saved_slot, switch_row,
 };
 use crate::components::{
-	BannerKind, INPUT, LABEL, Size, TEXTAREA, Variant, banner, button_class, card, card_content,
-	card_section, empty_state, icon, save_bar, save_bar_saved,
+	BannerKind, INPUT, LABEL, Size, TEXTAREA, Tone, Variant, badge, banner, button_class, card,
+	card_content, card_section, empty_state, icon, later_controls, save_bar, save_bar_in,
+	save_bar_saved, save_bar_saved_in, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::{self, js_string};
 use crate::{error, sse::Events};
+use podkit_core::access_rules::Rules;
 use podkit_core::access_rules::service::{self as access, AccessView, RulesInput};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
@@ -170,6 +172,12 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 						legend class="sr-only" { "Public access" }
 						(choice_card("acc_internal", "off", !internal, "Public", "On the ingress: answers on its default address and its domains."))
 						(choice_card("acc_internal", "on", internal, "Internal only", "No public route. Only resources on its networks reach it."))
+						// Not bound to the signal: it cannot be picked, so it never reaches a save.
+						label class="ui-choice" {
+							input type="radio" name="acc_members" disabled;
+							span class="font-medium flex items-center gap-2" { "Team members" (soon_tag()) }
+							span class="ui-hint" { "Sign in with podkit first." }
+						}
 					}
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 						legend class="sr-only" { "Addresses" }
@@ -179,7 +187,7 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 							}
 						}
 						(lines_field("Allow only these addresses", "acc_allow", "acc-allow-help",
-							"One address or range (10.0.0.0/8) per line. Empty allows everyone.", "203.0.113.7\n10.0.0.0/8"))
+							"One address or range (10.0.0.0/8) per line. Leave empty to allow any address.", "203.0.113.7\n10.0.0.0/8"))
 						@if let Some((ip, expr)) = &add_ip {
 							div {
 								button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(expr) {
@@ -187,8 +195,13 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 								}
 							}
 						}
-						(lines_field("Refuse these addresses", "acc_deny", "acc-deny-help",
-							"Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.", "198.51.100.0/24"))
+						details class="ui-disclosure" open[!view.rules.deny_cidrs.is_empty()] {
+							summary { "Refuse some addresses" }
+							div class="pt-4" {
+								(lines_field("Refuse these addresses", "acc_deny", "acc-deny-help",
+									"Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.", "198.51.100.0/24"))
+							}
+						}
 						p class=(HINT) { "Addresses are matched against the connection Traefik sees. Behind another proxy or a NAT that is the proxy's address, not the visitor's." }
 					}
 				}))
@@ -199,7 +212,8 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 }
 
 /// What the proxy does to a request and its response: limits, headers and redirects.
-fn proxy_form(base: &str, rootless: bool, can_update: bool) -> Markup {
+fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
+	let rootless = view.rootless;
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/access"))
@@ -216,6 +230,16 @@ fn proxy_form(base: &str, rootless: bool, can_update: bool) -> Markup {
 						legend class="sr-only" { "Limits and headers" }
 						(switch_row("acc-headers", "acc_headers", "Security headers",
 							Some("HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own."), !can_update))
+						(later_controls("proxy-protocol", &html! {
+							div class="flex flex-col gap-4" {
+								@for title in ["Compress responses", "HTTP/3"] {
+									label class="ui-switch-line" {
+										span class="flex items-center gap-2" { (title) (soon_tag()) }
+										input type="checkbox" switch role="switch" class="ui-switch";
+									}
+								}
+							}
+						}))
 						@if rootless {
 							div "data-show"="$acc_rate.trim()" style="display: none" {
 								(banner(BannerKind::Warning, None, ROOTLESS_WARNING, None))
@@ -230,7 +254,7 @@ fn proxy_form(base: &str, rootless: bool, can_update: bool) -> Markup {
 						(lines_field("Request headers", "acc_req_headers", "acc-req-headers-help",
 							"One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.",
 							"X-Forwarded-Team: blue"))
-						(lines_field("Response headers", "acc_resp_headers", "acc-resp-headers-help",
+						(lines_field("Extra response headers", "acc_resp_headers", "acc-resp-headers-help",
 							"One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.",
 							"X-Robots-Tag: noindex"))
 					}
@@ -241,6 +265,7 @@ fn proxy_form(base: &str, rootless: bool, can_update: bool) -> Markup {
 				(card_content(&html! {
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 						legend class="sr-only" { "Redirects" }
+						(redirect_table(&view.rules))
 						(switch_row("acc-redirect-https", "acc_redirect_https", "Send HTTP to HTTPS",
 							Some("On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP."), !can_update))
 						(switch_row("acc-redirect-www", "acc_redirect_www", "Canonical www",
@@ -258,6 +283,31 @@ fn proxy_form(base: &str, rootless: bool, can_update: bool) -> Markup {
 	}
 }
 
+/// The saved redirects by expression, one to a row, with the status they answer.
+fn redirect_table(rules: &Rules) -> Markup {
+	let code = if rules.redirect_permanent {
+		"301"
+	} else {
+		"302"
+	};
+	let rows: Vec<Vec<Markup>> = rules
+		.redirect_rules
+		.iter()
+		.map(|r| {
+			vec![
+				html! { code class="font-mono break-all" { (r.regex) } },
+				html! { code class="font-mono break-all" { (r.replacement) } },
+				badge(Tone::Neutral, code),
+			]
+		})
+		.collect();
+	html! {
+		@if !rows.is_empty() {
+			(table("redirect-table", "Saved redirects", &["From", "To", "Code"], &rows))
+		}
+	}
+}
+
 /// The hand-written Traefik labels, for whoever may change servers: they reach what the proxy
 /// does for every application, so an administrator sets them. Off while empty.
 fn raw_card(base: &str) -> Markup {
@@ -267,7 +317,7 @@ fn raw_card(base: &str) -> Markup {
 	);
 	html! {
 		div id="access-raw" {
-			form "data-on:submit"=(save) aria-labelledby="access-raw-title" {
+			form "data-on:submit"=(save) aria-label="Raw Traefik labels" {
 				(card(&html! {
 					(card_section("Raw Traefik labels", Some("For what the settings above do not cover. Only an administrator can set them; each save is in the audit log."), None))
 					(card_content(&html! {
@@ -275,10 +325,7 @@ fn raw_card(base: &str) -> Markup {
 							(lines_field("Labels", "acc_raw", "acc-raw-help",
 								"One key=value per line. Only a middleware named app-<id>-raw-<name>, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.",
 								"traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com"))
-							(form_error())
-							div {
-								button type="submit" id="access-raw-title" class=(button_class(Variant::Outline, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save labels" }
-							}
+							(save_bar_in("raw", &["acc_raw"]))
 						}
 					}))
 				}))
@@ -353,7 +400,7 @@ pub(super) fn proxy_section(ctx: &TeamCtx, base: &str, view: &AccessView) -> Mar
 	}
 	html! {
 		div class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) {
-			(proxy_form(base, view.rootless, can_update))
+			(proxy_form(base, view, can_update))
 			@if view.raw_labels.is_some() { (raw_card(base)) }
 		}
 	}
@@ -550,12 +597,13 @@ async fn raw_save(
 		Ok(view) => {
 			let base = app_url(ctx.team.id, project, app);
 			let labels = view.raw_labels.unwrap_or_default().join("\n");
-			sse::signals(&json!({ "acc_raw": labels, "_error": "" }))
+			sse::signals(&json!({ "acc_raw": labels, "_raw_error": "" }))
 				.and(saved(&ctx, &base))
 				.and(sse::toast("Raw labels saved"))
+				.and(save_bar_saved_in("raw"))
 				.into_response()
 		}
-		Err(e) => error::action(&e),
+		Err(e) => sse::signals(&json!({ "_raw_error": error::message(&e) })).into_response(),
 	}
 }
 
@@ -644,7 +692,7 @@ mod tests {
 			rootless.contains("data-show=\"$acc_allow.trim() || $acc_deny.trim()\""),
 			"{rootless}"
 		);
-		let limits = proxy_form("/x", true, true).into_string();
+		let limits = proxy_form("/x", &view(true), true).into_string();
 		assert!(
 			limits.contains("data-show=\"$acc_rate.trim()\""),
 			"{limits}"
@@ -656,7 +704,7 @@ mod tests {
 	#[test]
 	fn a_reader_gets_a_disabled_form_and_no_save_bar() {
 		let access = access_form("/x", &view(false), None, false).into_string();
-		let proxy = proxy_form("/x", false, false).into_string();
+		let proxy = proxy_form("/x", &view(false), false).into_string();
 		for html in [access, proxy] {
 			assert!(
 				html.contains("You can read these rules but not change them."),
