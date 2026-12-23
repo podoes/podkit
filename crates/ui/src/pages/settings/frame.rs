@@ -69,7 +69,7 @@ pub fn head(ctx: &TeamCtx) -> (&'static str, String) {
 		}
 		"settings/secret-providers" => (
 			"Secret providers",
-			"Keep secrets in Vault, OpenBao or Infisical; variables will reference them and podkit will fetch them at deploy.",
+			"Keep secrets in Vault, OpenBao or Infisical; variables reference them and podkit fetches them at deploy.",
 		),
 		"volume-sources" => (
 			"Volume sources",

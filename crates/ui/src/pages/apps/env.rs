@@ -24,14 +24,16 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
+use crate::pages::settings::secret_providers;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::diff::{self, DeployDiff};
 use podkit_core::env_vars::service::{self as env_vars, BulkReport, EnvVarKey};
 use podkit_core::error::ServerError;
-use podkit_core::ids::{ApplicationId, EnvVarId, ProjectId, TeamId};
+use podkit_core::ids::{ApplicationId, EnvVarId, EnvironmentId, ProjectId, TeamId};
 use podkit_core::previews::service as previews;
+use podkit_core::secret_providers::drift;
 use podkit_core::shared_env;
 use podkit_core::shared_env::service::Inherited;
 use podkit_core::state::AppState;
@@ -41,6 +43,14 @@ pub fn router() -> Router<AppState> {
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/env",
 			get(env_page).post(env_set),
+		)
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/env/secrets",
+			post(secrets_check),
+		)
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/env/secrets/redeploy/{on}",
+			post(secrets_redeploy),
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/env/bulk",
@@ -200,7 +210,101 @@ fn attention(ctx: &TeamCtx, base: &str, deployed: Option<&DeployDiff>) -> Markup
 	}
 }
 
-/// What a value can refer to; secret providers and applications are still to come.
+/// Whether the secrets the running containers were given are still the providers'. Empty when
+/// the deployment read none.
+fn secrets_box(ctx: &TeamCtx, base: &str, status: &drift::Status) -> Markup {
+	let redeploy = format!("@post({})", js_string(&format!("{base}/deploy")));
+	let again = format!("@post({})", js_string(&format!("{base}/env/secrets")));
+	let auto = format!(
+		"@post({} + (el.checked ? 'on' : 'off'))",
+		js_string(&format!("{base}/env/secrets/redeploy/"))
+	);
+	let can_deploy = ctx.perms.can(Action::Create, Resource::Deployment);
+	html! {
+		div id="env-secrets" {
+			@if !status.references.is_empty() {
+				section class="ui-box" aria-labelledby="secrets-title" {
+					div class="ui-box-head" {
+						h2 id="secrets-title" class="ui-box-title" { "Secrets from providers" }
+						div class="flex gap-1" {
+							button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(again)
+								"data-indicator:_checking" "data-attr:disabled"="$_checking" { "Check" }
+							@if can_deploy && !status.changed.is_empty() {
+								button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(redeploy) { "Redeploy" }
+							}
+						}
+					}
+					div role="status" {
+						@if !status.changed.is_empty() {
+							(notice(BannerKind::Warning, &html! {
+								"A secret changed since this deploy: "
+								@for (i, name) in status.changed.iter().enumerate() {
+									@if i > 0 { ", " }
+									code class="break-all" { (name) }
+								}
+								"."
+							}, None))
+						}
+						@for failure in &status.failed {
+							(notice(BannerKind::Warning, &html! { "Could not check " span class="break-all" { (failure) } "." }, None))
+						}
+						p class="text-sm text-muted-foreground" {
+							(status.references.len()) @if status.references.len() == 1 { " reference" } @else { " references" }
+							" in the running deployment. "
+							@if status.checked_at.is_none() { "Not checked yet." }
+							@else if status.changed.is_empty() && status.failed.is_empty() { "All current." }
+						}
+					}
+					@if can_deploy {
+						div class="ui-check-row" {
+							input id="secrets-redeploy" type="checkbox" switch role="switch" class="ui-switch"
+								checked[status.redeploy] "data-on:change"=(auto);
+							label for="secrets-redeploy" { "Redeploy when a referenced secret changes" }
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+async fn secrets_patch(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+	found: Result<drift::Status, ServerError>,
+) -> Response {
+	match found {
+		Ok(status) => {
+			let base = app_url(ctx.team.id, project, app);
+			sse::patch(&secrets_box(ctx, &base, &status)).into_response()
+		}
+		Err(e) => error::action(&e),
+	}
+}
+
+/// The page asks after it has loaded, so a slow provider does not hold it up.
+async fn secrets_check(State(s): State<AppState>, ctx: TeamCtx, path: AppPath) -> Response {
+	let Path((_, project, app)) = path;
+	let found = drift::check(&s, ctx.user.id, ctx.team.id, project, app).await;
+	secrets_patch(&s, &ctx, project, app, found).await
+}
+
+async fn secrets_redeploy(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app, on)): Path<(TeamId, ProjectId, ApplicationId, String)>,
+) -> Response {
+	let found = async {
+		drift::set_redeploy(&s, ctx.user.id, ctx.team.id, project, app, on == "on").await?;
+		drift::status(&s, ctx.user.id, ctx.team.id, project, app).await
+	}
+	.await;
+	secrets_patch(&s, &ctx, project, app, found).await
+}
+
+/// What a value can refer to; applications are still to come.
 fn references() -> Markup {
 	let now = [
 		("${{shared.<NAME>}}", "a shared variable"),
@@ -212,20 +316,18 @@ fn references() -> Markup {
 			"${{db.<name>.host}}",
 			"its private address; also .port, .user, .password and .name",
 		),
-	];
-	let later = [
 		(
-			"${{secret.<provider>.<path>}}",
-			"a value from a secret provider",
+			"${{secret.<provider>.<ref>}}",
+			"a value from a secret provider of the team",
 		),
-		("${{app.<name>.url}}", "another application's private URL"),
 	];
+	let later = [("${{app.<name>.url}}", "another application's private URL")];
 	html! {
 		section class="ui-box" aria-labelledby="references-title" {
 			h2 id="references-title" class="ui-box-title" { "What you can reference" }
 			p class="text-sm text-muted-foreground" { "A reference in a value is replaced at each deploy." }
 			(reference_list(&now))
-			(later_notice("Variables will also be able to point at other applications and at secret providers.", Some(&html! { "paste the value itself, or set it once as a shared variable." })))
+			(later_notice("Variables will also be able to point at other applications.", Some(&html! { "paste the value itself, or set it once as a shared variable." })))
 			(reference_list(&later))
 		}
 	}
@@ -428,6 +530,11 @@ async fn env_page(
 	let deployed = deployed(&s, &ctx, project.id, app.id).await;
 
 	let shared = format!("/teams/{}/settings/shared-variables", ctx.team.id);
+	// What the last check found; the page asks for a new one once it has loaded.
+	let drift = drift::status(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.unwrap_or_default();
+	let check = format!("@post({})", js_string(&format!("{base}/env/secrets")));
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(json!({
 			"env_key": "", "env_value": "", "env_bulk": "", "_error": "", "_bulk_error": "", "_bulk_busy": false,
@@ -445,6 +552,8 @@ async fn env_page(
 				}
 			}
 			(saved_slot(&ctx, &base, false))
+			@if !drift.references.is_empty() { div "data-init"=(check) {} }
+			(secrets_box(&ctx, &base, &drift))
 			(card(&html! {
 				(card_section(
 					"Variables",
@@ -462,7 +571,7 @@ async fn env_page(
 			}
 			(inherited_card(&inherited))
 			@if can_create {
-				(add_dialog(&base))
+				(add_dialog(&base, ctx.team.id, (project.id, app.environment_id)))
 				(bulk_dialog(&base))
 			}
 		}
@@ -470,7 +579,9 @@ async fn env_page(
 	Ok(page(&s, &ctx, &project, &app, Tab::Env, &content).await)
 }
 
-fn add_dialog(base: &str) -> Markup {
+fn add_dialog(base: &str, team: TeamId, place: (ProjectId, EnvironmentId)) -> Markup {
+	let (suggest, suggestions) =
+		secret_providers::suggestions(team, "env-value", "env_value", Some(place));
 	let set = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/env"))
@@ -488,8 +599,10 @@ fn add_dialog(base: &str) -> Markup {
 				}
 				label class=(LABEL) {
 					"Value"
-					textarea class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false" "data-bind:env_value" {}
+					textarea id="env-value" class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false"
+						"data-bind:env_value" "data-on:input__debounce.300ms"=(suggest) {}
 				}
+				(suggestions)
 				(form_error())
 			}
 		},

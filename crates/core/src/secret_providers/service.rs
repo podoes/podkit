@@ -1,7 +1,7 @@
 //! Provider use cases shared by the JSON API and the web UI: authorize, validate, then touch
 //! the database, then the provider.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sqlx::PgConnection;
 
@@ -10,7 +10,8 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{SecretProviderId, TeamId, UserId};
+use crate::ids::{EnvironmentId, ProjectId, SecretProviderId, TeamId, UserId};
+use crate::shared_env::resolve::{self, RefScope};
 use crate::state::AppState;
 
 const NAME_CONSTRAINT: &str = "secret_providers_team_id_name_key";
@@ -96,8 +97,8 @@ pub async fn list(s: &AppState, user: UserId, team: TeamId) -> AppResult<Vec<Vie
 		(
 			id,
 			Assignment {
-				project_id: crate::ids::ProjectId(project),
-				environment_id: environment.map(crate::ids::EnvironmentId),
+				project_id: ProjectId(project),
+				environment_id: environment.map(EnvironmentId),
 			},
 		)
 	})
@@ -487,4 +488,78 @@ pub async fn names(
 		.list(dir)
 		.await
 		.unwrap_or_default())
+}
+
+/// Tests settings that are not saved; needs `create secret_provider`. The credential must be
+/// in them: a stored one is sent nowhere but where it was saved for.
+///
+/// # Errors
+/// `Forbidden`, `Validation`.
+pub async fn test_draft(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	input: &Input,
+) -> AppResult<Result<(), Failure>> {
+	authorize(&s.db, user, team, Action::Create, Resource::SecretProvider).await?;
+	let config = checked(s, input.kind, &input.config).await?;
+	Ok(Client::new(&s.outbound, input.kind, config).test().await)
+}
+
+/// How many variables of the team (application and shared ones) read from each provider,
+/// by its name; needs `read secret_provider`.
+///
+/// # Errors
+/// `Forbidden`.
+pub async fn usage(s: &AppState, user: UserId, team: TeamId) -> AppResult<BTreeMap<String, usize>> {
+	authorize(&s.db, user, team, Action::Read, Resource::SecretProvider).await?;
+	let sealed: Vec<Vec<u8>> = sqlx::query_scalar(
+		"SELECT e.value FROM env_vars e JOIN applications a ON a.id = e.application_id
+			JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
+		UNION ALL SELECT value FROM shared_env_vars WHERE team_id = $1",
+	)
+	.bind(team)
+	.fetch_all(&s.db)
+	.await?;
+	let mut used = BTreeMap::new();
+	for value in sealed {
+		let Ok(value) = s.secrets.decrypt(&value) else {
+			continue;
+		};
+		let providers: BTreeSet<&str> = resolve::refs(&value)
+			.into_iter()
+			.filter(|r| r.scope == RefScope::Secret)
+			.map(|r| r.name)
+			.collect();
+		for name in providers {
+			*used.entry(name.to_owned()).or_insert(0) += 1;
+		}
+	}
+	Ok(used)
+}
+
+/// The names of the providers a resource of `environment` may use (any assigned one without
+/// a place), for suggestions; needs `read secret_provider`.
+///
+/// # Errors
+/// `Forbidden`.
+pub async fn usable(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	place: Option<(ProjectId, EnvironmentId)>,
+) -> AppResult<Vec<String>> {
+	authorize(&s.db, user, team, Action::Read, Resource::SecretProvider).await?;
+	Ok(sqlx::query_scalar(
+		"SELECT DISTINCT p.name FROM secret_providers p
+		JOIN secret_provider_assignments a ON a.provider_id = p.id
+		WHERE p.team_id = $1 AND ($2::bigint IS NULL
+			OR (a.project_id = $2 AND (a.environment_id IS NULL OR a.environment_id = $3)))
+		ORDER BY p.name",
+	)
+	.bind(team)
+	.bind(place.map(|p| p.0))
+	.bind(place.map(|p| p.1))
+	.fetch_all(&s.db)
+	.await?)
 }
