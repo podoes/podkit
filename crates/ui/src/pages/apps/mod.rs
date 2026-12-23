@@ -68,6 +68,7 @@ mod provider_source;
 mod quadlet_tab;
 mod replica_list;
 mod replicas;
+mod requests;
 mod security;
 mod sleep;
 mod tailnet;
@@ -89,6 +90,7 @@ pub fn router() -> Router<AppState> {
 		.merge(promote::router())
 		.merge(move_app::router())
 		.merge(logs::router())
+		.merge(requests::router())
 		.merge(terminal_tab::router())
 		.merge(env::router())
 		.merge(domains::router())
@@ -170,6 +172,7 @@ enum Tab {
 	Overview,
 	Deployments,
 	Logs,
+	Requests,
 	Terminal,
 	Env,
 	Domains,
@@ -202,6 +205,7 @@ impl Tab {
 			Self::Overview => "Overview",
 			Self::Deployments => "Deployments",
 			Self::Logs => "Logs",
+			Self::Requests => "Requests",
 			Self::Terminal => "Terminal",
 			Self::Env => "Variables",
 			Self::Domains => "Domains",
@@ -235,6 +239,7 @@ impl Tab {
 			Self::Overview => "",
 			Self::Deployments => "/deployments",
 			Self::Logs => "/logs",
+			Self::Requests => "/requests",
 			Self::Terminal => "/terminal",
 			Self::Env => "/env",
 			Self::Domains => "/domains",
@@ -267,6 +272,8 @@ impl Tab {
 		let can = |action, resource| ctx.perms.can(action, resource);
 		match self {
 			Self::Settings | Self::Logs => true,
+			// What the proxy would record is the application's output in another form.
+			Self::Requests => can(Action::Read, Resource::Logs),
 			Self::Terminal => can(Action::Create, Resource::Terminal),
 			Self::Env => can(Action::Read, Resource::EnvVar),
 			Self::Domains | Self::Access => can(Action::Read, Resource::Domain),
@@ -439,6 +446,12 @@ fn place(
 	}
 }
 
+/// The application's tile: the mark of what it is built with, else its initials.
+fn app_tile(app: &ApplicationView) -> Markup {
+	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
+	logo(mark.unwrap_or(&app.name), LogoSize::Lg)
+}
+
 /// Which application this is, on a phone, where the sidebar is not shown. Polls patch it.
 async fn phone_head(
 	s: &AppState,
@@ -447,10 +460,9 @@ async fn phone_head(
 ) -> Markup {
 	let (word, shape) = header::state(s, app, rows).await;
 	let (source, branch) = header::source_ref(app);
-	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
 	html! {
 		div id="app-phone-head" class="ui-phone-head" {
-			(logo(mark.unwrap_or(&app.name), LogoSize::Lg))
+			(app_tile(app))
 			div {
 				p {
 					b { (app.name) }
@@ -523,8 +535,12 @@ async fn page(
 		div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}" {
 			(head)
 			(content)
+			// The design's overview has no audit table, so it waits behind a disclosure.
 			@if let Some((events, all)) = &activity {
-				(crate::components::activity_card(ctx.team.id, events, all))
+				details class="ui-app-activity" {
+					summary { "Activity: who changed this application, and when" }
+					(crate::components::activity_card(ctx.team.id, events, all))
+				}
 			}
 			(header::dialogs(ctx, app))
 		}

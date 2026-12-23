@@ -2965,3 +2965,57 @@ async fn deploy_asks_for_what_would_change_and_shows_names_never_values(db: PgPo
 	assert_not_contains(&body, "hunter2");
 	assert_not_contains(&body, "postgres://");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_release_that_was_taken_over_reads_replaced_and_missing_uptime_says_so(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	f.seed(100, "stopped", Some("img:1"), None).await;
+	f.seed(101, "running", Some("img:2"), Some("c1")).await;
+
+	let (_, page) = f.get(&f.url("")).await;
+	assert_contains(&page, ">Replaced</span>");
+	assert_contains(&page, ">Live</span>");
+	// No check watches it: an honest prompt, not an invented strip.
+	assert_contains(&page, "No uptime check watches this application");
+	assert_not_contains(&page, "ui-uptime");
+	// The audit log is still there, behind a disclosure.
+	assert_contains(&page, "class=\"ui-app-activity\"");
+
+	let list = f.page("deployments").await;
+	assert_contains(&list, ">Replaced</span>");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn requests_says_it_is_coming_and_is_the_404_for_another_team(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let page = f.page("requests").await;
+	assert_contains(&page, "Coming later");
+	assert_contains(&page, "No requests are recorded yet.");
+	assert_contains(&page, "disabled");
+	let (_, bob_team) = ui_session(&f.app, "bob").await;
+	let stranger = ui_login(&f.app, "bob").await;
+	assert_ne!(bob_team, f.team);
+	let (status, _, _) = get_html(&f.app, &f.url("/requests"), Some(&stranger)).await;
+	assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn variables_say_which_values_the_running_container_has_not_got(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	f.set_env("KEEP", "s3cret-value").await;
+	f.set_env("FRESH", "v").await;
+	f.seed(100, "running", Some("img:1"), None).await;
+	sqlx::query(
+		"UPDATE deployments SET deployed_config = '{\"source\":\"\",\"env\":{\"KEEP\":\"old\"},\"settings\":{}}'::jsonb WHERE id = 100",
+	)
+	.execute(&db)
+	.await
+	.unwrap();
+
+	let page = f.page("env").await;
+	assert_contains(&page, "Changed since deploy");
+	assert_contains(&page, "Not deployed yet");
+	assert_contains(&page, "Needs attention");
+	assert_contains(&page, "What you can reference");
+	assert_not_contains(&page, "s3cret-value");
+}

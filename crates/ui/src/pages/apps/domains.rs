@@ -359,6 +359,7 @@ async fn domain_add(
 				"domain_tunnel": false,
 				"_error": ""
 			})))
+			.and(sse::toast("Domain added"))
 			.into_response(),
 		Err(e) => error::action(&e),
 	}
@@ -401,6 +402,7 @@ async fn domain_remove(
 				true,
 			)))
 			.and(sse::signals(&json!({ "_error": "" })))
+			.and(sse::toast("Domain removed"))
 			.into_response(),
 		Err(e) => error::action(&e),
 	}

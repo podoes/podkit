@@ -15,14 +15,15 @@ use serde_json::json;
 
 use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
 use crate::components::{
-	INPUT, LABEL, Size, Variant, button_class, card, card_section, dialog, dialog_cancel,
-	dialog_open_button, empty_state, icon, table,
+	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_section, dialog,
+	dialog_cancel, dialog_open_button, empty_state, icon, later_controls, later_notice, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::volume_backups::{self as vb, Kind};
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::applications::service as applications;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId, VolumeId};
 use podkit_core::state::AppState;
@@ -67,19 +68,23 @@ fn delete_dialog(base: &str, volume: &Volume) -> Markup {
 		&html! {
 			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
 			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete volume and its data" }
+				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Deleting\u{2026}" { "Delete volume and its data" }
 		},
 	)
 }
 
 /// Each row opens its own confirmation: the dialog names the path it deletes.
-fn volume_list(base: &str, volumes: &[Volume], can_delete: bool) -> Markup {
+fn volume_list(base: &str, volumes: &[Volume], server: &str, can_delete: bool) -> Markup {
 	let rows: Vec<Vec<Markup>> = volumes
 		.iter()
 		.map(|volume| {
 			vec![
 				html! { span class="break-all" { (volume.name) } },
+				// Every volume is a data volume on the application's own server, mounted to be
+				// written to; file and shared volumes are still to come.
+				html! { (badge(Tone::Neutral, &format!("Data \u{b7} {server}"))) },
 				html! { code class="font-mono break-all" { (volume.mount_path) } },
+				html! { (badge(Tone::Neutral, "Read and write")) },
 				html! {
 					@if can_delete {
 						(dialog_open_button(
@@ -103,12 +108,47 @@ fn volume_list(base: &str, volumes: &[Volume], can_delete: bool) -> Markup {
 				))
 			} @else {
 				div class="ui-card-table" {
-					(table("volume-table", "Volumes of this application", &["Volume", "Mount path", ""], &rows))
+					(table("volume-table", "Volumes of this application", &["Volume", "Kind", "Mount path", "Access", ""], &rows))
 				}
 				@if can_delete {
 					@for volume in volumes { (delete_dialog(base, volume)) }
 				}
 			}
+		}
+	}
+}
+
+/// The design's way to mount a volume that already exists, shown and not yet working.
+fn attach_later() -> Markup {
+	html! {
+		section class="ui-box" aria-labelledby="attach-title" {
+			h2 id="attach-title" class="ui-box-title" { "Attach an existing volume" }
+			(later_notice(
+				"Volumes will be created on their own and mounted into several applications, read and write or read only.",
+				Some(&html! { "add a volume here; it belongs to this application." }),
+			))
+			(later_controls("volume-attach", &html! {
+				div class="flex flex-col gap-4" {
+					label class=(LABEL) {
+						"Volume"
+						select class=(SELECT) {
+							button { selectedcontent {} }
+							option { "No volumes to attach" }
+						}
+					}
+					label class=(LABEL) {
+						"Mount path"
+						input class={ (INPUT) " font-mono" } type="text" placeholder="/data/cache";
+					}
+					div class="ui-check-row" {
+						input id="attach-read-only" type="checkbox" class="ui-checkbox";
+						label for="attach-read-only" class="ui-check-title" { "Read only" }
+					}
+					div class="flex justify-end" {
+						button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Attach and redeploy" }
+					}
+				}
+			}))
 		}
 	}
 }
@@ -139,6 +179,15 @@ fn add_dialog(base: &str) -> Markup {
 				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add volume" }
 		},
 	)
+}
+
+/// The name of the server the application, and so its volumes, live on. Blank if the lookup
+/// fails, which must not undo the change that was just made.
+async fn server_of(s: &AppState, ctx: &TeamCtx, project: ProjectId, app: ApplicationId) -> String {
+	applications::get(&s.db, ctx.user.id, ctx.team.id, project, app)
+		.await
+		.map(|a| a.server_name)
+		.unwrap_or_default()
 }
 
 async fn volumes_page(
@@ -180,10 +229,11 @@ async fn volumes_page(
 				(card_section("Mounted here", Some("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."), None))
 				div class="ui-card-list" {
 					div class="ui-card-slot" { (form_error()) }
-					(volume_list(&base, &list, can_delete))
+					(volume_list(&base, &list, &app.server_name, can_delete))
 				}
 			}))
 			(backups)
+			@if can_create { (attach_later()) }
 			@if can_create { (add_dialog(&base)) }
 		}
 	};
@@ -220,10 +270,12 @@ async fn volume_add(
 		Ok(list) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
-			sse::patch(&volume_list(&base, &list, can_delete))
+			let server = server_of(&s, &ctx, project, app).await;
+			sse::patch(&volume_list(&base, &list, &server, can_delete))
 				.and(sse::patch(&saved_slot(&ctx, &base, true)))
 				.and(close_dialog(ADD))
 				.and(sse::signals(&json!({ "volume_path": "", "_error": "" })))
+				.and(sse::toast("Volume added"))
 				.into_response()
 		}
 		Err(e) => error::action(&e),
@@ -244,9 +296,11 @@ async fn volume_remove(
 		Ok(list) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
-			sse::patch(&volume_list(&base, &list, can_delete))
+			let server = server_of(&s, &ctx, project, app).await;
+			sse::patch(&volume_list(&base, &list, &server, can_delete))
 				.and(sse::patch(&saved_slot(&ctx, &base, true)))
 				.and(sse::signals(&json!({ "_error": "" })))
+				.and(sse::toast("Volume deleted"))
 				.into_response()
 		}
 		// The dialog stays open and shows the reason; the row stays.
