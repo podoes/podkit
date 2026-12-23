@@ -151,10 +151,10 @@ fn external_fields(c: &Cx<'_>, form: &ExternalForm) -> Markup {
 		fieldset class="flex flex-col gap-2" {
 			legend class="text-sm font-medium" { "Variables" }
 			@for (i, row) in form.rows.iter().enumerate() {
-				div class="ui-check-row" {
+				div class="ui-cv-var" {
 					input type="checkbox" class="ui-checkbox" id={ "cv-use-" (i) } aria-label={ "Hand over " (row.key) }
 						checked[row.picked] "data-bind"={ "cvUse" (i) } "data-on:change"=(check);
-					label for={ "cv-use-" (i) } class="ui-check-title font-mono break-all" { (row.key) }
+					label for={ "cv-use-" (i) } class="font-mono" { (row.key) }
 					input class={ (INPUT) " font-mono" } id={ "cv-as-" (i) } type="text" autocomplete="off" spellcheck="false"
 						autocapitalize="off" aria-label={ "Name of " (row.key) " in the application" } value=(row.name)
 						"data-bind"={ "cvAs" (i) } "data-on:input__debounce.250ms"=(check);

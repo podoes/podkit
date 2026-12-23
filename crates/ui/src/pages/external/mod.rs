@@ -105,10 +105,10 @@ pub(crate) fn panel(team: TeamId, project: ProjectId, shown: &[&Summary]) -> Mar
 
 fn preset_choice(signal: &str, on_change: impl Fn(Preset) -> Option<String>) -> Markup {
 	html! {
-		fieldset class="flex flex-wrap gap-2" {
+		fieldset class="flex flex-wrap gap-4" {
 			legend class="text-sm font-medium" { "Preset" }
 			@for preset in Preset::ALL {
-				label class="ui-check-row" {
+				label class="flex items-center gap-2" {
 					input type="radio" name="preset" value=(preset.slug()) "data-bind"=(signal) "data-on:change"=[on_change(preset)];
 					(mark(preset, LogoSize::Sm))
 					(preset.slug())
@@ -197,7 +197,7 @@ async fn new_page(
 						fieldset class="flex flex-col gap-2" {
 							legend class="text-sm font-medium" { "Variables" }
 							@for i in 0..ROWS {
-								div class="flex flex-wrap gap-2" data-show=(format!("$ex_rows > {i}")) style=[(i >= first.len()).then_some("display: none")] {
+								div class="ui-ext-row" data-show=(format!("$ex_rows > {i}")) style=[(i >= first.len()).then_some("display: none")] {
 									input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false"
 										aria-label=(format!("Name of variable {}", i + 1)) "data-bind"=(format!("ex_key{i}"));
 									(source_select(&format!("ex_src{i}"), &format!("Source of variable {}", i + 1)))
@@ -365,7 +365,7 @@ fn variables_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 				}
 				@if can {
 					form class="flex flex-col gap-2" "data-on:submit"=(post) {
-						div class="flex flex-wrap gap-2" {
+						div class="ui-ext-row" {
 							input class={ (INPUT) " font-mono" } type="text" required maxlength="255" autocomplete="off"
 								spellcheck="false" placeholder="KEY" aria-label="Variable name" "data-bind"="ex_key";
 							(source_select("ex_src", "Source"))
