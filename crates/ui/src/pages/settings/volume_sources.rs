@@ -175,7 +175,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				html! { @if v.teams.is_empty() { "no one" } @else { (v.teams.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ")) } },
 				html! { (v.volumes) @if v.volumes == 1 { " volume" } @else { " volumes" } },
 				html! {
-					div class="flex flex-wrap gap-2" {
+					div class="flex gap-2 justify-end" {
 						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test) { "Test" span class="sr-only" { " " (v.source.name) } }
 						(dialog_open_button(&format!("volume-source-{}", v.source.id), BUTTON_OUTLINE, &html! { "Manage" span class="sr-only" { " " (v.source.name) } }))
 					}
