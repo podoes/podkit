@@ -193,6 +193,7 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 		Kind::Database => "Database",
 		Kind::Model => "Model",
 		Kind::Volume => "Volume",
+		Kind::External => "External resource",
 		Kind::Server => "Server",
 	};
 	let mut detail = kind.to_owned();

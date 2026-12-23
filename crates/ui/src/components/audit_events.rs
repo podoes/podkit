@@ -47,6 +47,7 @@ pub fn href(team: TeamId, e: &Event) -> Option<String> {
 		("project" | "environment", _) => in_project(""),
 		("env_var", _) => in_project(&format!("/apps/{}/env", diff_id("application_id")?)),
 		("domain", _) => in_project(&format!("/apps/{}/domains", diff_id("application_id")?)),
+		("external", Some(id)) => in_project(&format!("/external/{id}")),
 		("volume", _) => in_project(&format!("/apps/{}/volumes", diff_id("application_id")?)),
 		("backup", _) => in_project(&format!("/databases/{}", diff_id("database_id")?)),
 		("server", Some(id)) => Some(format!("{base}/servers/{id}")),

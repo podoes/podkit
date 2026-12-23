@@ -33,6 +33,8 @@ pub enum ResourceKind {
 	Model,
 	Stack,
 	Volume,
+	/// A service outside podkit.
+	External,
 	/// A custom hostname. Only the canvas lists it.
 	Domain,
 }
@@ -46,6 +48,7 @@ impl ResourceKind {
 			Self::Model => "Model",
 			Self::Stack => "Stack",
 			Self::Volume => "Volume",
+			Self::External => "External resource",
 			Self::Domain => "Domain",
 		}
 	}
@@ -59,6 +62,7 @@ impl ResourceKind {
 			Self::Model => "model",
 			Self::Stack => "stack",
 			Self::Volume => "volume",
+			Self::External => "external",
 			Self::Domain => "domain",
 		}
 	}
@@ -71,6 +75,7 @@ impl ResourceKind {
 			Self::Model,
 			Self::Stack,
 			Self::Volume,
+			Self::External,
 			Self::Domain,
 		]
 		.into_iter()
@@ -91,6 +96,8 @@ pub enum ResourceStatus {
 	Volume,
 	/// How the certificate of a domain stands.
 	Domain(CertState),
+	/// An external resource has no status: podkit does not probe it.
+	External,
 }
 
 /// What is known of the certificate a domain is served with.

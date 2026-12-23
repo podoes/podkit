@@ -231,9 +231,8 @@ pub fn main_nav(ctx: &TeamCtx, view: &View) -> Markup {
 pub fn state_word(kind: ResourceKind, state: NavState) -> Option<&'static str> {
 	match (state, kind) {
 		// A volume does not run: it is never busy.
-		(NavState::Quiet, _) | (NavState::Busy, ResourceKind::Volume | ResourceKind::Domain) => {
-			None
-		}
+		(NavState::Quiet, _)
+		| (NavState::Busy, ResourceKind::Volume | ResourceKind::External | ResourceKind::Domain) => None,
 		(NavState::Failed, _) => Some("Failed"),
 		(NavState::Busy, ResourceKind::Application | ResourceKind::Stack) => Some("Deploying"),
 		(NavState::Busy, ResourceKind::Database | ResourceKind::Model) => Some("Starting"),

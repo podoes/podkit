@@ -46,6 +46,7 @@ pub mod egress;
 pub mod env_vars;
 pub mod environments;
 pub mod error;
+pub mod external_resources;
 pub mod failover;
 pub mod firewall;
 pub mod git_providers;

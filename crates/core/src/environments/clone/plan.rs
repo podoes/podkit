@@ -13,6 +13,7 @@ use crate::databases::{self, Database};
 use crate::env_vars::{self, EnvVar};
 use crate::environments::Environment;
 use crate::error::AppResult;
+use crate::external_resources;
 use crate::ids::{NetworkId, ServerId, TeamId};
 use crate::links::{self, Link};
 use crate::models::{self, Model};
@@ -74,6 +75,8 @@ pub struct Snapshot {
 	pub env_networks: Vec<Network>,
 	/// The volumes to make again, mounted or not.
 	pub volumes: Vec<Volume>,
+	/// The external resources, values sealed.
+	pub external: Vec<external_resources::Stored>,
 }
 
 impl Snapshot {
@@ -85,6 +88,7 @@ impl Snapshot {
 			&& self.models.is_empty()
 			&& self.cron.is_empty()
 			&& self.volumes.is_empty()
+			&& self.external.is_empty()
 	}
 
 	/// The server the clone job is queued on: the first resource's.
@@ -186,7 +190,10 @@ pub async fn load(s: &AppState, team: TeamId, environment: Environment) -> AppRe
 	let env_networks = networks::list_by_environment(db, team, environment.id).await?;
 	let volumes =
 		volumes::list_for_environment(db, environment.project_id, Some(environment.id)).await?;
+	let external =
+		external_resources::list(db, environment.project_id, Some(environment.id)).await?;
 	Ok(Snapshot {
+		external,
 		environment,
 		servers,
 		apps,
@@ -393,10 +400,26 @@ impl Plan {
 
 		let shared_vars = snap.shared.len();
 		if blank {
+			blanked += snap.external.iter().map(|x| x.vars.len()).sum::<usize>();
 			blanked += snap.shared.iter().filter(|v| v.is_secret).count();
 		}
 
 		let mut notes = Vec::new();
+		if !snap.external.is_empty() {
+			notes.push(format!(
+				"External resources copied under the same names, {}: {}.",
+				if blank {
+					"values emptied"
+				} else {
+					"values included"
+				},
+				snap.external
+					.iter()
+					.map(|x| x.resource.name.as_str())
+					.collect::<Vec<_>>()
+					.join(", ")
+			));
+		}
 		if snap.is_empty() {
 			notes.push("The environment is empty, so only the environment is made.".to_owned());
 		}

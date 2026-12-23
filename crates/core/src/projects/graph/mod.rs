@@ -31,15 +31,18 @@ use super::overview::{self, CertState, Pick, ResourceKind, ResourceStatus};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::environments::{self, Environment};
 use crate::error::{AppResult, ServerError};
+use crate::external_resources::{self, Preset};
+use crate::ids::StackId;
 use crate::ids::{ApplicationId, EnvironmentId, NetworkId, ProjectId, ServerId, TeamId, UserId};
 use crate::shared_env::resolve;
+use crate::stacks;
 use crate::state::AppState;
 use crate::uptime;
 use crate::volumes::{self, VolumeKind};
 use crate::{env_vars, scope};
 
 /// A resource of the graph: its kind and id. The wire format is `a-12`, `d-3`, `m-5`, `s-2`
-/// (application, database, model, stack), `v-4` a volume, `w-7` a
+/// (application, database, model, stack), `v-4` a volume, `x-3` an external resource, `w-7` a
 /// domain (the id of its oldest route in one environment); it is what `id="n-…"`, `data-targets` and the
 /// signals carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -50,12 +53,13 @@ pub struct NodeKey {
 }
 
 impl NodeKey {
-	const KINDS: [ResourceKind; 6] = [
+	const KINDS: [ResourceKind; 7] = [
 		ResourceKind::Application,
 		ResourceKind::Database,
 		ResourceKind::Model,
 		ResourceKind::Stack,
 		ResourceKind::Volume,
+		ResourceKind::External,
 		ResourceKind::Domain,
 	];
 
@@ -71,6 +75,7 @@ impl NodeKey {
 			ResourceKind::Model => 'm',
 			ResourceKind::Stack => 's',
 			ResourceKind::Volume => 'v',
+			ResourceKind::External => 'x',
 			ResourceKind::Domain => 'w',
 		}
 	}
@@ -176,6 +181,11 @@ pub struct Node {
 	/// The names of the env vars an application has (never the values).
 	pub env_keys: Vec<String>,
 	pub scan: Option<Scan>,
+	/// Set on an external resource.
+	pub external: Option<ExternalData>,
+	/// What an application or stack reads from external resources: the resource and the
+	/// name of the node's own variable, in order.
+	pub wired: Vec<(NodeKey, String)>,
 	/// Set on a volume.
 	pub volume: Option<VolumeData>,
 	/// Why an application cannot mount a data volume, in the words of the volumes service.
@@ -197,6 +207,29 @@ pub struct DomainData {
 	pub app: NodeKey,
 	/// Served through the server's Cloudflare Tunnel.
 	pub tunnel: bool,
+}
+
+/// What the rules and the pages need to know of an external resource.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExternalData {
+	/// The names of its variables, in order.
+	pub keys: Vec<String>,
+}
+
+/// One link per external resource `node` reads, named after the first variable and how many
+/// more there are.
+pub(super) fn external_edges(node: &Node) -> impl Iterator<Item = Edge> + '_ {
+	node.wired.chunk_by(|a, b| a.0 == b.0).map(|group| Edge {
+		from: node.key,
+		to: group[0].0,
+		kind: EdgeKind::Variable,
+		label: match group.len() {
+			1 => group[0].1.clone(),
+			n => format!("{} +{}", group[0].1, n - 1),
+		},
+		read_only: false,
+		network: None,
+	})
 }
 
 /// What the rules need to know of a volume.
@@ -232,6 +265,7 @@ impl Node {
 			ResourceKind::Application
 			| ResourceKind::Stack
 			| ResourceKind::Volume
+			| ResourceKind::External
 			| ResourceKind::Domain => None,
 		}
 	}
@@ -478,6 +512,8 @@ fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home
 			.filter(|_| card.kind == ResourceKind::Database),
 		env_keys: Vec::new(),
 		scan: None,
+		external: None,
+		wired: Vec::new(),
 		volume: None,
 		data_refusal: None,
 		domain: None,
@@ -488,25 +524,58 @@ fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home
 }
 
 /// An application got a database's variable when one of its env vars refers to it, or holds a
-/// URL that points at its host. The values are read here and never leave this function; the
+/// URL that points at its host; an application or stack got an external resource's when one
+/// of its variables refers to it. The values are read here and never leave this function; the
 /// names are kept on the nodes. For a caller who may read env vars.
 async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>) -> AppResult<()> {
-	let dbs: Vec<(NodeKey, EnvironmentId, String)> = nodes
-		.iter()
-		.filter(|n| n.key.kind == ResourceKind::Database)
-		.map(|n| (n.key, n.environment, n.name.clone()))
-		.collect();
-	for node in nodes
-		.iter_mut()
-		.filter(|n| n.key.kind == ResourceKind::Application)
-	{
-		let vars = env_vars::list(&s.db, ApplicationId(node.key.id)).await?;
-		for var in vars {
-			node.env_keys.push(var.key.clone());
-			let Ok(value) = s.secrets.decrypt(&var.value) else {
-				continue;
-			};
+	let providers = |kind: ResourceKind| -> Vec<(NodeKey, EnvironmentId, String)> {
+		nodes
+			.iter()
+			.filter(|n| n.key.kind == kind)
+			.map(|n| (n.key, n.environment, n.name.clone()))
+			.collect()
+	};
+	let dbs = providers(ResourceKind::Database);
+	let externals = providers(ResourceKind::External);
+	let external_of = |name: &str, environment: EnvironmentId| {
+		externals
+			.iter()
+			.find(|(_, e, n)| *e == environment && n == name)
+			.map(|(key, ..)| *key)
+	};
+	for node in nodes.iter_mut().filter(|n| n.is_consumer()) {
+		let vars: Vec<(String, String)> = if node.key.kind == ResourceKind::Application {
+			env_vars::list(&s.db, ApplicationId(node.key.id))
+				.await?
+				.into_iter()
+				.map(|v| {
+					// One that does not open keeps its name taken.
+					let value = s.secrets.decrypt(&v.value).unwrap_or_default();
+					(v.key, value)
+				})
+				.collect()
+		} else {
+			match stacks::find_by_id(&s.db, StackId(node.key.id)).await? {
+				Some(stack) => stacks::decrypt_env(&s.secrets, &stack)
+					.unwrap_or_default()
+					.into_iter()
+					.collect(),
+				None => Vec::new(),
+			}
+		};
+		for (key, value) in vars {
+			node.env_keys.push(key.clone());
 			let refs = resolve::refs(&value);
+			for r in &refs {
+				if r.scope == resolve::RefScope::Ext
+					&& let Some(to) = external_of(r.name, node.environment)
+				{
+					node.wired.push((to, key.clone()));
+				}
+			}
+			if node.key.kind != ResourceKind::Application {
+				continue;
+			}
 			for (db, db_env, name) in &dbs {
 				let referred = refs
 					.iter()
@@ -518,7 +587,7 @@ async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>)
 						from: node.key,
 						to: *db,
 						kind: EdgeKind::Variable,
-						label: var.key.clone(),
+						label: key.clone(),
 						read_only: false,
 						network: None,
 					});
@@ -526,6 +595,46 @@ async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>)
 			}
 		}
 		node.env_keys.sort();
+		node.wired.sort();
+		node.wired.dedup();
+		edges.extend(external_edges(node));
+	}
+	Ok(())
+}
+
+/// The external resources of the project as nodes.
+async fn external_nodes(s: &AppState, project: ProjectId, nodes: &mut Vec<Node>) -> AppResult<()> {
+	for x in external_resources::list(&s.db, project, None).await? {
+		let preset = x.resource.preset;
+		let mut detail = format!("External \u{b7} {}", preset.slug());
+		if !x.resource.detail.is_empty() {
+			detail.push_str(" \u{b7} ");
+			detail.push_str(&x.resource.detail);
+		}
+		nodes.push(Node {
+			key: NodeKey::new(ResourceKind::External, x.resource.id.0),
+			name: x.resource.name,
+			detail,
+			mark: (preset != Preset::Custom).then(|| preset.slug()),
+			logo_url: None,
+			status: ResourceStatus::External,
+			environment: x.resource.environment_id,
+			server: None,
+			nets: Vec::new(),
+			var: None,
+			env_keys: Vec::new(),
+			scan: None,
+			external: Some(ExternalData {
+				keys: x.vars.into_iter().map(|v| v.key).collect(),
+			}),
+			wired: Vec::new(),
+			volume: None,
+			data_refusal: None,
+			domain: None,
+			edge_served: false,
+			address_rules: false,
+			secret_changed: false,
+		});
 	}
 	Ok(())
 }
@@ -612,6 +721,8 @@ async fn volume_nodes(
 			var: None,
 			env_keys: Vec::new(),
 			scan: None,
+			external: None,
+			wired: Vec::new(),
 			volume: Some(VolumeData {
 				kind: v.kind,
 				source: v.source,
@@ -800,6 +911,8 @@ async fn domain_nodes(
 			var: None,
 			env_keys: Vec::new(),
 			scan: None,
+			external: None,
+			wired: Vec::new(),
 			volume: None,
 			data_refusal: None,
 			domain: Some(DomainData {
@@ -850,6 +963,14 @@ pub async fn build(
 	}
 
 	let mut edges = Vec::new();
+
+	// Before the variables are read: a reference is a link to one of these nodes.
+	if authorize(&s.db, user, team, Action::Read, Resource::ExternalResource)
+		.await
+		.is_ok()
+	{
+		external_nodes(s, project.id, &mut nodes).await?;
+	}
 
 	if authorize(&s.db, user, team, Action::Read, Resource::EnvVar)
 		.await

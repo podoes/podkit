@@ -289,6 +289,7 @@ into_i64!(
 	EnvVarId,
 	DomainId,
 	VolumeId,
+	ExternalResourceId,
 	DatabaseId,
 	BackupTargetId,
 	DnsProviderId,

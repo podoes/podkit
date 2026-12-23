@@ -59,6 +59,12 @@ its container is recreated, so there is a short downtime.
 volume source or a tmpfs. A tmpfs and a file volume mount on any server. A folder of a
 source shows the source's name on its node and on its links. See [volumes](volumes.md).
 
+## External resources on the project canvas
+
+[External resources](external-resources.md) are nodes beside the databases, with no status. Drag
+an application or a stack onto one to pick the variables it gets. See
+[external resources](external-resources.md#use-it).
+
 ## Domains on the project canvas
 
 A custom domain is a node left of the application it leads to, with the state of its

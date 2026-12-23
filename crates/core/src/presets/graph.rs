@@ -54,6 +54,8 @@ impl<'a> Draft<'a> {
 			var: None,
 			env_keys: Vec::new(),
 			scan: None,
+			external: None,
+			wired: Vec::new(),
 			volume: None,
 			data_refusal: None,
 			domain: None,
@@ -211,6 +213,7 @@ fn nodes<'a>(project: &'a ProjectDoc, draft: &mut Draft<'a>) {
 			ResourceKind::Database
 			| ResourceKind::Model
 			| ResourceKind::Volume
+			| ResourceKind::External
 			| ResourceKind::Domain => continue,
 		};
 		node.logo_url = crate::templates::find(&node.name)

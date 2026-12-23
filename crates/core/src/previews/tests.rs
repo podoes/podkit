@@ -390,6 +390,18 @@ fn previews_plan_a_rewritten_value_that_reads_a_secret_still_needs_the_mark() {
 }
 
 #[test]
+fn previews_plan_a_rewritten_value_that_reads_an_external_resource_needs_the_mark() {
+	let value = "${{db.orders.url}}?key=${{ext.billing.KEY}}";
+	for (marked, expected) in [(false, Some(Why::NotMarked)), (true, None)] {
+		let plan = plan_of(&[var("DSN", value, marked)], false, &Settings::default());
+		match expected {
+			Some(why) => assert_eq!(fate(&plan, "DSN"), &Fate::Drop(why)),
+			None => assert!(matches!(fate(&plan, "DSN"), Fate::Rewrite { .. })),
+		}
+	}
+}
+
+#[test]
 fn previews_plan_a_database_the_variables_use_is_made_again_empty_and_never_reached() {
 	let vars = [
 		var(
@@ -3178,4 +3190,60 @@ async fn a_preview_and_a_replica_change_of_its_application_take_the_locks_in_one
 		})
 		.await;
 	}
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn previews_events_copy_only_the_external_variables_a_marked_variable_reads(db: PgPool) {
+	let r = rig(db).await;
+	let w = r.world(Prov::Gitea).await;
+	let billing: i64 = sqlx::query_scalar(
+		"INSERT INTO external_resources (id, environment_id, name, preset)
+		VALUES (990100, $1, 'billing', 'custom') RETURNING id",
+	)
+	.bind(w.app.environment_id)
+	.fetch_one(&r.db)
+	.await
+	.unwrap();
+	for key in ["SHOWN", "HELD"] {
+		sqlx::query(
+			"INSERT INTO external_vars (resource_id, key, source, value)
+			VALUES ($1, $2, 'literal', $3)",
+		)
+		.bind(billing)
+		.bind(key)
+		.bind(r.enc("v"))
+		.execute(&r.db)
+		.await
+		.unwrap();
+		env_vars::upsert(
+			&r.db,
+			w.app.id,
+			key,
+			&r.enc(&format!("${{{{ext.billing.{key}}}}}")),
+		)
+		.await
+		.unwrap();
+	}
+	let shown = env_vars::list(&r.db, w.app.id)
+		.await
+		.unwrap()
+		.into_iter()
+		.find(|v| v.key == "SHOWN")
+		.unwrap();
+	previews::set_var_preview(&r.db, w.app.id, shown.id, true)
+		.await
+		.unwrap();
+
+	let (status, body) = w.send(&r, Ev::Open, 3, &sha(1), None).await;
+	assert_eq!(status.as_u16(), 202, "{body}");
+	let environment = r.preview(&w, 3).await.unwrap().environment_id.unwrap();
+	let copied: Vec<String> = sqlx::query_scalar(
+		"SELECT v.key::TEXT FROM external_vars v JOIN external_resources x ON x.id = v.resource_id
+		WHERE x.environment_id = $1 ORDER BY 1",
+	)
+	.bind(environment)
+	.fetch_all(&r.db)
+	.await
+	.unwrap();
+	assert_eq!(copied, ["SHOWN"]);
 }

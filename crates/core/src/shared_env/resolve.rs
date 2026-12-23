@@ -5,8 +5,9 @@
 //! A value of the resource may hold references, `${{<scope>.<name>[.<field>]}}`:
 //! `${{shared.KEY}}` is what the shared layers resolve for `KEY`, `${{db.<name>.url}}` (also
 //! `host`, `port`, `user`, `password`, `name`) is read from the database of that name in the
-//! resource's own environment, `${{secret.<provider>.<ref>}}` from an external secret manager
-//! ([`crate::secret_providers`]). Text of an unknown scope is left as it is. A reference that
+//! resource's own environment, `${{ext.<name>.<KEY>}}` from an external resource of that
+//! environment ([`crate::external_resources`]), `${{secret.<provider>.<ref>}}` from an
+//! external secret manager ([`crate::secret_providers`]). Text of an unknown scope is left as it is. A reference that
 //! names nothing is an error, never an empty string. What replaces a reference is never
 //! scanned again. A shared value may hold secret references and no other: secrets are read
 //! first, then `shared` takes the filled value.
@@ -23,6 +24,7 @@ use thiserror::Error;
 
 use super::{Level, SharedVar, visible};
 use crate::databases::{self, Database, engines};
+use crate::external_resources::{self, Referenced, VarSource, Variable};
 use crate::ids::{EnvironmentId, ProjectId, TeamId};
 use crate::secret_providers::session::{self, Values};
 use crate::state::AppState;
@@ -47,6 +49,12 @@ pub enum ResolveError {
 		reference: String,
 		reason: String,
 	},
+	#[error(
+		"{owner} refers to {reference}, but this environment has no external resource of that name"
+	)]
+	NoExternal { owner: String, reference: String },
+	#[error("{owner} refers to {reference}: the external resource has no variable of that name")]
+	ExternalKey { owner: String, reference: String },
 }
 
 fn describe_missing(owner: &str, keys: &[String]) -> String {
@@ -80,6 +88,8 @@ pub enum RefScope {
 	Db,
 	/// `name` is the provider, `field` the reference it reads.
 	Secret,
+	/// `name` is the external resource, `field` its variable.
+	Ext,
 }
 
 /// One `${{<scope>.<name>[.<field>]}}` of a value.
@@ -104,6 +114,7 @@ impl fmt::Display for Reference<'_> {
 			RefScope::Shared => "shared",
 			RefScope::Db => "db",
 			RefScope::Secret => "secret",
+			RefScope::Ext => "ext",
 		};
 		write!(f, "${{{{{scope}.{}", self.name)?;
 		if let Some(field) = self.field {
@@ -128,6 +139,11 @@ fn parse(body: &str) -> Option<Reference<'_>> {
 		"db" => match rest.rsplit_once('.') {
 			Some((name, field)) => (RefScope::Db, name, Some(field)),
 			None => (RefScope::Db, rest, None),
+		},
+		// Like a database's, its name may hold dots.
+		"ext" => match rest.rsplit_once('.') {
+			Some((name, key)) => (RefScope::Ext, name, Some(key)),
+			None => (RefScope::Ext, rest, None),
 		},
 		// A provider's name holds no dot; the reference after it may hold anything a path
 		// does, dots and slashes included.
@@ -233,6 +249,24 @@ pub fn database_url_reference(name: &str) -> Option<String> {
 	}
 	.to_string();
 	refers_to_database(&text, name).then_some(text)
+}
+
+/// Whether `text` reads a variable of an external resource.
+#[must_use]
+pub fn holds_external(text: &str) -> bool {
+	refs(text).iter().any(|r| r.scope == RefScope::Ext)
+}
+
+/// `${{ext.<name>.<key>}}`; `None` for a name or key that no reference can hold.
+#[must_use]
+pub fn external_reference(name: &str, key: &str) -> Option<String> {
+	let wanted = Reference {
+		scope: RefScope::Ext,
+		name,
+		field: Some(key),
+	};
+	let text = wanted.to_string();
+	(refs(&text) == [wanted]).then_some(text)
 }
 
 /// `text` with the database references renamed by `renames` (old, new); `None` when none is.
@@ -402,6 +436,7 @@ pub async fn app_env(
 		.collect();
 
 	let databases = referenced_databases(s, environment, &own).await?;
+	let externals = external_resources::referenced(s, environment, &own).await?;
 
 	let session = session::current();
 	let secrets = match &session {
@@ -419,6 +454,15 @@ pub async fn app_env(
 							}
 						}
 						RefScope::Secret => wanted.push((format!("env var {key}"), r)),
+						// A secret-backed variable of an external resource is a secret
+						// reference like any other, with the same assignment rules.
+						RefScope::Ext => {
+							if let Some(v) = external_of(&externals, r)
+								&& v.source == VarSource::Secret
+							{
+								wanted.extend(secret_refs(&format!("env var {key}"), &v.value));
+							}
+						}
 						RefScope::Db => {}
 					}
 				}
@@ -451,27 +495,15 @@ pub async fn app_env(
 				RefScope::Secret => {
 					secret_value(secrets, r).or_else(|| session.is_none().then(|| r.to_string()))
 				}
+				// A literal is taken as it is, never scanned again.
+				RefScope::Ext => external_of(&externals, r).map(|v| match v.source {
+					VarSource::Literal => v.value.clone(),
+					VarSource::Secret => fill(&v.value, secrets),
+				}),
 			})
 		};
-		let resolved = expand(&secrets).map_err(|missing| {
-			let owner = format!("env var {key}");
-			match missing.iter().find(|r| r.scope == RefScope::Db) {
-				Some(r) if databases.iter().any(|(name, _)| name == r.name) => {
-					ResolveError::DatabaseField {
-						owner,
-						reference: r.to_string(),
-					}
-				}
-				Some(r) => ResolveError::NoDatabase {
-					owner,
-					reference: r.to_string(),
-				},
-				None => ResolveError::Missing {
-					owner,
-					keys: missing.iter().map(|r| r.name.to_owned()).collect(),
-				},
-			}
-		})?;
+		let resolved = expand(&secrets)
+			.map_err(|missing| unresolved(key, &missing, &databases, &externals))?;
 		if let Some(session) = &session
 			&& !secrets.is_empty()
 			// What a run outside a job gives, which is what a deployment keeps a tag of.
@@ -483,6 +515,7 @@ pub async fn app_env(
 					Some(value.clone())
 				}
 				RefScope::Secret => Some(r.to_string()),
+				RefScope::Ext => external_of(&externals, r).map(|v| v.value.clone()),
 			})
 			&& template != resolved
 		{
@@ -491,6 +524,44 @@ pub async fn app_env(
 		out.push((key.clone(), resolved));
 	}
 	Ok(out)
+}
+
+fn external_of<'a>(externals: &'a Referenced, r: Reference<'_>) -> Option<&'a Variable> {
+	externals.get(r.name)?.get(r.field?)
+}
+
+/// Why the variable `key` could not be resolved.
+fn unresolved(
+	key: &str,
+	missing: &[Reference<'_>],
+	databases: &[(String, [(&'static str, String); 6])],
+	externals: &Referenced,
+) -> ResolveError {
+	let owner = format!("env var {key}");
+	if let Some(r) = missing.iter().find(|r| r.scope == RefScope::Ext) {
+		let reference = r.to_string();
+		return if externals.contains_key(r.name) {
+			ResolveError::ExternalKey { owner, reference }
+		} else {
+			ResolveError::NoExternal { owner, reference }
+		};
+	}
+	match missing.iter().find(|r| r.scope == RefScope::Db) {
+		Some(r) if databases.iter().any(|(name, _)| name == r.name) => {
+			ResolveError::DatabaseField {
+				owner,
+				reference: r.to_string(),
+			}
+		}
+		Some(r) => ResolveError::NoDatabase {
+			owner,
+			reference: r.to_string(),
+		},
+		None => ResolveError::Missing {
+			owner,
+			keys: missing.iter().map(|r| r.name.to_owned()).collect(),
+		},
+	}
 }
 
 /// The secret references of `value`, each with who refers to it.

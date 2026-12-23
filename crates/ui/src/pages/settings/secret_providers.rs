@@ -27,6 +27,7 @@ use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
+use podkit_core::external_resources::service as external;
 use podkit_core::ids::{EnvironmentId, ProjectId, SecretProviderId, TeamId};
 use podkit_core::secret_providers::service::{self, Input, View};
 use podkit_core::secret_providers::{Assignment, Config, Kind};
@@ -668,14 +669,34 @@ async fn completions(
 	place: Option<(ProjectId, EnvironmentId)>,
 ) -> Result<Vec<(String, String)>, ServerError> {
 	let typed = typed.trim_start();
+	let (user, team) = (ctx.user.id, ctx.team.id);
+	// An external resource is of one environment, so only an editor with a place offers it.
+	if let (Some(rest), Some((project, environment))) = (typed.strip_prefix("ext."), place) {
+		return Ok(
+			external::list_in_project(s, user, team, project, Some(environment))
+				.await?
+				.iter()
+				.flat_map(|x| {
+					let name = &x.resource.name;
+					x.variables.iter().map(move |v| (name, &v.key))
+				})
+				.map(|(name, key)| format!("{name}.{key}"))
+				.filter(|found| found.starts_with(rest))
+				.take(20)
+				.map(|found| {
+					let text = format!("ext.{found}}}}}");
+					(found, text)
+				})
+				.collect(),
+		);
+	}
 	let Some(rest) = typed.strip_prefix("secret.") else {
-		return Ok("secret."
-			.starts_with(typed)
-			.then(|| ("secret.".to_owned(), "secret.".to_owned()))
+		return Ok(["secret.", "ext."]
 			.into_iter()
+			.filter(|scope| (place.is_some() || *scope != "ext.") && scope.starts_with(typed))
+			.map(|scope| (scope.to_owned(), scope.to_owned()))
 			.collect());
 	};
-	let (user, team) = (ctx.user.id, ctx.team.id);
 	let Some((provider, path)) = rest.split_once('.') else {
 		return Ok(service::usable(s, user, team, place)
 			.await?

@@ -41,6 +41,7 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::stages::{self, Stages};
 use podkit_core::environments;
+use podkit_core::external_resources::service as external_resources;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects::overview::{
 	self, DeployWeek, DeploymentRecord, EnvironmentView, Pick, ResourceCard, ResourceKind,
@@ -278,6 +279,9 @@ fn resource_href(team: TeamId, project: ProjectId, card: &ResourceCard) -> Strin
 		ResourceKind::Model => format!("{}/models/{}", project_url(team, project), card.id),
 		ResourceKind::Stack => format!("{}/stacks/{}", project_url(team, project), card.id),
 		ResourceKind::Volume => format!("{}/volumes/{}", project_url(team, project), card.id),
+		ResourceKind::External => {
+			format!("{}/external/{}", project_url(team, project), card.id)
+		}
 		// An environment's cards hold no domains.
 		ResourceKind::Domain => project_url(team, project),
 	}
@@ -360,7 +364,7 @@ const fn subject_of(card: &ResourceCard) -> Option<Subject> {
 		ResourceKind::Database => Subject::Database(podkit_core::ids::DatabaseId(card.id)),
 		ResourceKind::Model => Subject::Model(podkit_core::ids::ModelId(card.id)),
 		ResourceKind::Stack => Subject::Stack(podkit_core::ids::StackId(card.id)),
-		ResourceKind::Volume | ResourceKind::Domain => return None,
+		ResourceKind::Volume | ResourceKind::External | ResourceKind::Domain => return None,
 	})
 }
 
@@ -391,20 +395,39 @@ struct Listing<'a> {
 	seen: Option<&'a str>,
 	badges: &'a Badges,
 	trends: &'a Trends,
-	volumes: &'a [Summary],
+	beside: &'a Beside,
 }
 
-/// The environment's volumes, for someone who may read them.
-async fn volumes_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Vec<Summary> {
-	volumes::list_in_project(
-		&s.db,
-		ctx.user.id,
-		ctx.team.id,
-		view.project.id,
-		Some(view.environment.id),
-	)
-	.await
-	.unwrap_or_default()
+/// What an environment holds beside the resources that run.
+struct Beside {
+	volumes: Vec<Summary>,
+	external: Vec<external_resources::Summary>,
+}
+
+/// The environment's volumes and external resources, for someone who may read them.
+async fn beside_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Beside {
+	let (user, team, project) = (ctx.user.id, ctx.team.id, view.project.id);
+	let environment = Some(view.environment.id);
+	Beside {
+		volumes: volumes::list_in_project(&s.db, user, team, project, environment)
+			.await
+			.unwrap_or_default(),
+		external: external_resources::list_in_project(s, user, team, project, environment)
+			.await
+			.unwrap_or_default(),
+	}
+}
+
+/// The environment's external resources, hidden by the type filter like the volumes.
+fn external_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
+	let q = filter.q.to_lowercase();
+	let shown: Vec<_> = list
+		.beside
+		.external
+		.iter()
+		.filter(|x| filter.kind.is_none() && x.resource.name.to_lowercase().contains(&q))
+		.collect();
+	crate::pages::external::panel(list.ctx.team.id, list.view.project.id, &shown)
 }
 
 /// The environment's volumes, by the search box: the type filter picks among the other
@@ -412,6 +435,7 @@ async fn volumes_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Vec<
 fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
 	let q = filter.q.to_lowercase();
 	let shown: Vec<&Summary> = list
+		.beside
 		.volumes
 		.iter()
 		.filter(|v| filter.kind.is_none() && v.volume.label.to_lowercase().contains(&q))
@@ -672,15 +696,14 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 						div class="ui-res-panels" {
 							@let data_soon = (!filter.is_active())
 								.then(|| soon_row("archive", "Buckets", "Object storage"));
-							@let outside_soon = (!filter.is_active())
-								.then(|| soon_row("globe", "Outside services", "Run elsewhere"));
 							(rows_panel(list, "Data", backup_note(list, &databases).as_ref(), &databases, data_soon.as_ref()))
-							(rows_panel(list, "Models and outside services", None, &models, outside_soon.as_ref()))
+							(rows_panel(list, "Models", None, &models, None))
 						}
 					}
 				}
 			}
 			(volumes_panel(list, filter))
+			(external_panel(list, filter))
 		}
 	}
 }
@@ -1222,7 +1245,7 @@ async fn render(
 		.await
 		.unwrap_or_default();
 	let pool = super::pool::section(s, ctx, view.project.id, view.environment.id).await;
-	let volumes = volumes_of(s, ctx, &view).await;
+	let beside = beside_of(s, ctx, &view).await;
 	let new_volume = new_volume_dialog(s, ctx, &view).await?;
 	let list = Listing {
 		s,
@@ -1232,7 +1255,7 @@ async fn render(
 		seen: None,
 		badges: &badges,
 		trends: &trends,
-		volumes: &volumes,
+		beside: &beside,
 	};
 	let requests = requests_card(&list, &records);
 	let memory = memory_card(&list);
@@ -1326,7 +1349,7 @@ async fn resources(
 			let badges = badges_of(&s, &ctx, &view).await;
 			let trends = trends_of(&s, &ctx, &view).await;
 			let now = OffsetDateTime::now_utc();
-			let volumes = volumes_of(&s, &ctx, &view).await;
+			let beside = beside_of(&s, &ctx, &view).await;
 			let list = Listing {
 				s: &s,
 				ctx: &ctx,
@@ -1335,7 +1358,7 @@ async fn resources(
 				seen,
 				badges: &badges,
 				trends: &trends,
-				volumes: &volumes,
+				beside: &beside,
 			};
 			// What is deploying, the summary and the activity move with the rows: refresh
 			// them too.

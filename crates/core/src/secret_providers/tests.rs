@@ -28,11 +28,11 @@ use crate::tests::{
 };
 
 /// The value under `field` of `team/app`.
-pub(super) const VALUE: &str = "sk-live-fixture-4f9a1c";
+pub(crate) const VALUE: &str = "sk-live-fixture-4f9a1c";
 const OTHER: &str = "other-fixture-77b2e0";
 
 #[derive(Default)]
-pub(super) struct Vault {
+pub(crate) struct Vault {
 	/// Path below the mount to its fields.
 	pub secrets: Mutex<BTreeMap<String, Value>>,
 	/// Every path asked, as it came over the wire.
@@ -119,7 +119,7 @@ fn fake_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 
 /// A team with a project `shop`, an image application in its default environment and the
 /// provider `vault`, assigned to the whole project.
-pub(super) struct Rig {
+pub(crate) struct Rig {
 	pub state: AppState,
 	pub app: Router,
 	pub db: PgPool,

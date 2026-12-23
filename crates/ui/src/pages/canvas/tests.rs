@@ -772,3 +772,53 @@ async fn canvas_a_domain_shows_its_certificate_and_its_routes_by_path(db: PgPool
 	let (_, refused) = ui.action_get("/wire/preview", &signals).await;
 	assert_contains(&refused, "serves 2 paths");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_an_external_resource_has_no_status_and_wires_the_picked_variables(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let billing = ui
+		.api(
+			"external-resources",
+			json!({ "name": "billing-db", "preset": "postgres", "variables": [
+				{ "key": "PGHOST", "value": "canvas-literal-77" },
+				{ "key": "PGPORT", "value": "5432" },
+				{ "key": "PGUSER", "value": "u" },
+			] }),
+		)
+		.await;
+	let (_, html) = ui.get(&ui.url("")).await;
+	let node = page_main(&html)
+		.split(&format!("id=\"n-x-{billing}\""))
+		.nth(1)
+		.unwrap()
+		.split("</li>")
+		.next()
+		.unwrap();
+	assert_contains(node, "External \u{b7} postgres");
+	assert_not_contains(node, "ui-badge");
+	assert_not_contains(&html, "canvas-literal-77");
+
+	let ends = json!({ "cvFrom": format!("x-{billing}"), "cvTo": format!("a-{web}") });
+	let (_, popover) = ui.action_get("/wire/preview", &ends).await;
+	for part in ["cv-use-0", "cv-as-2", "PGUSER", "cv-ext-prefix"] {
+		assert_contains(&popover, part);
+	}
+
+	let picked = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("x-{billing}"),
+		"cvPrefix": "BILLING_", "cvVars": 3,
+		"cvKey0": "PGHOST", "cvUse0": true, "cvAs0": "HOST",
+		"cvKey1": "PGPORT", "cvUse1": false, "cvAs1": "PGPORT",
+		"cvKey2": "PGUSER", "cvUse2": true, "cvAs2": "PGUSER",
+	});
+	let (status, body) = ui.post("/wire", &picked).await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	let keys: Vec<String> = sqlx::query_scalar("SELECT key::TEXT FROM env_vars ORDER BY key")
+		.fetch_all(&ui.db)
+		.await
+		.unwrap();
+	assert_eq!(keys, ["BILLING_HOST", "BILLING_PGUSER"]);
+	let (_, html) = ui.get(&ui.url("")).await;
+	assert_contains(page_main(&html), "BILLING_HOST +1</button>");
+}

@@ -280,6 +280,7 @@ mod tests {
 		let found = bytea_columns(&db).await.unwrap();
 		for (table, column) in [
 			("env_vars", "value"),
+			("external_vars", "value"),
 			("ssh_keys", "private_key"),
 			("git_providers", "credentials"),
 			("backup_targets", "secret_access_key"),

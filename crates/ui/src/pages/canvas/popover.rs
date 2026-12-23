@@ -3,13 +3,14 @@
 //! promises is what happens. A secret's value is never here, only that one is written.
 
 use maud::{Markup, html};
+use serde_json::{Map, Value, json};
 
 use super::view::{Cx, cv_icon};
 use crate::components::{BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, INPUT, LABEL, SELECT};
 use crate::layout::form_error;
 use crate::sse::js_string;
 use podkit_core::projects::graph::EdgeKind;
-use podkit_core::projects::graph::rules::{Change, Intent, Plan, Step};
+use podkit_core::projects::graph::rules::{Change, ExternalInput, Intent, Plan, Step, VarPick};
 use podkit_core::projects::graph::{Graph, NodeKey};
 use podkit_core::projects::overview::{ResourceKind, ResourceStatus};
 use podkit_core::volumes::VolumeKind;
@@ -44,6 +45,128 @@ pub struct MountForm {
 	pub error: Option<String>,
 }
 
+/// The variables of an external resource, as the popover offers them.
+pub struct ExternalForm {
+	pub prefix: String,
+	pub rows: Vec<ExternalRow>,
+	/// Why these names cannot be taken.
+	pub error: Option<String>,
+}
+
+pub struct ExternalRow {
+	/// The resource's variable.
+	pub key: String,
+	/// What the application is to call it.
+	pub name: String,
+	pub picked: bool,
+}
+
+impl ExternalForm {
+	pub fn input(&self) -> ExternalInput {
+		ExternalInput {
+			prefix: self.prefix.clone(),
+			vars: self
+				.rows
+				.iter()
+				.filter(|r| r.picked)
+				.map(|r| VarPick {
+					key: r.key.clone(),
+					name: r.name.clone(),
+				})
+				.collect(),
+		}
+	}
+}
+
+/// What a person fills in before a wire can be made.
+pub enum Fields {
+	Mount(MountForm),
+	External(ExternalForm),
+}
+
+impl Fields {
+	/// The signals that hold the fields, for a page that has not typed in them yet.
+	pub fn signals(&self) -> Value {
+		match self {
+			Self::Mount(f) => json!({ "cvPath": f.path, "cvRo": f.read_only }),
+			Self::External(f) => {
+				let mut out = Map::new();
+				out.insert("cvPrefix".to_owned(), f.prefix.clone().into());
+				out.insert("cvVars".to_owned(), f.rows.len().into());
+				for (i, row) in f.rows.iter().enumerate() {
+					out.insert(format!("cvKey{i}"), row.key.clone().into());
+					out.insert(format!("cvUse{i}"), row.picked.into());
+					out.insert(format!("cvAs{i}"), row.name.clone().into());
+				}
+				Value::Object(out)
+			}
+		}
+	}
+
+	pub fn refuse(&mut self, why: String) {
+		match self {
+			Self::Mount(f) => f.error = Some(why),
+			Self::External(f) => f.error = Some(why),
+		}
+	}
+}
+
+/// The JavaScript of the change a form stages, from the fields as they are now.
+fn change_of(form: &Fields, from: NodeKey, to: NodeKey) -> String {
+	let (from, to) = (js_string(&from.to_string()), js_string(&to.to_string()));
+	match form {
+		Fields::Mount(_) => format!(
+			"JSON.stringify({{op: 'wire', from: {from}, to: {to}, mount: {{path: $cvPath, read_only: $cvRo}}}})"
+		),
+		Fields::External(f) => {
+			let rows: Vec<String> = f
+				.rows
+				.iter()
+				.enumerate()
+				.map(|(i, r)| {
+					format!(
+						"{{key: {}, name: $cvAs{i}, use: $cvUse{i}}}",
+						js_string(&r.key)
+					)
+				})
+				.collect();
+			format!(
+				"JSON.stringify({{op: 'wire', from: {from}, to: {to}, vars: {{prefix: $cvPrefix, vars: [{}].filter(v => v.use).map(v => ({{key: v.key, name: v.name}}))}}}})",
+				rows.join(", ")
+			)
+		}
+	}
+}
+
+fn external_fields(c: &Cx<'_>, form: &ExternalForm) -> Markup {
+	let check = format!("@get({})", js_string(&c.url("/wire/preview?edited=true")));
+	html! {
+		label class=(LABEL) {
+			"Prefix"
+			input class={ (INPUT) " font-mono" } id="cv-ext-prefix" type="text" autocomplete="off" spellcheck="false"
+				autocapitalize="off" maxlength="64" placeholder="BILLING_" value=(form.prefix) "data-bind"="cvPrefix"
+				"data-on:input__debounce.250ms"=(check);
+			span class="ui-hint" { "Added to every name below." }
+		}
+		fieldset class="flex flex-col gap-2" {
+			legend class="text-sm font-medium" { "Variables" }
+			@for (i, row) in form.rows.iter().enumerate() {
+				div class="ui-check-row" {
+					input type="checkbox" class="ui-checkbox" id={ "cv-use-" (i) } aria-label={ "Hand over " (row.key) }
+						checked[row.picked] "data-bind"={ "cvUse" (i) } "data-on:change"=(check);
+					label for={ "cv-use-" (i) } class="ui-check-title font-mono break-all" { (row.key) }
+					input class={ (INPUT) " font-mono" } id={ "cv-as-" (i) } type="text" autocomplete="off" spellcheck="false"
+						autocapitalize="off" aria-label={ "Name of " (row.key) " in the application" } value=(row.name)
+						"data-bind"={ "cvAs" (i) } "data-on:input__debounce.250ms"=(check);
+				}
+			}
+		}
+		@if let Some(error) = &form.error {
+			p class="ui-cv-batch-err" role="alert" { (error) }
+		}
+	}
+}
+
 /// What one step does, as the popover lists it.
 fn rows_of(graph: &Graph, plan: &Plan, step: &Step) -> Vec<(&'static str, Markup)> {
 	let mut rows: Vec<(&'static str, Markup)> = Vec::new();
@@ -56,11 +179,15 @@ fn rows_of(graph: &Graph, plan: &Plan, step: &Step) -> Vec<(&'static str, Markup
 			"Network",
 			html! { "Take " code { (name(graph, *node)) } " off " code { (network) } },
 		)),
-		Step::SetVariable { node, key } => rows.push((
+		Step::SetVariable { node, key, from } => rows.push((
 			"Env var",
 			html! {
 				"Inject " code { (key) } " into " code { (name(graph, *node)) }
-				small { "Secret, write-only. The value is never shown." }
+				@if let Some(var) = from {
+					small { "A reference to " (name(graph, plan.ends().1)) "'s " (var) ". The value is never shown." }
+				} @else {
+					small { "Secret, write-only. The value is never shown." }
+				}
 			},
 		)),
 		Step::RemoveVariable { node, key } => rows.push((
@@ -175,6 +302,10 @@ fn text(graph: &Graph, plan: &Plan, mode: &Mode) -> (String, Markup, Vec<(&'stat
 			"Inject the connection variable into " code { (a) }
 			@if redeploy.is_empty() { "?" } @else { " and redeploy it?" }
 		},
+		(Intent::External { .. }, false) => html! {
+			"Give " code { (a) } " the variables of " code { (b) }
+			@if redeploy.is_empty() { "?" } @else { " and redeploy it?" }
+		},
 		(Intent::Gateway { .. }, false) => html! {
 			"Route " code { (a) } " through the model gateway to " code { (b) }
 			@if redeploy.is_empty() { "?" } @else { " and redeploy it?" }
@@ -248,19 +379,32 @@ fn mount_fields(c: &Cx<'_>, form: &MountForm) -> Markup {
 }
 
 /// The head of a popover with nothing to confirm yet: a mount whose path is to be put right
-/// (`mounting` is its other end), or a source that still needs a target.
+/// or a connection whose names are (`filling` is its other end), or a source that still needs a
+/// target.
 fn unplanned(
 	graph: &Graph,
 	from: NodeKey,
-	mounting: Option<NodeKey>,
+	filling: Option<NodeKey>,
 ) -> (String, Markup, Vec<(&'static str, Markup)>) {
-	let Some(to) = mounting else {
+	let Some(to) = filling else {
 		return (
 			format!("Connect {}", name(graph, from)),
 			html! { "Pick what to connect it to." },
 			Vec::new(),
 		);
 	};
+	if to.kind == ResourceKind::External || from.kind == ResourceKind::External {
+		let (app, external) = if from.kind == ResourceKind::External {
+			(to, from)
+		} else {
+			(from, to)
+		};
+		return (
+			format!("Connect {} to {}", name(graph, app), name(graph, external)),
+			html! { "Pick what it gets." },
+			Vec::new(),
+		);
+	}
 	let (app, volume) = if from.kind == ResourceKind::Volume {
 		(to, from)
 	} else {
@@ -283,25 +427,21 @@ pub fn popover(
 	from: NodeKey,
 	to: Option<NodeKey>,
 	offer: Option<&Offer>,
-	mount: Option<&MountForm>,
+	form: Option<&Fields>,
 	pick: bool,
 ) -> Markup {
 	let plan = offer.map(|o| &o.plan);
 	let staged = c.batch.map_or(0, |b| b.changes.len());
 	let unlink = matches!(mode, Mode::Unlink);
 	let (title, lead, rows) = plan.map_or_else(
-		|| unplanned(c.graph, from, to.filter(|_| mount.is_some())),
+		|| unplanned(c.graph, from, to.filter(|_| form.is_some())),
 		|p| text(c.next(), p, mode),
 	);
 	// The submit stages; "Apply now" is the one-step flow.
 	// A mount takes the fields as they are now: the server checks them again.
 	let add = offer.map(|o| {
-		let change = match (&o.change, mount) {
-			(Change::Wire { from, to, .. }, Some(_)) => format!(
-				"JSON.stringify({{op: 'wire', from: {}, to: {}, mount: {{path: $cvPath, read_only: $cvRo}}}})",
-				js_string(&from.to_string()),
-				js_string(&to.to_string())
-			),
+		let change = match (&o.change, form) {
+			(Change::Wire { from, to, .. }, Some(form)) => change_of(form, *from, *to),
 			(change, _) => js_string(&serde_json::to_string(change).unwrap_or_default()),
 		};
 		format!(
@@ -343,7 +483,11 @@ pub fn popover(
 							}
 						}
 					}
-					@if let Some(form) = mount { (mount_fields(c, form)) }
+					@match form {
+						Some(Fields::Mount(form)) => (mount_fields(c, form)),
+						Some(Fields::External(form)) => (external_fields(c, form)),
+						None => {}
+					}
 					@if !rows.is_empty() {
 						ul class="ui-cv-change" {
 							@for (label, body) in &rows { li { b { (label) } span { (body) } } }
@@ -360,7 +504,7 @@ pub fn popover(
 						}
 					}
 					button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide" autofocus[unlink] { "Cancel" }
-					@if offer.is_none() && mount.is_some() {
+					@if offer.is_none() && form.is_some() {
 						button type="submit" class=(BUTTON) disabled { "Add to batch" }
 					}
 					@if let Some(offer) = offer {

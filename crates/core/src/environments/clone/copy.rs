@@ -25,7 +25,7 @@ use crate::shared_env::resolve;
 use crate::shared_env::{self, Scope};
 use crate::stacks::{self, NewStack};
 use crate::state::AppState;
-use crate::{env_vars, volumes};
+use crate::{env_vars, external_resources, volumes};
 
 const MAX_LEN: usize = 60;
 
@@ -82,6 +82,26 @@ pub async fn apply(
 		)
 		.await?;
 		cloned.insert(v.id.0, id);
+	}
+	// External resources keep their names, so references to them keep working. Blank values
+	// are empty literals: not even a secret reference goes along.
+	for x in &snap.external {
+		let mut x = x.clone();
+		if let Some(empty) = &empty {
+			for var in &mut x.vars {
+				var.source = external_resources::VarSource::Literal;
+				var.value.clone_from(empty);
+			}
+		}
+		let id = external_resources::insert(&mut *conn, env.id, &x).await?;
+		positions::copy(
+			&mut *conn,
+			env.id,
+			overview::ResourceKind::External,
+			x.resource.id.0,
+			id.0,
+		)
+		.await?;
 	}
 	// The clone's databases have new names, so references to them are moved along.
 	let moves: Vec<(&str, String)> = snap

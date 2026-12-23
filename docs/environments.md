@@ -58,10 +58,11 @@ copy. podkit reads it at every deploy.
 | `${{db.<name>.url}}` | the connection string of the database `<name>` |
 | `${{db.<name>.host}}`, `.port` | its private address |
 | `${{db.<name>.user}}`, `.password`, `.name` | its user, password and database name, to build your own string |
+| `${{ext.<name>.<KEY>}}` | the variable `KEY` of the [external resource](external-resources.md) `<name>` |
 | `${{secret.<provider>.<ref>}}` | a secret from [Vault, OpenBao or Infisical](secrets.md#secrets-from-vault-openbao-and-infisical) |
 
-- Only databases of the same environment resolve. A reference to one that is not there fails
-  the deploy and names the reference.
+- Only databases and external resources of the same environment resolve. A reference to one that
+  is not there fails the deploy and names the reference.
 - Wiring an application to a database on the canvas writes `${{db.<name>.url}}`. A variable
   that still holds a literal copy of a connection string shows **copy of <database>** on the
   Variables page, with **Convert** to replace it by the reference.

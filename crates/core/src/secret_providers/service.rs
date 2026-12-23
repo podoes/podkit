@@ -518,7 +518,12 @@ pub async fn usage(s: &AppState, user: UserId, team: TeamId) -> AppResult<BTreeM
 	let sealed: Vec<Vec<u8>> = sqlx::query_scalar(
 		"SELECT e.value FROM env_vars e JOIN applications a ON a.id = e.application_id
 			JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
-		UNION ALL SELECT value FROM shared_env_vars WHERE team_id = $1",
+		UNION ALL SELECT value FROM shared_env_vars WHERE team_id = $1
+		UNION ALL SELECT v.value FROM external_vars v
+			JOIN external_resources r ON r.id = v.resource_id
+			JOIN environments e ON e.id = r.environment_id
+			JOIN projects p ON p.id = e.project_id
+			WHERE p.team_id = $1 AND v.source = 'secret'",
 	)
 	.bind(team)
 	.fetch_all(&s.db)

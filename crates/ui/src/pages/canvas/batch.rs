@@ -52,7 +52,25 @@ pub fn line(graph: &Graph, change: &Change, plan: Option<&Plan>) -> String {
 		.steps
 		.iter()
 		.find(|s| !matches!(s, Step::Redeploy { .. }));
+	let keys = || {
+		plan.steps
+			.iter()
+			.filter_map(|s| match s {
+				Step::SetVariable { key, .. } | Step::RemoveVariable { key, .. } => {
+					Some(key.as_str())
+				}
+				_ => None,
+			})
+			.collect::<Vec<_>>()
+			.join(", ")
+	};
 	match (step, &plan.intent) {
+		(Some(Step::SetVariable { .. }), Intent::External { .. }) => {
+			format!("Add {} to {a}", keys())
+		}
+		(Some(Step::RemoveVariable { .. }), Intent::External { .. }) => {
+			format!("Unlink {a} from {b}, remove {}", keys())
+		}
 		(Some(Step::SetVariable { key, .. }), _) => format!("Add {key} to {a}"),
 		(Some(Step::RemoveVariable { key, .. }), _) => {
 			format!("Unlink {a} from {b}, remove {key}")

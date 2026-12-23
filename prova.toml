@@ -429,6 +429,13 @@ unproven = [
 ]
 
 [[feature]]
+id = "external_resources"
+title = "Name a service outside podkit and wire applications and stacks to its variables"
+doc = "docs/external-resources.md"
+paths = ["crates/core/src/external_resources/**", "crates/ui/src/pages/external/**"]
+scenarios = ["secrets.openbao.rotate"]
+
+[[feature]]
 id = "ssh_keys"
 title = "Manage the SSH keys podkit uses to reach servers and git hosts"
 doc = "docs/install.md"
@@ -576,7 +583,7 @@ scenarios = ["smoke.shell"]
 id = "volumes"
 title = "Attach persistent volumes to applications, back them up, and offer host folders and tmpfs"
 doc = "docs/volumes.md"
-paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/core/src/volume_sources/**", "agent/src/sources.rs", "agent/tests/volume_sources.rs", "crates/ui/src/pages/settings/volume_sources.rs", "crates/ui/src/pages/volume_backups.rs", "crates/ui/src/pages/apps/volumes.rs", "crates/ui/src/pages/backups/volume.rs"]
+paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/core/src/volume_sources/**", "agent/src/sources.rs", "agent/tests/volume_sources.rs", "crates/ui/src/pages/settings/volume_sources.rs", "crates/ui/src/pages/new_volume.rs", "crates/ui/src/pages/volume_backups.rs", "crates/ui/src/pages/apps/volumes.rs", "crates/ui/src/pages/backups/volume.rs"]
 scenarios = ["volumes.backup.live", "volumes.sources.live"]
 
 [[feature]]
@@ -693,7 +700,7 @@ scenarios = ["trusted.proxies.rootless"]
 id = "ui.polish"
 title = "Keep the dashboard components and layout consistent"
 doc = "docs/ui.md"
-paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/mod.rs", "crates/ui/src/pages/soon.rs", "crates/ui/src/pages/sandboxes/**", "crates/ui/src/pages/buckets/**", "crates/ui/src/pages/external/**", "crates/ui/src/pages/domains/**", "crates/ui/src/css/**", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**", "crates/core/src/sidebar/**", "crates/ui/static/side.js"]
+paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/mod.rs", "crates/ui/src/pages/soon.rs", "crates/ui/src/pages/sandboxes/**", "crates/ui/src/pages/buckets/**", "crates/ui/src/pages/domains/**", "crates/ui/src/css/**", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**", "crates/core/src/sidebar/**", "crates/ui/static/side.js"]
 scenarios = ["smoke.polish"]
 
 [lab.debian]

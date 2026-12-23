@@ -155,6 +155,7 @@ pub struct Resources {
 	pub stacks: i64,
 	/// Volumes made on their own; the others go with their applications.
 	pub volumes: i64,
+	pub external_resources: i64,
 	/// Servers the team added; the `local` server (this host) is not counted.
 	pub servers: i64,
 	/// Model downloads of the team: their volumes stay on the host when the rows go.
@@ -179,6 +180,7 @@ impl Resources {
 			+ self.models
 			+ self.stacks
 			+ self.volumes
+			+ self.external_resources
 			+ self.servers
 			+ self.model_files
 			+ self.tunnels
@@ -197,6 +199,7 @@ impl Resources {
 			(self.models, "model"),
 			(self.stacks, "stack"),
 			(self.volumes, "volume"),
+			(self.external_resources, "external resource"),
 			(self.servers, "server"),
 			(self.model_files, "model file"),
 			(self.tunnels, "tunnel"),
@@ -717,6 +720,8 @@ async fn resources(db: impl sqlx::PgExecutor<'_>, team: TeamId) -> Result<Resour
 			(SELECT COUNT(*) FROM stacks k JOIN projects p ON p.id = k.project_id WHERE p.team_id = $1) AS stacks,
 			(SELECT COUNT(*) FROM volumes v JOIN environments e ON e.id = v.environment_id
 				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1 AND v.standalone) AS volumes,
+			(SELECT COUNT(*) FROM external_resources x JOIN environments e ON e.id = x.environment_id
+				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1) AS external_resources,
 			(SELECT COUNT(*) FROM servers s WHERE s.team_id = $1 AND NOT s.is_local) AS servers,
 			(SELECT COUNT(*) FROM model_files f WHERE f.team_id = $1) AS model_files,
 			(SELECT COUNT(*) FROM volume_sources r JOIN servers s ON s.id = r.server_id

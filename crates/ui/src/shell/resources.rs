@@ -101,7 +101,7 @@ impl<'a> Rows<'a> {
 					(icon("rocket")) "Deploy"
 				}
 			}
-			@if !matches!(resource.kind, ResourceKind::Model | ResourceKind::Volume) {
+			@if !matches!(resource.kind, ResourceKind::Model | ResourceKind::Volume | ResourceKind::External) {
 				(menu_link(&format!("{url}/logs"), &html! { (icon("scroll-text")) "Logs" }))
 			}
 			@if fav {

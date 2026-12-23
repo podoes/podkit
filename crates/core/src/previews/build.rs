@@ -20,6 +20,7 @@ use crate::environments::clone::copy;
 use crate::environments::clone::plan::{AppSnap, DbSnap, Snapshot};
 use crate::environments::clone::{Options, Secrets};
 use crate::error::{AppResult, ServerError};
+use crate::external_resources;
 use crate::ids::{ApplicationId, DatabaseId, DnsProviderId, UserId};
 use crate::scope;
 use crate::servers::Server;
@@ -185,7 +186,27 @@ pub async fn make(
 			own.push(volume);
 		}
 	}
+	// The external variables that the variables the preview keeps refer to, and no others: the
+	// rest of a resource stays where it is.
+	let kept_values =
+		vars.iter()
+			.filter_map(|v| match plan.vars.iter().find(|(k, _)| *k == v.key)?.1 {
+				Fate::Keep => Some((v.key.as_str(), v.value.as_str())),
+				Fate::Rewrite { ref template } => Some((v.key.as_str(), template.as_str())),
+				Fate::Drop(_) => None,
+			});
+	let reads = external_resources::reads(kept_values);
+	let mut external = external_resources::list(&s.db, project, Some(app.environment_id)).await?;
+	for x in &mut external {
+		x.vars.retain(|v| {
+			reads
+				.iter()
+				.any(|r| r.resource == x.resource.name && r.key == v.key)
+		});
+	}
+	external.retain(|x| !x.vars.is_empty());
 	let snap = Snapshot {
+		external,
 		environment,
 		servers: HashMap::new(),
 		apps: vec![AppSnap {

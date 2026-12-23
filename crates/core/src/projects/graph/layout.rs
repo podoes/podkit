@@ -135,7 +135,7 @@ const fn role(kind: ResourceKind) -> usize {
 	match kind {
 		ResourceKind::Domain => 0,
 		ResourceKind::Application | ResourceKind::Stack => 1,
-		ResourceKind::Database | ResourceKind::Volume => 2,
+		ResourceKind::Database | ResourceKind::Volume | ResourceKind::External => 2,
 		ResourceKind::Model => 3,
 	}
 }

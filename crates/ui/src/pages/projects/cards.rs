@@ -60,7 +60,7 @@ fn parts(status: ResourceStatus) -> (&'static str, Tone, bool) {
 		ResourceStatus::Model(s) => (s.label(), s.tone(), s.in_flight()),
 		ResourceStatus::Stack(s) => (s.label(), s.tone(), s.in_flight()),
 		// No run status: nothing draws it.
-		ResourceStatus::Volume => ("", Tone::Neutral, false),
+		ResourceStatus::Volume | ResourceStatus::External => ("", Tone::Neutral, false),
 		ResourceStatus::Domain(cert) => match cert {
 			CertState::Valid => ("Certificate valid", Tone::Success, false),
 			CertState::Expired => ("Certificate expired", Tone::Danger, false),
@@ -93,7 +93,7 @@ fn status_key(label: &str, tone: Tone) -> &'static str {
 /// The status key of a resource, for `data-status` on its row.
 pub fn status_data(status: ResourceStatus) -> &'static str {
 	match status {
-		ResourceStatus::Volume => return "none",
+		ResourceStatus::Volume | ResourceStatus::External => return "none",
 		// The dash of a certificate nobody has looked at, not the word "stopped".
 		ResourceStatus::Domain(CertState::Unchecked) => return "unchecked",
 		_ => {}
@@ -106,7 +106,7 @@ pub fn status_data(status: ResourceStatus) -> &'static str {
 /// signal. `flip` plays the short change animation: it marks a status that just changed.
 pub fn status_badge(status: ResourceStatus, flip: bool) -> Markup {
 	let (label, tone, _) = parts(status);
-	if status == ResourceStatus::Volume {
+	if matches!(status, ResourceStatus::Volume | ResourceStatus::External) {
 		return html! {};
 	}
 	let key = match status {

@@ -39,7 +39,7 @@ use podkit_core::environments::Environment;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, TeamId};
 use podkit_core::projects::graph::rules::{
-	self, Change, Intent, MAX_CHANGES, MountInput, parse_changes,
+	self, Change, ExternalInput, Intent, MAX_CHANGES, MountInput, Typed, VarPick, parse_changes,
 };
 use podkit_core::projects::graph::{
 	self, Edge, EdgeKind, Graph, NodeKey, layout::layout, positions, wire,
@@ -106,9 +106,44 @@ struct Signals {
 	path: String,
 	#[serde(default, rename = "cvRo")]
 	read_only: bool,
+	/// The prefix of an external resource's variables, and how many rows it has.
+	#[serde(default, rename = "cvPrefix")]
+	prefix: String,
+	#[serde(default, rename = "cvVars")]
+	vars: usize,
+	/// The rows: `cvKey0`, `cvUse0`, `cvAs0` and so on.
+	#[serde(flatten)]
+	rows: serde_json::Map<String, Value>,
 }
 
 impl Signals {
+	/// What was picked of an external resource, when one end is one.
+	fn external(&self, from: NodeKey, to: NodeKey) -> Option<ExternalInput> {
+		if self.vars == 0 || ![from, to].iter().any(|k| k.kind == ResourceKind::External) {
+			return None;
+		}
+		let text = |key: String| {
+			self.rows
+				.get(&key)
+				.and_then(Value::as_str)
+				.unwrap_or_default()
+				.to_owned()
+		};
+		Some(ExternalInput {
+			prefix: self.prefix.clone(),
+			// One more than the rules take is enough for them to refuse the list.
+			vars: (0..self.vars.min(MAX_EXTERNAL_ROWS))
+				.filter(|i| {
+					self.rows.get(&format!("cvUse{i}")).and_then(Value::as_bool) == Some(true)
+				})
+				.map(|i| VarPick {
+					key: text(format!("cvKey{i}")),
+					name: text(format!("cvAs{i}")),
+				})
+				.collect(),
+		})
+	}
+
 	/// What was typed about a mount, when one end is a volume.
 	fn mount(&self, from: NodeKey, to: NodeKey) -> Option<MountInput> {
 		[from, to]
@@ -120,6 +155,8 @@ impl Signals {
 			})
 	}
 }
+
+const MAX_EXTERNAL_ROWS: usize = 51;
 
 const fn no_line() -> i64 {
 	-1
@@ -250,7 +287,7 @@ fn body(
 	let mut signals = json!({
 		"cvFrom": "", "cvTo": "", "cvKind": "", "cvLabel": "", "cvPick": false,
 		"cvEnv": shown, "cvStaged": "", "cvAdd": "", "cvFocus": -1,
-		"cvNode": "", "cvX": 0, "cvY": 0, "cvPath": "", "cvRo": false,
+		"cvNode": "", "cvX": 0, "cvY": 0, "cvPath": "", "cvRo": false, "cvPrefix": "", "cvVars": 0,
 		"seen": seen_of(graph), "_error": "", "_busy": false,
 	});
 	let new_volume = ctx.perms.can(Action::Create, Resource::Volume);
@@ -558,34 +595,62 @@ fn redraw(
 		.and(sse::script(&keep))
 }
 
-/// The fields of the mount a wire from `from` to `to` would make, prefilled unless the person
-/// has `typed` them; `None` for any other wire.
-fn mount_form(
+/// The fields a wire from `from` to `to` asks for, prefilled unless the person has `typed`
+/// them; `None` for a wire that asks nothing.
+fn fields_of(
 	before: &rules::Batch,
 	from: NodeKey,
 	to: NodeKey,
 	typed: Option<&Signals>,
-) -> Option<popover::MountForm> {
+) -> Option<popover::Fields> {
 	let graph = &before.graph;
-	let Ok(Intent::Mount {
-		volume,
-		path,
-		read_only,
-		..
-	}) = rules::check(graph, graph.node(from)?, graph.node(to)?)
-	else {
-		return None;
-	};
-	let (path, read_only) = typed.map_or((path, read_only), |t| (t.path.clone(), t.read_only));
-	Some(popover::MountForm {
-		path,
-		read_only,
-		data: graph
-			.node(volume)
-			.and_then(|n| n.volume.as_ref())
-			.is_some_and(|v| v.kind == VolumeKind::Data),
-		error: None,
-	})
+	match rules::check(graph, graph.node(from)?, graph.node(to)?) {
+		Ok(Intent::Mount {
+			volume,
+			path,
+			read_only,
+			..
+		}) => {
+			let (path, read_only) =
+				typed.map_or((path, read_only), |t| (t.path.clone(), t.read_only));
+			Some(popover::Fields::Mount(popover::MountForm {
+				path,
+				read_only,
+				data: graph
+					.node(volume)
+					.and_then(|n| n.volume.as_ref())
+					.is_some_and(|v| v.kind == VolumeKind::Data),
+				error: None,
+			}))
+		}
+		Ok(Intent::External { vars, .. }) => {
+			let typed = typed.and_then(|t| Some((t, t.external(from, to)?)));
+			let rows = vars
+				.into_iter()
+				.map(|(key, name)| match &typed {
+					Some((_, input)) => {
+						let pick = input.vars.iter().find(|p| p.key == key);
+						popover::ExternalRow {
+							picked: pick.is_some(),
+							name: pick.map_or(name, |p| p.name.clone()),
+							key,
+						}
+					}
+					None => popover::ExternalRow {
+						key,
+						name,
+						picked: true,
+					},
+				})
+				.collect();
+			Some(popover::Fields::External(popover::ExternalForm {
+				prefix: typed.map(|(t, _)| t.prefix.clone()).unwrap_or_default(),
+				rows,
+				error: None,
+			}))
+		}
+		_ => None,
+	}
 }
 
 /// What the popover can confirm for a wire after the `staged` ones. `None` when there is
@@ -596,26 +661,34 @@ async fn offer_of(
 	project: ProjectId,
 	mut staged: Vec<Change>,
 	(from, to): (NodeKey, NodeKey),
-	form: Option<&mut popover::MountForm>,
+	form: Option<&mut popover::Fields>,
 	pick: bool,
 ) -> Result<Option<popover::Offer>, ServerError> {
-	let mount = form.as_ref().map(|f| MountInput {
-		path: f.path.clone(),
-		read_only: f.read_only,
-	});
+	let (mount, vars) = match form.as_deref() {
+		Some(popover::Fields::Mount(f)) => (
+			Some(MountInput {
+				path: f.path.clone(),
+				read_only: f.read_only,
+			}),
+			None,
+		),
+		Some(popover::Fields::External(f)) => (None, Some(f.input())),
+		None => (None, None),
+	};
 	let change = Change::Wire {
 		from,
 		to,
 		mount: mount.clone(),
+		vars: vars.clone(),
 	};
 	staged.push(change.clone());
 	let st = wire::stage(s, ctx.user.id, ctx.team.id, project, &staged).await?;
 	if let Some((at, e)) = st.refused {
 		let last = at + 1 == staged.len();
 		return match (form, e) {
-			// A path that is refused is put right in the popover.
+			// What is refused about a field is put right in the popover.
 			(Some(form), e @ ServerError::Validation(_)) if last => {
-				form.error = Some(error::message(&e));
+				form.refuse(error::message(&e));
 				Ok(None)
 			}
 			(_, e) if !pick => Err(if last { e } else { stale(at, &e) }),
@@ -631,7 +704,7 @@ async fn offer_of(
 			project,
 			from,
 			to,
-			mount.as_ref(),
+			Typed::of(mount.as_ref(), vars.as_ref()),
 		)
 		.await
 		.is_ok_and(|(_, alone)| alone == item.plan);
@@ -671,7 +744,7 @@ async fn wire_preview(
 			.then(|| rules::targets(&before.graph, source).first().copied())
 			.flatten()
 	});
-	let mut form = to.and_then(|to| mount_form(&before, from, to, q.edited.then_some(&sig)));
+	let mut form = to.and_then(|to| fields_of(&before, from, to, q.edited.then_some(&sig)));
 	let offer = match to {
 		Some(to) => match offer_of(
 			&s,
@@ -709,10 +782,9 @@ async fn wire_preview(
 		sig.pick,
 	));
 	// The fields take what the server prefilled; while the person types they are left alone.
+	// The signals go first, so that the fields bind to them.
 	let patch = match &form {
-		Some(f) if !q.edited => patch.and(sse::signals(
-			&json!({ "cvPath": f.path, "cvRo": f.read_only }),
-		)),
+		Some(f) if !q.edited => sse::signals(&f.signals()).and(patch),
 		_ => patch,
 	};
 	patch.and(sse::script(SHOW)).into_response()
@@ -731,7 +803,7 @@ async fn wire_apply(
 	}) else {
 		return error::action(&ServerError::NotFound);
 	};
-	let mount = sig.mount(from, to);
+	let (mount, vars) = (sig.mount(from, to), sig.external(from, to));
 	match wire::wire(
 		&s,
 		ctx.user.id,
@@ -739,7 +811,7 @@ async fn wire_apply(
 		project,
 		from,
 		to,
-		mount.as_ref(),
+		Typed::of(mount.as_ref(), vars.as_ref()),
 	)
 	.await
 	{

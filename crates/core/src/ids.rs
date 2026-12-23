@@ -40,6 +40,7 @@ id!(
 	DomainId,
 	VolumeId,
 	VolumeSourceId,
+	ExternalResourceId,
 	DatabaseId,
 	BackupTargetId,
 	BackupId,

@@ -316,6 +316,10 @@ fn references() -> Markup {
 			"its private address; also .port, .user, .password and .name",
 		),
 		(
+			"${{ext.<name>.<KEY>}}",
+			"a variable of an external resource of this environment",
+		),
+		(
 			"${{secret.<provider>.<ref>}}",
 			"a value from a secret provider of the team",
 		),

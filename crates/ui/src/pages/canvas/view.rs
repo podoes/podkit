@@ -104,6 +104,7 @@ impl<'a> Cx<'a> {
 			ResourceKind::Model => format!("{base}/models/{}", key.id),
 			ResourceKind::Stack => format!("{base}/stacks/{}", key.id),
 			ResourceKind::Volume => format!("{base}/volumes/{}", key.id),
+			ResourceKind::External => format!("{base}/external/{}", key.id),
 			// The page of the domain, under the application of the route that names it.
 			ResourceKind::Domain => self
 				.graph
@@ -173,6 +174,10 @@ fn node_logo(n: &Node) -> Markup {
 	if n.domain.is_some() {
 		return icon("globe");
 	}
+	// Only the custom preset has no mark of its own.
+	if n.external.is_some() && n.mark.is_none() {
+		return icon("cloud");
+	}
 	if let Some(volume) = &n.volume {
 		return icon(crate::pages::backups::volume_kind(volume.kind, volume.source.is_some()).1);
 	}
@@ -215,7 +220,7 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	let desc = format!(
 		"{}{}{}{}. ",
 		n.key.kind.label(),
-		if volume {
+		if volume || n.key.kind == ResourceKind::External {
 			String::new()
 		} else {
 			format!(", {}", status_data(n.status))

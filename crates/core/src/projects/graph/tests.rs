@@ -7,10 +7,10 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::layout::{Layout, Rect, layout};
-use super::rules::{self, Change, Intent, MountInput, Step};
+use super::rules::{self, Change, ExternalInput, Intent, MountInput, Step, Typed, VarPick};
 use super::{
-	DomainData, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, VolumeData, build,
-	wire,
+	DomainData, Edge, EdgeKind, ExternalData, Graph, NetRef, Node, NodeKey, Scan, Severity,
+	VolumeData, build, wire,
 };
 use crate::auth::permission::{Action, Resource};
 use crate::databases;
@@ -66,6 +66,8 @@ fn node(kind: ResourceKind, id: i64, environment: i64, name: &str) -> Node {
 		var: (kind == ResourceKind::Database).then(|| "DATABASE_URL".to_owned()),
 		env_keys: Vec::new(),
 		scan: None,
+		external: None,
+		wired: Vec::new(),
 		volume: None,
 		data_refusal: None,
 		domain: None,
@@ -272,13 +274,14 @@ fn graph_node_keys_round_trip_and_garbage_is_refused() {
 		ResourceKind::Database,
 		ResourceKind::Model,
 		ResourceKind::Stack,
+		ResourceKind::External,
 	] {
 		let key = NodeKey::new(kind, 42);
 		assert_eq!(NodeKey::parse(&key.to_string()), Some(key));
 	}
 	assert_eq!(d(7).to_string(), "d-7");
 	for bad in [
-		"", "a", "a-", "a-0", "a--1", "x-1", "ab-1", "a-1 ", "a-1;b-2", "a-<b>", "-1",
+		"", "a", "a-", "a-0", "a--1", "y-1", "ab-1", "a-1 ", "a-1;b-2", "a-<b>", "-1",
 	] {
 		assert_eq!(NodeKey::parse(bad), None, "{bad:?}");
 	}
@@ -623,7 +626,8 @@ fn graph_plans_skip_the_redeploy_of_a_resource_that_never_ran() {
 		vec![
 			Step::SetVariable {
 				node: a(1),
-				key: "DATABASE_URL".to_owned()
+				key: "DATABASE_URL".to_owned(),
+				from: None
 			},
 			Step::Redeploy { node: a(1) },
 		]
@@ -1143,6 +1147,7 @@ fn wires(from: NodeKey, to: &[NodeKey]) -> Vec<Change> {
 			from,
 			to: *to,
 			mount: None,
+			vars: None,
 		})
 		.collect()
 }
@@ -1163,11 +1168,13 @@ fn graph_batch_judges_each_change_against_the_ones_before_it() {
 		vec![
 			Step::SetVariable {
 				node: a(1),
-				key: "DATABASE_URL".to_owned()
+				key: "DATABASE_URL".to_owned(),
+				from: None
 			},
 			Step::SetVariable {
 				node: a(1),
-				key: "REPORTS_URL".to_owned()
+				key: "REPORTS_URL".to_owned(),
+				from: None
 			},
 			redeploy,
 		]
@@ -1186,7 +1193,8 @@ fn graph_batch_judges_each_change_against_the_ones_before_it() {
 		rules::batch(&taken, &wires(a(1), &[d(2)])).steps()[0],
 		Step::SetVariable {
 			node: a(1),
-			key: "REPORTS_2_URL".to_owned()
+			key: "REPORTS_2_URL".to_owned(),
+			from: None
 		}
 	);
 }
@@ -1213,7 +1221,8 @@ fn graph_batch_a_wire_and_its_unwire_cancel() {
 		b.steps()[0],
 		Step::SetVariable {
 			node: a(1),
-			key: "DATABASE_URL".to_owned()
+			key: "DATABASE_URL".to_owned(),
+			from: None
 		}
 	);
 }
@@ -1251,7 +1260,7 @@ fn graph_batch_the_clients_list_is_parsed_strictly() {
 	for bad in [
 		r#"[{"op":"wire","from":"a-1","to":"d-2","path":"/x"}]"#,
 		r#"[{"op":"drop","from":"a-1","to":"d-2"}]"#,
-		r#"[{"op":"wire","from":"x-1","to":"d-2"}]"#,
+		r#"[{"op":"wire","from":"y-1","to":"d-2"}]"#,
 		"{}",
 		"<script>",
 		&too_long,
@@ -1600,6 +1609,7 @@ fn mount_wire(from: NodeKey, to: NodeKey, path: &str) -> Change {
 	Change::Wire {
 		from,
 		to,
+		vars: None,
 		mount: Some(MountInput {
 			path: path.to_owned(),
 			read_only: false,
@@ -1652,10 +1662,10 @@ fn graph_a_mount_is_refused_with_its_reason() {
 			&g,
 			from,
 			to,
-			Some(&MountInput {
+			Some(Typed::Mount(&MountInput {
 				path: path.to_owned(),
 				read_only: false,
-			}),
+			})),
 		)
 		.unwrap_err()
 		.0
@@ -1732,7 +1742,7 @@ async fn graph_a_mount_is_drawn_applied_and_unlinked_keeping_the_volume(db: PgPo
 		f.p(),
 		a(web),
 		v(volume),
-		Some(&input),
+		Some(Typed::Mount(&input)),
 	)
 	.await
 	.unwrap();
@@ -1889,5 +1899,242 @@ async fn graph_a_moved_domain_is_served_by_the_old_app_until_the_new_one_runs(db
 		count(&f.db, "deployments").await,
 		before + 1,
 		"old redeploys"
+	);
+}
+
+fn x(id: i64) -> NodeKey {
+	NodeKey::new(ResourceKind::External, id)
+}
+
+/// An external resource with the variables `keys`.
+fn ext(id: i64, environment: i64, name: &str, keys: &[&str]) -> Node {
+	let mut n = node(ResourceKind::External, id, environment, name);
+	n.server = None;
+	n.nets = Vec::new();
+	n.external = Some(ExternalData {
+		keys: keys.iter().map(|k| (*k).to_owned()).collect(),
+	});
+	n
+}
+
+fn billing() -> Graph {
+	let mut web = app(1, 1, "web");
+	web.env_keys = vec!["PGHOST".to_owned()];
+	graph(
+		&[(1, "Production"), (2, "Staging")],
+		vec![
+			web,
+			app(2, 1, "worker"),
+			ext(1, 1, "billing-db", &["PGHOST", "PGPASSWORD"]),
+			ext(2, 2, "staging-db", &["PGHOST"]),
+			vol(1, 1, "uploads", VolumeKind::File),
+			node(ResourceKind::Model, 1, 1, "qwen"),
+		],
+		Vec::new(),
+	)
+}
+
+fn picked(prefix: &str, vars: &[(&str, &str)]) -> ExternalInput {
+	ExternalInput {
+		prefix: prefix.to_owned(),
+		vars: vars
+			.iter()
+			.map(|(key, name)| VarPick {
+				key: (*key).to_owned(),
+				name: (*name).to_owned(),
+			})
+			.collect(),
+	}
+}
+
+fn set_from(node: NodeKey, name: &str, var: &str) -> Step {
+	Step::SetVariable {
+		node,
+		key: name.to_owned(),
+		from: Some(var.to_owned()),
+	}
+}
+
+#[test]
+fn graph_external_wire_sets_each_variable_and_redeploys_either_way_round() {
+	let g = billing();
+	let expected = vec![
+		set_from(a(2), "PGHOST", "PGHOST"),
+		set_from(a(2), "PGPASSWORD", "PGPASSWORD"),
+		Step::Redeploy { node: a(2) },
+	];
+	assert_eq!(rules::plan(&g, a(2), x(1), None).unwrap().steps, expected);
+	assert_eq!(rules::plan(&g, x(1), a(2), None).unwrap().steps, expected);
+	let needs = rules::plan(&g, a(2), x(1), None).unwrap().needs();
+	for need in [
+		(Action::Update, Resource::Application),
+		(Action::Read, Resource::ExternalResource),
+		(Action::Create, Resource::Deployment),
+		(Action::Create, Resource::EnvVar),
+	] {
+		assert!(needs.contains(&need), "{need:?}");
+	}
+}
+
+#[test]
+fn graph_external_wire_is_refused_with_its_reason() {
+	let g = billing();
+	assert_eq!(
+		why(&g, a(1), x(2)),
+		"staging-db is in Staging. Wiring stays inside one environment"
+	);
+	for other in [m(1), v(1)] {
+		assert_eq!(
+			why(&g, other, x(1)),
+			"Only apps and stacks can use an external resource"
+		);
+	}
+	// `web` has a PGHOST of its own: nothing overwrites it.
+	let refused = |input: Option<&ExternalInput>| {
+		rules::plan(&g, a(1), x(1), input.map(Typed::Vars))
+			.unwrap_err()
+			.0
+	};
+	assert_eq!(
+		refused(None),
+		"web already has a variable PGHOST. Rename it or set a prefix"
+	);
+	assert_eq!(
+		refused(Some(&picked("", &[("NOPE", "NOPE")]))),
+		"billing-db has no variable NOPE"
+	);
+	assert_eq!(
+		refused(Some(&picked("", &[]))),
+		"Pick at least one variable"
+	);
+	let twice = picked("", &[("PGHOST", "A"), ("PGPASSWORD", "A")]);
+	assert_eq!(refused(Some(&twice)), "A is picked twice");
+	let prefixed = picked("BILLING_", &[("PGHOST", "PGHOST")]);
+	assert_eq!(
+		rules::plan(&g, a(1), x(1), Some(Typed::Vars(&prefixed)))
+			.unwrap()
+			.steps[0],
+		set_from(a(1), "BILLING_PGHOST", "PGHOST")
+	);
+}
+
+#[test]
+fn graph_external_link_is_one_edge_and_its_unlink_removes_only_its_variables() {
+	let g = billing();
+	let wire = |from: NodeKey, to: NodeKey| Change::Wire {
+		from,
+		to,
+		mount: None,
+		vars: None,
+	};
+	let batch = rules::batch(&g, &[wire(a(2), x(1))]);
+	let edges: Vec<(&NodeKey, &str)> = batch
+		.graph
+		.edges
+		.iter()
+		.map(|e| (&e.to, e.label.as_str()))
+		.collect();
+	assert_eq!(edges, [(&x(1), "PGHOST +1")]);
+	// A second wire of the same pair cannot overwrite the first.
+	let again = rules::batch(&g, &[wire(a(2), x(1)), wire(a(2), x(1))]);
+	assert_eq!(
+		again.refused.unwrap().0,
+		"worker is already connected to billing-db"
+	);
+
+	let mut linked = batch.graph.clone();
+	let at = linked.nodes.iter().position(|n| n.key == a(2)).unwrap();
+	linked.nodes[at].env_keys.push("OTHER".to_owned());
+	let plan = rules::unplan(&linked, &linked.edges[0].clone()).unwrap();
+	assert_eq!(
+		plan.steps,
+		[
+			Step::RemoveVariable {
+				node: a(2),
+				key: "PGHOST".to_owned()
+			},
+			Step::RemoveVariable {
+				node: a(2),
+				key: "PGPASSWORD".to_owned()
+			},
+			Step::Redeploy { node: a(2) },
+		]
+	);
+	// Unlinking what was only staged drops it from the list.
+	let unwire = Change::Unwire {
+		from: a(2),
+		to: x(1),
+		kind: EdgeKind::Variable,
+		label: "PGHOST +1".to_owned(),
+	};
+	assert!(
+		rules::batch(&g, &[wire(a(2), x(1)), unwire])
+			.changes
+			.is_empty()
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_external_wire_writes_references_into_apps_and_stacks(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	f.set(web, "OWN", "kept").await;
+	let billing = f
+		.post(
+			"external-resources",
+			json!({ "name": "billing db.eu", "preset": "postgres",
+				"variables": [{ "key": "PGHOST", "value": "h" }, { "key": "PGPORT", "value": "1" }] }),
+		)
+		.await["id"]
+		.as_i64()
+		.unwrap();
+	let stack = f
+		.post(
+			"stacks",
+			json!({ "name": "st", "slug": "st", "server_id": f.server,
+				"compose_yaml": "services:\n  a:\n    image: nginx\n" }),
+		)
+		.await["id"]
+		.as_i64()
+		.unwrap();
+
+	f.wire(a(web), x(billing)).await.unwrap();
+	f.wire(s(stack), x(billing)).await.unwrap();
+	assert_eq!(f.value("PGHOST").await, "${{ext.billing db.eu.PGHOST}}");
+	let g = f.graph().await;
+	let links: Vec<(NodeKey, &str)> = g
+		.edges
+		.iter()
+		.filter(|e| e.to == x(billing))
+		.map(|e| (e.from, e.label.as_str()))
+		.collect();
+	assert_eq!(links, [(a(web), "PGHOST +1"), (s(stack), "PGHOST +1")]);
+
+	for consumer in [a(web), s(stack)] {
+		let edge = rules::named_edge(consumer, x(billing), EdgeKind::Variable, "PGHOST +1");
+		wire::unwire(&f.state, f.user, f.t(), f.p(), &edge)
+			.await
+			.unwrap();
+	}
+	let left: Vec<String> = sqlx::query_scalar("SELECT key::TEXT FROM env_vars")
+		.fetch_all(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(left, ["OWN"]);
+	assert!(f.graph().await.edges.iter().all(|e| e.to != x(billing)));
+	let audit: Vec<String> = sqlx::query_scalar(
+		"SELECT action::TEXT FROM audit_events WHERE action LIKE 'external.%link' ORDER BY action",
+	)
+	.fetch_all(&f.db)
+	.await
+	.unwrap();
+	assert_eq!(
+		audit,
+		[
+			"external.link",
+			"external.link",
+			"external.unlink",
+			"external.unlink"
+		]
 	);
 }

@@ -3,8 +3,9 @@
 //! write path of its own; this only orders them and checks, before the first change, that
 //! the caller may make every one.
 
-use super::rules::{self, Batch, Change, MountInput, Plan, Step};
+use super::rules::{self, Batch, Change, Intent, Plan, Step, Typed};
 use super::{Edge, Graph, Node, NodeKey, build};
+use crate::audit::{self, Diff, Target};
 use crate::auth::permission::authorize;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
@@ -49,12 +50,12 @@ pub async fn preview(
 	project: ProjectId,
 	from: NodeKey,
 	to: NodeKey,
-	mount: Option<&MountInput>,
+	typed: Option<Typed<'_>>,
 ) -> AppResult<(Graph, Plan)> {
 	let graph = build(s, user, team, project).await?;
 	node(&graph, from)?;
 	node(&graph, to)?;
-	let plan = rules::plan(&graph, from, to, mount).map_err(|r| ServerError::Validation(r.0))?;
+	let plan = rules::plan(&graph, from, to, typed).map_err(|r| ServerError::Validation(r.0))?;
 	allowed(s, user, team, &plan).await?;
 	Ok((graph, plan))
 }
@@ -89,9 +90,9 @@ pub async fn wire(
 	project: ProjectId,
 	from: NodeKey,
 	to: NodeKey,
-	mount: Option<&MountInput>,
+	typed: Option<Typed<'_>>,
 ) -> AppResult<Applied> {
-	let (graph, plan) = preview(s, user, team, project, from, to, mount).await?;
+	let (graph, plan) = preview(s, user, team, project, from, to, typed).await?;
 	run(s, user, team, project, &graph, &plan).await
 }
 
@@ -125,10 +126,75 @@ async fn run(
 			redeployed.push(node(graph, *key)?.name.clone());
 		}
 	}
+	audit_external(s, user, team, project, graph, plan).await?;
 	Ok(Applied {
 		redeployed,
 		ends: plan.ends(),
 	})
+}
+
+/// `external.link` or `external.unlink`, once the plan's changes are made.
+async fn audit_external(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	graph: &Graph,
+	plan: &Plan,
+) -> AppResult<()> {
+	let Intent::External {
+		consumer, provider, ..
+	} = &plan.intent
+	else {
+		return Ok(());
+	};
+	let mut names = Vec::new();
+	let mut action = "external.link";
+	for step in &plan.steps {
+		match step {
+			Step::SetVariable { key, .. } => names.push(key.as_str()),
+			Step::RemoveVariable { key, .. } => {
+				action = "external.unlink";
+				names.push(key.as_str());
+			}
+			_ => {}
+		}
+	}
+	audit::log(
+		&s.db,
+		user,
+		team,
+		action,
+		Target::new("external", provider.id)
+			.named(&node(graph, *provider)?.name)
+			.in_project(project),
+		Diff::new()
+			.set("consumer", node(graph, *consumer)?.name.clone())
+			.set("variables", names.join(", ")),
+	)
+	.await;
+	Ok(())
+}
+
+/// One variable of a stack set or removed, through the service that owns its variables.
+async fn stack_env(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	stack: StackId,
+	set: Option<(String, String)>,
+	unset: Vec<String>,
+) -> AppResult<()> {
+	let body = stacks::service::UpdateInput {
+		name: None,
+		compose_yaml: None,
+		env_set: set.into_iter().collect(),
+		env_unset: unset,
+		registry: crate::change::Change::Keep,
+	};
+	stacks::service::update(s, user, team, project, stack, body).await?;
+	Ok(())
 }
 
 #[allow(
@@ -164,15 +230,24 @@ async fn run_step(
 		Step::SetVariable {
 			node: key,
 			key: name,
+			from,
 		} => {
 			let (consumer, provider) = ends;
 			debug_assert_eq!(consumer, *key);
-			let database = &node(graph, provider)?.name;
-			let reference = resolve::database_url_reference(database).ok_or_else(|| {
+			let provider = &node(graph, provider)?.name;
+			let reference = match from {
+				Some(var) => resolve::external_reference(provider, var),
+				None => resolve::database_url_reference(provider),
+			}
+			.ok_or_else(|| {
 				ServerError::Validation(format!(
-					"{database} can't be referenced: its name holds {{ or }}."
+					"{provider} can't be referenced: its name holds {{ or }}."
 				))
 			})?;
+			if key.kind == ResourceKind::Stack {
+				let set = Some((name.clone(), reference));
+				return stack_env(s, user, team, project, StackId(key.id), set, Vec::new()).await;
+			}
 			env_vars::service::upsert(
 				s,
 				user,
@@ -188,6 +263,10 @@ async fn run_step(
 			node: key,
 			key: name,
 		} => {
+			if key.kind == ResourceKind::Stack {
+				let unset = vec![name.clone()];
+				return stack_env(s, user, team, project, StackId(key.id), None, unset).await;
+			}
 			let vars =
 				env_vars::service::list(&s.db, user, team, project, ApplicationId(key.id)).await?;
 			let id = vars
@@ -405,8 +484,8 @@ fn net_kind(key: NodeKey) -> networks::ResourceKind {
 		ResourceKind::Model => networks::ResourceKind::Model,
 		ResourceKind::Stack => networks::ResourceKind::Stack,
 		// A volume joins no network: no plan asks.
-		ResourceKind::Volume | ResourceKind::Domain => {
-			unreachable!("volumes and domains are on no network")
+		ResourceKind::Volume | ResourceKind::External | ResourceKind::Domain => {
+			unreachable!("volumes, external resources and domains are on no network")
 		}
 	}
 }

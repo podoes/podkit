@@ -47,6 +47,8 @@ enum Link {
 	},
 	/// A team-level page that is told the project.
 	TeamPage { path: &'static str },
+	/// A page under the environment.
+	InEnv { path: &'static str },
 	/// A later feature's page, under the environment.
 	SoonInEnv { path: &'static str },
 	/// A later feature's page, under the team.
@@ -72,6 +74,10 @@ impl Link {
 			Self::TeamPage { path } => format!(
 				"/teams/{}{path}?project={}&{}",
 				at.team, at.project, at.query
+			),
+			Self::InEnv { path } => format!(
+				"/teams/{}/projects/{}/{}{path}?{}",
+				at.team, at.project, at.env, at.query
 			),
 			Self::SoonInEnv { path } => format!(
 				"/teams/{}/projects/{}/{}{path}",
@@ -254,17 +260,17 @@ const KINDS: &[Kind] = &[
 			path: "/models/catalog",
 		},
 	},
-	later(
-		"external",
-		"More",
-		"External resource",
-		"A database or service outside podkit that your applications use.",
-		"link",
-		&[Resource::Database],
-		Link::SoonInEnv {
+	Kind {
+		key: "external",
+		group: "More",
+		title: "External resource",
+		summary: "A database or service outside podkit that your applications use.",
+		mark: Mark::Icon("link"),
+		needs: &[Resource::ExternalResource],
+		link: Link::InEnv {
 			path: "/external/new",
 		},
-	),
+	},
 	later(
 		"domain",
 		"More",
@@ -447,6 +453,10 @@ mod tests {
 			"/teams/1/projects/2/templates?environment=3"
 		);
 		assert_eq!(by("bucket"), "/teams/1/projects/2/production/buckets/new");
+		assert_eq!(
+			by("external"),
+			"/teams/1/projects/2/production/external/new?environment=3"
+		);
 		assert_eq!(by("sandbox"), "/teams/1/sandboxes");
 	}
 }
