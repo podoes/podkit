@@ -184,7 +184,7 @@ async fn database_ids(ctx: &Ctx, project: &str) -> Result<Vec<String>> {
 }
 
 /// Deletes a database with its data and waits until its row is gone.
-async fn remove(ctx: &Ctx, project: &str, id: &str) -> Result<()> {
+pub(super) async fn remove(ctx: &Ctx, project: &str, id: &str) -> Result<()> {
 	ctx.delete(&db_path(ctx, project, id, "?purge_data=true"))
 		.await
 		.with_context(|| format!("delete database {id}"))?;
