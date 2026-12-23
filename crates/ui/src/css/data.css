@@ -1,2 +1,46 @@
 /* Styles of databases, backups, buckets and volumes. Added after components.css, in file name order (build.rs);
    shared pieces belong in components.css. */
+
+/* The head of a database, stack, model or volume: the kind over the name, the status beside
+   the name, and a line of facts under it. A long message has a line of its own. */
+.ui-reshead { align-items: center; }
+.ui-head.ui-reshead > .ui-head-id { flex-basis: 12rem; }
+@media (max-width: 40rem) {
+  .ui-head.ui-reshead:has(> .ui-app-compact) { flex-wrap: nowrap; align-items: flex-start; }
+  .ui-head.ui-reshead:has(> .ui-app-compact) > .ui-head-id { flex: 1 1 0; min-width: 0; }
+  .ui-head.ui-reshead > .ui-app-compact { flex: 0 0 auto; width: auto; margin-inline-start: auto; }
+  .ui-reshead .ui-head-sub { overflow-wrap: anywhere; }
+}
+.ui-reshead-kind { margin: 0; color: var(--subtle-foreground); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.ui-reshead-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); min-width: 0; }
+.ui-reshead-title h1 { min-width: 0; margin: 0; font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-bold); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.ui-reshead .ui-head-sub { gap: var(--s-2) var(--s-5); }
+.ui-reshead-note { display: flex; align-items: flex-start; gap: var(--s-3); margin: 0; color: var(--warning); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ui-reshead-note > svg { flex-shrink: 0; margin-block-start: 3px; }
+
+/* The pages of Settings, under the tab row. It scrolls rather than wraps. */
+.ui-subnav { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+
+/* The pooler's three fields. */
+.ui-pool-fields { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+@media (max-width: 560px) { .ui-pool-fields { grid-template-columns: minmax(0, 1fr); } }
+
+/* The table browser: the list of tables beside the rows and the query. */
+.ui-data { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); align-items: start; gap: var(--page-gap); }
+.ui-data-main { display: grid; gap: var(--page-gap); min-width: 0; }
+@media (max-width: 1000px) { .ui-data { grid-template-columns: minmax(0, 1fr); } }
+
+/* The upgrade's from and to, and its preflight checks. */
+.ui-upgrade-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); }
+.ui-upgrade-path > div { display: grid; gap: var(--s-1); }
+.ui-upgrade-path > .ui-field { width: auto; margin-inline-start: auto; }
+.ui-preflight { margin: 0; padding: 0; list-style: none; }
+.ui-preflight li { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: var(--s-2) var(--s-4); padding-block: var(--s-4); border-block-start: var(--bw) solid var(--border); font-size: var(--fs-sm); }
+.ui-preflight li > span:last-child { display: grid; gap: var(--s-1); }
+.ui-check-state { color: var(--muted-foreground); }
+@media (max-width: 560px) { .ui-preflight li { grid-template-columns: minmax(0, 1fr); } }
+
+/* The restore panel of the backups page is the one thing being done, so it takes the orange
+   edge the design gives it. */
+.ui-restore > .ui-card { border-color: var(--primary); scroll-margin-block-start: var(--s-7); }
+.ui-choice-later { cursor: not-allowed; border-style: dashed; }

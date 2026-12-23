@@ -232,12 +232,23 @@ async fn creating_queues_the_provision_job_and_opens_the_database(db: PgPool) {
 	assert_contains(&page, "orders");
 	assert_contains(&page, "PostgreSQL 18");
 	assert_contains(&page, "Pending");
-	// The provision job is queued, so the header polls and the page shows its log.
+	// The provision job is queued, so the header polls, the page says so and the Logs tab
+	// shows its log.
 	assert_contains(&page, "data-on-interval__duration.3s");
 	assert_contains(&page, &format!("{}/header", f.url(id)));
-	assert_contains(&page, &format!("{}/job-log", f.url(id)));
+	assert_contains(&page, "A job is running on this database.");
+	let (_, logs) = f.get(&format!("{}/logs", f.url(id))).await;
+	assert_contains(&logs, &format!("{}/job-log", f.url(id)));
 	// The tabs: one current page.
-	for tab in ["Overview", "Connection", "Backups", "Logs", "Advanced"] {
+	for tab in [
+		"Overview",
+		"Data",
+		"Backups",
+		"Upgrade",
+		"Monitoring",
+		"Logs",
+		"Settings",
+	] {
 		assert_contains(&page, tab);
 	}
 	assert_eq!(page_main(&page).matches("aria-current=\"page\"").count(), 1);
@@ -279,15 +290,16 @@ async fn the_password_is_only_in_the_reveal_response(db: PgPool) {
 		.create(&db, "orders", json!({ "public_port": "15432" }))
 		.await;
 	let password = f.password(id).await;
-	let tab = format!("{}/connection", f.url(id));
+	let tab = f.url(id);
 
-	for uri in [f.url(id), tab.clone()] {
-		let (s, page) = f.get(&uri).await;
-		assert_eq!(s, StatusCode::OK, "{uri}");
-		assert_not_contains(&page, &password);
-		assert_not_contains(&page, "postgres://");
-	}
-	let (_, page) = f.get(&tab).await;
+	let (s, page) = f.get(&tab).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(&page, &password);
+	assert_not_contains(&page, "postgres://");
+	// The address the card had as a tab of its own leads here.
+	let (s, headers, _) = get_html(&f.app, &format!("{tab}/connection"), Some(&f.cookie)).await;
+	assert_eq!(s, StatusCode::SEE_OTHER);
+	assert_eq!(headers[header::LOCATION], tab.as_str());
 	assert_contains(&page, &format!("podkit-db-{id}"));
 	assert_contains(&page, "5432");
 	assert_contains(&page, "podkit");
@@ -318,7 +330,7 @@ async fn the_password_is_only_in_the_reveal_response(db: PgPool) {
 	assert_contains(&body, "Hide");
 
 	// Hide puts the bullets back, and a page loaded after the reveal is as clean as before.
-	let (_, _, hidden) = get_html(&f.app, &format!("{tab}/hide"), Some(&f.cookie)).await;
+	let (_, _, hidden) = get_html(&f.app, &format!("{tab}/connection/hide"), Some(&f.cookie)).await;
 	assert_contains(&hidden, "db-secret");
 	assert_contains(&hidden, "db-urls");
 	assert_contains(&hidden, "Reveal password and URLs");
@@ -334,8 +346,16 @@ async fn redis_has_no_user_or_database_to_show(db: PgPool) {
 	let id = f.create(&db, "cache", json!({ "engine": "redis" })).await;
 	let (_, general) = f.get(&f.url(id)).await;
 	assert_contains(&general, "Redis 8");
-	let (_, page) = f.get(&format!("{}/connection", f.url(id))).await;
+	let page = general;
 	assert_contains(&page, "6379");
+	// Redis has no tables, pooler or major upgrade.
+	for absent in ["PgBouncer", "Pooled (apps)", "/data\"", "/upgrade\""] {
+		assert_not_contains(page_main(&page), absent);
+	}
+	for tab in ["data", "upgrade"] {
+		let (s, _) = f.get(&format!("{}/{tab}", f.url(id))).await;
+		assert_eq!(s, StatusCode::NOT_FOUND, "{tab}");
+	}
 	assert_not_contains(&page, "<span>User</span>");
 	assert_not_contains(&page, "<span>Database</span>");
 }
@@ -583,8 +603,8 @@ async fn changing_the_port_or_a_limit_recreates_the_container(db: PgPool) {
 	assert_contains(&body, "CPU limit must be a number.");
 	assert_eq!(job_kinds(&db, id).await.len(), 2);
 
-	// Overview shows what is saved, and the form to change it.
-	let (_, page) = f.get(&f.url(id)).await;
+	// Settings shows what is saved, and the form to change it.
+	let (_, page) = f.get(&format!("{}/settings", f.url(id))).await;
 	assert_contains(&page, "Network and limits");
 	assert_contains(&page, "15433");
 	assert_contains(&page, "Unsaved changes");
@@ -791,7 +811,7 @@ async fn names_are_escaped(db: PgPool) {
 	let projects = format!("/teams/{}/projects/{}", f.team, f.project);
 	for uri in [
 		f.url(id),
-		format!("{}/connection", f.url(id)),
+		format!("{}/settings", f.url(id)),
 		format!("{}/backups", f.url(id)),
 		format!("{}/logs", f.url(id)),
 		format!("{}/advanced", f.url(id)),
@@ -884,24 +904,58 @@ async fn the_logs_tab_streams_only_when_there_is_a_container(db: PgPool) {
 	assert_contains(&page, "id=\"container-log\"");
 	assert_contains(&page, &format!("{logs}/stream"));
 
-	// Without a job Overview says so instead of opening a stream.
+	// Without a job the Logs tab says so in a line instead of opening a stream.
 	delete_jobs(&db, id).await;
-	let (_, page) = f.get(&f.url(id)).await;
+	let (_, page) = f.get(&logs).await;
 	assert_contains(&page, "No jobs have run yet.");
 	assert_not_contains(&page, "id=\"job-log\"");
 	let (_, _, body) = get_html(&f.app, &format!("{}/job-log", f.url(id)), Some(&f.cookie)).await;
 	assert_contains(&body, "_live");
 	add_job(&db, id, "database_start", "running").await;
-	let (_, page) = f.get(&f.url(id)).await;
+	let (_, page) = f.get(&logs).await;
 	assert_contains(&page, "id=\"job-log\"");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn the_old_settings_page_is_gone_and_its_posts_still_work(db: PgPool) {
+async fn settings_gathers_the_pages_that_were_tabs_of_their_own(db: PgPool) {
 	let f = Fixture::new(&db).await;
 	let id = f.create(&db, "orders", json!({})).await;
-	let (s, _) = f.get(&format!("{}/settings", f.url(id))).await;
-	assert_eq!(s, StatusCode::METHOD_NOT_ALLOWED);
+	let (s, page) = f.get(&format!("{}/settings", f.url(id))).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&page, "Network and limits");
+	for path in ["networks", "security", "quadlet", "terminal", "advanced"] {
+		assert_contains(&page, &format!("{}/{path}", f.url(id)));
+		// Each keeps its address and is a page of Settings.
+		let (s, sub) = f.get(&format!("{}/{path}", f.url(id))).await;
+		assert_eq!(s, StatusCode::OK, "{path}");
+		assert_contains(&sub, "aria-label=\"Database settings\"");
+	}
+
+	// Somebody who may only read gets the details, no form.
+	let carol = f.member("carol").await;
+	let (s, _, page) = get_html(&f.app, &format!("{}/settings", f.url(id)), Some(&carol)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&page, "Details");
+	assert_not_contains(page_main(&page), "Network and limits");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn data_and_upgrade_are_coming_later_and_do_nothing(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	let id = f.create(&db, "orders", json!({})).await;
+	for (tab, title) in [("data", "Tables"), ("upgrade", "Major version upgrade")] {
+		let url = format!("{}/{tab}", f.url(id));
+		let (s, page) = f.get(&url).await;
+		assert_eq!(s, StatusCode::OK, "{tab}");
+		assert_contains(&page, "Coming later");
+		assert_contains(&page, title);
+		assert_contains(page_main(&page), "<fieldset class=\"ui-later-set\"");
+	}
+	let carol = f.member("carol").await;
+	for tab in ["data", "upgrade"] {
+		let (s, _, _) = get_html(&f.app, &format!("{}/{tab}", f.url(id)), Some(&carol)).await;
+		assert_eq!(s, StatusCode::FORBIDDEN, "{tab}");
+	}
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

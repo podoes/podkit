@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use super::models_url;
 use crate::components::{
-	BUTTON, BUTTON_DANGER, INPUT, LABEL, Tone, card, card_content, card_heading,
+	BUTTON_DANGER, BUTTON_OUTLINE, INPUT, LABEL, Tone, card, card_content, card_heading,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -51,7 +51,7 @@ pub(super) fn status_region(ctx: &TeamCtx, configured: bool) -> Markup {
 					}
 					(form_error())
 					div class="flex gap-3" {
-						button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
+						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
 							@if configured { "Replace" } @else { "Save" }
 						}
 						@if configured {

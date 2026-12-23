@@ -1065,3 +1065,133 @@ async fn saving_the_drill_schedule_answers_with_the_next_run(db: PgPool) {
 	let (_, page) = f.get(&f.base()).await;
 	assert_contains(&page, "&quot;drill_schedule&quot;:&quot;0 4 * * 0&quot;");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_backups_page_restores_a_database_through_the_typed_confirmation(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	add_backup(
+		&db,
+		10,
+		f.database,
+		Some(f.target),
+		"succeeded",
+		Some(10),
+		None,
+		None,
+	)
+	.await;
+
+	let (_, plain) = f.get(&f.targets()).await;
+	assert_contains(&plain, &format!("?restore={}#restore", f.database));
+	assert_not_contains(&plain, "restore-dialog");
+	// Deleting a destination names what stops backing up to it.
+	assert_contains(&plain, &crate::sse::js_string("Stops backing up: orders."));
+
+	let (_, page) = f
+		.get(&format!("{}?restore={}", f.targets(), f.database))
+		.await;
+	assert_contains(&page, "Replace orders");
+	assert_contains(&page, "Into a new database");
+	assert_contains(&page, "Restore and overwrite");
+	// The panel posts to the database's own route, which keeps the typed confirmation.
+	assert_contains(&page, &f.base());
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_read_only_member_gets_no_restore_panel(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	add_backup(
+		&db,
+		10,
+		f.database,
+		Some(f.target),
+		"succeeded",
+		Some(10),
+		None,
+		None,
+	)
+	.await;
+	let cookie = f.reader("rita").await;
+	let uri = format!("{}?restore={}", f.targets(), f.database);
+	let (s, _, page) = get_html(&f.app, &uri, Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(&page, "restore-dialog");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_volume_has_a_page_of_its_own_inside_its_project(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	let server: i64 = sqlx::query_scalar("SELECT server_id FROM databases WHERE id = $1")
+		.bind(f.database)
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	let (s, created) = call(
+		&f.app,
+		"POST",
+		&format!(
+			"/api/v1/teams/{}/projects/{}/applications",
+			f.team, f.project
+		),
+		Some(&f.token),
+		Some(json!({
+			"name": "api", "slug": "api", "server_id": server,
+			"image": "nginx", "container_port": 80,
+		})),
+	)
+	.await;
+	assert!(s.is_success(), "create app: {s} {created}");
+	let application = created["id"].as_i64().unwrap();
+	let volume = podkit_core::volumes::insert(
+		&db,
+		podkit_core::ids::ApplicationId(application),
+		"/var/<b>uploads",
+	)
+	.await
+	.unwrap()
+	.id;
+	let base = format!(
+		"/teams/{}/projects/{}/volumes/{}",
+		f.team, f.project, volume.0
+	);
+
+	let (s, page) = f.get(&base).await;
+	assert_eq!(s, StatusCode::OK);
+	for text in [
+		"Volume",
+		"Mounted by",
+		"&lt;b&gt;uploads",
+		"api",
+		"ui-later-tag",
+	] {
+		assert_contains(&page.to_lowercase(), &text.to_lowercase());
+	}
+	assert_not_contains(&page, "<b>uploads");
+	assert_contains(&page, "delete-volume-dialog");
+	for tab in ["files", "backups", "settings"] {
+		let (s, _) = f.get(&format!("{base}/{tab}")).await;
+		assert_eq!(s, StatusCode::OK, "{tab}");
+	}
+
+	// Another team cannot reach it, and a reader cannot delete it.
+	let (other, other_team) = user_with_team(&f.app, "mallory").await;
+	assert!(!other.is_empty());
+	let mallory = ui_login(&f.app, "mallory").await;
+	let foreign = base.replace(
+		&format!("/teams/{}/", f.team),
+		&format!("/teams/{other_team}/"),
+	);
+	let (s, _, _) = get_html(&f.app, &foreign, Some(&mallory)).await;
+	assert_eq!(s, StatusCode::NOT_FOUND);
+
+	let cookie = f.reader("rita").await;
+	let (s, _, page) = get_html(&f.app, &base, Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(&page, "delete-volume-dialog");
+	post_signals(&f.app, &format!("{base}/delete"), Some(&cookie), &json!({})).await;
+	let left: i64 = sqlx::query_scalar("SELECT count(*) FROM volumes")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	assert_eq!(left, 1);
+}

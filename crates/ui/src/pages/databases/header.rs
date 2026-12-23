@@ -60,12 +60,12 @@ const fn shape(status: DatabaseStatus) -> Shape {
 	}
 }
 
-/// What the header offers. A running database can be restarted or stopped; one that is
+/// What the header offers. A running database can be restarted, and stopped from the menu; one that is
 /// stopped or failed can be started, and only that: Start is not shown while it runs, and
 /// Stop is not shown while it does not. While a job or a status change is in flight nothing
 /// can be pressed, so the row keeps one disabled Restart in place. A stale page still gets
-/// the server's refusal in the error line. Restart and Stop fold into the menu on a narrow
-/// screen.
+/// the server's refusal in the error line. Restart and Open console fold into the menu on a
+/// narrow screen.
 fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	let database = &d.database;
 	let base = database_url(ctx.team.id, database.project_id, database.id);
@@ -80,17 +80,17 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	let menu_class = button_class(Variant::Outline, Size::Icon);
 	let open_delete = "$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()";
 	html! {
-		div class="ui-app-actions" {
+		// On a phone Restart and the console live in the menu, so unless Start is showing the menu
+		// is all there is and it stays beside the name.
+		div class=(if can_update && can_start { "ui-app-actions" } else { "ui-app-actions ui-app-compact" }) {
 			@if can_update {
 				@if can_start {
-					button type="button" class=(BUTTON) "data-on:click"=(post("start"))
+					button type="button" class=(BUTTON) "data-on:click"=(post("start")) data-busy-label="Starting\u{2026}"
 						"data-indicator:_acting" "data-attr:disabled"="$_acting" { (icon("play")) "Start" }
 				}
 				@if can_stop {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("restart"))
+					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("restart")) data-busy-label="Restarting\u{2026}"
 						"data-indicator:_acting" "data-attr:disabled"="$_acting" { (icon("refresh-cw")) "Restart" }
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("stop"))
-						"data-attr:disabled"="$_acting" { (icon("square")) "Stop" }
 				} @else if !can_start {
 					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } disabled { (icon("refresh-cw")) "Restart" }
 				}
@@ -111,7 +111,7 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 						}
 						@if can_update && can_stop {
 							button type="button" class={ (MENU_ITEM) " ui-app-collapsed" } "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
-							button type="button" class={ (MENU_ITEM_DANGER) " ui-app-collapsed" } "data-on:click"=(post("stop")) { (icon("square")) "Stop" }
+							button type="button" class=(MENU_ITEM_DANGER) "data-on:click"=(post("stop")) "data-attr:disabled"="$_acting" { (icon("square")) "Stop" }
 						}
 						@if can_delete {
 							(menu_separator())
@@ -169,6 +169,38 @@ async fn address(s: &AppState, ctx: &TeamCtx, database: &Database) -> Option<Str
 	.map(|info| format!("{}:{}", info.internal_host, info.port))
 }
 
+/// The head of a resource page as the design draws it: the mark, the kind above the name,
+/// the status beside the name, one line of facts under it, and the actions at the end. A
+/// long message (an agent that does not answer) goes under the facts, on a line of its own,
+/// so it never breaks them.
+pub(crate) fn resource_head(
+	mark: &Markup,
+	kind: &Markup,
+	name: &str,
+	state: &Markup,
+	facts: &Markup,
+	note: Option<&str>,
+	actions: &Markup,
+) -> Markup {
+	html! {
+		div class="ui-head ui-reshead" {
+			span class="ui-head-logo" { (mark) }
+			div class="ui-head-id" {
+				p class="ui-reshead-kind" { (kind) }
+				div class="ui-reshead-title" {
+					h1 { (name) }
+					(state)
+				}
+				div class="ui-head-sub" { (facts) }
+				@if let Some(note) = note {
+					p class="ui-reshead-note" { (icon("triangle-alert")) span { (note) } }
+				}
+			}
+			(actions)
+		}
+	}
+}
+
 /// `#db-header`: what polling and the actions re-render.
 pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	let database = &d.database;
@@ -183,19 +215,18 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	html! {
 		div id="db-header" class="flex flex-col gap-5" {
 			(poll(&format!("{base}/header"), busy))
-			(chrome::head(
+			(resource_head(
 				&logo(engine_value(database.engine), LogoSize::Lg),
-				&html! {
-					(icon("database"))
-					"Database \u{b7} " (engine_label(database.engine)) " " (database.version)
-				},
+				&html! { "Database \u{b7} " (engine_label(database.engine)) " " (database.version) },
 				&database.name,
 				&html! {
 					(chrome::dot(shape(database.status), Status::label(database.status)))
 					@if busy && !Status::in_flight(database.status) {
-						span { "A job is running" }
+						span class="text-sm text-muted-foreground" { "A job is running" }
 					}
 					(security)
+				},
+				&html! {
 					@if let Some(address) = &address {
 						span class="ui-head-ref" { (address) }
 					}
@@ -209,10 +240,8 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 						}
 						span { (chrome::bytes(point.mem)) " memory" }
 					}
-					@if let Some(message) = &database.status_message {
-						span class="ui-head-ref" { (message) }
-					}
 				},
+				database.status_message.as_deref(),
 				&actions(ctx, d),
 			))
 			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
@@ -220,9 +249,10 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	}
 }
 
-/// The delete dialog, opened from the header's menu and from the Advanced tab. It sits
-/// outside the header so a poll never closes it.
-pub fn dialogs(ctx: &TeamCtx, database: &Database) -> Markup {
+/// The delete dialog, opened from the header's menu and from the Advanced page. It sits
+/// outside the header so a poll never closes it. `users` are the applications that hold the
+/// database's address, so the dialog can name what breaks.
+pub fn dialogs(ctx: &TeamCtx, database: &Database, users: &[String]) -> Markup {
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Database);
 	let base = database_url(ctx.team.id, database.project_id, database.id);
 	let delete = format!("@post({})", js_string(&format!("{base}/delete")));
@@ -235,6 +265,16 @@ pub fn dialogs(ctx: &TeamCtx, database: &Database) -> Markup {
 				Some("Deleting stops and removes the database's container."),
 				&html! {
 					div class="flex flex-col gap-3" {
+						@if !users.is_empty() {
+							p class="text-sm" {
+								strong { (users.join(", ")) }
+								@if users.len() == 1 { " has" } @else { " have" }
+								" its address in a variable and will not be able to connect."
+							}
+						}
+						p class="text-sm text-muted-foreground" {
+							"podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there."
+						}
 						label class=(LABEL) {
 							span class="leading-normal" { "Type " strong class="font-mono break-all" { (database.name) } " to confirm" }
 							input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"

@@ -117,7 +117,7 @@ fn tokens_card(tokens: &[ApiToken], names: &[(ProjectId, String)]) -> Markup {
 		})
 		.collect();
 	card(&html! {
-		(card_section("Your tokens", Some("Your API tokens in this team. Each of them works at the address above."), None))
+		(card_section("Tokens", Some("Your API tokens in this team. Each of them works at the address above."), None))
 		(card_content(&html! {
 			@if rows.is_empty() {
 				p class="text-sm text-muted-foreground" { "No token yet. An AI client signs in with one." }
@@ -187,7 +187,7 @@ async fn page(
 				div class="ui-page-title" {
 					h1 { "MCP servers" }
 					p class="ui-lede" {
-						"Let AI clients work with your podkit using tokens you control, and see the MCP servers your own apps run."
+						"Give AI clients tools that act on your podkit, or on one app, with tokens you control."
 					}
 				}
 				div class="ui-page-actions" {
