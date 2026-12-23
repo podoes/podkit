@@ -3,16 +3,11 @@
    connect gesture (drag a handle, click then click, or the C key), keyboard focus along
    links, and menu and popover placement. A wire is two events on #cv that Datastar turns
    into server requests (cv-wire, cv-unlink); the server answers with the popover to
-   confirm. Vanilla, no dependencies, loaded only on the canvas page. */
-(() => {
-	/* One canvas per page. init() may run again (a soft navigation re-runs this file, or a
-	   swapped main brings a new #cv): the previous run's listeners and observers go first. */
-	let stop = null;
-	const init = (root = document) => {
-	stop?.(); stop = null;
-	const ac = new AbortController(), signal = ac.signal;
+   confirm. Vanilla, no dependencies, loaded only on the canvas page.
+   again (document listeners, observers, frames) when the page is left. */
+const boot = (signal) => {
 	const d = document, $ = (s, r = d) => r.querySelector(s), $$ = (s, r = d) => [...r.querySelectorAll(s)];
-	const cv = $('#cv', root), view = $('#cv-view'), world = $('#cv-world'), live = $('#cv-live'), pop = $('#cv-pop'), menu = $('#cv-menu'), tip = $('#cv-tip'), linking = $('#cv-linking');
+	const cv = $('#cv'), view = $('#cv-view'), world = $('#cv-world'), live = $('#cv-live'), pop = $('#cv-pop'), menu = $('#cv-menu'), tip = $('#cv-tip'), linking = $('#cv-linking');
 	if (!cv || !view || !world) return;
 	/* every listener leaves with the signal */
 	const on = (el, type, fn, opts) => el.addEventListener(type, fn, { ...(typeof opts === 'boolean' ? { capture: opts } : opts), signal });
@@ -165,7 +160,7 @@
 			} else { pop.style.inset = ''; pop.style.left = pop.style.top = ''; }
 			(pop.querySelector('[autofocus]') || pop.querySelector('button,select'))?.focus();
 		} else { const s = src; src = null; if (s && s.isConnected) open(s)?.focus({ preventScroll: true }); lastTo = null; }
-	}, true);
+	}, { capture: true, signal });
 
 	/* highlight along links, on hover and on focus */
 	const hl = (id) => {
@@ -194,7 +189,7 @@
 		if (!e.detail || e.ctrlKey || e.metaKey || e.shiftKey || !panels().length) return;
 		e.preventDefault(); select(a.closest('.ui-cv-node'));
 	});
-	on(view, 'dblclick', (e) => { const a = e.target.closest('.ui-cv-open'); if (a && !conn) location.assign(a.href); });
+	on(view, 'dblclick', (e) => { const a = e.target.closest('.ui-cv-open'); if (a && !conn) a.click(); });
 	const watch = new MutationObserver(show);
 	watch.observe(cv, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-status'] });
 
@@ -264,8 +259,12 @@
 	const sized = new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false); } });
 	sized.observe(view);
 	show(); hl(sel);
-	stop = () => { ac.abort(); sized.disconnect(); watch.disconnect(); cancelAnimationFrame(raf); };
-	};
-	window.podkitCanvas = { init, stop: () => { stop?.(); stop = null; } };
-	init();
-})();
+	signal.addEventListener('abort', () => { sized.disconnect(); watch.disconnect(); cancelAnimationFrame(raf); }, { once: true });
+};
+let page = null;
+/* runs twice safely: whatever was bound before is let go first */
+const start = () => { page?.abort(); boot((page = new AbortController()).signal); };
+/* nav.js replaces the page without loading this script again. */
+addEventListener('podkit:leave', () => page?.abort());
+addEventListener('podkit:swap', start);
+start();
