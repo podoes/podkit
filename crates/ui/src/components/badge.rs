@@ -108,6 +108,27 @@ pub fn status_dot(status: Status) -> Markup {
 	status_badge(status)
 }
 
+/// The mark of `status` with a word of the page's own: "Live" or "Online" (`Running`),
+/// "Draining" (`Unreachable`), "Replaced" (`Stopped`), "Down" (`Failed`).
+pub fn state_mark(status: Status, word: &str) -> Markup {
+	html! {
+		span class="ui-badge" data-status=(status.key()) {
+			span class="ui-dot" aria-hidden="true" {}
+			span { (word) }
+		}
+	}
+}
+
+/// Something nobody has looked at: a dash and the word ("Not checked", "Unknown").
+pub fn unchecked_mark(word: &str) -> Markup {
+	html! {
+		span class="ui-badge" data-status="unchecked" {
+			span class="ui-dot" aria-hidden="true" {}
+			span { (word) }
+		}
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

@@ -5,7 +5,8 @@ state and both color schemes. Where this file and the code disagree, fix the one
 wrong in the same change.
 
 Code: tokens in `crates/ui/src/theme.css`, platform-feature rules in
-`crates/ui/src/components.css`, components in `crates/ui/src/components/` (one file each).
+`crates/ui/src/components.css`, one stylesheet per area of the app in `crates/ui/src/css/`
+(added after it in file name order), components in `crates/ui/src/components/` (one file each).
 Assets are vendored in `crates/ui/static/` and listed in `NOTICE`.
 
 **Current look: Warm dark**, the podoes design system (`tokens.json`, version 3). Warm grey
@@ -14,7 +15,7 @@ text, JetBrains Mono for code-like values and Sora for display type (brand, page
 section titles, the big numbers of stat cards). The design has one theme; the light scheme is
 the same system on warm paper. The values in `theme.css` are the reference. One sidebar at a
 time: the team's places, or an application's or the settings' own list; figures under a head are stat
-cards (`.ui-stats`); a project's resources are service cards (`.ui-res`); the environments
+cards (`.ui-stats`: one card cut by dividers); a project's resources are service cards (`.ui-res`); the environments
 of a project are chips.
 
 **Brand.** podkit is made by podoes and shares its design system: the tokens here are that
@@ -163,7 +164,7 @@ General do's and don'ts:
 ### Button (`button.rs`)
 
 Variants: `Default` (the main action), `Secondary`, `Outline` (usual second button),
-`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (34px), `Md`
+`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (36px), `Md`
 (40), `Lg` (44), `Icon` (40 square); 44px minimum on touch screens (handled in CSS). Fields are
 42px high.
 `BUTTON`, `BUTTON_OUTLINE`, `BUTTON_DANGER` are the legacy constants (default, outline, and
@@ -193,6 +194,8 @@ text as a label; use a switch for a form answer (it applies at once).
 `card_content`, `card_footer` (actions at the end), `card_title`, `card_description`.
 A card is a container-query container: its header wraps the action below the text when the
 card is narrow, and a footer stacks. Do: one subject per card. Don't: nest cards.
+The head has no divider: its space separates it from the body, `--card-pad` (22px, 16px on a
+phone) on every side.
 
 ### Logo card (`card.rs`, `logo.rs`)
 
@@ -200,7 +203,8 @@ card is narrow, and a footer stacks. Do: one subject per card. Don't: nest cards
 link covers the whole card, so there is a single tab stop. In wide containers the logo sits
 beside the text, in narrow ones above. Use it in a `ui-card-grid` (auto-fill columns).
 `logo(name, LogoSize::{Sm, Md, Lg})` shows the mark when podkit has one (Simple Icons, in
-the text color, so it reads in both schemes), else a monogram of the name's first letter.
+the text color, so it reads in both schemes), else two letters on one of six solid tints. A
+database engine is always letters on its own tint (Pg, My, Mg, Rd, Vk).
 It is decorative; the title carries the name. Add marks in
 `scripts/vendor-ui-assets.py`, not by hand.
 
@@ -229,11 +233,33 @@ Don't: use it for a client-side panel switch.
 
 ### Table (`table.rs`)
 
+Rows are at least 56px with soft dividers, column names are 13px and muted, `code` and
+`.ui-cell-mono` draw code-like values in mono, and links are ink with a soft underline (orange
+only on hover). A row's actions go behind `row_menu`.
+
 `table(id, caption, headers, rows)`: semantic `<table>`, sticky header, first cell of each
 row a row header, wrapped in a keyboard-focusable named region that scrolls. Below 36rem of
 its own width every row becomes a block and each cell shows its column name. Truncate long
 cells with `truncate` and a `title`, never wrap them into narrow columns. Do: right-align
 nothing but numbers; put row actions in a last-column menu.
+
+### Page layout (`layout_kit.rs`)
+
+`page_head(title, lede, actions)`: the actions stay on the title's line and the lede wraps under
+the title. `grid_2`, `grid_3` and `grid_main` (wide and narrow) become one column below 1000px.
+`stat_strip(label, &[Stat])` is the page's figures in one card. `filter_bar` with `search_field`
+sits over a list. `radio_cards` and `radio_card` are one choice per card, and `code_block(label,
+code)` is text to copy. `notice(kind, body, action)` (`banner.rs`) is a banner with rich text;
+`state_mark(status, word)` and `unchecked_mark(word)` (`badge.rs`) are status shapes with a
+page's own word.
+
+### Coming later (`coming_later.rs`)
+
+For what is designed and has no backend. `later_notice(what, meanwhile)` says so at the top of
+the page or section, `later_controls(id, content)` disables the designed form as a whole and says
+why to assistive technology, `later_empty` and `later_table` are empty lists, and `soon_tag`
+marks a nav item, tab (`tabs_with_soon`) or card. Don't: add sample data, a link or a handler
+inside them.
 
 ### Segmented control, radio card, disclosure, file input
 

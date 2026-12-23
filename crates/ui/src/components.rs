@@ -24,12 +24,14 @@ mod breadcrumb;
 mod button;
 mod card;
 mod chip;
+mod coming_later;
 mod dialog;
 mod empty_state;
 mod field;
 mod icon;
 mod image_logo;
 mod kbd;
+mod layout_kit;
 mod log_viewer;
 mod logo;
 mod memory_bar;
@@ -56,8 +58,10 @@ mod usage_meter;
 pub use audit_events::{activity_card, audit_table, href as audit_event_href};
 pub use avatar::{avatar, user_avatar, user_avatar_lg};
 pub use avatar_field::{AvatarField, avatar_field};
-pub use badge::{Status, Tone, badge, status_badge, status_dot};
-pub use banner::{BannerKind, banner};
+#[allow(unused_imports)]
+pub use badge::{Status, Tone, badge, state_mark, status_badge, status_dot, unchecked_mark};
+#[allow(unused_imports)]
+pub use banner::{BannerKind, banner, notice};
 pub use bell::bell;
 pub use breadcrumb::breadcrumb;
 pub use button::{
@@ -69,6 +73,8 @@ pub use card::{
 	card_title, link_card,
 };
 pub use chip::{chip, chip_group};
+#[allow(unused_imports)]
+pub use coming_later::{later_controls, later_empty, later_notice, later_table, soon_tag};
 pub use dialog::{dialog, dialog_cancel, dialog_open_button, discard_confirm};
 pub use empty_state::empty_state;
 pub use field::{
@@ -79,6 +85,11 @@ pub use field::{
 pub use icon::{icon, icon_with};
 pub use image_logo::{Priority, image_logo};
 pub use kbd::{kbd, kbd_combo};
+#[allow(unused_imports)]
+pub use layout_kit::{
+	Stat, code_block, filter_bar, grid_2, grid_3, grid_main, page_head, radio_card, radio_cards,
+	row_menu, search_field, stat_strip,
+};
 pub use log_viewer::{log_viewer, log_viewer_titled};
 pub use logo::{LogoSize, logo};
 pub use memory_bar::memory_bar;
@@ -96,7 +107,8 @@ pub use security_badge::{act_now_marker, security_badge, severity_chip};
 pub use skeleton::{skeleton, skeleton_row};
 pub use stepper::{Current, stepper};
 pub use table::table;
-pub use tabs::{RadioTab, TabItem, radio_tabs, tabs};
+#[allow(unused_imports)]
+pub use tabs::{RadioTab, TabItem, radio_tabs, tabs, tabs_with_soon};
 pub use team_mark::{MarkSize, team_mark};
 pub use terminal::{Terminal, terminal};
 pub use theme_toggle::theme_toggle;
