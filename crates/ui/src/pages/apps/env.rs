@@ -2,7 +2,8 @@
 //!
 //! Variables take effect on the next deploy, so every change shows the same "Saved" banner
 //! with a Redeploy button. Values are write-only: the forms send them, and nothing here (HTML,
-//! signal patch or SSE event) ever carries one back. The list shows keys only.
+//! signal patch or SSE event) ever carries one back. The list shows each key, its scope and
+//! whether the running containers have the stored value, which is compared by name.
 
 use std::collections::HashSet;
 
@@ -143,9 +144,18 @@ fn attention(ctx: &TeamCtx, base: &str, deployed: Option<&DeployDiff>) -> Markup
 	let env = deployed.and_then(|d| d.env.as_ref());
 	let lines: Vec<(&str, &Vec<String>)> = env.map_or_else(Vec::new, |env| {
 		[
-			("changed since the last deploy, so the running container has the old value", &env.changed),
-			("new since the last deploy, so the running container does not have it", &env.added),
-			("removed since the last deploy, so the running container still has it", &env.removed),
+			(
+				"changed since the last deploy, so the running container has the old value",
+				&env.changed,
+			),
+			(
+				"new since the last deploy, so the running container does not have it",
+				&env.added,
+			),
+			(
+				"removed since the last deploy, so the running container still has it",
+				&env.removed,
+			),
 		]
 		.into_iter()
 		.filter(|(_, names)| !names.is_empty())
@@ -182,7 +192,10 @@ fn references() -> Markup {
 	let kinds = [
 		("${{db.<name>.url}}", "the database's connection string"),
 		("${{db.<name>.host}}", "its private address"),
-		("${{secret.<provider>.<path>}}", "a value from a secret provider"),
+		(
+			"${{secret.<provider>.<path>}}",
+			"a value from a secret provider",
+		),
 		("${{app.<name>.url}}", "another application's private URL"),
 	];
 	html! {
@@ -469,14 +482,15 @@ async fn env_set(
 		Ok(keys) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
-			patched(&s, &ctx, project, app, &base, &keys, can_delete).await
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
-			.and(close_dialog(ADD))
-			.and(sse::signals(
-				&json!({ "env_key": "", "env_value": "", "_error": "" }),
-			))
-			.and(sse::toast("Variable saved"))
-			.into_response()
+			patched(&s, &ctx, project, app, &base, &keys, can_delete)
+				.await
+				.and(sse::patch(&saved_slot(&ctx, &base, true)))
+				.and(close_dialog(ADD))
+				.and(sse::signals(
+					&json!({ "env_key": "", "env_value": "", "_error": "" }),
+				))
+				.and(sse::toast("Variable saved"))
+				.into_response()
 		}
 		Err(e) => error::action(&e),
 	}
@@ -540,11 +554,12 @@ async fn env_remove(
 		Ok(keys) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
-			patched(&s, &ctx, project, app, &base, &keys, can_delete).await
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
-			.and(sse::signals(&json!({ "_error": "" })))
-			.and(sse::toast("Variable deleted"))
-			.into_response()
+			patched(&s, &ctx, project, app, &base, &keys, can_delete)
+				.await
+				.and(sse::patch(&saved_slot(&ctx, &base, true)))
+				.and(sse::signals(&json!({ "_error": "" })))
+				.and(sse::toast("Variable deleted"))
+				.into_response()
 		}
 		Err(e) => error::action(&e),
 	}

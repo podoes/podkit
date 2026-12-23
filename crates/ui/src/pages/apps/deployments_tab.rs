@@ -242,8 +242,7 @@ fn row(
 	d: &DeploymentView,
 	selected: bool,
 	now: OffsetDateTime,
-	can_create: bool,
-	can_update: bool,
+	(can_create, can_update): (bool, bool),
 ) -> Markup {
 	let url = deployment_url(base, d.id);
 	let (shape, state) = state_in(rows, d);
@@ -305,7 +304,7 @@ fn table(
 				span { "When" }
 			}
 			ol class="ui-deps" aria-label="Deployments, newest first" {
-				@for d in rows { (row((ctx.team.id, app.project_id), &base, rows, d, selected == Some(d.id), now, can_create, can_update)) }
+				@for d in rows { (row((ctx.team.id, app.project_id), &base, rows, d, selected == Some(d.id), now, (can_create, can_update))) }
 			}
 		}
 	}

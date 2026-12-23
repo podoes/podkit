@@ -156,10 +156,10 @@ pub(super) fn changes_card(diff: &DeployDiff) -> Markup {
 	let Some(previous) = &diff.previous else {
 		return html! {};
 	};
-	let live = previous
-		.commit_sha
-		.as_deref()
-		.map_or_else(|| format!("#{}", previous.deployment), |s| short(s).to_owned());
+	let live = previous.commit_sha.as_deref().map_or_else(
+		|| format!("#{}", previous.deployment),
+		|s| short(s).to_owned(),
+	);
 	let env = diff.env.as_ref().map(|env| {
 		let parts = [
 			("added", &env.added),

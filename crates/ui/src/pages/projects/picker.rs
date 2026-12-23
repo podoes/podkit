@@ -281,9 +281,7 @@ const KINDS: &[Kind] = &[
 		"A short-lived container for untrusted code.",
 		"terminal",
 		&[Resource::Application],
-		Link::SoonInTeam {
-			path: "/sandboxes",
-		},
+		Link::SoonInTeam { path: "/sandboxes" },
 	),
 	Kind {
 		key: "cron",
@@ -347,7 +345,7 @@ pub fn page(ctx: &TeamCtx, project: &Project, env: &Environment) -> Markup {
 		team: ctx.team.id,
 		project: project.id,
 		query: format!("environment={}", env.id),
-		env: env.slug.to_string(),
+		env: env.slug.clone(),
 	};
 	let allowed: Vec<&Kind> = KINDS.iter().filter(|k| k.allowed(ctx)).collect();
 	let cancel = format!(
