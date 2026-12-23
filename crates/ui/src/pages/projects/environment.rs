@@ -441,7 +441,7 @@ fn resource(list: &Listing<'_>, card: &ResourceCard, index: usize, row: bool) ->
 			.is_some_and(|b| !b.contains_key(&podkit_core::ids::DatabaseId(card.id)));
 	html! {
 		li class=(if row { "ui-res ui-res-row" } else { "ui-res" }) data-kind=(card.kind.slug()) data-resource=(card.id)
-			data-status=(status_data(card.status)) data-busy[busy(card)] style=(format!("--i:{index}")) {
+			data-status=(status_data(card.status)) data-changing[busy(card)] style=(format!("--i:{index}")) {
 			div class="ui-res-logo" { @if row { (card_logo(card)) } @else { (card_tile(card)) } }
 			div class="ui-res-main" {
 				h3 class="ui-res-name" {
@@ -908,7 +908,7 @@ fn project_menu(ctx: &TeamCtx, view: &EnvironmentView) -> Markup {
 				a href={ (base) "/shared-variables" } class=(MENU_ITEM) { (icon("layers")) "Shared variables" }
 			}
 			a href={ (base) "/iac" } class=(MENU_ITEM) { (icon("file-text")) "Infrastructure as code" }
-			a href={ (base) "/export" } class=(MENU_ITEM) { (icon("download")) "Export and import" }
+			a href={ (base) "/iac/bundle" } class=(MENU_ITEM) { (icon("download")) "Export and import" }
 			a href=(crate::pages::quadlet::export_url(ctx.team.id, view.project.id)) class=(MENU_ITEM) {
 				(icon("package")) "Eject to Quadlet"
 			}
@@ -950,7 +950,7 @@ fn create_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="environment-create-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create environment" }
+				data-busy-label="Creating\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create environment" }
 		},
 	)
 }
@@ -976,7 +976,7 @@ fn rename_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="environment-rename-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
+				data-busy-label="Saving\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
 		},
 	)
 }
@@ -1003,7 +1003,7 @@ fn delete_env_dialog(team: TeamId, project: ProjectId, name: &str) -> Markup {
 				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
 			}
 			button type="submit" form="environment-delete-form" class=(BUTTON_DANGER)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete environment" }
+				data-busy-label="Deleting\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete environment" }
 		},
 	)
 }
@@ -1047,6 +1047,37 @@ fn env_dialogs(ctx: &TeamCtx, view: &EnvironmentView) -> Markup {
 		@if ctx.perms.can(Action::Create, Resource::Project) { (create_env_dialog(team, project)) }
 		@if ctx.perms.can(Action::Update, Resource::Project) { (rename_env_dialog(team, project)) }
 		@if ctx.perms.can(Action::Delete, Resource::Project) { (delete_env_dialog(team, project, &view.environment.name)) }
+	}
+}
+
+/// What the design does not show on this page, folded away at its foot.
+fn page_foot(
+	ctx: &TeamCtx,
+	view: &EnvironmentView,
+	activity: Option<&Markup>,
+	networks: &[podkit_core::networks::service::NetworkView],
+	pool: &Markup,
+) -> Markup {
+	html! {
+		div class="ui-res-more" {
+			@if let Some(panel) = activity {
+				details class="ui-disclosure" {
+					summary { "Activity" }
+					div { (panel) }
+				}
+			}
+			details class="ui-disclosure" {
+				summary { "Network and summary" }
+				div class="ui-res-about" {
+					(summary_lede(view))
+					(network_line(ctx.team.id, networks))
+				}
+			}
+			details class="ui-disclosure" {
+				summary { "Servers for Auto placement" }
+				div { (pool) }
+			}
+		}
 	}
 }
 
@@ -1129,26 +1160,7 @@ async fn render(
 				(filter_bar(&view, ctx, filter))
 			}
 			(grid(&list, filter))
-			// What the design does not show on this page, folded away at its foot.
-			div class="ui-res-more" {
-				@if let Some(panel) = &activity {
-					details class="ui-disclosure" {
-						summary { "Activity" }
-						div { (panel) }
-					}
-				}
-				details class="ui-disclosure" {
-					summary { "Network and summary" }
-					div class="ui-res-about" {
-						(summary_lede(&view))
-						(network_line(ctx.team.id, &env_networks))
-					}
-				}
-				details class="ui-disclosure" {
-					summary { "Servers for Auto placement" }
-					div { (pool) }
-				}
-			}
+			(page_foot(ctx, &view, activity.as_ref(), &env_networks, &pool))
 			(env_dialogs(ctx, &view))
 			@if let Some(dialog) = &clone_dialog { (dialog) }
 		}

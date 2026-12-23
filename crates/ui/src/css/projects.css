@@ -26,7 +26,7 @@
    comes from over the memory of the last day. */
 .ui-res-tile { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--r-sm); background-color: var(--secondary); color: var(--ink-soft); font-size: 1.125rem; }
 .ui-res-list > .ui-res { grid-template-areas: "logo main status" "meta meta metrics" "sub sub sub" "spark spark spark"; row-gap: var(--s-3); }
-.ui-res-list > .ui-res[data-busy] { border-color: var(--primary); }
+.ui-res-list > .ui-res[data-changing] { border-color: var(--primary); }
 .ui-res-list .ui-res-url { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
 .ui-res-list .ui-res-spark svg { height: 3rem; }
 .ui-res-metrics { justify-self: end; justify-content: flex-end; gap: var(--s-4); font-family: var(--font-sans); font-size: var(--fs-sm); }
@@ -116,3 +116,33 @@
 	.ui-cv-insp-s .ui-cv-wide { display: none; }
 	.ui-cv-insp-a > .ui-cv-narrow { display: inline-flex; }
 }
+
+/* == import ========================================================================== */
+
+/* One card per source, four or five to a row, each with its own Start. */
+.ui-import-cards { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); margin: 0; padding: 0; list-style: none; }
+.ui-import-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: space-between; align-items: center; gap: var(--s-4); padding: var(--s-5); }
+.ui-import-card h2 { font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--ink-strong); }
+.ui-import-card p { font-size: var(--fs-sm); color: var(--muted-foreground); }
+.ui-import-card > :last-child { grid-column: 1 / -1; }
+
+.ui-iac-drop { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-6) var(--s-4); border: var(--bw) dashed var(--border-emphasis); border-radius: var(--r-md); color: var(--muted-foreground); font-size: var(--fs-sm); text-align: center; }
+.ui-iac-drop input { max-inline-size: 100%; }
+
+/* == clone ============================================================================ */
+
+.ui-clone-what { display: grid; gap: var(--s-3); }
+.ui-clone-what-h { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.ui-clone-what ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.ui-clone-what li { display: flex; align-items: center; gap: var(--s-3); }
+.ui-clone-later { color: var(--muted-foreground); }
+
+/* The five steps stay on one line, also on a phone. */
+.ui-res-deploy .ui-steps { flex-wrap: nowrap; gap: var(--s-3); }
+.ui-res-deploy .ui-step { flex: 1 1 0; }
+@media (max-width: 560px) {
+	.ui-res-deploy .ui-step { font-size: var(--fs-xs); line-height: 1.3; overflow-wrap: normal; }
+}
+
+/* A thumb needs the whole line to open the filters. */
+@media (max-width: 760px) { .ui-res-find > summary { min-block-size: 44px; align-items: center; } }

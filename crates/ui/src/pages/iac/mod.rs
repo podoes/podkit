@@ -19,7 +19,7 @@ use serde_json::json;
 
 use crate::components::{
 	BUTTON, CHECKBOX, LABEL, Size, Variant, button_class, card, card_content, card_section, dialog,
-	icon,
+	icon, later_controls, later_notice, page_head,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -58,6 +58,11 @@ pub fn router() -> Router<AppState> {
 		.route(
 			"/teams/{team_id}/projects/{project_id}/iac/apply",
 			post(project_apply),
+		)
+		// Under `iac` so that it cannot shadow an environment's slug.
+		.route(
+			"/teams/{team_id}/projects/{project_id}/iac/bundle",
+			get(bundle_page),
 		)
 		.route("/teams/{team_id}/import", get(import_page))
 		.route("/teams/{team_id}/import/plan", post(import_plan))
@@ -212,7 +217,7 @@ fn apply_dialog(post_to: &str, what: &str) -> Markup {
 				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Not yet" }
 			}
 			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_applying" "data-attr:disabled"="$_applying" { "Apply" }
+				data-busy-label="Applying\u{2026}" "data-indicator:_applying" "data-attr:disabled"="$_applying" { "Apply" }
 		},
 	)
 }
@@ -248,25 +253,20 @@ async fn project_page(
 		js_string(&format!("{base}/plan"))
 	);
 	let body = html! {
-		div class="ui-page-body" data-signals=(signals()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { (project.name) }
-					h1 { "Infrastructure as code" }
-					p class="ui-lede" {
-						"This project as a podkit.toml you can keep in git. Plan a file to see what it would change, then apply it."
-					}
-				}
-				div class="ui-page-actions" {
+		div class="ui-wide ui-page-body" data-signals=(signals()) {
+			(page_head(
+				"Infrastructure as code",
+				Some("Describe this project in a podkit.toml you can keep in git. Plan a file to see what it would change, then apply it."),
+				Some(&html! {
 					a class=(button_class(Variant::Outline, Size::Md)) href=(format!("{base}/export")) download="podkit.toml" {
-						(icon("download")) "Export podkit.toml"
+						(icon("download")) "Download podkit.toml"
 					}
-				}
-			}
+				}),
+			))
 			div class="ui-two" {
 				@if let Some(text) = &current {
 					(card(&html! {
-						(card_section("podkit.toml now", Some("What this project looks like as a file."), None))
+						(card_section("podkit.toml", Some(&format!("What {} looks like as a file now.", project.name)), None))
 						(card_content(&html! { pre class="ui-compose" tabindex="0" { (text) } }))
 					}))
 				}
@@ -277,15 +277,19 @@ async fn project_page(
 							(form_fields("Delete what the file leaves out. Without it nothing is ever deleted."))
 							(form_error())
 							div class="flex justify-end" {
-								button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" {
+								button type="submit" class=(BUTTON) data-busy-label="Planning\u{2026}" "data-attr:disabled"="$_busy" {
 									(icon("file-text")) "Plan"
 								}
 							}
 						}
+						(plan_view::empty())
 					}))
 				}))
 			}
-			(plan_view::empty())
+			(later_notice(
+				"Planning and applying the file in your repository on every push.",
+				Some(&html! { "plan and apply a file here." }),
+			))
 			@if can_apply(&ctx) {
 				(apply_dialog(&format!("{base}/apply"), "this project"))
 			}
@@ -354,7 +358,11 @@ async fn project_apply(
 		Err(e) => return closing(sse::error(&error::message(&e))),
 	};
 	match service::apply(&s, ctx.user.id, ctx.team.id, project, &input).await {
-		Ok(Outcome::Done(done)) => closing(sse::patch(&plan_view::applied(&done))),
+		Ok(Outcome::Done(done)) => closing(if done.report.failed.is_some() {
+			sse::patch(&plan_view::applied(&done))
+		} else {
+			sse::patch(&plan_view::applied(&done)).and(sse::toast("File applied."))
+		}),
 		Ok(Outcome::Refused(plan)) => closing(sse::patch(&plan_view::planned(&plan, None))),
 		Err(e) => closing(sse::error(&error::message(&e))),
 	}
@@ -370,6 +378,129 @@ fn closing(events: sse::Events) -> Response {
 		.into_response()
 }
 
+// ----- export and import of a project
+
+/// The design's checklist of what a bundle holds, inert until bundles exist.
+fn bundle_form() -> Markup {
+	let part = |label: &str| {
+		html! {
+			label class="ui-check" {
+				input type="checkbox" class=(CHECKBOX) checked;
+				span { (label) }
+			}
+		}
+	};
+	html! {
+		div class="flex flex-col gap-4" {
+			(part("Apps, stacks and their settings"))
+			(part("Domains and routes"))
+			(part("Volume definitions (no data)"))
+			(part("Variables, with secret values sealed to a key you choose"))
+			label class=(LABEL) {
+				"Seal secrets for"
+				select class="ui-field" { option { "A passphrase" } }
+			}
+			label class=(LABEL) {
+				"Passphrase"
+				input class="ui-field" type="password" autocomplete="off";
+			}
+			div class="flex justify-end" {
+				button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("download")) "Export bundle" }
+			}
+		}
+	}
+}
+
+fn bundle_drop() -> Markup {
+	html! {
+		div class="flex flex-col gap-4" {
+			label class="ui-iac-drop" {
+				(icon("upload"))
+				"Drop a podkit bundle here"
+				input class="ui-field" type="file";
+			}
+			label class=(LABEL) {
+				"Passphrase"
+				input class="ui-field" type="password" autocomplete="off" placeholder="To open sealed secrets";
+			}
+			div class="flex justify-end" {
+				button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Import" }
+			}
+		}
+	}
+}
+
+async fn bundle_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project)): Path<(TeamId, ProjectId)>,
+) -> Result<Markup, Response> {
+	let project = service::project(&s, ctx.user.id, ctx.team.id, project)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let can_export = service::export(&s, ctx.user.id, ctx.team.id, project.id)
+		.await
+		.is_ok();
+	let base = iac_url(ctx.team.id, project.id);
+	let title = format!("Export {}", project.name);
+	let body = html! {
+		div class="ui-wide ui-page-body" {
+			(page_head(
+				&title,
+				Some("The project's settings: apps, databases, domains, volumes and variables. Data is not included; use backups for that."),
+				None,
+			))
+			div class="ui-two" {
+				(card(&html! {
+					(card_section("Export", None, None))
+					(card_content(&html! {
+						div class="flex flex-col gap-4" {
+							@if can_export {
+								p { "Available now: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units." }
+								div class="flex flex-wrap gap-3" {
+									a class=(button_class(Variant::Default, Size::Md)) href=(format!("{base}/export")) download="podkit.toml" {
+										(icon("download")) "Download podkit.toml"
+									}
+									a class=(button_class(Variant::Outline, Size::Md)) href=(crate::pages::quadlet::export_url(ctx.team.id, project.id)) {
+										(icon("package")) "Eject to Quadlet"
+									}
+								}
+							} @else {
+								p { "Your role cannot export this project." }
+							}
+							(later_notice("One sealed bundle that carries the secret values too.", None))
+							(later_controls("bundle-export", &bundle_form()))
+						}
+					}))
+				}))
+				(card(&html! {
+					(card_section("Import", None, None))
+					(card_content(&html! {
+						div class="flex flex-col gap-4" {
+							@if ctx.perms.can(Action::Create, Resource::Project) {
+								p {
+									"Available now: "
+									a class="ui-link" href={ "/teams/" (ctx.team.id) "/import" } { "make new projects from a podkit.toml" }
+									"."
+								}
+							}
+							(later_notice("Opening a bundle, with its conflicts shown before anything is made.", None))
+							(later_controls("bundle-import", &bundle_drop()))
+						}
+					}))
+				}))
+			}
+		}
+	};
+	let mut crumbs = crumbs(
+		&ctx,
+		Some((project.name.as_str(), project_url(ctx.team.id, project.id))),
+	);
+	crumbs.pop();
+	crumbs.push(("Export", None));
+	Ok(app_page(&ctx, &title, &crumbs, &body))
+}
+
 // ----- the team import
 
 async fn import_page(State(_s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -383,15 +514,11 @@ async fn import_page(State(_s): State<AppState>, ctx: TeamCtx) -> Result<Markup,
 	);
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Projects" }
-					h1 { "Import projects" }
-					p class="ui-lede" {
-						"Make new projects from a podkit.toml. A project whose slug already exists is not touched: open it and apply the file there."
-					}
-				}
-			}
+			(page_head(
+				"Import projects",
+				Some("Make new projects from a podkit.toml. A project whose slug already exists is not touched: open it and apply the file there."),
+				None,
+			))
 			(card(&html! {
 				(card_section("Plan an import", Some("Nothing is made until you import."), None))
 				(card_content(&html! {
@@ -399,7 +526,7 @@ async fn import_page(State(_s): State<AppState>, ctx: TeamCtx) -> Result<Markup,
 						(form_fields("Not used for new projects. An import still removes the empty production environment a new project starts with, if the file has none."))
 						(form_error())
 						div class="flex justify-end" {
-							button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" {
+							button type="submit" class=(BUTTON) data-busy-label="Planning\u{2026}" "data-attr:disabled"="$_busy" {
 								(icon("upload")) "Plan"
 							}
 						}
@@ -448,7 +575,9 @@ async fn import_apply(
 		Err(e) => return closing(sse::error(&error::message(&e))),
 	};
 	match service::import_apply(&s, ctx.user.id, ctx.team.id, &input).await {
-		Ok(ImportOutcome::Done(done)) => closing(sse::patch(&plan_view::imported(&done))),
+		Ok(ImportOutcome::Done(done)) => {
+			closing(sse::patch(&plan_view::imported(&done)).and(sse::toast("Import finished.")))
+		}
 		Ok(ImportOutcome::Refused(plans)) => {
 			closing(sse::patch(&plan_view::projects(&plans, None)))
 		}
