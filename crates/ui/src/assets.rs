@@ -29,6 +29,7 @@ static XTERM_JS: &str = include_str!("../static/xterm.js");
 static XTERM_FIT_JS: &str = include_str!("../static/xterm-fit.js");
 static XTERM_CSS: &str = include_str!("../static/xterm.css");
 static PASSKEY_JS: &str = include_str!("../static/passkey.js");
+static SIDE_JS: &str = include_str!("../static/side.js");
 // Inter, JetBrains Mono and Sora, the latin subsets of the variable fonts as
 // published by Fontsource 5.3.0 (OFL, see LICENSE-fonts-OFL.txt).
 static INTER: &[u8] = include_bytes!("../static/fonts/inter-latin-wght-normal.woff2");
@@ -80,6 +81,9 @@ pub static GUARD_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/gu
 pub static PASSKEY_JS_HREF: LazyLock<String> =
 	LazyLock::new(|| hashed("/static/passkey.js", PASSKEY_JS));
 
+/// The sidebar's right click, drag and drop and drawer; every page with the shell loads it.
+pub static SIDE_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/side.js", SIDE_JS));
+
 /// The tag a page with a passkey button emits; once per page, and no other page loads it.
 pub fn passkey_script() -> maud::Markup {
 	maud::html! { script type="module" src=(*PASSKEY_JS_HREF) {} }
@@ -130,6 +134,7 @@ pub fn router() -> Router<AppState> {
 		.route("/static/xterm-fit.js", get(xterm_fit_js))
 		.route("/static/xterm.css", get(xterm_css))
 		.route("/static/passkey.js", get(passkey_js))
+		.route("/static/side.js", get(side_js))
 		.route("/static/favicon.svg", get(favicon_svg))
 		.route("/static/favicon-32.png", get(favicon_png))
 		.route("/static/apple-touch-icon.png", get(apple_touch_icon))
@@ -235,6 +240,10 @@ async fn xterm_css() -> impl IntoResponse {
 
 async fn passkey_js() -> impl IntoResponse {
 	script(PASSKEY_JS)
+}
+
+async fn side_js() -> impl IntoResponse {
+	script(SIDE_JS)
 }
 
 fn script(body: &'static str) -> impl IntoResponse {
