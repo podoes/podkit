@@ -2984,3 +2984,17 @@ async fn a_release_that_was_taken_over_reads_replaced_and_missing_uptime_says_so
 	let list = f.page("deployments").await;
 	assert_contains(&list, ">Replaced</span>");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn requests_says_it_is_coming_and_is_the_404_for_another_team(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let page = f.page("requests").await;
+	assert_contains(&page, "Coming later");
+	assert_contains(&page, "No requests are recorded yet.");
+	assert_contains(&page, "disabled");
+	let (_, bob_team) = ui_session(&f.app, "bob").await;
+	let stranger = ui_login(&f.app, "bob").await;
+	assert_ne!(bob_team, f.team);
+	let (status, _, _) = get_html(&f.app, &f.url("/requests"), Some(&stranger)).await;
+	assert_eq!(status, StatusCode::NOT_FOUND);
+}

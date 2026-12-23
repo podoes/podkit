@@ -70,6 +70,7 @@ mod provider_source;
 mod quadlet_tab;
 mod replica_list;
 mod replicas;
+mod requests;
 mod security;
 mod sleep;
 mod tailnet;
@@ -91,6 +92,7 @@ pub fn router() -> Router<AppState> {
 		.merge(promote::router())
 		.merge(move_app::router())
 		.merge(logs::router())
+		.merge(requests::router())
 		.merge(terminal_tab::router())
 		.merge(env::router())
 		.merge(domains::router())
@@ -172,6 +174,7 @@ enum Tab {
 	Overview,
 	Deployments,
 	Logs,
+	Requests,
 	Terminal,
 	Env,
 	Domains,
@@ -204,6 +207,7 @@ impl Tab {
 			Self::Overview => "Overview",
 			Self::Deployments => "Deployments",
 			Self::Logs => "Logs",
+			Self::Requests => "Requests",
 			Self::Terminal => "Terminal",
 			Self::Env => "Variables",
 			Self::Domains => "Domains",
@@ -237,6 +241,7 @@ impl Tab {
 			Self::Overview => "",
 			Self::Deployments => "/deployments",
 			Self::Logs => "/logs",
+			Self::Requests => "/requests",
 			Self::Terminal => "/terminal",
 			Self::Env => "/env",
 			Self::Domains => "/domains",
@@ -269,6 +274,8 @@ impl Tab {
 		let can = |action, resource| ctx.perms.can(action, resource);
 		match self {
 			Self::Settings | Self::Logs => true,
+			// What the proxy would record is the application's output in another form.
+			Self::Requests => can(Action::Read, Resource::Logs),
 			Self::Terminal => can(Action::Create, Resource::Terminal),
 			Self::Env => can(Action::Read, Resource::EnvVar),
 			Self::Domains | Self::Access => can(Action::Read, Resource::Domain),

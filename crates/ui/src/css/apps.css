@@ -26,3 +26,7 @@
 	.ui-app-changes td:nth-child(2)::before { content: "Live: "; color: var(--muted-foreground); }
 	.ui-app-changes td:nth-child(3)::before { content: "Next: "; color: var(--muted-foreground); }
 }
+
+/* The Requests view's filter line: the query takes the room, the pickers their own width. */
+.ui-requests-query { flex: 1 1 16rem; min-width: 0; }
+.ui-requests-pick { width: auto; min-width: 9rem; }
