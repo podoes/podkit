@@ -171,6 +171,16 @@ async fn start_all(client: &AgentClient, ids: &[String]) {
 	}
 }
 
+/// Why an archive or restore failed, as the move says it. A lender reads a drain's report,
+/// and the error may name the storage of the team it lent the server to, who find it on the
+/// volume's Backups page.
+fn reason(error: Option<String>, borrowed: bool) -> String {
+	if borrowed {
+		return "see the volume's Backups page of the application".to_owned();
+	}
+	error.unwrap_or_else(|| "no reason given".to_owned())
+}
+
 /// Archives one volume of the application on its current server through `target` and waits
 /// for the archive.
 async fn archive(
@@ -179,7 +189,7 @@ async fn archive(
 	team: TeamId,
 	app: &Application,
 	volume: &volumes::Volume,
-	target: crate::ids::BackupTargetId,
+	target: Option<crate::ids::BackupTargetId>,
 	user: Option<UserId>,
 ) -> Result<VolumeBackupId, JobFailure> {
 	let subject = subject::resolve(
@@ -205,6 +215,14 @@ async fn archive(
 			volume.mount_path
 		)));
 	}
+	// Without one picked for the move (a lent server), the volume's own destination.
+	let borrowed = target.is_none();
+	let target = target.or(policy.target_id).ok_or_else(|| {
+		failed(format!(
+			"no backup destination is chosen for {}",
+			volume.mount_path
+		))
+	})?;
 	let backup = volume_backups::queue_backup(state, &subject, &policy, target, user)
 		.await
 		.map_err(|e| db_failure(&e))?;
@@ -218,7 +236,7 @@ async fn archive(
 			BackupStatus::Failed => Err(failed(format!(
 				"archiving {} failed: {}",
 				volume.mount_path,
-				row.error.unwrap_or_else(|| "no reason given".to_owned())
+				reason(row.error, borrowed)
 			))),
 			_ => Ok(None),
 		}
@@ -235,6 +253,7 @@ async fn restore(
 	volume: &str,
 	backup: VolumeBackupId,
 	user: UserId,
+	borrowed: bool,
 ) -> Result<(), JobFailure> {
 	let row = volume_backups::insert_restore(&state.db, backup, RestoreMode::Same, volume, user)
 		.await
@@ -257,7 +276,7 @@ async fn restore(
 			RestoreState::Succeeded => Ok(Some(())),
 			RestoreState::Failed | RestoreState::Cancelled => Err(failed(format!(
 				"restoring {volume} failed: {}",
-				r.error.unwrap_or_else(|| "no reason given".to_owned())
+				reason(r.error, borrowed)
 			))),
 			_ => Ok(None),
 		}
@@ -303,6 +322,7 @@ async fn on_target(
 	archives: &[(String, VolumeBackupId)],
 	starts: bool,
 	reuse: Option<&Deployment>,
+	borrowed: bool,
 ) -> Result<(), JobFailure> {
 	let app = applications::find_by_id(&state.db, mv.application_id)
 		.await
@@ -322,7 +342,7 @@ async fn on_target(
 				&format!("restoring {volume} on {}", to.name),
 			)
 			.await;
-			restore(state, cancel, &app, volume, *backup, user).await?;
+			restore(state, cancel, &app, volume, *backup, user, borrowed).await?;
 		}
 	}
 	if !starts {
@@ -520,17 +540,15 @@ pub async fn run_move(
 	let mut stopped: Vec<String> = Vec::new();
 	let mut archives: Vec<(String, VolumeBackupId)> = Vec::new();
 	if method == Method::StopCopy {
-		// Volume backups reach only the servers the application's team owns: refuse before
-		// anything is stopped.
-		if from.team_id != team {
-			return Err(failed(format!(
-				"{} has volumes on a server lent to its team, which volume backups cannot reach: it stays there",
-				app.name
-			)));
-		}
-		let target = mv
-			.backup_target_id
-			.ok_or_else(|| failed("no backup destination was chosen for the volume data"))?;
+		// From a lent server, the destination the move names is the lender's: not used.
+		let target =
+			if facts.borrowed {
+				None
+			} else {
+				Some(mv.backup_target_id.ok_or_else(|| {
+					failed("no backup destination was chosen for the volume data")
+				})?)
+			};
 		let from_client = from_client
 			.as_ref()
 			.ok_or_else(|| failed("the old server is unavailable"))?;
@@ -605,6 +623,7 @@ pub async fn run_move(
 		&archives,
 		verdict.starts,
 		image.as_ref(),
+		facts.borrowed,
 	)
 	.await
 	{
@@ -704,7 +723,9 @@ async fn move_one(
 			from,
 			to,
 			method: verdict.method,
-			backup_target: drain.backup_target_id.filter(|_| facts.volumes > 0),
+			backup_target: drain
+				.backup_target_id
+				.filter(|_| facts.volumes > 0 && !facts.borrowed),
 			drain: Some(drain.id),
 			requested_by: drain.requested_by,
 			failover_reason: None,

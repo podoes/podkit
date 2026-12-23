@@ -18,6 +18,7 @@ use tokio_util::sync::CancellationToken;
 use crate::ids::MoveId;
 use crate::jobs::JobFailure;
 use crate::state::AppState;
+use crate::tests::volume_backups::{BUCKET, fake_s3, ndjson};
 use crate::tests::{call, count, db_test, state, user_with_team};
 
 struct Setup {
@@ -473,6 +474,31 @@ fn fake_agent(state: &AppState) {
 			}),
 		)
 		.route(
+			"/v1/containers/{id}/{action}",
+			post(|| async { StatusCode::NO_CONTENT }),
+		)
+		.route(
+			"/v1/volume-backups/dump",
+			post(|| async {
+				ndjson(
+					&[json!({ "type": "volume_dumped", "path": "/agent/1.tar.gz",
+					"size": 12, "sha256": "ab".repeat(32), "entries": 1, "raw_bytes": 12 })],
+				)
+			}),
+		)
+		.route(
+			"/v1/volume-backups/upload",
+			post(|body: Bytes| async move {
+				let req: Value = serde_json::from_slice(&body).unwrap();
+				let parts = req["urls"].as_array().unwrap().len();
+				ndjson(&[json!({ "type": "parts_uploaded", "etags": vec!["\"e\""; parts] })])
+			}),
+		)
+		.route(
+			"/v1/volume-backups/restore",
+			post(|| async { ndjson(&[json!({ "type": "done" })]) }),
+		)
+		.route(
 			"/v1/images/export",
 			get(|| async { ([(proto::IMAGE_ID_HEADER, IMAGE)], "archive") }),
 		)
@@ -558,6 +584,7 @@ async fn volume_with_destination(db: &PgPool, app: i64, team: i64) -> i64 {
 
 /// How a drain of a lent server ended.
 struct Drained {
+	borrower: i64,
 	status: String,
 	report: Value,
 	/// Where the borrowing team's application is now.
@@ -566,9 +593,63 @@ struct Drained {
 	to: i64,
 }
 
+/// What the borrowing team's application has to copy.
+enum Volume {
+	None,
+	/// A volume, and only the lender has a backup destination.
+	LendersDestinationOnly,
+	/// A volume whose team chose a destination of its own for it.
+	WithOwnDestination,
+}
+
+/// Gives `team` a destination on a fake object store and chooses it for its volume.
+async fn choose_own_destination(
+	app: &Router,
+	state: &AppState,
+	team: i64,
+	token: &str,
+	theirs: i64,
+) {
+	let db = &state.db;
+	let s3 = fake_s3().await;
+	let target = crypto::generate_id();
+	sqlx::query(
+		"INSERT INTO backup_targets (id, team_id, name, endpoint, region, bucket, path_style,
+			access_key_id, secret_access_key)
+		VALUES ($1, $2, 'own', $3, 'us-east-1', $4, TRUE, 'k', $5)",
+	)
+	.bind(target)
+	.bind(team)
+	.bind(format!("http://127.0.0.1:{}", s3.port))
+	.bind(BUCKET)
+	.bind(state.secrets.encrypt("secret").unwrap())
+	.execute(db)
+	.await
+	.unwrap();
+	let (project, volume): (i64, i64) = sqlx::query_as(
+		"SELECT a.project_id, v.id FROM volumes v JOIN applications a ON a.id = v.application_id
+		WHERE a.id = $1",
+	)
+	.bind(theirs)
+	.fetch_one(db)
+	.await
+	.unwrap();
+	let (s, policy) = call(
+		app,
+		"PUT",
+		&format!(
+			"/api/v1/teams/{team}/projects/{project}/applications/{theirs}/volumes/{volume}/backups/settings"
+		),
+		Some(token),
+		Some(json!({ "target_id": target })),
+	)
+	.await;
+	assert!(s.is_success(), "{policy}");
+}
+
 /// alice lends bob's team the server his application runs on, and the target as well when
 /// `target_lent`, then drains the first onto the second.
-async fn drain_lent_server(db: PgPool, target_lent: bool, volume: bool) -> Drained {
+async fn drain_lent_server(db: PgPool, target_lent: bool, volume: Volume) -> Drained {
 	let state = state(db.clone());
 	fake_agent(&state);
 	let app = crate::routes::routes(state.clone()).await.unwrap();
@@ -605,8 +686,11 @@ async fn drain_lent_server(db: PgPool, target_lent: bool, volume: bool) -> Drain
 	}
 	let theirs = running_application(&app, &db, borrower, &bob, from).await;
 	let mut body = json!({ "target_server_id": to });
-	if volume {
+	if !matches!(volume, Volume::None) {
 		body["backup_target_id"] = json!(volume_with_destination(&db, theirs, lender).await);
+	}
+	if matches!(volume, Volume::WithOwnDestination) {
+		choose_own_destination(&app, &state, borrower, &bob, theirs).await;
 	}
 
 	let (s, drain) = call(
@@ -650,6 +734,7 @@ async fn drain_lent_server(db: PgPool, target_lent: bool, volume: bool) -> Drain
 	)
 	.await;
 	Drained {
+		borrower,
 		status,
 		report,
 		server,
@@ -662,14 +747,14 @@ async fn drain_lent_server(db: PgPool, target_lent: bool, volume: bool) -> Drain
 /// though the person draining, who the deploy is queued for, is not in that team.
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn draining_a_lent_server_moves_the_borrowing_teams_application(db: PgPool) {
-	let d = drain_lent_server(db, true, false).await;
+	let d = drain_lent_server(db, true, Volume::None).await;
 	assert_eq!(d.server, d.to, "drain {}: {}", d.status, d.report);
 }
 
 /// The borrowing team was never lent the target: its application is not put there.
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn draining_does_not_move_an_application_to_a_server_its_team_may_not_use(db: PgPool) {
-	let d = drain_lent_server(db, false, false).await;
+	let d = drain_lent_server(db, false, Volume::None).await;
 	assert_eq!(d.server, d.from, "drain {}: {}", d.status, d.report);
 	let detail = d.report[0]["detail"].as_str().unwrap_or_default();
 	assert!(
@@ -679,16 +764,40 @@ async fn draining_does_not_move_an_application_to_a_server_its_team_may_not_use(
 	);
 }
 
-/// A borrowed application with volumes cannot be archived from the lent server, so the drain
-/// says so before stopping it.
+/// A borrowed application's volumes go through its own team's destination, from the lent
+/// server to the new one; the destination the lender picked for the drain stays unused.
 #[db_test(migrator = "crate::db::MIGRATOR")]
-async fn draining_does_not_stop_a_borrowed_application_with_volumes(db: PgPool) {
-	let d = drain_lent_server(db, true, true).await;
+async fn draining_moves_a_borrowed_application_with_volumes_through_its_own_destination(
+	db: PgPool,
+) {
+	let d = drain_lent_server(db.clone(), true, Volume::WithOwnDestination).await;
+	assert_eq!(d.server, d.to, "drain {}: {}", d.status, d.report);
+	let used: Vec<(i64,)> = sqlx::query_as(
+		"SELECT t.team_id FROM volume_backups b JOIN backup_targets t ON t.id = b.target_id
+		WHERE b.status = 'succeeded'",
+	)
+	.fetch_all(&db)
+	.await
+	.unwrap();
+	assert_eq!(used, [(d.borrower,)]);
+	let restored = scalar_i64(
+		&db,
+		"SELECT COUNT(*) FROM volume_restores WHERE status = 'succeeded' AND $1 > 0",
+		1,
+	)
+	.await;
+	assert_eq!(restored, 1);
+}
+
+/// Without a destination of its own it stays, and is told why: the lender's destination is
+/// never used for another team's data.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn draining_does_not_use_the_lenders_destination_for_a_borrowed_applications_volumes(
+	db: PgPool,
+) {
+	let d = drain_lent_server(db.clone(), true, Volume::LendersDestinationOnly).await;
 	assert_eq!(d.server, d.from, "drain {}: {}", d.status, d.report);
 	let detail = d.report[0]["detail"].as_str().unwrap_or_default();
-	assert!(
-		detail.contains("volume backups cannot reach"),
-		"{}",
-		d.report
-	);
+	assert!(detail.contains("own backup destinations"), "{}", d.report);
+	assert_eq!(count(&db, "volume_backups").await, 0);
 }
