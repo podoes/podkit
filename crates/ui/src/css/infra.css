@@ -9,6 +9,7 @@
 .ui-srv-cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .ui-srv-cardact { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ui-srv-set > section.ui-srv-danger { border-color: color-mix(in oklab, var(--destructive) 35%, var(--border)); }
+.ui-srv-danger .ui-row-actions { flex-wrap: wrap; justify-content: flex-start; }
 
 /* The Infrastructure overview. */
 .ui-setup-steps { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
