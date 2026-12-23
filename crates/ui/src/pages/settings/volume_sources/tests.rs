@@ -42,11 +42,10 @@ async fn the_environment_page_makes_a_tmpfs_volume_from_its_dialog(db: PgPool) {
 	)
 	.await;
 	assert_eq!(status, StatusCode::OK, "{body}");
-	let made: (i64, String, i32) =
-		sqlx::query_as("SELECT id, kind::TEXT, size_mb FROM volumes")
-			.fetch_one(&db)
-			.await
-			.unwrap();
+	let made: (i64, String, i32) = sqlx::query_as("SELECT id, kind::TEXT, size_mb FROM volumes")
+		.fetch_one(&db)
+		.await
+		.unwrap();
 	assert_eq!((made.1.as_str(), made.2), ("tmpfs", 32), "{body}");
 	// The environment page opens what was made.
 	assert_contains(&body, &format!("/projects/{project}/volumes/{}", made.0));

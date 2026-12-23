@@ -2137,4 +2137,10 @@ async fn graph_external_wire_writes_references_into_apps_and_stacks(db: PgPool) 
 			"external.unlink"
 		]
 	);
+
+	// Without the names in use, a wire into a stack could take one and overwrite its value.
+	let role = member_role(&f.db, f.team, "alice").await;
+	revoke_permission(&f.db, role, "read", "env_var").await;
+	let err = f.wire(s(stack), x(billing)).await.unwrap_err();
+	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
 }
