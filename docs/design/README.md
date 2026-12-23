@@ -385,32 +385,43 @@ choice in the account menu.
 
 ## App shell
 
-Code: `crates/ui/src/shell/` (`nav`, `sidebar`, `header`, `palette`, `prefs`), entered through
-`layout::app_page(ctx, title, crumbs, body)`; rules in the "App shell" part of `components.css`;
-the palette's key handling is section 5 of `podkit.js`. Pages live in
-`crates/ui/src/pages/<area>/` (one `router()` per area, merged in `lib.rs`).
+Code: `crates/ui/src/shell/`, entered through `layout::app_page(ctx, title, crumbs, body)`;
+rules in the "App shell" part of `components.css`; the palette's key handling is section 5 of
+`podkit.js`, and `static/side.js` holds the sidebar's right click, drag and drop and timer.
+Pages live in `crates/ui/src/pages/<area>/` (one `router()` per area, merged in `lib.rs`).
 
-- **Sidebar:** the brand with the hide button; the team switcher; Projects, Servers (with
-  Overview and Networks under it while on one of them), Models, Templates, Uptime, Logs; then,
-  inside a project, its name and the resources of the environment in view, marked only when one
-  is deploying, starting or failed. At the foot the server card (servers answering, memory in
-  use, Podman), the account menu (teams, Account, theme, sign out), a letter per project, "new
-  project" and Settings. The hidden state is the `sidebar` cookie, so the server renders it in
-  the first byte and nothing jumps.
+- **Sidebar, team places:** the brand with the hide button; the favourites; Projects, Servers
+  (counting the ones that do not answer), Models, Templates, Sandboxes and Activity (counting
+  checks that are down and scheduled jobs that failed). Logs, Uptime and Scheduled jobs are the
+  tabs of Activity, and Overview and Networks are tabs of Servers, so there is no nested list.
+- **The project in hand** (the page's, else the last one opened): its folders and resources, each
+  with a tile tinted by engine and a word when it is deploying or failed, then what was opened
+  lately in other projects. Every resource has one menu (dots, right click or the menu key):
+  Deploy, Logs, favourite, move to a folder. Dragging does the same things and nothing more. A
+  closed folder still shows what is current, busy or failed. Favourites, folders and recent items
+  are per person and team (`podkit_core::sidebar`); until a project is arranged it shows "Apps"
+  and "Data" folders when it has enough of both, and writes nothing.
+- **Foot:** the card about a deployment (in flight with its step, just finished, or failed), else
+  the servers that answer and their memory; then the account menu (teams, New team, Team settings,
+  Profile, theme, sign out), a letter per project with its state, "new project" and Settings. The
+  card, the marks and the letters refresh every 3 seconds while something is in flight, else every
+  20, and not while the tab is hidden or a menu is open. The hidden state is the `sidebar` cookie,
+  so the server renders it in the first byte and nothing jumps.
 - **A sidebar per place:** inside an application or the settings the list is that place's own
   (`shell::Place`), with a way back, so there is never a second menu beside it. Settings groups
   Team, Connections, This podkit and You (`nav::settings_groups`); an application lists
-  Overview, Deployments, Logs, Monitoring, Terminal and the groups Settings, Network, Scale,
-  Protect and Connect. Entries for a card on another page are anchors. A link the role may not
-  use is not rendered, and the palette uses the same lists.
+  Overview, Deployments, Logs, Requests, Monitoring, Terminal and the groups Settings, Network,
+  Scale, Protect and Connect. A link the role may not use is not rendered, and the palette uses
+  the same lists. A page that is designed but not built yet is tagged "Soon".
 - **Phone:** the header holds the way back (or the team's mark), the page's name, search, the
-  bell and the account menu; the tab bar holds Projects, Servers, Models, Templates and
-  Settings. A place's sidebar becomes a strip of group pills over a row of its pages; the
-  Servers tab's row also reaches Overview, Networks, Uptime and Logs.
-- **Breadcrumbs:** team › project › environment › resource. Pass only the part from the section
-  down; the shell adds the team and, on a project's pages (`ctx.scope`), the environment, and puts
-  a switcher menu on team, project and environment. `?environment=<id>` picks the environment in
-  view (the first one by default). Narrow: all but the last two fold into a "…" menu.
+  bell and a menu button that opens the whole sidebar as a drawer; the tab bar holds Projects,
+  Servers, Models, Activity and Settings. Projects, Templates and Sandboxes also show those three
+  as pills, the favourites and the deployment card. A place's sidebar is also a strip of group
+  pills over its pages.
+- **Trail:** shown only below what the sidebar already says. Top-level, application, project and
+  settings pages have none; a page inside a project shows Projects / project / environment; a
+  server shows the way back to Servers. Pages pass their crumbs as before and the shell decides.
+  Projects are switched with the letters, environments from the project page's own menu.
 - **Command palette:** Ctrl/⌘-K or the header's search button open a native `<dialog>` with a
   combobox. Typing sends `GET /teams/{team}/search?q=` (debounced); the answer is a Datastar patch
   of the listbox. Focus stays in the input, ↑ ↓ move the selection, Enter opens it, Esc closes and

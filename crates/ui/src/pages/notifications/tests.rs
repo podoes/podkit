@@ -486,7 +486,7 @@ async fn the_bell_counts_unread_and_the_history_marks_them_read(pool: PgPool) {
 	assert_contains(page_main(&body), "Nothing yet.");
 	assert_eq!(page_main(&body).matches("<h1").count(), 1);
 	let (_, _, body) = get_html(&app, &format!("/teams/{team}/projects"), Some(&alice)).await;
-	assert_not_contains(&body, "ui-bell-count");
+	assert_not_contains(&body, "ui-bell-dot");
 	assert_contains(&body, "aria-label=\"Notifications\"");
 
 	let first = db::seed_event(&pool, team, "Deploy of <script>alert(1)</script> failed", 1).await;
@@ -494,7 +494,7 @@ async fn the_bell_counts_unread_and_the_history_marks_them_read(pool: PgPool) {
 
 	let (_, _, body) = get_html(&app, &format!("/teams/{team}/projects"), Some(&alice)).await;
 	assert_contains(&body, "aria-label=\"Notifications, 2 unread\"");
-	assert_contains(&body, "ui-bell-count");
+	assert_contains(&body, "ui-bell-dot");
 
 	let (s, _, body) = get_html(&app, &history, Some(&alice)).await;
 	assert_eq!(s, StatusCode::OK);
@@ -530,7 +530,7 @@ async fn the_bell_counts_unread_and_the_history_marks_them_read(pool: PgPool) {
 	let (_, _, body) = get_html(&app, &history, Some(&alice)).await;
 	assert_not_contains(page_main(&body), "Mark all as read");
 	let (_, _, body) = get_html(&app, &format!("/teams/{team}/projects"), Some(&alice)).await;
-	assert_not_contains(&body, "ui-bell-count");
+	assert_not_contains(&body, "ui-bell-dot");
 
 	// Someone outside the team sees nothing of it, and cannot mark its events.
 	let (s, _, body) = get_html(&app, &history, Some(&mallory)).await;

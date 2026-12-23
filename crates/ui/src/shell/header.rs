@@ -1,236 +1,102 @@
-//! The strip above the page: search, the bell and the breadcrumbs with a switcher on the
-//! team, project and environment. On a phone, also the back button, the account menu and the
-//! strip that stands for a place's sidebar.
+//! The strip above the page: search, the bell and, on a phone, the way back, the page's name
+//! and the menu button that opens the sidebar as a drawer. Under it, where a page sits deeper
+//! than the sidebar says, a short trail.
 //!
-//! Breadcrumbs follow the hierarchy: team › project › environment › resource. The caller
-//! passes the part from the section down (`Projects › api › Settings`); the shell puts the
-//! team in front and, on a project's pages, adds the environment after the project and
-//! turns each of those into a switcher. On a narrow screen the middle of a long trail
-//! folds into a "…" menu, keeping the last three.
+//! The trail is decided here from the caller's breadcrumbs, so pages pass them as they are:
+//! a top-level page, an application and a settings page show none; a page inside a project
+//! shows "Projects / project / environment"; a server shows the way back to Servers; any
+//! other deeper page shows the crumbs it passed.
 
 use maud::{Markup, html};
 
 use super::Place;
+use super::foot;
 use super::nav::{self, NavItem};
-use super::sidebar::{team_items, user_menu};
+use super::view::{self, View};
 use crate::components::{
-	MENU_ITEM, MarkSize, bell, dialog_open_button, dropdown_menu, icon, kbd, menu_label, menu_link,
-	menu_separator, team_mark,
+	MENU_ITEM, MarkSize, bell, dialog_open_button, dropdown_menu, icon, kbd, soon_tag, team_mark,
 };
-use crate::extract::{ProjectScope, TeamCtx};
+use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 
 const SEARCH_BUTTON: &str = "ui-search";
-const SWITCH_TRIGGER: &str = "ui-crumb-switch";
 
-/// One entry of a switcher.
-struct Choice {
-	label: String,
-	href: String,
-	current: bool,
-}
-
-/// What opens beside a segment: a heading, the choices, and a link to the whole list.
-struct Switcher {
-	id: &'static str,
-	/// The accessible name of the button ("Switch project").
-	label: &'static str,
-	heading: &'static str,
-	choices: Vec<Choice>,
-	all: Option<(&'static str, String)>,
-}
-
-struct Segment {
-	label: String,
-	/// `None` for the page the user is on.
-	href: Option<String>,
-	switcher: Option<Switcher>,
-}
-
-fn project_url(ctx: &TeamCtx, project: i64) -> String {
-	format!("/teams/{}/projects/{project}", ctx.team.id)
-}
+/// A step of the trail: its label and, unless it is where the page is, its address.
+type Step = (String, Option<String>);
 
 fn projects_url(ctx: &TeamCtx) -> String {
 	format!("/teams/{}/projects", ctx.team.id)
 }
 
-/// The full trail for a page: team, then the caller's crumbs with the project's
-/// environment spliced in.
-fn segments(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Vec<Segment> {
-	let mut out = vec![Segment {
-		label: ctx.team.name.clone(),
-		href: Some(projects_url(ctx)),
-		switcher: None,
-	}];
-	let scope = ctx.scope.as_ref();
-	let list = projects_url(ctx);
-	for (i, (label, href)) in crumbs.iter().enumerate() {
-		let is_last = i + 1 == crumbs.len();
-		// "Projects" is the sidebar's job once the project itself is in the trail.
-		if scope.is_some() && href.as_deref() == Some(list.as_str()) && !is_last {
-			continue;
+/// The steps to show over the page; none when the sidebar already says where one is.
+fn trail(ctx: &TeamCtx, crumbs: &[Crumb<'_>], place: Option<&Place>) -> Vec<Step> {
+	let given = || -> Vec<Step> {
+		if crumbs.len() < 2 {
+			return Vec::new();
 		}
-		if let Some(scope) =
-			scope.filter(|s| is_project_crumb(ctx, s, label, href.as_deref(), is_last))
-		{
-			out.extend(project_segments(ctx, scope, is_last));
-			continue;
-		}
-		out.push(Segment {
-			label: (*label).to_owned(),
-			href: href.clone(),
-			switcher: None,
-		});
+		crumbs
+			.iter()
+			.map(|(label, href)| ((*label).to_owned(), href.clone()))
+			.collect()
+	};
+	if let Some(place) = place {
+		// A settings page is in the sidebar; only a page below one needs the way back up.
+		let below = place.label == "Settings sections"
+			&& place.current.as_deref() != Some(ctx.path.as_str());
+		return if below { given() } else { Vec::new() };
 	}
-	out
-}
-
-fn is_project_crumb(
-	ctx: &TeamCtx,
-	scope: &ProjectScope,
-	label: &str,
-	href: Option<&str>,
-	last: bool,
-) -> bool {
-	let url = project_url(ctx, scope.project.id.0);
-	href == Some(url.as_str()) || (last && href.is_none() && label == scope.project.name)
-}
-
-/// The project, then its environment. On the project's own page the environment is the
-/// page; elsewhere both are links back.
-fn project_segments(ctx: &TeamCtx, scope: &ProjectScope, on_project_page: bool) -> [Segment; 2] {
-	let url = project_url(ctx, scope.project.id.0);
-	let project = Segment {
-		label: scope.project.name.clone(),
-		href: Some(url.clone()),
-		switcher: Some(Switcher {
-			id: "crumb-project",
-			label: "Switch project",
-			heading: "Projects",
-			choices: scope
-				.projects
-				.iter()
-				.map(|p| Choice {
-					label: p.name.clone(),
-					href: project_url(ctx, p.id.0),
-					current: p.id == scope.project.id,
-				})
-				.collect(),
-			all: Some(("All projects", projects_url(ctx))),
-		}),
-	};
-	let env = Segment {
-		label: scope.environment.name.clone(),
-		href: (!on_project_page).then(|| format!("{url}/{}", scope.environment.slug)),
-		switcher: Some(Switcher {
-			id: "crumb-environment",
-			label: "Switch environment",
-			heading: "Environments",
-			choices: scope
-				.environments
-				.iter()
-				.map(|e| Choice {
-					label: e.name.clone(),
-					href: format!("{url}/{}", e.slug),
-					current: e.id == scope.environment.id,
-				})
-				.collect(),
-			all: None,
-		}),
-	};
-	[project, env]
-}
-
-fn switcher_menu(sw: &Switcher, segment: &str) -> Markup {
-	let items = html! {
-		(menu_label(sw.heading))
-		@for c in &sw.choices {
-			a href=(c.href) class=(MENU_ITEM) aria-current=[c.current.then_some("true")] {
-				span class="min-w-0 flex-1 truncate" { (c.label) }
-				@if c.current { (icon("check")) }
-			}
-		}
-		@if let Some((label, href)) = &sw.all {
-			(menu_separator())
-			(menu_link(href, &html! { (label) }))
-		}
-	};
-	dropdown_menu(
-		sw.id,
-		SWITCH_TRIGGER,
-		&format!("{}: {segment}", sw.label),
-		&html! { (icon("chevrons-up-down")) },
-		&items,
-	)
-}
-
-fn crumb_inner(seg: &Segment, team_menu: Option<Markup>, mark: Option<Markup>) -> Markup {
-	html! {
-		@if let Some(mark) = mark {
-			span class="ui-crumb-mark" { (mark) }
-		}
-		@if let Some(href) = &seg.href {
-			a href=(href) class="ui-crumb-link" { (seg.label) }
-		} @else {
-			span class="ui-crumb-current" aria-current="page" { (seg.label) }
-		}
-		@if let Some(sw) = &seg.switcher {
-			(switcher_menu(sw, &seg.label))
-		}
-		@if let Some(menu) = team_menu { (menu) }
+	let servers = format!("/teams/{}/servers", ctx.team.id);
+	if ctx
+		.path
+		.strip_prefix(&servers)
+		.and_then(|rest| rest.strip_prefix('/'))
+		.is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+	{
+		return vec![("Servers".to_owned(), Some(servers))];
 	}
+	let Some(scope) = &ctx.scope else {
+		return given();
+	};
+	let project = format!("{}/{}", projects_url(ctx), scope.project.id);
+	let environment = format!("{project}/{}", scope.environment.slug);
+	// The project page names itself, and switches environment in its own head.
+	let own = ctx.path == project
+		|| ctx.path == format!("{project}/canvas")
+		|| scope
+			.environments
+			.iter()
+			.any(|e| ctx.path == format!("{project}/{}", e.slug));
+	if own {
+		return Vec::new();
+	}
+	vec![
+		("Projects".to_owned(), Some(projects_url(ctx))),
+		(scope.project.name.clone(), Some(project)),
+		(scope.environment.name.clone(), Some(environment)),
+	]
 }
 
-fn team_switcher(ctx: &TeamCtx) -> Markup {
-	dropdown_menu(
-		"crumb-team",
-		SWITCH_TRIGGER,
-		&format!("Switch team: {}", ctx.team.name),
-		&html! { (icon("chevrons-up-down")) },
-		&team_items(ctx),
-	)
-}
-
-fn breadcrumbs(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
-	let segs = segments(ctx, crumbs);
-	let n = segs.len();
-	// On a narrow screen everything but the last three segments folds into a "…" menu.
-	let folded = |i: usize| i + 3 < n;
-	let hidden: Vec<&Segment> = segs
-		.iter()
-		.enumerate()
-		.filter(|(i, s)| folded(*i) && s.href.is_some())
-		.map(|(_, s)| s)
-		.collect();
+/// The trail under the header. A single step is a way back and says so with a chevron.
+pub fn crumb_row(ctx: &TeamCtx, crumbs: &[Crumb<'_>], place: Option<&Place>) -> Markup {
+	let steps = trail(ctx, crumbs, place);
+	let back = steps.len() == 1;
 	html! {
-		nav aria-label="Breadcrumb" class="ui-crumbs min-w-0 flex-1" {
-			ol class="flex min-w-0 items-center" {
-				@if !hidden.is_empty() {
-					li class="ui-crumb ui-crumb-more" {
-						(dropdown_menu(
-							"crumb-more",
-							SWITCH_TRIGGER,
-							"Show the rest of the path",
-							&html! { (icon("ellipsis")) },
-							&html! {
-								@for seg in &hidden {
-									@if let Some(href) = &seg.href { (menu_link(href, &html! { (seg.label) })) }
+		@if !steps.is_empty() {
+			div class="ui-crumbrow" {
+				nav aria-label="Breadcrumb" class="ui-crumbs" {
+					ol {
+						@for (label, href) in &steps {
+							li class="ui-crumb" {
+								@if let Some(href) = href {
+									a href=(href) class="ui-crumb-link" {
+										@if back { (icon("chevron-left")) }
+										(label)
+									}
+								} @else {
+									span class="ui-crumb-current" aria-current="page" { (label) }
 								}
-							},
-						))
-					}
-				}
-				@for (i, seg) in segs.iter().enumerate() {
-					@let inner = crumb_inner(
-						seg,
-						(i == 0).then(|| team_switcher(ctx)),
-						(i == 0).then(|| team_mark(&ctx.team, MarkSize::Small)),
-					);
-					@if folded(i) {
-						li class="ui-crumb ui-crumb-mid" { (inner) }
-					} @else {
-						li class="ui-crumb" { (inner) }
+							}
+						}
 					}
 				}
 			}
@@ -238,14 +104,14 @@ fn breadcrumbs(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 	}
 }
 
-/// The header: on a phone the way back and the page's name, then search, the bell and (on a
-/// phone) the account menu.
+/// The header: search and the bell; on a phone also the way back (or the team's mark), the
+/// page's name and the menu button.
 pub fn bar(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 	// The page above this one, for the phone's back button.
-	let up = crumbs
-		.iter()
-		.rev()
-		.find_map(|(label, href)| Some((*label, href.as_deref()?)));
+	let up = crumbs.iter().rev().find_map(|(label, href)| {
+		// A crumb that names the page itself leads nowhere.
+		Some((*label, href.as_deref().filter(|h| *h != ctx.path)?))
+	});
 	let title = crumbs
 		.last()
 		.map_or(ctx.team.name.as_str(), |(label, _)| label);
@@ -261,56 +127,84 @@ pub fn bar(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 			p class="ui-bar-title" aria-hidden="true" { (title) }
 			(dialog_open_button("palette", SEARCH_BUTTON, &html! {
 				(icon("search"))
-				span class="ui-search-label" { "Search apps, servers, settings" }
+				span class="ui-search-label" { "Search apps, logs, settings" }
 				span class="ui-search-kbd" aria-hidden="true" { (kbd("Ctrl K")) }
 			}))
 			div class="ui-bar-actions" {
 				(bell(ctx.team.id.0, ctx.unread))
-				div class="ui-bar-account" { (user_menu(ctx, "top-user-menu")) }
+				button type="button" class="ui-icon-btn ui-bar-menu" aria-label="Menu" command="toggle-popover" commandfor="side" {
+					(icon("menu"))
+				}
 			}
 		}
 	}
 }
 
-/// The breadcrumbs, under the header. A phone shows them only inside a project, where they
-/// hold the project and environment switchers.
-pub fn crumb_row(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
+/// What a phone shows over Projects, Templates and Sandboxes from the sidebar it has no room
+/// for: those three places, the favourites and the deployment in flight. Elsewhere it is
+/// empty, and all of it is in the drawer.
+pub fn phone_strip(ctx: &TeamCtx, view: &View) -> Markup {
+	let base = format!("/teams/{}", ctx.team.id);
+	// Only their own front pages: a page deeper in has its own header to show.
+	let front = ["projects", "templates", "presets", "sandboxes"]
+		.iter()
+		.any(|p| view.at == format!("{base}/{p}"));
+	let pills: Vec<NavItem> = nav::main_items(ctx)
+		.into_iter()
+		.filter(|i| ["Projects", "Templates", "Sandboxes"].contains(&i.label))
+		.collect();
+	let index = view::index(ctx);
+	let favourites: Vec<_> = ctx
+		.side
+		.favourites
+		.iter()
+		.filter_map(|r| index.get(r))
+		.collect();
 	html! {
-		div class={ "ui-crumbrow" @if ctx.scope.is_none() { " ui-crumbrow-team" } } {
-			(breadcrumbs(ctx, crumbs))
+		div id="side-phone" class="ui-side-phone" {
+			@if !view.place && front {
+				nav class="ui-phone-places" aria-label="Places" {
+					@for item in &pills {
+						a class="ui-pill" href=(item.href) aria-current=[nav::is_on(&view.at, &item.href).then_some("page")] {
+							(item.label)
+							@if item.soon { (soon_tag()) }
+						}
+					}
+				}
+				@if !favourites.is_empty() {
+					ul class="ui-phone-favs" aria-label="Favourites" {
+						@for (project, resource) in &favourites {
+							li {
+								a href=(view::resource_url(ctx, project, resource)) {
+									(resource.name)
+									(super::sidebar::state_mark(resource.kind, resource.state))
+								}
+							}
+						}
+					}
+				}
+				@if let Some(deploy) = &ctx.live {
+					(foot::deploy_card(ctx, view, deploy))
+				}
+			}
 		}
 	}
 }
 
-/// The phone's version of a place's sidebar (and of the Servers pages): a row of group pills,
-/// then the pages of the group being shown, as a row or (see [`Place::phone_head`]) a menu.
-pub fn phone_nav(ctx: &TeamCtx, place: Option<&Place>) -> Markup {
-	let area;
-	let here;
-	let (label, top, groups, current) = if let Some(place) = place {
-		(
-			place.label,
-			&place.top[..],
-			&place.groups[..],
-			place.current.as_deref(),
-		)
-	} else {
-		area = nav::area_items(ctx);
-		here = nav::location(ctx)
-			.map(|(href, _)| href)
-			.filter(|href| area.iter().any(|i| &i.href == href));
-		if here.is_none() {
-			return html! {};
-		}
-		("Servers", &area[..], &[][..], here.as_deref())
+/// The phone's version of a place's sidebar: a row of group pills, then the pages of the group
+/// being shown, as a row or (see [`Place::phone_head`]) a menu.
+pub fn phone_nav(place: Option<&Place>) -> Markup {
+	let Some(place) = place else {
+		return html! {};
 	};
+	let (top, groups, current) = (&place.top[..], &place.groups[..], place.current.as_deref());
 	let holds = |items: &[NavItem]| items.iter().any(|i| current == Some(i.href.as_str()));
 	let shown = groups.iter().find(|g| holds(&g.items));
 	let items = shown.map_or(top, |g| &g.items[..]);
-	let head = place.and_then(|p| p.phone_head.as_ref());
+	let head = place.phone_head.as_ref();
 	let is_current = |i: &NavItem| current == Some(i.href.as_str());
 	html! {
-		nav class="ui-placenav" aria-label=(label) {
+		nav class="ui-placenav" aria-label=(place.label) {
 			@if let Some(head) = head { (head) }
 			@if !groups.is_empty() {
 				ul {
@@ -371,27 +265,5 @@ pub fn theme_flip() -> Markup {
 				(icon("moon"))
 			}
 		}
-	}
-}
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	fn seg(label: &str, href: Option<&str>) -> Segment {
-		Segment {
-			label: label.to_owned(),
-			href: href.map(str::to_owned),
-			switcher: None,
-		}
-	}
-
-	#[test]
-	fn a_segment_with_a_page_is_a_link_and_the_last_is_current() {
-		let html = crumb_inner(&seg("api <x>", Some("/p/1")), None, None).into_string();
-		assert!(html.contains("<a href=\"/p/1\""), "{html}");
-		assert!(html.contains("api &lt;x&gt;"), "{html}");
-		let html = crumb_inner(&seg("Settings", None), None, None).into_string();
-		assert!(html.contains("aria-current=\"page\""), "{html}");
 	}
 }

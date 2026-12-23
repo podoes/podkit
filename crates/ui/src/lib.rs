@@ -146,6 +146,7 @@ pub fn router() -> Router<AppState> {
 		.merge(pages::volume_backups::router())
 		.merge(pages::uptime::router())
 		.merge(pages::logs::router())
+		.merge(shell::router())
 		.merge(theme::router())
 		.merge(gallery::router())
 		.merge(test_routes())
