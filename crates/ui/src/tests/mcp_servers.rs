@@ -91,7 +91,8 @@ mod pages {
 		let cookie = s.cookie().await;
 		let files = s.mcp("Files").await;
 
-		let (status, _, body) = get_html(&s.app, &s.tab(), Some(&cookie)).await;
+		let (status, _, body) =
+			get_html(&s.app, &s.tab().replace("/mcp", "/models"), Some(&cookie)).await;
 		assert_eq!(status, StatusCode::OK, "{body}");
 		assert_contains(&body, "Link an MCP server");
 

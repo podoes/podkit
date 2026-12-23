@@ -197,7 +197,7 @@ async fn tailscale_pages_show_the_card_and_escape_what_they_show(db: PgPool) {
 		"/teams/{team}/projects/{}/apps/{}",
 		s.project, s.application
 	);
-	let tailnet = format!("{base}/tailnet");
+	let tailnet = format!("{base}/networks");
 
 	// Without a key the card points to Settings.
 	let (status, _, page) = get_html(&s.app, &tailnet, Some(&cookie)).await;

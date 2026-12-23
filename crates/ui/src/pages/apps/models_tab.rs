@@ -1,5 +1,5 @@
-//! The Models page: the models this application reaches through the gateway, what it used of
-//! them in the last day, and unlinking one.
+//! The Models & MCP page: the models this application reaches through the gateway, what it used
+//! of them in the last day, and unlinking one; then its MCP servers (`mcp_tab`).
 //!
 //! Linking is done from the model's own page (it owns the key, the served name and the
 //! preview of what changes), so the button here leads there.
@@ -10,14 +10,13 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
 
-use super::{Tab, app_url, load, page, project_url};
+use super::{Tab, app_url, load, mcp_tab, page, project_url};
 use crate::components::{
 	LogoSize, Size, Stat, Tone, Variant, badge, button_class, card, card_content, card_section,
 	dialog, dialog_cancel, dialog_open_button, empty_state, icon, link_button, logo, stat_strip,
 	table,
 };
 use crate::extract::TeamCtx;
-use crate::layout::form_error;
 use crate::pages::projects::cards::status_line;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -116,7 +115,9 @@ fn links_region(ctx: &TeamCtx, app: &ApplicationView, linked: &[Link]) -> Markup
 							"The key {} holds for this model stops working, so its calls to it are refused. Its variables go away with the next deploy.",
 							app.name
 						)),
-						&form_error(),
+						&html! {
+							p class="text-sm text-destructive" role="alert" "data-show"="$_models_error" "data-text"="$_models_error" style="display: none" {}
+						},
 						&html! {
 							(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Keep the link" }))
 							button type="button" class=(button_class(Variant::Destructive, Size::Md))
@@ -158,6 +159,28 @@ fn usage_card(app: &ApplicationView, used: &AppUsage) -> Markup {
 	})
 }
 
+/// The models linked to the application and what it used of them.
+async fn models_section(
+	s: &AppState,
+	ctx: &TeamCtx,
+	app: &ApplicationView,
+) -> Result<Markup, Response> {
+	let linked = links::list(s, ctx.user.id, ctx.team.id, app.project_id, app.id)
+		.await
+		.map_err(|e| error::page(ctx, &e))?;
+	let used = links::app_usage(s, ctx.user.id, ctx.team.id, app.project_id, app.id)
+		.await
+		.map_err(|e| error::page(ctx, &e))?;
+	Ok(html! {
+		div class="contents" data-signals="{_models_error: ''}" {
+			(links_region(ctx, app, &linked))
+		}
+		@if !linked.is_empty() || used.requests_24h > 0 { (usage_card(app, &used)) }
+	})
+}
+
+/// Both are things the application reaches through the gateway, so they share a page; each
+/// part is shown to who may read it.
 async fn models_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -165,17 +188,9 @@ async fn models_page(
 ) -> Result<Markup, Response> {
 	super::forbid_unless_allowed(&ctx, Tab::Models)?;
 	let (project, app) = load(&s, &ctx, project, app).await?;
-	let linked = links::list(&s, ctx.user.id, ctx.team.id, project.id, app.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let used = links::app_usage(&s, ctx.user.id, ctx.team.id, project.id, app.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
 	let content = html! {
-		div class="contents" data-signals="{_error: ''}" {
-			(links_region(&ctx, &app, &linked))
-		}
-		@if !linked.is_empty() || used.requests_24h > 0 { (usage_card(&app, &used)) }
+		@if ctx.perms.can(Action::Read, Resource::Model) { (models_section(&s, &ctx, &app).await?) }
+		@if ctx.perms.can(Action::Read, Resource::Application) { (mcp_tab::section(&s, &ctx, &app).await?) }
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Models, &content).await)
 }
@@ -196,9 +211,10 @@ async fn unlink(
 	.await;
 	match result {
 		Ok((found, linked)) => sse::patch(&links_region(&ctx, &found, &linked))
-			.and(sse::signals(&serde_json::json!({ "_error": "" })))
+			.and(sse::signals(&serde_json::json!({ "_models_error": "" })))
 			.and(sse::toast("Unlinked. Redeploy to take its variables away."))
 			.into_response(),
-		Err(e) => error::action(&e),
+		Err(e) => sse::signals(&serde_json::json!({ "_models_error": error::message(&e) }))
+			.into_response(),
 	}
 }

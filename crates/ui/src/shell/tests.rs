@@ -161,15 +161,16 @@ async fn the_sidebar_lists_the_places_and_marks_the_current_one(db: PgPool) {
 		"Models",
 		"Templates",
 		"Sandboxes",
-		"Activity",
+		"Monitoring",
+		"Logs",
+		"Uptime",
+		"Scheduled jobs",
 	] {
 		assert_contains(side, &label(place));
 	}
-	// Activity's and the servers' own pages are tabs on those pages, and the settings pages
-	// have their own sidebar.
+	// The servers' own pages are tabs on those pages, and the settings pages have their own
+	// sidebar.
 	for page in [
-		"Uptime",
-		"Logs",
 		"Overview",
 		"Networks",
 		"General",
@@ -253,7 +254,7 @@ async fn the_tab_bar_has_five_places_and_the_drawer_reaches_the_rest(db: PgPool)
 	let (cookie, team) = ui_session(&app, "alice").await;
 	let (_, _, body) = get_html(&app, &format!("/teams/{team}/uptime"), Some(&cookie)).await;
 	let bar = tab_bar(&body);
-	let order: Vec<usize> = ["Projects", "Servers", "Models", "Activity", "Settings"]
+	let order: Vec<usize> = ["Projects", "Servers", "Models", "Monitoring", "Settings"]
 		.iter()
 		.map(|t| {
 			bar.find(&label(t))
@@ -979,7 +980,14 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 	);
 	// What Network and Scale list are pages of their own.
 	for page in [
-		"edge", "tailnet", "access", "replicas", "canary", "failover", "sleep",
+		"domains",
+		"networks",
+		"edge",
+		"access",
+		"replicas",
+		"canary",
+		"availability",
+		"models",
 	] {
 		assert_contains(side, &format!("href=\"{app_url}/{page}\""));
 		let (s, _, body) = get_html(&app, &format!("{app_url}/{page}"), Some(&cookie)).await;
@@ -1196,7 +1204,8 @@ async fn no_page_repeats_an_id(db: PgPool) {
 		"/logs",
 		"/volumes",
 		"/cron",
-		"/mcp",
+		"/models",
+		"/availability",
 		"/webhooks",
 		"/advanced",
 		"/build",

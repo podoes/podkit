@@ -1,4 +1,4 @@
-//! The Tailnet page: serve the application on the team's tailnet, at
+//! The tailnet part of the Networks page: serve the application on the team's tailnet, at
 //! `https://<name>.<tailnet>.ts.net`, by a sidecar next to it.
 //!
 //! The card is one fragment (`#tailnet-card`). Starting and removing run in a job, so while
@@ -8,13 +8,13 @@
 
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page};
+use super::{AppPath, app_url, moved_to};
 use crate::components::{
 	BannerKind, INPUT, LABEL, Size, Tone, Variant, badge, banner, button_class, card, card_content,
 	card_section, dialog, dialog_cancel, icon, link_button,
@@ -22,6 +22,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse, status};
+use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::state::AppState;
@@ -32,7 +33,7 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/tailnet",
-			get(tailnet_page).post(enable),
+			get(moved).post(enable),
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/tailnet/card",
@@ -219,27 +220,32 @@ fn tailnet_card(
 	}
 }
 
-async fn tailnet_page(
-	State(s): State<AppState>,
-	ctx: TeamCtx,
-	Path((_, project, app)): AppPath,
+/// The card with its signals, for the Networks page.
+pub(super) async fn section(
+	s: &AppState,
+	ctx: &TeamCtx,
+	app: &ApplicationView,
 ) -> Result<Markup, Response> {
-	forbid_unless_allowed(&ctx, Tab::Tailnet)?;
-	let (project, app) = load(&s, &ctx, project, app).await?;
-	let view = service::view(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+	let view = service::view(s, ctx.user.id, ctx.team.id, app.project_id, app.id)
 		.await
-		.map_err(|e| error::page(&ctx, &e))?;
+		.map_err(|e| error::page(ctx, &e))?;
 	let card = tailnet_card(
-		&app_url(ctx.team.id, project.id, app.id),
+		&app_url(ctx.team.id, app.project_id, app.id),
 		&view,
 		ctx.perms.can(Action::Create, Resource::Domain),
 		ctx.perms.can(Action::Delete, Resource::Domain),
 		&settings_url(ctx.team.id),
 	);
-	let content = html! {
-		div data-signals=(signals(&view).to_string()) { (card) }
-	};
-	Ok(page(&s, &ctx, &project, &app, Tab::Tailnet, &content).await)
+	Ok(html! { div data-signals=(signals(&view).to_string()) { (card) } })
+}
+
+/// Where this page's address leads now.
+async fn moved(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Redirect, Response> {
+	moved_to(&s, &ctx, project, app, "networks").await
 }
 
 async fn refreshed(

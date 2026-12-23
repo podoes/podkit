@@ -1,4 +1,5 @@
-//! The Networks page: the networks this application is on, and attaching others. The panel
+//! The Networks page: the networks this application is on, attaching others, and
+//! the team's tailnet (`tailnet`). The panel
 //! and its two actions are shared with the other resource pages (`pages::networks::panel`).
 
 use axum::Router;
@@ -7,10 +8,11 @@ use axum::response::Response;
 use axum::routing::get;
 use maud::{Markup, html};
 
-use super::{Tab, load, page};
+use super::{Tab, load, page, tailnet};
 use crate::components::{card, card_content, card_section, soon_tag};
 use crate::extract::TeamCtx;
 use crate::pages::networks::panel;
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::networks::ResourceKind;
 use podkit_core::state::AppState;
@@ -45,6 +47,12 @@ async fn networks_page(
 	super::forbid_unless_allowed(&ctx, Tab::Networks)?;
 	let (project, app) = load(&s, &ctx, project, app).await?;
 	let content = panel::content(&s, &ctx, project.id, ResourceKind::Application, app.id.0).await?;
-	let content = html! { (content) (inside(app.container_port)) };
+	let tailnet = ctx.perms.can(Action::Read, Resource::Domain)
+		&& ctx.perms.can(Action::Read, Resource::Team);
+	let content = html! {
+		(content)
+		(inside(app.container_port))
+		@if tailnet { (tailnet::section(&s, &ctx, &app).await?) }
+	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Networks, &content).await)
 }

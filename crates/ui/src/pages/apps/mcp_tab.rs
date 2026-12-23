@@ -1,4 +1,4 @@
-//! The MCP page: the MCP servers this application reaches through the gateway, and the dialog
+//! The MCP part of the Models & MCP page: the MCP servers this application reaches through the gateway, and the dialog
 //! that links another.
 //!
 //! A link has a key of its own; the application gets `MCP_<NAME>_URL`, `MCP_<NAME>_KEY` and
@@ -6,13 +6,13 @@
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{AppPath, Tab, app_url, load, page};
+use super::{AppPath, app_url, moved_to};
 use crate::components::{
 	LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content, card_section,
 	dialog, dialog_cancel, dialog_open_button, empty_state, later_controls, link_button, soon_tag,
@@ -23,6 +23,7 @@ use crate::layout::form_error;
 use crate::pages::mcp::{mcp_url, new_url};
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId};
@@ -35,7 +36,7 @@ const DIALOG: &str = "mcp-link-dialog";
 pub fn router() -> Router<AppState> {
 	const A: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/mcp";
 	Router::new()
-		.route(A, get(mcp_page))
+		.route(A, get(moved))
 		.route(&format!("{A}/link"), post(link))
 		.route(&format!("{A}/unlink"), post(unlink))
 }
@@ -164,26 +165,33 @@ async fn load_links(
 	service::for_app(s, ctx.user.id, ctx.team.id, project, app).await
 }
 
-async fn mcp_page(
+/// The MCP half of the page it shares with the models.
+pub(super) async fn section(
+	s: &AppState,
+	ctx: &TeamCtx,
+	app: &ApplicationView,
+) -> Result<Markup, Response> {
+	let links = load_links(s, ctx, app.project_id, app.id)
+		.await
+		.map_err(|e| error::page(ctx, &e))?;
+	let own = service::is_server(&s.db, app.id)
+		.await
+		.then(|| mcp_url(ctx.team.id, app.project_id, app.id));
+	Ok(html! {
+		div class="contents" data-signals="{mcpServer: '', _error: '', _busy: false}" {
+			(links_region(ctx, app.project_id, app.id, &links))
+		}
+		(own_server(own.as_deref()))
+	})
+}
+
+/// Where this page's address leads now.
+async fn moved(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, app)): AppPath,
-) -> Result<Markup, Response> {
-	super::forbid_unless_allowed(&ctx, Tab::Mcp)?;
-	let (project, app) = load(&s, &ctx, project, app).await?;
-	let links = load_links(&s, &ctx, project.id, app.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let own = podkit_core::mcp_servers::service::is_server(&s.db, app.id)
-		.await
-		.then(|| mcp_url(ctx.team.id, app.project_id, app.id));
-	let content = html! {
-		(own_server(own.as_deref()))
-		div class="contents" data-signals="{mcpServer: '', _error: '', _busy: false}" {
-			(links_region(&ctx, project.id, app.id, &links))
-		}
-	};
-	Ok(page(&s, &ctx, &project, &app, Tab::Mcp, &content).await)
+) -> Result<Redirect, Response> {
+	moved_to(&s, &ctx, project, app, "models").await
 }
 
 #[derive(Deserialize)]

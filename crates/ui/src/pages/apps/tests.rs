@@ -2246,17 +2246,19 @@ async fn the_models_tab_says_when_no_model_is_linked(db: PgPool) {
 		&format!("/teams/{}/models/catalog?project={}", f.team, f.project),
 	);
 
-	// Taking away read model closes the tab, and its page.
+	// Taking away read model leaves the MCP servers on the page; without either it is closed.
 	let carol = f.member("carol").await;
 	let (s, _, page) = get_html(&f.app, &f.url("models"), Some(&carol)).await;
 	assert_eq!(s, StatusCode::OK);
 	assert_not_contains(&page, "Browse the model catalog");
 	revoke_permission(&db, 2, "read", "model").await;
 	let (s, _, page) = get_html(&f.app, &f.url("models"), Some(&carol)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(page_main(&page), "No model is linked");
+	assert_contains(page_main(&page), "MCP");
+	revoke_permission(&db, 2, "read", "application").await;
+	let (s, _, _) = get_html(&f.app, &f.url("models"), Some(&carol)).await;
 	assert_eq!(s, StatusCode::FORBIDDEN);
-	assert_contains(&page, "permission");
-	let (_, _, page) = get_html(&f.app, &f.url(""), Some(&carol)).await;
-	assert_not_contains(&page, &format!("{}/models\"", f.url("")));
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -2648,7 +2650,14 @@ async fn another_team_is_refused_every_settings_page_and_cannot_change_replicas(
 		f.project, f.application
 	);
 	for page in [
-		"settings", "edge", "access", "tailnet", "replicas", "canary", "failover", "sleep",
+		"settings",
+		"edge",
+		"access",
+		"networks",
+		"replicas",
+		"canary",
+		"availability",
+		"models",
 		"previews",
 	] {
 		let (s, _, _) = get_html(&f.app, &format!("{theirs}/{page}"), Some(&bob_cookie)).await;
@@ -2656,6 +2665,19 @@ async fn another_team_is_refused_every_settings_page_and_cannot_change_replicas(
 		// The same page of her own application opens for its owner.
 		let (s, _, _) = get_html(&f.app, &f.url(page), Some(&f.cookie)).await;
 		assert_eq!(s, StatusCode::OK, "{page}");
+	}
+	// An address a page used to have leads its owner on, and tells nobody else it exists.
+	for (old, new) in [
+		("failover", "availability"),
+		("sleep", "availability"),
+		("mcp", "models"),
+		("tailnet", "networks"),
+	] {
+		let (s, _, _) = get_html(&f.app, &format!("{theirs}/{old}"), Some(&bob_cookie)).await;
+		assert_eq!(s, StatusCode::NOT_FOUND, "{old}");
+		let (s, headers, _) = get_html(&f.app, &f.url(old), Some(&f.cookie)).await;
+		assert_eq!(s, StatusCode::SEE_OTHER, "{old}");
+		assert_eq!(headers[axum::http::header::LOCATION], f.url(new).as_str());
 	}
 	let forged = replicas_form(json!({ "rp_count": "9" }));
 	let (_, _, body) = post_signals(
@@ -2851,7 +2873,7 @@ async fn sleep_page_says_why_it_cannot_be_turned_on_while_the_server_runs_traefi
 		.execute(&db)
 		.await
 		.unwrap();
-	let page = f.page("sleep").await;
+	let page = f.page("availability").await;
 	assert_contains(&page, "Sleep when idle");
 	assert_contains(&page, "Sleeping when idle needs podgate on this server.");
 	let saved = f
@@ -2878,7 +2900,7 @@ async fn sleep_card_saves_and_the_header_says_sleeping_once_the_agent_reported_i
 		"Saved",
 	);
 	assert_eq!(stored_sleep(&db, f.application).await, (Some(300), 45));
-	let page = f.page("sleep").await;
+	let page = f.page("availability").await;
 	assert_contains(&page, "&quot;sl_idle&quot;:&quot;300&quot;");
 	assert_contains(&page, "&quot;sl_wake&quot;:&quot;45&quot;");
 	assert_not_contains(&page, "Sleeping when idle needs");

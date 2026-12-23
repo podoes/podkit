@@ -12,7 +12,7 @@
 use axum::Router;
 use axum::extract::Path;
 use axum::http::{HeaderMap, header as http_header};
-use axum::response::Response;
+use axum::response::{Redirect, Response};
 use maud::{Markup, html};
 
 use crate::components::{
@@ -39,6 +39,7 @@ use podkit_core::state::AppState;
 mod access;
 mod advanced;
 mod auto_update_card;
+mod availability;
 mod build_tab;
 mod canary;
 pub mod chrome;
@@ -95,6 +96,7 @@ pub fn router() -> Router<AppState> {
 		.merge(env::router())
 		.merge(domains::router())
 		.merge(edge::router())
+		.merge(availability::router())
 		.merge(failover::router())
 		.merge(sleep::router())
 		.merge(replicas::router())
@@ -178,15 +180,12 @@ enum Tab {
 	Domains,
 	Edge,
 	Access,
-	Tailnet,
 	Replicas,
 	Canary,
-	Failover,
-	Sleep,
+	Availability,
 	Previews,
 	Volumes,
 	Models,
-	Mcp,
 	Networks,
 	Cron,
 	Git,
@@ -211,15 +210,12 @@ impl Tab {
 			Self::Domains => "Domains",
 			Self::Edge => "Edge",
 			Self::Access => "Access",
-			Self::Tailnet => "Tailnet",
 			Self::Replicas => "Replicas",
 			Self::Canary => "Canary",
-			Self::Failover => "Failover",
-			Self::Sleep => "Sleep",
+			Self::Availability => "Failover & sleep",
 			Self::Previews => "Previews",
 			Self::Volumes => "Volumes",
-			Self::Models => "Models",
-			Self::Mcp => "MCP",
+			Self::Models => "Models & MCP",
 			Self::Networks => "Networks",
 			Self::Cron => "Cron",
 			Self::Git => "Git",
@@ -245,15 +241,12 @@ impl Tab {
 			Self::Domains => "/domains",
 			Self::Edge => "/edge",
 			Self::Access => "/access",
-			Self::Tailnet => "/tailnet",
 			Self::Replicas => "/replicas",
 			Self::Canary => "/canary",
-			Self::Failover => "/failover",
-			Self::Sleep => "/sleep",
+			Self::Availability => "/availability",
 			Self::Previews => "/previews",
 			Self::Volumes => "/volumes",
 			Self::Models => "/models",
-			Self::Mcp => "/mcp",
 			Self::Networks => "/networks",
 			Self::Cron => "/cron",
 			Self::Git => "/git",
@@ -281,21 +274,18 @@ impl Tab {
 			Self::Edge => {
 				can(Action::Read, Resource::Domain) && can(Action::Read, Resource::Application)
 			}
-			Self::Tailnet => {
-				can(Action::Read, Resource::Domain) && can(Action::Read, Resource::Team)
-			}
 			Self::Overview | Self::Deployments => can(Action::Read, Resource::Deployment),
 			Self::Volumes => can(Action::Read, Resource::Volume),
-			Self::Models => can(Action::Read, Resource::Model),
+			Self::Models => {
+				can(Action::Read, Resource::Model) || can(Action::Read, Resource::Application)
+			}
 			Self::Networks
 			| Self::Monitoring
-			| Self::Mcp
 			| Self::Git
 			| Self::Build
 			| Self::Replicas
 			| Self::Canary
-			| Self::Failover
-			| Self::Sleep
+			| Self::Availability
 			| Self::Previews => can(Action::Read, Resource::Application),
 			Self::Security => can(Action::Read, Resource::Scan),
 			Self::Cron => can(Action::Read, Resource::Cron),
@@ -396,7 +386,6 @@ fn place(
 			vec![
 				e(Tab::Settings, "General"),
 				e(Tab::Env, "Variables"),
-				e(Tab::Domains, "Domains"),
 				e(Tab::Volumes, "Volumes"),
 				e(Tab::Build, "Build"),
 				e(Tab::Git, "Git"),
@@ -410,9 +399,9 @@ fn place(
 			"Network",
 			"network",
 			vec![
+				e(Tab::Domains, "Domains"),
 				e(Tab::Networks, "Networks"),
 				e(Tab::Edge, "Edge"),
-				e(Tab::Tailnet, "Tailnet"),
 				e(Tab::Access, "Access"),
 			],
 		),
@@ -422,16 +411,16 @@ fn place(
 			vec![
 				e(Tab::Replicas, "Replicas"),
 				e(Tab::Canary, "Canary"),
-				e(Tab::Failover, "Failover"),
-				e(Tab::Sleep, "Sleep"),
+				e(Tab::Availability, "Failover & sleep"),
 				e(Tab::Previews, "Previews"),
 			],
 		),
-		("Protect", "shield", vec![e(Tab::Security, "Security")]),
+		// One page each, so the sidebar shows them as links.
+		("Security", "shield", vec![e(Tab::Security, "Security")]),
 		(
-			"Connect",
-			"link",
-			vec![e(Tab::Models, "Models"), e(Tab::Mcp, "MCP")],
+			"Models & MCP",
+			"brain",
+			vec![e(Tab::Models, "Models & MCP")],
 		),
 	]
 	.into_iter()
@@ -485,6 +474,20 @@ async fn phone_head(
 }
 
 // --- loading and the frame -----------------------------------------------------------------
+
+/// Sends the address a page used to have to the page it is part of now. It looks the
+/// application up first, so a caller who may not see it is told it does not exist.
+async fn moved_to(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+	page: &str,
+) -> Result<Redirect, Response> {
+	let (project, app) = load(s, ctx, project, app).await?;
+	let base = app_url(ctx.team.id, project.id, app.id);
+	Ok(Redirect::to(&format!("{base}/{page}")))
+}
 
 async fn load(
 	s: &AppState,

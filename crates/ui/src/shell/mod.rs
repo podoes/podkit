@@ -27,7 +27,7 @@ mod resources;
 mod sidebar;
 #[cfg(test)]
 mod tests;
-mod view;
+pub(crate) mod view;
 
 pub use actions::router;
 pub use header::theme_flip;
