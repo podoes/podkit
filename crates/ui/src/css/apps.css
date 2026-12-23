@@ -42,3 +42,7 @@
 .ui-env-refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s-4) var(--s-5); margin: 0; }
 .ui-env-refs dt, .ui-env-refs dd { margin: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .ui-env-refs dt { color: var(--muted-foreground); font-family: var(--font-mono); }
+
+/* A choice of the create page that is not built yet and has no page of its own. */
+.ui-pk-off { border-style: dashed; box-shadow: none; }
+.ui-pk-off:hover { border-color: var(--border); background-color: var(--card); }

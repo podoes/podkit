@@ -962,7 +962,7 @@ async fn the_picker_page_routes_each_kind_to_its_create_flow(db: PgPool) {
 	// Every kind is a card that links straight to its form.
 	for key in [
 		"git", "image", "postgres", "mysql", "mongodb", "redis", "stack", "template", "model",
-		"cron",
+		"cron", "upload", "volume", "bucket", "external", "domain", "sandbox",
 	] {
 		assert_contains(main, &format!("data-kind=\"{key}\""));
 	}
