@@ -19,6 +19,8 @@ use crate::pages::databases::when;
 use crate::sse::js_string;
 use crate::status::poll;
 use crate::{error, sse};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cron::service;
 use podkit_core::cron::{CronRun, CronTask, RunStatus};
@@ -214,10 +216,16 @@ async fn cancel(
 async fn log(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, task, run)): Path<(TeamId, ProjectId, CronTaskId, CronRunId)>,
 ) -> Response {
 	match service::run(&s.db, ctx.user.id, ctx.team.id, project, task, run).await {
-		Ok(run) => job_log(&s, run.job_id, "cron-log"),
+		Ok(run) => job_log(
+			&s,
+			run.job_id,
+			"cron-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => {
 			let status = e.status();
 			if status == StatusCode::NOT_FOUND || status == StatusCode::FORBIDDEN {

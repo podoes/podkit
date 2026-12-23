@@ -5,7 +5,7 @@
 //!
 //! Lines that arrive within [`WINDOW`] go out as one patch, so a burst of
 //! thousands of lines costs a few events. When the source ends (or the server
-//! shuts down) the stream sends the signal `_live: false`.
+//! shuts down, or the viewer's access ends) the stream sends the signal `_live: false`.
 
 use std::convert::Infallible;
 use std::time::Duration;
@@ -17,10 +17,10 @@ use futures_util::StreamExt;
 use futures_util::stream::{self, BoxStream, Stream};
 use maud::{Markup, html};
 use tokio::time::{Instant, timeout_at};
-use tokio_util::sync::CancellationToken;
 
 use super::sse::js_string;
 use podkit_core::applications::routes::{AgentLogStep, agent_log_step};
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::error::ServerError;
 use podkit_core::ids::JobId;
 use podkit_core::logs::{Frame, tagged_frames};
@@ -74,7 +74,7 @@ pub(crate) enum Chunk {
 pub(crate) fn stored_log(
 	chunks: BoxStream<'static, Chunk>,
 	target_id: &str,
-	shutdown: CancellationToken,
+	access: StreamAccess,
 ) -> Response {
 	let items = chunks
 		.flat_map(|chunk| {
@@ -84,12 +84,17 @@ pub(crate) fn stored_log(
 			})
 		})
 		.boxed();
-	respond(items, target_id, shutdown)
+	respond(items, target_id, access)
 }
 
 /// Streams a job's log: stored lines first, then live ones until the job
 /// finishes. `None` (no job yet) ends at once. Lines append to `#target_id`.
-pub(crate) fn job_log(state: &AppState, job: Option<JobId>, target_id: &str) -> Response {
+pub(crate) fn job_log(
+	state: &AppState,
+	job: Option<JobId>,
+	target_id: &str,
+	access: StreamAccess,
+) -> Response {
 	// Subscribing before the replay opens the file is what makes the merge lossless.
 	let (path, rx) = match job {
 		Some(id) => (Some(state.logs.path(id)), state.logs.subscribe(id)),
@@ -126,7 +131,7 @@ pub(crate) fn job_log(state: &AppState, job: Option<JobId>, target_id: &str) -> 
 			stream::iter(items)
 		})
 		.boxed();
-	respond(items, target_id, state.shutdown.clone())
+	respond(items, target_id, access)
 }
 
 /// Streams a container's log from the agent into `#target_id`. The tail the
@@ -134,7 +139,7 @@ pub(crate) fn job_log(state: &AppState, job: Option<JobId>, target_id: &str) -> 
 pub(crate) fn container_log(
 	events: BoxStream<'static, Result<proto::Event, ServerError>>,
 	target_id: &str,
-	shutdown: CancellationToken,
+	access: StreamAccess,
 ) -> Response {
 	let items = stream::unfold(Some(events), |events| async move {
 		let mut events = events?;
@@ -159,25 +164,21 @@ pub(crate) fn container_log(
 	})
 	.flat_map(stream::iter)
 	.boxed();
-	respond(items, target_id, shutdown)
+	respond(items, target_id, access)
 }
 
-fn respond(
-	items: BoxStream<'static, Item>,
-	target_id: &str,
-	shutdown: CancellationToken,
-) -> Response {
-	Sse::new(patches(items, target_id, shutdown))
+fn respond(items: BoxStream<'static, Item>, target_id: &str, access: StreamAccess) -> Response {
+	Sse::new(patches(items, target_id, access))
 		.keep_alive(KeepAlive::default())
 		.into_response()
 }
 
 /// Groups `items` into append patches for `#target_id` and finishes with
-/// `_live: false` when they run out or `shutdown` fires.
+/// `_live: false` when they run out or `access` is over.
 fn patches(
 	items: BoxStream<'static, Item>,
 	target_id: &str,
-	shutdown: CancellationToken,
+	access: StreamAccess,
 ) -> impl Stream<Item = Result<Event, Infallible>> + Send + 'static {
 	debug_assert!(
 		target_id
@@ -186,11 +187,11 @@ fn patches(
 		"target id {target_id:?} is not a plain CSS id"
 	);
 	let selector = format!("#{target_id}");
-	let state = Some((items, shutdown));
+	let state = Some((items, access));
 	stream::unfold(state, move |state| {
 		let selector = selector.clone();
 		async move {
-			let (mut items, shutdown) = state?;
+			let (mut items, access) = state?;
 			let mut batch: Vec<Item> = Vec::new();
 			let mut bytes = 0usize;
 			let mut deadline: Option<Instant> = None;
@@ -199,12 +200,12 @@ fn patches(
 				let next = match deadline {
 					None => tokio::select! {
 						biased;
-						() = shutdown.cancelled() => None,
+						() = access.over() => None,
 						next = items.next() => next,
 					},
 					Some(at) => tokio::select! {
 						biased;
-						() = shutdown.cancelled() => None,
+						() = access.over() => None,
 						next = timeout_at(at, items.next()) => match next {
 							Ok(next) => next,
 							Err(_) => break,
@@ -233,7 +234,7 @@ fn patches(
 					PatchSignals::new(r#"{"_live":false}"#.to_owned()).write_as_axum_sse_event(),
 				);
 			}
-			let next = (!ended).then_some((items, shutdown));
+			let next = (!ended).then_some((items, access));
 			Some((stream::iter(events.into_iter().map(Ok)), next))
 		}
 	})
@@ -408,8 +409,11 @@ pub(super) fn test_router() -> axum::Router<AppState> {
 	use axum::extract::{Path, State};
 	use axum::routing::get;
 
+	fn unchecked(s: &AppState) -> StreamAccess {
+		StreamAccess::unchecked(s.shutdown.child_token())
+	}
 	async fn job(State(s): State<AppState>, Path(id): Path<i64>) -> Response {
-		job_log(&s, Some(JobId(id)), "log")
+		job_log(&s, Some(JobId(id)), "log", unchecked(&s))
 	}
 	async fn view() -> Markup {
 		html! {
@@ -434,6 +438,11 @@ mod tests {
 
 	use super::*;
 	use crate::tests::state;
+	use tokio_util::sync::CancellationToken;
+
+	fn unchecked(s: &AppState) -> StreamAccess {
+		StreamAccess::unchecked(s.shutdown.child_token())
+	}
 
 	/// A pool that never connects: these tests don't touch the database.
 	fn lazy_state() -> AppState {
@@ -530,7 +539,7 @@ mod tests {
 		log.push(proto::Stream::Stdout, "one").await;
 		log.push(proto::Stream::Stderr, "two").await;
 
-		let resp = job_log(&state, Some(id), "log");
+		let resp = job_log(&state, Some(id), "log", unchecked(&state));
 		let reader = tokio::spawn(read(resp));
 		tokio::time::sleep(Duration::from_millis(200)).await;
 		log.push(proto::Stream::System, "three").await;
@@ -592,7 +601,7 @@ mod tests {
 	#[tokio::test]
 	async fn no_job_ends_immediately() {
 		let state = lazy_state();
-		let events = read(job_log(&state, None, "log")).await;
+		let events = read(job_log(&state, None, "log", unchecked(&state))).await;
 		assert_eq!(events.len(), 1, "{events:?}");
 		assert!(ends_with_live_false(&events));
 	}
@@ -606,7 +615,7 @@ mod tests {
 			.await;
 		log.finish().await;
 
-		let events = read(job_log(&state, Some(id), "log")).await;
+		let events = read(job_log(&state, Some(id), "log", unchecked(&state))).await;
 		let html: String = events.iter().map(Sse::html).collect();
 		assert!(!html.contains("<img"), "{html}");
 		assert!(
@@ -619,7 +628,12 @@ mod tests {
 			line: "<script>alert(1)</script>".to_owned(),
 		})])
 		.boxed();
-		let events = read(container_log(agent, "log", CancellationToken::new())).await;
+		let events = read(container_log(
+			agent,
+			"log",
+			StreamAccess::unchecked(CancellationToken::new()),
+		))
+		.await;
 		let html: String = events.iter().map(Sse::html).collect();
 		assert!(!html.contains("<script>"), "{html}");
 		assert!(html.contains("&lt;script&gt;"), "{html}");
@@ -630,7 +644,7 @@ mod tests {
 		let events = read(container_log(
 			agent_lines(10_000),
 			"log",
-			CancellationToken::new(),
+			StreamAccess::unchecked(CancellationToken::new()),
 		))
 		.await;
 		assert!(events.len() <= 300, "{} events", events.len());
@@ -648,7 +662,11 @@ mod tests {
 	async fn a_slow_trickle_still_goes_out_without_waiting_for_the_end() {
 		let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
 		let events = tokio_stream_from(rx);
-		let resp = container_log(events, "log", CancellationToken::new());
+		let resp = container_log(
+			events,
+			"log",
+			StreamAccess::unchecked(CancellationToken::new()),
+		);
 		let mut body = resp.into_body().into_data_stream();
 
 		tx.send(Ok(proto::Event::Log {
@@ -680,7 +698,7 @@ mod tests {
 		}
 		log.finish().await;
 
-		let events = read(job_log(&state, Some(id), "log")).await;
+		let events = read(job_log(&state, Some(id), "log", unchecked(&state))).await;
 		assert!(events.len() <= 300, "{} events", events.len());
 		let seen = lines(&events);
 		assert_eq!(seen.len(), 5001);
@@ -695,7 +713,7 @@ mod tests {
 		let state = lazy_state();
 		let id = JobId(10);
 		let mut log = state.logs.open(id).await.unwrap();
-		let resp = job_log(&state, Some(id), "log");
+		let resp = job_log(&state, Some(id), "log", unchecked(&state));
 		// More lines than the channel holds, pushed before anyone reads.
 		for i in 0..3000 {
 			log.push(proto::Stream::Stdout, &format!("l{i}")).await;
@@ -718,7 +736,12 @@ mod tests {
 			Err(ServerError::NotFound),
 		])
 		.boxed();
-		let events = read(container_log(agent, "log", CancellationToken::new())).await;
+		let events = read(container_log(
+			agent,
+			"log",
+			StreamAccess::unchecked(CancellationToken::new()),
+		))
+		.await;
 		let seen = lines(&events);
 		assert_eq!(seen[0], "hello");
 		assert!(seen[1].contains("interrupted"), "{seen:?}");
@@ -732,7 +755,7 @@ mod tests {
 		let mut log = state.logs.open(id).await.unwrap();
 		log.push(proto::Stream::Stdout, "running").await;
 
-		let resp = job_log(&state, Some(id), "log");
+		let resp = job_log(&state, Some(id), "log", unchecked(&state));
 		let reader = tokio::spawn(read(resp));
 		tokio::time::sleep(Duration::from_millis(200)).await;
 		assert!(!reader.is_finished(), "the job is still running");

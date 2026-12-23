@@ -80,6 +80,28 @@ pub async fn facts(
 		.filter(|(n, _)| n.is_user() && n.server_id == app.server_id)
 		.map(|(n, _)| n.name)
 		.collect();
+	// Another team's stored destination is never used for this application's data: on a
+	// lent server only its own team's choice on each volume counts.
+	let team: Option<TeamId> = sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
+		.bind(app.project_id)
+		.fetch_optional(db)
+		.await?;
+	let borrowed = from.is_some_and(|s| Some(s.team_id) != team);
+	let backup_target = if borrowed {
+		sqlx::query_scalar(
+			"SELECT NOT EXISTS (SELECT 1 FROM volumes v JOIN volume_mounts m ON m.volume_id = v.id
+				WHERE m.application_id = $1 AND v.kind = 'data'
+				AND NOT EXISTS (SELECT 1 FROM volume_backup_policies p
+					JOIN backup_targets t ON t.id = p.target_id
+					WHERE p.volume_name = v.name AND t.team_id = $2))",
+		)
+		.bind(app.id)
+		.bind(team)
+		.fetch_one(db)
+		.await?
+	} else {
+		backup_target
+	};
 	let slug_taken_on_target = match to {
 		Some(to) => {
 			sqlx::query_scalar(
@@ -106,6 +128,7 @@ pub async fn facts(
 		volumes: volumes::data_mounts(db, app.id).await?,
 		shared_volumes: volumes::shared_data(db, app.id).await?,
 		backup_target,
+		borrowed,
 		moving: super::moving(db, app.id).await?,
 		deploying: exists(
 			db,

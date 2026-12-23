@@ -92,7 +92,7 @@ fn clamp(cols: u16, rows: u16) -> (u16, u16) {
 }
 
 /// Runs the session until one side ends, the idle timeout fires or `revoked` completes (the
-/// person may no longer have the terminal: see `routes::access_ended`).
+/// person may no longer have the terminal: see `auth::access::ended`).
 pub async fn pump<BR, BT, AR, AT>(
 	mut browser_rx: BR,
 	mut browser_tx: BT,

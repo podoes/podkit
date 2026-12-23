@@ -184,7 +184,8 @@ async fn prepare(
 	if target.team_id != team {
 		return Err(failed("backup destination belongs to another team"));
 	}
-	let server = scope::server(&state.db, team, subject.server)
+	// Lent servers too: what runs there is still the team's to back up.
+	let server = scope::resource_server(&state.db, team, subject.server)
 		.await
 		.map_err(|e| match e {
 			ServerError::ServerNotFound => failed("target server not found"),

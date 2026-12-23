@@ -30,6 +30,8 @@ use crate::pages::backups::history::human_size;
 use crate::pages::server_pick::{placed, placed_note};
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
 use podkit_core::backups::service as backups;
@@ -386,10 +388,16 @@ fn fact(label: &str, value: &str) -> Markup {
 async fn job_log_stream(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 ) -> Response {
 	match service::latest_job(&s.db, ctx.user.id, ctx.team.id, project, database).await {
-		Ok(job) => job_log(&s, job, "job-log"),
+		Ok(job) => job_log(
+			&s,
+			job,
+			"job-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => log_failure("job-log", &e),
 	}
 }

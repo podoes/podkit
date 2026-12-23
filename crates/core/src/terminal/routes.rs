@@ -19,9 +19,10 @@ use tokio_tungstenite::tungstenite::Message as Agent;
 
 use super::pump::{self, Frame};
 use super::service::{self, Caller, Subject};
+use crate::auth::access;
 use crate::auth::{AuthUser, SessionToken, session, tokens};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ProjectId, TeamId, TerminalSessionId, UserId};
+use crate::ids::{ProjectId, TeamId, TerminalSessionId};
 use crate::state::AppState;
 
 /// `/ws/terminal/{resource}`, mounted at the root next to the UI.
@@ -101,55 +102,16 @@ async fn open(
 	};
 	ws.on_upgrade(move |socket| async move {
 		let options = session.options();
-		let outcome = run(socket, agent.socket, options, access_ended(&s, raw, who)).await;
+		// A terminal is a shell in a container: it does not outlive the access that opened it.
+		let ended = async {
+			// `caller` answered, so there is a credential.
+			if let Some(token) = &raw {
+				access::ended(&s, token, who).await;
+			}
+		};
+		let outcome = run(socket, agent.socket, options, ended).await;
 		service::finish(&s, &session, &outcome).await;
 	})
-}
-
-/// How often an open terminal asks whether its person may still have it.
-const RECHECK: std::time::Duration = std::time::Duration::from_secs(15);
-
-/// Completes once the credential the terminal was opened with stops working (the session is
-/// gone or expired, the token was revoked or expired, or the person was suspended or
-/// deleted) or the person is no longer in the team. A terminal is a shell in a container, so
-/// it does not outlive the access that opened it by more than [`RECHECK`].
-async fn access_ended(s: &AppState, token: Option<String>, who: (UserId, TeamId)) {
-	access_ended_every(s, token, who, RECHECK).await;
-}
-
-async fn access_ended_every(
-	s: &AppState,
-	token: Option<String>,
-	(user, team): (UserId, TeamId),
-	every: std::time::Duration,
-) {
-	let Some(token) = token else { return };
-	let mut tick = tokio::time::interval(every);
-	tick.tick().await;
-	loop {
-		tick.tick().await;
-		if let Ok(false) = crate::auth::team_gate::is_member(&s.db, user, team).await {
-			return;
-		}
-		let valid = if token.starts_with(tokens::PREFIX) {
-			tokens::service::resolve(&s.db, &token).await.map(|_| true)
-		} else {
-			session::resolve(&s.db, &token)
-				.await
-				.map(|u| u.is_some())
-				.map_err(Into::into)
-		};
-		match valid {
-			Ok(false)
-			| Err(
-				ServerError::InvalidToken
-				| ServerError::TokenExpired
-				| ServerError::AccountSuspended,
-			) => return,
-			// A failed read or a throttled lookup says nothing about the person's access.
-			Ok(true) | Err(_) => {}
-		}
-	}
 }
 
 /// Joins the browser's socket and the agent's through [`pump::pump`].
@@ -294,7 +256,7 @@ mod access_tests {
 
 	use sqlx::PgPool;
 
-	use super::access_ended_every;
+	use crate::auth::access;
 	use crate::ids::{TeamId, UserId};
 	use crate::tests::{app, db_test, join_by_invite, signup, state, user_id, user_with_team};
 
@@ -311,10 +273,10 @@ mod access_tests {
 			UserId(user_id(&db, "bob").await),
 		);
 		let who = (bob_id, TeamId(team));
-		let s = state(db.clone());
-		let tick = Duration::from_millis(40);
+		let mut s = state(db.clone());
+		s.access_recheck = Duration::from_millis(40);
 
-		let stays = access_ended_every(&s, Some(bob.clone()), who, tick);
+		let stays = access::ended(&s, &bob, who);
 		assert!(
 			tokio::time::timeout(Duration::from_millis(300), stays)
 				.await
@@ -325,11 +287,8 @@ mod access_tests {
 		crate::members::service::remove(&db, alice_id, TeamId(team), bob_id)
 			.await
 			.unwrap();
-		tokio::time::timeout(
-			Duration::from_secs(5),
-			access_ended_every(&s, Some(bob), who, tick),
-		)
-		.await
-		.expect("the terminal outlived the person's membership");
+		tokio::time::timeout(Duration::from_secs(5), access::ended(&s, &bob, who))
+			.await
+			.expect("the terminal outlived the person's membership");
 	}
 }

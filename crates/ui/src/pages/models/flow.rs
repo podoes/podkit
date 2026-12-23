@@ -12,6 +12,8 @@ use serde::Deserialize;
 
 use super::index::progress_bar;
 use super::{catalog_url, crumbs, download_url, flow_steps, model_url, models_url};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::catalog::service as catalog_service;
 use podkit_core::catalog::{self, Recipe, suggest};
@@ -495,10 +497,16 @@ async fn progress(
 async fn log(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, file_id)): Path<(TeamId, ModelFileId)>,
 ) -> Response {
 	match files_service::latest_job(&s, ctx.user.id, ctx.team.id, file_id).await {
-		Ok(job) => job_log(&s, job, "download-log"),
+		Ok(job) => job_log(
+			&s,
+			job,
+			"download-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => error::action(&e),
 	}
 }

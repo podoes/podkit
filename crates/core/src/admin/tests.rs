@@ -248,6 +248,80 @@ fn is_instance_admin_is_the_only_reader_of_the_flag() {
 	);
 }
 
+// --- second factors -----------------------------------------------------------------------------
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn resetting_second_factors_leaves_the_account_signing_in_with_its_password(db: PgPool) {
+	let r = Rig::new(db).await;
+	let (bob, _) = r.person("bob").await;
+	let bob_id = r.uid("bob").await;
+	enrol(&r.st, bob_id).await;
+	sqlx::query(
+		"INSERT INTO passkeys (id, user_id, name, credential_id, credential)
+		VALUES (1, $1, 'laptop', '\\x0102'::bytea, '{}'::jsonb)",
+	)
+	.bind(bob_id.0)
+	.execute(&r.db)
+	.await
+	.unwrap();
+	let credentials = json!({ "email": "bob@example.com", "password": PASSWORD });
+	let login = || {
+		call(
+			&r.app,
+			"POST",
+			"/api/v1/auth/login",
+			None,
+			Some(credentials.clone()),
+		)
+	};
+	let (_, before) = login().await;
+	assert!(
+		before["token"].is_null(),
+		"a second factor is asked: {before}"
+	);
+
+	let (s, user) = r
+		.send(
+			"POST",
+			&r.admin,
+			&format!("/instance/users/{}/reset-second-factor", bob_id.0),
+			None,
+		)
+		.await;
+	assert_eq!(s, StatusCode::OK, "{user}");
+	assert_eq!(user["two_factor"], false);
+
+	let (s, _) = r.get(&bob, "/teams").await;
+	assert_eq!(s, StatusCode::UNAUTHORIZED, "the old session ended");
+	let (s, after) = login().await;
+	assert_eq!(s, StatusCode::OK, "{after}");
+	assert!(after["token"].is_string(), "{after}");
+	for table in [
+		"totp_credentials",
+		"passkeys",
+		"recovery_codes",
+		"auth_flows",
+	] {
+		assert_eq!(count(&r.db, table).await, 0, "{table}");
+	}
+	assert!(
+		r.actions()
+			.await
+			.contains(&"admin.user_second_factors_reset".to_owned())
+	);
+
+	let alice = r.uid("alice").await.0;
+	let (s, body) = r
+		.send(
+			"POST",
+			&r.admin,
+			&format!("/instance/users/{alice}/reset-second-factor"),
+			None,
+		)
+		.await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+}
+
 // --- who may reach it ---------------------------------------------------------------------------
 
 fn console_routes(user: i64, team: i64) -> Vec<(&'static str, String, Option<Value>)> {
@@ -256,6 +330,11 @@ fn console_routes(user: i64, team: i64) -> Vec<(&'static str, String, Option<Val
 		("GET", format!("/instance/users/{user}"), None),
 		("POST", format!("/instance/users/{user}/suspend"), None),
 		("POST", format!("/instance/users/{user}/unsuspend"), None),
+		(
+			"POST",
+			format!("/instance/users/{user}/reset-second-factor"),
+			None,
+		),
 		("DELETE", format!("/instance/users/{user}"), None),
 		("GET", "/instance/teams".into(), None),
 		("GET", format!("/instance/teams/{team}"), None),

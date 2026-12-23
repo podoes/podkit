@@ -8,7 +8,7 @@ use serde_json::json;
 use crate::testing::{
 	assert_contains, assert_not_contains, get_html, page_main, post_signals, ui_session,
 };
-use crate::tests::{PgPool, app, db_test};
+use crate::tests::{PgPool, app, db_test, execute};
 
 const PASSWORD: &str = "correct horse battery";
 
@@ -78,6 +78,10 @@ async fn only_the_administrator_has_the_menu_entry_and_the_pages(db: PgPool) {
 	for (path, signals) in [
 		(
 			at(bob_team, &format!("/users/{alice_id}/suspend")),
+			json!({ "confirm": "alice@example.com" }),
+		),
+		(
+			at(bob_team, &format!("/users/{alice_id}/reset-second-factor")),
 			json!({ "confirm": "alice@example.com" }),
 		),
 		(
@@ -175,6 +179,27 @@ async fn each_action_needs_the_name_typed_and_then_does_its_work(db: PgPool) {
 	assert_contains(&page, "bob@example.com");
 	assert_contains(&page, "suspend-user");
 	assert_contains(&page, "transfer-admin");
+
+	// Second factors: offered only to an account that has one.
+	assert_not_contains(&page, "reset-second-factor");
+	execute(
+		&db,
+		"INSERT INTO passkeys (id, user_id, name, credential_id, credential)
+		SELECT 1, id, 'laptop', '\\x01'::bytea, '{}'::jsonb FROM users WHERE name = 'bob'",
+	)
+	.await;
+	let detail = at(alice_team, &format!("/users/{bob_id}"));
+	let (_, _, page) = get_html(&app, &detail, Some(&alice)).await;
+	assert_contains(page_main(&page), "Remove second factors");
+	let (_, _, body) = post_signals(
+		&app,
+		&format!("{detail}/reset-second-factor"),
+		Some(&alice),
+		&json!({ "confirm": "bob@example.com" }),
+	)
+	.await;
+	assert_contains(&body, "window.location.assign");
+	assert_eq!(scalar::<i64>(&db, "SELECT COUNT(*) FROM passkeys").await, 0);
 
 	// Suspend, then lift.
 	let (_, _, body) = post_signals(

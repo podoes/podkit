@@ -205,6 +205,7 @@ pub fn state(db: PgPool) -> AppState {
 		// Tests make many first accounts; the setup token has tests of its own.
 		setup: Arc::new(crate::auth::setup::SetupToken::not_required()),
 		shutdown: tokio_util::sync::CancellationToken::new(),
+		access_recheck: crate::auth::access::RECHECK,
 		#[cfg(feature = "cloud")]
 		billing: crate::billing::Billing::cloud(),
 		config: Arc::new(Config {
