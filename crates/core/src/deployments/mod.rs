@@ -10,6 +10,7 @@ mod routes;
 pub mod routing;
 pub mod run;
 pub mod service;
+pub mod stages;
 
 use sqlx::PgExecutor;
 use time::OffsetDateTime;

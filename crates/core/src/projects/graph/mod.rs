@@ -6,7 +6,7 @@
 //! so the canvas can never disagree with the pages of the resources themselves.
 //!
 //! - `rules`: which two nodes may be wired and what wiring them changes (pure).
-//! - `layout`: the deterministic layered layout (pure).
+//! - `layout`: the deterministic layout in columns by role (pure).
 //! - `wire`: applies a plan through the existing services, and undoes it.
 
 pub mod layout;
@@ -146,6 +146,29 @@ pub struct Node {
 }
 
 impl Node {
+	/// Where containers reach it inside the server, when it has a fixed address: a database by
+	/// its container's name, a model through the gateway.
+	#[must_use]
+	pub fn private_address(&self) -> Option<String> {
+		match self.key.kind {
+			ResourceKind::Database => {
+				let port = match self.var.as_deref() {
+					Some("MYSQL_URL") => 3306,
+					Some("MONGODB_URL") => 27017,
+					Some("REDIS_URL") => 6379,
+					_ => 5432,
+				};
+				Some(format!("podkit-db-{}:{port}", self.key.id))
+			}
+			ResourceKind::Model => Some(
+				crate::links::gateway_url()
+					.trim_start_matches("http://")
+					.to_owned(),
+			),
+			ResourceKind::Application | ResourceKind::Stack => None,
+		}
+	}
+
 	/// The network the canvas draws the node in: the first one a person made, else its
 	/// environment's, else none.
 	#[must_use]
@@ -213,6 +236,27 @@ impl Edge {
 	}
 }
 
+/// A hostname that leads to an application. Drawn beside it; it is not a resource, so it
+/// takes no part in wiring.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DomainNode {
+	pub id: i64,
+	pub app: NodeKey,
+	pub host: String,
+	/// The path it serves; empty is the whole host.
+	pub path: String,
+	/// How its certificate comes: `HTTP-01`, `DNS-01`, a wildcard, or a tunnel.
+	pub detail: &'static str,
+}
+
+impl DomainNode {
+	/// Its id on the canvas, beside the nodes' `a-1`.
+	#[must_use]
+	pub fn dom_id(&self) -> String {
+		format!("w-{}", self.id)
+	}
+}
+
 #[derive(Debug, Clone)]
 pub struct Graph {
 	pub project: Project,
@@ -220,6 +264,8 @@ pub struct Graph {
 	pub nodes: Vec<Node>,
 	/// Sorted by (from, to, kind, label), so the output is the same for the same data.
 	pub edges: Vec<Edge>,
+	/// By hostname and path.
+	pub domains: Vec<DomainNode>,
 }
 
 impl Graph {
@@ -231,6 +277,18 @@ impl Graph {
 	#[must_use]
 	pub fn environment(&self, id: EnvironmentId) -> Option<&Environment> {
 		self.environments.iter().find(|e| e.id == id)
+	}
+
+	/// What one environment holds, for a canvas that shows one at a time.
+	#[must_use]
+	pub fn only(mut self, env: EnvironmentId) -> Self {
+		self.environments.retain(|e| e.id == env);
+		self.nodes.retain(|n| n.environment == env);
+		let here: Vec<NodeKey> = self.nodes.iter().map(|n| n.key).collect();
+		self.edges
+			.retain(|e| here.contains(&e.from) && here.contains(&e.to));
+		self.domains.retain(|d| here.contains(&d.app));
+		self
 	}
 
 	/// The edges with `key` at either end.
@@ -333,6 +391,37 @@ async fn model_links(s: &AppState, project: ProjectId) -> Result<Vec<(i64, i64)>
 	.bind(project)
 	.fetch_all(&s.db)
 	.await
+}
+
+/// The domains of the project's applications, by hostname and path.
+async fn domains(s: &AppState, project: ProjectId) -> Result<Vec<DomainNode>, sqlx::Error> {
+	let rows: Vec<(i64, i64, String, String, bool, bool, bool)> = sqlx::query_as(
+		"SELECT d.id, d.application_id, d.hostname::TEXT, d.path_prefix::TEXT, d.via_tunnel,
+			d.wildcard IS NOT NULL, d.dns_provider_id IS NOT NULL
+		FROM custom_domains d JOIN applications a ON a.id = d.application_id
+		WHERE a.project_id = $1 ORDER BY d.hostname, d.path_prefix",
+	)
+	.bind(project)
+	.fetch_all(&s.db)
+	.await?;
+	Ok(rows
+		.into_iter()
+		.map(|(id, app, host, path, tunnel, wildcard, dns)| DomainNode {
+			id,
+			app: NodeKey::new(ResourceKind::Application, app),
+			host,
+			path,
+			detail: if tunnel {
+				"Tunnel"
+			} else if wildcard {
+				"Wildcard certificate"
+			} else if dns {
+				"DNS-01"
+			} else {
+				"HTTP-01"
+			},
+		})
+		.collect())
 }
 
 fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home) -> Node {
@@ -455,7 +544,17 @@ pub async fn build(
 	edges.sort_by(|a, b| (a.from, a.to, a.kind, &a.label).cmp(&(b.from, b.to, b.kind, &b.label)));
 	edges.dedup();
 
+	let mut shown = Vec::new();
+	if authorize(&s.db, user, team, Action::Read, Resource::Domain)
+		.await
+		.is_ok()
+	{
+		shown = domains(s, project.id).await?;
+		shown.retain(|d| nodes.iter().any(|n| n.key == d.app));
+	}
+
 	Ok(Graph {
+		domains: shown,
 		project,
 		environments,
 		nodes,

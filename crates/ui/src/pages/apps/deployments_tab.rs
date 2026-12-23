@@ -36,6 +36,7 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::diff;
 use podkit_core::deployments::service::{self, DeploymentView, Trigger};
+use podkit_core::deployments::stages::Stages;
 use podkit_core::error::ServerError;
 use podkit_core::health_gate;
 use podkit_core::ids::{ApplicationId, DeploymentId, ProjectId, TeamId};
@@ -194,30 +195,7 @@ pub(super) async fn gated(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) ->
 /// The stages a deployment in flight goes through, as far as its status tells them apart,
 /// with the one it is at.
 pub(super) fn stages(d: &DeploymentView, git: bool, gated: bool) -> Markup {
-	let gated = gated || d.gate.is_some();
-	let mut names: Vec<&str> = if git {
-		vec!["Clone", "Build", "Start"]
-	} else {
-		vec!["Pull", "Start"]
-	};
-	let start = names.len() - 1;
-	if gated {
-		names.push("Health check");
-	}
-	names.push("Switch traffic");
-	let healthy = d
-		.gate
-		.as_ref()
-		.is_some_and(|g| g.state == health_gate::State::Healthy);
-	// The steps being worked on; `None` while it waits in the queue. Cloning and building are
-	// one job to the worker, so the two are current together rather than guessed apart.
-	let at = match d.status {
-		DeploymentStatus::Queued => None,
-		DeploymentStatus::Building => Some(0..=start.saturating_sub(1)),
-		_ if d.waiting_for_health() => Some(start + 1..=start + 1),
-		_ if healthy => Some(names.len() - 1..=names.len() - 1),
-		_ => Some(start..=start),
-	};
+	let Stages { names, at } = Stages::new(git, gated, d.status, d.gate.as_ref().map(|g| g.state));
 	html! {
 		ol class="ui-stages" aria-label="Stages" {
 			@for (i, name) in names.iter().enumerate() {

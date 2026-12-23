@@ -5,6 +5,7 @@ use sqlx::PgPool;
 
 use crate::auth::permission::{Action, Permissions, Resource};
 use crate::deployments::DeploymentStatus;
+use crate::health_gate::State as GateState;
 use crate::ids::TeamId;
 
 /// The deployment the card is about.
@@ -15,8 +16,12 @@ pub struct LiveDeploy {
 	pub project: i64,
 	pub name: String,
 	pub status: DeploymentStatus,
-	/// The health check has started (only a deployment with a health gate has one).
-	pub health: bool,
+	/// Built from git, as opposed to a ready-made image.
+	pub git: bool,
+	/// The application waits for a health check.
+	pub gated: bool,
+	/// Where the health check stands, once it has started.
+	pub gate: Option<GateState>,
 }
 
 /// The deployment in flight, else one that just ended: live for two minutes, failed for ten.
@@ -38,8 +43,9 @@ pub async fn live_deploy(
 	}
 	sqlx::query_as::<_, LiveDeploy>(
 		"SELECT d.id, a.id AS application, a.project_id AS project, a.name::TEXT AS name,
-			d.status,
-			EXISTS (SELECT 1 FROM deployment_health h WHERE h.deployment_id = d.id) AS health
+			d.status, a.source_kind = 'git' AS git,
+			EXISTS (SELECT 1 FROM application_health c WHERE c.application_id = a.id) AS gated,
+			(SELECT h.state FROM deployment_health h WHERE h.deployment_id = d.id) AS gate
 		FROM applications a
 		JOIN projects p ON p.id = a.project_id
 		CROSS JOIN LATERAL (

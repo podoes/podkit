@@ -1199,9 +1199,26 @@ async fn a_running_application_with_a_build_on_its_way_shows_both_and_counts_as_
 	assert_contains(main, "Building\u{2026}");
 	// The banner names what is on its way, and the summary counts it as running and building.
 	assert_contains(main, "class=\"ui-res-deploy\"");
-	for step in ["Clone", "Build", "Start", "Health check", "Switch traffic"] {
+	// A git source without a health check: four steps, the same on the application's page.
+	for step in ["Clone", "Build", "Start", "Switch traffic"] {
 		assert_contains(main, step);
 	}
+	assert_not_contains(main, "Health check");
+	// A ready-made image is pulled, never cloned or built, and a health check adds its step.
+	sqlx::query("UPDATE applications SET source_kind = 'image', image = 'nginx:1', repo_url = NULL WHERE id = 5001")
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query("INSERT INTO application_health (application_id, kind) VALUES (5001, 'http')")
+		.execute(&db)
+		.await
+		.unwrap();
+	let (_, _, image) = get_html(&app, &uri, Some(&cookie)).await;
+	let image = page_main(&image);
+	for step in ["Pull", "Start", "Health check", "Switch traffic"] {
+		assert_contains(image, &format!(">{step}</li>"));
+	}
+	assert_not_contains(image, ">Clone</li>");
 	// A push names the deployment by the first line of its commit.
 	sqlx::query(
 		"INSERT INTO autodeploy_pushes (application_id, git_ref, message, state, deployment_id) \
