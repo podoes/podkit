@@ -74,6 +74,7 @@ pub fn graph(doc: &Doc) -> Option<Graph> {
 			nodes: Vec::new(),
 			edges: Vec::new(),
 			domains: Vec::new(),
+			placed: HashMap::new(),
 		},
 		at: HashMap::new(),
 	};

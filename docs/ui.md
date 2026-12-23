@@ -28,3 +28,34 @@ runtime with `format!`; those get no CSS and nothing reports it. It also can't
 tell when a class generates the wrong CSS: encre-css 0.21.1's `divide-y` puts
 its border on the wrong side, so use row borders instead, and it has no
 `size-*` (write `h-4 w-4`).
+
+## Staging changes on the project canvas
+
+Each wire and unlink on the canvas opens a confirmation. **Add to batch** keeps the
+change for later, **Apply now** makes it at once. A bar under the map lists the
+staged changes and says what redeploys. Pending links are dashed and labelled
+with a `+`, links about to be removed are struck through. Remove one line with its
+button or the Delete key.
+
+**Apply** checks the whole list again against the project as it is now, and your
+permissions for all of it. If one change is no longer valid, nothing runs. Then
+the changes run in order and each affected resource redeploys once, at the end. If
+a change fails, the earlier ones stay (and redeploy), the later ones do not run,
+and they stay in the bar to retry. There is no rollback.
+
+The list lives in your browser tab: it survives a reload, and nobody else sees it.
+A batch holds up to 50 changes.
+
+## Arranging the project canvas
+
+Drag a node to put it where you want it inside its environment. With a node focused,
+**Alt** and an arrow key moves it one step, and **Shift** as well moves it ten.
+**Escape** gives up a drag. The places are saved for the whole team, and if two people
+move the same node, the last move wins. A new resource takes the first free place, so
+it never lands on one you moved. A moved node can lie over a network it is not on:
+the small name on each node says which network it is on. Environment clones keep the
+places.
+
+**Tidy** forgets the saved places of the environments in view, for everyone, and
+returns to the automatic layout. It asks first. Moving and tidying need permission to
+update the project.

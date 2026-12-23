@@ -16,6 +16,8 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId, UserId};
 use crate::models::{self, ModelStatus, NewModel};
 use crate::networks::{self, ResourceKind};
+use crate::projects::graph::positions;
+use crate::projects::overview;
 use crate::quotas::required::Required;
 use crate::shared_env::resolve;
 use crate::shared_env::{self, Scope};
@@ -335,6 +337,18 @@ pub async fn apply(
 			user,
 		)
 		.await?;
+	}
+
+	// Canvas places follow the nodes.
+	for pair in &pairs {
+		let kind = match pair.kind {
+			Kind::Application => overview::ResourceKind::Application,
+			Kind::Database => overview::ResourceKind::Database,
+			Kind::Stack => overview::ResourceKind::Stack,
+			Kind::Model => overview::ResourceKind::Model,
+			Kind::Cron => continue,
+		};
+		positions::copy(&mut *conn, env.id, kind, pair.source, pair.id).await?;
 	}
 
 	// The private network of the environment, as private as the source's.

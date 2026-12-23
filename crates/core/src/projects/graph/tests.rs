@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::layout::{Layout, Rect, layout};
-use super::rules::{self, Intent, Step};
+use super::rules::{self, Change, Intent, Step};
 use super::{
 	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, build, wire,
 };
@@ -99,6 +99,7 @@ fn graph(envs: &[(i64, &str)], nodes: Vec<Node>, mut edges: Vec<Edge>) -> Graph 
 		nodes,
 		edges,
 		domains: Vec::new(),
+		placed: std::collections::HashMap::new(),
 	}
 }
 
@@ -1139,4 +1140,441 @@ async fn graph_a_new_password_flags_referencing_applications_until_they_deploy(d
 	let (_, url) = env.iter().find(|(k, _)| k == "DATABASE_URL").unwrap();
 	assert!(url.contains(":rotated-password@"), "{url}");
 	assert!(outdated().await.is_empty());
+}
+
+// --- staged batches -----------------------------------------------------------------------------
+
+fn wires(from: NodeKey, to: &[NodeKey]) -> Vec<Change> {
+	to.iter().map(|to| Change::Wire { from, to: *to }).collect()
+}
+
+#[test]
+fn graph_batch_judges_each_change_against_the_ones_before_it() {
+	let api = app(1, 1, "api");
+	let g = graph(
+		&[(1, "Production")],
+		vec![api, dbn(1, 1, "main"), dbn(2, 1, "reports")],
+		Vec::new(),
+	);
+	let b = rules::batch(&g, &wires(a(1), &[d(1), d(2)]));
+	assert_eq!(b.refused, None);
+	let redeploy = Step::Redeploy { node: a(1) };
+	assert_eq!(
+		b.steps(),
+		vec![
+			Step::SetVariable {
+				node: a(1),
+				key: "DATABASE_URL".to_owned()
+			},
+			Step::SetVariable {
+				node: a(1),
+				key: "REPORTS_URL".to_owned()
+			},
+			redeploy,
+		]
+	);
+	// The same wire twice clashes with the staged one, not with anything stored.
+	let twice = rules::batch(&g, &wires(a(1), &[d(1), d(1)]));
+	assert_eq!(twice.items.len(), 1);
+	assert_eq!(
+		twice.refused.unwrap().0,
+		"Already connected through DATABASE_URL"
+	);
+	// A name already in use is never overwritten.
+	let mut taken = g;
+	taken.nodes[0].env_keys = vec!["DATABASE_URL".to_owned(), "REPORTS_URL".to_owned()];
+	assert_eq!(
+		rules::batch(&taken, &wires(a(1), &[d(2)])).steps()[0],
+		Step::SetVariable {
+			node: a(1),
+			key: "REPORTS_2_URL".to_owned()
+		}
+	);
+}
+
+#[test]
+fn graph_batch_a_wire_and_its_unwire_cancel() {
+	let g = graph(
+		&[(1, "Production")],
+		vec![app(1, 1, "api"), dbn(1, 1, "main"), dbn(2, 1, "reports")],
+		Vec::new(),
+	);
+	let mut list = wires(a(1), &[d(1), d(2)]);
+	list.push(Change::Unwire {
+		from: a(1),
+		to: d(1),
+		kind: EdgeKind::Variable,
+		label: "DATABASE_URL".to_owned(),
+	});
+	let b = rules::batch(&g, &list);
+	assert_eq!(b.changes, wires(a(1), &[d(2)]));
+	assert_eq!(b.refused, None);
+	// With the first wire gone, the second takes the usual name.
+	assert_eq!(
+		b.steps()[0],
+		Step::SetVariable {
+			node: a(1),
+			key: "DATABASE_URL".to_owned()
+		}
+	);
+}
+
+#[test]
+fn graph_batch_unwires_a_network_link_named_by_its_label() {
+	let mut one = app(1, 1, "one");
+	one.nets = vec![net(1, "left", false), net(2, "right", false)];
+	let mut two = app(2, 1, "two");
+	two.nets = vec![net(2, "right", false)];
+	let edges = super::network_edges(&[one.clone(), two.clone()]);
+	assert_eq!(edges.len(), 1, "drawn across two frames");
+	let g = graph(&[(1, "Production")], vec![one, two], edges);
+	let b = rules::batch(
+		&g,
+		&[Change::Unwire {
+			from: a(1),
+			to: a(2),
+			kind: EdgeKind::Network,
+			label: "right".to_owned(),
+		}],
+	);
+	assert_eq!(b.refused, None);
+	assert!(b.graph.edges.is_empty());
+}
+
+#[test]
+fn graph_batch_the_clients_list_is_parsed_strictly() {
+	let ok = r#"[{"op":"wire","from":"a-1","to":"d-2"}]"#;
+	assert_eq!(rules::parse_changes(ok).unwrap(), wires(a(1), &[d(2)]));
+	let too_long = format!(
+		"[{}]",
+		vec![r#"{"op":"wire","from":"a-1","to":"d-2"}"#; rules::MAX_CHANGES + 1].join(",")
+	);
+	for bad in [
+		r#"[{"op":"wire","from":"a-1","to":"d-2","path":"/x"}]"#,
+		r#"[{"op":"drop","from":"a-1","to":"d-2"}]"#,
+		r#"[{"op":"wire","from":"x-1","to":"d-2"}]"#,
+		"{}",
+		"<script>",
+		&too_long,
+	] {
+		assert!(rules::parse_changes(bad).is_err(), "{bad}");
+	}
+}
+
+impl F {
+	async fn apply(&self, changes: &[Change]) -> wire::Outcome {
+		wire::apply_batch(&self.state, self.user, self.t(), self.p(), changes)
+			.await
+			.unwrap()
+	}
+
+	/// Makes every insert into `table` fail, to stop a change part of the way.
+	async fn break_inserts(&self, table: &str) {
+		sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+			"CREATE FUNCTION broken() RETURNS trigger LANGUAGE plpgsql AS
+				$$ BEGIN RAISE EXCEPTION 'broken'; END $$;
+			CREATE TRIGGER broken BEFORE INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION broken();"
+		)))
+		.execute(&self.db)
+		.await
+		.unwrap();
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_applies_three_wires_with_one_redeploy(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let dbs = [
+		d(f.database("main", None).await),
+		d(f.database("reports", None).await),
+		d(f.database("audit", None).await),
+	];
+	f.deployed(web).await;
+	let before = count(&f.db, "deployments").await;
+
+	let done = f.apply(&wires(a(web), &dbs)).await;
+	assert_eq!(done.applied, 3);
+	assert!(done.failed.is_none() && done.staging.refused.is_none());
+	assert_eq!(done.redeployed, vec!["web"]);
+	assert_eq!(count(&f.db, "deployments").await, before + 1);
+	// What the preview named is what was written.
+	assert_eq!(f.value("DATABASE_URL").await, "${{db.main.url}}");
+	assert_eq!(f.value("REPORTS_URL").await, "${{db.reports.url}}");
+	assert_eq!(f.value("AUDIT_URL").await, "${{db.audit.url}}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_a_missing_permission_for_one_change_runs_none(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	let (_, model) = seed_model(&f.db, f.team, f.project, "qwen", "running", None).await;
+	let role = member_role(&f.db, f.team, "alice").await;
+	// Only the model link needs it; the database wire alone would be allowed.
+	revoke_permission(&f.db, role, "update", "application").await;
+
+	let done = f.apply(&wires(a(web), &[d(pg), m(model)])).await;
+	assert!(
+		matches!(done.staging.refused, Some((1, ServerError::Forbidden))),
+		"{:?}",
+		done.staging.refused
+	);
+	assert_eq!(done.applied, 0);
+	assert_eq!(count(&f.db, "env_vars").await, 0);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_a_failing_change_stops_the_rest_and_keeps_what_ran(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	let later = f.database("later", None).await;
+	let (_, model) = seed_model(&f.db, f.team, f.project, "qwen", "running", None).await;
+	f.deployed(web).await;
+	f.break_inserts("application_models").await;
+	let before = count(&f.db, "deployments").await;
+
+	let list = wires(a(web), &[d(pg), m(model), d(later)]);
+	let done = f.apply(&list).await;
+	assert_eq!(done.applied, 1);
+	assert!(done.failed.is_some());
+	assert_eq!(done.remaining(), &list[1..]);
+	assert_eq!(count(&f.db, "env_vars").await, 1, "the third did not run");
+	// The change that ran is still redeployed.
+	assert_eq!(done.redeployed, vec!["web"]);
+	assert_eq!(count(&f.db, "deployments").await, before + 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_batch_reports_a_redeploy_that_fails_after_its_changes(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let pg = f.database("main", None).await;
+	f.deployed(web).await;
+	f.break_inserts("deployments").await;
+
+	let done = f.apply(&wires(a(web), &[d(pg)])).await;
+	assert_eq!(done.applied, 1);
+	assert!(done.failed.is_none() && done.redeployed.is_empty());
+	assert_eq!(done.redeploy_failed.len(), 1);
+	assert_eq!(done.redeploy_failed[0].0, "web");
+	assert_eq!(count(&f.db, "env_vars").await, 1);
+}
+
+// --- saved places ---------------------------------------------------------------------------
+
+/// Where a node is relative to its environment's frame.
+fn within(g: &Graph, l: &Layout, key: NodeKey) -> (i32, i32) {
+	let env = g.node(key).unwrap().environment;
+	let frame = &l.envs.iter().find(|f| f.env == env).unwrap().rect;
+	(l.pos[&key].0 - frame.x, l.pos[&key].1 - frame.y)
+}
+
+#[test]
+fn graph_layout_a_saved_place_wins_and_a_covered_node_takes_a_free_one() {
+	let mut g = storefront();
+	let before = layout(&g);
+	// api is dropped onto what worker computes to.
+	let taken = within(&g, &before, a(2));
+	g.placed.insert(a(1), taken);
+	let after = layout(&g);
+	assert_eq!(within(&g, &after, a(1)), taken);
+	let api = after.rect_of(a(1)).unwrap();
+	for n in g.nodes.iter().filter(|n| n.key != a(1)) {
+		let r = after.rect_of(n.key).unwrap();
+		assert!(!api.overlaps(&r), "{} is under the placed node", n.key);
+	}
+	// Only what it covered gave way, down its own column.
+	assert_eq!(within(&g, &after, a(2)).0, taken.0);
+	assert!(within(&g, &after, a(2)).1 > taken.1);
+	assert_eq!(within(&g, &after, d(1)), within(&g, &before, d(1)));
+	assert_eq!(after, layout(&g), "the same input gives the same output");
+	// A place is relative to its frame: one environment alone shows what all of them do.
+	g.placed.insert(a(3), (400, 200));
+	let one = g.clone().only(EnvironmentId(2));
+	assert_eq!(within(&one, &layout(&one), a(3)), (400, 200));
+	assert_eq!(within(&g, &layout(&g), a(3)), (400, 200));
+}
+
+#[test]
+fn graph_layout_frames_follow_placed_nodes_and_environments_stay_apart() {
+	let mut g = shapes();
+	for n in &mut g.nodes {
+		n.nets = vec![net(1, "front", false)];
+	}
+	let keys: Vec<NodeKey> = g.nodes.iter().map(|n| n.key).collect();
+	let computed = layout(&g);
+	let mut rng = Lcg(11);
+	for _ in 0..40 {
+		g.placed.clear();
+		for key in &keys {
+			if rng.next(3) == 0 {
+				let x = i32::try_from(rng.next(3000)).unwrap();
+				let y = i32::try_from(rng.next(2000)).unwrap();
+				g.placed.insert(*key, super::positions::snap(x, y));
+			}
+		}
+		let l = layout(&g);
+		for (key, at) in &g.placed {
+			assert_eq!(within(&g, &l, *key), *at);
+		}
+		for (i, x) in keys.iter().enumerate() {
+			let rx = l.rect_of(*x).unwrap();
+			let env = g.node(*x).unwrap().environment;
+			let frame = &l.envs.iter().find(|f| f.env == env).unwrap().rect;
+			assert!(frame.contains(&rx), "{x} left its environment");
+			let net = l.nets.iter().find(|f| f.env == env).unwrap();
+			assert!(net.rect.contains(&rx), "{x} left its network");
+			for y in &keys[i + 1..] {
+				if !(g.placed.contains_key(x) && g.placed.contains_key(y)) {
+					assert!(!rx.overlaps(&l.rect_of(*y).unwrap()), "{x} overlaps {y}");
+				}
+			}
+		}
+		for (i, x) in l.envs.iter().enumerate() {
+			for y in &l.envs[i + 1..] {
+				assert!(!x.rect.overlaps(&y.rect), "environments overlap");
+			}
+		}
+	}
+	g.placed.clear();
+	assert_eq!(layout(&g), computed);
+}
+
+impl F {
+	async fn place(&self, key: NodeKey, x: i32, y: i32) -> crate::error::AppResult<(i32, i32)> {
+		super::positions::save(&self.state, self.user, self.t(), self.p(), key, x, y).await
+	}
+
+	/// One node of every kind, each placed.
+	async fn placed_nodes(&self) -> [NodeKey; 4] {
+		let web = self.application("web", None).await;
+		let pg = self.database("main", None).await;
+		let (_, model) =
+			seed_model(&self.db, self.team, self.project, "qwen", "running", None).await;
+		sqlx::query(
+			"INSERT INTO stacks (id, project_id, server_id, name, slug, compose_yaml, env)
+			VALUES (7001, $1, $2, 'cache', 'cache', 'services: {}', ''::bytea)",
+		)
+		.bind(self.project)
+		.bind(self.server)
+		.execute(&self.db)
+		.await
+		.unwrap();
+		let keys = [a(web), d(pg), m(model), s(7001)];
+		for key in keys {
+			self.place(key, 640, 320).await.unwrap();
+		}
+		keys
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_a_saved_place_is_snapped_bounded_and_replaced(db: PgPool) {
+	let f = F::new(db).await;
+	let web = a(f.application("web", None).await);
+	assert_eq!(f.place(web, 101, 3).await.unwrap(), (104, 48));
+	assert_eq!(f.graph().await.placed[&web], (104, 48));
+	assert_eq!(
+		f.place(web, i32::MAX, i32::MIN).await.unwrap(),
+		(10_000, 48)
+	);
+	assert_eq!(f.graph().await.placed[&web], (10_000, 48));
+	assert_eq!(count(&f.db, "canvas_positions").await, 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_deleting_a_resource_of_any_kind_removes_its_place(db: PgPool) {
+	let f = F::new(db).await;
+	let keys = f.placed_nodes().await;
+	assert_eq!(f.graph().await.placed.len(), 4);
+	for (left, key) in (0..4).rev().zip(keys) {
+		sqlx::query(sqlx::AssertSqlSafe(format!(
+			"DELETE FROM {} WHERE id = $1",
+			super::positions::table(key.kind)
+		)))
+		.bind(key.id)
+		.execute(&f.db)
+		.await
+		.unwrap();
+		assert_eq!(count(&f.db, "canvas_positions").await, left, "{key}");
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_every_node_kind_has_the_trigger_that_forgets_its_place(db: PgPool) {
+	for kind in NodeKey::KINDS {
+		let table = super::positions::table(kind);
+		let args: Option<Vec<u8>> = sqlx::query_scalar(
+			"SELECT tgargs FROM pg_trigger WHERE tgname = $1 AND tgrelid = $2::regclass",
+		)
+		.bind(format!("{table}_forget_canvas_position"))
+		.bind(table)
+		.fetch_optional(&db)
+		.await
+		.unwrap();
+		assert_eq!(
+			args,
+			Some(format!("{}\0", kind.slug()).into_bytes()),
+			"{table}"
+		);
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_placing_and_tidying_need_update_project_and_the_projects_own_node(db: PgPool) {
+	let f = F::new(db).await;
+	let web = a(f.application("web", None).await);
+	f.place(web, 640, 320).await.unwrap();
+
+	let (bob_token, bob_team) = user_with_team(&f.app, "bob").await;
+	let (_, project) = call(
+		&f.app,
+		"POST",
+		&format!("/api/v1/teams/{bob_team}/projects"),
+		Some(&bob_token),
+		Some(json!({ "name": "mine", "slug": "mine" })),
+	)
+	.await;
+	let bob = UserId(user_id(&f.db, "bob").await);
+	let theirs = ProjectId(project["id"].as_i64().unwrap());
+	// Alice's node named inside Bob's own project, and Alice's project by Bob.
+	let err = super::positions::save(&f.state, bob, TeamId(bob_team), theirs, web, 8, 8)
+		.await
+		.unwrap_err();
+	assert!(matches!(err, ServerError::NotFound), "{err:?}");
+	super::positions::tidy(&f.state, bob, TeamId(bob_team), theirs, None)
+		.await
+		.unwrap();
+	assert!(
+		super::positions::tidy(&f.state, bob, f.t(), f.p(), None)
+			.await
+			.is_err()
+	);
+
+	let role = member_role(&f.db, f.team, "alice").await;
+	revoke_permission(&f.db, role, "update", "project").await;
+	let err = f.place(web, 8, 8).await.unwrap_err();
+	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
+	let err = super::positions::tidy(&f.state, f.user, f.t(), f.p(), None)
+		.await
+		.unwrap_err();
+	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
+	assert_eq!(f.graph().await.placed[&web], (640, 320));
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_tidy_forgets_one_environments_places_only(db: PgPool) {
+	let f = F::new(db).await;
+	let staging = f.environment("Staging").await;
+	let web = a(f.application("web", None).await);
+	let other = a(f.application("other", Some(staging)).await);
+	f.place(web, 640, 320).await.unwrap();
+	f.place(other, 640, 320).await.unwrap();
+	super::positions::tidy(&f.state, f.user, f.t(), f.p(), Some(EnvironmentId(staging)))
+		.await
+		.unwrap();
+	let placed = f.graph().await.placed;
+	assert_eq!(placed.keys().copied().collect::<Vec<_>>(), [web]);
 }

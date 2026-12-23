@@ -77,9 +77,10 @@ Rules the layout engine follows:
 
 1. Environments sit side by side (left to right in the environment order), top aligned. If the combined width would force the zoom under 60 % at the common 1440 px width, the engine stacks them instead.
 2. Inside an environment, nodes are in **layers** (columns): layer 0 are nodes nothing points to (apps, stacks), layer *n* is one step further down a link. Databases and models land in the last layer.
-3. Rows are **banded per network**: each network gets a band of rows, plus one unnetworked band. A frame is the bounding box of its band, so a frame can **never overlap a non-member**.
+3. Rows are **banded per network**: each network gets a band of rows, plus one unnetworked band. A frame is the bounding box of its band, so in the computed layout it never overlaps a non-member. A node the team placed (rule 6) breaks that: its network frame is then the bounding box of its members and may overlap other nodes. Nodes draw above frames and each carries its network name as a small tag, so overlap does not read as membership.
 4. A node belongs to exactly one *drawing* network (its first). If it is in more, the others are shown as a **ghost** reference (dashed outline, name only, links to the real node) inside the other frame, and its links to that frame use the **Network** kind. Not in this mockup (every node has at most one network); I2 builds it when it appears in real data.
 5. Networks with no member in an environment are not drawn.
+6. A node can be dragged (or moved with Alt and the arrows) anywhere inside its own environment frame, on an 8 px grid. The place is shared by the team, relative to the frame, and the frame grows to hold it. An unplaced node the placed one would cover steps down its column to the first free slot. Environment frames never overlap. **Tidy** forgets the places, after asking.
 
 ## 2. States
 
@@ -156,7 +157,7 @@ The client lights candidates from a server-rendered `data-targets` list per node
 
 ### 3.3 Confirm popover
 
-Anchored to the target node (right of it, flipped left if it would leave the viewport), `.dlg` skin, 380 px. Light dismiss and Esc cancel. **Focus lands on the primary button**, because nothing destructive is on offer (a wire adds, never removes) and a keyboard user should be able to confirm with one Enter. Closing returns focus to the source node.
+**Add to batch** is the primary button; **Apply now** runs the one change at once, and is left out when the change only makes sense after what is already staged. Anchored to the target node (right of it, flipped left if it would leave the viewport), `.dlg` skin, 380 px. Light dismiss and Esc cancel. **Focus lands on the primary button**, because nothing destructive is on offer (a wire adds, never removes) and a keyboard user should be able to confirm with one Enter. Closing returns focus to the source node.
 
 ```
 (plug)  Connect storefront-api to postgres-16
@@ -175,6 +176,12 @@ The lead sentence is the one-line version for people who read one line; the tabl
 
 On confirm the node flips to **Deploying** (240 ms status flip), the link draws in, a toast says *"storefront-api linked to postgres-16. Redeploying"*, and the live status stream moves it back to Running.
 
+### 3.3a Staged changes
+
+The page keeps a list of changes (`cvStaged`, mirrored to `sessionStorage` per project); `POST …/canvas/stage` answers with their combined effect and `…/canvas/apply` runs them. The server stores nothing. Each change is judged against the project with the earlier ones applied, and a wire followed by its unwire cancels out.
+
+On the map a pending link is dashed accent with a `+` label, a pending removal is faint with its label struck through, and a node that will redeploy says **Redeploys**. Positions do not move until Apply. The bar under the map has the count, what redeploys, **Discard**, **Apply n changes** and one line per step with **Remove** (or Delete). After a partial failure it also lists what was applied, what failed and what did not run.
+
 ### 3.4 Removing a link
 
 Click the link's label (or Enter on it) → menu: **Open variables**, **Unlink…**. Unlink opens a standard destructive confirm dialog (Cancel focused) naming what is removed: the variable, and the network membership only if nothing else in the project needs it. Not mocked beyond the menu.
@@ -184,6 +191,8 @@ Click the link's label (or Enter on it) → menu: **Open variables**, **Unlink�
 | Input | Action |
 |---|---|
 | Drag empty canvas | pan (`cursor: grab` → `grabbing`) |
+| Drag a node | move it (with permission to update the project); Escape cancels |
+| Alt + arrows, with Shift | move the focused node by 8 px, by 80 px |
 | Wheel / two-finger scroll | pan (so a trackpad feels native and the page never zooms by accident) |
 | **Ctrl or ⌘ + wheel**, pinch | zoom at the pointer, `exp(-deltaY × .01)` (pinch is two-pointer tracking, specified here, not in the prototype) |
 | `+` `-` `0` `F` | zoom in, out, 100 %, fit (also the toolbar buttons) |
@@ -209,13 +218,13 @@ Below 50 % nothing is interactive except open (click) and focus; wiring needs `c
 
 ## 5. Minimap: none
 
-A project has at most about 100 nodes (§9) laid out in a **fixed, server-computed layout** with a reliable Fit. A minimap earns its place on free-form infinite canvases where you can get lost; here:
+A project has at most about 100 nodes (§9) laid out in a **server-computed layout** (with the places the team chose) and a reliable Fit. A minimap earns its place on free-form infinite canvases where you can get lost; here:
 
 - **Fit** (`F`), the per-environment zoom buttons and the list view get you anywhere in one step.
 - A minimap is a second render of every node plus its own hit-testing and drag logic (about 1.2 KB of JS and a second SVG per page), and on a 1440 px screen it would cover the legend or the corner you need for the confirm popover.
 - On a 100-node project the overview LOD *is* a minimap that you can also click.
 
-Revisit if a single environment ever goes past 100 nodes, or if the layout becomes user-editable.
+Revisit if a single environment ever goes past 100 nodes, or if people get lost among placed nodes.
 
 ## 6. Keyboard model
 

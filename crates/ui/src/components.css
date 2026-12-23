@@ -2234,6 +2234,13 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-cv-edge[data-kind="gateway"].is-hl, .ui-cv-edge[data-kind="gateway"].is-sel { stroke-width: 2.5; }
 .ui-cv-edge-band { stroke: var(--primary); stroke-dasharray: none; stroke-width: 2; pointer-events: none; }
 .ui-cv-edge-band[data-ok="false"] { stroke: var(--destructive-mark); stroke-dasharray: 4 4; }
+.ui-cv-edge[data-staged="add"] { stroke: var(--primary); stroke-dasharray: 6 5; stroke-width: 2; }
+.ui-cv-edge[data-staged="remove"] { stroke-dasharray: 2 4; opacity: 0.55; }
+.ui-cv-elabel[data-staged="add"] { border-color: var(--primary); border-style: dashed; color: var(--primary-text); }
+.ui-cv-elabel[data-staged="remove"], .ui-cv-gone { text-decoration: line-through; }
+/* A staged link shows its mark whatever the labels toggle says */
+.ui-cv[data-labels="off"] .ui-cv-elabel[data-staged]:not(:hover, :focus-visible, .is-hl) { opacity: 1; }
+.ui-cv-redeploys { padding: 0 var(--s-2); border-radius: var(--r-sm); background-color: var(--primary-soft); color: var(--primary-text); font-size: var(--fs-xs); line-height: 18px; }
 .ui-cv-elabel { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; display: inline-flex; align-items: center; gap: var(--s-2); max-width: calc(var(--cv-gap, 112px) - var(--s-2)); height: 20px; padding: 0 var(--s-3); border: var(--bw) solid var(--border-strong); border-radius: var(--r-pill); background-color: var(--log); color: var(--ink-soft); font: var(--fw-regular) var(--fs-xs) / 1 var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: opacity var(--dur-2) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
 .ui-cv-elabel .ui-icon { width: 11px; height: 11px; flex: none; }
 .ui-cv-elabel:hover, .ui-cv-elabel.is-hl, .ui-cv-elabel[aria-expanded="true"] { border-color: var(--primary); color: var(--primary-text); }
@@ -2331,6 +2338,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-cv-legend path { fill: none; stroke: var(--input); stroke-width: 1.6; }
 .ui-cv-legend .g { stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 2.25; }
 .ui-cv-legend .n { stroke-dasharray: 7 5; }
+.ui-cv-legend .staged { stroke: var(--primary); stroke-dasharray: 6 5; }
 .ui-cv-linking { position: absolute; left: 50%; top: var(--s-4); translate: -50% 0; z-index: 9; display: flex; align-items: center; gap: var(--s-4); max-width: calc(100% - var(--s-6)); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border: var(--bw) solid var(--primary); border-radius: var(--r-lg); background-color: var(--popover); box-shadow: var(--sh-3); font-size: var(--fs-sm); white-space: nowrap; }
 .ui-cv-linking[hidden] { display: none; }
 .ui-cv-linking span { overflow: hidden; text-overflow: ellipsis; }

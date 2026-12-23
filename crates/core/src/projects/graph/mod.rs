@@ -1,15 +1,19 @@
 //! The project graph: what the canvas draws. Nodes are a project's resources, groups are its
 //! environments and the networks they sit on, edges are the links between resources.
 //!
-//! Nothing here is stored. The graph is computed from the tables that already hold the truth
-//! (resources, network memberships, model links, and the env vars an application was given),
-//! so the canvas can never disagree with the pages of the resources themselves.
+//! The graph is computed from the tables that already hold the truth (resources, network
+//! memberships, model links, and the env vars an application was given), so the canvas can
+//! never disagree with the pages of the resources themselves. The one thing stored for the
+//! canvas itself is where the team placed nodes.
 //!
-//! - `rules`: which two nodes may be wired and what wiring them changes (pure).
+//! - `rules`: which two nodes may be wired, what wiring them changes, and what a batch of
+//!   staged changes adds up to (pure).
 //! - `layout`: the deterministic layout in columns by role (pure).
+//! - `positions`: the places the team chose, over the computed layout.
 //! - `wire`: applies a plan through the existing services, and undoes it.
 
 pub mod layout;
+pub mod positions;
 pub mod rules;
 pub mod wire;
 
@@ -18,6 +22,8 @@ mod tests;
 
 use std::collections::HashMap;
 use std::fmt;
+
+use serde::{Deserialize, Serialize};
 
 use super::Project;
 use super::overview::{self, Pick, ResourceKind, ResourceStatus};
@@ -32,13 +38,21 @@ use crate::{env_vars, scope};
 /// A resource of the graph: its kind and id. The wire format is `a-12`, `d-3`, `m-5`, `s-2`
 /// (application, database, model, stack); it is what `id="n-…"`, `data-targets` and the
 /// signals carry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct NodeKey {
 	pub kind: ResourceKind,
 	pub id: i64,
 }
 
 impl NodeKey {
+	const KINDS: [ResourceKind; 4] = [
+		ResourceKind::Application,
+		ResourceKind::Database,
+		ResourceKind::Model,
+		ResourceKind::Stack,
+	];
+
 	#[must_use]
 	pub const fn new(kind: ResourceKind, id: i64) -> Self {
 		Self { kind, id }
@@ -57,16 +71,25 @@ impl NodeKey {
 	#[must_use]
 	pub fn parse(text: &str) -> Option<Self> {
 		let (prefix, id) = text.split_once('-')?;
-		let kind = [
-			ResourceKind::Application,
-			ResourceKind::Database,
-			ResourceKind::Model,
-			ResourceKind::Stack,
-		]
-		.into_iter()
-		.find(|k| prefix.len() == 1 && prefix.starts_with(Self::prefix(*k)))?;
+		let kind = Self::KINDS
+			.into_iter()
+			.find(|k| prefix.len() == 1 && prefix.starts_with(Self::prefix(*k)))?;
 		let id: i64 = id.parse().ok()?;
 		(id > 0).then_some(Self { kind, id })
+	}
+}
+
+impl TryFrom<String> for NodeKey {
+	type Error = &'static str;
+
+	fn try_from(text: String) -> Result<Self, Self::Error> {
+		Self::parse(&text).ok_or("not a resource of the canvas")
+	}
+}
+
+impl From<NodeKey> for String {
+	fn from(key: NodeKey) -> Self {
+		key.to_string()
 	}
 }
 
@@ -191,9 +214,11 @@ impl Node {
 	}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum EdgeKind {
 	/// An application got a database's connection variable.
+	#[serde(rename = "env")]
 	Variable,
 	/// An application reaches a model through the podkit gateway.
 	Gateway,
@@ -269,6 +294,8 @@ pub struct Graph {
 	pub edges: Vec<Edge>,
 	/// By hostname and path.
 	pub domains: Vec<DomainNode>,
+	/// Where the team placed nodes, relative to their environment's frame.
+	pub placed: HashMap<NodeKey, (i32, i32)>,
 }
 
 impl Graph {
@@ -570,6 +597,7 @@ pub async fn build(
 	}
 
 	Ok(Graph {
+		placed: positions::load(s, project.id, &nodes).await?,
 		domains: shown,
 		project,
 		environments,

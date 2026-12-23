@@ -3,6 +3,7 @@
 mod apps;
 mod builds;
 mod canary;
+mod canvas;
 mod common;
 mod containers;
 mod dns;
@@ -62,6 +63,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),
+	("canvas.batch.apply", scenario!(canvas::batch_apply)),
 	("autodeploy.forgejo", scenario!(forgejo::autodeploy)),
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
