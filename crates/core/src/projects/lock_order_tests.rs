@@ -126,7 +126,7 @@ async fn a_preview_copying_an_application_and_the_delete_of_its_server_do_not_de
 /// Every table with a foreign key to `servers`, and what a delete of the server does with its
 /// rows. A table that is not here has not been read for its lock order against
 /// `servers::service::remove`: read it (the table is in `verification/README.md`), then add it.
-const SERVER_TABLES: [(&str, &str); 27] = [
+const SERVER_TABLES: [(&str, &str); 28] = [
 	("app_build_settings", "SET NULL"),
 	("application_moves", "SET NULL"),
 	("applications", "RESTRICT"),
@@ -153,13 +153,14 @@ const SERVER_TABLES: [(&str, &str); 27] = [
 	("server_metrics", "CASCADE"),
 	("server_tunnels", "CASCADE"),
 	("stacks", "RESTRICT"),
+	("volume_sources", "RESTRICT"),
 	("volumes", "RESTRICT"),
 ];
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn every_table_that_points_at_a_server_has_been_read_for_its_lock_order(db: PgPool) {
 	let found: Vec<(String, String)> = sqlx::query_as(
-		"SELECT DISTINCT c.conrelid::regclass::text,
+		"SELECT DISTINCT c.conrelid::regclass::text COLLATE \"C\",
 			CASE c.confdeltype WHEN 'c' THEN 'CASCADE' WHEN 'r' THEN 'RESTRICT'
 				WHEN 'n' THEN 'SET NULL' ELSE c.confdeltype::text END
 		FROM pg_constraint c WHERE c.contype = 'f' AND c.confrelid = 'servers'::regclass
