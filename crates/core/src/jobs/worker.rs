@@ -281,6 +281,12 @@ async fn claim_one(
 			SELECT j.id FROM jobs j
 			WHERE j.status = 'queued' AND j.run_after <= NOW()
 				AND NOT EXISTS (SELECT 1 FROM jobs r WHERE r.status = 'running' AND r.lock_key = j.lock_key)
+				-- A job on a data volume holds the lock of every application that mounts it, so
+				-- a stop-mode copy and a mounter's deploy never run together.
+				AND NOT EXISTS (SELECT 1 FROM jobs r JOIN volume_mounts m
+					ON (r.lock_key = 'volume:' || m.volume_id AND j.lock_key = 'app:' || m.application_id)
+						OR (r.lock_key = 'app:' || m.application_id AND j.lock_key = 'volume:' || m.volume_id)
+					WHERE r.status = 'running')
 				AND (j.kind IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')
 					OR (SELECT COUNT(*) FROM jobs r WHERE r.status = 'running' AND r.server_id = j.server_id
 						AND r.kind NOT IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')) < $1)

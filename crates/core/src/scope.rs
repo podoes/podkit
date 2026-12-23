@@ -180,7 +180,10 @@ pub async fn resource_server(db: &PgPool, team: TeamId, id: ServerId) -> AppResu
 			OR EXISTS (SELECT 1 FROM models m JOIN projects p ON p.id = m.project_id
 				WHERE m.server_id = servers.id AND p.team_id = $1)
 			OR EXISTS (SELECT 1 FROM stacks k JOIN projects p ON p.id = k.project_id
-				WHERE k.server_id = servers.id AND p.team_id = $1))",
+				WHERE k.server_id = servers.id AND p.team_id = $1)
+			OR EXISTS (SELECT 1 FROM volumes v JOIN environments e ON e.id = v.environment_id
+				JOIN projects p ON p.id = e.project_id
+				WHERE v.server_id = servers.id AND p.team_id = $1))",
 	)
 	.bind(team)
 	.bind(id)

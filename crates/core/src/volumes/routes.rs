@@ -1,23 +1,55 @@
-use axum::extract::{Path, State};
-use axum::routing::{delete, post};
+use axum::extract::{Path, Query, State};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use super::{Volume, service};
+use super::service::{self, Change, Detail, NewStandalone, Summary};
+use super::{AppVolume, Volume, VolumeKind};
 use crate::auth::AuthUser;
+use crate::environments::EnvironmentFilter;
 use crate::error::AppResult;
-use crate::ids::{ApplicationId, ProjectId, TeamId, VolumeId};
+use crate::ids::{ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, VolumeId};
 use crate::state::AppState;
 
+/// `/teams/{team_id}/projects/{project_id}/volumes`.
 pub fn router() -> Router<AppState> {
 	Router::new()
+		.route("/", post(create_volume).get(list_volumes))
+		.route(
+			"/{volume_id}",
+			get(get_volume).patch(update_volume).delete(remove_volume),
+		)
+}
+
+/// `.../applications/{application_id}/volumes`.
+pub fn app_router() -> Router<AppState> {
+	Router::new()
 		.route("/", post(create).get(list))
-		.route("/{volume_id}", delete(remove))
+		.route("/{volume_id}", put(attach).merge(delete(detach)))
 }
 
 #[derive(Deserialize)]
 pub struct CreateVolumeRequest {
 	pub mount_path: String,
+}
+
+#[derive(Deserialize)]
+pub struct AttachRequest {
+	pub mount_path: String,
+	#[serde(default)]
+	pub read_only: bool,
+}
+
+#[derive(Deserialize)]
+pub struct NewVolumeRequest {
+	#[serde(default)]
+	pub environment_id: Option<EnvironmentId>,
+	pub name: String,
+	pub kind: VolumeKind,
+	#[serde(default)]
+	pub server_id: Option<ServerId>,
+	#[serde(default)]
+	pub content: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -28,36 +60,112 @@ pub struct DeleteVolumeResponse {
 /// Adds a volume to an application. It is only mounted from the next
 /// deploy on; the running container is untouched. Caller must hold
 /// `create volume` on the team.
-pub async fn create(
+async fn create(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path((team, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
 	Json(body): Json<CreateVolumeRequest>,
-) -> AppResult<Json<Volume>> {
+) -> AppResult<Json<AppVolume>> {
 	let volume = service::create(&s.db, user.id, team, project, app, &body.mount_path).await?;
 	Ok(Json(volume))
 }
 
 /// Lists an application's volumes; caller must hold `read volume` on the
 /// team.
-pub async fn list(
+async fn list(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path((team, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
-) -> AppResult<Json<Vec<Volume>>> {
+) -> AppResult<Json<Vec<AppVolume>>> {
 	Ok(Json(
 		service::list(&s.db, user.id, team, project, app).await?,
 	))
 }
 
-/// Removes the volume and its data from the server, then its row. A volume
-/// still mounted by a running container is refused: stop the application
-/// first. Caller must hold `delete volume` on the team.
-pub async fn remove(
+async fn attach(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, VolumeId)>,
+	Json(body): Json<AttachRequest>,
+) -> AppResult<Json<AppVolume>> {
+	Ok(Json(
+		service::attach(
+			&s.db,
+			user.id,
+			team,
+			project,
+			app,
+			id,
+			&body.mount_path,
+			body.read_only,
+		)
+		.await?,
+	))
+}
+
+/// Detaches; a volume made from this application that nothing else mounts goes with its data.
+async fn detach(
 	State(s): State<AppState>,
 	user: AuthUser,
 	Path((team, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, VolumeId)>,
 ) -> AppResult<Json<DeleteVolumeResponse>> {
-	let id = service::remove(&s, user.id, team, project, app, id).await?;
+	service::detach(&s, user.id, team, project, app, id).await?;
+	Ok(Json(DeleteVolumeResponse { id }))
+}
+
+async fn create_volume(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project)): Path<(TeamId, ProjectId)>,
+	Json(body): Json<NewVolumeRequest>,
+) -> AppResult<Json<Volume>> {
+	let new = NewStandalone {
+		environment_id: body.environment_id,
+		name: body.name,
+		kind: body.kind,
+		server_id: body.server_id,
+		content: body.content,
+	};
+	Ok(Json(
+		service::create_volume(&s, user.id, team, project, new).await?,
+	))
+}
+
+async fn list_volumes(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project)): Path<(TeamId, ProjectId)>,
+	Query(filter): Query<EnvironmentFilter>,
+) -> AppResult<Json<Vec<Summary>>> {
+	Ok(Json(
+		service::list_in_project(&s.db, user.id, team, project, filter.environment_id).await?,
+	))
+}
+
+async fn get_volume(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, VolumeId)>,
+) -> AppResult<Json<Detail>> {
+	Ok(Json(service::get(&s, user.id, team, project, id).await?))
+}
+
+async fn update_volume(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, VolumeId)>,
+	Json(body): Json<Change>,
+) -> AppResult<Json<Detail>> {
+	Ok(Json(
+		service::update(&s, user.id, team, project, id, body).await?,
+	))
+}
+
+async fn remove_volume(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, VolumeId)>,
+) -> AppResult<Json<DeleteVolumeResponse>> {
+	let id = service::remove(&s, user.id, team, project, id).await?;
 	Ok(Json(DeleteVolumeResponse { id }))
 }

@@ -1071,7 +1071,7 @@ async fn a_single_service_template_becomes_an_image_application(db: PgPool) {
 	assert_eq!(app.container_port, 80);
 	assert_eq!(app.slug, "gotify");
 	let volumes: Vec<String> =
-		sqlx::query_scalar("SELECT mount_path FROM volumes WHERE application_id = $1")
+		sqlx::query_scalar("SELECT mount_path FROM volume_mounts WHERE application_id = $1")
 			.bind(id)
 			.fetch_all(&s.db)
 			.await

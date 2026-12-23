@@ -25,6 +25,8 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::live::{Chunk, StoredLine, error_line, stored_log};
 use crate::{error, sse};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::ids::{TeamId, UserId};
 use podkit_core::log_search::levels_for;
@@ -464,6 +466,7 @@ fn tail_chunks(tail: Tail) -> BoxStream<'static, Chunk> {
 pub async fn stream(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Query(params): Query<Params>,
 ) -> Response {
 	let now = OffsetDateTime::now_utc();
@@ -505,7 +508,11 @@ pub async fn stream(
 	} else {
 		stream::iter(head).boxed()
 	};
-	stored_log(chunks, LOG_ID, s.shutdown.clone())
+	stored_log(
+		chunks,
+		LOG_ID,
+		StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+	)
 }
 
 #[cfg(test)]

@@ -558,7 +558,7 @@ scenarios = ["smoke.shell"]
 id = "volumes"
 title = "Attach persistent volumes to applications and back them up"
 doc = "docs/api.md"
-paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs"]
+paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs", "crates/ui/src/pages/apps/volumes.rs", "crates/ui/src/pages/backups/volume.rs"]
 scenarios = ["volumes.backup.live"]
 
 [[feature]]

@@ -30,7 +30,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::iac::doc::{AppDoc, DatabaseDoc, Doc, EnvironmentDoc, ProjectDoc, StackDoc};
+use crate::iac::doc::{
+	AppDoc, DatabaseDoc, Doc, EnvironmentDoc, MountDoc, ProjectDoc, StackDoc, VolumeDoc,
+};
 use crate::iac::objects::{Secrets, names};
 
 pub use routes::router;
@@ -340,6 +342,8 @@ pub struct AppSpec {
 	pub vars: Vec<(String, String)>,
 	/// Secrets that are not variables: `git_token`, `registry_username`, `registry_password`.
 	pub credentials: Vec<(&'static str, String)>,
+	/// File mounts as `(path, content)`: each becomes a file volume of the environment.
+	pub files: Vec<(String, String)>,
 }
 
 /// What a compose stack is, before its secrets are decided.
@@ -472,6 +476,7 @@ impl Builder {
 				stacks: BTreeMap::new(),
 				models: BTreeMap::new(),
 				cron: BTreeMap::new(),
+				volumes: BTreeMap::new(),
 			},
 		);
 		self.report.counts.environments += 1;
@@ -550,6 +555,7 @@ impl Builder {
 			mut app,
 			vars,
 			credentials,
+			files,
 		} = spec;
 		let key = unique(&slugify(&name), |n| {
 			self.doc
@@ -581,10 +587,54 @@ impl Builder {
 		app.volumes.sort();
 		app.volumes.dedup();
 		self.report.counts.volumes += app.volumes.len();
+		self.file_volumes(at, &key, &mut app, files);
 		self.report.counts.apps += 1;
 		let env = self.env_mut(at)?;
 		env.apps.insert(key.clone(), app);
 		Some(key)
+	}
+
+	/// The file volumes of an application's file mounts, mounted into it. A name is the file's,
+	/// with the application's when the environment has one already.
+	fn file_volumes(
+		&mut self,
+		at: &Place,
+		app_name: &str,
+		app: &mut AppDoc,
+		files: Vec<(String, String)>,
+	) {
+		for (path, content) in files {
+			let Some(env) = self.env_mut(at) else {
+				return;
+			};
+			let file = path.rsplit('/').find(|p| !p.is_empty()).unwrap_or("file");
+			let mut name = file.chars().take(60).collect::<String>();
+			if env.volumes.contains_key(&name) {
+				let base = format!("{app_name}-{file}")
+					.chars()
+					.take(55)
+					.collect::<String>();
+				name = unique(&base, |n| env.volumes.contains_key(n));
+			}
+			let secret = secret_name(&at.project, &at.env, &name, "#content");
+			env.volumes.insert(
+				name.clone(),
+				VolumeDoc {
+					kind: Some("file".to_owned()),
+					server: None,
+					content: Some(names::placeholder(&secret)),
+				},
+			);
+			self.secrets.insert(secret, content);
+			app.mounts.insert(
+				name,
+				MountDoc {
+					path,
+					read_only: true,
+				},
+			);
+			self.report.counts.volumes += 1;
+		}
 	}
 
 	/// Adds a database.

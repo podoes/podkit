@@ -79,13 +79,13 @@ An Owner takes someone out of the team with `DELETE /api/v1/teams/{team}/members
 Removing ends what the team itself controls, and nothing else:
 
 - **Tokens.** Every API token the person made in this team is deleted in the same transaction, so each stops working at once (`401`). A token that is being made while the removal runs does not survive it. Their tokens in other teams are untouched.
-- **Session.** Their session keeps signing them in, to the teams they are still in. The removed team answers `404` to it on every route, like any team that is not theirs. An open terminal in the team is closed within 15 seconds.
+- **Session.** Their session keeps signing them in, to the teams they are still in. The removed team answers `404` to it on every route, like any team that is not theirs. Open terminals, log streams and playground answers in the team are closed within 15 seconds; a log stream ends with its `end` event.
 - **Invites.** Open invites to their address in this team are deleted, so an old link cannot bring them back, and open invites they sent go if their sender may no longer make them.
 - **Single sign-on.** A provider of this team does not add them again at their next sign-in, whatever case the provider spells their address in and even if their account is deleted and made again: the removal is remembered by the address in lower case. A sign-in through a provider also finds an existing account whose address differs only in case instead of making a second one (and refuses when two accounts differ only in case and neither is exact). Adding them or inviting them again ends the removal.
 - **Queued deploys.** A deploy they queued and that has not started fails, as for a suspended person. Restores and restore drills they queued still run.
 - **Notifications.** Their read marks for the team are dropped; the team's events are not shown to someone outside the team.
 
-What stays, because it does not depend on the person being a member: **open log and event streams** they already had (they run until the client closes them or the container ends, as for a suspended account; tracked in #545), **secrets they could read** (an application's webhook secret still starts deploys at `POST /api/v1/webhooks/deploy/{id}`, environment variable values and database passwords they saw are still valid), **scheduled tasks and notification channels they created** (they keep running and keep sending events to their webhook or address), and everything they made in the team (applications, deployments, …), which stays with the team. After removing someone you do not trust, rotate the webhook secrets, database passwords and variables they could see, and review the scheduled tasks and notification channels. Their account and their other teams are untouched.
+What stays, because it does not depend on the person being a member: **secrets they could read** (an application's webhook secret still starts deploys at `POST /api/v1/webhooks/deploy/{id}`, environment variable values and database passwords they saw are still valid), **scheduled tasks and notification channels they created** (they keep running and keep sending events to their webhook or address), and everything they made in the team (applications, deployments, …), which stays with the team. After removing someone you do not trust, rotate the webhook secrets, database passwords and variables they could see, and review the scheduled tasks and notification channels. Their account and their other teams are untouched.
 
 An Owner lists and revokes the API tokens members made in the team. It needs the `read api_token` and `delete api_token` permissions, which only Owner holds and no role can be given by someone who lacks them, and the `root` scope for a token:
 
@@ -209,6 +209,35 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $T/roles/$ROLE            
 
 The audit log records `role.create`, `role.update` and `role.delete`.
 
+## Volumes
+
+See [volumes.md](volumes.md) for what they are. Under `/api/v1/teams/{team}/projects/{project}`:
+
+```sh
+curl -b "$C" "$P/volumes?environment_id=7"   # read volume; size and mounters, never content
+curl -b "$C" -H 'content-type: application/json' $P/volumes \
+  -d '{"name": "nginx.conf", "kind": "file", "content": "server { listen 80; }\n"}'
+# → {"id": …, "environment_id": …, "server_id": null, "name": "nginx.conf", "kind": "file",
+#    "standalone": true, "size": 22, "podman_name": "podkit-vol-…", "created_at": "…"}
+curl -b "$C" -H 'content-type: application/json' $P/volumes \
+  -d '{"name": "uploads", "kind": "data", "server_id": 1}'
+curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volumes/34 \
+  -d '{"mount_path": "/etc/nginx/nginx.conf", "read_only": true}'
+```
+
+| Request | Needs | What it does |
+|---|---|---|
+| `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file |
+| `GET /volumes/{id}` | `read volume` | with `mounted_by` and, for a file and a caller with `update volume` (an API token also needs `read:sensitive`), `content` |
+| `PATCH /volumes/{id}` | `update volume` | `name`, or a file's `content`; redeploys nothing, the answer lists `mounted_by` |
+| `DELETE /volumes/{id}` | `delete volume` | `409` naming the applications while mounted |
+| `PUT /applications/{app}/volumes/{volume}` | `update application`, `read volume` | attach: `mount_path`, `read_only`; `400` for another environment or a data volume on another server, `409` for a taken path |
+| `DELETE /applications/{app}/volumes/{volume}` | `update application`, `read volume`; `delete volume` when the data goes | detach; a volume made from this application that nothing else mounts is deleted |
+| `GET`, `POST /applications/{app}/volumes` | `read volume`, `create volume` | the application's mounts; `{"mount_path": "/data"}` makes a data volume of its own |
+
+Each `…/volumes/{volume}/backups` route of an application also exists as `…/volumes/{volume}/backups`
+of the project.
+
 ## Move an application, drain a server
 
 Moves an application to another server of the team. It keeps its settings, variables, domains, volumes' contents and history; only its server changes. How it goes depends on the application:
@@ -238,7 +267,7 @@ curl -s -H "Authorization: Bearer $PK_TOKEN" $A/moves      # the last ten, newes
 
 `GET …/move?backup_target_id=5` judges volume moves as if that destination were picked. Reading needs `read application` and `read server`; moving needs `update application` and `read server`, plus `create backup` when volumes are copied, and for a token the `write` scope. A move is `queued`, `running`, then `succeeded`, `failed` or `cancelled`; `step` says what it does now or how it ended, `deployment_id` is the deploy it started on the target. While it runs, deploys, restarts and rollbacks of the application answer `409`. The event is `app.move`.
 
-**Draining** a server moves every application that can move to one server you pick, one at a time (quick ones first, the ones that stop last), and marks the server draining: it is left out of the create forms, creating an application, database, stack or model file on it answers `409`, and builds that would go to it run where the application runs. Databases, stacks, models and model files stay, with the reason in the report; scheduled tasks that run an image of their own are pointed at the target. The mark stays after the drain ends, until you take it off. Applications that other teams run on a server you lent them move too, as long as their team may use the target (lend it to them first); otherwise they stay and the report says so. One with volumes on a lent server stays too, without being stopped: volume backups do not reach lent servers.
+**Draining** a server moves every application that can move to one server you pick, one at a time (quick ones first, the ones that stop last), and marks the server draining: it is left out of the create forms, creating an application, database, stack or model file on it answers `409`, and builds that would go to it run where the application runs. Databases, stacks, models and model files stay, with the reason in the report; scheduled tasks that run an image of their own are pointed at the target. The mark stays after the drain ends, until you take it off. Applications that other teams run on a server you lent them move too, as long as their team may use the target (lend it to them first); otherwise they stay and the report says so. One with volumes on a lent server is copied through backup destinations of its own team, never one picked for the drain: each volume needs a destination chosen on its Backups page, or the application stays, without being stopped. When archiving or restoring one fails, the drain report does not repeat the storage error; that team reads it on the volume's Backups page.
 
 ```sh
 S=$PODKIT/api/v1/teams/$TEAM/servers/$SERVER
@@ -298,7 +327,7 @@ team has a CPU limit, so set a CPU limit on the application.` See [quotas](quota
 
 Nothing under `/api/v1/instance` is for an API token, whatever its scopes and whoever its user is: a token belongs to one team, and the instance's settings (limits, defaults, outbound policy, backup of podkit itself, the console) are the administrator's own, with a signed-in session. `PUT /api/v1/teams/{team}/usage/limits` and `POST /api/v1/templates/refresh` (the catalog is the whole instance's) are the same. A token gets `403` on all of them.
 
-`/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend and delete
+`/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend, reset the second factors of and delete
 people and teams and hand the administrator role over. Administrator's session only: a token gets `403`, anyone else
 `404`. See [administration](administration.md). `GET /api/v1/instance/teams/{id}` also says whether the team can be deleted and why not (`resources.deletable`, `resources.blockers`).
 

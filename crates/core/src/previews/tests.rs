@@ -1387,7 +1387,7 @@ async fn previews_environment_has_a_fresh_database_and_none_of_production(db: Pg
 		.await
 		.unwrap();
 	}
-	crate::volumes::insert(&r.db, w.app.id, "/data")
+	crate::volumes::seed(&r.db, w.app.id, "/data")
 		.await
 		.unwrap();
 
@@ -1424,8 +1424,10 @@ async fn previews_environment_has_a_fresh_database_and_none_of_production(db: Pg
 		.unwrap();
 	assert_eq!(kinds, ["preview"], "{kinds:?}");
 	// The application's volumes exist again, empty: they have their own names.
-	let prod_volumes = crate::volumes::list(&r.db, w.app.id).await.unwrap();
-	let preview_volumes = crate::volumes::list(&r.db, p.preview_application_id.unwrap())
+	let prod_volumes = crate::volumes::mounts_of_app(&r.db, w.app.id)
+		.await
+		.unwrap();
+	let preview_volumes = crate::volumes::mounts_of_app(&r.db, p.preview_application_id.unwrap())
 		.await
 		.unwrap();
 	assert_eq!(preview_volumes.len(), 1);
@@ -2256,7 +2258,7 @@ async fn previews_an_application_with_previews_is_not_deleted(db: PgPool) {
 	);
 	// The row itself is not deleted while one is left either, which is what holds against a
 	// preview opened after the first look.
-	let late = applications::service::delete_row(&r.st, w.app.id).await;
+	let late = applications::service::delete_row(&r.st, w.app.id, false).await;
 	assert!(
 		matches!(&late, Err(ServerError::Conflict(m)) if m.contains("1 preview(s)")),
 		"{late:?}"
@@ -2269,7 +2271,7 @@ async fn previews_an_application_with_previews_is_not_deleted(db: PgPool) {
 	);
 	let one = r.preview(&w, 1).await.unwrap();
 	previews::delete(&r.db, one.id).await.unwrap();
-	applications::service::delete_row(&r.st, w.app.id)
+	applications::service::delete_row(&r.st, w.app.id, false)
 		.await
 		.unwrap();
 	assert!(

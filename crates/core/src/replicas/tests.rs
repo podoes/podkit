@@ -449,7 +449,7 @@ async fn replicas_deploy_spec_is_generated_from_the_setting(db: PgPool) {
 async fn replicas_refused_with_volumes_unless_shared(db: PgPool) {
 	let s = Setup::new(db).await;
 	let id = s.application("web2").await;
-	crate::volumes::insert(&s.db, ApplicationId(id), "/data")
+	crate::volumes::seed(&s.db, ApplicationId(id), "/data")
 		.await
 		.unwrap();
 
@@ -480,7 +480,7 @@ async fn replicas_a_volume_added_later_stops_the_deploy_before_anything_starts(d
 	let s = Setup::new(db).await;
 	let id = s.application("web3").await;
 	s.save(id, &scaled(2)).await.unwrap();
-	crate::volumes::insert(&s.db, ApplicationId(id), "/data")
+	crate::volumes::seed(&s.db, ApplicationId(id), "/data")
 		.await
 		.unwrap();
 	let refused = s.spec(id).await.unwrap_err();

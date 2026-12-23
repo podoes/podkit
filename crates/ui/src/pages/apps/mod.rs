@@ -75,6 +75,7 @@ mod sleep;
 mod tailnet;
 mod terminal_tab;
 mod volumes;
+pub(crate) use volumes::redeploy;
 mod webhooks;
 
 #[cfg(test)]

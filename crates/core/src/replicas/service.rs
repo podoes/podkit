@@ -77,7 +77,7 @@ pub async fn settings(
 	let app = scope::application(db, team, project, app).await?;
 	Ok(Settings {
 		config: config(db, app.id).await?.unwrap_or_default(),
-		volumes: crate::volumes::list(db, app.id).await?.len(),
+		volumes: crate::volumes::data_mounts(db, app.id).await?,
 	})
 }
 
@@ -98,7 +98,7 @@ pub async fn save(
 	authorize(db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(db, team, project, app).await?;
 	new.validate()?;
-	let volumes = crate::volumes::list(db, app.id).await?.len();
+	let volumes = crate::volumes::data_mounts(db, app.id).await?;
 	new.check_volumes(volumes)?;
 	crate::canary::check_volumes(db, app.id, volumes, new.is_scaled()).await?;
 	if new.is_scaled()

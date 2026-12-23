@@ -26,6 +26,8 @@ use crate::live::job_log;
 use crate::sse::js_string;
 use crate::status::{poll, status_badge};
 use crate::{error, shell, sse};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::environments::clone::plan::Plan;
 use podkit_core::environments::clone::service::{self, Input};
@@ -522,10 +524,16 @@ async fn progress(
 async fn log_stream(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, id)): Path<(TeamId, ProjectId, CloneId)>,
 ) -> Response {
 	match service::get(&s.db, ctx.user.id, ctx.team.id, project, id).await {
-		Ok(clone) => job_log(&s, clone.job_id, "clone-log"),
+		Ok(clone) => job_log(
+			&s,
+			clone.job_id,
+			"clone-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => log_failure(&e),
 	}
 }

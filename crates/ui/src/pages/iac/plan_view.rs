@@ -36,6 +36,7 @@ fn kind_name(kind: podkit_core::iac::objects::Kind) -> &'static str {
 		podkit_core::iac::objects::Kind::App => "Application",
 		podkit_core::iac::objects::Kind::Database => "Database",
 		podkit_core::iac::objects::Kind::Stack => "Stack",
+		podkit_core::iac::objects::Kind::Volume => "Volume",
 		podkit_core::iac::objects::Kind::Model => "Model",
 		podkit_core::iac::objects::Kind::Network => "Network",
 		podkit_core::iac::objects::Kind::Environment => "Environment",

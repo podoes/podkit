@@ -75,6 +75,7 @@ fn new_app(port: i32) -> AppDoc {
 		registry_password: None,
 		domains: Vec::new(),
 		volumes: Vec::new(),
+		mounts: std::collections::BTreeMap::new(),
 		env: std::collections::BTreeMap::new(),
 		models: Vec::new(),
 	}
@@ -247,6 +248,7 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 			app: doc,
 			vars,
 			credentials,
+			files: Vec::new(),
 		},
 	);
 }

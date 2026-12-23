@@ -1562,14 +1562,14 @@ async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
 	let (app, _) = app_and_state(db.clone()).await;
 	let (cookie, team) = ui_session(&app, "alice").await;
 	let estate = seed_estate(&db, team).await;
-	sqlx::query(
-		"INSERT INTO volumes (id, application_id, name, mount_path) \
-		 VALUES (1, $1, 'podkit-vol-1', '/data')",
+	let name = podkit_core::volumes::seed(
+		&db,
+		podkit_core::ids::ApplicationId(estate.storefront),
+		"/data",
 	)
-	.bind(estate.storefront)
-	.execute(&db)
 	.await
-	.unwrap();
+	.unwrap()
+	.name;
 	let page = format!("/teams/{team}/servers/{}", estate.server);
 
 	let (s, _, body) = get_html(&app, &format!("{page}/containers"), Some(&cookie)).await;
@@ -1584,13 +1584,13 @@ async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
 	let (s, _, body) = get_html(&app, &format!("{page}/volumes"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
 	let main = page_main(&body);
-	assert_contains(main, "podkit-vol-1");
+	assert_contains(main, &name);
 	assert_contains(main, "/data");
 
 	// A role without `read volume` sees no volume, only why.
 	let role = member_role(&db, team, "alice").await;
 	revoke_permission(&db, role, "read", "volume").await;
 	let (_, _, body) = get_html(&app, &format!("{page}/volumes"), Some(&cookie)).await;
-	assert_not_contains(page_main(&body), "podkit-vol-1");
+	assert_not_contains(page_main(&body), &name);
 	assert_contains(page_main(&body), "permission to see volumes");
 }

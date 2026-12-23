@@ -152,6 +152,10 @@ pub async fn resources(
 			SELECT 'model', name, 2, id FROM models WHERE project_id = $1
 			UNION ALL
 			SELECT 'stack', name, 3, id FROM stacks WHERE project_id = $1
+			UNION ALL
+			SELECT 'volume', v.label, 4, v.id FROM volumes v
+				JOIN environments e ON e.id = v.environment_id
+				WHERE e.project_id = $1 AND v.standalone
 		) r ORDER BY ord, id",
 	)
 	.bind(id.0)

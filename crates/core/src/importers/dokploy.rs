@@ -169,6 +169,7 @@ fn new_app(port: i32) -> AppDoc {
 		registry_password: None,
 		domains: Vec::new(),
 		volumes: Vec::new(),
+		mounts: std::collections::BTreeMap::new(),
 		env: std::collections::BTreeMap::new(),
 		models: Vec::new(),
 	}
@@ -243,27 +244,31 @@ fn routes(b: &mut Builder, at: &str, row: &Value) -> Routes {
 	out
 }
 
-fn mounts(b: &mut Builder, at: &str, row: &Value) -> Vec<String> {
+/// The paths of the named volumes and the `(path, content)` of the file mounts.
+fn mounts(b: &mut Builder, at: &str, row: &Value) -> (Vec<String>, Vec<(String, String)>) {
 	let mut volumes = Vec::new();
+	let mut files = Vec::new();
 	for m in array(row, "mounts") {
 		let Some(path) = text(m, "mountPath") else {
 			continue;
 		};
 		match text(m, "type").unwrap_or("volume") {
 			"volume" => volumes.push(path.to_owned()),
-			"bind" => b.unmapped(
-				ObjectKind::Volume,
-				at,
-				format!("bind mount {path} is not supported; only named volumes are"),
-			),
+			"file" => files.push((
+				path.to_owned(),
+				m.get("content")
+					.and_then(Value::as_str)
+					.unwrap_or_default()
+					.to_owned(),
+			)),
 			_ => b.unmapped(
 				ObjectKind::Volume,
 				at,
-				format!("file mount {path} is not supported"),
+				format!("bind mount {path} is not supported; only named volumes and files are"),
 			),
 		}
 	}
-	volumes
+	(volumes, files)
 }
 
 /// Settings of an application that podkit has no field for. Reported when they are set.
@@ -381,7 +386,8 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 	doc.domains = route.hosts;
 	doc.memory_mb = text(app, "memoryLimit").and_then(memory);
 	doc.cpu = text(app, "cpuLimit").and_then(cpus);
-	doc.volumes = mounts(b, &shown, app);
+	let (volumes, files) = mounts(b, &shown, app);
+	doc.volumes = volumes;
 	let mut credentials = Vec::new();
 
 	let source = text(app, "sourceType").unwrap_or("github");
@@ -586,6 +592,7 @@ fn application(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			app: doc,
 			vars,
 			credentials,
+			files,
 		},
 	);
 }
@@ -648,8 +655,8 @@ fn compose(b: &mut Builder, snap: &Snapshot, at: &Place, id: &str) {
 			});
 		}
 	}
-	let volumes = mounts(b, &shown, row);
-	if !volumes.is_empty() {
+	let (volumes, files) = mounts(b, &shown, row);
+	if !volumes.is_empty() || !files.is_empty() {
 		b.check(
 			ObjectKind::Stack,
 			&shown,

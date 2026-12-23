@@ -208,6 +208,7 @@ fn covered_url(team: TeamId, c: &Covered) -> String {
 			None => format!("/teams/{team}/projects/{}/apps/{id}/volumes", c.project),
 		},
 		Owner::Stack(id) => format!("{}/volumes", stack_url(team, c.project, id.0)),
+		Owner::Volume(id) => super::volume::volume_url(team, c.project, id),
 	}
 }
 
@@ -217,7 +218,7 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 	let url = covered_url(ctx.team.id, c);
 	let data = match c.owner {
 		Owner::Database(_) => Resource::Database,
-		Owner::Application(_) | Owner::Stack(_) => Resource::Volume,
+		Owner::Application(_) | Owner::Stack(_) | Owner::Volume(_) => Resource::Volume,
 	};
 	let restore = c.restorable && ctx.perms.can(Action::Update, data);
 	let add = c.schedule.is_none() && ctx.perms.can(Action::Update, Resource::Backup);

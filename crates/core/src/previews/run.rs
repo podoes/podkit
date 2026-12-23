@@ -356,9 +356,15 @@ async fn teardown(
 			.await
 			.map_err(|e| failed(e.to_string()))?
 		{
-			applications::delete(&state.db, app.id)
-				.await
-				.map_err(|e| db_failure(&e))?;
+			// Its copies of the volumes go with it; what was on the server is gone above.
+			async {
+				let mut tx = state.db.begin().await?;
+				crate::volumes::drop_with_application(&mut tx, app.id, true).await?;
+				applications::delete(&mut *tx, app.id).await?;
+				tx.commit().await
+			}
+			.await
+			.map_err(|e| db_failure(&e))?;
 		}
 		environments::delete(&state.db, env).await.map_err(|e| {
 			tracing::error!(preview = preview.id.0, "cannot remove the environment: {e}");

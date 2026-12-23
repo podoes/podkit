@@ -1,8 +1,9 @@
-//! The Volumes page: persistent storage mounted into the container.
+//! The Volumes page: what is mounted into the container.
 //!
-//! Deleting a volume deletes its files, so each row has a confirmation dialog that says so
-//! and starts on Cancel. A failure (the agent unreachable, the application still running) is
-//! shown inside the dialog, which stays open, and the row stays.
+//! A volume made here that nothing else mounts is deleted with its data when its row goes, so
+//! that row has a confirmation dialog that says so and starts on Cancel. Any other row only
+//! detaches. A failure (the agent unreachable, the application still running) is shown inside
+//! the dialog, which stays open, and the row stays.
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -15,27 +16,32 @@ use serde_json::json;
 
 use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, project_url, saved_slot};
 use crate::components::{
-	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_section, dialog,
-	dialog_cancel, dialog_open_button, empty_state, icon, later_controls, later_notice, table,
+	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
+	card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
-use crate::pages::volume_backups::{self as vb, Kind};
+use crate::pages::volume_backups::{self as vb, Kind, Listing};
 use crate::sse::js_string;
 use crate::{error, sse};
-use podkit_core::applications::service as applications;
+use podkit_core::applications::service::{self as applications, ApplicationView};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::deployments;
+use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId, VolumeId};
 use podkit_core::state::AppState;
-use podkit_core::volume_backups::subject::Owner;
-use podkit_core::volumes::Volume;
-use podkit_core::volumes::service as volumes;
+use podkit_core::volumes::VolumeKind;
+use podkit_core::volumes::service::{self as volumes, Summary};
 
 pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/volumes",
 			get(volumes_page).post(volume_add),
+		)
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/volumes/attach",
+			post(volume_attach),
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/volumes/{volume_id}/delete",
@@ -46,57 +52,181 @@ pub fn router() -> Router<AppState> {
 /// The add dialog's id.
 const ADD: &str = "volume-add";
 
-fn delete_dialog(base: &str, volume: &Volume) -> Markup {
-	let id = format!("volume-delete-{}", volume.id);
+/// Whether the application's page deploys it after a change to what it mounts: it runs, and
+/// the caller may deploy.
+async fn redeploys(s: &AppState, ctx: &TeamCtx, app: ApplicationId) -> bool {
+	ctx.perms.can(Action::Create, Resource::Deployment)
+		&& deployments::latest_running(&s.db, app)
+			.await
+			.is_ok_and(|d| d.is_some())
+}
+
+/// Redeploys each of `apps` that runs, for a caller who may deploy. How many were.
+///
+/// # Errors
+/// The deploy was refused.
+pub(crate) async fn redeploy(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	apps: &[ApplicationId],
+) -> Result<usize, ServerError> {
+	let mut deployed = 0;
+	for app in apps {
+		if redeploys(s, ctx, *app).await {
+			podkit_core::deployments::service::deploy(s, ctx.user.id, ctx.team.id, project, *app)
+				.await?;
+			deployed += 1;
+		}
+	}
+	Ok(deployed)
+}
+
+/// What the page is drawn from.
+#[allow(
+	clippy::struct_excessive_bools,
+	reason = "what the caller may do, and whether it redeploys, each asked once"
+)]
+struct View {
+	app: ApplicationView,
+	/// The volumes of the application's environment.
+	all: Vec<Summary>,
+	can_add: bool,
+	can_delete: bool,
+	can_attach: bool,
+	redeploys: bool,
+}
+
+impl View {
+	async fn load(
+		s: &AppState,
+		ctx: &TeamCtx,
+		project: ProjectId,
+		app: ApplicationView,
+	) -> Result<Self, ServerError> {
+		let all = volumes::list_in_project(
+			&s.db,
+			ctx.user.id,
+			ctx.team.id,
+			project,
+			Some(app.environment_id),
+		)
+		.await?;
+		Ok(Self {
+			can_add: ctx.perms.can(Action::Create, Resource::Volume),
+			can_delete: ctx.perms.can(Action::Delete, Resource::Volume),
+			can_attach: ctx.perms.can(Action::Update, Resource::Application),
+			redeploys: redeploys(s, ctx, app.id).await,
+			app,
+			all,
+		})
+	}
+
+	/// The volumes the application mounts, by mount path.
+	fn mounted(&self) -> Vec<(&Summary, &str, bool)> {
+		let mut rows: Vec<_> = self
+			.all
+			.iter()
+			.flat_map(|v| {
+				v.mounted_by
+					.iter()
+					.filter(|m| m.application_id == self.app.id)
+					.map(move |m| (v, m.mount_path.as_str(), m.read_only))
+			})
+			.collect();
+		rows.sort_by_key(|r| r.1);
+		rows
+	}
+
+	/// Whether removing the row deletes the volume: it was made here and nothing else mounts it.
+	fn owned(&self, v: &Summary) -> bool {
+		!v.volume.standalone && v.mounted_by.iter().all(|m| m.application_id == self.app.id)
+	}
+
+	fn removable(&self, v: &Summary) -> bool {
+		if self.owned(v) {
+			self.can_delete
+		} else {
+			self.can_attach
+		}
+	}
+}
+
+fn delete_dialog(base: &str, view: &View, v: &Summary, path: &str) -> Markup {
+	let id = format!("volume-delete-{}", v.volume.id);
 	let post = format!(
 		"@post({})",
-		js_string(&format!("{base}/volumes/{}/delete", volume.id))
+		js_string(&format!("{base}/volumes/{}/delete", v.volume.id))
 	);
+	let owned = view.owned(v);
+	let (title, confirm) = if owned {
+		("Delete this volume?", "Delete volume and its data")
+	} else if view.redeploys {
+		("Detach this volume?", "Detach and redeploy")
+	} else {
+		("Detach this volume?", "Detach")
+	};
 	dialog(
 		&id,
-		"Delete this volume?",
+		title,
 		None,
 		&html! {
 			div class="flex flex-col gap-3" {
 				p {
-					strong { "This permanently deletes all data in " (volume.mount_path) "." }
-					" The files are removed from the server and can't be recovered. The application must be stopped first."
+					@if owned {
+						strong { "This permanently deletes all data in " (path) "." }
+						" The files are removed from the server and can't be recovered. The application must be stopped first."
+					} @else {
+						"This removes the mount at " (path) ". The volume and its data stay."
+					}
 				}
 				p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
 			}
 		},
 		&html! {
 			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Deleting\u{2026}" { "Delete volume and its data" }
+			button type="button" class=(button_class(if owned { Variant::Destructive } else { Variant::Default }, Size::Md)) "data-on:click"=(post)
+				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Working\u{2026}" { (confirm) }
 		},
 	)
 }
 
-/// Each row opens its own confirmation: the dialog names the path it deletes.
-fn volume_list(
-	base: &str,
-	project: &str,
-	volumes: &[Volume],
-	server: &str,
-	can_delete: bool,
-) -> Markup {
-	let rows: Vec<Vec<Markup>> = volumes
+/// Each row opens its own confirmation: the dialog names the path it removes.
+fn volume_list(base: &str, project: &str, view: &View) -> Markup {
+	let mounted = view.mounted();
+	let rows: Vec<Vec<Markup>> = mounted
 		.iter()
-		.map(|volume| {
+		.map(|(v, path, read_only)| {
+			let file = v.volume.kind == VolumeKind::File;
+			let others: Vec<&str> = v
+				.mounted_by
+				.iter()
+				.filter(|m| m.application_id != view.app.id)
+				.map(|m| m.application.as_str())
+				.collect();
+			let kind = if file {
+				"File \u{b7} encrypted".to_owned()
+			} else {
+				format!("Data \u{b7} {}", view.app.server_name)
+			};
 			vec![
-				html! { a class="ui-link break-all" href={ (project) "/volumes/" (volume.id) } { (volume.name) } },
-				// Every volume is a data volume on the application's own server, mounted to be
-				// written to; file and shared volumes are still to come.
-				html! { (badge(Tone::Neutral, &format!("Data \u{b7} {server}"))) },
-				html! { code class="font-mono break-all" { (volume.mount_path) } },
-				html! { (badge(Tone::Neutral, "Read and write")) },
 				html! {
-					@if can_delete {
+					a class="ui-link break-all" href={ (project) "/volumes/" (v.volume.id) } { (v.volume.label) }
+					@if !file { span class="ui-row-sub font-mono" { (v.volume.name) } }
+				},
+				html! { (badge(Tone::Neutral, &kind)) },
+				html! { code class="font-mono break-all" { (path) } },
+				html! { (badge(Tone::Neutral, if *read_only || file { "Read only" } else { "Read and write" })) },
+				html! { @if others.is_empty() { "no one" } @else { (others.join(", ")) } },
+				html! {
+					@if view.removable(v) {
 						(dialog_open_button(
-							&format!("volume-delete-{}", volume.id),
+							&format!("volume-delete-{}", v.volume.id),
 							&button_class(Variant::Ghost, Size::Sm),
-							&html! { (icon("trash-2")) "Delete" span class="sr-only" { " " (volume.mount_path) } },
+							&html! {
+								@if view.owned(v) { (icon("trash-2")) "Delete" } @else { "Detach" }
+								span class="sr-only" { " " (path) }
+							},
 						))
 					}
 				},
@@ -105,7 +235,7 @@ fn volume_list(
 		.collect();
 	html! {
 		div id="volume-list" {
-			@if volumes.is_empty() {
+			@if mounted.is_empty() {
 				(empty_state(
 					"hard-drive",
 					"No volumes yet.",
@@ -114,49 +244,78 @@ fn volume_list(
 				))
 			} @else {
 				div class="ui-card-table" {
-					(table("volume-table", "Volumes of this application", &["Volume", "Kind", "Mount path", "Access", ""], &rows))
+					(table("volume-table", "Volumes of this application", &["Volume", "Kind", "Mount path", "Access", "Shared with", ""], &rows))
 				}
-				@if can_delete {
-					@for volume in volumes { (delete_dialog(base, volume)) }
+				@for (v, path, _) in mounted.iter().filter(|(v, ..)| view.removable(v)) {
+					(delete_dialog(base, view, v, path))
 				}
 			}
 		}
 	}
 }
 
-/// The design's way to mount a volume that already exists, shown and not yet working.
-fn attach_later() -> Markup {
-	html! {
-		section class="ui-box" aria-labelledby="attach-title" {
-			h2 id="attach-title" class="ui-box-title" { "Attach an existing volume" }
-			(later_notice(
-				"Volumes will be created on their own and mounted into several applications, read and write or read only.",
-				Some(&html! { "add a volume here; it belongs to this application." }),
-			))
-			(later_controls("volume-attach", &html! {
-				div class="flex flex-col gap-4" {
-					label class=(LABEL) {
-						"Volume"
-						select class=(SELECT) {
-							button { selectedcontent {} }
-							option { "No volumes to attach" }
+/// The form that mounts a volume which exists already. `elsewhere` names the data volumes
+/// that cannot be mounted here, with their servers.
+fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Markup {
+	let post = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/volumes/attach"))
+	);
+	let choices: Vec<&Summary> = view
+		.all
+		.iter()
+		.filter(|v| v.mounted_by.iter().all(|m| m.application_id != view.app.id))
+		.filter(|v| v.volume.server_id.is_none_or(|s| s == view.app.server_id))
+		.collect();
+	card(&html! {
+		(card_section("Attach an existing volume", Some("A shared volume that several applications write can corrupt its data: mount it read only where the application only reads."), None))
+		(card_content(&html! {
+			div id="volume-attach" class="flex flex-col gap-4" {
+				@if choices.is_empty() {
+					p class="ui-lede" { "No volumes to attach in this environment." }
+				} @else {
+					form class="flex flex-col gap-4" "data-on:submit"=(post) {
+						label class=(LABEL) {
+							"Volume"
+							select class=(SELECT) required "data-bind:attach_volume" {
+								button { selectedcontent {} }
+								option value="" { "Choose a volume" }
+								@for v in &choices {
+									option value=(v.volume.id.to_string()) {
+										(v.volume.label) " \u{b7} "
+										@if v.volume.kind == VolumeKind::File { "File" } @else { "Data \u{b7} " (view.app.server_name) }
+									}
+								}
+							}
+						}
+						label class=(LABEL) {
+							"Mount path"
+							input class={ (INPUT) " font-mono" } type="text" required placeholder="/data" autocomplete="off" spellcheck="false" "data-bind:attach_path";
+							span class="text-xs font-normal text-muted-foreground" { "Where the volume appears inside the container." }
+						}
+						div class="ui-check-row" {
+							input id="attach-read-only" type="checkbox" class="ui-checkbox" "data-bind:attach_ro";
+							label for="attach-read-only" class="ui-check-title" { "Read only" }
+						}
+						@if view.redeploys {
+							p class="text-sm text-muted-foreground" { "Mounting redeploys the application: a brief downtime for one with a data volume." }
+						}
+						(form_error())
+						div class="flex justify-end" {
+							button type="submit" class=(button_class(Variant::Outline, Size::Md)) "data-indicator:_attaching" "data-attr:disabled"="$_attaching" {
+								@if view.redeploys { "Attach and redeploy" } @else { "Attach" }
+							}
 						}
 					}
-					label class=(LABEL) {
-						"Mount path"
-						input class={ (INPUT) " font-mono" } type="text" placeholder="/data/cache";
-					}
-					div class="ui-check-row" {
-						input id="attach-read-only" type="checkbox" class="ui-checkbox";
-						label for="attach-read-only" class="ui-check-title" { "Read only" }
-					}
-					div class="flex justify-end" {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Attach and redeploy" }
+				}
+				@for (volume, server) in elsewhere {
+					p class="ui-hint" role="note" {
+						strong { (volume) } " lives on " (server) " and " (view.app.name) " runs on " (view.app.server_name) ". Use a file volume, or move the app."
 					}
 				}
-			}))
-		}
-	}
+			}
+		}))
+	})
 }
 
 fn add_dialog(base: &str) -> Markup {
@@ -187,13 +346,19 @@ fn add_dialog(base: &str) -> Markup {
 	)
 }
 
-/// The name of the server the application, and so its volumes, live on. Blank if the lookup
-/// fails, which must not undo the change that was just made.
-async fn server_of(s: &AppState, ctx: &TeamCtx, project: ProjectId, app: ApplicationId) -> String {
-	applications::get(&s.db, ctx.user.id, ctx.team.id, project, app)
-		.await
-		.map(|a| a.server_name)
-		.unwrap_or_default()
+async fn elsewhere(s: &AppState, view: &View) -> Vec<(String, String)> {
+	let mut out = Vec::new();
+	for v in &view.all {
+		if let Some(server) = v.volume.server_id.filter(|id| *id != view.app.server_id) {
+			let name = podkit_core::servers::find(&s.db, server)
+				.await
+				.ok()
+				.flatten()
+				.map_or_else(|| "another server".to_owned(), |x| x.name);
+			out.push((v.volume.label.clone(), name));
+		}
+	}
+	out
 }
 
 async fn volumes_page(
@@ -202,16 +367,14 @@ async fn volumes_page(
 	Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
 ) -> Result<Markup, Response> {
 	let (project, app) = load(&s, &ctx, project, app).await?;
-	let list = volumes::list(&s.db, ctx.user.id, ctx.team.id, project.id, app.id)
+	let base = app_url(ctx.team.id, project.id, app.id);
+	let view = View::load(&s, &ctx, project.id, app.clone())
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let base = app_url(ctx.team.id, project.id, app.id);
-	let can_create = ctx.perms.can(Action::Create, Resource::Volume);
-	let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
-	let backups = if list.is_empty() || !ctx.perms.can(Action::Read, Resource::Backup) {
+	let backups = if view.mounted().is_empty() || !ctx.perms.can(Action::Read, Resource::Backup) {
 		html! {}
 	} else {
-		let (views, destinations) = vb::views_for(&s, &ctx, project.id, Owner::App(app.id))
+		let (views, destinations) = vb::views_for(&s, &ctx, project.id, Listing::App(app.id))
 			.await
 			.map_err(|e| error::page(&ctx, &e))?;
 		vb::panel(
@@ -222,10 +385,15 @@ async fn volumes_page(
 			&destinations,
 		)
 	};
+	let attach = if view.can_attach {
+		attach_form(&base, &view, &elsewhere(&s, &view).await)
+	} else {
+		html! {}
+	};
 
 	let content = html! {
-		div class="flex flex-col gap-6" data-signals=(json!({ "volume_path": "", "_error": "" }).to_string()) {
-			@if can_create {
+		div class="flex flex-col gap-6" data-signals=(json!({ "volume_path": "", "attach_volume": "", "attach_path": "", "attach_ro": false, "_error": "" }).to_string()) {
+			@if view.can_add {
 				div class="ui-page-actions" {
 					(dialog_open_button(ADD, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Add a volume" }))
 				}
@@ -235,21 +403,59 @@ async fn volumes_page(
 				(card_section("Mounted here", Some("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."), None))
 				div class="ui-card-list" {
 					div class="ui-card-slot" { (form_error()) }
-					(volume_list(&base, &project_url(ctx.team.id, project.id), &list, &app.server_name, can_delete))
+					(volume_list(&base, &project_url(ctx.team.id, project.id), &view))
 				}
 			}))
+			(attach)
 			(backups)
-			@if can_create { (attach_later()) }
-			@if can_create { (add_dialog(&base)) }
+			@if view.can_add { (add_dialog(&base)) }
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Volumes, &content).await)
+}
+
+/// The list and the form again, after a change.
+async fn refreshed(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+) -> Result<(Markup, Markup), ServerError> {
+	let view = applications::get(&s.db, ctx.user.id, ctx.team.id, project, app).await?;
+	let view = View::load(s, ctx, project, view).await?;
+	let base = app_url(ctx.team.id, project, app);
+	let list = volume_list(&base, &project_url(ctx.team.id, project), &view);
+	let form = attach_form(&base, &view, &elsewhere(s, &view).await);
+	Ok((list, form))
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct VolumeSignals {
 	volume_path: String,
+	attach_volume: String,
+	attach_path: String,
+	attach_ro: bool,
+}
+
+/// The events of a change that went through.
+fn changed(
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+	(list, form): &(Markup, Markup),
+	deployed: bool,
+	message: &str,
+) -> Response {
+	let base = app_url(ctx.team.id, project, app);
+	sse::patch(list)
+		.and(sse::patch(form))
+		.and(sse::patch(&saved_slot(ctx, &base, !deployed)))
+		.and(sse::signals(
+			&json!({ "volume_path": "", "attach_volume": "", "attach_path": "", "attach_ro": false, "_error": "" }),
+		))
+		.and(sse::toast(message))
+		.into_response()
 }
 
 async fn volume_add(
@@ -269,27 +475,55 @@ async fn volume_add(
 			sig.volume_path.trim(),
 		)
 		.await?;
-		volumes::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
+		refreshed(&s, &ctx, project, app).await
 	}
 	.await;
 	match result {
-		Ok(list) => {
-			let base = app_url(ctx.team.id, project, app);
-			let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
-			let server = server_of(&s, &ctx, project, app).await;
-			sse::patch(&volume_list(
-				&base,
-				&project_url(ctx.team.id, project),
-				&list,
-				&server,
-				can_delete,
-			))
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+		Ok(parts) => sse::patch(&parts.0)
+			.and(sse::patch(&parts.1))
+			.and(sse::patch(&saved_slot(
+				&ctx,
+				&app_url(ctx.team.id, project, app),
+				true,
+			)))
 			.and(close_dialog(ADD))
 			.and(sse::signals(&json!({ "volume_path": "", "_error": "" })))
 			.and(sse::toast("Volume added"))
-			.into_response()
-		}
+			.into_response(),
+		Err(e) => error::action(&e),
+	}
+}
+
+async fn volume_attach(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	path: AppPath,
+	ReadSignals(sig): ReadSignals<VolumeSignals>,
+) -> Response {
+	let Path((_, project, app)) = path;
+	let result = async {
+		let id = sig
+			.attach_volume
+			.parse()
+			.map(VolumeId)
+			.map_err(|_| ServerError::Validation("Choose a volume.".to_owned()))?;
+		volumes::attach(
+			&s.db,
+			ctx.user.id,
+			ctx.team.id,
+			project,
+			app,
+			id,
+			sig.attach_path.trim(),
+			sig.attach_ro,
+		)
+		.await?;
+		let deployed = redeploy(&s, &ctx, project, &[app]).await? > 0;
+		Ok::<_, ServerError>((refreshed(&s, &ctx, project, app).await?, deployed))
+	}
+	.await;
+	match result {
+		Ok((parts, deployed)) => changed(&ctx, project, app, &parts, deployed, "Volume attached"),
 		Err(e) => error::action(&e),
 	}
 }
@@ -300,26 +534,19 @@ async fn volume_remove(
 	Path((_, project, app, id)): Path<(TeamId, ProjectId, ApplicationId, VolumeId)>,
 ) -> Response {
 	let result = async {
-		volumes::remove(&s, ctx.user.id, ctx.team.id, project, app, id).await?;
-		volumes::list(&s.db, ctx.user.id, ctx.team.id, project, app).await
+		let deleted = volumes::detach(&s, ctx.user.id, ctx.team.id, project, app, id).await?;
+		let deployed = !deleted && redeploy(&s, &ctx, project, &[app]).await? > 0;
+		Ok::<_, ServerError>((refreshed(&s, &ctx, project, app).await?, deployed, deleted))
 	}
 	.await;
 	match result {
-		Ok(list) => {
-			let base = app_url(ctx.team.id, project, app);
-			let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
-			let server = server_of(&s, &ctx, project, app).await;
-			sse::patch(&volume_list(
-				&base,
-				&project_url(ctx.team.id, project),
-				&list,
-				&server,
-				can_delete,
-			))
-			.and(sse::patch(&saved_slot(&ctx, &base, true)))
-			.and(sse::signals(&json!({ "_error": "" })))
-			.and(sse::toast("Volume deleted"))
-			.into_response()
+		Ok((parts, deployed, deleted)) => {
+			let message = if deleted {
+				"Volume deleted"
+			} else {
+				"Volume detached"
+			};
+			changed(&ctx, project, app, &parts, deployed, message)
 		}
 		// The dialog stays open and shows the reason; the row stays.
 		Err(e) => sse::signals(&json!({ "_error": error::message(&e) })).into_response(),

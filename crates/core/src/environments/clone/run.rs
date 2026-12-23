@@ -159,9 +159,14 @@ pub async fn work_list(s: &AppState, clone: &EnvironmentClone) -> AppResult<Vec<
 				});
 			}
 		}
+		// A volume several applications mount is copied once.
+		let mut copied = std::collections::HashSet::new();
 		for (old, new) in &apps {
-			let new_volumes = volumes::list(&s.db, new.id).await?;
-			for v in volumes::list(&s.db, old.id).await? {
+			let new_volumes = volumes::mounts_of_app(&s.db, new.id).await?;
+			for v in volumes::mounts_of_app(&s.db, old.id).await? {
+				if v.kind != volumes::VolumeKind::Data || !copied.insert(v.id.0) {
+					continue;
+				}
 				if let Some(dest) = new_volumes.iter().find(|n| n.mount_path == v.mount_path) {
 					work.push(Work::CopyVolume {
 						vol: Vol::App {

@@ -14,6 +14,7 @@ use tokio::fs::File;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, BufWriter, Lines};
 use tokio::sync::broadcast;
 
+use crate::auth::access::StreamAccess;
 use crate::ids::JobId;
 use crate::secret_providers::redact::Redactor;
 use crate::state::AppState;
@@ -303,27 +304,27 @@ fn to_event(frame: Frame) -> Event {
 pub fn job_sse(
 	state: &AppState,
 	job: Option<JobId>,
+	access: StreamAccess,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>> + Send + 'static + use<>> {
 	// Subscribing before the replay opens the file is what makes the merge lossless.
 	let (path, rx) = match job {
 		Some(id) => (Some(state.logs.path(id)), state.logs.subscribe(id)),
 		None => (None, None),
 	};
-	let shutdown = state.shutdown.clone();
-	let events = stream::unfold(Some(Box::pin(frames(path, rx))), move |frames| {
-		let shutdown = shutdown.clone();
-		async move {
-			let mut frames = frames?;
+	let events = stream::unfold(
+		Some((Box::pin(frames(path, rx)), access)),
+		|state| async move {
+			let (mut frames, access) = state?;
 			let frame = tokio::select! {
 				biased;
-				() = shutdown.cancelled() => {
+				() = access.over() => {
 					return Some((Ok(to_event(Frame::End)), None));
 				}
 				frame = frames.next() => frame?,
 			};
-			Some((Ok(to_event(frame)), Some(frames)))
-		}
-	});
+			Some((Ok(to_event(frame)), Some((frames, access))))
+		},
+	);
 	Sse::new(events).keep_alive(KeepAlive::default())
 }
 

@@ -125,6 +125,7 @@ fn immutable(kind: Kind, field: &str) -> bool {
 		Kind::App => matches!(field, "server" | "source"),
 		Kind::Database => matches!(field, "server" | "engine" | "version"),
 		Kind::Stack => field == "server",
+		Kind::Volume => matches!(field, "server" | "kind"),
 		Kind::Model => !is_collection(field),
 		Kind::Network => matches!(field, "server" | "internal"),
 		Kind::Cron => matches!(field, "kind" | "app"),

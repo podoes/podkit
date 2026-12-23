@@ -276,7 +276,7 @@ pub async fn refusals(s: &AppState, app: &Application, server: &Server) -> AppRe
 	let scaled = crate::replicas::config(&s.db, app.id)
 		.await?
 		.is_some_and(|c| c.is_scaled());
-	if !scaled && !crate::volumes::list(&s.db, app.id).await?.is_empty() {
+	if !scaled && crate::volumes::data_mounts(&s.db, app.id).await? > 0 {
 		out.push(SIDE_BY_SIDE.to_owned());
 	}
 	if crate::sleep::settings(&s.db, app.id)

@@ -15,6 +15,8 @@ use super::service::{self, CreateInput, StackDetail, UpdateInput};
 use super::{ServiceStatus, Stack, StackService, StackStatus};
 use crate::applications::routes::log_events;
 use crate::auth::AuthUser;
+use crate::auth::SessionToken;
+use crate::auth::access::StreamAccess;
 use crate::change::Change;
 use crate::environments::EnvironmentFilter;
 use crate::error::{AppResult, ServerError};
@@ -366,6 +368,7 @@ async fn restart_service(
 async fn logs(
 	State(s): State<AppState>,
 	user: AuthUser,
+	token: SessionToken,
 	Path((team, project, id, name)): Path<(TeamId, ProjectId, StackId, String)>,
 	Query(params): Query<LogsParams>,
 ) -> AppResult<impl IntoResponse> {
@@ -380,7 +383,8 @@ async fn logs(
 		params.follow,
 	)
 	.await?;
-	Ok(Sse::new(log_events(events, s.shutdown.clone())).keep_alive(KeepAlive::default()))
+	let access = StreamAccess::watch(&s, token, user.id, team);
+	Ok(Sse::new(log_events(events, access)).keep_alive(KeepAlive::default()))
 }
 
 /// Routes a hostname to a service; takes effect on the next deploy. Caller

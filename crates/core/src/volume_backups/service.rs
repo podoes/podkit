@@ -181,6 +181,19 @@ pub async fn overviews_of_application(
 	Ok(views)
 }
 
+/// The section of one data volume on its own. Caller must hold `read backup`.
+pub async fn overviews_of_volume(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	id: crate::ids::VolumeId,
+) -> AppResult<Vec<View>> {
+	Ok(vec![
+		overview(s, user, team, project, &Vol::Volume(id)).await?,
+	])
+}
+
 /// The sections of every volume of a stack. Caller must hold `read backup`.
 pub async fn overviews_of_stack(
 	s: &AppState,
@@ -438,6 +451,14 @@ pub async fn restore(
 		}
 		_ => None,
 	};
+	let through = match (input.mode, subject.app) {
+		(RestoreMode::New, Some(app)) => Some(scope::application(&s.db, team, project, app).await?),
+		_ => None,
+	};
+	let source = match (input.mode, subject.volume_id) {
+		(RestoreMode::New, Some(id)) => volumes::find(&s.db, id).await?,
+		_ => None,
+	};
 	let mut tx = s.db.begin().await?;
 	let dest = match input.mode {
 		RestoreMode::Same => subject.volume_name.clone(),
@@ -448,13 +469,14 @@ pub async fn restore(
 				.map(str::trim)
 				.unwrap_or_default();
 			match subject.owner {
-				Owner::App(app) => {
+				// Named through an application: the new volume is mounted into it at a path.
+				Owner::Volume(_) if let Some(app) = &through => {
 					if !validate::abs_path(new) {
 						return Err(validation(
 							"the new volume's mount path must be an absolute path other than /",
 						));
 					}
-					volumes::insert(&mut *tx, app, new)
+					volumes::create_for_app(&mut tx, app, new)
 						.await
 						.map_err(|e| {
 							if is_unique_violation(&e, volumes::MOUNT_PATH_CONSTRAINT) {
@@ -466,6 +488,34 @@ pub async fn restore(
 							}
 						})?
 						.name
+				}
+				Owner::Volume(_) => {
+					let source = source.as_ref().ok_or(ServerError::VolumeNotFound)?;
+					if new.is_empty() || new.chars().count() > 60 || new.contains('/') {
+						return Err(validation("a volume name has 1 to 60 characters and no /"));
+					}
+					volumes::insert(
+						&mut *tx,
+						volumes::NewVolume {
+							environment: source.environment_id,
+							server: source.server_id,
+							label: new,
+							content: None,
+							standalone: true,
+						},
+					)
+					.await
+					.map_err(|e| {
+						if is_unique_violation(&e, volumes::LABEL_CONSTRAINT) {
+							ServerError::Conflict(
+								"a volume with that name already exists in this environment"
+									.to_owned(),
+							)
+						} else {
+							e.into()
+						}
+					})?
+					.name
 				}
 				Owner::Stack(stack) => {
 					if !subject::valid_volume_key(new) {

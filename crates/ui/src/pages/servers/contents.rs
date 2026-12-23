@@ -96,14 +96,17 @@ fn volume_table(ctx: &TeamCtx, volumes: &[ServerVolume]) -> Markup {
 		.iter()
 		.map(|v| {
 			vec![
-				html! { span class="font-mono" { (v.name) } },
+				html! { a class="font-mono underline-offset-4 hover:underline" href=(format!("/teams/{}/projects/{}/volumes/{}", ctx.team.id, v.project_id, v.id)) { (v.name) } },
 				html! {
 					span class="ui-infra-what" {
-						a class="font-medium underline-offset-4 hover:underline" href=(resource_href(ctx.team.id, v.project_id, "application", v.application_id)) { (v.application_name) }
+						@match (v.application_id, &v.application_name) {
+							(Some(id), Some(name)) => a class="font-medium underline-offset-4 hover:underline" href=(resource_href(ctx.team.id, v.project_id, "application", id)) { (name) },
+							_ => span { "Not mounted" },
+						}
 						span class="ui-row-sub" { (v.project_name) }
 					}
 				},
-				html! { span class="font-mono" { (v.mount_path) } },
+				html! { span class="font-mono" { (v.mount_path.as_deref().unwrap_or("\u{2014}")) } },
 			]
 		})
 		.collect();

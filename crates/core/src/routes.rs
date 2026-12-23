@@ -150,9 +150,17 @@ pub async fn routes_with(
 		.nest(&format!("{APP}/sleep"), sleep::router())
 		.nest(&format!("{APP}/canary"), canary::router())
 		.nest(&format!("{APP}/deploy-diff"), deployments::diff_router())
-		.nest(&format!("{APP}/volumes"), volumes::router())
+		.nest(&format!("{APP}/volumes"), volumes::app_router())
+		.nest(
+			"/teams/{team_id}/projects/{project_id}/volumes",
+			volumes::router(),
+		)
 		.nest(
 			&format!("{APP}/volumes/{{volume_id}}/backups"),
+			volume_backups::app_router(),
+		)
+		.nest(
+			"/teams/{team_id}/projects/{project_id}/volumes/{volume_id}/backups",
 			volume_backups::app_router(),
 		)
 		.nest(
