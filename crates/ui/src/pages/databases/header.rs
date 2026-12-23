@@ -14,9 +14,9 @@ use maud::{Markup, html};
 
 use super::{Tab, action_error, busy, database_url, engine_label, engine_value, load, project_url};
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Size,
-	Status as Shape, Variant, button_class, dialog, dropdown_menu, icon, logo, menu_label,
-	menu_separator,
+	BUTTON, BUTTON_OUTLINE, BannerKind, CHECKBOX, INPUT, LABEL, LogoSize, MENU_ITEM,
+	MENU_ITEM_DANGER, Size, Status as Shape, Variant, button_class, dialog, dropdown_menu, icon,
+	logo, menu_label, menu_separator, notice,
 };
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
@@ -25,8 +25,9 @@ use crate::sse::js_string;
 use crate::status::{Status, poll};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::databases::service::{self, DatabaseDetail};
+use podkit_core::databases::service::{self, Consumer, DatabaseDetail};
 use podkit_core::databases::{Database, DatabaseStatus};
+use podkit_core::deployments::service as deployments;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
 use podkit_core::metrics::service as metrics;
@@ -44,6 +45,7 @@ pub fn router() -> Router<AppState> {
 		.route(&at("/stop"), post(stop))
 		.route(&at("/restart"), post(restart))
 		.route(&at("/delete"), post(remove))
+		.route(&at("/redeploy"), post(redeploy))
 }
 
 fn fail(e: &ServerError) -> Response {
@@ -249,6 +251,61 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	}
 }
 
+/// `#db-redeploy`: the applications whose containers still have what a reference to this
+/// database used to resolve to, with the button that redeploys them. Nothing does so on its own.
+pub fn outdated(ctx: &TeamCtx, database: &Database, apps: &[Consumer]) -> Markup {
+	let base = database_url(ctx.team.id, database.project_id, database.id);
+	let post = format!("@post({})", js_string(&format!("{base}/redeploy")));
+	let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
+	let button = ctx
+		.perms
+		.can(Action::Create, Resource::Deployment)
+		.then(|| {
+			html! {
+				button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(post)
+					"data-indicator:_redeploying" "data-attr:disabled"="$_redeploying" {
+					"Redeploy " (applications(apps.len()))
+				}
+			}
+		});
+	html! {
+		div id="db-redeploy" {
+			@if !apps.is_empty() {
+				(notice(BannerKind::Warning, &html! {
+					strong { "Redeploy needed: " (names.join(", ")) }
+					" still " @if apps.len() == 1 { "runs" } @else { "run" }
+					" with old connection details of this database."
+				}, button.as_ref()))
+			}
+		}
+	}
+}
+
+fn applications(n: usize) -> String {
+	format!("{n} application{}", if n == 1 { "" } else { "s" })
+}
+
+async fn redeploy(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response {
+	let Path((_, project, database)) = path;
+	let result = async {
+		let found = service::find(&s.db, ctx.user.id, ctx.team.id, project, database).await?;
+		let apps =
+			service::outdated_consumers(&s, ctx.user.id, ctx.team.id, project, database).await?;
+		for app in &apps {
+			deployments::deploy(&s, ctx.user.id, ctx.team.id, project, app.app).await?;
+		}
+		Ok::<_, ServerError>((found, apps.len()))
+	}
+	.await;
+	match result {
+		// The deploys are queued; the list is right again once they have run.
+		Ok((found, n)) => sse::patch(&outdated(&ctx, &found, &[]))
+			.and(sse::toast(&format!("Redeploying {}", applications(n))))
+			.into_response(),
+		Err(e) => fail(&e),
+	}
+}
+
 /// The delete dialog, opened from the header's menu and from the Advanced page. It sits
 /// outside the header so a poll never closes it. `users` are the applications that hold the
 /// database's address, so the dialog can name what breaks.
@@ -269,7 +326,7 @@ pub fn dialogs(ctx: &TeamCtx, database: &Database, users: &[String]) -> Markup {
 							p class="text-sm" {
 								strong { (users.join(", ")) }
 								@if users.len() == 1 { " has" } @else { " have" }
-								" its address in a variable and will not be able to connect."
+								" a variable that points at it and will not be able to connect. The next deploy of one that refers to it fails."
 							}
 						}
 						p class="text-sm text-muted-foreground" {

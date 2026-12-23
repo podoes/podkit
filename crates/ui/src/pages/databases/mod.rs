@@ -425,7 +425,17 @@ pub(crate) async fn page(
 	{
 		scope.environment = env.clone();
 	}
-	// Named in the delete dialog; somebody who may not read variables just gets no names.
+	// Somebody who may not read variables gets no banner and no names.
+	let outdated = podkit_core::databases::service::outdated_consumers(
+		s,
+		ctx.user.id,
+		ctx.team.id,
+		database.project_id,
+		database.id,
+	)
+	.await
+	.unwrap_or_default();
+	// Named in the delete dialog.
 	let users: Vec<String> = if ctx.perms.can(Action::Delete, Resource::Database) {
 		podkit_core::databases::service::consumers(
 			s,
@@ -443,6 +453,7 @@ pub(crate) async fn page(
 	let body = html! {
 		div class="flex flex-col gap-6" data-signals=(frame_signals(database)) {
 			(header::header(s, &ctx, d).await)
+			(header::outdated(&ctx, database, &outdated))
 			(tab_row(&ctx, database, active))
 			(content)
 			(header::dialogs(&ctx, database, &users))

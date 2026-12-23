@@ -47,6 +47,31 @@ routes (`.../applications/{id}`, …) are unchanged.
 A project-wide view (every environment) is `projects::service::get`; the
 list endpoints show one environment at a time.
 
+## Variable references
+
+A value of an application's or a stack's variable can point at something instead of holding a
+copy. podkit reads it at every deploy.
+
+| Reference | What the deploy puts there |
+|---|---|
+| `${{shared.KEY}}` | the shared variable `KEY` of the team, project or environment |
+| `${{db.<name>.url}}` | the connection string of the database `<name>` |
+| `${{db.<name>.host}}`, `.port` | its private address |
+| `${{db.<name>.user}}`, `.password`, `.name` | its user, password and database name, to build your own string |
+
+- Only databases of the same environment resolve. A reference to one that is not there fails
+  the deploy and names the reference.
+- Wiring an application to a database on the canvas writes `${{db.<name>.url}}`. A variable
+  that still holds a literal copy of a connection string shows **copy of <database>** on the
+  Variables page, with **Convert** to replace it by the reference.
+- When what a reference reads has changed since an application's last successful deploy, the
+  database's page says **Redeploy needed** and offers to redeploy those applications. Nothing
+  redeploys by itself.
+- Cloning an environment and making a preview point the references at the new databases.
+- A database name cannot contain `{` or `}`.
+- Text with another scope, such as `${{other.x}}`, is left as it is, and what a reference
+  resolves to is never read for further references. Shared variables cannot hold references.
+
 ## Slugs
 
 Application slugs stay unique per server (`UNIQUE (server_id, slug)`), because

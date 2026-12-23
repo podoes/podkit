@@ -75,6 +75,12 @@ pub fn source_of(application: &Application) -> String {
 	}
 }
 
+/// How a [`Fingerprint`] records a variable's value.
+#[must_use]
+pub fn env_tag(secrets: &SecretBox, value: &str) -> String {
+	secrets.tag("deploy-diff-env", value)
+}
+
 impl Fingerprint {
 	/// The fingerprint of `spec`, run for `application`; `secrets` tags the variables' values.
 	#[must_use]
@@ -83,7 +89,7 @@ impl Fingerprint {
 		let env = spec
 			.env
 			.iter()
-			.map(|(name, value)| (name.clone(), secrets.tag("deploy-diff-env", value)))
+			.map(|(name, value)| (name.clone(), env_tag(secrets, value)))
 			.collect();
 		let mut settings = BTreeMap::new();
 		let mut set = |name: &str, value: String| {
