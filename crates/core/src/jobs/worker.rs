@@ -306,10 +306,10 @@ pub(crate) async fn run_job(state: AppState, job: Job, token: CancellationToken)
 			// Only here are secret references fetched, and their values stay out of the log.
 			let session = std::sync::Arc::<crate::secret_providers::session::Session>::default();
 			log.redact_with(session.redactor());
-			let run = crate::secret_providers::session::scope(
+			let run = Box::pin(crate::secret_providers::session::scope(
 				session,
 				dispatch(&state, &job, &token, &mut log),
-			);
+			));
 			// Only a deploy builds. A preview, a move, a drain or an environment clone queues
 			// deploy jobs and waits for them in steps of their own (at most an hour each), so
 			// the deploys are what must end; a parent that waits for many of them (a drain) is

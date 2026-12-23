@@ -217,13 +217,15 @@ async fn assign(
 		.bind(id)
 		.execute(&mut *conn)
 		.await?;
-	for a in assignments {
+	for (i, a) in assignments.iter().enumerate() {
+		if assignments[..i].contains(a) {
+			continue;
+		}
 		let done = sqlx::query(
 			"INSERT INTO secret_provider_assignments (provider_id, project_id, environment_id)
 			SELECT $1, p.id, $4 FROM projects p WHERE p.id = $2 AND p.team_id = $3
 				AND ($4::bigint IS NULL OR EXISTS
-					(SELECT 1 FROM environments e WHERE e.id = $4 AND e.project_id = p.id))
-			ON CONFLICT DO NOTHING",
+					(SELECT 1 FROM environments e WHERE e.id = $4 AND e.project_id = p.id))",
 		)
 		.bind(id)
 		.bind(a.project_id)
@@ -231,7 +233,7 @@ async fn assign(
 		.bind(a.environment_id)
 		.execute(&mut *conn)
 		.await?;
-		if done.rows_affected() == 0 && !assignments.iter().filter(|b| *b == a).nth(1).is_some() {
+		if done.rows_affected() == 0 {
 			return Err(invalid("That project or environment is not this team's."));
 		}
 	}
@@ -474,13 +476,13 @@ pub async fn names(
 	let Some(provider) = super::find_by_name(&s.db, team, name).await? else {
 		return Ok(Vec::new());
 	};
-	let used: bool = sqlx::query_scalar(
+	let assigned: bool = sqlx::query_scalar(
 		"SELECT EXISTS (SELECT 1 FROM secret_provider_assignments WHERE provider_id = $1)",
 	)
 	.bind(provider.id)
 	.fetch_one(&s.db)
 	.await?;
-	if !used {
+	if !assigned {
 		return Ok(Vec::new());
 	}
 	let config = open(&s.secrets, &provider)?;
@@ -521,7 +523,7 @@ pub async fn usage(s: &AppState, user: UserId, team: TeamId) -> AppResult<BTreeM
 	.bind(team)
 	.fetch_all(&s.db)
 	.await?;
-	let mut used = BTreeMap::new();
+	let mut counts = BTreeMap::new();
 	for value in sealed {
 		let Ok(value) = s.secrets.decrypt(&value) else {
 			continue;
@@ -532,10 +534,10 @@ pub async fn usage(s: &AppState, user: UserId, team: TeamId) -> AppResult<BTreeM
 			.map(|r| r.name)
 			.collect();
 		for name in providers {
-			*used.entry(name.to_owned()).or_insert(0) += 1;
+			*counts.entry(name.to_owned()).or_insert(0) += 1;
 		}
 	}
-	Ok(used)
+	Ok(counts)
 }
 
 /// The names of the providers a resource of `environment` may use (any assigned one without

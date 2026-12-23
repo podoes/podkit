@@ -268,8 +268,7 @@ fn secrets_box(ctx: &TeamCtx, base: &str, status: &drift::Status) -> Markup {
 	}
 }
 
-async fn secrets_patch(
-	s: &AppState,
+fn secrets_patch(
 	ctx: &TeamCtx,
 	project: ProjectId,
 	app: ApplicationId,
@@ -288,7 +287,7 @@ async fn secrets_patch(
 async fn secrets_check(State(s): State<AppState>, ctx: TeamCtx, path: AppPath) -> Response {
 	let Path((_, project, app)) = path;
 	let found = drift::check(&s, ctx.user.id, ctx.team.id, project, app).await;
-	secrets_patch(&s, &ctx, project, app, found).await
+	secrets_patch(&ctx, project, app, found)
 }
 
 async fn secrets_redeploy(
@@ -301,7 +300,7 @@ async fn secrets_redeploy(
 		drift::status(&s, ctx.user.id, ctx.team.id, project, app).await
 	}
 	.await;
-	secrets_patch(&s, &ctx, project, app, found).await
+	secrets_patch(&ctx, project, app, found)
 }
 
 /// What a value can refer to; applications are still to come.

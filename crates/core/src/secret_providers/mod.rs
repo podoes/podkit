@@ -1,4 +1,4 @@
-//! External secret managers (Vault, OpenBao, Infisical) that a variable names with
+//! External secret managers (Vault, `OpenBao`, Infisical) that a variable names with
 //! `${{secret.<provider>.<ref>}}`. A value is fetched when a spec is built for a job
 //! ([`session`]) and is never stored: what a deployment keeps is a keyed tag of it, which
 //! [`drift`] compares later. A provider belongs to a team and is usable only in the projects

@@ -44,12 +44,22 @@ pub struct Status {
 }
 
 /// As the rest of the API writes times.
+#[allow(clippy::ref_option, reason = "the shape serde calls")]
 fn text<S: serde::Serializer>(at: &Option<OffsetDateTime>, s: S) -> Result<S::Ok, S::Error> {
 	match at {
 		Some(at) => s.collect_str(at),
 		None => s.serialize_none(),
 	}
 }
+
+/// `redeploy`, `checked_at`, `deployment_id`, `changed`, `failed`.
+type Row = (
+	bool,
+	Option<OffsetDateTime>,
+	Option<i64>,
+	Vec<String>,
+	Vec<String>,
+);
 
 /// What the last check found, without asking any provider.
 async fn stored(db: &PgPool, application: ApplicationId) -> Result<Status, sqlx::Error> {
@@ -67,13 +77,7 @@ async fn stored(db: &PgPool, application: ApplicationId) -> Result<Status, sqlx:
 		}
 		None => Vec::new(),
 	};
-	let row: Option<(
-		bool,
-		Option<OffsetDateTime>,
-		Option<i64>,
-		Vec<String>,
-		Vec<String>,
-	)> = sqlx::query_as(
+	let row: Option<Row> = sqlx::query_as(
 		"SELECT redeploy, checked_at, deployment_id, changed, failed
 		FROM application_secret_checks WHERE application_id = $1",
 	)
@@ -225,13 +229,13 @@ async fn run(s: &AppState, application: ApplicationId) -> Result<(), sqlx::Error
 		}
 		let client = match clients.entry(provider.id) {
 			std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
-			std::collections::hash_map::Entry::Vacant(e) => match open(&s.secrets, &provider) {
-				Ok(config) => e.insert(Client::new(&s.outbound, provider.kind, config)),
-				Err(_) => {
+			std::collections::hash_map::Entry::Vacant(e) => {
+				let Ok(config) = open(&s.secrets, &provider) else {
 					failed.push(format!("{name}: the provider cannot be opened"));
 					continue;
-				}
-			},
+				};
+				e.insert(Client::new(&s.outbound, provider.kind, config))
+			}
 		};
 		match client.get(&path).await {
 			Ok(secret) => {

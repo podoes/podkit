@@ -2,6 +2,7 @@
 //! takes the deploys and logs what it was given.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -102,14 +103,12 @@ fn fake_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 				);
 				for line in line.lines() {
 					let event = json!({ "type": "log", "stream": "stdout", "line": line });
-					out.push_str(&format!("{event}\n"));
+					let _ = writeln!(out, "{event}");
 				}
 			}
-			out.push_str(&format!(
-				"{}\n",
-				json!({ "type": "deployed", "container_id": "c1", "image": "ghcr.io/me/app:1",
-					"commit_sha": null })
-			));
+			let deployed = json!({ "type": "deployed", "container_id": "c1", "image": "ghcr.io/me/app:1",
+				"commit_sha": null });
+			let _ = writeln!(out, "{deployed}");
 			([(header::CONTENT_TYPE, "application/x-ndjson")], out).into_response()
 		}),
 	);
@@ -281,7 +280,7 @@ async fn read(rig: &Rig, uri: &str) -> String {
 	v.to_string()
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_resolve_once_per_deploy_and_keep_only_a_tag(db: PgPool) {
 	let rig = Rig::new(db).await;
 	rig.share("SHARED", "${{secret.vault.team/app:other}}")
@@ -343,7 +342,7 @@ async fn secret_providers_resolve_once_per_deploy_and_keep_only_a_tag(db: PgPool
 	assert_eq!(rig.vault.asked().len(), 2);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_fail_the_deploy_naming_what_cannot_be_read(db: PgPool) {
 	let rig = Rig::new(db).await;
 	for (value, why) in [
@@ -399,7 +398,7 @@ async fn secret_providers_fail_the_deploy_naming_what_cannot_be_read(db: PgPool)
 	assert!(rig.vault.asked().is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_are_asked_only_for_what_the_resource_gets(db: PgPool) {
 	let rig = Rig::new(db).await;
 	rig.vault
@@ -416,7 +415,7 @@ async fn secret_providers_are_asked_only_for_what_the_resource_gets(db: PgPool) 
 	assert_eq!(rig.vault.asked().len(), 1);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_withhold_a_shared_reference_from_a_forks_preview(db: PgPool) {
 	let rig = Rig::new(db).await;
 	rig.share("TOKEN", "${{secret.vault.team/app:key}}").await;
@@ -439,7 +438,7 @@ async fn secret_providers_withhold_a_shared_reference_from_a_forks_preview(db: P
 	assert!(rig.vault.asked().is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_drop_the_credential_when_the_address_moves(db: PgPool) {
 	let rig = Rig::new(db).await;
 	let uri = format!("{}/secret-providers/{}", rig.base(), rig.provider);
@@ -455,7 +454,7 @@ async fn secret_providers_drop_the_credential_when_the_address_moves(db: PgPool)
 	assert!(attacker.asked().is_empty(), "{:?}", attacker.asked());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_take_a_permission_and_read_sensitive_to_refer_to(db: PgPool) {
 	let rig = Rig::new(db).await;
 	let body = json!({ "key": "A", "value": "${{secret.vault.team/app:key}}" });
@@ -485,7 +484,7 @@ async fn secret_providers_take_a_permission_and_read_sensitive_to_refer_to(db: P
 	assert_eq!(status, StatusCode::FORBIDDEN);
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_are_not_asked_outside_a_job(db: PgPool) {
 	let rig = Rig::new(db).await;
 	let env = crate::shared_env::resolve::app_env(
@@ -500,7 +499,7 @@ async fn secret_providers_are_not_asked_outside_a_job(db: PgPool) {
 	assert!(rig.vault.asked().is_empty());
 }
 
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_redeploy_once_per_change(db: PgPool) {
 	let rig = Rig::new(db).await;
 	rig.set("A", "${{secret.vault.team/app:key}}").await;
@@ -579,7 +578,7 @@ async fn secret_providers_redeploy_once_per_change(db: PgPool) {
 }
 
 /// Only a stand-in: there is no live proof against Infisical yet (#418).
-#[db_test]
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn secret_providers_read_from_infisical_without_leaving_the_folder(db: PgPool) {
 	let rig = Rig::new(db).await;
 	let asked: Arc<Mutex<Vec<String>>> = Arc::default();
