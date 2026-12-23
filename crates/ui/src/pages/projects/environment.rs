@@ -24,11 +24,11 @@ use super::cards::{
 	card_logo, in_flight, in_flight_badge, in_flight_key, relative_time, status_badge, status_data,
 };
 use super::{activity, picker};
-use crate::charts::{Chart, Marker, MarkerKind, Series, Unit, line_chart_with, sparkline};
+use crate::charts::{sparkline, trend};
 use crate::components::{
-	BUTTON_DANGER, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Tone, Variant,
+	BUTTON_DANGER, Current, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Tone, Variant,
 	button_class, dialog, dialog_cancel, dropdown_menu, empty_state, icon, menu_label,
-	menu_separator, security_badge, skeleton_row,
+	menu_separator, security_badge, skeleton_row, soon_tag, stepper,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -40,6 +40,7 @@ use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::environments;
+use podkit_core::health_gate::State as GateState;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects::overview::{
 	self, DeployWeek, DeploymentRecord, EnvironmentView, Pick, ResourceCard, ResourceKind,
@@ -406,6 +407,17 @@ fn memory_line(list: &Listing<'_>, card: &ResourceCard) -> Markup {
 	}
 }
 
+/// The tile of an application card: where its code comes from. A git application's detail
+/// is "repository · branch"; an image application's is the image.
+fn card_tile(card: &ResourceCard) -> Markup {
+	let name = match card.kind {
+		ResourceKind::Application if card.detail.contains(" \u{b7} ") => "git-branch",
+		ResourceKind::Application => "package",
+		_ => return card_logo(card),
+	};
+	html! { span class="ui-res-tile" data-source=(name) aria-hidden="true" { (icon(name)) } }
+}
+
 /// One resource: a card for an application or a stack, a row (`row`) for a database or a
 /// model.
 fn resource(list: &Listing<'_>, card: &ResourceCard, index: usize, row: bool) -> Markup {
@@ -429,8 +441,8 @@ fn resource(list: &Listing<'_>, card: &ResourceCard, index: usize, row: bool) ->
 			.is_some_and(|b| !b.contains_key(&podkit_core::ids::DatabaseId(card.id)));
 	html! {
 		li class=(if row { "ui-res ui-res-row" } else { "ui-res" }) data-kind=(card.kind.slug()) data-resource=(card.id)
-			data-status=(status_data(card.status)) style=(format!("--i:{index}")) {
-			div class="ui-res-logo" { (card_logo(card)) }
+			data-status=(status_data(card.status)) data-changing[busy(card)] style=(format!("--i:{index}")) {
+			div class="ui-res-logo" { @if row { (card_logo(card)) } @else { (card_tile(card)) } }
 			div class="ui-res-main" {
 				h3 class="ui-res-name" {
 					a href=(href) class="ui-res-link" { (card.name) }
@@ -462,7 +474,7 @@ fn resource(list: &Listing<'_>, card: &ResourceCard, index: usize, row: bool) ->
 					span class="ui-res-when" { (verb) (relative_time(at, list.now)) }
 				}
 			}
-			(metrics(card))
+			@if card.usage.is_some() { (metrics(card)) }
 			@if !row { (memory_line(list, card)) }
 		}
 	}
@@ -478,15 +490,29 @@ fn skeleton_rows() -> Markup {
 	}
 }
 
-/// A panel of rows: the databases, or the models.
+/// What another part of podkit will list in a panel, marked so it is never taken for a
+/// resource.
+fn soon_row(icon_name: &str, title: &str, what: &str) -> Markup {
+	html! {
+		li class="ui-res-soon" {
+			span class="ui-res-tile" aria-hidden="true" { (icon(icon_name)) }
+			span class="ui-res-soon-t" { (title) }
+			span class="ui-res-soon-w" { (what) }
+			(soon_tag())
+		}
+	}
+}
+
+/// A panel of rows: the databases, or the models. `soon` is the row for what is coming.
 fn rows_panel(
 	list: &Listing<'_>,
 	title: &str,
 	note: Option<&Markup>,
 	cards: &[(usize, &ResourceCard)],
+	soon: Option<&Markup>,
 ) -> Markup {
 	html! {
-		@if !cards.is_empty() {
+		@if !cards.is_empty() || soon.is_some() {
 			section class="ui-card ui-res-panel" aria-label=(title) {
 				div class="ui-res-panel-h" {
 					h2 class="ui-card-title" { (title) }
@@ -496,6 +522,7 @@ fn rows_panel(
 					@for (i, card) in cards {
 						(resource(list, card, *i, true))
 					}
+					@if let Some(soon) = soon { (soon) }
 				}
 			}
 		}
@@ -557,7 +584,7 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 					}),
 				))
 			} @else {
-				p class="ui-res-count" aria-live="polite" {
+				p class=(if filter.is_active() { "ui-res-count" } else { "ui-visually-hidden" }) aria-live="polite" {
 					(shown.len()) @if shown.len() == 1 { " resource" } @else { " resources" }
 					@if filter.is_active() { " match" }
 				}
@@ -570,10 +597,16 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 							}
 						}
 					}
-					@if !databases.is_empty() || !models.is_empty() {
+					// A filtered list shows only what matched; otherwise both panels stand,
+					// so what is coming is where it will be.
+					@if !filter.is_active() || !databases.is_empty() || !models.is_empty() {
 						div class="ui-res-panels" {
-							(rows_panel(list, "Data", backup_note(list, &databases).as_ref(), &databases))
-							(rows_panel(list, "Models", None, &models))
+							@let data_soon = (!filter.is_active())
+								.then(|| soon_row("archive", "Buckets", "Object storage"));
+							@let outside_soon = (!filter.is_active())
+								.then(|| soon_row("globe", "Outside services", "Run elsewhere"));
+							(rows_panel(list, "Data", backup_note(list, &databases).as_ref(), &databases, data_soon.as_ref()))
+							(rows_panel(list, "Models and outside services", None, &models, outside_soon.as_ref()))
 						}
 					}
 				}
@@ -584,9 +617,25 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 
 // --- what is deploying, and the last day ------------------------------------------------
 
-/// The newest deployment on its way, above everything else. The wrapper is always there so
-/// the poll can fill and empty it.
-fn deploy_banner(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
+/// The five steps a deployment goes through, as the banner names them.
+const DEPLOY_STEPS: [&str; 5] = ["Clone", "Build", "Start", "Health check", "Switch traffic"];
+
+/// Which of [`DEPLOY_STEPS`] (1-based) a deployment is in; 0 while it waits for a worker.
+/// Cloning happens inside the build, so a building deployment is past it.
+fn deploy_step(d: &DeploymentRecord) -> usize {
+	match (d.status, d.gate) {
+		(DeploymentStatus::Building, _) => 2,
+		(DeploymentStatus::Deploying, Some(GateState::Waiting)) => 4,
+		(DeploymentStatus::Deploying, Some(GateState::Healthy)) => 5,
+		(DeploymentStatus::Deploying, _) => 3,
+		_ => 0,
+	}
+}
+
+/// The newest deployment on its way, above everything else. The wrapper is always there, and
+/// its id and the section's are stable, so the poll can fill, move and empty it without a
+/// flicker.
+fn deploy_banner(list: &Listing<'_>, records: &[DeploymentRecord], title: Option<&str>) -> Markup {
 	let mut flying = records
 		.iter()
 		.filter(|d| overview::deployment_in_flight(d.status));
@@ -604,22 +653,41 @@ fn deploy_banner(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 					c.kind == ResourceKind::Application && c.id == d.application.0
 						&& c.status == ResourceStatus::Deployment(DeploymentStatus::Running)
 				});
-				section class="ui-res-deploy" aria-label="Deploying" {
-					h2 {
-						a href=(href) { (d.name) }
-						" is deploying"
-						@if let Some(sha) = &d.commit { " " code { (overview::short_sha(sha)) } }
+				section id="env-deploy-banner" class="ui-res-deploy" aria-label="Deploying" {
+					div class="ui-res-deploy-h" {
+						h2 {
+							a href=(href) { (d.name) }
+							" is deploying"
+							@if let Some(title) = title {
+								" \u{201c}" (title) "\u{201d}"
+							} @else if let Some(sha) = &d.commit {
+								" " code { (overview::short_sha(sha)) }
+							}
+						}
+						p {
+							@if d.status == DeploymentStatus::Queued { "Queued. " }
+							"Started " (relative_time(d.created_at, list.now))
+							@if serving { ". The old version is still serving" }
+							@if more > 0 { ". " (more) " more on the way" }
+							"."
+						}
 					}
-					p {
-						(crate::status::Status::label(d.status))
-						" · started " (relative_time(d.created_at, list.now))
-						@if serving { ". The old version is still serving" }
-						@if more > 0 { ". " (more) " more on the way" }
-					}
+					(stepper("Deployment steps", &DEPLOY_STEPS, &Current::At(deploy_step(d))))
 				}
 			}
 		}
 	}
+}
+
+/// The commit title of the deployment the banner names, when a push queued it.
+async fn title_of(s: &AppState, ctx: &TeamCtx, records: &[DeploymentRecord]) -> Option<String> {
+	let newest = records
+		.iter()
+		.find(|d| overview::deployment_in_flight(d.status))?;
+	overview::commit_title(&s.db, ctx.user.id, ctx.team.id, newest.id)
+		.await
+		.ok()
+		.flatten()
 }
 
 /// `61.4k`, `1.2M`, `950`.
@@ -634,51 +702,52 @@ fn compact(n: f64) -> String {
 }
 
 /// Requests to the environment's applications over the last day, with a line where each
-/// deployment started. Nothing when no proxy has reported any.
-fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Option<Markup> {
+/// deployment started. An empty card when no proxy has reported any, never a flat line.
+fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 	let requests = &list.trends.requests;
 	if requests.is_empty() {
-		return None;
+		return html! {
+			section class="ui-card ui-res-chart" aria-label="Requests" {
+				h2 class="ui-card-title" { "Requests" }
+				p class="ui-res-nodata" { "No requests recorded in the last 24 hours. They appear once a public address is visited." }
+			}
+		};
 	}
-	let title = format!(
-		"{} requests in the last 24 hours",
-		compact(trends::request_total(requests, list.now))
-	);
+	let total = compact(trends::request_total(requests, list.now));
 	let (xs, values): (Vec<i64>, Vec<Option<f64>>) =
 		requests.iter().map(|&(at, v)| (at, Some(v))).unzip();
+	let to = list.now.unix_timestamp();
 	let from = (list.now - trends::WINDOW).unix_timestamp();
-	let markers: Vec<Marker> = records
+	let marks: Vec<i64> = records
 		.iter()
-		.map(|d| Marker {
-			at: d.created_at.unix_timestamp(),
-			kind: MarkerKind::Deploy,
-			label: format!("{} deployed", d.name),
-		})
+		.map(|d| d.created_at.unix_timestamp())
+		.filter(|at| (from..=to).contains(at))
 		.collect();
-	let chart = Chart {
-		id: "env-requests",
-		title: &title,
-		range: "last 24 hours",
-		unit: Unit::Rate("req/s"),
-		max: None,
-		from,
-		to: list.now.unix_timestamp(),
-		xs: &xs,
-		series: vec![Series {
-			label: "Requests",
-			color: 1,
-			values,
-		}],
-	};
-	Some(html! {
+	let clock = |at: OffsetDateTime| format!("{:02}:{:02}", at.hour(), at.minute());
+	html! {
 		section class="ui-card ui-res-chart" aria-label="Requests" {
-			(line_chart_with(&chart, &markers))
+			div class="ui-res-chart-h" {
+				h2 class="ui-card-title" { (total) " requests in the last 24 hours" }
+				@if !marks.is_empty() {
+					p class="ui-res-deploys" { span aria-hidden="true" {} "Deploys" }
+				}
+			}
+			(trend(&xs, &values, from, to, &marks))
+			p class="ui-res-axis" aria-hidden="true" {
+				span { "yesterday " (clock(list.now - trends::WINDOW)) }
+				span { (clock(list.now - trends::WINDOW / 2)) }
+				span { "now" }
+			}
+			p class="ui-visually-hidden" {
+				"Requests over the last 24 hours, times in UTC. Deployments started in that time: "
+				(marks.len()) "."
+			}
 		}
-	})
+	}
 }
 
 /// Who holds the memory right now: one bar cut by resource, largest first, and the figures.
-fn memory_card(list: &Listing<'_>) -> Option<Markup> {
+fn memory_card(list: &Listing<'_>) -> Markup {
 	let mut parts: Vec<(&str, i64)> = list
 		.view
 		.resources
@@ -687,7 +756,12 @@ fn memory_card(list: &Listing<'_>) -> Option<Markup> {
 		.filter(|(_, mem)| *mem > 0)
 		.collect();
 	if parts.is_empty() {
-		return None;
+		return html! {
+			section class="ui-card ui-res-mem" aria-label="Memory" {
+				h2 class="ui-card-title" { "Memory" }
+				p class="ui-res-nodata" { "No memory readings yet. podkit samples what is running every 30 seconds." }
+			}
+		};
 	}
 	parts.sort_unstable_by_key(|p| std::cmp::Reverse(p.1));
 	if parts.len() > 5 {
@@ -695,7 +769,7 @@ fn memory_card(list: &Listing<'_>) -> Option<Markup> {
 		parts.push(("everything else", rest));
 	}
 	let used = parts.iter().map(|p| p.1).sum();
-	Some(html! {
+	html! {
 		section class="ui-card ui-res-mem" aria-labelledby="env-mem-h" {
 			div class="ui-res-mem-h" {
 				h2 id="env-mem-h" class="ui-card-title" { (format_memory(used)) " in use" }
@@ -720,7 +794,7 @@ fn memory_card(list: &Listing<'_>) -> Option<Markup> {
 				}
 			}
 		}
-	})
+	}
 }
 
 fn fragment_url(team: TeamId, project: ProjectId, slug: &str) -> String {
@@ -737,6 +811,8 @@ fn filter_bar(view: &EnvironmentView, ctx: &TeamCtx, filter: &Filter) -> Markup 
 	let get = format!("@get({})", js_string(&fragment));
 	let kind = filter.kind.map_or("all", ResourceKind::slug);
 	html! {
+		details class="ui-res-find" open[filter.is_active()] {
+		summary { (icon("search")) "Search and filter" }
 		form method="get" action=(page) role="search" class="ui-res-filter"
 			"data-on:submit"=(format!("evt.preventDefault(); {get}")) {
 			div class="ui-res-search" {
@@ -753,6 +829,7 @@ fn filter_bar(view: &EnvironmentView, ctx: &TeamCtx, filter: &Filter) -> Markup 
 				}
 			}
 			noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Filter" } }
+		}
 		}
 	}
 }
@@ -831,6 +908,7 @@ fn project_menu(ctx: &TeamCtx, view: &EnvironmentView) -> Markup {
 				a href={ (base) "/shared-variables" } class=(MENU_ITEM) { (icon("layers")) "Shared variables" }
 			}
 			a href={ (base) "/iac" } class=(MENU_ITEM) { (icon("file-text")) "Infrastructure as code" }
+			a href={ (base) "/iac/bundle" } class=(MENU_ITEM) { (icon("download")) "Export and import" }
 			a href=(crate::pages::quadlet::export_url(ctx.team.id, view.project.id)) class=(MENU_ITEM) {
 				(icon("package")) "Eject to Quadlet"
 			}
@@ -872,7 +950,7 @@ fn create_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="environment-create-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create environment" }
+				data-busy-label="Creating\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create environment" }
 		},
 	)
 }
@@ -898,7 +976,7 @@ fn rename_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="environment-rename-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
+				data-busy-label="Saving\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
 		},
 	)
 }
@@ -925,21 +1003,15 @@ fn delete_env_dialog(team: TeamId, project: ProjectId, name: &str) -> Markup {
 				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
 			}
 			button type="submit" form="environment-delete-form" class=(BUTTON_DANGER)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete environment" }
+				data-busy-label="Deleting\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete environment" }
 		},
 	)
 }
 
 // --- pages ---------------------------------------------------------------------------
 
-/// The project's name beside its environment menu, what the environment holds, and the
-/// page's actions.
-fn page_head(
-	ctx: &TeamCtx,
-	view: &EnvironmentView,
-	previews: &HashSet<EnvironmentId>,
-	networks: &[podkit_core::networks::service::NetworkView],
-) -> Markup {
+/// The project's name beside its environment menu, and the page's actions.
+fn page_head(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<EnvironmentId>) -> Markup {
 	let page = env_url(ctx.team.id, view.project.id, &view.environment.slug);
 	let canvas = format!("{}/canvas", project_url(ctx.team.id, view.project.id));
 	html! {
@@ -949,8 +1021,6 @@ fn page_head(
 					h1 { (view.project.name) }
 					(env_menu(ctx, view, previews))
 				}
-				(summary_lede(view))
-				(network_line(ctx.team.id, networks))
 			}
 			div class="ui-page-actions" {
 				nav class="ui-range" aria-label="View" {
@@ -977,6 +1047,37 @@ fn env_dialogs(ctx: &TeamCtx, view: &EnvironmentView) -> Markup {
 		@if ctx.perms.can(Action::Create, Resource::Project) { (create_env_dialog(team, project)) }
 		@if ctx.perms.can(Action::Update, Resource::Project) { (rename_env_dialog(team, project)) }
 		@if ctx.perms.can(Action::Delete, Resource::Project) { (delete_env_dialog(team, project, &view.environment.name)) }
+	}
+}
+
+/// What the design does not show on this page, folded away at its foot.
+fn page_foot(
+	ctx: &TeamCtx,
+	view: &EnvironmentView,
+	activity: Option<&Markup>,
+	networks: &[podkit_core::networks::service::NetworkView],
+	pool: &Markup,
+) -> Markup {
+	html! {
+		div class="ui-res-more" {
+			@if let Some(panel) = activity {
+				details class="ui-disclosure" {
+					summary { "Activity" }
+					div { (panel) }
+				}
+			}
+			details class="ui-disclosure" {
+				summary { "Network and summary" }
+				div class="ui-res-about" {
+					(summary_lede(view))
+					(network_line(ctx.team.id, networks))
+				}
+			}
+			details class="ui-disclosure" {
+				summary { "Servers for Auto placement" }
+				div { (pool) }
+			}
+		}
 	}
 }
 
@@ -1046,22 +1147,20 @@ async fn render(
 	};
 	let requests = requests_card(&list, &records);
 	let memory = memory_card(&list);
+	let title = title_of(s, ctx, &records).await;
 	let body = html! {
 		div class="ui-wide ui-res-page" data-signals=(signals.to_string()) {
-			(page_head(ctx, &view, &previews, &env_networks))
-			(deploy_banner(&list, &records))
-			@if requests.is_some() || memory.is_some() {
-				div class="ui-res-charts" {
-					@if let Some(card) = &requests { (card) }
-					@if let Some(card) = &memory { (card) }
-				}
-			}
+			(page_head(ctx, &view, &previews))
+			(deploy_banner(&list, &records, title.as_deref()))
 			@if !view.resources.is_empty() {
+				div class="ui-res-charts" {
+					(requests)
+					(memory)
+				}
 				(filter_bar(&view, ctx, filter))
 			}
 			(grid(&list, filter))
-			@if let Some(panel) = &activity { (panel) }
-			(pool)
+			(page_foot(ctx, &view, activity.as_ref(), &env_networks, &pool))
 			(env_dialogs(ctx, &view))
 			@if let Some(dialog) = &clone_dialog { (dialog) }
 		}
@@ -1134,11 +1233,10 @@ async fn resources(
 			// them too.
 			let week = week_of(&s, &ctx, &view).await;
 			let records = records_of(&s, &ctx, &view).await;
+			let flying = records.as_deref().unwrap_or_default();
+			let title = title_of(&s, &ctx, flying).await;
 			let mut events = sse::patch(&grid(&list, &filter))
-				.and(sse::patch(&deploy_banner(
-					&list,
-					records.as_deref().unwrap_or_default(),
-				)))
+				.and(sse::patch(&deploy_banner(&list, flying, title.as_deref())))
 				.and(sse::patch(&summary_lede(&view)));
 			if let Some(panel) =
 				activity::load(&s, &ctx, &view, now, records.as_deref(), week).await

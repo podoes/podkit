@@ -313,7 +313,7 @@ fn create_dialog(team: TeamId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="project-create-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create project" }
+				data-busy-label="Creating\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create project" }
 		},
 	)
 }
@@ -336,7 +336,7 @@ fn rename_dialog(team: TeamId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="project-rename-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
+				data-busy-label="Saving\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
 		},
 	)
 }
@@ -363,7 +363,7 @@ fn delete_dialog(team: TeamId) -> Markup {
 				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
 			}
 			button type="submit" form="project-delete-form" class=(BUTTON_DANGER)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete project" }
+				data-busy-label="Deleting\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete project" }
 		},
 	)
 }
@@ -386,7 +386,6 @@ async fn list_page(
 			&html! { (icon("plus")) "New project" },
 		))
 	};
-	let resources: usize = cards.iter().map(|c| c.logos.len()).sum();
 	// A team with no project yet is on its first run: point it at the guided setup, until it
 	// is finished or dismissed.
 	let first_run = if cards.is_empty() {
@@ -408,12 +407,12 @@ async fn list_page(
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "Projects" }
-					p class="ui-lede" { "Each project holds environments, and each environment its apps, databases and models." }
+					p class="ui-lede" { "Each project holds environments, and each environment its apps, databases, models and volumes." }
 				}
 				@if can_create {
 					div class="ui-page-actions" {
 						a class=(button_class(Variant::Outline, Size::Md)) href=(format!("/teams/{}/import", ctx.team.id)) {
-							(icon("upload")) "Import"
+							(icon("download")) "Import"
 						}
 						(new_button)
 					}
@@ -436,10 +435,6 @@ async fn list_page(
 				))
 			} @else {
 				(filter_bar(ctx.team.id, &view))
-				ul class="ui-proj-summary" aria-label="Team summary" {
-					li { b { (cards.len()) } @if cards.len() == 1 { " project" } @else { " projects" } }
-					li { b { (resources) } @if resources == 1 { " resource" } @else { " resources" } }
-				}
 				(project_grid(&ctx, &cards, &view, now))
 			}
 			@if can_create { (create_dialog(ctx.team.id)) }

@@ -3,12 +3,15 @@
    connect gesture (drag a handle, click then click, or the C key), keyboard focus along
    links, and menu and popover placement. A wire is two events on #cv that Datastar turns
    into server requests (cv-wire, cv-unlink); the server answers with the popover to
-   confirm. Vanilla, no dependencies, loaded only on the canvas page. */
-/* `signal` takes the document listeners away when the page is left; the rest goes with its elements. */
+   confirm. Vanilla, no dependencies, loaded only on the canvas page.
+   One canvas per page: `boot` takes up the #cv that is there and `signal` takes it all down again
+   (document listeners, observers, frames) when the page is left. */
 const boot = (signal) => {
 	const d = document, $ = (s, r = d) => r.querySelector(s), $$ = (s, r = d) => [...r.querySelectorAll(s)];
 	const cv = $('#cv'), view = $('#cv-view'), world = $('#cv-world'), live = $('#cv-live'), pop = $('#cv-pop'), menu = $('#cv-menu'), tip = $('#cv-tip'), linking = $('#cv-linking');
 	if (!cv || !view || !world) return;
+	/* every listener leaves with the signal */
+	const on = (el, type, fn, opts) => el.addEventListener(type, fn, { ...(typeof opts === 'boolean' ? { capture: opts } : opts), signal });
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const NW = 208, NH = 92, ZMIN = 0.35, ZMAX = 2;
 	let z = 1, tx = 0, ty = 0, conn = null, hover = null, pan = null, src = null, lastTo = null, fitted = false;
@@ -48,19 +51,19 @@ const boot = (signal) => {
 	const toWorld = (e) => { const r = view.getBoundingClientRect(); return { x: (e.clientX - r.left - tx) / z, y: (e.clientY - r.top - ty) / z }; };
 	const centre = (a) => { const r = view.getBoundingClientRect(); zoomAt(a, r.width / 2, r.height / 2, true); };
 
-	d.addEventListener('click', (e) => {
+	on(d, 'click', (e) => {
 		const t = e.target.closest('[data-cv-zoom],[data-cv-toggle],[data-cv-cancel],.ui-cv-env-zoom'); if (!t || !cv.contains(t)) return;
 		const a = t.dataset.cvZoom;
 		if (a === 'in') centre(1.25); else if (a === 'out') centre(0.8); else if (a === 'fit') fit(null, true);
 		else if (t.dataset.cvToggle) { const on = t.getAttribute('aria-pressed') !== 'true', word = on ? 'on' : 'off'; t.setAttribute('aria-pressed', on); $('[data-cv-word]', t).textContent = word; cv.dataset[t.dataset.cvToggle] = word; }
 		else if (t.hasAttribute('data-cv-cancel')) cancel('Connection cancelled');
 		else { const f = t.closest('.ui-cv-env'); fit({ x: f.offsetLeft, y: f.offsetTop, w: f.offsetWidth, h: f.offsetHeight }, true); }
-	}, { signal });
-	view.addEventListener('wheel', (e) => {
+	});
+	on(view, 'wheel', (e) => {
 		e.preventDefault();
 		if (e.ctrlKey || e.metaKey) { const r = view.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); } else set(z, tx - e.deltaX, ty - e.deltaY);
 	}, { passive: false });
-	view.addEventListener('dblclick', (e) => { if (!e.target.closest('.ui-cv-node,.ui-cv-elabel,button,a')) fit(null, true); });
+	on(view, 'dblclick', (e) => { if (!e.target.closest('.ui-cv-node,.ui-cv-elabel,button,a')) fit(null, true); });
 
 	/* links between two points: the cubic the server draws, handle to handle */
 	const path = (x0, y0, x1, y1) => { const dx = Math.max(40, (x1 - x0) / 2); return y0 === y1 ? `M${x0} ${y0}L${x1} ${y1}` : `M${x0} ${y0}C${x0 + dx} ${y0} ${x1 - dx} ${y1} ${x1} ${y1}`; };
@@ -101,7 +104,7 @@ const boot = (signal) => {
 	/* hands a drop to the server: it answers with the confirm popover, or says why not */
 	const drop = (to) => { const from = src, s = to; lastTo = s; clear(); fire('cv-wire', { from: from.dataset.id, to: s.dataset.id }); };
 
-	view.addEventListener('pointerdown', (e) => {
+	on(view, 'pointerdown', (e) => {
 		if (e.button !== 0) return;
 		const port = e.target.closest('.ui-cv-port-out');
 		if (port && cv.hasAttribute('data-wire')) { e.preventDefault(); begin(port.closest('.ui-cv-node'), 'drag'); view.setPointerCapture(e.pointerId); return; }
@@ -109,7 +112,7 @@ const boot = (signal) => {
 		pan = { x: e.clientX, y: e.clientY, tx, ty, moved: false }; view.setPointerCapture(e.pointerId);
 	});
 	let raf = 0, last = null;
-	view.addEventListener('pointermove', (e) => {
+	on(view, 'pointermove', (e) => {
 		last = e; if (raf) return;
 		raf = requestAnimationFrame(() => {
 			raf = 0; e = last;
@@ -123,23 +126,23 @@ const boot = (signal) => {
 			}
 		});
 	});
-	view.addEventListener('pointerup', (e) => {
+	on(view, 'pointerup', (e) => {
 		view.classList.remove('is-panning');
 		if (conn?.via === 'drag') {
 			const n = d.elementFromPoint(e.clientX, e.clientY)?.closest('.ui-cv-node[data-id]');
 			if (n && n !== src) drop(n); else cancel('Connection cancelled');
-		} else if (pan && !pan.moved) $$('.ui-cv-node[data-selected]').forEach((n) => n.removeAttribute('data-selected'));
+		}
 		pan = null;
 	});
-	view.addEventListener('pointercancel', () => { if (conn?.via === 'drag') cancel(); pan = null; view.classList.remove('is-panning'); });
+	on(view, 'pointercancel', () => { if (conn?.via === 'drag') cancel(); pan = null; view.classList.remove('is-panning'); });
 
 	/* click then click, and keyboard: while connecting, a click or Enter on a node picks it */
-	d.addEventListener('click', (e) => {
+	on(d, 'click', (e) => {
 		const b = e.target.closest('[data-cv-connect]'); if (!b || !cv.contains(b)) return;
 		if (conn || cv.classList.contains('is-picking')) return cancel('Connection cancelled');
 		say('Pick the first resource, then the one to connect it to.'); b.setAttribute('aria-pressed', 'true'); cv.classList.add('is-picking'); prompt('Pick the first resource');
-	}, { signal });
-	view.addEventListener('click', (e) => {
+	});
+	on(view, 'click', (e) => {
 		const a = e.target.closest('.ui-cv-open'); if (!a) return;
 		const n = a.closest('.ui-cv-node');
 		if (cv.classList.contains('is-picking')) { e.preventDefault(); cv.classList.remove('is-picking'); begin(n, 'click'); return; }
@@ -148,7 +151,7 @@ const boot = (signal) => {
 		if (n === src) cancel('Connection cancelled'); else if (ok(src, n)) drop(n); else say(reason(src, n));
 	});
 	/* the popover closing ends the gesture and returns focus to where it began */
-	d.addEventListener('toggle', (e) => {
+	on(d, 'toggle', (e) => {
 		if (e.target !== pop) return;
 		if (e.newState === 'open') {
 			const q = lastTo?.getBoundingClientRect();
@@ -166,13 +169,34 @@ const boot = (signal) => {
 		const ends = id ? edges().filter((x) => x.dataset.from === id || x.dataset.to === id).flatMap((x) => [x.dataset.from, x.dataset.to]) : [];
 		nodes().forEach((n) => n.toggleAttribute('data-hl', ends.includes(n.dataset.id) && n.dataset.id !== id));
 	};
-	view.addEventListener('pointerover', (e) => { if (!conn) hl(e.target.closest('.ui-cv-node[data-id]')?.dataset.id); });
-	view.addEventListener('pointerleave', () => { if (!conn) hl(null); });
-	view.addEventListener('focusin', (e) => { const n = e.target.closest('.ui-cv-node[data-id]'); if (n) { hl(n.dataset.id); reveal(n); nodes().forEach((x) => x.toggleAttribute('data-selected', x === n)); } });
+	/* the selection: its node is outlined, its links stay lit and the panel describes it. The
+	   panel's sections come from the server, one visible; a patch may replace them. */
+	const panels = () => $$('[data-inspect]', cv);
+	let sel = panels().find((p) => !p.hidden)?.dataset.inspect ?? null;
+	const show = () => {
+		if (!N(sel)) sel = panels()[0]?.dataset.inspect ?? null;
+		nodes().forEach((x) => { const on = x.dataset.id === sel; if (x.hasAttribute('data-selected') !== on) x.toggleAttribute('data-selected', on); });
+		panels().forEach((p) => { const off = p.dataset.inspect !== sel; if (p.hidden !== off) p.hidden = off; });
+	};
+	const select = (n) => { sel = n.dataset.id; show(); hl(sel); };
+	on(view, 'pointerover', (e) => { if (!conn) hl(e.target.closest('.ui-cv-node[data-id]')?.dataset.id ?? sel); });
+	on(view, 'pointerleave', () => { if (!conn) hl(sel); });
+	on(view, 'focusin', (e) => { const n = e.target.closest('.ui-cv-node[data-id]'); if (n) { select(n); reveal(n); } });
+	/* a mouse or touch click selects; Enter on the focused name (no click count) and
+	   modified clicks still open the page, and so does a double click */
+	on(view, 'click', (e) => {
+		const a = e.target.closest('.ui-cv-open');
+		if (!a || conn || cv.classList.contains('is-picking') || e.defaultPrevented) return;
+		if (!e.detail || e.ctrlKey || e.metaKey || e.shiftKey || !panels().length) return;
+		e.preventDefault(); select(a.closest('.ui-cv-node'));
+	});
+	on(view, 'dblclick', (e) => { const a = e.target.closest('.ui-cv-open'); if (a && !conn) a.click(); });
+	const watch = new MutationObserver(show);
+	watch.observe(cv, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-status'] });
 
 	/* keyboard: Tab visits nodes in reading order, arrows follow links, C connects */
 	const follow = (id, dir) => edges().filter((x) => (dir > 0 ? x.dataset.from : x.dataset.to) === id).map((x) => N(dir > 0 ? x.dataset.to : x.dataset.from)).filter((n) => n && !n.hasAttribute('inert'));
-	view.addEventListener('keydown', (e) => {
+	on(view, 'keydown', (e) => {
 		const n = e.target.closest?.('.ui-cv-node[data-id]'), k = e.key;
 		if (k === 'Escape' && conn) { e.preventDefault(); return cancel('Connection cancelled'); }
 		if (n && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -210,7 +234,7 @@ const boot = (signal) => {
 		items.push(item('list', 'Show in table', 'list'));
 		showMenu('Actions for ' + n.dataset.name, items, btn || $('.ui-cv-more', n) || n, n);
 	};
-	view.addEventListener('click', (e) => {
+	on(view, 'click', (e) => {
 		const m = e.target.closest('.ui-cv-more'); if (m && !conn) { e.preventDefault(); return openMenu(m.closest('.ui-cv-node'), m); }
 		const l = e.target.closest('.ui-cv-elabel'); if (!l) return;
 		$$('.ui-cv-edge.is-sel', world).forEach((p) => p.classList.remove('is-sel'));
@@ -219,24 +243,28 @@ const boot = (signal) => {
 		if (cv.hasAttribute('data-wire')) items.push(item('unlink', 'Unlink…', 'unlink', true));
 		menu._l = l; showMenu(`Link ${l.dataset.label}`, items, l, N(l.dataset.from));
 	});
-	menu.addEventListener('click', (e) => {
+	on(menu, 'click', (e) => {
 		const b = e.target.closest('[data-act]'); if (!b) return;
 		const n = menu._o, l = menu._l; menu._l = null; menu.hidePopover();
 		if (b.dataset.act === 'connect') begin(n, 'key');
 		else if (b.dataset.act === 'unlink') { src = n; lastTo = N(l.dataset.to); fire('cv-unlink', { from: l.dataset.from, to: l.dataset.to, kind: l.dataset.kind, label: l.dataset.label }); }
 		else { $('#cv-v-list').click(); $(`[data-row="${CSS.escape(n.dataset.id)}"] button`)?.focus(); }
 	});
-	menu.addEventListener('keydown', (e) => {
+	on(menu, 'keydown', (e) => {
 		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
 		const i = $$('.ui-menu-item', menu), j = i.indexOf(d.activeElement); e.preventDefault(); i[(j + (e.key === 'ArrowDown' ? 1 : -1) + i.length) % i.length].focus();
 	});
 
 	/* boot: fit once the viewport has a size (it has none while the list view is shown) */
 	apply(false);
-	new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false); } }).observe(view);
+	const sized = new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false); } });
+	sized.observe(view);
+	show(); hl(sel);
+	signal.addEventListener('abort', () => { sized.disconnect(); watch.disconnect(); cancelAnimationFrame(raf); }, { once: true });
 };
 let page = null;
-const start = () => boot((page = new AbortController()).signal);
+/* runs twice safely: whatever was bound before is let go first */
+const start = () => { page?.abort(); boot((page = new AbortController()).signal); };
 /* nav.js replaces the page without loading this script again. */
 addEventListener('podkit:leave', () => page?.abort());
 addEventListener('podkit:swap', start);

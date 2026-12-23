@@ -6,7 +6,9 @@ use time::{OffsetDateTime, UtcOffset};
 
 use crate::components::{LogoSize, Priority, Tone, image_logo, logo};
 use crate::status::Status;
-use podkit_core::projects::overview::{InFlight, ResourceCard, ResourceLogo, ResourceStatus};
+use podkit_core::projects::overview::{
+	InFlight, ResourceCard, ResourceKind, ResourceLogo, ResourceStatus,
+};
 
 /// How many logos a project card shows before "+N".
 const LOGOS_SHOWN: usize = 5;
@@ -30,8 +32,11 @@ pub fn logo_row(logos: &[ResourceLogo]) -> Markup {
 	let more = logos.len().saturating_sub(LOGOS_SHOWN);
 	html! {
 		div class="flex items-center gap-1.5" {
+			// Lettered tiles: an engine's letters and colour for a database, else the
+			// resource's own initials, so two applications from one host differ.
 			@for l in logos.iter().take(LOGOS_SHOWN) {
-				(resource_logo(l.mark, &l.name, LogoSize::Sm))
+				@let mark = l.mark.filter(|_| l.kind == ResourceKind::Database);
+				(resource_logo(mark, &l.name, LogoSize::Sm))
 			}
 			@if more > 0 {
 				span class="text-xs font-medium text-muted-foreground" { "+" (more) }
@@ -170,7 +175,6 @@ mod tests {
 	use super::*;
 	use podkit_core::databases::DatabaseStatus;
 	use podkit_core::deployments::DeploymentStatus;
-	use podkit_core::projects::overview::ResourceKind;
 	use time::Duration;
 
 	fn logos(n: usize) -> Vec<ResourceLogo> {

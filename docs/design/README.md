@@ -444,7 +444,7 @@ Pages live in `crates/ui/src/pages/<area>/` (one `router()` per area, merged in 
 ## Projects and environments
 
 Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service reads in
-`projects::{overview,trends}`; rules at the end of `components.css`.
+`projects::{overview,trends}`; rules in `css/projects.css`.
 
 - **Projects grid** (`/teams/{t}/projects`, an Explore surface): a name filter and a sort (most
   recently deployed, or name), then one logo card per project: name and slug, up to five resource
@@ -457,16 +457,20 @@ Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service
 - **Environment** (`/teams/{t}/projects/{p}` and `/{env_slug}`, an Operate surface): the title
   beside a menu of the environments (switch, new, clone, rename, delete; a refusal such as "still
   has resources" is the dialog's inline error), one primary action (**Create**, which opens the
-  picker), the deployment on its way, the last day's requests and the memory in use when there are
-  figures, a search box and a type filter, a card per application and stack, a row per database and
-  model, and recent activity. `?environment=<id>` still picks one by id. An environment's slug
-  cannot be `apps`, `databases`, `models` or `environments`: those are the project's other pages.
-- **Resource card**: logo (the git host's mark or Docker's for an application, the engine's for a
-  database, Ollama's or Hugging Face's for a model, else the name's monogram), name, status dot
-  with its word, last deployment (applications) or update (models and stacks), the engine or
-  repository, the application's public URL, CPU and memory, and memory over the last day. While any
-  shown resource is changing the list re-fetches itself every 3 seconds with the current filter and
-  stops when nothing changes.
+  picker), then, while something deploys, a banner naming it (with the commit title when a push
+  queued it) over the steps Clone, Build, Start, Health check and Switch traffic. Below: the last
+  day's requests with deploys marked and the memory in use, each with an empty state until there are
+  readings; a "Search and filter" disclosure; a compact card per application and stack; then
+  **Data** and **Models and outside services** side by side (buckets and outside services are marked
+  Soon). Activity, the network and summary line, and the servers for Auto placement sit in
+  disclosures at the foot. The dots menu holds the project's other pages, among them Export and
+  import. `?environment=<id>` still picks one by id. An environment's slug cannot be `apps`,
+  `databases`, `models` or `environments`: those are the project's other pages.
+- **Resource card**: a tile (the branch or package icon for an application, the engine's or
+  runtime's logo else), name, status dot with its word, the application's public URL, the engine or
+  repository, last deployment or update, and CPU and memory with a sparkline when there are
+  readings. While any shown resource is changing the list re-fetches itself every 3 seconds with the
+  current filter and stops when nothing changes.
 - **Filter**: a real GET form (`?q=&type=`), enhanced by Datastar to patch the grid in place
   (`GET .../{env}/resources`, signals `q` and `type`). A filter that matches nothing says so and
   offers to clear it.
@@ -475,6 +479,14 @@ Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service
   MongoDB, Redis) and More (Compose stack, Template, Model, Scheduled task). Every link carries
   `?environment=<id>`. The cards are the `KINDS` table in `picker.rs`.
 - **Width**: a list page puts `ui-wide` on its root so the shell's wrapper grows from 4xl to 80rem.
+- **Canvas** (`/{p}/canvas`): the map with an inspector panel for the selected node (status,
+  connections with Disconnect, Connect to, Add domain, Open). A mouse click selects, Enter or a
+  double click opens. `static/canvas.js` boots on each arrival and lets go on `podkit:leave`. Staged
+  changes are marked coming later; each wire still applies when it is confirmed.
+- **Infrastructure as code and export**: `/{p}/iac` pairs the file as it is with a file to plan and
+  apply; `/{p}/iac/bundle` offers the podkit.toml and the Quadlet eject, and marks sealed bundles
+  coming later. `/settings/import` shows one card per source above the importer's form.
+- **Clone**: the dialog lists what is always copied, and buckets and external resources as Soon.
 
 ## Empty, loading and error patterns
 
