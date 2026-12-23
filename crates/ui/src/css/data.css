@@ -5,6 +5,11 @@
    the name, and a line of facts under it. A long message has a line of its own. */
 .ui-reshead { align-items: center; }
 .ui-head.ui-reshead > .ui-head-id { flex-basis: 12rem; }
+@media (max-width: 40rem) {
+  .ui-head.ui-reshead:has(> .ui-app-compact) { flex-wrap: nowrap; align-items: flex-start; }
+  .ui-head.ui-reshead:has(> .ui-app-compact) > .ui-head-id { flex-basis: 0; min-width: 0; }
+  .ui-reshead .ui-head-sub { overflow-wrap: anywhere; }
+}
 .ui-reshead-kind { margin: 0; color: var(--subtle-foreground); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .ui-reshead-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); min-width: 0; }
 .ui-reshead-title h1 { min-width: 0; margin: 0; font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-bold); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -33,3 +38,8 @@
 .ui-preflight li > span:last-child { display: grid; gap: var(--s-1); }
 .ui-check-state { color: var(--muted-foreground); }
 @media (max-width: 560px) { .ui-preflight li { grid-template-columns: minmax(0, 1fr); } }
+
+/* The restore panel of the backups page is the one thing being done, so it takes the orange
+   edge the design gives it. */
+.ui-restore > .ui-card { border-color: var(--primary); scroll-margin-block-start: var(--s-7); }
+.ui-choice-later { cursor: not-allowed; border-style: dashed; }

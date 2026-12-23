@@ -398,7 +398,7 @@ fn frame_signals(database: &Database) -> String {
 		"pitr_base_schedule": database.pitr_base_schedule.clone(),
 		"pitr_time": "", "pitr_name": "", "_pitr_error": "",
 		"confirm": "", "purge": false, "restore_id": "", "backup_id": "",
-		"_restore_label": "", "_error": "", "_action_error": "", "_acting": false,
+		"_restore_label": "", "_delete_label": "", "_error": "", "_action_error": "", "_acting": false,
 		"_delete_error": "", "_reveal_error": "", "_dialog_error": "", "_close": "",
 	})
 	.to_string()

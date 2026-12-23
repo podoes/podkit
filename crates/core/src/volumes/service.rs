@@ -78,6 +78,50 @@ pub async fn list(
 	Ok(super::list(db, app.id).await?)
 }
 
+/// A volume of a project with what holds it: the application that mounts it and the server
+/// whose disk it is on.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Placed {
+	pub id: VolumeId,
+	pub application_id: ApplicationId,
+	pub application: String,
+	pub server: String,
+	/// The Podman volume's name.
+	pub name: String,
+	pub mount_path: String,
+	pub created_at: time::OffsetDateTime,
+}
+
+/// One volume of `project`, by its id alone; needs `read volume` and `read application`.
+///
+/// # Errors
+/// `Forbidden`, `VolumeNotFound` for another team's or project's, or the database failing.
+pub async fn find_in_project(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	id: VolumeId,
+) -> AppResult<Placed> {
+	authorize(db, user, team, Action::Read, Resource::Volume).await?;
+	authorize(db, user, team, Action::Read, Resource::Application).await?;
+	sqlx::query_as::<_, Placed>(
+		"SELECT v.id, v.application_id, a.name::TEXT AS application, s.name::TEXT AS server,
+			v.name::TEXT AS name, v.mount_path::TEXT AS mount_path, v.created_at
+		FROM volumes v
+		JOIN applications a ON a.id = v.application_id
+		JOIN projects p ON p.id = a.project_id
+		JOIN servers s ON s.id = a.server_id
+		WHERE v.id = $1 AND p.id = $2 AND p.team_id = $3",
+	)
+	.bind(id)
+	.bind(project)
+	.bind(team)
+	.fetch_optional(db)
+	.await?
+	.ok_or(ServerError::VolumeNotFound)
+}
+
 /// Removes the volume and its data from the server, then its row. A volume
 /// still mounted by a running container is refused: stop the application
 /// first. Needs `delete volume`.

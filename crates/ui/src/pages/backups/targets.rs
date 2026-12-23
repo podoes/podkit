@@ -6,32 +6,35 @@
 //! nothing.
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::HashMap;
 
 use super::history;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, Size, Variant, button_class, card,
-	card_content, card_section, dialog, dialog_open_button, empty_state, icon, logo, table,
+	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class,
+	card, card_content, card_section, dialog, dialog_open_button, empty_state, icon, logo,
+	soon_tag, table, unchecked_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::apps::chrome;
-use crate::pages::databases::{database_url, recent};
+use crate::pages::databases::{database_url, recent, when};
 use crate::pages::stacks::stack_url;
 use crate::sse::js_string;
 use crate::status::Status;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::backups::BackupTarget;
 use podkit_core::backups::coverage::{self, Covered, Owner};
+use podkit_core::backups::service as backups;
 use podkit_core::backups::targets::service::{self as targets, CreateInput};
-use podkit_core::ids::{BackupTargetId, TeamId};
+use podkit_core::backups::{BackupStatus, BackupTarget};
+use podkit_core::ids::{BackupTargetId, DatabaseId, TeamId};
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -136,12 +139,25 @@ fn preset(provider: Provider) -> &'static str {
 /// One destination as a table row: what it is, where it points and how many schedules use it.
 fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool) -> Vec<Markup> {
 	let provider = Provider::of(&target.endpoint, &target.region);
-	let open = format!(
-		"$_del_id = {}; $_del_name = {}; $_delete_error = ''; el.commandForElement || document.getElementById('delete-target-dialog').showModal()",
-		js_string(&target.id.0.to_string()),
-		js_string(&target.name)
-	);
 	let using = covered.iter().filter(|c| c.target == Some(target.id));
+	let affected: Vec<String> = using
+		.clone()
+		.map(|c| match &c.volume {
+			Some(volume) => format!("{} ({volume})", c.name),
+			None => c.name.clone(),
+		})
+		.collect();
+	let affects = if affected.is_empty() {
+		"Nothing backs up to it now.".to_owned()
+	} else {
+		format!("Stops backing up: {}.", affected.join(", "))
+	};
+	let open = format!(
+		"$_del_id = {}; $_del_name = {}; $_del_affects = {}; $_delete_error = ''; el.commandForElement || document.getElementById('delete-target-dialog').showModal()",
+		js_string(&target.id.0.to_string()),
+		js_string(&target.name),
+		js_string(&affects)
+	);
 	let scheduled = using.clone().filter(|c| c.schedule.is_some()).count();
 	let used = match scheduled {
 		0 if using.count() > 0 => "Manual backups".to_owned(),
@@ -162,14 +178,16 @@ fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool)
 		html! {
 			span class="ui-mono break-words" { (target.endpoint) }
 			@if target.path_style { small { "path-style" } }
+			small class="break-all" { "key " span class="ui-mono" { (target.access_key_id) } }
 		},
 		html! {
 			(target.bucket)
 			small { "region " (target.region) }
 			@if !target.prefix.is_empty() { small class="ui-mono" { (target.prefix) } }
 		},
-		html! { span class="ui-mono break-words" { (target.access_key_id) } },
 		html! { span class="whitespace-nowrap" { (used) } },
+		// podkit tries a destination when it is added and keeps no later check.
+		html! { (unchecked_mark("Not checked")) },
 		html! {
 			@if can_delete {
 				button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (target.name) }
@@ -185,9 +203,10 @@ fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool)
 fn covered_url(team: TeamId, c: &Covered) -> String {
 	match c.owner {
 		Owner::Database(id) => format!("{}/backups", database_url(team, c.project, id)),
-		Owner::Application(id) => {
-			format!("/teams/{team}/projects/{}/apps/{id}/volumes", c.project)
-		}
+		Owner::Application(id) => match c.volume_id {
+			Some(volume) => super::volume::volume_url(team, c.project, volume),
+			None => format!("/teams/{team}/projects/{}/apps/{id}/volumes", c.project),
+		},
 		Owner::Stack(id) => format!("{}/volumes", stack_url(team, c.project, id.0)),
 	}
 }
@@ -203,6 +222,12 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 	let restore = c.restorable && ctx.perms.can(Action::Update, data);
 	let add = c.schedule.is_none() && ctx.perms.can(Action::Update, Resource::Backup);
 	let button = button_class(Variant::Outline, Size::Sm);
+	// A database restores here, in a panel under the tables; a volume on its own page.
+	let restore_url = match c.owner {
+		Owner::Database(id) => format!("{}?restore={id}#restore", targets_url(ctx.team.id)),
+		_ if c.volume_id.is_some() => format!("{url}/backups"),
+		_ => url.clone(),
+	};
 	vec![
 		html! {
 			div class="ui-svc-id" {
@@ -242,7 +267,7 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 		},
 		html! {
 			@if restore {
-				a class=(button) href=(url) aria-label={ "Restore " (c.name) } { "Restore" }
+				a class=(button) href=(restore_url) aria-label={ "Restore " (c.name) } { "Restore" }
 			} @else if add {
 				a class=(button) href=(url) aria-label={ "Add a schedule for " (c.name) } { "Add schedule" }
 			}
@@ -277,12 +302,11 @@ fn delete_dialog(team: TeamId) -> Markup {
 	dialog(
 		"delete-target-dialog",
 		"Delete this destination?",
-		Some(
-			"Databases using it stop backing up, and backups already made to it can no longer be restored.",
-		),
+		Some("Backups already made to it can no longer be restored from podkit."),
 		&html! {
 			div class="flex flex-col gap-3" {
 				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
+				p class="break-words" "data-text"="$_del_affects" {}
 				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
 			}
 		},
@@ -366,7 +390,102 @@ fn add_dialog(team: TeamId) -> Markup {
 	)
 }
 
-async fn targets_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<maud::Markup, Response> {
+/// The design's **Restore** panel for the database named in `?restore=`: which backup, and
+/// into what. Replacing the database is the typed confirmation of its Backups tab; a new
+/// database from a dump has no backend yet.
+async fn restore_panel(
+	s: &AppState,
+	ctx: &TeamCtx,
+	covered: &[Covered],
+	id: DatabaseId,
+) -> Result<Option<Markup>, Response> {
+	let Some(row) = covered.iter().find(|c| c.owner == Owner::Database(id)) else {
+		return Ok(None);
+	};
+	if !ctx.perms.can(Action::Update, Resource::Database) {
+		return Ok(None);
+	}
+	let overview = backups::overview(&s.db, ctx.user.id, ctx.team.id, row.project, id)
+		.await
+		.map_err(|e| error::page(ctx, &e))?;
+	let choices: Vec<(String, String)> = overview
+		.entries
+		.iter()
+		.map(|e| &e.backup)
+		.filter(|b| b.status == BackupStatus::Succeeded && b.target_id.is_some())
+		.map(|b| {
+			let size = b.size_bytes.map(history::human_size).unwrap_or_default();
+			let label = format!("{} \u{b7} {size}", when(b.created_at));
+			(b.id.0.to_string(), label)
+		})
+		.collect();
+	let Some((first, first_label)) = choices.first().cloned() else {
+		return Ok(None);
+	};
+	let users = super::consumer_names(s, ctx, row.project, id).await;
+	let base = format!("{}/backups", database_url(ctx.team.id, row.project, id));
+	let signals = json!({
+		"restore_id": first, "confirm": "", "_restore_label": first_label,
+		"_dialog_error": "", "_close": "",
+	})
+	.to_string();
+	let labels = js_string(
+		&serde_json::to_string(&choices.iter().cloned().collect::<HashMap<_, _>>())
+			.unwrap_or_default(),
+	);
+	let open = format!(
+		"$_restore_label = JSON.parse({labels})[$restore_id]; $confirm = ''; $_dialog_error = ''; el.commandForElement || document.getElementById('restore-dialog').showModal()"
+	);
+	Ok(Some(html! {
+		div id="restore" class="ui-restore" data-signals=(signals) {
+			(card(&html! {
+				(card_section("Restore", None, None))
+				(card_content(&html! {
+					label class=(LABEL) {
+						"Restore " (row.name) " from"
+						select class=(SELECT) "data-bind:restore_id" {
+							@for (value, label) in &choices { option value=(value) { (label) } }
+						}
+					}
+					fieldset class="ui-choice-grid" {
+						legend class="ui-visually-hidden" { "Restore into" }
+						label class="ui-choice ui-choice-later" {
+							input type="radio" name="into" disabled;
+							span class="flex flex-col gap-0.5" {
+								span class="flex items-center gap-2 text-sm font-semibold" { "Into a new database" (soon_tag()) }
+								span class="text-xs text-muted-foreground" { (row.name) "-restore, next to the current one. Nothing is overwritten." }
+							}
+						}
+						label class="ui-choice" {
+							input type="radio" name="into" checked;
+							span class="flex flex-col gap-0.5" {
+								span class="text-sm font-semibold" { "Replace " (row.name) }
+								span class="text-xs text-muted-foreground" { "Overwrites its current data with the backup." }
+							}
+						}
+					}
+					div class="flex flex-wrap justify-end gap-3" {
+						a class=(button_class(Variant::Outline, Size::Md)) href=(targets_url(ctx.team.id)) { "Cancel" }
+						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(open) { "Restore" }
+					}
+				}))
+			}))
+			(history::restore_dialog(&base, &row.name, &users))
+		}
+	}))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PageQuery {
+	restore: Option<i64>,
+}
+
+async fn targets_page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Query(query): Query<PageQuery>,
+) -> Result<maud::Markup, Response> {
 	let rows = targets::list(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
@@ -387,15 +506,17 @@ async fn targets_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<maud::M
 		.map(|target| destination_row(target, &covered, can_delete))
 		.collect();
 	let schedules: Vec<Vec<Markup>> = covered.iter().map(|c| schedule_row(&ctx, c)).collect();
+	let restore = match query.restore {
+		Some(id) => restore_panel(&s, &ctx, &covered, DatabaseId(id)).await?,
+		None => None,
+	};
 
 	let body = html! {
 		div class="flex flex-col gap-6" "data-signals"=(signals) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "S3 destinations and backups" }
-					p class="ui-lede" {
-						"Where podkit sends database and volume backups: any S3-compatible bucket, such as Garage, Cloudflare R2 or Amazon S3."
-					}
+					p class="ui-lede" { "Where podkit sends database and volume backups." }
 				}
 				@if can_create {
 					(dialog_open_button("add-destination-dialog", BUTTON, &html! { (icon("plus")) "Add destination" }))
@@ -407,21 +528,22 @@ async fn targets_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<maud::M
 					(empty_state(
 						"cloud",
 						"No destinations yet.",
-						Some(if can_create { "Add a bucket, test it, and pick it on a database's or a volume's backup settings." } else { "Ask someone who can manage backups to set one up." }),
+						Some(if can_create { "Add any S3-compatible bucket (Garage, Cloudflare R2, Amazon S3), test it, and pick it on a database's or a volume's backup settings." } else { "Ask someone who can manage backups to set one up." }),
 						None,
 					))
 				} @else {
-					(card_content(&table("destinations-table", "S3 destinations", &["Destination", "Endpoint", "Bucket", "Access key", "Used by", ""], &destinations)))
+					(card_content(&table("destinations-table", "S3 destinations", &["Destination", "Endpoint", "Bucket", "Used by", "Check", ""], &destinations)))
 				}
 			}))
 			(card(&html! {
-				(card_section("Schedules", Some("Every database and volume, and its newest backup."), None))
+				(card_section("Schedules", None, None))
 				@if schedules.is_empty() {
 					(empty_state("archive", "Nothing to back up yet.", Some("Databases and volumes show up here once they exist."), None))
 				} @else {
 					(card_content(&table("schedules-table", "Backup schedules", &["What", "Schedule", "Keep", "Last run", ""], &schedules)))
 				}
 			}))
+			@if let Some(restore) = &restore { (restore) }
 			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
 		}
