@@ -18,8 +18,8 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	BannerKind, MENU_ITEM, MENU_ITEM_DANGER, Size, Variant, banner, button_class, dropdown_menu,
-	empty_state, icon, menu_label, menu_separator, table,
+	BannerKind, MENU_ITEM, MENU_ITEM_DANGER, Size, Status, Variant, banner, button_class,
+	dropdown_menu, empty_state, icon, menu_label, menu_separator, state_mark, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -179,6 +179,7 @@ fn provider_card(ctx: &TeamCtx, p: &ProviderView, can_test: bool, can_delete: bo
 					h2 class="ui-row-name" { (p.name) }
 					p class="ui-row-sub" { (p.kind.label()) " · " (host_of(&p.base_url)) }
 				}
+				(state_mark(Status::Running, "Connected"))
 				(row_menu(p, can_test, can_delete, ctx.team.id))
 			}
 			div class="ui-gp-foot" {
@@ -210,7 +211,7 @@ fn connect_card(kind: Kind, dialog: &str, sub: &str) -> Markup {
 			}
 			div class="ui-gp-foot" {
 				span class="ui-infra-note" { "Not connected" }
-				(dialogs::open_button(dialog, &button_class(Variant::Default, Size::Sm), &html! {
+				(dialogs::open_button(dialog, &button_class(Variant::Outline, Size::Sm), &html! {
 					"Connect" span class="ui-visually-hidden" { " " (service_name(kind)) }
 				}))
 			}
@@ -224,6 +225,27 @@ const KINDS: [(Kind, &str, &str); 4] = [
 	(Kind::Gitea, dialogs::GITEA, "Gitea or Forgejo"),
 	(Kind::Bitbucket, dialogs::BITBUCKET, "Bitbucket Cloud"),
 ];
+
+/// A repository by its address needs no provider: it is a choice when creating an application.
+fn any_url_card(ctx: &TeamCtx) -> Markup {
+	html! {
+		li class="ui-card ui-gp" {
+			div class="ui-gp-head" {
+				(tile())
+				div class="ui-row-main" {
+					h2 class="ui-row-name" { "Any git URL" }
+					p class="ui-row-sub" { "HTTPS, or SSH with a deploy key" }
+				}
+			}
+			div class="ui-gp-foot" {
+				span class="ui-infra-note" { "No connection needed" }
+				a class=(button_class(Variant::Outline, Size::Sm)) href={ "/teams/" (ctx.team.id) "/projects" } {
+					"Add" span class="ui-visually-hidden" { " an application from a git URL" }
+				}
+			}
+		}
+	}
+}
 
 /// The header's menu: connect one more of any kind.
 fn add_menu() -> Markup {
@@ -312,7 +334,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				div class="ui-page-title" {
 					h1 { "Git providers" }
 					p class="ui-lede" {
-						"Connect GitHub, GitLab, Gitea or Bitbucket once, then pick a repository from it when you create an application. Private repositories need no token or deploy key of their own."
+						"Connect where your code lives, then pick a repository when you create an application. Private repositories need no token or deploy key of their own."
 					}
 				}
 				@if can_create {
@@ -346,6 +368,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						@for (kind, dialog, sub) in KINDS {
 							@if !providers.iter().any(|p| p.kind == kind) { (connect_card(kind, dialog, sub)) }
 						}
+						(any_url_card(&ctx))
 					}
 				}
 			}
