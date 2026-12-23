@@ -1629,7 +1629,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-app-mon figcaption { flex-direction: column; align-items: flex-start; gap: var(--s-3); }
 .ui-app-mon #metrics-body figure h3 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); }
 
-.ui-app-logs .ui-logbox > .ui-log { height: min(40rem, 66dvh); }
+.ui-app-logs .ui-logbox > .ui-log { height: min(40rem, 66dvh); max-height: none; }
 .ui-app-logs .ui-log-line { padding-block: 3px; border-block-end: var(--bw) solid var(--grid); }
 /* A level or a search that leaves no line says so. */
 .ui-log-none { display: none; margin: 0; padding: var(--s-7) var(--s-5); color: var(--muted-foreground); font-family: var(--font-sans); text-align: center; }
@@ -1693,7 +1693,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-logbar-title + .ui-logbar-live + .ui-logbar-end { margin-inline-start: 0; }
 .ui-logbar-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 .ui-logbar-search { flex: 1 1 10rem; max-width: 16rem; margin-inline-start: auto; }
-.ui-logbox > .ui-log { height: min(32rem, 60dvh); border: 0; border-radius: 0; background-color: transparent; }
+.ui-logbox > .ui-log { min-height: 10rem; max-height: min(32rem, 60dvh); height: auto; border: 0; border-radius: 0; background-color: transparent; }
 /* A generated file (the Quadlet tab): as tall as its text, up to the log's height. */
 .ui-logbox > .ui-log.ui-quadlet-log { height: auto; max-block-size: min(32rem, 60dvh); }
 .ui-log-line:has(> .ui-log-ts) { display: grid; grid-template-columns: 8ch 5ch minmax(0, 1fr); gap: var(--s-3); color: var(--foreground); }
@@ -1714,7 +1714,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-logbar-search { max-width: none; flex-basis: 100%; }
 	.ui-log-line:has(> .ui-log-ts) { grid-template-columns: 5ch minmax(0, 1fr); }
 	.ui-log-ts { display: none; }
-	.ui-logbox > .ui-log { height: min(26rem, 52dvh); }
+	.ui-logbox > .ui-log { max-height: min(26rem, 52dvh); }
 }
 
 /* A service of a stack: its mark, name, image and, when it failed, why. */

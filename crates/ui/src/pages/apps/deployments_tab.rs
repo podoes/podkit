@@ -247,6 +247,8 @@ fn row(
 	let url = deployment_url(base, d.id);
 	let (shape, state) = state_in(rows, d);
 	let note = health_note(d);
+	// The panel beside the list has the Cancel button of the deployment it shows.
+	let cancel = can_update && d.can_cancel() && !selected;
 	html! {
 		li class="ui-deps-row" data-current=[selected.then_some("")] {
 			a class="ui-deps-id" href=(url) aria-current=[selected.then_some("true")] {
@@ -264,9 +266,9 @@ fn row(
 			@if let Some(note) = &note {
 				p class="ui-deps-note" { (note) }
 			}
-			@if (can_update && d.can_cancel()) || (can_create && d.can_rollback()) {
+			@if cancel || (can_create && d.can_rollback()) {
 				div class="ui-deps-actions" {
-					@if can_update && d.can_cancel() {
+					@if cancel {
 						button type="button" class=(button_class(Variant::Outline, Size::Sm))
 							"data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } { "Cancel" }
 					}
