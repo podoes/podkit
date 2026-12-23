@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{detail_url, settings_url};
-use crate::components::{BUTTON, LABEL, SELECT};
+use crate::components::{BUTTON_OUTLINE, LABEL, SELECT};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -62,7 +62,7 @@ pub fn section(
 				}
 				@if can_update {
 					div {
-						button type="button" class=(BUTTON) "data-on:click"=(off) "data-indicator:_tunnel_busy" "data-attr:disabled"="$_tunnel_busy" { "Turn off" }
+						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(off) "data-indicator:_tunnel_busy" "data-attr:disabled"="$_tunnel_busy" { "Turn off" }
 					}
 				}
 			} @else if accounts.is_empty() {
@@ -81,7 +81,7 @@ pub fn section(
 						}
 					}
 					div {
-						button type="submit" class=(BUTTON) "data-indicator:_tunnel_busy" "data-attr:disabled"="$_tunnel_busy" { "Turn on" }
+						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_tunnel_busy" "data-attr:disabled"="$_tunnel_busy" { "Turn on" }
 					}
 				}
 			} @else {

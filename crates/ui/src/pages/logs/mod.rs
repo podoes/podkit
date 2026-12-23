@@ -21,7 +21,8 @@ use serde_json::json;
 use self::history::{Panel, Params};
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, Size, TabItem, Tone, Variant, button_class, card, card_content,
-	card_section, empty_state, icon, later_controls, later_notice, save_bar, save_bar_saved, soon_tag, tabs,
+	card_section, empty_state, icon, later_controls, later_notice, save_bar, save_bar_saved,
+	soon_tag, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;

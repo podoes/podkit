@@ -66,7 +66,9 @@ pub(super) fn checklist(ctx: &TeamCtx, view: &SetupView) -> Markup {
 		"@post({})",
 		js_string(&format!("{}/dismiss", setup_url(team)))
 	);
-	let current = view.current.and_then(|c| view.steps.iter().find(|s| s.step == c));
+	let current = view
+		.current
+		.and_then(|c| view.steps.iter().find(|s| s.step == c));
 	html! {
 		section class="ui-card" aria-labelledby="setup-title" {
 			div class="ui-card-h" {

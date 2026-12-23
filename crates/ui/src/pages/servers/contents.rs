@@ -26,7 +26,10 @@ pub fn router() -> Router<AppState> {
 			"/teams/{team_id}/servers/{server_id}/containers",
 			get(containers),
 		)
-		.route("/teams/{team_id}/servers/{server_id}/volumes", get(volumes_tab))
+		.route(
+			"/teams/{team_id}/servers/{server_id}/volumes",
+			get(volumes_tab),
+		)
 }
 
 /// What podkit runs on the server, with its state and memory.

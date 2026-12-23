@@ -534,7 +534,6 @@ fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 	}
 }
 
-
 pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
 	let overview = service::overview(&s, ctx.user.id, ctx.team.id)
 		.await

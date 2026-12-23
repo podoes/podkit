@@ -12,8 +12,8 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	BUTTON_OUTLINE, Size, Status, Variant, card, card_section, chip, chip_group, empty_state,
-	icon, link_button, state_mark,
+	BUTTON_OUTLINE, Size, Status, Variant, card, card_section, chip, chip_group, empty_state, icon,
+	link_button, state_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;

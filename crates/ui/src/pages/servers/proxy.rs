@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::detail_url;
-use crate::components::{BUTTON, LABEL, SELECT};
+use crate::components::{BUTTON_OUTLINE, LABEL, SELECT};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -89,7 +89,7 @@ pub fn section(
 				p class="text-sm text-destructive" role="alert" "data-show"="$_proxy_error" "data-text"="$_proxy_error" style="display: none" {}
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON) "data-indicator:_proxy_busy" "data-attr:disabled"="$_proxy_busy" { "Save" }
+						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_proxy_busy" "data-attr:disabled"="$_proxy_busy" { "Save" }
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update servers may change this." }

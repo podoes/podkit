@@ -21,7 +21,7 @@ is 3 minutes by default and 1 to 30 minutes per server, so a restarted agent or 
 count as an outage.
 
 Every change of state is written to the audit log (`server.health`, actor `system`) and the last few are
-listed on the server's page.
+listed on the server's **Settings** tab.
 
 ## When most of a team is out of reach at once
 

@@ -32,11 +32,11 @@ use podkit_core::ids::{ServerId, SshKeyId, TeamId};
 use podkit_core::infrastructure::service::{self as infrastructure_service, Tenant};
 use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
 use podkit_core::placement::grants::{self, Lent};
+use podkit_core::servers::Server;
 use podkit_core::servers::health::{self, Availability, State as Health};
 use podkit_core::servers::service::{
 	self, DEFAULT_PODMAN_SOCKET_PATH, DEFAULT_SSH_PORT, NewServer,
 };
-use podkit_core::servers::Server;
 use podkit_core::ssh_keys::keygen::Kind;
 use podkit_core::ssh_keys::service::{self as key_service, KeyChoice, KeyView, NewKey, Source};
 use podkit_core::state::AppState;

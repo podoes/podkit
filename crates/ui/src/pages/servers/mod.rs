@@ -162,7 +162,11 @@ fn server_tabs(team: TeamId, server: ServerId, active: ServerTab) -> Markup {
 	let base = detail_url(team, server);
 	let pages = [
 		(ServerTab::Overview, "Overview", base.clone()),
-		(ServerTab::Containers, "Containers", format!("{base}/containers")),
+		(
+			ServerTab::Containers,
+			"Containers",
+			format!("{base}/containers"),
+		),
 		(ServerTab::Networks, "Networks", format!("{base}/networks")),
 		(ServerTab::Volumes, "Volumes", format!("{base}/volumes")),
 		(ServerTab::Firewall, "Firewall", format!("{base}/firewall")),
@@ -195,10 +199,22 @@ mod unit {
 	fn a_server_gets_one_word_and_trouble_wins() {
 		let word = |status, health, draining| server_state(status, health, draining).1;
 		assert_eq!(word(ServerStatus::Active, None, false), "Online");
-		assert_eq!(word(ServerStatus::Active, Some(Health::Recovering), false), "Online");
-		assert_eq!(word(ServerStatus::Active, Some(Health::Suspect), true), "Suspect");
-		assert_eq!(word(ServerStatus::Active, Some(Health::Down), true), "Unreachable");
-		assert_eq!(word(ServerStatus::Active, Some(Health::Healthy), true), "Draining");
+		assert_eq!(
+			word(ServerStatus::Active, Some(Health::Recovering), false),
+			"Online"
+		);
+		assert_eq!(
+			word(ServerStatus::Active, Some(Health::Suspect), true),
+			"Suspect"
+		);
+		assert_eq!(
+			word(ServerStatus::Active, Some(Health::Down), true),
+			"Unreachable"
+		);
+		assert_eq!(
+			word(ServerStatus::Active, Some(Health::Healthy), true),
+			"Draining"
+		);
 		assert_eq!(word(ServerStatus::Pending, None, false), "Pending");
 		assert_eq!(word(ServerStatus::Unreachable, None, true), "Unreachable");
 	}

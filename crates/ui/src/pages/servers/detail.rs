@@ -174,7 +174,10 @@ fn hardware_strip(server: &Server, forecast: Option<DiskForecast>) -> Markup {
 }
 
 /// Status, message, hardware and facts of one server; patched in place by the poll.
-#[allow(clippy::too_many_arguments, reason = "one argument per fact the region shows")]
+#[allow(
+	clippy::too_many_arguments,
+	reason = "one argument per fact the region shows"
+)]
 fn status_region(
 	ctx: &TeamCtx,
 	server: &Server,

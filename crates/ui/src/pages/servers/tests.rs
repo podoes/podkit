@@ -448,7 +448,12 @@ async fn deleting_needs_the_exact_name_and_shows_refusals_inline(db: PgPool) {
 	let uri = format!("/teams/{team}/servers/{id}/delete");
 
 	// The delete is behind a confirm dialog that names the server to type.
-	let (_, _, page) = get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&cookie)).await;
+	let (_, _, page) = get_html(
+		&app,
+		&format!("/teams/{team}/servers/{id}/settings"),
+		Some(&cookie),
+	)
+	.await;
 	assert_contains(&page, "<dialog id=\"delete-server\"");
 	assert_contains(&page, "commandfor=\"delete-server\"");
 
@@ -692,7 +697,12 @@ async fn a_server_runs_the_proxy_its_page_sets_and_the_default_without_one(db: P
 			.unwrap()
 	};
 
-	let (_, _, page) = get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&owner)).await;
+	let (_, _, page) = get_html(
+		&app,
+		&format!("/teams/{team}/servers/{id}/settings"),
+		Some(&owner),
+	)
+	.await;
 	assert_contains(&page, "Instance default (Traefik)");
 	assert_eq!(
 		state.config.ingress_for(&stored().await).proxy,
@@ -743,9 +753,13 @@ async fn the_page_says_which_proxy_it_is_switching_to_until_the_switch_ends(db: 
 	let (owner, team) = ui_session(&app, "alice").await;
 	let id = add(&app, &owner, team, "edge-1").await;
 	let page = || async {
-		get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&owner))
-			.await
-			.2
+		get_html(
+			&app,
+			&format!("/teams/{team}/servers/{id}/settings"),
+			Some(&owner),
+		)
+		.await
+		.2
 	};
 	assert!(!page().await.contains("Switching to"));
 
@@ -778,9 +792,13 @@ async fn the_page_says_why_a_proxy_switch_did_not_end_and_when_podkit_gave_up(db
 	let (owner, team) = ui_session(&app, "alice").await;
 	let id = add(&app, &owner, team, "edge-1").await;
 	let page = || async {
-		get_html(&app, &format!("/teams/{team}/servers/{id}/settings"), Some(&owner))
-			.await
-			.2
+		get_html(
+			&app,
+			&format!("/teams/{team}/servers/{id}/settings"),
+			Some(&owner),
+		)
+		.await
+		.2
 	};
 	podkit_core::servers::set_ingress_proxy(&db, ServerId(id), Some(proto::Proxy::Podgate), true)
 		.await
