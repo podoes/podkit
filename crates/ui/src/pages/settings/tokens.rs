@@ -29,6 +29,7 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::projects::cards::relative_time;
 use crate::sse::{self, js_string};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::auth::tokens::service::{self, CreateInput};
@@ -87,15 +88,43 @@ pub(super) fn when(t: OffsetDateTime) -> String {
 }
 
 pub(super) fn expires_cell(token: &ApiToken) -> Markup {
+	let now = OffsetDateTime::now_utc();
 	html! {
 		@match token.expires_at {
 			None => { "Never" }
-			Some(at) if at <= OffsetDateTime::now_utc() => {
+			Some(at) if at <= now => {
 				(badge(Tone::Warning, "Expired"))
 			}
-			Some(at) => { (when(at)) }
+			Some(at) => {
+				span title=(when(at)) { (days_left((at - now).whole_hours())) }
+			}
 		}
 	}
+}
+
+/// How far off an expiry is, counting a started day as a whole one.
+fn days_left(hours: i64) -> String {
+	match (hours + 23) / 24 {
+		0 | 1 => "within a day".to_owned(),
+		days => format!("in {days} days"),
+	}
+}
+
+/// When a token last signed a request, as a time ago with the exact time behind it.
+pub(super) fn last_used(token: &ApiToken) -> Markup {
+	html! {
+		@if let Some(at) = token.last_used_at {
+			(relative_time(at, OffsetDateTime::now_utc()))
+		} @else {
+			"Never"
+		}
+	}
+}
+
+fn expired(token: &ApiToken) -> bool {
+	token
+		.expires_at
+		.is_some_and(|at| at <= OffsetDateTime::now_utc())
 }
 
 /// The tokens card: head with the count, then the rows. Patched whole after a create or a
@@ -155,7 +184,11 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 								td data-label="Scopes" {
 									div class="ui-token-scopes" {
 										@for scope in &t.scopes {
-											span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
+											@if *scope == Scope::Root {
+												span class="ui-tag ui-tag-warning" { (scope.as_str()) }
+											} @else {
+												span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
+											}
 										}
 									}
 								}
@@ -170,14 +203,12 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 									}
 								}
 								td data-label="Expires" { (expires_cell(t)) }
-								td data-label="Last used" {
-									@if let Some(at) = t.last_used_at { (when(at)) } @else { "Never" }
-								}
+								td data-label="Last used" { (last_used(t)) }
 								td class="ui-table-act" {
 									button type="button" class=(BUTTON_DANGER)
 										aria-label={ "Revoke " (t.name) } command="show-modal" commandfor="revoke-token-dialog"
 										aria-haspopup="dialog" "data-on:click"=(open) {
-										"Revoke"
+										@if expired(t) { "Delete" } @else { "Revoke" }
 									}
 								}
 							}

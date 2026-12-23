@@ -132,6 +132,42 @@ fn browser(user_agent: Option<&str>) -> String {
 
 // --- pieces of the page ----------------------------------------------------------
 
+/// The longest list of sessions shown open; the rest are folded away.
+const SESSIONS_SHOWN: usize = 8;
+
+/// A bar under a new password, from its length alone: a long passphrase beats a short mix of
+/// symbols. It is a hint; the server's only rule is the minimum length. `signal` is the field's
+/// bound signal, a plain identifier written by the caller.
+pub(crate) fn password_strength(signal: &str) -> Markup {
+	let score = format!(
+		"(${signal}.length < 8 ? (${signal} ? 1 : 0) : 2 + (${signal}.length >= 12) + (${signal}.length >= 16))"
+	);
+	let word = format!("['', 'Too short', 'Fair', 'Good', 'Strong'][{score}]");
+	let width = format!("({score}) * 25 + '%'");
+	html! {
+		div class="ui-strength" {
+			div class="ui-strength-head" {
+				span { "Strength" }
+				output aria-live="polite" "data-text"=(word) {}
+			}
+			div class="ui-strength-track" aria-hidden="true" {
+				span class="ui-strength-fill" style="width: 0%" "data-style:width"=(width) {}
+			}
+		}
+	}
+}
+
+/// Said under "Repeat it" as soon as it differs from the first field.
+pub(crate) fn mismatch(first: &str, second: &str) -> Markup {
+	html! {
+		p class="ui-field-error" role="alert" style="display: none"
+			"data-show"=(format!("${second} !== '' && ${first} !== ${second}")) {
+			(icon("triangle-alert"))
+			span { "The passwords don't match." }
+		}
+	}
+}
+
 /// The password card: the form to change it, or why there is none.
 fn password_card(ctx: &TeamCtx, has_password: bool, second_factor: bool) -> Markup {
 	let base = base(ctx);
@@ -147,11 +183,13 @@ fn password_card(ctx: &TeamCtx, has_password: bool, second_factor: bool) -> Mark
 					div class="ui-field-group" {
 						label class=(LABEL) for="pw-new" { "New password" }
 						input id="pw-new" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:npw";
-						p class="ui-hint" { "At least 8 characters." }
+						p class="ui-hint" { "At least 8 characters. A passphrase works well." }
 					}
+					(password_strength("npw"))
 					div class="ui-field-group" {
-						label class=(LABEL) for="pw-confirm" { "Confirm new password" }
+						label class=(LABEL) for="pw-confirm" { "Repeat it" }
 						input id="pw-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:ncf";
+						(mismatch("npw", "ncf"))
 					}
 					@if second_factor {
 						div class="ui-field-group" {
@@ -209,8 +247,8 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 							@if status.totp { (badge(Tone::Success, "On")) } @else { (badge(Tone::Neutral, "Off")) }
 							small class="ui-cell-note" { "A 6-digit code from your phone, asked for after your password." }
 						}
-						td data-label="Added" {}
-						td data-label="Last used" {}
+						td {}
+						td {}
 						td class="ui-table-act" {
 							@if status.totp {
 								(confirm_button(
@@ -246,8 +284,8 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 								}
 							}
 						}
-						td data-label="Added" {}
-						td data-label="Last used" {}
+						td {}
+						td {}
 						td class="ui-table-act" {
 							@if status.enrolled() {
 								(confirm_button(
@@ -391,33 +429,11 @@ fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
 	card(&html! {
 		(card_heading("Where you're signed in", Some("Sign out of any you do not recognise.")))
 		div {
-			table class="ui-table" {
-				caption class="ui-visually-hidden" { "Your open sessions" }
-				thead { tr {
-					th scope="col" { "Session" }
-					th scope="col" { "Signed in with" }
-					th scope="col" { "Started" }
-					th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-				} }
-				tbody {
-					@for s in sessions {
-						tr {
-							th scope="row" {
-								(browser(s.user_agent.as_deref()))
-								@if let Some(ip) = &s.ip { small class="ui-mono" { " " (ip) } }
-							}
-							td data-label="Signed in with" { (method_label(&s.method)) }
-							td data-label="Started" { (when(s.created_at)) }
-							td class="ui-table-act" {
-								@if s.current {
-									(badge(Tone::Success, "This device"))
-								} @else {
-									button type="button" class=(button_class(Variant::Ghost, Size::Md))
-										"data-on:click"={ "@post(" (js_string(&format!("{base}/sessions/{}/revoke", s.id))) ")" } { "Sign out" }
-								}
-							}
-						}
-					}
+			(session_table(&base, "Your open sessions", sessions.iter().take(SESSIONS_SHOWN)))
+			@if sessions.len() > SESSIONS_SHOWN {
+				details class="ui-disclosure ui-more" {
+					summary { (sessions.len() - SESSIONS_SHOWN) " older sessions" }
+					(session_table(&base, "Your older sessions", sessions.iter().skip(SESSIONS_SHOWN)))
 				}
 			}
 			@if sessions.iter().any(|s| !s.current) {
@@ -428,6 +444,44 @@ fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
 			}
 		}
 	})
+}
+
+fn session_table<'a>(
+	base: &str,
+	caption: &str,
+	sessions: impl Iterator<Item = &'a auth::session::Entry>,
+) -> Markup {
+	html! {
+		table class="ui-table" {
+			caption class="ui-visually-hidden" { (caption) }
+			thead { tr {
+				th scope="col" { "Session" }
+				th scope="col" { "Signed in with" }
+				th scope="col" { "Started" }
+				th scope="col" { span class="ui-visually-hidden" { "Actions" } }
+			} }
+			tbody {
+				@for s in sessions {
+					tr {
+						th scope="row" {
+							(browser(s.user_agent.as_deref()))
+							@if let Some(ip) = &s.ip { small class="ui-mono" { " " (ip) } }
+						}
+						td data-label="Signed in with" { (method_label(&s.method)) }
+						td data-label="Started" { (when(s.created_at)) }
+						td class="ui-table-act" {
+							@if s.current {
+								(badge(Tone::Success, "This device"))
+							} @else {
+								button type="button" class=(button_class(Variant::Ghost, Size::Md))
+									"data-on:click"={ "@post(" (js_string(&format!("{base}/sessions/{}/revoke", s.id))) ")" } { "Sign out" }
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 fn method_label(method: &str) -> &'static str {

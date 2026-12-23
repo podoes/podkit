@@ -18,8 +18,8 @@ use serde_json::json;
 
 use super::frame::{settings_body, settings_crumbs};
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Size, Tone, Variant, badge, button_class, card,
-	card_content, card_heading, dialog, dialog_cancel, empty_state, icon, table,
+	BUTTON_OUTLINE, INPUT, LABEL, Size, TabItem, Tone, Variant, badge, button_class, card,
+	card_content, card_heading, card_section, dialog, dialog_cancel, empty_state, icon, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -30,7 +30,7 @@ use podkit_core::admin::service::{self, Listing, Query as Filter, TeamRow, UserR
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::ids::{TeamId, UserId};
 use podkit_core::quotas::QuotaKind;
-use podkit_core::state::AppState;
+use podkit_core::state::{AppState, Registration};
 
 const TITLE: &str = "Administration";
 
@@ -120,19 +120,46 @@ fn confirmed(typed: &str, expected: &str) -> AppResult<()> {
 }
 
 fn tabs(ctx: &TeamCtx, current: &str) -> Markup {
-	let base = base(ctx.team.id);
-	let tab = |label: &str, href: String, on: bool| {
-		html! {
-			a class=(if on { BUTTON } else { BUTTON_OUTLINE }) href=(href)
-				aria-current=[on.then_some("page")] { (label) }
-		}
-	};
-	html! {
-		div class="ui-page-actions" {
-			(tab("Users", base.clone(), current == "users"))
-			(tab("Teams", format!("{base}/teams"), current == "teams"))
-		}
-	}
+	let users = base(ctx.team.id);
+	let teams = format!("{users}/teams");
+	crate::components::tabs(
+		"Administration",
+		&[
+			TabItem {
+				label: "Users",
+				href: &users,
+				current: current == "users",
+			},
+			TabItem {
+				label: "Teams",
+				href: &teams,
+				current: current == "teams",
+			},
+		],
+	)
+}
+
+/// The resident memory of this process, which is the control plane. `None` where `/proc` is not.
+fn resident_memory() -> Option<String> {
+	let status = std::fs::read_to_string("/proc/self/status").ok()?;
+	let kib: u64 = status
+		.lines()
+		.find_map(|l| l.strip_prefix("VmRSS:"))?
+		.trim()
+		.strip_suffix(" kB")?
+		.parse()
+		.ok()?;
+	Some(format!("{} MB", kib.div_ceil(1024)))
+}
+
+/// Who may sign up, as the design shows it here; the page that explains it is Registration.
+fn registration_card(ctx: &TeamCtx, policy: Registration) -> Markup {
+	card(&html! {
+		(card_section("Registration", None, Some(&html! {
+			a class=(BUTTON_OUTLINE) href={ "/teams/" (ctx.team.id) "/settings/registration" } { "Registration settings" }
+		})))
+		(card_content(&super::registration::policies(policy)))
+	})
 }
 
 fn search_box(action: &str, q: &str) -> Markup {
@@ -140,7 +167,7 @@ fn search_box(action: &str, q: &str) -> Markup {
 		form method="get" action=(action) class="flex gap-2" role="search" {
 			input class=(INPUT) type="search" name="q" value=(q) maxlength="100"
 				placeholder="Search by name or email" aria-label="Search";
-			button class=(BUTTON) type="submit" { (icon("search")) span { "Search" } }
+			button class=(BUTTON_OUTLINE) type="submit" { (icon("search")) span { "Search" } }
 		}
 	}
 }
@@ -226,6 +253,9 @@ async fn users_page(
 					dd class="ui-stats-sub" { (totals.without_two_factor) " without two-factor" }
 				}
 				div { dt { "Version" } dd { (env!("CARGO_PKG_VERSION")) } }
+				@if let Some(memory) = resident_memory() {
+					div { dt { "Control plane" } dd { (memory) } dd class="ui-stats-sub" { "memory in use now" } }
+				}
 			}
 		}
 		(card(&html! {
@@ -242,6 +272,7 @@ async fn users_page(
 				}
 			}))
 		}))
+		(registration_card(&ctx, s.config.registration))
 	};
 	Ok(page(&ctx, &body))
 }

@@ -112,7 +112,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 
 /// The three policies side by side with the instance's one marked. Not controls: the policy
 /// is set where podkit runs.
-fn policies(current: Registration) -> Markup {
+pub(super) fn policies(current: Registration) -> Markup {
 	html! {
 		ul class="ui-policy-list" {
 			@for (policy, short) in [

@@ -11,7 +11,9 @@ Shared components live in `crates/ui/src/components/`, one file each; their
 colors (`bg-primary`, `text-muted-foreground`, ...) are the `--name` variables
 in `crates/ui/src/theme.css`, which has light and dark values, follows the
 system setting unless the user picked a theme (a cookie the server renders as a
-class on `<html>`), and makes a variable added there usable as a color.
+class on `<html>`; "Reduce motion" on the Appearance and Profile pages is a cookie too, rendered as
+`data-motion="reduce"` on `<html>` and honoured by the CSS and `nav.js`), and makes a variable added
+there usable as a color.
 `crates/ui/src/components.css` holds what utilities can't express (dialogs,
 popovers, anchor positioning, view transitions, container queries). Fonts,
 icons and the one small `podkit.js` are vendored in `crates/ui/static/`, so the UI

@@ -195,13 +195,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				div class="ui-page-title" {
 					h1 { "Keys" }
 					p class="ui-lede" {
-						"SSH keys podkit uses to reach servers and clone repositories. Make or import a key once, then pick it wherever one is asked for."
+						"SSH keys podkit uses to reach servers and clone repositories."
 					}
 				}
 				@if can_create {
 					div class="ui-page-actions" {
-						(dialogs::open_button(dialogs::IMPORT, BUTTON, &html! { (icon("plus")) "Import key" }))
-						(dialogs::open_button(dialogs::GENERATE, BUTTON_OUTLINE, &html! { (icon("key-round")) "Generate key" }))
+						(dialogs::open_button(dialogs::IMPORT, BUTTON, &html! { (icon("plus")) "Add key" }))
+						(dialogs::open_button(dialogs::GENERATE, BUTTON_OUTLINE, &html! { (icon("key-round")) "Generate" }))
 					}
 				}
 			}

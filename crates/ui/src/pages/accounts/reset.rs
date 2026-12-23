@@ -17,6 +17,7 @@ use serde_json::json;
 
 use crate::components::{BUTTON, BannerKind, INPUT, LABEL, banner, icon, reveal_button};
 use crate::layout::{self, form_banner};
+use crate::pages::account_security::{mismatch, password_strength};
 use crate::{error, sse};
 use podkit_core::auth::password;
 use podkit_core::state::AppState;
@@ -161,12 +162,14 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 				}
 				p class="ui-hint" { "At least 8 characters. A passphrase works well." }
 			}
+			(password_strength("password"))
 			div class="ui-field-group" {
 				label class=(LABEL) for="rp-confirm" { "Repeat it" }
 				div class="ui-pw" {
 					input id="rp-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
 					(reveal_button())
 				}
+				(mismatch("password", "confirm"))
 			}
 			(form_banner())
 			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {

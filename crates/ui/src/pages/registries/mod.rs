@@ -16,8 +16,9 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Size, Variant, button_class, dialog, dialog_cancel,
-	dialog_open_button, empty_state, icon, table,
+	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Size, TEXTAREA, Variant, button_class, card,
+	card_content, card_heading, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
+	later_controls, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -71,8 +72,8 @@ fn test_line(id: &str, outcome: Option<&LoginOutcome>) -> Markup {
 		}
 	});
 	html! {
-		p id=(id) class={ "text-sm " (tone.unwrap_or_default()) } role="status" hidden[outcome.is_none()] {
-			@if let Some(o) = outcome { (o.message) }
+		p id=(id) class={ "text-sm " (tone.unwrap_or("text-muted-foreground")) } role="status" {
+			@if let Some(o) = outcome { (o.message) } @else { "Not tested" }
 		}
 	}
 }
@@ -104,6 +105,8 @@ fn registry_row(
 		html! { (registry.name) },
 		html! { span class="ui-mono" { (registry.url) } },
 		html! { span class="ui-mono" { (registry.username) } },
+		// Where the answer of "Test login" lands: podkit does not test on its own.
+		html! { (test_line(&test_id(id), None)) },
 		html! {
 			@if used_by == 0 { "Nothing yet" }
 			@else if used_by == 1 { "1 application or stack" }
@@ -124,7 +127,6 @@ fn registry_row(
 					}
 				}
 			}
-			(test_line(&test_id(id), None))
 		},
 	]
 }
@@ -268,7 +270,7 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 				div class="ui-page-title" {
 					h1 { "Registries" }
 					p class="ui-lede" {
-						"Logins for private container registries such as GitHub Packages or your own. Save one here and pick it on an image application, a stack or a template."
+						"Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template."
 					}
 				}
 				@if can_create {
@@ -288,16 +290,43 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					))
 				} @else {
 					div class="ui-card-b" {
-						(table("registry-list", "Saved registries", &["Registry", "Host", "Account", "Used by", ""], &registries))
+						(table("registry-list", "Saved registries", &["Registry", "Host", "Account", "Check", "Used by", ""], &registries))
 					}
 				}
 			}
+			(allowed_registries(ctx.team.id))
 			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
 			@if can_edit { (edit_dialog(ctx.team.id)) }
 		}
 	};
 	Ok(app_page(&ctx, "Registries", &[("Registries", None)], &body))
+}
+
+/// Designed, not built: limiting deploys to registries the team lists is one of the policies.
+fn allowed_registries(team: TeamId) -> Markup {
+	card(&html! {
+		(card_heading("Allowed registries", None))
+		(card_content(&html! {
+			p class="text-sm text-muted-foreground" {
+				"A team policy will refuse deploys from any other registry, with a reason. "
+				a class="ui-link" href={ "/teams/" (team) "/settings/policies" } { "See Policies" }
+				"."
+			}
+			(later_controls("allowed-registries", &html! {
+				div class="ui-pref-list" {
+					div class="ui-check-row" {
+						input id="allow-only-listed" type="checkbox" switch role="switch" class="ui-switch";
+						div { label for="allow-only-listed" class="ui-check-title" { "Allow only listed registries " (soon_tag()) } }
+					}
+					label class=(LABEL) {
+						"Allowed"
+						textarea class=(TEXTAREA) rows="3" {}
+					}
+				}
+			}))
+		}))
+	})
 }
 
 // --- actions ------------------------------------------------------------------------------
