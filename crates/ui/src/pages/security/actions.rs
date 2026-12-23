@@ -75,7 +75,7 @@ pub(super) async fn remove_ignore(
 ) -> Response {
 	match service::remove_ignore(&s.db, ctx.user.id, ctx.team.id, id).await {
 		Ok(()) => sse::reload().into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }
 
@@ -137,10 +137,10 @@ pub(super) async fn scan_again(
 	Path((_, project, kind, id)): Path<(TeamId, ProjectId, String, i64)>,
 ) -> Response {
 	let Some(subject) = super::parse_subject(&kind, id) else {
-		return sse::toast(&error::message(&ServerError::NotFound)).into_response();
+		return sse::toast_error(&error::message(&ServerError::NotFound)).into_response();
 	};
 	match service::scan_again(&s, ctx.user.id, ctx.team.id, project, subject).await {
 		Ok(_) => sse::reload().into_response(),
-		Err(e) => sse::toast(&error::message(&e)).into_response(),
+		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
 	}
 }

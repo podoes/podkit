@@ -45,8 +45,8 @@ code { font-size: 0.92em; }
 .ui-skip:focus-visible { translate: 0 0; }
 
 /* Numbers line up in every column. */
-.ui-link { color: var(--primary-text); text-decoration: underline; text-underline-offset: 3px; }
-.ui-link:hover { text-decoration-thickness: 2px; }
+.ui-link { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--border-emphasis); text-underline-offset: 3px; }
+.ui-link:hover { color: var(--primary-text); }
 
 /* ---- Icons, logos, avatars ------------------------------------------------------------ */
 
@@ -85,6 +85,17 @@ code { font-size: 0.92em; }
 	:is(.ui-logo, .ui-avatar)[data-h="5"] { background-color: color-mix(in oklab, var(--chart-5) 26%, var(--secondary)); }
 	:is(.ui-logo, .ui-avatar)[data-h="6"] { background-color: color-mix(in oklab, var(--chart-6) 26%, var(--secondary)); }
 }
+/* A service without a mark, and every database engine, is two letters on a solid tint. The
+   tint of a monogram comes from its name, an engine's from what it is. These follow the mix
+   above on purpose: a tile is solid, an avatar stays on the chart ramp. */
+.ui-logo[data-h="1"], .ui-logo[data-h="2"], .ui-logo[data-h="3"], .ui-logo[data-h="4"], .ui-logo[data-h="5"], .ui-logo[data-h="6"], .ui-logo[data-tint] { border-color: transparent; color: var(--tile-ink); font-weight: var(--fw-bold); }
+:root .ui-logo[data-h="1"], .ui-logo[data-tint="blue"] { background-color: var(--tile-blue); }
+:root .ui-logo[data-h="2"], .ui-logo[data-tint="red"] { background-color: var(--tile-red); }
+:root .ui-logo[data-h="3"], .ui-logo[data-tint="green"] { background-color: var(--tile-green); }
+:root .ui-logo[data-h="4"], .ui-logo[data-tint="amber"] { background-color: var(--tile-amber); }
+:root .ui-logo[data-h="5"], .ui-logo[data-tint="plum"] { background-color: var(--tile-plum); }
+:root .ui-logo[data-h="6"], .ui-logo[data-tint="neutral"] { background-color: var(--tile-neutral); }
+.ui-logo[data-tint="teal"] { background-color: var(--tile-teal); }
 
 /* ---- Buttons --------------------------------------------------------------------------- */
 
@@ -112,10 +123,10 @@ code { font-size: 0.92em; }
 .ui-button-danger-solid { border-color: var(--destructive-mark); background-color: var(--destructive-mark); color: var(--destructive-foreground); font-weight: var(--fw-bold); }
 .ui-button-danger-solid:hover { background-color: var(--destructive-mark); filter: brightness(1.1); }
 
-.ui-button-sm { height: 34px; padding-inline: var(--s-4); font-size: var(--fs-sm); }
-.ui-button-lg { height: 44px; padding-inline: var(--s-5); font-size: var(--fs-lg); }
+.ui-button-sm { height: 36px; padding-inline: var(--s-4); font-size: var(--fs-sm); }
+.ui-button-lg { height: 46px; padding-inline: var(--s-5); font-size: var(--fs-lg); }
 .ui-button-icon { width: var(--ctl-h); padding: 0; font-size: 18px; }
-.ui-button-icon.ui-button-sm { width: 34px; }
+.ui-button-icon.ui-button-sm { width: 36px; }
 .ui-button-icon.ui-button-outline, .ui-button-icon.ui-button-secondary { border-color: var(--border-strong); background-color: var(--field); }
 .ui-button-icon.ui-button-outline:hover, .ui-button-icon.ui-button-secondary:hover { background-color: var(--muted-strong); }
 .ui-button-block { width: 100%; }
@@ -252,24 +263,29 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* A card adapts to the width it is given, not to the viewport. */
 .ui-card { container-type: inline-size; container-name: ui-card; min-width: 0; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); color: var(--card-foreground); box-shadow: var(--sh-1); }
-.ui-card-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 56px; padding: var(--s-3) var(--card-pad); border-bottom: var(--bw) solid var(--border); }
+.ui-card-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: 20px var(--card-pad) var(--s-5); }
 .ui-card-h > div { min-width: 0; }
 .ui-card-title { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); color: var(--ink-strong); line-height: var(--lh-heading); letter-spacing: -0.01em; }
-.ui-card-sub { margin-top: var(--s-1); font-size: var(--fs-xs); color: var(--muted-foreground); }
-.ui-card-b { display: grid; gap: var(--s-4); padding: var(--card-pad); }
+.ui-card-sub { margin-top: 6px; max-width: 76ch; font-size: var(--fs-md); line-height: 1.5; color: var(--muted-foreground); }
+.ui-card-b { display: grid; gap: var(--s-5); padding: var(--card-pad); }
+/* The head has its own space below, so the body does not add more. */
+.ui-card-h + .ui-card-b { padding-top: var(--s-1); }
+.ui-card-h:last-child { padding-bottom: 20px; }
 .ui-card-f { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); padding: var(--s-3) var(--card-pad); border-top: var(--bw) solid var(--border); }
 .ui-card-action { display: flex; align-items: center; gap: var(--s-3); flex-shrink: 0; }
 @container ui-card (max-width: 20rem) { .ui-card-f { flex-direction: column; align-items: stretch; } }
 @container ui-card (max-width: 28rem) { .ui-card-h:has(> .ui-card-action) { flex-wrap: wrap; } }
 
 /* Banner: a lead line, text and an optional action. Shape (the icon) says the kind too. */
-.ui-banner { display: flex; align-items: flex-start; gap: var(--s-3); padding: 11px var(--s-5); border: var(--bw) solid var(--bn, var(--destructive-mark)); border-radius: var(--r-md); background-color: var(--bn-soft, var(--destructive-soft)); color: var(--foreground); font-size: var(--fs-md); }
-.ui-banner > .ui-icon { margin-top: 0.2em; color: var(--bn, var(--destructive-mark)); }
-.ui-banner-body { flex: 1; min-width: 0; }
+.ui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); padding: 14px var(--s-5); border: var(--bw) solid color-mix(in oklab, var(--bn, var(--destructive-mark)) 45%, var(--card)); border-radius: 13px; background-color: var(--bn-soft, var(--destructive-soft)); color: var(--foreground); font-size: var(--fs-md); line-height: 1.55; }
+.ui-banner > .ui-icon { align-self: flex-start; margin-top: 0.2em; color: var(--bn, var(--destructive-mark)); }
+/* The text takes the line; the action sits at its end, and under it when there is no room. */
+.ui-banner-body { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.ui-banner-title { display: block; }
 .ui-banner-body b { font-weight: var(--fw-medium); }
 .ui-banner-ok { --bn: var(--success-mark); --bn-soft: var(--success-soft); }
 .ui-banner-warn { --bn: var(--warning); --bn-soft: var(--warning-soft); }
-.ui-banner-info { --bn: var(--info); --bn-soft: var(--info-soft); }
+.ui-banner-info { --bn: var(--info); --bn-soft: var(--popover); }
 
 /* The logo card: one service or resource, clickable as a whole. A tile with no border that
    gains a hairline and a wash on hover. */
@@ -287,9 +303,16 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 .ui-table-wrap { container-type: inline-size; max-inline-size: 100%; overflow: auto; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
 .ui-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-md); }
-.ui-table thead th { position: sticky; inset-block-start: 0; z-index: 1; padding: var(--s-4) var(--card-pad) 10px; border-bottom: var(--bw) solid var(--border); background-color: var(--card); color: var(--muted-foreground); font-size: var(--fs-sm); font-weight: var(--fw-regular); text-align: start; white-space: nowrap; }
-.ui-table td, .ui-table tbody th { padding: 14px var(--card-pad); border-bottom: var(--bw) solid var(--border); color: var(--ink-soft); text-align: start; vertical-align: middle; }
-.ui-table tbody th { color: var(--ink-strong); font-weight: var(--fw-bold); }
+.ui-table thead th { position: sticky; inset-block-start: 0; z-index: 1; padding: 11px var(--s-4); border-bottom: var(--bw) solid var(--border); background-color: var(--card); color: var(--muted-foreground); font-size: var(--fs-sm); font-weight: var(--fw-medium); text-align: start; white-space: nowrap; }
+.ui-table td, .ui-table tbody th { height: 56px; padding: 11px var(--s-4); border-bottom: var(--bw) solid var(--grid); color: var(--ink-soft); text-align: start; vertical-align: middle; }
+.ui-table tr > :first-child { padding-inline-start: var(--card-pad); }
+.ui-table tr > :last-child { padding-inline-end: var(--card-pad); }
+/* Code-like values: names of variables, hashes, addresses. */
+.ui-table code, .ui-cell-mono { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--foreground); overflow-wrap: anywhere; }
+.ui-table tbody th { color: var(--ink-strong); font-weight: var(--fw-medium); }
+/* Links in a row are quiet: ink with a soft underline. Orange is for actions and places. */
+.ui-table a:not(.ui-button, .ui-menu-item, .ui-chip) { color: inherit; text-decoration: underline; text-decoration-color: var(--border-emphasis); text-underline-offset: 3px; }
+.ui-table a:not(.ui-button, .ui-menu-item, .ui-chip):hover { color: var(--primary-text); }
 .ui-table tbody tr:last-child > * { border-bottom: 0; }
 .ui-table tbody tr { transition: background-color var(--dur-1) var(--ease); }
 .ui-table tbody tr:hover > * { background-color: color-mix(in oklab, var(--card) 60%, var(--accent)); }
@@ -304,7 +327,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-table thead { display: none; }
 	.ui-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2) var(--s-4); padding: var(--s-4); border-bottom: var(--bw) solid var(--border); }
 	.ui-table tbody tr:last-child { border-bottom: 0; }
-	.ui-table td, .ui-table tbody th { display: block; min-width: 0; padding: 0; border: 0; }
+	.ui-table td, .ui-table tbody th, .ui-table tr > :first-child, .ui-table tr > :last-child { display: block; min-width: 0; height: auto; padding: 0; border: 0; overflow-wrap: anywhere; }
 	.ui-table tbody th { grid-column: 1 / -1; }
 	.ui-table td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--muted-foreground); }
 	.ui-table .ui-table-act { grid-column: 1 / -1; width: auto; text-align: start; }
@@ -398,7 +421,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 /* The row's line is an inset shadow, so a tab's 2px line can lie over it without scrolling the row. */
 .ui-tabs { display: flex; gap: 26px; margin-bottom: var(--s-3); box-shadow: inset 0 -1px var(--border); overflow-x: auto; scrollbar-width: none; }
 .ui-tabs > input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.ui-tab { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 42px; border-bottom: 2px solid transparent; color: var(--muted-foreground); font-size: var(--fs-md); font-weight: var(--fw-medium); text-decoration: none; white-space: nowrap; cursor: pointer; transition: color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease); }
+.ui-tab { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 44px; border-bottom: 2px solid transparent; color: var(--muted-foreground); font-size: var(--fs-lg); font-weight: var(--fw-medium); text-decoration: none; white-space: nowrap; cursor: pointer; transition: color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease); }
 .ui-tab:hover { color: var(--foreground); }
 .ui-tab[aria-current="page"], .ui-tab-on, .ui-tabs > input:checked + .ui-tab { color: var(--ink-strong); border-bottom-color: var(--primary); font-weight: var(--fw-bold); }
 .ui-tabs > input:focus-visible + .ui-tab { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -587,13 +610,15 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 @media (pointer: coarse) {
 	.ui-button, .ui-field, .ui-menu-item, .ui-chip, .ui-check, .ui-tab { min-height: 2.75rem; }
 	.ui-button-icon, .ui-icon-btn, .ui-pw-btn { width: 2.75rem; }
+	.ui-icon-btn, .ui-seg-btn, .ui-range-link { min-height: 2.75rem; }
+	.ui-toast-x { width: 2.75rem; height: 2.75rem; margin: -10px; }
 	.ui-button-link { min-height: 0; }
 }
 
 /* ---- Narrow screens (the one real breakpoint, 760px) ---------------------------------------- */
 
 @media (max-width: 760px) {
-	:root { --dlg-from: translateY(28px); --page-pad: var(--s-4); }
+	:root { --dlg-from: translateY(28px); --page-pad: var(--s-4); --card-pad: var(--s-5); }
 	/* Dialogs become bottom sheets. */
 	.ui-dialog:not(.ui-palette) { width: 100%; max-width: 100vw; margin: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 	.ui-menu { max-width: calc(100vw - 16px); }
@@ -602,6 +627,53 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-button-sm { min-height: 2.5rem; }
 	.ui-button-link { min-height: 0; }
 }
+
+/* ---- Shared page pieces (components/layout_kit.rs) ------------------------------------------ */
+
+/* Cards side by side, one column when they would be too narrow to read. */
+.ui-grid-2, .ui-grid-3, .ui-grid-main { display: grid; gap: var(--page-gap); min-width: 0; }
+.ui-grid-2 > *, .ui-grid-3 > *, .ui-grid-main > * { min-width: 0; }
+@media (min-width: 1000px) {
+	.ui-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.ui-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.ui-grid-main { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+}
+
+/* A search field and the controls that narrow a list. */
+.ui-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; }
+.ui-filter > .ui-field-icon { flex: 1 1 15rem; max-width: 26rem; }
+.ui-filter > .ui-select-wrap { flex: 0 1 13rem; }
+.ui-filter-end { margin-inline-start: auto; }
+
+/* Generated text to copy: a command, a file, a config block. */
+.ui-code { position: relative; min-width: 0; border: var(--bw) solid var(--border); border-radius: var(--r-md); background-color: var(--log); }
+.ui-code pre { margin: 0; max-height: 24rem; overflow: auto; padding: var(--s-5); padding-inline-end: 7rem; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ui-code > .ui-button { position: absolute; inset-block-start: var(--s-3); inset-inline-end: var(--s-3); background-color: var(--card); }
+
+.ui-truncate { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* A state with its own word ("Live", "Draining", "Not checked"): the mark of a status badge. */
+.ui-badge[data-status="unchecked"] > .ui-dot { width: 8px; height: 2px; border-radius: 1px; }
+
+/* ---- Coming later (components/coming_later.rs) ---------------------------------------------- */
+
+/* Dashed edges and no orange: what is here does not work yet, and must not look as if it did. */
+.ui-later { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); padding: var(--s-5) var(--card-pad); border: 1.5px dashed var(--border-emphasis); border-radius: var(--r-lg); }
+.ui-later > .ui-later-tag { align-self: flex-start; }
+.ui-empty > .ui-later-tag { justify-self: center; }
+.ui-later-body { display: grid; flex: 1 1 16rem; gap: var(--s-2); min-width: 0; }
+.ui-later-body p { max-width: 76ch; color: var(--muted-foreground); }
+.ui-later-body p:first-of-type { color: var(--foreground); }
+.ui-later-tag { display: inline-flex; flex-shrink: 0; align-items: center; gap: var(--s-2); padding: 3px 9px; border: var(--bw) dashed var(--border-emphasis); border-radius: var(--r-xs); color: var(--ink-soft); font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 18px; white-space: nowrap; }
+/* Inert controls keep their text readable (no fading), and say by shape and pointer that they
+   cannot be used: dashed edges, no fill, no accent. */
+.ui-later-set { display: grid; gap: var(--page-gap); min-width: 0; margin: 0; padding: 0; border: 0; }
+.ui-later-set :disabled { cursor: not-allowed; }
+.ui-later-set .ui-button:disabled, .ui-later-set .ui-field:disabled, .ui-later-set .ui-chip:disabled, .ui-later-set .ui-seg-btn:disabled { opacity: 1; border-style: dashed; border-color: var(--border-emphasis); background: transparent; color: var(--muted-foreground); font-weight: var(--fw-regular); pointer-events: auto; transform: none; }
+.ui-later-set .ui-switch:disabled, .ui-later-set input:where([type="checkbox"], [type="radio"]):disabled { opacity: 1; border-style: dashed; border-color: var(--border-emphasis); background-color: transparent; }
+.ui-later-set .ui-switch:disabled::after { background-color: var(--border-emphasis); }
+.ui-later-set .ui-choice:hover, .ui-later-set .ui-option:hover { background: none; }
+.ui-later-set .ui-choice, .ui-later-set .ui-option { cursor: not-allowed; }
 
 /* ---- App shell ----------------------------------------------------------------------- */
 
@@ -957,18 +1029,20 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 .ui-page {
 	display: grid; align-content: start; gap: var(--page-gap); width: 100%; max-width: var(--page-max); min-width: 0;
-	margin-inline: auto; padding: var(--page-pad); outline: none; grid-template-columns: minmax(0, 1fr);
+	margin-inline: auto; padding: var(--page-pad); outline: none; overflow-wrap: break-word; grid-template-columns: minmax(0, 1fr);
 }
 .ui-page > * { min-width: 0; }
 /* A page with no sidebar (create a team, an error before a team is known): a narrower column. */
 .ui-page-bare { max-width: 44rem; }
 .ui-create-team { display: grid; gap: var(--page-gap); max-width: 36rem; }
 .ui-form-actions { display: flex; gap: var(--s-3); }
-.ui-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-4); }
-.ui-page-title { display: grid; gap: var(--s-2); min-width: 0; }
+/* The title takes the room left of the actions and its lede wraps inside it, so the actions stay
+   on the title's line; they go below only when the title would get narrower than 18rem. */
+.ui-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.ui-page-title { display: grid; flex: 1 1 18rem; gap: var(--s-2); min-width: 0; overflow-wrap: anywhere; }
 .ui-page-title h1 { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-bold); letter-spacing: -0.02em; line-height: 1.1; }
 .ui-eyebrow { font-size: var(--fs-sm); color: var(--subtle-foreground); }
-.ui-lede { color: var(--muted-foreground); }
+.ui-lede { max-width: 80ch; color: var(--muted-foreground); font-size: var(--fs-lg); }
 .ui-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 .ui-sec-h { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: -0.01em; }
 .ui-count { margin-inline-start: var(--s-1); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--muted-foreground); }
@@ -1053,7 +1127,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-tabbar .ui-nav-link:focus-visible { outline-offset: -3px; }
 
 	.ui-palette { margin: var(--s-4) var(--s-3) auto; width: calc(100% - var(--s-5)); }
-	.ui-shell ~ #toasts { bottom: calc(var(--tab-h) + var(--s-4)); }
 	.ui-palette-option { min-height: 3rem; }
 	.ui-palette-foot { display: none; }
 	.ui-palette-option[aria-selected="true"]::after { display: none; }
@@ -1461,12 +1534,14 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* The row of live figures under the head. */
 /* The figures under a head, as the design's stat cards: a label over a big number. */
-.ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--s-4); margin: 0; }
-.ui-stats > div { display: grid; align-content: start; gap: var(--s-2); min-width: 0; padding: 18px; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
-.ui-stats dt { color: var(--muted-foreground); font-size: var(--fs-sm); }
-.ui-stats dd { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: var(--fw-bold); line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+/* One card cut by hairlines: the gap shows the colour behind the cells, so the dividers stay
+   right however the cells wrap. */
+.ui-stats { display: flex; flex-wrap: wrap; gap: var(--bw); margin: 0; overflow: hidden; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--border); box-shadow: var(--sh-1); }
+.ui-stats > div { display: grid; flex: 1 1 10rem; align-content: start; gap: 7px; min-width: 0; padding: 20px var(--card-pad); background-color: var(--card); }
+.ui-stats dt { color: var(--muted-foreground); font-size: var(--fs-md); }
+.ui-stats dd { margin: 0; font-family: var(--font-display); font-size: 28px; font-weight: var(--fw-bold); line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 /* A short line under a number ("1 failed"). */
-.ui-stats .ui-stats-sub { margin-top: calc(var(--s-1) * -1); font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: var(--fw-regular); letter-spacing: 0; color: var(--muted-foreground); }
+.ui-stats .ui-stats-sub { font-family: var(--font-sans); font-size: var(--fs-sm); font-weight: var(--fw-regular); letter-spacing: 0; color: var(--muted-foreground); }
 
 /* One application's views: the head, the overview's boxes, the deployments, monitoring, logs
    and, on a phone, what stands for the sidebar. */
@@ -1634,7 +1709,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 @media (max-width: 760px) {
 	.ui-head-id h1 { font-size: var(--fs-2xl); font-family: var(--font-display); }
 	.ui-head > .ui-app-actions { flex-basis: 100%; margin-inline-start: 0; }
-	.ui-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+	.ui-stats > div { flex-basis: 9rem; }
 	.ui-logbar-search { max-width: none; flex-basis: 100%; }
 	.ui-log-line:has(> .ui-log-ts) { grid-template-columns: 5ch minmax(0, 1fr); }
 	.ui-log-ts { display: none; }
@@ -1673,8 +1748,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-card-why { max-width: 18rem; margin: 0; text-align: end; }
 .ui-card > [role="alert"] { margin: var(--s-3) var(--card-pad) 0; }
 .ui-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.ui-link { color: var(--primary-text); font-size: var(--fs-sm); font-weight: var(--fw-regular); text-decoration: none; }
-.ui-link:hover { text-decoration: underline; }
+.ui-link { font-size: var(--fs-sm); font-weight: var(--fw-regular); }
 .ui-button.ui-block { display: flex; width: 100%; justify-content: center; }
 .ui-stat-cell { display: grid; gap: var(--s-1); justify-items: start; }
 .ui-cell-err { margin: 0; color: var(--destructive); font-size: var(--fs-xs); overflow-wrap: anywhere; }
@@ -2871,7 +2945,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 
 /* ---- Databases, backups, volumes, stacks ------------------------------------------------ */
 /* Figures as one card split by rules. Flex, so three of them leave no empty cell on a phone. */
-.ui-joined > .ui-stats { display: flex; flex-wrap: wrap; gap: var(--bw); overflow: hidden; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--border); box-shadow: var(--sh-1); }
 .ui-joined > .ui-stats > div { flex: 1 1 10rem; border: 0; border-radius: 0; box-shadow: none; }
 .ui-compose { max-height: 22rem; margin: 0; overflow: auto; padding: var(--s-4); border-radius: var(--r-md); background-color: var(--log); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.7; }
 

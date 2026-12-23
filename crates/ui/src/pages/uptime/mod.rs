@@ -415,6 +415,7 @@ async fn save_status(
 	.await;
 	match saved {
 		Ok(()) => save_bar_saved_in("status")
+			.and(sse::toast("Status page saved"))
 			.and(sse::redirect(&list_url(ctx.team.id)))
 			.into_response(),
 		Err(e) => sse::signals(&serde_json::json!({ "_status_error": error::message(&e) }))

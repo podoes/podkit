@@ -60,6 +60,8 @@
 	if (!native.closedby) {
 		let pressed = null;
 		const outside = (e, dlg) => {
+			/* A toast over the dialog is part of it. */
+			if (at(e)?.closest("#toasts")) return false;
 			const r = dlg.getBoundingClientRect();
 			return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 		};
@@ -179,7 +181,9 @@
 	});
 
 	/* `?new` (the sidebar's "New project") opens the page's create dialog. */
-	if (new URLSearchParams(location.search).has("new")) $("#project-create")?.showModal();
+	const openNew = () => new URLSearchParams(location.search).has("new") && $("#project-create")?.showModal();
+	openNew();
+	addEventListener("podkit:swap", openNew);
 
 	/* Theme: the form posts for the cookie; the page changes at once. Works without script too. */
 	d.addEventListener("submit", (e) => {

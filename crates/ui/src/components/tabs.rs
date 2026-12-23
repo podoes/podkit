@@ -9,6 +9,8 @@
 
 use maud::{Markup, html};
 
+use super::coming_later::soon_tag;
+
 /// A tab link of a page, and the one for the page being shown.
 pub const TAB: &str = "ui-tab";
 pub const TAB_ACTIVE: &str = "ui-tab ui-tab-on";
@@ -29,6 +31,22 @@ pub fn tabs(label: &str, items: &[TabItem<'_>]) -> Markup {
 					a href=(item.href) class=(TAB_ACTIVE) aria-current="page" { (item.label) }
 				} @else {
 					a href=(item.href) class=(TAB) { (item.label) }
+				}
+			}
+		}
+	}
+}
+
+/// `tabs` where the items named in `soon` (by label) carry the "Soon" tag: pages that are
+/// designed and reachable, and do nothing yet.
+pub fn tabs_with_soon(label: &str, items: &[TabItem<'_>], soon: &[&str]) -> Markup {
+	html! {
+		nav aria-label=(label) class="ui-tabs" {
+			@for item in items {
+				a href=(item.href) class=(if item.current { TAB_ACTIVE } else { TAB })
+					aria-current=[item.current.then_some("page")] {
+					(item.label)
+					@if soon.contains(&item.label) { (soon_tag()) }
 				}
 			}
 		}

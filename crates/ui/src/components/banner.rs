@@ -59,6 +59,18 @@ pub fn banner(kind: BannerKind, lead: Option<&str>, text: &str, action: Option<&
 	}
 }
 
+/// A `banner` whose text is markup: a link in the sentence, a `code` span, a list. Start it
+/// with `b class="ui-banner-title" { .. }` for a title line. `action` sits at the end.
+pub fn notice(kind: BannerKind, body: &Markup, action: Option<&Markup>) -> Markup {
+	html! {
+		div class=(kind.class()) role=(kind.role()) {
+			(icon(kind.icon()))
+			div class="ui-banner-body" { (body) }
+			@if let Some(action) = action { (action) }
+		}
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

@@ -637,7 +637,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	let with_flash = format!("{alice}; {flash_pair}");
 	let (s, h, body) = get_html(&app, &page, Some(&with_flash)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&body, "data-flash");
+	assert_contains(&body, "class=\"ui-toast\"");
 	assert_contains(&body, "Team renamed to Orbit Labs.");
 	// (`js_string` writes the space as an escape.)
 	assert_contains(&body, "name: 'Orbit\\u0020Labs'");
@@ -650,7 +650,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	);
 	// Without the cookie there is no message.
 	let (_, h, body) = get_html(&app, &page, Some(&alice)).await;
-	assert_not_contains(&body, "data-flash");
+	assert_not_contains(&body, "class=\"ui-toast\"");
 	assert!(h.get_all(header::SET_COOKIE).iter().next().is_none());
 
 	assert_eq!(team_name(&db, team).await, "Orbit Labs");

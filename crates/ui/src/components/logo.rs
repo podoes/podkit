@@ -75,8 +75,31 @@ pub(super) fn tint(name: &str) -> u8 {
 	u8::try_from(sum % 6).map_or(1, |n| n + 1)
 }
 
+/// The letters and tint of a database engine. Engines are told apart by colour and two
+/// letters everywhere (tiles, the sidebar, variable references), so they do not use a brand mark.
+fn engine(slug: &str) -> Option<(&'static str, &'static str)> {
+	match slug {
+		"postgresql" => Some(("Pg", "blue")),
+		"mysql" => Some(("My", "teal")),
+		"mariadb" => Some(("Ma", "amber")),
+		"mongodb" => Some(("Mg", "green")),
+		"redis" => Some(("Rd", "red")),
+		"valkey" => Some(("Vk", "red")),
+		_ => None,
+	}
+}
+
 pub fn logo(name: &str, size: LogoSize) -> Markup {
-	let Some(slug) = mark_for(name) else {
+	let known = mark_for(name);
+	let key = name.trim().to_ascii_lowercase();
+	// Valkey has no mark in the sprite, and is still an engine.
+	let slug = known.as_deref().unwrap_or(key.as_str());
+	if let Some((letters, tint)) = engine(slug) {
+		return html! {
+			span class=(size.class()) aria-hidden="true" data-logo=(slug) data-tint=(tint) { (letters) }
+		};
+	}
+	let Some(slug) = known else {
 		return html! {
 			span class=(size.class()) aria-hidden="true" data-logo="monogram" data-h=(tint(name)) { (monogram(name)) }
 		};
@@ -96,15 +119,29 @@ mod tests {
 
 	#[test]
 	fn a_known_service_gets_its_mark_by_name_or_alias() {
-		for name in ["postgres", "PostgreSQL", " Postgres ", "pg"] {
+		for name in ["node", "Node.js", " nodejs "] {
 			let html = logo(name, LogoSize::Md).into_string();
-			assert!(html.contains("data-logo=\"postgresql\""), "{name}: {html}");
+			assert!(html.contains("data-logo=\"nodedotjs\""), "{name}: {html}");
 			assert!(html.contains("/static/logos.svg?v="), "{html}");
 		}
 		assert!(
 			logo("Next.js", LogoSize::Sm)
 				.into_string()
 				.contains("#nextdotjs")
+		);
+	}
+
+	#[test]
+	fn a_database_engine_is_a_tinted_letter_tile_under_its_own_name() {
+		for name in ["postgres", "PostgreSQL", " Postgres ", "pg"] {
+			let html = logo(name, LogoSize::Md).into_string();
+			assert!(html.contains("data-logo=\"postgresql\""), "{name}: {html}");
+			assert!(html.contains("data-tint=\"blue\">Pg<"), "{name}: {html}");
+		}
+		assert!(
+			logo("Valkey", LogoSize::Sm)
+				.into_string()
+				.contains("data-tint=\"red\">Vk<")
 		);
 	}
 

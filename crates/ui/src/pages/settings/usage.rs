@@ -25,7 +25,7 @@ use super::frame::{settings_body, settings_crumbs};
 use crate::charts::{Chart, Series, Unit, line_chart};
 use crate::components::{
 	INPUT, LABEL, MeterLevel, Size, Tone, Variant, button_class, card, card_content, card_heading,
-	icon, save_bar, save_bar_saved, usage_meter,
+	icon, save_bar_in, save_bar_saved_in, usage_meter,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -309,14 +309,20 @@ fn signal(prefix: &str, kind: QuotaKind) -> String {
 	format!("{prefix}{}", kind.key())
 }
 
+/// The save bar scopes of the two forms.
+const LIMITS: &str = "limits";
+const DEFAULTS: &str = "defaults";
+
 const CPU_SIGNAL: &str = "d_container_cpu";
 const MEMORY_SIGNAL: &str = "d_container_memory";
 const BUILD_CPU_SIGNAL: &str = "d_build_cpu";
 const BUILD_MEMORY_SIGNAL: &str = "d_build_memory";
 
 /// One field per kind, an empty one meaning no limit, and the save bar. `container` adds the
-/// two fields of the default container limit.
+/// fields of the default container limit and build caps. The page holds two of these forms, so each has a
+/// save bar `scope` of its own.
 fn limits_form(
+	scope: &str,
 	prefix: &str,
 	action: &str,
 	values: &[(QuotaKind, Option<i64>)],
@@ -338,13 +344,21 @@ fn limits_form(
 			MEMORY_SIGNAL.to_owned(),
 			QuotaKind::MemoryMb.input_value(c.memory_mb),
 		));
+		initial.push((
+			BUILD_CPU_SIGNAL.to_owned(),
+			QuotaKind::CpuMillis.input_value(c.build_cpu_millis),
+		));
+		initial.push((
+			BUILD_MEMORY_SIGNAL.to_owned(),
+			QuotaKind::MemoryMb.input_value(c.build_memory_mb),
+		));
 	}
 	let signals = initial
 		.iter()
 		.map(|(name, value)| format!("{name}: {}", js_string(value)))
 		.collect::<Vec<_>>()
 		.join(", ");
-	let signals = format!("{{{signals}, _error: ''}}");
+	let signals = format!("{{{signals}, _{scope}_error: ''}}");
 	let names: Vec<&str> = initial.iter().map(|(name, _)| name.as_str()).collect();
 	html! {
 		form class="flex flex-col gap-6" data-signals=(signals)
@@ -397,7 +411,7 @@ fn limits_form(
 					}
 				}
 			}
-			(save_bar(&names))
+			(save_bar_in(scope, &names))
 		}
 	}
 }
@@ -409,7 +423,7 @@ fn limits_card(base: &str, rows: &[Row]) -> Markup {
 			"Team limits",
 			Some("Only you, as the instance administrator, see this. Leave a field empty for no limit. The limits apply to this team only."),
 		))
-		(card_content(&limits_form("q_", base, &values, None)))
+		(card_content(&limits_form(LIMITS, "q_", base, &values, None)))
 	})
 }
 
@@ -424,6 +438,7 @@ fn defaults_card(base: &str, defaults: &Defaults) -> Markup {
 			Some("Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit."),
 		))
 		(card_content(&limits_form(
+			DEFAULTS,
 			"d_",
 			&format!("{base}/defaults"),
 			&values,
@@ -458,12 +473,18 @@ fn read_limits(
 		.collect()
 }
 
-fn saved(cookies: &tower_cookies::Cookies, team: TeamId, what: &str) -> Response {
+fn saved(cookies: &tower_cookies::Cookies, team: TeamId, scope: &str, what: &str) -> Response {
 	shell::flash(cookies, Tone::Success, what);
-	sse::signals(&serde_json::json!({ "_error": "" }))
-		.and(save_bar_saved())
+	save_bar_saved_in(scope)
 		.and(sse::redirect(&url(team)))
 		.into_response()
+}
+
+/// A refusal shows in the bar of the form that was posted, not in the other one.
+fn refused(scope: &str, e: &ServerError) -> Response {
+	let mut signal = serde_json::Map::new();
+	signal.insert(format!("_{scope}_error"), error::message(e).into());
+	sse::signals(&signal.into()).into_response()
 }
 
 async fn set_limits(
@@ -474,11 +495,11 @@ async fn set_limits(
 ) -> Response {
 	let changes = match read_limits(&sig, "q_") {
 		Ok(c) => c,
-		Err(e) => return error::action(&e),
+		Err(e) => return refused(LIMITS, &e),
 	};
 	match service::set_limits(&s, ctx.user.id, ctx.team.id, &changes).await {
-		Ok(()) => saved(&cookies, ctx.team.id, "Limits saved."),
-		Err(e) => error::action(&e),
+		Ok(()) => saved(&cookies, ctx.team.id, LIMITS, "Limits saved."),
+		Err(e) => refused(LIMITS, &e),
 	}
 }
 
@@ -523,10 +544,10 @@ async fn set_defaults(
 	})();
 	let change = match change {
 		Ok(c) => c,
-		Err(e) => return error::action(&e),
+		Err(e) => return refused(DEFAULTS, &e),
 	};
 	match defaults::save(&s, ctx.user.id, change).await {
-		Ok(_) => saved(&cookies, ctx.team.id, "Defaults saved."),
-		Err(e) => error::action(&e),
+		Ok(_) => saved(&cookies, ctx.team.id, DEFAULTS, "Defaults saved."),
+		Err(e) => refused(DEFAULTS, &e),
 	}
 }

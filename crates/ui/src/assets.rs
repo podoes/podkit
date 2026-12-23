@@ -22,6 +22,8 @@ static PODKIT_JS: &str = include_str!("../static/podkit.js");
 static PAGE_JS: &str = include_str!("../static/page.js");
 static CANVAS_JS: &str = include_str!("../static/canvas.js");
 static CHARTS_JS: &str = include_str!("../static/charts.js");
+static NAV_JS: &str = include_str!("../static/nav.js");
+static FEEDBACK_JS: &str = include_str!("../static/feedback.js");
 static GUARD_JS: &str = include_str!("../static/guard.js");
 static TERMINAL_JS: &str = include_str!("../static/terminal.js");
 // xterm.js 6.0.0 and its fit add-on 0.11.0 (MIT, see LICENSE-xterm.txt), as published on npm.
@@ -77,6 +79,11 @@ pub static CHARTS_JS_HREF: LazyLock<String> =
 	LazyLock::new(|| hashed("/static/charts.js", CHARTS_JS));
 /// Loaded only by pages with a dialog or a save bar (see [`guard_script`]).
 pub static GUARD_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/guard.js", GUARD_JS));
+/// In-app navigation between the shell's pages.
+pub static NAV_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/nav.js", NAV_JS));
+/// Busy buttons, toasts and the connection notice.
+pub static FEEDBACK_JS_HREF: LazyLock<String> =
+	LazyLock::new(|| hashed("/static/feedback.js", FEEDBACK_JS));
 /// Loaded only by the pages that use passkeys (see [`passkey_script`]).
 pub static PASSKEY_JS_HREF: LazyLock<String> =
 	LazyLock::new(|| hashed("/static/passkey.js", PASSKEY_JS));
@@ -129,6 +136,8 @@ pub fn router() -> Router<AppState> {
 		.route("/static/canvas.js", get(canvas_js))
 		.route("/static/charts.js", get(charts_js))
 		.route("/static/guard.js", get(guard_js))
+		.route("/static/nav.js", get(nav_js))
+		.route("/static/feedback.js", get(feedback_js))
 		.route("/static/terminal.js", get(terminal_js))
 		.route("/static/xterm.js", get(xterm_js))
 		.route("/static/xterm-fit.js", get(xterm_fit_js))
@@ -144,6 +153,26 @@ pub fn router() -> Router<AppState> {
 			get(mono),
 		)
 		.route("/static/fonts/sora-latin-wght-normal.woff2", get(display))
+}
+
+async fn nav_js() -> impl IntoResponse {
+	(
+		[
+			(header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+			(header::CACHE_CONTROL, IMMUTABLE),
+		],
+		NAV_JS,
+	)
+}
+
+async fn feedback_js() -> impl IntoResponse {
+	(
+		[
+			(header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+			(header::CACHE_CONTROL, IMMUTABLE),
+		],
+		FEEDBACK_JS,
+	)
 }
 
 async fn icons() -> impl IntoResponse {

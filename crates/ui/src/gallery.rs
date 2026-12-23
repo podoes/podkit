@@ -25,6 +25,11 @@ use super::components::{
 	tabs, team_mark, text_field, textarea_field, theme_toggle, toast, tooltip, uptime_strip,
 	usage_meter,
 };
+use super::components::{
+	Stat, code_block, filter_bar, grid_2, grid_3, grid_main, later_controls, later_empty,
+	later_notice, later_table, notice, page_head, radio_card, radio_cards, row_menu, search_field,
+	soon_tag, stat_strip, state_mark, tabs_with_soon, unchecked_mark,
+};
 use super::extract::UiUser;
 use super::{error, layout};
 use podkit_core::error::ServerError;
@@ -231,7 +236,7 @@ fn body(user: &str) -> Markup {
 						}))
 					}))
 					(card(&html! {
-						div class="flex flex-col gap-1.5 px-6" {
+						div class="flex flex-col gap-1.5 px-6 pt-5" {
 							(card_title("Composed header"))
 							(card_description("From card_title and card_description, for a header with its own layout."))
 						}
@@ -426,6 +431,74 @@ fn body(user: &str) -> Markup {
 			}))
 			(section("log-viewer", "Log viewer", "Lines carry data-lv (info, warn, error, debug); the chips filter by level; the search box and Follow work as on a live log.", log_demo))
 			(section("overlays-open", "Overlays, drawn open", "A dialog and a menu as they look open (static copies; the live ones are above).", overlays_open_demo))
+			(section("page-head", "Page head", "The title, the sentence under it and the actions on the title's line.", |_| {
+				page_head("Keys", Some("SSH keys podkit uses to reach servers and clone repositories."), Some(&html! {
+					(button(Variant::Default, Size::Md, "button", &html! { (icon("plus")) "Add key" }))
+					(button(Variant::Outline, Size::Md, "button", &html! { "Generate" }))
+				}))
+			}))
+			(section("stat-strip", "Stat strip", "A page's figures in one card with dividers.", |_| {
+				stat_strip("Fleet", &[
+					Stat { label: "Servers", value: "4", sub: Some("3 online, 1 draining") },
+					Stat { label: "Containers", value: "31", sub: Some("27 managed") },
+					Stat { label: "Networks", value: "6", sub: None },
+				])
+			}))
+			(section("section-grid", "Section grids", "Two, three, or a wide card with a narrow one. One column below 1000px.", |_| {
+				let cell = |title: &str| card(&card_section(title, None, None));
+				html! {
+					(grid_2(&html! { (cell("Two")) (cell("columns")) }))
+					(grid_3(&html! { (cell("Three")) (cell("of")) (cell("them")) }))
+					(grid_main(&html! { (cell("Wide")) (cell("Narrow")) }))
+				}
+			}))
+			(section("marks", "State marks", "The status shapes with a page's own word.", |_| {
+				row(&html! {
+					(state_mark(Status::Running, "Live"))
+					(state_mark(Status::Unreachable, "Draining"))
+					(state_mark(Status::Stopped, "Replaced"))
+					(state_mark(Status::Failed, "Down"))
+					(unchecked_mark("Not checked"))
+				})
+			}))
+			(section("notice", "Notice", "A banner with rich text and its action at the end.", |_| {
+				html! {
+					(notice(BannerKind::Warning, &html! { b class="ui-banner-title" { "Key expires in 6 days" } "Renew it before " code { "node-02" } " reconnects." }, Some(&button(Variant::Outline, Size::Sm, "button", &html! { "Renew" }))))
+					(notice(BannerKind::Info, &html! { "pi-home is draining: new deploys go elsewhere." }, None))
+				}
+			}))
+			(section("filter-bar", "Filter bar and dots menu", "Search and selects over a list; a row's actions behind three dots.", |p| {
+				html! {
+					(filter_bar(&html! {
+						(search_field(&format!("{p}-q"), "q", "Search applications", None))
+						div class="ui-select-wrap" { select class=(SELECT) aria-label="Status" { button { selectedcontent {} } option { "Any status" } option { "Failed" } } (icon("chevron-down")) }
+					}))
+					(row_menu(&format!("{p}-row"), "Actions for api", &html! { (menu_link("#", &html! { "Open" })) }))
+				}
+			}))
+			(section("radio-card-group", "Radio cards", "radio_cards and radio_card.", |p| {
+				radio_cards("Build with", &html! {
+					(radio_card(&format!("{p}-b"), "dockerfile", "Dockerfile", Some("./Dockerfile"), true, None))
+					(radio_card(&format!("{p}-b"), "nixpacks", "Nixpacks", Some("Detects the language"), false, None))
+				})
+			}))
+			(section("code-block", "Code block", "Text to copy.", |_| {
+				code_block("install command", "curl -fsSL https://podkit.example/install.sh | sh")
+			}))
+			(section("coming-later", "Coming later", "For designed features with no backend: a tag and a notice, inert controls, empty lists.", |p| {
+				html! {
+					(later_notice("PgBouncer will pool connections in front of Postgres.", Some(&html! { "connect to the database directly." })))
+					(later_controls(&format!("{p}-later"), &html! {
+						(switch_field(&format!("{p}-pool"), "pool", "Connection pooling", false, Some("A pooler in front of Postgres.")))
+						(text_field(&format!("{p}-size"), "size", "Pool size", "number", None, None, None))
+						(row(&html! { button type="button" class=(BUTTON) { "Save" } }))
+					}))
+					(tabs_with_soon("Example", &[TabItem { label: "Overview", href: "#o", current: true }, TabItem { label: "Data", href: "#d", current: false }], &["Data"]))
+					(later_table("Buckets", &["Name", "Size", "Access"], "No buckets yet."))
+					(later_empty("archive", "No buckets", "Object storage hosted by podkit will be listed here."))
+					(row(&soon_tag()))
+				}
+			}))
 			(section("loading-error", "Loading and error patterns", "A busy button, an inline error and a banner.", |_| {
 				html! {
 					(row(&html! {

@@ -12,6 +12,9 @@
 		c.showModal();
 	});
 
+	/* nav.js asks before Back and Forward too. */
+	(window.podkit ||= {}).ask = ask;
+
 	/* A dialog with typed-in input asks before Esc or a click outside closes it (the palette never asks).
 	   Both arrive as a `cancel` event (page.js sends one where `closedby` is missing). */
 	const vals = (r) => $$("input:not([type=hidden]),textarea,select", r).map((e) => (/^(checkbox|radio)$/.test(e.type) ? e.checked : e.value)).join("\0");
@@ -42,7 +45,9 @@
 		if (!a || !unsaved() || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target || a.origin !== location.origin) return;
 		if (a.hash && a.pathname + a.search === location.pathname + location.search) return;
 		e.preventDefault();
-		ask().then((ok) => ok && ((leaving = true), (location.href = a.href)));
+		ask().then((ok) => ok && ((leaving = true), window.podkit?.go ? window.podkit.go(a.href) : (location.href = a.href)));
 	});
+	/* nav.js stayed on the document, so the next page's changes are guarded again. */
+	for (const type of ["podkit:swap", "podkit:stay"]) addEventListener(type, () => (leaving = false));
 	addEventListener("beforeunload", (e) => !leaving && unsaved() && e.preventDefault());
 })();
