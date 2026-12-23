@@ -441,6 +441,12 @@ fn place(
 	}
 }
 
+/// The application's tile: the mark of what it is built with, else its initials.
+fn app_tile(app: &ApplicationView) -> Markup {
+	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
+	logo(mark.unwrap_or(&app.name), LogoSize::Lg)
+}
+
 /// Which application this is, on a phone, where the sidebar is not shown. Polls patch it.
 async fn phone_head(
 	s: &AppState,
@@ -449,10 +455,9 @@ async fn phone_head(
 ) -> Markup {
 	let (word, shape) = header::state(s, app, rows).await;
 	let (source, branch) = header::source_ref(app);
-	let mark = application_mark(app.repo_url.as_deref(), app.build_strategy);
 	html! {
 		div id="app-phone-head" class="ui-phone-head" {
-			(logo(mark.unwrap_or(&app.name), LogoSize::Lg))
+			(app_tile(app))
 			div {
 				p {
 					b { (app.name) }

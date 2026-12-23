@@ -323,6 +323,8 @@ pub async fn header(
 		div id="app-header" class="flex flex-col gap-4" {
 			(poll(&format!("{base}/header"), busy))
 			div class="ui-apphead" {
+				// The phone head carries the tile itself, so this one is for wider screens.
+				span class="ui-apphead-mark" { (super::app_tile(app)) }
 				div class="ui-apphead-id" {
 					div class="ui-apphead-title" {
 						h1 { (app.name) }
@@ -338,7 +340,7 @@ pub async fn header(
 							}
 						} @else {
 							a href=(link) class="ui-head-url" target="_blank" rel="noopener noreferrer" {
-								span class="truncate" { (link) }
+								span class="truncate" { (address(&link)) }
 								(icon("external-link"))
 							}
 						}
@@ -360,6 +362,11 @@ pub async fn header(
 			}
 		}
 	}
+}
+
+/// The address as people say it: without the scheme, which the link itself keeps.
+fn address(link: &str) -> &str {
+	link.split_once("://").map_or(link, |(_, rest)| rest)
 }
 
 // --- dialogs --------------------------------------------------------------------------------

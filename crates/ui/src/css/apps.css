@@ -1,2 +1,9 @@
 /* Styles of application and stack pages. Added after components.css, in file name order (build.rs);
    shared pieces belong in components.css. */
+
+/* The head of an application: its tile, then name and source, with the actions on the same
+   line. On a phone the phone head already shows the tile. */
+.ui-apphead-mark { flex: none; }
+@media (max-width: 760px) {
+	.ui-apphead-mark { display: none; }
+}
