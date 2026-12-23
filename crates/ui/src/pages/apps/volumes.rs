@@ -67,7 +67,7 @@ fn delete_dialog(base: &str, volume: &Volume) -> Markup {
 		&html! {
 			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
 			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete volume and its data" }
+				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Deleting\u{2026}" { "Delete volume and its data" }
 		},
 	)
 }
@@ -224,6 +224,7 @@ async fn volume_add(
 				.and(sse::patch(&saved_slot(&ctx, &base, true)))
 				.and(close_dialog(ADD))
 				.and(sse::signals(&json!({ "volume_path": "", "_error": "" })))
+				.and(sse::toast("Volume added"))
 				.into_response()
 		}
 		Err(e) => error::action(&e),
@@ -247,6 +248,7 @@ async fn volume_remove(
 			sse::patch(&volume_list(&base, &list, can_delete))
 				.and(sse::patch(&saved_slot(&ctx, &base, true)))
 				.and(sse::signals(&json!({ "_error": "" })))
+				.and(sse::toast("Volume deleted"))
 				.into_response()
 		}
 		// The dialog stays open and shows the reason; the row stays.

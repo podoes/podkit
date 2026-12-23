@@ -475,6 +475,7 @@ async fn env_set(
 			.and(sse::signals(
 				&json!({ "env_key": "", "env_value": "", "_error": "" }),
 			))
+			.and(sse::toast("Variable saved"))
 			.into_response()
 		}
 		Err(e) => error::action(&e),
@@ -509,7 +510,9 @@ async fn env_bulk(
 				.and(patched(&s, &ctx, project, app, &base, &keys, can_delete).await)
 				.and(sse::signals(&json!({ "_bulk_error": "" })));
 			if report.saved > 0 {
-				events = events.and(sse::patch(&saved_slot(&ctx, &base, true)));
+				events = events
+					.and(sse::patch(&saved_slot(&ctx, &base, true)))
+					.and(sse::toast("Variables imported"));
 			}
 			// Keep the text (and the dialog) when lines were skipped, so they can be fixed.
 			if report.errors.is_empty() {
@@ -540,6 +543,7 @@ async fn env_remove(
 			patched(&s, &ctx, project, app, &base, &keys, can_delete).await
 			.and(sse::patch(&saved_slot(&ctx, &base, true)))
 			.and(sse::signals(&json!({ "_error": "" })))
+			.and(sse::toast("Variable deleted"))
 			.into_response()
 		}
 		Err(e) => error::action(&e),
@@ -566,8 +570,10 @@ async fn env_preview(
 		Ok(keys) => {
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::EnvVar);
-			patched(&s, &ctx, project, app, &base, &keys, can_delete).await
-			.into_response()
+			patched(&s, &ctx, project, app, &base, &keys, can_delete)
+				.await
+				.and(sse::toast("Preview access updated"))
+				.into_response()
 		}
 		Err(e) => error::action(&e),
 	}

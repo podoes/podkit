@@ -57,7 +57,7 @@ pub fn dialog_for(ctx: &TeamCtx, base: &str) -> Markup {
 		&html! {
 			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
 			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_acting" "data-attr:disabled"="$_acting" { (icon("rocket")) "Deploy" }
+				"data-indicator:_acting" "data-attr:disabled"="$_acting" data-busy-label="Deploying\u{2026}" { (icon("rocket")) "Deploy" }
 		},
 	)
 }

@@ -403,7 +403,7 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 				&html! {
 					form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep the current build" } }
 					button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(rollback)
-						"data-indicator:_acting" "data-attr:disabled"="$_acting" { "Roll back" }
+						"data-indicator:_acting" "data-attr:disabled"="$_acting" data-busy-label="Rolling back\u{2026}" { "Roll back" }
 				},
 			))
 		}
@@ -434,7 +434,7 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 					button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-show"="$_force_offer" style="display: none"
 						"data-on:click"=(delete_anyway) "data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (matches) } disabled { "Delete anyway" }
 					button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(delete)
-						"data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (matches) } disabled { "Delete application" }
+						"data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (matches) } data-busy-label="Deleting\u{2026}" disabled { "Delete application" }
 				},
 			))
 		}
