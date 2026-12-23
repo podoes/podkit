@@ -1018,7 +1018,11 @@ fn delete_env_dialog(team: TeamId, project: ProjectId, name: &str) -> Markup {
 /// The project's name beside its environment menu, and the page's actions.
 fn page_head(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<EnvironmentId>) -> Markup {
 	let page = env_url(ctx.team.id, view.project.id, &view.environment.slug);
-	let canvas = format!("{}/canvas", project_url(ctx.team.id, view.project.id));
+	let canvas = format!(
+		"{}/canvas?env={}",
+		project_url(ctx.team.id, view.project.id),
+		view.environment.slug
+	);
 	html! {
 		header class="ui-page-head" {
 			div class="ui-page-title" {

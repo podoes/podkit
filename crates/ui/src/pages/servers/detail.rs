@@ -341,7 +341,6 @@ fn header_with(
 		div class="ui-stack" {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
-					p class="ui-eyebrow" { a href=(list_url(team)) { "Servers" } }
 					div class="ui-srv-title" {
 						h1 { (server.name) }
 						(header_badge(server, health, draining))

@@ -6,7 +6,8 @@
    2. Dragging a resource onto the favourites, a folder or the project's name clicks the menu
       item that does the same, so there is one path to every change.
    3. Following a link in the phone's drawer closes it.
-   4. An idle page asks for the sidebar's live parts every twenty seconds. */
+   4. An idle page asks for the sidebar's live parts every twenty seconds.
+   5. A row of tabs that scrolls sideways starts with the current one in view. */
 (() => {
 	const d = document, root = d.documentElement;
 	if (root.dataset.sideScript) return;
@@ -58,6 +59,19 @@
 		stop();
 	});
 	d.addEventListener("dragend", stop);
+
+	/* The row is moved, never the page, which scrollIntoView could do. */
+	const reveal = () => {
+		for (const on of d.querySelectorAll(".ui-placenav ul [aria-current], .ui-tabs > [aria-current]")) {
+			const row = on.closest("ul, .ui-tabs");
+			if (row.scrollWidth <= row.clientWidth) continue;
+			const a = on.getBoundingClientRect(), b = row.getBoundingClientRect();
+			if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+		}
+	};
+	if (d.readyState === "loading") d.addEventListener("DOMContentLoaded", reveal);
+	else reveal();
+	addEventListener("podkit:swap", reveal);
 
 	setInterval(() => d.querySelector("[data-side-tick]")?.dispatchEvent(new CustomEvent("side-tick")), 20000);
 

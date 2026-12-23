@@ -99,7 +99,7 @@ async fn list_page(ctx: TeamCtx) -> Result<Markup, Response> {
 			p { a href={ (url(&ctx)) "/preview" } { "See the layout of a sandbox's page" } }
 		}
 	};
-	Ok(app_page(&ctx, "Sandboxes", &[], &body))
+	Ok(app_page(&ctx, "Sandboxes", &[("Sandboxes", None)], &body))
 }
 
 async fn preview_page(ctx: TeamCtx) -> Result<Markup, Response> {

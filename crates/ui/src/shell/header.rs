@@ -56,7 +56,14 @@ fn trail(ctx: &TeamCtx, crumbs: &[Crumb<'_>], place: Option<&Place>) -> Vec<Step
 	}
 	let Some(scope) = &ctx.scope else {
 		// A tab of its section, which the tab row already places.
-		if ctx.path.ends_with("/models/mcp") {
+		if [
+			"/models/mcp",
+			"/infrastructure/networks",
+			"/infrastructure/firewall",
+		]
+		.iter()
+		.any(|tab| ctx.path.ends_with(tab))
+		{
 			return Vec::new();
 		}
 		return given();

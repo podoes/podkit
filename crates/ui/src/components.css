@@ -902,7 +902,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-rail-only { display: none; }
 
 /* The deployment card: five steps, the running one striped. */
-.ui-deploy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-4); border: var(--bw) solid var(--primary); border-radius: var(--r-md); background-color: var(--secondary); }
+.ui-deploy { margin-block-start: var(--s-3); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-4); border: var(--bw) solid var(--primary); border-radius: var(--r-md); background-color: var(--secondary); }
 .ui-deploy-done { border-color: var(--success-mark); }
 .ui-deploy-failed { border-color: var(--destructive-mark); }
 .ui-deploy > * { margin: 0; }
@@ -1352,7 +1352,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 /* An icon-only item (it has its own name) is square. */
 .ui-seg-btn[aria-label] { padding-inline: 0; }
 .ui-seg-btn:hover, .ui-range-link:hover { color: var(--foreground); }
-.ui-seg-btn[aria-pressed="true"], .ui-range-link[aria-current="true"] { background-color: var(--muted-strong); color: var(--ink-strong); font-weight: var(--fw-bold); }
+.ui-seg-btn[aria-pressed="true"], .ui-range-link[aria-current] { background-color: var(--muted-strong); color: var(--ink-strong); font-weight: var(--fw-bold); }
 .ui-seg-btn:focus-visible, .ui-range-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 /* The password reveal shows the icon of what a press does. */
 .ui-pw-btn[aria-pressed="false"] > [data-icon="eye-off"], .ui-pw-btn[aria-pressed="true"] > [data-icon="eye"] { display: none; }

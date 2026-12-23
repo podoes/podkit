@@ -13,7 +13,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
+use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, project_url, saved_slot};
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_section, dialog,
 	dialog_cancel, dialog_open_button, empty_state, icon, later_controls, later_notice, table,
@@ -74,12 +74,18 @@ fn delete_dialog(base: &str, volume: &Volume) -> Markup {
 }
 
 /// Each row opens its own confirmation: the dialog names the path it deletes.
-fn volume_list(base: &str, volumes: &[Volume], server: &str, can_delete: bool) -> Markup {
+fn volume_list(
+	base: &str,
+	project: &str,
+	volumes: &[Volume],
+	server: &str,
+	can_delete: bool,
+) -> Markup {
 	let rows: Vec<Vec<Markup>> = volumes
 		.iter()
 		.map(|volume| {
 			vec![
-				html! { span class="break-all" { (volume.name) } },
+				html! { a class="ui-link break-all" href={ (project) "/volumes/" (volume.id) } { (volume.name) } },
 				// Every volume is a data volume on the application's own server, mounted to be
 				// written to; file and shared volumes are still to come.
 				html! { (badge(Tone::Neutral, &format!("Data \u{b7} {server}"))) },
@@ -229,7 +235,7 @@ async fn volumes_page(
 				(card_section("Mounted here", Some("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."), None))
 				div class="ui-card-list" {
 					div class="ui-card-slot" { (form_error()) }
-					(volume_list(&base, &list, &app.server_name, can_delete))
+					(volume_list(&base, &project_url(ctx.team.id, project.id), &list, &app.server_name, can_delete))
 				}
 			}))
 			(backups)
@@ -271,12 +277,18 @@ async fn volume_add(
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
 			let server = server_of(&s, &ctx, project, app).await;
-			sse::patch(&volume_list(&base, &list, &server, can_delete))
-				.and(sse::patch(&saved_slot(&ctx, &base, true)))
-				.and(close_dialog(ADD))
-				.and(sse::signals(&json!({ "volume_path": "", "_error": "" })))
-				.and(sse::toast("Volume added"))
-				.into_response()
+			sse::patch(&volume_list(
+				&base,
+				&project_url(ctx.team.id, project),
+				&list,
+				&server,
+				can_delete,
+			))
+			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+			.and(close_dialog(ADD))
+			.and(sse::signals(&json!({ "volume_path": "", "_error": "" })))
+			.and(sse::toast("Volume added"))
+			.into_response()
 		}
 		Err(e) => error::action(&e),
 	}
@@ -297,11 +309,17 @@ async fn volume_remove(
 			let base = app_url(ctx.team.id, project, app);
 			let can_delete = ctx.perms.can(Action::Delete, Resource::Volume);
 			let server = server_of(&s, &ctx, project, app).await;
-			sse::patch(&volume_list(&base, &list, &server, can_delete))
-				.and(sse::patch(&saved_slot(&ctx, &base, true)))
-				.and(sse::signals(&json!({ "_error": "" })))
-				.and(sse::toast("Volume deleted"))
-				.into_response()
+			sse::patch(&volume_list(
+				&base,
+				&project_url(ctx.team.id, project),
+				&list,
+				&server,
+				can_delete,
+			))
+			.and(sse::patch(&saved_slot(&ctx, &base, true)))
+			.and(sse::signals(&json!({ "_error": "" })))
+			.and(sse::toast("Volume deleted"))
+			.into_response()
 		}
 		// The dialog stays open and shows the reason; the row stays.
 		Err(e) => sse::signals(&json!({ "_error": error::message(&e) })).into_response(),

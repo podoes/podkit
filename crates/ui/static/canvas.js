@@ -12,7 +12,7 @@ const boot = (signal) => {
 	if (!cv || !view || !world) return;
 	/* every listener leaves with the signal */
 	const on = (el, type, fn, opts) => el.addEventListener(type, fn, { ...(typeof opts === 'boolean' ? { capture: opts } : opts), signal });
-	const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
 	const NW = 208, NH = 92, ZMIN = 0.35, ZMAX = 2;
 	let z = 1, tx = 0, ty = 0, conn = null, hover = null, pan = null, src = null, lastTo = null, fitted = false;
 	const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

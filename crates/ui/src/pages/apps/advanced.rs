@@ -68,7 +68,7 @@ fn runtime_form(base: &str, limits: &(String, String), config: Option<&HealthCon
 				(card_section("Runtime", Some("Applies from the next deploy."), None))
 				(card_content(&html! {
 					div class="flex flex-col gap-4" {
-						div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-3" {
+						div class="ui-limits" {
 							label class=(LABEL) {
 								"Memory limit (MB)"
 								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" "data-bind:memory_limit_mb";
@@ -79,13 +79,13 @@ fn runtime_form(base: &str, limits: &(String, String), config: Option<&HealthCon
 							}
 							(later_controls("stop-timeout", &html! {
 								label class=(LABEL) {
-									span class="flex items-center gap-2" { "Stop timeout" (soon_tag()) }
+									span class="ui-label-soon" { "Stop timeout" (soon_tag()) }
 									input class=(INPUT) type="text" placeholder="30 s";
 								}
 							}))
 						}
-						p class=(HELP) { "Deploys wait for the new container to be healthy before it takes over." }
 						p class="text-sm font-medium" { "Health check" }
+						p class=(HELP) { "Deploys wait for the new container to be healthy before it takes over." }
 						(health::fields())
 					}
 				}))
