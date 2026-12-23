@@ -10,7 +10,7 @@ use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
 use crate::applications::Application;
-use crate::ids::{ApplicationId, EnvironmentId, ProjectId, ServerId, VolumeId};
+use crate::ids::{ApplicationId, EnvironmentId, ProjectId, ServerId, VolumeId, VolumeSourceId};
 use crypto::age::SecretBox;
 
 pub mod routes;
@@ -29,6 +29,8 @@ pub enum VolumeKind {
 	Data,
 	/// A sealed text, mounted read only, with no server.
 	File,
+	/// Size-capped memory that dies with the container, with no server.
+	Tmpfs,
 }
 
 /// Row of `volumes`, without the sealed content.
@@ -49,6 +51,14 @@ pub struct Volume {
 	/// Bytes of a file volume's content.
 	#[serde(rename = "size")]
 	pub content_size: i32,
+	/// The volume source of a data volume that is a folder of one, not a Podman volume.
+	pub source_id: Option<VolumeSourceId>,
+	/// That source's name.
+	pub source: Option<String>,
+	/// The folder inside the source.
+	pub subpath: String,
+	/// The cap of a tmpfs volume, in MiB.
+	pub size_mb: Option<i32>,
 	#[serde(serialize_with = "rfc3339")]
 	pub created_at: OffsetDateTime,
 }
@@ -74,6 +84,7 @@ pub struct AppVolume {
 	pub kind: VolumeKind,
 	pub standalone: bool,
 	pub server_id: Option<ServerId>,
+	pub source_id: Option<VolumeSourceId>,
 }
 
 /// One application that mounts a volume.
@@ -100,11 +111,14 @@ pub const MAX_CONTENT: usize = 256 * 1024;
 const CLAIMED: &str = "v.deleting_since > NOW() - INTERVAL '10 minutes'";
 
 const COLUMNS: &str = "v.id, v.environment_id, v.server_id, v.name::TEXT AS name, \
-	v.label::TEXT AS label, v.kind, v.standalone, v.content_size, v.created_at";
+	v.label::TEXT AS label, v.kind, v.standalone, v.content_size, v.created_at, v.source_id, \
+	(SELECT s.name::TEXT FROM volume_sources s WHERE s.id = v.source_id) AS source, \
+	v.subpath::TEXT AS subpath, v.size_mb";
 
 const APP_COLUMNS: &str = "v.id, v.id AS volume_id, m.application_id, v.name::TEXT AS name, \
-	m.mount_path::TEXT AS mount_path, m.read_only, v.label::TEXT AS label, v.kind, \
-	v.standalone, v.server_id";
+	m.mount_path::TEXT AS mount_path, (m.read_only OR COALESCE( \
+		(SELECT s.read_only FROM volume_sources s WHERE s.id = v.source_id), FALSE)) AS read_only, \
+	v.label::TEXT AS label, v.kind, v.standalone, v.server_id, v.source_id";
 
 fn sql(text: String) -> sqlx::AssertSqlSafe<String> {
 	sqlx::AssertSqlSafe(text)
@@ -155,7 +169,7 @@ pub async fn mounts_of_app(
 	.await
 }
 
-/// The mounts of the data volumes of an application: what keeps it on its server and its
+/// The mounts of the data volumes of an application, sourced folders included: what keeps it on its server and its
 /// containers from running side by side.
 pub async fn data_mounts(
 	db: impl sqlx::PgExecutor<'_>,
@@ -188,11 +202,15 @@ pub async fn mounts_of(
 /// The values of a new row.
 pub struct NewVolume<'a> {
 	pub environment: EnvironmentId,
-	/// `None` for a file volume.
+	/// `None` for a file or tmpfs volume.
 	pub server: Option<ServerId>,
 	pub label: &'a str,
-	/// The sealed content of a file volume and its length; `None` for a data volume.
+	/// The sealed content of a file volume and its length.
 	pub content: Option<(&'a [u8], usize)>,
+	/// The volume source and the folder inside it, for a data volume that is one.
+	pub source: Option<(VolumeSourceId, &'a str)>,
+	/// The cap of a tmpfs volume, which makes it one.
+	pub size_mb: Option<i32>,
 	pub standalone: bool,
 }
 
@@ -205,12 +223,14 @@ pub async fn insert(
 	let id = VolumeId::generate();
 	let (kind, content, size) = match new.content {
 		Some((sealed, size)) => (VolumeKind::File, sealed, size),
+		None if new.size_mb.is_some() => (VolumeKind::Tmpfs, &[][..], 0),
 		None => (VolumeKind::Data, &[][..], 0),
 	};
 	sqlx::query_as::<_, Volume>(sql(format!(
 		"INSERT INTO volumes AS v
-			(id, environment_id, server_id, name, label, kind, content, content_size, standalone)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING {COLUMNS}"
+			(id, environment_id, server_id, name, label, kind, content, content_size, standalone,
+				source_id, subpath, size_mb)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING {COLUMNS}"
 	)))
 	.bind(id)
 	.bind(new.environment)
@@ -221,6 +241,9 @@ pub async fn insert(
 	.bind(content)
 	.bind(i32::try_from(size).unwrap_or(i32::MAX))
 	.bind(new.standalone)
+	.bind(new.source.map(|(id, _)| id))
+	.bind(new.source.map_or("", |(_, subpath)| subpath))
+	.bind(new.size_mb)
 	.fetch_one(db)
 	.await
 }
@@ -275,6 +298,8 @@ pub async fn create_for_app(
 			server: Some(app.server_id),
 			label: &label,
 			content: None,
+			source: None,
+			size_mb: None,
 			standalone: false,
 		},
 	)
@@ -291,6 +316,7 @@ pub async fn create_for_app(
 		kind: VolumeKind::Data,
 		standalone: false,
 		server_id: volume.server_id,
+		source_id: None,
 	})
 }
 
@@ -434,7 +460,9 @@ pub async fn drop_with_application(
 }
 
 /// A copy of `source` in another environment, on the same server and with the same name and
-/// content: what an environment clone makes. Returns its id.
+/// content: what an environment clone makes. A folder of a writable volume source gets a
+/// neighbour of its own, so the copy starts empty; a read-only one is the same library.
+/// Returns its id.
 pub async fn copy(
 	db: impl sqlx::PgExecutor<'_>,
 	source: VolumeId,
@@ -444,9 +472,14 @@ pub async fn copy(
 	let id = VolumeId::generate();
 	sqlx::query(
 		"INSERT INTO volumes
-			(id, environment_id, server_id, name, label, kind, content, content_size, standalone)
-		SELECT $1, $2, server_id, $3, label, kind, content, content_size, $4
-		FROM volumes WHERE id = $5",
+			(id, environment_id, server_id, name, label, kind, content, content_size, standalone,
+				source_id, subpath, size_mb)
+		SELECT $1, $2, v.server_id, $3, v.label, v.kind, v.content, v.content_size, $4,
+			v.source_id,
+			CASE WHEN s.read_only IS FALSE THEN left(v.subpath, 200) || '-' || $1::TEXT
+				ELSE v.subpath END,
+			v.size_mb
+		FROM volumes v LEFT JOIN volume_sources s ON s.id = v.source_id WHERE v.id = $5",
 	)
 	.bind(id)
 	.bind(environment)
@@ -540,8 +573,18 @@ pub async fn content(
 		.map_err(|e| sqlx::Error::Decode(format!("file volume {id}: {e}").into()))
 }
 
-/// What a container of the application mounts: its data volumes, and its file volumes as the
-/// agent writes them.
+async fn tmpfs(db: &PgPool, id: VolumeId) -> Result<proto::VolumeSource, sqlx::Error> {
+	let size: i32 = sqlx::query_scalar("SELECT size_mb FROM volumes WHERE id = $1")
+		.bind(id)
+		.fetch_one(db)
+		.await?;
+	Ok(proto::VolumeSource::Tmpfs {
+		size_mb: size.unsigned_abs(),
+	})
+}
+
+/// What a container of the application mounts: its data volumes, sourced folders and tmpfs, and
+/// its file volumes as the agent writes them.
 ///
 /// # Errors
 /// The database fails, or a file's content cannot be opened.
@@ -554,11 +597,25 @@ pub async fn spec(
 	let mut files = Vec::new();
 	for m in mounts_of_app(db, app).await? {
 		match m.kind {
-			VolumeKind::Data => volumes.push(proto::VolumeMount {
-				name: m.name,
-				path: m.mount_path,
-				read_only: m.read_only,
-			}),
+			VolumeKind::Data | VolumeKind::Tmpfs => {
+				// A name no Podman volume can have: an agent that ignores the source refuses it.
+				let (name, source) = match m.source_id {
+					Some(_) => (
+						format!("source:{}", m.id),
+						crate::volume_sources::mount(db, m.id).await?,
+					),
+					None if m.kind == VolumeKind::Tmpfs => {
+						(format!("tmpfs:{}", m.id), tmpfs(db, m.id).await?)
+					}
+					None => (m.name, proto::VolumeSource::Named),
+				};
+				volumes.push(proto::VolumeMount {
+					name,
+					path: m.mount_path,
+					read_only: m.read_only,
+					source,
+				});
+			}
 			VolumeKind::File => files.push(proto::FileMount {
 				content: content(db, secrets, m.id).await?,
 				path: m.mount_path,

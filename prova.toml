@@ -48,6 +48,12 @@ url = "https://github.com/NixOS/nixpkgs/archive/1c872b8c508bbbfebc1b0b74777ff391
 sha256 = "1fwh34aq79nsm6pqi2z0nzq6jpdlh5abf3093y01gsn0c4smx7hd"
 
 [[scenario]]
+id = "secrets.openbao.rotate"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "secrets.openbao.rotate"]
+timeout_secs = 900
+
+[[scenario]]
 id = "install.local"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "install.local"]
@@ -240,6 +246,12 @@ lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "volumes.backup.live"]
 timeout_secs = 900
 
+[[scenario]]
+id = "volumes.sources.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "volumes.sources.live"]
+timeout_secs = 900
+
 [[scenario_set]]
 prefix = "smoke."
 lab = "vm"
@@ -407,6 +419,16 @@ paths = ["crates/core/src/shared_env/**", "crates/core/src/env_vars/**", "crates
 scenarios = ["smoke.shared-env"]
 
 [[feature]]
+id = "secret_providers"
+title = "Variables read secrets from Vault, OpenBao and Infisical at deploy and notice a rotation"
+doc = "docs/secrets.md"
+paths = ["crates/core/src/secret_providers/**", "crates/ui/src/pages/settings/secret_providers.rs", "crates/ui/src/pages/settings/secret_providers/**"]
+scenarios = ["secrets.openbao.rotate"]
+unproven = [
+	{ what = "Infisical against a real instance", issue = 418, blocks_release = false },
+]
+
+[[feature]]
 id = "ssh_keys"
 title = "Manage the SSH keys podkit uses to reach servers and git hosts"
 doc = "docs/install.md"
@@ -552,10 +574,10 @@ scenarios = ["smoke.shell"]
 
 [[feature]]
 id = "volumes"
-title = "Attach persistent volumes to applications and back them up"
-doc = "docs/api.md"
-paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs", "crates/ui/src/pages/apps/volumes.rs", "crates/ui/src/pages/backups/volume.rs"]
-scenarios = ["volumes.backup.live"]
+title = "Attach persistent volumes to applications, back them up, and offer host folders and tmpfs"
+doc = "docs/volumes.md"
+paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/core/src/volume_sources/**", "agent/src/sources.rs", "agent/tests/volume_sources.rs", "crates/ui/src/pages/settings/volume_sources.rs", "crates/ui/src/pages/volume_backups.rs", "crates/ui/src/pages/apps/volumes.rs", "crates/ui/src/pages/backups/volume.rs"]
+scenarios = ["volumes.backup.live", "volumes.sources.live"]
 
 [[feature]]
 id = "backups.control_plane"

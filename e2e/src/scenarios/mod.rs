@@ -18,6 +18,7 @@ mod password;
 mod pitr;
 mod proxy;
 mod quadlet;
+mod secrets;
 mod servers;
 mod sleep;
 mod templates;
@@ -62,6 +63,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),
+	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("canvas.batch.apply", scenario!(canvas::batch_apply)),
 	("canvas.volume.mounts", scenario!(canvas::volume_mounts)),
 	("autodeploy.forgejo", scenario!(forgejo::autodeploy)),
@@ -87,6 +89,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("builds.remote", scenario!(builds::remote)),
 	("egress.limit.live", scenario!(egress::limit_live)),
 	("volumes.backup.live", scenario!(volumes::backup_live)),
+	("volumes.sources.live", scenario!(volumes::sources_live)),
 	("quadlet.export.live", scenario!(quadlet::export_live)),
 	("auth.password.change", scenario!(password::change)),
 	("auth.password.reset", scenario!(password::reset)),

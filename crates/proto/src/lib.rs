@@ -91,6 +91,11 @@ pub const INGRESS_SETUP_BUSY: &str = "A proxy setup is already running on this h
 /// ignores the stamp and starts the container unlimited, so the control plane checks this first.
 pub const FEATURE_EGRESS: &str = "egress";
 
+/// A [`Health::features`] entry: the agent mounts [`VolumeMount::source`] other than
+/// [`VolumeSource::Named`] and answers `POST /v1/volume-sources/probe`. An older agent ignores the
+/// field and would create a named volume, so the control plane checks this first.
+pub const FEATURE_VOLUME_SOURCES: &str = "volume-sources";
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.
@@ -1494,16 +1499,60 @@ impl AccessRules {
 	}
 }
 
-/// A named volume mount.
+/// Where the storage of a [`VolumeMount`] comes from.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum VolumeSource {
+	/// The Podman volume [`VolumeMount::name`]. Absent in older payloads.
+	#[default]
+	Named,
+	/// The folder `subpath` under `root`, a directory an administrator registered. The agent
+	/// refuses one that reaches it through a symlink, or that another container could swap.
+	HostPath {
+		/// Absolute path on the server.
+		root: String,
+		/// Relative to `root`; empty for the root itself.
+		subpath: String,
+		/// Relabel for `SELinux` (`:z`).
+		#[serde(default)]
+		relabel: bool,
+	},
+	/// Memory that dies with the container.
+	Tmpfs {
+		/// Size cap in MiB.
+		size_mb: u32,
+	},
+}
+
+impl VolumeSource {
+	/// Whether this is a plain Podman volume, which every agent can mount.
+	#[must_use]
+	pub fn is_named(&self) -> bool {
+		*self == Self::Named
+	}
+}
+
+/// A volume mount.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VolumeMount {
-	/// Podman volume name.
+	/// Podman volume name. For another source a name no Podman volume can have, so that an
+	/// agent which does not know the field refuses it instead of creating a volume.
 	pub name: String,
 	/// Absolute mount path in the container.
 	pub path: String,
 	/// Mount read-only. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
 	pub read_only: bool,
+	/// What is mounted there.
+	#[serde(default, skip_serializing_if = "VolumeSource::is_named")]
+	pub source: VolumeSource,
+}
+
+/// `POST /v1/volume-sources/probe`: whether the agent's user can read `root`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProbeSourceRequest {
+	/// Absolute path on the server.
+	pub root: String,
 }
 
 /// A host port mapping.

@@ -49,7 +49,6 @@ use podkit_core::projects::overview::{
 use podkit_core::projects::trends::{self, Trends};
 use podkit_core::scanning::{Badge, BadgeState, Subject};
 use podkit_core::state::AppState;
-use podkit_core::volumes::VolumeKind;
 use podkit_core::volumes::service::{self as volumes, Summary};
 
 pub fn router() -> Router<AppState> {
@@ -424,11 +423,11 @@ fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
 				div class="ui-res-panel-h" { h2 class="ui-card-title" { "Volumes" } }
 				ul class="ui-res-rows" {
 					@for v in shown {
-						@let file = v.volume.kind == VolumeKind::File;
+						@let (word, tile) = crate::pages::backups::volume_kind(v.volume.kind, v.volume.source_id.is_some());
 						li class="ui-res ui-res-row" data-kind="volume" data-resource=(v.volume.id) {
 							div class="ui-res-logo" {
 								span class="ui-res-tile" aria-hidden="true" {
-									(icon(if file { "file-text" } else { "hard-drive" }))
+									(icon(tile))
 								}
 							}
 							div class="ui-res-main" {
@@ -439,7 +438,12 @@ fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
 							}
 							p class="ui-res-sub" {
 								span {
-									(if file { "File" } else { "Data volume" }) " \u{b7} "
+									@match word {
+										"file" => "File",
+										"tmpfs" => "tmpfs",
+										"folder" => "Source folder",
+										_ => "Data volume",
+									} " \u{b7} "
 									(v.mounted_by.len()) (if v.mounted_by.len() == 1 { " app" } else { " apps" })
 								}
 							}
@@ -1107,6 +1111,13 @@ fn page_head(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environme
 					}
 				}
 				(project_menu(ctx, view))
+				@if ctx.perms.can(Action::Create, Resource::Volume) {
+					(crate::components::dialog_open_button(
+						crate::pages::new_volume::ID,
+						&crate::components::button_class(crate::components::Variant::Outline, crate::components::Size::Md),
+						&html! { (icon("hard-drive")) "New volume" },
+					))
+				}
 				@if picker::can_create_any(ctx) {
 					(picker::open_button(&create_url(ctx.team.id, view.project.id, &view.environment.slug)))
 				}
@@ -1212,6 +1223,7 @@ async fn render(
 		.unwrap_or_default();
 	let pool = super::pool::section(s, ctx, view.project.id, view.environment.id).await;
 	let volumes = volumes_of(s, ctx, &view).await;
+	let new_volume = new_volume_dialog(s, ctx, &view).await?;
 	let list = Listing {
 		s,
 		ctx,
@@ -1240,6 +1252,7 @@ async fn render(
 			(grid(&list, filter))
 			(page_foot(ctx, &view, activity.as_ref(), &env_networks, &pool))
 			(env_dialogs(ctx, &view))
+			@if let Some(dialog) = &new_volume { (dialog) }
 			@if let Some(dialog) = &clone_dialog { (dialog) }
 		}
 	};
@@ -1261,6 +1274,21 @@ async fn default_page(
 		.environment
 		.map_or(Pick::Default, |id| Pick::Id(EnvironmentId(id)));
 	render(&s, &ctx, project, pick, &Filter::new(&q.q, &q.kind)).await
+}
+
+async fn new_volume_dialog(
+	s: &AppState,
+	ctx: &TeamCtx,
+	view: &EnvironmentView,
+) -> Result<Option<Markup>, Response> {
+	if !ctx.perms.can(Action::Create, Resource::Volume) {
+		return Ok(None);
+	}
+	let (project, all, here) = (view.project.id, &view.environments, view.environment.id);
+	crate::pages::new_volume::markup(s, ctx, project, all, Some(here), false)
+		.await
+		.map(Some)
+		.map_err(|e| error::page(ctx, &e))
 }
 
 async fn env_page(

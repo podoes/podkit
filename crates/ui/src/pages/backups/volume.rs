@@ -28,8 +28,8 @@ use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId, VolumeId};
 use podkit_core::projects::{self, Project};
 use podkit_core::state::AppState;
-use podkit_core::volumes::VolumeKind;
 use podkit_core::volumes::service::{self as volumes, Change, Detail, NewStandalone};
+use podkit_core::volumes::{Volume, VolumeKind};
 
 const VOLUME: &str = "/teams/{team_id}/projects/{project_id}/volumes/{volume_id}";
 
@@ -49,7 +49,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The address of a volume's page.
-pub(super) fn volume_url(team: TeamId, project: ProjectId, volume: VolumeId) -> String {
+pub(crate) fn volume_url(team: TeamId, project: ProjectId, volume: VolumeId) -> String {
 	format!("{}/volumes/{volume}", project_url(team, project))
 }
 
@@ -80,15 +80,24 @@ impl Tab {
 		}
 	}
 
-	/// A file volume has no files to browse and nothing to back up.
-	fn allowed(self, ctx: &TeamCtx, kind: VolumeKind) -> bool {
+	/// Only a Podman volume has files to browse and something to back up.
+	fn allowed(self, ctx: &TeamCtx, volume: &Volume) -> bool {
+		let podman = volume.kind == VolumeKind::Data && volume.source_id.is_none();
 		match self {
 			Self::Overview | Self::Settings => true,
-			Self::Files => kind == VolumeKind::Data,
-			Self::Backups => {
-				kind == VolumeKind::Data && ctx.perms.can(Action::Read, Resource::Backup)
-			}
+			Self::Files => podman,
+			Self::Backups => podman && ctx.perms.can(Action::Read, Resource::Backup),
 		}
+	}
+}
+
+/// What a volume is, in one word of its heading, and its glyph.
+pub(crate) fn kind_of(kind: VolumeKind, sourced: bool) -> (&'static str, &'static str) {
+	match kind {
+		VolumeKind::File => ("file", "file-text"),
+		VolumeKind::Tmpfs => ("tmpfs", "layers"),
+		VolumeKind::Data if sourced => ("folder", "hard-drive"),
+		VolumeKind::Data => ("data", "hard-drive"),
 	}
 }
 
@@ -119,9 +128,10 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 	let base = volume_url(ctx.team.id, project.id, volume.id);
 	let name = volume.label.as_str();
 	let file = volume.kind == VolumeKind::File;
+	let (word, glyph) = kind_of(volume.kind, volume.source_id.is_some());
 	let hrefs: Vec<(Tab, String)> = [Tab::Overview, Tab::Files, Tab::Backups, Tab::Settings]
 		.into_iter()
-		.filter(|t| t.allowed(ctx, volume.kind))
+		.filter(|t| t.allowed(ctx, volume))
 		.map(|t| (t, format!("{base}{}", t.path())))
 		.collect();
 	let items: Vec<TabItem<'_>> = hrefs
@@ -136,14 +146,20 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 	let body = html! {
 		div class="flex flex-col gap-6" {
 			(resource_head(
-				&html! { span class="ui-pick-icon" aria-hidden="true" { (icon(if file { "file-text" } else { "hard-drive" })) } },
-				&html! { "Volume \u{b7} " (if file { "file" } else { "data" }) },
+				&html! { span class="ui-pick-icon" aria-hidden="true" { (icon(glyph)) } },
+				&html! { "Volume \u{b7} " (word) },
 				name,
 				&html! { (badge(Tone::Neutral, &format!("{mounts} mount{}", if mounts == 1 { "" } else { "s" }))) },
 				&html! {
 					@if let Some(server) = &detail.server {
 						span { (server) }
-						span class="ui-head-ref" { (volume.name) }
+						@if let Some(source) = &volume.source {
+							span class="ui-head-ref" { (source) "/" (volume.subpath) }
+						} @else {
+							span class="ui-head-ref" { (volume.name) }
+						}
+					} @else if let Some(mb) = volume.size_mb {
+						span { (mb) " MB of memory, any server" }
 					} @else {
 						span { (volume.content_size) " bytes, any server" }
 					}
@@ -199,7 +215,12 @@ fn delete_dialog(base: &str, detail: &Detail) -> Markup {
 		&html! {
 			div class="flex flex-col gap-3" {
 				p {
-					@if file {
+					@if let Some(source) = &detail.summary.volume.source {
+						strong { "This removes " (detail.summary.volume.label) " from podkit." }
+						" The files in " (source) " are not deleted."
+					} @else if detail.summary.volume.kind == VolumeKind::Tmpfs {
+						strong { "This removes " (detail.summary.volume.label) "." }
+					} @else if file {
 						strong { "This permanently deletes the content of " (detail.summary.volume.label) "." }
 					} @else {
 						strong { "This permanently deletes all data in " (detail.summary.volume.label) "." }
@@ -212,7 +233,9 @@ fn delete_dialog(base: &str, detail: &Detail) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Deleting\u{2026}" { "Delete volume and its data" }
+				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Deleting\u{2026}" {
+				@if detail.summary.volume.source.is_some() || detail.summary.volume.kind == VolumeKind::Tmpfs { "Delete volume" } @else { "Delete volume and its data" }
+			}
 		},
 	)
 }
@@ -233,7 +256,11 @@ fn danger(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 									@if mounts > 0 {
 										(apps_word(mounts)) " still " (if mounts == 1 { "mounts" } else { "mount" }) " it. Detach first."
 									} @else {
-										"Nothing mounts it. Its content is deleted with it."
+										@if detail.summary.volume.source.is_some() {
+											"Nothing mounts it. The files stay in the source."
+										} @else {
+											"Nothing mounts it. Its content is deleted with it."
+										}
 									}
 								}
 							}
@@ -444,7 +471,20 @@ async fn overview(
 					(card_section("About", None, None))
 					(card_content(&html! {
 						dl class="ui-facts ui-facts-col" {
-							div { dt { "Kind" } dd { (if file { "File, encrypted at rest" } else { "Data volume on one server" }) } }
+							div { dt { "Kind" } dd {
+								@match v.kind {
+									VolumeKind::File => "File, encrypted at rest",
+									VolumeKind::Tmpfs => "Memory that dies with the container",
+									VolumeKind::Data if v.source_id.is_some() => "Folder of a volume source, on one server",
+									VolumeKind::Data => "Data volume on one server",
+								}
+							} }
+							@if let Some(source) = &v.source {
+								div { dt { "Source" } dd { (source) } }
+								div { dt { "Folder" } dd { code class="font-mono break-all" { "/" (v.subpath) } } }
+								div { dt { "Backups" } dd { "None: the storage is the administrator's to back up." } }
+							}
+							@if let Some(mb) = v.size_mb { div { dt { "Size cap" } dd { (mb) " MB" } } }
 							@if let Some(server) = &detail.server { div { dt { "Server" } dd { (server) } } }
 							@if file { div { dt { "Size" } dd { (v.content_size) " bytes" } } }
 							div { dt { "Created" } dd { (when(v.created_at)) } }
@@ -482,7 +522,7 @@ async fn backups(
 	Path((_, project, volume)): VolumePath,
 ) -> Result<Markup, Response> {
 	let (project, detail) = load(&s, &ctx, project, volume).await?;
-	if !Tab::Backups.allowed(&ctx, detail.summary.volume.kind) {
+	if !Tab::Backups.allowed(&ctx, &detail.summary.volume) {
 		return Err(error::page(&ctx, &ServerError::Forbidden));
 	}
 	let (views, destinations) = vb::views_for(
@@ -526,7 +566,7 @@ async fn settings(
 							div class="flex justify-end" { button type="submit" class=(BUTTON_OUTLINE) { "Save" } }
 						}
 					}
-					@if v.kind == VolumeKind::Data {
+					@if v.kind == VolumeKind::Data && v.source_id.is_none() {
 						dl class="ui-facts ui-facts-col" {
 							div { dt { "Podman name" } dd { code { (v.name) } } }
 						}
@@ -683,6 +723,9 @@ async fn new_file(
 			kind: VolumeKind::File,
 			server_id: None,
 			content: Some(sig.file_content.replace("\r\n", "\n")),
+			source_id: None,
+			subpath: None,
+			size_mb: None,
 		};
 		volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await
 	}

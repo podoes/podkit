@@ -248,6 +248,7 @@ pub fn build_spec(s: &Sidecar<'_>) -> DeploySpec {
 			name: volume(s.application),
 			path: STATE_DIR.to_owned(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		}],
 		published_ports: Vec::new(),
 		memory_bytes: None,

@@ -227,7 +227,7 @@ curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volum
 
 | Request | Needs | What it does |
 |---|---|---|
-| `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file |
+| `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file, `source_id` and `subpath` for a folder of a [volume source](volumes.md#volume-sources), `kind: "tmpfs"` with `size_mb` |
 | `GET /volumes/{id}` | `read volume` | with `mounted_by` and, for a file and a caller with `update volume` (an API token also needs `read:sensitive`), `content` |
 | `PATCH /volumes/{id}` | `update volume` | `name`, or a file's `content`; redeploys nothing, the answer lists `mounted_by` |
 | `DELETE /volumes/{id}` | `delete volume` | `409` naming the applications while mounted |
@@ -237,6 +237,14 @@ curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volum
 
 Each `…/volumes/{volume}/backups` route of an application also exists as `…/volumes/{volume}/backups`
 of the project.
+
+`GET /api/v1/teams/{team}/volume-sources` (`read volume`) lists the sources granted to the team: `id`,
+`name`, `server_id`, `server`, `isolation`, `read_only`, never the folder on the host.
+
+The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `POST`
+(`name`, `server_id`, `root`, `isolation` `per_team` or `whole`, `read_only`, `relabel` `none` or
+`shared`), `PATCH /{id}` (`name`, `read_only`, `relabel`), `DELETE /{id}` (`409` while volumes use it),
+`POST /{id}/test`, and `PUT` or `DELETE /{id}/grants/{team}`.
 
 ## Move an application, drain a server
 
@@ -451,6 +459,35 @@ curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: applicati
 A deployment has `status` (`queued`, `building`, `deploying`, `running`, `failed`, `stopped`, `crashed`, `cancelled`) and, when the application has a health gate, `health` (`waiting`, `healthy`, `unhealthy`: the old container kept serving, `rolled_back`: it went live, failed and the previous image was put back) with `health_detail`. Both the list and `GET …/deployments/{id}` carry them.
 
 `POST …/env-vars/bulk` sets every good line of a `.env` text in one transaction, the same rules as the paste box on an application's Variables page: blank lines and `#` comments are skipped, `export ` is allowed, a value in matching quotes is taken as is, an unquoted one loses a trailing ` # comment`. At most 500 lines. Variables not in the text are left alone. Lines that do not parse are skipped and listed in `errors` by `line` and `message`, never by content. It needs `create env_var` (scope `write`) and is audit-logged as `env_var.bulk_set` with the names only. Values are write-only: no endpoint returns one.
+
+## Secret providers
+
+```sh
+TEAMS=$PODKIT/api/v1/teams/$TEAM
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"vault","kind":"vault","url":"https://vault.lan:8200","credential":"hvs.…",
+       "assignments":[{"project_id":123}]}' $TEAMS/secret-providers
+# → {"id": 456, "ok": true}
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"reference":"payments/stripe:key"}' $TEAMS/secret-providers/456/test
+# → {"id": 456, "ok": true}
+APP=$TEAMS/projects/$PROJECT/applications/$APP_ID
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" $APP/secrets/check
+# → {"references":["vault.payments/stripe:key"],"changed":[],"failed":[],"checked_at":"…","redeploy":false}
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"redeploy":true}' $APP/secrets
+```
+
+`kind` is `vault`, `openbao` or `infisical`. Vault takes `mount`, `prefix`, `namespace` and, for
+AppRole, `role_id` (the credential is then the secret id); Infisical takes `client_id`,
+`project_id`, `environment` and `path`. An assignment may name an `environment_id`. `PUT
+…/secret-providers/{id}` takes the same body; a `credential` left out keeps the stored one unless
+the address or the way to sign in changes. `ok` is the result of the connection test, with
+`error` saying why when it failed; the provider is saved either way. `POST …/{id}/test` without
+a `reference` tests the connection; with one it says whether the secret is there, never its value.
+`GET …/secret-providers/names/{name}?dir=` lists the names under a folder. Reading needs `read
+secret_provider` (members get names, not addresses), changing and testing `create`, `update` or
+`delete secret_provider`. See [secrets](secrets.md#secrets-from-vault-openbao-and-infisical).
 
 ## Sleep when idle
 

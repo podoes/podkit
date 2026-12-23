@@ -292,6 +292,7 @@ into_i64!(
 	DatabaseId,
 	BackupTargetId,
 	DnsProviderId,
+	SecretProviderId,
 	BackupId,
 	ModelFileId,
 	ModelId,

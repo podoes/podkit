@@ -677,6 +677,24 @@ async fn canvas_without_update_project_nothing_moves(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_new_volume_makes_each_kind_and_stays_on_the_canvas(db: PgPool) {
+	let ui = Ui::new(db).await;
+	ui.application("web").await;
+	let (_, page) = ui.get(&ui.url("")).await;
+	assert_contains(&page, "id=\"new-volume-dialog\"");
+	let uri = format!(
+		"/teams/{}/projects/{}/volumes/new?canvas=true",
+		ui.team, ui.project
+	);
+	let signals = json!({ "vol_name": "scratch", "vol_kind": "tmpfs", "vol_size": "64" });
+	let (status, _, body) = testing::post_signals(&ui.app, &uri, Some(&ui.cookie), &signals).await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_contains(&body, "location.reload()");
+	let (_, page) = ui.get(&ui.url("")).await;
+	assert_contains(page_main(&page), "tmpfs \u{b7} 64 MB");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn canvas_a_volume_has_no_status_and_its_mount_is_named_by_path(db: PgPool) {
 	let ui = Ui::new(db).await;
 	let web = ui.application("web").await;

@@ -306,10 +306,16 @@ async fn claim_one(
 	.await
 }
 
-async fn run_job(state: AppState, job: Job, token: CancellationToken) {
+pub(crate) async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	let (result, log) = match state.logs.open(job.id).await {
 		Ok(mut log) => {
-			let run = dispatch(&state, &job, &token, &mut log);
+			// Only here are secret references fetched, and their values stay out of the log.
+			let session = std::sync::Arc::<crate::secret_providers::session::Session>::default();
+			log.redact_with(session.redactor());
+			let run = Box::pin(crate::secret_providers::session::scope(
+				session,
+				dispatch(&state, &job, &token, &mut log),
+			));
 			// Only a deploy builds. A preview, a move, a drain or an environment clone queues
 			// deploy jobs and waits for them in steps of their own (at most an hour each), so
 			// the deploys are what must end; a parent that waits for many of them (a drain) is
@@ -321,6 +327,13 @@ async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 				}
 				_ => run.await,
 			};
+			// The error is stored and notified about: the same masking applies.
+			let result = result.map_err(|e| match e {
+				JobFailure::Failed(message) => {
+					JobFailure::Failed(log.redact(&message).into_owned())
+				}
+				JobFailure::Cancelled => e,
+			});
 			(result, Some(log))
 		}
 		Err(e) => (

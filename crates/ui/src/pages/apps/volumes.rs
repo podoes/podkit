@@ -206,13 +206,18 @@ fn volume_list(base: &str, project: &str, view: &View) -> Markup {
 				.collect();
 			let kind = if file {
 				"File \u{b7} encrypted".to_owned()
+			} else if v.volume.kind == VolumeKind::Tmpfs {
+				"tmpfs".to_owned()
+			} else if let Some(source) = &v.volume.source {
+				format!("{source} \u{b7} {}", view.app.server_name)
 			} else {
 				format!("Data \u{b7} {}", view.app.server_name)
 			};
+			let podman = v.volume.kind == VolumeKind::Data && v.volume.source.is_none();
 			vec![
 				html! {
 					a class="ui-link break-all" href={ (project) "/volumes/" (v.volume.id) } { (v.volume.label) }
-					@if !file { span class="ui-row-sub font-mono" { (v.volume.name) } }
+					@if podman { span class="ui-row-sub font-mono" { (v.volume.name) } }
 				},
 				html! { (badge(Tone::Neutral, &kind)) },
 				html! { code class="font-mono break-all" { (path) } },
@@ -283,7 +288,11 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 								@for v in &choices {
 									option value=(v.volume.id.to_string()) {
 										(v.volume.label) " \u{b7} "
-										@if v.volume.kind == VolumeKind::File { "File" } @else { "Data \u{b7} " (view.app.server_name) }
+										@match v.volume.kind {
+											VolumeKind::File => "File",
+											VolumeKind::Tmpfs => "tmpfs",
+											VolumeKind::Data => { "Data \u{b7} " (view.app.server_name) }
+										}
 									}
 								}
 							}

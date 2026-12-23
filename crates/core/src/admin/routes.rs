@@ -260,6 +260,7 @@ struct ResourcesResponse {
 	model_files: i64,
 	tunnels: i64,
 	dns_providers: i64,
+	volume_sources: i64,
 	control_plane_backup: bool,
 	borrowers: Vec<BorrowerResponse>,
 	deletable: bool,
@@ -278,6 +279,7 @@ impl From<&TeamDetail> for ResourcesResponse {
 			model_files: r.model_files,
 			tunnels: r.tunnels,
 			dns_providers: r.dns_providers,
+			volume_sources: r.volume_sources,
 			control_plane_backup: r.control_plane_backup,
 			borrowers: d
 				.borrowers

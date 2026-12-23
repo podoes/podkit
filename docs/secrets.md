@@ -22,6 +22,7 @@ Some secrets are write-only: once saved, no page and no API answer shows them ag
 | Email server password | the SMTP host and port | the password is removed |
 | Tailscale auth key | the login server | the key is removed |
 | Single sign-on client secret | the issuer | refused: the client secret is required |
+| Secret provider token, AppRole secret id or client secret | the provider's address (also dropped when the kind or the way to sign in changes) | the credential is removed; type it again |
 | Application git token | the server of the repository (scheme, host and port; the path may change) | the token is removed |
 | Application registry login (typed on the application) | the registry of the image | the login is removed |
 
@@ -38,6 +39,78 @@ databases, and for an API token the `read:sensitive` scope. `.host`, `.port`, `.
 `.name` need only the permission to set variables. The
 password is not stored in the variable, and no page, API response or audit entry shows what a
 reference resolved to. See [variable references](environments.md#variable-references).
+
+## Secrets from Vault, OpenBao and Infisical
+
+A variable can name a secret kept in an external secret manager instead of holding a copy:
+
+```
+${{secret.<provider>.<ref>}}
+```
+
+podkit fetches the value when it deploys and does not store it. It works in the variables of
+applications and stacks and in shared variables at team, project and environment level (a shared
+variable may hold secret references and no other kind).
+
+### Add a provider
+
+Under **Settings, Secret providers** (Owners and Admins):
+
+| Kind | Sign in with | Also |
+| --- | --- | --- |
+| Vault or OpenBao, KV version 2 | a token, or AppRole (role id and secret id) | mount (`secret` by default), a prefix below it, namespace |
+| Infisical | a machine identity (Universal Auth client id and secret) | project id, environment, folder; the address is empty for Infisical Cloud |
+
+The address and credential are stored encrypted; the credential is never shown again. Requests
+follow the [outbound policy](outbound.md). Saving tests the connection.
+
+**Assign the provider** to a project, or to some of its environments. A provider assigned
+nowhere is usable nowhere, and a deploy of an environment it is not assigned to fails before
+anything is sent to it. A preview of a pull request has an environment of its own, so a provider
+assigned to single environments does not reach previews. A provider assigned to a whole project
+does, under the [preview rules for variables](previews.md): a variable that holds a secret
+reference counts as a secret, so a preview gets it only when the variable is allowed in previews,
+and a fork's pull request only when the application allows variables for forks.
+
+### References
+
+| Kind | `<ref>` | Example |
+| --- | --- | --- |
+| Vault, OpenBao | `path:field`, or `path:field@version` | `${{secret.vault.payments/stripe:key}}` |
+| Infisical | `NAME` or `folder/NAME` | `${{secret.infisical.SMTP_PASSWORD}}` |
+
+A path cannot have empty, `.` or `..` parts, so a reference cannot leave the mount or folder. A
+secret that is missing, empty, refused or not answering fails the deploy and names the reference.
+What the provider answered is never shown. Each reference is read once per deploy; nothing is
+kept for the next one. A value is never read for further references.
+
+Typing `${{` in a variable suggests `secret.`, the providers usable there and the names the
+provider lists. A Vault token without the `list` permission gets no name suggestions.
+
+Writing a secret reference needs permission to view secret providers, besides the permission to
+set the variable, and for an API token the `read:sensitive` scope: whoever controls the
+application can read the value from inside its container. Audit entries and API answers hold
+reference names, never values.
+
+### When a secret changes
+
+Each deployment keeps a keyed fingerprint of every value it read. A check reads the references
+again and says which changed; it redeploys nothing. It runs when the application's Variables tab
+is opened, on **Check**, and every hour. The tab and the canvas then say that a secret changed
+since the deploy.
+
+**Redeploy when a referenced secret changes** (off by default) checks every five minutes and
+deploys the running image again, once per change: a failed deploy is not repeated until the
+secret changes again. A stopped application is left alone. After `podkit rotate-secrets` moves to
+a new identity, applications show a change once, because the fingerprints are keyed with it.
+
+### Logs
+
+Values read from providers are replaced by `[redacted]` in build and deploy logs and in the
+errors of those jobs. Only exact text is recognised: a value a program prints encoded, split or
+reformatted is not. A value of several lines is masked line by line, for lines of at least eight
+characters; a value shorter than four characters is not masked. The application's own runtime
+logs are not filtered.
 
 ## Moving to a new identity
 

@@ -186,6 +186,8 @@ pub struct Node {
 	pub edge_served: bool,
 	/// An application with access rules on the caller's address, which a tunnel cannot keep.
 	pub address_rules: bool,
+	/// A secret the running deployment read from a provider is no longer the same.
+	pub secret_changed: bool,
 }
 
 /// What the rules and the pages need to know of a domain.
@@ -201,6 +203,8 @@ pub struct DomainData {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VolumeData {
 	pub kind: VolumeKind,
+	/// The volume source a data volume is a folder of.
+	pub source: Option<String>,
 	/// Where it was mounted last: the path the next mount starts from.
 	pub last_path: Option<String>,
 }
@@ -479,6 +483,7 @@ fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home
 		domain: None,
 		edge_served: false,
 		address_rules: false,
+		secret_changed: false,
 	}
 }
 
@@ -587,8 +592,10 @@ async fn volume_nodes(
 		}
 		let detail = match v.kind {
 			VolumeKind::File => format!("File \u{b7} {}", size_text(v.content_size)),
+			VolumeKind::Tmpfs => format!("tmpfs \u{b7} {} MB", v.size_mb.unwrap_or_default()),
 			VolumeKind::Data => format!(
-				"Volume \u{b7} {apps} {}",
+				"{} \u{b7} {apps} {}",
+				v.source.as_deref().unwrap_or("Volume"),
 				if apps == 1 { "app" } else { "apps" }
 			),
 		};
@@ -607,12 +614,14 @@ async fn volume_nodes(
 			scan: None,
 			volume: Some(VolumeData {
 				kind: v.kind,
+				source: v.source,
 				last_path,
 			}),
 			data_refusal: None,
 			domain: None,
 			edge_served: false,
 			address_rules: false,
+			secret_changed: false,
 		});
 	}
 	Ok(())
@@ -799,6 +808,7 @@ async fn domain_nodes(
 			}),
 			edge_served: false,
 			address_rules: false,
+			secret_changed: false,
 		});
 	}
 	Ok(())
@@ -880,6 +890,12 @@ pub async fn build(
 	edges.extend(network_edges(&nodes));
 	edges.sort_by(|a, b| (a.from, a.to, a.kind, &a.label).cmp(&(b.from, b.to, b.kind, &b.label)));
 	edges.dedup();
+
+	let changed = crate::secret_providers::drift::changed_applications(&s.db, project.id).await?;
+	for node in &mut nodes {
+		node.secret_changed = node.key.kind == ResourceKind::Application
+			&& changed.contains(&crate::ids::ApplicationId(node.key.id));
+	}
 
 	Ok(Graph {
 		placed: positions::load(s, project.id, &nodes).await?,

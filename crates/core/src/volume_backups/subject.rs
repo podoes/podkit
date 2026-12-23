@@ -71,8 +71,12 @@ impl Subject {
 		volume: Volume,
 		through: Option<(ApplicationId, String)>,
 	) -> AppResult<Self> {
-		// Only a data volume has a server, and only it has something to back up.
-		let server = volume.server_id.ok_or(ServerError::VolumeNotFound)?;
+		// Only a Podman volume has something to back up: the storage behind a volume source is
+		// the administrator's.
+		let server = volume
+			.server_id
+			.filter(|_| volume.source_id.is_none())
+			.ok_or(ServerError::VolumeNotFound)?;
 		let mounters: Vec<String> = volumes::mounts_of(db, &[volume.id])
 			.await?
 			.into_iter()
@@ -145,7 +149,7 @@ pub async fn of_application(
 	let app = scope::application(db, team, project, app).await?;
 	let mut out = Vec::new();
 	for mount in volumes::mounts_of_app(db, app.id).await? {
-		if mount.kind != VolumeKind::Data {
+		if mount.kind != VolumeKind::Data || mount.source_id.is_some() {
 			continue;
 		}
 		if let Some(volume) = volumes::find(db, mount.id).await? {

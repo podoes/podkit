@@ -62,6 +62,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/networks/{name}/disconnect", post(disconnect_network))
 		.route("/v1/services/{service}", delete(delete_service))
 		.route("/v1/volumes/{name}", delete(delete_volume))
+		.route("/v1/volume-sources/probe", post(probe_source))
 		.route("/v1/backups/dump", post(backup_dump))
 		.route("/v1/backups/upload", post(backup_upload))
 		.route("/v1/backups/restore", post(backup_restore))
@@ -320,11 +321,17 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_CANARY.to_owned(),
 			proto::FEATURE_EGRESS.to_owned(),
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
+			proto::FEATURE_VOLUME_SOURCES.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: rootless.ok().and_then(Result::ok),
 		egress: Some(egress),
 	}))
+}
+
+async fn probe_source(Json(req): Json<proto::ProbeSourceRequest>) -> Result<StatusCode, ApiError> {
+	crate::sources::probe(&req.root).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
+	Ok(StatusCode::NO_CONTENT)
 }
 
 /// Changes the outbound rules in force for the limited networks of this server.

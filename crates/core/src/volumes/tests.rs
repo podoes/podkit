@@ -26,6 +26,9 @@ struct Fx {
 	project: i64,
 	server: i64,
 	deleted: Arc<Mutex<Vec<String>>>,
+	/// What the agent says it can do, and the deploys it was sent.
+	features: Arc<Mutex<Vec<String>>>,
+	sent: Arc<Mutex<usize>>,
 }
 
 impl Fx {
@@ -34,7 +37,28 @@ impl Fx {
 		let app = crate::routes::routes(state.clone()).await.unwrap();
 		let deleted = Arc::new(Mutex::new(Vec::new()));
 		let seen = deleted.clone();
+		let features = Arc::new(Mutex::new(vec![proto::FEATURE_VOLUME_SOURCES.to_owned()]));
+		let can = features.clone();
+		let sent = Arc::new(Mutex::new(0));
+		let count = sent.clone();
 		let agent = Router::new()
+			.route(
+				"/v1/health",
+				axum::routing::get(move || {
+					let features = can.lock().unwrap().clone();
+					async move {
+						axum::Json(json!({ "version": "0.1.9", "podman_version": "5",
+							"features": features }))
+					}
+				}),
+			)
+			.route(
+				"/v1/deploy",
+				axum::routing::post(move || {
+					*count.lock().unwrap() += 1;
+					async { "" }
+				}),
+			)
 			.route(
 				"/v1/volumes/{name}",
 				delete(move |Path(name): Path<String>| {
@@ -71,7 +95,53 @@ impl Fx {
 			team,
 			server,
 			deleted,
+			features,
+			sent,
 		}
+	}
+
+	async fn admin(&self, method: &str, rest: &str, body: Option<Value>) -> (StatusCode, Value) {
+		let uri = format!("/api/v1/instance/volume-sources{rest}");
+		call(&self.app, method, &uri, Some(&self.token), body).await
+	}
+
+	/// A registered source on the local server, granted to the team when `grant`.
+	async fn source(&self, name: &str, isolation: &str, grant: bool) -> i64 {
+		let (s, made) = self
+			.admin(
+				"POST",
+				"",
+				Some(json!({ "name": name, "server_id": self.server,
+					"root": format!("/srv/{name}/"), "isolation": isolation })),
+			)
+			.await;
+		assert_eq!(s, StatusCode::OK, "{made}");
+		let id = made["id"].as_i64().unwrap();
+		if grant {
+			let (s, body) = self
+				.admin("PUT", &format!("/{id}/grants/{}", self.team), None)
+				.await;
+			assert!(s.is_success(), "{body}");
+		}
+		id
+	}
+
+	async fn spec_of(&self, app: i64) -> proto::DeploySpec {
+		let app = crate::applications::find_by_id(&self.db, crate::ids::ApplicationId(app))
+			.await
+			.unwrap()
+			.unwrap();
+		let server = crate::servers::find(&self.db, app.server_id)
+			.await
+			.unwrap()
+			.unwrap();
+		let deployment = crate::deployments::queue(&self.state, &app, None, None)
+			.await
+			.unwrap();
+		crate::deployments::run::build_spec(&self.state, &app, &deployment, &server)
+			.await
+			.unwrap_or_else(|_| panic!("spec"))
+			.0
 	}
 
 	async fn send(&self, method: &str, rest: &str, body: Option<Value>) -> (StatusCode, Value) {
@@ -491,4 +561,208 @@ async fn a_move_is_refused_for_a_shared_data_volume_and_not_for_a_file(db: PgPoo
 			.any(|r| r.contains("uploads (also mounted by worker)")),
 		"{refusals:?}"
 	);
+
+	let source = fx.source("tank", "per_team", true).await;
+	let folder = fx
+		.volume(json!({ "name": "library", "kind": "data", "source_id": source, "subpath": "l" }))
+		.await;
+	assert_eq!(
+		fx.attach(web, folder, "/lib", false).await.0,
+		StatusCode::OK
+	);
+	let refusals = crate::moves::decide::decide(&facts().await).refusals;
+	assert!(
+		refusals
+			.iter()
+			.any(|r| r.contains("library from a volume source")),
+		"{refusals:?}"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_team_mounts_only_a_granted_source_and_only_inside_it(db: PgPool) {
+	let fx = Fx::new(db).await;
+	let source = fx.source("tank", "per_team", false).await;
+	let volume = |subpath: &str| json!({ "name": "files", "kind": "data", "source_id": source, "subpath": subpath });
+	let (s, body) = fx.send("POST", "/volumes", Some(volume("web"))).await;
+	assert_eq!(s, StatusCode::NOT_FOUND, "ungranted: {body}");
+	let (s, body) = fx
+		.admin("PUT", &format!("/{source}/grants/{}", fx.team), None)
+		.await;
+	assert!(s.is_success(), "{body}");
+	for bad in ["..", "a/../../b", "/etc", "a:b", ""] {
+		let (s, body) = fx.send("POST", "/volumes", Some(volume(bad))).await;
+		assert_eq!(s, StatusCode::BAD_REQUEST, "{bad:?}: {body}");
+	}
+	let (s, offers) = call(
+		&fx.app,
+		"GET",
+		&format!("/api/v1/teams/{}/volume-sources", fx.team),
+		Some(&fx.token),
+		None,
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{offers}");
+	assert_eq!(offers[0]["name"], "tank");
+	assert!(!offers.to_string().contains("/srv"), "{offers}");
+
+	let web = fx.application("web", fx.server).await;
+	let id = fx.volume(volume("./web//data")).await;
+	assert_eq!(fx.attach(web, id, "/data", false).await.0, StatusCode::OK);
+	let spec = fx.spec_of(web).await;
+	assert_eq!(spec.volumes[0].name, format!("source:{id}"));
+	assert_eq!(
+		spec.volumes[0].source,
+		proto::VolumeSource::HostPath {
+			root: "/srv/tank".to_owned(),
+			subpath: format!("team-{}/web/data", fx.team),
+			relabel: false,
+		}
+	);
+	assert!(!spec.volumes[0].read_only);
+	assert_eq!(spec.strategy, proto::Strategy::Recreate);
+
+	// A clone gets a folder beside the original, so it starts empty.
+	let environment: i64 = sqlx::query_scalar("SELECT environment_id FROM volumes WHERE id = $1")
+		.bind(id)
+		.fetch_one(&fx.db)
+		.await
+		.unwrap();
+	let (s, staging) = fx
+		.send(
+			"POST",
+			"/environments",
+			Some(json!({ "name": "staging", "slug": "staging" })),
+		)
+		.await;
+	assert!(s.is_success(), "{staging} from {environment}");
+	let copy = super::copy(
+		&fx.db,
+		crate::ids::VolumeId(id),
+		crate::ids::EnvironmentId(staging["id"].as_i64().unwrap()),
+		true,
+	)
+	.await
+	.unwrap();
+	let copied = super::find(&fx.db, copy).await.unwrap().unwrap();
+	assert_eq!(copied.subpath, format!("web/data-{copy}"));
+	super::delete(&fx.db, copy).await.unwrap();
+
+	for (method, rest) in [
+		("DELETE", format!("/{source}")),
+		("DELETE", format!("/{source}/grants/{}", fx.team)),
+	] {
+		let (s, body) = fx.admin(method, &rest, None).await;
+		assert_eq!(s, StatusCode::CONFLICT, "{rest}: {body}");
+		assert!(body.to_string().contains("files ("), "{body}");
+	}
+	let (s, _) = fx
+		.send("DELETE", &format!("/applications/{web}/volumes/{id}"), None)
+		.await;
+	assert_eq!(s, StatusCode::OK);
+	let (s, body) = fx.send("DELETE", &format!("/volumes/{id}"), None).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	assert!(
+		fx.deleted.lock().unwrap().is_empty(),
+		"the folder is never removed"
+	);
+	let (s, body) = fx.admin("DELETE", &format!("/{source}"), None).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+
+	let audit = fx.audit().await;
+	for action in [
+		"volume_source.create",
+		"volume_source.grant",
+		"volume_source.delete",
+	] {
+		assert!(
+			audit.iter().any(|(a, _)| a == action),
+			"{action}: {audit:?}"
+		);
+	}
+	assert!(
+		audit
+			.iter()
+			.any(|(a, row)| a == "volume.create" && row.contains("tank")),
+		"{audit:?}"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_whole_source_is_read_only_and_a_tmpfs_holds_nothing_back(db: PgPool) {
+	let fx = Fx::new(db).await;
+	let library = fx.source("media", "whole", true).await;
+	let web = fx.application("web", fx.server).await;
+	let media = fx
+		.volume(json!({ "name": "media", "kind": "data", "source_id": library }))
+		.await;
+	let scratch = fx
+		.volume(json!({ "name": "scratch", "kind": "tmpfs", "size_mb": 64 }))
+		.await;
+	assert_eq!(
+		fx.attach(web, scratch, "/scratch", false).await.0,
+		StatusCode::OK
+	);
+	let alone = fx.spec_of(web).await;
+	assert_eq!(
+		alone.volumes[0].source,
+		proto::VolumeSource::Tmpfs { size_mb: 64 }
+	);
+	assert_eq!(alone.strategy, proto::Strategy::Rolling);
+
+	assert_eq!(
+		fx.attach(web, media, "/media", false).await.0,
+		StatusCode::OK
+	);
+	let spec = fx.spec_of(web).await;
+	assert_eq!(spec.volumes[0].path, "/media");
+	assert!(spec.volumes[0].read_only);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_database_cannot_mount_a_volume(db: PgPool) {
+	let fx = Fx::new(db).await;
+	let source = fx.source("tank", "per_team", true).await;
+	let id = fx
+		.volume(json!({ "name": "files", "kind": "data", "source_id": source, "subpath": "d" }))
+		.await;
+	let (s, database) = fx
+		.send(
+			"POST",
+			"/databases",
+			Some(json!({ "name": "pg", "engine": "postgres", "server_id": fx.server })),
+		)
+		.await;
+	assert!(s.is_success(), "{database}");
+	let database = database["id"].as_i64().unwrap();
+	let (s, body) = fx.attach(database, id, "/data", false).await;
+	assert_eq!(s, StatusCode::NOT_FOUND, "{body}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_agent_without_the_capability_is_sent_no_sourced_mount(db: PgPool) {
+	let fx = Fx::new(db).await;
+	let web = fx.application("web", fx.server).await;
+	let scratch = fx
+		.volume(json!({ "name": "scratch", "kind": "tmpfs", "size_mb": 8 }))
+		.await;
+	assert_eq!(
+		fx.attach(web, scratch, "/scratch", false).await.0,
+		StatusCode::OK
+	);
+	let spec = fx.spec_of(web).await;
+	fx.features.lock().unwrap().clear();
+	let server = crate::servers::find(&fx.db, crate::ids::ServerId(fx.server))
+		.await
+		.unwrap()
+		.unwrap();
+	let client = fx.state.agents.client(&fx.state, &server).await.unwrap();
+	let admitted = crate::quotas::guard::deploy(&fx.db, crate::ids::TeamId(fx.team), &spec)
+		.await
+		.unwrap();
+	let Err(refused) = client.deploy(admitted).await else {
+		panic!("the deploy went out");
+	};
+	assert!(refused.to_string().contains("version 0.1.9"), "{refused}");
+	assert_eq!(*fx.sent.lock().unwrap(), 0);
 }

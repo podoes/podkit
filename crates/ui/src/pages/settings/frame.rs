@@ -69,11 +69,11 @@ pub fn head(ctx: &TeamCtx) -> (&'static str, String) {
 		}
 		"settings/secret-providers" => (
 			"Secret providers",
-			"Keep secrets in Vault, OpenBao or Infisical; variables will reference them and podkit will fetch them at deploy.",
+			"Keep secrets in Vault, OpenBao or Infisical; variables reference them and podkit fetches them at deploy.",
 		),
 		"volume-sources" => (
 			"Volume sources",
-			"Storage an admin registers once. Teams will pick a source and a subpath when they make a volume.",
+			"Storage an admin registers once. Teams pick a source and a subpath when they make a volume.",
 		),
 		"settings/shared-variables" => (
 			"Shared variables",

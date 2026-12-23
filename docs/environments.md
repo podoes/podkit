@@ -58,6 +58,7 @@ copy. podkit reads it at every deploy.
 | `${{db.<name>.url}}` | the connection string of the database `<name>` |
 | `${{db.<name>.host}}`, `.port` | its private address |
 | `${{db.<name>.user}}`, `.password`, `.name` | its user, password and database name, to build your own string |
+| `${{secret.<provider>.<ref>}}` | a secret from [Vault, OpenBao or Infisical](secrets.md#secrets-from-vault-openbao-and-infisical) |
 
 - Only databases of the same environment resolve. A reference to one that is not there fails
   the deploy and names the reference.
@@ -70,7 +71,8 @@ copy. podkit reads it at every deploy.
 - Cloning an environment and making a preview point the references at the new databases.
 - A database name cannot contain `{` or `}`.
 - Text with another scope, such as `${{other.x}}`, is left as it is, and what a reference
-  resolves to is never read for further references. Shared variables cannot hold references.
+  resolves to is never read for further references. Shared variables can hold `secret`
+  references and no other kind.
 
 ## Slugs
 

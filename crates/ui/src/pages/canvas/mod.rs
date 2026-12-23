@@ -8,7 +8,6 @@
 
 mod batch;
 mod new_domain;
-mod new_volume;
 mod popover;
 #[cfg(test)]
 mod tests;
@@ -31,6 +30,7 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
+use crate::pages::new_volume;
 use crate::pages::projects::picker;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -45,7 +45,6 @@ use podkit_core::projects::graph::{
 	self, Edge, EdgeKind, Graph, NodeKey, layout::layout, positions, wire,
 };
 use podkit_core::projects::overview::ResourceKind;
-use podkit_core::servers::Server;
 use podkit_core::state::AppState;
 use podkit_core::volumes::VolumeKind;
 
@@ -64,7 +63,6 @@ pub fn router() -> Router<AppState> {
 		.route(&format!("{P}/stage"), post(stage))
 		.route(&format!("{P}/apply"), post(apply))
 		.route(&format!("{P}/positions"), put(place).delete(tidy))
-		.route(&format!("{P}/volumes"), post(new_volume::create))
 		.route(&format!("{P}/domains"), post(new_domain::create))
 }
 
@@ -230,7 +228,13 @@ fn resources_url(team: TeamId, project: ProjectId, graph: &Graph) -> String {
 	format!("/teams/{team}/projects/{project}/{slug}")
 }
 
-fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server], add_domain: &Markup) -> Markup {
+fn body(
+	ctx: &TeamCtx,
+	full: Graph,
+	want: &str,
+	volume_dialog: &Markup,
+	add_domain: &Markup,
+) -> Markup {
 	let environments = full.environments.clone();
 	let (graph, shown) = scoped(full, want);
 	let graph = &graph;
@@ -250,13 +254,6 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server], add_domain: 
 		"seen": seen_of(graph), "_error": "", "_busy": false,
 	});
 	let new_volume = ctx.perms.can(Action::Create, Resource::Volume);
-	if new_volume
-		&& let (Some(all), Value::Object(more)) = (
-			signals.as_object_mut(),
-			new_volume::signals(graph.environments.first()),
-		) {
-		all.extend(more);
-	}
 	let can_add_domain = !add_domain.0.is_empty();
 	if can_add_domain
 		&& let (Some(all), Value::Object(more)) = (signals.as_object_mut(), new_domain::signals())
@@ -311,9 +308,7 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server], add_domain: 
 				(panel(&c))
 				script defer src=(crate::assets::CANVAS_JS_HREF.as_str()) {}
 			}
-			@if new_volume {
-				(new_volume::markup(&graph.environments, servers, &c.url("/volumes")))
-			}
+			(volume_dialog)
 			(add_domain)
 		}
 	}
@@ -333,9 +328,15 @@ async fn page(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let title = format!("{} canvas", graph.project.name);
-	let servers = new_volume::placeable(&s, &ctx)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
+	let volume_dialog = if ctx.perms.can(Action::Create, Resource::Volume) {
+		let (project, environments) = (graph.project.id, &graph.environments);
+		let first = environments.first().map(|e| e.id);
+		new_volume::markup(&s, &ctx, project, environments, first, true)
+			.await
+			.map_err(|e| error::page(&ctx, &e))?
+	} else {
+		html! {}
+	};
 	let add_domain = if ctx.perms.can(Action::Create, Resource::Domain) {
 		let post = format!(
 			"/teams/{}/projects/{}/canvas/domains",
@@ -347,7 +348,7 @@ async fn page(
 	} else {
 		html! {}
 	};
-	let markup = body(&ctx, graph.clone(), &q.env, &servers, &add_domain);
+	let markup = body(&ctx, graph.clone(), &q.env, &volume_dialog, &add_domain);
 	Ok(app_page(&ctx, &title, &crumbs_for(&ctx, &graph), &markup))
 }
 

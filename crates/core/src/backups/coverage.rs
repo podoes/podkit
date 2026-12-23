@@ -105,7 +105,7 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Cove
 			LEFT JOIN volume_backup_policies vp ON vp.volume_id = v.id
 			LEFT JOIN LATERAL (SELECT status, size_bytes, created_at FROM volume_backups
 				WHERE policy_id = vp.id ORDER BY id DESC LIMIT 1) l ON TRUE
-			WHERE p.team_id = $1 AND $3 AND v.kind = 'data'
+			WHERE p.team_id = $1 AND $3 AND v.kind = 'data' AND v.source_id IS NULL
 			UNION ALL
 			SELECT 'stack', s.project_id, s.id, s.name::TEXT, vp.label::TEXT, NULL::BIGINT,
 				vp.schedule::TEXT,

@@ -71,6 +71,7 @@ fn node(kind: ResourceKind, id: i64, environment: i64, name: &str) -> Node {
 		domain: None,
 		edge_served: false,
 		address_rules: false,
+		secret_changed: false,
 	}
 }
 
@@ -1584,6 +1585,7 @@ fn vol(id: i64, environment: i64, name: &str, kind: VolumeKind) -> Node {
 	n.status = ResourceStatus::Volume;
 	n.server = (kind == VolumeKind::Data).then_some(ServerId(1));
 	n.volume = Some(VolumeData {
+		source: None,
 		kind,
 		last_path: None,
 	});

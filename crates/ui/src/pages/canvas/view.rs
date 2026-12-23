@@ -9,8 +9,8 @@ use maud::{Markup, html};
 
 use super::batch;
 use crate::components::{
-	LogoSize, Priority, Size, Variant, button_class, dialog, dialog_cancel, dialog_open_button,
-	icon, image_logo, table,
+	LogoSize, Priority, Size, Tone, Variant, badge, button_class, dialog, dialog_cancel,
+	dialog_open_button, icon, image_logo, table,
 };
 use crate::pages::apps::app_url;
 use crate::pages::projects::cards::{in_flight, resource_logo, status_badge, status_data};
@@ -20,7 +20,6 @@ use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::projects::graph::layout::{COL_GAP, Layout, route};
 use podkit_core::projects::graph::{Edge, EdgeKind, Graph, Node, NodeKey, rules};
 use podkit_core::projects::overview::ResourceKind;
-use podkit_core::volumes::VolumeKind;
 
 /// What drawing needs besides the graph.
 pub struct Cx<'a> {
@@ -175,11 +174,7 @@ fn node_logo(n: &Node) -> Markup {
 		return icon("globe");
 	}
 	if let Some(volume) = &n.volume {
-		return icon(if volume.kind == VolumeKind::File {
-			"file-text"
-		} else {
-			"hard-drive"
-		});
+		return icon(crate::pages::backups::volume_kind(volume.kind, volume.source.is_some()).1);
 	}
 	match &n.logo_url {
 		Some(url) => image_logo(url, LogoSize::Sm, Priority::Normal),
@@ -218,14 +213,19 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	let volume = n.key.kind == ResourceKind::Volume;
 	let domain = n.key.kind == ResourceKind::Domain;
 	let desc = format!(
-		"{}{}{}. ",
+		"{}{}{}{}. ",
 		n.key.kind.label(),
 		if volume {
 			String::new()
 		} else {
 			format!(", {}", status_data(n.status))
 		},
-		scan_words(n).map(|s| format!(", {s}")).unwrap_or_default()
+		scan_words(n).map(|s| format!(", {s}")).unwrap_or_default(),
+		if n.secret_changed {
+			", a secret changed"
+		} else {
+			""
+		}
 	);
 	let redeploys = c.batch.is_some_and(|b| b.redeploys().contains(&n.key));
 	let targets = if c.can_wire {
@@ -255,6 +255,7 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 			}
 			div class="ui-cv-foot" {
 				(status_badge(n.status, flip)) (scan_badge(n))
+				@if n.secret_changed { (badge(Tone::Warning, "Secret changed")) }
 				@if redeploys { span class="ui-cv-redeploys" { "Redeploys" } }
 			}
 			// Traffic only flows out of a domain.
@@ -330,6 +331,16 @@ fn reading_order<'a>(c: &Cx<'a>) -> Vec<&'a Node> {
 	nodes
 }
 
+/// What a link says: its label, or for a mount of a volume source's folder the source's
+/// name. The label stays what names the link when it is unlinked.
+fn shown_label<'a>(c: &Cx<'a>, e: &'a podkit_core::projects::graph::Edge) -> &'a str {
+	c.graph
+		.node(e.to)
+		.filter(|_| e.kind == EdgeKind::Mount)
+		.and_then(|n| n.volume.as_ref()?.source.as_deref())
+		.unwrap_or(&e.label)
+}
+
 fn edge_label(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge) -> String {
 	let name = |k: NodeKey| c.graph.node(k).map_or("?", |n| n.name.as_str()).to_owned();
 	match e.kind {
@@ -337,7 +348,11 @@ fn edge_label(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge) -> String {
 		EdgeKind::Gateway => format!("Model gateway link: {} to {}", name(e.from), name(e.to)),
 		EdgeKind::Network => format!("Network {}: {} to {}", e.label, name(e.from), name(e.to)),
 		EdgeKind::Mount => format!(
-			"Mount {}{}: {} to {}",
+			"Mount {}{}{}: {} to {}",
+			match shown_label(c, e) {
+				source if source == e.label => String::new(),
+				source => format!("{source} at "),
+			},
 			e.label,
 			if e.read_only { " read only" } else { "" },
 			name(e.from),
@@ -432,7 +447,7 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 						style={ "--x:" (mid.0) "px;--y:" (mid.1) "px" } {
 						@if e.kind == EdgeKind::Gateway { (icon("brain")) }
 						@if *mark == Mark::Added { "+ " }
-						(e.label)
+						(shown_label(c, e))
 						@if e.read_only { " ro" }
 					}
 				}
@@ -466,14 +481,14 @@ pub fn inspector_status(n: &Node, flip: bool) -> Markup {
 }
 
 /// What a link means, beside its other end: "variable · `DATABASE_URL`".
-fn link_words(e: &podkit_core::projects::graph::Edge) -> String {
+fn link_words(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge) -> String {
 	match e.kind {
 		EdgeKind::Variable => format!("variable \u{b7} {}", e.label),
 		EdgeKind::Gateway => "model gateway".to_owned(),
 		EdgeKind::Network => format!("network \u{b7} {}", e.label),
 		EdgeKind::Mount => format!(
 			"mount \u{b7} {}{}",
-			e.label,
+			shown_label(c, e),
 			if e.read_only { " ro" } else { "" }
 		),
 		EdgeKind::Route if e.label.is_empty() => "route".to_owned(),
@@ -500,7 +515,7 @@ fn connection(c: &Cx<'_>, e: &Edge, mark: Mark, outgoing: bool) -> Markup {
 					span class="sr-only" { @if outgoing { "to " } @else { "from " } }
 					(name)
 				}
-				span class="ui-cv-conn-k" { (link_words(e)) (staged_words(mark)) }
+				span class="ui-cv-conn-k" { (link_words(c, e)) (staged_words(mark)) }
 			}
 			// A domain has to point somewhere: it is moved or deleted, never disconnected.
 			@if c.can_wire && mark != Mark::Removed && e.kind != EdgeKind::Route {
@@ -620,7 +635,7 @@ fn connected_to(c: &Cx<'_>, n: &Node) -> Markup {
 				@for (e, mark) in links.iter().filter(|(e, _)| e.from == n.key) {
 					li class=[(*mark == Mark::Removed).then_some("ui-cv-gone")] {
 						"to " b { (name(e.to)) } " "
-						code { @if e.kind == EdgeKind::Gateway { "model gateway" } @else { (e.label) @if e.read_only { " ro" } } }
+						code { @if e.kind == EdgeKind::Gateway { "model gateway" } @else { (shown_label(c, e)) @if e.read_only { " ro" } } }
 						(staged_words(*mark))
 					}
 				}

@@ -348,7 +348,9 @@ fn validate(task: &Container) -> Result<(), String> {
 		}
 	}
 	for v in &task.volumes {
-		if v.name.is_empty() || v.name.contains(':') || !v.path.starts_with('/') {
+		crate::sources::validate(v)?;
+		let named = v.source.is_named();
+		if (named && (v.name.is_empty() || v.name.contains(':'))) || !v.path.starts_with('/') {
 			return Err(format!("invalid volume {:?}", v.name));
 		}
 	}
@@ -407,10 +409,12 @@ async fn run_container(
 		binds: task
 			.volumes
 			.iter()
-			.map(|v| {
-				let mode = if v.read_only { ":ro" } else { "" };
-				format!("{}:{}{mode}", v.name, v.path)
-			})
+			.filter_map(crate::sources::bind)
+			.collect(),
+		tmpfs: task
+			.volumes
+			.iter()
+			.filter_map(crate::sources::tmpfs)
 			.collect(),
 		memory_bytes: task.memory_bytes,
 		cpu_cores: task.cpu_cores,
@@ -421,10 +425,7 @@ async fn run_container(
 		podman: podman.clone(),
 		name: name.clone(),
 	};
-	podman
-		.create_container(spec)
-		.await
-		.map_err(|e| format!("creating the container failed: {e}"))?;
+	crate::sources::create(podman, spec, &task.volumes).await?;
 	podman
 		.start(&name)
 		.await

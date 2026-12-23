@@ -203,7 +203,7 @@ const KINDS: &[Kind] = &[
 		"volume",
 		"Storage",
 		"Volume",
-		"Data kept across deploys, or an encrypted file mounted read only. Today, add one from an application.",
+		"Data kept across deploys, a folder of a volume source, or memory. Add one with New volume on the environment page.",
 		"hard-drive",
 		&[Resource::Volume],
 		Link::Soon,

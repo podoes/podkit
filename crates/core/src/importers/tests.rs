@@ -427,6 +427,54 @@ fn dokploy_secrets_never_reach_the_file() {
 	assert_secrets_stay_out(&imported, &DOKPLOY_SECRETS, &DOKPLOY_LEFT);
 }
 
+#[test]
+fn dokploy_secret_provider_references_become_ours_and_ask_for_the_provider() {
+	let mut snapshot = fixture(DOKPLOY);
+	for (_, app) in snapshot
+		.0
+		.iter_mut()
+		.filter(|(key, _)| key.starts_with("/api/application.one"))
+	{
+		app["env"] = serde_json::json!(
+			"A=${{vault.prod-vault.apps/web:key}}\nB=${{ vault.inf.TOKEN }}\nC=${{project.KEPT}}"
+		);
+	}
+	let imported = dokploy::map(&snapshot, &options());
+	// Every variable travels sealed; the document only names it.
+	let values: Vec<_> = imported
+		.doc
+		.projects
+		.values()
+		.flat_map(|p| p.environments.values())
+		.flat_map(|e| e.apps.values())
+		.flat_map(|a| a.env.values())
+		.filter_map(|v| match imported.secrets.resolve(v) {
+			crate::iac::objects::Resolved::Known(v) => Some(v),
+			crate::iac::objects::Resolved::Missing(_) => None,
+		})
+		.collect();
+	for expected in [
+		"${{secret.prod-vault.apps/web:key}}",
+		"${{secret.inf.TOKEN }}",
+		"${{project.KEPT}}",
+	] {
+		assert!(
+			values.iter().any(|v| v == expected),
+			"{expected}: {values:?}"
+		);
+	}
+	for provider in ["prod-vault", "inf"] {
+		assert!(
+			imported
+				.report
+				.notes
+				.iter()
+				.any(|n| n.message.contains(&format!("'{provider}': create it"))),
+			"{provider}"
+		);
+	}
+}
+
 // ----- CapRover
 
 #[test]

@@ -51,6 +51,7 @@ The report lists each of these by name when it applies. The same words appear in
 | libSQL and MariaDB databases | Left out | Run it as a stack or an image application |
 | Custom start command and arguments | Not supported | Put it in the image or the Dockerfile |
 | Build path and Docker context other than the repository root; build arguments and secrets; Dockerfile build stage; publish directory (except for static sites) | Not supported | Set them in the Dockerfile |
+| Secret provider references (`${{vault.<name>.<ref>}}`) | Rewritten to `${{secret.<name>.<ref>}}` | Create each provider under Settings, Secret providers and assign it: Dokploy does not export its credentials |
 | Redirects, basic auth | Not supported | Add redirect and access rules in podkit |
 | Domains with a path | Routed by hostname only | Use path routing |
 | Custom certificate resolvers, entrypoints and domain middlewares | Not supported | None; podkit manages certificates |

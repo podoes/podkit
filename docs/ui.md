@@ -55,8 +55,9 @@ application that only reads. A running application is redeployed. With a data vo
 its container is recreated, so there is a short downtime.
 
 **Unlink** on the link removes the mount and redeploys. The volume and its data stay.
-**New volume** makes a data volume on a server, or a file volume from text. See
-[volumes](volumes.md).
+**New volume** makes a data volume on a server, a file volume from text, a folder of a
+volume source or a tmpfs. A tmpfs and a file volume mount on any server. A folder of a
+source shows the source's name on its node and on its links. See [volumes](volumes.md).
 
 ## Domains on the project canvas
 

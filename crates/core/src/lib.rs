@@ -84,6 +84,7 @@ pub mod run_flag;
 pub mod scanning;
 pub mod scope;
 pub mod search;
+pub mod secret_providers;
 pub mod secret_rotation;
 pub mod servers;
 pub mod shared_env;
@@ -102,6 +103,7 @@ pub mod two_factor;
 pub mod uptime;
 pub mod validate;
 pub mod volume_backups;
+pub mod volume_sources;
 pub mod volumes;
 pub mod webhooks;
 

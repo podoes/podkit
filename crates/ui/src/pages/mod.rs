@@ -27,6 +27,7 @@ pub mod logs;
 pub mod mcp;
 pub mod models;
 pub mod networks;
+pub mod new_volume;
 pub mod notifications;
 pub mod presets;
 pub mod profile;
