@@ -50,6 +50,10 @@ pub fn router() -> Router<AppState> {
 			post(unsuspend_user),
 		)
 		.route(
+			"/teams/{team_id}/settings/administration/users/{user_id}/reset-second-factor",
+			post(reset_second_factor),
+		)
+		.route(
 			"/teams/{team_id}/settings/administration/users/{user_id}/delete",
 			post(delete_user),
 		)
@@ -385,6 +389,9 @@ async fn user_page(
 							@if !suspended {
 								(open_button("transfer-admin", BUTTON_OUTLINE, "Make administrator", "key-round"))
 							}
+							@if u.two_factor {
+								(open_button("reset-second-factor", BUTTON_OUTLINE, "Remove second factors", "key-round"))
+							}
 							(open_button("delete-user", &button_class(Variant::Destructive, Size::Md), "Delete", "trash-2"))
 						}
 					}))
@@ -392,6 +399,9 @@ async fn user_page(
 				(confirm_dialog("suspend-user", "Suspend this person?",
 					"They are signed out now and cannot sign in until you lift it. Their teams keep running.",
 					&u.email, &format!("{at}/suspend"), "Suspend", &html! {}))
+				@if u.two_factor {
+					(reset_dialog(&u.email, &at))
+				}
 				(confirm_dialog("delete-user", "Delete this person?",
 					"Their account, sessions, API tokens, two-step verification and memberships go. It is refused while they are the only Owner of a team.",
 					&u.email, &format!("{at}/delete"), "Delete person", &html! {}))
@@ -422,6 +432,18 @@ async fn user_page(
 		&crumbs,
 		&settings_body(&ctx, &body),
 	))
+}
+
+fn reset_dialog(email: &str, at: &str) -> Markup {
+	confirm_dialog(
+		"reset-second-factor",
+		"Remove this person's second factors?",
+		"Their authenticator app, passkeys and recovery codes go and they are signed out. They then sign in with their password alone, so make sure the request is really theirs.",
+		email,
+		&format!("{at}/reset-second-factor"),
+		"Remove second factors",
+		&html! {},
+	)
 }
 
 async fn run(
@@ -461,6 +483,23 @@ async fn unsuspend_user(
 	let at = format!("{}/users/{user}", base(ctx.team.id));
 	run(&ctx, &at, async {
 		service::unsuspend_user(&s.db, ctx.user.id, user)
+			.await
+			.map(|_| ())
+	})
+	.await
+}
+
+async fn reset_second_factor(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, user)): Path<(TeamId, UserId)>,
+	ReadSignals(sig): ReadSignals<Signals>,
+) -> Response {
+	let at = format!("{}/users/{user}", base(ctx.team.id));
+	run(&ctx, &at, async {
+		let email = service::user(&s.db, ctx.user.id, user).await?.user.email;
+		confirmed(&sig.confirm, &email)?;
+		service::reset_second_factors(&s.db, ctx.user.id, user)
 			.await
 			.map(|_| ())
 	})

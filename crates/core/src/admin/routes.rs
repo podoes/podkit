@@ -27,6 +27,7 @@ pub fn users_router() -> Router<AppState> {
 		.route("/{user_id}", get(get_user).delete(delete_user))
 		.route("/{user_id}/suspend", post(suspend_user))
 		.route("/{user_id}/unsuspend", post(unsuspend_user))
+		.route("/{user_id}/reset-second-factor", post(reset_second_factor))
 }
 
 pub fn teams_router() -> Router<AppState> {
@@ -344,6 +345,15 @@ async fn unsuspend_user(
 	Path(id): Path<UserId>,
 ) -> AppResult<Json<UserResponse>> {
 	let row = service::unsuspend_user(&s.db, admin, id).await?;
+	Ok(Json(UserResponse::from(&row)))
+}
+
+async fn reset_second_factor(
+	State(s): State<AppState>,
+	Administrator(admin): Administrator,
+	Path(id): Path<UserId>,
+) -> AppResult<Json<UserResponse>> {
+	let row = service::reset_second_factors(&s.db, admin, id).await?;
 	Ok(Json(UserResponse::from(&row)))
 }
 

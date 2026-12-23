@@ -298,7 +298,7 @@ team has a CPU limit, so set a CPU limit on the application.` See [quotas](quota
 
 Nothing under `/api/v1/instance` is for an API token, whatever its scopes and whoever its user is: a token belongs to one team, and the instance's settings (limits, defaults, outbound policy, backup of podkit itself, the console) are the administrator's own, with a signed-in session. `PUT /api/v1/teams/{team}/usage/limits` and `POST /api/v1/templates/refresh` (the catalog is the whole instance's) are the same. A token gets `403` on all of them.
 
-`/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend and delete
+`/api/v1/instance/users`, `/api/v1/instance/teams` and `POST /api/v1/instance/admin/transfer` list, suspend, reset the second factors of and delete
 people and teams and hand the administrator role over. Administrator's session only: a token gets `403`, anyone else
 `404`. See [administration](administration.md). `GET /api/v1/instance/teams/{id}` also says whether the team can be deleted and why not (`resources.deletable`, `resources.blockers`).
 
