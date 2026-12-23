@@ -39,6 +39,7 @@ id!(
 	SharedVarId,
 	DomainId,
 	VolumeId,
+	VolumeSourceId,
 	DatabaseId,
 	BackupTargetId,
 	BackupId,

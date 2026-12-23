@@ -1193,7 +1193,7 @@ pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application
 		.await
 		.map_err(|e| refused("containers", e))?;
 	for volume in volumes::claim_owned(&s.db, app.id).await? {
-		if volume.server_id.is_none() {
+		if volume.server_id.is_none() || volume.source_id.is_some() {
 			continue;
 		}
 		client

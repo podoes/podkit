@@ -13,10 +13,14 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, UserId, VolumeId};
+use crate::ids::{
+	ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, UserId, VolumeId, VolumeSourceId,
+};
 use crate::state::AppState;
 use crate::{environments, scope, validate};
 
+/// Largest tmpfs volume, in MiB.
+const MAX_TMPFS_MB: i32 = 64 * 1024;
 const BAD_PATH: &str = "mount_path must be an absolute path other than /";
 
 fn validation(message: impl Into<String>) -> ServerError {
@@ -252,6 +256,12 @@ pub struct NewStandalone {
 	pub server_id: Option<ServerId>,
 	/// A file volume's text.
 	pub content: Option<String>,
+	/// Makes a data volume a folder of this volume source, on the source's server.
+	pub source_id: Option<VolumeSourceId>,
+	/// The folder inside the source.
+	pub subpath: Option<String>,
+	/// The cap of a tmpfs volume, in MiB.
+	pub size_mb: Option<i32>,
 }
 
 fn check_name(name: &str) -> AppResult<&str> {
@@ -289,8 +299,32 @@ fn name_taken(e: sqlx::Error) -> ServerError {
 	}
 }
 
+/// The granted source and the subpath a new volume of `team` is a folder of.
+async fn folder(
+	db: &PgPool,
+	tx: &mut PgConnection,
+	team: TeamId,
+	new: &NewStandalone,
+) -> AppResult<(crate::volume_sources::Source, String)> {
+	let id = new.source_id.ok_or(ServerError::NotFound)?;
+	let found = crate::volume_sources::granted(tx, id, team).await?;
+	if new.server_id.is_some_and(|s| s != found.server_id) {
+		return Err(validation(format!("{} is on {}", found.name, found.server)));
+	}
+	let subpath = crate::volume_sources::check_subpath(new.subpath.as_deref().unwrap_or_default())?;
+	if subpath.is_empty() && !found.read_only {
+		return Err(validation(
+			"a writable source needs a subpath: a folder of the volume's own",
+		));
+	}
+	// A grant of the source does not lend the server.
+	scope::placeable_server(db, team, found.server_id).await?;
+	Ok((found, subpath))
+}
+
 /// Makes a standalone volume; needs `create volume`. A data volume appears on its server with
-/// the first container that mounts it.
+/// the first container that mounts it, and so does a missing folder of a volume source, which
+/// the team must be granted.
 pub async fn create_volume(
 	s: &AppState,
 	user: UserId,
@@ -304,10 +338,27 @@ pub async fn create_volume(
 	let environment =
 		environments::service::resolve(db, team, project.id, new.environment_id).await?;
 	let name = check_name(&new.name)?;
+	if new.kind != VolumeKind::Data && (new.source_id.is_some() || new.subpath.is_some()) {
+		return Err(validation("only a data volume comes from a volume source"));
+	}
+	if new.kind != VolumeKind::Tmpfs && new.size_mb.is_some() {
+		return Err(validation("only a tmpfs volume has a size"));
+	}
+	if new.kind != VolumeKind::File && new.content.is_some() {
+		return Err(validation("only a file volume has content"));
+	}
+	let mut tx = db.begin().await?;
+	let mut source = None;
 	let (server, sealed) = match new.kind {
+		VolumeKind::Data if new.source_id.is_some() => {
+			let found = folder(db, &mut tx, team, &new).await?;
+			let server = found.0.server_id;
+			source = Some(found);
+			(Some(server), None)
+		}
 		VolumeKind::Data => {
-			if new.content.is_some() {
-				return Err(validation("a data volume has no content"));
+			if new.subpath.is_some() {
+				return Err(validation("a subpath needs a volume source"));
 			}
 			let server = new
 				.server_id
@@ -324,19 +375,45 @@ pub async fn create_volume(
 			let content = new.content.unwrap_or_default();
 			(None, Some((seal(s, &content)?, content.len())))
 		}
+		VolumeKind::Tmpfs => {
+			if new.server_id.is_some() {
+				return Err(validation("a tmpfs volume has no server"));
+			}
+			if !new
+				.size_mb
+				.is_some_and(|mb| (1..=MAX_TMPFS_MB).contains(&mb))
+			{
+				return Err(validation("a tmpfs volume needs a size of 1 to 65536 MB"));
+			}
+			(None, None)
+		}
 	};
 	let volume = super::insert(
-		db,
+		&mut *tx,
 		NewVolume {
 			environment,
 			server,
 			label: name,
 			content: sealed.as_ref().map(|(c, n)| (c.as_slice(), *n)),
+			source: source.as_ref().map(|(s, p)| (s.id, p.as_str())),
+			size_mb: new.size_mb,
 			standalone: true,
 		},
 	)
 	.await
 	.map_err(name_taken)?;
+	tx.commit().await?;
+	let mut diff = Diff::new().set("name", volume.label.clone()).set(
+		"kind",
+		match volume.kind {
+			VolumeKind::Data => "data",
+			VolumeKind::File => "file",
+			VolumeKind::Tmpfs => "tmpfs",
+		},
+	);
+	if let Some((from, subpath)) = source {
+		diff = diff.set("source", from.name).set("subpath", subpath);
+	}
 	audit::log(
 		db,
 		user,
@@ -345,9 +422,7 @@ pub async fn create_volume(
 		Target::new("volume", volume.id)
 			.named(&volume.label)
 			.in_project(project.id),
-		Diff::new()
-			.set("name", volume.label.clone())
-			.set("kind", if server.is_some() { "data" } else { "file" }),
+		diff,
 	)
 	.await;
 	Ok(volume)
@@ -661,7 +736,8 @@ async fn destroy(
 }
 
 async fn remove_data(s: &AppState, team: TeamId, volume: &Volume) -> AppResult<()> {
-	let Some(server) = volume.server_id else {
+	// The folder behind a volume source is the administrator's and is never removed.
+	let Some(server) = volume.server_id.filter(|_| volume.source_id.is_none()) else {
 		return Ok(());
 	};
 	let server = scope::resource_server(&s.db, team, server).await?;

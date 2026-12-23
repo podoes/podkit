@@ -1,48 +1,31 @@
-//! Designed pages that have no backend yet: team policies and volume sources. They draw the finished layout with the coming-later kit, so people can see what is
+//! Designed pages that have no backend yet: team policies. They draw the finished layout with the coming-later kit, so people can see what is
 //! planned and cannot take any of it for working: no handler, no link to an action, no sample
 //! data. The routes check membership like their siblings do (`TeamCtx`).
 
 use axum::Router;
-use axum::response::Response;
 use axum::routing::get;
 use maud::{Markup, html};
 
 use super::frame::{head, settings_body_with, settings_crumbs};
 use crate::components::{
-	BannerKind, INPUT, LABEL, SELECT, Size, Variant, button_class, card, card_content,
-	card_heading, grid_main, icon, later_controls, later_notice, later_table, notice, radio_card,
-	radio_cards, soon_tag,
+	BannerKind, card, card_content, card_heading, later_notice, notice, soon_tag,
 };
-use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
-use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::error::ServerError;
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
-	Router::new()
-		.route("/teams/{team_id}/settings/policies", get(policies))
-		.route("/teams/{team_id}/volume-sources", get(volume_sources))
+	Router::new().route("/teams/{team_id}/settings/policies", get(policies))
 }
 
-fn page(ctx: &TeamCtx, actions: Option<&Markup>, content: &Markup) -> Markup {
+fn page(ctx: &TeamCtx, content: &Markup) -> Markup {
 	let (title, lede) = head(ctx);
 	app_page(
 		ctx,
 		title,
 		&settings_crumbs(ctx, title),
-		&settings_body_with(title, &lede, actions, content),
+		&settings_body_with(title, &lede, None, content),
 	)
-}
-
-/// The page's main action, drawn and switched off.
-fn later_action(label: &str) -> Markup {
-	html! {
-		button type="button" class=(button_class(Variant::Default, Size::Md)) disabled {
-			(icon("plus")) span { (label) } (soon_tag())
-		}
-	}
 }
 
 /// What a rule will do, one row each. These are the planned rules, not the team's: nothing
@@ -104,60 +87,7 @@ async fn policies(ctx: TeamCtx) -> Markup {
 			}))
 		}))
 	};
-	page(&ctx, None, &content)
-}
-
-async fn volume_sources(ctx: TeamCtx) -> Result<Markup, Response> {
-	// The sidebar offers the page to whoever may read volumes, so the route asks the same.
-	if !ctx.perms.can(Action::Read, Resource::Volume) {
-		return Err(error::page(&ctx, &ServerError::Forbidden));
-	}
-	let form = html! {
-		(radio_cards("Kind", &html! {
-			(radio_card("source-kind", "nfs", "NFS", Some("A share on your network."), true, None))
-			(radio_card("source-kind", "cifs", "CIFS / SMB", Some("A Windows or Samba share."), false, None))
-			(radio_card("source-kind", "host", "Host path", Some("A folder on the server. Admins only."), false, None))
-		}))
-		div class="ui-pair" {
-			label class=(LABEL) { "Server and export" input class=(INPUT) type="text" autocomplete="off"; }
-			label class=(LABEL) { "Options" input class=(INPUT) type="text" autocomplete="off"; }
-		}
-		label class=(LABEL) { "Servers that can mount it" select class=(SELECT) { option { "Pick servers" } } }
-		div class="ui-check-row" {
-			input id="source-teams" type="checkbox" switch role="switch" class="ui-switch";
-			div { label for="source-teams" class="ui-check-title" { "Teams may create volumes here" } }
-		}
-		div class="ui-actions justify-end" {
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Test mount" }
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Add source" }
-		}
-	};
-	let team_view = html! {
-		label class=(LABEL) { "Source" select class=(SELECT) { option { "Pick a source" } } }
-		label class=(LABEL) { "Subpath" input class=(INPUT) type="text" autocomplete="off"; }
-		p class="ui-hint" { "A team picks a folder under the source and cannot leave it. It never sees credentials." }
-	};
-	let content = html! {
-		(later_notice(
-			"Shared storage an admin registers once, for teams to make volumes on.",
-			Some(&html! { "an application's Volumes tab makes volumes on its own server." }),
-		))
-		(card(&html! {
-			(card_heading("Sources", None))
-			(later_table("Volume sources", &["Source", "Kind", "Where", "Servers", "Free", "Used by"], "No sources: this is not available yet."))
-		}))
-		(grid_main(&html! {
-			(card(&html! {
-				(card_heading("New source", None))
-				(card_content(&later_controls("volume-source", &html! { div class="ui-pref-list" { (form) } })))
-			}))
-			(card(&html! {
-				(card_heading("Team's view", Some("What a team will see when it makes a volume.")))
-				(card_content(&later_controls("volume-team-view", &html! { div class="ui-pref-list" { (team_view) } })))
-			}))
-		}))
-	};
-	Ok(page(&ctx, Some(&later_action("Add source")), &content))
+	page(&ctx, &content)
 }
 
 #[cfg(test)]
@@ -172,20 +102,18 @@ mod tests {
 		let app = app(db).await;
 		let (alice, team) = ui_session(&app, "alice").await;
 		let (bob, _) = ui_session(&app, "bob").await;
-		for path in ["settings/policies", "volume-sources"] {
-			let url = format!("/teams/{team}/{path}");
-			let (status, _, body) = get_html(&app, &url, Some(&alice)).await;
-			assert_eq!(status, StatusCode::OK, "{url}");
-			let main = page_main(&body);
-			assert_contains(main, "Coming later");
-			// No form posts and no action is wired, so nothing can look as if it saved.
-			assert_not_contains(main, "@post(");
-			assert_not_contains(main, "method=\"post\"");
+		let url = format!("/teams/{team}/settings/policies");
+		let (status, _, body) = get_html(&app, &url, Some(&alice)).await;
+		assert_eq!(status, StatusCode::OK, "{url}");
+		let main = page_main(&body);
+		assert_contains(main, "Coming later");
+		// No form posts and no action is wired, so nothing can look as if it saved.
+		assert_not_contains(main, "@post(");
+		assert_not_contains(main, "method=\"post\"");
 
-			let (status, _, _) = get_html(&app, &url, Some(&bob)).await;
-			assert_eq!(status, StatusCode::NOT_FOUND, "another team's {url}");
-			let (status, _, _) = get_html(&app, &url, None).await;
-			assert_ne!(status, StatusCode::OK, "signed out {url}");
-		}
+		let (status, _, _) = get_html(&app, &url, Some(&bob)).await;
+		assert_eq!(status, StatusCode::NOT_FOUND, "another team's {url}");
+		let (status, _, _) = get_html(&app, &url, None).await;
+		assert_ne!(status, StatusCode::OK, "signed out {url}");
 	}
 }

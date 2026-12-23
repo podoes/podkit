@@ -166,6 +166,16 @@ async fn of_application(
 		Ok(spec) => spec,
 		Err(e) => return Ok(Err(message(e))),
 	};
+	// A unit file would name the folder on the host, and skip the check against symlinks.
+	if spec
+		.volumes
+		.iter()
+		.any(|v| matches!(v.source, proto::VolumeSource::HostPath { .. }))
+	{
+		return Ok(Err(
+			"it mounts a volume source, which only podkit's agent mounts safely".to_owned(),
+		));
+	}
 	Ok(Ok(View {
 		kind: Kind::Application,
 		id: app.id.0,

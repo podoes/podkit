@@ -283,12 +283,14 @@ fn build_spec(
 		name: files_volume.to_owned(),
 		path: MODELS_MOUNT.to_owned(),
 		read_only: true,
+		source: proto::VolumeSource::default(),
 	}];
 	if let Some(dir) = engine.state_dir {
 		volumes.push(VolumeMount {
 			name: model.state_volume(),
 			path: dir.to_owned(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		});
 	}
 	DeploySpec {

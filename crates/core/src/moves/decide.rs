@@ -97,6 +97,8 @@ pub struct Facts {
 	pub volumes: usize,
 	/// Its data volumes that other applications mount too, each named with them.
 	pub shared_volumes: Vec<String>,
+	/// Its volumes that are folders of a volume source, which exist on the source server only.
+	pub sourced_volumes: Vec<String>,
 	/// There is a destination for the volume data: the caller picked one, or, when
 	/// `borrowed`, the application's team has chosen its own on every volume.
 	pub backup_target: bool,
@@ -260,6 +262,13 @@ pub fn decide(f: &Facts) -> Verdict {
 		refusals.push(format!(
 			"It shares the data volume {}, which stays on {from_name} for them. Detach it on one side first.",
 			f.shared_volumes.join(", ")
+		));
+	}
+
+	if !f.sourced_volumes.is_empty() {
+		refusals.push(format!(
+			"It mounts {} from a volume source: that folder is on {from_name} and cannot be moved. Detach it first.",
+			f.sourced_volumes.join(", ")
 		));
 	}
 

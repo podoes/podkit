@@ -8,7 +8,9 @@ use super::{AppVolume, Volume, VolumeKind};
 use crate::auth::AuthUser;
 use crate::environments::EnvironmentFilter;
 use crate::error::AppResult;
-use crate::ids::{ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, VolumeId};
+use crate::ids::{
+	ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, VolumeId, VolumeSourceId,
+};
 use crate::state::AppState;
 
 /// `/teams/{team_id}/projects/{project_id}/volumes`.
@@ -50,6 +52,12 @@ pub struct NewVolumeRequest {
 	pub server_id: Option<ServerId>,
 	#[serde(default)]
 	pub content: Option<String>,
+	#[serde(default)]
+	pub source_id: Option<VolumeSourceId>,
+	#[serde(default)]
+	pub subpath: Option<String>,
+	#[serde(default)]
+	pub size_mb: Option<i32>,
 }
 
 #[derive(Serialize)]
@@ -125,6 +133,9 @@ async fn create_volume(
 		kind: body.kind,
 		server_id: body.server_id,
 		content: body.content,
+		source_id: body.source_id,
+		subpath: body.subpath,
+		size_mb: body.size_mb,
 	};
 	Ok(Json(
 		service::create_volume(&s, user.id, team, project, new).await?,

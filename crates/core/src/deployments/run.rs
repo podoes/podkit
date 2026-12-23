@@ -155,7 +155,11 @@ pub async fn run(
 		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
 		warn!(server = %server.id, "failed to start deploy stream: {e}");
-		failed("server agent unavailable")
+		match e {
+			// A refusal of the control plane's own, which says what to do.
+			ServerError::Conflict(why) => failed(why),
+			_ => failed("server agent unavailable"),
+		}
 	})?;
 
 	let mut deploying = false;
@@ -561,6 +565,10 @@ pub(crate) async fn build_spec(
 			tracing::error!("failed to load volumes: {e}");
 			failed("failed to load volumes")
 		})?;
+	let persistent = volumes
+		.iter()
+		.filter(|v| !matches!(v.source, proto::VolumeSource::Tmpfs { .. }))
+		.count();
 	// A volume can only be mounted by one container at a time, unless the owner marked the
 	// volumes shared: then the copies roll like any others.
 	let replica_config = crate::replicas::config(&state.db, application.id)
@@ -572,11 +580,12 @@ pub(crate) async fn build_spec(
 	if let Some(config) = &replica_config {
 		// A volume added after the setting was saved is caught here, before anything starts.
 		config
-			.check_volumes(volumes.len())
+			.check_volumes(persistent)
 			.map_err(|e| failed(e.to_string()))?;
 	}
 	let scaled = replica_config.is_some_and(|c| c.is_scaled());
-	let strategy = if volumes.is_empty() || scaled {
+	// A tmpfs is the container's own, so it keeps nothing from running side by side.
+	let strategy = if persistent == 0 || scaled {
 		Strategy::Rolling
 	} else {
 		Strategy::Recreate

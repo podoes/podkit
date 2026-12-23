@@ -459,7 +459,7 @@ async fn the_administrator_reaches_the_lists_and_the_details(db: PgPool) {
 		detail["resources"],
 		json!({
 			"applications": 0, "databases": 0, "models": 0, "stacks": 0, "servers": 0,
-			"model_files": 0, "tunnels": 0, "dns_providers": 0, "control_plane_backup": false,
+			"model_files": 0, "tunnels": 0, "dns_providers": 0, "volume_sources": 0, "control_plane_backup": false,
 			"borrowers": [], "deletable": true, "blockers": []
 		})
 	);
@@ -1846,7 +1846,7 @@ async fn the_team_detail_lists_what_blocks_a_delete_in_the_words_of_the_409(db: 
 	assert_eq!(s, StatusCode::OK, "{b}");
 	let empty = json!({
 		"applications": 0, "databases": 0, "models": 0, "stacks": 0, "servers": 0,
-		"model_files": 0, "tunnels": 0, "dns_providers": 0, "control_plane_backup": false,
+		"model_files": 0, "tunnels": 0, "dns_providers": 0, "volume_sources": 0, "control_plane_backup": false,
 		"borrowers": [], "deletable": true, "blockers": [],
 	});
 	assert_eq!(b["resources"], empty, "{b}");

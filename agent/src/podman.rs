@@ -158,6 +158,8 @@ pub struct ContainerSpec {
 	/// Settings only compose stacks use. `restart`, `isolated`, `net_aliases`
 	/// and `files` are the deployer's business, not applied here.
 	pub options: proto::ContainerOptions,
+	/// Size-capped tmpfs volumes: path and size in MiB.
+	pub tmpfs: Vec<(String, u32)>,
 }
 
 /// The capabilities a container drops: its own list, and for a limited container also the two
@@ -914,10 +916,15 @@ impl Podman {
 						network_mode: spec.no_network.then(|| "none".to_string()),
 						readonly_rootfs: o.read_only.then_some(true),
 						init: o.init.then_some(true),
-						tmpfs: (!o.tmpfs.is_empty()).then(|| {
+						tmpfs: (!o.tmpfs.is_empty() || !spec.tmpfs.is_empty()).then(|| {
 							o.tmpfs
 								.iter()
 								.map(|path| (path.clone(), String::new()))
+								.chain(
+									spec.tmpfs
+										.iter()
+										.map(|(path, mb)| (path.clone(), format!("size={mb}m"))),
+								)
 								.collect()
 						}),
 						extra_hosts: non_empty(&o.extra_hosts),

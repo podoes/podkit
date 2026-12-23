@@ -280,6 +280,7 @@ fn build_spec(
 		name: data_volume(database.id),
 		path: engine.data_path(&database.version).to_owned(),
 		read_only: false,
+		source: proto::VolumeSource::default(),
 	}];
 	let mut command: Option<Vec<String>> = engine
 		.command
@@ -290,6 +291,7 @@ fn build_spec(
 			name: wal_volume(database.id),
 			path: engines::WAL_SPOOL.to_owned(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		});
 		command = Some(engines::pitr_command());
 		entrypoint = Some(engines::pitr_entrypoint());
@@ -299,6 +301,7 @@ fn build_spec(
 			name: wal_restore_volume(database.id),
 			path: engines::WAL_RESTORE.to_owned(),
 			read_only: false,
+			source: proto::VolumeSource::default(),
 		});
 	}
 

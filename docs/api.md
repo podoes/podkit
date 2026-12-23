@@ -227,7 +227,7 @@ curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volum
 
 | Request | Needs | What it does |
 |---|---|---|
-| `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file |
+| `GET /volumes`, `POST /volumes` | `read volume`, `create volume` | list (with `environment_id`) or make a standalone volume; `server_id` for data only, `content` for a file, `source_id` and `subpath` for a folder of a [volume source](volumes.md#volume-sources), `kind: "tmpfs"` with `size_mb` |
 | `GET /volumes/{id}` | `read volume` | with `mounted_by` and, for a file and a caller with `update volume` (an API token also needs `read:sensitive`), `content` |
 | `PATCH /volumes/{id}` | `update volume` | `name`, or a file's `content`; redeploys nothing, the answer lists `mounted_by` |
 | `DELETE /volumes/{id}` | `delete volume` | `409` naming the applications while mounted |
@@ -237,6 +237,14 @@ curl -b "$C" -X PUT -H 'content-type: application/json' $P/applications/12/volum
 
 Each `…/volumes/{volume}/backups` route of an application also exists as `…/volumes/{volume}/backups`
 of the project.
+
+`GET /api/v1/teams/{team}/volume-sources` (`read volume`) lists the sources granted to the team: `id`,
+`name`, `server_id`, `server`, `isolation`, `read_only`, never the folder on the host.
+
+The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `POST`
+(`name`, `server_id`, `root`, `isolation` `per_team` or `whole`, `read_only`, `relabel` `none` or
+`shared`), `PATCH /{id}` (`name`, `read_only`, `relabel`), `DELETE /{id}` (`409` while volumes use it),
+`POST /{id}/test`, and `PUT` or `DELETE /{id}/grants/{team}`.
 
 ## Move an application, drain a server
 

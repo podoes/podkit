@@ -191,7 +191,7 @@ async fn put_policy(admin: &Api, body: &Value) -> Result<()> {
 
 /// The API as the signed-in administrator: the outbound policy and a team's limits refuse an API
 /// token.
-async fn admin_api(ctx: &Ctx) -> Result<Api> {
+pub(super) async fn admin_api(ctx: &Ctx) -> Result<Api> {
 	let body = json!({
 		"email": std::env::var("PODKIT_EMAIL").context("PODKIT_EMAIL is not set")?,
 		"password": std::env::var("PODKIT_PASSWORD").context("PODKIT_PASSWORD is not set")?,

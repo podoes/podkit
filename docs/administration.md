@@ -101,6 +101,12 @@ usage and the members.
   team still uses, and says what. Delete or move those first, or suspend the team. The
   team's members, settings and audit log go with it, and so do the cron tasks of its own projects (they are not counted as resources, so they do not stop the delete). Audited as `admin.team_deleted` in the log of your first team where you can view the audit log; with none, it goes to the server log. A team's own Owner can delete it too, with the same rule and the same code, unless the team is suspended: see [roles](roles.md#deleting-a-team).
 
+## Volume sources
+
+Only the instance administrator registers host folders that teams may mount, and decides which teams
+may. Read [what podkit refuses and what it cannot](volumes.md#what-podkit-refuses-and-what-it-cannot)
+before granting one.
+
 ## Requests from a browser
 
 The dashboard and the JSON API accept a change (`POST`, `PUT`, `PATCH`, `DELETE`) authenticated by

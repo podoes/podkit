@@ -21,6 +21,7 @@ mod tailscale;
 mod team;
 mod tokens;
 mod usage;
+mod volume_sources;
 
 /// The theme choice and browser habits, on Appearance and on Profile.
 pub(crate) use appearance::{Back, appearance_card};
@@ -45,6 +46,7 @@ pub fn router() -> Router<AppState> {
 		.merge(builds::router())
 		.merge(usage::router())
 		.merge(administration::router())
+		.merge(volume_sources::router())
 		.merge(later::router())
 		.merge(secret_providers::router())
 }

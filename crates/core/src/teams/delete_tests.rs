@@ -1243,7 +1243,7 @@ async fn a_team_that_leaves_host_state_behind_is_refused(db: PgPool) {
 /// Tables with a foreign key to `parent` whose `ON DELETE` is one of `actions` (`confdeltype`).
 async fn foreign_keys_to(db: &PgPool, parent: &str, actions: &[&str]) -> Vec<String> {
 	sqlx::query_scalar(
-		"SELECT DISTINCT c.conrelid::regclass::text FROM pg_constraint c
+		"SELECT DISTINCT c.conrelid::regclass::text COLLATE \"C\" FROM pg_constraint c
 		WHERE c.contype = 'f' AND c.confrelid = ($1::text)::regclass
 			AND c.confdeltype::text = ANY ($2) ORDER BY 1",
 	)
@@ -1280,6 +1280,7 @@ async fn only_the_borrower_tables_restrict_a_server(db: PgPool) {
 			"model_files",
 			"models",
 			"stacks",
+			"volume_sources",
 			"volumes"
 		],
 		"a table with a RESTRICT key to servers makes the delete of a lender answer 500 unless admin::service::borrowers counts it: add it there and here, or make the key CASCADE"

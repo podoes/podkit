@@ -161,8 +161,8 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 	if can(Resource::Backup) {
 		connections.push(item("S3 destinations", to("/backup-targets"), "cloud"));
 	}
-	if can(Resource::Volume) {
-		connections.push(soon("Volume sources", to("/volume-sources"), "hard-drive"));
+	if ctx.instance_admin {
+		connections.push(item("Volume sources", to("/volume-sources"), "hard-drive"));
 	}
 	if can(Resource::Notification) {
 		connections.push(item("Notifications", to("/settings/notifications"), "bell"));
