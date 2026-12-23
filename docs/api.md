@@ -423,6 +423,35 @@ A deployment has `status` (`queued`, `building`, `deploying`, `running`, `failed
 
 `POST …/env-vars/bulk` sets every good line of a `.env` text in one transaction, the same rules as the paste box on an application's Variables page: blank lines and `#` comments are skipped, `export ` is allowed, a value in matching quotes is taken as is, an unquoted one loses a trailing ` # comment`. At most 500 lines. Variables not in the text are left alone. Lines that do not parse are skipped and listed in `errors` by `line` and `message`, never by content. It needs `create env_var` (scope `write`) and is audit-logged as `env_var.bulk_set` with the names only. Values are write-only: no endpoint returns one.
 
+## Secret providers
+
+```sh
+TEAMS=$PODKIT/api/v1/teams/$TEAM
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"vault","kind":"vault","url":"https://vault.lan:8200","credential":"hvs.…",
+       "assignments":[{"project_id":123}]}' $TEAMS/secret-providers
+# → {"id": 456, "ok": true}
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"reference":"payments/stripe:key"}' $TEAMS/secret-providers/456/test
+# → {"id": 456, "ok": true}
+APP=$TEAMS/projects/$PROJECT/applications/$APP_ID
+curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" $APP/secrets/check
+# → {"references":["vault.payments/stripe:key"],"changed":[],"failed":[],"checked_at":"…","redeploy":false}
+curl -s -X PUT -H "Authorization: Bearer $PK_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"redeploy":true}' $APP/secrets
+```
+
+`kind` is `vault`, `openbao` or `infisical`. Vault takes `mount`, `prefix`, `namespace` and, for
+AppRole, `role_id` (the credential is then the secret id); Infisical takes `client_id`,
+`project_id`, `environment` and `path`. An assignment may name an `environment_id`. `PUT
+…/secret-providers/{id}` takes the same body; a `credential` left out keeps the stored one unless
+the address or the way to sign in changes. `ok` is the result of the connection test, with
+`error` saying why when it failed; the provider is saved either way. `POST …/{id}/test` without
+a `reference` tests the connection; with one it says whether the secret is there, never its value.
+`GET …/secret-providers/names/{name}?dir=` lists the names under a folder. Reading needs `read
+secret_provider` (members get names, not addresses), changing and testing `create`, `update` or
+`delete secret_provider`. See [secrets](secrets.md#secrets-from-vault-openbao-and-infisical).
+
 ## Sleep when idle
 
 An application on a podgate server can stop after a quiet spell and start on the next request; see [sleep.md](sleep.md).

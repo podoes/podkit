@@ -97,7 +97,43 @@ fn env_of(b: &mut Builder, at: &str, text_: Option<&str>) -> Vec<(String, String
 			),
 		);
 	}
-	entries.into_iter().map(|(_, k, v)| (k, v)).collect()
+	entries
+		.into_iter()
+		.map(|(_, k, v)| {
+			let v = secret_references(b, at, v);
+			(k, v)
+		})
+		.collect()
+}
+
+/// Dokploy's `${{vault.<provider>.<ref>}}` as `${{secret.<provider>.<ref>}}`. It does not export
+/// the providers' credentials, so the report asks for each provider to be made.
+fn secret_references(b: &mut Builder, at: &str, value: String) -> String {
+	if !value.contains("${{") {
+		return value;
+	}
+	let mut parts = value.split("${{");
+	let mut out = parts.next().unwrap_or_default().to_owned();
+	for part in parts {
+		out.push_str("${{");
+		match part.trim_start().strip_prefix("vault.") {
+			Some(rest) if rest.contains("}}") => {
+				if let Some((provider, _)) = rest.split_once('.') {
+					b.check(
+						ObjectKind::Variable,
+						at,
+						format!(
+							"variables read from the secret provider '{provider}': create it under Settings, Secret providers and assign it to this project (Dokploy does not export its credentials)"
+						),
+					);
+				}
+				out.push_str("secret.");
+				out.push_str(rest);
+			}
+			_ => out.push_str(part),
+		}
+	}
+	out
 }
 
 /// A static site as Dokploy serves it: the published directory as it is, no build command.

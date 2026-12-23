@@ -17,6 +17,7 @@ mod password;
 mod pitr;
 mod proxy;
 mod quadlet;
+mod secrets;
 mod servers;
 mod sleep;
 mod templates;
@@ -60,6 +61,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),
+	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("autodeploy.forgejo", scenario!(forgejo::autodeploy)),
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
