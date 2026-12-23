@@ -187,7 +187,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	})
 	.to_string();
 	// A finished action has changed what the list shows; closing its dialog reloads it.
-	let on_close = "($_gen_done || $_imp_done || $_rotated) && window.location.reload(); $imp_key = ''; $_error = ''";
+	let on_close = "($_gen_done || $_imp_done || $_rotated) && (window.podkit?.reload ? window.podkit.reload() : window.location.reload()); $imp_key = ''; $_error = ''";
 
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) "data-on:close__capture"=(on_close) {

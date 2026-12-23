@@ -4,7 +4,8 @@
    links, and menu and popover placement. A wire is two events on #cv that Datastar turns
    into server requests (cv-wire, cv-unlink); the server answers with the popover to
    confirm. Vanilla, no dependencies, loaded only on the canvas page. */
-(() => {
+/* `signal` takes the document listeners away when the page is left; the rest goes with its elements. */
+const boot = (signal) => {
 	const d = document, $ = (s, r = d) => r.querySelector(s), $$ = (s, r = d) => [...r.querySelectorAll(s)];
 	const cv = $('#cv'), view = $('#cv-view'), world = $('#cv-world'), live = $('#cv-live'), pop = $('#cv-pop'), menu = $('#cv-menu'), tip = $('#cv-tip'), linking = $('#cv-linking');
 	if (!cv || !view || !world) return;
@@ -54,7 +55,7 @@
 		else if (t.dataset.cvToggle) { const on = t.getAttribute('aria-pressed') !== 'true', word = on ? 'on' : 'off'; t.setAttribute('aria-pressed', on); $('[data-cv-word]', t).textContent = word; cv.dataset[t.dataset.cvToggle] = word; }
 		else if (t.hasAttribute('data-cv-cancel')) cancel('Connection cancelled');
 		else { const f = t.closest('.ui-cv-env'); fit({ x: f.offsetLeft, y: f.offsetTop, w: f.offsetWidth, h: f.offsetHeight }, true); }
-	});
+	}, { signal });
 	view.addEventListener('wheel', (e) => {
 		e.preventDefault();
 		if (e.ctrlKey || e.metaKey) { const r = view.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); } else set(z, tx - e.deltaX, ty - e.deltaY);
@@ -137,7 +138,7 @@
 		const b = e.target.closest('[data-cv-connect]'); if (!b || !cv.contains(b)) return;
 		if (conn || cv.classList.contains('is-picking')) return cancel('Connection cancelled');
 		say('Pick the first resource, then the one to connect it to.'); b.setAttribute('aria-pressed', 'true'); cv.classList.add('is-picking'); prompt('Pick the first resource');
-	});
+	}, { signal });
 	view.addEventListener('click', (e) => {
 		const a = e.target.closest('.ui-cv-open'); if (!a) return;
 		const n = a.closest('.ui-cv-node');
@@ -157,7 +158,7 @@
 			} else { pop.style.inset = ''; pop.style.left = pop.style.top = ''; }
 			(pop.querySelector('[autofocus]') || pop.querySelector('button,select'))?.focus();
 		} else { const s = src; src = null; if (s && s.isConnected) open(s)?.focus({ preventScroll: true }); lastTo = null; }
-	}, true);
+	}, { capture: true, signal });
 
 	/* highlight along links, on hover and on focus */
 	const hl = (id) => {
@@ -233,4 +234,10 @@
 	/* boot: fit once the viewport has a size (it has none while the list view is shown) */
 	apply(false);
 	new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false); } }).observe(view);
-})();
+};
+let page = null;
+const start = () => boot((page = new AbortController()).signal);
+/* nav.js replaces the page without loading this script again. */
+addEventListener('podkit:leave', () => page?.abort());
+addEventListener('podkit:swap', start);
+start();

@@ -304,9 +304,23 @@ only place something needed is said (touch users do not see it).
 ### Toast region and toast (`toast.rs`)
 
 `toast_region()` is on every page (`<section id="toasts" aria-live="polite">`).
-`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`); the tone is a
-filled icon tile; a `Danger` toast is `role="alert"`. Each has a Dismiss button. Toasts confirm a result; they
-never carry the only copy of an error: show it inline too. Not for long messages.
+`toast(tone, title, description)` appends into it (Datastar patch into `#toasts`; from a handler,
+`sse::toast` when something worked and `sse::toast_error` when it did not); the tone is a
+filled icon tile; a `Danger` toast is `role="alert"`. Each has a Dismiss button.
+
+`feedback.js` runs the stack: bottom right, above the tab bar on a phone and above a visible save
+bar; a manual popover, so it is in the top layer, and moved into an open modal dialog so it stays
+clickable and announced there. A toast leaves after six seconds, paused while the pointer or focus
+is on it; a `Danger` one stays until dismissed. It also shows a toast itself when an action meets a
+network failure or an error status. Toasts confirm a result; they never carry the only copy of an
+error: show it inline too. Not for long messages. A save that stays on its page always confirms.
+
+### Save bar (`save_bar.rs`)
+
+The one way a settings form is saved: it shows only while the form differs from its snapshot.
+Signals are page-wide, so a page with two such forms gives each a scope (`save_bar_in`); debug
+builds refuse to render a page where two bars share a snapshot. Every signal a form posts is
+seeded with the saved value, or saving an untouched field would send it empty.
 
 ### Skeleton (`skeleton.rs`)
 
@@ -379,9 +393,15 @@ the palette's key handling is section 5 of `podkit.js`. Pages live in
   is done; none of them mutates.
 - **Flash:** an action leaves a message with `shell::flash(&cookies, Tone, "text")` before it
   redirects; the next page shows it once as a toast and drops the cookie.
-- **Transitions:** same-origin navigations cross-fade; the sidebar (`ui-chrome`) and the header
-  (`ui-header`) keep their place, and `<link rel="expect" href="#main" blocking="render">` holds the
-  first paint until `<main>` is parsed.
+- **Navigation:** `nav.js` moves between shell pages without loading the document: links, GET
+  forms, Back and Forward, and the `redirect`/`reload` of an action fetch the next page and put
+  its `.ui-shell` in place of the old one inside a view transition. Signals are cleared as on a
+  load, the old page's streams and polls stop, the sidebar keeps its scroll and open groups, focus
+  goes to `<main>`, the title is announced, and a thin bar shows after 120ms. Unsaved changes ask
+  first. Anything else (sign-in, a page without the shell, a download, another origin, a new
+  deploy of the assets, passkey pages) is a normal load. A page script must work on both: listen
+  for `podkit:leave` to let go and `podkit:swap` to start again on what arrived.
+  Without script, loads cross-fade (`@view-transition`).
 - **Keyboard:** the first Tab stop is "Skip to content"; then the sidebar in reading order.
 
 ## Projects and environments
@@ -423,10 +443,12 @@ Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service
 
 - **Empty:** `empty_state` in place of the list, with the single next action. A filtered
   list that matches nothing says so and offers to clear the filter.
-- **Loading:** server-rendered pages are not "loading". For a Datastar action, disable the
-  button with `data-indicator` and show a spinner icon (`ui-icon-spin`) and a present-tense
-  label ("Deploying"). For a region that arrives later, a `skeleton` of its shape inside an
-  `aria-busy` container. Never an indefinite spinner without a timeout message.
+- **Loading:** server-rendered pages are not "loading". `feedback.js` marks the button of any
+  Datastar action or form post as working by itself (spinner, `aria-busy`, further clicks
+  ignored); add `data-busy-label="Deploying…"` for a present-tense label. A lost connection shows
+  "Connection lost, trying again" until a request gets through. For a region that arrives later,
+  a `skeleton` of its shape inside an `aria-busy` container. Never an indefinite spinner without a
+  timeout message.
 - **Error:** next to where it happened. A field error under its field (`error_text`); an
   action error in the form's `_error` signal (`form_error`, `role="alert"`); a page that
   cannot load, the error page with the HTTP status and a way back. Say what failed and what
@@ -443,7 +465,8 @@ Motion explains a change; it never decorates and never delays. Durations 120–2
 
 - Dialog, menu, select picker, toast: fade plus a 0.5rem translate on enter
   (`@starting-style`); exit uses `transition-behavior: allow-discrete` where supported.
-- Page navigation: a 140ms cross-fade (`@view-transition { navigation: auto }`); elements
+- Page navigation: a 140ms cross-fade (`document.startViewTransition` in `nav.js`, and
+  `@view-transition { navigation: auto }` for full loads); elements
   that should stay put can carry `.ui-vt-chrome`.
 - A pressed button moves 1px; a working mark turns; a live log dot pulses; a skeleton pulses.
 - **`prefers-reduced-motion: reduce`:** transforms and the view transition are off, and a
@@ -478,7 +501,7 @@ Baseline widely available features need no fallback. Newer ones degrade as above
 | `command` / `commandfor` | `podkit.js` does the toggle, show-modal and close; the dialog button also has a Datastar fallback that opens it |
 | Anchor positioning | menus become a bottom sheet; tooltips use plain absolute placement |
 | `appearance: base-select` | the platform select |
-| `@view-transition` | instant navigation |
+| `@view-transition`, `startViewTransition` | instant navigation |
 | `closedby` | podkit.js closes on click outside |
 | `light-dark()` | needs a 2024 browser; no fallback |
 

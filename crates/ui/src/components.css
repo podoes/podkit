@@ -950,7 +950,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-tabbar .ui-nav-link:focus-visible { outline-offset: -3px; }
 
 	.ui-palette { margin: var(--s-4) var(--s-3) auto; width: calc(100% - var(--s-5)); }
-	.ui-shell ~ #toasts { bottom: calc(var(--tab-h) + var(--s-4)); }
 	.ui-palette-option { min-height: 3rem; }
 	.ui-palette-foot { display: none; }
 	.ui-palette-option[aria-selected="true"]::after { display: none; }
@@ -2776,3 +2775,31 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-danger-row + .ui-danger-row { padding-top: var(--s-4); border-top: var(--bw) solid var(--border); }
 /* A table that is the card's own content: flush, no second box. */
 .ui-card-table > .ui-table-wrap { border: 0; border-radius: 0 0 var(--r-lg) var(--r-lg); background: none; box-shadow: none; }
+
+/* ---- Feel: toasts, busy controls, navigation progress, lost connection ------------------------- */
+
+/* One stack at the bottom right. feedback.js makes it a manual popover, so it is in the top layer:
+   the popover's own box styles are reset here, and it works as a plain fixed box without script. */
+.ui-toasts {
+	position: fixed; inset: auto var(--s-4) var(--s-4) auto; z-index: 50; margin: 0; padding: 0; border: 0;
+	display: flex; flex-direction: column; gap: var(--s-2); width: min(380px, calc(100vw - 2 * var(--s-4)));
+	max-height: calc(100dvh - 2 * var(--s-4)); overflow: visible; background: transparent; color: inherit; pointer-events: none;
+}
+.ui-toasts > .ui-toast { border: var(--bw) solid var(--border-strong); }
+@media (max-width: 760px) { body:has(.ui-tabbar) .ui-toasts { bottom: calc(var(--tab-h) + var(--s-4)); } }
+
+/* The spinner of .ui-button[aria-busy] covers ordinary buttons; other controls dim. */
+[data-working] { cursor: progress; }
+[data-working]:not(.ui-button) { opacity: 0.6; }
+
+/* The thin bar of a page that takes a moment (nav.js shows it after 120 ms). */
+.ui-nav-progress { position: fixed; inset: 0 0 auto 0; z-index: 60; height: 2px; background-color: var(--primary); transform-origin: left; }
+.ui-nav-progress[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .ui-nav-progress { animation: ui-nav-progress 8s var(--ease-out) both; } }
+@keyframes ui-nav-progress { from { transform: scaleX(0.05); } to { transform: scaleX(0.92); } }
+
+.ui-offline {
+	position: fixed; inset: var(--s-4) auto auto 50%; translate: -50% 0; z-index: 60; margin: 0; width: max-content;
+	max-width: calc(100vw - 2 * var(--s-4)); padding: var(--s-2) var(--s-4); border: var(--bw) solid var(--warning); border-radius: var(--r-lg);
+	background-color: var(--popover); color: var(--popover-foreground); box-shadow: var(--sh-3); font-size: var(--fs-md);
+}
