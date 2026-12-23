@@ -92,7 +92,7 @@ fn domain_list(
 		.iter()
 		.map(|domain| {
 			vec![
-				html! { span class="break-all" { (domain.hostname) } },
+				html! { a class="break-all" href={ (base) "/domains/" (domain.id) } { (domain.hostname) } },
 				html! {
 					span class="flex flex-wrap items-center gap-2" {
 						code class="font-mono break-all" { @if domain.path_prefix.is_empty() { "/" } @else { (domain.path_prefix) } }

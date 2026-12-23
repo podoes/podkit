@@ -51,6 +51,15 @@
 	.ui-later-var-head { display: none; }
 }
 
+/* The domain page: the name with its certificate state, and lists of facts. */
+.ui-domain-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.ui-domain-title h1 { min-width: 0; }
+.ui-domain-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s-4) var(--s-6); margin: 0; }
+.ui-domain-facts > div { min-width: 0; }
+.ui-domain-facts dt { color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-domain-facts dd { margin: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.ui-domain-facts code { font-family: var(--font-mono); }
+
 /* What a disabled form has picked stays visible, without the accent that says it works. */
 .ui-later-set input[type="radio"]:checked:disabled { border: 6px solid var(--border-emphasis); }
 .ui-later-set input[type="checkbox"]:not([role="switch"]):checked:disabled { border-style: solid; background-color: var(--border-emphasis); }

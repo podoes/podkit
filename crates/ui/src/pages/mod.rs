@@ -15,6 +15,7 @@ pub mod cloudflare;
 pub mod cron;
 pub mod databases;
 pub mod dns_providers;
+pub mod domains;
 pub mod external;
 pub mod firewall;
 pub mod git_providers;

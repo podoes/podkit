@@ -147,6 +147,7 @@ pub fn router() -> Router<AppState> {
 		.merge(pages::sandboxes::router())
 		.merge(pages::buckets::router())
 		.merge(pages::external::router())
+		.merge(pages::domains::router())
 		.merge(pages::uptime::router())
 		.merge(pages::logs::router())
 		.merge(shell::router())

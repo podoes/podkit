@@ -300,6 +300,42 @@ pub async fn list(
 	})
 }
 
+/// One route of a hostname: the path it serves and the application that answers it.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct HostRoute {
+	pub domain_id: DomainId,
+	pub project_id: ProjectId,
+	pub application_id: ApplicationId,
+	pub application: String,
+	pub path_prefix: String,
+	pub strip_prefix: bool,
+}
+
+/// Every route of `hostname` among the team's applications, the whole host first; needs
+/// `read domain`. Only one team can hold a hostname, but the filter is kept: a route of another
+/// team must never be named here.
+pub async fn routes_of_host(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	hostname: &str,
+) -> AppResult<Vec<HostRoute>> {
+	authorize(db, user, team, Action::Read, Resource::Domain).await?;
+	Ok(sqlx::query_as(
+		"SELECT d.id AS domain_id, p.id AS project_id, a.id AS application_id,
+			a.name AS application, d.path_prefix, d.strip_prefix
+		FROM custom_domains d
+		JOIN applications a ON a.id = d.application_id
+		JOIN projects p ON p.id = a.project_id
+		WHERE d.hostname = $1 AND p.team_id = $2
+		ORDER BY d.path_prefix",
+	)
+	.bind(hostname)
+	.bind(team)
+	.fetch_all(db)
+	.await?)
+}
+
 /// Unroutes a custom domain of the application; needs `delete domain`.
 pub async fn remove(
 	s: &AppState,

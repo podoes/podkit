@@ -653,7 +653,7 @@ scenarios = ["trusted.proxies.rootless"]
 id = "ui.polish"
 title = "Keep the dashboard components and layout consistent"
 doc = "docs/ui.md"
-paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/mod.rs", "crates/ui/src/pages/soon.rs", "crates/ui/src/pages/sandboxes/**", "crates/ui/src/pages/buckets/**", "crates/ui/src/pages/external/**", "crates/ui/src/css/later.css", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**", "crates/core/src/sidebar/**", "crates/ui/static/side.js"]
+paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/mod.rs", "crates/ui/src/pages/soon.rs", "crates/ui/src/pages/sandboxes/**", "crates/ui/src/pages/buckets/**", "crates/ui/src/pages/external/**", "crates/ui/src/pages/domains/**", "crates/ui/src/css/later.css", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**", "crates/core/src/sidebar/**", "crates/ui/static/side.js"]
 scenarios = ["smoke.polish"]
 
 [lab.debian]
