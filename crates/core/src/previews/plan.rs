@@ -182,8 +182,18 @@ impl Plan {
 					rewrote = true;
 				}
 				let mentions = used.iter().any(|d| template.contains(&d.host));
+				// Copied with the database rewritten whether marked or not, so a value that
+				// also reads a secret follows the rule for variables.
+				let withheld_secret =
+					resolve::holds_secret(&template) && (no_variables || !v.marked);
 				let fate = if mentions {
 					Fate::Drop(Why::ReachesProduction)
+				} else if rewrote && withheld_secret {
+					Fate::Drop(if no_variables {
+						Why::Fork
+					} else {
+						Why::NotMarked
+					})
 				} else if rewrote {
 					Fate::Rewrite { template }
 				} else if no_variables {

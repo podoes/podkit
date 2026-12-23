@@ -2,6 +2,7 @@
 //! application's own variables are decided in [`super::plan`] when the preview is made;
 //! shared ones are inherited at every deploy, so they are filtered where they are resolved.
 
+use crypto::age::SecretBox;
 use sqlx::PgPool;
 
 use crate::ids::EnvironmentId;
@@ -19,11 +20,14 @@ pub fn restrict(rows: Vec<SharedVar>, from_fork: bool, fork_variables: bool) -> 
 }
 
 /// `rows` for a resource of `environment`: unchanged unless the environment is a preview's.
+/// A value that reads from a secret provider is a secret here, however it is marked: what it
+/// resolves to is one.
 ///
 /// # Errors
 /// The database fails.
 pub async fn restrict_shared(
 	db: &PgPool,
+	secrets: &SecretBox,
 	environment: EnvironmentId,
 	rows: Vec<SharedVar>,
 ) -> Result<Vec<SharedVar>, sqlx::Error> {
@@ -38,6 +42,17 @@ pub async fn restrict_shared(
 	.await?;
 	Ok(match preview {
 		None => rows,
-		Some((from_fork, fork_variables)) => restrict(rows, from_fork, fork_variables),
+		Some((from_fork, fork_variables)) => restrict(
+			rows.into_iter()
+				.map(|mut r| {
+					r.is_secret |= secrets
+						.decrypt(&r.value)
+						.is_ok_and(|v| crate::shared_env::resolve::holds_secret(&v));
+					r
+				})
+				.collect(),
+			from_fork,
+			fork_variables,
+		),
 	})
 }

@@ -300,10 +300,14 @@ async fn claim_one(
 	.await
 }
 
-async fn run_job(state: AppState, job: Job, token: CancellationToken) {
+pub(crate) async fn run_job(state: AppState, job: Job, token: CancellationToken) {
 	let (result, log) = match state.logs.open(job.id).await {
 		Ok(mut log) => {
-			let run = dispatch(&state, &job, &token, &mut log);
+			// Only here are secret references fetched.
+			let run = crate::secret_providers::session::scope(
+				std::sync::Arc::default(),
+				dispatch(&state, &job, &token, &mut log),
+			);
 			// Only a deploy builds. A preview, a move, a drain or an environment clone queues
 			// deploy jobs and waits for them in steps of their own (at most an hour each), so
 			// the deploys are what must end; a parent that waits for many of them (a drain) is

@@ -9,6 +9,7 @@
 mod infisical;
 pub mod routes;
 pub mod service;
+pub mod session;
 mod vault;
 
 use std::time::Duration;
@@ -304,3 +305,6 @@ pub(crate) fn open(
 			crate::error::ServerError::Internal
 		})
 }
+
+#[cfg(test)]
+mod tests;
