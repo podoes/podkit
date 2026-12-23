@@ -8,6 +8,7 @@
 
 pub mod drift;
 mod infisical;
+pub mod redact;
 pub mod routes;
 pub mod service;
 pub mod session;

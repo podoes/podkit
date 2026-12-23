@@ -371,7 +371,10 @@ async fn redeploy(s: &AppState) -> Result<(), sqlx::Error> {
 		};
 		let reuse = running.image_tag.is_some().then_some(&running);
 		if let Err(e) = deployments::queue_as(s, &application, None, reuse, "secret-change").await {
-			warn!(application = id.0, "cannot redeploy after a secret changed: {e}");
+			warn!(
+				application = id.0,
+				"cannot redeploy after a secret changed: {e}"
+			);
 		}
 	}
 	Ok(())

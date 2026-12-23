@@ -262,6 +262,7 @@ pub async fn run(
 				return Ok(());
 			}
 			Some(Ok(Event::Failed { message })) => {
+				let message = log.redact(&message).into_owned();
 				follow_health(
 					state,
 					&deployment,

@@ -15,6 +15,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, BufWriter, Lines};
 use tokio::sync::broadcast;
 
 use crate::ids::JobId;
+use crate::secret_providers::redact::Redactor;
 use crate::state::AppState;
 
 const MAX_LINE_BYTES: usize = 8 * 1024;
@@ -65,6 +66,7 @@ impl LogHub {
 			bytes: 0,
 			truncated: false,
 			io_failed: false,
+			redactor: Redactor::default(),
 		})
 	}
 
@@ -92,16 +94,29 @@ pub struct JobLog {
 	bytes: u64,
 	truncated: bool,
 	io_failed: bool,
+	redactor: Redactor,
 }
 
 impl JobLog {
+	/// Masks `redactor`'s values in the lines that follow.
+	pub fn redact_with(&mut self, redactor: Redactor) {
+		self.redactor = redactor;
+	}
+
+	/// `text` with the job's secrets masked, for what is stored beside the log.
+	#[must_use]
+	pub fn redact<'a>(&self, text: &'a str) -> std::borrow::Cow<'a, str> {
+		self.redactor.apply(text)
+	}
+
 	/// Appends a line to the file and to live followers. Write errors are
 	/// logged once and never returned: a log failure must not fail the job.
 	pub async fn push(&mut self, stream: LogStream, line: &str) {
 		if self.truncated {
 			return;
 		}
-		let mut record = self.record(stream, clip(line));
+		let line = self.redactor.apply(line);
+		let mut record = self.record(stream, clip(&line));
 		let mut json = encode(&record);
 		if self.bytes + json.len() as u64 > MAX_JOB_LOG_BYTES {
 			self.truncated = true;

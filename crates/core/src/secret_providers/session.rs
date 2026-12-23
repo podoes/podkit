@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::redact::Redactor;
 use super::{Client, assigned, find_by_name, open};
 use crate::audit::{self, ActorKind, Ctx, Diff, Target};
 use crate::ids::{DeploymentId, EnvironmentId, ProjectId, SecretProviderId, TeamId, UserId};
@@ -46,12 +47,19 @@ struct State {
 #[derive(Default)]
 pub struct Session {
 	state: Mutex<State>,
+	/// Every value read, for the job's log.
+	redactor: Redactor,
 }
 
 /// Fetched values by provider name and reference.
 pub type Values = HashMap<(String, String), String>;
 
 impl Session {
+	#[must_use]
+	pub fn redactor(&self) -> Redactor {
+		self.redactor.clone()
+	}
+
 	fn state(&self) -> std::sync::MutexGuard<'_, State> {
 		self.state.lock().unwrap_or_else(PoisonError::into_inner)
 	}
@@ -122,6 +130,7 @@ impl Session {
 					}
 				};
 				let secret = client.get(path).await.map_err(|f| refused(f.to_string()))?;
+				self.redactor.add(&secret.value);
 				self.state().read.insert(
 					(provider.id, path.to_owned()),
 					Read {

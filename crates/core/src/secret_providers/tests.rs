@@ -290,8 +290,10 @@ async fn secret_providers_resolve_once_per_deploy_and_keep_only_a_tag(db: PgPool
 	rig.set("B", "x-${{ secret.vault.team/app:key }}-y").await;
 	rig.set("C", "${{shared.SHARED}}").await;
 
-	let (deployment, _, error) = rig.deploy().await;
+	let (deployment, log, error) = rig.deploy().await;
 	assert_eq!(error, None);
+	assert!(log.contains("A=[redacted]"), "{log}");
+	assert!(!log.contains(VALUE) && !log.contains(OTHER), "{log}");
 	let env = rig.sent();
 	assert_eq!(env["A"], VALUE);
 	assert_eq!(env["B"], format!("x-{VALUE}-y"));
@@ -515,7 +517,8 @@ async fn secret_providers_redeploy_once_per_change(db: PgPool) {
 
 	// A stored result is for the deployment it checked, and a page asking again at once
 	// does not reach the provider.
-	rig.vault.set("team/app", json!({ "key": "rotated-fixture-1d22" }));
+	rig.vault
+		.set("team/app", json!({ "key": "rotated-fixture-1d22" }));
 	let before = rig.vault.asked().len();
 	ok(&rig.app, &rig.token, "POST", &check, json!({})).await;
 	assert_eq!(rig.vault.asked().len(), before);
@@ -533,10 +536,20 @@ async fn secret_providers_redeploy_once_per_change(db: PgPool) {
 			.await
 			.unwrap()
 	};
-	ok(&rig.app, &rig.token, "PUT", &uri, json!({ "redeploy": true })).await;
+	ok(
+		&rig.app,
+		&rig.token,
+		"PUT",
+		&uri,
+		json!({ "redeploy": true }),
+	)
+	.await;
 	due().await;
 	let status = read(&rig, &uri).await;
-	assert!(status.contains(r#""changed":["vault.team/app:key"]"#), "{status}");
+	assert!(
+		status.contains(r#""changed":["vault.team/app:key"]"#),
+		"{status}"
+	);
 	assert!(!status.contains("rotated"), "{status}");
 	assert_eq!(queued().await, 1);
 
@@ -549,7 +562,8 @@ async fn secret_providers_redeploy_once_per_change(db: PgPool) {
 	assert_eq!(queued().await, 0);
 
 	// A further change does.
-	rig.vault.set("team/app", json!({ "key": "rotated-again-9c01" }));
+	rig.vault
+		.set("team/app", json!({ "key": "rotated-again-9c01" }));
 	due().await;
 	assert_eq!(queued().await, 1);
 
@@ -558,7 +572,8 @@ async fn secret_providers_redeploy_once_per_change(db: PgPool) {
 		.execute(&rig.db)
 		.await
 		.unwrap();
-	rig.vault.set("team/app", json!({ "key": "rotated-thrice-77aa" }));
+	rig.vault
+		.set("team/app", json!({ "key": "rotated-thrice-77aa" }));
 	due().await;
 	assert_eq!(queued().await, 0);
 }
