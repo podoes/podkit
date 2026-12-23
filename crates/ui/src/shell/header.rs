@@ -55,6 +55,10 @@ fn trail(ctx: &TeamCtx, crumbs: &[Crumb<'_>], place: Option<&Place>) -> Vec<Step
 		return vec![("Servers".to_owned(), Some(servers))];
 	}
 	let Some(scope) = &ctx.scope else {
+		// A tab of its section, which the tab row already places.
+		if ctx.path.ends_with("/models/mcp") {
+			return Vec::new();
+		}
 		return given();
 	};
 	let project = format!("{}/{}", projects_url(ctx), scope.project.id);

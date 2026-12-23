@@ -248,7 +248,7 @@ fn settings_card(ctx: &TeamCtx, configured: bool) -> Markup {
 			}
 			(settings::status_region(ctx, configured))
 			(later_controls("idle-unload", &html! {
-				label class="flex items-center justify-between gap-4 border-t pt-4" {
+				label class="flex items-center justify-between gap-4 border-t border-border pt-4" {
 					span class="flex items-center gap-2 text-sm font-medium" { "Unload models idle for 15 minutes" (soon_tag()) }
 					input type="checkbox" role="switch" switch class=(SWITCH) disabled;
 				}

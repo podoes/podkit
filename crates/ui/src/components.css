@@ -1032,6 +1032,10 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	margin-inline: auto; padding: var(--page-pad); outline: none; overflow-wrap: break-word; grid-template-columns: minmax(0, 1fr);
 }
 .ui-page > * { min-width: 0; }
+@media (min-width: 761px) {
+	.ui-page { padding-block-start: 20px; }
+	.ui-crumbrow ~ .ui-page { padding-block-start: 10px; }
+}
 /* A page with no sidebar (create a team, an error before a team is known): a narrower column. */
 .ui-page-bare { max-width: 44rem; }
 .ui-create-team { display: grid; gap: var(--page-gap); max-width: 36rem; }
