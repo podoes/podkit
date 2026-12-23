@@ -83,6 +83,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("builds.remote", scenario!(builds::remote)),
 	("egress.limit.live", scenario!(egress::limit_live)),
 	("volumes.backup.live", scenario!(volumes::backup_live)),
+	("volumes.sources.live", scenario!(volumes::sources_live)),
 	("quadlet.export.live", scenario!(quadlet::export_live)),
 	("auth.password.change", scenario!(password::change)),
 	("auth.password.reset", scenario!(password::reset)),

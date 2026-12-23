@@ -222,6 +222,12 @@ lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "volumes.backup.live"]
 timeout_secs = 900
 
+[[scenario]]
+id = "volumes.sources.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "volumes.sources.live"]
+timeout_secs = 900
+
 [[scenario_set]]
 prefix = "smoke."
 lab = "vm"
@@ -534,10 +540,10 @@ scenarios = ["smoke.shell"]
 
 [[feature]]
 id = "volumes"
-title = "Attach persistent volumes to applications and back them up"
-doc = "docs/api.md"
-paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/ui/src/pages/volume_backups.rs", "crates/ui/src/pages/apps/volumes.rs", "crates/ui/src/pages/backups/volume.rs"]
-scenarios = ["volumes.backup.live"]
+title = "Attach persistent volumes to applications, back them up, and offer host folders and tmpfs"
+doc = "docs/volumes.md"
+paths = ["crates/core/src/volumes/**", "crates/core/src/volume_backups/**", "crates/core/src/volume_sources/**", "agent/src/sources.rs", "agent/tests/volume_sources.rs", "crates/ui/src/pages/settings/volume_sources.rs", "crates/ui/src/pages/volume_backups.rs", "crates/ui/src/pages/apps/volumes.rs", "crates/ui/src/pages/backups/volume.rs"]
+scenarios = ["volumes.backup.live", "volumes.sources.live"]
 
 [[feature]]
 id = "backups.control_plane"
