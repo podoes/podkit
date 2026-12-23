@@ -11,12 +11,16 @@ use axum::Router;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use crate::components::{LogoSize, TabItem, Tone, logo, tabs};
+use crate::components::{LogoSize, Status as Shape, TabItem, Tone, logo, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
+use crate::pages::apps::chrome;
+use crate::status::Status;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::catalog::fit::{Fit, FitKind};
 use podkit_core::ids::{ModelFileId, ModelId, ProjectId, TeamId};
+use podkit_core::model_files::ModelFileStatus;
+use podkit_core::models::ModelStatus;
 use podkit_core::state::AppState;
 
 mod catalog;
@@ -200,4 +204,26 @@ mod unit {
 		assert_eq!(params_text(4.0, None), "4B");
 		assert_eq!(params_text(30.5, Some(3.0)), "30.5B · 3B active");
 	}
+}
+
+/// A model's state as a shaped dot and its word.
+pub(super) fn state_of(status: ModelStatus) -> Markup {
+	let shape = match status {
+		ModelStatus::Starting => Shape::Deploying,
+		ModelStatus::Running => Shape::Running,
+		ModelStatus::Stopped | ModelStatus::Removing => Shape::Stopped,
+		ModelStatus::Failed => Shape::Failed,
+	};
+	chrome::dot(shape, status.label())
+}
+
+/// A download's state as a shaped dot and its word.
+pub(super) fn download_state(status: ModelFileStatus) -> Markup {
+	let shape = match status {
+		ModelFileStatus::Queued => Shape::Pending,
+		ModelFileStatus::Downloading => Shape::Building,
+		ModelFileStatus::Ready => Shape::Running,
+		ModelFileStatus::Failed => Shape::Failed,
+	};
+	chrome::dot(shape, status.label())
 }
