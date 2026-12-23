@@ -304,5 +304,19 @@ async fn the_card_follows_the_newest_deployment_of_the_teams_own_applications(db
 	assert_eq!(live(None).await.unwrap().status, DeploymentStatus::Failed);
 	deploy(3, w.apps[0].id, "running", "NOW() - INTERVAL '1 hour'").await;
 	assert_eq!(live(None).await, None);
-	assert_eq!(wrong_count(&db, &w.perms, w.team).await.unwrap(), 0);
+	assert_eq!(
+		wrong_count(&db, &w.perms, w.team).await.unwrap(),
+		Wrong::default()
+	);
+	sqlx::query(
+		"INSERT INTO uptime_checks (id, team_id, name, kind, url, state)
+		VALUES (1, $1, 'down', 'http', 'http://a.test', 'down'),
+			(2, $1, 'up', 'http', 'http://b.test', 'up')",
+	)
+	.bind(w.team)
+	.execute(&db)
+	.await
+	.unwrap();
+	let wrong = wrong_count(&db, &w.perms, w.team).await.unwrap();
+	assert_eq!((wrong.checks, wrong.jobs, wrong.total()), (1, 0, 1));
 }

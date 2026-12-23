@@ -24,6 +24,7 @@ pub struct NavResource {
 	pub kind: ResourceKind,
 	pub id: i64,
 	pub environment: EnvironmentId,
+	pub environment_name: String,
 	pub name: String,
 	/// A database's engine (`postgres`, `redis`, ...), for the colour of its tile.
 	pub engine: Option<String>,
@@ -45,6 +46,7 @@ struct Row {
 	kind: Option<String>,
 	id: Option<i64>,
 	environment: Option<EnvironmentId>,
+	environment_name: Option<String>,
 	name: Option<String>,
 	engine: Option<String>,
 	busy: Option<bool>,
@@ -67,7 +69,8 @@ pub async fn sidebar(
 		return Ok(Vec::new());
 	}
 	let rows = sqlx::query_as::<_, Row>(
-		"SELECT p.id AS project, p.name AS project_name, r.kind, r.id, r.environment, r.name, r.engine,
+		"SELECT p.id AS project, p.name AS project_name, r.kind, r.id, r.environment,
+			e.name::TEXT AS environment_name, r.name, r.engine,
 			r.busy, r.failed
 		FROM projects p
 		LEFT JOIN (
@@ -89,6 +92,7 @@ pub async fn sidebar(
 			SELECT project_id, 4, 'stack', id, environment_id, name::TEXT, NULL,
 				status = 'deploying', status = 'failed' FROM stacks WHERE $5
 		) r ON r.project_id = p.id
+		LEFT JOIN environments e ON e.id = r.environment
 		WHERE p.team_id = $1
 		ORDER BY p.name, p.id, r.rank, r.name, r.id",
 	)
@@ -122,6 +126,7 @@ pub async fn sidebar(
 			kind,
 			id,
 			environment,
+			environment_name: row.environment_name.unwrap_or_default(),
 			name,
 			engine: row.engine,
 			state: if row.busy == Some(true) {

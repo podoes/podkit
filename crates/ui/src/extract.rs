@@ -119,8 +119,8 @@ pub struct TeamCtx {
 	pub side: SidePrefs,
 	/// The deployment the sidebar's card is about.
 	pub live: Option<LiveDeploy>,
-	/// Uptime checks down and scheduled jobs that failed, for Activity's badge.
-	pub wrong: i64,
+	/// Uptime checks down and scheduled jobs that failed, for Monitoring's badge.
+	pub wrong: sidebar::Wrong,
 	/// Whether the user may create a team (`TEAM_CREATION`); the switcher offers it only then.
 	pub can_create_team: bool,
 	/// Whether the person is the instance administrator; the menu offers Administration
@@ -457,7 +457,7 @@ impl FromRequestParts<AppState> for TeamCtx {
 			nav,
 			side: SidePrefs::default(),
 			live: None,
-			wrong: 0,
+			wrong: sidebar::Wrong::default(),
 		};
 		if is_page_load(parts) {
 			// Noted before the sidebar is read, so this page is already among the recent.

@@ -38,8 +38,8 @@ pub struct PlaceGroup {
 	pub items: Vec<NavItem>,
 }
 
-/// The sidebar's top places. Activity is one entry for what the team watches, whose pages
-/// are tabs of each other ([`activity_items`]); Servers' own pages are tabs of it too.
+/// The sidebar's top places. Monitoring is one entry for what the team watches, whose pages
+/// are listed under it ([`monitoring_items`]); Servers' own pages are tabs of it too.
 pub fn main_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	let base = format!("/teams/{}", ctx.team.id);
 	let can = |resource| ctx.perms.can(Action::Read, resource);
@@ -59,14 +59,14 @@ pub fn main_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	if can(Resource::Project) {
 		items.push(soon("Sandboxes", format!("{base}/sandboxes"), "terminal"));
 	}
-	if let Some(first) = activity_items(ctx).into_iter().next() {
-		items.push(item("Activity", first.href, "activity"));
+	if let Some(first) = monitoring_items(ctx).into_iter().next() {
+		items.push(item("Monitoring", first.href, "activity"));
 	}
 	items
 }
 
-/// The pages Activity stands for, the one it opens first.
-pub fn activity_items(ctx: &TeamCtx) -> Vec<NavItem> {
+/// The pages Monitoring stands for, the one it opens first.
+pub fn monitoring_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	let base = format!("/teams/{}", ctx.team.id);
 	let can = |resource| ctx.perms.can(Action::Read, resource);
 	[
@@ -222,14 +222,14 @@ pub fn settings_items(ctx: &TeamCtx) -> Vec<NavItem> {
 		.collect()
 }
 
-/// The places outside settings that the palette offers: the sidebar's, with Activity's pages
+/// The places outside settings that the palette offers: the sidebar's, with Monitoring's pages
 /// by name, and the server pages.
 pub fn places(ctx: &TeamCtx) -> Vec<NavItem> {
 	let mut items: Vec<NavItem> = main_items(ctx)
 		.into_iter()
-		.filter(|i| i.label != "Activity")
+		.filter(|i| i.label != "Monitoring")
 		.collect();
-	items.extend(activity_items(ctx));
+	items.extend(monitoring_items(ctx));
 	items.extend(server_items(ctx));
 	items
 }
@@ -263,7 +263,7 @@ pub fn settings_entry(ctx: &TeamCtx) -> NavItem {
 }
 
 /// The sidebar place that stands for the page `href` of the palette's lists: a page of
-/// Activity or of Servers marks its one entry.
+/// Monitoring or of Servers marks its one entry.
 pub fn main_entry(ctx: &TeamCtx, href: &str) -> String {
 	let stands_for = |label: &str| {
 		main_items(ctx)
@@ -271,8 +271,8 @@ pub fn main_entry(ctx: &TeamCtx, href: &str) -> String {
 			.find(|i| i.label == label)
 			.map(|i| i.href)
 	};
-	let entry = if activity_items(ctx).iter().any(|i| i.href == href) {
-		stands_for("Activity")
+	let entry = if monitoring_items(ctx).iter().any(|i| i.href == href) {
+		stands_for("Monitoring")
 	} else if server_items(ctx).iter().any(|i| i.href == href) {
 		stands_for("Servers")
 	} else {
@@ -281,12 +281,12 @@ pub fn main_entry(ctx: &TeamCtx, href: &str) -> String {
 	entry.unwrap_or_else(|| href.to_owned())
 }
 
-/// The phone's tab bar: projects, servers, models, activity and settings. Templates and
+/// The phone's tab bar: projects, servers, models, monitoring and settings. Templates and
 /// Sandboxes are a row over the projects (`header::phone_strip`).
 pub fn tab_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	let main = main_items(ctx);
 	let take = |label| main.iter().find(|i| i.label == label).cloned();
-	["Projects", "Servers", "Models", "Activity"]
+	["Projects", "Servers", "Models", "Monitoring"]
 		.into_iter()
 		.filter_map(take)
 		.chain([settings_entry(ctx)])
@@ -294,7 +294,7 @@ pub fn tab_items(ctx: &TeamCtx) -> Vec<NavItem> {
 }
 
 /// The entry of [`tab_items`] the request is on: every settings page marks "Settings", a
-/// page of Servers or Activity its tab, and Templates and Sandboxes mark "Projects".
+/// page of Servers or Monitoring its tab, and Templates and Sandboxes mark "Projects".
 pub fn tab_current(ctx: &TeamCtx) -> Option<String> {
 	let (best, settings) = location(ctx)?;
 	if settings {

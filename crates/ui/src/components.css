@@ -792,7 +792,10 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-nav-link:hover { background-color: var(--accent); color: var(--foreground); }
 .ui-nav-link:active { transform: scale(var(--press-scale)); }
-.ui-nav-link[aria-current="page"] { background-color: var(--primary); color: var(--primary-foreground); font-weight: var(--fw-bold); }
+/* Where you are is quiet: solid orange is kept for the main button. A bar, the weight and the
+   wash say it, so it never rests on colour alone. */
+.ui-nav-link[aria-current="page"] { background-color: var(--accent); color: var(--ink-strong); font-weight: var(--fw-bold); }
+.ui-nav-link[aria-current="page"]::before { content: ""; position: absolute; inset-block: 9px; inset-inline-start: 3px; width: 3px; border-radius: 2px; background-color: var(--primary); }
 /* Indented under its parent, with a guide line. */
 .ui-nav-sub { margin-block-start: 2px; margin-inline-start: 19px; padding-inline-start: 9px; border-inline-start: var(--bw) solid var(--border); }
 
@@ -803,9 +806,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* A count of what wants attention, and the tag of a page that is coming later. */
 .ui-side-badge { display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; margin-inline-start: auto; padding-inline: 6px; border-radius: var(--r-pill); background-color: color-mix(in oklab, var(--warning) 20%, transparent); color: var(--warning); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
-.ui-nav-link[aria-current="page"] .ui-side-badge { background-color: color-mix(in oklab, var(--primary-foreground) 18%, transparent); color: inherit; }
 .ui-nav-link > .ui-later-tag { margin-inline-start: auto; }
-.ui-nav-link[aria-current="page"] > .ui-later-tag { border-color: currentColor; color: inherit; }
 
 /* A resource's tile: its letters on the colour of its engine. The engines keep their own
    colours in both themes, dark enough for white letters; an app is neutral. */
@@ -887,7 +888,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-side-state { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-inline-start: auto; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
 .ui-side-busy { color: var(--warning); }
 .ui-side-failed { color: var(--destructive); }
-.ui-nav-link[aria-current="page"] .ui-side-state { color: inherit; }
+.ui-side-where { margin-inline-start: 6px; color: var(--muted-foreground); font-size: var(--fs-xs); font-weight: var(--fw-regular); }
 
 /* A place of its own: the way back, what it is, its pages. */
 .ui-side-back { min-height: 30px; color: var(--muted-foreground); font-size: var(--fs-sm); }
@@ -897,6 +898,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-place-groups { margin-block-start: var(--s-2); padding-block-start: var(--s-2); border-block-start: var(--bw) solid var(--border); }
 .ui-place-group > summary { list-style: none; cursor: pointer; }
 .ui-place-group > summary::-webkit-details-marker { display: none; }
+.ui-side-badge + .ui-place-chev { margin-inline-start: 0; }
 .ui-place-chev { display: inline-flex; margin-inline-start: auto; color: var(--subtle-foreground); transition: rotate var(--dur-2) var(--ease); }
 .ui-place-group[open] .ui-place-chev { rotate: 90deg; }
 .ui-rail-only { display: none; }
@@ -924,7 +926,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-chrome-foot { display: flex; flex-direction: column; gap: var(--s-3); }
 .ui-side-foot { display: flex; align-items: center; gap: 6px; padding-block-start: var(--s-3); border-block-start: var(--bw) solid var(--border); }
 .ui-side-settings { margin-inline-start: auto; }
-.ui-side-settings[aria-current="page"] { background-color: var(--primary); color: var(--primary-foreground); }
+.ui-side-settings[aria-current="page"] { border-color: var(--primary); background-color: var(--accent); color: var(--ink-strong); }
 .ui-side-letters { display: flex; min-width: 0; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .ui-side-letter {
 	position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-sm); background-color: var(--secondary);
@@ -1116,7 +1118,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-pill { border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-pill); }
 	.ui-pill[aria-current="true"] { background-color: var(--accent); color: var(--foreground); font-weight: var(--fw-bold); }
 	.ui-placenav-links a { border-radius: var(--r-sm); background-color: var(--secondary); }
-	.ui-placenav-links a[aria-current="page"] { background-color: var(--primary); color: var(--primary-foreground); font-weight: var(--fw-bold); }
+	.ui-placenav-links a[aria-current="page"] { background-color: var(--accent); box-shadow: inset 0 -3px 0 var(--primary); color: var(--ink-strong); font-weight: var(--fw-bold); }
 
 	.ui-page { padding: var(--s-4) var(--s-4) calc(var(--tab-h) + var(--s-7)); gap: var(--s-4); }
 	.ui-page-head { align-items: stretch; }
@@ -1128,6 +1130,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	}
 	.ui-tabbar .ui-nav-list { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px; }
 	.ui-tabbar .ui-nav-link { flex-direction: column; justify-content: center; gap: 3px; min-height: 56px; padding: var(--s-2) 0; font-size: var(--fs-xs); text-align: center; }
+	.ui-tabbar .ui-nav-link[aria-current="page"]::before { inset-block: 4px auto; inset-inline: calc(50% - 10px); width: 20px; height: 3px; }
 	.ui-tabbar .ui-nav-link .ui-icon { width: 20px; height: 20px; }
 	.ui-tabbar .ui-nav-link:focus-visible { outline-offset: -3px; }
 
@@ -2308,6 +2311,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 [data-lod="compact"] .ui-cv-sub, [data-lod="compact"] .ui-cv-elabel { opacity: 0; }
 [data-lod="compact"] .ui-cv-elabel:is(:hover, :focus-visible, .is-hl) { opacity: 1; }
 [data-lod="compact"] .ui-cv-sev-w { display: none; }
+[data-lod="compact"] .ui-cv-open { font-size: calc(var(--fs-xs) / var(--z)); }
 [data-lod="overview"] .ui-cv-sub, [data-lod="overview"] .ui-cv-foot .ui-badge > span:last-child, [data-lod="overview"] .ui-cv-elabel, [data-lod="overview"] .ui-cv-more, [data-lod="overview"] .ui-cv-sev, [data-lod="overview"] .ui-cv-port { display: none; }
 [data-lod="overview"] .ui-cv-node { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
 [data-lod="overview"] .ui-cv-ic { display: none; }

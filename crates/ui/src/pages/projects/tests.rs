@@ -1416,3 +1416,35 @@ fn the_week_sub_line_names_only_what_went_wrong() {
 		Some("1 failed · 3 rolled back")
 	);
 }
+
+// --- needs attention --------------------------------------------------------------------
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn what_failed_is_named_over_the_projects_and_nothing_is_when_all_is_well(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (_, team) = user_with_team(&app, "alice").await;
+	let cookie = ui_login(&app, "alice").await;
+	make_project(&app, &cookie, team, "Shop", "shop").await;
+	let project = project_id(&db, "shop").await;
+	seed_app_and_database(&db, team, project).await;
+	let page = format!("/teams/{team}/projects");
+	// The team's own server has no agent in this test, which is a line of its own.
+	let (_, _, body) = get_html(&app, &page, Some(&cookie)).await;
+	assert_not_contains(page_main(&body), " failed ");
+
+	set_database_status(&db, "failed").await;
+	let (s, _, body) = get_html(&app, &page, Some(&cookie)).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&body);
+	assert_contains(main, "Needs attention");
+	assert_contains(main, "in Shop, production");
+	assert_contains(
+		main,
+		&format!("href=\"/teams/{team}/projects/{project}/databases/"),
+	);
+
+	// Another team sees nothing of it.
+	let (bob, theirs) = ui_session(&app, "bob").await;
+	let (_, _, body) = get_html(&app, &format!("/teams/{theirs}/projects"), Some(&bob)).await;
+	assert_not_contains(page_main(&body), "in Shop");
+}

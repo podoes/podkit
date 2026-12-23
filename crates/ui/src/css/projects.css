@@ -64,6 +64,16 @@
 	.ui-res-chart > .ui-trend { height: 7rem; }
 }
 
+/* What is broken in the team, over the projects: a line each, with the way to it. */
+.ui-attn { display: grid; gap: var(--s-3); padding: var(--s-5) var(--card-pad); border-color: color-mix(in oklab, var(--destructive) 40%, var(--border)); }
+.ui-attn ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.ui-attn li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); min-height: 2.5rem; }
+.ui-attn li + li { border-block-start: var(--bw) solid var(--border); }
+.ui-attn li > p { margin: 0; overflow-wrap: anywhere; }
+.ui-attn-where { color: var(--muted-foreground); }
+.ui-attn .ui-link { display: inline-flex; align-items: center; min-height: 2rem; font-size: var(--fs-sm); }
+@media (pointer: coarse) { .ui-attn .ui-link { min-height: 44px; } }
+
 /* == canvas ========================================================================== */
 
 /* The map with the selected resource described beside it. */
@@ -103,12 +113,14 @@
 	.ui-cv-chip { min-height: 44px; }
 }
 
-/* A phone keeps the map, with its list one press away and the panel under it. */
+/* A phone starts with the list and has the map one press away, the panel under it. canvas.js
+   marks the switch once it has set it (`data-picked`); until then the list is what shows. */
 @media (max-width: 760px) {
 	.ui-cv .ui-cv-stage { display: block; }
 	.ui-cv .ui-cv-bar { display: flex; }
 	.ui-cv .ui-cv-list { display: none; }
-	.ui-cv:has(#cv-v-list:checked) .ui-cv-list { display: grid; }
+	.ui-cv:has(#cv-v-list:checked) .ui-cv-list, .ui-cv:not([data-picked]) .ui-cv-list { display: grid; }
+	.ui-cv:not([data-picked]) :is(.ui-cv-main, .ui-cv-staged) { display: none; }
 	.ui-cv .ui-cv-bar .ui-tabs { flex: 1 1 100%; }
 	.ui-cv .ui-cv-bar .ui-tab { flex: 1 1 0; justify-content: center; min-height: 44px; }
 	.ui-cv .ui-cv-tools, .ui-cv .ui-cv-legend { display: none; }

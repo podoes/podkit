@@ -26,12 +26,14 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::pages::infrastructure::setup_url;
+use crate::shell::view::resource_url;
 use crate::sse::js_string;
 use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, TeamId};
-use podkit_core::projects::overview::{self, ProjectCard};
+use podkit_core::projects::nav::NavState;
+use podkit_core::projects::overview::{self, ProjectCard, ResourceKind};
 use podkit_core::projects::service;
 use podkit_core::state::AppState;
 
@@ -270,6 +272,84 @@ fn filter_bar(team: TeamId, view: &View) -> Markup {
 	}
 }
 
+/// Failed resources named before the rest are only counted.
+const NAMED: usize = 5;
+
+/// What is broken in the team, over the projects: resources that failed, servers that do not
+/// answer, and what Monitoring found. Nothing when all is well. It is read from what the
+/// sidebar already knows, so the two never disagree and a role sees only what it may read.
+fn attention(ctx: &TeamCtx) -> Markup {
+	let failed: Vec<_> = ctx
+		.nav
+		.iter()
+		.flat_map(|p| p.resources.iter().map(move |r| (p, r)))
+		.filter(|(_, r)| r.state == NavState::Failed)
+		.collect();
+	let team = format!("/teams/{}", ctx.team.id);
+	let away = ctx.agents.as_ref().map_or(0, |a| a.total - a.connected);
+	let counted =
+		|n: i64, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+	let mut rest = Vec::new();
+	if failed.len() > NAMED {
+		let more = failed.len() - NAMED;
+		rest.push((
+			plural(more, "more resource failed", "more resources failed"),
+			None,
+		));
+	}
+	if away > 0 {
+		let text = counted(away, "server does not answer", "servers do not answer");
+		rest.push((text, Some((format!("{team}/servers"), "Open servers"))));
+	}
+	if ctx.wrong.checks > 0 {
+		let text = counted(
+			ctx.wrong.checks,
+			"uptime check is down",
+			"uptime checks are down",
+		);
+		rest.push((text, Some((format!("{team}/uptime"), "Open uptime"))));
+	}
+	if ctx.wrong.jobs > 0 {
+		let text = counted(
+			ctx.wrong.jobs,
+			"scheduled job failed",
+			"scheduled jobs failed",
+		);
+		rest.push((text, Some((format!("{team}/cron"), "Open jobs"))));
+	}
+	html! {
+		@if !failed.is_empty() || !rest.is_empty() {
+			section class="ui-card ui-attn" aria-labelledby="attention-title" {
+				h2 id="attention-title" class="ui-card-title" { "Needs attention" }
+				ul {
+					@for (project, resource) in failed.iter().take(NAMED) {
+						@let url = resource_url(ctx, project, resource);
+						li {
+							span class="ui-dot ui-dot-danger" aria-hidden="true" {}
+							p {
+								b { (resource.name) } " failed "
+								span class="ui-attn-where" { "in " (project.name) ", " (resource.environment_name) }
+							}
+							@if resource.kind == ResourceKind::Application {
+								a class="ui-link" href={ (url) "/deployments" } { "See why" span class="ui-visually-hidden" { " " (resource.name) " failed" } }
+							} @else {
+								a class="ui-link" href=(url) { "Open" span class="ui-visually-hidden" { " " (resource.name) } }
+							}
+						}
+					}
+					@for (text, link) in &rest {
+						li {
+							span class="ui-dot ui-dot-danger" aria-hidden="true" {}
+							p { (text) }
+							@if let Some((href, label)) = link { a class="ui-link" href=(href) { (label) } }
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 async fn load_cards(s: &AppState, ctx: &TeamCtx) -> Result<Vec<ProjectCard>, Response> {
 	overview::cards(&s.db, ctx.user.id, ctx.team.id)
 		.await
@@ -434,6 +514,7 @@ async fn list_page(
 					can_create.then_some(&new_button),
 				))
 			} @else {
+				(attention(&ctx))
 				(filter_bar(ctx.team.id, &view))
 				(project_grid(&ctx, &cards, &view, now))
 			}

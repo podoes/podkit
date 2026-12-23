@@ -187,14 +187,15 @@ fn badge(count: i64, what: &str) -> Markup {
 	}
 }
 
-/// Projects, Servers and the rest. Servers counts the ones that do not answer, Activity what
-/// is down or failed.
+/// Projects, Servers and the rest. Servers counts the ones that do not answer, Monitoring
+/// what is down or failed; its pages are listed under it, so each can be found by its name.
 pub fn main_nav(ctx: &TeamCtx, view: &View) -> Markup {
 	let mut tips = Tips(0);
 	let items = nav::main_items(ctx);
-	let current = nav::location_of(ctx, &view.at)
+	let page = nav::location_of(ctx, &view.at)
 		.filter(|(_, settings)| !settings)
-		.map(|(href, _)| nav::main_entry(ctx, &href));
+		.map(|(href, _)| href);
+	let current = page.as_deref().map(|href| nav::main_entry(ctx, href));
 	// Inside a project its own name marks the place, not Projects as well.
 	let projects = format!("/teams/{}/projects", ctx.team.id);
 	let inside = view.at != projects && view.current_project(ctx).is_some();
@@ -206,10 +207,20 @@ pub fn main_nav(ctx: &TeamCtx, view: &View) -> Markup {
 				@for item in &items {
 					@let extra = match item.label {
 						"Servers" => badge(away, "need attention"),
-						"Activity" => badge(ctx.wrong, "things wrong"),
+						"Monitoring" => badge(ctx.wrong.total(), "things wrong"),
 						_ => html! {},
 					};
-					li { (link(item, current.as_deref() == Some(item.href.as_str()), &mut tips, &extra)) }
+					li {
+						@if item.label == "Monitoring" {
+							(place_group(&PlaceGroup {
+								label: item.label,
+								icon: item.icon,
+								items: nav::monitoring_items(ctx),
+							}, page.as_deref(), &mut tips, &extra))
+						} @else {
+							(link(item, current.as_deref() == Some(item.href.as_str()), &mut tips, &extra))
+						}
+					}
 				}
 			}
 		}
@@ -276,28 +287,45 @@ fn place_nav(place: &Place, tips: &mut Tips) -> Markup {
 			}
 			ul class="ui-nav-list ui-place-groups" {
 				@for group in &place.groups {
-					li { (place_group(group, current, tips)) }
+					li { (place_group(group, current, tips, &html! {})) }
 				}
 			}
 		}
 	}
 }
 
-fn place_group(group: &PlaceGroup, current: Option<&str>, tips: &mut Tips) -> Markup {
+/// A group of pages; `extra` sits beside its name. A group of one page is that page's link:
+/// there is nothing to unfold. What the person opened stays open when the list is patched.
+fn place_group(
+	group: &PlaceGroup,
+	current: Option<&str>,
+	tips: &mut Tips,
+	extra: &Markup,
+) -> Markup {
+	if let [only] = &group.items[..] {
+		let item = NavItem {
+			icon: group.icon,
+			..only.clone()
+		};
+		return link(&item, current == Some(only.href.as_str()), tips, extra);
+	}
 	let holds = group.items.iter().any(|i| current == Some(i.href.as_str()));
 	let id = tips.next();
 	html! {
 		@if let Some(first) = group.items.first() {
 			a class="ui-nav-link ui-rail-only" href=(first.href) aria-current=[holds.then_some("true")]
-				aria-label=(group.label) interestfor=(id) {
+				interestfor=(id) {
 				(icon(group.icon))
+				span class="ui-visually-hidden" { (group.label) }
+				(extra)
 			}
 			(tip(&id, group.label))
 		}
-		details class="ui-place-group" open[holds] {
+		details class="ui-place-group" open[holds] data-preserve-attr="open" {
 			summary class="ui-nav-link" {
 				(icon(group.icon))
 				span class="ui-nav-label" { (group.label) }
+				(extra)
 				span class="ui-place-chev" { (icon("chevron-right")) }
 			}
 			ul class="ui-nav-sub" {

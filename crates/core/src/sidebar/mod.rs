@@ -18,7 +18,7 @@ mod live;
 #[cfg(test)]
 mod tests;
 
-pub use live::{LiveDeploy, live_deploy, wrong_count};
+pub use live::{LiveDeploy, Wrong, live_deploy, wrong_count};
 
 /// The grid holds this many.
 pub const MAX_FAVOURITES: i64 = 12;

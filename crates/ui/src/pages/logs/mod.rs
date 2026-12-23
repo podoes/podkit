@@ -48,25 +48,25 @@ pub fn url(team: TeamId) -> String {
 
 /// The three pages of what the team watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Activity {
+pub(crate) enum Monitoring {
 	Logs,
 	Uptime,
 	Jobs,
 }
 
 /// Their tabs, without the pages the role may not read.
-pub(crate) fn activity_tabs(ctx: &TeamCtx, current: Activity) -> Markup {
+pub(crate) fn monitoring_tabs(ctx: &TeamCtx, current: Monitoring) -> Markup {
 	let team = ctx.team.id;
 	let pages: Vec<_> = [
-		(Activity::Logs, Resource::Logs, "Logs", url(team)),
+		(Monitoring::Logs, Resource::Logs, "Logs", url(team)),
 		(
-			Activity::Uptime,
+			Monitoring::Uptime,
 			Resource::Uptime,
 			"Uptime",
 			format!("/teams/{team}/uptime"),
 		),
 		(
-			Activity::Jobs,
+			Monitoring::Jobs,
 			Resource::Cron,
 			"Scheduled jobs",
 			format!("/teams/{team}/cron"),
@@ -83,7 +83,7 @@ pub(crate) fn activity_tabs(ctx: &TeamCtx, current: Activity) -> Markup {
 			current: *page == current,
 		})
 		.collect();
-	tabs("Activity sections", &items)
+	tabs("Monitoring sections", &items)
 }
 
 async fn page(
@@ -130,7 +130,7 @@ async fn page(
 					}
 				}
 			}
-			(activity_tabs(&ctx, Activity::Logs))
+			(monitoring_tabs(&ctx, Monitoring::Logs))
 			@if sources.is_empty() {
 				(empty_state(
 					"scroll-text",

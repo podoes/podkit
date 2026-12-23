@@ -49,6 +49,8 @@ struct Rows<'a> {
 	/// The folders of the project in hand, which is where a resource of it can be moved.
 	folders: Vec<Folder>,
 	letters: HashMap<ResourceRef, String>,
+	/// Where a resource is, for those that share a name with another.
+	places: HashMap<ResourceRef, String>,
 }
 
 impl<'a> Rows<'a> {
@@ -63,6 +65,7 @@ impl<'a> Rows<'a> {
 			favourites: ctx.side.favourites.iter().copied().collect(),
 			folders,
 			letters: ctx.nav.iter().flat_map(view::tile_letters).collect(),
+			places: view::whereabouts(&ctx.nav),
 		}
 	}
 
@@ -133,11 +136,16 @@ impl<'a> Rows<'a> {
 		let url = view::resource_url(self.ctx, project, resource);
 		let current = crate::shell::nav::is_on(&self.view.at, &url);
 		let id = format!("side-row-{section}-{}-{}", r.kind.slug(), r.id);
+		// Under its project's name a row needs no more than its own.
+		let place = self.places.get(&r).filter(|_| section != "p");
 		html! {
 			li id=(id) class="ui-side-item" data-side-item {
 				a href=(url) class="ui-nav-link ui-side-res" draggable="true" aria-current=[current.then_some("page")] {
 					(tile(resource, self.letters(resource)))
-					span class="ui-nav-label" { (resource.name) }
+					span class="ui-nav-label" {
+						(resource.name)
+						@if let Some(place) = place { small class="ui-side-where" { (place) } }
+					}
 					(state_mark(resource.kind, resource.state))
 				}
 				(self.menu(section, project, resource))
@@ -152,10 +160,13 @@ impl<'a> Rows<'a> {
 		let id = format!("side-fav-{}-{}", r.kind.slug(), r.id);
 		let tip = format!("{id}-tip");
 		let word = state_word(resource.kind, resource.state);
-		let name = match word {
-			Some(word) => format!("{}, {}", resource.name, word.to_lowercase()),
-			None => resource.name.clone(),
-		};
+		let mut name = resource.name.clone();
+		if let Some(place) = self.places.get(&r) {
+			name = format!("{name} in {place}");
+		}
+		if let Some(word) = word {
+			name = format!("{name}, {}", word.to_lowercase());
+		}
 		let tone = match resource.state {
 			NavState::Quiet => "ui-fav",
 			NavState::Busy => "ui-fav ui-fav-busy",

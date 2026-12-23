@@ -110,6 +110,34 @@ pub fn index(ctx: &TeamCtx) -> HashMap<ResourceRef, (&NavProject, &NavResource)>
 		.collect()
 }
 
+/// Where each resource that shares its name with another one is, in the words that tell them
+/// apart: the project, the environment, or both. One whose name is its own is not in it.
+pub fn whereabouts(projects: &[NavProject]) -> HashMap<ResourceRef, String> {
+	let mut named: HashMap<String, Vec<(&NavProject, &NavResource)>> = HashMap::new();
+	for project in projects {
+		for resource in &project.resources {
+			let same = named.entry(resource.name.to_lowercase()).or_default();
+			same.push((project, resource));
+		}
+	}
+	let mut found = HashMap::new();
+	for same in named.values().filter(|same| same.len() > 1) {
+		for (project, resource) in same {
+			let elsewhere = same.iter().any(|(p, _)| p.id != project.id);
+			let beside = same
+				.iter()
+				.any(|(p, r)| p.id == project.id && r.environment != resource.environment);
+			let place = match (elsewhere, beside) {
+				(true, true) => format!("{}, {}", project.name, resource.environment_name),
+				(false, true) => resource.environment_name.clone(),
+				_ => project.name.clone(),
+			};
+			found.insert(reference(resource), place);
+		}
+	}
+	found
+}
+
 /// The folders of `project`: as stored once the person arranged it, else the defaults.
 pub fn folders(ctx: &TeamCtx, project: &NavProject) -> Vec<Folder> {
 	if ctx.side.arranged.contains(&project.id) {
@@ -171,11 +199,49 @@ mod tests {
 	use super::*;
 
 	#[test]
+	fn only_a_shared_name_says_where_it_is() {
+		let app = |id, environment, name: &str| NavResource {
+			kind: ResourceKind::Application,
+			id,
+			environment: EnvironmentId(environment),
+			environment_name: format!("env{environment}"),
+			name: name.to_owned(),
+			engine: None,
+			state: NavState::Quiet,
+		};
+		let project = |id, resources| NavProject {
+			id: ProjectId(id),
+			name: format!("p{id}"),
+			resources,
+		};
+		let found = whereabouts(&[
+			project(
+				1,
+				vec![app(1, 1, "api"), app(2, 2, "api"), app(3, 1, "web")],
+			),
+			project(
+				2,
+				vec![app(4, 3, "API"), app(5, 3, "docs"), app(6, 4, "docs")],
+			),
+		]);
+		let of = |id| {
+			let kind = ResourceKind::Application;
+			found.get(&ResourceRef { kind, id }).map(String::as_str)
+		};
+		assert_eq!(of(1), Some("p1, env1"));
+		assert_eq!(of(2), Some("p1, env2"));
+		assert_eq!(of(3), None);
+		assert_eq!(of(4), Some("p2"));
+		assert_eq!(of(5), Some("env3"));
+	}
+
+	#[test]
 	fn tiles_tell_the_resources_of_a_project_apart() {
 		let resource = |id, kind, name: &str, engine: Option<&str>| NavResource {
 			kind,
 			id,
 			environment: EnvironmentId(1),
+			environment_name: "production".to_owned(),
 			name: name.to_owned(),
 			engine: engine.map(str::to_owned),
 			state: NavState::Quiet,

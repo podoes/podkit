@@ -65,8 +65,23 @@ pub async fn live_deploy(
 	.await
 }
 
-/// Things wrong that Activity would show: uptime checks that are down and scheduled jobs
-/// whose last run failed, each only for a role that may read them.
+/// Things wrong that Monitoring would show, each only for a role that may read them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, sqlx::FromRow)]
+pub struct Wrong {
+	/// Uptime checks that are down.
+	pub checks: i64,
+	/// Scheduled jobs whose last run failed.
+	pub jobs: i64,
+}
+
+impl Wrong {
+	#[must_use]
+	pub const fn total(self) -> i64 {
+		self.checks + self.jobs
+	}
+}
+
+/// Counts what is [`Wrong`] in the team.
 ///
 /// # Errors
 /// The database rejects the read.
@@ -74,17 +89,17 @@ pub async fn wrong_count(
 	db: &PgPool,
 	perms: &Permissions,
 	team: TeamId,
-) -> Result<i64, sqlx::Error> {
+) -> Result<Wrong, sqlx::Error> {
 	let uptime = perms.can(Action::Read, Resource::Uptime);
 	let cron = perms.can(Action::Read, Resource::Cron);
 	if !uptime && !cron {
-		return Ok(0);
+		return Ok(Wrong::default());
 	}
-	sqlx::query_scalar(
+	sqlx::query_as(
 		"SELECT (SELECT COUNT(*) FROM uptime_checks
-				WHERE $2 AND team_id = $1 AND enabled AND state = 'down')
-			+ (SELECT COUNT(*) FROM cron_tasks t JOIN projects p ON p.id = t.project_id
-				WHERE $3 AND p.team_id = $1 AND t.enabled AND t.last_outcome = 'failed')",
+				WHERE $2 AND team_id = $1 AND enabled AND state = 'down') AS checks,
+			(SELECT COUNT(*) FROM cron_tasks t JOIN projects p ON p.id = t.project_id
+				WHERE $3 AND p.team_id = $1 AND t.enabled AND t.last_outcome = 'failed') AS jobs",
 	)
 	.bind(team)
 	.bind(uptime)

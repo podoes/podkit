@@ -8,10 +8,11 @@ use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::stages::Stages;
 use podkit_core::ids::{ApplicationId, ProjectId};
 use podkit_core::projects::nav::{NavProject, NavState};
+use podkit_core::projects::overview::ResourceKind;
 use podkit_core::servers::AgentSummary;
-use podkit_core::sidebar::LiveDeploy;
+use podkit_core::sidebar::{LiveDeploy, ResourceRef};
 
-use super::view::View;
+use super::view::{self, View};
 use crate::charts::{Unit, format_value};
 use crate::components::icon;
 use crate::extract::TeamCtx;
@@ -39,6 +40,10 @@ pub fn deploy_card(ctx: &TeamCtx, view: &View, deploy: &LiveDeploy) -> Markup {
 		ApplicationId(deploy.application),
 	);
 	let url = format!("{app}/deployments/{}", deploy.id);
+	let place = view::whereabouts(&ctx.nav).remove(&ResourceRef {
+		kind: ResourceKind::Application,
+		id: deploy.application,
+	});
 	let poll = format!("/teams/{}/side?{}", ctx.team.id, view.query());
 	// The server leaves a closed card out from the next request on.
 	let close = format!(
@@ -74,6 +79,7 @@ pub fn deploy_card(ctx: &TeamCtx, view: &View, deploy: &LiveDeploy) -> Markup {
 			@if failed || done {
 				button type="button" class="ui-deploy-close" aria-label="Dismiss" "data-on:click"=(close) { (icon("x")) }
 			}
+			@if let Some(place) = &place { p class="ui-deploy-text" { "in " (place) } }
 			@if failed {
 				(bars(steps, 0, None))
 				p class="ui-deploy-text" { a href=(url) { "See why" } }
