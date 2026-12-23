@@ -70,5 +70,8 @@ pub async fn batch_apply(ctx: &Ctx) -> Result<()> {
 	for key in ["DATABASE_URL", "REPORTS_URL"] {
 		ensure!(vars.contains(key), "{key} was not set: {vars}");
 	}
+	for id in [&main, &reports] {
+		super::pitr::remove(ctx, &app.project, id).await?;
+	}
 	app.delete(ctx).await
 }

@@ -140,6 +140,8 @@ impl Plan {
 					vec![(Action::Update, permission(node.kind))]
 				}
 				Step::SetVariable { .. } => vec![
+					// Without the names in use, the wire could take one and overwrite its value.
+					(Action::Read, Resource::EnvVar),
 					(Action::Create, Resource::EnvVar),
 					(Action::Read, Resource::Database),
 					(Action::Update, Resource::Database),
