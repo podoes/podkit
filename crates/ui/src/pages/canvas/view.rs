@@ -8,7 +8,7 @@
 use maud::{Markup, html};
 
 use crate::components::{
-	LogoSize, Priority, Size, Variant, button_class, icon, image_logo, later_controls,
+	LogoSize, Priority, Size, Tone, Variant, badge, button_class, icon, image_logo, later_controls,
 	later_notice, table,
 };
 use crate::pages::apps::app_url;
@@ -130,10 +130,15 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	let (x, y) = c.layout.pos.get(&n.key).copied().unwrap_or((0, 0));
 	let id = n.key.to_string();
 	let desc = format!(
-		"{}, {}{}. ",
+		"{}, {}{}{}. ",
 		n.key.kind.label(),
 		status_data(n.status),
-		scan_words(n).map(|s| format!(", {s}")).unwrap_or_default()
+		scan_words(n).map(|s| format!(", {s}")).unwrap_or_default(),
+		if n.secret_changed {
+			", a secret changed"
+		} else {
+			""
+		}
 	);
 	let targets = if c.can_wire {
 		rules::targets(c.graph, n)
@@ -155,7 +160,10 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 			button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-more" } tabindex="-1"
 				aria-label={ "Actions for " (n.name) } aria-haspopup="menu" { (icon("ellipsis")) }
 			span class="ui-cv-sub" id={ "d-" (id) } { span class="sr-only" { (desc) } (n.detail) }
-			div class="ui-cv-foot" { (status_badge(n.status, flip)) (scan_badge(n)) }
+			div class="ui-cv-foot" {
+				(status_badge(n.status, flip)) (scan_badge(n))
+				@if n.secret_changed { (badge(Tone::Warning, "Secret changed")) }
+			}
 			span class="ui-cv-port ui-cv-port-in" aria-hidden="true" {}
 			span class="ui-cv-port ui-cv-port-out" aria-hidden="true" {}
 		}

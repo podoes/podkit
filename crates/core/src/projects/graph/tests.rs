@@ -64,6 +64,7 @@ fn node(kind: ResourceKind, id: i64, environment: i64, name: &str) -> Node {
 		var: (kind == ResourceKind::Database).then(|| "DATABASE_URL".to_owned()),
 		env_keys: Vec::new(),
 		scan: None,
+		secret_changed: false,
 	}
 }
 

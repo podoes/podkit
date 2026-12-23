@@ -144,6 +144,8 @@ pub struct Node {
 	/// The names of the env vars an application has (never the values).
 	pub env_keys: Vec<String>,
 	pub scan: Option<Scan>,
+	/// A secret the running deployment read from a provider is no longer the same.
+	pub secret_changed: bool,
 }
 
 impl Node {
@@ -443,6 +445,7 @@ fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home
 			.filter(|_| card.kind == ResourceKind::Database),
 		env_keys: Vec::new(),
 		scan: None,
+		secret_changed: false,
 	}
 }
 
@@ -558,6 +561,12 @@ pub async fn build(
 	{
 		shown = domains(s, project.id).await?;
 		shown.retain(|d| nodes.iter().any(|n| n.key == d.app));
+	}
+
+	let changed = crate::secret_providers::drift::changed_applications(&s.db, project.id).await?;
+	for node in &mut nodes {
+		node.secret_changed = node.key.kind == ResourceKind::Application
+			&& changed.contains(&crate::ids::ApplicationId(node.key.id));
 	}
 
 	Ok(Graph {
