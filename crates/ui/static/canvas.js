@@ -36,12 +36,12 @@ const boot = (signal) => {
 	};
 	const set = (nz, nx, ny, anim) => { z = clamp(nz, ZMIN, ZMAX); tx = nx; ty = ny; apply(anim); };
 	const zoomAt = (f, cx, cy, anim) => { const nz = clamp(z * f, ZMIN, ZMAX), k = nz / z; set(nz, cx - (cx - tx) * k, cy - (cy - ty) * k, anim); };
-	/* `floor` keeps the cards readable: a map that is larger then starts at its left and top
-	   edge, where the columns begin, and is panned */
-	const fit = (b, anim, floor = ZMIN) => {
+	/* a map too large even for the smallest zoom starts at its left and top edge, where the
+	   columns begin, and is panned */
+	const fit = (b, anim) => {
 		const r = view.getBoundingClientRect(), p = 24, low = 44; /* room for the zoom and legend boxes */
 		b = b || { x: 0, y: 0, w: +world.dataset.w || NW, h: +world.dataset.h || NH };
-		const nz = clamp(Math.min((r.width - 2 * p) / b.w, (r.height - 2 * p - low) / b.h), floor, 1);
+		const nz = clamp(Math.min((r.width - 2 * p) / b.w, (r.height - 2 * p - low) / b.h), ZMIN, 1);
 		const at = (room, size) => Math.max(p, (room - size * nz) / 2);
 		set(nz, (b.w * nz > r.width - 2 * p ? p : at(r.width, b.w)) - b.x * nz, (b.h * nz > r.height - low - 2 * p ? p : (r.height - low - b.h * nz) / 2) - b.y * nz, anim);
 	};
@@ -259,9 +259,12 @@ const boot = (signal) => {
 		const i = $$('.ui-menu-item', menu), j = i.indexOf(d.activeElement); e.preventDefault(); i[(j + (e.key === 'ArrowDown' ? 1 : -1) + i.length) % i.length].focus();
 	});
 
-	/* boot: fit once the viewport has a size (it has none while the list view is shown) */
+	/* a phone starts with the list; a choice already made here is kept */
+	if (!("picked" in cv.dataset)) { const list = $('#cv-v-list'); if (list && matchMedia('(max-width: 760px)').matches) list.checked = true; cv.dataset.picked = ''; }
+	/* boot: show the whole map once the viewport has a size (it has none while the list view is
+	   shown); the names keep their size as it shrinks */
 	apply(false);
-	const sized = new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false, matchMedia('(max-width: 760px)').matches ? 0.6 : 0.7); } });
+	const sized = new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false); } });
 	sized.observe(view);
 	show(); hl(sel);
 	signal.addEventListener('abort', () => { sized.disconnect(); watch.disconnect(); cancelAnimationFrame(raf); }, { once: true });
