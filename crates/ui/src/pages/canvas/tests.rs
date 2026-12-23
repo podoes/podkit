@@ -159,6 +159,9 @@ async fn canvas_page_draws_the_nodes_the_list_and_the_keyboard_model(db: PgPool)
 	assert_contains(main, "Project map");
 	assert_contains(main, "/static/canvas.js?v=");
 	assert_contains(main, "data-wire");
+	// The inspector holds one panel per node, one of them shown.
+	assert_contains(main, "id=\"cv-inspector\"");
+	assert_eq!(main.matches("data-inspect=\"").count(), 2);
 	// The head switches back to the environment's resource list and creates in it.
 	let env_url = format!("/teams/{}/projects/{}/production", ui.team, ui.project);
 	assert_contains(

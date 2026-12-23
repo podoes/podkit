@@ -316,7 +316,7 @@ pub fn inspector_status(n: &Node, flip: bool) -> Markup {
 	html! { span class="ui-cv-is" id={ "cv-is-" (n.key) } { (status_badge(n.status, flip)) } }
 }
 
-/// What a link means, beside its other end: "variable · DATABASE_URL".
+/// What a link means, beside its other end: "variable · `DATABASE_URL`".
 fn link_words(e: &podkit_core::projects::graph::Edge) -> String {
 	match e.kind {
 		EdgeKind::Variable => format!("variable \u{b7} {}", e.label),

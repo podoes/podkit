@@ -4,7 +4,8 @@
    links, and menu and popover placement. A wire is two events on #cv that Datastar turns
    into server requests (cv-wire, cv-unlink); the server answers with the popover to
    confirm. Vanilla, no dependencies, loaded only on the canvas page.
-   again (document listeners, observers, frames) when the page is left. */
+   One canvas per page: `boot` takes up the #cv that is there and `signal` takes it all down again
+   (document listeners, observers, frames) when the page is left. */
 const boot = (signal) => {
 	const d = document, $ = (s, r = d) => r.querySelector(s), $$ = (s, r = d) => [...r.querySelectorAll(s)];
 	const cv = $('#cv'), view = $('#cv-view'), world = $('#cv-world'), live = $('#cv-live'), pop = $('#cv-pop'), menu = $('#cv-menu'), tip = $('#cv-tip'), linking = $('#cv-linking');

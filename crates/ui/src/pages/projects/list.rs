@@ -313,7 +313,7 @@ fn create_dialog(team: TeamId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="project-create-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create project" }
+				data-busy-label="Creating\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create project" }
 		},
 	)
 }
@@ -336,7 +336,7 @@ fn rename_dialog(team: TeamId) -> Markup {
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="project-rename-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
+				data-busy-label="Saving\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
 		},
 	)
 }
@@ -363,7 +363,7 @@ fn delete_dialog(team: TeamId) -> Markup {
 				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
 			}
 			button type="submit" form="project-delete-form" class=(BUTTON_DANGER)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete project" }
+				data-busy-label="Deleting\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete project" }
 		},
 	)
 }

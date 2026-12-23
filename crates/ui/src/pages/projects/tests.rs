@@ -1199,6 +1199,24 @@ async fn a_running_application_with_a_build_on_its_way_shows_both_and_counts_as_
 	assert_contains(main, "Building\u{2026}");
 	// The banner names what is on its way, and the summary counts it as running and building.
 	assert_contains(main, "class=\"ui-res-deploy\"");
+	for step in ["Clone", "Build", "Start", "Health check", "Switch traffic"] {
+		assert_contains(main, step);
+	}
+	// A push names the deployment by the first line of its commit.
+	sqlx::query(
+		"INSERT INTO autodeploy_pushes (application_id, git_ref, message, state, deployment_id) \
+		 SELECT application_id, 'refs/heads/main', $1, 'deployed', id FROM deployments WHERE status = 'building'",
+	)
+	.bind("Cache <the> prices\n\nLong body")
+	.execute(&db)
+	.await
+	.unwrap();
+	let (_, _, titled) = get_html(&app, &uri, Some(&cookie)).await;
+	assert_contains(
+		page_main(&titled),
+		"\u{201c}Cache &lt;the&gt; prices\u{201d}",
+	);
+	assert_not_contains(&titled, "Long body");
 	assert_contains(main, "The old version is still serving");
 	assert_contains(main, "2 running · 1 building");
 	// Still changing: the region polls, and the page remembers both states.

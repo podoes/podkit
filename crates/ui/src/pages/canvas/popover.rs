@@ -200,7 +200,7 @@ pub fn popover(
 					}
 					@if let Some(plan) = plan {
 						button type="submit" class=(if unlink { BUTTON_DANGER } else { BUTTON }) autofocus[!unlink]
-							"data-indicator:_busy" "data-attr:disabled"="$_busy" { (primary(plan, mode)) }
+							data-busy-label="Applying\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { (primary(plan, mode)) }
 					}
 				}
 			}

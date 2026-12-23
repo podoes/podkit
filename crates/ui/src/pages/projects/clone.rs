@@ -18,7 +18,7 @@ use tower_cookies::Cookies;
 
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, button_class, card, card_content,
-	card_section, dialog, dialog_cancel, icon, log_viewer,
+	card_section, dialog, dialog_cancel, icon, log_viewer, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -222,8 +222,19 @@ pub async fn clone_dialog(
 						name="clone-slug" placeholder="e.g. staging" "data-bind"="cloneSlug";
 					span class="ui-hint" { "Added to the end of every name, slug and default domain: " code class="font-mono" { "shop-staging" } "." }
 				}
+				// Everything of the environment is copied; there is nothing to untick.
+				div class="ui-clone-what" {
+					p id="clone-what" class="ui-clone-what-h" { "Copy" }
+					ul aria-labelledby="clone-what" {
+						li { (icon("check")) "Apps and their settings" }
+						li { (icon("check")) "Databases, stacks and models" }
+						li { (icon("check")) "Volumes and variables" }
+						li class="ui-clone-later" { (icon("minus")) "External resources" (soon_tag()) }
+						li class="ui-clone-later" { (icon("minus")) "Storage buckets" (soon_tag()) }
+					}
+				}
 				fieldset class="ui-clone-options" {
-					legend { "Copy" }
+					legend { "Options" }
 					label class="ui-check" {
 						input type="checkbox" class=(CHECKBOX) name="clone-blank" "data-bind"="cloneBlank";
 						span {
@@ -274,7 +285,7 @@ pub async fn clone_dialog(
 		&html! {
 			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
 			button type="submit" form="environment-clone-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Clone" }
+				data-busy-label="Cloning\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Clone" }
 		},
 	)
 }

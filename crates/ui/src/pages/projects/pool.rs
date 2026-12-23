@@ -98,7 +98,7 @@ pub(super) async fn section(
 					}
 					p class="text-sm text-destructive" role="alert" "data-show"="$_pool_error" "data-text"="$_pool_error" style="display: none" {}
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_pool_busy" "data-attr:disabled"="$_pool_busy" { "Save servers" }
+						button type="submit" class=(BUTTON_OUTLINE) data-busy-label="Saving\u{2026}" "data-indicator:_pool_busy" "data-attr:disabled"="$_pool_busy" { "Save servers" }
 					}
 				}
 			} @else if picks.pool().is_empty() {
