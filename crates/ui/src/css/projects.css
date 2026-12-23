@@ -1,2 +1,65 @@
-/* Styles of projects, the canvas, create-resource and templates. Added after components.css, in file name order (build.rs);
-   shared pieces belong in components.css. */
+/* Projects, an environment's page, the canvas inspector and the project-level forms. Loaded
+   after components.css, so a rule here refines the shared one of the same weight. */
+
+/* == an environment ================================================================== */
+
+.ui-res-deploy { gap: var(--s-4); }
+.ui-res-deploy::after { content: none; }
+.ui-res-deploy-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2) var(--s-5); }
+.ui-res-deploy-h h2 { min-width: 0; }
+
+.ui-res-chart-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2) var(--s-4); }
+.ui-res-chart > .ui-trend { height: 11rem; margin-top: 0; }
+.ui-res-deploys { display: inline-flex; align-items: center; gap: var(--s-3); font-size: var(--fs-sm); color: var(--muted-foreground); }
+.ui-res-deploys > span { width: 3px; height: 14px; background-color: var(--primary); }
+.ui-res-axis { display: flex; justify-content: space-between; gap: var(--s-3); margin-top: calc(-1 * var(--s-3)); font-size: var(--fs-xs); color: var(--muted-foreground); }
+.ui-res-nodata { font-size: var(--fs-sm); color: var(--muted-foreground); }
+
+/* The filter is rarely needed with a handful of resources, so it is folded away. */
+.ui-res-find > summary { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 2.25rem; border-radius: var(--r-xs); color: var(--muted-foreground); font-size: var(--fs-sm); cursor: pointer; list-style: none; }
+.ui-res-find > summary::-webkit-details-marker { display: none; }
+.ui-res-find > summary:hover { color: var(--foreground); }
+.ui-res-find > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ui-res-find[open] > summary { margin-block-end: var(--s-3); }
+
+/* A card: the source's tile and the name, the address beside the memory, then where the code
+   comes from over the memory of the last day. */
+.ui-res-tile { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--r-sm); background-color: var(--secondary); color: var(--ink-soft); font-size: 1.125rem; }
+.ui-res-list > .ui-res { grid-template-areas: "logo main status" "meta meta metrics" "sub sub sub" "spark spark spark"; row-gap: var(--s-3); }
+.ui-res-list > .ui-res[data-busy] { border-color: var(--primary); }
+.ui-res-list .ui-res-url { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+.ui-res-list .ui-res-spark svg { height: 3rem; }
+.ui-res-metrics { justify-self: end; justify-content: flex-end; gap: var(--s-4); font-family: var(--font-sans); font-size: var(--fs-sm); }
+.ui-res-metrics > div:first-child { font-size: var(--fs-xs); }
+.ui-res-metrics > div:last-child { color: var(--foreground); }
+.ui-res-metrics > div:last-child > dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A row: everything on one line where there is room. */
+.ui-res-row { grid-template-columns: 2.25rem minmax(5rem, 7.5rem) minmax(0, 1fr) auto auto; grid-template-areas: "logo main sub metrics status"; column-gap: var(--s-4); }
+.ui-res-row .ui-res-sub { flex-wrap: nowrap; }
+.ui-res-row .ui-res-sub > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-res-row .ui-res-when, .ui-res-row .ui-res-metrics > div:first-child { display: none; }
+@container ui-card (max-width: 34rem) {
+	.ui-res-row { grid-template-columns: 2.25rem minmax(0, 1fr) auto; grid-template-areas: "logo main status" "logo sub status" ". metrics metrics"; }
+	.ui-res-row .ui-res-metrics { justify-self: start; }
+	.ui-res-row .ui-res-sub { flex-wrap: wrap; }
+	.ui-res-row .ui-res-sub > span:first-child { white-space: normal; }
+}
+
+/* What another area will list here: named, tagged "Soon" and drawn with a dashed tile. */
+.ui-res-soon { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--card-pad); border-block-start: var(--bw) solid var(--border); color: var(--muted-foreground); }
+.ui-res-soon:first-child { border-block-start: 0; }
+.ui-res-soon .ui-res-tile { flex: none; border: var(--bw) dashed var(--border-emphasis); background: none; color: var(--muted-foreground); }
+.ui-res-soon-t { font-weight: var(--fw-medium); }
+.ui-res-soon-w { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+
+.ui-res-more .ui-res-activity { border: 0; background: none; box-shadow: none; padding-inline: 0; }
+.ui-res-about { display: grid; gap: var(--s-2); }
+
+@media (max-width: 640px) {
+	/* On a phone the resources come first; the charts follow them. */
+	.ui-res-page > .ui-res-charts { order: 1; }
+	.ui-res-page > .ui-res-more { order: 2; }
+	.ui-res-list .ui-res-spark, .ui-res-chart > .ui-trend + .ui-res-axis { display: none; }
+	.ui-res-chart > .ui-trend { height: 7rem; }
+}

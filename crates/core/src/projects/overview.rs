@@ -943,6 +943,35 @@ pub async fn recent_deployments(
 		.collect())
 }
 
+/// The first line of the commit message of the push that queued `deployment`, when a push
+/// did; a deploy started by hand has none. Needs `read deployment` on the team.
+pub async fn commit_title(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	deployment: DeploymentId,
+) -> AppResult<Option<String>> {
+	allow_deployments(db, user, team).await?;
+	// A runtime query, not the macro: it is small and keeps the offline query cache as it is.
+	let message: Option<String> = sqlx::query_scalar(
+		"SELECT pu.message FROM autodeploy_pushes pu
+		 JOIN deployments d ON d.id = pu.deployment_id
+		 JOIN applications a ON a.id = d.application_id
+		 JOIN projects p ON p.id = a.project_id
+		 WHERE d.id = $1 AND p.team_id = $2
+		 ORDER BY pu.id DESC LIMIT 1",
+	)
+	.bind(deployment.0)
+	.bind(team.0)
+	.fetch_optional(db)
+	.await?
+	.flatten();
+	Ok(message.and_then(|m| {
+		let line = m.lines().next().unwrap_or_default().trim();
+		(!line.is_empty()).then(|| line.chars().take(120).collect())
+	}))
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

@@ -386,7 +386,6 @@ async fn list_page(
 			&html! { (icon("plus")) "New project" },
 		))
 	};
-	let resources: usize = cards.iter().map(|c| c.logos.len()).sum();
 	// A team with no project yet is on its first run: point it at the guided setup, until it
 	// is finished or dismissed.
 	let first_run = if cards.is_empty() {
@@ -408,12 +407,12 @@ async fn list_page(
 			header class="ui-page-head" {
 				div class="ui-page-title" {
 					h1 { "Projects" }
-					p class="ui-lede" { "Each project holds environments, and each environment its apps, databases and models." }
+					p class="ui-lede" { "Each project holds environments, and each environment its apps, databases, models and volumes." }
 				}
 				@if can_create {
 					div class="ui-page-actions" {
 						a class=(button_class(Variant::Outline, Size::Md)) href=(format!("/teams/{}/import", ctx.team.id)) {
-							(icon("upload")) "Import"
+							(icon("download")) "Import"
 						}
 						(new_button)
 					}
@@ -436,10 +435,6 @@ async fn list_page(
 				))
 			} @else {
 				(filter_bar(ctx.team.id, &view))
-				ul class="ui-proj-summary" aria-label="Team summary" {
-					li { b { (cards.len()) } @if cards.len() == 1 { " project" } @else { " projects" } }
-					li { b { (resources) } @if resources == 1 { " resource" } @else { " resources" } }
-				}
 				(project_grid(&ctx, &cards, &view, now))
 			}
 			@if can_create { (create_dialog(ctx.team.id)) }
