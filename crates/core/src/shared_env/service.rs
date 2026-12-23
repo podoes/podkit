@@ -385,7 +385,8 @@ pub async fn inherited(
 /// writes the reference can read what it resolves to from inside the resource.
 ///
 /// # Errors
-/// `Forbidden` without `read database` and `update database`, the two revealing takes.
+/// `Forbidden` without `read database` and `update database`, the two revealing takes;
+/// `MissingScope` for an API token without `read:sensitive`.
 pub async fn authorize_refs<'a>(
 	db: &PgPool,
 	user: UserId,
@@ -398,6 +399,7 @@ pub async fn authorize_refs<'a>(
 			.any(resolve::Reference::reads_password)
 	});
 	if reveals {
+		crate::auth::tokens::require_reveal()?;
 		for action in [Action::Read, Action::Update] {
 			authorize(db, user, team, action, Resource::Database).await?;
 		}

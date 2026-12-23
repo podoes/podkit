@@ -23,7 +23,7 @@ use time::OffsetDateTime;
 
 use crate::ids::{ApiTokenId, ProjectId, TeamId, UserId};
 
-pub use gate::gate;
+pub use gate::{gate, require_reveal};
 pub(crate) use routes::TokenResponse;
 pub use routes::{expiry, router};
 

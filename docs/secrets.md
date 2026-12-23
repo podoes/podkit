@@ -34,7 +34,8 @@ Typing the secret again with the new address stores it for that address. A chang
 `${{db.<name>.url}}` and `${{db.<name>.password}}` give the database's password to the
 application or stack that holds them, where anyone who can read its environment sees it. Saving
 such a value therefore takes what revealing the password takes: permission to view and change
-databases. `.host`, `.port`, `.user` and `.name` need only the permission to set variables. The
+databases, and for an API token the `read:sensitive` scope. `.host`, `.port`, `.user` and
+`.name` need only the permission to set variables. The
 password is not stored in the variable, and no page, API response or audit entry shows what a
 reference resolved to. See [variable references](environments.md#variable-references).
 

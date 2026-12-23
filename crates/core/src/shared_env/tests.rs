@@ -262,4 +262,54 @@ mod databases {
 		}
 		set("${{db.main.host}}").await.unwrap();
 	}
+
+	#[db_test(migrator = "crate::db::MIGRATOR")]
+	async fn shared_env_a_token_writes_a_password_reference_only_with_read_sensitive(db: PgPool) {
+		let f = alice(&db).await;
+		let base = format!("/api/v1/teams/{}/projects/{}", f.team, f.project);
+		let body = json!({
+			"name": "web", "slug": "web", "server_id": f.server,
+			"image": "nginx:1.27", "container_port": 80,
+		});
+		let app = post(&f.app, &f.token, &format!("{base}/applications"), body).await["id"]
+			.as_i64()
+			.unwrap();
+		let vars = format!("{base}/applications/{app}/env-vars");
+		let stack = |value: &str| {
+			json!({
+				"name": "jobs", "server_id": f.server, "env": { "URL": value },
+				"compose_yaml": "services:\n  web:\n    image: nginx:1.27\n",
+			})
+		};
+		let reference = "${{db.main.url}}";
+		for (scopes, allowed) in [
+			(json!(["read", "write"]), false),
+			(json!(["read:sensitive", "write"]), true),
+		] {
+			let made = post(
+				&f.app,
+				&f.token,
+				&format!("/api/v1/teams/{}/api-tokens", f.team),
+				json!({ "name": format!("ci {allowed}"), "scopes": scopes }),
+			)
+			.await;
+			let token = made["secret"].as_str().unwrap();
+			for (uri, body) in [
+				(vars.clone(), json!({ "key": "URL", "value": reference })),
+				(
+					format!("{vars}/bulk"),
+					json!({ "text": format!("URL={reference}") }),
+				),
+				(format!("{base}/stacks"), stack(reference)),
+			] {
+				let (status, answer) = call(&f.app, "POST", &uri, Some(token), Some(body)).await;
+				assert_eq!(status.is_success(), allowed, "{uri}: {status} {answer}");
+				if !allowed {
+					assert!(answer.to_string().contains("read:sensitive"), "{answer}");
+				}
+			}
+			let host = json!({ "key": "HOST", "value": "${{db.main.host}}" });
+			post(&f.app, token, &vars, host).await;
+		}
+	}
 }
