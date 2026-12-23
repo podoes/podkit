@@ -273,6 +273,8 @@ pub struct AppState {
 	pub setup: Arc<crate::auth::setup::SetupToken>,
 	/// Cancelled on SIGINT/SIGTERM; long-lived streams end on it so graceful shutdown can drain.
 	pub shutdown: tokio_util::sync::CancellationToken,
+	/// How often an open terminal or stream rechecks its person's access: see `auth::access`.
+	pub access_recheck: std::time::Duration,
 	/// The billing provider of this build (`cloud` feature; see `docs/cloud-extension.md`).
 	#[cfg(feature = "cloud")]
 	pub billing: crate::billing::Billing,

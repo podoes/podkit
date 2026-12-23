@@ -503,6 +503,51 @@ async fn owner_role(tx: &mut PgConnection) -> AppResult<i64> {
 	)
 }
 
+/// Takes every second factor off an account whose person lost them, or had one added by
+/// somebody else: authenticator app, passkeys, recovery codes and any half-done sign-in or
+/// enrolment. Their sessions end. API tokens stay, as after a password reset. Refused for the
+/// administrator, like suspending them.
+///
+/// # Errors
+/// `NotFound` for anyone but the administrator and for an unknown person, `Validation` for
+/// the administrator.
+pub async fn reset_second_factors(db: &PgPool, admin: UserId, id: UserId) -> AppResult<UserRow> {
+	require(db, admin).await?;
+	let mut tx = db.begin().await?;
+	let is_admin: bool =
+		sqlx::query_scalar("SELECT instance_admin FROM users WHERE id = $1 FOR UPDATE")
+			.bind(id.0)
+			.fetch_optional(&mut *tx)
+			.await?
+			.ok_or(ServerError::NotFound)?;
+	if is_admin {
+		return Err(ServerError::Validation(
+			"The administrator's second factors cannot be reset here: they are removed on their own Security page."
+				.to_owned(),
+		));
+	}
+	for sql in [
+		"DELETE FROM totp_credentials WHERE user_id = $1",
+		"DELETE FROM passkeys WHERE user_id = $1",
+		"DELETE FROM recovery_codes WHERE user_id = $1",
+		"DELETE FROM sessions WHERE user_id = $1",
+		"DELETE FROM auth_flows WHERE user_id = $1",
+	] {
+		sqlx::query(sql).bind(id.0).execute(&mut *tx).await?;
+	}
+	let row = user_row(&mut *tx, id).await?;
+	tx.commit().await?;
+	record(
+		db,
+		admin,
+		"admin.user_second_factors_reset",
+		Target::new("user", id).named(&row.name),
+		Diff::new().set("email", row.email.clone()),
+	)
+	.await;
+	Ok(row)
+}
+
 /// Deletes a person and what is theirs alone: memberships, sessions, tokens, two-step
 /// verification, passkeys, linked sign-ins, and the invitations sent to their address.
 /// What they made in a team stays with the team (rows that point at them lose the

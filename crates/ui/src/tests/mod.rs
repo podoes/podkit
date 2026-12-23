@@ -21,6 +21,7 @@ mod routes;
 mod session_cookie;
 mod shared_env;
 mod sso;
+mod stream_access;
 mod suspended;
 mod tailscale;
 mod throttle;

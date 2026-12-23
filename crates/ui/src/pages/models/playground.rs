@@ -24,7 +24,6 @@ use futures_util::stream::{self, BoxStream};
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
-use tokio_util::sync::CancellationToken;
 
 use super::model_url;
 use crate::components::{Size, Variant, button_class, empty_state, icon};
@@ -32,6 +31,8 @@ use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::js_string;
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ModelId, ProjectId, TeamId};
 use podkit_core::links::playground::{self as chat_service, ChatEvent, Message};
@@ -341,7 +342,7 @@ impl Run {
 /// Streams one exchange as Datastar patches. Everything the model said is
 /// escaped by maud; `events` is whatever the gateway produced.
 pub(super) fn respond(
-	shutdown: CancellationToken,
+	access: StreamAccess,
 	prompt: String,
 	history: Vec<Message>,
 	events: BoxStream<'static, ChatEvent>,
@@ -381,7 +382,7 @@ pub(super) fn respond(
 		}
 	})
 	.flat_map(|events| stream::iter(events.into_iter().map(Ok::<_, Infallible>)))
-	.take_until(shutdown.cancelled_owned());
+	.take_until(async move { access.over().await });
 	Sse::new(out)
 		.keep_alive(KeepAlive::default())
 		.into_response()
@@ -390,6 +391,7 @@ pub(super) fn respond(
 async fn chat(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, model)): Path<(TeamId, ProjectId, ModelId)>,
 	ReadSignals(sig): ReadSignals<ChatSignals>,
 ) -> Response {
@@ -402,7 +404,8 @@ async fn chat(
 	match chat_service::chat(&s, ctx.user.id, ctx.team.id, project, model, &messages).await {
 		Ok(events) => {
 			messages.pop();
-			respond(s.shutdown.clone(), prompt, messages, events)
+			let access = StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id);
+			respond(access, prompt, messages, events)
 		}
 		Err(e) => error::action(&e),
 	}

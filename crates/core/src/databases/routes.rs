@@ -11,6 +11,8 @@ use super::service::{self, Connection, CreateInput, SettingsInput};
 use super::{Database, DatabaseStatus, EngineKind};
 use crate::applications::routes::log_events;
 use crate::auth::AuthUser;
+use crate::auth::SessionToken;
+use crate::auth::access::StreamAccess;
 use crate::environments::EnvironmentFilter;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, ProjectId, ServerId, TeamId};
@@ -308,10 +310,12 @@ async fn remove(
 async fn logs(
 	State(s): State<AppState>,
 	user: AuthUser,
+	token: SessionToken,
 	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
 	Query(params): Query<LogsParams>,
 ) -> AppResult<impl IntoResponse> {
 	let events =
 		service::container_logs(&s, user.id, team, project, id, params.tail, params.follow).await?;
-	Ok(Sse::new(log_events(events, s.shutdown.clone())).keep_alive(KeepAlive::default()))
+	let access = StreamAccess::watch(&s, token, user.id, team);
+	Ok(Sse::new(log_events(events, access)).keep_alive(KeepAlive::default()))
 }

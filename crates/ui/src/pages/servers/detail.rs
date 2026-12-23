@@ -26,6 +26,8 @@ use crate::live::{job_log, log_view};
 use crate::pages::projects::cards::relative_time;
 use crate::status::{Status, poll, status_badge};
 use crate::{error, sse};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::infrastructure::service::{self as infrastructure_service, Tenant};
@@ -563,10 +565,16 @@ async fn status(
 async fn bootstrap_log(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, id)): Path<(TeamId, ServerId)>,
 ) -> Response {
 	match service::get(&s.db, ctx.user.id, ctx.team.id, id).await {
-		Ok(found) => job_log(&s, found.bootstrap.map(|j| j.id), LOG_ID),
+		Ok(found) => job_log(
+			&s,
+			found.bootstrap.map(|j| j.id),
+			LOG_ID,
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => error::action(&e),
 	}
 }

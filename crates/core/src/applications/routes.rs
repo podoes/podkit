@@ -13,6 +13,8 @@ use tracing::warn;
 
 use super::service::{self, AppInput, ApplicationView};
 use crate::auth::AuthUser;
+use crate::auth::SessionToken;
+use crate::auth::access::StreamAccess;
 use crate::change::Change;
 use crate::deployments::{self, DeploymentResponse};
 use crate::environments::EnvironmentFilter;
@@ -400,11 +402,13 @@ fn default_follow() -> bool {
 
 /// Streams the running container's stdout/stderr as server-sent events
 /// (`event: log`, data `{"stream","line"}`), proxied from the server agent
-/// until the container exits or the client disconnects (`event: end`).
+/// until the container exits, the client disconnects or the caller's access ends
+/// (`event: end`).
 /// `?tail=` is capped at 5000 lines. Caller must hold `read application`.
 pub async fn logs(
 	State(s): State<AppState>,
 	user: AuthUser,
+	token: SessionToken,
 	Path((team, project, id)): Path<(TeamId, ProjectId, ApplicationId)>,
 	Query(params): Query<LogsParams>,
 ) -> AppResult<impl IntoResponse> {
@@ -419,38 +423,35 @@ pub async fn logs(
 	)
 	.await?;
 
-	Ok(Sse::new(log_events(events, s.shutdown.clone())).keep_alive(KeepAlive::default()))
+	let access = StreamAccess::watch(&s, token, user.id, team);
+	Ok(Sse::new(log_events(events, access)).keep_alive(KeepAlive::default()))
 }
 
 pub fn log_events(
 	events: BoxStream<'static, Result<proto::Event, ServerError>>,
-	shutdown: tokio_util::sync::CancellationToken,
+	access: StreamAccess,
 ) -> impl Stream<Item = Result<SseEvent, Infallible>> {
-	futures_util::stream::unfold(Some(events), move |events| {
-		let shutdown = shutdown.clone();
-		async move {
-			let mut events = events?;
-			loop {
-				let next = tokio::select! {
-					biased;
-					() = shutdown.cancelled() => None,
-					next = events.next() => next,
-				};
-				match agent_log_step(next) {
-					AgentLogStep::Line { stream, line } => {
-						let data =
-							serde_json::json!({ "stream": stream, "line": line }).to_string();
-						return Some((
-							Ok(SseEvent::default().event("log").data(data)),
-							Some(events),
-						));
-					}
-					AgentLogStep::Skip => {}
-					AgentLogStep::End { .. } => break,
+	futures_util::stream::unfold(Some((events, access)), |state| async move {
+		let (mut events, access) = state?;
+		loop {
+			let next = tokio::select! {
+				biased;
+				() = access.over() => None,
+				next = events.next() => next,
+			};
+			match agent_log_step(next) {
+				AgentLogStep::Line { stream, line } => {
+					let data = serde_json::json!({ "stream": stream, "line": line }).to_string();
+					return Some((
+						Ok(SseEvent::default().event("log").data(data)),
+						Some((events, access)),
+					));
 				}
+				AgentLogStep::Skip => {}
+				AgentLogStep::End { .. } => break,
 			}
-			Some((Ok(SseEvent::default().event("end")), None))
 		}
+		Some((Ok(SseEvent::default().event("end")), None))
 	})
 }
 

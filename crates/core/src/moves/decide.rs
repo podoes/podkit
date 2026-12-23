@@ -95,8 +95,11 @@ pub struct Facts {
 	pub has_image: bool,
 	/// Named volumes (`volumes` rows).
 	pub volumes: usize,
-	/// The caller picked a backup destination for the volume data.
+	/// There is a destination for the volume data: the caller picked one, or, when
+	/// `borrowed`, the application's team has chosen its own on every volume.
 	pub backup_target: bool,
+	/// The source server is lent to the application's team, not its own.
+	pub borrowed: bool,
 	/// A move of this application is queued or running.
 	pub moving: bool,
 	/// A deploy of it is queued, building or deploying.
@@ -237,6 +240,10 @@ pub fn decide(f: &Facts) -> Verdict {
 		if !source_reachable {
 			refusals.push(format!(
 				"Its volume data is on {from_name}, which does not answer, so it cannot be copied. Restore a volume backup on the target instead."
+			));
+		} else if !f.backup_target && f.borrowed {
+			refusals.push(format!(
+				"{from_name} is lent to its team, and its volume data only goes through that team's own backup destinations: it has to choose one on the Backups page of each volume."
 			));
 		} else if !f.backup_target {
 			refusals.push(format!(
