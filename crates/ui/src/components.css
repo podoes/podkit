@@ -1070,8 +1070,9 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-sidebar::backdrop { background-color: color-mix(in oklab, var(--background) 70%, transparent); }
 	.ui-side-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted-foreground); cursor: pointer; }
 	.ui-sidebar .ui-nav-link, .ui-sidebar .ui-side-letter { min-height: 44px; }
-	.ui-sidebar .ui-side-letter { width: 44px; }
-	.ui-side-foot { flex-wrap: wrap; }
+	.ui-side-letters { flex: 1; }
+	.ui-side-letters > li { flex: 1 1 0; min-width: 0; }
+	.ui-sidebar .ui-side-letter { width: 100%; }
 	.ui-sidebar .ui-user-trigger, .ui-sidebar .ui-side-settings { width: 44px; height: 44px; }
 	.ui-bar-menu { display: grid; }
 

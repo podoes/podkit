@@ -204,7 +204,7 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 
 	[
 		("Team", "users", team),
-		("Connections", "network", connections),
+		("Connections", "link", connections),
 		("This podkit", "server", here),
 		("You", "user", you),
 	]
@@ -258,7 +258,7 @@ pub fn settings_entry(ctx: &TeamCtx) -> NavItem {
 	item(
 		"Settings",
 		format!("/teams/{}/settings", ctx.team.id),
-		"settings",
+		"sliders-horizontal",
 	)
 }
 
