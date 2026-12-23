@@ -18,7 +18,7 @@ use crate::sse::js_string;
 use podkit_core::auth::permission::Action;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::projects::graph::layout::{COL_GAP, Layout, route};
-use podkit_core::projects::graph::{DomainNode, Edge, EdgeKind, Graph, Node, NodeKey, rules};
+use podkit_core::projects::graph::{Edge, EdgeKind, Graph, Node, NodeKey, rules};
 use podkit_core::projects::overview::ResourceKind;
 use podkit_core::volumes::VolumeKind;
 
@@ -105,6 +105,14 @@ impl<'a> Cx<'a> {
 			ResourceKind::Model => format!("{base}/models/{}", key.id),
 			ResourceKind::Stack => format!("{base}/stacks/{}", key.id),
 			ResourceKind::Volume => format!("{base}/volumes/{}", key.id),
+			// The page of the domain, under the application of the route that names it.
+			ResourceKind::Domain => self
+				.graph
+				.node(key)
+				.and_then(|n| n.domain.as_ref())
+				.map_or_else(String::new, |d| {
+					format!("{}/domains/{}", self.node_href(d.app), key.id)
+				}),
 		}
 	}
 
@@ -117,6 +125,7 @@ impl<'a> Cx<'a> {
 		match e.kind {
 			EdgeKind::Variable => format!("{}/env", self.node_href(e.from)),
 			EdgeKind::Gateway | EdgeKind::Mount => self.node_href(e.to),
+			EdgeKind::Route => self.node_href(e.from),
 			EdgeKind::Network => self
 				.graph
 				.node(e.from)
@@ -162,6 +171,9 @@ pub fn cv_icon(name: &str) -> Markup {
 }
 
 fn node_logo(n: &Node) -> Markup {
+	if n.domain.is_some() {
+		return icon("globe");
+	}
 	if let Some(volume) = &n.volume {
 		return icon(if volume.kind == VolumeKind::File {
 			"file-text"
@@ -204,6 +216,7 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	let (x, y) = c.layout.pos.get(&n.key).copied().unwrap_or((0, 0));
 	let id = n.key.to_string();
 	let volume = n.key.kind == ResourceKind::Volume;
+	let domain = n.key.kind == ResourceKind::Domain;
 	let desc = format!(
 		"{}{}{}. ",
 		n.key.kind.label(),
@@ -226,7 +239,7 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	};
 	let env = c.graph.environment(n.environment);
 	html! {
-		li class="ui-cv-node" id={ "n-" (id) } data-id=(id) data-name=(n.name)
+		li class={ "ui-cv-node" @if domain { " ui-cv-dom" } } id={ "n-" (id) } data-id=(id) data-name=(n.name)
 			data-kind=(n.key.kind.slug()) data-env=(n.environment) data-env-name=[env.map(|e| e.name.as_str())]
 			data-status=(status_data(n.status)) data-href=(c.node_href(n.key))
 			data-x=(x) data-y=(y) data-targets=(targets) style={ "--x:" (x) "px;--y:" (y) "px" }
@@ -244,7 +257,10 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 				(status_badge(n.status, flip)) (scan_badge(n))
 				@if redeploys { span class="ui-cv-redeploys" { "Redeploys" } }
 			}
-			span class="ui-cv-port ui-cv-port-in" aria-hidden="true" {}
+			// Traffic only flows out of a domain.
+			@if !domain {
+				span class="ui-cv-port ui-cv-port-in" aria-hidden="true" {}
+			}
 			// A volume is only ever mounted: nothing is dragged out of it.
 			@if !volume {
 				span class="ui-cv-port ui-cv-port-out" aria-hidden="true" {}
@@ -253,32 +269,14 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	}
 }
 
-/// The page of an application's domains.
-fn domains_href(c: &Cx<'_>, d: &DomainNode) -> String {
-	format!("{}/domains", c.node_href(d.app))
-}
-
-/// A hostname that leads in, left of its application. It is a link to the application's
-/// domains, not a resource: there is nothing to wire and no panel.
-fn domain_node(c: &Cx<'_>, d: &DomainNode) -> Markup {
-	let (x, y) = c.layout.domains.get(&d.id).copied().unwrap_or((0, 0));
-	let id = d.dom_id();
-	html! {
-		li class="ui-cv-node ui-cv-dom" id={ "n-" (id) } data-x=(x) data-y=(y) style={ "--x:" (x) "px;--y:" (y) "px" } {
-			span class="ui-cv-ic" { (icon("globe")) }
-			a class="ui-cv-open" href=(domains_href(c, d)) title=(d.host) { span class="sr-only" { "Domain " } (d.host) }
-			span class="ui-cv-sub" { (d.detail) @if !d.path.is_empty() { " · " (d.path) } }
-		}
-	}
-}
-
 /// `6 resources · 4 running · 1 failed`.
 fn env_summary(graph: &Graph, env: podkit_core::ids::EnvironmentId) -> String {
 	use std::fmt::Write as _;
+	// A domain's badge is its certificate, not a run state, and it is not one of the resources.
 	let nodes: Vec<&Node> = graph
 		.nodes
 		.iter()
-		.filter(|n| n.environment == env)
+		.filter(|n| n.environment == env && n.key.kind != ResourceKind::Domain)
 		.collect();
 	let mut out = format!(
 		"{} {}",
@@ -342,6 +340,16 @@ fn edge_label(c: &Cx<'_>, e: &podkit_core::projects::graph::Edge) -> String {
 			"Mount {}{}: {} to {}",
 			e.label,
 			if e.read_only { " read only" } else { "" },
+			name(e.from),
+			name(e.to)
+		),
+		EdgeKind::Route => format!(
+			"Route {}: {} to {}",
+			if e.label.is_empty() {
+				"of the whole host"
+			} else {
+				&e.label
+			},
 			name(e.from),
 			name(e.to)
 		),
@@ -411,23 +419,13 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 						data-from=(e.from) data-to=(e.to) data-kind=(e.kind.slug()) data-label=(e.label)
 						data-staged=[mark.slug()] {}
 				}
-				@for (d, geom) in c.graph.domains.iter().zip(&c.layout.routes) {
-					path class="ui-cv-edge" id={ "e-" (d.dom_id()) "-" (d.app) "-route" } d=(geom.d)
-						data-from=(d.dom_id()) data-to=(d.app) data-kind="route" {}
-				}
 			}
 			ul class="ui-cv-nodes" aria-label="Resources" {
-				@for d in &c.graph.domains { (domain_node(c, d)) }
 				@for n in reading_order(c) { (node(c, n, flip.contains(&n.key))) }
 			}
 			div class="ui-cv-elabels" {
-				@for (d, geom) in c.graph.domains.iter().zip(&c.layout.routes) {
-					@if !d.path.is_empty() {
-						span class="ui-cv-elabel" data-from=(d.dom_id()) data-to=(d.app)
-							style={ "--x:" (geom.mid.0) "px;--y:" (geom.mid.1) "px" } { (d.path) }
-					}
-				}
-				@for (e, mark, _, mid) in &drawn {
+				// A route of the whole host has nothing to write.
+				@for (e, mark, _, mid) in drawn.iter().filter(|(e, ..)| !e.label.is_empty()) {
 					button type="button" class="ui-cv-elabel" data-from=(e.from) data-to=(e.to) data-kind=(e.kind.slug())
 						data-label=(e.label) data-href=(c.edge_href(e)) data-staged=[mark.slug()] aria-haspopup="menu"
 						aria-label={ (edge_label(c, e)) (staged_words(*mark)) }
@@ -478,6 +476,8 @@ fn link_words(e: &podkit_core::projects::graph::Edge) -> String {
 			e.label,
 			if e.read_only { " ro" } else { "" }
 		),
+		EdgeKind::Route if e.label.is_empty() => "route".to_owned(),
+		EdgeKind::Route => format!("route \u{b7} {}", e.label),
 	}
 }
 
@@ -502,7 +502,8 @@ fn connection(c: &Cx<'_>, e: &Edge, mark: Mark, outgoing: bool) -> Markup {
 				}
 				span class="ui-cv-conn-k" { (link_words(e)) (staged_words(mark)) }
 			}
-			@if c.can_wire && mark != Mark::Removed {
+			// A domain has to point somewhere: it is moved or deleted, never disconnected.
+			@if c.can_wire && mark != Mark::Removed && e.kind != EdgeKind::Route {
 				button type="button" class={ (button_class(Variant::Outline, Size::Sm)) " ui-cv-off" }
 					aria-haspopup="dialog" aria-label={ "Disconnect " (name) } "data-on:click"=(unlink) { "Disconnect" }
 			}
@@ -559,23 +560,10 @@ fn inspect(c: &Cx<'_>, n: &Node, hidden: bool) -> Markup {
 				}
 			}
 			h3 { "Connections" }
-			@let routes: Vec<&DomainNode> = c.graph.domains.iter().filter(|d| d.app == n.key).collect();
-			@if out.is_empty() && inbound.is_empty() && routes.is_empty() {
+			@if out.is_empty() && inbound.is_empty() {
 				p class="ui-cv-none" { "Nothing is connected yet." }
 			} @else {
 				ul class="ui-cv-conns" {
-					@for d in &routes {
-						li {
-							div {
-								a class="ui-cv-conn-n" href=(domains_href(c, d)) {
-									span aria-hidden="true" { "\u{2190} " }
-									span class="sr-only" { "from " }
-									(d.host)
-								}
-								span class="ui-cv-conn-k" { "route" @if !d.path.is_empty() { " · " (d.path) } }
-							}
-						}
-					}
 					@for (e, mark) in &inbound { (connection(c, e, *mark, false)) }
 					@for (e, mark) in &out { (connection(c, e, *mark, true)) }
 				}
@@ -624,15 +612,11 @@ pub fn inspector(c: &Cx<'_>) -> Markup {
 
 fn connected_to(c: &Cx<'_>, n: &Node) -> Markup {
 	let name = |k: NodeKey| c.graph.node(k).map_or("?", |m| m.name.as_str());
-	let routes: Vec<&DomainNode> = c.graph.domains.iter().filter(|d| d.app == n.key).collect();
 	let links = c.links();
-	let has = links.iter().any(|(e, _)| e.from == n.key || e.to == n.key) || !routes.is_empty();
+	let has = links.iter().any(|(e, _)| e.from == n.key || e.to == n.key);
 	html! {
 		@if has {
 			ul class="ui-cv-links" {
-				@for d in &routes {
-					li { "from " a class="underline" href=(domains_href(c, d)) { (d.host) (d.path) } }
-				}
 				@for (e, mark) in links.iter().filter(|(e, _)| e.from == n.key) {
 					li class=[(*mark == Mark::Removed).then_some("ui-cv-gone")] {
 						"to " b { (name(e.to)) } " "
@@ -895,7 +879,7 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 						li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="staged" d="M0 4h28" {} } "+ Staged" }
 						li { svg viewBox="0 0 28 8" aria-hidden="true" { path d="M0 4h28" {} } span class="ui-cv-gone" { "- Removing" } }
 					}
-					@if !c.graph.domains.is_empty() {
+					@if c.graph.nodes.iter().any(|n| n.domain.is_some()) {
 						li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="r" d="M0 4h28" {} } "Route" }
 					}
 				}

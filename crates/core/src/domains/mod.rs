@@ -2,6 +2,7 @@
 
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DnsProviderId, DomainId, ServerId, TeamId};
+use crate::state::AppState;
 
 pub mod routes;
 pub mod service;
@@ -147,6 +148,82 @@ pub async fn list(
 	.bind(application_id)
 	.fetch_all(db)
 	.await
+}
+
+/// What the proxy routes to `application_id`: its own domains, and the ones pointed at
+/// another application that has not run with them yet.
+pub async fn served(
+	db: impl sqlx::PgExecutor<'_>,
+	application_id: ApplicationId,
+) -> Result<Vec<Domain>, sqlx::Error> {
+	sqlx::query_as(concat!(
+		"SELECT ",
+		columns!(),
+		" FROM custom_domains WHERE application_id = $1 OR moved_from = $1
+		ORDER BY hostname, path_prefix"
+	))
+	.bind(application_id)
+	.fetch_all(db)
+	.await
+}
+
+/// A deployment of `app` now runs with `routing`: the applications that still answered for a
+/// domain it carries are redeployed without it, on the image they run.
+pub(crate) async fn release_moved(
+	state: &AppState,
+	app: ApplicationId,
+	routing: &proto::Routing,
+) -> Result<(), sqlx::Error> {
+	let carried = |host: &str, path: &str| {
+		if path.is_empty() {
+			routing.https_hosts.iter().any(|h| h == host)
+				|| routing.dns_hosts.iter().any(|d| d.host == host)
+				|| routing.tunnel_hosts.iter().any(|h| h == host)
+		} else {
+			routing
+				.paths
+				.iter()
+				.any(|p| p.host == host && p.prefix == path)
+		}
+	};
+	let moved: Vec<(DomainId, ApplicationId, String, String)> = sqlx::query_as(
+		"SELECT id, moved_from, hostname::TEXT, path_prefix::TEXT FROM custom_domains
+		WHERE application_id = $1 AND moved_from IS NOT NULL",
+	)
+	.bind(app)
+	.fetch_all(&state.db)
+	.await?;
+	let mut left: Vec<ApplicationId> = Vec::new();
+	for (id, from, host, path) in moved {
+		if !carried(&host, &path) {
+			continue;
+		}
+		// Cleared first, so the deploy queued below no longer routes it.
+		sqlx::query("UPDATE custom_domains SET moved_from = NULL WHERE id = $1")
+			.bind(id)
+			.execute(&state.db)
+			.await?;
+		if !left.contains(&from) {
+			left.push(from);
+		}
+	}
+	for from in left {
+		let Some(old) = crate::applications::find_by_id(&state.db, from).await? else {
+			continue;
+		};
+		let Some(running) = crate::deployments::latest_running(&state.db, from).await? else {
+			continue;
+		};
+		if let Err(e) =
+			crate::deployments::queue_as(state, &old, None, Some(&running), "domain-move").await
+		{
+			tracing::warn!(
+				application = from.0,
+				"could not redeploy without the moved domain, its next deploy drops it: {e}"
+			);
+		}
+	}
+	Ok(())
 }
 
 /// The names a `redirect_www` rule may take over for its application's HTTP-01 `hosts`:

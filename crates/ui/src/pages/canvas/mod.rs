@@ -7,6 +7,7 @@
 //! the database or decides who may do what.
 
 mod batch;
+mod new_domain;
 mod new_volume;
 mod popover;
 #[cfg(test)]
@@ -64,6 +65,7 @@ pub fn router() -> Router<AppState> {
 		.route(&format!("{P}/apply"), post(apply))
 		.route(&format!("{P}/positions"), put(place).delete(tidy))
 		.route(&format!("{P}/volumes"), post(new_volume::create))
+		.route(&format!("{P}/domains"), post(new_domain::create))
 }
 
 /// What the page and the canvas send back: the two ends, and for an unlink the link's kind and
@@ -228,7 +230,7 @@ fn resources_url(team: TeamId, project: ProjectId, graph: &Graph) -> String {
 	format!("/teams/{team}/projects/{project}/{slug}")
 }
 
-fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server]) -> Markup {
+fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server], add_domain: &Markup) -> Markup {
 	let environments = full.environments.clone();
 	let (graph, shown) = scoped(full, want);
 	let graph = &graph;
@@ -255,6 +257,12 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server]) -> Markup {
 		) {
 		all.extend(more);
 	}
+	let can_add_domain = !add_domain.0.is_empty();
+	if can_add_domain
+		&& let (Some(all), Value::Object(more)) = (signals.as_object_mut(), new_domain::signals())
+	{
+		all.extend(more);
+	}
 	let back = resources_url(ctx.team.id, graph.project.id, graph);
 	html! {
 		div class="ui-wide ui-cv-page" data-signals=(signals.to_string()) {
@@ -275,6 +283,13 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server]) -> Markup {
 							new_volume::ID,
 							&button_class(Variant::Outline, Size::Md),
 							&html! { (icon("hard-drive")) "New volume" },
+						))
+					}
+					@if can_add_domain {
+						(dialog_open_button(
+							crate::pages::apps::domains::ADD,
+							&button_class(Variant::Outline, Size::Md),
+							&html! { (icon("globe")) "Add domain" },
 						))
 					}
 					// The empty state has its own create button: one main action per view.
@@ -299,6 +314,7 @@ fn body(ctx: &TeamCtx, full: Graph, want: &str, servers: &[Server]) -> Markup {
 			@if new_volume {
 				(new_volume::markup(&graph.environments, servers, &c.url("/volumes")))
 			}
+			(add_domain)
 		}
 	}
 }
@@ -320,7 +336,18 @@ async fn page(
 	let servers = new_volume::placeable(&s, &ctx)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let markup = body(&ctx, graph.clone(), &q.env, &servers);
+	let add_domain = if ctx.perms.can(Action::Create, Resource::Domain) {
+		let post = format!(
+			"/teams/{}/projects/{}/canvas/domains",
+			ctx.team.id, graph.project.id
+		);
+		new_domain::markup(&s, &ctx, &scoped(graph.clone(), &q.env).0, &post)
+			.await
+			.map_err(|e| error::page(&ctx, &e))?
+	} else {
+		html! {}
+	};
+	let markup = body(&ctx, graph.clone(), &q.env, &servers, &add_domain);
 	Ok(app_page(&ctx, &title, &crumbs_for(&ctx, &graph), &markup))
 }
 

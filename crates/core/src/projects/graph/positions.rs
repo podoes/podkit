@@ -23,6 +23,7 @@ pub(super) const fn table(kind: ResourceKind) -> &'static str {
 		ResourceKind::Model => "models",
 		ResourceKind::Stack => "stacks",
 		ResourceKind::Volume => "volumes",
+		ResourceKind::Domain => "custom_domains",
 	}
 }
 
@@ -42,6 +43,11 @@ fn row(kind: ResourceKind) -> String {
 			"SELECT $1, v.id, v.environment_id, $3, $4 FROM {table} v
 			JOIN environments e ON e.id = v.environment_id
 			WHERE v.id = $2 AND e.project_id = $5 FOR SHARE OF v"
+		),
+		ResourceKind::Domain => format!(
+			"SELECT $1, d.id, a.environment_id, $3, $4 FROM {table} d
+			JOIN applications a ON a.id = d.application_id
+			WHERE d.id = $2 AND a.project_id = $5 FOR SHARE OF d"
 		),
 	}
 }

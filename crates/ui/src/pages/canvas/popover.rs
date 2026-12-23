@@ -11,7 +11,7 @@ use crate::sse::js_string;
 use podkit_core::projects::graph::EdgeKind;
 use podkit_core::projects::graph::rules::{Change, Intent, Plan, Step};
 use podkit_core::projects::graph::{Graph, NodeKey};
-use podkit_core::projects::overview::ResourceKind;
+use podkit_core::projects::overview::{ResourceKind, ResourceStatus};
 use podkit_core::volumes::VolumeKind;
 
 /// What the popover is about.
@@ -103,6 +103,29 @@ fn rows_of(graph: &Graph, plan: &Plan, step: &Step) -> Vec<(&'static str, Markup
 				small { "The volume and its data stay. Nothing is deleted." }
 			},
 		)),
+		Step::MoveDomain { path, from, to, .. } => {
+			let (old, new) = (name(graph, *from), name(graph, *to));
+			rows.push((
+				"Route",
+				html! {
+					code { (name(graph, plan.ends().0)) (path) } " goes to " code { (new) }
+					small { "Same hostname, same certificate." }
+				},
+			));
+			rows.push((
+				"Then",
+				html! {
+					code { (old) } " keeps answering until "
+					@if graph.node(*to).is_some_and(|n| n.status == ResourceStatus::NotDeployed) {
+						"the first deployment of " code { (new) } " runs"
+					} @else {
+						"the new deployment of " code { (new) } " runs"
+					}
+					", then it is redeployed without the domain."
+					small { "If the deployment fails, the domain stays where it is served now." }
+				},
+			));
+		}
 		Step::Redeploy { node } => rows.push((
 			"Redeploy",
 			if recreates(graph, *node, plan) {
@@ -129,6 +152,7 @@ fn text(graph: &Graph, plan: &Plan, mode: &Mode) -> (String, Markup, Vec<(&'stat
 		(Intent::Network { .. }, false) => format!("Put {a} and {b} on one network"),
 		(Intent::Gateway { .. }, false) => format!("Link {a} to {b}"),
 		(Intent::Mount { .. }, false) => format!("Mount {b} into {a}"),
+		(Intent::Route { .. }, false) => format!("Point {a} at {b}"),
 		(_, false) => format!("Connect {a} to {b}"),
 		(_, true) => format!("Unlink {a} from {b}"),
 	};
@@ -137,7 +161,10 @@ fn text(graph: &Graph, plan: &Plan, mode: &Mode) -> (String, Markup, Vec<(&'stat
 			.iter()
 			.flat_map(|step| rows_of(graph, plan, step)),
 	);
-	if redeploy.is_empty() && !unlink && !matches!(plan.intent, Intent::Network { .. }) {
+	if redeploy.is_empty()
+		&& !unlink
+		&& !matches!(plan.intent, Intent::Network { .. } | Intent::Route { .. })
+	{
 		rows.push((
 			"Redeploy",
 			html! { code { (a) } " has not been deployed yet. The change applies on its first deploy." },
@@ -155,6 +182,10 @@ fn text(graph: &Graph, plan: &Plan, mode: &Mode) -> (String, Markup, Vec<(&'stat
 		(Intent::Network { .. }, false) => html! { "Put both on one network?" },
 		(Intent::Mount { .. }, false) => html! {
 			"Mount " code { (b) } " into " code { (a) }
+			@if redeploy.is_empty() { "?" } @else { " and redeploy it?" }
+		},
+		(Intent::Route { .. }, false) => html! {
+			"Send the requests for " code { (a) } " to " code { (b) }
 			@if redeploy.is_empty() { "?" } @else { " and redeploy it?" }
 		},
 		(_, true) => html! {

@@ -50,7 +50,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The add dialog's id.
-const ADD: &str = "domain-add";
+pub(crate) const ADD: &str = "domain-add";
 
 /// What a custom domain is served over, as a badge: the word is always there.
 fn https_badge(https: bool) -> Markup {
@@ -178,7 +178,14 @@ fn https_banner() -> Markup {
 }
 
 /// The dialog that adds a domain: host, how its certificate is proven, and the path it serves.
-fn add_domain_dialog(team: TeamId, providers: &[DnsProvider], tunnel: bool, add: &str) -> Markup {
+/// `first` holds any field to ask before the hostname, as the canvas asks for the application.
+pub(crate) fn add_domain_dialog(
+	team: TeamId,
+	providers: &[DnsProvider],
+	tunnel: bool,
+	add: &str,
+	first: &Markup,
+) -> Markup {
 	dialog(
 		ADD,
 		"Add a domain",
@@ -186,6 +193,7 @@ fn add_domain_dialog(team: TeamId, providers: &[DnsProvider], tunnel: bool, add:
 		&html! {
 			form id="domain-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
 				(closer(ADD))
+				(first)
 				label class=(LABEL) {
 					"Hostname"
 					input class={ (INPUT) " font-mono" } type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
@@ -287,7 +295,7 @@ async fn domains_page(
 				(card_section("DNS setup", None, None))
 				(card_content(&dns_help(&list.server_host)))
 			}))
-			@if can_create { (add_domain_dialog(ctx.team.id, &list.providers, list.tunnel, &add)) }
+			@if can_create { (add_domain_dialog(ctx.team.id, &list.providers, list.tunnel, &add, &html! {})) }
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Domains, &content).await)
@@ -299,13 +307,45 @@ async fn domains_page(
 	clippy::struct_field_names,
 	reason = "the names are the page's Datastar signals"
 )]
-struct DomainSignals {
+pub(crate) struct DomainSignals {
 	domain_hostname: String,
 	/// A DNS provider id, or empty for HTTP-01.
 	domain_provider: String,
 	domain_path: String,
 	domain_strip: bool,
 	domain_tunnel: bool,
+}
+
+/// Adds what the dialog's signals ask for to `app`.
+pub(crate) async fn create_from(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+	sig: &DomainSignals,
+) -> Result<(), ServerError> {
+	let dns_provider = match sig.domain_provider.trim() {
+		"" => None,
+		id => Some(DnsProviderId(id.parse().map_err(|_| {
+			ServerError::Validation("unknown DNS provider".into())
+		})?)),
+	};
+	domains::create(
+		s,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		app,
+		&domains::NewDomain {
+			hostname: sig.domain_hostname.trim(),
+			dns_provider,
+			path_prefix: &sig.domain_path,
+			strip_prefix: sig.domain_strip,
+			via_tunnel: sig.domain_tunnel,
+		},
+	)
+	.await?;
+	Ok(())
 }
 
 async fn domain_add(
@@ -315,31 +355,8 @@ async fn domain_add(
 	ReadSignals(sig): ReadSignals<DomainSignals>,
 ) -> Response {
 	let Path((_, project, app)) = path;
-	let provider = match sig.domain_provider.trim() {
-		"" => None,
-		id => match id.parse::<i64>() {
-			Ok(id) => Some(DnsProviderId(id)),
-			Err(_) => {
-				return error::action(&ServerError::Validation("unknown DNS provider".into()));
-			}
-		},
-	};
 	let result = async {
-		domains::create(
-			&s,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			app,
-			&domains::NewDomain {
-				hostname: sig.domain_hostname.trim(),
-				dns_provider: provider,
-				path_prefix: &sig.domain_path,
-				strip_prefix: sig.domain_strip,
-				via_tunnel: sig.domain_tunnel,
-			},
-		)
-		.await?;
+		create_from(&s, &ctx, project, app, &sig).await?;
 		refreshed_list(&s, &ctx, project, app).await
 	}
 	.await;

@@ -7,11 +7,13 @@ use super::rules::{self, Batch, Change, MountInput, Plan, Step};
 use super::{Edge, Graph, Node, NodeKey, build};
 use crate::auth::permission::authorize;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, ModelId, NetworkId, ProjectId, StackId, TeamId, UserId, VolumeId};
+use crate::ids::{
+	ApplicationId, DomainId, ModelId, NetworkId, ProjectId, StackId, TeamId, UserId, VolumeId,
+};
 use crate::projects::overview::ResourceKind;
 use crate::shared_env::resolve;
 use crate::state::AppState;
-use crate::{deployments, env_vars, links, networks, stacks, volumes};
+use crate::{deployments, domains, env_vars, links, networks, stacks, volumes};
 
 /// What a plan changed, for the confirmation toast.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -225,6 +227,20 @@ async fn run_step(
 			)
 			.await?;
 		}
+		Step::MoveDomain {
+			domain, from, to, ..
+		} => {
+			domains::service::repoint(
+				s,
+				user,
+				team,
+				project,
+				DomainId(domain.id),
+				ApplicationId(from.id),
+				ApplicationId(to.id),
+			)
+			.await?;
+		}
 		Step::LinkModel { app, model } => {
 			links::service::link(
 				s,
@@ -389,6 +405,8 @@ fn net_kind(key: NodeKey) -> networks::ResourceKind {
 		ResourceKind::Model => networks::ResourceKind::Model,
 		ResourceKind::Stack => networks::ResourceKind::Stack,
 		// A volume joins no network: no plan asks.
-		ResourceKind::Volume => unreachable!("a volume is on no network"),
+		ResourceKind::Volume | ResourceKind::Domain => {
+			unreachable!("volumes and domains are on no network")
+		}
 	}
 }

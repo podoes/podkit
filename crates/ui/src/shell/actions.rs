@@ -95,7 +95,8 @@ fn reference(value: &str) -> AppResult<ResourceRef> {
 		.split_once(':')
 		.and_then(|(kind, id)| {
 			Some(ResourceRef {
-				kind: ResourceKind::from_slug(kind)?,
+				// The sidebar lists no domains.
+				kind: ResourceKind::from_slug(kind).filter(|k| *k != ResourceKind::Domain)?,
 				id: id.parse().ok()?,
 			})
 		})

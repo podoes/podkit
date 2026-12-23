@@ -278,6 +278,140 @@ pub async fn create(
 	Ok(domain)
 }
 
+/// The hostname of route `id` of `from`, once it may be pointed at `to`.
+async fn movable(
+	s: &AppState,
+	from: &Application,
+	to: &Application,
+	id: DomainId,
+) -> AppResult<String> {
+	let row: Option<(String, bool, bool)> = sqlx::query_as(
+		"SELECT hostname::TEXT, via_tunnel, wildcard IS NOT NULL FROM custom_domains
+		WHERE id = $1 AND application_id = $2",
+	)
+	.bind(id)
+	.bind(from.id)
+	.fetch_optional(&s.db)
+	.await?;
+	let (hostname, via_tunnel, preview) = row.ok_or(ServerError::DomainNotFound)?;
+	let refused = |why: &str| Err(ServerError::Validation(why.to_string()));
+	if preview {
+		return refused("A preview's hostname belongs to its preview.");
+	}
+	if from.id == to.id {
+		return refused("The domain already points at that application.");
+	}
+	if from.environment_id != to.environment_id {
+		return refused("A domain stays inside one environment.");
+	}
+	if from.server_id != to.server_id {
+		return refused(
+			"That application runs on another server, and the domain's DNS record points at this one.",
+		);
+	}
+	// The edge holds certificates and access rules by application, and would send requests to
+	// the new one before it answers.
+	if crate::edge::edge_server(&s.db, from).await?.is_some()
+		|| crate::edge::edge_server(&s.db, to).await?.is_some()
+	{
+		return refused(
+			"An application served from another server's edge keeps its domains: add and remove them on its page.",
+		);
+	}
+	if via_tunnel {
+		tunnel_route(s, to, true).await?;
+	}
+	Ok(hostname)
+}
+
+/// Points the route `id` of application `from` at application `to` of the same environment and
+/// server, keeping the hostname and so its certificate; needs `update domain`. Nothing is
+/// redeployed here: `to` answers from its next deploy, and `from` keeps answering until that
+/// deployment runs ([`super::release_moved`]).
+pub async fn repoint(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	id: DomainId,
+	from: ApplicationId,
+	to: ApplicationId,
+) -> AppResult<()> {
+	let db = &s.db;
+	authorize(db, user, team, Action::Update, Resource::Domain).await?;
+	let from = scope::application(db, team, project, from).await?;
+	let to = scope::application(db, team, project, to).await?;
+	let hostname = movable(s, &from, &to, id).await?;
+
+	let mut tx = db.begin().await?;
+	// The same locks as [`create`], then the application rows in id order.
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
+		.bind(&hostname)
+		.execute(&mut *tx)
+		.await?;
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
+		.bind(super::wildcard_lock_key(&hostname))
+		.execute(&mut *tx)
+		.await?;
+	let apps: Vec<bool> = sqlx::query_scalar(
+		"SELECT COALESCE(deleting_since > NOW() - INTERVAL '10 minutes', FALSE)
+		FROM applications WHERE id IN ($1, $2) ORDER BY id FOR UPDATE",
+	)
+	.bind(from.id)
+	.bind(to.id)
+	.fetch_all(&mut *tx)
+	.await?;
+	if apps.len() != 2 || apps.contains(&true) {
+		return Err(ServerError::Conflict(
+			"One of the applications is being deleted.".to_string(),
+		));
+	}
+	for app in [from.id, to.id] {
+		if crate::moves::moving(&mut *tx, app).await? {
+			return Err(ServerError::Conflict(
+				"One of the applications is being moved. Try again when the move is done."
+					.to_string(),
+			));
+		}
+	}
+	if !hostname.starts_with("*.")
+		&& super::is_taken_by_www_redirect(&mut *tx, to.id, &hostname).await?
+	{
+		return Err(ServerError::DomainTaken);
+	}
+	// `moved_from` is whoever still serves it: the first of a chain of moves that never ran,
+	// nobody once it is back there or if that one has nothing running.
+	let moved = sqlx::query(
+		"UPDATE custom_domains SET application_id = $3, moved_from = CASE
+			WHEN moved_from = $3 THEN NULL
+			ELSE COALESCE(moved_from, (SELECT $2 WHERE EXISTS (
+				SELECT 1 FROM deployments WHERE application_id = $2 AND status = 'running')))
+			END
+		WHERE id = $1 AND application_id = $2",
+	)
+	.bind(id)
+	.bind(from.id)
+	.bind(to.id)
+	.execute(&mut *tx)
+	.await?;
+	if moved.rows_affected() == 0 {
+		return Err(ServerError::DomainNotFound);
+	}
+	tx.commit().await?;
+	audit::log(
+		db,
+		user,
+		team,
+		"domain.move",
+		Target::new("domain", id)
+			.named(&hostname)
+			.in_project(project),
+		Diff::new().changed("application_id", from.id.0, to.id.0),
+	)
+	.await;
+	Ok(())
+}
+
 /// An application's custom domains, ordered by hostname, with the server's
 /// address for the DNS instructions; needs `read domain`.
 pub async fn list(

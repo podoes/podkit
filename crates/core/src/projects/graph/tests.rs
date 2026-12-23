@@ -9,7 +9,7 @@ use time::OffsetDateTime;
 use super::layout::{Layout, Rect, layout};
 use super::rules::{self, Change, Intent, MountInput, Step};
 use super::{
-	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, VolumeData, build,
+	DomainData, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, VolumeData, build,
 	wire,
 };
 use crate::auth::permission::{Action, Resource};
@@ -68,6 +68,9 @@ fn node(kind: ResourceKind, id: i64, environment: i64, name: &str) -> Node {
 		scan: None,
 		volume: None,
 		data_refusal: None,
+		domain: None,
+		edge_served: false,
+		address_rules: false,
 	}
 }
 
@@ -102,21 +105,32 @@ fn graph(envs: &[(i64, &str)], nodes: Vec<Node>, mut edges: Vec<Edge>) -> Graph 
 		environments: envs.iter().map(|(id, name)| env(*id, name)).collect(),
 		nodes,
 		edges,
-		domains: Vec::new(),
 		placed: std::collections::HashMap::new(),
 	}
 }
 
-fn domain(id: i64, app: &Node, host: &str) -> DomainNode {
-	DomainNode {
-		id,
-		app: app.key,
-		host: host.to_owned(),
-		path: String::new(),
-		detail: "HTTP-01",
+/// Puts a domain node on the graph, leading to `app` under `path`.
+fn route_to(g: &mut Graph, id: i64, app: NodeKey, host: &str, path: &str) {
+	let key = w(id);
+	if g.node(key).is_none() {
+		let mut n = g.node(app).unwrap().clone();
+		(n.key, n.name, n.nets) = (key, host.to_owned(), Vec::new());
+		n.domain = Some(DomainData { app, tunnel: false });
+		g.nodes.push(n);
 	}
+	g.edges.push(Edge {
+		from: key,
+		to: app,
+		kind: EdgeKind::Route,
+		label: path.to_owned(),
+		read_only: false,
+		network: None,
+	});
 }
 
+fn w(id: i64) -> NodeKey {
+	NodeKey::new(ResourceKind::Domain, id)
+}
 fn a(id: i64) -> NodeKey {
 	NodeKey::new(ResourceKind::Application, id)
 }
@@ -244,28 +258,6 @@ fn assert_clean(g: &Graph, l: &Layout) {
 			}
 		}
 	}
-	for (id, &(x, y)) in &l.domains {
-		let r = Rect {
-			x,
-			y,
-			w: 208,
-			h: 92,
-		};
-		for (key, node) in &nodes {
-			assert!(!node.overlaps(&r), "domain {id} overlaps {key}");
-		}
-		for frame in &l.nets {
-			assert!(
-				!frame.rect.overlaps(&r),
-				"domain {id} sits in {}",
-				frame.net.label
-			);
-		}
-		for (other, &spot) in &l.domains {
-			assert!(other == id || spot != (x, y), "two domains on one spot");
-		}
-	}
-	assert_eq!(l.domains.len(), g.domains.len());
 	assert_eq!(l.edges.len(), g.edges.len());
 	assert!(l.edges.iter().all(|e| e.d.starts_with('M')));
 }
@@ -313,24 +305,20 @@ fn graph_layout_puts_roles_in_columns_from_left_to_right() {
 	let pg = dbn(3, 1, "postgres");
 	let llm = node(ResourceKind::Model, 4, 1, "llm");
 	let edges = vec![edge(&api, &pg, EdgeKind::Variable, "DATABASE_URL")];
-	let domains = vec![
-		domain(7, &api, "api.example.com"),
-		domain(8, &api, "example.com"),
-	];
 	let mut g = graph(&[(1, "Production")], vec![llm, pg, web, api], edges);
-	g.domains = domains;
+	route_to(&mut g, 7, a(1), "api.example.com", "");
+	route_to(&mut g, 8, a(1), "example.com", "");
 	let l = layout(&g);
 	assert_clean(&g, &l);
 	// Domains, applications, databases, models: connected or not.
-	assert!(l.domains[&7].0 < l.pos[&a(1)].0);
+	assert!(l.pos[&w(7)].0 < l.pos[&a(1)].0);
 	assert_eq!(l.pos[&a(1)].0, l.pos[&a(2)].0);
 	assert!(l.pos[&a(1)].0 < l.pos[&d(3)].0);
 	assert!(l.pos[&d(3)].0 < l.pos[&m(4)].0);
 	// What is connected comes first and level with what it uses.
 	assert_eq!(l.pos[&a(1)].1, l.pos[&d(3)].1);
 	assert!(l.pos[&a(1)].1 < l.pos[&a(2)].1);
-	assert_eq!(l.domains[&7].1, l.pos[&a(1)].1);
-	assert!(l.routes.iter().all(|r| r.d.starts_with('M')));
+	assert_eq!(l.pos[&w(7)].1, l.pos[&a(1)].1);
 }
 
 #[test]
@@ -501,8 +489,8 @@ fn graph_layout_random_graphs_never_overlap_and_are_stable() {
 		for i in 0..i64::try_from(rng.next(8)).unwrap() {
 			let n = usize::try_from(rng.next(u64::try_from(total).unwrap())).unwrap();
 			if g.nodes[n].key.kind == ResourceKind::Application {
-				let new = domain(i + 1, &g.nodes[n], "x.example.com");
-				g.domains.push(new);
+				let app = g.nodes[n].key;
+				route_to(&mut g, i + 1, app, "x.example.com", "");
 			}
 		}
 		let l = layout(&g);
@@ -1759,4 +1747,145 @@ async fn graph_a_mount_is_drawn_applied_and_unlinked_keeping_the_volume(db: PgPo
 	let g = f.graph().await;
 	assert!(g.node(v(volume)).is_some(), "the volume stays");
 	assert!(g.edges.is_empty());
+}
+
+// --- domains --------------------------------------------------------------------------------
+
+#[test]
+fn graph_a_drop_of_a_domain_on_an_app_moves_the_route() {
+	let mut g = graph(
+		&[(1, "Production")],
+		vec![app(1, 1, "old"), app(2, 1, "new")],
+		Vec::new(),
+	);
+	route_to(&mut g, 5, a(1), "example.com", "");
+	let moved = Step::MoveDomain {
+		domain: w(5),
+		path: String::new(),
+		from: a(1),
+		to: a(2),
+	};
+	for (from, to) in [(w(5), a(2)), (a(2), w(5))] {
+		assert_eq!(
+			rules::plan(&g, from, to, None).unwrap().steps,
+			vec![moved.clone(), Step::Redeploy { node: a(2) }]
+		);
+	}
+	// A target that never ran has nothing to redeploy.
+	g.nodes[1].status = ResourceStatus::NotDeployed;
+	assert_eq!(
+		rules::plan(&g, w(5), a(2), None).unwrap().steps,
+		vec![moved]
+	);
+	// Staged, the route leads to the new application.
+	let staged = rules::batch(&g, &wires(w(5), &[a(2)])).graph;
+	assert_eq!(
+		staged.edges_of(w(5)).map(|e| e.to).collect::<Vec<_>>(),
+		[a(2)]
+	);
+}
+
+#[test]
+fn graph_a_domain_move_that_cannot_work_is_refused() {
+	let mut far = app(3, 1, "far");
+	far.server = Some(ServerId(2));
+	let mut edged = app(4, 1, "edged");
+	edged.edge_served = true;
+	let mut g = graph(
+		&[(1, "Production"), (2, "Staging")],
+		vec![
+			app(1, 1, "old"),
+			app(2, 2, "staged"),
+			far,
+			edged,
+			app(5, 1, "new"),
+			dbn(1, 1, "main"),
+		],
+		Vec::new(),
+	);
+	route_to(&mut g, 5, a(1), "one.example.com", "");
+	route_to(&mut g, 6, a(1), "two.example.com", "");
+	route_to(&mut g, 6, a(5), "two.example.com", "/api");
+	assert!(why(&g, w(5), a(2)).contains("Staging"));
+	assert!(why(&g, w(5), a(3)).contains("another server"));
+	assert!(why(&g, w(5), a(4)).contains("edge"));
+	assert!(why(&g, w(5), d(1)).contains("only point at an app"));
+	assert!(why(&g, w(5), a(1)).contains("already points"));
+	assert!(why(&g, w(6), a(5)).contains("domain's page"));
+	// Nor can a route be disconnected.
+	let route = g.edges.iter().find(|e| e.from == w(5)).unwrap().clone();
+	assert!(
+		rules::unplan(&g, &route)
+			.unwrap_err()
+			.0
+			.contains("has to point somewhere")
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_a_moved_domain_is_served_by_the_old_app_until_the_new_one_runs(db: PgPool) {
+	let f = F::new(db).await;
+	let old = f.application("old", None).await;
+	let new = f.application("new", None).await;
+	f.deployed(old).await;
+	f.deployed(new).await;
+	sqlx::query("UPDATE deployments SET image_tag = 'img:1'")
+		.execute(&f.db)
+		.await
+		.unwrap();
+	f.post(
+		&format!("applications/{old}/domains"),
+		json!({ "hostname": "shop.example.com" }),
+	)
+	.await;
+	let g = f.graph().await;
+	let key = g
+		.nodes
+		.iter()
+		.find(|n| n.key.kind == ResourceKind::Domain)
+		.unwrap()
+		.key;
+	f.wire(key, a(new)).await.unwrap();
+
+	let route = |g: &Graph| g.edges_of(key).map(|e| e.to).collect::<Vec<_>>();
+	assert_eq!(route(&f.graph().await), [a(new)]);
+	let served = |app: i64| {
+		let db = f.db.clone();
+		async move {
+			crate::domains::served(&db, ApplicationId(app))
+				.await
+				.unwrap()
+				.len()
+		}
+	};
+	assert_eq!((served(old).await, served(new).await), (1, 1));
+
+	// A deployment of the new one that does not carry the host releases nothing.
+	let mut routing = proto::Routing {
+		http_hosts: Vec::new(),
+		https_hosts: Vec::new(),
+		dns_hosts: Vec::new(),
+		paths: Vec::new(),
+		www: Vec::new(),
+		https_port: None,
+		access: None,
+		edge_hosts: Vec::new(),
+		tunnel_hosts: Vec::new(),
+	};
+	crate::domains::release_moved(&f.state, ApplicationId(new), &routing)
+		.await
+		.unwrap();
+	assert_eq!(served(old).await, 1);
+
+	let before = count(&f.db, "deployments").await;
+	routing.https_hosts.push("shop.example.com".to_owned());
+	crate::domains::release_moved(&f.state, ApplicationId(new), &routing)
+		.await
+		.unwrap();
+	assert_eq!((served(old).await, served(new).await), (0, 1));
+	assert_eq!(
+		count(&f.db, "deployments").await,
+		before + 1,
+		"old redeploys"
+	);
 }

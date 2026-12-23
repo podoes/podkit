@@ -68,6 +68,8 @@ pub enum Intent {
 	},
 	/// An application reaches the model through the gateway.
 	Gateway { app: NodeKey, model: NodeKey },
+	/// A domain leads to the application.
+	Route { domain: NodeKey, app: NodeKey },
 	/// An application mounts the volume.
 	Mount {
 		app: NodeKey,
@@ -110,6 +112,15 @@ pub enum Step {
 		app: NodeKey,
 		volume: NodeKey,
 	},
+	/// Points the domain's route at another application. The old one keeps answering until
+	/// the new one runs, then is redeployed.
+	MoveDomain {
+		domain: NodeKey,
+		/// The path the route serves; empty is the whole host.
+		path: String,
+		from: NodeKey,
+		to: NodeKey,
+	},
 	/// Rolling redeploy (a first deploy for a resource that never ran is skipped, the
 	/// change applies when it does).
 	Redeploy {
@@ -143,6 +154,7 @@ impl Step {
 			| Self::UnlinkModel { app, .. }
 			| Self::AttachVolume { app, .. }
 			| Self::DetachVolume { app, .. } => *app,
+			Self::MoveDomain { to, .. } => *to,
 		}
 	}
 }
@@ -161,6 +173,7 @@ impl Plan {
 			Intent::Variable { consumer, provider } => (*consumer, *provider),
 			Intent::Gateway { app, model } => (*app, *model),
 			Intent::Mount { app, volume, .. } => (*app, *volume),
+			Intent::Route { domain, app } => (*domain, *app),
 			Intent::Network { a, b, .. } => (*a, *b),
 		}
 	}
@@ -197,6 +210,11 @@ impl Plan {
 					(Action::Update, Resource::Application),
 					(Action::Read, Resource::Volume),
 				],
+				// The application that had it is redeployed later, without anyone asking.
+				Step::MoveDomain { .. } => vec![
+					(Action::Update, Resource::Domain),
+					(Action::Create, Resource::Deployment),
+				],
 				Step::Redeploy { node } => match node.kind {
 					ResourceKind::Stack => vec![(Action::Update, Resource::Stack)],
 					_ => vec![(Action::Create, Resource::Deployment)],
@@ -219,6 +237,7 @@ const fn permission(kind: ResourceKind) -> Resource {
 		ResourceKind::Model => Resource::Model,
 		ResourceKind::Stack => Resource::Stack,
 		ResourceKind::Volume => Resource::Volume,
+		ResourceKind::Domain => Resource::Domain,
 	}
 }
 
@@ -272,6 +291,12 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 			"{} is in {env}. Wiring stays inside one environment",
 			b.name
 		));
+	}
+	if a.key.kind == ResourceKind::Domain {
+		return route(graph, a, b);
+	}
+	if b.key.kind == ResourceKind::Domain {
+		return route(graph, b, a);
 	}
 	// The arrow always points at the provider: a database or a model dropped on an
 	// application is the same wire, flipped.
@@ -337,6 +362,47 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 			})
 		}
 	}
+}
+
+/// Whether the domain may be pointed at `app`. A node with several routes does not say which
+/// one is meant, so that is left to the domain's page.
+fn route(graph: &Graph, domain: &Node, app: &Node) -> Result<Intent, Refusal> {
+	if app.key.kind != ResourceKind::Application {
+		return refuse("A domain can only point at an app");
+	}
+	let routes: Vec<&Edge> = graph
+		.edges
+		.iter()
+		.filter(|e| e.kind == EdgeKind::Route && e.from == domain.key)
+		.collect();
+	let [route] = routes.as_slice() else {
+		return refuse(format!(
+			"{} serves {} paths, and a drop does not say which one to move. Change it on the domain's page",
+			domain.name,
+			routes.len()
+		));
+	};
+	if route.to == app.key {
+		return refuse(format!("{} already points at {}", domain.name, app.name));
+	}
+	if domain.server != app.server {
+		return refuse(format!(
+			"{} runs on another server than {}: the DNS record points at that one",
+			app.name, domain.name
+		));
+	}
+	if app.edge_served || graph.node(route.to).is_some_and(|n| n.edge_served) {
+		return refuse(
+			"An application served from another server's edge keeps its domains: add and remove them on its page",
+		);
+	}
+	if app.address_rules && domain.domain.as_ref().is_some_and(|d| d.tunnel) {
+		return refuse(crate::cloudflare::ADDRESS_RULES_REFUSED);
+	}
+	Ok(Intent::Route {
+		domain: domain.key,
+		app: app.key,
+	})
 }
 
 /// Whether application `a` may mount volume `b`, short of the path, which the person picks:
@@ -492,6 +558,23 @@ pub fn plan_of(graph: &Graph, intent: Intent) -> Plan {
 				steps.push(Step::Redeploy { node: *app });
 			}
 		}
+		Intent::Route { domain, app } => {
+			if let Some(route) = graph
+				.edges
+				.iter()
+				.find(|e| e.kind == EdgeKind::Route && e.from == *domain)
+			{
+				steps.push(Step::MoveDomain {
+					domain: *domain,
+					path: route.label.clone(),
+					from: route.to,
+					to: *app,
+				});
+				if graph.node(*app).is_some_and(ran) {
+					steps.push(Step::Redeploy { node: *app });
+				}
+			}
+		}
 		Intent::Mount {
 			app,
 			volume,
@@ -549,6 +632,9 @@ pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
 	if !graph.edges.iter().any(same) {
 		return refuse("That link no longer exists");
 	}
+	if edge.kind == EdgeKind::Route {
+		return refuse("A domain has to point somewhere. Delete it from its page instead");
+	}
 	let mut steps = Vec::new();
 	let intent = match edge.kind {
 		EdgeKind::Variable => {
@@ -571,6 +657,7 @@ pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
 				model: edge.to,
 			}
 		}
+		EdgeKind::Route => unreachable!("refused above"),
 		EdgeKind::Mount => {
 			steps.push(Step::DetachVolume {
 				app: edge.from,
@@ -653,6 +740,19 @@ fn overlay(graph: &mut Graph, plan: &Plan) {
 				let mut edge = named_edge(key, *volume, EdgeKind::Mount, path);
 				edge.read_only = *read_only;
 				graph.edges.push(edge);
+			}
+			Step::MoveDomain {
+				domain,
+				path,
+				from,
+				to,
+			} => {
+				graph
+					.edges
+					.retain(|e| !(e.from == *domain && e.to == *from && e.kind == EdgeKind::Route));
+				graph
+					.edges
+					.push(named_edge(*domain, *to, EdgeKind::Route, path));
 			}
 			Step::DetachVolume { volume, .. } => graph
 				.edges
@@ -772,7 +872,7 @@ pub fn batch(graph: &Graph, changes: &[Change]) -> Batch {
 									&i.plan.intent,
 									Intent::Mount { path, .. } if path == label
 								),
-								EdgeKind::Network => false,
+								EdgeKind::Network | EdgeKind::Route => false,
 							}
 					});
 					if let Some(wired) = staged {

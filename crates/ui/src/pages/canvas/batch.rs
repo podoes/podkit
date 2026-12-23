@@ -59,6 +59,7 @@ pub fn line(graph: &Graph, change: &Change, plan: Option<&Plan>) -> String {
 		}
 		(Some(Step::AttachVolume { path, .. }), _) => format!("Mount {b} into {a} at {path}"),
 		(Some(Step::DetachVolume { .. }), _) => format!("Unmount {b} from {a}"),
+		(Some(Step::MoveDomain { path, .. }), _) => format!("Point {a}{path} at {b}"),
 		(Some(Step::UnlinkModel { .. }), _) => format!("Unlink {a} from {b}"),
 		(Some(Step::LeaveNetwork { network, .. }), _) => format!("Take {a} off {network}"),
 		(_, Intent::Network { .. }) => format!("Put {a} and {b} on one network"),

@@ -184,6 +184,7 @@ const fn column(kind: ResourceKind) -> &'static str {
 		ResourceKind::Model => "model_id",
 		ResourceKind::Stack => "stack_id",
 		ResourceKind::Volume => "volume_id",
+		ResourceKind::Domain => panic!("domains are not sidebar resources"),
 	}
 }
 
@@ -194,6 +195,7 @@ const fn table(kind: ResourceKind) -> &'static str {
 		ResourceKind::Model => "models",
 		ResourceKind::Stack => "stacks",
 		ResourceKind::Volume => "volumes",
+		ResourceKind::Domain => "custom_domains",
 	}
 }
 
@@ -204,6 +206,7 @@ const fn permission(kind: ResourceKind) -> Resource {
 		ResourceKind::Model => Resource::Model,
 		ResourceKind::Stack => Resource::Stack,
 		ResourceKind::Volume => Resource::Volume,
+		ResourceKind::Domain => Resource::Domain,
 	}
 }
 

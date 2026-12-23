@@ -6,10 +6,11 @@
 use std::net::IpAddr;
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
+use serde::Deserialize;
 use time::OffsetDateTime;
 use tower_cookies::Cookies;
 
@@ -91,17 +92,7 @@ async fn certificate_end(s: &AppState, ctx: &TeamCtx, hostname: &str) -> Option<
 	let checks = podkit_core::uptime::service::checks(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.ok()?;
-	checks
-		.iter()
-		.filter(|c| {
-			c.url.as_deref().is_some_and(|u| {
-				url::Url::parse(u)
-					.is_ok_and(|u| u.scheme() == "https" && u.host_str() == Some(hostname))
-			})
-		})
-		.filter_map(|c| c.tls_expires_at.map(|end| (c.tls_checked_at, end)))
-		.max_by_key(|(seen, _)| *seen)
-		.map(|(_, end)| end)
+	podkit_core::uptime::certificate_end(&checks, hostname)
 }
 
 /// Who proves the certificate and how.
@@ -308,9 +299,16 @@ fn head(ctx: &TeamCtx, domain: &Domain, cert: &Certificate, list_url: &str) -> M
 	}
 }
 
+#[derive(Debug, Default, Deserialize)]
+struct PageQuery {
+	/// The canvas's "Delete domain…": the page opens on the question.
+	delete: Option<String>,
+}
+
 async fn page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	Query(q): Query<PageQuery>,
 	path: DomainPath,
 ) -> Result<Markup, Response> {
 	if !ctx.perms.can(Action::Read, Resource::Domain) {
@@ -386,7 +384,12 @@ async fn page(
 				}))
 			}
 			(coming(&app.name))
-			@if can_delete { (remove_dialog(&domain, &app.name, &base)) }
+			@if can_delete {
+				(remove_dialog(&domain, &app.name, &base))
+				@if q.delete.is_some() {
+					span hidden "data-init"={ "document.getElementById(" (js_string(REMOVE)) ").showModal()" } {}
+				}
+			}
 		}
 	};
 	let crumbs: Vec<Crumb<'_>> = vec![

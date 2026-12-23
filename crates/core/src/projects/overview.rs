@@ -33,6 +33,8 @@ pub enum ResourceKind {
 	Model,
 	Stack,
 	Volume,
+	/// A custom hostname. Only the canvas lists it.
+	Domain,
 }
 
 impl ResourceKind {
@@ -44,6 +46,7 @@ impl ResourceKind {
 			Self::Model => "Model",
 			Self::Stack => "Stack",
 			Self::Volume => "Volume",
+			Self::Domain => "Domain",
 		}
 	}
 
@@ -56,6 +59,7 @@ impl ResourceKind {
 			Self::Model => "model",
 			Self::Stack => "stack",
 			Self::Volume => "volume",
+			Self::Domain => "domain",
 		}
 	}
 
@@ -67,6 +71,7 @@ impl ResourceKind {
 			Self::Model,
 			Self::Stack,
 			Self::Volume,
+			Self::Domain,
 		]
 		.into_iter()
 		.find(|k| k.slug() == slug)
@@ -84,6 +89,24 @@ pub enum ResourceStatus {
 	Stack(StackStatus),
 	/// A volume does not run.
 	Volume,
+	/// How the certificate of a domain stands.
+	Domain(CertState),
+}
+
+/// What is known of the certificate a domain is served with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CertState {
+	/// An uptime check saw one that has not ended.
+	Valid,
+	Expired,
+	/// Nothing has looked at it.
+	Unchecked,
+	/// No ACME email: the host is served over plain HTTP.
+	HttpOnly,
+	/// Cloudflare ends TLS for the tunnel.
+	Cloudflare,
+	/// No application behind it has been deployed yet.
+	Pending,
 }
 
 /// The mark to draw for a resource: `mark` is a name the logo component knows (`github`,

@@ -279,6 +279,8 @@ fn resource_href(team: TeamId, project: ProjectId, card: &ResourceCard) -> Strin
 		ResourceKind::Model => format!("{}/models/{}", project_url(team, project), card.id),
 		ResourceKind::Stack => format!("{}/stacks/{}", project_url(team, project), card.id),
 		ResourceKind::Volume => format!("{}/volumes/{}", project_url(team, project), card.id),
+		// An environment's cards hold no domains.
+		ResourceKind::Domain => project_url(team, project),
 	}
 }
 
@@ -359,7 +361,7 @@ const fn subject_of(card: &ResourceCard) -> Option<Subject> {
 		ResourceKind::Database => Subject::Database(podkit_core::ids::DatabaseId(card.id)),
 		ResourceKind::Model => Subject::Model(podkit_core::ids::ModelId(card.id)),
 		ResourceKind::Stack => Subject::Stack(podkit_core::ids::StackId(card.id)),
-		ResourceKind::Volume => return None,
+		ResourceKind::Volume | ResourceKind::Domain => return None,
 	})
 }
 

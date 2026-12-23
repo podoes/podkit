@@ -718,3 +718,39 @@ async fn canvas_a_volume_has_no_status_and_its_mount_is_named_by_path(db: PgPool
 	assert_contains(main, "data-kind=\"mount\" data-label=\"/etc/app\"");
 	assert_contains(main, "/etc/app ro</button>");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_a_domain_shows_its_certificate_and_its_routes_by_path(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let api = ui.application("api").await;
+	let whole = ui
+		.api(
+			&format!("applications/{web}/domains"),
+			json!({ "hostname": "shop.example.com" }),
+		)
+		.await;
+	ui.api(
+		&format!("applications/{api}/domains"),
+		json!({ "hostname": "shop.example.com", "path_prefix": "/api" }),
+	)
+	.await;
+	let (_, html) = ui.get(&ui.url("")).await;
+	let main = page_main(&html);
+	// One node per hostname, named by its oldest route, on the domain's page.
+	let node = main
+		.split(&format!("id=\"n-w-{whole}\""))
+		.nth(1)
+		.unwrap()
+		.split("</li>")
+		.next()
+		.unwrap();
+	assert_contains(node, &format!("/apps/{web}/domains/{whole}"));
+	assert_contains(node, "Pending");
+	assert_contains(node, "HTTP-01");
+	assert_contains(main, "data-kind=\"route\" data-label=\"/api\"");
+	// With two paths a drop cannot say which moves.
+	let signals = json!({ "cvFrom": format!("w-{whole}"), "cvTo": format!("a-{api}") });
+	let (_, refused) = ui.action_get("/wire/preview", &signals).await;
+	assert_contains(&refused, "serves 2 paths");
+}

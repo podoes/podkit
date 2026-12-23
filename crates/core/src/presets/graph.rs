@@ -55,6 +55,9 @@ impl<'a> Draft<'a> {
 			scan: None,
 			volume: None,
 			data_refusal: None,
+			domain: None,
+			edge_served: false,
+			address_rules: false,
 		});
 	}
 }
@@ -74,7 +77,6 @@ pub fn graph(doc: &Doc) -> Option<Graph> {
 			environments: Vec::new(),
 			nodes: Vec::new(),
 			edges: Vec::new(),
-			domains: Vec::new(),
 			placed: HashMap::new(),
 		},
 		at: HashMap::new(),
@@ -205,7 +207,10 @@ fn nodes<'a>(project: &'a ProjectDoc, draft: &mut Draft<'a>) {
 			ResourceKind::Application => crate::logos::for_image(&node.detail),
 			ResourceKind::Stack => None,
 			// A database or a model keeps its engine's mark, whatever it is called.
-			ResourceKind::Database | ResourceKind::Model | ResourceKind::Volume => continue,
+			ResourceKind::Database
+			| ResourceKind::Model
+			| ResourceKind::Volume
+			| ResourceKind::Domain => continue,
 		};
 		node.logo_url = crate::templates::find(&node.name)
 			.map(|template| crate::logos::template_url(&template))

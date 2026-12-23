@@ -1,6 +1,16 @@
--- Volumes are canvas nodes: their places go when they do, like the other kinds' (0123).
+-- Volumes and domains are canvas nodes: their places go when they do, like the other kinds'
+-- (0123).
 CREATE TRIGGER volumes_forget_canvas_position AFTER DELETE ON volumes
 	FOR EACH ROW EXECUTE FUNCTION forget_canvas_position('volume');
+CREATE TRIGGER custom_domains_forget_canvas_position AFTER DELETE ON custom_domains
+	FOR EACH ROW EXECUTE FUNCTION forget_canvas_position('domain');
+
+-- A domain pointed at another application is still served by the one it left, until a
+-- deployment of the new one runs with it.
+ALTER TABLE custom_domains
+	ADD COLUMN moved_from BIGINT REFERENCES applications (id) ON DELETE SET NULL;
+CREATE INDEX idx_custom_domains_moved_from ON custom_domains (moved_from)
+	WHERE moved_from IS NOT NULL;
 
 -- And they are sidebar resources: a favourite, in a folder, or opened lately (0119).
 ALTER TABLE sidebar_resources

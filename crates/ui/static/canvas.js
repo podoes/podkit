@@ -234,7 +234,6 @@ const boot = (signal) => {
 	on(view, 'click', (e) => {
 		const a = e.target.closest('.ui-cv-open'); if (!a) return;
 		const n = a.closest('.ui-cv-node');
-		if (!n.dataset.id) return; /* a domain is a plain link */
 		if (cv.classList.contains('is-picking')) { e.preventDefault(); cv.classList.remove('is-picking'); begin(n, 'click'); return; }
 		if (!conn || conn.via === 'drag') return;
 		e.preventDefault();
@@ -324,6 +323,7 @@ const boot = (signal) => {
 	};
 	const openMenu = (n, btn) => {
 		const items = [link('Open', n.dataset.href)];
+		if (n.dataset.kind === 'domain') items.push(link('Delete domain…', n.dataset.href + '?delete'));
 		if (cv.hasAttribute('data-wire') && targets(n).length) items.push(item('plug', 'Connect to…', 'connect'));
 		items.push(item('list', 'Show in table', 'list'));
 		showMenu('Actions for ' + n.dataset.name, items, btn || $('.ui-cv-more', n) || n, n);
@@ -333,10 +333,10 @@ const boot = (signal) => {
 		const l = e.target.closest('button.ui-cv-elabel'); if (!l) return;
 		$$('.ui-cv-edge.is-sel', world).forEach((p) => p.classList.remove('is-sel'));
 		edges().find((p) => p.dataset.from === l.dataset.from && p.dataset.to === l.dataset.to && p.dataset.kind === l.dataset.kind)?.classList.add('is-sel');
-		const items = [link(l.dataset.kind === 'env' ? 'Open variables' : l.dataset.kind === 'gateway' ? 'Open the model' : l.dataset.kind === 'mount' ? 'Open the volume' : 'Open networks', l.dataset.href)];
+		const items = [link(l.dataset.kind === 'env' ? 'Open variables' : l.dataset.kind === 'gateway' ? 'Open the model' : l.dataset.kind === 'mount' ? 'Open the volume' : l.dataset.kind === 'route' ? 'Open the domain' : 'Open networks', l.dataset.href)];
 		/* a link already staged for removal is brought back from the bar */
 		const staged = l.dataset.staged;
-		if (cv.hasAttribute('data-wire') && staged !== 'remove') items.push(item('unlink', staged ? 'Remove from batch' : 'Unlink…', 'unlink', true));
+		if (cv.hasAttribute('data-wire') && staged !== 'remove' && l.dataset.kind !== 'route') items.push(item('unlink', staged ? 'Remove from batch' : 'Unlink…', 'unlink', true));
 		menu._l = l; showMenu(`Link ${l.dataset.label}`, items, l, N(l.dataset.from));
 	});
 	on(menu, 'click', (e) => {

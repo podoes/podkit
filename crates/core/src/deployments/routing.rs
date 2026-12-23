@@ -80,7 +80,8 @@ pub(crate) async fn custom_routing(
 	application: &Application,
 	proxy: &Server,
 ) -> Result<CustomRouting, JobFailure> {
-	let custom_domains = domains::list(&state.db, application.id)
+	// Also the domains moved away from it that the new application does not run with yet.
+	let custom_domains = domains::served(&state.db, application.id)
 		.await
 		.map_err(|e| {
 			tracing::error!("failed to load custom domains: {e}");

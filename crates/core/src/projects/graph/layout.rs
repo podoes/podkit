@@ -19,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{DomainNode, Graph, NetRef, Node, NodeKey};
+use super::{EdgeKind, Graph, NetRef, Node, NodeKey};
 use crate::ids::EnvironmentId;
 use crate::projects::overview::ResourceKind;
 
@@ -102,10 +102,6 @@ pub struct Layout {
 	pub pos: HashMap<NodeKey, (i32, i32)>,
 	/// One per edge of the graph, in the graph's order.
 	pub edges: Vec<EdgeGeom>,
-	/// Where each domain goes, by its id.
-	pub domains: HashMap<i64, (i32, i32)>,
-	/// The line from each domain to its application, in the graph's order.
-	pub routes: Vec<EdgeGeom>,
 }
 
 #[cfg(test)]
@@ -129,18 +125,18 @@ struct Local {
 	w: i32,
 	h: i32,
 	pos: Vec<(NodeKey, i32, i32)>,
-	domains: Vec<(i64, i32, i32)>,
 	nets: Vec<(NetRef, Rect)>,
 }
 
-/// The roles that have a column of their own, after the domains'.
-const ROLES: usize = 3;
+/// The roles that have a column of their own.
+const ROLES: usize = 4;
 
 const fn role(kind: ResourceKind) -> usize {
 	match kind {
-		ResourceKind::Application | ResourceKind::Stack => 0,
-		ResourceKind::Database | ResourceKind::Volume => 1,
-		ResourceKind::Model => 2,
+		ResourceKind::Domain => 0,
+		ResourceKind::Application | ResourceKind::Stack => 1,
+		ResourceKind::Database | ResourceKind::Volume => 2,
+		ResourceKind::Model => 3,
 	}
 }
 
@@ -161,9 +157,14 @@ type Slots = HashMap<NodeKey, (usize, usize)>;
 /// Gives every member of a band its place. Applications go first, so what they use can line
 /// up with them.
 fn place(graph: &Graph, members: &[&Node], rows: usize) -> Slots {
-	let linked = |k: NodeKey| {
-		graph.edges.iter().any(|e| e.from == k || e.to == k)
-			|| graph.domains.iter().any(|d| d.app == k)
+	let linked = |k: NodeKey| graph.edges.iter().any(|e| e.from == k || e.to == k);
+	// Domains of one application stand together: by the application each leads to.
+	let leads_to = |k: NodeKey| {
+		graph
+			.edges
+			.iter()
+			.find(|e| e.from == k && e.kind == EdgeKind::Route)
+			.map(|e| e.to.id)
 	};
 	let mut slots = Slots::new();
 	for r in 0..ROLES {
@@ -185,7 +186,13 @@ fn place(graph: &Graph, members: &[&Node], rows: usize) -> Slots {
 		// Connected first, in the order of what they hang from; then the rest by age, so a
 		// new resource is added at the end.
 		column.sort_by_key(|&(loose, wanted, key)| {
-			(loose, if loose { 0 } else { wanted }, key.id, key.kind)
+			(
+				loose,
+				if loose { 0 } else { wanted },
+				leads_to(key),
+				key.id,
+				key.kind,
+			)
 		});
 		let mut next = 0;
 		for (loose, wanted, key) in column {
@@ -195,29 +202,10 @@ fn place(graph: &Graph, members: &[&Node], rows: usize) -> Slots {
 				next
 			};
 			slots.insert(key, (slot / rows, slot % rows));
-			// An application with two domains leaves room beside itself for both.
-			next = slot + graph.domains.iter().filter(|d| d.app == key).count().max(1);
+			next = slot + 1;
 		}
 	}
 	slots
-}
-
-/// The domains of one band's applications, each on its application's row or the next free one.
-fn domain_rows(domains: &[&DomainNode], slots: &Slots) -> Vec<(i64, usize)> {
-	let mut wanted: Vec<(usize, i64)> = domains
-		.iter()
-		.filter_map(|d| slots.get(&d.app).map(|&(_, row)| (row, d.id)))
-		.collect();
-	wanted.sort_unstable();
-	let mut free = 0;
-	wanted
-		.into_iter()
-		.map(|(row, id)| {
-			let row = row.max(free);
-			free = row + 1;
-			(id, row)
-		})
-		.collect()
 }
 
 fn x_of(col: usize) -> i32 {
@@ -228,10 +216,9 @@ fn x_of(col: usize) -> i32 {
 struct Sheet {
 	/// How far down each column is taken.
 	taken: Vec<i32>,
-	/// The first column of the applications, right of the domains'.
+	/// The first column right of the domains': the applications'.
 	apps: usize,
 	pos: Vec<(NodeKey, i32, i32)>,
-	domains: Vec<(i64, i32, i32)>,
 	nets: Vec<(NetRef, Rect)>,
 }
 
@@ -239,23 +226,19 @@ const STEP: i32 = NODE_H + ROW_GAP;
 
 impl Sheet {
 	/// A network's band: its members keep their rows together under the frame's title, as
-	/// high as the columns the frame spans are free. `members` are column, row and key.
-	fn framed(
-		&mut self,
-		net: &NetRef,
-		members: &[(usize, usize, NodeKey)],
-		routes: &[(i64, usize)],
-	) {
+	/// high as the columns the band spans are free. `members` are column, row and key. The
+	/// domains of the band's applications stand in their rows, outside the frame.
+	fn framed(&mut self, net: &NetRef, members: &[(usize, usize, NodeKey)]) {
 		let cmin = members.iter().map(|m| m.0).min().unwrap_or(0);
 		let cmax = members.iter().map(|m| m.0).max().unwrap_or(0);
-		// The frame spans these columns, and its domains stand in the first.
-		let mut covers: Vec<usize> = (cmin..=cmax).collect();
-		if !routes.is_empty() {
-			covers.push(0);
-		}
-		let y = covers
+		let inside = members
 			.iter()
-			.map(|&c| self.taken[c])
+			.filter(|m| m.2.kind != ResourceKind::Domain)
+			.map(|m| m.0)
+			.min()
+			.unwrap_or(cmin);
+		let y = (cmin..=cmax)
+			.map(|c| self.taken[c])
 			.max()
 			.unwrap_or(ENV_HEAD);
 		let row_y = |row: usize| y + NET_HEAD + n32(row) * STEP;
@@ -264,33 +247,31 @@ impl Sheet {
 			used = used.max(row + 1);
 			self.pos.push((key, x_of(col), row_y(row)));
 		}
-		for &(id, row) in routes {
-			used = used.max(row + 1);
-			self.domains.push((id, x_of(0), row_y(row)));
-		}
 		let h = NET_HEAD + n32(used) * STEP - ROW_GAP + NET_PAD;
 		self.nets.push((
 			net.clone(),
 			Rect {
-				x: x_of(cmin) - NET_PAD,
+				x: x_of(inside) - NET_PAD,
 				y,
-				w: n32(cmax - cmin) * (NODE_W + COL_GAP) + NODE_W + 2 * NET_PAD,
+				w: n32(cmax - inside) * (NODE_W + COL_GAP) + NODE_W + 2 * NET_PAD,
 				h,
 			},
 		));
-		for c in covers {
-			self.taken[c] = y + h + BAND_GAP;
-		}
+		self.taken[cmin..=cmax].fill(y + h + BAND_GAP);
 	}
 
 	/// The resources on no network fill each column from where it is free, except that the
 	/// domains and the applications they lead to start level with each other.
-	fn loose(&mut self, members: &[(usize, usize, NodeKey)], routes: &[(i64, usize)]) {
+	fn loose(&mut self, members: &[(usize, usize, NodeKey)]) {
 		let apps = self.apps;
-		let level = (!routes.is_empty()).then(|| self.taken[0].max(self.taken[apps]));
+		let level = members
+			.iter()
+			.any(|m| m.2.kind == ResourceKind::Domain)
+			.then(|| self.taken[..=apps].iter().copied().max())
+			.flatten();
 		let top: Vec<i32> = (0..self.taken.len())
 			.map(|c| match level {
-				Some(level) if c == 0 || c == apps => level,
+				Some(level) if c <= apps => level,
 				_ => self.taken[c],
 			})
 			.collect();
@@ -298,11 +279,6 @@ impl Sheet {
 			let y = top[col] + n32(row) * STEP;
 			self.taken[col] = self.taken[col].max(y + STEP);
 			self.pos.push((key, x_of(col), y));
-		}
-		for &(id, row) in routes {
-			let y = top[0] + n32(row) * STEP;
-			self.taken[0] = self.taken[0].max(y + STEP);
-			self.domains.push((id, x_of(0), y));
 		}
 	}
 }
@@ -313,12 +289,26 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 		.iter()
 		.filter(|n| n.environment == env)
 		.collect();
-	let domains: Vec<&DomainNode> = graph
-		.domains
-		.iter()
-		.filter(|d| nodes.iter().any(|n| n.key == d.app))
-		.collect();
-	let rows = column_rows(nodes.len());
+	// Domains come with their applications and do not make the columns any taller.
+	let rows = column_rows(
+		nodes
+			.iter()
+			.filter(|n| n.key.kind != ResourceKind::Domain)
+			.count(),
+	);
+	// A domain is in the band of the application it leads to.
+	let band_of = |n: &Node| {
+		let shown = if n.key.kind == ResourceKind::Domain {
+			graph
+				.edges
+				.iter()
+				.find(|e| e.from == n.key && e.kind == EdgeKind::Route)
+				.and_then(|e| graph.node(e.to))
+		} else {
+			Some(n)
+		};
+		shown.and_then(Node::frame_net).map(|f| f.id)
+	};
 
 	// Bands: one per network by name, then the resources on no network.
 	let mut named: Vec<&NetRef> = nodes.iter().filter_map(|n| n.frame_net()).collect();
@@ -331,7 +321,7 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 			let members: Vec<&Node> = nodes
 				.iter()
 				.copied()
-				.filter(|n| n.frame_net().map(|f| f.id) == band.map(|b| b.id))
+				.filter(|n| band_of(n) == band.map(|b| b.id))
 				.collect();
 			let slots = place(graph, &members, rows);
 			(!members.is_empty()).then_some((band, members, slots))
@@ -339,7 +329,6 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 		.collect();
 
 	// Each role is as wide as its widest band; a role nobody has takes no column.
-	let lead = usize::from(!domains.is_empty());
 	let mut widths = [0usize; ROLES];
 	for (_, members, slots) in &placed {
 		for n in members {
@@ -347,13 +336,12 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 			widths[r] = widths[r].max(slots[&n.key].0 + 1);
 		}
 	}
-	let start = |r: usize| lead + widths[..r].iter().sum::<usize>();
+	let start = |r: usize| widths[..r].iter().sum::<usize>();
 	let ncols = start(ROLES).max(1);
 	let mut sheet = Sheet {
 		taken: vec![ENV_HEAD; ncols],
-		apps: start(0),
+		apps: start(1),
 		pos: Vec::new(),
-		domains: Vec::new(),
 		nets: Vec::new(),
 	};
 	for (band, members, slots) in &placed {
@@ -364,10 +352,9 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 				(start(role(n.key.kind)) + sub, row, n.key)
 			})
 			.collect();
-		let routes = domain_rows(&domains, slots);
 		match band {
-			Some(net) => sheet.framed(net, &members, &routes),
-			None => sheet.loose(&members, &routes),
+			Some(net) => sheet.framed(net, &members),
+			None => sheet.loose(&members),
 		}
 	}
 	// Every column ends with the gap that would separate it from what came next.
@@ -379,7 +366,6 @@ fn local(graph: &Graph, env: EnvironmentId) -> Local {
 		w: computed_w,
 		h: (bottom - ROW_GAP + ENV_PAD).max(ENV_HEAD + NODE_H + ENV_PAD),
 		pos: sheet.pos,
-		domains: sheet.domains,
 		nets: sheet.nets,
 	};
 	settle(&graph.placed, &nodes, &mut out);
@@ -412,9 +398,7 @@ fn settle(placed: &HashMap<NodeKey, (i32, i32)>, nodes: &[&Node], local: &mut Lo
 	let spots = local
 		.pos
 		.iter_mut()
-		.filter(|(key, ..)| !placed.contains_key(key))
-		.map(|(key, x, y)| (Some(*key), x, y))
-		.chain(local.domains.iter_mut().map(|(_, x, y)| (None, x, y)));
+		.filter(|(key, ..)| !placed.contains_key(key));
 	for (key, x, y) in spots {
 		if free(&fixed, *x, *y) {
 			taken.push((*x, *y));
@@ -427,7 +411,7 @@ fn settle(placed: &HashMap<NodeKey, (i32, i32)>, nodes: &[&Node], local: &mut Lo
 			*y += STEP;
 		}
 		taken.push((*x, *y));
-		moved.extend(key);
+		moved.insert(*key);
 	}
 
 	for (key, x, y) in &local.pos {
@@ -435,10 +419,6 @@ fn settle(placed: &HashMap<NodeKey, (i32, i32)>, nodes: &[&Node], local: &mut Lo
 			local.w = local.w.max(x + NODE_W + NET_PAD + ENV_PAD);
 			local.h = local.h.max(y + NODE_H + ENV_PAD);
 		}
-	}
-	for (_, x, y) in &local.domains {
-		local.w = local.w.max(x + NODE_W + NET_PAD + ENV_PAD);
-		local.h = local.h.max(y + NODE_H + ENV_PAD);
 	}
 	for (net, rect) in &mut local.nets {
 		let members: HashSet<NodeKey> = nodes
@@ -532,9 +512,6 @@ pub fn layout(graph: &Graph) -> Layout {
 		for (key, x, y) in &l.pos {
 			out.pos.insert(*key, (ox + x, oy + y));
 		}
-		for (id, x, y) in &l.domains {
-			out.domains.insert(*id, (ox + x, oy + y));
-		}
 		for (net, r) in &l.nets {
 			out.nets.push(NetFrame {
 				env: l.env,
@@ -573,17 +550,6 @@ pub fn layout(graph: &Graph) -> Layout {
 		geom.mid.1 += *n * 24;
 		*n += 1;
 	}
-	out.routes = graph
-		.domains
-		.iter()
-		.map(|d| match (out.domains.get(&d.id), out.pos.get(&d.app)) {
-			(Some(&a), Some(&b)) => route(a, b),
-			_ => EdgeGeom {
-				d: String::new(),
-				mid: (0, 0),
-			},
-		})
-		.collect();
 	out
 }
 
