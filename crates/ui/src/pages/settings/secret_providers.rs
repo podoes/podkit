@@ -172,7 +172,7 @@ fn rows(
 					@if v.assignments.is_empty() { br; span class="text-warning" { "Not assigned: usable nowhere" } }
 				},
 				html! {
-					div class="flex flex-wrap gap-1 justify-end" {
+					div class="flex gap-1 justify-end" {
 						@if can_update {
 							button type="button" class=(button_class(Variant::Ghost, Size::Sm))
 								aria-label={ "Test " (name) }
