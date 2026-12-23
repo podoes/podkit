@@ -12,10 +12,9 @@ use serde_json::json;
 
 use super::{AppPath, Tab, access, app_url, forbid_unless_allowed, load, page, saved_slot};
 use crate::components::{
-	LABEL, SELECT, Size, Variant, button_class, card, card_content, card_section,
+	LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved_in,
 };
 use crate::extract::TeamCtx;
-use crate::layout::form_error;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -56,7 +55,7 @@ async fn edge_page(
 		.unwrap_or_default();
 	let base = app_url(ctx.team.id, project.id, app.id);
 	let content = html! {
-		div class="flex flex-col gap-6" data-signals=(json!({ "edge_server": signal(&edge), "_error": "" }).to_string()) {
+		div class="flex flex-col gap-6" data-signals=(json!({ "edge_server": signal(&edge), "_edge_error": "" }).to_string()) {
 			(saved_slot(&ctx, &base, false))
 			(access::proxy_section(&ctx, &base, &rules))
 			(card_for(&base, &edge, &servers, &app.server_name, ctx.perms.can(Action::Update, Resource::Application)))
@@ -113,11 +112,7 @@ fn card_for(
 						": the edge sends requests to it over that address, to a port bound to nothing else. "
 						"Saving redeploys the application."
 					}
-					(form_error())
-					div class="flex justify-end" {
-						button type="submit" class=(button_class(Variant::Outline, Size::Md))
-							"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save edge" }
-					}
+					(save_bar_in("edge", &["edge_server"]))
 				}
 			} @else {
 				p class="text-sm" {
@@ -154,9 +149,13 @@ async fn set(
 	}
 	.await;
 	match result {
-		Ok(_) => {
-			sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true)).into_response()
-		}
-		Err(e) => error::action(&e),
+		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
+			.and(sse::signals(&json!({ "_edge_error": "" })))
+			.and(sse::toast(
+				"Edge server saved. The application is redeploying.",
+			))
+			.and(save_bar_saved_in("edge"))
+			.into_response(),
+		Err(e) => sse::signals(&json!({ "_edge_error": error::message(&e) })).into_response(),
 	}
 }

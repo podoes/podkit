@@ -323,8 +323,6 @@ pub async fn header(
 		div id="app-header" class="flex flex-col gap-4" {
 			(poll(&format!("{base}/header"), busy))
 			div class="ui-apphead" {
-				// The phone head carries the tile itself, so this one is for wider screens.
-				span class="ui-apphead-mark" { (super::app_tile(app)) }
 				div class="ui-apphead-id" {
 					div class="ui-apphead-title" {
 						h1 { (app.name) }

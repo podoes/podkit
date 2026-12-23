@@ -25,7 +25,7 @@ use crate::shell::nav::{self, NavItem, PlaceGroup};
 use crate::shell::{Place, place_page, state_mark};
 use crate::sse;
 use crate::sse::js_string;
-use crate::status::status_badge;
+use crate::status::Status as _;
 use podkit_core::applications::SourceKind;
 use podkit_core::applications::service::{self, ApplicationView};
 use podkit_core::auth::permission::{Action, Resource};
@@ -334,12 +334,19 @@ fn switcher(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 		.into_iter()
 		.flat_map(|p| &p.resources)
 		.filter(|r| r.kind == ResourceKind::Application && r.environment == app.environment_id);
+	// A neutral tile with the kind of source: the state is the mark beside its word, not a colour.
+	let source = match app.source_kind {
+		SourceKind::Git => "git-branch",
+		SourceKind::Image => "package",
+	};
 	let trigger = html! {
-		(logo(&app.name, LogoSize::Md))
+		span class="ui-side-tile" aria-hidden="true" { (icon(source)) }
 		span class="ui-team-name" {
 			span class="ui-team-title" { (app.name) }
 			span class="ui-team-sub" {
-				@if let Some(status) = app.latest { (status_badge(status)) } @else { "Not deployed" }
+				@if let Some(status) = app.latest {
+					(chrome::dot(chrome::deployment_shape(status), status.label()))
+				} @else { "Not deployed" }
 			}
 		}
 		span class="ui-team-chev" { (icon("chevrons-up-down")) }

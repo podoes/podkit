@@ -1,7 +1,7 @@
 //! The Build page: how this application's image is built. Its strategy, whether a build may
 //! reuse the layers of earlier ones, and which server builds it. Applies from the next deploy.
 //!
-//! An application that runs a registry image has nothing to build, and the tab says so. The
+//! An application that runs a registry image has nothing to build, and the source card says so. The
 //! service authorizes and scopes: reading needs `read application`, saving `update
 //! application`; someone who may not save sees the same facts as text.
 
@@ -15,16 +15,16 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{AppPath, Tab, app_url, choice_card, load, page, switch_row, toast_ok};
+use super::{AppPath, Tab, app_url, choice_card, header, load, page, switch_row, toast_ok};
 use crate::components::{
-	CHECKBOX, INPUT, LABEL, SELECT, TEXTAREA, card, card_content, card_section, empty_state,
-	save_bar, save_bar_saved,
+	CHECKBOX, INPUT, LABEL, SELECT, TEXTAREA, card, card_content, card_section, later_controls,
+	save_bar, save_bar_saved, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
-use podkit_core::applications::BuildStrategy;
 use podkit_core::applications::service::ApplicationView;
+use podkit_core::applications::{BuildStrategy, SourceKind};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::builds::StaticSettings;
 use podkit_core::builds::service::{self, AppInput, AppView};
@@ -97,6 +97,70 @@ fn builder_name(view: &AppView, app: &ApplicationView) -> String {
 			.map_or_else(|| "a removed server".to_owned(), |s| s.name.clone()),
 		None => format!("{} (the team's setting)", team_default(view, app)),
 	}
+}
+
+/// Where the application's code comes from. Which one is fixed when it is created, so the other
+/// choices are shown but cannot be picked.
+fn source_card(app: &ApplicationView) -> Markup {
+	let git = app.source_kind == SourceKind::Git;
+	let (repo, _) = header::source_ref(app);
+	let git_hint = if git {
+		format!("{repo}, built from source.")
+	} else {
+		"Build from a repository.".to_owned()
+	};
+	let image_hint = if git {
+		"Pull a tag from a registry.".to_owned()
+	} else {
+		repo
+	};
+	card(&html! {
+		(card_section("Source", None, None))
+		(card_content(&html! {
+			div class="flex flex-col gap-4" {
+				fieldset class="ui-choice-grid" disabled {
+					legend class="sr-only" { "Source" }
+					@for (value, title, hint, checked) in [
+						("git", "Git repository", git_hint.as_str(), git),
+						("image", "Container image", image_hint.as_str(), !git),
+						("upload", "Upload with podkit up", "Push a folder from your terminal. The last upload is what runs.", false),
+					] {
+						label class="ui-choice" {
+							input type="radio" name="source" value=(value) checked[checked];
+							span class="flex min-w-0 flex-col gap-0.5" {
+								span class="text-sm font-semibold break-words" { (title) }
+								span class="ui-hint break-words" { (hint) }
+							}
+						}
+					}
+				}
+				p class="ui-hint" {
+					"The source is chosen when an application is created. Changing it, and uploading a folder, are coming later."
+					@if !git { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }
+				}
+			}
+		}))
+	})
+}
+
+/// A command to run once before a release takes over: designed, with nothing behind it yet.
+fn pre_deploy_card() -> Markup {
+	card(&html! {
+		(card_section("Pre-deploy", Some("For migrations and other one-time steps."), Some(&soon_tag())))
+		(card_content(&later_controls("pre-deploy", &html! {
+			div class="flex flex-col gap-4" {
+				label class=(LABEL) {
+					"Pre-deploy command"
+					input class={ (INPUT) " font-mono" } type="text" placeholder="sqlx migrate run";
+					span class=(HELP) { "Will run once per deploy in a one-off container with the new image and variables, before any replica starts." }
+				}
+				div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+					label class=(LABEL) { "Timeout" select class=(SELECT) { option { "5 minutes" } } }
+					label class=(LABEL) { "If it fails" select class=(SELECT) { option { "Stop the deploy, keep the live version" } } }
+				}
+			}
+		})))
+	})
 }
 
 fn summary(view: &AppView, app: &ApplicationView) -> Markup {
@@ -179,6 +243,7 @@ fn form(base: &str, view: &AppView, app: &ApplicationView) -> Markup {
 	);
 	html! {
 		form class="flex flex-col gap-6" data-signals=(signals.to_string()) "data-on:submit"=(save) {
+			(source_card(app))
 			(card(&html! {
 				(card_section("Build", Some("Applies from the next deploy."), None))
 				(card_content(&html! {
@@ -224,9 +289,16 @@ fn form(base: &str, view: &AppView, app: &ApplicationView) -> Markup {
 						}
 						(switch_row("b-cache", "b_cache", "Reuse layers from earlier builds",
 							Some("A build then repeats only the steps whose inputs changed. Turn it off to build every step again, for example after a base image changed under a tag."), false))
+						(later_controls("build-args", &html! {
+							label class=(LABEL) {
+								span class="flex items-center gap-2" { "Build arguments" (soon_tag()) }
+								textarea class={ (TEXTAREA) " font-mono" } rows="3" placeholder="SQLX_OFFLINE=true" {}
+							}
+						}))
 					}
 				}))
 			}))
+			(pre_deploy_card())
 			(save_bar(FIELDS))
 		}
 	}
@@ -244,20 +316,11 @@ async fn build_page(
 		.map_err(|e| error::page(&ctx, &e))?;
 	let base = app_url(ctx.team.id, project.id, app.id);
 	let content = if !view.git {
-		html! {
-			(card(&html! {
-				(card_content(&empty_state(
-					"package",
-					"Nothing to build",
-					Some("This application runs a registry image, so there is no build. Pulling it is part of the deploy."),
-					None,
-				)))
-			}))
-		}
+		html! { (source_card(&app)) (pre_deploy_card()) }
 	} else if ctx.perms.can(Action::Update, Resource::Application) {
 		form(&base, &view, &app)
 	} else {
-		summary(&view, &app)
+		html! { (source_card(&app)) (summary(&view, &app)) }
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Build, &content).await)
 }

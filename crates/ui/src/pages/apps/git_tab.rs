@@ -27,7 +27,7 @@ use super::{
 use crate::components::{
 	INPUT, LABEL, LogoSize, SELECT, Size, Status as Shape, TEXTAREA, Tone, Variant, badge,
 	button_class, card, card_content, card_section, empty_state, icon, link_button, logo, save_bar,
-	save_bar_saved, table,
+	save_bar_saved, soon_tag, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -245,47 +245,54 @@ fn fact(label: &str, value: &Markup) -> Markup {
 	}
 }
 
-/// The rules as a form.
-fn rules_fields(has_provider: bool) -> Markup {
+/// The rules as a form. The everyday ones are on the card; branches, tags and commit checks
+/// wait behind a disclosure.
+fn rules_fields(has_provider: bool, git_ref: &str) -> Markup {
+	let push = format!("Deploy on every push to {git_ref}");
 	html! {
-		(switch_row("ad-enabled", "ad_enabled", "Deploy when this repository is pushed to", None, false))
+		(switch_row("ad-enabled", "ad_enabled", &push, None, false))
 		div class="flex flex-col gap-4" "data-show"="$ad_enabled" {
-			label class=(LABEL) {
-				"Branches"
-				textarea class=(TEXTAREA) rows="2" placeholder="main\nrelease/*" autocomplete="off" autocapitalize="none"
-					autocorrect="off" spellcheck="false" "data-bind:ad_branches" {}
-				span class=(HELP) {
-					"One pattern per line; " code class="font-mono" { "*" } " stays in one path segment, " code class="font-mono" { "**" }
-					" crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref."
-				}
+			@if has_provider {
+				(switch_row("ad-status", "ad_status", "Post the deploy result as a commit status", None, false))
 			}
-			(switch_row("ad-tags", "ad_tags", "Tag pushes count too", Some("Tags are matched against the same patterns."), false))
+			p class=(HELP) { "A commit with [skip deploy], [skip ci] or [ci skip] in its message never deploys." }
 			label class=(LABEL) {
-				"Only when these files change"
-				textarea class=(TEXTAREA) rows="3" placeholder="api/**\n!docs/**" autocomplete="off" autocapitalize="none"
+				"Watch paths"
+				textarea class={ (TEXTAREA) " font-mono" } rows="3" placeholder="api/**\n!docs/**" autocomplete="off" autocapitalize="none"
 					autocorrect="off" spellcheck="false" "data-bind:ad_paths" {}
 				span class=(HELP) {
-					"One pattern per line, " code class="font-mono" { "!" } " in front to leave files out. "
-					"A pattern with no slash matches that name at any depth. Empty means every push deploys."
+					"Only pushes that touch these paths deploy. Empty means everything. One pattern per line, "
+					code class="font-mono" { "!" } " in front to leave files out."
 				}
 			}
-			fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" {
-				legend class="mb-2 text-sm font-medium" { "Commit checks" }
-				@if has_provider {
-					(switch_row("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea and Bitbucket statuses. A failed check means nothing deploys and the team is told."), false))
-					div class="flex flex-col gap-3" "data-show"="$ad_wait" {
-						label class=(LABEL) {
-							"Wait up to (minutes)"
-							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,4}" autocomplete="off" enterkeyhint="done"
-								"data-bind:ad_timeout";
+			details class="ui-disclosure" {
+				summary { "Branches, tags and checks" }
+				div class="flex flex-col gap-4 pt-4" {
+					label class=(LABEL) {
+						"Branches"
+						textarea class={ (TEXTAREA) " font-mono" } rows="2" placeholder="main\nrelease/*" autocomplete="off" autocapitalize="none"
+							autocorrect="off" spellcheck="false" "data-bind:ad_branches" {}
+						span class=(HELP) {
+							"One pattern per line; " code class="font-mono" { "*" } " stays in one path segment, " code class="font-mono" { "**" }
+							" crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref."
 						}
-						(switch_row("ad-anyway", "ad_anyway", "When the wait runs out, deploy anyway", Some("Off: the push is dropped and the team is told."), false))
 					}
-					(switch_row("ad-status", "ad_status", "Post the deploy's state on the commit", Some("Pending, success or failure, with a link back to podkit."), false))
-				} @else {
-					p class="text-sm text-muted-foreground" {
-						"This application is not cloned through a git provider, so podkit can't read checks or post a status. "
-						"Connect a provider under Git providers and create the application from it."
+					(switch_row("ad-tags", "ad_tags", "Tag pushes count too", Some("Tags are matched against the same patterns."), false))
+					@if has_provider {
+						(switch_row("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea and Bitbucket statuses. A failed check means nothing deploys and the team is told."), false))
+						div class="flex flex-col gap-3" "data-show"="$ad_wait" {
+							label class=(LABEL) {
+								"Wait up to (minutes)"
+								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,4}" autocomplete="off" enterkeyhint="done"
+									"data-bind:ad_timeout";
+							}
+							(switch_row("ad-anyway", "ad_anyway", "When the wait runs out, deploy anyway", Some("Off: the push is dropped and the team is told."), false))
+						}
+					} @else {
+						p class="text-sm text-muted-foreground" {
+							"This application is not cloned through a git provider, so podkit can't read checks or post a status. "
+							"Connect a provider under Git providers and create the application from it."
+						}
 					}
 				}
 			}
@@ -332,9 +339,11 @@ fn freeze_form(base: &str) -> Markup {
 		js_string(&format!("{base}/freezes"))
 	);
 	html! {
-		form class="flex flex-col gap-4 border-t border-border pt-4" "data-on:submit"=(submit) {
+		details class="ui-disclosure" {
+			summary { "Add a freeze" }
+			form class="flex flex-col gap-4 pt-4" "data-on:submit"=(submit) {
 			fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" {
-				legend class="mb-2 text-sm font-medium" { "Add a freeze" }
+				legend class="sr-only" { "How often" }
 				div class="flex flex-wrap gap-x-6 gap-y-2" {
 					label class="flex items-center gap-2 text-sm font-normal" {
 						input type="radio" name="fz_kind" value="recurring" "data-bind:fz_kind";
@@ -398,6 +407,7 @@ fn freeze_form(base: &str) -> Markup {
 			}
 			(form_error())
 			div { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Add freeze" } }
+		}
 		}
 	}
 }
@@ -478,12 +488,8 @@ fn pushes_card(base: &str, pushes: &[PushRow], can_deploy: bool) -> Markup {
 			let short: String = p.commit_sha.chars().take(7).collect();
 			let waiting = p.state().is_some_and(PushState::pending);
 			vec![
-				html! {
-					span class="flex min-w-0 flex-col gap-1" {
-						span { @if short.is_empty() { "No commit id" } @else { code class="font-mono" { (short) } } }
-						@if !p.message.is_empty() { span class="text-muted-foreground break-words" { (p.message) } }
-					}
-				},
+				html! { @if short.is_empty() { "No commit id" } @else { code class="font-mono" { (short) } } },
+				html! { span class="break-words" { (p.message) } },
 				html! { code class="font-mono break-all" { (p.git_ref.strip_prefix("refs/heads/").or_else(|| p.git_ref.strip_prefix("refs/tags/")).unwrap_or(&p.git_ref)) } },
 				html! {
 					span class="flex flex-col gap-1" {
@@ -509,7 +515,7 @@ fn pushes_card(base: &str, pushes: &[PushRow], can_deploy: bool) -> Markup {
 					(empty_state("git-branch", "No pushes yet", Some("Pushes that reach this application show up here with what was done about them."), None))
 				} @else {
 					div class="ui-card-table" {
-						(table("autodeploy-pushes-table", "Recent pushes", &["Commit", "Branch", "Result", "When", ""], &rows))
+						(table("autodeploy-pushes-table", "Recent pushes", &["Commit", "Message", "Branch", "Deployed", "When", ""], &rows))
 					}
 				}
 			}))
@@ -526,16 +532,37 @@ fn repository(app: &ApplicationView, provider: Option<&str>, change: Option<&str
 			(logo(mark.unwrap_or(&app.name), LogoSize::Md))
 			div class="min-w-0 flex-1" {
 				p class="font-medium break-all" { (repo) }
-				p class="ui-hint" {
-					@if let Some(name) = provider { (name) " \u{b7} " }
-					@if let Some(branch) = branch { "branch " (branch) }
-				}
+				p class="ui-hint" { (provider.unwrap_or("Cloned by URL")) }
 			}
 			@if let Some(href) = change {
 				(link_button(Variant::Outline, Size::Sm, href, &html! { "Change" }))
 			}
 		}
+		div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2" {
+			label class=(LABEL) {
+				"Branch"
+				input class={ (INPUT) " font-mono" } type="text" readonly value=(branch.unwrap_or_default());
+				span class=(HELP) { "Which ref is built is set with Change." }
+			}
+			label class=(LABEL) {
+				span class="flex items-center gap-2" { "Base directory" (soon_tag()) }
+				input class={ (INPUT) " font-mono" } type="text" disabled value="/";
+				span class=(HELP) { "The repository's root is built. Building a folder inside it is coming later." }
+			}
+		}
 	}
+}
+
+/// What the Git and Previews pages say for an application that has no repository.
+pub(super) fn no_repository(base: &str, what: &str) -> Markup {
+	card(&html! {
+		(card_content(&empty_state(
+			"git-branch",
+			"No repository",
+			Some(&format!("This application runs a registry image, so there {what}. An application created from a Git repository has this page.")),
+			Some(&link_button(Variant::Outline, Size::Md, &format!("{base}/build"), &html! { "See its source" })),
+		)))
+	})
 }
 
 fn rules_card(
@@ -544,6 +571,7 @@ fn rules_card(
 	view: &View,
 	can_edit: bool,
 	has_provider: bool,
+	git_ref: &str,
 ) -> Markup {
 	let initial = rule_signals(view.settings.as_ref().unwrap_or(&Settings::form_default()));
 	let save = format!("evt.preventDefault(); @post({})", js_string(base));
@@ -553,7 +581,7 @@ fn rules_card(
 			form class="flex flex-col gap-6" "data-signals"=(initial.to_string()) "data-on:submit"=(save) {
 				(card(&html! {
 					(card_section("Repository", Some(lead), None))
-					(card_content(&html! { div class="flex flex-col gap-4" { (repository) (rules_fields(has_provider)) } }))
+					(card_content(&html! { div class="flex flex-col gap-4" { (repository) (rules_fields(has_provider, git_ref)) } }))
 				}))
 				(save_bar(RULE_FIELDS))
 			}
@@ -576,7 +604,7 @@ fn tab_content(
 ) -> Markup {
 	html! {
 		div class="flex flex-col gap-6" data-signals=(page_signals().to_string()) {
-			(rules_card(base, repository, view, can_edit, app.git_provider_id.is_some()))
+			(rules_card(base, repository, view, can_edit, app.git_provider_id.is_some(), &app.git_ref))
 			(freeze_card(base, &view.freezes, view.frozen_now, can_edit))
 			(pushes_card(base, &view.pushes, can_deploy))
 		}
@@ -593,7 +621,13 @@ async fn git_page(
 	forbid_unless_allowed(&ctx, Tab::Git)?;
 	let (project, app) = load(&s, &ctx, project, app).await?;
 	if app.source_kind != SourceKind::Git {
-		return Err(error::page(&ctx, &ServerError::ApplicationNotFound));
+		let content = no_repository(
+			&app_url(ctx.team.id, project.id, app.id),
+			"is nothing to push to",
+		);
+		return Ok(page(&s, &ctx, &project, &app, Tab::Git, &content)
+			.await
+			.into_response());
 	}
 	let view = service::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
 		.await

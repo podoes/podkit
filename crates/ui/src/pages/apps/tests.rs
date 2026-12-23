@@ -2219,6 +2219,23 @@ async fn names_are_escaped_on_the_config_tabs(db: PgPool) {
 // --- models and webhooks -------------------------------------------------------------------------------
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn an_application_without_a_repository_is_told_why_there_is_no_git_page(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	f.create_image("img", json!({})).await;
+	let id: i64 = sqlx::query_scalar("SELECT id FROM applications WHERE slug = 'img'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+	for page in ["git", "previews"] {
+		let url = format!("/teams/{}/projects/{}/apps/{id}/{page}", f.team, f.project);
+		let (s, _, html) = get_html(&f.app, &url, Some(&f.cookie)).await;
+		assert_eq!(s, StatusCode::OK, "{page}");
+		assert_contains(&html, "No repository");
+		assert_not_contains(&html, "ui-save-bar");
+	}
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_models_tab_says_when_no_model_is_linked(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
 	let page = f.page("models").await;
@@ -2287,10 +2304,10 @@ fn health_form(extra: Value) -> Value {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn health_gate_section_is_on_the_general_tab_and_prefilled(db: PgPool) {
+async fn health_gate_section_is_on_the_advanced_page_and_prefilled(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let page = f.page("settings").await;
-	assert_contains(&page, "Health");
+	let page = f.page("advanced").await;
+	assert_contains(&page, "Health check");
 	assert_contains(&page, "Wait for the new container");
 	assert_contains(&page, "&quot;hc_mode&quot;:&quot;off&quot;");
 	// The save bar and its dirty dialog watch the new fields like the old ones.
@@ -2305,7 +2322,7 @@ async fn health_gate_section_is_on_the_general_tab_and_prefilled(db: PgPool) {
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn health_gate_saving_stores_the_settings_and_the_page_shows_them_back(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let uri = f.url("settings");
+	let uri = f.url("advanced");
 	let mut form = f.form("web", json!({}));
 	merge(&mut form, health_form(json!({})));
 	assert_contains(&f.post(&uri, &form).await, "Settings saved");
@@ -2313,7 +2330,7 @@ async fn health_gate_saving_stores_the_settings_and_the_page_shows_them_back(db:
 		health::settings(&db, f.application).await,
 		Some(("http".into(), "/up".into(), 204, 2, 10))
 	);
-	let page = f.page("settings").await;
+	let page = f.page("advanced").await;
 	assert_contains(&page, "&quot;hc_mode&quot;:&quot;http&quot;");
 	assert_contains(&page, "&quot;hc_path&quot;:&quot;/up&quot;");
 	assert_contains(&page, "&quot;hc_wait&quot;:&quot;45&quot;");
@@ -2336,9 +2353,26 @@ async fn health_gate_saving_stores_the_settings_and_the_page_shows_them_back(db:
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_runtime_form_changes_only_limits_and_health(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	let before = f.page("settings").await;
+	let sent = json!({
+		"memory_limit_mb": "256", "cpu_limit": "1.5",
+		// Nothing else a client sends may reach the application.
+		"name": "Renamed", "container_port": "9999",
+	});
+	assert_contains(&f.post(&f.url("advanced"), &sent).await, "Settings saved");
+	let page = f.page("settings").await;
+	assert_contains(&page, "&quot;memory_limit_mb&quot;:&quot;256&quot;");
+	assert_not_contains(&page, "Renamed");
+	assert_not_contains(&page, "9999");
+	assert_contains(&before, "&quot;memory_limit_mb&quot;:&quot;&quot;");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn health_gate_a_bad_number_refuses_the_whole_save(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	let uri = f.url("settings");
+	let uri = f.url("advanced");
 	for (extra, message) in [
 		(
 			json!({ "hc_interval": "abc" }),
@@ -2348,15 +2382,18 @@ async fn health_gate_a_bad_number_refuses_the_whole_save(db: PgPool) {
 		(json!({ "hc_retries": "99" }), "retries must be between"),
 		(json!({ "hc_wait": "1" }), "deploy wait must be between"),
 	] {
-		let mut form = f.form("web", json!({ "name": "Renamed" }));
+		let mut form = f.form("web", json!({ "memory_limit_mb": "512" }));
 		merge(&mut form, health_form(extra));
 		let body = f.post(&uri, &form).await;
 		assert_contains(&body, message);
 		assert_not_contains(&body, "Settings saved");
 	}
-	// Nothing was stored, not even the name that was fine.
+	// Nothing was stored, not even the limit that was fine.
 	assert_eq!(health::settings(&db, f.application).await, None);
-	assert_not_contains(&f.page("settings").await, "Renamed");
+	assert_contains(
+		&f.page("advanced").await,
+		"&quot;memory_limit_mb&quot;:&quot;&quot;",
+	);
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -2367,9 +2404,10 @@ async fn health_gate_a_reader_sees_text_and_a_forged_post_changes_nothing(db: Pg
 		&mut form,
 		health_form(json!({ "hc_command": "<script>alert(1)</script>", "hc_mode": "command" })),
 	);
-	f.post(&f.url("settings"), &form).await;
+	f.post(&f.url("advanced"), &form).await;
 	let carol = f.member("carol").await;
 
+	// Someone who cannot update reads the settings as text on the General page.
 	let (_, _, page) = get_html(&f.app, &f.url("settings"), Some(&carol)).await;
 	let main = page_main(&page);
 	assert_contains(main, "Health");
@@ -2381,7 +2419,7 @@ async fn health_gate_a_reader_sees_text_and_a_forged_post_changes_nothing(db: Pg
 
 	let mut forged = f.form("web", json!({}));
 	merge(&mut forged, health_form(json!({ "hc_mode": "off" })));
-	let (_, _, body) = post_signals(&f.app, &f.url("settings"), Some(&carol), &forged).await;
+	let (_, _, body) = post_signals(&f.app, &f.url("advanced"), Some(&carol), &forged).await;
 	assert_contains(&body, "You don't have permission to do that.");
 	assert_eq!(
 		health::settings(&db, f.application).await.unwrap().0,
@@ -2394,10 +2432,10 @@ async fn health_gate_another_team_cannot_reach_or_change_the_settings(db: PgPool
 	let f = Fixture::with_web(&db).await;
 	let mut form = f.form("web", json!({}));
 	merge(&mut form, health_form(json!({})));
-	f.post(&f.url("settings"), &form).await;
+	f.post(&f.url("advanced"), &form).await;
 	let (bob_cookie, bob_team) = ui_session(&f.app, "bob").await;
 	let theirs = format!(
-		"/teams/{bob_team}/projects/{}/apps/{}/settings",
+		"/teams/{bob_team}/projects/{}/apps/{}/advanced",
 		f.project, f.application
 	);
 	let (s, _, body) = get_html(&f.app, &theirs, Some(&bob_cookie)).await;

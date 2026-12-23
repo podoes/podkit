@@ -1,8 +1,8 @@
-//! The Health section of the General page: whether a deploy waits for the new container to be
+//! The health section of the Advanced page's runtime form: whether a deploy waits for the new container to be
 //! healthy before it takes over, how that is checked, and when a release that goes bad right
 //! after is rolled back.
 //!
-//! The fields are signals of the General form (`hc_*`), so its save bar and dirty dialog cover
+//! The fields are signals of that form (`hc_*`), so its save bar and dirty dialog cover
 //! them. Nothing here reads the database: `service` hands over a [`HealthConfig`].
 
 use maud::{Markup, html};
@@ -57,7 +57,7 @@ pub(super) fn signals(config: Option<&HealthConfig>) -> Map<String, Value> {
 	map
 }
 
-/// What the form sent, or `None` when the page predates these fields (nothing to change).
+/// What the form sent, or `None` when it has no health fields (nothing to change).
 pub(super) fn input(sig: &AppSignals) -> Option<HealthInput> {
 	if sig.hc_mode.is_empty() {
 		return None;

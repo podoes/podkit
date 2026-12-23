@@ -731,7 +731,8 @@ async fn access_rules_changing_them_needs_update_on_domains_and_a_forged_post_is
 		let (status, _, html) = get_html(&s.app, &format!("{base}/{page}"), Some(&s.cookie)).await;
 		assert_eq!(status, StatusCode::OK, "{page}");
 		assert_contains(&html, "You can read these rules but not change them.");
-		assert_not_contains(&html, "ui-save-bar");
+		// The edge server is an application setting with a bar of its own; no rule has one.
+		assert_not_contains(&html, "$_initial.acc_");
 	}
 
 	let forged = [
