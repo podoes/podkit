@@ -211,7 +211,7 @@ async fn who_connects(
 	})))
 }
 
-/// The design's pooling card. PgBouncer has no backend yet, so it says so and every control
+/// The design's pooling card. `PgBouncer` has no backend yet, so it says so and every control
 /// in it is off.
 fn pooling() -> Markup {
 	card(&html! {

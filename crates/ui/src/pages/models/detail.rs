@@ -205,12 +205,12 @@ fn header(
 					@if can_update && !removing {
 						div class="ui-app-actions" {
 							@if matches!(model.status, ModelStatus::Stopped | ModelStatus::Failed) {
-								button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post("start")) { (icon("play")) "Start" }
+								button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post("start")) data-busy-label="Starting\u{2026}" { (icon("play")) "Start" }
 							}
 							@if matches!(model.status, ModelStatus::Running | ModelStatus::Starting) {
 								button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("stop")) { (icon("power")) "Stop" }
 							}
-							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
+							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("restart")) data-busy-label="Restarting\u{2026}" { (icon("refresh-cw")) "Restart" }
 						}
 					}
 				},

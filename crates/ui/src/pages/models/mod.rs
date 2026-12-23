@@ -190,22 +190,6 @@ fn params_text(params_b: f64, active_b: Option<f64>) -> String {
 	}
 }
 
-#[cfg(test)]
-mod unit {
-	use super::*;
-
-	#[test]
-	fn sizes_and_parameters_read_naturally() {
-		assert_eq!(human_bytes(0), "0 B");
-		assert_eq!(human_bytes(1_500), "1.5 KB");
-		assert_eq!(human_bytes(340_000_000), "340 MB");
-		assert_eq!(human_bytes(2_497_280_256), "2.5 GB");
-		assert_eq!(human_bytes(180_000_000_000), "180 GB");
-		assert_eq!(params_text(4.0, None), "4B");
-		assert_eq!(params_text(30.5, Some(3.0)), "30.5B · 3B active");
-	}
-}
-
 /// A model's state as a shaped dot and its word.
 pub(super) fn state_of(status: ModelStatus) -> Markup {
 	let shape = match status {
@@ -226,4 +210,20 @@ pub(super) fn download_state(status: ModelFileStatus) -> Markup {
 		ModelFileStatus::Failed => Shape::Failed,
 	};
 	chrome::dot(shape, status.label())
+}
+
+#[cfg(test)]
+mod unit {
+	use super::*;
+
+	#[test]
+	fn sizes_and_parameters_read_naturally() {
+		assert_eq!(human_bytes(0), "0 B");
+		assert_eq!(human_bytes(1_500), "1.5 KB");
+		assert_eq!(human_bytes(340_000_000), "340 MB");
+		assert_eq!(human_bytes(2_497_280_256), "2.5 GB");
+		assert_eq!(human_bytes(180_000_000_000), "180 GB");
+		assert_eq!(params_text(4.0, None), "4B");
+		assert_eq!(params_text(30.5, Some(3.0)), "30.5B · 3B active");
+	}
 }

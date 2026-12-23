@@ -82,12 +82,11 @@ impl Tab {
 			Self::Logs => "/logs",
 			Self::Terminal => "/terminal",
 			Self::Monitoring => "/monitoring",
-			Self::Networks => "/networks",
+			// The row links to the first of Settings' pages the role may open.
+			Self::Networks | Self::Settings => "/networks",
 			Self::Security => "/security",
 			Self::Quadlet => "/quadlet",
 			Self::Advanced => "/advanced",
-			// The row links to the first of its pages the role may open.
-			Self::Settings => "/networks",
 		}
 	}
 
@@ -272,7 +271,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 								a class={ (BUTTON_OUTLINE) " ui-app-secondary" } href={ (base) "/compose" } { (icon("file-text")) "Edit compose" }
 							}
 							button type="button" class=(BUTTON) disabled[busy]
-								"data-on:click"=(post("/deploy")) "data-indicator:_acting" "data-attr:disabled"="$_acting" {
+								"data-on:click"=(post("/deploy")) data-busy-label="Deploying\u{2026}" "data-indicator:_acting" "data-attr:disabled"="$_acting" {
 								(icon("rocket")) "Deploy"
 							}
 						}

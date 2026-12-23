@@ -80,14 +80,16 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	let menu_class = button_class(Variant::Outline, Size::Icon);
 	let open_delete = "$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()";
 	html! {
-		div class="ui-app-actions" {
+		// On a phone Restart and the console live in the menu, so unless Start is showing the menu
+		// is all there is and it stays beside the name.
+		div class=(if can_update && can_start { "ui-app-actions" } else { "ui-app-actions ui-app-compact" }) {
 			@if can_update {
 				@if can_start {
-					button type="button" class=(BUTTON) "data-on:click"=(post("start"))
+					button type="button" class=(BUTTON) "data-on:click"=(post("start")) data-busy-label="Starting\u{2026}"
 						"data-indicator:_acting" "data-attr:disabled"="$_acting" { (icon("play")) "Start" }
 				}
 				@if can_stop {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("restart"))
+					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("restart")) data-busy-label="Restarting\u{2026}"
 						"data-indicator:_acting" "data-attr:disabled"="$_acting" { (icon("refresh-cw")) "Restart" }
 				} @else if !can_start {
 					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } disabled { (icon("refresh-cw")) "Restart" }
