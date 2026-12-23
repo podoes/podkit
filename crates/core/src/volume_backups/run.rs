@@ -67,16 +67,26 @@ struct Containers<'a> {
 }
 
 impl Containers<'_> {
-	/// The containers running now: an application's current deployment, or every
-	/// running service of a stack.
+	/// The containers running now: the current deployment and replicas of every
+	/// application that mounts the volume, or every running service of a stack.
 	async fn running(&self) -> Result<Vec<String>, JobFailure> {
 		match self.subject.owner {
-			Owner::App(app) => Ok(deployments::latest_running(&self.state.db, app)
-				.await
-				.map_err(|e| db_failure(&e))?
-				.and_then(|d| d.container_id)
-				.into_iter()
-				.collect()),
+			Owner::Volume(id) => {
+				let mut out = Vec::new();
+				for mount in crate::volumes::mounts_of(&self.state.db, &[id])
+					.await
+					.map_err(|e| db_failure(&e))?
+				{
+					let app = mount.application_id;
+					if let Some(live) = deployments::latest_running(&self.state.db, app)
+						.await
+						.map_err(|e| db_failure(&e))?
+					{
+						out.extend(crate::moves::run::containers(self.client, app, &live).await);
+					}
+				}
+				Ok(out)
+			}
 			Owner::Stack(stack) => Ok(stacks::list_services(&self.state.db, stack)
 				.await
 				.map_err(|e| db_failure(&e))?
@@ -174,7 +184,8 @@ async fn prepare(
 	if target.team_id != team {
 		return Err(failed("backup destination belongs to another team"));
 	}
-	let server = scope::server(&state.db, team, subject.server)
+	// Lent servers too: what runs there is still the team's to back up.
+	let server = scope::resource_server(&state.db, team, subject.server)
 		.await
 		.map_err(|e| match e {
 			ServerError::ServerNotFound => failed("target server not found"),

@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, HashMap};
 use serde_json::Value;
 
 use super::doc::{
-	AppDoc, CronDoc, DatabaseDoc, EnvironmentDoc, MemberDoc, ModelDoc, ModelLinkDoc, NetworkDoc,
-	ProjectDoc, StackDoc, StackDomainDoc, StaticDoc,
+	AppDoc, CronDoc, DatabaseDoc, EnvironmentDoc, MemberDoc, ModelDoc, ModelLinkDoc, MountDoc,
+	NetworkDoc, ProjectDoc, StackDoc, StackDomainDoc, StaticDoc, VolumeDoc,
 };
 use super::objects::{
 	DEFAULT_CONCURRENCY, DEFAULT_ZONE, Key, Kind, Secrets, as_cpu, default_alias, names,
@@ -161,7 +161,43 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 			stacks: BTreeMap::new(),
 			models: BTreeMap::new(),
 			cron: BTreeMap::new(),
+			volumes: BTreeMap::new(),
 		};
+		// A volume that one application made and mounts read and write is written as its
+		// path; every other one has its own entry, which applications mount by name.
+		let stored = volumes::list_for_environment(db, project.id, Some(env.id)).await?;
+		let ids_of_volumes: Vec<_> = stored.iter().map(|v| v.id).collect();
+		let mounts = volumes::mounts_of(db, &ids_of_volumes).await?;
+		let mut listed = BTreeMap::new();
+		for volume in stored {
+			let of: Vec<_> = mounts.iter().filter(|m| m.volume_id == volume.id).collect();
+			let shorthand = !volume.standalone
+				&& volume.kind == volumes::VolumeKind::Data
+				&& matches!(of.as_slice(), [only] if !only.read_only);
+			if shorthand {
+				continue;
+			}
+			let content = if volume.kind == volumes::VolumeKind::File {
+				let value = volumes::content(db, &state.secrets, volume.id).await?;
+				let name = names::singleton(&slug, &volume.label, "content");
+				Some(secret(&mut secrets, name, value))
+			} else {
+				None
+			};
+			ids.objects.insert(
+				Key::of(Kind::Volume, Some(&slug), &volume.label),
+				volume.id.0,
+			);
+			out.volumes.insert(
+				volume.label.clone(),
+				VolumeDoc {
+					kind: (volume.kind == volumes::VolumeKind::File).then(|| "file".to_owned()),
+					server: volume.server_id.map(|s| lookup.server(s)),
+					content,
+				},
+			);
+			listed.insert(volume.id.0, volume.label);
+		}
 
 		let mut app_names: HashMap<crate::ids::ApplicationId, String> = HashMap::new();
 		for app in applications::list_by_environment(db, env.id).await? {
@@ -208,6 +244,7 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				registry_password: None,
 				domains: Vec::new(),
 				volumes: Vec::new(),
+				mounts: BTreeMap::new(),
 				env: env_map,
 				models: Vec::new(),
 			};
@@ -235,13 +272,21 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				.collect();
 			hosts.sort();
 			doc_app.domains = hosts;
-			let mut mounts: Vec<String> = volumes::list(db, app.id)
-				.await?
-				.into_iter()
-				.map(|v| v.mount_path)
-				.collect();
-			mounts.sort();
-			doc_app.volumes = mounts;
+			for mount in volumes::mounts_of_app(db, app.id).await? {
+				match listed.get(&mount.id.0) {
+					Some(name) => {
+						doc_app.mounts.insert(
+							name.clone(),
+							MountDoc {
+								path: mount.mount_path,
+								read_only: mount.read_only,
+							},
+						);
+					}
+					None => doc_app.volumes.push(mount.mount_path),
+				}
+			}
+			doc_app.volumes.sort();
 			let mut linked: Vec<ModelLinkDoc> = links::list(db, app.id)
 				.await?
 				.into_iter()

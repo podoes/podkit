@@ -11,6 +11,7 @@ use crate::error::ServerError;
 use crate::ids::UserId;
 use crate::state::AppState;
 
+pub mod access;
 pub mod cookie;
 mod events;
 pub mod flow;

@@ -117,6 +117,7 @@ async fn run() -> AppResult<()> {
 		http: state::Http::default(),
 		setup: Arc::new(setup),
 		shutdown: shutdown.clone(),
+		access_recheck: podkit_core::auth::access::RECHECK,
 		config: Arc::new(runtime_config),
 		#[cfg(feature = "cloud")]
 		billing: podkit_core::billing::Billing::cloud(),

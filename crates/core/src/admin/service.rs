@@ -153,6 +153,8 @@ pub struct Resources {
 	pub databases: i64,
 	pub models: i64,
 	pub stacks: i64,
+	/// Volumes made on their own; the others go with their applications.
+	pub volumes: i64,
 	/// Servers the team added; the `local` server (this host) is not counted.
 	pub servers: i64,
 	/// Model downloads of the team: their volumes stay on the host when the rows go.
@@ -173,6 +175,7 @@ impl Resources {
 			+ self.databases
 			+ self.models
 			+ self.stacks
+			+ self.volumes
 			+ self.servers
 			+ self.model_files
 			+ self.tunnels
@@ -189,6 +192,7 @@ impl Resources {
 			(self.databases, "database"),
 			(self.models, "model"),
 			(self.stacks, "stack"),
+			(self.volumes, "volume"),
 			(self.servers, "server"),
 			(self.model_files, "model file"),
 			(self.tunnels, "tunnel"),
@@ -503,6 +507,51 @@ async fn owner_role(tx: &mut PgConnection) -> AppResult<i64> {
 	)
 }
 
+/// Takes every second factor off an account whose person lost them, or had one added by
+/// somebody else: authenticator app, passkeys, recovery codes and any half-done sign-in or
+/// enrolment. Their sessions end. API tokens stay, as after a password reset. Refused for the
+/// administrator, like suspending them.
+///
+/// # Errors
+/// `NotFound` for anyone but the administrator and for an unknown person, `Validation` for
+/// the administrator.
+pub async fn reset_second_factors(db: &PgPool, admin: UserId, id: UserId) -> AppResult<UserRow> {
+	require(db, admin).await?;
+	let mut tx = db.begin().await?;
+	let is_admin: bool =
+		sqlx::query_scalar("SELECT instance_admin FROM users WHERE id = $1 FOR UPDATE")
+			.bind(id.0)
+			.fetch_optional(&mut *tx)
+			.await?
+			.ok_or(ServerError::NotFound)?;
+	if is_admin {
+		return Err(ServerError::Validation(
+			"The administrator's second factors cannot be reset here: they are removed on their own Security page."
+				.to_owned(),
+		));
+	}
+	for sql in [
+		"DELETE FROM totp_credentials WHERE user_id = $1",
+		"DELETE FROM passkeys WHERE user_id = $1",
+		"DELETE FROM recovery_codes WHERE user_id = $1",
+		"DELETE FROM sessions WHERE user_id = $1",
+		"DELETE FROM auth_flows WHERE user_id = $1",
+	] {
+		sqlx::query(sql).bind(id.0).execute(&mut *tx).await?;
+	}
+	let row = user_row(&mut *tx, id).await?;
+	tx.commit().await?;
+	record(
+		db,
+		admin,
+		"admin.user_second_factors_reset",
+		Target::new("user", id).named(&row.name),
+		Diff::new().set("email", row.email.clone()),
+	)
+	.await;
+	Ok(row)
+}
+
 /// Deletes a person and what is theirs alone: memberships, sessions, tokens, two-step
 /// verification, passkeys, linked sign-ins, and the invitations sent to their address.
 /// What they made in a team stays with the team (rows that point at them lose the
@@ -661,6 +710,8 @@ async fn resources(db: impl sqlx::PgExecutor<'_>, team: TeamId) -> Result<Resour
 			(SELECT COUNT(*) FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1) AS databases,
 			(SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1) AS models,
 			(SELECT COUNT(*) FROM stacks k JOIN projects p ON p.id = k.project_id WHERE p.team_id = $1) AS stacks,
+			(SELECT COUNT(*) FROM volumes v JOIN environments e ON e.id = v.environment_id
+				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1 AND v.standalone) AS volumes,
 			(SELECT COUNT(*) FROM servers s WHERE s.team_id = $1 AND NOT s.is_local) AS servers,
 			(SELECT COUNT(*) FROM model_files f WHERE f.team_id = $1) AS model_files,
 			(SELECT COUNT(*) FROM server_tunnels t
@@ -898,6 +949,10 @@ async fn borrowers(
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
 			SELECT p.team_id FROM cron_tasks r JOIN projects p ON p.id = r.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
+			SELECT p.team_id FROM volumes r JOIN environments e ON e.id = r.environment_id
+				JOIN projects p ON p.id = e.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
 			SELECT r.team_id FROM model_files r JOIN servers s ON s.id = r.server_id

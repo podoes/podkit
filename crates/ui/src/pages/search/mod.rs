@@ -84,6 +84,7 @@ fn groups(ctx: &TeamCtx, q: &str, hits: &[Hit]) -> Vec<Group> {
 		Kind::Application,
 		Kind::Database,
 		Kind::Model,
+		Kind::Volume,
 		Kind::Server,
 	]
 	.into_iter()
@@ -191,6 +192,7 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 		Kind::Application => "Application",
 		Kind::Database => "Database",
 		Kind::Model => "Model",
+		Kind::Volume => "Volume",
 		Kind::Server => "Server",
 	};
 	let mut detail = kind.to_owned();
@@ -217,6 +219,10 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 		(Kind::Model, Some(project)) => {
 			("brain", models::model_url(team, project, ModelId(hit.id)))
 		}
+		(Kind::Volume, Some(project)) => (
+			"hard-drive",
+			format!("/teams/{team}/projects/{project}/volumes/{}", hit.id),
+		),
 		(Kind::Server, _) => ("server", format!("/teams/{team}/servers/{}", hit.id)),
 		// A resource always has its project; one that somehow does not goes to the team.
 		_ => ("folder", format!("/teams/{team}/projects")),

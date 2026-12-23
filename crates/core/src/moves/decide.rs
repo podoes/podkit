@@ -93,10 +93,15 @@ pub struct Facts {
 	pub running: bool,
 	/// Some deployment produced an image, live or not.
 	pub has_image: bool,
-	/// Named volumes (`volumes` rows).
+	/// Data volumes it mounts.
 	pub volumes: usize,
-	/// The caller picked a backup destination for the volume data.
+	/// Its data volumes that other applications mount too, each named with them.
+	pub shared_volumes: Vec<String>,
+	/// There is a destination for the volume data: the caller picked one, or, when
+	/// `borrowed`, the application's team has chosen its own on every volume.
 	pub backup_target: bool,
+	/// The source server is lent to the application's team, not its own.
+	pub borrowed: bool,
 	/// A move of this application is queued or running.
 	pub moving: bool,
 	/// A deploy of it is queued, building or deploying.
@@ -238,6 +243,10 @@ pub fn decide(f: &Facts) -> Verdict {
 			refusals.push(format!(
 				"Its volume data is on {from_name}, which does not answer, so it cannot be copied. Restore a volume backup on the target instead."
 			));
+		} else if !f.backup_target && f.borrowed {
+			refusals.push(format!(
+				"{from_name} is lent to its team, and its volume data only goes through that team's own backup destinations: it has to choose one on the Backups page of each volume."
+			));
 		} else if !f.backup_target {
 			refusals.push(format!(
 				"It has {} named volume{}; their data is copied through a backup destination. Pick one (add one in Settings, Backups).",
@@ -245,6 +254,13 @@ pub fn decide(f: &Facts) -> Verdict {
 				if f.volumes == 1 { "" } else { "s" }
 			));
 		}
+	}
+
+	if !f.shared_volumes.is_empty() {
+		refusals.push(format!(
+			"It shares the data volume {}, which stays on {from_name} for them. Detach it on one side first.",
+			f.shared_volumes.join(", ")
+		));
 	}
 
 	// What the owner has to know.

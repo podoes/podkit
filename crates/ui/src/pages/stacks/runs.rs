@@ -19,6 +19,8 @@ use crate::live::{container_log, error_line, job_log};
 use crate::pages::apps::chrome;
 use crate::pages::security;
 use crate::{error, sse};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::jobs::JobStatus;
 use podkit_core::scanning::Subject;
@@ -100,10 +102,16 @@ pub(super) async fn deployments(
 pub(super) async fn deployment_log(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 ) -> Response {
 	match service::detail(&s, ctx.user.id, ctx.team.id, project, id).await {
-		Ok(d) => job_log(&s, d.job.map(|(job, _)| job), "deploy-log"),
+		Ok(d) => job_log(
+			&s,
+			d.job.map(|(job, _)| job),
+			"deploy-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => stream_failure(&e, "deploy-log"),
 	}
 }
@@ -219,6 +227,7 @@ pub(super) async fn logs(
 pub(super) async fn logs_stream(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	Query(params): Query<LogParams>,
 ) -> Response {
@@ -234,7 +243,11 @@ pub(super) async fn logs_stream(
 	)
 	.await
 	{
-		Ok(events) => container_log(events, "stack-log", s.shutdown.clone()),
+		Ok(events) => container_log(
+			events,
+			"stack-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => stream_failure(&e, "stack-log"),
 	}
 }

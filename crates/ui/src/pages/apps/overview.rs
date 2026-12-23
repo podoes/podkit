@@ -28,6 +28,8 @@ use crate::status::poll;
 use crate::{error, sse};
 use podkit_core::applications::service::{self as apps, ApplicationView};
 use podkit_core::applications::{BuildStrategy, SourceKind};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::service::{self, DeploymentView};
@@ -507,6 +509,7 @@ async fn live(
 async fn log_tail(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, app, id)): Path<(
 		TeamId,
 		ProjectId,
@@ -516,7 +519,12 @@ async fn log_tail(
 ) -> Response {
 	let target = format!("build-tail-{id}");
 	match service::build_log_job(&s.db, ctx.user.id, ctx.team.id, project, app, id).await {
-		Ok(job) => job_log(&s, job, &target),
+		Ok(job) => job_log(
+			&s,
+			job,
+			&target,
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => stream_failure(&e, &target),
 	}
 }

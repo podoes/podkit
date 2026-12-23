@@ -21,10 +21,11 @@ use crate::change::Change as Set;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	ApplicationId, CronTaskId, DatabaseId, EnvironmentId, ModelId, NetworkId, ProjectId,
-	RegistryId, ServerId, StackId, TeamId, UserId,
+	RegistryId, ServerId, StackId, TeamId, UserId, VolumeId,
 };
 use crate::networks::ResourceKind;
 use crate::state::AppState;
+use crate::volumes::VolumeKind;
 use crate::{
 	applications, builds, cron, databases, deployments, domains, env_vars, environments, links,
 	models, networks, stacks, volumes,
@@ -191,6 +192,9 @@ impl Cx<'_> {
 			(Kind::Stack, Action::Create) => self.stack_create(change).await,
 			(Kind::Stack, Action::Update) => self.stack_update(change).await,
 			(Kind::Stack, Action::Delete) => self.stack_delete(change).await,
+			(Kind::Volume, Action::Create) => self.volume_create(change).await,
+			(Kind::Volume, Action::Update) => self.volume_update(change).await,
+			(Kind::Volume, Action::Delete) => self.volume_delete(change).await,
 			(Kind::App, Action::Create | Action::Update) => self.app_set(change).await,
 			(Kind::App, Action::Delete) => self.app_delete(change).await,
 			(Kind::Cron, Action::Create) => self.cron_create(change).await,
@@ -562,6 +566,66 @@ impl Cx<'_> {
 		Ok(())
 	}
 
+	// ----- volumes
+
+	async fn volume_create(&mut self, change: &Change) -> AppResult<()> {
+		let env = self.environment(change)?;
+		let doc = self
+			.env_doc(change)?
+			.volumes
+			.get(&change.name)
+			.ok_or_else(|| invalid("the volume is not in the file"))?;
+		let kind = if doc.is_file() {
+			VolumeKind::File
+		} else if doc.kind.as_deref().is_none_or(|k| k == "data") {
+			VolumeKind::Data
+		} else {
+			return Err(invalid("a volume's kind is data or file"));
+		};
+		let new = volumes::service::NewStandalone {
+			environment_id: Some(env),
+			name: change.name.clone(),
+			kind,
+			server_id: doc.server.as_deref().map(|s| self.server(s)).transpose()?,
+			content: doc.content.as_deref().map(|c| self.plain(c)).transpose()?,
+		};
+		let made =
+			volumes::service::create_volume(self.state, self.user, self.team, self.project, new)
+				.await?;
+		self.ids.objects.insert(Self::key(change), made.id.0);
+		Ok(())
+	}
+
+	async fn volume_update(&mut self, change: &Change) -> AppResult<()> {
+		let id = VolumeId(self.id_of(change)?);
+		let content = self
+			.env_doc(change)?
+			.volumes
+			.get(&change.name)
+			.and_then(|d| d.content.as_deref())
+			.map(|c| self.plain(c))
+			.transpose()?;
+		volumes::service::update(
+			self.state,
+			self.user,
+			self.team,
+			self.project,
+			id,
+			volumes::service::Change {
+				name: None,
+				content,
+			},
+		)
+		.await?;
+		Ok(())
+	}
+
+	async fn volume_delete(&mut self, change: &Change) -> AppResult<()> {
+		let id = VolumeId(self.id_of(change)?);
+		volumes::service::remove(self.state, self.user, self.team, self.project, id).await?;
+		Ok(())
+	}
+
 	// ----- stacks
 
 	fn registry(&self, name: Option<&String>) -> AppResult<Option<RegistryId>> {
@@ -813,8 +877,48 @@ impl Cx<'_> {
 			builds::save_static_settings(&s.db, id, &site).await?;
 		}
 
-		for f in &change.fields {
-			if let Some(key) = f.field.strip_prefix("env.") {
+		// Removed mounts first: what replaces one may want its path.
+		let mut fields: Vec<_> = change.fields.iter().collect();
+		fields.sort_by_key(|f| !(f.field.starts_with("mount.") && f.to.is_none()));
+		for f in fields {
+			if let Some(name) = f.field.strip_prefix("mount.") {
+				let key = Key::of(Kind::Volume, change.environment.as_deref(), name);
+				let volume = self
+					.ids
+					.objects
+					.get(&key)
+					.map(|v| VolumeId(*v))
+					.ok_or_else(|| invalid(format!("no volume named \"{name}\" here")))?;
+				let app = ApplicationId(id.0);
+				if f.from.is_some() {
+					volumes::service::unlink(
+						&s.db,
+						self.user,
+						self.team,
+						self.project,
+						app,
+						volume,
+					)
+					.await?;
+				}
+				if f.to.is_some() {
+					let mount = doc
+						.mounts
+						.get(name)
+						.ok_or_else(|| invalid("the mount is not in the file"))?;
+					volumes::service::attach(
+						&s.db,
+						self.user,
+						self.team,
+						self.project,
+						app,
+						volume,
+						&mount.path,
+						mount.read_only,
+					)
+					.await?;
+				}
+			} else if let Some(key) = f.field.strip_prefix("env.") {
 				if f.to.is_some() {
 					let raw = doc
 						.env
@@ -882,7 +986,7 @@ impl Cx<'_> {
 						volumes::service::list(&s.db, self.user, self.team, self.project, id)
 							.await?;
 					if let Some(v) = list.iter().find(|v| v.mount_path == path) {
-						volumes::service::remove(s, self.user, self.team, self.project, id, v.id)
+						volumes::service::detach(s, self.user, self.team, self.project, id, v.id)
 							.await?;
 					}
 				}

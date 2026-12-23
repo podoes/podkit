@@ -417,7 +417,7 @@ async fn failover_auto_is_refused_for_a_volume_a_single_server_pool_and_an_agent
 	assert!(view["refusals"].as_array().unwrap().len() == 1, "{view}");
 
 	// Without the volume it is accepted, and then a volume cannot be added.
-	sqlx::query("DELETE FROM volumes WHERE application_id = $1")
+	sqlx::query("DELETE FROM volume_mounts WHERE application_id = $1")
 		.bind(app)
 		.execute(&w.state.db)
 		.await

@@ -28,6 +28,8 @@ use crate::pages::security;
 use crate::sse::js_string;
 use crate::status::{Status, poll};
 use crate::{error, sse};
+use podkit_core::auth::SessionToken;
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ModelId, ProjectId, TeamId};
@@ -709,11 +711,21 @@ async fn header_inputs(
 async fn logs(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
+	token: SessionToken,
 	Path((_, project, model_id)): Ids,
 ) -> Response {
 	match models_service::log_source(&s, ctx.user.id, ctx.team.id, project, model_id, 200).await {
-		Ok(LogSource::Container(events)) => container_log(events, "model-log", s.shutdown.clone()),
-		Ok(LogSource::Job(job)) => job_log(&s, job, "model-log"),
+		Ok(LogSource::Container(events)) => container_log(
+			events,
+			"model-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
+		Ok(LogSource::Job(job)) => job_log(
+			&s,
+			job,
+			"model-log",
+			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		),
 		Err(e) => error::action(&e),
 	}
 }

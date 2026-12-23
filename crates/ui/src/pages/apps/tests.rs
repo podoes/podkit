@@ -2035,6 +2035,48 @@ async fn volumes_are_added_and_a_duplicate_path_is_a_conflict(db: PgPool) {
 	assert_eq!(count(&db, "volumes").await, 1);
 }
 
+/// A file volume made on a data volume's page is attached from the application's tab, shows
+/// its mounter on its own page, and detaching it keeps it.
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_file_volume_is_attached_from_the_tab_and_detached_without_being_deleted(db: PgPool) {
+	let f = Fixture::with_web(&db).await;
+	f.post(&f.url("volumes"), &json!({ "volume_path": "/data" }))
+		.await;
+	let data = only_id(&db, "volumes").await;
+	let volume_page = format!("/teams/{}/projects/{}/volumes", f.team, f.project);
+	f.post(
+		&format!("{volume_page}/{data}/new-file"),
+		&json!({ "file_name": "nginx.conf", "file_content": "listen 80;" }),
+	)
+	.await;
+	let file: i64 = sqlx::query_scalar("SELECT id FROM volumes WHERE kind = 'file'")
+		.fetch_one(&db)
+		.await
+		.unwrap();
+
+	let body = f
+		.post(
+			&f.url("volumes/attach"),
+			&json!({ "attach_volume": file.to_string(), "attach_path": "/etc/nginx.conf", "attach_ro": true }),
+		)
+		.await;
+	assert_contains(&body, "/etc/nginx.conf");
+	assert_contains(&body, "Volume attached");
+
+	let (s, page) = f.get(&format!("{volume_page}/{file}")).await;
+	assert_eq!(s, StatusCode::OK, "{page}");
+	assert_contains(&page, "/etc/nginx.conf");
+	assert_contains(&page, "listen 80;");
+	assert_contains(&page, "Detach first");
+
+	let body = f
+		.post_empty(&f.url(&format!("volumes/{file}/delete")))
+		.await;
+	assert_contains(&body, "Volume detached");
+	assert_eq!(count(&db, "volumes").await, 2);
+	assert_eq!(count(&db, "volume_mounts").await, 1);
+}
+
 /// Was `deleting_a_volume_asks_first_and_survives_an_unreachable_agent`.
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn deleting_a_volume_asks_first_and_survives_an_unreachable_agent(db: PgPool) {
@@ -2600,7 +2642,7 @@ async fn replicas_a_bad_number_stores_nothing(db: PgPool) {
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn replicas_with_volumes_are_refused_until_the_owner_vouches_for_them(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
-	podkit_core::volumes::insert(&db, podkit_core::ids::ApplicationId(f.application), "/data")
+	podkit_core::volumes::seed(&db, podkit_core::ids::ApplicationId(f.application), "/data")
 		.await
 		.unwrap();
 	let page = f.page("replicas").await;

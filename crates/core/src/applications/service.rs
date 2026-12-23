@@ -904,6 +904,8 @@ pub async fn rotate_webhook_secret(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Removed {
 	pub id: ApplicationId,
+	/// Volumes made from this application that others still mount: they stay, standalone.
+	pub kept_volumes: Vec<String>,
 	/// The server whose containers and volumes were not removed, for a forced delete.
 	pub left_on: Option<String>,
 }
@@ -954,14 +956,19 @@ pub async fn remove(
 	.await?;
 	mark_deleting(s, app.id).await?;
 	if let Err(e) = remove_all(s, team, &app, left_on.is_some()).await {
+		volumes::release_owned(&s.db, app.id).await?;
 		unmark_deleting(s, app.id).await;
 		return Err(e);
 	}
 	let edge = crate::edge::edge_server(&s.db, &app).await.ok().flatten();
-	if let Err(e) = delete_row(s, app.id).await {
-		unmark_deleting(s, app.id).await;
-		return Err(e);
-	}
+	let kept_volumes = match delete_row(s, app.id, left_on.is_some()).await {
+		Ok(kept) => kept,
+		Err(e) => {
+			volumes::release_owned(&s.db, app.id).await?;
+			unmark_deleting(s, app.id).await;
+			return Err(e);
+		}
+	};
 	if let Some(edge) = &edge {
 		crate::edge::refresh(s, edge).await;
 	}
@@ -987,6 +994,7 @@ pub async fn remove(
 	Ok(Removed {
 		id: app.id,
 		left_on,
+		kept_volumes,
 	})
 }
 
@@ -999,7 +1007,11 @@ fn previews_left(count: i64) -> ServerError {
 /// Deletes the row, unless a preview was opened since the first look. The row is locked first: a
 /// preview's foreign key waits for that lock, so the count and the delete see the same previews
 /// and none is cascaded away with its copy and its environment left behind.
-pub(crate) async fn delete_row(s: &AppState, app: ApplicationId) -> AppResult<()> {
+pub(crate) async fn delete_row(
+	s: &AppState,
+	app: ApplicationId,
+	left_behind: bool,
+) -> AppResult<Vec<String>> {
 	let mut tx = s.db.begin().await?;
 	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR UPDATE")
 		.bind(app)
@@ -1009,9 +1021,10 @@ pub(crate) async fn delete_row(s: &AppState, app: ApplicationId) -> AppResult<()
 	if previews > 0 {
 		return Err(previews_left(previews));
 	}
+	let kept = volumes::drop_with_application(&mut tx, app, left_behind).await?;
 	super::delete(&mut *tx, app).await?;
 	tx.commit().await?;
-	Ok(())
+	Ok(kept)
 }
 
 async fn remove_all(s: &AppState, team: TeamId, app: &Application, forced: bool) -> AppResult<()> {
@@ -1160,6 +1173,8 @@ pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application
 	.fetch_one(&s.db)
 	.await?;
 	if server.status == servers::ServerStatus::Pending || !ran {
+		// Nothing on the server, so the volume rows may go with the application's.
+		volumes::claim_owned(&s.db, app.id).await?;
 		return Ok(());
 	}
 	let refused = |what: &str, e: ServerError| {
@@ -1177,7 +1192,10 @@ pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application
 		.send(Method::DELETE, &format!("/v1/services/app-{}", app.id))
 		.await
 		.map_err(|e| refused("containers", e))?;
-	for volume in volumes::list(&s.db, app.id).await? {
+	for volume in volumes::claim_owned(&s.db, app.id).await? {
+		if volume.server_id.is_none() {
+			continue;
+		}
 		client
 			.send(Method::DELETE, &format!("/v1/volumes/{}", volume.name))
 			.await

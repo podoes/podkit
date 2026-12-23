@@ -31,6 +31,8 @@ pub enum Kind {
 	Database,
 	Model,
 	Stack,
+	/// Before the applications, which mount it.
+	Volume,
 	App,
 	/// A scheduled task: it names an application of its environment, so it comes after.
 	Cron,
@@ -45,6 +47,7 @@ impl Kind {
 			Self::Database => "database",
 			Self::Model => "model",
 			Self::Stack => "stack",
+			Self::Volume => "volume",
 			Self::App => "app",
 			Self::Cron => "cron",
 		}
@@ -53,7 +56,10 @@ impl Kind {
 	/// Whether the object runs a container that a change replaces.
 	#[must_use]
 	pub fn runs(self) -> bool {
-		!matches!(self, Self::Environment | Self::Network | Self::Cron)
+		!matches!(
+			self,
+			Self::Environment | Self::Network | Self::Cron | Self::Volume
+		)
 	}
 }
 
@@ -125,7 +131,9 @@ pub struct Obj {
 
 /// Field-name prefixes of collections: an entry missing from the file is a delete, not an
 /// update to nothing.
-pub const COLLECTIONS: [&str; 6] = ["env.", "domain.", "volume.", "link.", "member.", "file."];
+pub const COLLECTIONS: [&str; 7] = [
+	"env.", "domain.", "volume.", "mount.", "link.", "member.", "file.",
+];
 
 #[must_use]
 pub fn is_collection(field: &str) -> bool {
@@ -138,7 +146,7 @@ pub fn is_collection(field: &str) -> bool {
 pub fn is_write_only(field: &str) -> bool {
 	matches!(
 		field,
-		"git_token" | "registry_username" | "registry_password" | "deploy_key"
+		"git_token" | "registry_username" | "registry_password" | "deploy_key" | "content"
 	)
 }
 
@@ -332,6 +340,14 @@ fn app_fields(flat: &Flat<'_>, app: &AppDoc) -> BTreeMap<String, Fv> {
 	for path in &app.volumes {
 		val(&mut f, &format!("volume.{path}"), true);
 	}
+	for (name, mount) in &app.mounts {
+		let access = if mount.read_only { ":ro" } else { "" };
+		val(
+			&mut f,
+			&format!("mount.{name}"),
+			format!("{}{access}", mount.path),
+		);
+	}
 	for link in &app.models {
 		val(&mut f, &format!("link.{}", link.model), link.default);
 	}
@@ -481,6 +497,15 @@ pub fn flatten(project: &ProjectDoc, secrets: &Secrets) -> Vec<Obj> {
 		for (name, app) in &env.apps {
 			let fields = app_fields(&flat, app);
 			flat.push(Key::of(Kind::App, Some(slug), name), fields);
+		}
+		for (name, volume) in &env.volumes {
+			let mut f = BTreeMap::new();
+			val(&mut f, "kind", volume.kind.as_deref().unwrap_or("data"));
+			opt(&mut f, "server", volume.server.as_deref());
+			if let Some(raw) = &volume.content {
+				f.insert("content".to_owned(), flat.secret(raw));
+			}
+			flat.push(Key::of(Kind::Volume, Some(slug), name), f);
 		}
 		for (name, db) in &env.databases {
 			flat.push(

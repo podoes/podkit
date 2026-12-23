@@ -21,6 +21,7 @@ use crate::tests::{
 	PgPool, call, count, db_test, project_id, seed_app_and_database, seed_model, server_id,
 	set_file_status, set_hardware, state, user_with_team,
 };
+use podkit_core::auth::access::StreamAccess;
 use podkit_core::catalog::fit::fixtures::{chikos_box, cpu_512gb, gpu_24gb};
 use podkit_core::catalog::{self, suggest};
 use podkit_core::state::AppState;
@@ -834,7 +835,7 @@ async fn the_stream_renderer_escapes_whatever_the_model_says() {
 	])
 	.boxed();
 	let resp = respond(
-		CancellationToken::new(),
+		StreamAccess::unchecked(CancellationToken::new()),
 		"<u>hi</u>".to_owned(),
 		Vec::new(),
 		events,
@@ -871,7 +872,7 @@ async fn the_thinking_block_is_collapsed_and_announced_once_not_per_token() {
 	])
 	.boxed();
 	let resp = respond(
-		CancellationToken::new(),
+		StreamAccess::unchecked(CancellationToken::new()),
 		"hi".to_owned(),
 		Vec::new(),
 		events,

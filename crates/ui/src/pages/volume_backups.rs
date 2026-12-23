@@ -34,22 +34,33 @@ use crate::sse::{self, js_string};
 use crate::status::{Status, poll as poll_when};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
-use podkit_core::ids::{BackupTargetId, ProjectId, TeamId};
+use podkit_core::ids::{ApplicationId, BackupTargetId, ProjectId, StackId, TeamId, VolumeId};
 use podkit_core::state::AppState;
 use podkit_core::volume_backups::service::{self, Entry, RestoreInput, SettingsInput, View};
 use podkit_core::volume_backups::subject::Vol;
-use podkit_core::volume_backups::{Consistency, Restore, RestoreMode, VolRoute, subject::Owner};
+use podkit_core::volume_backups::{Consistency, Restore, RestoreMode, VolRoute};
 
 const APP: &str =
 	"/teams/{team_id}/projects/{project_id}/apps/{app_id}/volumes/{volume_id}/backups";
 const STACK: &str =
 	"/teams/{team_id}/projects/{project_id}/stacks/{stack_id}/volumes/{volume_key}/backups";
+const VOLUME: &str = "/teams/{team_id}/projects/{project_id}/volumes/{volume_id}/backups";
+
+/// Whose volumes a page shows.
+#[derive(Clone, Copy)]
+pub enum Listing {
+	App(ApplicationId),
+	Stack(StackId),
+	/// One data volume, on its own page.
+	Volume(VolumeId),
+}
 
 /// What the volumes belong to, for the words on the page.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
 	App,
 	Stack,
+	Volume,
 }
 
 impl Kind {
@@ -57,27 +68,28 @@ impl Kind {
 		match self {
 			Self::App => "The application",
 			Self::Stack => "The stack",
+			Self::Volume => "Every application that mounts it",
 		}
 	}
 
 	const fn new_volume_label(self) -> &'static str {
 		match self {
 			Self::App => "Mount path of the new volume",
-			Self::Stack => "Name of the new volume",
+			Self::Stack | Self::Volume => "Name of the new volume",
 		}
 	}
 
 	const fn new_volume_hint(self) -> &'static str {
 		match self {
 			Self::App => "/restored",
-			Self::Stack => "restored-data",
+			Self::Stack | Self::Volume => "restored-data",
 		}
 	}
 }
 
 pub fn router() -> Router<AppState> {
 	let mut router = Router::new();
-	for base in [APP, STACK] {
+	for base in [APP, STACK, VOLUME] {
 		router = router
 			.route(base, post(back_up))
 			.route(&format!("{base}/list"), get(poll))
@@ -139,6 +151,10 @@ fn route_url(ctx: &TeamCtx, route: &VolRoute) -> String {
 		),
 		Vol::Stack { stack, key } => format!(
 			"/teams/{team}/projects/{}/stacks/{stack}/volumes/{key}/backups",
+			route.project
+		),
+		Vol::Volume(volume) => format!(
+			"/teams/{team}/projects/{}/volumes/{volume}/backups",
 			route.project
 		),
 	}
@@ -760,14 +776,17 @@ pub async fn views_for(
 	s: &AppState,
 	ctx: &TeamCtx,
 	project: ProjectId,
-	owner: Owner,
+	owner: Listing,
 ) -> Result<(Vec<View>, Vec<(BackupTargetId, String)>), podkit_core::error::ServerError> {
 	let views = match owner {
-		Owner::App(app) => {
+		Listing::App(app) => {
 			service::overviews_of_application(s, ctx.user.id, ctx.team.id, project, app).await?
 		}
-		Owner::Stack(stack) => {
+		Listing::Stack(stack) => {
 			service::overviews_of_stack(s, ctx.user.id, ctx.team.id, project, stack).await?
+		}
+		Listing::Volume(volume) => {
+			service::overviews_of_volume(s, ctx.user.id, ctx.team.id, project, volume).await?
 		}
 	};
 	let destinations = if ctx.perms.can(Action::Update, Resource::Backup) {

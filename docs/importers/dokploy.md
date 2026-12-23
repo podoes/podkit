@@ -37,6 +37,7 @@ Everything lands on one podkit server (`--server NAME`, or the team's only serve
 | Domains | Custom domains, by hostname; the first port is the application's port |
 | Environment (`KEY=value` lines) | Secrets, as `${secret:NAME}` placeholders |
 | Volume mounts | Volume at the same mount path |
+| File mounts | File volume with that text, mounted read only at the same path; the text becomes a secret |
 | Memory and CPU limits | Memory and CPU limits |
 
 ## 4. What does not map, and what to do
@@ -58,7 +59,7 @@ The report lists each of these by name when it applies. The same words appear in
 | Preview deployments | Not supported | Turn on previews in podkit |
 | Auto deploy | Not supported | Add a webhook or connect the git provider |
 | Replicas, Docker Swarm service settings | Not supported | Set replicas on the application |
-| Bind and file mounts | Not supported | Use a named volume, or put the file in the image |
+| Bind mounts | Not supported | Use a named volume, or put the file in the image |
 | Variable lines that cannot be read | Left out | Add them by hand |
 | Randomized names and isolated deployments (compose) | Not supported | None |
 | Private GitHub, GitLab, Bitbucket repositories | Cloned over https (*check*) | Connect a git provider in podkit; for a git URL with an SSH key, add the key to podkit's SSH keys and name it in `deploy_key` |

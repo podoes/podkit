@@ -57,15 +57,24 @@ Search matches names and emails. A person's page shows their teams and roles.
 
 - **Suspend.** The person cannot sign in (a clear message says why, also through single sign-on), and
   their sessions and API tokens end at once. The check is in the one place every request resolves a
-  session or a token, so it covers the API, the dashboard and the opening of every stream. An
-  already open terminal is closed within 15 seconds. Other streams that are open (log and event
-  streams) are not cut and run until the browser closes them; removing a member from a team has the same gap (an open terminal of theirs in it is closed within 15 seconds). Their teams
+  session or a token, so it covers the API, the dashboard and the opening of every stream. What
+  is already open (a terminal, a log stream, an answer in the model playground) is closed within
+  15 seconds, and so it is when a member is removed from a team, or when the session or token that
+  opened it ends. Their teams
   keep running: suspending a person blocks the person, not the work. A deploy the person queued that has
   not started yet fails when its turn comes; restores and restore drills they queued still run; pushes and other [webhooks](api.md) (which are authenticated
   by the application's secret, not by a person), scheduled tasks, auto-updates, backups and failover
   go on. Invitations sent to them stay. Their sessions and tokens are not brought back when you lift
   the suspension: they sign in again and make new tokens. Audited as `admin.user_suspended` and
   `admin.user_unsuspended`.
+- **Remove second factors.** For a person who lost their authenticator app, passkeys and recovery
+  codes, or whose account had a factor added by somebody else. The authenticator app, every passkey,
+  the recovery codes and any half-done sign-in are removed and their sessions end; they sign in with
+  their password alone and can set up two-step verification again. Make sure the request is really
+  theirs first. API tokens and linked sign-ins stay (as after a password reset): suspend the person
+  to end their tokens. A team that requires two-step verification still requires it. It is refused
+  for the administrator, who manages their own factors on the Security page. Audited as
+  `admin.user_second_factors_reset`.
 - **Delete.** Removes the account, its sessions, API tokens, two-step verification, passkeys, linked
   sign-ins, memberships, the invitations sent to its address and the pending invitations it sent. What
   the person made in a team stays with the team. Audit events the person caused keep their id but show
@@ -130,6 +139,7 @@ administrator, or is not signed in, gets `404`. Lists take `q` (search), `limit`
 | `GET /api/v1/instance/users` | people |
 | `GET /api/v1/instance/users/{id}` | one person with their teams |
 | `POST /api/v1/instance/users/{id}/suspend`, `…/unsuspend` | suspend, lift |
+| `POST /api/v1/instance/users/{id}/reset-second-factor` | remove second factors and end sessions |
 | `DELETE /api/v1/instance/users/{id}` | delete (`204`) |
 | `GET /api/v1/instance/teams` | teams with a usage summary |
 | `GET /api/v1/instance/teams/{id}` | one team: members, every usage kind, what blocks its deletion (see below) |

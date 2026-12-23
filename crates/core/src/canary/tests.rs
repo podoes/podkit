@@ -429,7 +429,7 @@ async fn a_canary_and_what_it_cannot_run_with_exclude_each_other(db: PgPool) {
 		.await
 		.unwrap();
 
-	crate::volumes::insert(&w.db, id, "/data").await.unwrap();
+	crate::volumes::seed(&w.db, id, "/data").await.unwrap();
 	let (status, body) = w.canary(app, json!({ "canary": {} })).await;
 	assert!(!status.is_success());
 	assert!(message(&body).contains("side by side"), "{body}");
@@ -449,7 +449,7 @@ async fn a_canary_and_what_it_cannot_run_with_exclude_each_other(db: PgPool) {
 		.await
 		.unwrap();
 	w.canary(app, json!({ "canary": null })).await;
-	sqlx::query("DELETE FROM volumes WHERE application_id = $1")
+	sqlx::query("DELETE FROM volume_mounts WHERE application_id = $1")
 		.bind(app)
 		.execute(&w.db)
 		.await
@@ -1109,11 +1109,12 @@ async fn a_canary_application_cannot_gain_a_volume_it_cannot_share(db: PgPool) {
 	let (status, body) = add("/data").await;
 	assert!(!status.is_success(), "{body}");
 	assert_eq!(message(&body), super::SIDE_BY_SIDE);
-	let volumes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM volumes WHERE application_id = $1")
-		.bind(app)
-		.fetch_one(&w.db)
-		.await
-		.unwrap();
+	let volumes: i64 =
+		sqlx::query_scalar("SELECT COUNT(*) FROM volume_mounts WHERE application_id = $1")
+			.bind(app)
+			.fetch_one(&w.db)
+			.await
+			.unwrap();
 	assert_eq!(volumes, 0);
 
 	// Copies that share their volumes roll side by side: the volume is fine, and dropping to one
