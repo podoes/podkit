@@ -18,6 +18,7 @@ use crate::deployments;
 
 use crate::ids::{ApplicationId, ProjectId, TeamId, UserId};
 use crate::jobs::worker;
+use crate::secret_providers::drift;
 use crate::shared_env::{self, Scope};
 use crate::state::AppState;
 use crate::tests::{
@@ -495,6 +496,71 @@ async fn secret_providers_are_not_asked_outside_a_job(db: PgPool) {
 	.unwrap();
 	assert_eq!(env[0].1, "${{secret.vault.team/app:key}}");
 	assert!(rig.vault.asked().is_empty());
+}
+
+#[db_test]
+async fn secret_providers_redeploy_once_per_change(db: PgPool) {
+	let rig = Rig::new(db).await;
+	rig.set("A", "${{secret.vault.team/app:key}}").await;
+	assert_eq!(rig.deploy().await.2, None);
+	let uri = format!(
+		"{}/projects/{}/applications/{}/secrets",
+		rig.base(),
+		rig.project,
+		rig.application
+	);
+	let check = format!("{uri}/check");
+	let status = ok(&rig.app, &rig.token, "POST", &check, json!({})).await;
+	assert_eq!(status["changed"], json!([]));
+
+	// A stored result is for the deployment it checked, and a page asking again at once
+	// does not reach the provider.
+	rig.vault.set("team/app", json!({ "key": "rotated-fixture-1d22" }));
+	let before = rig.vault.asked().len();
+	ok(&rig.app, &rig.token, "POST", &check, json!({})).await;
+	assert_eq!(rig.vault.asked().len(), before);
+
+	let due = || async {
+		sqlx::query("UPDATE application_secret_checks SET checked_at = NOW() - INTERVAL '6 min'")
+			.execute(&rig.db)
+			.await
+			.unwrap();
+		drift::tick(&rig.state).await.unwrap();
+	};
+	let queued = || async {
+		sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM deployments WHERE status = 'queued'")
+			.fetch_one(&rig.db)
+			.await
+			.unwrap()
+	};
+	ok(&rig.app, &rig.token, "PUT", &uri, json!({ "redeploy": true })).await;
+	due().await;
+	let status = read(&rig, &uri).await;
+	assert!(status.contains(r#""changed":["vault.team/app:key"]"#), "{status}");
+	assert!(!status.contains("rotated"), "{status}");
+	assert_eq!(queued().await, 1);
+
+	// The deploy fails: the same change does not queue another.
+	sqlx::query("UPDATE deployments SET status = 'failed' WHERE status = 'queued'")
+		.execute(&rig.db)
+		.await
+		.unwrap();
+	due().await;
+	assert_eq!(queued().await, 0);
+
+	// A further change does.
+	rig.vault.set("team/app", json!({ "key": "rotated-again-9c01" }));
+	due().await;
+	assert_eq!(queued().await, 1);
+
+	// A stopped application is left alone.
+	sqlx::query("UPDATE deployments SET status = 'stopped'")
+		.execute(&rig.db)
+		.await
+		.unwrap();
+	rig.vault.set("team/app", json!({ "key": "rotated-thrice-77aa" }));
+	due().await;
+	assert_eq!(queued().await, 0);
 }
 
 /// Only a stand-in: there is no live proof against Infisical yet (#418).

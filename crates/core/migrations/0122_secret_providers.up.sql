@@ -40,7 +40,9 @@ CREATE TABLE application_secret_checks (
 	deployment_id BIGINT,
 	changed TEXT[] NOT NULL DEFAULT '{}',
 	failed TEXT[] NOT NULL DEFAULT '{}',
-	-- The change a redeploy was already queued for, so a failing deploy is not repeated.
+	-- A tag of the new values when something changed, and the one a redeploy was already queued
+	-- for, so a failing deploy is not repeated.
+	signature TEXT,
 	redeployed_for TEXT
 );
 

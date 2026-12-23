@@ -6,6 +6,7 @@
 //!
 //! A kind is one arm of [`Kind`] and one client file.
 
+pub mod drift;
 mod infisical;
 pub mod routes;
 pub mod service;

@@ -139,6 +139,10 @@ pub async fn routes_with(
 		)
 		.nest(&format!("{APP}/deployments"), deployments::router())
 		.nest(&format!("{APP}/auto-update"), auto_update::router())
+		.nest(
+			&format!("{APP}/secrets"),
+			secret_providers::routes::application_router(),
+		)
 		.nest(&format!("{APP}/env-vars"), env_vars::router())
 		.nest(&format!("{APP}/domains"), domains::router())
 		.nest(&format!("{APP}/edge"), edge::router())

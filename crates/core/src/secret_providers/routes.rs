@@ -6,11 +6,12 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use super::service::{self, Input, Saved};
+use super::drift::{self, Status};
 use super::{Assignment, Config, Kind};
 use crate::auth::AuthUser;
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::AppResult;
-use crate::ids::{SecretProviderId, TeamId};
+use crate::ids::{ApplicationId, ProjectId, SecretProviderId, TeamId};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -173,4 +174,45 @@ async fn names(
 	Ok(Json(
 		service::names(&s, user.id, team, &name, &q.dir).await?,
 	))
+}
+
+/// `/api/v1/teams/{team}/projects/{project}/applications/{app}/secrets`: whether what the
+/// application runs with is still what the providers hold.
+pub fn application_router() -> Router<AppState> {
+	Router::new()
+		.route("/", get(status).put(set_redeploy))
+		.route("/check", post(check))
+}
+
+type App = Path<(TeamId, ProjectId, ApplicationId)>;
+
+async fn status(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, app)): App,
+) -> AppResult<Json<Status>> {
+	Ok(Json(drift::status(&s, user.id, team, project, app).await?))
+}
+
+async fn check(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, app)): App,
+) -> AppResult<Json<Status>> {
+	Ok(Json(drift::check(&s, user.id, team, project, app).await?))
+}
+
+#[derive(Deserialize)]
+struct Redeploy {
+	redeploy: bool,
+}
+
+async fn set_redeploy(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, app)): App,
+	Json(body): Json<Redeploy>,
+) -> AppResult<Json<Status>> {
+	drift::set_redeploy(&s, user.id, team, project, app, body.redeploy).await?;
+	Ok(Json(drift::status(&s, user.id, team, project, app).await?))
 }
