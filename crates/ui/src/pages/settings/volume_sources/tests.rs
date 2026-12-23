@@ -32,18 +32,23 @@ async fn the_environment_page_makes_a_tmpfs_volume_from_its_dialog(db: PgPool) {
 	assert_contains(&page, "new-volume-dialog");
 	let (status, _, body) = post_signals(
 		&app,
-		&format!("/teams/{team}/projects/{project}/volumes/new?environment={environment}"),
+		&format!("/teams/{team}/projects/{project}/volumes/new"),
 		Some(&alice),
 		// An edited number input sends a number.
-		&serde_json::json!({ "nv_name": "scratch", "nv_kind": "tmpfs", "nv_size": 32 }),
+		&serde_json::json!({
+			"vol_name": "scratch", "vol_kind": "tmpfs", "vol_size": 32,
+			"vol_env": environment.to_string(),
+		}),
 	)
 	.await;
 	assert_eq!(status, StatusCode::OK, "{body}");
-	let made: (String, i32) = sqlx::query_as("SELECT kind::TEXT, size_mb FROM volumes")
+	let made: (i64, String, i32) = sqlx::query_as("SELECT id, kind::TEXT, size_mb FROM volumes")
 		.fetch_one(&db)
 		.await
 		.unwrap();
-	assert_eq!(made, ("tmpfs".to_owned(), 32), "{body}");
+	assert_eq!((made.1.as_str(), made.2), ("tmpfs", 32), "{body}");
+	// The environment page opens what was made.
+	assert_contains(&body, &format!("/projects/{project}/volumes/{}", made.0));
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

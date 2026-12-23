@@ -35,7 +35,7 @@ pub struct NavResource {
 pub struct NavProject {
 	pub id: ProjectId,
 	pub name: String,
-	/// Applications, then databases, models and stacks; by name within a kind.
+	/// Applications, then databases, models, stacks and volumes; by name within a kind.
 	pub resources: Vec<NavResource>,
 }
 
@@ -91,6 +91,13 @@ pub async fn sidebar(
 			UNION ALL
 			SELECT project_id, 4, 'stack', id, environment_id, name::TEXT, NULL,
 				status = 'deploying', status = 'failed' FROM stacks WHERE $5
+			UNION ALL
+			SELECT e.project_id, 5, 'volume', v.id, v.environment_id, v.label::TEXT, NULL,
+				FALSE, FALSE FROM volumes v JOIN environments e ON e.id = v.environment_id WHERE $6
+			UNION ALL
+			SELECT e.project_id, 6, 'external', x.id, x.environment_id, x.name::TEXT, x.preset::TEXT,
+				FALSE, FALSE FROM external_resources x JOIN environments e ON e.id = x.environment_id
+				WHERE $7
 		) r ON r.project_id = p.id
 		LEFT JOIN environments e ON e.id = r.environment
 		WHERE p.team_id = $1
@@ -101,6 +108,8 @@ pub async fn sidebar(
 	.bind(can(Resource::Database))
 	.bind(can(Resource::Model))
 	.bind(can(Resource::Stack))
+	.bind(can(Resource::Volume))
+	.bind(can(Resource::ExternalResource))
 	.fetch_all(db)
 	.await?;
 

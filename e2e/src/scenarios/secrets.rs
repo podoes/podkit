@@ -13,10 +13,12 @@ const IMAGE: &str = "docker.io/openbao/openbao:2.4.1";
 const ROOT: &str = "e2e-root-token";
 const FIRST: &str = "e2e-secret-first-8d1f4a";
 const SECOND: &str = "e2e-secret-second-c27b90";
+const LITERAL: &str = "e2e-external-literal-5a0e";
 
 /// An application that reads a field gets its value; after the secret is rotated the
 /// application says it changed since the deploy, and a redeploy runs the new value and clears
-/// that. No log holds either value.
+/// that. No log holds either value. It then reads an external resource's literal variable and
+/// its secret-backed one.
 pub async fn openbao(ctx: &Ctx) -> Result<()> {
 	let server = local_server(ctx, 180).await?;
 	let bao = format!("e2e-{}-openbao", ctx.run_id);
@@ -80,14 +82,29 @@ async fn prove(ctx: &Ctx, server: &Value, bao: &str) -> Result<()> {
 		provider["ok"] == true,
 		"the provider did not pass its test: {provider}"
 	);
-	let proven = rotate(ctx, &app, &name, bao).await;
+	let proven = match rotate(ctx, &app, &name, bao).await {
+		Ok(()) => external(ctx, &app, &holder.project, &name).await,
+		e => e,
+	};
 	let removed = app.remove(ctx).await;
+	// Once nothing refers to it: a project is not deleted over it.
+	let outside = delete_external(ctx, &holder.project).await;
 	let deleted = holder.delete(ctx).await;
 	let gone = ctx
 		.delete(&ctx.team_path(&format!("/secret-providers/{}", provider["id"])))
 		.await
 		.map(drop);
-	proven.and(removed).and(deleted).and(gone)
+	proven.and(removed).and(outside).and(deleted).and(gone)
+}
+
+async fn delete_external(ctx: &Ctx, project: &str) -> Result<()> {
+	let resources = ctx.team_path(&format!("/projects/{project}/external-resources"));
+	let list = ctx.get(&resources).await?;
+	for resource in list.as_array().context("the list of external resources")? {
+		ctx.delete(&format!("{resources}/{}", resource["id"]))
+			.await?;
+	}
+	Ok(())
 }
 
 async fn rotate(ctx: &Ctx, app: &Deployed, provider: &str, bao: &str) -> Result<()> {
@@ -98,7 +115,7 @@ async fn rotate(ctx: &Ctx, app: &Deployed, provider: &str, bao: &str) -> Result<
 	.await?;
 	app.deploy(ctx).await?;
 	ensure!(
-		given(ctx, app).await? == FIRST,
+		given(ctx, app, "E2E_SECRET").await? == FIRST,
 		"the container does not hold the secret"
 	);
 	ensure!(changed(ctx, app).await?.is_empty(), "a change before any");
@@ -110,7 +127,7 @@ async fn rotate(ctx: &Ctx, app: &Deployed, provider: &str, bao: &str) -> Result<
 	.await?;
 	app.deploy(ctx).await?;
 	ensure!(
-		given(ctx, app).await? == SECOND,
+		given(ctx, app, "E2E_SECRET").await? == SECOND,
 		"the redeploy did not take the new secret"
 	);
 	ensure!(
@@ -148,10 +165,42 @@ async fn rotate(ctx: &Ctx, app: &Deployed, provider: &str, bao: &str) -> Result<
 	Ok(())
 }
 
-/// The variable as the running container has it.
-async fn given(ctx: &Ctx, app: &Deployed) -> Result<String> {
+/// The application reads one variable from an external resource's literal and one from its
+/// secret reference, which holds what the rotation left.
+async fn external(ctx: &Ctx, app: &Deployed, project: &str, provider: &str) -> Result<()> {
+	let resources = ctx.team_path(&format!("/projects/{project}/external-resources"));
+	ctx.post(
+		&resources,
+		&json!({"name": "outside", "preset": "custom", "variables": [
+			{"key": "HOST", "value": LITERAL},
+			{"key": "PASSWORD", "source": "secret",
+				"value": format!("${{{{secret.{provider}.e2e:key}}}}")},
+		]}),
+	)
+	.await?;
+	for (key, var) in [("E2E_EXT_HOST", "HOST"), ("E2E_EXT_PASSWORD", "PASSWORD")] {
+		ctx.post(
+			&app.app_path(ctx, "/env-vars"),
+			&json!({"key": key, "value": format!("${{{{ext.outside.{var}}}}}")}),
+		)
+		.await?;
+	}
+	app.deploy(ctx).await?;
+	ensure!(
+		given(ctx, app, "E2E_EXT_HOST").await? == LITERAL,
+		"the container does not hold the external literal"
+	);
+	ensure!(
+		given(ctx, app, "E2E_EXT_PASSWORD").await? == SECOND,
+		"the container does not hold the external secret"
+	);
+	Ok(())
+}
+
+/// The variable `name` as the running container has it.
+async fn given(ctx: &Ctx, app: &Deployed, name: &str) -> Result<String> {
 	let container = sole_running(ctx, NODE, &app.app, 120).await?;
-	exec(ctx, NODE, &container, "printf %s \"$E2E_SECRET\"").await
+	exec(ctx, NODE, &container, &format!("printf %s \"${name}\"")).await
 }
 
 /// What a check says changed since the deploy.

@@ -183,9 +183,10 @@ impl Plan {
 				}
 				let mentions = used.iter().any(|d| template.contains(&d.host));
 				// Copied with the database rewritten whether marked or not, so a value that
-				// also reads a secret follows the rule for variables.
-				let withheld_secret =
-					resolve::holds_secret(&template) && (no_variables || !v.marked);
+				// also reads a secret or an external resource follows the rule for variables.
+				let withheld_secret = (resolve::holds_secret(&template)
+					|| resolve::holds_external(&template))
+					&& (no_variables || !v.marked);
 				let fate = if mentions {
 					Fate::Drop(Why::ReachesProduction)
 				} else if rewrote && withheld_secret {

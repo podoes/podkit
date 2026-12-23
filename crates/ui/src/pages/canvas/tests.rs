@@ -120,8 +120,9 @@ impl Ui {
 	/// A Datastar GET: the signals ride in the `datastar` query parameter.
 	async fn action_get(&self, tail: &str, signals: &Value) -> (StatusCode, String) {
 		self.get(&format!(
-			"{}?datastar={}",
+			"{}{}datastar={}",
 			self.url(tail),
+			if tail.contains('?') { '&' } else { '?' },
 			enc(&signals.to_string())
 		))
 		.await
@@ -673,4 +674,151 @@ async fn canvas_without_update_project_nothing_moves(db: PgPool) {
 	assert_contains(&body, "ui-toast");
 	ui.delete("/positions", &json!({})).await;
 	assert_eq!(count(&ui.db, "canvas_positions").await, 0);
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_new_volume_makes_each_kind_and_stays_on_the_canvas(db: PgPool) {
+	let ui = Ui::new(db).await;
+	ui.application("web").await;
+	let (_, page) = ui.get(&ui.url("")).await;
+	assert_contains(&page, "id=\"new-volume-dialog\"");
+	let uri = format!(
+		"/teams/{}/projects/{}/volumes/new?canvas=true",
+		ui.team, ui.project
+	);
+	let signals = json!({ "vol_name": "scratch", "vol_kind": "tmpfs", "vol_size": "64" });
+	let (status, _, body) = testing::post_signals(&ui.app, &uri, Some(&ui.cookie), &signals).await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert_contains(&body, "location.reload()");
+	let (_, page) = ui.get(&ui.url("")).await;
+	assert_contains(page_main(&page), "tmpfs \u{b7} 64 MB");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_a_volume_has_no_status_and_its_mount_is_named_by_path(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let conf = ui
+		.api(
+			"volumes",
+			json!({ "name": "conf", "kind": "file", "content": "x" }),
+		)
+		.await;
+	let signals = json!({ "cvFrom": format!("a-{web}"), "cvTo": format!("v-{conf}") });
+	let (_, popover) = ui.action_get("/wire/preview", &signals).await;
+	assert_contains(&popover, "Mount conf into web");
+	assert_contains(&popover, "id=\"cv-mount-path\"");
+
+	// A path the service would refuse keeps the fields, with the reason.
+	let typed = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("v-{conf}"), "cvPath": "data", "cvRo": true,
+	});
+	let (_, refused) = ui.action_get("/wire/preview?edited=true", &typed).await;
+	assert_contains(&refused, "id=\"cv-mount-path\"");
+	assert_contains(&refused, "mount_path must be an absolute path");
+
+	let typed = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("v-{conf}"), "cvPath": "/etc/app", "cvRo": true,
+	});
+	let (status, _) = ui.post("/wire", &typed).await;
+	assert_eq!(status, StatusCode::OK);
+	let (_, html) = ui.get(&ui.url("")).await;
+	let main = page_main(&html);
+	let node = main
+		.split(&format!("id=\"n-v-{conf}\""))
+		.nth(1)
+		.unwrap()
+		.split("</li>")
+		.next()
+		.unwrap();
+	assert_not_contains(node, "ui-badge");
+	assert_not_contains(node, "ui-cv-port-out");
+	assert_contains(main, "data-kind=\"mount\" data-label=\"/etc/app\"");
+	assert_contains(main, "/etc/app ro</button>");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_a_domain_shows_its_certificate_and_its_routes_by_path(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let api = ui.application("api").await;
+	let whole = ui
+		.api(
+			&format!("applications/{web}/domains"),
+			json!({ "hostname": "shop.example.com" }),
+		)
+		.await;
+	ui.api(
+		&format!("applications/{api}/domains"),
+		json!({ "hostname": "shop.example.com", "path_prefix": "/api" }),
+	)
+	.await;
+	let (_, html) = ui.get(&ui.url("")).await;
+	let main = page_main(&html);
+	// One node per hostname, named by its oldest route, on the domain's page.
+	let node = main
+		.split(&format!("id=\"n-w-{whole}\""))
+		.nth(1)
+		.unwrap()
+		.split("</li>")
+		.next()
+		.unwrap();
+	assert_contains(node, &format!("/apps/{web}/domains/{whole}"));
+	assert_contains(node, "Pending");
+	assert_contains(node, "HTTP-01");
+	assert_contains(main, "data-kind=\"route\" data-label=\"/api\"");
+	// With two paths a drop cannot say which moves.
+	let signals = json!({ "cvFrom": format!("w-{whole}"), "cvTo": format!("a-{api}") });
+	let (_, refused) = ui.action_get("/wire/preview", &signals).await;
+	assert_contains(&refused, "serves 2 paths");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn canvas_an_external_resource_has_no_status_and_wires_the_picked_variables(db: PgPool) {
+	let ui = Ui::new(db).await;
+	let web = ui.application("web").await;
+	let billing = ui
+		.api(
+			"external-resources",
+			json!({ "name": "billing-db", "preset": "postgres", "variables": [
+				{ "key": "PGHOST", "value": "canvas-literal-77" },
+				{ "key": "PGPORT", "value": "5432" },
+				{ "key": "PGUSER", "value": "u" },
+			] }),
+		)
+		.await;
+	let (_, html) = ui.get(&ui.url("")).await;
+	let node = page_main(&html)
+		.split(&format!("id=\"n-x-{billing}\""))
+		.nth(1)
+		.unwrap()
+		.split("</li>")
+		.next()
+		.unwrap();
+	assert_contains(node, "External \u{b7} postgres");
+	assert_not_contains(node, "ui-badge");
+	assert_not_contains(&html, "canvas-literal-77");
+
+	let ends = json!({ "cvFrom": format!("x-{billing}"), "cvTo": format!("a-{web}") });
+	let (_, popover) = ui.action_get("/wire/preview", &ends).await;
+	for part in ["cv-use-0", "cv-as-2", "PGUSER", "cv-ext-prefix"] {
+		assert_contains(&popover, part);
+	}
+
+	let picked = json!({
+		"cvFrom": format!("a-{web}"), "cvTo": format!("x-{billing}"),
+		"cvPrefix": "BILLING_", "cvVars": 3,
+		"cvKey0": "PGHOST", "cvUse0": true, "cvAs0": "HOST",
+		"cvKey1": "PGPORT", "cvUse1": false, "cvAs1": "PGPORT",
+		"cvKey2": "PGUSER", "cvUse2": true, "cvAs2": "PGUSER",
+	});
+	let (status, body) = ui.post("/wire", &picked).await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	let keys: Vec<String> = sqlx::query_scalar("SELECT key::TEXT FROM env_vars ORDER BY key")
+		.fetch_all(&ui.db)
+		.await
+		.unwrap();
+	assert_eq!(keys, ["BILLING_HOST", "BILLING_PGUSER"]);
+	let (_, html) = ui.get(&ui.url("")).await;
+	assert_contains(page_main(&html), "BILLING_HOST +1</button>");
 }

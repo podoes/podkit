@@ -2,7 +2,7 @@
 //! backups, and its removal. Browsing the files of a data volume is designed and coming later.
 
 use axum::Router;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
@@ -25,9 +25,7 @@ use crate::{error, sse};
 use podkit_core::applications;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
-use podkit_core::ids::{
-	ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, VolumeId, VolumeSourceId,
-};
+use podkit_core::ids::{ApplicationId, ProjectId, TeamId, VolumeId};
 use podkit_core::projects::{self, Project};
 use podkit_core::state::AppState;
 use podkit_core::volumes::service::{self as volumes, Change, Detail, NewStandalone};
@@ -37,10 +35,6 @@ const VOLUME: &str = "/teams/{team_id}/projects/{project_id}/volumes/{volume_id}
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route(
-			"/teams/{team_id}/projects/{project_id}/volumes/new",
-			post(new_volume),
-		)
 		.route(VOLUME, get(overview))
 		.route(&format!("{VOLUME}/files"), get(files))
 		.route(&format!("{VOLUME}/backups"), get(backups))
@@ -55,7 +49,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The address of a volume's page.
-pub(super) fn volume_url(team: TeamId, project: ProjectId, volume: VolumeId) -> String {
+pub(crate) fn volume_url(team: TeamId, project: ProjectId, volume: VolumeId) -> String {
 	format!("{}/volumes/{volume}", project_url(team, project))
 }
 
@@ -741,146 +735,6 @@ async fn new_file(
 			&volume_url(ctx.team.id, project, made.id),
 			"File volume created",
 		),
-		Err(e) => error::action(&e),
-	}
-}
-
-/// The environment page's "New volume": a Podman volume on a server, a folder of a granted
-/// source, or memory.
-pub(crate) async fn new_dialog(
-	s: &AppState,
-	ctx: &TeamCtx,
-	project: ProjectId,
-	environment: EnvironmentId,
-) -> Result<Markup, ServerError> {
-	let team = ctx.team.id;
-	let servers = podkit_core::servers::list_placeable(&s.db, team).await?;
-	let offers = podkit_core::volume_sources::offers(&s.db, team).await?;
-	let url = format!(
-		"{}/volumes/new?environment={environment}",
-		project_url(team, project)
-	);
-	let post = format!("evt.preventDefault(); @post({})", js_string(&url));
-	let signals = json!({
-		"nv_name": "", "nv_kind": "data", "nv_server": "", "nv_source": "",
-		"nv_subpath": "", "nv_size": "64",
-	});
-	Ok(dialog(
-		"new-volume-dialog",
-		"New volume",
-		None,
-		&html! {
-			form id="new-volume-form" class="flex flex-col gap-4" data-signals=(signals.to_string()) "data-on:submit"=(post) {
-				label class=(LABEL) { "Name" input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:nv_name"; }
-				label class=(LABEL) {
-					"Kind"
-					select class=(SELECT) "data-bind:nv_kind" {
-						button { selectedcontent {} }
-						option value="data" { "Data volume on a server" }
-						@if !offers.is_empty() { option value="source" { "Folder of a volume source" } }
-						option value="tmpfs" { "tmpfs: memory, gone with the container" }
-					}
-				}
-				label class=(LABEL) data-show="$nv_kind === 'data'" {
-					"Server"
-					select class=(SELECT) "data-bind:nv_server" {
-						button { selectedcontent {} }
-						option value="" { "Choose a server" }
-						@for server in &servers {
-							option value=(server.id.to_string()) { (server.name) }
-						}
-					}
-				}
-				@if !offers.is_empty() {
-					div class="flex flex-col gap-4" data-show="$nv_kind === 'source'" style="display: none" {
-						label class=(LABEL) {
-							"Source"
-							select class=(SELECT) "data-bind:nv_source" {
-								button { selectedcontent {} }
-								option value="" { "Choose a source" }
-								@for o in &offers {
-									option value=(o.id.to_string()) {
-										(o.name) " on " (o.server) @if o.read_only { ", read only" }
-									}
-								}
-							}
-						}
-						label class=(LABEL) {
-							"Subpath"
-							input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="uploads" "data-bind:nv_subpath";
-						}
-						p class="ui-hint" { "A folder inside the source, which you cannot leave. Empty only for a read-only source. The administrator backs it up." }
-					}
-				}
-				label class=(LABEL) data-show="$nv_kind === 'tmpfs'" style="display: none" {
-					"Size cap, MB"
-					input class=(INPUT) type="number" min="1" max="65536" "data-bind:nv_size";
-				}
-				(dialog_error())
-			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="new-volume-form" class=(button_class(Variant::Default, Size::Md)) { "Create" }
-		},
-	))
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-#[allow(clippy::struct_field_names, reason = "the names of the page's signals")]
-struct NewSignals {
-	nv_name: String,
-	nv_kind: String,
-	nv_server: String,
-	nv_source: String,
-	nv_subpath: String,
-	/// A number input's signal is a number once edited.
-	nv_size: serde_json::Value,
-}
-
-#[derive(Deserialize)]
-struct InEnvironment {
-	environment: i64,
-}
-
-async fn new_volume(
-	State(s): State<AppState>,
-	ctx: TeamCtx,
-	Path((_, project)): Path<(TeamId, ProjectId)>,
-	Query(to): Query<InEnvironment>,
-	ReadSignals(sig): ReadSignals<NewSignals>,
-) -> Response {
-	let mut new = NewStandalone {
-		environment_id: Some(EnvironmentId(to.environment)),
-		name: sig.nv_name,
-		kind: VolumeKind::Data,
-		server_id: None,
-		content: None,
-		source_id: None,
-		subpath: None,
-		size_mb: None,
-	};
-	match sig.nv_kind.as_str() {
-		"tmpfs" => {
-			new.kind = VolumeKind::Tmpfs;
-			new.size_mb = sig
-				.nv_size
-				.as_i64()
-				.and_then(|n| i32::try_from(n).ok())
-				.or_else(|| sig.nv_size.as_str()?.parse().ok());
-		}
-		"source" => {
-			new.source_id = sig.nv_source.parse().ok().map(VolumeSourceId);
-			if new.source_id.is_none() {
-				return error::action(&ServerError::Validation("Choose a source.".to_owned()));
-			}
-			new.subpath = Some(sig.nv_subpath);
-		}
-		_ => new.server_id = sig.nv_server.parse().ok().map(ServerId),
-	}
-	match volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await {
-		Ok(made) => reload(&volume_url(ctx.team.id, project, made.id), "Volume created"),
 		Err(e) => error::action(&e),
 	}
 }

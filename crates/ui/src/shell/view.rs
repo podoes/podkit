@@ -92,6 +92,10 @@ pub fn resource_url(ctx: &TeamCtx, project: &NavProject, resource: &NavResource)
 		ResourceKind::Database => databases::database_url(team, project, DatabaseId(id)),
 		ResourceKind::Model => models::model_url(team, project, ModelId(id)),
 		ResourceKind::Stack => stacks::stack_url(team, project, id),
+		ResourceKind::Volume => format!("/teams/{team}/projects/{project}/volumes/{id}"),
+		ResourceKind::External => format!("/teams/{team}/projects/{project}/external/{id}"),
+		// The sidebar lists no domains.
+		ResourceKind::Domain => format!("/teams/{team}/projects/{project}"),
 	}
 }
 

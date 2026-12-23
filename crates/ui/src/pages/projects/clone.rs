@@ -231,7 +231,7 @@ pub async fn clone_dialog(
 						li { (icon("check")) "Apps and their settings" }
 						li { (icon("check")) "Databases, stacks and models" }
 						li { (icon("check")) "Volumes and variables" }
-						li class="ui-clone-later" { (icon("minus")) "External resources" (soon_tag()) }
+						li { (icon("check")) "External resources" }
 						li class="ui-clone-later" { (icon("minus")) "Storage buckets" (soon_tag()) }
 					}
 				}

@@ -49,11 +49,18 @@ impl<'a> Draft<'a> {
 			logo_url: None,
 			status: ResourceStatus::NotDeployed,
 			environment: env.1,
-			server: ServerId(0),
+			server: Some(ServerId(0)),
 			nets: Vec::new(),
 			var: None,
 			env_keys: Vec::new(),
 			scan: None,
+			external: None,
+			wired: Vec::new(),
+			volume: None,
+			data_refusal: None,
+			domain: None,
+			edge_served: false,
+			address_rules: false,
 		});
 	}
 }
@@ -73,7 +80,6 @@ pub fn graph(doc: &Doc) -> Option<Graph> {
 			environments: Vec::new(),
 			nodes: Vec::new(),
 			edges: Vec::new(),
-			domains: Vec::new(),
 			placed: HashMap::new(),
 		},
 		at: HashMap::new(),
@@ -117,6 +123,7 @@ pub fn graph(doc: &Doc) -> Option<Graph> {
 						to: *to,
 						kind: EdgeKind::Gateway,
 						label: "gateway".to_owned(),
+						read_only: false,
 						network: None,
 					});
 				}
@@ -203,7 +210,11 @@ fn nodes<'a>(project: &'a ProjectDoc, draft: &mut Draft<'a>) {
 			ResourceKind::Application => crate::logos::for_image(&node.detail),
 			ResourceKind::Stack => None,
 			// A database or a model keeps its engine's mark, whatever it is called.
-			ResourceKind::Database | ResourceKind::Model => continue,
+			ResourceKind::Database
+			| ResourceKind::Model
+			| ResourceKind::Volume
+			| ResourceKind::External
+			| ResourceKind::Domain => continue,
 		};
 		node.logo_url = crate::templates::find(&node.name)
 			.map(|template| crate::logos::template_url(&template))

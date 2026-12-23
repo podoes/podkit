@@ -46,6 +46,38 @@ and they stay in the bar to retry. There is no rollback.
 The list lives in your browser tab: it survives a reload, and nobody else sees it.
 A batch holds up to 50 changes.
 
+## Volumes on the project canvas
+
+Volumes of a project are nodes on its canvas, with no run status. Drag an application
+onto a volume, or the volume onto the application, and give the path: it starts from
+the path the volume was last mounted at, or `/data`. Tick **Read only** for an
+application that only reads. A running application is redeployed. With a data volume
+its container is recreated, so there is a short downtime.
+
+**Unlink** on the link removes the mount and redeploys. The volume and its data stay.
+**New volume** makes a data volume on a server, a file volume from text, a folder of a
+volume source or a tmpfs. A tmpfs and a file volume mount on any server. A folder of a
+source shows the source's name on its node and on its links. See [volumes](volumes.md).
+
+## External resources on the project canvas
+
+[External resources](external-resources.md) are nodes beside the databases, with no status. Drag
+an application or a stack onto one to pick the variables it gets. See
+[external resources](external-resources.md#use-it).
+
+## Domains on the project canvas
+
+A custom domain is a node left of the application it leads to, with the state of its
+certificate. Hostnames a preview made are not drawn. Drag a domain onto another
+application of the same environment to point it there. The hostname and certificate
+stay. The old application keeps answering until the new one's deployment runs, then it
+is redeployed without the domain. If that deployment fails, nothing changes for visitors.
+
+A re-point is refused when the applications are on different servers, when one is served
+from another server's edge, or when the node has several paths: change those on the
+domain's page. A link to a domain cannot be removed, only the domain itself.
+**Add domain** asks for the application, the hostname and how to prove the certificate.
+
 ## Arranging the project canvas
 
 Drag a node to put it where you want it inside its environment. With a node focused,

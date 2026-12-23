@@ -120,6 +120,10 @@
 .ui-cv-batch-report dd { margin: 0; overflow-wrap: anywhere; }
 .ui-cv-batch-report dt { color: var(--muted-foreground); }
 .ui-cv-batch-err { font-size: var(--fs-sm); color: var(--destructive); }
+.ui-cv-var { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--s-3); }
+.ui-cv-var > label { overflow-wrap: anywhere; }
+.ui-ext-row { display: grid; grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1.5fr); grid-auto-flow: column; grid-auto-columns: max-content; gap: var(--s-2); }
+@media (max-width: 760px) { .ui-ext-row { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; } }
 
 @media (pointer: coarse) {
 	.ui-cv-chip { min-height: 44px; }

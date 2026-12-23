@@ -156,6 +156,10 @@ pub async fn resources(
 			SELECT 'volume', v.label, 4, v.id FROM volumes v
 				JOIN environments e ON e.id = v.environment_id
 				WHERE e.project_id = $1 AND v.standalone
+			UNION ALL
+			SELECT 'external resource', x.name, 5, x.id FROM external_resources x
+				JOIN environments e ON e.id = x.environment_id
+				WHERE e.project_id = $1
 		) r ORDER BY ord, id",
 	)
 	.bind(id.0)

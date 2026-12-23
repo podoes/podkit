@@ -22,6 +22,34 @@ pub(super) const fn table(kind: ResourceKind) -> &'static str {
 		ResourceKind::Database => "databases",
 		ResourceKind::Model => "models",
 		ResourceKind::Stack => "stacks",
+		ResourceKind::Volume => "volumes",
+		ResourceKind::External => "external_resources",
+		ResourceKind::Domain => "custom_domains",
+	}
+}
+
+/// The row of a node's table that is in project `$5`, as `(id, environment_id)`, held until
+/// the place is stored.
+fn row(kind: ResourceKind) -> String {
+	let table = table(kind);
+	match kind {
+		ResourceKind::Application
+		| ResourceKind::Database
+		| ResourceKind::Model
+		| ResourceKind::Stack => format!(
+			"SELECT $1, id, environment_id, $3, $4 FROM {table}
+			WHERE id = $2 AND project_id = $5 FOR SHARE"
+		),
+		ResourceKind::Volume | ResourceKind::External => format!(
+			"SELECT $1, v.id, v.environment_id, $3, $4 FROM {table} v
+			JOIN environments e ON e.id = v.environment_id
+			WHERE v.id = $2 AND e.project_id = $5 FOR SHARE OF v"
+		),
+		ResourceKind::Domain => format!(
+			"SELECT $1, d.id, a.environment_id, $3, $4 FROM {table} d
+			JOIN applications a ON a.id = d.application_id
+			WHERE d.id = $2 AND a.project_id = $5 FOR SHARE OF d"
+		),
 	}
 }
 
@@ -80,12 +108,11 @@ pub async fn save(
 	// place behind.
 	let saved = sqlx::query(sqlx::AssertSqlSafe(format!(
 		"INSERT INTO canvas_positions (node_kind, node_id, environment_id, x, y)
-		SELECT $1, id, environment_id, $3, $4 FROM {} WHERE id = $2 AND project_id = $5
-		FOR SHARE
+		{}
 		ON CONFLICT (node_kind, node_id) DO UPDATE
 		SET environment_id = EXCLUDED.environment_id, x = EXCLUDED.x, y = EXCLUDED.y,
 			updated_at = now()",
-		table(node.kind)
+		row(node.kind)
 	)))
 	.bind(node.kind.slug())
 	.bind(node.id)

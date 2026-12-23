@@ -24,7 +24,10 @@ server_idle_file_baseline_kb=12288
 # baseline + 20 %. The baseline is the last measured value, rounded up; raise it only with a
 # reason. Measured: server 3952 KB, agent 1092 KB. The agent's is small enough for
 # allocator noise to matter, so its baseline has more room.
-server_anon_baseline_kb=4096
+# The v0.2.0 features (about 50 routes and the secret drift loop) took the server from 4748 KB to
+# 4916 KB on CI, in steps of 116, 36 and 16 KB as they landed. After use it rose by as much (10336 KB
+# to 10516 KB), so nothing accumulates. The baseline moves to 4352 KB (budget 5222 KB).
+server_anon_baseline_kb=4352
 agent_anon_baseline_kb=1280
 # The same after the load pass (sign-up, sign-in, every linked page, the API lists).
 # The server has downloaded the template catalog by then (`--catalog`), and holds it: 487
@@ -107,7 +110,10 @@ agent_used_anon_baseline_kb=1280
 # Volumes as resources (#419: routes, pages, the migration, IaC, imports) took the server to 30236 KB
 # on CI, 105 KB over that budget. The staged changes and saved positions of the canvas (#456, #457)
 # land with it, so the baseline moves to 28160 KB (budget 30976 KB). It adds no dependency.
-server_bin_baseline_kb=28160
+# Secret providers, volume sources, and volumes, domains and external resources on the canvas (#452,
+# #455, #419, #458, #454) took the server to 31280 KB on CI, so the baseline moves to 28928 KB (budget
+# 31820 KB). They add no dependency.
+server_bin_baseline_kb=28928
 agent_bin_baseline_kb=8960
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").

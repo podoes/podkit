@@ -1182,6 +1182,7 @@ async fn clone_env_migration_down_removes_the_table(db: PgPool) {
 #[test]
 fn clone_env_plan_of_an_empty_environment_is_just_the_environment() {
 	let snap = plan::Snapshot {
+		external: Vec::new(),
 		environment: crate::environments::Environment {
 			id: EnvironmentId(1),
 			project_id: ProjectId(1),
@@ -1378,6 +1379,7 @@ async fn followups_clone_needs_the_cron_permissions_for_a_source_that_has_tasks(
 
 fn empty_snapshot(f: &Fx) -> plan::Snapshot {
 	plan::Snapshot {
+		external: Vec::new(),
 		environment: crate::environments::Environment {
 			id: f.source,
 			project_id: f.project_id(),
@@ -1532,4 +1534,75 @@ async fn clone_env_references_follow_the_clones_database(db: PgPool) {
 	.await
 	.unwrap();
 	assert_eq!(f.dec(&value), "${{db.orders-staging.url}}");
+}
+
+/// The variables of the one external resource of `env`, opened.
+async fn externals(
+	f: &Fx,
+	env: EnvironmentId,
+) -> Vec<(String, crate::external_resources::VarSource, String)> {
+	let x = crate::external_resources::list(&f.db, f.project_id(), Some(env))
+		.await
+		.unwrap()
+		.remove(0);
+	assert_eq!(x.resource.name, "billing");
+	x.vars
+		.iter()
+		.map(|v| (v.key.clone(), v.source, f.dec(&v.value)))
+		.collect()
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn clone_env_copies_external_resources_and_a_blank_clone_no_literal(db: PgPool) {
+	use crate::external_resources::VarSource;
+
+	let f = Fx::new(db).await;
+	let id: i64 = sqlx::query_scalar(
+		"INSERT INTO external_resources (id, environment_id, name, preset)
+		SELECT 990001, id, 'billing', 'custom' FROM environments
+		WHERE project_id = $1 ORDER BY position LIMIT 1 RETURNING id",
+	)
+	.bind(f.project_id())
+	.fetch_one(&f.db)
+	.await
+	.unwrap();
+	for (key, source, value) in [
+		("KEY", "literal", "ext-literal-value"),
+		("REF", "secret", "${{secret.vault.app:key}}"),
+	] {
+		sqlx::query(
+			"INSERT INTO external_vars (resource_id, key, source, value) VALUES ($1, $2, $3, $4)",
+		)
+		.bind(id)
+		.bind(key)
+		.bind(source)
+		.bind(f.state.secrets.encrypt(value).unwrap())
+		.execute(&f.db)
+		.await
+		.unwrap();
+	}
+	let full = f.clone(input("Staging", "staging")).await.unwrap();
+	assert_eq!(
+		externals(&f, full.environment_id.unwrap()).await,
+		[
+			(
+				"KEY".to_owned(),
+				VarSource::Literal,
+				"ext-literal-value".to_owned()
+			),
+			(
+				"REF".to_owned(),
+				VarSource::Secret,
+				"${{secret.vault.app:key}}".to_owned()
+			),
+		]
+	);
+	let empty = f.clone(blank("Bare", "bare")).await.unwrap();
+	assert_eq!(
+		externals(&f, empty.environment_id.unwrap()).await,
+		[
+			("KEY".to_owned(), VarSource::Literal, String::new()),
+			("REF".to_owned(), VarSource::Literal, String::new()),
+		]
+	);
 }

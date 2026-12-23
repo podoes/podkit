@@ -4,10 +4,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Edge, EdgeKind, Graph, NetRef, Node, NodeKey, network_edges};
+use super::{Edge, EdgeKind, Graph, NetRef, Node, NodeKey, external_edges, network_edges};
 use crate::auth::permission::{Action, Resource};
 use crate::ids::NetworkId;
 use crate::projects::overview::{ResourceKind, ResourceStatus};
+use crate::shared_env::resolve;
+use crate::validate;
+use crate::volumes::{VolumeKind, service::BAD_PATH};
 
 /// Why two nodes cannot be wired. The text is what the person reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +18,8 @@ pub struct Refusal(pub String);
 
 /// The most changes one batch holds; the list comes from the client.
 pub const MAX_CHANGES: usize = 50;
+/// The most variables one external wire takes.
+const MAX_VARS: usize = crate::external_resources::service::MAX_VARS;
 
 /// One staged change as the client keeps it and sends it back. A new kind of intent is one
 /// more variant, or one more field for what a person typed about it.
@@ -24,6 +29,13 @@ pub enum Change {
 	Wire {
 		from: NodeKey,
 		to: NodeKey,
+		/// What a mount was given; `None` takes the volume's last path, read and write.
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		mount: Option<MountInput>,
+		/// What an application takes from an external resource; `None` takes every variable
+		/// under its own name.
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		vars: Option<ExternalInput>,
 	},
 	Unwire {
 		from: NodeKey,
@@ -31,6 +43,49 @@ pub enum Change {
 		kind: EdgeKind,
 		label: String,
 	},
+}
+
+/// What a person typed about a mount. Untrusted, like the rest of a [`Change`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MountInput {
+	pub path: String,
+	#[serde(default)]
+	pub read_only: bool,
+}
+
+/// Which variables of an external resource a person picked. Untrusted, like the rest of a
+/// [`Change`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExternalInput {
+	/// Put before every name.
+	#[serde(default)]
+	pub prefix: String,
+	pub vars: Vec<VarPick>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VarPick {
+	/// The resource's variable.
+	pub key: String,
+	/// What it is called in the application, before the prefix.
+	pub name: String,
+}
+
+/// What a person typed about one wire.
+#[derive(Debug, Clone, Copy)]
+pub enum Typed<'a> {
+	Mount(&'a MountInput),
+	Vars(&'a ExternalInput),
+}
+
+impl<'a> Typed<'a> {
+	#[must_use]
+	pub fn of(mount: Option<&'a MountInput>, vars: Option<&'a ExternalInput>) -> Option<Self> {
+		mount.map(Self::Mount).or_else(|| vars.map(Self::Vars))
+	}
 }
 
 /// The staged list the client sent; empty text is an empty list.
@@ -52,8 +107,24 @@ pub enum Intent {
 		consumer: NodeKey,
 		provider: NodeKey,
 	},
+	/// An application or stack reads variables of an external resource.
+	External {
+		consumer: NodeKey,
+		provider: NodeKey,
+		/// The resource's variable and the consumer's name for it.
+		vars: Vec<(String, String)>,
+	},
 	/// An application reaches the model through the gateway.
 	Gateway { app: NodeKey, model: NodeKey },
+	/// A domain leads to the application.
+	Route { domain: NodeKey, app: NodeKey },
+	/// An application mounts the volume.
+	Mount {
+		app: NodeKey,
+		volume: NodeKey,
+		path: String,
+		read_only: bool,
+	},
 	/// Stacks that are not on the environment's network yet join it.
 	Network {
 		a: NodeKey,
@@ -73,10 +144,32 @@ pub enum Step {
 	SetVariable {
 		node: NodeKey,
 		key: String,
+		/// The variable of an external resource it refers to; `None` is a database's URL.
+		from: Option<String>,
 	},
 	LinkModel {
 		app: NodeKey,
 		model: NodeKey,
+	},
+	AttachVolume {
+		app: NodeKey,
+		volume: NodeKey,
+		path: String,
+		read_only: bool,
+	},
+	/// Takes the mount away; the volume and its data stay.
+	DetachVolume {
+		app: NodeKey,
+		volume: NodeKey,
+	},
+	/// Points the domain's route at another application. The old one keeps answering until
+	/// the new one runs, then is redeployed.
+	MoveDomain {
+		domain: NodeKey,
+		/// The path the route serves; empty is the whole host.
+		path: String,
+		from: NodeKey,
+		to: NodeKey,
 	},
 	/// Rolling redeploy (a first deploy for a resource that never ran is skipped, the
 	/// change applies when it does).
@@ -107,7 +200,11 @@ impl Step {
 			| Self::Redeploy { node }
 			| Self::RemoveVariable { node, .. }
 			| Self::LeaveNetwork { node, .. } => *node,
-			Self::LinkModel { app, .. } | Self::UnlinkModel { app, .. } => *app,
+			Self::LinkModel { app, .. }
+			| Self::UnlinkModel { app, .. }
+			| Self::AttachVolume { app, .. }
+			| Self::DetachVolume { app, .. } => *app,
+			Self::MoveDomain { to, .. } => *to,
 		}
 	}
 }
@@ -123,8 +220,13 @@ impl Plan {
 	#[must_use]
 	pub fn ends(&self) -> (NodeKey, NodeKey) {
 		match &self.intent {
-			Intent::Variable { consumer, provider } => (*consumer, *provider),
+			Intent::Variable { consumer, provider }
+			| Intent::External {
+				consumer, provider, ..
+			} => (*consumer, *provider),
 			Intent::Gateway { app, model } => (*app, *model),
+			Intent::Mount { app, volume, .. } => (*app, *volume),
+			Intent::Route { domain, app } => (*domain, *app),
 			Intent::Network { a, b, .. } => (*a, *b),
 		}
 	}
@@ -134,8 +236,25 @@ impl Plan {
 	#[must_use]
 	pub fn needs(&self) -> Vec<(Action, Resource)> {
 		let mut out = vec![(Action::Read, Resource::Project)];
+		let external = matches!(self.intent, Intent::External { .. });
+		if external {
+			let consumer = self.ends().0.kind;
+			out.push((Action::Read, Resource::ExternalResource));
+			out.push((Action::Update, permission(consumer)));
+		}
 		for step in &self.steps {
 			let more = match step {
+				// A stack's variables are its own: changing the stack covers them. Reading the
+				// names in use keeps the wire from overwriting one.
+				Step::SetVariable { node, .. } | Step::RemoveVariable { node, .. }
+					if node.kind == ResourceKind::Stack =>
+				{
+					vec![(Action::Read, Resource::EnvVar)]
+				}
+				Step::SetVariable { .. } if external => vec![
+					(Action::Read, Resource::EnvVar),
+					(Action::Create, Resource::EnvVar),
+				],
 				Step::JoinNetwork { node, .. } | Step::LeaveNetwork { node, .. } => {
 					vec![(Action::Update, permission(node.kind))]
 				}
@@ -157,6 +276,15 @@ impl Plan {
 					(Action::Read, Resource::Model),
 				],
 				Step::UnlinkModel { .. } => vec![(Action::Update, Resource::Application)],
+				Step::AttachVolume { .. } | Step::DetachVolume { .. } => vec![
+					(Action::Update, Resource::Application),
+					(Action::Read, Resource::Volume),
+				],
+				// The application that had it is redeployed later, without anyone asking.
+				Step::MoveDomain { .. } => vec![
+					(Action::Update, Resource::Domain),
+					(Action::Create, Resource::Deployment),
+				],
 				Step::Redeploy { node } => match node.kind {
 					ResourceKind::Stack => vec![(Action::Update, Resource::Stack)],
 					_ => vec![(Action::Create, Resource::Deployment)],
@@ -178,6 +306,9 @@ const fn permission(kind: ResourceKind) -> Resource {
 		ResourceKind::Database => Resource::Database,
 		ResourceKind::Model => Resource::Model,
 		ResourceKind::Stack => Resource::Stack,
+		ResourceKind::Volume => Resource::Volume,
+		ResourceKind::External => Resource::ExternalResource,
+		ResourceKind::Domain => Resource::Domain,
 	}
 }
 
@@ -232,6 +363,12 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 			b.name
 		));
 	}
+	if a.key.kind == ResourceKind::Domain {
+		return route(graph, a, b);
+	}
+	if b.key.kind == ResourceKind::Domain {
+		return route(graph, b, a);
+	}
 	// The arrow always points at the provider: a database or a model dropped on an
 	// application is the same wire, flipped.
 	let (a, b) = if !a.is_consumer() && b.is_consumer() {
@@ -239,6 +376,12 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 	} else {
 		(a, b)
 	};
+	if a.key.kind == ResourceKind::External || b.key.kind == ResourceKind::External {
+		return external(a, b);
+	}
+	if b.key.kind == ResourceKind::Volume || a.key.kind == ResourceKind::Volume {
+		return mount(graph, a, b);
+	}
 	if a.server != b.server {
 		return refuse(format!(
 			"{} runs on another server than {}. Wiring needs both on one server",
@@ -293,6 +436,216 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 			})
 		}
 	}
+}
+
+/// Whether `a` may read from external resource `b`, taking every variable under its own
+/// name: [`plan`] checks the names.
+fn external(a: &Node, b: &Node) -> Result<Intent, Refusal> {
+	let Some(data) = b.external.as_ref().filter(|_| a.is_consumer()) else {
+		return refuse("Only apps and stacks can use an external resource");
+	};
+	if a.wired.iter().any(|(to, _)| *to == b.key) {
+		return refuse(format!("{} is already connected to {}", a.name, b.name));
+	}
+	if data.keys.is_empty() {
+		return refuse(format!("{} has no variables yet", b.name));
+	}
+	Ok(Intent::External {
+		consumer: a.key,
+		provider: b.key,
+		vars: data.keys.iter().map(|k| (k.clone(), k.clone())).collect(),
+	})
+}
+
+/// The external wire with what the person picked, once every name is one the application can
+/// take: no variable it has is overwritten.
+fn with_vars(
+	graph: &Graph,
+	consumer: NodeKey,
+	provider: NodeKey,
+	all: Vec<(String, String)>,
+	input: Option<&ExternalInput>,
+) -> Result<Intent, Refusal> {
+	let (Some(to), Some(into)) = (graph.node(provider), graph.node(consumer)) else {
+		return refuse("That resource is not in this project");
+	};
+	let vars = match input {
+		None => all,
+		Some(input) => {
+			// The list comes from the client: bounded before it is walked.
+			if input.vars.len() > MAX_VARS || input.prefix.len() > 64 {
+				return refuse("The staged changes could not be read");
+			}
+			let mut vars = Vec::with_capacity(input.vars.len());
+			for pick in &input.vars {
+				if !all.iter().any(|(key, _)| *key == pick.key) {
+					return refuse(format!("{} has no variable {}", to.name, pick.key));
+				}
+				vars.push((pick.key.clone(), format!("{}{}", input.prefix, pick.name)));
+			}
+			vars
+		}
+	};
+	if vars.is_empty() {
+		return refuse("Pick at least one variable");
+	}
+	for (at, (key, name)) in vars.iter().enumerate() {
+		if !validate::env_key(name) || name.len() > 255 {
+			return refuse(format!(
+				"{name} is not a variable name: letters, digits and underscores, not starting with a digit"
+			));
+		}
+		if into.env_keys.iter().any(|k| k == name) {
+			return refuse(format!(
+				"{} already has a variable {name}. Rename it or set a prefix",
+				into.name
+			));
+		}
+		if vars[..at].iter().any(|(_, n)| n == name) {
+			return refuse(format!("{name} is picked twice"));
+		}
+		if resolve::external_reference(&to.name, key).is_none() {
+			return refuse(format!("{} can't be referenced", to.name));
+		}
+	}
+	Ok(Intent::External {
+		consumer,
+		provider,
+		vars,
+	})
+}
+
+/// Whether the domain may be pointed at `app`. A node with several routes does not say which
+/// one is meant, so that is left to the domain's page.
+fn route(graph: &Graph, domain: &Node, app: &Node) -> Result<Intent, Refusal> {
+	if app.key.kind != ResourceKind::Application {
+		return refuse("A domain can only point at an app");
+	}
+	let routes: Vec<&Edge> = graph
+		.edges
+		.iter()
+		.filter(|e| e.kind == EdgeKind::Route && e.from == domain.key)
+		.collect();
+	let [route] = routes.as_slice() else {
+		return refuse(format!(
+			"{} serves {} paths, and a drop does not say which one to move. Change it on the domain's page",
+			domain.name,
+			routes.len()
+		));
+	};
+	if route.to == app.key {
+		return refuse(format!("{} already points at {}", domain.name, app.name));
+	}
+	if domain.server != app.server {
+		return refuse(format!(
+			"{} runs on another server than {}: the DNS record points at that one",
+			app.name, domain.name
+		));
+	}
+	if app.edge_served || graph.node(route.to).is_some_and(|n| n.edge_served) {
+		return refuse(
+			"An application served from another server's edge keeps its domains: add and remove them on its page",
+		);
+	}
+	if app.address_rules && domain.domain.as_ref().is_some_and(|d| d.tunnel) {
+		return refuse(crate::cloudflare::ADDRESS_RULES_REFUSED);
+	}
+	Ok(Intent::Route {
+		domain: domain.key,
+		app: app.key,
+	})
+}
+
+/// Whether application `a` may mount volume `b`, short of the path, which the person picks:
+/// [`plan`] checks that.
+fn mount(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
+	let Some(volume) = b
+		.volume
+		.as_ref()
+		.filter(|_| a.key.kind == ResourceKind::Application)
+	else {
+		return refuse("Only apps can mount a volume");
+	};
+	if graph
+		.edges
+		.iter()
+		.any(|e| e.kind == EdgeKind::Mount && e.from == a.key && e.to == b.key)
+	{
+		return refuse(format!("{} already mounts {}", a.name, b.name));
+	}
+	if volume.kind == VolumeKind::Data {
+		if a.server != b.server {
+			return refuse(format!(
+				"{} lives on another server than {}. Use a file volume, or move the application",
+				b.name, a.name
+			));
+		}
+		if let Some(why) = &a.data_refusal {
+			return refuse(why.clone());
+		}
+	}
+	Ok(Intent::Mount {
+		app: a.key,
+		volume: b.key,
+		path: volume
+			.last_path
+			.clone()
+			.unwrap_or_else(|| "/data".to_owned()),
+		read_only: false,
+	})
+}
+
+/// The intent with what the person typed: the variables of an external resource, or a mount's
+/// path once it is one the service takes and no other volume of the application has it.
+fn with_input(graph: &Graph, intent: Intent, typed: Option<Typed<'_>>) -> Result<Intent, Refusal> {
+	if let Intent::External {
+		consumer,
+		provider,
+		vars,
+	} = intent
+	{
+		let input = match typed {
+			Some(Typed::Vars(input)) => Some(input),
+			_ => None,
+		};
+		return with_vars(graph, consumer, provider, vars, input);
+	}
+	let input = match typed {
+		Some(Typed::Mount(input)) => Some(input),
+		_ => None,
+	};
+	let Intent::Mount {
+		app,
+		volume,
+		path,
+		read_only,
+	} = intent
+	else {
+		return Ok(intent);
+	};
+	let (path, read_only) = input.map_or((path, read_only), |i| (i.path.clone(), i.read_only));
+	if !validate::abs_path(&path) {
+		return refuse(BAD_PATH);
+	}
+	if let Some(taken) = graph
+		.edges
+		.iter()
+		.find(|e| e.kind == EdgeKind::Mount && e.from == app && e.label == path)
+	{
+		let name = |k: NodeKey| graph.node(k).map_or("a volume", |n| n.name.as_str());
+		return refuse(format!(
+			"{} already mounts {} at {path}, so {} can't go there too",
+			name(app),
+			name(taken.to),
+			name(volume)
+		));
+	}
+	Ok(Intent::Mount {
+		app,
+		volume,
+		path,
+		read_only,
+	})
 }
 
 /// Everything `node` may be wired to, in graph order.
@@ -353,16 +706,60 @@ pub fn plan_of(graph: &Graph, intent: Intent) -> Plan {
 				steps.push(Step::SetVariable {
 					node: *consumer,
 					key: variable_key(c, p),
+					from: None,
 				});
 				if ran(c) {
 					steps.push(Step::Redeploy { node: *consumer });
 				}
 			}
 		}
+		Intent::External { consumer, vars, .. } => {
+			steps.extend(vars.iter().map(|(key, name)| Step::SetVariable {
+				node: *consumer,
+				key: name.clone(),
+				from: Some(key.clone()),
+			}));
+			if graph.node(*consumer).is_some_and(ran) {
+				steps.push(Step::Redeploy { node: *consumer });
+			}
+		}
 		Intent::Gateway { app, model } => {
 			steps.push(Step::LinkModel {
 				app: *app,
 				model: *model,
+			});
+			if graph.node(*app).is_some_and(ran) {
+				steps.push(Step::Redeploy { node: *app });
+			}
+		}
+		Intent::Route { domain, app } => {
+			if let Some(route) = graph
+				.edges
+				.iter()
+				.find(|e| e.kind == EdgeKind::Route && e.from == *domain)
+			{
+				steps.push(Step::MoveDomain {
+					domain: *domain,
+					path: route.label.clone(),
+					from: route.to,
+					to: *app,
+				});
+				if graph.node(*app).is_some_and(ran) {
+					steps.push(Step::Redeploy { node: *app });
+				}
+			}
+		}
+		Intent::Mount {
+			app,
+			volume,
+			path,
+			read_only,
+		} => {
+			steps.push(Step::AttachVolume {
+				app: *app,
+				volume: *volume,
+				path: path.clone(),
+				read_only: *read_only,
 			});
 			if graph.node(*app).is_some_and(ran) {
 				steps.push(Step::Redeploy { node: *app });
@@ -386,11 +783,18 @@ pub fn plan_of(graph: &Graph, intent: Intent) -> Plan {
 }
 
 /// The plan for wiring `from` to `to`.
-pub fn plan(graph: &Graph, from: NodeKey, to: NodeKey) -> Result<Plan, Refusal> {
+pub fn plan(
+	graph: &Graph,
+	from: NodeKey,
+	to: NodeKey,
+	typed: Option<Typed<'_>>,
+) -> Result<Plan, Refusal> {
 	let (Some(a), Some(b)) = (graph.node(from), graph.node(to)) else {
 		return refuse("That resource is not in this project");
 	};
-	check(graph, a, b).map(|intent| plan_of(graph, intent))
+	check(graph, a, b)
+		.and_then(|intent| with_input(graph, intent, typed))
+		.map(|intent| plan_of(graph, intent))
 }
 
 /// The plan for undoing the link `edge`, the reverse of what wiring it did.
@@ -402,8 +806,33 @@ pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
 	if !graph.edges.iter().any(same) {
 		return refuse("That link no longer exists");
 	}
+	if edge.kind == EdgeKind::Route {
+		return refuse("A domain has to point somewhere. Delete it from its page instead");
+	}
 	let mut steps = Vec::new();
 	let intent = match edge.kind {
+		// One link stands for every variable that reads the resource.
+		EdgeKind::Variable if edge.to.kind == ResourceKind::External => {
+			let vars: Vec<(String, String)> = graph
+				.node(edge.from)
+				.map(|n| {
+					n.wired
+						.iter()
+						.filter(|(to, _)| *to == edge.to)
+						.map(|(_, name)| (String::new(), name.clone()))
+						.collect()
+				})
+				.unwrap_or_default();
+			steps.extend(vars.iter().map(|(_, name)| Step::RemoveVariable {
+				node: edge.from,
+				key: name.clone(),
+			}));
+			Intent::External {
+				consumer: edge.from,
+				provider: edge.to,
+				vars,
+			}
+		}
 		EdgeKind::Variable => {
 			steps.push(Step::RemoveVariable {
 				node: edge.from,
@@ -422,6 +851,19 @@ pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
 			Intent::Gateway {
 				app: edge.from,
 				model: edge.to,
+			}
+		}
+		EdgeKind::Route => unreachable!("refused above"),
+		EdgeKind::Mount => {
+			steps.push(Step::DetachVolume {
+				app: edge.from,
+				volume: edge.to,
+			});
+			Intent::Mount {
+				app: edge.from,
+				volume: edge.to,
+				path: edge.label.clone(),
+				read_only: edge.read_only,
 			}
 		}
 		EdgeKind::Network => {
@@ -451,8 +893,19 @@ pub fn named_edge(from: NodeKey, to: NodeKey, kind: EdgeKind, label: &str) -> Ed
 		to,
 		kind,
 		label: label.to_owned(),
+		read_only: false,
 		network: None,
 	}
+}
+
+/// Draws again the links of the node at `at` to external resources, from what it now reads.
+fn rewire(graph: &mut Graph, at: usize) {
+	graph.nodes[at].wired.sort();
+	let node = &graph.nodes[at];
+	graph
+		.edges
+		.retain(|e| !(e.from == node.key && e.to.kind == ResourceKind::External));
+	graph.edges.extend(external_edges(node));
 }
 
 /// Makes `graph` what it will be once `plan` has run, so the next change is judged against it.
@@ -462,28 +915,64 @@ fn overlay(graph: &mut Graph, plan: &Plan) {
 		let key = step.node();
 		let at = graph.nodes.iter().position(|n| n.key == key);
 		match step {
-			Step::SetVariable { key: name, .. } => {
+			Step::SetVariable {
+				key: name, from, ..
+			} => {
 				if let Some(at) = at {
 					graph.nodes[at].env_keys.push(name.clone());
 					graph.nodes[at].env_keys.sort();
+					if from.is_some() {
+						graph.nodes[at].wired.push((provider, name.clone()));
+						rewire(graph, at);
+					}
 				}
-				graph
-					.edges
-					.push(named_edge(key, provider, EdgeKind::Variable, name));
+				if from.is_none() {
+					graph
+						.edges
+						.push(named_edge(key, provider, EdgeKind::Variable, name));
+				}
 			}
 			Step::RemoveVariable { key: name, .. } => {
-				if let Some(at) = at {
-					graph.nodes[at].env_keys.retain(|k| k != name);
-				}
 				graph.edges.retain(|e| {
 					!(e.from == key && e.kind == EdgeKind::Variable && &e.label == name)
 				});
+				if let Some(at) = at {
+					graph.nodes[at].env_keys.retain(|k| k != name);
+					graph.nodes[at].wired.retain(|(_, n)| n != name);
+					rewire(graph, at);
+				}
 			}
 			Step::LinkModel { model, .. } => {
 				graph
 					.edges
 					.push(named_edge(key, *model, EdgeKind::Gateway, "gateway"));
 			}
+			Step::AttachVolume {
+				volume,
+				path,
+				read_only,
+				..
+			} => {
+				let mut edge = named_edge(key, *volume, EdgeKind::Mount, path);
+				edge.read_only = *read_only;
+				graph.edges.push(edge);
+			}
+			Step::MoveDomain {
+				domain,
+				path,
+				from,
+				to,
+			} => {
+				graph
+					.edges
+					.retain(|e| !(e.from == *domain && e.to == *from && e.kind == EdgeKind::Route));
+				graph
+					.edges
+					.push(named_edge(*domain, *to, EdgeKind::Route, path));
+			}
+			Step::DetachVolume { volume, .. } => graph
+				.edges
+				.retain(|e| !(e.from == key && e.to == *volume && e.kind == EdgeKind::Mount)),
 			Step::UnlinkModel { model, .. } => graph
 				.edges
 				.retain(|e| !(e.from == key && e.to == *model && e.kind == EdgeKind::Gateway)),
@@ -577,7 +1066,12 @@ pub fn batch(graph: &Graph, changes: &[Change]) -> Batch {
 		let mut refused = None;
 		for (at, change) in changes.iter().enumerate() {
 			let planned = match change {
-				Change::Wire { from, to } => plan(&next, *from, *to),
+				Change::Wire {
+					from,
+					to,
+					mount,
+					vars,
+				} => plan(&next, *from, *to, Typed::of(mount.as_ref(), vars.as_ref())),
 				Change::Unwire {
 					from,
 					to,
@@ -589,13 +1083,20 @@ pub fn batch(graph: &Graph, changes: &[Change]) -> Batch {
 						matches!(i.change, Change::Wire { .. })
 							&& i.plan.ends() == (*from, *to)
 							&& match kind {
-								EdgeKind::Variable => i.plan.steps.iter().any(
-									|s| matches!(s, Step::SetVariable { key, .. } if key == label),
-								),
+								EdgeKind::Variable => {
+									matches!(i.plan.intent, Intent::External { .. })
+										|| i.plan.steps.iter().any(
+											|s| matches!(s, Step::SetVariable { key, .. } if key == label),
+										)
+								}
 								EdgeKind::Gateway => {
 									matches!(i.plan.intent, Intent::Gateway { .. })
 								}
-								EdgeKind::Network => false,
+								EdgeKind::Mount => matches!(
+									&i.plan.intent,
+									Intent::Mount { path, .. } if path == label
+								),
+								EdgeKind::Network | EdgeKind::Route => false,
 							}
 					});
 					if let Some(wired) = staged {

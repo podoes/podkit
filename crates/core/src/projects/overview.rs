@@ -24,13 +24,19 @@ use crate::models::{self, EngineKind as ModelEngine, ModelStatus};
 use crate::stacks::{self, StackStatus};
 use crate::{scope, servers};
 
-/// The three kinds of thing an environment holds.
+/// The kinds of thing an environment holds. A volume has no run status: it is listed beside
+/// the others, not among them ([`environment_view`] leaves it out).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ResourceKind {
 	Application,
 	Database,
 	Model,
 	Stack,
+	Volume,
+	/// A service outside podkit.
+	External,
+	/// A custom hostname. Only the canvas lists it.
+	Domain,
 }
 
 impl ResourceKind {
@@ -41,6 +47,9 @@ impl ResourceKind {
 			Self::Database => "Database",
 			Self::Model => "Model",
 			Self::Stack => "Stack",
+			Self::Volume => "Volume",
+			Self::External => "External resource",
+			Self::Domain => "Domain",
 		}
 	}
 
@@ -52,14 +61,25 @@ impl ResourceKind {
 			Self::Database => "database",
 			Self::Model => "model",
 			Self::Stack => "stack",
+			Self::Volume => "volume",
+			Self::External => "external",
+			Self::Domain => "domain",
 		}
 	}
 
 	#[must_use]
 	pub fn from_slug(slug: &str) -> Option<Self> {
-		[Self::Application, Self::Database, Self::Model, Self::Stack]
-			.into_iter()
-			.find(|k| k.slug() == slug)
+		[
+			Self::Application,
+			Self::Database,
+			Self::Model,
+			Self::Stack,
+			Self::Volume,
+			Self::External,
+			Self::Domain,
+		]
+		.into_iter()
+		.find(|k| k.slug() == slug)
 	}
 }
 
@@ -72,6 +92,28 @@ pub enum ResourceStatus {
 	Database(DatabaseStatus),
 	Model(ModelStatus),
 	Stack(StackStatus),
+	/// A volume does not run.
+	Volume,
+	/// How the certificate of a domain stands.
+	Domain(CertState),
+	/// An external resource has no status: podkit does not probe it.
+	External,
+}
+
+/// What is known of the certificate a domain is served with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CertState {
+	/// An uptime check saw one that has not ended.
+	Valid,
+	Expired,
+	/// Nothing has looked at it.
+	Unchecked,
+	/// No ACME email: the host is served over plain HTTP.
+	HttpOnly,
+	/// Cloudflare ends TLS for the tunnel.
+	Cloudflare,
+	/// No application behind it has been deployed yet.
+	Pending,
 }
 
 /// The mark to draw for a resource: `mark` is a name the logo component knows (`github`,

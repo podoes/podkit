@@ -36,7 +36,7 @@ pub fn line(graph: &Graph, change: &Change, plan: Option<&Plan>) -> String {
 			.map_or("a deleted resource", |n| n.name.as_str())
 	};
 	let (from, to, unwire) = match change {
-		Change::Wire { from, to } => (*from, *to, false),
+		Change::Wire { from, to, .. } => (*from, *to, false),
 		Change::Unwire { from, to, .. } => (*from, *to, true),
 	};
 	let Some(plan) = plan else {
@@ -52,11 +52,32 @@ pub fn line(graph: &Graph, change: &Change, plan: Option<&Plan>) -> String {
 		.steps
 		.iter()
 		.find(|s| !matches!(s, Step::Redeploy { .. }));
+	let keys = || {
+		plan.steps
+			.iter()
+			.filter_map(|s| match s {
+				Step::SetVariable { key, .. } | Step::RemoveVariable { key, .. } => {
+					Some(key.as_str())
+				}
+				_ => None,
+			})
+			.collect::<Vec<_>>()
+			.join(", ")
+	};
 	match (step, &plan.intent) {
+		(Some(Step::SetVariable { .. }), Intent::External { .. }) => {
+			format!("Add {} to {a}", keys())
+		}
+		(Some(Step::RemoveVariable { .. }), Intent::External { .. }) => {
+			format!("Unlink {a} from {b}, remove {}", keys())
+		}
 		(Some(Step::SetVariable { key, .. }), _) => format!("Add {key} to {a}"),
 		(Some(Step::RemoveVariable { key, .. }), _) => {
 			format!("Unlink {a} from {b}, remove {key}")
 		}
+		(Some(Step::AttachVolume { path, .. }), _) => format!("Mount {b} into {a} at {path}"),
+		(Some(Step::DetachVolume { .. }), _) => format!("Unmount {b} from {a}"),
+		(Some(Step::MoveDomain { path, .. }), _) => format!("Point {a}{path} at {b}"),
 		(Some(Step::UnlinkModel { .. }), _) => format!("Unlink {a} from {b}"),
 		(Some(Step::LeaveNetwork { network, .. }), _) => format!("Take {a} off {network}"),
 		(_, Intent::Network { .. }) => format!("Put {a} and {b} on one network"),

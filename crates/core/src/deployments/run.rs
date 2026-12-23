@@ -208,6 +208,15 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
+				if let Some(routing) = &spec.routing
+					&& let Err(e) =
+						crate::domains::release_moved(state, application.id, routing).await
+				{
+					warn!(
+						deployment = deployment.id.0,
+						"failed to release the moved domains: {e}"
+					);
+				}
 				let mut ran =
 					deployments::diff::Fingerprint::of(&spec, &application, &state.secrets);
 				if let Some(session) = crate::secret_providers::session::current() {

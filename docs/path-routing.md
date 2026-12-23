@@ -25,6 +25,9 @@ POST /api/v1/teams/{team}/projects/{project}/applications/{app}/domains
 
 Needs `ACME_EMAIL`, like every custom domain: without it only the generated address is served.
 
+On the [project canvas](ui.md#domains-on-the-project-canvas), each path a host serves is a
+link from its node to an application.
+
 ## What is not covered
 
 - **Templates and stacks.** A template still routes one whole host per service

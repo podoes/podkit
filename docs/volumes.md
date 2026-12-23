@@ -30,6 +30,9 @@ and cannot mount a volume source or a tmpfs volume.
 Two applications that write one data volume can corrupt it. Mount it read only where an application
 only reads. podkit does not lock.
 
+Volumes are also nodes of the [project canvas](ui.md#volumes-on-the-project-canvas), where
+you make and mount them by dragging.
+
 ## Volume sources
 
 The instance administrator registers sources under **Settings, Volume sources**, or
@@ -46,7 +49,7 @@ The server, root and kind of a source cannot change: register another one. **Tes
 whether its user can read the root. A source nobody is granted is usable by nobody. A grant cannot
 be revoked, and a source cannot be deleted, while volumes use it.
 
-A team then makes a volume with **New volume** on the environment page, picking the source and a
+A team then makes a volume with **New volume** on the environment page or the project canvas, picking the source and a
 subpath (at most 255 bytes, no `..`, no `:`). A writable source needs a subpath. The application
 must run on the source's server.
 

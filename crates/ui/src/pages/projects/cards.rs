@@ -7,7 +7,7 @@ use time::{OffsetDateTime, UtcOffset};
 use crate::components::{LogoSize, Priority, Tone, image_logo, logo};
 use crate::status::Status;
 use podkit_core::projects::overview::{
-	InFlight, ResourceCard, ResourceKind, ResourceLogo, ResourceStatus,
+	CertState, InFlight, ResourceCard, ResourceKind, ResourceLogo, ResourceStatus,
 };
 
 /// How many logos a project card shows before "+N".
@@ -59,6 +59,16 @@ fn parts(status: ResourceStatus) -> (&'static str, Tone, bool) {
 		ResourceStatus::Database(s) => (s.label(), s.tone(), s.in_flight()),
 		ResourceStatus::Model(s) => (s.label(), s.tone(), s.in_flight()),
 		ResourceStatus::Stack(s) => (s.label(), s.tone(), s.in_flight()),
+		// No run status: nothing draws it.
+		ResourceStatus::Volume | ResourceStatus::External => ("", Tone::Neutral, false),
+		ResourceStatus::Domain(cert) => match cert {
+			CertState::Valid => ("Certificate valid", Tone::Success, false),
+			CertState::Expired => ("Certificate expired", Tone::Danger, false),
+			CertState::Unchecked => ("Certificate not checked", Tone::Neutral, false),
+			CertState::HttpOnly => ("HTTP only", Tone::Warning, false),
+			CertState::Cloudflare => ("Cloudflare certificate", Tone::Success, false),
+			CertState::Pending => ("Pending", Tone::Neutral, false),
+		},
 	}
 }
 
@@ -82,6 +92,12 @@ fn status_key(label: &str, tone: Tone) -> &'static str {
 
 /// The status key of a resource, for `data-status` on its row.
 pub fn status_data(status: ResourceStatus) -> &'static str {
+	match status {
+		ResourceStatus::Volume | ResourceStatus::External => return "none",
+		// The dash of a certificate nobody has looked at, not the word "stopped".
+		ResourceStatus::Domain(CertState::Unchecked) => return "unchecked",
+		_ => {}
+	}
 	let (label, tone, _) = parts(status);
 	status_key(label, tone)
 }
@@ -90,8 +106,15 @@ pub fn status_data(status: ResourceStatus) -> &'static str {
 /// signal. `flip` plays the short change animation: it marks a status that just changed.
 pub fn status_badge(status: ResourceStatus, flip: bool) -> Markup {
 	let (label, tone, _) = parts(status);
+	if matches!(status, ResourceStatus::Volume | ResourceStatus::External) {
+		return html! {};
+	}
+	let key = match status {
+		ResourceStatus::Domain(CertState::Unchecked) => "unchecked",
+		_ => status_key(label, tone),
+	};
 	html! {
-		span class="ui-badge" data-status=(status_key(label, tone)) data-flip[flip] {
+		span class="ui-badge" data-status=(key) data-flip[flip] {
 			span class="ui-dot" aria-hidden="true" {}
 			span { (label) }
 		}

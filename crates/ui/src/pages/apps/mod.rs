@@ -47,7 +47,7 @@ mod create;
 mod cron_tab;
 mod deploy_diff;
 mod deployments_tab;
-mod domains;
+pub(crate) mod domains;
 mod edge;
 mod env;
 mod failover;

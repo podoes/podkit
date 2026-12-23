@@ -122,6 +122,7 @@ pub fn router() -> Router<AppState> {
 		.merge(pages::models::router())
 		.merge(pages::mcp::router())
 		.merge(pages::backups::router())
+		.merge(pages::new_volume::router())
 		.merge(pages::registries::router())
 		.merge(pages::notifications::router())
 		.merge(pages::servers::router())

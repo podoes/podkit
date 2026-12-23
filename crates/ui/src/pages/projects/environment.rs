@@ -41,6 +41,7 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::stages::{self, Stages};
 use podkit_core::environments;
+use podkit_core::external_resources::service as external_resources;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects::overview::{
 	self, DeployWeek, DeploymentRecord, EnvironmentView, Pick, ResourceCard, ResourceKind,
@@ -277,6 +278,12 @@ fn resource_href(team: TeamId, project: ProjectId, card: &ResourceCard) -> Strin
 		ResourceKind::Database => format!("{}/databases/{}", project_url(team, project), card.id),
 		ResourceKind::Model => format!("{}/models/{}", project_url(team, project), card.id),
 		ResourceKind::Stack => format!("{}/stacks/{}", project_url(team, project), card.id),
+		ResourceKind::Volume => format!("{}/volumes/{}", project_url(team, project), card.id),
+		ResourceKind::External => {
+			format!("{}/external/{}", project_url(team, project), card.id)
+		}
+		// An environment's cards hold no domains.
+		ResourceKind::Domain => project_url(team, project),
 	}
 }
 
@@ -350,18 +357,20 @@ type Badges = HashMap<Subject, Badge>;
 
 /// The thing a security badge is about: a resource card is one of the four kinds scanning
 /// covers.
-const fn subject_of(card: &ResourceCard) -> Subject {
-	match card.kind {
+/// What the image scan is asked about; a volume runs no image.
+const fn subject_of(card: &ResourceCard) -> Option<Subject> {
+	Some(match card.kind {
 		ResourceKind::Application => Subject::Application(podkit_core::ids::ApplicationId(card.id)),
 		ResourceKind::Database => Subject::Database(podkit_core::ids::DatabaseId(card.id)),
 		ResourceKind::Model => Subject::Model(podkit_core::ids::ModelId(card.id)),
 		ResourceKind::Stack => Subject::Stack(podkit_core::ids::StackId(card.id)),
-	}
+		ResourceKind::Volume | ResourceKind::External | ResourceKind::Domain => return None,
+	})
 }
 
 /// One query for the whole list. Empty without `read scan`, so the rows carry no badge.
 async fn badges_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Badges {
-	let subjects: Vec<Subject> = view.resources.iter().map(subject_of).collect();
+	let subjects: Vec<Subject> = view.resources.iter().filter_map(subject_of).collect();
 	security::row_badges(s, ctx, &subjects)
 		.await
 		.into_iter()
@@ -386,20 +395,39 @@ struct Listing<'a> {
 	seen: Option<&'a str>,
 	badges: &'a Badges,
 	trends: &'a Trends,
-	volumes: &'a [Summary],
+	beside: &'a Beside,
 }
 
-/// The environment's volumes, for someone who may read them.
-async fn volumes_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Vec<Summary> {
-	volumes::list_in_project(
-		&s.db,
-		ctx.user.id,
-		ctx.team.id,
-		view.project.id,
-		Some(view.environment.id),
-	)
-	.await
-	.unwrap_or_default()
+/// What an environment holds beside the resources that run.
+struct Beside {
+	volumes: Vec<Summary>,
+	external: Vec<external_resources::Summary>,
+}
+
+/// The environment's volumes and external resources, for someone who may read them.
+async fn beside_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Beside {
+	let (user, team, project) = (ctx.user.id, ctx.team.id, view.project.id);
+	let environment = Some(view.environment.id);
+	Beside {
+		volumes: volumes::list_in_project(&s.db, user, team, project, environment)
+			.await
+			.unwrap_or_default(),
+		external: external_resources::list_in_project(s, user, team, project, environment)
+			.await
+			.unwrap_or_default(),
+	}
+}
+
+/// The environment's external resources, hidden by the type filter like the volumes.
+fn external_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
+	let q = filter.q.to_lowercase();
+	let shown: Vec<_> = list
+		.beside
+		.external
+		.iter()
+		.filter(|x| filter.kind.is_none() && x.resource.name.to_lowercase().contains(&q))
+		.collect();
+	crate::pages::external::panel(list.ctx.team.id, list.view.project.id, &shown)
 }
 
 /// The environment's volumes, by the search box: the type filter picks among the other
@@ -407,6 +435,7 @@ async fn volumes_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Vec<
 fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
 	let q = filter.q.to_lowercase();
 	let shown: Vec<&Summary> = list
+		.beside
 		.volumes
 		.iter()
 		.filter(|v| filter.kind.is_none() && v.volume.label.to_lowercase().contains(&q))
@@ -487,10 +516,11 @@ fn resource(list: &Listing<'_>, card: &ResourceCard, index: usize, row: bool) ->
 	let (s, ctx, project) = (list.s, list.ctx, list.view.project.id);
 	let href = resource_href(ctx.team.id, project, card);
 	let subject = subject_of(card);
-	let badge = list
-		.badges
-		.get(&subject)
-		.map(|b| security_badge(b, Some(&security::tab_url(ctx.team.id, project, subject))));
+	let badge = subject.and_then(|subject| {
+		list.badges
+			.get(&subject)
+			.map(|b| security_badge(b, Some(&security::tab_url(ctx.team.id, project, subject))))
+	});
 	let when = match (card.kind, card.changed_at) {
 		(ResourceKind::Application, Some(at)) => Some(("Deployed ", at)),
 		(ResourceKind::Model | ResourceKind::Stack, Some(at)) => Some(("Updated ", at)),
@@ -666,15 +696,14 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 						div class="ui-res-panels" {
 							@let data_soon = (!filter.is_active())
 								.then(|| soon_row("archive", "Buckets", "Object storage"));
-							@let outside_soon = (!filter.is_active())
-								.then(|| soon_row("globe", "Outside services", "Run elsewhere"));
 							(rows_panel(list, "Data", backup_note(list, &databases).as_ref(), &databases, data_soon.as_ref()))
-							(rows_panel(list, "Models and outside services", None, &models, outside_soon.as_ref()))
+							(rows_panel(list, "Models", None, &models, None))
 						}
 					}
 				}
 			}
 			(volumes_panel(list, filter))
+			(external_panel(list, filter))
 		}
 	}
 }
@@ -1107,7 +1136,7 @@ fn page_head(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environme
 				(project_menu(ctx, view))
 				@if ctx.perms.can(Action::Create, Resource::Volume) {
 					(crate::components::dialog_open_button(
-						"new-volume-dialog",
+						crate::pages::new_volume::ID,
 						&crate::components::button_class(crate::components::Variant::Outline, crate::components::Size::Md),
 						&html! { (icon("hard-drive")) "New volume" },
 					))
@@ -1216,16 +1245,8 @@ async fn render(
 		.await
 		.unwrap_or_default();
 	let pool = super::pool::section(s, ctx, view.project.id, view.environment.id).await;
-	let volumes = volumes_of(s, ctx, &view).await;
-	let new_volume = if ctx.perms.can(Action::Create, Resource::Volume) {
-		Some(
-			crate::pages::backups::new_volume_dialog(s, ctx, view.project.id, view.environment.id)
-				.await
-				.map_err(|e| error::page(ctx, &e))?,
-		)
-	} else {
-		None
-	};
+	let beside = beside_of(s, ctx, &view).await;
+	let new_volume = new_volume_dialog(s, ctx, &view).await?;
 	let list = Listing {
 		s,
 		ctx,
@@ -1234,7 +1255,7 @@ async fn render(
 		seen: None,
 		badges: &badges,
 		trends: &trends,
-		volumes: &volumes,
+		beside: &beside,
 	};
 	let requests = requests_card(&list, &records);
 	let memory = memory_card(&list);
@@ -1278,6 +1299,21 @@ async fn default_page(
 	render(&s, &ctx, project, pick, &Filter::new(&q.q, &q.kind)).await
 }
 
+async fn new_volume_dialog(
+	s: &AppState,
+	ctx: &TeamCtx,
+	view: &EnvironmentView,
+) -> Result<Option<Markup>, Response> {
+	if !ctx.perms.can(Action::Create, Resource::Volume) {
+		return Ok(None);
+	}
+	let (project, all, here) = (view.project.id, &view.environments, view.environment.id);
+	crate::pages::new_volume::markup(s, ctx, project, all, Some(here), false)
+		.await
+		.map(Some)
+		.map_err(|e| error::page(ctx, &e))
+}
+
 async fn env_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -1313,7 +1349,7 @@ async fn resources(
 			let badges = badges_of(&s, &ctx, &view).await;
 			let trends = trends_of(&s, &ctx, &view).await;
 			let now = OffsetDateTime::now_utc();
-			let volumes = volumes_of(&s, &ctx, &view).await;
+			let beside = beside_of(&s, &ctx, &view).await;
 			let list = Listing {
 				s: &s,
 				ctx: &ctx,
@@ -1322,7 +1358,7 @@ async fn resources(
 				seen,
 				badges: &badges,
 				trends: &trends,
-				volumes: &volumes,
+				beside: &beside,
 			};
 			// What is deploying, the summary and the activity move with the rows: refresh
 			// them too.

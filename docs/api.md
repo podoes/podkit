@@ -246,6 +246,27 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 `shared`), `PATCH /{id}` (`name`, `read_only`, `relabel`), `DELETE /{id}` (`409` while volumes use it),
 `POST /{id}/test`, and `PUT` or `DELETE /{id}/grants/{team}`.
 
+## External resources
+
+See [external-resources.md](external-resources.md). Under
+`/api/v1/teams/{team}/projects/{project}`:
+
+```sh
+curl -b "$C" -H 'content-type: application/json' $P/external-resources \
+  -d '{"name":"billing-db","preset":"postgres","detail":"db.example.com",
+       "variables":[{"key":"PGHOST","value":"db.example.com"},
+                    {"key":"PGPASSWORD","source":"secret","value":"${{secret.vault.billing:password}}"}]}'
+```
+
+| Request | Needs | Notes |
+|---|---|---|
+| `GET /external-resources`, `POST /external-resources` | `read external_resource`, `create external_resource` | the list takes `?environment_id=`; variables are names and sources, plus the reference of a secret one |
+| `GET /external-resources/{id}` | `read external_resource` | with `used_by`: what refers to it and by which variables |
+| `PATCH /external-resources/{id}` | `update external_resource` | `preset`, `detail`, `set` (variables added or replaced), `unset` (names); no rename |
+| `DELETE /external-resources/{id}` | `delete external_resource` | `409` naming what still refers to it |
+
+A literal value is returned by no endpoint.
+
 ## Move an application, drain a server
 
 Moves an application to another server of the team. It keeps its settings, variables, domains, volumes' contents and history; only its server changes. How it goes depends on the application:

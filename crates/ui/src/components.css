@@ -2230,6 +2230,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-cv-edge { fill: none; stroke: var(--input); stroke-width: 1.6; marker-end: url(#cv-arrowhead); transition: stroke var(--dur-1) var(--ease); }
 .ui-cv-edge[data-kind="gateway"] { stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 2.25; }
 .ui-cv-edge[data-kind="network"] { stroke-dasharray: 7 5; }
+.ui-cv-edge[data-kind="mount"] { stroke-dasharray: 10 4 2 4; }
 .ui-cv-edge.is-hl, .ui-cv-edge.is-sel { stroke: var(--primary); stroke-width: 2; }
 .ui-cv-edge[data-kind="gateway"].is-hl, .ui-cv-edge[data-kind="gateway"].is-sel { stroke-width: 2.5; }
 .ui-cv-edge-band { stroke: var(--primary); stroke-dasharray: none; stroke-width: 2; pointer-events: none; }
@@ -2338,6 +2339,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-cv-legend path { fill: none; stroke: var(--input); stroke-width: 1.6; }
 .ui-cv-legend .g { stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 2.25; }
 .ui-cv-legend .n { stroke-dasharray: 7 5; }
+.ui-cv-legend .m { stroke-dasharray: 10 4 2 4; }
 .ui-cv-legend .staged { stroke: var(--primary); stroke-dasharray: 6 5; }
 .ui-cv-linking { position: absolute; left: 50%; top: var(--s-4); translate: -50% 0; z-index: 9; display: flex; align-items: center; gap: var(--s-4); max-width: calc(100% - var(--s-6)); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border: var(--bw) solid var(--primary); border-radius: var(--r-lg); background-color: var(--popover); box-shadow: var(--sh-3); font-size: var(--fs-sm); white-space: nowrap; }
 .ui-cv-linking[hidden] { display: none; }

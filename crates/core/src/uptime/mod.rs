@@ -132,6 +132,23 @@ pub fn advance(state: State, fails: i32, oks: i32, ok: bool) -> (State, i32, i32
 	(state, fails, oks, step)
 }
 
+/// When the certificate of `hostname` ends, as `checks` last saw it: the only place podkit
+/// reads a certificate. `None` without an HTTPS check of the host.
+#[must_use]
+pub fn certificate_end(checks: &[Check], hostname: &str) -> Option<OffsetDateTime> {
+	checks
+		.iter()
+		.filter(|c| {
+			c.url.as_deref().is_some_and(|u| {
+				url::Url::parse(u)
+					.is_ok_and(|u| u.scheme() == "https" && u.host_str() == Some(hostname))
+			})
+		})
+		.filter_map(|c| c.tls_expires_at.map(|end| (c.tls_checked_at, end)))
+		.max_by_key(|(seen, _)| *seen)
+		.map(|(_, end)| end)
+}
+
 /// One check, as stored.
 #[derive(Debug, Clone, sqlx::FromRow)]
 #[allow(clippy::struct_excessive_bools, reason = "a row of `uptime_checks`")]

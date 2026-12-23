@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::layout::{Layout, Rect, layout};
-use super::rules::{self, Change, Intent, Step};
+use super::rules::{self, Change, ExternalInput, Intent, MountInput, Step, Typed, VarPick};
 use super::{
-	DomainNode, Edge, EdgeKind, Graph, NetRef, Node, NodeKey, Scan, Severity, build, wire,
+	DomainData, Edge, EdgeKind, ExternalData, Graph, NetRef, Node, NodeKey, Scan, Severity,
+	VolumeData, build, wire,
 };
 use crate::auth::permission::{Action, Resource};
 use crate::databases;
@@ -28,6 +29,7 @@ use crate::tests::{
 	PgPool, call, count, db_test, insert_deployment, member_role, revoke_permission,
 	seed_deployment, seed_model, state, user_id, user_with_team,
 };
+use crate::volumes::VolumeKind;
 
 // --- fixtures without a database -----------------------------------------------------------
 
@@ -59,11 +61,18 @@ fn node(kind: ResourceKind, id: i64, environment: i64, name: &str) -> Node {
 		logo_url: None,
 		status: ResourceStatus::Deployment(DeploymentStatus::Running),
 		environment: EnvironmentId(environment),
-		server: ServerId(1),
+		server: Some(ServerId(1)),
 		nets: Vec::new(),
 		var: (kind == ResourceKind::Database).then(|| "DATABASE_URL".to_owned()),
 		env_keys: Vec::new(),
 		scan: None,
+		external: None,
+		wired: Vec::new(),
+		volume: None,
+		data_refusal: None,
+		domain: None,
+		edge_served: false,
+		address_rules: false,
 		secret_changed: false,
 	}
 }
@@ -82,6 +91,7 @@ fn edge(from: &Node, to: &Node, kind: EdgeKind, label: &str) -> Edge {
 		to: to.key,
 		kind,
 		label: label.to_owned(),
+		read_only: false,
 		network: None,
 	}
 }
@@ -98,21 +108,32 @@ fn graph(envs: &[(i64, &str)], nodes: Vec<Node>, mut edges: Vec<Edge>) -> Graph 
 		environments: envs.iter().map(|(id, name)| env(*id, name)).collect(),
 		nodes,
 		edges,
-		domains: Vec::new(),
 		placed: std::collections::HashMap::new(),
 	}
 }
 
-fn domain(id: i64, app: &Node, host: &str) -> DomainNode {
-	DomainNode {
-		id,
-		app: app.key,
-		host: host.to_owned(),
-		path: String::new(),
-		detail: "HTTP-01",
+/// Puts a domain node on the graph, leading to `app` under `path`.
+fn route_to(g: &mut Graph, id: i64, app: NodeKey, host: &str, path: &str) {
+	let key = w(id);
+	if g.node(key).is_none() {
+		let mut n = g.node(app).unwrap().clone();
+		(n.key, n.name, n.nets) = (key, host.to_owned(), Vec::new());
+		n.domain = Some(DomainData { app, tunnel: false });
+		g.nodes.push(n);
 	}
+	g.edges.push(Edge {
+		from: key,
+		to: app,
+		kind: EdgeKind::Route,
+		label: path.to_owned(),
+		read_only: false,
+		network: None,
+	});
 }
 
+fn w(id: i64) -> NodeKey {
+	NodeKey::new(ResourceKind::Domain, id)
+}
 fn a(id: i64) -> NodeKey {
 	NodeKey::new(ResourceKind::Application, id)
 }
@@ -240,28 +261,6 @@ fn assert_clean(g: &Graph, l: &Layout) {
 			}
 		}
 	}
-	for (id, &(x, y)) in &l.domains {
-		let r = Rect {
-			x,
-			y,
-			w: 208,
-			h: 92,
-		};
-		for (key, node) in &nodes {
-			assert!(!node.overlaps(&r), "domain {id} overlaps {key}");
-		}
-		for frame in &l.nets {
-			assert!(
-				!frame.rect.overlaps(&r),
-				"domain {id} sits in {}",
-				frame.net.label
-			);
-		}
-		for (other, &spot) in &l.domains {
-			assert!(other == id || spot != (x, y), "two domains on one spot");
-		}
-	}
-	assert_eq!(l.domains.len(), g.domains.len());
 	assert_eq!(l.edges.len(), g.edges.len());
 	assert!(l.edges.iter().all(|e| e.d.starts_with('M')));
 }
@@ -275,13 +274,14 @@ fn graph_node_keys_round_trip_and_garbage_is_refused() {
 		ResourceKind::Database,
 		ResourceKind::Model,
 		ResourceKind::Stack,
+		ResourceKind::External,
 	] {
 		let key = NodeKey::new(kind, 42);
 		assert_eq!(NodeKey::parse(&key.to_string()), Some(key));
 	}
 	assert_eq!(d(7).to_string(), "d-7");
 	for bad in [
-		"", "a", "a-", "a-0", "a--1", "x-1", "ab-1", "a-1 ", "a-1;b-2", "a-<b>", "-1",
+		"", "a", "a-", "a-0", "a--1", "y-1", "ab-1", "a-1 ", "a-1;b-2", "a-<b>", "-1",
 	] {
 		assert_eq!(NodeKey::parse(bad), None, "{bad:?}");
 	}
@@ -309,24 +309,20 @@ fn graph_layout_puts_roles_in_columns_from_left_to_right() {
 	let pg = dbn(3, 1, "postgres");
 	let llm = node(ResourceKind::Model, 4, 1, "llm");
 	let edges = vec![edge(&api, &pg, EdgeKind::Variable, "DATABASE_URL")];
-	let domains = vec![
-		domain(7, &api, "api.example.com"),
-		domain(8, &api, "example.com"),
-	];
 	let mut g = graph(&[(1, "Production")], vec![llm, pg, web, api], edges);
-	g.domains = domains;
+	route_to(&mut g, 7, a(1), "api.example.com", "");
+	route_to(&mut g, 8, a(1), "example.com", "");
 	let l = layout(&g);
 	assert_clean(&g, &l);
 	// Domains, applications, databases, models: connected or not.
-	assert!(l.domains[&7].0 < l.pos[&a(1)].0);
+	assert!(l.pos[&w(7)].0 < l.pos[&a(1)].0);
 	assert_eq!(l.pos[&a(1)].0, l.pos[&a(2)].0);
 	assert!(l.pos[&a(1)].0 < l.pos[&d(3)].0);
 	assert!(l.pos[&d(3)].0 < l.pos[&m(4)].0);
 	// What is connected comes first and level with what it uses.
 	assert_eq!(l.pos[&a(1)].1, l.pos[&d(3)].1);
 	assert!(l.pos[&a(1)].1 < l.pos[&a(2)].1);
-	assert_eq!(l.domains[&7].1, l.pos[&a(1)].1);
-	assert!(l.routes.iter().all(|r| r.d.starts_with('M')));
+	assert_eq!(l.pos[&w(7)].1, l.pos[&a(1)].1);
 }
 
 #[test]
@@ -497,8 +493,8 @@ fn graph_layout_random_graphs_never_overlap_and_are_stable() {
 		for i in 0..i64::try_from(rng.next(8)).unwrap() {
 			let n = usize::try_from(rng.next(u64::try_from(total).unwrap())).unwrap();
 			if g.nodes[n].key.kind == ResourceKind::Application {
-				let new = domain(i + 1, &g.nodes[n], "x.example.com");
-				g.domains.push(new);
+				let app = g.nodes[n].key;
+				route_to(&mut g, i + 1, app, "x.example.com", "");
 			}
 		}
 		let l = layout(&g);
@@ -546,11 +542,11 @@ fn graph_rules_say_why_a_wire_is_refused() {
 fn graph_rules_refuse_another_server() {
 	let mut g = storefront();
 	let at = g.nodes.iter().position(|n| n.key == d(2)).unwrap();
-	g.nodes[at].server = ServerId(2);
+	g.nodes[at].server = Some(ServerId(2));
 	assert!(why(&g, a(1), d(2)).contains("another server"));
 	// The check runs for a model too: the gateway only reaches models on the app's server.
 	let at = g.nodes.iter().position(|n| n.key == m(1)).unwrap();
-	g.nodes[at].server = ServerId(2);
+	g.nodes[at].server = Some(ServerId(2));
 	assert!(why(&g, a(2), m(1)).contains("another server"));
 }
 
@@ -624,27 +620,28 @@ fn graph_variable_name_falls_back_when_the_usual_one_is_taken() {
 #[test]
 fn graph_plans_skip_the_redeploy_of_a_resource_that_never_ran() {
 	let mut g = storefront();
-	let plan = rules::plan(&g, a(1), d(1)).unwrap();
+	let plan = rules::plan(&g, a(1), d(1), None).unwrap();
 	assert_eq!(
 		plan.steps,
 		vec![
 			Step::SetVariable {
 				node: a(1),
-				key: "DATABASE_URL".to_owned()
+				key: "DATABASE_URL".to_owned(),
+				from: None
 			},
 			Step::Redeploy { node: a(1) },
 		]
 	);
 	let at = g.nodes.iter().position(|n| n.key == a(1)).unwrap();
 	g.nodes[at].status = ResourceStatus::NotDeployed;
-	let plan = rules::plan(&g, a(1), d(1)).unwrap();
+	let plan = rules::plan(&g, a(1), d(1), None).unwrap();
 	assert_eq!(plan.steps.len(), 1, "applies on its first deploy");
 }
 
 #[test]
 fn graph_a_plan_names_every_permission_before_it_runs() {
 	let g = storefront();
-	let needs = rules::plan(&g, a(1), d(1)).unwrap().needs();
+	let needs = rules::plan(&g, a(1), d(1), None).unwrap().needs();
 	for need in [
 		(Action::Read, Resource::Project),
 		(Action::Create, Resource::EnvVar),
@@ -815,7 +812,7 @@ impl F {
 	}
 
 	async fn wire(&self, from: NodeKey, to: NodeKey) -> Result<wire::Applied, ServerError> {
-		wire::wire(&self.state, self.user, self.t(), self.p(), from, to).await
+		wire::wire(&self.state, self.user, self.t(), self.p(), from, to, None).await
 	}
 }
 
@@ -1017,13 +1014,13 @@ async fn graph_another_teams_project_and_resources_are_not_found(db: PgPool) {
 	let err = build(&f.state, bob, bob_team, f.p()).await.unwrap_err();
 	assert!(matches!(err, ServerError::ProjectNotFound), "{err:?}");
 	// Alice's resources named inside Bob's own project are not in its graph: 404, no change.
-	let err = wire::wire(&f.state, bob, bob_team, bob_project, a(web), d(pg))
+	let err = wire::wire(&f.state, bob, bob_team, bob_project, a(web), d(pg), None)
 		.await
 		.unwrap_err();
 	assert!(matches!(err, ServerError::NotFound), "{err:?}");
 	// Alice's project through Alice's team, by Bob (not a member): refused.
 	assert!(
-		wire::wire(&f.state, bob, f.t(), f.p(), a(web), d(pg))
+		wire::wire(&f.state, bob, f.t(), f.p(), a(web), d(pg), None)
 			.await
 			.is_err()
 	);
@@ -1145,7 +1142,14 @@ async fn graph_a_new_password_flags_referencing_applications_until_they_deploy(d
 // --- staged batches -----------------------------------------------------------------------------
 
 fn wires(from: NodeKey, to: &[NodeKey]) -> Vec<Change> {
-	to.iter().map(|to| Change::Wire { from, to: *to }).collect()
+	to.iter()
+		.map(|to| Change::Wire {
+			from,
+			to: *to,
+			mount: None,
+			vars: None,
+		})
+		.collect()
 }
 
 #[test]
@@ -1164,11 +1168,13 @@ fn graph_batch_judges_each_change_against_the_ones_before_it() {
 		vec![
 			Step::SetVariable {
 				node: a(1),
-				key: "DATABASE_URL".to_owned()
+				key: "DATABASE_URL".to_owned(),
+				from: None
 			},
 			Step::SetVariable {
 				node: a(1),
-				key: "REPORTS_URL".to_owned()
+				key: "REPORTS_URL".to_owned(),
+				from: None
 			},
 			redeploy,
 		]
@@ -1187,7 +1193,8 @@ fn graph_batch_judges_each_change_against_the_ones_before_it() {
 		rules::batch(&taken, &wires(a(1), &[d(2)])).steps()[0],
 		Step::SetVariable {
 			node: a(1),
-			key: "REPORTS_2_URL".to_owned()
+			key: "REPORTS_2_URL".to_owned(),
+			from: None
 		}
 	);
 }
@@ -1214,7 +1221,8 @@ fn graph_batch_a_wire_and_its_unwire_cancel() {
 		b.steps()[0],
 		Step::SetVariable {
 			node: a(1),
-			key: "DATABASE_URL".to_owned()
+			key: "DATABASE_URL".to_owned(),
+			from: None
 		}
 	);
 }
@@ -1252,7 +1260,7 @@ fn graph_batch_the_clients_list_is_parsed_strictly() {
 	for bad in [
 		r#"[{"op":"wire","from":"a-1","to":"d-2","path":"/x"}]"#,
 		r#"[{"op":"drop","from":"a-1","to":"d-2"}]"#,
-		r#"[{"op":"wire","from":"x-1","to":"d-2"}]"#,
+		r#"[{"op":"wire","from":"y-1","to":"d-2"}]"#,
 		"{}",
 		"<script>",
 		&too_long,
@@ -1577,4 +1585,562 @@ async fn graph_tidy_forgets_one_environments_places_only(db: PgPool) {
 		.unwrap();
 	let placed = f.graph().await.placed;
 	assert_eq!(placed.keys().copied().collect::<Vec<_>>(), [web]);
+}
+
+// --- volumes --------------------------------------------------------------------------------
+
+fn vol(id: i64, environment: i64, name: &str, kind: VolumeKind) -> Node {
+	let mut n = node(ResourceKind::Volume, id, environment, name);
+	n.status = ResourceStatus::Volume;
+	n.server = (kind == VolumeKind::Data).then_some(ServerId(1));
+	n.volume = Some(VolumeData {
+		source: None,
+		kind,
+		last_path: None,
+	});
+	n
+}
+
+fn v(id: i64) -> NodeKey {
+	NodeKey::new(ResourceKind::Volume, id)
+}
+
+fn mount_wire(from: NodeKey, to: NodeKey, path: &str) -> Change {
+	Change::Wire {
+		from,
+		to,
+		vars: None,
+		mount: Some(MountInput {
+			path: path.to_owned(),
+			read_only: false,
+		}),
+	}
+}
+
+#[test]
+fn graph_a_drop_on_a_volume_attaches_then_redeploys_from_either_end() {
+	let g = graph(
+		&[(1, "Production")],
+		vec![app(1, 1, "api"), vol(1, 1, "uploads", VolumeKind::Data)],
+		Vec::new(),
+	);
+	let steps = vec![
+		Step::AttachVolume {
+			app: a(1),
+			volume: v(1),
+			path: "/data".to_owned(),
+			read_only: false,
+		},
+		Step::Redeploy { node: a(1) },
+	];
+	for (from, to) in [(a(1), v(1)), (v(1), a(1))] {
+		assert_eq!(rules::plan(&g, from, to, None).unwrap().steps, steps);
+	}
+}
+
+#[test]
+fn graph_a_mount_is_refused_with_its_reason() {
+	let mut other = vol(2, 1, "far", VolumeKind::Data);
+	other.server = Some(ServerId(2));
+	let mut stuck = app(2, 1, "failing-over");
+	stuck.data_refusal = Some("a volume prevents failover".to_owned());
+	let g = graph(
+		&[(1, "Production"), (2, "Staging")],
+		vec![
+			app(1, 1, "api"),
+			stuck,
+			vol(1, 1, "uploads", VolumeKind::Data),
+			other,
+			vol(3, 2, "staged", VolumeKind::File),
+			vol(4, 1, "conf", VolumeKind::File),
+			node(ResourceKind::Stack, 1, 1, "stack"),
+		],
+		Vec::new(),
+	);
+	let why = |from, to, path: &str| {
+		rules::plan(
+			&g,
+			from,
+			to,
+			Some(Typed::Mount(&MountInput {
+				path: path.to_owned(),
+				read_only: false,
+			})),
+		)
+		.unwrap_err()
+		.0
+	};
+	assert!(why(a(1), v(2), "/x").contains("another server"));
+	assert!(why(a(1), v(3), "/x").contains("Staging"));
+	assert!(why(s(1), v(1), "/x").contains("Only apps"));
+	assert!(why(a(2), v(1), "/x").contains("prevents failover"));
+	assert!(why(a(1), v(4), "data").contains("absolute path"));
+	assert!(why(a(1), v(4), "/a/../etc").contains("absolute path"));
+	// A file volume asks nothing of the server or the failover setting.
+	assert!(rules::plan(&g, a(2), v(4), None).is_ok());
+}
+
+#[test]
+fn graph_two_staged_mounts_on_one_path_are_refused_with_both_named() {
+	let g = graph(
+		&[(1, "Production")],
+		vec![
+			app(1, 1, "api"),
+			vol(1, 1, "uploads", VolumeKind::Data),
+			vol(2, 1, "conf", VolumeKind::File),
+		],
+		Vec::new(),
+	);
+	let batch = rules::batch(
+		&g,
+		&[
+			mount_wire(a(1), v(1), "/srv"),
+			mount_wire(a(1), v(2), "/srv"),
+		],
+	);
+	assert_eq!(batch.items.len(), 1);
+	assert_eq!(
+		batch.refused.unwrap().0,
+		"api already mounts uploads at /srv, so conf can't go there too"
+	);
+	// Unlinking the staged mount takes both lines out.
+	let undone = rules::batch(
+		&g,
+		&[
+			mount_wire(a(1), v(1), "/srv"),
+			Change::Unwire {
+				from: a(1),
+				to: v(1),
+				kind: EdgeKind::Mount,
+				label: "/srv".to_owned(),
+			},
+		],
+	);
+	assert!(undone.changes.is_empty());
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_a_mount_is_drawn_applied_and_unlinked_keeping_the_volume(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	let volume = f
+		.post(
+			"volumes",
+			json!({ "name": "nginx.conf", "kind": "file", "content": "x" }),
+		)
+		.await["id"]
+		.as_i64()
+		.unwrap();
+	let input = MountInput {
+		path: "/etc/nginx/nginx.conf".to_owned(),
+		read_only: true,
+	};
+	wire::wire(
+		&f.state,
+		f.user,
+		f.t(),
+		f.p(),
+		a(web),
+		v(volume),
+		Some(Typed::Mount(&input)),
+	)
+	.await
+	.unwrap();
+	let g = f.graph().await;
+	assert_eq!(g.node(v(volume)).unwrap().detail, "File \u{b7} 1 B");
+	let edge = g.edges.iter().find(|e| e.kind == EdgeKind::Mount).unwrap();
+	assert_eq!(
+		(edge.from, edge.to, edge.label.as_str(), edge.read_only),
+		(a(web), v(volume), "/etc/nginx/nginx.conf", true)
+	);
+	wire::unwire(&f.state, f.user, f.t(), f.p(), edge)
+		.await
+		.unwrap();
+	let g = f.graph().await;
+	assert!(g.node(v(volume)).is_some(), "the volume stays");
+	assert!(g.edges.is_empty());
+}
+
+// --- domains --------------------------------------------------------------------------------
+
+#[test]
+fn graph_a_drop_of_a_domain_on_an_app_moves_the_route() {
+	let mut g = graph(
+		&[(1, "Production")],
+		vec![app(1, 1, "old"), app(2, 1, "new")],
+		Vec::new(),
+	);
+	route_to(&mut g, 5, a(1), "example.com", "");
+	let moved = Step::MoveDomain {
+		domain: w(5),
+		path: String::new(),
+		from: a(1),
+		to: a(2),
+	};
+	for (from, to) in [(w(5), a(2)), (a(2), w(5))] {
+		assert_eq!(
+			rules::plan(&g, from, to, None).unwrap().steps,
+			vec![moved.clone(), Step::Redeploy { node: a(2) }]
+		);
+	}
+	// A target that never ran has nothing to redeploy.
+	g.nodes[1].status = ResourceStatus::NotDeployed;
+	assert_eq!(
+		rules::plan(&g, w(5), a(2), None).unwrap().steps,
+		vec![moved]
+	);
+	// Staged, the route leads to the new application.
+	let staged = rules::batch(&g, &wires(w(5), &[a(2)])).graph;
+	assert_eq!(
+		staged.edges_of(w(5)).map(|e| e.to).collect::<Vec<_>>(),
+		[a(2)]
+	);
+}
+
+#[test]
+fn graph_a_domain_move_that_cannot_work_is_refused() {
+	let mut far = app(3, 1, "far");
+	far.server = Some(ServerId(2));
+	let mut edged = app(4, 1, "edged");
+	edged.edge_served = true;
+	let mut g = graph(
+		&[(1, "Production"), (2, "Staging")],
+		vec![
+			app(1, 1, "old"),
+			app(2, 2, "staged"),
+			far,
+			edged,
+			app(5, 1, "new"),
+			dbn(1, 1, "main"),
+		],
+		Vec::new(),
+	);
+	route_to(&mut g, 5, a(1), "one.example.com", "");
+	route_to(&mut g, 6, a(1), "two.example.com", "");
+	route_to(&mut g, 6, a(5), "two.example.com", "/api");
+	assert!(why(&g, w(5), a(2)).contains("Staging"));
+	assert!(why(&g, w(5), a(3)).contains("another server"));
+	assert!(why(&g, w(5), a(4)).contains("edge"));
+	assert!(why(&g, w(5), d(1)).contains("only point at an app"));
+	assert!(why(&g, w(5), a(1)).contains("already points"));
+	assert!(why(&g, w(6), a(5)).contains("domain's page"));
+	// Nor can a route be disconnected.
+	let route = g.edges.iter().find(|e| e.from == w(5)).unwrap().clone();
+	assert!(
+		rules::unplan(&g, &route)
+			.unwrap_err()
+			.0
+			.contains("has to point somewhere")
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_a_moved_domain_is_served_by_the_old_app_until_the_new_one_runs(db: PgPool) {
+	let f = F::new(db).await;
+	let old = f.application("old", None).await;
+	let new = f.application("new", None).await;
+	f.deployed(old).await;
+	f.deployed(new).await;
+	sqlx::query("UPDATE deployments SET image_tag = 'img:1'")
+		.execute(&f.db)
+		.await
+		.unwrap();
+	f.post(
+		&format!("applications/{old}/domains"),
+		json!({ "hostname": "shop.example.com" }),
+	)
+	.await;
+	let g = f.graph().await;
+	let key = g
+		.nodes
+		.iter()
+		.find(|n| n.key.kind == ResourceKind::Domain)
+		.unwrap()
+		.key;
+	f.wire(key, a(new)).await.unwrap();
+
+	let route = |g: &Graph| g.edges_of(key).map(|e| e.to).collect::<Vec<_>>();
+	assert_eq!(route(&f.graph().await), [a(new)]);
+	let served = |app: i64| {
+		let db = f.db.clone();
+		async move {
+			crate::domains::served(&db, ApplicationId(app))
+				.await
+				.unwrap()
+				.len()
+		}
+	};
+	assert_eq!((served(old).await, served(new).await), (1, 1));
+
+	// A deployment of the new one that does not carry the host releases nothing.
+	let mut routing = proto::Routing {
+		http_hosts: Vec::new(),
+		https_hosts: Vec::new(),
+		dns_hosts: Vec::new(),
+		paths: Vec::new(),
+		www: Vec::new(),
+		https_port: None,
+		access: None,
+		edge_hosts: Vec::new(),
+		tunnel_hosts: Vec::new(),
+	};
+	crate::domains::release_moved(&f.state, ApplicationId(new), &routing)
+		.await
+		.unwrap();
+	assert_eq!(served(old).await, 1);
+
+	let before = count(&f.db, "deployments").await;
+	routing.https_hosts.push("shop.example.com".to_owned());
+	crate::domains::release_moved(&f.state, ApplicationId(new), &routing)
+		.await
+		.unwrap();
+	assert_eq!((served(old).await, served(new).await), (0, 1));
+	assert_eq!(
+		count(&f.db, "deployments").await,
+		before + 1,
+		"old redeploys"
+	);
+}
+
+fn x(id: i64) -> NodeKey {
+	NodeKey::new(ResourceKind::External, id)
+}
+
+/// An external resource with the variables `keys`.
+fn ext(id: i64, environment: i64, name: &str, keys: &[&str]) -> Node {
+	let mut n = node(ResourceKind::External, id, environment, name);
+	n.server = None;
+	n.nets = Vec::new();
+	n.external = Some(ExternalData {
+		keys: keys.iter().map(|k| (*k).to_owned()).collect(),
+	});
+	n
+}
+
+fn billing() -> Graph {
+	let mut web = app(1, 1, "web");
+	web.env_keys = vec!["PGHOST".to_owned()];
+	graph(
+		&[(1, "Production"), (2, "Staging")],
+		vec![
+			web,
+			app(2, 1, "worker"),
+			ext(1, 1, "billing-db", &["PGHOST", "PGPASSWORD"]),
+			ext(2, 2, "staging-db", &["PGHOST"]),
+			vol(1, 1, "uploads", VolumeKind::File),
+			node(ResourceKind::Model, 1, 1, "qwen"),
+		],
+		Vec::new(),
+	)
+}
+
+fn picked(prefix: &str, vars: &[(&str, &str)]) -> ExternalInput {
+	ExternalInput {
+		prefix: prefix.to_owned(),
+		vars: vars
+			.iter()
+			.map(|(key, name)| VarPick {
+				key: (*key).to_owned(),
+				name: (*name).to_owned(),
+			})
+			.collect(),
+	}
+}
+
+fn set_from(node: NodeKey, name: &str, var: &str) -> Step {
+	Step::SetVariable {
+		node,
+		key: name.to_owned(),
+		from: Some(var.to_owned()),
+	}
+}
+
+#[test]
+fn graph_external_wire_sets_each_variable_and_redeploys_either_way_round() {
+	let g = billing();
+	let expected = vec![
+		set_from(a(2), "PGHOST", "PGHOST"),
+		set_from(a(2), "PGPASSWORD", "PGPASSWORD"),
+		Step::Redeploy { node: a(2) },
+	];
+	assert_eq!(rules::plan(&g, a(2), x(1), None).unwrap().steps, expected);
+	assert_eq!(rules::plan(&g, x(1), a(2), None).unwrap().steps, expected);
+	let needs = rules::plan(&g, a(2), x(1), None).unwrap().needs();
+	for need in [
+		(Action::Update, Resource::Application),
+		(Action::Read, Resource::ExternalResource),
+		(Action::Create, Resource::Deployment),
+		(Action::Create, Resource::EnvVar),
+	] {
+		assert!(needs.contains(&need), "{need:?}");
+	}
+}
+
+#[test]
+fn graph_external_wire_is_refused_with_its_reason() {
+	let g = billing();
+	assert_eq!(
+		why(&g, a(1), x(2)),
+		"staging-db is in Staging. Wiring stays inside one environment"
+	);
+	for other in [m(1), v(1)] {
+		assert_eq!(
+			why(&g, other, x(1)),
+			"Only apps and stacks can use an external resource"
+		);
+	}
+	// `web` has a PGHOST of its own: nothing overwrites it.
+	let refused = |input: Option<&ExternalInput>| {
+		rules::plan(&g, a(1), x(1), input.map(Typed::Vars))
+			.unwrap_err()
+			.0
+	};
+	assert_eq!(
+		refused(None),
+		"web already has a variable PGHOST. Rename it or set a prefix"
+	);
+	assert_eq!(
+		refused(Some(&picked("", &[("NOPE", "NOPE")]))),
+		"billing-db has no variable NOPE"
+	);
+	assert_eq!(
+		refused(Some(&picked("", &[]))),
+		"Pick at least one variable"
+	);
+	let twice = picked("", &[("PGHOST", "A"), ("PGPASSWORD", "A")]);
+	assert_eq!(refused(Some(&twice)), "A is picked twice");
+	let prefixed = picked("BILLING_", &[("PGHOST", "PGHOST")]);
+	assert_eq!(
+		rules::plan(&g, a(1), x(1), Some(Typed::Vars(&prefixed)))
+			.unwrap()
+			.steps[0],
+		set_from(a(1), "BILLING_PGHOST", "PGHOST")
+	);
+}
+
+#[test]
+fn graph_external_link_is_one_edge_and_its_unlink_removes_only_its_variables() {
+	let g = billing();
+	let wire = |from: NodeKey, to: NodeKey| Change::Wire {
+		from,
+		to,
+		mount: None,
+		vars: None,
+	};
+	let batch = rules::batch(&g, &[wire(a(2), x(1))]);
+	let edges: Vec<(&NodeKey, &str)> = batch
+		.graph
+		.edges
+		.iter()
+		.map(|e| (&e.to, e.label.as_str()))
+		.collect();
+	assert_eq!(edges, [(&x(1), "PGHOST +1")]);
+	// A second wire of the same pair cannot overwrite the first.
+	let again = rules::batch(&g, &[wire(a(2), x(1)), wire(a(2), x(1))]);
+	assert_eq!(
+		again.refused.unwrap().0,
+		"worker is already connected to billing-db"
+	);
+
+	let mut linked = batch.graph.clone();
+	let at = linked.nodes.iter().position(|n| n.key == a(2)).unwrap();
+	linked.nodes[at].env_keys.push("OTHER".to_owned());
+	let plan = rules::unplan(&linked, &linked.edges[0].clone()).unwrap();
+	assert_eq!(
+		plan.steps,
+		[
+			Step::RemoveVariable {
+				node: a(2),
+				key: "PGHOST".to_owned()
+			},
+			Step::RemoveVariable {
+				node: a(2),
+				key: "PGPASSWORD".to_owned()
+			},
+			Step::Redeploy { node: a(2) },
+		]
+	);
+	// Unlinking what was only staged drops it from the list.
+	let unwire = Change::Unwire {
+		from: a(2),
+		to: x(1),
+		kind: EdgeKind::Variable,
+		label: "PGHOST +1".to_owned(),
+	};
+	assert!(
+		rules::batch(&g, &[wire(a(2), x(1)), unwire])
+			.changes
+			.is_empty()
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn graph_external_wire_writes_references_into_apps_and_stacks(db: PgPool) {
+	let f = F::new(db).await;
+	let web = f.application("web", None).await;
+	f.set(web, "OWN", "kept").await;
+	let billing = f
+		.post(
+			"external-resources",
+			json!({ "name": "billing db.eu", "preset": "postgres",
+				"variables": [{ "key": "PGHOST", "value": "h" }, { "key": "PGPORT", "value": "1" }] }),
+		)
+		.await["id"]
+		.as_i64()
+		.unwrap();
+	let stack = f
+		.post(
+			"stacks",
+			json!({ "name": "st", "slug": "st", "server_id": f.server,
+				"compose_yaml": "services:\n  a:\n    image: nginx\n" }),
+		)
+		.await["id"]
+		.as_i64()
+		.unwrap();
+
+	f.wire(a(web), x(billing)).await.unwrap();
+	f.wire(s(stack), x(billing)).await.unwrap();
+	assert_eq!(f.value("PGHOST").await, "${{ext.billing db.eu.PGHOST}}");
+	let g = f.graph().await;
+	let links: Vec<(NodeKey, &str)> = g
+		.edges
+		.iter()
+		.filter(|e| e.to == x(billing))
+		.map(|e| (e.from, e.label.as_str()))
+		.collect();
+	assert_eq!(links, [(a(web), "PGHOST +1"), (s(stack), "PGHOST +1")]);
+
+	for consumer in [a(web), s(stack)] {
+		let edge = rules::named_edge(consumer, x(billing), EdgeKind::Variable, "PGHOST +1");
+		wire::unwire(&f.state, f.user, f.t(), f.p(), &edge)
+			.await
+			.unwrap();
+	}
+	let left: Vec<String> = sqlx::query_scalar("SELECT key::TEXT FROM env_vars")
+		.fetch_all(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(left, ["OWN"]);
+	assert!(f.graph().await.edges.iter().all(|e| e.to != x(billing)));
+	let audit: Vec<String> = sqlx::query_scalar(
+		"SELECT action::TEXT FROM audit_events WHERE action LIKE 'external.%link' ORDER BY action",
+	)
+	.fetch_all(&f.db)
+	.await
+	.unwrap();
+	assert_eq!(
+		audit,
+		[
+			"external.link",
+			"external.link",
+			"external.unlink",
+			"external.unlink"
+		]
+	);
+
+	// Without the names in use, a wire into a stack could take one and overwrite its value.
+	let role = member_role(&f.db, f.team, "alice").await;
+	revoke_permission(&f.db, role, "read", "env_var").await;
+	let err = f.wire(s(stack), x(billing)).await.unwrap_err();
+	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
 }
