@@ -17,7 +17,7 @@ use crate::sse::js_string;
 use podkit_core::auth::permission::Action;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::projects::graph::layout::{COL_GAP, Layout};
-use podkit_core::projects::graph::{EdgeKind, Graph, Node, NodeKey, rules};
+use podkit_core::projects::graph::{DomainNode, EdgeKind, Graph, Node, NodeKey, rules};
 use podkit_core::projects::overview::ResourceKind;
 
 /// What drawing needs besides the graph.
@@ -162,6 +162,25 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 	}
 }
 
+/// The page of an application's domains.
+fn domains_href(c: &Cx<'_>, d: &DomainNode) -> String {
+	format!("{}/domains", c.node_href(d.app))
+}
+
+/// A hostname that leads in, left of its application. It is a link to the application's
+/// domains, not a resource: there is nothing to wire and no panel.
+fn domain_node(c: &Cx<'_>, d: &DomainNode) -> Markup {
+	let (x, y) = c.layout.domains.get(&d.id).copied().unwrap_or((0, 0));
+	let id = d.dom_id();
+	html! {
+		li class="ui-cv-node ui-cv-dom" id={ "n-" (id) } data-x=(x) data-y=(y) style={ "--x:" (x) "px;--y:" (y) "px" } {
+			span class="ui-cv-ic" { (icon("globe")) }
+			a class="ui-cv-open" href=(domains_href(c, d)) title=(d.host) { span class="sr-only" { "Domain " } (d.host) }
+			span class="ui-cv-sub" { (d.detail) @if !d.path.is_empty() { " · " (d.path) } }
+		}
+	}
+}
+
 /// `6 resources · 4 running · 1 failed`.
 fn env_summary(graph: &Graph, env: podkit_core::ids::EnvironmentId) -> String {
 	use std::fmt::Write as _;
@@ -272,11 +291,22 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 							data-kind=(e.kind.slug()) data-label=(e.label) {}
 					}
 				}
+				@for (d, geom) in c.graph.domains.iter().zip(&c.layout.routes) {
+					path class="ui-cv-edge" id={ "e-" (d.dom_id()) "-" (d.app) "-route" } d=(geom.d)
+						data-from=(d.dom_id()) data-to=(d.app) data-kind="route" {}
+				}
 			}
 			ul class="ui-cv-nodes" aria-label="Resources" {
+				@for d in &c.graph.domains { (domain_node(c, d)) }
 				@for n in reading_order(c) { (node(c, n, flip.contains(&n.key))) }
 			}
 			div class="ui-cv-elabels" {
+				@for (d, geom) in c.graph.domains.iter().zip(&c.layout.routes) {
+					@if !d.path.is_empty() {
+						span class="ui-cv-elabel" data-from=(d.dom_id()) data-to=(d.app)
+							style={ "--x:" (geom.mid.0) "px;--y:" (geom.mid.1) "px" } { (d.path) }
+					}
+				}
 				@for (e, geom) in c.graph.edges.iter().zip(&c.layout.edges) {
 					@if !geom.d.is_empty() {
 						button type="button" class="ui-cv-elabel" data-from=(e.from) data-to=(e.to) data-kind=(e.kind.slug())
@@ -383,22 +413,42 @@ fn inspect(c: &Cx<'_>, n: &Node, hidden: bool) -> Markup {
 				}
 			}
 			(inspector_status(n, false))
-			@if !n.nets.is_empty() {
+			@let address = n.private_address();
+			@if address.is_some() || !n.nets.is_empty() {
 				dl class="ui-cv-insp-d" {
-					dt { "Networks" }
-					dd {
-						@for (i, net) in n.nets.iter().enumerate() {
-							@if i > 0 { ", " }
-							(net.label)
+					@if let Some(address) = &address {
+						dt { "Private address" }
+						dd { (address) }
+					}
+					@if !n.nets.is_empty() {
+						dt { "Networks" }
+						dd {
+							@for (i, net) in n.nets.iter().enumerate() {
+								@if i > 0 { ", " }
+								(net.label)
+							}
 						}
 					}
 				}
 			}
 			h3 { "Connections" }
-			@if out.is_empty() && inbound.is_empty() {
+			@let routes: Vec<&DomainNode> = c.graph.domains.iter().filter(|d| d.app == n.key).collect();
+			@if out.is_empty() && inbound.is_empty() && routes.is_empty() {
 				p class="ui-cv-none" { "Nothing is connected yet." }
 			} @else {
 				ul class="ui-cv-conns" {
+					@for d in &routes {
+						li {
+							div {
+								a class="ui-cv-conn-n" href=(domains_href(c, d)) {
+									span aria-hidden="true" { "\u{2190} " }
+									span class="sr-only" { "from " }
+									(d.host)
+								}
+								span class="ui-cv-conn-k" { "route" @if !d.path.is_empty() { " · " (d.path) } }
+							}
+						}
+					}
 					@for e in &inbound { (connection(c, e, false)) }
 					@for e in &out { (connection(c, e, true)) }
 				}
@@ -465,10 +515,14 @@ fn staged() -> Markup {
 
 fn connected_to(c: &Cx<'_>, n: &Node) -> Markup {
 	let name = |k: NodeKey| c.graph.node(k).map_or("?", |m| m.name.as_str());
-	let has = c.graph.edges_of(n.key).next().is_some();
+	let routes: Vec<&DomainNode> = c.graph.domains.iter().filter(|d| d.app == n.key).collect();
+	let has = c.graph.edges_of(n.key).next().is_some() || !routes.is_empty();
 	html! {
 		@if has {
 			ul class="ui-cv-links" {
+				@for d in &routes {
+					li { "from " a class="underline" href=(domains_href(c, d)) { (d.host) (d.path) } }
+				}
 				@for e in c.graph.edges.iter().filter(|e| e.from == n.key) {
 					li {
 						"to " b { (name(e.to)) } " "
@@ -680,6 +734,9 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path d="M0 4h28" {} } "Variable" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="g" d="M0 4h28" {} } "Model gateway" }
 					li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="n" d="M0 4h28" {} } "Network" }
+					@if !c.graph.domains.is_empty() {
+						li { svg viewBox="0 0 28 8" aria-hidden="true" { path class="r" d="M0 4h28" {} } "Route" }
+					}
 				}
 			}
 			(inspector(c))

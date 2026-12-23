@@ -31,16 +31,19 @@ const boot = (signal) => {
 	const apply = (anim) => {
 		view.classList.toggle('is-anim', !!anim && !still);
 		view.style.setProperty('--tx', tx + 'px'); view.style.setProperty('--ty', ty + 'px'); view.style.setProperty('--z', z);
-		view.dataset.lod = z >= 0.75 ? 'full' : z >= 0.5 ? 'compact' : 'overview';
+		view.dataset.lod = z >= 0.68 ? 'full' : z >= 0.5 ? 'compact' : 'overview';
 		const o = $('#cv-zoom-out'); if (o) o.textContent = Math.round(z * 100) + '%';
 	};
 	const set = (nz, nx, ny, anim) => { z = clamp(nz, ZMIN, ZMAX); tx = nx; ty = ny; apply(anim); };
 	const zoomAt = (f, cx, cy, anim) => { const nz = clamp(z * f, ZMIN, ZMAX), k = nz / z; set(nz, cx - (cx - tx) * k, cy - (cy - ty) * k, anim); };
-	const fit = (b, anim) => {
+	/* `floor` keeps the cards readable: a map that is larger then starts at its left and top
+	   edge, where the columns begin, and is panned */
+	const fit = (b, anim, floor = ZMIN) => {
 		const r = view.getBoundingClientRect(), p = 24, low = 44; /* room for the zoom and legend boxes */
 		b = b || { x: 0, y: 0, w: +world.dataset.w || NW, h: +world.dataset.h || NH };
-		const nz = clamp(Math.min((r.width - 2 * p) / b.w, (r.height - 2 * p - low) / b.h), ZMIN, 1);
-		set(nz, (r.width - b.w * nz) / 2 - b.x * nz, (r.height - low - b.h * nz) / 2 - b.y * nz, anim);
+		const nz = clamp(Math.min((r.width - 2 * p) / b.w, (r.height - 2 * p - low) / b.h), floor, 1);
+		const at = (room, size) => Math.max(p, (room - size * nz) / 2);
+		set(nz, (b.w * nz > r.width - 2 * p ? p : at(r.width, b.w)) - b.x * nz, (b.h * nz > r.height - low - 2 * p ? p : (r.height - low - b.h * nz) / 2) - b.y * nz, anim);
 	};
 	const reveal = (el) => {
 		const v = view.getBoundingClientRect(), r = el.getBoundingClientRect(), m = 32; let dx = 0, dy = 0;
@@ -145,6 +148,7 @@ const boot = (signal) => {
 	on(view, 'click', (e) => {
 		const a = e.target.closest('.ui-cv-open'); if (!a) return;
 		const n = a.closest('.ui-cv-node');
+		if (!n.dataset.id) return; /* a domain is a plain link */
 		if (cv.classList.contains('is-picking')) { e.preventDefault(); cv.classList.remove('is-picking'); begin(n, 'click'); return; }
 		if (!conn || conn.via === 'drag') return;
 		e.preventDefault();
@@ -187,7 +191,7 @@ const boot = (signal) => {
 	on(view, 'click', (e) => {
 		const a = e.target.closest('.ui-cv-open');
 		if (!a || conn || cv.classList.contains('is-picking') || e.defaultPrevented) return;
-		if (!e.detail || e.ctrlKey || e.metaKey || e.shiftKey || !panels().length) return;
+		if (!e.detail || e.ctrlKey || e.metaKey || e.shiftKey || !panels().length || !a.closest('.ui-cv-node[data-id]')) return;
 		e.preventDefault(); select(a.closest('.ui-cv-node'));
 	});
 	on(view, 'dblclick', (e) => { const a = e.target.closest('.ui-cv-open'); if (a && !conn) a.click(); });
@@ -236,7 +240,7 @@ const boot = (signal) => {
 	};
 	on(view, 'click', (e) => {
 		const m = e.target.closest('.ui-cv-more'); if (m && !conn) { e.preventDefault(); return openMenu(m.closest('.ui-cv-node'), m); }
-		const l = e.target.closest('.ui-cv-elabel'); if (!l) return;
+		const l = e.target.closest('button.ui-cv-elabel'); if (!l) return;
 		$$('.ui-cv-edge.is-sel', world).forEach((p) => p.classList.remove('is-sel'));
 		edges().find((p) => p.dataset.from === l.dataset.from && p.dataset.to === l.dataset.to && p.dataset.kind === l.dataset.kind)?.classList.add('is-sel');
 		const items = [link(l.dataset.kind === 'env' ? 'Open variables' : l.dataset.kind === 'gateway' ? 'Open the model' : 'Open networks', l.dataset.href)];
@@ -257,7 +261,7 @@ const boot = (signal) => {
 
 	/* boot: fit once the viewport has a size (it has none while the list view is shown) */
 	apply(false);
-	const sized = new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false); } });
+	const sized = new ResizeObserver(() => { if (!fitted && view.clientWidth) { fitted = true; fit(null, false, matchMedia('(max-width: 760px)').matches ? 0.6 : 0.7); } });
 	sized.observe(view);
 	show(); hl(sel);
 	signal.addEventListener('abort', () => { sized.disconnect(); watch.disconnect(); cancelAnimationFrame(raf); }, { once: true });

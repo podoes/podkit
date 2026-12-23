@@ -12,7 +12,7 @@ mod tests;
 mod view;
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
@@ -22,16 +22,23 @@ use serde_json::json;
 
 use self::popover::Mode;
 use self::view::{Cx, can_wire, panel, seen_of};
-use crate::components::{Size, Variant, button_class, empty_state, icon};
+use crate::components::{
+	MENU_ITEM, Size, Variant, button_class, dropdown_menu, empty_state, icon, menu_label,
+	menu_separator,
+};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::pages::projects::picker;
 use crate::sse::js_string;
 use crate::{error, sse};
+use podkit_core::environments::Environment;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, TeamId};
 use podkit_core::projects::graph::{self, Edge, EdgeKind, Graph, NodeKey, layout::layout, wire};
 use podkit_core::state::AppState;
+
+/// The value of the environment choice that draws every environment at once.
+const ALL: &str = "all";
 
 pub fn router() -> Router<AppState> {
 	const P: &str = "/teams/{team_id}/projects/{project_id}/canvas";
@@ -60,6 +67,72 @@ struct Signals {
 	pick: bool,
 	#[serde(default)]
 	seen: String,
+	/// The environment in view, so a redraw shows what the page showed.
+	#[serde(default, rename = "cvEnv")]
+	env: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct PageQuery {
+	#[serde(default)]
+	env: String,
+}
+
+/// Cuts the graph down to the environment `want` names: a slug, or [`ALL`]. Anything else is
+/// the project's first environment, as on the list view. Also gives the choice it made.
+fn scoped(graph: Graph, want: &str) -> (Graph, String) {
+	let named = graph.environments.iter().find(|e| e.slug == want);
+	if named.is_none() && want == ALL {
+		return (graph, ALL.to_owned());
+	}
+	match named.or_else(|| graph.environments.first()) {
+		Some(e) => {
+			let (id, slug) = (e.id, e.slug.clone());
+			(graph.only(id), slug)
+		}
+		None => (graph, String::new()),
+	}
+}
+
+/// The environment beside the project's name, as on the list view: a menu that switches what
+/// the canvas draws.
+fn env_menu(
+	ctx: &TeamCtx,
+	project: ProjectId,
+	environments: &[Environment],
+	shown: &str,
+) -> Markup {
+	let url = format!("/teams/{}/projects/{project}/canvas", ctx.team.id);
+	let name = environments
+		.iter()
+		.find(|e| e.slug == shown)
+		.map_or("All environments", |e| e.name.as_str());
+	let item = |slug: &str, label: &str| {
+		let current = slug == shown;
+		html! {
+			a href={ (url) "?env=" (slug) } class=(MENU_ITEM) aria-current=[current.then_some("page")] {
+				span class="ui-menu-grow" { (label) }
+				@if current { (icon("check")) }
+			}
+		}
+	};
+	dropdown_menu(
+		"canvas-env-menu",
+		&button_class(Variant::Outline, Size::Md),
+		&format!("Environment: {name}. Switch"),
+		&html! {
+			span { (name) }
+			(icon("chevron-down"))
+		},
+		&html! {
+			(menu_label("Environments"))
+			@for e in environments { (item(&e.slug, &e.name)) }
+			@if environments.len() > 1 {
+				(menu_separator())
+				(item(ALL, "All environments"))
+			}
+		},
+	)
 }
 
 impl Signals {
@@ -94,7 +167,10 @@ fn resources_url(team: TeamId, project: ProjectId, graph: &Graph) -> String {
 	format!("/teams/{team}/projects/{project}/{slug}")
 }
 
-fn body(ctx: &TeamCtx, graph: &Graph) -> Markup {
+fn body(ctx: &TeamCtx, full: Graph, want: &str) -> Markup {
+	let environments = full.environments.clone();
+	let (graph, shown) = scoped(full, want);
+	let graph = &graph;
 	let lay = layout(graph);
 	let c = Cx {
 		team: ctx.team.id,
@@ -104,14 +180,17 @@ fn body(ctx: &TeamCtx, graph: &Graph) -> Markup {
 	};
 	let signals = json!({
 		"cvFrom": "", "cvTo": "", "cvKind": "", "cvLabel": "", "cvPick": false,
-		"seen": seen_of(graph), "_error": "", "_busy": false,
+		"cvEnv": shown, "seen": seen_of(graph), "_error": "", "_busy": false,
 	});
 	let back = resources_url(ctx.team.id, graph.project.id, graph);
 	html! {
 		div class="ui-wide ui-cv-page" data-signals=(signals.to_string()) {
 			header class="ui-page-head" {
 				div class="ui-page-title" {
-					h1 { (graph.project.name) }
+					div class="ui-res-titlebar" {
+						h1 { (graph.project.name) }
+						(env_menu(ctx, graph.project.id, &environments, &shown))
+					}
 				}
 				div class="ui-page-actions" {
 					nav class="ui-range" aria-label="View" {
@@ -128,7 +207,7 @@ fn body(ctx: &TeamCtx, graph: &Graph) -> Markup {
 				(empty_state(
 					"network",
 					"Nothing to connect yet",
-					Some("Resources in this project show up here as a map. Drag from one to another to wire them together and inject the connection variables."),
+					Some("Resources in this environment show up here as a map. Drag from one to another to wire them together and inject the connection variables."),
 					Some(&html! {
 						a class=(button_class(Variant::Default, Size::Md)) href={ (back) "/create" } { (icon("plus")) span { "Create resource" } }
 					}),
@@ -149,16 +228,14 @@ async fn page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
+	Query(q): Query<PageQuery>,
 ) -> Result<Markup, Response> {
 	let graph = load(&s, &ctx, project)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	Ok(app_page(
-		&ctx,
-		&format!("{} canvas", graph.project.name),
-		&crumbs_for(&ctx, &graph),
-		&body(&ctx, &graph),
-	))
+	let title = format!("{} canvas", graph.project.name);
+	let markup = body(&ctx, graph.clone(), &q.env);
+	Ok(app_page(&ctx, &title, &crumbs_for(&ctx, &graph), &markup))
 }
 
 fn crumbs_for<'a>(ctx: &TeamCtx, graph: &'a Graph) -> Vec<Crumb<'a>> {
@@ -178,7 +255,7 @@ async fn status(
 ) -> Response {
 	let sig = sig.unwrap_or_default();
 	let graph = match load(&s, &ctx, project).await {
-		Ok(g) => g,
+		Ok(g) => scoped(g, &sig.env).0,
 		// A real 404: a poll that lost its project stops.
 		Err(e) => return error::page(&ctx, &e),
 	};
@@ -284,7 +361,7 @@ async fn wire_apply(
 		return error::action(&ServerError::NotFound);
 	};
 	match wire::wire(&s, ctx.user.id, ctx.team.id, project, from, to).await {
-		Ok(done) => done_response(&s, &ctx, project, &done, false).await,
+		Ok(done) => done_response(&s, &ctx, project, &sig.env, &done, false).await,
 		Err(e) => error::action(&e),
 	}
 }
@@ -333,7 +410,7 @@ async fn unlink_apply(
 		Err(e) => return error::action(&e),
 	};
 	match wire::unwire(&s, ctx.user.id, ctx.team.id, project, &edge).await {
-		Ok(done) => done_response(&s, &ctx, project, &done, true).await,
+		Ok(done) => done_response(&s, &ctx, project, &sig.env, &done, true).await,
 		Err(e) => error::action(&e),
 	}
 }
@@ -344,11 +421,12 @@ async fn done_response(
 	s: &AppState,
 	ctx: &TeamCtx,
 	project: ProjectId,
+	env: &str,
 	done: &wire::Applied,
 	unlink: bool,
 ) -> Response {
 	let graph = match load(s, ctx, project).await {
-		Ok(g) => g,
+		Ok(g) => scoped(g, env).0,
 		Err(e) => return error::action(&e),
 	};
 	let lay = layout(&graph);

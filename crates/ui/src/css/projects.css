@@ -146,3 +146,20 @@
 
 /* A thumb needs the whole line to open the filters. */
 @media (max-width: 760px) { .ui-res-find > summary { min-block-size: 44px; align-items: center; } }
+
+/* == Canvas ========================================================================== */
+
+/* A domain leads in from the left: the same card as a resource, without status or menu. */
+.ui-cv-dom .ui-cv-ic { border-radius: var(--r-md); background-color: var(--secondary); color: var(--primary-text); font-size: 1.125rem; }
+.ui-cv-dom .ui-cv-open { padding-inline-end: 0; font-size: var(--fs-sm); }
+.ui-cv-edge[data-kind="route"] { stroke-width: 2.25; }
+.ui-cv-legend .r { stroke-width: 3; }
+span.ui-cv-elabel { cursor: default; }
+.ui-cv .ui-cv-elabel { max-width: 9rem; }
+.ui-cv-insp-d dd + dt { margin-top: var(--s-4); }
+a.ui-cv-conn-n:hover { text-decoration: underline; }
+/* The card's menu stays a finger wide on the screen, however far the map is zoomed out. */
+@media (pointer: coarse) {
+	.ui-cv .ui-cv-node .ui-cv-more { top: 0; right: 0; opacity: 1; width: min(calc(44px / var(--z)), 4.5rem); height: min(calc(44px / var(--z)), 4.5rem); }
+	.ui-cv .ui-cv-node:not(.ui-cv-dom) .ui-cv-open { padding-inline-end: 44px; }
+}
