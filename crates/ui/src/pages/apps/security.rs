@@ -8,6 +8,7 @@ use axum::routing::get;
 use maud::{Markup, html};
 
 use super::{Tab, access, app_url, forbid_unless_allowed, load, page};
+use crate::components::{CHECKBOX, card, card_content, card_section, later_controls, soon_tag};
 use crate::extract::TeamCtx;
 use crate::pages::security::{self, TabQuery};
 use podkit_core::auth::permission::{Action, Resource};
@@ -19,6 +20,32 @@ const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}";
 
 pub fn router() -> Router<AppState> {
 	Router::new().route(&format!("{APP}/security"), get(security_page))
+}
+
+/// What the container could be held to. Designed, with no setting behind it yet, so nothing
+/// is ticked: a tick would claim a protection nobody applied from here.
+fn hardening_card() -> Markup {
+	card(&html! {
+		(card_section("Container hardening", None, Some(&soon_tag())))
+		(card_content(&later_controls("hardening", &html! {
+			div class="flex flex-col gap-4" {
+				@for (title, help) in [
+					("Rootless container", None),
+					("Read-only root filesystem", Some("Turn on if the app writes only to volumes and /tmp.")),
+					("Drop all Linux capabilities", None),
+					("No new privileges", None),
+				] {
+					label class="flex items-start gap-3 text-sm" {
+						input type="checkbox" class=(CHECKBOX);
+						span class="flex flex-col gap-1" {
+							span class="font-medium" { (title) }
+							@if let Some(help) = help { span class="ui-hint" { (help) } }
+						}
+					}
+				}
+			}
+		})))
+	})
 }
 
 async fn security_page(
@@ -50,6 +77,7 @@ async fn security_page(
 	let base = app_url(ctx.team.id, project.id, app.id);
 	let content = html! {
 		(content)
+		(hardening_card())
 		@if let Some(rules) = &rules { (access::security_card(&base, rules)) }
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Security, &content).await)

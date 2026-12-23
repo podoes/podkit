@@ -29,6 +29,24 @@ pub async fn list(
 	Ok(links::list(&s.db, app.id).await?)
 }
 
+/// What the application used of its linked models in the last 24 hours.
+///
+/// # Errors
+/// `Forbidden` without `read application` and `read model`, `NotFound` for another team's
+/// application.
+pub async fn app_usage(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	app: ApplicationId,
+) -> AppResult<links::AppUsage> {
+	authorize(&s.db, user, team, Action::Read, Resource::Application).await?;
+	authorize(&s.db, user, team, Action::Read, Resource::Model).await?;
+	let app = scope::application(&s.db, team, project, app).await?;
+	Ok(links::usage_for_app(&s.db, app.id).await?)
+}
+
 /// Links a model to an application. The model must be of the same team and
 /// run on the application's server, and its served name must not clash with
 /// another linked model's.

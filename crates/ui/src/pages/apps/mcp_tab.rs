@@ -14,8 +14,9 @@ use serde::Deserialize;
 
 use super::{AppPath, Tab, app_url, load, page};
 use crate::components::{
-	LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_section, dialog,
-	dialog_cancel, dialog_open_button, empty_state, link_button, table,
+	LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content, card_section,
+	dialog, dialog_cancel, dialog_open_button, empty_state, later_controls, link_button, soon_tag,
+	table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -127,6 +128,33 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 	}
 }
 
+/// The other direction: clients calling this application's own tools. An application made as
+/// an MCP server has a page for that already; turning any application into one is designed and
+/// not built.
+fn own_server(page: Option<&str>) -> Markup {
+	if let Some(page) = page {
+		return card(&html! {
+			(card_section(
+				"MCP server",
+				Some("This application is an MCP server. Its endpoint, tools and keys are on its own page."),
+				Some(&link_button(Variant::Outline, Size::Sm, page, &html! { "MCP server page" })),
+			))
+		});
+	}
+	card(&html! {
+		(card_section("MCP server", None, Some(&soon_tag())))
+		(card_content(&later_controls("mcp-own", &html! {
+			label class="ui-switch-line" {
+				span class="flex flex-col gap-1" {
+					"Run an MCP server for this app"
+					span class="ui-hint font-normal" { "Lets an AI client call this application's tools, with a token you hand out." }
+				}
+				input type="checkbox" switch role="switch" class="ui-switch";
+			}
+		})))
+	})
+}
+
 async fn load_links(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -146,7 +174,11 @@ async fn mcp_page(
 	let links = load_links(&s, &ctx, project.id, app.id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
+	let own = podkit_core::mcp_servers::service::is_server(&s.db, app.id)
+		.await
+		.then(|| mcp_url(ctx.team.id, app.project_id, app.id));
 	let content = html! {
+		(own_server(own.as_deref()))
 		div class="contents" data-signals="{mcpServer: '', _error: '', _busy: false}" {
 			(links_region(&ctx, project.id, app.id, &links))
 		}

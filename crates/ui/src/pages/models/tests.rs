@@ -673,6 +673,25 @@ async fn linking_previews_five_variables_with_the_key_masked(db: PgPool) {
 	assert_contains(&page, "Storefront");
 	assert_contains(&page, "default");
 
+	// The application's own Models page lists the link, and can take it away too.
+	let app_models = format!("/teams/{}/projects/{}/apps/5001/models", s.team, s.project);
+	let (_, page) = s.get(&app_models).await;
+	assert_contains(&page, "served as");
+	assert_contains(&page, "Unlink");
+	assert_contains(&page, "Usage from Storefront");
+	assert_not_contains(&page, &key);
+	let gone = s
+		.post(&format!("{app_models}/{model}/unlink"), &json!({}))
+		.await;
+	assert_contains(&gone, "Unlinked.");
+	assert_contains(&gone, "No model is linked to this application.");
+	assert_eq!(count(&db, "application_models").await, 0);
+	s.post(
+		&format!("{url}/link"),
+		&json!({ "linkApp": "5001", "linkDefault": false }),
+	)
+	.await;
+
 	let unlinked = s.post(&format!("{url}/unlink?app=5001"), &json!({})).await;
 	assert_contains(&unlinked, "Unlinked.");
 	assert_eq!(count(&db, "application_models").await, 0);
