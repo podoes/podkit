@@ -356,6 +356,19 @@ fn fate<'a>(plan: &'a Plan, key: &str) -> &'a Fate {
 }
 
 #[test]
+fn previews_plan_a_reference_is_moved_to_the_previews_own_database() {
+	let vars = [var("DATABASE_URL", "${{db.orders.url}}", false)];
+	let plan = plan_of(&vars, false, &Settings::default());
+	assert_eq!(plan.databases.len(), 1);
+	assert_eq!(
+		fate(&plan, "DATABASE_URL"),
+		&Fate::Rewrite {
+			template: "${{db.orders-pr-12-shop.url}}".to_owned()
+		}
+	);
+}
+
+#[test]
 fn previews_plan_a_database_the_variables_use_is_made_again_empty_and_never_reached() {
 	let vars = [
 		var(

@@ -4,8 +4,6 @@
 //! the new environment's slug as a suffix, and what belongs to the source alone is left
 //! out: custom domains, webhooks and git hooks, backup schedules, public database ports.
 
-use std::collections::BTreeMap;
-
 use sqlx::PgConnection;
 
 use super::plan::{Snapshot, suffixed};
@@ -19,6 +17,7 @@ use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId,
 use crate::models::{self, ModelStatus, NewModel};
 use crate::networks::{self, ResourceKind};
 use crate::quotas::required::Required;
+use crate::shared_env::resolve;
 use crate::shared_env::{self, Scope};
 use crate::stacks::{self, NewStack};
 use crate::state::AppState;
@@ -67,6 +66,12 @@ pub async fn apply(
 	};
 	let env = environments::insert(&mut *conn, project, name, slug).await?;
 	let mut pairs = Vec::new();
+	// The clone's databases have new names, so references to them are moved along.
+	let moves: Vec<(&str, String)> = snap
+		.databases
+		.iter()
+		.map(|d| (d.db.name.as_str(), suffixed(&d.db.name, slug, MAX_LEN)))
+		.collect();
 
 	for a in &snap.apps {
 		let old = &a.app;
@@ -113,7 +118,19 @@ pub async fn apply(
 		.execute(&mut *conn)
 		.await?;
 		for v in &a.env_vars {
-			let value = empty.as_deref().unwrap_or(&v.value);
+			let renamed = if blank || moves.is_empty() {
+				None
+			} else {
+				let value = s
+					.secrets
+					.decrypt(&v.value)
+					.map_err(|e| internal("variable", e))?;
+				resolve::rename_databases(&value, &moves)
+					.map(|value| s.secrets.encrypt(&value))
+					.transpose()
+					.map_err(|e| internal("encrypt", e))?
+			};
+			let value = empty.as_deref().or(renamed.as_deref()).unwrap_or(&v.value);
 			env_vars::upsert(&mut *conn, new.id, &v.key, value).await?;
 		}
 		for v in &a.volumes {
@@ -167,12 +184,17 @@ pub async fn apply(
 
 	for st in &snap.stacks {
 		let old = &st.stack;
-		let env_blob = if blank {
-			let vars =
+		let env_blob = if blank || !moves.is_empty() {
+			let mut vars =
 				stacks::decrypt_env(&s.secrets, old).map_err(|e| internal("stack env", e))?;
-			let blanked: BTreeMap<String, String> =
-				vars.into_keys().map(|k| (k, String::new())).collect();
-			stacks::encrypt_env(&s.secrets, &blanked)?
+			for value in vars.values_mut() {
+				if blank {
+					value.clear();
+				} else if let Some(renamed) = resolve::rename_databases(value, &moves) {
+					*value = renamed;
+				}
+			}
+			stacks::encrypt_env(&s.secrets, &vars)?
 		} else {
 			old.env.clone()
 		};

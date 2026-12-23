@@ -16,6 +16,7 @@
 use std::collections::HashMap;
 
 use crate::ids::DatabaseId;
+use crate::shared_env::resolve;
 
 /// The longest name or slug a resource may have.
 const MAX_LEN: usize = 60;
@@ -147,11 +148,22 @@ impl Plan {
 		let mut used: Vec<&DbIn> = Vec::new();
 		for v in i.vars {
 			for d in i.dbs {
-				if v.value.contains(&d.host) && !used.iter().any(|u| u.id == d.id) {
+				let mentioned =
+					v.value.contains(&d.host) || resolve::refers_to_database(&v.value, &d.name);
+				if mentioned && !used.iter().any(|u| u.id == d.id) {
 					used.push(d);
 				}
 			}
 		}
+
+		let slug = env_slug(i.number, i.app_slug);
+		let renames: Vec<(&str, String)> = used
+			.iter()
+			.map(|d| {
+				let new = crate::environments::clone::plan::suffixed(&d.name, &slug, MAX_LEN);
+				(d.name.as_str(), new)
+			})
+			.collect();
 
 		let vars = i
 			.vars
@@ -164,6 +176,10 @@ impl Plan {
 						template = template.replace(&d.url, &placeholder(d.id));
 						rewrote = true;
 					}
+				}
+				if let Some(renamed) = resolve::rename_databases(&template, &renames) {
+					template = renamed;
+					rewrote = true;
 				}
 				let mentions = used.iter().any(|d| template.contains(&d.host));
 				let fate = if mentions {
@@ -183,13 +199,10 @@ impl Plan {
 
 		let databases = used
 			.iter()
-			.map(|d| DbPlan {
+			.zip(&renames)
+			.map(|(d, (_, name))| DbPlan {
 				source: d.id,
-				name: crate::environments::clone::plan::suffixed(
-					&d.name,
-					&env_slug(i.number, i.app_slug),
-					MAX_LEN,
-				),
+				name: name.clone(),
 				memory_mb: d.memory_limit_mb.map_or(256, |m| (m / 2).clamp(128, 512)),
 				cpu: d.cpu_limit.map_or(0.5, |c| (c / 2.0).max(0.1)),
 			})

@@ -25,6 +25,7 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::environments::{self, Environment};
 use crate::error::AppResult;
 use crate::ids::{EnvironmentId, NetworkId, ProjectId, ServerId, TeamId, UserId};
+use crate::shared_env::resolve;
 use crate::state::AppState;
 use crate::{env_vars, scope};
 
@@ -489,16 +490,16 @@ pub async fn build(
 
 	let mut edges = Vec::new();
 
-	// An application got a database's variable when one of its env vars holds a URL that
-	// points at the database's host. The values are read here and never leave this function.
+	// An application got a database's variable when one of its env vars refers to it, or holds
+	// a URL that points at its host. The values are read here and never leave this function.
 	if authorize(&s.db, user, team, Action::Read, Resource::EnvVar)
 		.await
 		.is_ok()
 	{
-		let dbs: Vec<(NodeKey, EnvironmentId)> = nodes
+		let dbs: Vec<(NodeKey, EnvironmentId, String)> = nodes
 			.iter()
 			.filter(|n| n.key.kind == ResourceKind::Database)
-			.map(|n| (n.key, n.environment))
+			.map(|n| (n.key, n.environment, n.name.clone()))
 			.collect();
 		for node in nodes
 			.iter_mut()
@@ -510,8 +511,14 @@ pub async fn build(
 				let Ok(value) = s.secrets.decrypt(&var.value) else {
 					continue;
 				};
-				for (db, db_env) in &dbs {
-					if *db_env == node.environment && value.contains(&db_host_marker(db.id)) {
+				let refs = resolve::refs(&value);
+				for (db, db_env, name) in &dbs {
+					let referred = refs
+						.iter()
+						.any(|r| r.scope == resolve::RefScope::Db && r.name == name);
+					if *db_env == node.environment
+						&& (referred || value.contains(&db_host_marker(db.id)))
+					{
 						edges.push(Edge {
 							from: node.key,
 							to: *db,

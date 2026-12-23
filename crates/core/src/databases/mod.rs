@@ -138,6 +138,22 @@ pub fn decrypt_credentials(
 	Ok(serde_json::from_str(&json)?)
 }
 
+/// The name a database's container answers to on its environment's network.
+#[must_use]
+pub fn internal_host(id: DatabaseId) -> String {
+	format!("podkit-db-{id}")
+}
+
+/// The connection string applications of the environment use.
+///
+/// # Errors
+/// As [`decrypt_credentials`].
+pub fn internal_url(secrets: &SecretBox, database: &Database) -> Result<String, CredentialsError> {
+	let credentials = decrypt_credentials(secrets, database)?;
+	let spec = engines::spec(database.engine());
+	Ok(spec.url(&internal_host(database.id), spec.port, &credentials))
+}
+
 /// Fields needed to insert a new database row.
 pub struct NewDatabase {
 	pub id: DatabaseId,
