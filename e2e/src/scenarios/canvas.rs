@@ -125,7 +125,19 @@ async fn mounts(ctx: &Ctx, project: &str, server: &Value) -> Result<()> {
 	let ran = shared(ctx, project, server, &writer, &reader).await;
 	let writer_gone = writer.remove(ctx).await;
 	let reader_gone = reader.remove(ctx).await;
-	ran.and(writer_gone).and(reader_gone)
+	let volumes_gone = remove_volumes(ctx, project).await;
+	ran.and(writer_gone).and(reader_gone).and(volumes_gone)
+}
+
+async fn remove_volumes(ctx: &Ctx, project: &str) -> Result<()> {
+	let volumes = ctx.team_path(&format!("/projects/{project}/volumes"));
+	let listed = ctx.get(&volumes).await?;
+	for volume in listed.as_array().context("the volumes are a list")? {
+		ctx.delete(&format!("{volumes}/{}", volume["id"]))
+			.await
+			.with_context(|| format!("delete the volume {}", volume["name"]))?;
+	}
+	Ok(())
 }
 
 async fn shared(

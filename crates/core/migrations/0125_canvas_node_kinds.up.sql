@@ -8,7 +8,8 @@ CREATE TRIGGER custom_domains_forget_canvas_position AFTER DELETE ON custom_doma
 -- A domain pointed at another application is still served by the one it left, until a
 -- deployment of the new one runs with it.
 ALTER TABLE custom_domains
-	ADD COLUMN moved_from BIGINT REFERENCES applications (id) ON DELETE SET NULL;
+	ADD COLUMN moved_from BIGINT CONSTRAINT custom_domains_moved_from_application_id_fkey
+		REFERENCES applications (id) ON DELETE SET NULL;
 CREATE INDEX idx_custom_domains_moved_from ON custom_domains (moved_from)
 	WHERE moved_from IS NOT NULL;
 
