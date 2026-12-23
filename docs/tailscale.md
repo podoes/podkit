@@ -13,7 +13,7 @@ always-on service: a sidecar exists only for an application you turned private a
    the nodes advertise (`tag:podkit`) and, for Headscale, the login server
    (`https://headscale.example.com`), then save. The key is encrypted and write-only: the page
    only says whether one is stored. Leave the field empty to keep it; use *Remove the key* to drop it.
-3. **Turn it on.** Open the application's Tailnet page, choose a node
+3. **Turn it on.** Open the application's Networks page, choose a node
    name (the application's slug by default) and press *Turn on*.
 4. **Open it.** Once the card says *On the tailnet*, open
    `https://<name>.<tailnet>.ts.net` from any device signed in to the same tailnet.

@@ -2,7 +2,7 @@
 
 An application can be set to **fail over**. When its server goes down, podkit starts it on another
 server of its environment's pool (`docs/placement.md`) and the old copy, if it is still there, is
-stopped. It is **off by default** and an explicit choice per application (the application's Failover page, or
+stopped. It is **off by default** and an explicit choice per application (the application's Failover & sleep page, or
 `PUT /api/v1/teams/{team}/projects/{project}/applications/{app}/failover` with `{"mode": "auto"}`).
 
 It is for applications that keep nothing on their server: a web app, an API, a worker. Everything

@@ -391,13 +391,17 @@ rules in the "App shell" part of `components.css`; the palette's key handling is
 Pages live in `crates/ui/src/pages/<area>/` (one `router()` per area, merged in `lib.rs`).
 
 - **Sidebar, team places:** the brand with the hide button; the favourites; Projects, Servers
-  (counting the ones that do not answer), Models, Templates, Sandboxes and Activity (counting
-  checks that are down and scheduled jobs that failed). Logs, Uptime and Scheduled jobs are the
-  tabs of Activity, and Overview and Networks are tabs of Servers, so there is no nested list.
+  (counting the ones that do not answer), Models, Templates, Sandboxes and Monitoring (counting
+  checks that are down and scheduled jobs that failed), which unfolds to Logs, Uptime and
+  Scheduled jobs so each is found by its name. Overview and Networks are tabs of Servers.
+- **The current page** is quiet: an `accent` wash, bold text and a short `primary` bar, so it
+  never rests on color alone. Solid orange is the main button's, one per page.
 - **The project in hand** (the page's, else the last one opened): its folders and resources, each
   with a tile tinted by engine and a word when it is deploying or failed, then what was opened
   lately in other projects. Every resource has one menu (dots, right click or the menu key):
-  Deploy, Logs, favourite, move to a folder. Dragging does the same things and nothing more. A
+  Deploy, Logs, favourite, move to a folder. One that shares its name with another says where it
+  is (its project, or its environment) in the recent items, the favourites' tooltips and the
+  deployment card (`view::whereabouts`). Dragging does the same things and nothing more. A
   closed folder still shows what is current, busy or failed. Favourites, folders and recent items
   are per person and team (`podkit_core::sidebar`); until a project is arranged it shows "Apps"
   and "Data" folders when it has enough of both, and writes nothing.
@@ -410,12 +414,14 @@ Pages live in `crates/ui/src/pages/<area>/` (one `router()` per area, merged in 
 - **A sidebar per place:** inside an application or the settings the list is that place's own
   (`shell::Place`), with a way back, so there is never a second menu beside it. Settings groups
   Team, Connections, This podkit and You (`nav::settings_groups`); an application lists
-  Overview, Deployments, Logs, Requests, Monitoring, Terminal and the groups Settings, Network,
-  Scale, Protect and Connect. A link the role may not use is not rendered, and the palette uses
+  Overview, Deployments, Logs, Requests, Monitoring, Terminal, the groups Settings, Network
+  (Domains first) and Scale, then Security and Models & MCP. A group of one page is that page's
+  link. Small settings share a page (Failover & sleep, Models & MCP, the tailnet on Networks);
+  their old addresses redirect. A link the role may not use is not rendered, and the palette uses
   the same lists. A page that is designed but not built yet is tagged "Soon".
 - **Phone:** the header holds the way back (or the team's mark), the page's name, search, the
   bell and a menu button that opens the whole sidebar as a drawer; the tab bar holds Projects,
-  Servers, Models, Activity and Settings. Projects, Templates and Sandboxes also show those three
+  Servers, Models, Monitoring and Settings. Projects, Templates and Sandboxes also show those three
   as pills, the favourites and the deployment card. A place's sidebar is also a strip of group
   pills over its pages.
 - **Trail:** shown only below what the sidebar already says. Top-level, application, project and
@@ -474,6 +480,9 @@ Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service
 - **Filter**: a real GET form (`?q=&type=`), enhanced by Datastar to patch the grid in place
   (`GET .../{env}/resources`, signals `q` and `type`). A filter that matches nothing says so and
   offers to clear it.
+- **Needs attention** (over the projects): what failed, each with the way to it, then servers that
+  do not answer and what Monitoring found. It reads what the sidebar knows, and is absent when all
+  is well.
 - **Create-resource picker** (`/{env_slug}/create`): a page of cards for what the caller may
   create, grouped as Application (Git repository, Container image), Database (PostgreSQL, MySQL,
   MongoDB, Redis) and More (Compose stack, Template, Model, Scheduled task). Every link carries
@@ -481,7 +490,8 @@ Code: `crates/ui/src/pages/projects/{list,environment,picker,cards}.rs`; service
 - **Width**: a list page puts `ui-wide` on its root so the shell's wrapper grows from 4xl to 80rem.
 - **Canvas** (`/{p}/canvas`): the map with an inspector panel for the selected node (status,
   connections with Disconnect, Connect to, Add domain, Open). A mouse click selects, Enter or a
-  double click opens. `static/canvas.js` boots on each arrival and lets go on `podkit:leave`. Staged
+  double click opens. It opens with the whole map in view, names keeping their size as it shrinks;
+  a phone starts with the list. `static/canvas.js` boots on each arrival and lets go on `podkit:leave`. Staged
   changes are marked coming later; each wire still applies when it is confirmed.
 - **Infrastructure as code and export**: `/{p}/iac` pairs the file as it is with a file to plan and
   apply; `/{p}/iac/bundle` offers the podkit.toml and the Quadlet eject, and marks sealed bundles
