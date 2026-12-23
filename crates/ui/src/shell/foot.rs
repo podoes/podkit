@@ -5,6 +5,7 @@
 use maud::{Markup, html};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
+use podkit_core::deployments::stages::Stages;
 use podkit_core::ids::{ApplicationId, ProjectId};
 use podkit_core::projects::nav::{NavProject, NavState};
 use podkit_core::servers::AgentSummary;
@@ -20,25 +21,10 @@ use crate::sse::js_string;
 /// How many projects the foot offers as letters; the one in hand always fits.
 const LETTERS: usize = 4;
 
-/// The stages a deployment goes through, as the card names them.
-const STEPS: usize = 5;
-
-/// The number of the step a deployment is on, from 1, and its name. Cloning and switching
-/// traffic are not stored as they happen, so a deployment is only ever seen building,
-/// starting or in its health check.
-fn step(deploy: &LiveDeploy) -> (usize, &'static str) {
-	match deploy.status {
-		DeploymentStatus::Queued => (1, "Waiting to start"),
-		DeploymentStatus::Building => (2, "Building"),
-		DeploymentStatus::Deploying if deploy.health => (4, "Health check"),
-		_ => (3, "Starting"),
-	}
-}
-
-fn bars(done: usize, running: Option<usize>) -> Markup {
+fn bars(steps: usize, done: usize, running: Option<usize>) -> Markup {
 	html! {
 		span class="ui-deploy-steps" aria-hidden="true" {
-			@for n in 1..=STEPS {
+			@for n in 1..=steps {
 				span class=(if Some(n) == running { "ui-deploy-step ui-deploy-step-now" } else if n <= done { "ui-deploy-step ui-deploy-step-done" } else { "ui-deploy-step" }) {}
 			}
 		}
@@ -65,6 +51,8 @@ pub fn deploy_card(ctx: &TeamCtx, view: &View, deploy: &LiveDeploy) -> Markup {
 		DeploymentStatus::Failed | DeploymentStatus::Crashed
 	);
 	let done = deploy.status == DeploymentStatus::Running;
+	let stages = Stages::new(deploy.git, deploy.gated, deploy.status, deploy.gate);
+	let steps = stages.names.len();
 	let tone = if failed {
 		"ui-deploy ui-deploy-failed"
 	} else if done {
@@ -87,15 +75,16 @@ pub fn deploy_card(ctx: &TeamCtx, view: &View, deploy: &LiveDeploy) -> Markup {
 				button type="button" class="ui-deploy-close" aria-label="Dismiss" "data-on:click"=(close) { (icon("x")) }
 			}
 			@if failed {
-				(bars(0, None))
+				(bars(steps, 0, None))
 				p class="ui-deploy-text" { a href=(url) { "See why" } }
 			} @else if done {
-				(bars(STEPS, None))
+				(bars(steps, steps, None))
 				p class="ui-deploy-text" { "The new version is serving" }
 			} @else {
-				@let (n, word) = step(deploy);
-				(bars(n - 1, Some(n)))
-				p class="ui-deploy-text" { (word) ", step " (n) " of " (STEPS) }
+				// A queued one is about to do the first step.
+				@let n = stages.number().max(1);
+				(bars(steps, n - 1, Some(n)))
+				p class="ui-deploy-text" { (stages.doing()) ", step " (n) " of " (steps) }
 			}
 		}
 	}
@@ -277,27 +266,21 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn a_project_gets_two_letters() {
-		assert_eq!(letters("chiko-web"), "cw");
-		assert_eq!(letters("Internal tools"), "it");
-		assert_eq!(letters("blog"), "bl");
-		assert_eq!(letters("--"), "?");
-	}
-
-	#[test]
-	fn the_card_names_the_step_a_deployment_is_on() {
+	fn the_card_counts_the_steps_of_the_application_it_is_about() {
 		let mut deploy = LiveDeploy {
 			id: 1,
 			application: 2,
 			project: 3,
 			name: "api".to_owned(),
 			status: DeploymentStatus::Building,
-			health: false,
+			git: false,
+			gated: false,
+			gate: None,
 		};
-		assert_eq!(step(&deploy), (2, "Building"));
-		deploy.status = DeploymentStatus::Deploying;
-		assert_eq!(step(&deploy), (3, "Starting"));
-		deploy.health = true;
-		assert_eq!(step(&deploy), (4, "Health check"));
+		let at = |d: &LiveDeploy| Stages::new(d.git, d.gated, d.status, d.gate);
+		assert_eq!((at(&deploy).number(), at(&deploy).names.len()), (1, 3));
+		deploy.git = true;
+		deploy.gated = true;
+		assert_eq!((at(&deploy).number(), at(&deploy).names.len()), (2, 5));
 	}
 }

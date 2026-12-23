@@ -39,8 +39,8 @@ use crate::status::poll;
 use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
+use podkit_core::deployments::stages::{self, Stages};
 use podkit_core::environments;
-use podkit_core::health_gate::State as GateState;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
 use podkit_core::projects::overview::{
 	self, DeployWeek, DeploymentRecord, EnvironmentView, Pick, ResourceCard, ResourceKind,
@@ -617,25 +617,15 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 
 // --- what is deploying, and the last day ------------------------------------------------
 
-/// The five steps a deployment goes through, as the banner names them.
-const DEPLOY_STEPS: [&str; 5] = ["Clone", "Build", "Start", "Health check", "Switch traffic"];
-
-/// Which of [`DEPLOY_STEPS`] (1-based) a deployment is in; 0 while it waits for a worker.
-/// Cloning happens inside the build, so a building deployment is past it.
-fn deploy_step(d: &DeploymentRecord) -> usize {
-	match (d.status, d.gate) {
-		(DeploymentStatus::Building, _) => 2,
-		(DeploymentStatus::Deploying, Some(GateState::Waiting)) => 4,
-		(DeploymentStatus::Deploying, Some(GateState::Healthy)) => 5,
-		(DeploymentStatus::Deploying, _) => 3,
-		_ => 0,
-	}
-}
-
 /// The newest deployment on its way, above everything else. The wrapper is always there, and
 /// its id and the section's are stable, so the poll can fill, move and empty it without a
 /// flicker.
-fn deploy_banner(list: &Listing<'_>, records: &[DeploymentRecord], title: Option<&str>) -> Markup {
+fn deploy_banner(
+	list: &Listing<'_>,
+	records: &[DeploymentRecord],
+	title: Option<&str>,
+	shape: (bool, bool),
+) -> Markup {
 	let mut flying = records
 		.iter()
 		.filter(|d| overview::deployment_in_flight(d.status));
@@ -672,10 +662,25 @@ fn deploy_banner(list: &Listing<'_>, records: &[DeploymentRecord], title: Option
 							"."
 						}
 					}
-					(stepper("Deployment steps", &DEPLOY_STEPS, &Current::At(deploy_step(d))))
+					@let (git, gated) = shape;
+					@let steps = Stages::new(git, gated, d.status, d.gate);
+					(stepper("Deployment steps", &steps.names, &Current::At(steps.number())))
 				}
 			}
 		}
+	}
+}
+
+/// The source and health check of the application the banner names, which decide its steps.
+async fn shape_of(s: &AppState, records: &[DeploymentRecord]) -> (bool, bool) {
+	let newest = records
+		.iter()
+		.find(|d| overview::deployment_in_flight(d.status));
+	match newest {
+		Some(d) => stages::shape(&s.db, d.application)
+			.await
+			.unwrap_or_default(),
+		None => (false, false),
 	}
 }
 
@@ -1148,10 +1153,11 @@ async fn render(
 	let requests = requests_card(&list, &records);
 	let memory = memory_card(&list);
 	let title = title_of(s, ctx, &records).await;
+	let shape = shape_of(s, &records).await;
 	let body = html! {
 		div class="ui-wide ui-res-page" data-signals=(signals.to_string()) {
 			(page_head(ctx, &view, &previews))
-			(deploy_banner(&list, &records, title.as_deref()))
+			(deploy_banner(&list, &records, title.as_deref(), shape))
 			@if !view.resources.is_empty() {
 				div class="ui-res-charts" {
 					(requests)
@@ -1236,7 +1242,12 @@ async fn resources(
 			let flying = records.as_deref().unwrap_or_default();
 			let title = title_of(&s, &ctx, flying).await;
 			let mut events = sse::patch(&grid(&list, &filter))
-				.and(sse::patch(&deploy_banner(&list, flying, title.as_deref())))
+				.and(sse::patch(&deploy_banner(
+					&list,
+					flying,
+					title.as_deref(),
+					shape_of(&s, flying).await,
+				)))
 				.and(sse::patch(&summary_lede(&view)));
 			if let Some(panel) =
 				activity::load(&s, &ctx, &view, now, records.as_deref(), week).await
