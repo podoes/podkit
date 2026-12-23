@@ -3,15 +3,17 @@
 //! state.
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
+use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	BUTTON_OUTLINE, Size, Tone, Variant, badge, card, card_section, empty_state, icon, link_button,
+	BUTTON_OUTLINE, Size, Status, Variant, card, card_section, chip, chip_group, empty_state,
+	icon, link_button, state_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -40,18 +42,64 @@ fn url(team: TeamId) -> String {
 	format!("/teams/{team}/notifications")
 }
 
-pub fn tone(severity: Severity) -> Tone {
-	match severity {
-		Severity::Info => Tone::Neutral,
-		Severity::Warning => Tone::Warning,
-		Severity::Critical => Tone::Danger,
-	}
-}
-
 /// A link target inside podkit, or nothing: what is stored is ours, but a page that links to
 /// whatever a row says would be one bad row from an open redirect.
 pub(super) fn local(link: Option<&str>) -> Option<&str> {
 	link.filter(|l| l.starts_with('/') && !l.starts_with("//") && !l.contains('\\'))
+}
+
+/// Which of the fetched events the list shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Show {
+	#[default]
+	All,
+	Unread,
+	Critical,
+	Warning,
+}
+
+impl Show {
+	fn keeps(self, note: &FeedItem) -> bool {
+		let severity = Severity::from_rank(note.severity);
+		match self {
+			Self::All => true,
+			Self::Unread => note.unread,
+			Self::Critical => matches!(severity, Severity::Critical),
+			Self::Warning => matches!(severity, Severity::Warning),
+		}
+	}
+}
+
+#[derive(Deserialize)]
+struct Filter {
+	#[serde(default)]
+	show: Show,
+}
+
+fn filters(team: TeamId, show: Show) -> Markup {
+	let base = url(team);
+	let chips = html! {
+		@for (value, word, label) in [
+			(Show::All, "", "All"),
+			(Show::Unread, "unread", "Unread"),
+			(Show::Critical, "critical", "Critical"),
+			(Show::Warning, "warning", "Warnings"),
+		] {
+			@let href = if word.is_empty() { base.clone() } else { format!("{base}?show={word}") };
+			(chip(label, &href, value == show, None))
+		}
+	};
+	chip_group("Show", &chips)
+}
+
+/// The shape that goes with the severity's word.
+fn severity_shape(severity: Severity) -> Status {
+	match severity {
+		Severity::Critical => Status::Failed,
+		Severity::Warning => Status::Unreachable,
+		Severity::Info => Status::Stopped,
+	}
 }
 
 fn item(team: TeamId, note: &FeedItem, now: OffsetDateTime) -> Markup {
@@ -62,10 +110,10 @@ fn item(team: TeamId, note: &FeedItem, now: OffsetDateTime) -> Markup {
 	);
 	html! {
 		li class="ui-note" data-unread[note.unread] {
+			(state_mark(severity_shape(severity), severity.label()))
 			div class="ui-note-main" {
 				h2 class="ui-note-title" {
 					(note.title)
-					(badge(tone(severity), severity.label()))
 					@if note.unread { span class="ui-tag ui-tag-progress" { "New" } }
 				}
 				@if !note.body.is_empty() { p class="ui-note-body" { (note.body) } }
@@ -88,7 +136,11 @@ fn item(team: TeamId, note: &FeedItem, now: OffsetDateTime) -> Markup {
 	}
 }
 
-async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
+async fn page(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Query(Filter { show }): Query<Filter>,
+) -> Result<Markup, Response> {
 	let items = service::feed(&s.db, ctx.user.id, ctx.team.id, LIMIT)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
@@ -130,10 +182,14 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					None,
 				))
 			} @else {
+				(filters(ctx.team.id, show))
 				(card(&html! {
-					(card_section("History", Some("The newest 100 events, newest first."), None))
+					(card_section("In the bell", Some("The newest 100 events, read and unread."), None))
 					ul class="ui-notes" {
-						@for note in &items { (item(ctx.team.id, note, now)) }
+						@for note in items.iter().filter(|i| show.keeps(i)) { (item(ctx.team.id, note, now)) }
+					}
+					@if !items.iter().any(|i| show.keeps(i)) {
+						p class="ui-note-none" { "Nothing matches this filter." }
 					}
 				}))
 			}

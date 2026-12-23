@@ -21,7 +21,7 @@ use serde_json::json;
 use self::history::{Panel, Params};
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, Size, TabItem, Tone, Variant, button_class, card, card_content,
-	card_section, empty_state, icon, save_bar, save_bar_saved, tabs,
+	card_section, empty_state, icon, later_controls, later_notice, save_bar, save_bar_saved, soon_tag, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -117,6 +117,10 @@ async fn page(
 				}
 				@if !sources.is_empty() {
 					div class="ui-page-actions" {
+						// Alerts on log lines are designed and have no backend.
+						(later_controls("log-alert", &html! {
+							button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("bell")) "Create alert" (soon_tag()) }
+						}))
 						a href=(params.tail_toggled(&url(ctx.team.id)))
 							class=(button_class(if tails { Variant::Outline } else { Variant::Default }, Size::Md)) {
 							(icon(if tails { "square" } else { "play" }))
@@ -135,6 +139,7 @@ async fn page(
 				))
 			} @else {
 				(history::panel(&panel, &params))
+				(later_notice("A chart of lines over time, with errors marked, above the results.", None))
 			}
 			(settings_card(ctx.team.id, &settings, can_edit))
 		}
