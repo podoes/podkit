@@ -15,7 +15,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 
 use crate::components::{
-	BUTTON, CHECKBOX, LABEL, SELECT, card, card_content, card_heading, empty_state, icon,
+	BUTTON_OUTLINE, CHECKBOX, LABEL, SELECT, card, card_content, card_heading, empty_state, icon,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -272,7 +272,7 @@ fn export_form(action: &str, environments: &[(EnvironmentId, String)], secrets: 
 				}
 			}
 			div {
-				button type="submit" class=(BUTTON) { (icon("download")) "Download .tar.gz" }
+				button type="submit" class=(BUTTON_OUTLINE) { (icon("download")) "Download .tar.gz" }
 			}
 		}
 	}

@@ -235,8 +235,8 @@ html input:where([type="radio"]) { width: 20px; height: 20px; border-radius: 50%
 .ui-checkbox:checked::after, html input:where([type="checkbox"]:not([role="switch"])):checked::after { content: ""; box-sizing: border-box; width: 10px; height: 6px; margin-top: -3px; border: solid var(--primary-foreground); border-width: 0 0 2px 2px; rotate: -45deg; }
 .ui-checkbox:indeterminate::after { content: ""; width: 10px; height: 2px; background-color: var(--primary-foreground); }
 html input:where([type="radio"]):checked { border: 6px solid var(--primary); background-color: var(--background); }
-.ui-switch { position: relative; width: 42px; height: 24px; border-width: 1px; border-radius: var(--r-pill); background-color: var(--input); transition-duration: var(--dur-2); }
-.ui-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: var(--r-pill); background-color: var(--background); transition: translate var(--dur-2) var(--ease-spring), background-color var(--dur-2) var(--ease); }
+.ui-switch { position: relative; width: 42px; height: 24px; border-width: 1px; border-radius: var(--r-pill); background-color: light-dark(var(--input), var(--border-strong)); transition-duration: var(--dur-2); }
+.ui-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: var(--r-pill); background-color: light-dark(var(--background), var(--foreground)); transition: translate var(--dur-2) var(--ease-spring), background-color var(--dur-2) var(--ease); }
 .ui-switch:checked { border-color: var(--primary); background-color: var(--primary); }
 .ui-switch:checked::after { translate: 18px 0; background-color: var(--primary-foreground); }
 .ui-checkbox:disabled, html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):disabled, .ui-switch:disabled { opacity: 0.5; cursor: not-allowed; }

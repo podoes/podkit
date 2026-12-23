@@ -349,15 +349,12 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					None,
 				))
 			}
-			@if providers.is_empty() {
+			// With the right to connect one, the cards below already say what is missing.
+			@if providers.is_empty() && !can_create {
 				(empty_state(
 					"git-branch",
 					"No git providers yet.",
-					Some(if can_create {
-						"Connect a GitHub App, a GitLab, a Gitea or a Bitbucket workspace. Applications then clone private repositories through it, and a push can deploy them."
-					} else {
-						"Ask someone who can manage git providers to connect one."
-					}),
+					Some("Ask someone who can manage git providers to connect one."),
 					None,
 				))
 			}
