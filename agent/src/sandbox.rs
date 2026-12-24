@@ -246,6 +246,10 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 		no_swap: true,
 		timeout_s: Some(spec.lifetime_s),
 		disable_ipv6: open,
+		account: Some((
+			"sandbox:*:1000:1000::/tmp:/bin/sh".to_owned(),
+			"sandbox:x:1000:".to_owned(),
+		)),
 	}
 }
 

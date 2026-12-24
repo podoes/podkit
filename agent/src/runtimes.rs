@@ -58,6 +58,9 @@ pub struct ClassSpec {
 	pub timeout_s: Option<u64>,
 	/// No IPv6 addresses inside, so no link-local way to the host.
 	pub disable_ipv6: bool,
+	/// The `/etc/passwd` and `/etc/group` lines of the container's user. Without them Podman
+	/// makes some up from the account it runs under, name included.
+	pub account: Option<(String, String)>,
 }
 
 /// The `SpecGenerator` body of `POST /libpod/containers/create`.
@@ -74,6 +77,7 @@ fn spec_body(spec: ClassSpec, image: &str) -> Result<Value, String> {
 		no_swap,
 		timeout_s,
 		disable_ipv6,
+		account,
 	} = spec;
 	let ContainerSpec {
 		name,
@@ -268,6 +272,10 @@ fn spec_body(spec: ClassSpec, image: &str) -> Result<Value, String> {
 			podman::own_oom_score_adj().map(Value::from),
 		),
 	];
+	if let Some((passwd, group)) = account {
+		body["passwd_entry"] = json!(passwd);
+		body["group_entry"] = json!(group);
+	}
 	for (key, value) in optional {
 		if let Some(value) = value {
 			body[key] = value;

@@ -91,13 +91,13 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 	let who = sh(
 		&podman,
 		&name,
-		"id -u; id -g; pwd; echo $GREETING $EXTRA; grep -E '^(CapEff|CapPrm|CapBnd|NoNewPrivs)' /proc/self/status",
+		"id -u; id -g; id -un; id -gn; pwd; echo $GREETING $EXTRA; grep -E '^(CapEff|CapPrm|CapBnd|NoNewPrivs)' /proc/self/status",
 		20,
 	)
 	.await;
 	assert_eq!(
 		who.stdout,
-		"1000\n1000\n/workspace\nhello one\nCapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t0000000000000000\nNoNewPrivs:\t1\n"
+		"1000\n1000\nsandbox\nsandbox\n/workspace\nhello one\nCapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t0000000000000000\nNoNewPrivs:\t1\n"
 	);
 	let net = sh(
 		&podman,
