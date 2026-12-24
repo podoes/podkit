@@ -159,7 +159,8 @@ pub fn pooler_setup_sql(owner: &str, password: &str) -> String {
 	let owner = literal(owner);
 	let password = literal(password);
 	format!(
-		"SET log_statement = 'none';
+		"SET search_path = pg_catalog, pg_temp;
+SET log_statement = 'none';
 SET log_min_duration_statement = -1;
 SET log_min_error_statement = 'panic';
 SET password_encryption = 'scram-sha-256';
@@ -194,7 +195,8 @@ SELECT current_setting('max_connections'), EXISTS (
 #[must_use]
 pub fn pooler_drop_sql() -> String {
 	format!(
-		"DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
+		"SET search_path = pg_catalog, pg_temp;
+DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
 DROP ROLE IF EXISTS {POOLER_ROLE};
 SELECT current_setting('max_connections'), false;
 "

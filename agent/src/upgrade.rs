@@ -180,7 +180,8 @@ struct Server<'a> {
 	password: &'a str,
 }
 
-/// Runs `sql` in `database` of `server` and returns what it printed.
+/// Runs `sql` in `database` of `server` and returns what it printed. The session is a
+/// superuser's, so nothing a role of that database made may stand in for a built-in.
 async fn query(
 	docker: &Docker,
 	server: Server<'_>,
@@ -196,6 +197,7 @@ async fn query(
 			("DB_USER", server.user),
 			("PGPASSWORD", server.password),
 			("PGDATABASE", database),
+			("PGOPTIONS", "-c search_path=pg_catalog,pg_temp"),
 		],
 		Some(sql),
 	)
@@ -467,7 +469,7 @@ const COPY: &str = r#"set -o pipefail
 pg_dumpall -h 127.0.0.1 -p 5432 -U "$DB_USER" \
 	| awk -v plain="CREATE ROLE $DB_USER;" -v quoted="CREATE ROLE \"$DB_USER\";" \
 		'/^\\connect /{body=1} !body && ($0==plain || $0==quoted){next} {print}' \
-	| PGOPTIONS='-c default_transaction_read_only=off' \
+	| PGOPTIONS='-c default_transaction_read_only=off -c search_path=pg_catalog,pg_temp' \
 		psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -p 5433 -U "$DB_USER" -d postgres >/dev/null"#;
 
 fn validate(req: &UpgradeRunRequest) -> Result<(), String> {

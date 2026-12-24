@@ -177,26 +177,28 @@ BEGIN READ ONLY;
 DO $pk$
 DECLARE
 	item record;
-	line text;
+	line pg_catalog.text;
 	seen int := 0;
 	size bigint := 0;
 BEGIN
-	RAISE NOTICE 'pk:p %', pg_backend_pid();
-	FOR item IN EXECUTE convert_from(decode('{}', 'hex'), 'UTF8') LOOP
-		seen := seen + 1;
-		IF seen > {DATA_MAX_ROWS} THEN
+	RAISE NOTICE 'pk:p %', pg_catalog.pg_backend_pid();
+	FOR item IN EXECUTE pg_catalog.convert_from(pg_catalog.decode('{}', 'hex'), 'UTF8') LOOP
+		seen := seen OPERATOR(pg_catalog.+) 1;
+		IF seen OPERATOR(pg_catalog.>) {DATA_MAX_ROWS} THEN
 			RAISE NOTICE 'pk:t';
 			EXIT;
 		END IF;
-		SELECT json_agg(json_build_array(key, left(value, {DATA_MAX_CELL_CHARS}),
-			length(value) > {DATA_MAX_CELL_CHARS}))::text INTO line
-			FROM json_each_text(row_to_json(item));
-		size := size + coalesce(octet_length(line), 0);
-		IF size > {DATA_MAX_BYTES} THEN
+		SELECT pg_catalog.json_agg(pg_catalog.json_build_array(key,
+			pg_catalog.left(value, {DATA_MAX_CELL_CHARS}),
+			pg_catalog.length(value) OPERATOR(pg_catalog.>) {DATA_MAX_CELL_CHARS}))::pg_catalog.text
+			INTO line FROM pg_catalog.json_each_text(pg_catalog.row_to_json(item));
+		size := size OPERATOR(pg_catalog.+) coalesce(pg_catalog.octet_length(line), 0);
+		IF size OPERATOR(pg_catalog.>) {DATA_MAX_BYTES} THEN
 			RAISE NOTICE 'pk:t';
 			EXIT;
 		END IF;
-		RAISE NOTICE 'pk:r %', encode(convert_to(coalesce(line, '[]'), 'UTF8'), 'hex');
+		RAISE NOTICE 'pk:r %', pg_catalog.encode(
+			pg_catalog.convert_to(coalesce(line, '[]'), 'UTF8'), 'hex');
 	END LOOP;
 END $pk$;
 ROLLBACK;
@@ -466,7 +468,8 @@ impl Reading {
 				// Only the first such notice is the script's own.
 				if self.running.kill.is_none() {
 					self.started(format!(
-						"exec psql -X -q -w -U \"$POSTGRES_USER\" -d postgres -c \"SELECT \
+						"PGOPTIONS='-c search_path=pg_catalog,pg_temp' exec psql -X -q -w \
+						 -U \"$POSTGRES_USER\" -d postgres -c \"SELECT \
 						 pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid = {pid} AND \
 						 usename = 'podkit_ro'\""
 					));

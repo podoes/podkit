@@ -97,10 +97,18 @@ pub fn columns(engine: Engine, schema: &str, name: &str) -> AppResult<String> {
 	let name = value(engine, ColumnKind::Text, Some(name))?;
 	Ok(if engine == Engine::Postgres {
 		format!(
-			"SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type, \
-			 array_position(i.indkey::int2[], a.attnum) AS key, \
+			"SELECT a.attname AS name, pg_catalog.format_type(a.atttypid, a.atttypmod) AS type, \
+			 pg_catalog.array_position(i.indkey::int2[], a.attnum) AS key, \
 			 t.typcategory AS category, \
-			 (a.attgenerated <> '' OR a.attidentity = 'a') AS generated \
+			 (a.attgenerated <> '' OR a.attidentity = 'a') AS generated, \
+			 (SELECT en.nspname FROM pg_catalog.pg_opclass oc \
+			 JOIN pg_catalog.pg_amop am ON am.amopfamily = oc.opcfamily \
+			 AND am.amoplefttype = oc.opcintype AND am.amoprighttype = oc.opcintype \
+			 AND am.amopstrategy = 3 \
+			 JOIN pg_catalog.pg_operator o ON o.oid = am.amopopr \
+			 JOIN pg_catalog.pg_namespace en ON en.oid = o.oprnamespace \
+			 WHERE oc.oid = (i.indclass::pg_catalog.oid[])[pg_catalog.array_position(\
+			 i.indkey::int2[], a.attnum)]) AS equals \
 			 FROM pg_catalog.pg_attribute a \
 			 JOIN pg_catalog.pg_type t ON t.oid = a.atttypid \
 			 JOIN pg_catalog.pg_class c ON c.oid = a.attrelid \
@@ -224,8 +232,22 @@ fn unchanged(engine: Engine, old: &[Field<'_>]) -> AppResult<String> {
 		.copied()
 		.filter(|(c, _)| c.key.is_some())
 		.collect();
-	let mut condition = assignments(engine, &key, " AND ")?;
 	if engine == Engine::Postgres {
+		// The write runs as the superuser with the database's own `search_path`, so every
+		// operator and function says where it is from. The key's operator is the one of its
+		// index, which for a type of an extension is not in `pg_catalog`.
+		let key = key
+			.iter()
+			.map(|(c, v)| {
+				Ok(format!(
+					"{} OPERATOR({}.=) {}",
+					ident(engine, &c.name)?,
+					ident(engine, c.equals.as_deref().unwrap_or("pg_catalog"))?,
+					value(engine, c.kind, *v)?
+				))
+			})
+			.collect::<AppResult<Vec<_>>>()?
+			.join(" AND ");
 		// The same text the row was read as, whatever the columns' types are.
 		let shown: serde_json::Map<String, serde_json::Value> = old
 			.iter()
@@ -237,13 +259,14 @@ fn unchanged(engine: Engine, old: &[Field<'_>]) -> AppResult<String> {
 			})
 			.collect();
 		let shown = serde_json::Value::Object(shown).to_string();
-		condition = format!(
-			"{condition} AND (SELECT jsonb_object_agg(key, value) \
-			 FROM json_each_text(row_to_json(pk_row.*))) = {}::jsonb",
+		return Ok(format!(
+			"{key} AND (SELECT pg_catalog.jsonb_object_agg(key, value) \
+			 FROM pg_catalog.json_each_text(pg_catalog.row_to_json(pk_row.*))) \
+			 OPERATOR(pg_catalog.=) {}::pg_catalog.jsonb",
 			value(engine, ColumnKind::Text, Some(&shown))?
-		);
-		return Ok(condition);
+		));
 	}
+	let mut condition = assignments(engine, &key, " AND ")?;
 	for (column, shown) in old {
 		let name = ident(engine, &column.name)?;
 		let printed = if column.kind == ColumnKind::Binary {
@@ -263,7 +286,7 @@ fn matched(engine: Engine, statement: &str) -> String {
 	if engine == Engine::Postgres {
 		// A table others inherit from can hold the key twice: more than one row is undone.
 		format!(
-			"BEGIN;\n{statement};\n\\set pk_n :ROW_COUNT\nSELECT :pk_n <= 1 AS pk_one \\gset\n\
+			"BEGIN;\n{statement};\n\\set pk_n :ROW_COUNT\nSELECT :pk_n OPERATOR(pg_catalog.<=) 1 AS pk_one \\gset\n\
 			 \\if :pk_one\nCOMMIT;\n\\else\nROLLBACK;\n\\endif\n\\echo pk:n :pk_n"
 		)
 	} else {
