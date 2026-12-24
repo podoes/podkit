@@ -440,7 +440,10 @@ mod tests {
 			by("template"),
 			"/teams/1/projects/2/templates?environment=3"
 		);
-		assert_eq!(by("bucket"), "/teams/1/projects/2/production/buckets/new");
+		assert_eq!(
+			by("bucket"),
+			"/teams/1/projects/2/production/buckets/new?environment=3"
+		);
 		assert_eq!(
 			by("external"),
 			"/teams/1/projects/2/production/external/new?environment=3"

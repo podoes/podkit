@@ -21,7 +21,7 @@ use crate::layout::{app_page, form_error};
 use crate::pages::apps::app_url;
 use crate::pages::databases::{project_url, resource_head};
 use crate::pages::settings::secret_providers;
-use crate::pages::soon::InEnv;
+use crate::pages::in_env::InEnv;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
