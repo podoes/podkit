@@ -410,6 +410,8 @@ fn agent_with(
 				features: features.iter().map(|f| (*f).to_owned()).collect(),
 				rootless: None,
 				egress: None,
+				runtimes: Vec::new(),
+				default_runtime: None,
 			})
 		}),
 	);

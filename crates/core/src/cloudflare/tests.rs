@@ -230,6 +230,8 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
 		egress: None,
+		runtimes: Vec::new(),
+		default_runtime: None,
 	};
 	let (puts, deletes, ensures, wiped, hung) = (
 		agent.clone(),
@@ -609,6 +611,8 @@ async fn a_podgate_server_is_refused_and_a_tunnel_the_agent_did_not_take_is_dele
 		features: vec![proto::FEATURE_TUNNEL.to_owned()],
 		rootless: None,
 		egress: None,
+		runtimes: Vec::new(),
+		default_runtime: None,
 	};
 	let broken = Router::new()
 		.route("/v1/health", get(move || async move { Json(health) }))

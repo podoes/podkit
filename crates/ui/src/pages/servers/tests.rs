@@ -1594,3 +1594,40 @@ async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
 	assert_not_contains(page_main(&body), &name);
 	assert_contains(page_main(&body), "permission to see volumes");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_page_lists_the_runtime_classes_the_agent_last_reported(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let (server, _) = local_server(&db, team).await;
+	let url = format!("/teams/{team}/servers/{server}");
+	let report = async |health: Value| {
+		let health: proto::Health = serde_json::from_value(health).unwrap();
+		podkit_core::servers::record_podman(&db, podkit_core::ids::ServerId(server), &health)
+			.await
+			.unwrap();
+		page_main(&get_html(&app, &url, Some(&cookie)).await.2).to_owned()
+	};
+
+	let new = report(json!({
+		"version": "0.3.0", "podman_version": "6.2.1", "features": ["egress"],
+		"runtimes": ["crun", "krun", "kata"], "default_runtime": "crun",
+	}))
+	.await;
+	assert_contains(&new, "crun</span> (default)");
+	assert_contains(&new, "A microVM with its own kernel.");
+	assert_contains(&new, "This version of podkit cannot describe this class.");
+	assert_not_contains(&new, "gVisor");
+
+	// An older agent says nothing about classes: none are offered any more.
+	let old = report(json!({"version": "0.2.0", "podman_version": "6.2.1"})).await;
+	assert_contains(&old, "The agent has not reported a runtime class.");
+	assert_not_contains(&old, "microVM");
+	let stored: (Option<String>, Vec<String>) =
+		sqlx::query_as("SELECT reported_version, features FROM servers WHERE id = $1")
+			.bind(server)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_eq!(stored, (Some("0.2.0".to_owned()), Vec::new()));
+}

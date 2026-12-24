@@ -292,9 +292,9 @@ const HEALTH_PROBE: std::time::Duration = std::time::Duration::from_secs(3);
 
 async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 	let podman = ctx.podman();
-	let (version, rootless, egress) = tokio::join!(
+	let (version, host, egress) = tokio::join!(
 		tokio::time::timeout(HEALTH_PROBE, podman.version()),
-		tokio::time::timeout(HEALTH_PROBE, podman.rootless()),
+		tokio::time::timeout(HEALTH_PROBE, podman.host_facts()),
 		crate::egress::status(&podman),
 	);
 	let podman_version = match version {
@@ -305,6 +305,11 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 				"podman did not answer in time",
 			));
 		}
+	};
+	// Best effort: a host where `/info` fails still answers healthy.
+	let (rootless, default_runtime) = match host {
+		Ok(Ok((rootless, default_runtime))) => (Some(rootless), default_runtime),
+		_ => (None, None),
 	};
 	Ok(Json(Health {
 		version: env!("CARGO_PKG_VERSION").to_string(),
@@ -324,9 +329,10 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
 			proto::FEATURE_PREDEPLOY.to_owned(),
 		],
-		// Best effort: a host where `/info` fails still answers healthy.
-		rootless: rootless.ok().and_then(Result::ok),
+		rootless,
 		egress: Some(egress),
+		runtimes: crate::runtimes::started(),
+		default_runtime,
 	}))
 }
 

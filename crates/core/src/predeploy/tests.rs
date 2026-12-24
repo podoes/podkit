@@ -90,6 +90,8 @@ impl World {
 						features: reported.lock().unwrap().clone(),
 						rootless: None,
 						egress: None,
+						runtimes: Vec::new(),
+						default_runtime: None,
 					})
 				}),
 			)

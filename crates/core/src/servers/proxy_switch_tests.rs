@@ -412,6 +412,8 @@ fn only_an_answered_health_check_without_the_feature_earns_the_attached_switch_w
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
 		egress: None,
+		runtimes: Vec::new(),
+		default_runtime: None,
 	};
 	assert!(super::service::attached_switch(&Ok(health(&["tunnel"]))));
 	assert!(!super::service::attached_switch(&Ok(health(&[
