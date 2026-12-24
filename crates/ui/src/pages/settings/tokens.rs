@@ -65,6 +65,7 @@ fn blurb(scope: Scope) -> &'static str {
 		Scope::Write => "Create and update.",
 		Scope::Deploy => "Deploy, restart and stop.",
 		Scope::Delete => "Delete.",
+		Scope::Exec => "Open shells and run commands in containers.",
 		Scope::Root => "Everything above, and managing API tokens.",
 	}
 }

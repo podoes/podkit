@@ -96,6 +96,10 @@ pub const FEATURE_EGRESS: &str = "egress";
 /// field and would create a named volume, so the control plane checks this first.
 pub const FEATURE_VOLUME_SOURCES: &str = "volume-sources";
 
+/// A [`Health::features`] entry: the agent runs a given argv in a container over
+/// `GET /v1/containers/{id}/command`, with or without a TTY.
+pub const FEATURE_TERMINAL_EXEC: &str = "terminal-exec";
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.
@@ -3017,9 +3021,18 @@ pub const GATED_MODEL_MESSAGE: &str =
 /// container, [`TerminalNotice`] towards the browser.
 ///
 /// Agent route: `GET /v1/containers/{id}/terminal?cols=<n>&rows=<n>`.
+///
+/// `GET /v1/containers/{id}/command?cols=<n>&rows=<n>` ([`FEATURE_TERMINAL_EXEC`]) runs a command
+/// instead of a shell: the first frame towards the container is [`TerminalControl::Exec`],
+/// and every binary frame from it starts with one byte, [`EXEC_STDOUT`] or [`EXEC_STDERR`].
+/// The argv travels in a frame, not in the URL, which proxies log.
 pub const TERMINAL_MAX_COLS: u16 = 500;
 /// See [`TERMINAL_MAX_COLS`].
 pub const TERMINAL_MAX_ROWS: u16 = 200;
+/// The first byte of an exec's output frame: standard output, or all of a TTY's.
+pub const EXEC_STDOUT: u8 = 1;
+/// The first byte of an exec's output frame: standard error of a command without a TTY.
+pub const EXEC_STDERR: u8 = 2;
 
 /// A control message from the browser, as a JSON text frame.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3032,6 +3045,15 @@ pub enum TerminalControl {
 		/// Height in lines.
 		rows: u16,
 	},
+	/// The command of an exec, its first frame.
+	Exec {
+		/// Run as it is: no shell joins or splits it.
+		argv: Vec<String>,
+		/// Whether to give it a terminal.
+		tty: bool,
+	},
+	/// The end of an exec's standard input.
+	Eof,
 }
 
 /// A message from the container side, as a JSON text frame.

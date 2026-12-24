@@ -1,7 +1,7 @@
 //! Terminal use cases: who may open a shell in which container, the session record and its
 //! audit trail, the team's transcript option and reading transcripts back.
 //!
-//! Order of refusals (the tests pin it): a token without `root` is refused; someone outside
+//! Order of refusals (the tests pin it): a token without `exec` (or `root`) is refused; someone outside
 //! the team is told the team does not exist (404); a member without `create terminal` is
 //! refused (403); a resource that is not in this team's project is a 404.
 
@@ -104,6 +104,7 @@ impl Prepared {
 pub struct Session {
 	pub id: TerminalSessionId,
 	pub record: bool,
+	exec: bool,
 	ctx: audit::Ctx,
 	target_kind: &'static str,
 	target_id: i64,
@@ -125,13 +126,13 @@ pub async fn prepare(
 	project: ProjectId,
 	subject: &Subject,
 ) -> AppResult<Prepared> {
-	// A token reaches a shell only with `root`, and only in its own team and projects.
+	// A token reaches a shell only with `exec` (which `root` carries), and only in its own team and projects.
 	if let Some(grant) = &caller.grant {
 		if grant.team != team {
 			return Err(ServerError::NotFound);
 		}
-		if !grant.allows(Scope::Root) {
-			return Err(ServerError::MissingScope(Scope::Root.as_str()));
+		if !grant.allows(Scope::Exec) {
+			return Err(ServerError::MissingScope(Scope::Exec.as_str()));
 		}
 		if !grant.sees(project) {
 			return Err(ServerError::ProjectNotFound);
@@ -205,9 +206,16 @@ pub async fn open(
 	prepared: Prepared,
 	cols: u16,
 	rows: u16,
+	exec: bool,
 ) -> AppResult<(Session, AgentTerminal)> {
 	let client = s.agents.client(s, &prepared.server).await?;
-	let agent = client.terminal(&prepared.container, cols, rows).await?;
+	let agent = if exec {
+		client
+			.exec(&prepared.server.name, &prepared.container, cols, rows)
+			.await?
+	} else {
+		client.terminal(&prepared.container, cols, rows).await?
+	};
 
 	let record = sqlx::query_scalar!(
 		"SELECT terminal_record FROM teams WHERE id = $1",
@@ -232,6 +240,7 @@ pub async fn open(
 	let session = Session {
 		id,
 		record,
+		exec,
 		ctx: audit::by(prepared.user, prepared.team),
 		target_kind: prepared.kind,
 		target_id: prepared.target_id,
@@ -266,6 +275,7 @@ impl Session {
 		pump::Options {
 			idle: pump::IDLE_TIMEOUT,
 			record: self.record.then_some(MAX_TRANSCRIPT),
+			exec: self.exec,
 		}
 	}
 }
@@ -309,6 +319,22 @@ pub async fn finish(s: &AppState, session: &Session, outcome: &Outcome) {
 			),
 	)
 	.await;
+}
+
+/// Completes once a token's user may no longer open terminals in the team. Membership and the
+/// token itself are watched by [`crate::auth::access::ended`].
+pub async fn permission_lost(s: &AppState, (user, team): (UserId, TeamId)) {
+	let mut tick = tokio::time::interval(s.access_recheck);
+	tick.tick().await;
+	loop {
+		tick.tick().await;
+		// A failed read says nothing about the person's permission.
+		if let Err(ServerError::Forbidden) =
+			authorize(&s.db, user, team, Action::Create, Resource::Terminal).await
+		{
+			return;
+		}
+	}
 }
 
 // --- the team's transcript option ----------------------------------------------------

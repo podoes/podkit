@@ -663,6 +663,41 @@ impl AgentClient {
 		cols: u16,
 		rows: u16,
 	) -> Result<AgentTerminal, ServerError> {
+		self.socket_to(container, "terminal", cols, rows).await
+	}
+
+	/// Opens the socket a command is run over (`GET /v1/containers/{container}/command`).
+	///
+	/// # Errors
+	/// As [`AgentClient::terminal`], and `Conflict` naming `server` when its agent is too old.
+	pub async fn exec(
+		&self,
+		server: &str,
+		container: &str,
+		cols: u16,
+		rows: u16,
+	) -> Result<AgentTerminal, ServerError> {
+		let health = self.health().await?;
+		if !health
+			.features
+			.iter()
+			.any(|f| f == proto::FEATURE_TERMINAL_EXEC)
+		{
+			return Err(ServerError::Conflict(format!(
+				"the agent of server {server} (version {}) is too old to run a command: update podkit-agent",
+				health.version
+			)));
+		}
+		self.socket_to(container, "command", cols, rows).await
+	}
+
+	async fn socket_to(
+		&self,
+		container: &str,
+		route: &str,
+		cols: u16,
+		rows: u16,
+	) -> Result<AgentTerminal, ServerError> {
 		use tokio_tungstenite::tungstenite::Error as WsError;
 
 		let stream = with_timeout(HEALTH_TIMEOUT, async {
@@ -671,7 +706,7 @@ impl AgentClient {
 				.map_err(unavailable("connect to agent"))
 		})
 		.await?;
-		let uri = format!("ws://agent/v1/containers/{container}/terminal?cols={cols}&rows={rows}");
+		let uri = format!("ws://agent/v1/containers/{container}/{route}?cols={cols}&rows={rows}");
 		let handshake = tokio_tungstenite::client_async(uri, stream);
 		match with_timeout(REQUEST_TIMEOUT, async { Ok(handshake.await) }).await? {
 			Ok((socket, _)) => Ok(AgentTerminal {

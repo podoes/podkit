@@ -8,14 +8,19 @@
 //!
 //! Closing the socket ends the session: stdin is closed, which makes an interactive shell
 //! exit on its own.
+//!
+//! [`serve_exec`] is the same for a command given by the caller, with or without a TTY.
 
 use std::time::Duration;
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, ResizeExecOptions, StartExecOptions, StartExecResults};
-use futures_util::StreamExt;
-use proto::{TERMINAL_MAX_COLS, TERMINAL_MAX_ROWS, TerminalControl, TerminalNotice};
+use bytes::Bytes;
+use futures_util::{SinkExt, StreamExt};
+use proto::{
+	EXEC_STDERR, EXEC_STDOUT, TERMINAL_MAX_COLS, TERMINAL_MAX_ROWS, TerminalControl, TerminalNotice,
+};
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, warn};
 
@@ -36,11 +41,24 @@ pub fn clamp_size(cols: Option<u16>, rows: Option<u16>) -> (u16, u16) {
 	)
 }
 
+/// How long [`serve_exec`] waits to be told what to run.
+const EXEC_WAIT: Duration = Duration::from_secs(30);
+
 /// Creates the TTY exec in `container`; returns its id. Nothing runs until [`serve`].
 ///
 /// # Errors
 /// The container is missing (404) or not running (409), or Podman is unreachable.
 pub async fn prepare(podman: &Podman, container: &str) -> Result<String, PodmanError> {
+	let shell = vec!["sh".to_owned(), "-c".to_owned(), PICK_SHELL.to_owned()];
+	create(podman, container, shell, true).await
+}
+
+async fn create(
+	podman: &Podman,
+	container: &str,
+	argv: Vec<String>,
+	tty: bool,
+) -> Result<String, PodmanError> {
 	let created = podman
 		.docker()
 		.create_exec(
@@ -49,13 +67,9 @@ pub async fn prepare(podman: &Podman, container: &str) -> Result<String, PodmanE
 				attach_stdin: Some(true),
 				attach_stdout: Some(true),
 				attach_stderr: Some(true),
-				tty: Some(true),
-				env: Some(vec!["TERM=xterm-256color".to_owned()]),
-				cmd: Some(vec![
-					"sh".to_owned(),
-					"-c".to_owned(),
-					PICK_SHELL.to_owned(),
-				]),
+				tty: Some(tty),
+				env: tty.then(|| vec!["TERM=xterm-256color".to_owned()]),
+				cmd: Some(argv),
 				..Default::default()
 			},
 		)
@@ -164,6 +178,120 @@ async fn resize(podman: &Podman, exec_id: &str, cols: u16, rows: u16) {
 		.await;
 	if let Err(e) = result {
 		debug!(error = %e, "terminal: resize failed");
+	}
+}
+
+/// Waits for [`TerminalControl::Exec`], runs it in `container` and copies both ways until
+/// the command ends or the socket does. A command without a TTY outlives a socket that
+/// closes early, as with `podman exec`.
+pub async fn serve_exec(podman: Podman, container: String, size: (u16, u16), mut socket: WebSocket) {
+	let first = tokio::time::timeout(EXEC_WAIT, async {
+		while let Some(Ok(message)) = socket.recv().await {
+			if let Message::Text(text) = message {
+				return serde_json::from_str(&text).ok();
+			}
+		}
+		None
+	})
+	.await;
+	let Ok(Some(TerminalControl::Exec { argv, tty })) = first else {
+		return;
+	};
+	let started = async {
+		let exec_id = create(&podman, &container, argv, tty).await?;
+		let started = podman
+			.docker()
+			.start_exec(
+				&exec_id,
+				Some(StartExecOptions {
+					detach: false,
+					tty,
+					output_capacity: None,
+				}),
+			)
+			.await?;
+		Ok::<_, PodmanError>((exec_id, started))
+	}
+	.await;
+	let (exec_id, mut output, mut input) = match started {
+		Ok((exec_id, StartExecResults::Attached { output, input })) => (exec_id, output, input),
+		Ok((_, StartExecResults::Detached)) => return,
+		Err(e) => {
+			debug!(error = %e, "exec: the command could not start");
+			let message = format!("the command could not start: {e}");
+			notice(&mut socket, &TerminalNotice::Error { message }).await;
+			return;
+		}
+	};
+	if tty {
+		resize(&podman, &exec_id, size.0, size.1).await;
+	}
+
+	// The two directions run apart: a command that is not reading its input must not stop its
+	// output from being read, nor the other way round.
+	let (mut to_caller, mut from_caller) = socket.split();
+	let feed = async {
+		let mut open = true;
+		while let Some(Ok(message)) = from_caller.next().await {
+			match message {
+				Message::Binary(bytes) if open => {
+					// A command that closed its input still runs: keep listening.
+					open = input.write_all(&bytes).await.is_ok() && input.flush().await.is_ok();
+				}
+				Message::Text(text) => match serde_json::from_str(&text) {
+					Ok(TerminalControl::Resize { cols, rows }) if tty => {
+						let (cols, rows) = clamp_size(Some(cols), Some(rows));
+						resize(&podman, &exec_id, cols, rows).await;
+					}
+					// A terminal has no end of input: closing it would take the tty with it.
+					Ok(TerminalControl::Eof) if open && !tty => {
+						open = false;
+						let _ = input.shutdown().await;
+					}
+					_ => {}
+				},
+				Message::Close(_) => break,
+				Message::Binary(_) | Message::Ping(_) | Message::Pong(_) => {}
+			}
+		}
+	};
+	let drain = async {
+		while let Some(Ok(item)) = output.next().await {
+			let (stream, message) = match item {
+				LogOutput::Console { message } | LogOutput::StdOut { message } => {
+					(EXEC_STDOUT, message)
+				}
+				LogOutput::StdErr { message } => (EXEC_STDERR, message),
+				LogOutput::StdIn { .. } => continue,
+			};
+			let mut frame = Vec::with_capacity(message.len() + 1);
+			frame.push(stream);
+			frame.extend_from_slice(&message);
+			if to_caller
+				.send(Message::Binary(Bytes::from(frame)))
+				.await
+				.is_err()
+			{
+				return false;
+			}
+		}
+		true
+	};
+	let ended = tokio::select! {
+		() = feed => false,
+		ended = drain => ended,
+	};
+	if ended {
+		let code = exit_code(&podman, &exec_id).await;
+		if let Ok(text) = serde_json::to_string(&TerminalNotice::Exit { code }) {
+			let _ = to_caller.send(Message::Text(text.into())).await;
+		}
+		let _ = to_caller
+			.send(Message::Close(Some(CloseFrame {
+				code: 1000,
+				reason: "command ended".into(),
+			})))
+			.await;
 	}
 }
 

@@ -1,11 +1,14 @@
 use axum::extract::{Path, State};
-use axum::routing::{delete, post};
+use axum::http::header;
+use axum::response::IntoResponse;
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use super::service::{self, EnvVarKey};
 use crate::auth::AuthUser;
-use crate::error::AppResult;
+use crate::auth::tokens::Scope;
+use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, EnvVarId, ProjectId, TeamId};
 use crate::state::AppState;
 
@@ -13,6 +16,7 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route("/", post(upsert).get(list))
 		.route("/bulk", post(bulk))
+		.route("/resolved", get(resolved))
 		.route("/{env_var_id}", delete(remove))
 }
 
@@ -112,6 +116,33 @@ pub async fn list(
 ) -> AppResult<Json<Vec<EnvVarResponse>>> {
 	let keys = service::list(&s.db, user.id, team, project, app).await?;
 	Ok(Json(keys.iter().map(EnvVarResponse::from).collect()))
+}
+
+#[derive(Serialize)]
+pub struct ResolvedEnvResponse {
+	pub variables: std::collections::BTreeMap<String, String>,
+	/// Names left out: they read a secret provider, which only a deploy does.
+	pub unresolved: Vec<String>,
+}
+
+/// The variables with their values, for `podkit run`; see [`service::reveal`]. A token also
+/// needs `read:sensitive`.
+pub async fn resolved(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
+) -> AppResult<impl IntoResponse> {
+	if !user.can_reveal() {
+		return Err(ServerError::MissingScope(Scope::ReadSensitive.as_str()));
+	}
+	let revealed = service::reveal(&s, user.id, team, project, app).await?;
+	Ok((
+		[(header::CACHE_CONTROL, "no-store")],
+		Json(ResolvedEnvResponse {
+			variables: revealed.variables,
+			unresolved: revealed.unresolved,
+		}),
+	))
 }
 
 /// Deletes an env var; caller must hold `delete env_var` on the team. Must

@@ -15,7 +15,9 @@ pub mod args;
 pub mod commands;
 pub mod config;
 pub mod dotenv;
+pub mod completion;
 pub mod import;
+pub mod session;
 pub mod sse;
 
 use serde_json::{Value, json};

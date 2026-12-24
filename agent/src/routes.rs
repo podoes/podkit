@@ -52,6 +52,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/exec", post(container_exec))
 		.route("/v1/containers/{id}/health", get(container_health))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
+		.route("/v1/containers/{id}/command", get(container_command))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
 		.route(
@@ -322,6 +323,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_EGRESS.to_owned(),
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
+			proto::FEATURE_TERMINAL_EXEC.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: rootless.ok().and_then(Result::ok),
@@ -925,6 +927,19 @@ async fn container_terminal(
 		.map_err(|e| ApiError::podman("terminal failed", &e))?;
 	let size = crate::terminal::clamp_size(query.cols, query.rows);
 	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
+}
+
+/// A command in the container over a WebSocket (see [`crate::terminal::serve_exec`]).
+async fn container_command(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<TerminalQuery>,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	check_ref(&id)?;
+	let podman = ctx.podman();
+	let size = crate::terminal::clamp_size(query.cols, query.rows);
+	Ok(ws.on_upgrade(move |socket| crate::terminal::serve_exec(podman, id, size, socket)))
 }
 
 async fn container_logs(

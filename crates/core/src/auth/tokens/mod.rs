@@ -43,17 +43,20 @@ pub enum Scope {
 	Deploy,
 	/// Delete.
 	Delete,
+	/// Shells and commands in containers. Nothing but `root` implies it.
+	Exec,
 	/// Everything, and the only scope that may manage tokens.
 	Root,
 }
 
 impl Scope {
-	pub const ALL: [Self; 6] = [
+	pub const ALL: [Self; 7] = [
 		Self::Read,
 		Self::ReadSensitive,
 		Self::Write,
 		Self::Deploy,
 		Self::Delete,
+		Self::Exec,
 		Self::Root,
 	];
 
@@ -64,6 +67,7 @@ impl Scope {
 			Self::Write => "write",
 			Self::Deploy => "deploy",
 			Self::Delete => "delete",
+			Self::Exec => "exec",
 			Self::Root => "root",
 		}
 	}

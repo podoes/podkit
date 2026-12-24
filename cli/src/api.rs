@@ -3,6 +3,9 @@
 
 use reqwest::{Method, Response, StatusCode};
 use serde_json::Value;
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::handshake::client::generate_key;
+use tokio_tungstenite::tungstenite::protocol::Role;
 
 /// Exit status for a usage or configuration mistake.
 pub const EXIT_USAGE: u8 = 2;
@@ -133,6 +136,45 @@ impl Api {
 	/// When podkit cannot be reached or refuses.
 	pub async fn delete(&self, path: &str) -> Result<Value> {
 		self.json(Method::DELETE, path, None).await
+	}
+
+	/// Opens the WebSocket at `path`, which is from podkit's root, not under `/api/v1`.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn socket(&self, path: &str) -> Result<WebSocketStream<reqwest::Upgraded>> {
+		let unreachable = |e: reqwest::Error| {
+			Fail::new(format!("could not reach podkit at {}: {e}", self.base))
+		};
+		// The upgrade is HTTP/1.1's; `self.client` installed the TLS provider.
+		let client = reqwest::Client::builder()
+			.http1_only()
+			.build()
+			.map_err(unreachable)?;
+		let response = client
+			.get(format!("{}{path}", self.base))
+			.bearer_auth(&self.token)
+			.header("connection", "upgrade")
+			.header("upgrade", "websocket")
+			.header("sec-websocket-version", "13")
+			.header("sec-websocket-key", generate_key())
+			.send()
+			.await
+			.map_err(unreachable)?;
+		let status = response.status();
+		if status != StatusCode::SWITCHING_PROTOCOLS {
+			let body = response.text().await.unwrap_or_default();
+			// The terminal answers a refusal as the API does, a proxy in front may not.
+			return Err(if status.is_success() {
+				Fail::new(format!(
+					"podkit answered {status} instead of opening a WebSocket: does the proxy in front of it pass upgrades?"
+				))
+			} else {
+				refused(status, &body)
+			});
+		}
+		let stream = response.upgrade().await.map_err(unreachable)?;
+		Ok(WebSocketStream::from_raw_socket(stream, Role::Client, None).await)
 	}
 
 	/// `GET /api/v1{path}` as server-sent events; read it with [`crate::sse::Parser`].

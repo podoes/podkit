@@ -16,7 +16,9 @@ name = "podkit"
 path = "src/main.rs"
 
 [dependencies]
-tokio = { workspace = true, features = ["rt", "io-std", "io-util", "macros", "time"] }
+tokio = { workspace = true, features = ["rt", "io-std", "io-util", "macros", "time", "sync", "signal"] }
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 serde_json.workspace = true

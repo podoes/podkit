@@ -1,6 +1,8 @@
 //! The command line's grammar: which command, with what. Parsing only; nothing here
 //! touches the network or the disk.
 
+use crate::completion::Shell;
+
 /// Which team and project a command works in, from `--team` and `--project`. Unset ones
 /// come from the environment or the config file, or are worked out.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -95,6 +97,46 @@ pub enum Command {
 		allow_empty: bool,
 		dry_run: bool,
 	},
+	Run {
+		app: String,
+		place: Place,
+		/// The command and its arguments, as given after `--`.
+		argv: Vec<String>,
+	},
+	/// `exec` and `shell`.
+	Exec {
+		/// An application or a database, or `<stack>/<service>`.
+		target: String,
+		place: Place,
+		/// Empty for the container's shell.
+		argv: Vec<String>,
+	},
+	Connect {
+		database: String,
+		place: Place,
+	},
+	Status {
+		place: Place,
+		json: bool,
+	},
+	EnvLs {
+		app: String,
+		place: Place,
+		json: bool,
+	},
+	EnvSet {
+		app: String,
+		place: Place,
+		key: String,
+		/// Read from stdin when unset.
+		value: Option<String>,
+	},
+	EnvUnset {
+		app: String,
+		place: Place,
+		key: String,
+	},
+	Completion(Shell),
 	Templates {
 		/// Words to search the catalog for.
 		query: Option<String>,
@@ -129,6 +171,14 @@ Usage: podkit <command> [options]
   deployments <app>      list an application's deployments
   rollback <app>         put the previous good deployment back
   logs <app>             print an application's logs (-f follows them)
+  status                 applications, their deployments and health, and databases
+  run <app> -- <cmd>     run a command here with the application's variables
+  exec <target> -- <cmd> run a command in a running container
+  shell <target>         open a shell in a running container
+  connect <database>     open the database's own client, already signed in
+  env ls <app>           list the names of the application's variables
+  env set <app> KEY=v    set one variable
+  env unset <app> KEY    delete one variable
   env pull <app> [file]  write the application's variables to a .env file
   env push <app> <file>  set the application's variables from a .env file
   templates [words]      list the template catalog, or search it
@@ -136,10 +186,12 @@ Usage: podkit <command> [options]
   templates import <dir> deploy a template from its files, marked unofficial
   import <platform>      bring projects over from Coolify, Dokploy or CapRover
   mcp                    serve podkit's MCP tools over stdio
+  completion <shell>     print a completion script for bash, zsh or fish
 
 Run podkit <command> --help for its options.
 
-<app> is an application's slug or id. Options shared by the commands that take one:
+<app> is an application's slug or id; <target> is an application, a database (its name or
+id) or <stack>/<service>. Options shared by the commands that take one:
   --team <slug|id>       the team (default: PODKIT_TEAM, the saved one, or your only team)
   --project <slug|id>    the project (default: PODKIT_PROJECT, the saved one, or the one
                          that has an application of that name)
@@ -151,7 +203,7 @@ Environment (wins over the config file):
   PODKIT_CONFIG   the config file (default ~/.config/podkit/config.json)
 
 Exit status: 0 done, 1 failed, 2 usage or configuration mistake, 3 the deploy failed,
-was cancelled or was rolled back.
+was cancelled or was rolled back. run, exec, shell and connect exit with the command's status.
 ";
 
 /// The help of one command.
@@ -215,9 +267,73 @@ Prints the running container's output: the last lines (default 200, at most 5000
 with --follow everything after until the container stops or you press Ctrl-C.
 "
 		}
+		"status" => {
+			"Usage: podkit status [--team <t>] [--project <p>] [--json]
+
+The applications of a project, or of every project you can see, with their newest
+deployment, its health gate's verdict and their server; then the databases.
+"
+		}
+		"run" => {
+			"Usage: podkit run <app> -- <command> [args]...
+
+Runs the command on this machine with the application's variables, its own and the shared
+ones it inherits, in its environment, and exits with the command's status. References to
+databases and external resources are filled in; a database's host is only reachable from
+the server. Variables that read a secret provider are left out, with a warning.
+
+The token needs read:sensitive, and you must be allowed to update variables. Each call is
+in the audit log as env.reveal.
+"
+		}
+		"exec" => {
+			"Usage: podkit exec <target> [-- <command> [args]...]
+
+Runs the command in the running container, exactly these arguments, with no shell in
+between; without one, opens the container's shell. A terminal is used when stdin and
+stdout are one; otherwise stdin is passed on and stderr stays apart. Exits with the
+command's status. A session with nothing typed or printed for 15 minutes is closed.
+
+<target> is an application or database, by slug, name or id, or <stack>/<service>. When
+an application and a database share a name, say app:<name> or db:<name>.
+
+The token needs the exec scope (or root).
+"
+		}
+		"shell" => {
+			"Usage: podkit shell <target>
+
+Opens a shell in the running container; see podkit exec --help for <target>. The token
+needs the exec scope (or root).
+"
+		}
+		"connect" => {
+			"Usage: podkit connect <database>
+
+Opens psql, mysql, redis-cli or mongosh in the database's container, signed in with the
+password the container holds; it is never on a command line. Pipe a script to run it.
+The token needs the exec scope (or root).
+"
+		}
+		"completion" => {
+			"Usage: podkit completion <bash|zsh|fish>
+
+Prints the completion script:
+  podkit completion bash > ~/.local/share/bash-completion/completions/podkit
+  podkit completion zsh > \"${fpath[1]}/_podkit\"
+  podkit completion fish > ~/.config/fish/completions/podkit.fish
+"
+		}
 		"env" => {
-			"Usage: podkit env pull <app> [file] [--force]
+			"Usage: podkit env ls <app> [--json]
+       podkit env set <app> <KEY>=<value>
+       podkit env set <app> <KEY>[=-]     the value is read from stdin
+       podkit env unset <app> <KEY>
+       podkit env pull <app> [file] [--force]
        podkit env push <app> <file> [--yes] [--prune] [--allow-empty] [--dry-run]
+
+ls prints names, never values. set and unset change one variable; give a secret on stdin
+(KEY or KEY=-) to keep it out of your shell history. Changes take effect on the next deploy.
 
 pull writes the application's variables to file (default .env, - for stdout), mode 0600.
 Values are write-only in podkit: no token can read them back, so the file lists the
@@ -416,6 +532,53 @@ fn wait(o: &Opts) -> Result<Wait, String> {
 	Ok(wait)
 }
 
+/// The name a command that needs exactly one of something got.
+fn one(o: &Opts, what: &str, usage: &str) -> Result<String, String> {
+	match o.positional.as_slice() {
+		[one] if !one.trim().is_empty() => Ok(one.clone()),
+		[] => Err(format!("name the {what}\n\n{usage}")),
+		_ => Err(format!("too many arguments\n\n{usage}")),
+	}
+}
+
+/// `run`, `exec`, `shell`: what follows `--` is the command's, options and all.
+fn command_line(command: &str, mut rest: Vec<String>) -> Result<Command, String> {
+	let usage = help(command).unwrap_or(USAGE);
+	let argv = match rest.iter().position(|a| a == "--") {
+		Some(at) => {
+			let argv = rest.split_off(at + 1);
+			rest.pop();
+			if argv.is_empty() {
+				return Err(format!("name the command after --\n\n{usage}"));
+			}
+			argv
+		}
+		None => Vec::new(),
+	};
+	if rest.iter().any(|a| a == "--help" || a == "-h") {
+		return Ok(Command::Help(Some(command.to_owned())));
+	}
+	let o = split(rest, &[], &PLACE)?;
+	match command {
+		"run" => {
+			if argv.is_empty() {
+				return Err(format!("name the command after --\n\n{usage}"));
+			}
+			Ok(Command::Run {
+				app: app(&o, usage)?,
+				place: o.place(),
+				argv,
+			})
+		}
+		"shell" if !argv.is_empty() => Err(format!("shell takes no command\n\n{usage}")),
+		_ => Ok(Command::Exec {
+			target: one(&o, "application, database or service", usage)?,
+			place: o.place(),
+			argv,
+		}),
+	}
+}
+
 /// Parses everything after `podkit`.
 ///
 /// # Errors
@@ -427,6 +590,9 @@ pub fn parse(args: Vec<String>) -> Result<Command, String> {
 		return Ok(Command::Help(None));
 	};
 	let rest: Vec<String> = it.collect();
+	if ["run", "exec", "shell"].contains(&command.as_str()) {
+		return command_line(&command, rest);
+	}
 	if command != "import" && rest.iter().any(|a| a == "--help" || a == "-h") {
 		return Ok(Command::Help(Some(command)));
 	}
@@ -550,6 +716,33 @@ pub fn parse(args: Vec<String>) -> Result<Command, String> {
 			})
 		}
 		"env" => env(rest),
+		"connect" => {
+			let o = split(rest, &[], &PLACE)?;
+			Ok(Command::Connect {
+				database: one(&o, "database", usage("connect"))?,
+				place: o.place(),
+			})
+		}
+		"status" => {
+			let o = split(rest, &["--json"], &PLACE)?;
+			if !o.positional.is_empty() {
+				return Err(format!("podkit status takes no arguments\n\n{}", usage("status")));
+			}
+			Ok(Command::Status {
+				place: o.place(),
+				json: o.has("--json"),
+			})
+		}
+		"completion" => {
+			let o = split(rest, &[], &[])?;
+			let shell = match o.positional.as_slice() {
+				[shell] if shell == "bash" => Shell::Bash,
+				[shell] if shell == "zsh" => Shell::Zsh,
+				[shell] if shell == "fish" => Shell::Fish,
+				_ => return Err(format!("say bash, zsh or fish\n\n{}", usage("completion"))),
+			};
+			Ok(Command::Completion(shell))
+		}
 		"templates" => templates(rest),
 		other => Err(format!("unknown command {other}\n\n{USAGE}")),
 	}
@@ -639,8 +832,44 @@ fn env(rest: Vec<String>) -> Result<Command, String> {
 				dry_run: o.has("--dry-run"),
 			})
 		}
+		Some("ls") => {
+			let o = split(rest, &["--json"], &PLACE)?;
+			Ok(Command::EnvLs {
+				app: app(&o, usage)?,
+				place: o.place(),
+				json: o.has("--json"),
+			})
+		}
+		Some("set") => {
+			let o = split(rest, &[], &PLACE)?;
+			let [app, pair] = o.positional.as_slice() else {
+				return Err(format!("name the application and one variable\n\n{usage}"));
+			};
+			let (key, value) = match pair.split_once('=') {
+				Some((key, "-")) => (key, None),
+				Some((key, value)) => (key, Some(value.to_owned())),
+				None => (pair.as_str(), None),
+			};
+			Ok(Command::EnvSet {
+				app: app.clone(),
+				place: o.place(),
+				key: key.to_owned(),
+				value,
+			})
+		}
+		Some("unset") => {
+			let o = split(rest, &[], &PLACE)?;
+			let [app, key] = o.positional.as_slice() else {
+				return Err(format!("name the application and the variable\n\n{usage}"));
+			};
+			Ok(Command::EnvUnset {
+				app: app.clone(),
+				place: o.place(),
+				key: key.clone(),
+			})
+		}
 		Some(other) => Err(format!("unknown env command {other}\n\n{usage}")),
-		None => Err(format!("say pull or push\n\n{usage}")),
+		None => Err(format!("say ls, set, unset, pull or push\n\n{usage}")),
 	}
 }
 
@@ -915,5 +1144,90 @@ mod tests {
 		assert!(seconds("5d").is_err());
 		assert!(seconds("m").is_err());
 		assert!(seconds("-5").is_err());
+	}
+	#[test]
+	fn what_follows_the_dashes_is_the_commands_own() {
+		let line = |args: &[&str]| parse(args.iter().map(|a| (*a).to_owned()).collect());
+		assert_eq!(
+			line(&["exec", "web", "-p", "shop", "--", "sh", "-c", "a  b", "--help", "-p"]),
+			Ok(Command::Exec {
+				target: "web".into(),
+				place: place(None, Some("shop")),
+				argv: ["sh", "-c", "a  b", "--help", "-p"].map(String::from).to_vec(),
+			})
+		);
+		assert!(matches!(
+			line(&["shell", "shop/api"]),
+			Ok(Command::Exec { target, argv, .. }) if target == "shop/api" && argv.is_empty()
+		));
+		assert_eq!(
+			line(&["run", "web", "--", "env"]),
+			Ok(Command::Run {
+				app: "web".into(),
+				place: Place::default(),
+				argv: vec!["env".into()],
+			})
+		);
+		assert_eq!(
+			line(&["exec", "--help"]),
+			Ok(Command::Help(Some("exec".into())))
+		);
+		for bad in [
+			&["run", "web"][..],
+			&["run", "web", "env"],
+			&["exec", "web", "ls"],
+			&["exec", "web", "--"],
+			&["shell", "web", "--", "ls"],
+		] {
+			assert!(line(bad).is_err(), "{bad:?}");
+		}
+	}
+
+	#[test]
+	fn connect_status_and_one_variable() {
+		assert_eq!(
+			p("connect pg"),
+			Ok(Command::Connect {
+				database: "pg".into(),
+				place: Place::default()
+			})
+		);
+		assert_eq!(
+			p("status --project shop --json"),
+			Ok(Command::Status {
+				place: place(None, Some("shop")),
+				json: true
+			})
+		);
+		assert_eq!(
+			p("env ls web --json"),
+			Ok(Command::EnvLs {
+				app: "web".into(),
+				place: Place::default(),
+				json: true
+			})
+		);
+		let set = |value: Option<&str>| {
+			Ok(Command::EnvSet {
+				app: "web".into(),
+				place: Place::default(),
+				key: "K".into(),
+				value: value.map(str::to_owned),
+			})
+		};
+		assert_eq!(p("env set web K=a=b"), set(Some("a=b")));
+		assert_eq!(p("env set web K="), set(Some("")));
+		assert_eq!(p("env set web K"), set(None));
+		assert_eq!(p("env set web K=-"), set(None));
+		assert_eq!(
+			p("env unset web K"),
+			Ok(Command::EnvUnset {
+				app: "web".into(),
+				place: Place::default(),
+				key: "K".into()
+			})
+		);
+		assert!(p("env set web A=1 B=2").is_err());
+		assert!(p("completion tcsh").is_err());
 	}
 }

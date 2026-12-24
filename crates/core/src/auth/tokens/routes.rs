@@ -23,7 +23,7 @@ pub fn router() -> Router<AppState> {
 #[derive(Deserialize)]
 struct CreateTokenRequest {
 	name: String,
-	/// `read`, `read:sensitive`, `write`, `deploy`, `delete`, `root`.
+	/// `read`, `read:sensitive`, `write`, `deploy`, `delete`, `exec`, `root`.
 	scopes: Vec<String>,
 	/// Limits the token to these projects. Empty or omitted means every project.
 	#[serde(default)]

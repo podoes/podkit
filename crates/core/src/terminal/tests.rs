@@ -43,7 +43,13 @@ impl World {
 	/// Alice owns a team with one project and an application (5002) whose newest deployment
 	/// is running in `CONTAINER`; a fake agent answers on the local server's socket.
 	async fn new(db: PgPool) -> Self {
-		let state = tests::state(db.clone());
+		Self::with_recheck(db, crate::auth::access::RECHECK).await
+	}
+
+	/// The same, with open terminals asking again this often.
+	async fn with_recheck(db: PgPool, recheck: Duration) -> Self {
+		let mut state = tests::state(db.clone());
+		state.access_recheck = recheck;
 		let socket = state.config.local_agent_socket.clone();
 		let app = crate::routes::routes(state).await.unwrap();
 		let (session, team) = user_with_team(&app, "alice").await;
@@ -268,40 +274,67 @@ async fn a_wrong_origin_is_403_before_anything_else(db: PgPool) {
 	assert!(w.actions().await.is_empty());
 }
 
+/// Makes an API token of `session`'s user and returns its secret and id.
+async fn make_token(w: &World, session: &str, name: &str, scopes: Value) -> (String, i64) {
+	let (s, made) = call(
+		&w.app,
+		"POST",
+		&format!("/api/v1/teams/{}/api-tokens", w.team),
+		Some(session),
+		Some(json!({ "name": name, "scopes": scopes })),
+	)
+	.await;
+	assert!(s.is_success(), "{s} {made}");
+	(
+		made["secret"].as_str().unwrap().to_owned(),
+		made["id"].as_i64().unwrap(),
+	)
+}
+
 #[db_test(migrator = "crate::db::MIGRATOR")]
-async fn an_api_token_needs_root(db: PgPool) {
+async fn an_api_token_needs_exec(db: PgPool) {
 	let w = World::new(db).await;
-	let make = |name: &'static str, scopes: Value| {
-		let app = w.app.clone();
-		let session = w.session.clone();
-		let team = w.team;
-		async move {
-			let (s, made) = call(
-				&app,
-				"POST",
-				&format!("/api/v1/teams/{team}/api-tokens"),
-				Some(&session),
-				Some(json!({ "name": name, "scopes": scopes })),
-			)
-			.await;
-			assert!(s.is_success(), "{s} {made}");
-			made["secret"].as_str().unwrap().to_owned()
-		}
-	};
-	let write = make("narrow", json!(["read", "write", "deploy", "delete"])).await;
-	assert_eq!(
-		w.get(&w.path(), Some(&write), &[]).await,
-		StatusCode::FORBIDDEN
+	let (write, _) = make_token(
+		&w,
+		&w.session,
+		"narrow",
+		json!(["read:sensitive", "write", "deploy", "delete"]),
+	)
+	.await;
+	let refused = w
+		.app
+		.clone()
+		.oneshot(
+			Request::builder()
+				.uri(w.path())
+				.header(header::AUTHORIZATION, format!("Bearer {write}"))
+				.body(Body::empty())
+				.unwrap(),
+		)
+		.await
+		.unwrap();
+	assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+	let body = axum::body::to_bytes(refused.into_body(), 1024)
+		.await
+		.unwrap();
+	assert!(
+		String::from_utf8_lossy(&body).contains("lacks the exec scope"),
+		"{body:?}"
 	);
 	assert!(w.actions().await.is_empty());
 
+	let (exec, _) = make_token(&w, &w.session, "shells", json!(["exec"])).await;
+	let mut ws = w.open(&w.path(), &exec).await.expect("an exec token opens");
+	ws.close(None).await.unwrap();
+	w.wait_for_end().await;
+
 	// A root token gets in, and the audit log says a token did it.
-	let root = make("full", json!(["root"])).await;
+	let (root, _) = make_token(&w, &w.session, "full", json!(["root"])).await;
 	let mut ws = w.open(&w.path(), &root).await.expect("root token opens");
 	ws.close(None).await.unwrap();
 	w.wait_for_end().await;
 	let token: Option<i64> = sqlx::query_scalar(
-		"SELECT actor_token_id FROM audit_events WHERE action = 'terminal.start'",
+		"SELECT actor_token_id FROM audit_events WHERE action = 'terminal.start' LIMIT 1",
 	)
 	.fetch_one(&w.db)
 	.await
@@ -365,7 +398,9 @@ async fn bytes_and_resizes_cross_and_start_and_end_are_audited(db: PgPool) {
 		assert!(seen.uris[0].contains("cols=100") && seen.uris[0].contains("rows=30"));
 		assert_eq!(seen.texts.len(), 1, "{:?}", seen.texts);
 		let sent: TerminalControl = serde_json::from_str(&seen.texts[0]).unwrap();
-		let TerminalControl::Resize { cols, rows } = sent;
+		let TerminalControl::Resize { cols, rows } = sent else {
+			panic!("not a resize: {sent:?}");
+		};
 		assert_eq!(rows, 40);
 		assert!((1..=proto::TERMINAL_MAX_COLS).contains(&cols), "{cols}");
 	}
@@ -521,4 +556,109 @@ async fn a_database_terminal_opens_in_its_container(db: PgPool) {
 			.await
 			.unwrap();
 	assert_eq!(summary, "Opened terminal in database orders");
+}
+
+/// The notice an open terminal is ended with, or a panic when it stays open.
+async fn ended_with(ws: &mut tokio_tungstenite::WebSocketStream<TcpStream>) -> String {
+	tokio::time::timeout(Duration::from_secs(5), async {
+		while let Some(Ok(frame)) = ws.next().await {
+			if let Message::Text(t) = frame {
+				return t.as_str().to_owned();
+			}
+		}
+		String::new()
+	})
+	.await
+	.expect("the terminal stayed open")
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_tokens_terminal_ends_when_the_token_is_revoked(db: PgPool) {
+	let w = World::with_recheck(db, Duration::from_millis(40)).await;
+	let (secret, id) = make_token(&w, &w.session, "shells", json!(["exec"])).await;
+	let mut ws = w.open(&w.path(), &secret).await.expect("opens");
+	let (s, body) = call(
+		&w.app,
+		"DELETE",
+		&format!("/api/v1/teams/{}/api-tokens/{id}", w.team),
+		Some(&w.session),
+		None,
+	)
+	.await;
+	assert!(s.is_success(), "{s} {body}");
+	let notice = ended_with(&mut ws).await;
+	assert!(notice.contains("has ended"), "{notice}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_tokens_terminal_ends_when_its_owner_loses_the_permission(db: PgPool) {
+	let w = World::with_recheck(db, Duration::from_millis(40)).await;
+	let (bob, _) = user_with_team(&w.app, "bob").await;
+	add_member(&w.db, w.team, "bob").await;
+	let set_role = |role: i64| {
+		sqlx::query(
+			"UPDATE team_members SET role_id = $1
+			WHERE team_id = $2 AND user_id = (SELECT id FROM users WHERE name = 'bob')",
+		)
+		.bind(role)
+		.bind(w.team)
+		.execute(&w.db)
+	};
+	set_role(3).await.unwrap();
+	let (secret, _) = make_token(&w, &bob, "shells", json!(["exec"])).await;
+	let mut ws = w.open(&w.path(), &secret).await.expect("an admin opens");
+	set_role(2).await.unwrap();
+	let notice = ended_with(&mut ws).await;
+	assert!(notice.contains("has ended"), "{notice}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_command_on_an_old_agent_is_refused_naming_the_server_and_version(db: PgPool) {
+	let state = tests::state(db.clone());
+	let socket = state.config.local_agent_socket.clone();
+	let app = crate::routes::routes(state).await.unwrap();
+	let agent = Router::new().route(
+		"/v1/health",
+		axum::routing::get(|| async {
+			axum::Json(json!({ "version": "0.1.9", "podman_version": "5", "features": [] }))
+		}),
+	);
+	let listener = UnixListener::bind(&socket).unwrap();
+	tokio::spawn(async move { axum::serve(listener, agent).await.unwrap() });
+	let (session, team) = user_with_team(&app, "alice").await;
+	let (_, project) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/projects"),
+		Some(&session),
+		Some(json!({ "name": "Web", "slug": "web" })),
+	)
+	.await;
+	let project = project["id"].as_i64().unwrap();
+	let server = tests::server_id(&db, team).await;
+	tests::seed_application_on(&db, project, server).await;
+	tests::insert_deployment(&db, 5002, 9001, "running", Some("img"), Some(CONTAINER)).await;
+
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+	let mut req = format!("ws://{addr}/ws/terminal/app-5002?team={team}&project={project}&exec=true")
+		.into_client_request()
+		.unwrap();
+	req.headers_mut().insert(
+		header::AUTHORIZATION,
+		format!("Bearer {session}").parse().unwrap(),
+	);
+	let stream = TcpStream::connect(addr).await.unwrap();
+	let Err(tokio_tungstenite::tungstenite::Error::Http(refused)) =
+		tokio_tungstenite::client_async(req, stream).await
+	else {
+		panic!("the command socket opened");
+	};
+	assert_eq!(refused.status(), StatusCode::CONFLICT);
+	let body = String::from_utf8_lossy(refused.body().as_deref().unwrap_or_default()).into_owned();
+	assert!(
+		body.contains("version 0.1.9") && body.contains("server local"),
+		"{body}"
+	);
 }

@@ -44,9 +44,12 @@ struct OpenQuery {
 	project: Option<ProjectId>,
 	cols: Option<u16>,
 	rows: Option<u16>,
+	/// Run a command the first frame names, not a shell.
+	#[serde(default)]
+	exec: bool,
 }
 
-/// Who is on the other end: a session cookie, or an API token (which needs `root`, checked
+/// Who is on the other end: a session cookie, or an API token (which needs `exec`, checked
 /// by [`service::prepare`]).
 async fn caller(s: &AppState, token: AppResult<SessionToken>) -> AppResult<Caller> {
 	let SessionToken(token) = token.map_err(|_| ServerError::InvalidToken)?;
@@ -96,7 +99,7 @@ async fn open(
 	};
 	let (cols, rows) = (q.cols.unwrap_or(80), q.rows.unwrap_or(24));
 	let who = prepared.who();
-	let (session, agent) = match service::open(&s, prepared, cols, rows).await {
+	let (session, agent) = match service::open(&s, prepared, cols, rows, q.exec).await {
 		Ok(opened) => opened,
 		Err(e) => return e.into_response(),
 	};
@@ -105,7 +108,13 @@ async fn open(
 		// A terminal is a shell in a container: it does not outlive the access that opened it.
 		let ended = async {
 			// `caller` answered, so there is a credential.
-			if let Some(token) = &raw {
+			let Some(token) = &raw else { return };
+			if token.starts_with(tokens::PREFIX) {
+				tokio::select! {
+					() = access::ended(&s, token, who) => {}
+					() = service::permission_lost(&s, who) => {}
+				}
+			} else {
 				access::ended(&s, token, who).await;
 			}
 		};

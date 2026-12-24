@@ -116,3 +116,90 @@ async fn env_vars_api_bulk_needs_the_write_scope(db: PgPool) {
 	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
 	assert_eq!(crate::tests::count(&db, "env_vars").await, 0);
 }
+
+/// The audit rows of `env.reveal`, as whole text.
+async fn reveals(db: &PgPool) -> Vec<String> {
+	sqlx::query_scalar("SELECT to_jsonb(a)::text FROM audit_events a WHERE action = 'env.reveal'")
+		.fetch_all(db)
+		.await
+		.unwrap()
+}
+
+async fn token(app: &Router, session: &str, team: i64, name: &str, scopes: Value) -> String {
+	let (s, made) = call(
+		app,
+		"POST",
+		&format!("/api/v1/teams/{team}/api-tokens"),
+		Some(session),
+		Some(json!({ "name": name, "scopes": scopes })),
+	)
+	.await;
+	assert!(s.is_success(), "{s} {made}");
+	made["secret"].as_str().unwrap().to_owned()
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn env_vars_api_resolved_needs_read_sensitive_and_audits_every_call(db: PgPool) {
+	let app = app(db.clone()).await;
+	let (session, team) = user_with_team(&app, "alice").await;
+	let url = env_url(&app, &db, &session, team).await;
+	let project: i64 = url.split('/').nth(6).unwrap().parse().unwrap();
+	let (s, out) = call(
+		&app,
+		"POST",
+		&format!("/api/v1/teams/{team}/projects/{project}/databases"),
+		Some(&session),
+		Some(json!({ "name": "pg", "engine": "postgres",
+			"server_id": local_server_id(&db, team).await })),
+	)
+	.await;
+	assert!(s.is_success(), "{s} {out}");
+	let (s, out) = call(
+		&app,
+		"POST",
+		&format!("{url}/bulk"),
+		Some(&session),
+		Some(json!({ "text": "PLAIN=hunter2\nHOST=${{db.pg.name}}\n" })),
+	)
+	.await;
+	assert!(s.is_success(), "{s} {out}");
+	let (s, out) = call(
+		&app,
+		"POST",
+		&url,
+		Some(&session),
+		Some(json!({ "key": "VAULTED", "value": "${{secret.vault.app/key}}" })),
+	)
+	.await;
+	assert!(s.is_success(), "{s} {out}");
+
+	let resolved = format!("{url}/resolved");
+	let narrow = token(&app, &session, team, "narrow", json!(["read", "write", "exec"])).await;
+	let (s, out) = call(&app, "GET", &resolved, Some(&narrow), None).await;
+	assert_eq!(s, StatusCode::FORBIDDEN);
+	assert!(out.to_string().contains("read:sensitive"), "{out}");
+	assert!(!out.to_string().contains("hunter2"), "{out}");
+	assert!(reveals(&db).await.is_empty());
+
+	let may = token(&app, &session, team, "may", json!(["read:sensitive"])).await;
+	for calls in 1..=2 {
+		let (s, out) = call(&app, "GET", &resolved, Some(&may), None).await;
+		assert_eq!(s, StatusCode::OK, "{out}");
+		assert_eq!(out["variables"]["PLAIN"], json!("hunter2"));
+		assert_eq!(out["variables"]["HOST"].as_str().map(str::is_empty), Some(false));
+		assert_eq!(out["variables"].get("VAULTED"), None);
+		assert_eq!(out["unresolved"], json!(["VAULTED"]));
+		let rows = reveals(&db).await;
+		assert_eq!(rows.len(), calls);
+		assert!(rows[0].contains("PLAIN") && !rows[0].contains("hunter2"), "{rows:?}");
+	}
+
+	// The token's owner must be someone who may reveal: a member who may only read may not.
+	let bob = crate::tests::signup(&app, "bob").await;
+	crate::tests::join_by_invite(&app, &session, team, &bob, "bob@example.com", 2).await;
+	let bobs = token(&app, &bob, team, "bobs", json!(["read:sensitive"])).await;
+	let (s, out) = call(&app, "GET", &resolved, Some(&bobs), None).await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{out}");
+	assert!(!out.to_string().contains("hunter2"), "{out}");
+	assert_eq!(reveals(&db).await.len(), 2);
+}

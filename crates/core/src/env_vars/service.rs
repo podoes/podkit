@@ -130,6 +130,67 @@ pub async fn remove(
 	Ok(id)
 }
 
+/// What an application's variables resolve to, for a person to run something with.
+#[derive(Default)]
+pub struct Revealed {
+	pub variables: BTreeMap<String, String>,
+	/// The variables left out because they read a secret provider, which only a deploy does.
+	pub unresolved: Vec<String>,
+}
+
+/// The values of the application's variables, its own and the shared ones it inherits, with
+/// database and external references replaced. Each call is one `env.reveal` audit row.
+///
+/// Needs `read env_var` and `update env_var`, and for what the variables refer to, what
+/// writing such a reference takes ([`shared_env::service::authorize_refs`]). The caller
+/// checks that a token may reveal.
+pub async fn reveal(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	app: ApplicationId,
+) -> AppResult<Revealed> {
+	authorize(&s.db, user, team, Action::Read, Resource::EnvVar).await?;
+	authorize(&s.db, user, team, Action::Update, Resource::EnvVar).await?;
+	let app = scope::application(&s.db, team, project, app).await?;
+	let mut own = Vec::new();
+	for row in super::list(&s.db, app.id).await? {
+		let value = s.secrets.decrypt(&row.value).map_err(|e| {
+			tracing::error!(application = app.id.0, "env var {} decrypt failed: {e}", row.key);
+			ServerError::Internal
+		})?;
+		own.push((row.key, value));
+	}
+	shared_env::service::authorize_refs(&s.db, user, team, own.iter().map(|(_, v)| v.as_str()))
+		.await?;
+	let env = resolve::app_env(s, app.project_id, app.environment_id, own)
+		.await
+		.map_err(|e| ServerError::Validation(e.to_string()))?;
+	let mut revealed = Revealed::default();
+	for (key, value) in env {
+		if resolve::holds_secret(&value) {
+			revealed.unresolved.push(key);
+		} else {
+			revealed.variables.insert(key, value);
+		}
+	}
+	audit::log(
+		&s.db,
+		user,
+		team,
+		"env.reveal",
+		Target::new("application", app.id)
+			.named(&app.slug)
+			.in_project(project),
+		Diff::new()
+			.set("keys", revealed.variables.keys().cloned().collect::<Vec<_>>())
+			.secret("values"),
+	)
+	.await;
+	Ok(revealed)
+}
+
 /// The variables of the application that hold a literal copy of a connection string of a
 /// database in its environment: variable to database name. Needs `read env_var` and
 /// `read database`. The values are read here and never leave the function.

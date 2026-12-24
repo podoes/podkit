@@ -829,10 +829,12 @@ name = "cli"
 version = "0.2.0"
 dependencies = [
  "axum",
+ "futures-util",
  "reqwest",
  "rustls",
  "serde_json",
  "tokio",
+ "tokio-tungstenite 0.30.0",
 ]
 
 [[package]]

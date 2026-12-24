@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::api::{Api, EXIT_DEPLOY_FAILED, Fail, Result};
 use crate::args::{Place, Wait};
 use crate::config::{self, Config, Settings, Source};
+use crate::session::{self, Exec};
 use crate::{dotenv, sse};
 
 /// How often a deploy's status is asked for while it has no log to follow.
@@ -1199,6 +1200,477 @@ pub async fn env_pull(ctx: &Ctx, place: &Place, app: &str, file: &str, force: bo
 				""
 			}
 		);
+	}
+	Ok(())
+}
+
+// --- one variable ----------------------------------------------------------------------------
+
+/// `podkit env ls`: the names.
+///
+/// # Errors
+/// When podkit refuses.
+pub async fn env_ls(ctx: &Ctx, place: &Place, app: &str, json: bool) -> Result<()> {
+	let app = ctx.app(place, app).await?;
+	let vars = ctx.api.get(&format!("{}/env-vars", app.path())).await?;
+	if json {
+		print_json(&vars);
+		return Ok(());
+	}
+	for var in vars.as_array().into_iter().flatten() {
+		println!("{}", text(var, "key"));
+	}
+	Ok(())
+}
+
+/// The value of `key` from stdin: typed without echo, or piped, less its last newline.
+fn read_value(key: &str) -> Result<String> {
+	let mut stdin = std::io::stdin();
+	let typed = stdin.is_terminal();
+	let mut value = String::new();
+	let read = if typed {
+		eprint!("Value of {key}: ");
+		let _ = std::io::stderr().flush();
+		let hidden = stty("-echo");
+		let read = stdin.read_line(&mut value);
+		if hidden {
+			stty("echo");
+			eprintln!();
+		}
+		read
+	} else {
+		stdin.read_to_string(&mut value)
+	};
+	read.map_err(|e| Fail::new(format!("could not read the value from stdin: {e}")))?;
+	if value.ends_with('\n') {
+		value.pop();
+		if value.ends_with('\r') {
+			value.pop();
+		}
+	}
+	if value.is_empty() {
+		return Err(Fail::usage(format!(
+			"stdin held no value; to set an empty one say {key}="
+		)));
+	}
+	Ok(value)
+}
+
+/// `podkit env set`.
+///
+/// # Errors
+/// When there is no value to read or podkit refuses.
+pub async fn env_set(
+	ctx: &Ctx,
+	place: &Place,
+	app: &str,
+	key: &str,
+	value: Option<String>,
+) -> Result<()> {
+	let app = ctx.app(place, app).await?;
+	let value = match value {
+		Some(value) => value,
+		None => read_value(key)?,
+	};
+	ctx.api
+		.post(
+			&format!("{}/env-vars", app.path()),
+			Some(&json!({ "key": key, "value": value })),
+		)
+		.await?;
+	println!(
+		"Set {key}. It takes effect on the next deploy: podkit deploy {}",
+		app.slug()
+	);
+	Ok(())
+}
+
+/// `podkit env unset`.
+///
+/// # Errors
+/// When the application has no such variable or podkit refuses.
+pub async fn env_unset(ctx: &Ctx, place: &Place, app: &str, key: &str) -> Result<()> {
+	let app = ctx.app(place, app).await?;
+	let base = format!("{}/env-vars", app.path());
+	let vars = ctx.api.get(&base).await?;
+	let var = vars
+		.as_array()
+		.into_iter()
+		.flatten()
+		.find(|v| v["key"].as_str() == Some(key))
+		.ok_or_else(|| Fail::usage(format!("{} has no variable {key}", app.slug())))?;
+	ctx.api.delete(&format!("{base}/{}", id_of(var))).await?;
+	println!(
+		"Deleted {key}. It takes effect on the next deploy: podkit deploy {}",
+		app.slug()
+	);
+	Ok(())
+}
+
+// --- run ----------------------------------------------------------------------------------
+
+/// The variables `run` gives a command, and the names left out of them.
+async fn revealed(ctx: &Ctx, app: &AppRef) -> Result<(BTreeMap<String, String>, Vec<String>)> {
+	let answer = ctx
+		.api
+		.get(&format!("{}/env-vars/resolved", app.path()))
+		.await
+		.map_err(|mut f| {
+			f.message = format!(
+				"{}. run needs a token with read:sensitive whose owner may update variables; no values were received and nothing was run",
+				f.message
+			);
+			f
+		})?;
+	let variables = answer["variables"]
+		.as_object()
+		.ok_or_else(|| Fail::new("podkit answered without the variables"))?
+		.iter()
+		.filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
+		.collect();
+	let unresolved = answer["unresolved"]
+		.as_array()
+		.into_iter()
+		.flatten()
+		.filter_map(|v| v.as_str().map(str::to_owned))
+		.collect();
+	Ok((variables, unresolved))
+}
+
+/// `podkit run`. On Unix the command takes this process's place, so its exit status and the
+/// signals it gets are its own.
+///
+/// # Errors
+/// When podkit will not reveal the variables or the command cannot be run; on other systems
+/// also the command's own failing status.
+pub async fn run(ctx: &Ctx, place: &Place, app: &str, argv: &[String]) -> Result<()> {
+	let app = ctx.app(place, app).await?;
+	let (variables, unresolved) = revealed(ctx, &app).await?;
+	if !unresolved.is_empty() {
+		eprintln!(
+			"podkit: left out, because only a deploy reads secret providers: {}",
+			unresolved.join(", ")
+		);
+	}
+	let [program, args @ ..] = argv else {
+		return Err(Fail::usage("name the command after --"));
+	};
+	let mut command = std::process::Command::new(program);
+	command.args(args).envs(&variables);
+	let failed = |e: std::io::Error| Fail {
+		code: 127,
+		message: format!("could not run {program}: {e}"),
+	};
+	#[cfg(unix)]
+	{
+		use std::os::unix::process::CommandExt as _;
+		Err(failed(command.exec()))
+	}
+	#[cfg(not(unix))]
+	{
+		let status = command.status().map_err(failed)?;
+		exited(status.code().map_or(1, i64::from))
+	}
+}
+
+// --- exec, shell, connect --------------------------------------------------------------------
+
+/// The exit status of a command run elsewhere, as ours.
+///
+/// # Errors
+/// When it is not zero; the message is empty, the command has said what went wrong.
+pub fn exited(code: i64) -> Result<()> {
+	if code == 0 {
+		return Ok(());
+	}
+	Err(Fail {
+		code: u8::try_from(code).ok().filter(|c| *c != 0).unwrap_or(1),
+		message: String::new(),
+	})
+}
+
+/// A container a terminal can be opened in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+	/// The terminal's name for it: `app-12`, `database-3` or `stack-5-web`.
+	pub resource: String,
+	/// The team's id.
+	pub team: i64,
+	/// The project's id.
+	pub project: i64,
+}
+
+impl Target {
+	/// The terminal's WebSocket, for a window of this size.
+	#[must_use]
+	pub fn path(&self, exec: bool, (cols, rows): (u16, u16)) -> String {
+		format!(
+			"/ws/terminal/{}?team={}&project={}&cols={cols}&rows={rows}{}",
+			self.resource,
+			self.team,
+			self.project,
+			if exec { "&exec=true" } else { "" }
+		)
+	}
+}
+
+/// Every `kind` (`applications`, `databases`, `stacks`) of the projects searched, with its
+/// project.
+async fn every(ctx: &Ctx, place: &Place, kind: &str) -> Result<(i64, Vec<(Value, Value)>)> {
+	let team = id_of(&ctx.team(place).await?);
+	let projects = ctx.projects(team).await?;
+	let searched: Vec<&Value> = match ctx.wanted_project(place) {
+		Some(p) => vec![pick(&projects, Some(p), "project", "--project")?],
+		None => projects.iter().collect(),
+	};
+	let mut all = Vec::new();
+	for project in searched {
+		let list = ctx
+			.api
+			.get(&format!("/teams/{team}/projects/{}/{kind}", id_of(project)))
+			.await?;
+		for item in list.as_array().into_iter().flatten() {
+			all.push((project.clone(), item.clone()));
+		}
+	}
+	Ok((team, all))
+}
+
+/// A database is named by its name or id.
+fn database_named(database: &Value, wanted: &str) -> bool {
+	database["name"].as_str() == Some(wanted) || names(database, wanted)
+}
+
+/// The one of `found`, or why there is none.
+fn only<T>(mut found: Vec<T>, wanted: &str, hint: &str) -> Result<T> {
+	match found.len() {
+		1 => Ok(found.remove(0)),
+		0 => Err(Fail::usage(format!("nothing is called {wanted}; {hint}"))),
+		_ => Err(Fail::usage(format!(
+			"several things are called {wanted}; {hint}"
+		))),
+	}
+}
+
+/// What `exec` was asked for: an application or database, or `<stack>/<service>`.
+async fn target(ctx: &Ctx, place: &Place, wanted: &str) -> Result<Target> {
+	const HINT: &str = "say app:<name>, db:<name> or <stack>/<service>, or pick the project with --project";
+	if let Some((stack, service)) = wanted.split_once('/') {
+		let (team, stacks) = every(ctx, place, "stacks").await?;
+		let found: Vec<Target> = stacks
+			.iter()
+			.filter(|(_, s)| s["name"].as_str() == Some(stack) || names(s, stack))
+			.map(|(p, s)| Target {
+				resource: format!("stack-{}-{service}", id_of(s)),
+				team,
+				project: id_of(p),
+			})
+			.collect();
+		return only(found, stack, "pick the project with --project");
+	}
+	let (kinds, name): (&[&str], &str) = match wanted.split_once(':') {
+		Some(("app", name)) => (&["applications"], name),
+		Some(("db", name)) => (&["databases"], name),
+		_ => (&["applications", "databases"], wanted),
+	};
+	let mut found = Vec::new();
+	for &kind in kinds {
+		let (team, items) = every(ctx, place, kind).await?;
+		for (project, item) in items {
+			let (prefix, matches) = if kind == "applications" {
+				("app", names(&item, name))
+			} else {
+				("database", database_named(&item, name))
+			};
+			if matches {
+				found.push(Target {
+					resource: format!("{prefix}-{}", id_of(&item)),
+					team,
+					project: id_of(&project),
+				});
+			}
+		}
+	}
+	only(found, name, HINT)
+}
+
+async fn attach(ctx: &Ctx, target: &Target, argv: &[String]) -> Result<()> {
+	let interactive = std::io::stdin().is_terminal();
+	if argv.is_empty() && !(interactive && std::io::stdout().is_terminal()) {
+		return Err(Fail::usage(
+			"a shell needs a terminal; to run a command say: podkit exec <target> -- <command>",
+		));
+	}
+	let tty = interactive && std::io::stdout().is_terminal();
+	let size = if tty { session::window() } else { (80, 24) };
+	let command = (!argv.is_empty()).then_some(Exec { argv, tty });
+	let socket = ctx.api.socket(&target.path(command.is_some(), size)).await?;
+	exited(session::local(socket, command, tty).await?)
+}
+
+/// `podkit exec` and `podkit shell`.
+///
+/// # Errors
+/// When there is no such container, podkit refuses, or the command fails.
+pub async fn exec(ctx: &Ctx, place: &Place, wanted: &str, argv: &[String]) -> Result<()> {
+	let target = target(ctx, place, wanted).await?;
+	attach(ctx, &target, argv).await
+}
+
+/// The client of an engine, run in the database's own container. The password is read there,
+/// from the container's environment: it is on no command line.
+///
+/// # Errors
+/// For an engine this command line does not know.
+pub fn client_command(engine: &str) -> Result<Vec<String>> {
+	let sh = |script: &str| ["sh", "-c", script].map(String::from).to_vec();
+	Ok(match engine {
+		"postgres" => sh(r#"exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB""#),
+		"mysql" => sh(r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE""#),
+		"redis" => sh(r#"REDISCLI_AUTH="$REDIS_PASSWORD" exec redis-cli"#),
+		// mongosh takes a password only on its command line or typed, so it signs in from
+		// inside, where the script names the variables without holding them.
+		"mongodb" => [
+			"mongosh",
+			"--quiet",
+			"--nodb",
+			"--shell",
+			"--eval",
+			"db = connect('mongodb://127.0.0.1:27017/admin'); \
+			 db.auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD); \
+			 db = db.getSiblingDB(process.env.MONGO_INITDB_DATABASE || 'admin')",
+		]
+		.map(String::from)
+		.to_vec(),
+		other => {
+			return Err(Fail::new(format!(
+				"this podkit has no client for {other}; update it, or use podkit exec"
+			)));
+		}
+	})
+}
+
+/// `podkit connect`.
+///
+/// # Errors
+/// As [`exec`].
+pub async fn connect(ctx: &Ctx, place: &Place, wanted: &str) -> Result<()> {
+	let (team, databases) = every(ctx, place, "databases").await?;
+	let found = databases
+		.into_iter()
+		.filter(|(_, d)| database_named(d, wanted))
+		.collect();
+	let (project, database) = only(found, wanted, "name a database, and its --project")?;
+	let target = Target {
+		resource: format!("database-{}", id_of(&database)),
+		team,
+		project: id_of(&project),
+	};
+	attach(ctx, &target, &client_command(&text(&database, "engine"))?).await
+}
+
+// --- status ---------------------------------------------------------------------------------
+
+/// What `podkit status --json` prints.
+///
+/// # Errors
+/// When podkit refuses.
+pub async fn status_report(ctx: &Ctx, place: &Place) -> Result<Value> {
+	let (team, apps) = every(ctx, place, "applications").await?;
+	let (_, databases) = every(ctx, place, "databases").await?;
+	// Names are a nicety: someone who may not list servers still gets the rest.
+	let servers = ctx
+		.api
+		.get(&format!("/teams/{team}/servers"))
+		.await
+		.unwrap_or_default();
+	let server = |id: &Value| {
+		servers
+			.as_array()
+			.into_iter()
+			.flatten()
+			.find(|s| s["id"] == *id)
+			.map_or_else(|| id.to_string(), |s| text(s, "name"))
+	};
+	let mut applications = Vec::new();
+	for (project, app) in &apps {
+		let deployments = ctx
+			.api
+			.get(&format!(
+				"/teams/{team}/projects/{}/applications/{}/deployments",
+				id_of(project),
+				id_of(app)
+			))
+			.await?;
+		let latest = deployments.as_array().and_then(|d| d.first()).map(|d| {
+			json!({
+				"id": d["id"],
+				"status": d["status"],
+				"commit_sha": d["commit_sha"],
+				"health": d["health"],
+			})
+		});
+		applications.push(json!({
+			"project": project["slug"],
+			"id": app["id"],
+			"slug": app["slug"],
+			"server": server(&app["server_id"]),
+			"deployment": latest,
+		}));
+	}
+	let databases: Vec<Value> = databases
+		.iter()
+		.map(|(project, database)| {
+			json!({
+				"project": project["slug"],
+				"id": database["id"],
+				"name": database["name"],
+				"engine": database["engine"],
+				"version": database["version"],
+				"status": database["status"],
+				"server": server(&database["server_id"]),
+			})
+		})
+		.collect();
+	Ok(json!({ "applications": applications, "databases": databases }))
+}
+
+/// `podkit status`.
+///
+/// # Errors
+/// When podkit refuses.
+pub async fn status(ctx: &Ctx, place: &Place, json: bool) -> Result<()> {
+	let report = status_report(ctx, place).await?;
+	if json {
+		print_json(&report);
+		return Ok(());
+	}
+	let or_dash = |v: &Value| v.as_str().unwrap_or("-").to_owned();
+	let header = |cells: &[&str]| cells.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>();
+	let mut rows = vec![header(&["APP", "PROJECT", "STATUS", "HEALTH", "SERVER"])];
+	for app in report["applications"].as_array().into_iter().flatten() {
+		rows.push(vec![
+			text(app, "slug"),
+			text(app, "project"),
+			or_dash(&app["deployment"]["status"]),
+			or_dash(&app["deployment"]["health"]),
+			text(app, "server"),
+		]);
+	}
+	print!("{}", table(&rows));
+	let databases = report["databases"].as_array().filter(|d| !d.is_empty());
+	if let Some(databases) = databases {
+		let mut rows = vec![header(&["DATABASE", "PROJECT", "ENGINE", "STATUS", "SERVER"])];
+		for database in databases {
+			rows.push(vec![
+				text(database, "name"),
+				text(database, "project"),
+				format!("{} {}", text(database, "engine"), text(database, "version")),
+				text(database, "status"),
+				text(database, "server"),
+			]);
+		}
+		print!("\n{}", table(&rows));
 	}
 	Ok(())
 }
