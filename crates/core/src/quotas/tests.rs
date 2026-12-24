@@ -862,7 +862,7 @@ async fn quotas_usage_exports_as_csv_and_the_export_is_audited(db: PgPool) {
 	);
 	let row = lines.next().unwrap();
 	assert!(
-		row.ends_with(",120.5,0.0000,0.0000,0.0000,0,42,0.00"),
+		row.ends_with(",120.5,0.0000,0.0000,0.0000,0,42,0.00,0.0000"),
 		"{row}"
 	);
 	assert!(lines.next().is_none());
