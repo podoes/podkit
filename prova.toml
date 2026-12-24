@@ -160,6 +160,12 @@ run = ["bin/podkit-e2e", "scenario", "databases.pooler.live"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "databases.dataview.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.dataview.live"]
+timeout_secs = 1200
+
+[[scenario]]
 id = "failover.edge"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "failover.edge"]
@@ -436,6 +442,13 @@ title = "Pool the connections of a Postgres database with PgBouncer"
 doc = "docs/pooling.md"
 paths = ["crates/core/src/databases/pooler.rs", "agent/src/pooler.rs"]
 scenarios = ["databases.pooler.live"]
+
+[[feature]]
+id = "database_data_view"
+title = "Browse the tables of a database, run read-only SQL and edit single rows"
+doc = "docs/data-view.md"
+paths = ["crates/core/src/databases/data.rs", "crates/core/src/databases/data/**", "crates/proto/src/data.rs", "agent/src/data.rs", "agent/src/data/**", "crates/ui/src/pages/databases/data.rs", "crates/ui/src/pages/databases/data/**"]
+scenarios = ["databases.dataview.live"]
 
 [[feature]]
 id = "shared_env"
