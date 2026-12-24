@@ -449,7 +449,7 @@ doc = "docs/design/runtime.md"
 paths = ["agent/src/runtimes.rs"]
 scenarios = ["servers.remote.rootless", "servers.remote.rootful"]
 unproven = [
-	{ what = "a runsc container on rootless Podman: exec, file copy, network none, egress rules, memory and process limits", issue = 460, blocks_release = false },
+	{ what = "a runsc container on rootless Podman: exec, file copy, network none, egress rules, memory and process limits", issue = 579, blocks_release = false },
 ]
 
 [[feature]]

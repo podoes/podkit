@@ -1,8 +1,8 @@
 # Runtime seam, capability report and OCI runtime class (spike, #459)
 
 Status: **accepted by the owner on 2026-12-24.** The capability report and the libpod
-create are in the agent; #460 builds on them. The decision is to stay on Podman, add a runtime class for sandboxes only, and report what an
-agent can do the way it already does.
+create are in the agent; #460 builds on them. The decision is to stay on Podman, add a runtime
+class for sandboxes only, and report what an agent can do the way it already does.
 
 ## Decision in short
 
