@@ -179,6 +179,11 @@ async fn revealable(db: &PgPool) -> (Router, String, i64, String) {
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn env_vars_api_resolved_needs_a_token_with_read_sensitive(db: PgPool) {
 	let (app, session, team, resolved) = revealable(&db).await;
+	// A secret reference has a refusal of its own; a literal value has only this one.
+	sqlx::query("DELETE FROM env_vars WHERE key = 'VAULTED'")
+		.execute(&db)
+		.await
+		.unwrap();
 	let narrow = token(&app, &session, team, "narrow", json!(["read", "write", "exec"])).await;
 	let (s, out) = call(&app, "GET", &resolved, Some(&narrow), None).await;
 	assert_eq!(s, StatusCode::FORBIDDEN, "{out}");
