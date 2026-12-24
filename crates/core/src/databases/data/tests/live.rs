@@ -320,6 +320,18 @@ SQL"#);
 	let data = live.database("postgres", &pg).await;
 	browse_and_edit(&live, &data, "Odd \"s\"", "t.\\x; --").await;
 
+	// A child table may repeat the parent's key: an edit that would change both changes neither.
+	let (ok, out) = pg.sh(
+		"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit -c \"CREATE TABLE parent (id int PRIMARY KEY); \
+		 CREATE TABLE child () INHERITS (parent); INSERT INTO parent VALUES (1); INSERT INTO child VALUES (1)\"",
+	);
+	assert!(ok, "{out}");
+	let both = json!({ "schema": "public", "table": "parent", "kind": "delete",
+		"old": { "id": "1" }, "set": {}, "confirm": "parent" });
+	assert_eq!(live.change(&data, both).await, StatusCode::CONFLICT);
+	let count = "psql -At -U podkit -d podkit -c 'SELECT count(*) FROM parent'";
+	assert_eq!(pg.sh(count).1, "2");
+
 	let mysql = Container::start(
 		&live.socket,
 		"mysql",

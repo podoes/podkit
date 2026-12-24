@@ -202,6 +202,8 @@ async fn postgres(image: &str, tag: &str) {
 		"SET default_transaction_read_only = off",
 		"SELECT set_config('transaction_read_only', 'off', true)",
 		"SELECT nextval('nothing')",
+		"ALTER ROLE podkit_ro PASSWORD 'x'",
+		"SELECT pg_logical_emit_message(false, 'a', 'b')",
 		"SELECT lo_create(0)",
 		"COPY t TO PROGRAM 'touch /tmp/escaped'",
 		"SELECT pg_read_file('/etc/passwd')",
@@ -282,6 +284,21 @@ async fn postgres(image: &str, tag: &str) {
 		assert!(started.elapsed() < Duration::from_secs(10), "still running");
 		tokio::time::sleep(Duration::from_millis(200)).await;
 	}
+
+	// Neither a refused read nor a failed write leaves its words in the server's log.
+	let secret = "SELECT 'kept-out-of-the-log'::int";
+	assert!(db.query(engine, secret, 10).await.is_err());
+	let write = DataRequest {
+		engine,
+		sql: "INSERT INTO t (id, a) VALUES (1, 'kept-out-of-the-log');".to_owned(),
+		write: true,
+		timeout_s: 10,
+	};
+	let refused = run(&db.docker, &db.name, &write).await.unwrap_err();
+	assert!(refused.contains("duplicate key"), "{refused}");
+	let logs = podman(&db.socket, &["logs", &db.name]);
+	let logs = [logs.stdout, logs.stderr].concat();
+	assert!(!String::from_utf8_lossy(&logs).contains("kept-out-of-the-log"));
 
 	// A table anyone may write makes the role one that can write: refused.
 	pg_admin(&db, "GRANT INSERT ON t TO PUBLIC");

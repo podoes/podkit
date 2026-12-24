@@ -261,7 +261,11 @@ fn unchanged(engine: Engine, old: &[Field<'_>]) -> AppResult<String> {
 
 fn matched(engine: Engine, statement: &str) -> String {
 	if engine == Engine::Postgres {
-		format!("{statement};\n\\echo pk:n :ROW_COUNT")
+		// A table others inherit from can hold the key twice: more than one row is undone.
+		format!(
+			"BEGIN;\n{statement};\n\\set pk_n :ROW_COUNT\nSELECT :pk_n <= 1 AS pk_one \\gset\n\
+			 \\if :pk_one\nCOMMIT;\n\\else\nROLLBACK;\n\\endif\n\\echo pk:n :pk_n"
+		)
 	} else {
 		format!("START TRANSACTION;\n{statement};\nSELECT CONCAT('pk:n ', ROW_COUNT());\nCOMMIT;")
 	}

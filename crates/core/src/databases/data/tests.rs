@@ -392,9 +392,11 @@ async fn rows_change_only_with_write_mode_a_key_and_the_table_name(db: PgPool) {
 	assert!(write);
 	assert_eq!(
 		query,
-		"UPDATE \"public\".\"t\" AS pk_row SET \"note\" = E'secret new note' WHERE \"id\" = E'1' \
+		"BEGIN;\nUPDATE \"public\".\"t\" AS pk_row SET \"note\" = E'secret new note' WHERE \"id\" = E'1' \
 		 AND (SELECT jsonb_object_agg(key, value) FROM json_each_text(row_to_json(pk_row.*))) = \
-		 E'{\"id\":\"1\",\"note\":\"hi\"}'::jsonb;\n\\echo pk:n :ROW_COUNT"
+		 E'{\"id\":\"1\",\"note\":\"hi\"}'::jsonb;\n\\set pk_n :ROW_COUNT\n\
+		 SELECT :pk_n <= 1 AS pk_one \\gset\n\\if :pk_one\nCOMMIT;\n\\else\nROLLBACK;\n\\endif\n\
+		 \\echo pk:n :pk_n"
 	);
 	assert_eq!(
 		f.audit("database.row.update").await,

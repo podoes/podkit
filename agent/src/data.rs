@@ -54,14 +54,22 @@ BEGIN
 			NOBYPASSRLS INHERIT PASSWORD NULL;
 	END IF;
 	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'podkit_ro'
-		AND 'default_transaction_read_only=on' = ANY (rolconfig)) THEN
+		AND ARRAY['default_transaction_read_only=on', 'log_statement=none',
+			'log_min_duration_statement=-1', 'log_min_error_statement=panic',
+			'log_min_messages=panic'] <@ rolconfig) THEN
 		ALTER ROLE podkit_ro SET default_transaction_read_only = on;
+		-- What is read, and the statement that read it, stay out of the server's log.
+		ALTER ROLE podkit_ro SET log_statement = 'none';
+		ALTER ROLE podkit_ro SET log_min_duration_statement = -1;
+		ALTER ROLE podkit_ro SET log_min_error_statement = 'panic';
+		ALTER ROLE podkit_ro SET log_min_messages = 'panic';
 	END IF;
 	IF NOT pg_has_role('podkit_ro', 'pg_read_all_data', 'MEMBER') THEN
 		GRANT pg_read_all_data TO podkit_ro;
 	END IF;
 	SELECT string_agg(quote_ident(rolname), ', ') INTO others FROM pg_roles
-		WHERE rolname <> 'podkit_ro' AND rolname !~ '^pg_' AND NOT rolsuper;
+		-- podkit's own logins need none of it, and a dump that named them would not restore.
+		WHERE rolname NOT IN ('podkit_ro', 'podkit_pooler') AND rolname !~ '^pg_' AND NOT rolsuper;
 	IF EXISTS (SELECT 1 FROM pg_database d,
 		aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
 		WHERE d.datname = current_database() AND a.grantee = 0 AND a.privilege_type = 'TEMPORARY') THEN
@@ -593,7 +601,10 @@ async fn write(
 		(
 			format!("{WAIT}{}", postgres_sh("\"$POSTGRES_USER\"", "")),
 			format!(
-				"\\set QUIET 1\nSET statement_timeout = {};\n{}\n\\q\n",
+				// The statement holds row values: it stays out of the server's log.
+				"\\set QUIET 1\nSET log_statement = 'none';\nSET log_min_duration_statement = -1;\n\
+				 SET log_min_error_statement = 'panic';\nSET log_min_messages = 'panic';\n\
+				 SET statement_timeout = {};\n{}\n\\q\n",
 				seconds * 1000,
 				request.sql
 			),
