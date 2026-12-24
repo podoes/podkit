@@ -347,6 +347,9 @@ struct TraefikPlan {
 	env: Vec<(String, String)>,
 	/// The binds of the DNS providers' secrets.
 	solver_binds: Vec<String>,
+	/// Whether it is limited to podkit's containers: held back while that would cut a route off,
+	/// and once applied it stays, whatever starts later.
+	filtered: bool,
 }
 
 /// Checks the configuration `ingress` describes for Traefik and prepares what it needs on the
@@ -362,7 +365,14 @@ async fn plan_traefik(
 
 	let file_provider = crate::remote_routes::present(data_dir).await?;
 	let tunnel = crate::tunnel::address(podman, data_dir).await?;
+	let filtered = podman
+		.inspect(TRAEFIK_CONTAINER_NAME)
+		.await?
+		.as_ref()
+		.is_some_and(is_filtered)
+		|| unlabelled_routed(podman).await?.is_empty();
 	let mut plan = TraefikPlan {
+		filtered,
 		file_provider,
 		tunnel,
 		env: Vec::new(),
@@ -392,16 +402,13 @@ async fn ensure_planned_traefik(
 		tunnel,
 		mut env,
 		solver_binds,
+		filtered,
 	} = plan;
-	let existing = podman.inspect(TRAEFIK_CONTAINER_NAME).await?;
-	// Held back while it would cut a route off; once applied it stays, whatever starts later.
-	let filtered =
-		existing.as_ref().is_some_and(is_filtered) || unlabelled_routed(podman).await?.is_empty();
 	let mut hash = config_hash(ingress, podman_socket, file_provider, tunnel);
 	if filtered {
 		hash = sha256_hex(&format!("{hash}|podkit-only"));
 	}
-	if let Some(info) = existing {
+	if let Some(info) = podman.inspect(TRAEFIK_CONTAINER_NAME).await? {
 		let current = info
 			.config
 			.and_then(|c| c.labels)

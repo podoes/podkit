@@ -2246,6 +2246,9 @@ mod ingress_setup_tests {
 				if method == Method::POST && path.ends_with("/networks/create") {
 					return (StatusCode::OK, r#"{"Id":"n","Warning":""}"#.to_owned());
 				}
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if path.contains("/images/") && path.ends_with("/json") {
 					return (StatusCode::OK, r#"{"Id":"sha256:0"}"#.to_owned());
 				}

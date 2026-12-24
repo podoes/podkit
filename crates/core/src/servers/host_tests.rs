@@ -542,7 +542,7 @@ async fn an_action_names_a_full_id_is_recorded_and_an_old_agent_is_named(db: PgP
 
 	let old = w.remote(w.bob_team).await;
 	let socket = w.state.config.local_agent_socket.with_file_name("old.sock");
-	fake_agent(&socket, r#""canary""#, Log::default());
+	fake_agent(&socket, r#""canary""#, "", Log::default());
 	w.state.agents.route_to(crate::ids::ServerId(old), socket);
 	let (s, body) = w
 		.call(
