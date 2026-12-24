@@ -113,19 +113,25 @@ async fn read_archive(
 		Option<OffsetDateTime>,
 	) -> Result<Plan, super::PlanError>,
 ) -> Result<(Plan, &'static engines::EngineSpec, Vec<WalObjectInfo>), JobFailure> {
-	let prefix = wal_prefix(&access.target, database.id);
+	let generation = databases::generation(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let prefix = wal_prefix(&access.target, database.id, generation);
 	let listed = s3::list(&state.outbound, &access.target, &access.secret, &prefix)
 		.await
 		.map_err(|e| failed(format!("cannot list the WAL archive: {e}")))?;
 	let bases = usable_bases(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	let completed: Vec<(String, OffsetDateTime)> =
-		sqlx::query_as("SELECT name, completed_at FROM pitr_wal_segments WHERE database_id = $1")
-			.bind(database.id)
-			.fetch_all(&state.db)
-			.await
-			.map_err(|e| db_failure(&e))?;
+	let completed: Vec<(String, OffsetDateTime)> = sqlx::query_as(
+		"SELECT name, completed_at FROM pitr_wal_segments
+			WHERE database_id = $1 AND generation = $2",
+	)
+	.bind(database.id)
+	.bind(generation)
+	.fetch_all(&state.db)
+	.await
+	.map_err(|e| db_failure(&e))?;
 	let wal = wal_objects(&prefix, &listed, &completed.into_iter().collect());
 	let chosen =
 		choose(&bases, &wal, database.pitr_archived_until).map_err(|e| failed(e.to_string()))?;
@@ -287,7 +293,7 @@ pub async fn run(
 
 	let request = PitrRestoreRequest {
 		image: spec.image(&database.version),
-		data_volume: data_volume(database.id),
+		data_volume: data_volume(database.id, 0),
 		wal_volume: wal_restore_volume(database.id),
 		plan: PitrPlan {
 			base_url: presign(&access, &chosen.base.key)?,

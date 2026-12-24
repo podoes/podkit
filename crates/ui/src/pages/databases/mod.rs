@@ -2,8 +2,8 @@
 //!
 //! A head (engine logo, kind, name with its status, then address, server and size, with
 //! Restart, Open console and a menu) over a row of tabs, each a page of its own: Overview
-//! (figures, pooling, the connection strings and who connects), Data and Upgrade (designed,
-//! coming later), Backups (see `pages::backups`), Monitoring, Logs (with the latest job)
+//! (figures, pooling, the connection strings and who connects), Data (see `data`), Upgrade (see
+//! `upgrade`), Backups (see `pages::backups`), Monitoring, Logs (with the latest job)
 //! and Settings, whose pages are the port and limits, the networks, security, the Quadlet
 //! units, the terminal, and the identifiers with the danger zone. The create flow is one
 //! page, `create`.
@@ -17,7 +17,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use crate::components::{TabItem, copy_field, tabs_with_soon};
+use crate::components::{TabItem, copy_field, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::{error, sse};
@@ -32,9 +32,9 @@ use podkit_core::projects::Project;
 use podkit_core::state::AppState;
 
 mod advanced;
-mod coming;
 mod connection;
 mod create;
+mod data;
 mod general;
 mod header;
 mod logs;
@@ -44,6 +44,7 @@ mod quadlet_tab;
 
 mod security;
 mod terminal_tab;
+mod upgrade;
 pub(crate) use general::{SettingsSignals, schedule_hint};
 pub(crate) use header::{reloaded, resource_head};
 
@@ -63,7 +64,8 @@ pub fn router() -> Router<AppState> {
 		.merge(security::router())
 		.merge(quadlet_tab::router())
 		.merge(advanced::router())
-		.merge(coming::router())
+		.merge(upgrade::router())
+		.merge(data::router())
 }
 
 // --- urls and small pieces ----------------------------------------------------
@@ -287,18 +289,17 @@ impl Tab {
 	}
 
 	/// What a person must be allowed for the tab to be shown (and its page to open). The
-	/// rows of tables and an upgrade are as sensitive as the password, so they need the same
-	/// permission as the connection strings.
+	/// rows of tables are as sensitive as the password, so they need the same permission as
+	/// the connection strings. An upgrade has a permission of its own.
 	pub(crate) fn allowed(self, ctx: &TeamCtx) -> bool {
 		let can = |action, resource| ctx.perms.can(action, resource);
 		match self {
 			Self::General | Self::Logs | Self::Settings => true,
 			Self::Terminal => can(Action::Create, Resource::Terminal),
-			Self::Connection | Self::Data | Self::Upgrade => {
-				can(Action::Update, Resource::Database)
-			}
+			Self::Connection => can(Action::Update, Resource::Database),
+			Self::Upgrade => can(Action::Read, Resource::DatabaseUpgrade),
 			Self::Backups => can(Action::Read, Resource::Backup),
-			Self::Monitoring | Self::Networks => can(Action::Read, Resource::Database),
+			Self::Data | Self::Monitoring | Self::Networks => can(Action::Read, Resource::Database),
 			Self::Security => can(Action::Read, Resource::Scan),
 			Self::Quadlet => crate::pages::quadlet::tab_allowed(ctx, Resource::Database),
 			Self::Advanced => {
@@ -326,7 +327,7 @@ fn tab_row(ctx: &TeamCtx, database: &Database, active: Tab) -> Markup {
 		})
 		.collect();
 	html! {
-		(tabs_with_soon("Database sections", &items, &["Data", "Upgrade"]))
+		(tabs("Database sections", &items))
 		@if in_settings {
 			nav class="ui-range ui-subnav" aria-label="Database settings" {
 				@for tab in Tab::SETTINGS.into_iter().filter(shown) {

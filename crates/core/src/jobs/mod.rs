@@ -30,6 +30,9 @@ pub enum JobKind {
 	DatabasePurge,
 	/// `target_id` is a database id. Makes its connection pooler match its settings.
 	DatabasePooler,
+	/// `target_id` is a database id. Takes its open version upgrade or roll back one phase
+	/// further, and removes copies whose retention ended.
+	DatabaseUpgrade,
 	/// `target_id` is a backup id.
 	Backup,
 	/// `target_id` is a backup id, not a database id.
@@ -186,7 +189,7 @@ pub async fn latest_for_database(
 	sqlx::query_as::<_, Job>(
 		"SELECT id, kind, server_id, target_id, lock_key, status, error FROM jobs
 		WHERE kind IN ('database_provision', 'database_start', 'database_stop',
-			'database_remove', 'database_purge', 'pitr_restore') AND target_id = $1
+			'database_remove', 'database_purge', 'pitr_restore', 'database_upgrade') AND target_id = $1
 		ORDER BY id DESC LIMIT 1",
 	)
 	.bind(database)
@@ -271,7 +274,7 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 			};
 			sqlx::query(
 				"UPDATE databases SET status = 'failed', status_message = $2, updated_at = NOW()
-				WHERE id = $1",
+				WHERE id = $1 AND status <> 'upgrading'",
 			)
 			.bind(target_id)
 			.bind(message)
@@ -295,6 +298,10 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 				message,
 			)
 			.await
+		}
+		JobKind::DatabaseUpgrade => {
+			crate::databases::upgrade::job_failed(state, crate::ids::DatabaseId(target_id), failure)
+				.await
 		}
 		JobKind::Backup => {
 			let message = match failure {

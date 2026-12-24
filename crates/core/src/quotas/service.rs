@@ -223,19 +223,23 @@ pub async fn used(
 			) x"
 		}
 		QuotaKind::DiskMb => {
-			// The latest volume size of each resource, if it was measured in the last day.
+			// The latest volume size of each resource, if it was measured in the last day, and
+			// the second copy an upgraded database keeps.
 			"WITH res AS (
 				SELECT 'application'::text AS kind, a.id AS rid FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'database', d.id FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'model', m.id FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'stack', s.id FROM stacks s JOIN projects p ON p.id = s.project_id WHERE p.team_id = $1
 			)
-			SELECT COALESCE(CEIL(SUM(latest.volume_bytes) / 1048576.0), 0)::BIGINT FROM (
-				SELECT DISTINCT ON (e.kind, e.resource_id) e.volume_bytes
+			SELECT COALESCE(CEIL(SUM(x.bytes) / 1048576.0), 0)::BIGINT FROM (
+				(SELECT DISTINCT ON (e.kind, e.resource_id) e.volume_bytes AS bytes
 				FROM resource_extra_metrics e JOIN res r ON r.kind = e.kind AND r.rid = e.resource_id
 				WHERE e.volume_bytes IS NOT NULL AND e.at > NOW() - INTERVAL '1 day'
-				ORDER BY e.kind, e.resource_id, e.at DESC
-			) latest"
+				ORDER BY e.kind, e.resource_id, e.at DESC)
+				UNION ALL
+				SELECT u.bytes FROM database_upgrades u JOIN res r ON r.kind = 'database' AND r.rid = u.database_id
+				WHERE u.kept_until IS NOT NULL OR u.phase IN ('swapped', 'rolling_back')
+			) x"
 		}
 		QuotaKind::ModelTokens => {
 			"SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::BIGINT FROM model_usage WHERE team_id = $1 AND hour >= $2"

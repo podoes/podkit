@@ -29,15 +29,37 @@
 .ui-data { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); align-items: start; gap: var(--page-gap); }
 .ui-data-main { display: grid; gap: var(--page-gap); min-width: 0; }
 @media (max-width: 1000px) { .ui-data { grid-template-columns: minmax(0, 1fr); } }
+.ui-data-tables { max-height: 32rem; margin-block-start: var(--s-4); overflow-y: auto; }
+.ui-data-tables ul { margin: 0 0 var(--s-4); padding: 0; list-style: none; }
+.ui-data-tables a { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-radius: var(--r-md); font-family: var(--font-mono); font-size: var(--fs-sm); text-decoration: none; }
+.ui-data-tables a:hover, .ui-data-tables a[aria-current] { background: var(--accent); }
+.ui-data-tables a > span { min-width: 0; margin-inline-end: auto; overflow-wrap: anywhere; }
+.ui-data-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); min-width: 0; }
+.ui-data-title h2 { overflow-wrap: anywhere; }
+.ui-data-filter { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto; gap: var(--s-3); }
+@media (max-width: 560px) { .ui-data-filter { grid-template-columns: minmax(0, 1fr); } }
+/* Rows of a table have as many columns as they have, so they scroll sideways at any width. */
+.ui-data-grid { max-width: 100%; overflow-x: auto; }
+.ui-data-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: var(--fs-sm); }
+.ui-data-table th, .ui-data-table td { padding: var(--s-3) var(--s-4); border-block-end: var(--bw) solid var(--border); text-align: start; vertical-align: top; white-space: nowrap; }
+.ui-data-table th { color: var(--muted-foreground); font-weight: var(--fw-medium); }
+.ui-data-value { display: block; max-width: 24rem; max-height: 6rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ui-data-null { color: var(--muted-foreground); font-style: italic; }
+.ui-data-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s-1) var(--s-4); }
+.ui-data-field > label:first-child { grid-column: 1 / -1; }
 
 /* The upgrade's from and to, and its preflight checks. */
+.ui-check-state > svg { flex: none; inline-size: 1rem; block-size: 1rem; }
 .ui-upgrade-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); }
 .ui-upgrade-path > div { display: grid; gap: var(--s-1); }
 .ui-upgrade-path > .ui-field { width: auto; margin-inline-start: auto; }
 .ui-preflight { margin: 0; padding: 0; list-style: none; }
 .ui-preflight li { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: var(--s-2) var(--s-4); padding-block: var(--s-4); border-block-start: var(--bw) solid var(--border); font-size: var(--fs-sm); }
 .ui-preflight li > span:last-child { display: grid; gap: var(--s-1); }
-.ui-check-state { color: var(--muted-foreground); }
+.ui-check-state { display: flex; align-items: center; gap: var(--s-2); color: var(--muted-foreground); }
+.ui-check-state[data-level="pass"] { color: var(--success); }
+.ui-check-state[data-level="warning"] { color: var(--warning); }
+.ui-check-state[data-level="block"] { color: var(--destructive); }
 @media (max-width: 560px) { .ui-preflight li { grid-template-columns: minmax(0, 1fr); } }
 
 /* The restore panel of the backups page is the one thing being done, so it takes the orange

@@ -451,7 +451,10 @@ async fn apply(
 			pooler.max_connections = i32::try_from(answer.max_connections).ok();
 			deploy(s, instance_id, &database, &pooler, &password, client).await?;
 		}
-		DatabaseStatus::Pending | DatabaseStatus::Failed | DatabaseStatus::Deleting => {}
+		DatabaseStatus::Pending
+		| DatabaseStatus::Failed
+		| DatabaseStatus::Deleting
+		| DatabaseStatus::Upgrading => {}
 	}
 	Ok(())
 }
@@ -651,6 +654,7 @@ async fn writable(
 			"the database is being deleted".to_owned(),
 		));
 	}
+	databases::upgrade::refuse_during(&s.db, database.id).await?;
 	Ok(database)
 }
 

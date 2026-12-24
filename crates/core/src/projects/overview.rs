@@ -421,7 +421,7 @@ async fn states(db: &PgPool, team: TeamId, may: Readable) -> Result<Vec<StateRow
 			WHERE $2
 			UNION ALL
 			SELECT project_id, 'database', id, name::TEXT,
-				CASE status WHEN 'pending' THEN 'deploying' ELSE status END, NULL FROM databases WHERE $3
+				CASE WHEN status IN ('pending', 'upgrading') THEN 'deploying' ELSE status END, NULL FROM databases WHERE $3
 			UNION ALL
 			SELECT project_id, 'model', id, name::TEXT,
 				CASE status WHEN 'starting' THEN 'deploying' ELSE status END, NULL FROM models WHERE $4

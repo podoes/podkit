@@ -940,22 +940,77 @@ async fn settings_gathers_the_pages_that_were_tabs_of_their_own(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn data_and_upgrade_are_coming_later_and_do_nothing(db: PgPool) {
+async fn the_data_tab_of_a_stopped_database_says_so(db: PgPool) {
 	let f = Fixture::new(&db).await;
 	let id = f.create(&db, "orders", json!({})).await;
-	for (tab, title) in [("data", "Tables"), ("upgrade", "Major version upgrade")] {
-		let url = format!("{}/{tab}", f.url(id));
-		let (s, page) = f.get(&url).await;
-		assert_eq!(s, StatusCode::OK, "{tab}");
-		assert_contains(&page, "Coming later");
-		assert_contains(&page, title);
-		assert_contains(page_main(&page), "<fieldset class=\"ui-later-set\"");
-	}
+	let (s, page) = f.get(&format!("{}/data", f.url(id))).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(page_main(&page), "the database is not running");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_upgrade_tab_offers_newer_majors_and_the_way_back_to_those_allowed(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	let id = f.create(&db, "orders", json!({ "version": "17" })).await;
+	let url = format!("{}/upgrade", f.url(id));
+	let (s, page) = f.get(&url).await;
+	assert_eq!(s, StatusCode::OK);
+	let main = page_main(&page);
+	assert_contains(main, "PostgreSQL 17");
+	assert_contains(main, "PostgreSQL 18");
+	assert_contains(main, "Run preflight");
+	assert_contains(main, "No upgrade yet");
+	assert_not_contains(main, "Coming later");
+
+	// A member may look and has nothing to press.
 	let carol = f.member("carol").await;
-	for tab in ["data", "upgrade"] {
-		let (s, _, _) = get_html(&f.app, &format!("{}/{tab}", f.url(id)), Some(&carol)).await;
-		assert_eq!(s, StatusCode::FORBIDDEN, "{tab}");
-	}
+	let (s, _, seen) = get_html(&f.app, &url, Some(&carol)).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_not_contains(page_main(&seen), "Run preflight");
+
+	sqlx::query(
+		"UPDATE databases SET version = '18', status = 'running', generation = 1 WHERE id = $1",
+	)
+	.bind(id)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO database_upgrades
+			(id, database_id, from_version, to_version, from_generation, phase, kept_until)
+		VALUES (1, $1, '17', '18', 0, 'done', NOW() + INTERVAL '7 days')",
+	)
+	.bind(id)
+	.execute(&db)
+	.await
+	.unwrap();
+	let (_, page) = f.get(&url).await;
+	let main = page_main(&page);
+	assert_contains(main, "Roll back to 17");
+	assert_contains(main, "Delete 17 data now");
+	assert_contains(main, "Everything written since the upgrade is lost.");
+	assert_contains(main, "No newer version yet");
+	let (_, _, seen) = get_html(&f.app, &url, Some(&carol)).await;
+	assert_not_contains(page_main(&seen), "Roll back to 17");
+
+	// Mistyped, nothing happens; the refusal says why.
+	let answer = f
+		.post(
+			&format!("{url}/rollback"),
+			&json!({ "upgrade_confirm": "Orders" }),
+		)
+		.await;
+	assert_contains(&answer, "type the database");
+
+	sqlx::query("UPDATE database_upgrades SET phase = 'copying', kept_until = NULL")
+		.execute(&db)
+		.await
+		.unwrap();
+	let (_, page) = f.get(&url).await;
+	let main = page_main(&page);
+	assert_contains(main, "The database is offline until it ends.");
+	assert_contains(main, "data-on-interval__duration.3s");
+	assert_not_contains(main, "Run preflight");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

@@ -166,6 +166,18 @@ run = ["bin/podkit-e2e", "scenario", "databases.pooler.live"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "databases.upgrade.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.upgrade.live"]
+timeout_secs = 2400
+
+[[scenario]]
+id = "databases.dataview.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.dataview.live"]
+timeout_secs = 1200
+
+[[scenario]]
 id = "failover.edge"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "failover.edge"]
@@ -452,6 +464,24 @@ title = "Pool the connections of a Postgres database with PgBouncer"
 doc = "docs/pooling.md"
 paths = ["crates/core/src/databases/pooler.rs", "agent/src/pooler.rs"]
 scenarios = ["databases.pooler.live"]
+
+[[feature]]
+id = "database_upgrade"
+title = "Upgrade Postgres to a newer major version, with a preflight and a roll back"
+doc = "docs/database-upgrades.md"
+paths = ["crates/core/src/databases/upgrade/**", "agent/src/upgrade.rs", "crates/ui/src/pages/databases/upgrade.rs"]
+scenarios = ["databases.upgrade.live"]
+unproven = [
+	{ what = "an agent or control plane killed in the middle of an upgrade, outside the ignored upgrade_live tests", issue = 583, blocks_release = false },
+	{ what = "the verified backup before and the point-in-time restore after an upgrade, outside the ignored upgrade_live tests", issue = 583, blocks_release = false },
+]
+
+[[feature]]
+id = "database_data_view"
+title = "Browse the tables of a database, run read-only SQL and edit single rows"
+doc = "docs/data-view.md"
+paths = ["crates/core/src/databases/data.rs", "crates/core/src/databases/data/**", "crates/proto/src/data.rs", "agent/src/data.rs", "agent/src/data/**", "crates/ui/src/pages/databases/data.rs", "crates/ui/src/pages/databases/data/**"]
+scenarios = ["databases.dataview.live"]
 
 [[feature]]
 id = "shared_env"

@@ -251,6 +251,12 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 
 `PUT …/databases/{id}/pooler` turns PgBouncer on for a Postgres database, `DELETE` turns it off; the connection then has `pooled_url` beside `internal_url`. See [Connection pooling](pooling.md).
 
+`POST …/databases/{id}/upgrade` moves a Postgres database to a newer major version; see [Postgres major version upgrades](database-upgrades.md).
+
+## Data view
+
+`…/databases/{id}/data/…` lists a Postgres or MySQL database's tables and rows, runs one read-only statement and, with the team's write mode, edits single rows. See [Data view](data-view.md).
+
 ## Sandboxes
 
 See [sandboxes.md](sandboxes.md). Under `/api/v1/teams/{team}/sandboxes`: `GET` and `POST`, `GET …/templates`, `GET …/runtimes` (and `PUT` for the instance administrator, with a session), and per sandbox `GET`, `DELETE`, `…/exec`, `…/file`, `…/files`, `…/extend` and `…/kill`.

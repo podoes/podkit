@@ -16,6 +16,8 @@
 //!   in the window, then the same growing wait.
 //! - **password reset requests from one address** (`p:<addr>`): every request is booked, known
 //!   email or not, so one address cannot make podkit send mail without bound (`auth::password`).
+//! - **data view requests of one user** (`q:<id>`): not guesses; each is booked by [`book`],
+//!   which holds a user to its own limit and window.
 //! - **the client address for tokens** (`tip:<addr>`): wrong API tokens, kept apart so a
 //!   script with a revoked token cannot lock its owner out of the sign-in page.
 //!
@@ -205,6 +207,39 @@ async fn remaining(
 	#[allow(clippy::cast_possible_truncation)]
 	let left = left as i64;
 	Ok((left > 0).then_some(left))
+}
+
+/// Books one use of something that costs, or refuses it with [`ServerError::TooManyAttempts`]
+/// once `subject` has had `limit` in the last `window`. Refused uses are not booked.
+pub async fn book(db: &PgPool, subject: &str, limit: i64, window: Duration) -> AppResult<()> {
+	let now = OffsetDateTime::now_utc();
+	let mut tx = db.begin().await?;
+	sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+		.bind(subject)
+		.execute(&mut *tx)
+		.await?;
+	sqlx::query("DELETE FROM auth_failures WHERE subject = $1 AND at <= $2")
+		.bind(subject)
+		.bind(now - window)
+		.execute(&mut *tx)
+		.await?;
+	let (count, first) = sqlx::query_as::<_, (i64, Option<OffsetDateTime>)>(
+		"SELECT COUNT(*), MIN(at) FROM auth_failures WHERE subject = $1",
+	)
+	.bind(subject)
+	.fetch_one(&mut *tx)
+	.await?;
+	if count >= limit {
+		let left = first.map_or(window, |first| first + window - now);
+		return Err(too_many(left.whole_seconds() + 1));
+	}
+	sqlx::query("INSERT INTO auth_failures (subject, at) VALUES ($1, $2)")
+		.bind(subject)
+		.bind(now)
+		.execute(&mut *tx)
+		.await?;
+	tx.commit().await?;
+	Ok(())
 }
 
 /// A guess that has been booked and not yet decided.

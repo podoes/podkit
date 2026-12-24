@@ -204,6 +204,7 @@ impl Session {
 			"deploy" => self.deploy(args).await,
 			"restart" => self.verb(args, "restart").await,
 			"stop" => self.verb(args, "stop").await,
+			"upgrade_database" => self.upgrade_database(args).await,
 			"set_env_var" => self.set_env_var(args).await,
 			"create_from_template" => self.template_deploy(args).await,
 			"run_cron_task" => self.run_cron_task(args).await,
@@ -373,6 +374,24 @@ impl Session {
 			_ => format!("{base}/{}/{id}/{verb}", kind.segment()),
 		};
 		self.json(Method::POST, &path, None).await
+	}
+
+	async fn upgrade_database(&self, args: &Value) -> Result<Value, String> {
+		let project = int(args, "project_id")?;
+		let database = int(args, "database_id")?;
+		let body = json!({
+			"version": text(args, "version")?,
+			"acknowledge_warnings": args.get("acknowledge_warnings").and_then(Value::as_bool).unwrap_or(false),
+		});
+		self.json(
+			Method::POST,
+			&format!(
+				"{}/databases/{database}/upgrade",
+				self.project_path(project)
+			),
+			Some(body),
+		)
+		.await
 	}
 
 	async fn set_env_var(&self, args: &Value) -> Result<Value, String> {
@@ -815,6 +834,18 @@ pub fn tools() -> Vec<Value> {
 			}),
 			&["project_id", "task_id"],
 			&writes(),
+		),
+		tool(
+			"upgrade_database",
+			"Upgrade a Postgres database to a newer major version. It is offline until the upgrade ends. Needs the `write` scope and the `create database_upgrade` permission; preflight warnings need `acknowledge_warnings`.",
+			&json!({
+				"project_id": project,
+				"database_id": { "type": "integer", "description": "Database id" },
+				"version": { "type": "string", "description": "A newer major, for example 18" },
+				"acknowledge_warnings": { "type": "boolean" },
+			}),
+			&["project_id", "database_id", "version"],
+			&destroys(),
 		),
 		tool(
 			"delete_resource",

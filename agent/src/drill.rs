@@ -95,7 +95,7 @@ impl Readiness {
 }
 
 /// An image reference as the server sends it: no spaces, controls or option-like start.
-fn valid_image(image: &str) -> bool {
+pub(crate) fn valid_image(image: &str) -> bool {
 	!image.is_empty()
 		&& image.len() <= 255
 		&& !image.starts_with('-')

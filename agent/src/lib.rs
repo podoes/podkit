@@ -7,6 +7,7 @@ pub mod build_cache;
 mod busy;
 pub mod canary;
 pub mod cron;
+pub mod data;
 pub mod dbstats;
 pub mod deploy;
 pub mod dns;
@@ -50,6 +51,7 @@ pub mod stats;
 pub mod supervisor;
 pub mod terminal;
 pub mod tunnel;
+pub mod upgrade;
 pub mod volume_backup;
 pub mod work;
 
