@@ -408,11 +408,7 @@ fn route(bucket: &Bucket) -> Option<(Routing, u16)> {
 }
 
 /// The agent's deploy request for the bucket's engine.
-pub(crate) async fn spec(
-	s: &AppState,
-	instance_id: i64,
-	bucket: &Bucket,
-) -> AppResult<DeploySpec> {
+pub(crate) async fn spec(s: &AppState, instance_id: i64, bucket: &Bucket) -> AppResult<DeploySpec> {
 	let network =
 		crate::networks::ensure_environment(&s.db, bucket.environment_id, bucket.server_id).await?;
 	let volume = volumes::find(&s.db, bucket.volume_id)

@@ -1824,12 +1824,14 @@ async fn bucket_container(
 		.config
 		.as_ref()
 		.and_then(|c| c.labels.as_ref())
-		.and_then(|l| l.get("podkit.service")?.strip_prefix("bucket-")?.parse().ok())
+		.and_then(|l| {
+			l.get("podkit.service")?
+				.strip_prefix("bucket-")?
+				.parse()
+				.ok()
+		})
 		.ok_or_else(|| {
-			ApiError::new(
-				StatusCode::FORBIDDEN,
-				"not a bucket's container".to_owned(),
-			)
+			ApiError::new(StatusCode::FORBIDDEN, "not a bucket's container".to_owned())
 		})?;
 	Ok((podman, bucket, info))
 }

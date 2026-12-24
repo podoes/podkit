@@ -166,11 +166,7 @@ pub(crate) async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("target server not found"))?;
-	let client = s
-		.agents
-		.client(s, &server)
-		.await
-		.map_err(agent_failure)?;
+	let client = s.agents.client(s, &server).await.map_err(agent_failure)?;
 	match job.kind {
 		JobKind::BucketDeploy => {
 			check_agent(&client, &server).await.map_err(agent_failure)?;

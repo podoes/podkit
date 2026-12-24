@@ -1834,7 +1834,8 @@ mod tests {
 			host: "a.example.com".to_string(),
 			prefix: "/api".to_string(),
 			strip: false,
-			provider: Some(5), upstream_host: None,
+			provider: Some(5),
+			upstream_host: None,
 		}];
 		assert_eq!(challenge(&path).as_deref(), Some("dns-01"));
 
@@ -2683,7 +2684,8 @@ mod tests {
 			host: "shop.example.com".to_string(),
 			prefix: prefix.to_string(),
 			strip: false,
-			provider: None, upstream_host: None,
+			provider: None,
+			upstream_host: None,
 		}];
 		routing.access = Some(proto::AccessRules {
 			redirect_https: true,
@@ -2741,7 +2743,8 @@ mod tests {
 			host: "shop.example.com".to_string(),
 			prefix: "/api".to_string(),
 			strip: true,
-			provider: None, upstream_host: None,
+			provider: None,
+			upstream_host: None,
 		}];
 		let labels = traefik_labels(&s);
 		let chain: Vec<&str> = labels

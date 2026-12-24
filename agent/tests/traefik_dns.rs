@@ -400,7 +400,8 @@ async fn start_path_apps(podman: &Podman, host: &str) -> Vec<String> {
 		host: host.to_owned(),
 		prefix: prefix.to_owned(),
 		strip,
-		provider: Some(1), upstream_host: None,
+		provider: Some(1),
+		upstream_host: None,
 	};
 	common::build_busybox_app(podman, "podkit-path-root:latest", "root").await;
 	common::build_busybox_app(podman, "podkit-path-api:latest", "api").await;

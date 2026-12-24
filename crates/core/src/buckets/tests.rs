@@ -82,7 +82,10 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 				},
 			),
 		)
-		.route("/v1/services/{name}", delete(|| async { StatusCode::NO_CONTENT }))
+		.route(
+			"/v1/services/{name}",
+			delete(|| async { StatusCode::NO_CONTENT }),
+		)
 		.route(
 			"/v1/volumes/{name}",
 			delete(
@@ -242,7 +245,9 @@ async fn keys_differ_per_bucket_and_rotation_changes_what_a_reference_reads(db: 
 	);
 
 	f.agent.take();
-	let (s, body) = f.send("POST", &format!("/buckets/{media}/rotate"), None).await;
+	let (s, body) = f
+		.send("POST", &format!("/buckets/{media}/rotate"), None)
+		.await;
 	assert!(s.is_success(), "{body}");
 	f.run(JobKind::BucketConfigure, media).await;
 	let rotated = f.resolve(env, ACCESS).await.unwrap();
@@ -264,7 +269,11 @@ async fn a_reference_reads_only_a_bucket_of_its_own_environment(db: PgPool) {
 	let f = Fx::new(db).await;
 	f.bucket("media").await;
 	let (s, other) = f
-		.send("POST", "/environments", Some(json!({ "name": "Staging", "slug": "staging" })))
+		.send(
+			"POST",
+			"/environments",
+			Some(json!({ "name": "Staging", "slug": "staging" })),
+		)
 		.await;
 	assert!(s.is_success(), "{other}");
 	let other = EnvironmentId(other["id"].as_i64().unwrap());
@@ -290,15 +299,20 @@ async fn the_size_limit_counts_against_the_disk_quota(db: PgPool) {
 	assert_eq!(used().await, 0);
 	f.bucket("media").await;
 	assert_eq!(used().await, 10_240);
-	sqlx::query("INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'disk_mb', 12000)")
-		.bind(f.team)
-		.execute(&f.db)
-		.await
-		.unwrap();
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'disk_mb', 12000)",
+	)
+	.bind(f.team)
+	.execute(&f.db)
+	.await
+	.unwrap();
 	let (s, body) = f.create("exports", 2048).await;
 	assert!(!s.is_success(), "{body}");
 	assert!(
-		body["error"].as_str().unwrap().starts_with("Disk limit reached"),
+		body["error"]
+			.as_str()
+			.unwrap()
+			.starts_with("Disk limit reached"),
 		"{body}"
 	);
 }
@@ -316,7 +330,10 @@ async fn the_engine_is_private_and_its_keys_are_not_in_the_environment(db: PgPoo
 	let env = f.environment().await;
 	assert_eq!(spec["attach"][0]["name"], format!("podkit-env-{env}"));
 	let config = spec["options"]["files"][0]["content"].as_str().unwrap();
-	assert!(config.contains("rpc_bind_addr = \"127.0.0.1:3901\""), "{config}");
+	assert!(
+		config.contains("rpc_bind_addr = \"127.0.0.1:3901\""),
+		"{config}"
+	);
 	assert!(!config.contains("admin"), "{config}");
 	let secret = setup["keys"][0]["secret_access_key"].as_str().unwrap();
 	assert!(!spec.to_string().contains(secret));
@@ -357,7 +374,10 @@ async fn anonymous_read_is_routed_for_the_prefix_only(db: PgPool) {
 		}
 	};
 	let (s, body) = expose(json!({ "public": "read", "domain": "files.example.com" })).await;
-	assert!(!s.is_success(), "the whole bucket is never anonymous: {body}");
+	assert!(
+		!s.is_success(),
+		"the whole bucket is never anonymous: {body}"
+	);
 	let (s, body) =
 		expose(json!({ "public": "read", "domain": "files.example.com", "prefix": "public/" }))
 			.await;
@@ -425,7 +445,13 @@ async fn a_referred_bucket_is_kept_and_deleting_keeps_the_data_unless_named(db: 
 		)
 		.await;
 	assert_eq!(s, StatusCode::CONFLICT, "{body}");
-	assert!(body["error"].as_str().unwrap().contains("storage bucket media"), "{body}");
+	assert!(
+		body["error"]
+			.as_str()
+			.unwrap()
+			.contains("storage bucket media"),
+		"{body}"
+	);
 
 	sqlx::query("DELETE FROM env_vars WHERE application_id = $1")
 		.bind(app)
@@ -464,10 +490,11 @@ async fn a_referred_bucket_is_kept_and_deleting_keeps_the_data_unless_named(db: 
 	f.agent.take();
 	f.run(JobKind::BucketPurge, exports).await;
 	assert!(f.agent.take().iter().any(|(w, _)| *w == "volume"));
-	let volumes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM volumes WHERE label = 'exports-data'")
-		.fetch_one(&f.db)
-		.await
-		.unwrap();
+	let volumes: i64 =
+		sqlx::query_scalar("SELECT COUNT(*) FROM volumes WHERE label = 'exports-data'")
+			.fetch_one(&f.db)
+			.await
+			.unwrap();
 	assert_eq!(volumes, 0);
 }
 
@@ -495,6 +522,9 @@ async fn a_token_needs_read_sensitive_for_keys_and_objects(db: PgPool) {
 		)
 		.await;
 		assert_eq!(s, StatusCode::FORBIDDEN, "{rest}: {body}");
-		assert!(body.to_string().contains("read:sensitive"), "{rest}: {body}");
+		assert!(
+			body.to_string().contains("read:sensitive"),
+			"{rest}: {body}"
+		);
 	}
 }

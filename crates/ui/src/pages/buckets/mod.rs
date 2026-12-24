@@ -32,7 +32,9 @@ use podkit_core::buckets::console::{self, Page};
 use podkit_core::buckets::service::{self as buckets, Detail, Exposure, NewBucket, Power, Removal};
 use podkit_core::buckets::{Bucket, BucketStatus, FIELDS, Public, is_secret};
 use podkit_core::error::ServerError;
-use podkit_core::ids::{ApplicationId, BucketId, ProjectId, ServerId, TeamId, VolumeId, VolumeSourceId};
+use podkit_core::ids::{
+	ApplicationId, BucketId, ProjectId, ServerId, TeamId, VolumeId, VolumeSourceId,
+};
 use podkit_core::projects::overview::{ResourceKind, ResourceStatus};
 use podkit_core::projects::{self, Project};
 use podkit_core::servers::{self, ServerStatus};
@@ -112,12 +114,13 @@ async fn new_page(
 	let offers = podkit_core::volume_sources::offers(&s.db, team)
 		.await
 		.map_err(|e| fail(e.into()))?;
-	let taken: Vec<VolumeId> = buckets::list_in_project(&s, user, team, at.project.id, Some(at.env.id))
-		.await
-		.map_err(fail)?
-		.iter()
-		.map(|b| b.volume_id)
-		.collect();
+	let taken: Vec<VolumeId> =
+		buckets::list_in_project(&s, user, team, at.project.id, Some(at.env.id))
+			.await
+			.map_err(fail)?
+			.iter()
+			.map(|b| b.volume_id)
+			.collect();
 	// Only who may read volumes is offered one.
 	let free: Vec<_> = volumes::list_in_project(&s.db, user, team, at.project.id, Some(at.env.id))
 		.await
@@ -235,7 +238,9 @@ fn limit_mb(sent: &Value) -> Result<i32, ServerError> {
 		.parse::<i32>()
 		.ok()
 		.and_then(|n| n.checked_mul(per))
-		.ok_or_else(|| ServerError::Validation("Give a whole number for the size limit.".to_owned()))
+		.ok_or_else(|| {
+			ServerError::Validation("Give a whole number for the size limit.".to_owned())
+		})
 }
 
 async fn create(
@@ -317,7 +322,10 @@ fn action_button(label: &str, icon_name: &str, post: &str, confirm: Option<&str>
 fn status_region(ctx: &TeamCtx, project: ProjectId, detail: &Detail) -> Markup {
 	let bucket = &detail.bucket;
 	let base = url(ctx.team.id, project, bucket.id);
-	let in_flight = matches!(bucket.status, BucketStatus::Pending | BucketStatus::Deleting);
+	let in_flight = matches!(
+		bucket.status,
+		BucketStatus::Pending | BucketStatus::Deleting
+	);
 	let actions = html! {
 		@if ctx.perms.can(Action::Update, Resource::Bucket) && bucket.status != BucketStatus::Deleting {
 			(action_button("Restart", "refresh-cw", &format!("{base}/restart"), None))
@@ -330,9 +338,9 @@ fn status_region(ctx: &TeamCtx, project: ProjectId, detail: &Detail) -> Markup {
 		}
 	};
 	let limit = i64::from(bucket.size_limit_mb) * 1024 * 1024;
-	let percent = bucket
-		.used_bytes
-		.map_or(0, |used| u64::try_from(used.saturating_mul(100) / limit.max(1)).unwrap_or(0));
+	let percent = bucket.used_bytes.map_or(0, |used| {
+		u64::try_from(used.saturating_mul(100) / limit.max(1)).unwrap_or(0)
+	});
 	html! {
 		div id="bk-status" class="flex flex-col gap-6" {
 			(resource_head(
@@ -382,17 +390,27 @@ async fn status(
 	match buckets::get(&s, ctx.user.id, ctx.team.id, project, id).await {
 		Ok(detail) => sse::patch(&status_region(&ctx, project, &detail)).into_response(),
 		// A deleted bucket: its page has nothing left to show.
-		Err(ServerError::NotFound) => sse::redirect(&project_url(ctx.team.id, project)).into_response(),
+		Err(ServerError::NotFound) => {
+			sse::redirect(&project_url(ctx.team.id, project)).into_response()
+		}
 		Err(e) => error::action(&e),
 	}
 }
 
 /// `#bk-vars`: the variables, with the keys only when `revealed` holds them.
-fn variables_table(ctx: &TeamCtx, base: &str, bucket: &Bucket, revealed: Option<&[(&str, String)]>) -> Markup {
+fn variables_table(
+	ctx: &TeamCtx,
+	base: &str,
+	bucket: &Bucket,
+	revealed: Option<&[(&str, String)]>,
+) -> Markup {
 	let can = ctx.perms.can(Action::Update, Resource::Bucket);
 	let shown = |field: &str| -> Option<String> {
 		if let Some(all) = revealed {
-			return all.iter().find(|(f, _)| *f == field).map(|(_, v)| v.clone());
+			return all
+				.iter()
+				.find(|(f, _)| *f == field)
+				.map(|(_, v)| v.clone());
 		}
 		match field {
 			"S3_ENDPOINT" => Some(bucket.endpoint()),
@@ -440,7 +458,12 @@ async fn reveal(
 	let result = async {
 		let values = buckets::reveal(&s, user, team, project, id).await?;
 		let detail = buckets::get(&s, user, team, project, id).await?;
-		Ok::<_, ServerError>(variables_table(&ctx, &url(team, project, id), &detail.bucket, Some(&values)))
+		Ok::<_, ServerError>(variables_table(
+			&ctx,
+			&url(team, project, id),
+			&detail.bucket,
+			Some(&values),
+		))
 	}
 	.await;
 	match result {
@@ -456,7 +479,13 @@ async fn hide(
 	Path((_, project, id)): OnePath,
 ) -> Response {
 	match buckets::get(&s, ctx.user.id, ctx.team.id, project, id).await {
-		Ok(detail) => sse::patch(&variables_table(&ctx, &url(ctx.team.id, project, id), &detail.bucket, None)).into_response(),
+		Ok(detail) => sse::patch(&variables_table(
+			&ctx,
+			&url(ctx.team.id, project, id),
+			&detail.bucket,
+			None,
+		))
+		.into_response(),
 		Err(e) => error::action(&e),
 	}
 }
@@ -493,8 +522,12 @@ fn keys_card(ctx: &TeamCtx, base: &str, project: ProjectId, detail: &Detail) -> 
 }
 
 fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
-	let can = ctx.perms.can(Action::Update, Resource::Bucket) && ctx.perms.can(Action::Create, Resource::Domain);
-	let save = format!("evt.preventDefault(); @post({})", js_string(&format!("{base}/public")));
+	let can = ctx.perms.can(Action::Update, Resource::Bucket)
+		&& ctx.perms.can(Action::Create, Resource::Domain);
+	let save = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/public"))
+	);
 	card(&html! {
 		(card_section("Public access", None, None))
 		(card_content(&html! {
@@ -539,7 +572,10 @@ fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 
 fn objects_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 	let running = bucket.status == BucketStatus::Running;
-	let list = format!("evt.preventDefault(); @get({})", js_string(&format!("{base}/objects")));
+	let list = format!(
+		"evt.preventDefault(); @get({})",
+		js_string(&format!("{base}/objects"))
+	);
 	card(&html! {
 		(card_section("Objects", Some("Small files only, up to 25 MB. Large transfers need an S3 client."), None))
 		(card_content(&html! {
@@ -661,7 +697,17 @@ async fn objects(
 	ReadSignals(sent): ReadSignals<Option<ListSignals>>,
 ) -> Response {
 	let prefix = sent.unwrap_or_default().bk_list;
-	match console::list(&s, ctx.user.id, ctx.team.id, project, id, &prefix, at.after.as_deref()).await {
+	match console::list(
+		&s,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		id,
+		&prefix,
+		at.after.as_deref(),
+	)
+	.await
+	{
 		Ok(page) => sse::patch(&objects_list(&ctx, &url(ctx.team.id, project, id), &page))
 			.and(sse::signals(&json!({ "_error": "" })))
 			.into_response(),
@@ -710,7 +756,8 @@ async fn upload(
 	mut form: Multipart,
 ) -> Result<Redirect, Response> {
 	let fail = |e: ServerError| error::page(&ctx, &e);
-	let bad = || ServerError::Validation("The upload could not be read, or is over 25 MB.".to_owned());
+	let bad =
+		|| ServerError::Validation("The upload could not be read, or is over 25 MB.".to_owned());
 	let mut folder = String::new();
 	let mut sent: Option<(String, Bytes)> = None;
 	while let Some(part) = form.next_field().await.map_err(|_| fail(bad()))? {
@@ -730,7 +777,11 @@ async fn upload(
 	}
 	let (name, content) = sent.ok_or_else(|| fail(bad()))?;
 	let folder = folder.trim().trim_matches('/');
-	let key = if folder.is_empty() { name } else { format!("{folder}/{name}") };
+	let key = if folder.is_empty() {
+		name
+	} else {
+		format!("{folder}/{name}")
+	};
 	console::upload(&s, ctx.user.id, ctx.team.id, project, id, &key, &content)
 		.await
 		.map_err(fail)?;
@@ -739,8 +790,12 @@ async fn upload(
 
 fn backup_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 	let bucket = &detail.bucket;
-	let can = ctx.perms.can(Action::Create, Resource::Backup) && ctx.perms.can(Action::Update, Resource::Bucket);
-	let create = format!("evt.preventDefault(); @post({})", js_string(&format!("{base}/backup-target")));
+	let can = ctx.perms.can(Action::Create, Resource::Backup)
+		&& ctx.perms.can(Action::Update, Resource::Bucket);
+	let create = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/backup-target"))
+	);
 	card(&html! {
 		(card_section("Use as backup target", Some("An S3 destination pointing at the bucket, with a key of its own, ready for backup schedules."), None))
 		(card_content(&html! {
@@ -781,7 +836,10 @@ fn danger_card(base: &str, detail: &Detail) -> Markup {
 	let kept = !detail.used_by.is_empty() || !detail.backup_targets.is_empty();
 	let delete = format!(
 		"evt.preventDefault(); if (confirm($bk_confirm === '' ? {} : {})) @post({})",
-		js_string(&format!("Delete the bucket {name}? Its data stays on the volume {}.", detail.volume)),
+		js_string(&format!(
+			"Delete the bucket {name}? Its data stays on the volume {}.",
+			detail.volume
+		)),
 		js_string(&format!("Delete the bucket {name} AND all its data?")),
 		js_string(&format!("{base}/delete"))
 	);
@@ -852,14 +910,23 @@ async fn page(
 		&bucket.name,
 		&[
 			("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-			(project.name.as_str(), Some(project_url(ctx.team.id, project.id))),
+			(
+				project.name.as_str(),
+				Some(project_url(ctx.team.id, project.id)),
+			),
 			(bucket.name.as_str(), None),
 		],
 		&body,
 	))
 }
 
-fn done(ctx: &TeamCtx, project: ProjectId, id: BucketId, said: &str, result: Result<(), ServerError>) -> Response {
+fn done(
+	ctx: &TeamCtx,
+	project: ProjectId,
+	id: BucketId,
+	said: &str,
+	result: Result<(), ServerError>,
+) -> Response {
 	match result {
 		Ok(()) => sse::toast(said)
 			.and(sse::redirect(&url(ctx.team.id, project, id)))
@@ -868,17 +935,29 @@ fn done(ctx: &TeamCtx, project: ProjectId, id: BucketId, said: &str, result: Res
 	}
 }
 
-async fn rotate(State(s): State<AppState>, ctx: TeamCtx, Path((_, project, id)): OnePath) -> Response {
+async fn rotate(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, id)): OnePath,
+) -> Response {
 	let result = buckets::rotate(&s, ctx.user.id, ctx.team.id, project, id).await;
 	done(&ctx, project, id, "Keys rotated", result)
 }
 
-async fn restart(State(s): State<AppState>, ctx: TeamCtx, Path((_, project, id)): OnePath) -> Response {
+async fn restart(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, id)): OnePath,
+) -> Response {
 	let result = buckets::power(&s, ctx.user.id, ctx.team.id, project, id, Power::Restart).await;
 	done(&ctx, project, id, "Restarting", result)
 }
 
-async fn stop(State(s): State<AppState>, ctx: TeamCtx, Path((_, project, id)): OnePath) -> Response {
+async fn stop(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, id)): OnePath,
+) -> Response {
 	let result = buckets::power(&s, ctx.user.id, ctx.team.id, project, id, Power::Stop).await;
 	done(&ctx, project, id, "Stopping", result)
 }
@@ -908,9 +987,16 @@ async fn backup_target(
 	Path((_, project, id)): OnePath,
 	ReadSignals(sent): ReadSignals<Value>,
 ) -> Response {
-	let result = buckets::backup_target(&s, ctx.user.id, ctx.team.id, project, id, &text(&sent, "bk_target"))
-		.await
-		.map(|_| ());
+	let result = buckets::backup_target(
+		&s,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		id,
+		&text(&sent, "bk_target"),
+	)
+	.await
+	.map(|_| ());
 	done(&ctx, project, id, "Backup target created", result)
 }
 

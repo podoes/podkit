@@ -8,9 +8,9 @@ use axum::{Json, Router};
 use proto::bucket::MAX_OBJECT_BYTES;
 use serde::{Deserialize, Serialize};
 
+use super::Bucket;
 use super::console::{self, Page};
 use super::service::{self, Detail, Exposure, NewBucket, Power, Removal};
-use super::Bucket;
 use crate::auth::AuthUser;
 use crate::environments::EnvironmentFilter;
 use crate::error::AppResult;

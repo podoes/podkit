@@ -113,7 +113,8 @@ pub(crate) async fn custom_routing(
 					host: d.hostname,
 					prefix: d.path_prefix,
 					strip: d.strip_prefix,
-					provider: d.dns_provider_id.map(|p| p.0), upstream_host: None,
+					provider: d.dns_provider_id.map(|p| p.0),
+					upstream_host: None,
 				})
 				.collect::<Vec<_>>(),
 		)

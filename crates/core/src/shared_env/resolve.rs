@@ -64,7 +64,9 @@ pub enum ResolveError {
 	NoExternal { owner: String, reference: String },
 	#[error("{owner} refers to {reference}: the external resource has no variable of that name")]
 	ExternalKey { owner: String, reference: String },
-	#[error("{owner} refers to {reference}, but this environment has no storage bucket of that name")]
+	#[error(
+		"{owner} refers to {reference}, but this environment has no storage bucket of that name"
+	)]
 	NoBucket { owner: String, reference: String },
 	#[error(
 		"{owner} refers to {reference}: a bucket has S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY and S3_FORCE_PATH_STYLE"
@@ -599,7 +601,10 @@ fn bucket_of(
 	buckets: &HashMap<String, Vec<(&'static str, String)>>,
 	r: Reference<'_>,
 ) -> Option<String> {
-	let (_, value) = buckets.get(r.name)?.iter().find(|(f, _)| Some(*f) == r.field)?;
+	let (_, value) = buckets
+		.get(r.name)?
+		.iter()
+		.find(|(f, _)| Some(*f) == r.field)?;
 	Some(value.clone())
 }
 

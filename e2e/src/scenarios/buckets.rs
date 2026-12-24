@@ -12,7 +12,8 @@ use crate::ctx::{Ctx, until};
 
 const NODE: &str = "server";
 /// curl's own request signing, as any S3 client signs.
-const SIGN: &str = r#"--aws-sigv4 "aws:amz:$S3_REGION:s3" --user "$S3_ACCESS_KEY_ID:$S3_SECRET_ACCESS_KEY""#;
+const SIGN: &str =
+	r#"--aws-sigv4 "aws:amz:$S3_REGION:s3" --user "$S3_ACCESS_KEY_ID:$S3_SECRET_ACCESS_KEY""#;
 const OBJECT: &str = r#""$S3_ENDPOINT/$S3_BUCKET/hello.txt""#;
 
 pub async fn live(ctx: &Ctx) -> Result<()> {
@@ -216,7 +217,9 @@ async fn prove(
 		ctx,
 		NODE,
 		&container,
-		&format!("curl -fsS -o /dev/null {SIGN} -H 'x-amz-content-sha256: UNSIGNED-PAYLOAD' -X DELETE {OBJECT}"),
+		&format!(
+			"curl -fsS -o /dev/null {SIGN} -H 'x-amz-content-sha256: UNSIGNED-PAYLOAD' -X DELETE {OBJECT}"
+		),
 	)
 	.await
 	.context("delete the object")?;

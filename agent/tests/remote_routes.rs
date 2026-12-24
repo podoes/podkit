@@ -348,7 +348,8 @@ fn table(ip: IpAddr, with_nine: bool) -> RemoteRoutes {
 		host: "app7.edge.test".to_string(),
 		prefix: "/api".to_string(),
 		strip: true,
-		provider: None, upstream_host: None,
+		provider: None,
+		upstream_host: None,
 	}];
 	seven.access = Some(AccessRules {
 		redirect_https: true,

@@ -337,7 +337,11 @@ async fn run(
 		.create_container(ContainerSpec {
 			name: name.to_owned(),
 			image: IMAGE.to_owned(),
-			command: Some(vec!["python3".to_owned(), "-c".to_owned(), SCRIPT.to_owned()]),
+			command: Some(vec![
+				"python3".to_owned(),
+				"-c".to_owned(),
+				SCRIPT.to_owned(),
+			]),
 			network: network.to_owned(),
 			labels: vec![("podkit.probe".to_owned(), "bucket".to_owned())],
 			binds: vec![format!("{}:/io:Z", io.display())],

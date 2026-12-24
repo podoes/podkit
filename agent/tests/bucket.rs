@@ -128,12 +128,20 @@ async fn a_bucket_is_set_up_used_limited_rotated_and_private() {
 			async move { agent::bucket::request(&podman, &dir, &on, &r).await }
 		};
 		let stored = request(put, network.clone()).await?;
-		let read = request(signed(&host, &key('a'), "GET", "public/hello.txt"), network.clone()).await?;
+		let read = request(
+			signed(&host, &key('a'), "GET", "public/hello.txt"),
+			network.clone(),
+		)
+		.await?;
 		let mut big = signed(&host, &key('a'), "PUT", "big");
 		big.body = Some(STANDARD.encode(vec![0_u8; 2 << 20]));
 		let over = request(big, network.clone()).await?;
 		// By name the other network finds nothing, and by address nothing answers.
-		let by_name = request(signed(&host, &key('a'), "GET", "public/hello.txt"), other.clone()).await;
+		let by_name = request(
+			signed(&host, &key('a'), "GET", "public/hello.txt"),
+			other.clone(),
+		)
+		.await;
 		let address = podman
 			.inspect(&container_id)
 			.await
@@ -142,23 +150,43 @@ async fn a_bucket_is_set_up_used_limited_rotated_and_private() {
 			.and_then(|n| n.networks)
 			.and_then(|n| n.get(&network).and_then(|e| e.ip_address.clone()))
 			.ok_or("no address")?;
-		let by_address = request(signed(&address, &key('a'), "GET", "public/hello.txt"), other.clone()).await;
+		let by_address = request(
+			signed(&address, &key('a'), "GET", "public/hello.txt"),
+			other.clone(),
+		)
+		.await;
 
 		setup.keys = vec![key('b')];
 		let state = agent::bucket::apply(podman.docker(), &container_id, &setup).await?;
-		let old = request(signed(&host, &key('a'), "GET", "public/hello.txt"), network.clone()).await?;
-		let new = request(signed(&host, &key('b'), "GET", "public/hello.txt"), network.clone()).await?;
+		let old = request(
+			signed(&host, &key('a'), "GET", "public/hello.txt"),
+			network.clone(),
+		)
+		.await?;
+		let new = request(
+			signed(&host, &key('b'), "GET", "public/hello.txt"),
+			network.clone(),
+		)
+		.await?;
 		// The volume of a deleted bucket, taken by a new one with another name for anonymous
 		// reads: its objects are still there.
 		setup.web_alias = "web-next".to_owned();
 		setup.website = true;
 		let adopted = agent::bucket::apply(podman.docker(), &container_id, &setup).await?;
-		Ok::<_, String>((stored, read, over, by_name, by_address, state, old, new, adopted))
+		Ok::<_, String>((
+			stored, read, over, by_name, by_address, state, old, new, adopted,
+		))
 	}
 	.await;
 
 	let _ = podman.remove(&format!("podkit-{service}-1")).await;
-	let _ = podman.docker().remove_volume(&volume, None::<bollard::query_parameters::RemoveVolumeOptions>).await;
+	let _ = podman
+		.docker()
+		.remove_volume(
+			&volume,
+			None::<bollard::query_parameters::RemoveVolumeOptions>,
+		)
+		.await;
 	for net in [&network, &other] {
 		let _ = podman.remove_network(net).await;
 	}
@@ -166,7 +194,11 @@ async fn a_bucket_is_set_up_used_limited_rotated_and_private() {
 		if !was_there {
 			let _ = podman
 				.docker()
-				.remove_image(image, None::<bollard::query_parameters::RemoveImageOptions>, None)
+				.remove_image(
+					image,
+					None::<bollard::query_parameters::RemoveImageOptions>,
+					None,
+				)
 				.await;
 		}
 	}

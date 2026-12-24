@@ -65,7 +65,9 @@ async fn open(
 	require_reveal()?;
 	let bucket = service::scoped(&s.db, team, project, id).await?;
 	if bucket.status != BucketStatus::Running {
-		return Err(ServerError::Conflict("the bucket is not running".to_owned()));
+		return Err(ServerError::Conflict(
+			"the bucket is not running".to_owned(),
+		));
 	}
 	throttle::book(
 		&s.db,
@@ -206,7 +208,16 @@ pub async fn download(
 		.get_object(Some(&open.credentials), check_key(key)?)
 		.sign(SIGNATURE_TTL);
 	let body = send(s, &open, "GET", &url, None).await?;
-	audit_object(s, user, team, project, &open.bucket, "bucket.object.download", key).await;
+	audit_object(
+		s,
+		user,
+		team,
+		project,
+		&open.bucket,
+		"bucket.object.download",
+		key,
+	)
+	.await;
 	Ok(body.into())
 }
 
@@ -232,7 +243,16 @@ pub async fn upload(
 		.put_object(Some(&open.credentials), check_key(key)?)
 		.sign(SIGNATURE_TTL);
 	send(s, &open, "PUT", &url, Some(content)).await?;
-	audit_object(s, user, team, project, &open.bucket, "bucket.object.upload", key).await;
+	audit_object(
+		s,
+		user,
+		team,
+		project,
+		&open.bucket,
+		"bucket.object.upload",
+		key,
+	)
+	.await;
 	run::enqueue(s, JobKind::BucketConfigure, &open.bucket).await
 }
 
@@ -254,7 +274,16 @@ pub async fn delete(
 		.delete_object(Some(&open.credentials), check_key(key)?)
 		.sign(SIGNATURE_TTL);
 	send(s, &open, "DELETE", &url, None).await?;
-	audit_object(s, user, team, project, &open.bucket, "bucket.object.delete", key).await;
+	audit_object(
+		s,
+		user,
+		team,
+		project,
+		&open.bucket,
+		"bucket.object.delete",
+		key,
+	)
+	.await;
 	run::enqueue(s, JobKind::BucketConfigure, &open.bucket).await
 }
 

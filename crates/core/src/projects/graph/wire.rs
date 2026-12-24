@@ -151,7 +151,11 @@ async fn audit_external(
 	};
 	let mut names = Vec::new();
 	let bucket = provider.kind == ResourceKind::Bucket;
-	let mut action = if bucket { "bucket.link" } else { "external.link" };
+	let mut action = if bucket {
+		"bucket.link"
+	} else {
+		"external.link"
+	};
 	for step in &plan.steps {
 		match step {
 			Step::SetVariable { key, .. } => names.push(key.as_str()),

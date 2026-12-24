@@ -204,7 +204,10 @@ async fn needs_redeploy(
 			.reads
 			.iter()
 			.filter_map(|r| {
-				Some((r.name.clone(), resolve::bucket_reference(&bucket.name, &r.key)?))
+				Some((
+					r.name.clone(),
+					resolve::bucket_reference(&bucket.name, &r.key)?,
+				))
 			})
 			.collect();
 		if resolve::outdated(
@@ -437,7 +440,16 @@ pub async fn create(
 		Some(id) => id,
 		None => return Err(ServerError::Internal),
 	};
-	let row = insert(s, team, environment, &name, new.size_limit_mb, server.id, volume).await;
+	let row = insert(
+		s,
+		team,
+		environment,
+		&name,
+		new.size_limit_mb,
+		server.id,
+		volume,
+	)
+	.await;
 	let id = match row {
 		Ok(id) => id,
 		Err(e) => {
@@ -634,8 +646,7 @@ pub struct Exposure {
 
 /// The stored form of the public prefix: segments and a trailing slash.
 fn check_prefix(prefix: &str) -> AppResult<String> {
-	let prefix =
-		crate::domains::normalize_prefix(prefix).map_err(|e| validation(e.to_string()))?;
+	let prefix = crate::domains::normalize_prefix(prefix).map_err(|e| validation(e.to_string()))?;
 	if prefix.is_empty() {
 		return Err(validation(
 			"anonymous read needs a prefix, such as public/: the whole bucket is never readable without keys",
@@ -951,4 +962,3 @@ pub async fn remove(
 	.await;
 	Ok(())
 }
-
