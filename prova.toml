@@ -136,6 +136,12 @@ run = ["bin/podkit-e2e", "scenario", "deployments.predeploy.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "sandboxes.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "sandboxes.live"]
+timeout_secs = 1500
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -363,6 +369,16 @@ title = "Run a command once per deploy, in the new image, before any new contain
 doc = "docs/builds.md"
 paths = ["crates/core/src/predeploy/**", "agent/src/predeploy.rs", "agent/tests/predeploy.rs"]
 scenarios = ["deployments.predeploy.live"]
+
+[[feature]]
+id = "sandboxes"
+title = "Run untrusted code in short-lived, locked down containers"
+doc = "docs/sandboxes.md"
+paths = ["crates/core/src/sandboxes/**", "crates/proto/src/sandbox.rs", "agent/src/sandbox.rs", "agent/tests/sandbox.rs", "crates/ui/src/pages/sandboxes/**"]
+scenarios = ["sandboxes.live"]
+unproven = [
+	{ what = "a sandbox in the runsc or runc class", issue = 579, blocks_release = false },
+]
 
 [[feature]]
 id = "canary"

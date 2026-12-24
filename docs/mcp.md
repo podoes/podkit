@@ -21,6 +21,15 @@ An agent can do exactly what its token can: the token's scopes, its team and its
 | `create_from_template` | `deploy` | Deploy a template into a project |
 | `run_cron_task` | `deploy` | Run a scheduled task now (it is queued, and the task's own concurrency setting still applies). Audited as `cron.run` by **MCP** |
 | `delete_resource` | `delete` | Delete a resource. Needs `confirm`: the resource's exact name |
+| `sandbox_create` | `write` | Start a [sandbox](sandboxes.md). No network unless `network` is `open` |
+| `sandbox_exec` | `deploy` | Run a command line in a sandbox |
+| `sandbox_write_file` | `write` | Write a text file in a sandbox |
+| `sandbox_read_file` | `read:sensitive` | Read a text file of a sandbox |
+| `sandbox_list_files` | `read` | List a folder of a sandbox |
+| `sandbox_extend` | `write` | Set a sandbox's idle timeout |
+| `sandbox_kill` | `delete` | Stop a sandbox |
+
+The `sandbox` scope allows every `sandbox_*` tool and nothing else, and a token with that scope alone is offered only those tools. What the code in a sandbox prints or writes is the agent's to read: command output has the sandbox's secret values masked, files do not.
 
 A refused call comes back as a tool error naming the missing scope (`403`), or `404` for another team's or another project's resources. Secrets are never returned, whatever the token: database passwords, deploy keys, tokens and `user:password@` in URLs are masked (`•••`), even for a `read:sensitive` or `root` token.
 

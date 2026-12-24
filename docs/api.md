@@ -49,6 +49,7 @@ A row made under something that a delete removed meanwhile (an application, data
 | `write` | create and update |
 | `deploy` | deploy, restart, stop |
 | `delete` | delete |
+| `sandbox` | every [sandbox](sandboxes.md) route, and nothing else |
 | `root` | everything, and the only scope that can manage tokens |
 
 A token is the **intersection** of three things: the scopes it carries, your own permissions in the team (a token never does more than you can), and its project limit. A token works only in the team it was made in; other teams answer `404`. A project-limited token gets `404` for other projects.
@@ -249,6 +250,10 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 ## Connection pooling
 
 `PUT …/databases/{id}/pooler` turns PgBouncer on for a Postgres database, `DELETE` turns it off; the connection then has `pooled_url` beside `internal_url`. See [Connection pooling](pooling.md).
+
+## Sandboxes
+
+See [sandboxes.md](sandboxes.md). Under `/api/v1/teams/{team}/sandboxes`: `GET` and `POST`, `GET …/templates`, `GET …/runtimes` (and `PUT` for the instance administrator, with a session), and per sandbox `GET`, `DELETE`, `…/exec`, `…/file`, `…/files`, `…/extend` and `…/kill`.
 
 ## External resources
 
