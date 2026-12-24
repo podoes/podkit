@@ -706,6 +706,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: custom.hosts(),
 				tunnel_hosts: Vec::new(),
+				request_log: false,
 			},
 			None => Routing {
 				http_hosts,
@@ -717,6 +718,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: Vec::new(),
 				tunnel_hosts: custom.tunnel_hosts.clone(),
+				request_log: false,
 			},
 		}
 	});

@@ -1333,6 +1333,7 @@ mod tests {
 			https_port: None,
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				allow: vec!["10.0.0.0/8".into()],
 				..AccessRules::default()

@@ -539,6 +539,7 @@ mod tests {
 			access: None,
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 		}
 	}
 

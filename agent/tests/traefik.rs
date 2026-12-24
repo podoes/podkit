@@ -420,6 +420,7 @@ async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
 			https_port: Some(port + 1),
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				redirect_https: true,
 				redirect_permanent: true,
@@ -649,6 +650,7 @@ async fn http_01_is_issued_while_plain_http_redirects_to_https() {
 			https_port: Some(secure_port),
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				redirect_https: true,
 				redirect_permanent: true,

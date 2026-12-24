@@ -40,6 +40,7 @@ pub mod railpack;
 pub mod registry;
 pub mod remote_routes;
 pub mod replicas;
+pub mod requestlog;
 pub mod routes;
 pub mod runtimes;
 pub mod sandbox;

@@ -146,6 +146,7 @@ pub async fn table(state: &AppState, edge: &Server) -> Result<RemoteRoutes, Serv
 				access: custom.access,
 				edge_hosts: Vec::new(),
 				tunnel_hosts: Vec::new(),
+				request_log: false,
 			},
 			backend: SocketAddr::new(ip, PRIVATE_ENTRY_PORT).to_string(),
 			health_path,

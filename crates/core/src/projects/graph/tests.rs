@@ -1887,6 +1887,7 @@ async fn graph_a_moved_domain_is_served_by_the_old_app_until_the_new_one_runs(db
 		access: None,
 		edge_hosts: Vec::new(),
 		tunnel_hosts: Vec::new(),
+		request_log: false,
 	};
 	crate::domains::release_moved(&f.state, ApplicationId(new), &routing)
 		.await

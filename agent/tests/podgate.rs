@@ -742,6 +742,7 @@ fn canary_spec(
 			access: None,
 			edge_hosts: vec![],
 			tunnel_hosts: vec![],
+			request_log: false,
 		}),
 		network_aliases: vec![],
 		volumes: vec![],
@@ -1130,6 +1131,7 @@ async fn the_dashboard_relay_is_routed_next_to_a_dns01_wildcard_only_with_the_po
 		access: None,
 		edge_hosts: Vec::new(),
 		tunnel_hosts: Vec::new(),
+		request_log: false,
 	};
 	let mut app_labels = ingress::routing_labels("app-9001", &[format!("whoami.{zone}")], 8080);
 	app_labels.extend(ingress::secure_routing_labels(

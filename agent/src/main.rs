@@ -250,6 +250,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 	// Follows the containers' logs into the log store (retention, search, export).
 	agent::logstore::collector::spawn(ctx.podman(), agent::logstore::for_dir(&ctx.data_dir));
+	// Takes the request log out of the proxy's memory and keeps it to its retention.
+	agent::requestlog::spawn(ctx.podman(), agent::requestlog::for_dir(&ctx.data_dir));
 
 	// A sidecar from before a restart or an upgrade is replaced by one of this binary.
 	if let Some(config) = agent::gateway::sidecar::read_config(&gateway_dir)

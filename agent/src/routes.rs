@@ -48,6 +48,8 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/logs/search", post(logs_search))
 		.route("/v1/logs/config", put(logs_config))
 		.route("/v1/logs/status", get(logs_status))
+		.route("/v1/requests/config", put(requests_config))
+		.route("/v1/requests/search", post(requests_search))
 		.route("/v1/deploy", post(deploy_route))
 		.route("/v1/containers", get(list_containers))
 		.route("/v1/podgate/events", get(podgate_events))
@@ -359,6 +361,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_PREDEPLOY.to_owned(),
 			proto::FEATURE_SANDBOXES.to_owned(),
 			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
+			proto::FEATURE_REQUEST_LOG.to_owned(),
 		],
 		rootless,
 		egress: Some(egress),
@@ -661,6 +664,30 @@ async fn logs_config(
 
 async fn logs_status(State(ctx): State<Arc<Ctx>>) -> Json<proto::LogStatus> {
 	Json(crate::logstore::for_dir(&ctx.data_dir).status())
+}
+
+/// Which applications have a request log; see [`crate::requestlog`].
+async fn requests_config(
+	State(ctx): State<Arc<Ctx>>,
+	Json(config): Json<proto::requests::RequestLogConfig>,
+) -> Result<Json<proto::requests::RequestLogStatus>, ApiError> {
+	let store = crate::requestlog::for_dir(&ctx.data_dir);
+	tokio::task::spawn_blocking(move || store.set_config(config))
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+async fn requests_search(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::requests::RequestSearchRequest>,
+) -> Result<Json<proto::requests::RequestSearchResult>, ApiError> {
+	let store = crate::requestlog::for_dir(&ctx.data_dir);
+	tokio::task::spawn_blocking(move || store.search(&req))
+		.await
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 async fn deploy_route(State(ctx): State<Arc<Ctx>>, Json(spec): Json<DeploySpec>) -> Response {
