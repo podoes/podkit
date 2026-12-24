@@ -37,7 +37,7 @@ use podkit_core::metrics::{Range, ServerPoint, service as metrics_service};
 use podkit_core::servers::PodmanFacts;
 use podkit_core::servers::health::{self, Availability, State as HealthState};
 use podkit_core::servers::service;
-use podkit_core::servers::{Server, host_key_fingerprint};
+use podkit_core::servers::{Server, host_key_fingerprint, runtime_isolation};
 use podkit_core::state::AppState;
 
 const LOG_ID: &str = "bootstrap-log";
@@ -243,6 +243,30 @@ fn status_region(
 				}
 			}
 			(poll(&url, polling))
+		}
+	}
+}
+
+/// The OCI runtime classes the server's agent could start a container with.
+fn runtime_classes(podman: &PodmanFacts) -> Markup {
+	html! {
+		section class="ui-stack" aria-labelledby="runtimes-title" {
+			h2 id="runtimes-title" class="ui-sec-h" { "Runtime classes" }
+			@if podman.runtimes.is_empty() {
+				p class="ui-lede" { "The agent has not reported a runtime class." }
+			} @else {
+				dl class="ui-facts" {
+					@for class in &podman.runtimes {
+						div class="ui-fact" {
+							dt {
+								span class="font-mono" { (class) }
+								@if podman.default_runtime.as_ref() == Some(class) { " (default)" }
+							}
+							dd { (runtime_isolation(class).unwrap_or("This version of podkit cannot describe this class.")) }
+						}
+					}
+				}
+			}
 		}
 	}
 }
@@ -513,6 +537,7 @@ async fn detail(
 	let content = html! {
 		@if let Some(note) = caller_address_note(&podman) { (note) }
 		(status_region(&ctx, server, &podman, frame.found.bootstrap.as_ref(), disk_forecast(&s, server).await, &frame.availability))
+		(runtime_classes(&podman))
 		(load_card(&ctx, server.id, points.last(), &tenants))
 		(super::drain::section(&ctx, server, frame.draining_since, latest_drain.as_ref()))
 		@if !server.is_local {
