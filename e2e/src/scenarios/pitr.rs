@@ -260,9 +260,9 @@ async fn epoch_now(ctx: &Ctx, container: &str) -> Result<i64> {
 /// first start still restarts the server once, so the first calls can find no socket.
 pub(super) async fn psql(ctx: &Ctx, container: &str, sql: &str) -> Result<String> {
 	// Through the user manager: `podman exec` puts the process in the container's cgroup, which
-	// only a process of the user's systemd session may do.
+	// only a process of the user's systemd session may do. It would make one `$` of a `$$`.
 	let cmd = format!(
-		"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait \
+		"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait --expand-environment=no \
 		 /run/current-system/sw/bin/podman exec {container} psql -U podkit -d podkit -tA -c \"{sql}\""
 	);
 	until(
