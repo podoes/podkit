@@ -12,6 +12,9 @@ use crate::{Egress, VolumeMount};
 pub const SANDBOX_PREFIX: &str = "podkit-sbx-";
 /// The user and group every process of a sandbox runs as.
 pub const SANDBOX_USER: &str = "1000:1000";
+/// The longest the agent works on one create, the pull included, in seconds. Below what the
+/// control plane waits, so no sandbox appears after it has given up.
+pub const SANDBOX_CREATE_LIMIT_S: u64 = 8 * 60;
 /// The longest one command may run, in seconds.
 pub const SANDBOX_MAX_EXEC_S: u32 = 600;
 /// The most of each output stream of a command that is kept.

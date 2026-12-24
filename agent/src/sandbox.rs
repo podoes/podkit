@@ -18,7 +18,7 @@ use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, StartExecResults};
 use futures_util::StreamExt as _;
 use proto::sandbox::{
-	SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT,
+	SANDBOX_CREATE_LIMIT_S, SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT,
 	SANDBOX_PREFIX, SANDBOX_USER, SandboxExec, SandboxExecResult, SandboxFile, SandboxFiles,
 	SandboxNetwork, SandboxSpec, SandboxState,
 };
@@ -292,14 +292,32 @@ async fn pull(podman: &Podman, image: &str) -> Result<(), SandboxError> {
 /// Creates and starts the sandbox. A failure leaves neither container nor network.
 ///
 /// # Errors
-/// The spec is wrong, the image cannot be pulled, the runtime class is missing, or an open
-/// sandbox's limits cannot be applied on this server.
+/// The spec is wrong, the image cannot be pulled, the runtime class is missing, an open
+/// sandbox's limits cannot be applied on this server, or it all takes longer than
+/// [`SANDBOX_CREATE_LIMIT_S`].
 pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxError> {
+	create_within(podman, spec, Duration::from_secs(SANDBOX_CREATE_LIMIT_S)).await
+}
+
+async fn create_within(
+	podman: &Podman,
+	spec: &SandboxSpec,
+	limit: Duration,
+) -> Result<(), SandboxError> {
+	let deadline = tokio::time::Instant::now() + limit;
+	let too_slow = || {
+		SandboxError::Failed(format!(
+			"the sandbox did not start within {} seconds",
+			limit.as_secs()
+		))
+	};
 	check_spec(spec)?;
 	if podman.inspect(&spec.name).await?.is_some() {
 		return Err(SandboxError::Invalid(format!("{} exists", spec.name)));
 	}
-	pull(podman, &spec.image).await?;
+	tokio::time::timeout_at(deadline, pull(podman, &spec.image))
+		.await
+		.map_err(|_| too_slow())??;
 	let open = spec.network == SandboxNetwork::Open;
 	// Held to the end: the name stays known while the container is being made.
 	let _admitted = if open {
@@ -311,7 +329,7 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 	} else {
 		None
 	};
-	let made = async {
+	let making = async {
 		if open {
 			podman.create_network(&spec.name, false).await?;
 		}
@@ -334,8 +352,10 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 			));
 		}
 		Ok(())
-	}
-	.await;
+	};
+	let made = tokio::time::timeout_at(deadline, making)
+		.await
+		.unwrap_or_else(|_| Err(too_slow()));
 	if made.is_err()
 		&& let Err(e) = delete(podman, &spec.name).await
 	{
@@ -771,6 +791,97 @@ pub async fn list_files(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// The calls a fake Podman was made.
+	type Calls = Arc<Mutex<Vec<String>>>;
+
+	/// A Podman that creates and starts anything. A request whose path ends in `hang` is never
+	/// answered, and a pull answers `pull`.
+	fn fake_podman(dir: &std::path::Path, hang: &'static str, pull: u16) -> (Podman, Calls) {
+		use axum::http::{Method, StatusCode, Uri};
+		use axum::response::IntoResponse as _;
+
+		let calls = Calls::default();
+		let seen = calls.clone();
+		let socket = dir.join("podman.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| {
+			let seen = seen.clone();
+			async move {
+				let path = uri.path();
+				let created = seen
+					.lock()
+					.unwrap()
+					.iter()
+					.any(|c| c.ends_with("/libpod/containers/create"));
+				seen.lock().unwrap().push(format!("{method} {path}"));
+				if !hang.is_empty() && path.ends_with(hang) {
+					std::future::pending::<()>().await;
+				}
+				let json = |v: serde_json::Value| axum::Json(v).into_response();
+				match method {
+					Method::POST if path.ends_with("/images/create") => {
+						StatusCode::from_u16(pull).unwrap().into_response()
+					}
+					Method::GET if path.contains("/images/") => {
+						json(serde_json::json!({ "Id": "sha256:abc" }))
+					}
+					Method::POST if path.ends_with("/libpod/containers/create") => {
+						json(serde_json::json!({ "Id": "abc" }))
+					}
+					Method::GET if path.ends_with("/json") && path.contains("/containers/podkit") => {
+						if created {
+							json(serde_json::json!({ "Id": "abc", "State": { "Running": true } }))
+						} else {
+							StatusCode::NOT_FOUND.into_response()
+						}
+					}
+					Method::POST if path.ends_with("/start") => {
+						StatusCode::NO_CONTENT.into_response()
+					}
+					Method::DELETE if path.contains("/containers/") => {
+						StatusCode::NO_CONTENT.into_response()
+					}
+					Method::DELETE => StatusCode::NOT_FOUND.into_response(),
+					// Never an empty container list: stale DNS files are removed on that.
+					_ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+				}
+			}
+		});
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let podman = Podman::connect(&socket.display().to_string()).unwrap();
+		(podman, calls)
+	}
+
+	fn spec() -> SandboxSpec {
+		serde_json::from_value(serde_json::json!({
+			"name": "podkit-sbx-7",
+			"image": format!("docker.io/library/alpine@sha256:{}", "a".repeat(64)),
+			"runtime": "crun",
+			"memory_bytes": 64 << 20,
+			"cpu_cores": 0.5,
+			"pids_limit": 64,
+			"lifetime_s": 60,
+		}))
+		.unwrap()
+	}
+
+	#[tokio::test]
+	async fn a_create_that_takes_too_long_leaves_nothing_behind() {
+		for hang in ["/images/create", "/start"] {
+			let dir = tempfile::tempdir().unwrap();
+			let (podman, calls) = fake_podman(dir.path(), hang, 200);
+			let limit = Duration::from_millis(500);
+			let failed = create_within(&podman, &spec(), limit).await.unwrap_err();
+			assert!(failed.to_string().contains("did not start within"), "{failed}");
+			let calls = calls.lock().unwrap();
+			let created = calls.iter().any(|c| c.ends_with("/containers/create"));
+			let removed = calls
+				.iter()
+				.any(|c| c.starts_with("DELETE") && c.ends_with("/containers/podkit-sbx-7"));
+			assert_eq!((created, removed), (hang == "/start", hang == "/start"), "{calls:?}");
+		}
+	}
 
 	#[test]
 	fn a_first_line_that_never_ends_is_not_buffered_past_the_cap() {
