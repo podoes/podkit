@@ -15,7 +15,9 @@ use sqlx::PgPool;
 use super::{choose_runtime, sweeper};
 use crate::secret_providers::tests::{VALUE, fake_vault};
 use crate::state::AppState;
-use crate::tests::{call, db_test, join_by_invite, server_id, signup, state, user_with_team};
+use crate::tests::{
+	call, db_test, join_by_invite, revoke_permission, server_id, signup, state, user_with_team,
+};
 
 #[derive(Default)]
 struct Agent {
@@ -469,6 +471,13 @@ async fn a_command_passes_the_timeout_exit_on_and_masks_secrets(db: PgPool) {
 		)
 		.await;
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+
+	// Nor can a member who could not refer to the provider from an application.
+	let developer = signup(&f.app, "dev").await;
+	join_by_invite(&f.app, &f.token, f.team, &developer, "dev@example.com", 3).await;
+	revoke_permission(&f.db, 3, "read", "secret_provider").await;
+	let (s, body) = f.call(&developer, "POST", "", Some(with_secret.clone())).await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
 
 	let id = f.create(with_secret).await;
 	assert_eq!(

@@ -276,7 +276,13 @@ async fn resolve_variables(
 		return Ok(out);
 	}
 	// The sandbox can print what it was given back to whoever runs commands in it.
-	token_has(caller, Scope::ReadSensitive)?;
+	crate::shared_env::service::authorize_refs(
+		&s.db,
+		caller.user,
+		team,
+		env.iter().map(|v| v.value.as_str()),
+	)
+	.await?;
 	authorize(&s.db, caller.user, team, Action::Create, Resource::EnvVar).await?;
 	let environment = environment.ok_or_else(|| {
 		invalid("name secrets_environment_id, whose secret providers the variables read from")
