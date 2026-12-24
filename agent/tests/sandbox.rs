@@ -32,7 +32,9 @@ fn name(n: u32) -> String {
 fn spec(name: &str) -> SandboxSpec {
 	SandboxSpec {
 		name: name.to_owned(),
+		owner: "live-test".to_owned(),
 		image: IMAGE.to_owned(),
+		builtin: false,
 		runtime: "crun".to_owned(),
 		env: vec![("GREETING".to_owned(), "hello".to_owned())],
 		memory_bytes: MEMORY,
@@ -87,6 +89,12 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 	let podman = connect();
 	let name = name(1);
 	sandbox::create(&podman, &spec(&name)).await.unwrap();
+	let owned = sandbox::owned(&podman, "live-test").await.unwrap();
+	let others = sandbox::owned(&podman, "another").await.unwrap();
+	assert!(
+		owned.contains(&name) && !others.contains(&name),
+		"{owned:?} {others:?}"
+	);
 
 	let who = sh(
 		&podman,
@@ -183,8 +191,8 @@ async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 	let took = began.elapsed();
 	let left = processes(&podman, &name).await;
 	let loud = sh(&podman, &name, "yes | head -c 3000000", 30).await;
-	// It closes its output and runs on.
-	let quiet = sh(&podman, &name, "exec >/dev/null 2>&1; sleep 306", 2).await;
+	// It closes its output and runs on, past the time a closed output is waited for.
+	let quiet = sh(&podman, &name, "exec >/dev/null 2>&1; sleep 306", 8).await;
 	let after_quiet = processes(&podman, &name).await;
 	sandbox::delete(&podman, &name).await.unwrap();
 
@@ -205,6 +213,44 @@ async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 	);
 	assert_eq!((quiet.exit_code, quiet.timed_out), (124, true), "{quiet:?}");
 	assert!(!after_quiet.contains("sleep 306"), "{after_quiet}");
+}
+
+#[tokio::test]
+#[ignore = "needs a rootless Podman"]
+async fn sandbox_live_processes_that_wake_each_other_do_not_outlive_a_timeout() {
+	let podman = connect();
+	let name = name(7);
+	sandbox::create(&podman, &spec(&name)).await.unwrap();
+
+	// Each keeps resuming the other, and forks once the other is dead.
+	let pair = r#"cat >/tmp/pair <<'EOF'
+while :; do
+	kill -CONT "$1" 2>/dev/null
+	s=
+	read -r _ _ s _ </proc/$1/stat 2>/dev/null
+	case $s in Z | X | '') sleep 307 >/dev/null 2>&1 & exit ;; esac
+done
+EOF
+i=0
+while [ $i -lt 8 ]; do
+	sh -c 'sh /tmp/pair $$ & exec sh /tmp/pair $!' >/dev/null 2>&1 &
+	i=$((i + 1))
+done
+sleep 308"#;
+	let mut survived = Vec::new();
+	for _ in 0..5 {
+		let out = sh(&podman, &name, pair, 3).await;
+		assert!(out.timed_out, "{out:?}");
+		if !sandbox::state(&podman, &name).await.unwrap().running {
+			break;
+		}
+		let left = processes(&podman, &name).await;
+		if left.contains("sleep 30") || left.contains("/tmp/pair") {
+			survived.push(left);
+		}
+	}
+	sandbox::delete(&podman, &name).await.unwrap();
+	assert!(survived.is_empty(), "outlived the timeout: {survived:?}");
 }
 
 #[tokio::test]

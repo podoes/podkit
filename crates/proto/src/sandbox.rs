@@ -12,6 +12,9 @@ use crate::{Egress, VolumeMount};
 pub const SANDBOX_PREFIX: &str = "podkit-sbx-";
 /// The user and group every process of a sandbox runs as.
 pub const SANDBOX_USER: &str = "1000:1000";
+/// The longest the agent works on one create, the pull included, in seconds. Below what the
+/// control plane waits, so no sandbox appears after it has given up.
+pub const SANDBOX_CREATE_LIMIT_S: u64 = 8 * 60;
 /// The longest one command may run, in seconds.
 pub const SANDBOX_MAX_EXEC_S: u32 = 600;
 /// The most of each output stream of a command that is kept.
@@ -58,8 +61,16 @@ impl SandboxNetwork {
 pub struct SandboxSpec {
 	/// The container's name: [`SANDBOX_PREFIX`] and digits.
 	pub name: String,
+	/// The id of the control plane that asks. The container is labelled with it, and only that
+	/// control plane sweeps it: several may share an agent.
+	#[serde(default)]
+	pub owner: String,
 	/// The image, which needs `sh` and `sleep`.
 	pub image: String,
+	/// The image is one of podkit's own templates: a copy the server holds may run when the
+	/// pull fails.
+	#[serde(default)]
+	pub builtin: bool,
 	/// The OCI runtime class, one the agent reports.
 	pub runtime: String,
 	/// Variables of the container.

@@ -18,9 +18,9 @@ use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, StartExecResults};
 use futures_util::StreamExt as _;
 use proto::sandbox::{
-	SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT,
-	SANDBOX_PREFIX, SANDBOX_USER, SandboxExec, SandboxExecResult, SandboxFile, SandboxFiles,
-	SandboxNetwork, SandboxSpec, SandboxState,
+	SANDBOX_CREATE_LIMIT_S, SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE,
+	SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT, SANDBOX_PREFIX, SANDBOX_USER, SandboxExec,
+	SandboxExecResult, SandboxFile, SandboxFiles, SandboxNetwork, SandboxSpec, SandboxState,
 };
 use tokio::io::AsyncWriteExt as _;
 use tracing::warn;
@@ -31,6 +31,8 @@ use crate::runtimes::ClassSpec;
 
 /// The label that says what a sandbox may reach.
 const LABEL: &str = "podkit.sandbox";
+/// The label that names the control plane which made a sandbox.
+const OWNER_LABEL: &str = "podkit.instance";
 /// Longer than any lifetime: the OCI timeout ends the container, not this.
 const FOREVER_S: &str = "100000";
 const MAX_LIFETIME_S: u64 = 24 * 60 * 60;
@@ -49,8 +51,14 @@ const WRAPPER: &str = r#"read -r s </proc/$$/stat; printf '%s\n' "$s" >&2; exec 
 
 /// Stops, then kills, every process of the sandbox's user that started at or after `$1`, again
 /// until there is none new: a stopped process cannot fork, and `setsid` or a second fork changes
-/// neither the user nor the start time. Builtins only, so a full process limit cannot stop it.
-const KILL: &str = r#"stopped=
+/// neither the user nor the start time. Processes can wake each other with `SIGCONT` and fork
+/// before they die, so it looks again afterwards and fails while any of them is left; a killed
+/// one is given 50 looks to go. Builtins only, so a full process limit cannot stop it.
+const KILL: &str = r#"stat() {
+	l=
+	while IFS= read -r x || [ -n "$x" ]; do l="$l$x "; done 2>/dev/null <"$1/stat"
+}
+stopped=
 while :; do
 	new=
 	for d in /proc/[0-9]*; do
@@ -58,8 +66,7 @@ while :; do
 		[ "$p" = 1 ] && continue
 		[ "$p" = "$$" ] && continue
 		case " $stopped " in *" $p "*) continue ;; esac
-		l=
-		while IFS= read -r x || [ -n "$x" ]; do l="$l$x "; done 2>/dev/null <"$d/stat"
+		stat "$d"
 		set -- "$1" ${l##*) }
 		[ "${21:-0}" -ge "$1" ] || continue
 		kill -STOP "$p" 2>/dev/null || continue
@@ -69,7 +76,23 @@ while :; do
 	[ -n "$new" ] || break
 done
 for p in $stopped; do kill -KILL "$p" 2>/dev/null; done
-:"#;
+n=0
+while [ "$n" -lt 50 ]; do
+	left=
+	for d in /proc/[0-9]*; do
+		p=${d#/proc/}
+		[ "$p" = 1 ] && continue
+		[ "$p" = "$$" ] && continue
+		stat "$d"
+		set -- "$1" ${l##*) }
+		[ "${21:-0}" -ge "$1" ] || continue
+		case $2 in Z | X) continue ;; esac
+		kill -0 "$p" 2>/dev/null && left=1
+	done
+	[ -n "$left" ] || exit 0
+	n=$((n + 1))
+done
+exit 1"#;
 
 const READ: &str = r#"[ -e "$1" ] || exit 44
 [ -f "$1" ] || exit 45
@@ -217,7 +240,10 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 				String::new()
 			},
 			no_network: !open,
-			labels: vec![(LABEL.to_owned(), spec.network.as_str().to_owned())],
+			labels: vec![
+				(LABEL.to_owned(), spec.network.as_str().to_owned()),
+				(OWNER_LABEL.to_owned(), spec.owner.clone()),
+			],
 			binds: workspace
 				.and_then(crate::sources::bind)
 				.into_iter()
@@ -253,13 +279,15 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 	}
 }
 
-async fn pull(podman: &Podman, image: &str) -> Result<(), SandboxError> {
+async fn pull(podman: &Podman, image: &str, builtin: bool) -> Result<(), SandboxError> {
 	// Pulled even when the server has it: an image another team fetched with its registry
-	// credentials is not this sandbox's to run. A digest names one image and is enough offline.
+	// credentials is not this sandbox's to run, and a refused pull says so. Only podkit's own
+	// templates, public and pinned by digest, run from the server's copy.
 	let mut pull = std::pin::pin!(podman.pull_image(image));
 	while let Some(item) = pull.next().await {
 		if let Err(e) = item {
-			if image.contains("@sha256:") && podman.inspect_image(image).await?.is_some() {
+			if builtin && image.contains("@sha256:") && podman.inspect_image(image).await?.is_some()
+			{
 				return Ok(());
 			}
 			return Err(SandboxError::Failed(format!("cannot pull {image}: {e}")));
@@ -271,21 +299,44 @@ async fn pull(podman: &Podman, image: &str) -> Result<(), SandboxError> {
 /// Creates and starts the sandbox. A failure leaves neither container nor network.
 ///
 /// # Errors
-/// The spec is wrong, the image cannot be pulled, the runtime class is missing, or an open
-/// sandbox's limits cannot be applied on this server.
+/// The spec is wrong, the image cannot be pulled, the runtime class is missing, an open
+/// sandbox's limits cannot be applied on this server, or it all takes longer than
+/// [`SANDBOX_CREATE_LIMIT_S`].
 pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxError> {
+	create_within(podman, spec, Duration::from_secs(SANDBOX_CREATE_LIMIT_S)).await
+}
+
+async fn create_within(
+	podman: &Podman,
+	spec: &SandboxSpec,
+	limit: Duration,
+) -> Result<(), SandboxError> {
+	let deadline = tokio::time::Instant::now() + limit;
+	let too_slow = || {
+		SandboxError::Failed(format!(
+			"the sandbox did not start within {} seconds",
+			limit.as_secs()
+		))
+	};
 	check_spec(spec)?;
 	if podman.inspect(&spec.name).await?.is_some() {
 		return Err(SandboxError::Invalid(format!("{} exists", spec.name)));
 	}
-	pull(podman, &spec.image).await?;
+	tokio::time::timeout_at(deadline, pull(podman, &spec.image, spec.builtin))
+		.await
+		.map_err(|_| too_slow())??;
 	let open = spec.network == SandboxNetwork::Open;
-	if open {
-		egress::admit_sandbox(&spec.name)
-			.await
-			.map_err(SandboxError::Failed)?;
-	}
-	let made = async {
+	// Held to the end: the name stays known while the container is being made.
+	let _admitted = if open {
+		Some(
+			egress::admit_sandbox(&spec.name)
+				.await
+				.map_err(SandboxError::Failed)?,
+		)
+	} else {
+		None
+	};
+	let making = async {
 		if open {
 			podman.create_network(&spec.name, false).await?;
 		}
@@ -297,7 +348,7 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 			// The network exists from here on and nothing of the image runs before the limits
 			// are in force.
 			podman.init(&spec.name).await?;
-			egress::verify_sandbox(podman)
+			egress::verify_sandbox(podman, &spec.name)
 				.await
 				.map_err(SandboxError::Failed)?;
 		}
@@ -308,8 +359,10 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 			));
 		}
 		Ok(())
-	}
-	.await;
+	};
+	let made = tokio::time::timeout_at(deadline, making)
+		.await
+		.unwrap_or_else(|_| Err(too_slow()));
 	if made.is_err()
 		&& let Err(e) = delete(podman, &spec.name).await
 	{
@@ -350,6 +403,26 @@ async fn running(podman: &Podman, name: &str) -> Result<bool, SandboxError> {
 		.unwrap_or(false))
 }
 
+/// The names of the sandbox containers the control plane `owner` made. A container without the
+/// label is nobody's.
+///
+/// # Errors
+/// Podman is unreachable.
+pub async fn owned(podman: &Podman, owner: &str) -> Result<Vec<String>, SandboxError> {
+	Ok(podman
+		.list(SANDBOX_PREFIX)
+		.await?
+		.iter()
+		.filter(|c| {
+			c.labels
+				.as_ref()
+				.and_then(|l| l.get(OWNER_LABEL))
+				.is_some_and(|label| !owner.is_empty() && label == owner)
+		})
+		.filter_map(|c| crate::podman::summary_name(c).map(str::to_owned))
+		.collect())
+}
+
 /// Whether the sandbox runs.
 ///
 /// # Errors
@@ -382,7 +455,7 @@ pub async fn ready(podman: &Podman, name: &str) -> Result<String, SandboxError> 
 		.and_then(|l| l.get(LABEL))
 		.is_some_and(|v| v == SandboxNetwork::Open.as_str());
 	if open {
-		egress::verify_sandbox(podman)
+		egress::verify_sandbox(podman, name)
 			.await
 			.map_err(SandboxError::Failed)?;
 	}
@@ -421,7 +494,12 @@ fn start_time(stat: &str) -> Option<u64> {
 	stat.rsplit_once(") ")?.1.split(' ').nth(19)?.parse().ok()
 }
 
-/// Takes the wrapper's own line, up to its newline, off the front of standard error.
+/// The longest first line of standard error that is buffered; a `stat` line is far shorter.
+const MAX_FIRST_LINE: usize = 4096;
+
+/// Takes the wrapper's own line, up to its newline, off the front of standard error. The image
+/// chooses `sh`, so the line may never end: past [`MAX_FIRST_LINE`] it is ordinary output and
+/// the start time stays unknown.
 #[derive(Default)]
 struct FirstLine {
 	line: Vec<u8>,
@@ -434,7 +512,13 @@ impl FirstLine {
 		if self.seen {
 			return bytes;
 		}
-		let Some(at) = bytes.iter().position(|b| *b == b'\n') else {
+		let at = bytes.iter().position(|b| *b == b'\n');
+		if self.line.len() + at.unwrap_or(bytes.len()) > MAX_FIRST_LINE {
+			self.line = Vec::new();
+			self.seen = true;
+			return bytes;
+		}
+		let Some(at) = at else {
 			self.line.extend_from_slice(bytes);
 			return &[];
 		};
@@ -525,8 +609,9 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 		out.exit_code = 124;
 		return Ok(out);
 	}
-	// Podman can report the exec as running for a moment after its output closed.
-	for _ in 0..50 {
+	// The output can close while the command runs on, and Podman can report the exec as running
+	// for a moment after it ended.
+	loop {
 		let info = docker.inspect_exec(&created.id).await?;
 		if info.running != Some(true) {
 			out.exit_code = info.exit_code.unwrap_or(-1);
@@ -541,8 +626,6 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 		}
 		tokio::time::sleep(POLL).await;
 	}
-	out.exit_code = -1;
-	Ok(out)
 }
 
 /// Kills what started since `since`. When that cannot be done, the sandbox is stopped: a command
@@ -735,6 +818,135 @@ pub async fn list_files(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// The calls a fake Podman was made.
+	type Calls = Arc<Mutex<Vec<String>>>;
+
+	/// A Podman that creates and starts anything. A request whose path ends in `hang` is never
+	/// answered, and a pull answers `pull`.
+	fn fake_podman(dir: &std::path::Path, hang: &'static str, pull: u16) -> (Podman, Calls) {
+		use axum::http::{Method, StatusCode, Uri};
+		use axum::response::IntoResponse as _;
+
+		let calls = Calls::default();
+		let seen = calls.clone();
+		let socket = dir.join("podman.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		let app = axum::Router::new().fallback(move |method: Method, uri: Uri| {
+			let seen = seen.clone();
+			async move {
+				let path = uri.path();
+				let created = seen
+					.lock()
+					.unwrap()
+					.iter()
+					.any(|c| c.ends_with("/libpod/containers/create"));
+				seen.lock().unwrap().push(format!("{method} {path}"));
+				if !hang.is_empty() && path.ends_with(hang) {
+					std::future::pending::<()>().await;
+				}
+				let json = |v: serde_json::Value| axum::Json(v).into_response();
+				match method {
+					Method::POST if path.ends_with("/images/create") => {
+						StatusCode::from_u16(pull).unwrap().into_response()
+					}
+					Method::GET if path.contains("/images/") => {
+						json(serde_json::json!({ "Id": "sha256:abc" }))
+					}
+					Method::POST if path.ends_with("/libpod/containers/create") => {
+						json(serde_json::json!({ "Id": "abc" }))
+					}
+					Method::GET
+						if path.ends_with("/json") && path.contains("/containers/podkit") =>
+					{
+						if created {
+							json(serde_json::json!({ "Id": "abc", "State": { "Running": true } }))
+						} else {
+							StatusCode::NOT_FOUND.into_response()
+						}
+					}
+					Method::POST if path.ends_with("/start") => {
+						StatusCode::NO_CONTENT.into_response()
+					}
+					Method::DELETE if path.contains("/containers/") => {
+						StatusCode::NO_CONTENT.into_response()
+					}
+					Method::DELETE => StatusCode::NOT_FOUND.into_response(),
+					// Never an empty container list: stale DNS files are removed on that.
+					_ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+				}
+			}
+		});
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let podman = Podman::connect(&socket.display().to_string()).unwrap();
+		(podman, calls)
+	}
+
+	fn spec() -> SandboxSpec {
+		serde_json::from_value(serde_json::json!({
+			"name": "podkit-sbx-7",
+			"image": format!("docker.io/library/alpine@sha256:{}", "a".repeat(64)),
+			"runtime": "crun",
+			"memory_bytes": 64 << 20,
+			"cpu_cores": 0.5,
+			"pids_limit": 64,
+			"lifetime_s": 60,
+		}))
+		.unwrap()
+	}
+
+	#[tokio::test]
+	async fn only_a_template_runs_from_the_servers_copy_when_the_pull_is_refused() {
+		for builtin in [false, true] {
+			let dir = tempfile::tempdir().unwrap();
+			let (podman, calls) = fake_podman(dir.path(), "", 401);
+			let spec = SandboxSpec { builtin, ..spec() };
+			let made = create(&podman, &spec).await;
+			assert_eq!(made.is_ok(), builtin, "{made:?}");
+			let created = calls
+				.lock()
+				.unwrap()
+				.iter()
+				.any(|c| c.ends_with("/containers/create"));
+			assert_eq!(created, builtin);
+		}
+	}
+
+	#[tokio::test]
+	async fn a_create_that_takes_too_long_leaves_nothing_behind() {
+		for hang in ["/images/create", "/start"] {
+			let dir = tempfile::tempdir().unwrap();
+			let (podman, calls) = fake_podman(dir.path(), hang, 200);
+			let limit = Duration::from_millis(500);
+			let failed = create_within(&podman, &spec(), limit).await.unwrap_err();
+			assert!(
+				failed.to_string().contains("did not start within"),
+				"{failed}"
+			);
+			let calls = calls.lock().unwrap();
+			let created = calls.iter().any(|c| c.ends_with("/containers/create"));
+			let removed = calls
+				.iter()
+				.any(|c| c.starts_with("DELETE") && c.ends_with("/containers/podkit-sbx-7"));
+			assert_eq!(
+				(created, removed),
+				(hang == "/start", hang == "/start"),
+				"{calls:?}"
+			);
+		}
+	}
+
+	#[test]
+	fn a_first_line_that_never_ends_is_not_buffered_past_the_cap() {
+		let mut first = FirstLine::default();
+		let (mut kept, mut truncated) = (Vec::new(), false);
+		let chunk = [b'x'; 1024];
+		for _ in 0..4096 {
+			keep(&mut kept, first.strip(&chunk), 8192, &mut truncated);
+			assert!(first.line.len() <= MAX_FIRST_LINE);
+		}
+		assert_eq!((first.started, kept.len(), truncated), (None, 8192, true));
+	}
 
 	#[test]
 	fn the_start_time_is_read_past_a_name_with_spaces_and_parentheses() {

@@ -167,6 +167,10 @@ pub async fn prepare(
 		if !project.map_or(!grant.is_limited(), |p| grant.sees(p)) {
 			return Err(ServerError::ProjectNotFound);
 		}
+		// These are in no project, so naming one the token sees does not reach them.
+		if grant.is_limited() && matches!(subject, Subject::Host(..) | Subject::Sandbox(_)) {
+			return Err(ServerError::NotFound);
+		}
 		audit::note_token(grant.token);
 	}
 	if !permission::granted(&s.db, caller.user, team)

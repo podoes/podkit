@@ -39,6 +39,30 @@ struct World {
 
 const CONTAINER: &str = "ctr-terminal-1";
 
+type Handshake =
+	Result<tokio_tungstenite::WebSocketStream<TcpStream>, tokio_tungstenite::tungstenite::Error>;
+
+/// Serves the routes on a real port and opens the terminal at `uri` as `bearer`.
+pub(crate) async fn handshake(app: &Router, uri: &str, bearer: &str) -> Handshake {
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let addr = listener.local_addr().unwrap();
+	let app = app.clone();
+	tokio::spawn(async move {
+		let _ = axum::serve(listener, app).await;
+	});
+	let mut req = format!("ws://{addr}{uri}").into_client_request().unwrap();
+	req.headers_mut().insert(
+		header::AUTHORIZATION,
+		format!("Bearer {bearer}").parse().unwrap(),
+	);
+	req.headers_mut()
+		.insert(header::ORIGIN, format!("http://{addr}").parse().unwrap());
+	let stream = TcpStream::connect(addr).await?;
+	tokio_tungstenite::client_async(req, stream)
+		.await
+		.map(|(ws, _)| ws)
+}
+
 impl World {
 	/// Alice owns a team with one project and an application (5002) whose newest deployment
 	/// is running in `CONTAINER`; a fake agent answers on the local server's socket.
@@ -103,30 +127,8 @@ impl World {
 			.status()
 	}
 
-	/// Serves the routes on a real port and opens the terminal as `bearer`.
-	async fn open(
-		&self,
-		uri: &str,
-		bearer: &str,
-	) -> Result<tokio_tungstenite::WebSocketStream<TcpStream>, tokio_tungstenite::tungstenite::Error>
-	{
-		let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-		let addr = listener.local_addr().unwrap();
-		let app = self.app.clone();
-		tokio::spawn(async move {
-			let _ = axum::serve(listener, app).await;
-		});
-		let mut req = format!("ws://{addr}{uri}").into_client_request().unwrap();
-		req.headers_mut().insert(
-			header::AUTHORIZATION,
-			format!("Bearer {bearer}").parse().unwrap(),
-		);
-		req.headers_mut()
-			.insert(header::ORIGIN, format!("http://{addr}").parse().unwrap());
-		let stream = TcpStream::connect(addr).await?;
-		tokio_tungstenite::client_async(req, stream)
-			.await
-			.map(|(ws, _)| ws)
+	async fn open(&self, uri: &str, bearer: &str) -> Handshake {
+		handshake(&self.app, uri, bearer).await
 	}
 
 	async fn actions(&self) -> Vec<String> {
@@ -340,6 +342,50 @@ async fn an_api_token_needs_exec(db: PgPool) {
 	.await
 	.unwrap();
 	assert!(token.is_some(), "a token session is logged with its token");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_project_limited_token_opens_no_sandbox_by_naming_its_project(db: PgPool) {
+	let w = World::new(db).await;
+	let token = async |name: &str, projects: Value| {
+		let (s, made) = call(
+			&w.app,
+			"POST",
+			&format!("/api/v1/teams/{}/api-tokens", w.team),
+			Some(&w.session),
+			Some(json!({ "name": name, "scopes": ["root"], "project_ids": projects })),
+		)
+		.await;
+		assert!(s.is_success(), "{s} {made}");
+		made["secret"].as_str().unwrap().to_owned()
+	};
+	sqlx::query(
+		"INSERT INTO sandboxes (id, team_id, server_id, name, image, runtime, network, memory_mb,
+			cpu_millis, pids_limit, idle_s, lifetime_s, expires_at, status, via_token, workspace)
+		SELECT 77, $1, id, 'box', 'alpine', 'crun', 'none', 64, 500, 64, 300, 3600,
+			NOW() + INTERVAL '1 hour', 'running', FALSE, '{\"kind\":\"none\"}'
+		FROM servers WHERE team_id = $1",
+	)
+	.bind(w.team)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	let uri = format!(
+		"/ws/terminal/sandbox-77?team={}&project={}",
+		w.team, w.project
+	);
+	let limited = token("limited", json!([w.project])).await;
+	let refused = w.open(&uri, &limited).await;
+	assert!(
+		matches!(&refused, Err(tokio_tungstenite::tungstenite::Error::Http(r))
+			if r.status() == StatusCode::NOT_FOUND),
+		"{:?}",
+		refused.map(drop)
+	);
+	let unlimited = token("whole team", json!([])).await;
+	w.open(&uri, &unlimited)
+		.await
+		.expect("the team's token opens it");
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

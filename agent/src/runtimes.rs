@@ -254,6 +254,9 @@ fn spec_body(spec: ClassSpec, image: &str) -> Result<Value, String> {
 		"restart_policy": "no",
 		"log_configuration": {"driver": "k8s-file", "size": LOG_BYTES},
 		"netns": {"nsmode": if no_network { "none" } else { "bridge" }},
+		// The image's own health check would run at a pace the image picks, started by
+		// processes outside the container's limits.
+		"healthconfig": {"Test": ["NONE"]},
 	});
 	let networks: BTreeMap<String, Value> = (!network.is_empty())
 		.then_some((network, aliases))
@@ -304,7 +307,7 @@ impl Podman {
 			.map_err(PodmanError::Invalid)?;
 		let (name, egress) = (container.name.clone(), container.egress.clone());
 		let body = spec_body(spec, &image).map_err(PodmanError::Invalid)?;
-		crate::egress::admit(egress.as_ref(), &name)
+		let _admitted = crate::egress::admit(egress.as_ref(), &name)
 			.await
 			.map_err(PodmanError::Build)?;
 		self.libpod_create(&body).await
@@ -523,6 +526,7 @@ mod tests {
 		assert_eq!(body["user"], "65534");
 		assert_eq!(body["no_new_privileges"], true);
 		assert_eq!(body["netns"]["nsmode"], "none");
+		assert_eq!(body["healthconfig"], json!({"Test": ["NONE"]}));
 		assert_eq!(
 			body["resource_limits"],
 			json!({

@@ -15,7 +15,9 @@ use sqlx::PgPool;
 use super::{choose_runtime, sweeper};
 use crate::secret_providers::tests::{VALUE, fake_vault};
 use crate::state::AppState;
-use crate::tests::{call, db_test, join_by_invite, server_id, signup, state, user_with_team};
+use crate::tests::{
+	call, db_test, join_by_invite, revoke_permission, server_id, signup, state, user_with_team,
+};
 
 #[derive(Default)]
 struct Agent {
@@ -29,6 +31,8 @@ struct Agent {
 	/// Whether it answers removals at all.
 	unreachable: Mutex<bool>,
 	containers: Mutex<Vec<String>>,
+	/// The control plane that made each, by container name.
+	owners: Mutex<std::collections::BTreeMap<String, String>>,
 }
 
 impl Agent {
@@ -73,23 +77,28 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 			post(|State(a): State<Arc<Agent>>, body: Bytes| async move {
 				let spec: Value = serde_json::from_slice(&body).unwrap();
 				if let Some(why) = a.refuses.lock().unwrap().clone() {
-					return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": why })))
+					return (
+						StatusCode::INTERNAL_SERVER_ERROR,
+						Json(json!({ "error": why })),
+					)
 						.into_response();
 				}
-				a.containers
-					.lock()
-					.unwrap()
-					.push(spec["name"].as_str().unwrap().to_owned());
+				let name = spec["name"].as_str().unwrap().to_owned();
+				let owner = spec["owner"].as_str().unwrap().to_owned();
+				a.owners.lock().unwrap().insert(name.clone(), owner);
+				a.containers.lock().unwrap().push(name);
 				a.record("create", spec);
 				StatusCode::NO_CONTENT.into_response()
 			}),
 		)
 		.route(
 			"/v1/sandboxes/{name}",
-			get(|State(a): State<Arc<Agent>>, Path(name): Path<String>| async move {
-				let running = a.containers.lock().unwrap().contains(&name);
-				Json(json!({ "running": running }))
-			})
+			get(
+				|State(a): State<Arc<Agent>>, Path(name): Path<String>| async move {
+					let running = a.containers.lock().unwrap().contains(&name);
+					Json(json!({ "running": running }))
+				},
+			)
 			.delete(
 				|State(a): State<Arc<Agent>>, Path(name): Path<String>| async move {
 					if *a.unreachable.lock().unwrap() {
@@ -103,27 +112,33 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 		)
 		.route(
 			"/v1/sandboxes/{name}/exec",
-			post(|State(a): State<Arc<Agent>>, Json(request): Json<Value>| async move {
-				a.record("exec", request);
-				Json(a.exec.lock().unwrap().clone())
-			}),
+			post(
+				|State(a): State<Arc<Agent>>, Json(request): Json<Value>| async move {
+					a.record("exec", request);
+					Json(a.exec.lock().unwrap().clone())
+				},
+			),
 		)
 		.route(
 			"/v1/sandboxes/{name}/file",
 			get(|| async { "content" }).put(|| async { StatusCode::NO_CONTENT }),
 		)
 		.route(
-			"/v1/containers",
-			get(|State(a): State<Arc<Agent>>| async move {
-				let list: Vec<Value> = a
-					.containers
-					.lock()
-					.unwrap()
-					.iter()
-					.map(|name| json!({ "id": name, "name": name, "state": "running", "exit_code": null, "gave_up": false }))
-					.collect();
-				Json(list)
-			}),
+			"/v1/sandbox-owners/{owner}",
+			get(
+				|State(a): State<Arc<Agent>>, Path(owner): Path<String>| async move {
+					let owners = a.owners.lock().unwrap();
+					let list: Vec<String> = a
+						.containers
+						.lock()
+						.unwrap()
+						.iter()
+						.filter(|name| owners.get(*name) == Some(&owner))
+						.cloned()
+						.collect();
+					Json(list)
+				},
+			),
 		)
 		.with_state(agent.clone());
 	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
@@ -466,6 +481,15 @@ async fn a_command_passes_the_timeout_exit_on_and_masks_secrets(db: PgPool) {
 		.await;
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 
+	// Nor can a member who could not refer to the provider from an application.
+	let developer = signup(&f.app, "dev").await;
+	join_by_invite(&f.app, &f.token, f.team, &developer, "dev@example.com", 3).await;
+	revoke_permission(&f.db, 3, "read", "secret_provider").await;
+	let (s, body) = f
+		.call(&developer, "POST", "", Some(with_secret.clone()))
+		.await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+
 	let id = f.create(with_secret).await;
 	assert_eq!(
 		f.agent.asked("create")[0]["env"],
@@ -712,14 +736,44 @@ async fn a_server_with_a_live_sandbox_is_kept_and_a_deleted_team_takes_its_conta
 async fn a_container_without_a_record_is_removed(db: PgPool) {
 	let f = Fx::new(db).await;
 	let kept = f.create(alpine()).await;
-	f.agent
-		.containers
-		.lock()
-		.unwrap()
-		.push("podkit-sbx-1".to_owned());
+	let owner = super::instance_id(&f.db).await.unwrap();
+	// One of this control plane's without a record, one of another's and one without a label.
+	for (name, owner) in [
+		("podkit-sbx-1", Some(owner)),
+		("podkit-sbx-2", Some("another".to_owned())),
+		("podkit-sbx-3", None),
+	] {
+		f.agent.containers.lock().unwrap().push(name.to_owned());
+		if let Some(owner) = owner {
+			f.agent
+				.owners
+				.lock()
+				.unwrap()
+				.insert(name.to_owned(), owner);
+		}
+	}
 	sweeper::orphans(&f.state).await.unwrap();
 	assert_eq!(f.agent.asked("delete"), [json!("podkit-sbx-1")]);
 	assert_eq!(f.status(kept).await, "running");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_container_of_a_removed_or_ended_record_is_removed(db: PgPool) {
+	let f = Fx::new(db).await;
+	let removed = f.create(alpine()).await;
+	let ended = f.create(alpine()).await;
+	sqlx::query("UPDATE sandboxes SET status = 'failed', removed = id = $1 WHERE id IN ($1, $2)")
+		.bind(removed)
+		.bind(ended)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	sweeper::orphans(&f.state).await.unwrap();
+	let mut asked = f.agent.asked("delete");
+	asked.sort_by_key(Value::to_string);
+	let mut both = [removed, ended].map(|id| json!(format!("podkit-sbx-{id}")));
+	both.sort_by_key(Value::to_string);
+	assert_eq!(asked, both);
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
@@ -802,6 +856,48 @@ async fn mcp_tools_hold_to_the_tokens_scope(db: PgPool) {
 		let refused = tool(&reader, name, args).await.unwrap_err();
 		assert!(refused.starts_with("403"), "{name}: {refused}");
 	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_token_needs_more_to_reach_into_a_sandbox_that_holds_more(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.create(alpine()).await;
+	let narrow = f.api_token(&["sandbox"]).await;
+	let reader = f.api_token(&["sandbox", "read:sensitive"]).await;
+	let writer = f.api_token(&["sandbox", "write"]).await;
+	// What a command, a file read and a file write answer `token`.
+	let reach = async |token: &str| {
+		let exec = json!({ "cmd": "true" });
+		let file = format!("/{id}/file?path=/tmp/a");
+		[
+			f.call(token, "POST", &format!("/{id}/exec"), Some(exec))
+				.await
+				.0,
+			f.call(token, "GET", &file, None).await.0,
+			f.call(token, "PUT", &file, Some(json!("x"))).await.0,
+		]
+		.map(|status| status != StatusCode::FORBIDDEN)
+	};
+	assert_eq!(reach(&narrow).await, [true, true, true]);
+
+	let secrets = f.state.secrets.encrypt("[]").unwrap();
+	sqlx::query("UPDATE sandboxes SET secrets = $1")
+		.bind(secrets)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(reach(&narrow).await, [false, false, true]);
+	assert_eq!(reach(&reader).await, [true, true, true]);
+
+	sqlx::query(
+		"UPDATE sandboxes SET secrets = NULL, workspace =
+			'{\"kind\":\"source\",\"source_id\":1,\"path\":\"/w\",\"writable\":true}'",
+	)
+	.execute(&f.db)
+	.await
+	.unwrap();
+	assert_eq!(reach(&narrow).await, [false, true, false]);
+	assert_eq!(reach(&writer).await, [true, true, true]);
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

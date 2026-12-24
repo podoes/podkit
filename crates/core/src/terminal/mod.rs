@@ -16,6 +16,6 @@ mod pump;
 mod routes;
 pub mod service;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use routes::{router, ws_router};

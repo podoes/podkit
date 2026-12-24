@@ -112,6 +112,20 @@ fn workspace_path() -> String {
 	"/workspace".to_owned()
 }
 
+/// The id of this control plane, made on first use. An agent may serve several, and each sweeps
+/// only the containers labelled with its own.
+pub(crate) async fn instance_id(db: &PgPool) -> Result<String, sqlx::Error> {
+	sqlx::query(
+		"INSERT INTO instance_settings (key, value) VALUES ('instance_id', gen_random_uuid()::TEXT)
+		ON CONFLICT (key) DO NOTHING",
+	)
+	.execute(db)
+	.await?;
+	sqlx::query_scalar("SELECT value FROM instance_settings WHERE key = 'instance_id'")
+		.fetch_one(db)
+		.await
+}
+
 /// Row of `sandboxes`, without its secrets.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Sandbox {

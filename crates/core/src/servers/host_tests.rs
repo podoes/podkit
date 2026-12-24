@@ -251,6 +251,43 @@ async fn a_borrower_and_an_ordinary_team_on_the_shared_host_get_nothing(db: PgPo
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_project_limited_token_reaches_no_host_container_by_naming_its_project(db: PgPool) {
+	let w = World::new(db).await;
+	let server = w.remote(w.bob_team).await;
+	let (s, project) = call(
+		&w.app,
+		"POST",
+		&format!("/api/v1/teams/{}/projects", w.bob_team),
+		Some(&w.bob),
+		Some(json!({ "name": "Web", "slug": "web" })),
+	)
+	.await;
+	assert!(s.is_success(), "{project}");
+	let (s, made) = call(
+		&w.app,
+		"POST",
+		&format!("/api/v1/teams/{}/api-tokens", w.bob_team),
+		Some(&w.bob),
+		Some(json!({ "name": "limited", "scopes": ["root"], "project_ids": [project["id"]] })),
+	)
+	.await;
+	assert!(s.is_success(), "{made}");
+	let uri = format!(
+		"/ws/terminal/host-{server}-{PLAIN}?team={}&project={}",
+		w.bob_team, project["id"]
+	);
+	let refused =
+		crate::terminal::tests::handshake(&w.app, &uri, made["secret"].as_str().unwrap()).await;
+	assert!(
+		matches!(&refused, Err(tokio_tungstenite::tungstenite::Error::Http(r))
+			if r.status() == StatusCode::NOT_FOUND),
+		"{:?}",
+		refused.map(drop)
+	);
+	assert!(w.asked().is_empty(), "the agent was asked: {:?}", w.asked());
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_developer_does_not_get_the_permission_by_default(db: PgPool) {
 	let w = World::new(db).await;
 	let server = w.remote(w.bob_team).await;
