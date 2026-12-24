@@ -57,13 +57,13 @@ impl Agent {
 			.collect()
 	}
 
-	fn store(&self, path: String, raw: &[u8]) -> Value {
+	fn store(&self, path: &str, raw: &[u8]) -> Value {
 		let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
 		gz.write_all(raw).unwrap();
 		self.files
 			.lock()
 			.unwrap()
-			.insert(path.clone(), gz.finish().unwrap());
+			.insert(path.to_owned(), gz.finish().unwrap());
 		json!(path)
 	}
 
@@ -83,9 +83,11 @@ fn inflate(bytes: &[u8]) -> Vec<u8> {
 	out
 }
 
+type A = State<Arc<Agent>>;
+
+#[allow(clippy::too_many_lines, reason = "the routes of one stand-in agent")]
 fn fake_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
-	type A = State<Arc<Agent>>;
 	let request = |body: &Bytes| -> Value { serde_json::from_slice(body).unwrap() };
 	let app = Router::new()
 		.route(
@@ -128,7 +130,7 @@ fn fake_agent(state: &AppState) -> Arc<Agent> {
 					.get(&volume)
 					.cloned()
 					.unwrap_or_default();
-				let path = a.store(format!("/agent/backups/{}.tar.gz", req["backup_id"]), &raw);
+				let path = a.store(&format!("/agent/backups/{}.tar.gz", req["backup_id"]), &raw);
 				ndjson(&[json!({ "type": "volume_dumped", "path": path, "size": 1,
 					"sha256": "", "entries": 1, "raw_bytes": 1 })])
 			}),
@@ -146,7 +148,7 @@ fn fake_agent(state: &AppState) -> Arc<Agent> {
 					.get(&container)
 					.cloned()
 					.unwrap_or_default();
-				let path = a.store(format!("/agent/backups/{}.gz", req["backup_id"]), &raw);
+				let path = a.store(&format!("/agent/backups/{}.gz", req["backup_id"]), &raw);
 				ndjson(&[json!({ "type": "dump_written", "path": path, "size": 1,
 					"sha256": "", "encrypted": false })])
 			}),
@@ -413,7 +415,7 @@ impl World {
 			.unwrap()
 	}
 
-	async fn restored(&self) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+	fn restored(&self) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
 		(
 			self.agent
 				.volumes
@@ -503,7 +505,7 @@ async fn bundle_round_trip_restores_config_and_data_and_a_second_run_does_nothin
 	let (s, lines) = w.import("apply", bundle.clone(), PASSPHRASE).await;
 	assert_eq!(s, StatusCode::OK, "{lines}");
 	assert!(lines.trim_end().ends_with(r#"{"type":"done"}"#), "{lines}");
-	let (volumes, databases) = w.restored().await;
+	let (volumes, databases) = w.restored();
 	assert_eq!(volumes, [FILE.as_bytes()]);
 	assert_eq!(databases, [ROWS.as_bytes()]);
 	w.nothing_staged().await;
@@ -535,7 +537,7 @@ async fn bundle_round_trip_restores_config_and_data_and_a_second_run_does_nothin
 	assert_eq!(s, StatusCode::OK, "{lines}");
 	assert!(lines.contains("already imported"), "{lines}");
 	assert_eq!(w.agent.calls_with("restore-").len(), restores);
-	assert_eq!(w.restored().await.1, [b"newer".to_vec()]);
+	assert_eq!(w.restored().1, [b"newer".to_vec()]);
 }
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
@@ -560,7 +562,7 @@ async fn bundle_import_that_fails_half_way_is_finished_by_running_it_again(db: P
 		1,
 		"not written again"
 	);
-	assert_eq!(w.restored().await.1, [ROWS.as_bytes()]);
+	assert_eq!(w.restored().1, [ROWS.as_bytes()]);
 	assert_eq!(w.projects().await, 1, "not duplicated");
 }
 
@@ -880,7 +882,7 @@ fn bundle_reader_refuses_what_its_manifest_does_not_say() {
 	huge.data[0].size = u64::MAX;
 	refused(tar_of(&huge, &files), "larger than podkit backs up");
 
-	let mut newer = good.clone();
+	let mut newer = good;
 	newer.version = 2;
 	refused(tar_of(&newer, &files), "bundle version 2");
 }
