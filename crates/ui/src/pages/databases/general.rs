@@ -31,7 +31,7 @@ use crate::pages::server_pick::{placed, placed_note};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
 use podkit_core::backups::service as backups;
@@ -396,7 +396,13 @@ async fn job_log_stream(
 			&s,
 			job,
 			"job-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Database),
+			),
 		),
 		Err(e) => log_failure("job-log", &e),
 	}

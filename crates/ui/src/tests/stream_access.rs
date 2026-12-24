@@ -1,5 +1,5 @@
 //! Every long-lived stream, open in a member's hands, ends once that member is removed from
-//! the team, and, separately, once their account is suspended. The agent's logs and answers
+//! the team, once their account is suspended, and once their role no longer allows it. The agent's logs and answers
 //! never end by themselves, so only the access check can close them.
 
 use std::convert::Infallible;
@@ -17,8 +17,8 @@ use tower::ServiceExt;
 
 use crate::testing::{HOST, ui_login};
 use crate::tests::{
-	PgPool, call, db_test, insert_deployment, join_by_invite, project_id, seed_app_and_database,
-	seed_model, server_id, signup, state, user_id, user_with_team,
+	PgPool, call, db_test, insert_deployment, join_as_project_reader, join_by_invite, project_id,
+	seed_app_and_database, seed_model, server_id, signup, state, user_id, user_with_team,
 };
 use podkit_core::ids::JobId;
 use podkit_core::logs::JobLog;
@@ -300,4 +300,43 @@ async fn every_stream_ends_when_its_reader_is_suspended(db: PgPool) {
 		assert!(status.is_success(), "{body}");
 	})
 	.await;
+}
+
+/// Gives bob a new role that may read projects and nothing else.
+async fn demote(db: &PgPool, team: i64) {
+	let app = crate::routes(state(db.clone())).await.unwrap();
+	signup(&app, "carol").await;
+	join_as_project_reader(db, team, user_id(db, "carol").await, 88001).await;
+	crate::tests::execute(
+		db,
+		"UPDATE team_members SET role_id = 88001
+		WHERE user_id = (SELECT id FROM users WHERE name = 'bob')",
+	)
+	.await;
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn every_stream_ends_when_its_readers_role_no_longer_allows_it(db: PgPool) {
+	let s = Setup::new(db).await;
+	s.every_stream_ends(demote(&s.db, s.team)).await;
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_stream_stays_while_the_new_role_still_allows_it(db: PgPool) {
+	let s = Setup::new(db).await;
+	let reader = s.open(&s.asks[0]).await;
+	// From Developer to Viewer, which still reads applications.
+	crate::tests::execute(
+		&s.db,
+		"UPDATE team_members SET role_id = 5
+		WHERE user_id = (SELECT id FROM users WHERE name = 'bob')",
+	)
+	.await;
+	tokio::time::sleep(Duration::from_millis(400)).await;
+	assert!(
+		!reader.is_finished(),
+		"{} ended on a role that allows it",
+		s.asks[0].name
+	);
+	reader.abort();
 }

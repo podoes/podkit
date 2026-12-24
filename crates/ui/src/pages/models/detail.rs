@@ -29,7 +29,7 @@ use crate::sse::js_string;
 use crate::status::{Status, poll};
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ModelId, ProjectId, TeamId};
@@ -718,13 +718,25 @@ async fn logs(
 		Ok(LogSource::Container(events)) => container_log(
 			events,
 			"model-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Model),
+			),
 		),
 		Ok(LogSource::Job(job)) => job_log(
 			&s,
 			job,
 			"model-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Model),
+			),
 		),
 		Err(e) => error::action(&e),
 	}

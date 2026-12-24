@@ -32,7 +32,7 @@ use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::js_string;
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ModelId, ProjectId, TeamId};
 use podkit_core::links::playground::{self as chat_service, ChatEvent, Message};
@@ -404,7 +404,13 @@ async fn chat(
 	match chat_service::chat(&s, ctx.user.id, ctx.team.id, project, model, &messages).await {
 		Ok(events) => {
 			messages.pop();
-			let access = StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id);
+			let access = StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Update, Resource::Model),
+			);
 			respond(access, prompt, messages, events)
 		}
 		Err(e) => error::action(&e),
