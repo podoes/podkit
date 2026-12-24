@@ -110,6 +110,8 @@ async fn egress_health() -> Json<proto::Health> {
 		features: vec![proto::FEATURE_EGRESS.to_owned()],
 		rootless: None,
 		egress: None,
+		runtimes: Vec::new(),
+		default_runtime: None,
 	})
 }
 

@@ -34,6 +34,13 @@ pub struct Health {
 	/// agent.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<EgressStatus>,
+	/// OCI runtime classes this agent has started a probe container with, sorted
+	/// (`crun`, `krun`, `runc`, `runsc`). Empty from an older agent.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub runtimes: Vec<String>,
+	/// Podman's own default class. Absent from an older agent.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub default_runtime: Option<String>,
 }
 
 /// A [`Health::features`] entry: the agent checks out the exact `commit` of a [`Source::Git`]
@@ -3166,6 +3173,7 @@ mod tests {
 		let old: Health =
 			serde_json::from_str(r#"{"version": "0.1.0", "podman_version": "5.4.0"}"#).unwrap();
 		assert_eq!(old.rootless, None);
+		assert!(old.runtimes.is_empty() && old.default_runtime.is_none());
 		assert!(!serde_json::to_string(&old).unwrap().contains("rootless"));
 		let new: Health = serde_json::from_str(
 			r#"{"version": "0.2.0", "podman_version": "5.4.0", "rootless": true}"#,

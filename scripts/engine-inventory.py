@@ -57,7 +57,13 @@ OTHER = (
     (
         "libpod HTTP API",
         r"/libpod/|/v\d+(\.\d+)*/libpod",
-        {},
+        {
+            "agent/src/runtimes.rs": (
+                "containers",
+                "`POST /libpod/containers/create` with `oci_runtime`, which the compatible API "
+                "ignores",
+            ),
+        },
     ),
     (
         "`podman` CLI",

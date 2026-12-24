@@ -456,6 +456,8 @@ fn fake_agent(state: &AppState) {
 					features: vec![proto::FEATURE_EGRESS.to_owned()],
 					rootless: None,
 					egress: None,
+					runtimes: Vec::new(),
+					default_runtime: None,
 				})
 			}),
 		)

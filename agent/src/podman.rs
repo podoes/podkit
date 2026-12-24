@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use bollard::Docker;
 use bollard::auth::DockerCredentials;
@@ -25,7 +26,7 @@ use proto::{GpuDevices, GpuRequest, GpuVendor, RegistryAuth};
 
 /// Per-request timeout of the Podman client. It bounds the wait for response
 /// headers only; streamed bodies (builds, logs, events) run untimed.
-const REQUEST_TIMEOUT_SECS: u64 = 900;
+pub(crate) const REQUEST_TIMEOUT_SECS: u64 = 900;
 
 /// The CPU period the build's quota is measured against, in microseconds (the cgroup default).
 const BUILD_CPU_PERIOD: i64 = 100_000;
@@ -164,11 +165,11 @@ pub struct ContainerSpec {
 
 /// The capabilities a container drops: its own list, and for a limited container also the two
 /// that let it pick another source address, whatever the engine's default set is.
-fn cap_drop(limited: bool, own: &[String]) -> Option<Vec<String>> {
+pub(crate) fn cap_drop(limited: bool, own: &[String]) -> Option<Vec<String>> {
 	let mut drop = own.to_vec();
 	if limited {
 		for cap in ["NET_RAW", "NET_ADMIN"] {
-			if !drop.iter().any(|c| c == cap) {
+			if !drop.iter().any(|c| c == cap || c == "ALL") {
 				drop.push(cap.to_owned());
 			}
 		}
@@ -255,13 +256,30 @@ fn valid_gpu_id(id: &str) -> bool {
 #[derive(Clone)]
 pub struct Podman {
 	docker: Docker,
+	/// For the calls `bollard` cannot make; see [`crate::runtimes`].
+	socket: Option<Arc<str>>,
 }
 
 impl Podman {
 	/// Wraps an existing connection.
 	#[must_use]
 	pub fn new(docker: Docker) -> Self {
-		Self { docker }
+		Self {
+			docker,
+			socket: None,
+		}
+	}
+
+	/// The same handle, able to reach the libpod API on `socket_path`.
+	#[must_use]
+	pub fn with_socket(mut self, socket_path: &str) -> Self {
+		self.socket = Some(socket_path.into());
+		self
+	}
+
+	/// The path of the Podman API socket, when known.
+	pub(crate) fn socket(&self) -> Option<&str> {
+		self.socket.as_deref()
 	}
 
 	/// Connects to a Podman API socket.
@@ -274,7 +292,7 @@ impl Podman {
 			REQUEST_TIMEOUT_SECS,
 			bollard::API_DEFAULT_VERSION,
 		)?;
-		Ok(Self { docker })
+		Ok(Self::new(docker).with_socket(socket_path))
 	}
 
 	/// The underlying bollard client.
@@ -303,6 +321,18 @@ impl Podman {
 			.security_options
 			.unwrap_or_default();
 		Ok(lists_rootless(&options))
+	}
+
+	/// [`Self::rootless`] and the OCI runtime Podman uses when none is named, from one `/info`.
+	///
+	/// # Errors
+	/// Podman is unreachable.
+	pub async fn host_facts(&self) -> Result<(bool, Option<String>), PodmanError> {
+		let info = self.docker.info().await?;
+		Ok((
+			lists_rootless(&info.security_options.unwrap_or_default()),
+			info.default_runtime.filter(|r| !r.is_empty()),
+		))
 	}
 
 	/// Podman's storage root (images and volumes live below it), when it says.
@@ -785,7 +815,7 @@ impl Podman {
 	/// the id this inspect saw, so a tag that moves between the check and the create cannot swap
 	/// in an image that was never checked. An image Podman does not have keeps its name, and the
 	/// create call fails on it.
-	async fn checked_image(&self, spec: &ContainerSpec) -> Result<String, PodmanError> {
+	pub(crate) async fn checked_image(&self, spec: &ContainerSpec) -> Result<String, PodmanError> {
 		let Some(image) = self.inspect_image(&spec.image).await? else {
 			return Ok(spec.image.clone());
 		};
@@ -1323,7 +1353,10 @@ const UNPRIVILEGED_PORT_START: &str = "net.ipv4.ip_unprivileged_port_start";
 /// host's 1024, where those images fail to start (`Permission denied` binding the port). The
 /// setting is per network namespace and stops nothing else, so it cannot reach the host. A
 /// container without a network has no ports to bind.
-fn container_sysctls(requested: &[(String, String)], no_network: bool) -> HashMap<String, String> {
+pub(crate) fn container_sysctls(
+	requested: &[(String, String)],
+	no_network: bool,
+) -> HashMap<String, String> {
 	let mut sysctls: HashMap<String, String> = requested.iter().cloned().collect();
 	if !no_network {
 		sysctls
@@ -1399,7 +1432,7 @@ fn split_reference(reference: &str) -> (String, Option<String>) {
 /// crun fails with `write to /proc/self/oom_score_adj: permission denied`. An agent that
 /// runs as a user service inherits the timer's value, so passing it on avoids the write.
 // shortcut: remove once the oldest podman we support has podman-container-tools/podman#30243 (#30245).
-fn own_oom_score_adj() -> Option<i64> {
+pub(crate) fn own_oom_score_adj() -> Option<i64> {
 	std::fs::read_to_string("/proc/self/oom_score_adj")
 		.ok()?
 		.trim()

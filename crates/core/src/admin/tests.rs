@@ -1266,6 +1266,8 @@ fn fake_agent(st: &AppState) -> Arc<Mutex<Vec<String>>> {
 					features: vec![proto::FEATURE_EGRESS.to_owned()],
 					rootless: None,
 					egress: None,
+					runtimes: Vec::new(),
+					default_runtime: None,
 				})
 			}),
 		)
