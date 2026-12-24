@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use agent::podman::{ContainerSpec, Podman, local_socket_path};
 use agent::supervisor::Supervisor;
 use agent::{Ctx, routes};
+use futures_util::TryStreamExt;
 
 const IMAGE: &str = "docker.io/library/busybox:1.36";
 const APP: &str = "podkit-app-9248-1";
@@ -114,6 +115,11 @@ async fn rejects_bad_leases(client: &reqwest::Client, addr: std::net::SocketAddr
 async fn lapsed_lease_fences_the_listed_service_only() {
 	let podman = connect();
 	let data = tempfile::tempdir().unwrap();
+	podman
+		.pull_image(IMAGE)
+		.try_for_each(|_| async { Ok(()) })
+		.await
+		.expect("pull the image");
 	create(&podman, APP).await;
 	create(&podman, DATABASE).await;
 

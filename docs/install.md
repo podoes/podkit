@@ -81,7 +81,7 @@ Pick the release to install. Each `vX.Y.Z` tag publishes `ghcr.io/podoes/podkit:
 release and `:main` is the unreleased tip, which this guide does not use.
 
 ```sh
-PODKIT_VERSION=0.1.12
+PODKIT_VERSION=0.2.0
 pk podman pull ghcr.io/podoes/podkit:$PODKIT_VERSION
 pk env PODKIT_VERSION=$PODKIT_VERSION bash -c 'mkdir -p ~/podkit/agents ~/.podkit/bin ~/.config/podkit ~/.local/share/podkit
   c=$(podman create ghcr.io/podoes/podkit:$PODKIT_VERSION)
@@ -101,8 +101,8 @@ To tell which build is installed or running, ask the binaries. `--version` (or `
 before any configuration is read, so it is safe on a host that is serving:
 
 ```sh
-pk /home/podkit/podkit/podkit --version                 # podkit 0.1.12
-pk /home/podkit/.podkit/bin/podkit-agent --version      # podkit-agent 0.1.12
+pk /home/podkit/podkit/podkit --version                 # podkit 0.2.0
+pk /home/podkit/.podkit/bin/podkit-agent --version      # podkit-agent 0.2.0
 pk /home/podkit/podkit/agents/podkit-firewall-x86_64 --version
 ```
 
