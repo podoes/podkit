@@ -26,13 +26,11 @@ The read-only setting is not what protects your data. `podkit_ro` has no right t
 
 ### What podkit changes in a Postgres database
 
-By default Postgres lets every role create temporary tables and large objects. To keep `podkit_ro` from doing so, podkit takes these rights from `PUBLIC` and grants them to every role that exists at that moment, except superusers:
+The read-only transaction refuses every write but one: `pg_logical_emit_message`, which puts a message into the write-ahead log. podkit takes `EXECUTE` on it from `PUBLIC` and grants it to nobody. Superusers keep it, so the database's own user does. **If another role of yours sends logical messages, grant it back**: `GRANT EXECUTE ON FUNCTION pg_logical_emit_message(boolean, text, text, boolean) TO worker;` (on Postgres 16 and older, without the last `boolean`). Such a grant names the role in your dumps, like any grant of yours.
 
-- `TEMPORARY` on the database;
-- `CREATE` on any schema that granted it to `PUBLIC`;
-- `EXECUTE` on the functions that write large objects, and on `pg_logical_emit_message`.
+podkit changes no other right, so opening the tab adds no role's name to a dump.
 
-**A role you create later does not get them from `PUBLIC`.** Grant what it needs, for example `GRANT TEMPORARY ON DATABASE podkit TO worker;`.
+`podkit_ro` reads everything the database's own user reads, **password hashes included** (`SELECT rolpassword FROM pg_authid`): `pg_read_all_data` covers the system catalogs and Postgres cannot take single tables out of it. Running a statement needs `update database`, which also reveals the database's password.
 
 podkit refuses to read when `podkit_ro` could still write: a table that grants `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` to `PUBLIC`, or a role you made it a member of. The message names it.
 
@@ -61,7 +59,7 @@ Off by default. A team turns it on under **Settings → Team**. While it is off,
 
 With it on, the rows of a table with a primary key can be edited, added and deleted, one at a time. You type the table's name to confirm. A change applies only while the row still reads as it was shown. If someone changed it in between, nothing happens and you are told.
 
-**Writes run as the database's own user** (`POSTGRES_USER`, a superuser, or `MYSQL_USER`), never as `podkit_ro`. Triggers run as they would for that user. Changes are audited as `database.row.insert`, `database.row.update` and `database.row.delete`, with the table and column names and no values.
+**Writes run as the database's own user** (`POSTGRES_USER`, a superuser, or `MYSQL_USER`), never as `podkit_ro`. Triggers run as they would for that user: a role that owns a table, or may add a trigger to it, has that trigger run as a superuser when someone edits a row of it here. Changes are audited as `database.row.insert`, `database.row.update` and `database.row.delete`, with the table and column names and no values.
 
 Binary columns, Postgres arrays and generated columns cannot be set. A row with a value too long to show cannot be edited. A table without a primary key is read only.
 

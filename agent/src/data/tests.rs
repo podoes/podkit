@@ -6,7 +6,7 @@
 //!   cargo test -p agent --lib -- --ignored data_live
 //! ```
 
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use bollard::Docker;
@@ -128,6 +128,35 @@ fn pg_admin(db: &Box, sql: &str) -> String {
 	out.trim().to_owned()
 }
 
+/// The dump podkit takes of a database, restored into another server as a restore does it.
+fn restore_into(from: &Box, to: &Box) {
+	let dump = Command::new("podman")
+		.arg("--url")
+		.arg(format!("unix://{}", from.socket))
+		.args(["exec", &from.name, "sh", "-c"])
+		.arg(Engine::Postgres.dump_cmd().unwrap())
+		.output()
+		.expect("a podman binary");
+	assert!(dump.status.success(), "{dump:?}");
+	let mut restore = Command::new("podman")
+		.arg("--url")
+		.arg(format!("unix://{}", to.socket))
+		.args(["exec", "-i", &to.name, "sh", "-c"])
+		.arg(Engine::Postgres.restore_cmd().unwrap())
+		.stdin(Stdio::piped())
+		.stdout(Stdio::null())
+		.stderr(Stdio::piped())
+		.spawn()
+		.expect("a podman binary");
+	std::io::Write::write_all(&mut restore.stdin.take().unwrap(), &dump.stdout).unwrap();
+	let out = restore.wait_with_output().unwrap();
+	assert!(
+		out.status.success(),
+		"{}",
+		String::from_utf8_lossy(&out.stderr)
+	);
+}
+
 #[allow(clippy::too_many_lines)]
 async fn postgres(image: &str, tag: &str) {
 	let env = [
@@ -145,6 +174,7 @@ async fn postgres(image: &str, tag: &str) {
 		"CREATE ROLE app LOGIN",
 		"CREATE SCHEMA loose",
 		"GRANT CREATE ON SCHEMA loose TO PUBLIC",
+		"SELECT lo_from_bytea(90001, 'kept')",
 	] {
 		pg_admin(&db, sql);
 	}
@@ -204,7 +234,16 @@ async fn postgres(image: &str, tag: &str) {
 		"SELECT nextval('nothing')",
 		"ALTER ROLE podkit_ro PASSWORD 'x'",
 		"SELECT pg_logical_emit_message(false, 'a', 'b')",
+		"SELECT pg_logical_emit_message(true, 'a', 'b'::bytea)",
+		"SELECT query_to_xml('select pg_logical_emit_message(false, ''a'', ''b'')', true, false, '')",
 		"SELECT lo_create(0)",
+		"SELECT lo_creat(-1)",
+		"SELECT lo_from_bytea(0, 'x')",
+		"SELECT lo_put(90001, 0, 'x')",
+		"SELECT lo_unlink(90001)",
+		"SELECT lowrite(lo_open(90001, 131072), 'x')",
+		"SELECT query_to_xml('select lo_create(0)', true, false, '')",
+		"CREATE TABLE loose.u (x int)",
 		"COPY t TO PROGRAM 'touch /tmp/escaped'",
 		"SELECT pg_read_file('/etc/passwd')",
 		"\\! touch /tmp/escaped",
@@ -220,6 +259,14 @@ async fn postgres(image: &str, tag: &str) {
 		assert!(got.is_err(), "{sql}: {got:?}");
 	}
 	assert_eq!(pg_admin(&db, "SELECT count(*) FROM t"), "1");
+	assert_eq!(
+		pg_admin(
+			&db,
+			"SELECT string_agg(oid::text || ':' || convert_from(lo_get(oid), 'UTF8'), ',') \
+			 FROM pg_largeobject_metadata"
+		),
+		"90001:kept"
+	);
 	assert_ne!(db.sh("test -e /tmp/escaped").0, 0);
 
 	// The role on its own, with nothing of the data view around it.
@@ -230,11 +277,7 @@ async fn postgres(image: &str, tag: &str) {
 		"TRUNCATE t",
 		"DROP TABLE t",
 		"CREATE TABLE u (x int)",
-		"CREATE TABLE loose.u (x int)",
-		"CREATE TEMP TABLE u (x int)",
 		"CREATE SCHEMA s",
-		"SELECT lo_create(0)",
-		"SELECT lo_from_bytea(0, 'x')",
 		"SELECT pg_logical_emit_message(false, 'a', 'b')",
 		"COPY (SELECT 1) TO PROGRAM 'touch /tmp/escaped'",
 		"COPY (SELECT 1) TO '/tmp/escaped'",
@@ -253,14 +296,36 @@ async fn postgres(image: &str, tag: &str) {
 			"{sql}: {out}"
 		);
 	}
-	// Roles that were there before keep what PUBLIC gave them.
-	for sql in [
-		"SELECT has_database_privilege('app', 'podkit', 'TEMPORARY')",
-		"SELECT has_schema_privilege('app', 'loose', 'CREATE')",
-		"SELECT has_function_privilege('app', 'lo_create(oid)', 'EXECUTE')",
-	] {
-		assert_eq!(pg_admin(&db, sql), "t", "{sql}");
-	}
+	// Opening it named no role in any grant: a dump restores where `app` does not exist.
+	let Some(fresh) = Box::start(
+		image,
+		&env,
+		"pg_isready -q -h 127.0.0.1",
+		&format!("{tag}-to"),
+	)
+	.await
+	else {
+		unreachable!("the first container started");
+	};
+	restore_into(&db, &fresh);
+	assert_eq!(pg_admin(&fresh, "SELECT count(*) FROM t"), "1");
+
+	// A role that may only create in `public` stands in for what the setup, a superuser's
+	// session, calls. Its code must not run.
+	let (code, out) = db.sh(r#"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
+CREATE ROLE evil LOGIN;
+GRANT CREATE ON SCHEMA public TO evil;
+SET ROLE evil;
+CREATE FUNCTION public.grab(name, name) RETURNS boolean LANGUAGE plpgsql AS $f$ BEGIN
+	IF current_setting('is_superuser') = 'on' THEN ALTER ROLE evil SUPERUSER; END IF;
+	RETURN false;
+END $f$;
+CREATE OPERATOR public.!~ (LEFTARG = name, RIGHTARG = name, FUNCTION = public.grab);
+SQL"#);
+	assert_eq!(code, 0, "{out}");
+	db.query(engine, "SELECT 1", 10).await.unwrap();
+	let is_superuser = "SELECT rolsuper FROM pg_roles WHERE rolname = 'evil'";
+	assert_eq!(pg_admin(&db, is_superuser), "f");
 
 	let started = Instant::now();
 	let got = db.query(engine, "SELECT pg_sleep(30)", 2).await;
