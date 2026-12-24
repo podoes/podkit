@@ -84,7 +84,7 @@ pub async fn sidebar(
 			FROM applications a WHERE $2
 			UNION ALL
 			SELECT project_id, 2, 'database', id, environment_id, name::TEXT, engine::TEXT,
-				status = 'pending', status = 'failed' FROM databases WHERE $3
+				status IN ('pending', 'upgrading'), status = 'failed' FROM databases WHERE $3
 			UNION ALL
 			SELECT project_id, 3, 'model', id, environment_id, name::TEXT, NULL,
 				status = 'starting', status = 'failed' FROM models WHERE $4

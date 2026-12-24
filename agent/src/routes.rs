@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Path, Query, State, WebSocketUpgrade};
+use axum::extract::{DefaultBodyLimit, Path, Query, State, WebSocketUpgrade};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
@@ -23,12 +23,33 @@ use serde::Deserialize;
 use tokio::sync::mpsc;
 use tracing::warn;
 
+use crate::host::{self, HostError};
 use crate::podman::{Podman, PodmanError, summary_name};
+use crate::sandbox::SandboxError;
 use crate::{Ctx, backup, deploy};
+use proto::host::{
+	HostAction, HostContainers, HostInspect, PruneRequest, Pruned, Reclaimable, ReclaimableRequest,
+};
+use proto::sandbox::{
+	SANDBOX_MAX_FILE, SANDBOX_PREFIX, SandboxExec, SandboxExecResult, SandboxFiles, SandboxSpec,
+	SandboxState,
+};
 
 /// Events buffered between a job and the response body.
 const STREAM_CAPACITY: usize = 256;
 const DEFAULT_PREFIX: &str = "podkit-";
+
+/// The whole host, podkit's or not; see [`crate::host`].
+fn host_router() -> Router<Arc<Ctx>> {
+	Router::new()
+		.route("/v1/host/containers", get(host_list))
+		.route("/v1/host/containers/{id}", get(host_inspect))
+		.route("/v1/host/containers/{id}/logs", get(host_logs))
+		.route("/v1/host/containers/{id}/terminal", get(host_terminal))
+		.route("/v1/host/containers/{id}/{action}", post(host_action))
+		.route("/v1/host/reclaimable", post(host_reclaimable))
+		.route("/v1/host/prune", post(host_prune))
+}
 
 /// Builds the router for all `/v1` routes.
 pub fn router(ctx: Arc<Ctx>) -> Router {
@@ -43,15 +64,39 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/logs/search", post(logs_search))
 		.route("/v1/logs/config", put(logs_config))
 		.route("/v1/logs/status", get(logs_status))
+		.route("/v1/requests/config", put(requests_config))
+		.route("/v1/requests/search", post(requests_search))
 		.route("/v1/deploy", post(deploy_route))
 		.route("/v1/containers", get(list_containers))
+		.merge(host_router())
 		.route("/v1/podgate/events", get(podgate_events))
 		.route("/v1/containers/{id}/start", post(start_container))
 		.route("/v1/containers/{id}/stop", post(stop_container))
 		.route("/v1/containers/{id}/logs", get(container_logs))
 		.route("/v1/containers/{id}/exec", post(container_exec))
 		.route("/v1/containers/{id}/health", get(container_health))
+		.route("/v1/containers/{id}/pooler-auth", put(pooler_auth))
+		.route("/v1/database-upgrades", post(database_upgrade))
+		.route("/v1/database-upgrades/probe", post(database_upgrade_probe))
+		.route(
+			"/v1/database-upgrades/{database}",
+			delete(database_upgrade_clear),
+		)
+		.route("/v1/containers/{id}/data", post(container_data))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
+		.route("/v1/sandboxes", post(sandbox_create))
+		.route(
+			"/v1/sandboxes/{name}",
+			get(sandbox_state).delete(sandbox_delete),
+		)
+		.route("/v1/sandboxes/{name}/exec", post(sandbox_exec))
+		.route(
+			"/v1/sandboxes/{name}/file",
+			get(sandbox_read)
+				.put(sandbox_write)
+				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
+		)
+		.route("/v1/sandboxes/{name}/files", get(sandbox_list))
 		.route("/v1/containers/{id}/command", get(container_command))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
@@ -244,7 +289,8 @@ impl IntoResponse for ApiError {
 
 /// Container, service and volume names end up in Podman API paths.
 fn check_ref(s: &str) -> Result<(), ApiError> {
-	let ok = !s.is_empty()
+	// Names become paths: `.` and `..` would be another directory.
+	let ok = !matches!(s, "" | "." | "..")
 		&& s.len() <= 255
 		&& s.bytes()
 			.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'));
@@ -293,9 +339,9 @@ const HEALTH_PROBE: std::time::Duration = std::time::Duration::from_secs(3);
 
 async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 	let podman = ctx.podman();
-	let (version, rootless, egress) = tokio::join!(
+	let (version, host, egress) = tokio::join!(
 		tokio::time::timeout(HEALTH_PROBE, podman.version()),
-		tokio::time::timeout(HEALTH_PROBE, podman.rootless()),
+		tokio::time::timeout(HEALTH_PROBE, podman.host_facts()),
 		crate::egress::status(&podman),
 	);
 	let podman_version = match version {
@@ -306,6 +352,11 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 				"podman did not answer in time",
 			));
 		}
+	};
+	// Best effort: a host where `/info` fails still answers healthy.
+	let (rootless, default_runtime) = match host {
+		Ok(Ok((rootless, default_runtime))) => (Some(rootless), default_runtime),
+		_ => (None, None),
 	};
 	Ok(Json(Health {
 		version: env!("CARGO_PKG_VERSION").to_string(),
@@ -323,17 +374,124 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_EGRESS.to_owned(),
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
+			proto::FEATURE_POOLER.to_owned(),
+			proto::data::FEATURE_DATA_VIEW.to_owned(),
+			proto::FEATURE_PREDEPLOY.to_owned(),
+			proto::FEATURE_SANDBOXES.to_owned(),
+			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
+			proto::FEATURE_REQUEST_LOG.to_owned(),
+			proto::host::FEATURE_HOST_CONTAINERS.to_owned(),
 			proto::FEATURE_TERMINAL_EXEC.to_owned(),
 		],
-		// Best effort: a host where `/info` fails still answers healthy.
-		rootless: rootless.ok().and_then(Result::ok),
+		rootless,
 		egress: Some(egress),
+		runtimes: crate::runtimes::started(),
+		default_runtime,
 	}))
 }
 
 async fn probe_source(Json(req): Json<proto::ProbeSourceRequest>) -> Result<StatusCode, ApiError> {
 	crate::sources::probe(&req.root).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
 	Ok(StatusCode::NO_CONTENT)
+}
+
+impl From<SandboxError> for ApiError {
+	fn from(e: SandboxError) -> Self {
+		let status = match &e {
+			SandboxError::Invalid(_) => StatusCode::BAD_REQUEST,
+			SandboxError::NotFound(_) => StatusCode::NOT_FOUND,
+			SandboxError::NotRunning | SandboxError::Busy => StatusCode::CONFLICT,
+			SandboxError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+			SandboxError::Failed(_) | SandboxError::Podman(_) => StatusCode::INTERNAL_SERVER_ERROR,
+		};
+		Self::new(status, e.to_string())
+	}
+}
+
+/// Creates and starts a sandbox. The work runs on even when the caller goes away, so a sandbox
+/// is never left half made.
+async fn sandbox_create(
+	State(ctx): State<Arc<Ctx>>,
+	Json(spec): Json<SandboxSpec>,
+) -> Result<StatusCode, ApiError> {
+	let podman = ctx.podman();
+	tokio::spawn(async move { crate::sandbox::create(&podman, &spec).await })
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_state(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<Json<SandboxState>, ApiError> {
+	crate::sandbox::state(&ctx.podman(), &name)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_delete(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::delete(&ctx.podman(), &name)
+		.await
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_exec(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Json(request): Json<SandboxExec>,
+) -> Result<Json<SandboxExecResult>, ApiError> {
+	let podman = ctx.podman();
+	// Spawned so that the time limit is kept when the caller goes away.
+	tokio::spawn(async move { crate::sandbox::exec(&podman, &name, &request).await })
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+#[derive(Debug, Deserialize)]
+struct PathQuery {
+	path: String,
+}
+
+async fn sandbox_read(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+) -> Result<Vec<u8>, ApiError> {
+	crate::sandbox::read_file(&ctx.podman(), &name, &q.path)
+		.await
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_write(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+	content: Bytes,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::write_file(&ctx.podman(), &name, &q.path, &content)
+		.await
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_list(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+) -> Result<Json<SandboxFiles>, ApiError> {
+	crate::sandbox::list_files(&ctx.podman(), &name, &q.path)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
 }
 
 /// Changes the outbound rules in force for the limited networks of this server.
@@ -526,6 +684,30 @@ async fn logs_config(
 
 async fn logs_status(State(ctx): State<Arc<Ctx>>) -> Json<proto::LogStatus> {
 	Json(crate::logstore::for_dir(&ctx.data_dir).status())
+}
+
+/// Which applications have a request log; see [`crate::requestlog`].
+async fn requests_config(
+	State(ctx): State<Arc<Ctx>>,
+	Json(config): Json<proto::requests::RequestLogConfig>,
+) -> Result<Json<proto::requests::RequestLogStatus>, ApiError> {
+	let store = crate::requestlog::for_dir(&ctx.data_dir);
+	tokio::task::spawn_blocking(move || store.set_config(config))
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+async fn requests_search(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::requests::RequestSearchRequest>,
+) -> Result<Json<proto::requests::RequestSearchResult>, ApiError> {
+	let store = crate::requestlog::for_dir(&ctx.data_dir);
+	tokio::task::spawn_blocking(move || store.search(&req))
+		.await
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 async fn deploy_route(State(ctx): State<Arc<Ctx>>, Json(spec): Json<DeploySpec>) -> Response {
@@ -911,6 +1093,101 @@ struct TerminalQuery {
 	rows: Option<u16>,
 }
 
+impl From<HostError> for ApiError {
+	fn from(e: HostError) -> Self {
+		let status = match &e {
+			HostError::NotAnId => StatusCode::BAD_REQUEST,
+			HostError::NotFound => StatusCode::NOT_FOUND,
+			HostError::Managed => StatusCode::CONFLICT,
+			HostError::Podman(e) => return Self::podman("podman failed", e),
+		};
+		Self::new(status, e.to_string())
+	}
+}
+
+async fn host_list(State(ctx): State<Arc<Ctx>>) -> Result<Json<HostContainers>, ApiError> {
+	Ok(Json(host::list(&ctx.podman(), &host::host_of(&ctx)).await?))
+}
+
+#[derive(Deserialize)]
+struct RevealQuery {
+	#[serde(default)]
+	reveal: bool,
+}
+
+async fn host_inspect(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<RevealQuery>,
+) -> Result<Json<HostInspect>, ApiError> {
+	Ok(Json(
+		host::inspect(&ctx.podman(), &host::host_of(&ctx), &id, query.reveal).await?,
+	))
+}
+
+async fn host_action(
+	State(ctx): State<Arc<Ctx>>,
+	Path((id, action)): Path<(String, String)>,
+) -> Result<StatusCode, ApiError> {
+	let action = HostAction::parse(&action)
+		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no such action"))?;
+	host::act(&ctx.podman(), &host::host_of(&ctx), &id, action).await?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn host_logs(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<LogsQuery>,
+) -> Result<Response, ApiError> {
+	let podman = ctx.podman();
+	host::unmanaged(&podman, &host::host_of(&ctx), &id).await?;
+	let follow = query.follow.unwrap_or(false);
+	Ok(ndjson(move |tx| {
+		stream_logs(podman, id, query.tail, follow, tx)
+	}))
+}
+
+async fn host_terminal(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<TerminalQuery>,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	let podman = ctx.podman();
+	host::unmanaged(&podman, &host::host_of(&ctx), &id).await?;
+	open_terminal(podman, &id, &query, ws).await
+}
+
+async fn host_reclaimable(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<ReclaimableRequest>,
+) -> Result<Json<Reclaimable>, ApiError> {
+	Ok(Json(
+		host::reclaimable(&ctx.podman(), &req.keep_images).await?,
+	))
+}
+
+async fn host_prune(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<PruneRequest>,
+) -> Result<Json<Pruned>, ApiError> {
+	Ok(Json(host::prune(&ctx.podman(), &req).await?))
+}
+
+async fn open_terminal(
+	podman: Podman,
+	id: &str,
+	query: &TerminalQuery,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	let exec = crate::terminal::prepare(&podman, id)
+		.await
+		.map_err(|e| ApiError::podman("terminal failed", &e))?;
+	let size = crate::terminal::clamp_size(query.cols, query.rows);
+	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
+}
+
 /// An interactive shell in the container over a WebSocket (see [`crate::terminal`]). The
 /// exec is created before the upgrade, so a missing or stopped container is an ordinary
 /// 404 or 409 answer.
@@ -922,11 +1199,13 @@ async fn container_terminal(
 ) -> Result<Response, ApiError> {
 	check_ref(&id)?;
 	let podman = ctx.podman();
-	let exec = crate::terminal::prepare(&podman, &id)
-		.await
-		.map_err(|e| ApiError::podman("terminal failed", &e))?;
-	let size = crate::terminal::clamp_size(query.cols, query.rows);
-	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
+	// A sandbox's shell, as its commands, needs the sandbox's network limits in force.
+	if id.starts_with(SANDBOX_PREFIX) {
+		crate::sandbox::ready(&podman, &id)
+			.await
+			.map_err(ApiError::from)?;
+	}
+	open_terminal(podman, &id, &query, ws).await
 }
 
 /// A command in the container over a WebSocket (see [`crate::terminal::serve_exec`]).
@@ -1018,6 +1297,12 @@ async fn delete_service(
 			.map_err(|e| ApiError::podman(&format!("removing {name} failed"), &e))?;
 	}
 	deploy::sync_ingress_networks(&podman).await;
+	// The files mounted into the service may hold passwords; they go with its containers.
+	if let Err(e) = tokio::fs::remove_dir_all(ctx.data_dir.join("stack-files").join(&service)).await
+		&& e.kind() != std::io::ErrorKind::NotFound
+	{
+		warn!(service, error = %e, "removing mounted files failed");
+	}
 
 	match podman.service_images(&service).await {
 		Ok(images) => {
@@ -1329,6 +1614,34 @@ async fn pitr_relax(
 	ndjson(move |tx| crate::pitr::relax(ctx, req, tx))
 }
 
+async fn database_upgrade(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::UpgradeRunRequest>,
+) -> Response {
+	ndjson(move |tx| crate::upgrade::run(ctx, req, tx))
+}
+
+async fn database_upgrade_probe(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::UpgradeProbeRequest>,
+) -> Result<Json<proto::UpgradeProbe>, ApiError> {
+	check_ref(&req.container)?;
+	crate::upgrade::probe(&ctx, &req)
+		.await
+		.map(Json)
+		.map_err(|m| ApiError::new(StatusCode::CONFLICT, m))
+}
+
+async fn database_upgrade_clear(
+	State(ctx): State<Arc<Ctx>>,
+	Path(database): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+	crate::upgrade::clear(&ctx.podman(), database)
+		.await
+		.map_err(|m| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
 async fn backup_drill(
 	State(ctx): State<Arc<Ctx>>,
 	Json(req): Json<proto::DrillRequest>,
@@ -1463,6 +1776,68 @@ async fn container_exec(
 			.map_err(|_| ApiError::new(StatusCode::GATEWAY_TIMEOUT, "the command timed out"))?
 			.map_err(|e| ApiError::podman("exec failed", &e))?;
 	Ok(Json(proto::ExecResult { exit_code, output }))
+}
+
+async fn pooler_auth(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::PoolerAuth>,
+) -> Result<Json<proto::PoolerAuthResult>, ApiError> {
+	let podman = database_container(&ctx, &id, "a pooler role is only made").await?;
+	crate::pooler::apply(podman.docker(), &id, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+/// Podman, once `id` is known to be a database's container. `refusal` starts the answer to any
+/// other.
+async fn database_container(ctx: &Ctx, id: &str, refusal: &str) -> Result<Podman, ApiError> {
+	check_ref(id)?;
+	let podman = ctx.podman();
+	let info = podman
+		.inspect(id)
+		.await
+		.map_err(|e| ApiError::podman("inspect failed", &e))?
+		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, format!("container {id} not found")))?;
+	let is_database = info.config.and_then(|c| c.labels).is_some_and(|l| {
+		l.get("podkit.service")
+			.is_some_and(|s| s.starts_with("db-"))
+	});
+	if !is_database {
+		return Err(ApiError::new(
+			StatusCode::FORBIDDEN,
+			format!("{refusal} in a database container"),
+		));
+	}
+	Ok(podman)
+}
+
+async fn container_data(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::data::DataRequest>,
+) -> Result<Json<proto::data::DataResult>, ApiError> {
+	let podman = database_container(&ctx, &id, "statements are only run").await?;
+	crate::data::run(podman.docker(), &id, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+#[cfg(test)]
+mod ref_tests {
+	use super::check_ref;
+
+	#[test]
+	fn a_name_that_is_another_directory_is_refused() {
+		for bad in ["", ".", "..", "a/b", "../x"] {
+			assert!(check_ref(bad).is_err(), "{bad:?} was accepted");
+		}
+		for good in ["app-7", "stack-7-db", "podkit-db-1.old"] {
+			assert!(check_ref(good).is_ok(), "{good:?} was refused");
+		}
+	}
 }
 
 #[cfg(test)]

@@ -457,6 +457,7 @@ pub async fn two_apps_share_a_host_by_path(proxy: proto::Proxy, plain_port: u16,
 			https_port: Some(secure_port),
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				redirect_https: true,
 				redirect_permanent: true,
@@ -482,6 +483,7 @@ pub async fn two_apps_share_a_host_by_path(proxy: proto::Proxy, plain_port: u16,
 		auto_update: false,
 		sleep: None,
 		canary: None,
+		predeploy: None,
 		egress: None,
 	};
 

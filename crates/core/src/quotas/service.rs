@@ -142,6 +142,7 @@ fn month_start(now: OffsetDateTime) -> OffsetDateTime {
 ///
 /// # Errors
 /// Database failures only.
+#[allow(clippy::too_many_lines, reason = "one query per kind")]
 pub async fn used(
 	db: impl PgExecutor<'_>,
 	team: TeamId,
@@ -166,6 +167,9 @@ pub async fn used(
 			"SELECT (SELECT COUNT(*) FROM environment_clones WHERE team_id = $1 AND environment_id IS NOT NULL)
 				+ (SELECT COUNT(*) FROM previews WHERE team_id = $1 AND environment_id IS NOT NULL)"
 		}
+		QuotaKind::Sandboxes => {
+			"SELECT COUNT(*) FROM sandboxes WHERE team_id = $1 AND status IN ('creating', 'running')"
+		}
 		QuotaKind::Gpus => {
 			"SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1 AND m.gpu"
 		}
@@ -180,6 +184,8 @@ pub async fn used(
 				UNION ALL
 				SELECT CASE WHEN d.cpu_limit > 65536 THEN 65536 ELSE d.cpu_limit::float8 END FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL
+				SELECT 0.25::float8 FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
+				UNION ALL
 				SELECT ss.cpu_millis / 1000.0 FROM stack_services ss
 					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
 					WHERE p.team_id = $1 AND ss.status <> 'removing'
@@ -187,6 +193,9 @@ pub async fn used(
 				SELECT r.cpu_millis / 1000.0 FROM cron_runs r
 					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
 					WHERE p.team_id = $1 AND r.status = 'running'
+				UNION ALL
+				SELECT cpu_millis / 1000.0 FROM sandboxes
+					WHERE team_id = $1 AND status IN ('creating', 'running')
 			) x"
 		}
 		QuotaKind::MemoryMb => {
@@ -197,6 +206,8 @@ pub async fn used(
 				UNION ALL
 				SELECT d.memory_limit_mb::bigint FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL
+				SELECT 64::bigint FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
+				UNION ALL
 				SELECT m.memory_limit_mb::bigint FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
 				UNION ALL
 				SELECT ss.memory_mb FROM stack_services ss
@@ -206,22 +217,31 @@ pub async fn used(
 				SELECT r.memory_mb FROM cron_runs r
 					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
 					WHERE p.team_id = $1 AND r.status = 'running'
+				UNION ALL
+				SELECT memory_mb::bigint FROM sandboxes
+					WHERE team_id = $1 AND status IN ('creating', 'running')
 			) x"
 		}
 		QuotaKind::DiskMb => {
-			// The latest volume size of each resource, if it was measured in the last day.
+			// The latest volume size of each resource, if it was measured in the last day, what
+			// request logs take, and the second copy an upgraded database keeps.
 			"WITH res AS (
 				SELECT 'application'::text AS kind, a.id AS rid FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'database', d.id FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'model', m.id FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'stack', s.id FROM stacks s JOIN projects p ON p.id = s.project_id WHERE p.team_id = $1
 			)
-			SELECT COALESCE(CEIL(SUM(latest.volume_bytes) / 1048576.0), 0)::BIGINT FROM (
-				SELECT DISTINCT ON (e.kind, e.resource_id) e.volume_bytes
+			SELECT COALESCE(CEIL(SUM(x.bytes) / 1048576.0), 0)::BIGINT FROM (
+				(SELECT DISTINCT ON (e.kind, e.resource_id) e.volume_bytes AS bytes
 				FROM resource_extra_metrics e JOIN res r ON r.kind = e.kind AND r.rid = e.resource_id
 				WHERE e.volume_bytes IS NOT NULL AND e.at > NOW() - INTERVAL '1 day'
-				ORDER BY e.kind, e.resource_id, e.at DESC
-			) latest"
+				ORDER BY e.kind, e.resource_id, e.at DESC)
+				UNION ALL
+				SELECT q.bytes FROM request_logs q JOIN res r ON r.kind = 'application' AND r.rid = q.application_id
+				UNION ALL
+				SELECT u.bytes FROM database_upgrades u JOIN res r ON r.kind = 'database' AND r.rid = u.database_id
+				WHERE u.kept_until IS NOT NULL OR u.phase IN ('swapped', 'rolling_back')
+			) x"
 		}
 		QuotaKind::ModelTokens => {
 			"SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::BIGINT FROM model_usage WHERE team_id = $1 AND hour >= $2"

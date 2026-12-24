@@ -33,7 +33,7 @@ async fn terminal_page(
 	let content = terminal::panel(
 		&s,
 		&ctx,
-		project.id,
+		Some(project.id),
 		&Subject::App(app.id),
 		"application",
 		&app.name,

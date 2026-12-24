@@ -376,6 +376,8 @@ pub struct Limit {
 	pub after: Duration,
 	/// Whether a canary rollout stretched it past the instance's deploy deadline.
 	pub canary: bool,
+	/// Whether a pre-deploy command stretched it by its timeout.
+	pub predeploy: bool,
 }
 
 /// The limit of a deploy: `base` (`DEPLOY_DEADLINE_MINUTES`), and for an application with a
@@ -387,10 +389,12 @@ pub fn limit(base: Duration, canary_secs: Option<u64>) -> Limit {
 		Some(secs) => Limit {
 			after: base + Duration::from_secs(secs.min(crate::canary::MAX_TIMEOUT_SECS)),
 			canary: true,
+			predeploy: false,
 		},
 		None => Limit {
 			after: base,
 			canary: false,
+			predeploy: false,
 		},
 	}
 }
@@ -407,6 +411,10 @@ impl Limit {
 			format!(
 				"the canary deploy ran longer than {minutes} (the deploy deadline plus the canary timeout) and was stopped"
 			)
+		} else if self.predeploy {
+			format!(
+				"the deploy ran longer than {minutes} (DEPLOY_DEADLINE_MINUTES plus the pre-deploy timeout) and was stopped"
+			)
 		} else {
 			format!(
 				"the deploy ran longer than {minutes} (DEPLOY_DEADLINE_MINUTES) and was stopped"
@@ -416,7 +424,7 @@ impl Limit {
 }
 
 /// The limit of this deploy job: the instance's deadline, stretched by the application's canary
-/// policy when it has one.
+/// policy when it has one, and by the time its pre-deploy command may take.
 pub(crate) async fn deploy_limit(state: &AppState, job: &Job) -> Limit {
 	let canary = sqlx::query_scalar::<_, Option<sqlx::types::Json<crate::canary::Policy>>>(
 		"SELECT a.canary FROM deployments d JOIN applications a ON a.id = d.application_id
@@ -431,7 +439,23 @@ pub(crate) async fn deploy_limit(state: &AppState, job: &Job) -> Limit {
 	.flatten()
 	.flatten()
 	.map(|sqlx::types::Json(policy)| policy.timeout_secs());
-	limit(state.config.deploy_deadline, canary)
+	let predeploy: Option<i32> = sqlx::query_scalar(
+		"SELECT a.predeploy_timeout_secs FROM deployments d
+			JOIN applications a ON a.id = d.application_id
+		WHERE d.id = $1 AND a.predeploy_command IS NOT NULL
+			AND d.predeploy IS DISTINCT FROM 'skip'",
+	)
+	.bind(job.target_id)
+	.fetch_optional(&state.db)
+	.await
+	.ok()
+	.flatten();
+	let mut limit = limit(state.config.deploy_deadline, canary);
+	if let Some(secs) = predeploy {
+		limit.after += Duration::from_secs(u64::try_from(secs).unwrap_or(0));
+		limit.predeploy = true;
+	}
+	limit
 }
 
 /// Runs `work`; when `limit` passes first it cancels `token`, gives `work` `grace` to wind
@@ -466,6 +490,8 @@ async fn dispatch(
 		| JobKind::DatabaseStop
 		| JobKind::DatabaseRemove
 		| JobKind::DatabasePurge
+		| JobKind::DatabasePooler
+		| JobKind::DatabaseUpgrade
 		| JobKind::PitrRestore => crate::databases::run::run(state, job, token, log).await,
 		JobKind::PitrBase => crate::backups::pitr::run_base(state, job, token, log).await,
 		JobKind::Backup => crate::backups::run_backup(state, job, token, log).await,
@@ -611,7 +637,8 @@ mod tests {
 			limit(base, None),
 			Limit {
 				after: secs(3600),
-				canary: false
+				canary: false,
+				predeploy: false
 			}
 		);
 		// 5 % every 300 s: ceil(100/5) * 300 + 300 = 6300 s of rollout, after the build.
@@ -620,14 +647,16 @@ mod tests {
 			limit(base, Some(8_640_300)),
 			Limit {
 				after: secs(3600 + 86_700),
-				canary: true
+				canary: true,
+				predeploy: false
 			}
 		);
 		assert_eq!(
 			limit(base, Some(6300)),
 			Limit {
 				after: secs(9900),
-				canary: true
+				canary: true,
+				predeploy: false
 			}
 		);
 	}

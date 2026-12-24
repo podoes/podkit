@@ -328,6 +328,7 @@ fn build_spec(
 		sleep: None,
 		canary: None,
 		egress: None,
+		predeploy: None,
 	}
 }
 

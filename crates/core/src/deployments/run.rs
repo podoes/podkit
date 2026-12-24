@@ -22,7 +22,9 @@ use crate::logs::JobLog;
 use crate::previews::{self, Pin};
 use crate::servers::Server;
 use crate::state::AppState;
-use crate::{deployments, env_vars, links, networks, registries, scope, shared_env, volumes};
+use crate::{
+	deployments, env_vars, links, networks, predeploy, registries, scope, shared_env, volumes,
+};
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
@@ -95,6 +97,20 @@ pub async fn run(
 		));
 	}
 
+	// Decided before the build, which names an image for a deployment that had none.
+	let runs_predeploy = predeploy::applies(
+		&state.db,
+		application.id,
+		deployment.id,
+		deployment.image_tag.as_deref(),
+	)
+	.await
+	.map_err(|e| db_failure(&e))?;
+	if runs_predeploy {
+		predeploy::set_state(&state.db, deployment.id, predeploy::State::Pending)
+			.await
+			.map_err(|e| db_failure(&e))?;
+	}
 	advance(state, &mut deployment, DeploymentStatus::Building).await?;
 
 	// A git application is built before anything starts: on its own server (taking one of
@@ -125,7 +141,13 @@ pub async fn run(
 	// on another server, the image is moved here first, the way a remote build's is.
 	bring_promoted_image(state, team, &deployment, &server, cancel, log).await?;
 
-	let (spec, notes) = build_spec(state, &application, &deployment, &server).await?;
+	let (mut spec, notes) = build_spec(state, &application, &deployment, &server).await?;
+	let configured = predeploy::settings(&state.db, application.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	if runs_predeploy {
+		spec.predeploy = configured.clone().spec();
+	}
 	for note in &notes {
 		log.push(proto::Stream::System, note).await;
 	}
@@ -137,13 +159,22 @@ pub async fn run(
 			_ => failed("server agent unavailable"),
 		}
 	})?;
-	if spec.canary.is_some() {
+	if spec.canary.is_some() || spec.predeploy.is_some() {
 		let health = client
 			.health()
 			.await
 			.map_err(|_| failed("the agent did not answer"))?;
-		if !health.features.iter().any(|f| f == proto::FEATURE_CANARY) {
+		let has = |feature: &str| health.features.iter().any(|f| f == feature);
+		if spec.canary.is_some() && !has(proto::FEATURE_CANARY) {
 			return Err(failed(crate::canary::NEEDS_NEWER_AGENT));
+		}
+		// Refused before anything is sent: an older agent would ignore the command and
+		// deploy without running it.
+		if spec.predeploy.is_some() && !has(proto::FEATURE_PREDEPLOY) {
+			return Err(failed(format!(
+				"the agent on {} (version {}) is too old to run the pre-deploy command: update podkit-agent",
+				server.name, health.version
+			)));
 		}
 	}
 	if let Source::Git { commit, build, .. } = &spec.source {
@@ -163,6 +194,7 @@ pub async fn run(
 	})?;
 
 	let mut deploying = false;
+	let mut in_predeploy = false;
 	// Only a deploy with a health gate has a health to follow.
 	let mut health = spec
 		.health
@@ -179,13 +211,32 @@ pub async fn run(
 		match event {
 			Some(Ok(Event::Log { stream, line })) => log.push(stream, &line).await,
 			Some(Ok(Event::Phase { phase })) => {
+				let next = match phase {
+					Phase::PreDeploy => Some(predeploy::State::Running),
+					// The container is being started, so the command before it passed.
+					Phase::Starting if in_predeploy => Some(predeploy::State::Done),
+					_ => None,
+				};
+				if let Some(next) = next {
+					in_predeploy = next == predeploy::State::Running;
+					if let Err(e) = predeploy::set_state(&state.db, deployment.id, next).await {
+						warn!(
+							deployment = deployment.id.0,
+							"failed to store the pre-deploy state: {e}"
+						);
+					}
+				}
 				if phase == Phase::HealthCheck {
 					follow_health(state, &deployment, &mut health, Signal::Started, None).await;
 				}
 				if !deploying
 					&& matches!(
 						phase,
-						Phase::Starting | Phase::HealthCheck | Phase::Swapping | Phase::Canary
+						Phase::PreDeploy
+							| Phase::Starting
+							| Phase::HealthCheck
+							| Phase::Swapping
+							| Phase::Canary
 					) {
 					// The build is over: the next one may take its place.
 					drop(build_slot.take());
@@ -219,6 +270,7 @@ pub async fn run(
 				}
 				let mut ran =
 					deployments::diff::Fingerprint::of(&spec, &application, &state.secrets);
+				ran.set_predeploy(&configured);
 				if let Some(session) = crate::secret_providers::session::current() {
 					ran.keep_references(&spec, &session.templates(), &state.secrets);
 					if let Err(e) = session
@@ -640,6 +692,9 @@ pub(crate) async fn build_spec(
 			})?,
 		});
 	}
+	let request_log = crate::request_log::service::enabled(&state.db, application.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	// Internal-only takes the application off the ingress, the way an MCP server is.
 	let routing = (mcp.is_none() && !custom.internal_only).then(|| {
 		let http_hosts = vec![applications::public_hostname(&application.slug, server)];
@@ -654,6 +709,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: custom.hosts(),
 				tunnel_hosts: Vec::new(),
+				request_log,
 			},
 			None => Routing {
 				http_hosts,
@@ -665,6 +721,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: Vec::new(),
 				tunnel_hosts: custom.tunnel_hosts.clone(),
+				request_log,
 			},
 		}
 	});
@@ -761,6 +818,7 @@ pub(crate) async fn build_spec(
 			sleep,
 			canary,
 			egress: None,
+			predeploy: None,
 		},
 		custom.notes,
 	))

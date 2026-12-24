@@ -10,8 +10,12 @@ use serde::{Deserialize, Serialize};
 
 pub mod access;
 pub mod cidr;
+pub mod data;
 pub mod egress;
+pub mod host;
 pub mod quadlet;
+pub mod requests;
+pub mod sandbox;
 
 pub use egress::{Egress, EgressRules, EgressState, EgressStatus};
 
@@ -34,6 +38,13 @@ pub struct Health {
 	/// agent.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<EgressStatus>,
+	/// OCI runtime classes this agent has started a probe container with, sorted
+	/// (`crun`, `runc`, `runsc`). Empty from an older agent.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub runtimes: Vec<String>,
+	/// Podman's own default class. Absent from an older agent.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub default_runtime: Option<String>,
 }
 
 /// A [`Health::features`] entry: the agent checks out the exact `commit` of a [`Source::Git`]
@@ -99,6 +110,222 @@ pub const FEATURE_VOLUME_SOURCES: &str = "volume-sources";
 /// A [`Health::features`] entry: the agent runs a given argv in a container over
 /// `GET /v1/containers/{id}/command`, with or without a TTY.
 pub const FEATURE_TERMINAL_EXEC: &str = "terminal-exec";
+
+/// A [`Health::features`] entry: the agent answers `PUT /v1/containers/{id}/pooler-auth`, which
+/// manages the login role a connection pooler looks passwords up with.
+pub const FEATURE_POOLER: &str = "database-pooler";
+
+/// A [`Health::features`] entry: the agent runs sandboxes (`/v1/sandboxes`).
+pub const FEATURE_SANDBOXES: &str = "sandboxes";
+
+/// `PUT /v1/containers/{id}/pooler-auth` body, for a Postgres database container.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct PoolerAuth {
+	/// The database's own user: the one superuser the lookup answers for.
+	pub owner: String,
+	/// The password of the lookup role; `None` drops the role and its function.
+	pub password: Option<String>,
+}
+
+impl std::fmt::Debug for PoolerAuth {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("PoolerAuth")
+			.field("owner", &self.owner)
+			.field("password", &self.password.as_ref().map(|_| "<redacted>"))
+			.finish()
+	}
+}
+
+/// The answer to [`PoolerAuth`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PoolerAuthResult {
+	/// The server's `max_connections`.
+	pub max_connections: u32,
+}
+
+/// The login role a connection pooler looks passwords up with, and the schema of its function.
+///
+/// The role can do nothing beyond what every role can but call one `SECURITY DEFINER` function,
+/// which answers with SCRAM verifiers only: an md5 hash logs in as it is, so it is never handed
+/// out. It answers for no superuser except the database's own user, whose password the
+/// applications already hold. Everything lives in the `postgres` database, which podkit's dumps
+/// and restores leave alone.
+pub const POOLER_ROLE: &str = "podkit_pooler";
+
+fn literal(text: &str) -> String {
+	format!("'{}'", text.replace('\'', "''"))
+}
+
+/// Makes or refreshes the role and its function; running it again changes nothing but the
+/// password. Its last statement prints `max_connections|owner has an md5 password`.
+#[must_use]
+pub fn pooler_setup_sql(owner: &str, password: &str) -> String {
+	let owner = literal(owner);
+	let password = literal(password);
+	format!(
+		"SET log_statement = 'none';
+SET log_min_duration_statement = -1;
+SET log_min_error_statement = 'panic';
+SET password_encryption = 'scram-sha-256';
+DO $do$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{POOLER_ROLE}') THEN
+		CREATE ROLE {POOLER_ROLE};
+	END IF;
+END $do$;
+ALTER ROLE {POOLER_ROLE} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD {password};
+CREATE SCHEMA IF NOT EXISTS {POOLER_ROLE};
+REVOKE ALL ON SCHEMA {POOLER_ROLE} FROM PUBLIC;
+GRANT USAGE ON SCHEMA {POOLER_ROLE} TO {POOLER_ROLE};
+CREATE OR REPLACE FUNCTION {POOLER_ROLE}.lookup(wanted text)
+RETURNS TABLE (username text, password text)
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $f$
+	SELECT rolname::text, rolpassword::text FROM pg_catalog.pg_authid
+	WHERE rolname = wanted AND rolcanlogin
+		AND (NOT rolsuper OR rolname = {owner})
+		AND rolpassword LIKE 'SCRAM-SHA-256$%'
+		AND (rolvaliduntil IS NULL OR rolvaliduntil > pg_catalog.now())
+$f$;
+REVOKE ALL ON FUNCTION {POOLER_ROLE}.lookup(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION {POOLER_ROLE}.lookup(text) TO {POOLER_ROLE};
+SELECT current_setting('max_connections'), EXISTS (
+	SELECT 1 FROM pg_catalog.pg_authid WHERE rolname = {owner} AND rolpassword LIKE 'md5%');
+"
+	)
+}
+
+/// Drops the function and the role, if they exist.
+#[must_use]
+pub fn pooler_drop_sql() -> String {
+	format!(
+		"DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
+DROP ROLE IF EXISTS {POOLER_ROLE};
+SELECT current_setting('max_connections'), false;
+"
+	)
+}
+
+/// A [`Health::features`] entry: the agent runs [`DeploySpec::predeploy`]. An older agent ignores
+/// the field and would skip the command without a word, so the control plane checks this first.
+pub const FEATURE_PREDEPLOY: &str = "predeploy";
+
+/// A [`Health::features`] entry: the agent answers `/v1/database-upgrades`, which moves a
+/// Postgres database to a newer major version by dump and restore into a new volume.
+pub const FEATURE_DATABASE_UPGRADE: &str = "database-upgrade";
+
+/// [`Health::features`] value of an agent that records request logs: the `/v1/requests` routes
+/// and [`Routing::request_log`].
+pub const FEATURE_REQUEST_LOG: &str = "request-log";
+
+/// `POST /v1/database-upgrades/probe` body: what to find out before an upgrade. Read-only.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct UpgradeProbeRequest {
+	/// The running database container.
+	pub container: String,
+	/// Its superuser.
+	pub user: String,
+	/// The superuser's password.
+	pub password: String,
+	/// The image the upgrade would move to.
+	pub target_image: String,
+}
+
+impl std::fmt::Debug for UpgradeProbeRequest {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("UpgradeProbeRequest")
+			.field("container", &self.container)
+			.field("user", &self.user)
+			.field("target_image", &self.target_image)
+			.finish_non_exhaustive()
+	}
+}
+
+/// One database of the probed server.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpgradeDatabase {
+	/// Its name.
+	pub name: String,
+	/// Its size on disk; 0 when it takes no connections.
+	pub bytes: u64,
+	/// Its character set.
+	pub encoding: String,
+	/// Its collation.
+	pub collate: String,
+	/// Whether `ALLOW_CONNECTIONS` is on.
+	pub allow_connections: bool,
+	/// The extensions created in it.
+	#[serde(default)]
+	pub extensions: Vec<String>,
+}
+
+/// The answer to [`UpgradeProbeRequest`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpgradeProbe {
+	/// Every database but `template0`.
+	pub databases: Vec<UpgradeDatabase>,
+	/// The extensions the target image ships.
+	pub target_extensions: Vec<String>,
+	/// Free space where Podman keeps volumes, when it could be read.
+	pub free_bytes: Option<u64>,
+	/// The size of the write-ahead log.
+	pub wal_bytes: u64,
+	/// Client sessions, without the probe's own.
+	pub connections: u64,
+	/// Transactions prepared and not yet committed.
+	pub prepared_transactions: u64,
+	/// Replication slots.
+	pub replication_slots: u64,
+	/// Logical replication subscriptions.
+	pub subscriptions: u64,
+	/// Tablespaces other than the built-in ones.
+	pub tablespaces: u64,
+	/// Names of the settings changed with `ALTER SYSTEM`.
+	pub system_settings: Vec<String>,
+	/// `ALTER DATABASE .. SET` or `ALTER ROLE .. IN DATABASE .. SET` on `postgres` or
+	/// `template1`, which a dump of all databases does not carry.
+	pub maintenance_database_settings: u64,
+}
+
+/// `POST /v1/database-upgrades` body: copy `old_volume` into the new, empty `new_volume` of the
+/// new major. The database's containers are stopped and removed first; the old volume is left
+/// as it is. The answer is a stream ending in [`Event::Done`] once every row count and sequence
+/// of the copy matches, or [`Event::Failed`].
+#[derive(Clone, Serialize, Deserialize)]
+pub struct UpgradeRunRequest {
+	/// The database; its service is `db-{id}` and its volumes `podkit-db-{id}-…`.
+	pub database_id: i64,
+	/// The major the old data directory must be.
+	pub from_major: u32,
+	/// The image that runs the old data directory.
+	pub old_image: String,
+	/// The volume holding the old data directory.
+	pub old_volume: String,
+	/// Where the old image expects it.
+	pub old_data_path: String,
+	/// The image of the new major.
+	pub new_image: String,
+	/// The volume for the copy; anything already in it is removed.
+	pub new_volume: String,
+	/// Where the new image expects it.
+	pub new_data_path: String,
+	/// The superuser.
+	pub user: String,
+	/// The superuser's password.
+	pub password: String,
+	/// The limit of each of the two temporary servers.
+	pub memory_bytes: Option<i64>,
+}
+
+impl std::fmt::Debug for UpgradeRunRequest {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("UpgradeRunRequest")
+			.field("database_id", &self.database_id)
+			.field("old_volume", &self.old_volume)
+			.field("new_volume", &self.new_volume)
+			.field("new_image", &self.new_image)
+			.finish_non_exhaustive()
+	}
+}
 
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
@@ -675,6 +902,20 @@ pub struct DeploySpec {
 	/// control plane's quota guard. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<Egress>,
+	/// A command to run once in the new image before any new container starts. Gated on
+	/// [`FEATURE_PREDEPLOY`]: an older agent would ignore it and deploy unmigrated. Absent in
+	/// older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub predeploy: Option<PreDeploy>,
+}
+
+/// The one-off command of [`DeploySpec::predeploy`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreDeploy {
+	/// Run as `sh -c`.
+	pub command: String,
+	/// Seconds it may run before it is killed and the deploy fails.
+	pub timeout_secs: u32,
 }
 
 /// How a canary rollout ramps up and when it is pulled back. The fields are podgate's own
@@ -1380,6 +1621,10 @@ pub struct Routing {
 	/// with no TLS, since Cloudflare serves HTTPS. Exact names only. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub tunnel_hosts: Vec<String>,
+	/// Whether the proxy records each request of these hosts for the request log. Absent in
+	/// older payloads.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub request_log: bool,
 }
 
 /// A host served under a path prefix: `host` and the requests whose path is `prefix` or below it.
@@ -2130,6 +2375,8 @@ pub enum Stream {
 	Stderr,
 	/// Generated by podkit.
 	System,
+	/// A request the proxy served, forwarded from the request log.
+	Request,
 	/// A stream a newer agent tags a line with and this build does not know.
 	#[serde(other)]
 	Unknown,
@@ -2143,6 +2390,9 @@ pub enum Phase {
 	Cloning,
 	/// Building the image.
 	Building,
+	/// Running the application's pre-deploy command in the new image.
+	#[serde(rename = "predeploy")]
+	PreDeploy,
 	/// Creating and starting the container.
 	Starting,
 	/// Waiting for the container to stay up.
@@ -3188,6 +3438,7 @@ mod tests {
 		let old: Health =
 			serde_json::from_str(r#"{"version": "0.1.0", "podman_version": "5.4.0"}"#).unwrap();
 		assert_eq!(old.rootless, None);
+		assert!(old.runtimes.is_empty() && old.default_runtime.is_none());
 		assert!(!serde_json::to_string(&old).unwrap().contains("rootless"));
 		let new: Health = serde_json::from_str(
 			r#"{"version": "0.2.0", "podman_version": "5.4.0", "rootless": true}"#,

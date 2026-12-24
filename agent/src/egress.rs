@@ -48,6 +48,21 @@ use crate::supervisor::write_atomic;
 pub const TABLE: &str = "podkit_egress";
 /// The label of a limited container, as a Podman filter.
 pub const LABEL: &str = "podkit.egress=limited";
+/// What no open sandbox may reach, whatever the team's policy says: this host, private and
+/// shared networks, link-local (cloud metadata and pasta's way to the host), multicast and
+/// reserved ranges. The sandbox has no IPv6 address.
+const SANDBOX_REFUSED: [&str; 10] = [
+	"0.0.0.0/8",
+	"10.0.0.0/8",
+	"100.64.0.0/10",
+	"127.0.0.0/8",
+	"169.254.0.0/16",
+	"172.16.0.0/12",
+	"192.0.0.0/24",
+	"192.168.0.0/16",
+	"198.18.0.0/15",
+	"224.0.0.0/3",
+];
 /// How often [`reconcile`] looks for a table a restarted network namespace lost.
 pub const RECONCILE_EVERY: Duration = Duration::from_secs(30);
 /// What a load that did not read back says.
@@ -147,6 +162,9 @@ struct Saved {
 	/// restarted still knows them, and dropped when they are removed.
 	#[serde(default)]
 	limited: BTreeSet<String>,
+	/// Names of the open sandboxes, kept the same way: their limits are never optional.
+	#[serde(default)]
+	sandboxes: BTreeSet<String>,
 }
 
 #[derive(Debug, Default)]
@@ -249,6 +267,60 @@ pub async fn admit(egress: Option<&Egress>, container: &str) -> Result<(), Strin
 	}
 }
 
+/// Asks before an open sandbox is created: refuses it where its limits cannot be applied.
+///
+/// # Errors
+/// The message of the refusal.
+pub async fn admit_sandbox(name: &str) -> Result<(), String> {
+	let refuse = |why: &str| {
+		Err(format!(
+			"this server cannot limit a sandbox's network, so it runs no open sandbox: {why}"
+		))
+	};
+	let Some(e) = get() else {
+		return refuse("egress limits are not set up in this agent");
+	};
+	let mut inner = e.inner.lock().await;
+	if let Err(why) = e.ready(&mut inner).await {
+		return refuse(&why);
+	}
+	inner.epoch += 1;
+	let epoch = inner.epoch;
+	inner.admitted_at.insert(name.to_owned(), epoch);
+	inner.saved.sandboxes.insert(name.to_owned());
+	e.persist(&inner.saved).await;
+	Ok(())
+}
+
+/// Makes sure the table that limits the running open sandboxes is in force, loading it when a
+/// restarted network namespace lost it.
+///
+/// # Errors
+/// It cannot be applied.
+pub async fn verify_sandbox(podman: &Podman) -> Result<(), String> {
+	let Some(e) = get() else {
+		return Err("egress limits are not set up in this agent".to_owned());
+	};
+	let layout = e.layout(podman).await?;
+	if let Some(rendered) = e.desired(&layout).await
+		&& e.is_loaded(&rendered.marker).await
+	{
+		return Ok(());
+	}
+	e.apply(podman)
+		.await
+		.map_err(|why| format!("this sandbox's network limits are not in force: {why}"))
+}
+
+/// Loads the table again after a sandbox went, so its subnet is free of rules.
+pub async fn refresh(podman: &Podman) {
+	if let Some(e) = get()
+		&& let Err(message) = e.apply(podman).await
+	{
+		warn!(error = %message, "the outbound limits could not be applied");
+	}
+}
+
 /// Forgets a container that was removed.
 pub async fn forget(container: &str) {
 	if let Some(e) = get() {
@@ -281,8 +353,11 @@ pub fn spawn(podman: Podman) {
 /// runs.
 pub async fn reconcile(podman: &Podman) {
 	let Some(e) = get() else { return };
-	if e.inner.lock().await.saved.rules.is_none() {
-		return;
+	{
+		let inner = e.inner.lock().await;
+		if inner.saved.rules.is_none() && inner.saved.sandboxes.is_empty() {
+			return;
+		}
 	}
 	e.prune(podman).await;
 	let current = match e.layout(podman).await {
@@ -365,10 +440,14 @@ pub struct Layout {
 	pub subnets4: Vec<String>,
 	/// IPv6 subnets of every bridge network on the server.
 	pub subnets6: Vec<String>,
+	/// The IPv4 subnet and gateway of each open sandbox's own network.
+	pub sandboxes: Vec<(String, String)>,
 }
 
 #[derive(Deserialize)]
 struct Net {
+	#[serde(default)]
+	name: String,
 	#[serde(default)]
 	driver: String,
 	#[serde(default)]
@@ -378,6 +457,23 @@ struct Net {
 #[derive(Deserialize)]
 struct Subnet {
 	subnet: String,
+	#[serde(default)]
+	gateway: Option<String>,
+}
+
+/// The IPv4 subnet and gateway of the networks of `names` in `podman network ls --format json`.
+fn sandbox_nets(json: &str, names: &BTreeSet<String>) -> Result<Vec<(String, String)>, String> {
+	let nets: Vec<Net> =
+		serde_json::from_str(json).map_err(|e| format!("reading networks: {e}"))?;
+	let mut found: Vec<(String, String)> = nets
+		.into_iter()
+		.filter(|n| names.contains(&n.name))
+		.flat_map(|n| n.subnets)
+		.filter(|s| !s.subnet.contains(':'))
+		.filter_map(|s| Some((s.subnet, s.gateway?)))
+		.collect();
+	found.sort();
+	Ok(found)
 }
 
 /// Reads the subnets out of `podman network ls --format json`.
@@ -521,7 +617,25 @@ pub fn render(rules: &EgressRules, layout: &Layout) -> Rendered {
 			));
 		}
 	}
-	let marker = marker_of(&format!("{sets}\n{body}"));
+	// Ahead of everything else, by the subnet of the sandbox's own network, so the rules are in
+	// place before its container starts: it reaches no private address and no other network of
+	// this server, and nothing on the server but the name server of its own network.
+	let (mut sandbox_in, mut sandbox_out) = (String::new(), String::new());
+	for (subnet, gateway) in &layout.sandboxes {
+		let _ = write!(
+			sandbox_in,
+			"\t\tip saddr {subnet} ct direction reply accept\n\
+			\t\tip saddr {subnet} ip daddr {gateway} meta l4proto {{ tcp, udp }} th dport 53 accept\n\
+			\t\tip saddr {subnet} counter reject\n"
+		);
+		for refused in [list(SANDBOX_REFUSED), list(&layout.subnets4)] {
+			let _ = writeln!(
+				sandbox_out,
+				"\t\tip saddr {subnet} ip daddr {{ {refused} }} counter reject with icmp type admin-prohibited"
+			);
+		}
+	}
+	let marker = marker_of(&format!("{sets}\n{sandbox_in}{sandbox_out}{body}"));
 	let script = format!(
 		"add table inet {TABLE}\n\
 		delete table inet {TABLE}\n\
@@ -529,6 +643,7 @@ pub fn render(rules: &EgressRules, layout: &Layout) -> Rendered {
 		{sets}\
 		\tchain input {{\n\
 		\t\ttype filter hook input priority -10; policy accept;\n\
+		{sandbox_in}\
 		\t\tip saddr != @limited4 accept comment \"{marker}\"\n\
 		\t\tip6 saddr != @limited6 accept\n\
 		\t\tct direction reply accept\n\
@@ -540,6 +655,7 @@ pub fn render(rules: &EgressRules, layout: &Layout) -> Rendered {
 		\t}}\n\
 		\tchain forward {{\n\
 		\t\ttype filter hook forward priority -10; policy accept;\n\
+		{sandbox_out}\
 		\t\tip saddr != @limited4 accept\n\
 		\t\tip6 saddr != @limited6 accept\n\
 		{body}\
@@ -666,21 +782,28 @@ impl Enforcer {
 		let (v6, v4): (Vec<_>, Vec<_>) = addresses.into_iter().partition(IpAddr::is_ipv6);
 		let mut argv: Vec<&str> = self.tools.podman.iter().map(String::as_str).collect();
 		argv.extend(["network", "ls", "--format", "json"]);
-		let (subnets4, subnets6) = subnets_from(&run(&argv, None).await?)?;
+		let networks = run(&argv, None).await?;
+		let (subnets4, subnets6) = subnets_from(&networks)?;
+		let sandboxes = sandbox_nets(&networks, &self.inner.lock().await.saved.sandboxes)?;
 		Ok(Layout {
 			names,
 			limited4: v4.iter().map(ToString::to_string).collect(),
 			limited6: v6.iter().map(ToString::to_string).collect(),
 			subnets4,
 			subnets6,
+			sandboxes,
 		})
 	}
 
 	/// The table that should be in force for `layout`; `None` when no limited container runs
 	/// or no rules are known.
 	async fn desired(&self, layout: &Layout) -> Option<Rendered> {
-		let rules = self.inner.lock().await.saved.rules.clone()?;
-		(!layout.is_empty()).then(|| render(&rules, layout))
+		let rules = self.inner.lock().await.saved.rules.clone();
+		if layout.sandboxes.is_empty() {
+			(!layout.is_empty()).then(|| Some(render(&rules?, layout)))?
+		} else {
+			Some(render(&rules.unwrap_or_default(), layout))
+		}
 	}
 
 	/// Whether the table in force carries `marker`; an empty marker asks whether a table is
@@ -724,7 +847,8 @@ impl Enforcer {
 
 	async fn forget(&self, container: &str) {
 		let mut inner = self.inner.lock().await;
-		if inner.saved.limited.remove(container) {
+		let limited = inner.saved.limited.remove(container);
+		if inner.saved.sandboxes.remove(container) || limited {
 			self.persist(&inner.saved).await;
 		}
 	}
@@ -747,18 +871,24 @@ impl Enforcer {
 	async fn prune_to(&self, started: u64, present: &BTreeSet<String>) {
 		let mut inner = self.inner.lock().await;
 		let admitted = std::mem::take(&mut inner.admitted_at);
-		let before = inner.saved.limited.len();
-		inner
-			.saved
-			.limited
-			.retain(|n| present.contains(n) || admitted.get(n).is_some_and(|at| *at > started));
+		let before = inner.saved.limited.len() + inner.saved.sandboxes.len();
+		let stays =
+			|n: &String| present.contains(n) || admitted.get(n).is_some_and(|at| *at > started);
+		inner.saved.limited.retain(stays);
+		inner.saved.sandboxes.retain(stays);
 		inner.admitted_at = admitted;
-		if inner.saved.limited.len() != before {
+		if inner.saved.limited.len() + inner.saved.sandboxes.len() != before {
 			self.persist(&inner.saved).await;
 		}
 	}
 
 	async fn after_start(&self, podman: &Podman, container: &str) -> Result<(), String> {
+		if self.inner.lock().await.saved.sandboxes.contains(container) {
+			return self
+				.apply(podman)
+				.await
+				.map_err(|why| format!("this server cannot limit a sandbox's network: {why}"));
+		}
 		if !self.is_limited(podman, container).await {
 			return Ok(());
 		}
@@ -992,6 +1122,7 @@ mod tests {
 			limited6: vec!["fd00:1::5".to_owned()],
 			subnets4,
 			subnets6,
+			sandboxes: Vec::new(),
 		}
 	}
 
@@ -1078,6 +1209,36 @@ table inet podkit_egress {
 		assert!(
 			!none.contains("set conn_") && !none.contains("dport {"),
 			"{none}"
+		);
+	}
+
+	#[test]
+	fn an_open_sandboxes_network_is_refused_private_addresses_and_the_server() {
+		let listed = r#"[{"name":"podkit-sbx-7","driver":"bridge",
+			"subnets":[{"subnet":"10.89.7.0/24","gateway":"10.89.7.1"}]},
+			{"name":"podkit-sbx-8","driver":"bridge",
+			"subnets":[{"subnet":"10.89.8.0/24","gateway":"10.89.8.1"}]}]"#;
+		// Only what was admitted as a sandbox: a network somebody else named is not one.
+		let names = BTreeSet::from(["podkit-sbx-7".to_owned()]);
+		let layout = Layout {
+			sandboxes: sandbox_nets(listed, &names).unwrap(),
+			..layout()
+		};
+		let script = render(&EgressRules::default(), &layout).script;
+		for line in [
+			"ip saddr 10.89.7.0/24 ip daddr 10.89.7.1 meta l4proto { tcp, udp } th dport 53 accept",
+			"ip saddr 10.89.7.0/24 counter reject\n",
+			"ip saddr 10.89.7.0/24 ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 } counter reject",
+			"ip saddr 10.89.7.0/24 ip daddr { 10.89.0.0/24, 10.89.2.0/24 } counter reject",
+		] {
+			assert!(script.contains(line), "{line}\n{script}");
+		}
+		assert!(!script.contains("10.89.8."), "{script}");
+		// Ahead of the accepts of the containers that are not limited.
+		assert!(
+			script.find("ip saddr 10.89.7.0/24 ip daddr {").unwrap()
+				< script.find("ip saddr != @limited4 accept\n").unwrap(),
+			"{script}"
 		);
 	}
 

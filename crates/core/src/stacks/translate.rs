@@ -194,6 +194,7 @@ fn translate(stack: i64, s: &Service, settings: &Settings<'_>) -> Result<DeployS
 		},
 		edge_hosts: Vec::new(),
 		tunnel_hosts: Vec::new(),
+		request_log: false,
 	});
 	let routed = routing.is_some();
 
@@ -286,6 +287,7 @@ fn translate(stack: i64, s: &Service, settings: &Settings<'_>) -> Result<DeployS
 		sleep: None,
 		canary: None,
 		egress: None,
+		predeploy: None,
 	})
 }
 

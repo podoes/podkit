@@ -41,6 +41,7 @@ impl From<&Export> for ExportResponse {
 struct SettingsResponse {
 	retention_days: i32,
 	max_mb: i32,
+	request_max_mb: i32,
 	export: Option<ExportResponse>,
 }
 
@@ -49,6 +50,7 @@ impl From<Settings> for SettingsResponse {
 		Self {
 			retention_days: s.retention_days,
 			max_mb: s.max_mb,
+			request_max_mb: s.request_max_mb,
 			export: s.export.as_ref().map(Into::into),
 		}
 	}

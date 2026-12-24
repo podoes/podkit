@@ -185,6 +185,28 @@ mod databases {
 	}
 
 	#[db_test(migrator = "crate::db::MIGRATOR")]
+	async fn shared_env_a_job_masks_the_password_of_a_database_it_refers_to(db: PgPool) {
+		let f = alice(&db).await;
+		let session = std::sync::Arc::<crate::secret_providers::session::Session>::default();
+		let url = crate::secret_providers::session::scope(
+			session.clone(),
+			f.resolve(f.environment, "${{db.main.url}}"),
+		)
+		.await
+		.unwrap();
+		let password = f
+			.resolve(f.environment, "${{db.main.password}}")
+			.await
+			.unwrap();
+		assert!(url.contains(&password), "{url}");
+
+		let printed = format!("cannot connect to {url}");
+		let logged = session.redactor().apply(&printed).into_owned();
+		assert!(!logged.contains(&password), "{logged}");
+		assert!(logged.starts_with("cannot connect to postgres"), "{logged}");
+	}
+
+	#[db_test(migrator = "crate::db::MIGRATOR")]
 	async fn shared_env_a_database_outside_the_environment_fails_naming_it(db: PgPool) {
 		let f = alice(&db).await;
 		let staging = f.staging().await;

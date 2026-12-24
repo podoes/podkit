@@ -859,6 +859,7 @@ pub async fn delete_team(s: &AppState, admin: UserId, id: TeamId) -> AppResult<(
 	let db = &s.db;
 	require(db, admin).await?;
 	let gone = remove_team(db, id).await?;
+	crate::sandboxes::sweeper::kick(s, gone.sandboxes);
 	crate::networks::cleanup::kick(s, gone.servers);
 	record(
 		db,
@@ -880,6 +881,9 @@ pub(crate) struct Removed {
 	/// the delete: the team's own `local` server goes with it, so the caller (which has the
 	/// networks removed with [`crate::networks::cleanup::kick`]) cannot look it up again.
 	pub servers: Vec<crate::servers::Server>,
+	/// The team's sandboxes, whose containers the caller has removed with
+	/// [`crate::sandboxes::sweeper::kick`].
+	pub sandboxes: crate::sandboxes::sweeper::Left,
 }
 
 /// The one place a team is deleted, for the administrator and for an Owner: locks the team
@@ -927,6 +931,7 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 	for server in held {
 		servers.extend(crate::servers::find(&mut *tx, server).await?);
 	}
+	let sandboxes = crate::sandboxes::sweeper::of_team(&mut tx, id).await?;
 	sqlx::query("DELETE FROM teams WHERE id = $1")
 		.bind(id.0)
 		.execute(&mut *tx)
@@ -936,6 +941,7 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 		name,
 		slug,
 		servers,
+		sandboxes,
 	})
 }
 
@@ -969,6 +975,9 @@ async fn borrowers(
 			UNION ALL
 			SELECT r.team_id FROM model_files r JOIN servers s ON s.id = r.server_id
 				WHERE s.team_id = $1
+			UNION ALL
+			SELECT r.team_id FROM sandboxes r JOIN servers s ON s.id = r.server_id
+				WHERE s.team_id = $1 AND r.status IN ('creating', 'running')
 		) b JOIN teams t ON t.id = b.team_id
 		WHERE b.team_id <> $1
 		GROUP BY t.id, t.name ORDER BY t.name, t.id",

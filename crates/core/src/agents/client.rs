@@ -91,7 +91,7 @@ fn lenient_events(
 /// The requests that create a container from a spec carrying limits. They go through
 /// [`AgentClient::deploy`], [`AgentClient::cron_run`] and [`AgentClient::build`], which take what
 /// [`crate::quotas::guard`] admitted; every other method of the client refuses them.
-const LAUNCH_PATHS: [&str; 3] = ["/v1/deploy", "/v1/cron/run", "/v1/build"];
+const LAUNCH_PATHS: [&str; 4] = ["/v1/deploy", "/v1/cron/run", "/v1/build", "/v1/sandboxes"];
 
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
@@ -392,6 +392,40 @@ impl AgentClient {
 		self.send_json(Method::PUT, "/v1/logs/config", config).await
 	}
 
+	/// Tells the agent which applications of its server log their requests.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn request_log_config(
+		&self,
+		config: &proto::requests::RequestLogConfig,
+	) -> Result<proto::requests::RequestLogStatus, ServerError> {
+		self.json_within(
+			REQUEST_TIMEOUT,
+			Method::PUT,
+			"/v1/requests/config",
+			Some(config),
+		)
+		.await
+	}
+
+	/// Searches one application's request log.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn request_search(
+		&self,
+		req: &proto::requests::RequestSearchRequest,
+	) -> Result<proto::requests::RequestSearchResult, ServerError> {
+		self.json_within_messages(
+			REQUEST_TIMEOUT,
+			Method::POST,
+			"/v1/requests/search",
+			Some(req),
+		)
+		.await
+	}
+
 	/// What the agent's log store holds and how forwarding is doing.
 	///
 	/// # Errors
@@ -568,6 +602,30 @@ impl AgentClient {
 		self.json_within(REQUEST_TIMEOUT, method, path, body).await
 	}
 
+	/// What a prune of the host would remove (`POST /v1/host/reclaimable`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn reclaimable(
+		&self,
+		request: &proto::host::ReclaimableRequest,
+	) -> Result<proto::host::Reclaimable, ServerError> {
+		self.json(Method::POST, "/v1/host/reclaimable", Some(request))
+			.await
+	}
+
+	/// Removes what a preview showed (`POST /v1/host/prune`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn prune_host(
+		&self,
+		request: &proto::host::PruneRequest,
+	) -> Result<proto::host::Pruned, ServerError> {
+		self.json_within(PRUNE_TIMEOUT, Method::POST, "/v1/host/prune", Some(request))
+			.await
+	}
+
 	/// Expects a 2xx response and ignores its body.
 	///
 	/// # Errors
@@ -659,11 +717,13 @@ impl AgentClient {
 	/// `AgentUnavailable` otherwise.
 	pub async fn terminal(
 		&self,
+		containers: &str,
 		container: &str,
 		cols: u16,
 		rows: u16,
 	) -> Result<AgentTerminal, ServerError> {
-		self.socket_to(container, "terminal", cols, rows).await
+		self.socket_to(containers, container, "terminal", cols, rows)
+			.await
 	}
 
 	/// Opens the socket a command is run over (`GET /v1/containers/{container}/command`).
@@ -673,6 +733,7 @@ impl AgentClient {
 	pub async fn exec(
 		&self,
 		server: &str,
+		containers: &str,
 		container: &str,
 		cols: u16,
 		rows: u16,
@@ -688,11 +749,13 @@ impl AgentClient {
 				health.version
 			)));
 		}
-		self.socket_to(container, "command", cols, rows).await
+		self.socket_to(containers, container, "command", cols, rows)
+			.await
 	}
 
 	async fn socket_to(
 		&self,
+		containers: &str,
 		container: &str,
 		route: &str,
 		cols: u16,
@@ -706,7 +769,7 @@ impl AgentClient {
 				.map_err(unavailable("connect to agent"))
 		})
 		.await?;
-		let uri = format!("ws://agent/v1/containers/{container}/{route}?cols={cols}&rows={rows}");
+		let uri = format!("ws://agent{containers}/{container}/{route}?cols={cols}&rows={rows}");
 		let handshake = tokio_tungstenite::client_async(uri, stream);
 		match with_timeout(REQUEST_TIMEOUT, async { Ok(handshake.await) }).await? {
 			Ok((socket, _)) => Ok(AgentTerminal {
@@ -780,6 +843,37 @@ impl AgentClient {
 		let body = encode(Some(spec.get()))?;
 		self.events_of(self.send_request(Method::POST, "/v1/deploy", body)?)
 			.await
+	}
+
+	/// Has the agent create and start a sandbox (`POST /v1/sandboxes`).
+	///
+	/// # Errors
+	/// As [`AgentClient::sandbox`].
+	pub async fn create_sandbox(
+		&self,
+		spec: Admitted<'_, proto::sandbox::SandboxSpec>,
+	) -> Result<(), ServerError> {
+		self.require_egress(spec.get().egress.as_ref()).await?;
+		let body = encode(Some(spec.get()))?;
+		let request = self.send_request(Method::POST, "/v1/sandboxes", body);
+		sandbox_answer(crate::sandboxes::service::CREATE_LIMIT, request)
+			.await
+			.map(drop)
+	}
+
+	/// A call about a sandbox that exists. What the agent refuses is returned in its words.
+	///
+	/// # Errors
+	/// `Validation`, `Conflict`, `PayloadTooLarge` or `AgentFailed` with the agent's reason;
+	/// `AgentUnavailable` when it cannot be asked.
+	pub async fn sandbox(
+		&self,
+		method: Method,
+		path: &str,
+		body: Option<Bytes>,
+		limit: Duration,
+	) -> Result<Bytes, ServerError> {
+		sandbox_answer(limit, self.request(method, path, body)).await
 	}
 
 	/// Refuses to send a mount an older agent would turn into an empty named volume.
@@ -907,7 +1001,7 @@ impl AgentClient {
 		.await
 	}
 
-	async fn json_within<T: DeserializeOwned>(
+	pub(crate) async fn json_within<T: DeserializeOwned>(
 		&self,
 		limit: Duration,
 		method: Method,
@@ -1021,6 +1115,35 @@ async fn drain(resp: Response<Incoming>) -> Result<(), ServerError> {
 }
 
 /// The whole body of an answer, refused past [`MAX_ANSWER_BYTES`].
+async fn sandbox_answer<F>(
+	limit: Duration,
+	request: Result<F, ServerError>,
+) -> Result<Bytes, ServerError>
+where
+	F: Future<Output = Result<Response<Incoming>, ServerError>>,
+{
+	with_timeout(limit, async {
+		let resp = request?.await?;
+		let status = resp.status();
+		if status.is_success() {
+			return answer_bytes(resp).await;
+		}
+		let bytes = read_limited(resp.into_body(), MAX_ERROR_BODY_BYTES).await?;
+		let Ok(answer) = serde_json::from_slice::<proto::ErrorBody>(&bytes) else {
+			tracing::warn!(%status, "the agent refused a sandbox call without a reason");
+			return Err(ServerError::AgentUnavailable);
+		};
+		let reason = reason_of(&answer.error);
+		Err(match status {
+			StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND => ServerError::Validation(reason),
+			StatusCode::CONFLICT => ServerError::Conflict(reason),
+			StatusCode::PAYLOAD_TOO_LARGE => ServerError::PayloadTooLarge(reason),
+			_ => ServerError::AgentFailed(reason),
+		})
+	})
+	.await
+}
+
 async fn answer_bytes(resp: Response<Incoming>) -> Result<Bytes, ServerError> {
 	read_limited(resp.into_body(), MAX_ANSWER_BYTES).await
 }

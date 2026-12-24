@@ -21,8 +21,11 @@
 }
 
 /* The Requests view's filter line: the query takes the room, the pickers their own width. */
-.ui-requests-query { flex: 1 1 16rem; min-width: 0; }
-.ui-requests-pick { width: auto; min-width: 9rem; }
+.ui-requests-query { flex: 1 1 10rem; min-width: 0; }
+.ui-requests-pick { width: auto; min-width: 8rem; }
+.ui-requests-path { flex: 1 1 9rem; min-width: 0; }
+.ui-requests-ms { width: 5.5rem; }
+.ui-requests-path-cell { max-width: 24rem; overflow-wrap: anywhere; }
 
 /* The Logs view: what to show and how much on one line. */
 .ui-logs-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-inline-start: auto; }

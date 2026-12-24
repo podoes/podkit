@@ -201,6 +201,12 @@ pub struct AppDoc {
 	pub static_site: Option<StaticDoc>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub dockerfile: Option<String>,
+	/// A command run once per deploy, in the new image, before any new container starts.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub predeploy_command: Option<String>,
+	/// Seconds it may run; 600 when left out, 3600 at most.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub predeploy_timeout: Option<u32>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub image: Option<String>,
 	pub port: i32,
@@ -264,6 +270,31 @@ pub struct DatabaseDoc {
 	pub memory_mb: Option<i32>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub cpu: Option<f64>,
+	/// Connection pooling in front of a Postgres database; off when omitted.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub pooler: Option<PoolerDoc>,
+}
+
+/// The connection pooler of a Postgres database.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoolerDoc {
+	#[serde(default)]
+	pub mode: crate::databases::pooler::PoolMode,
+	#[serde(default = "default_pool_size")]
+	pub pool_size: i32,
+	#[serde(default = "default_max_client_conn")]
+	pub max_client_conn: i32,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub public_port: Option<i32>,
+}
+
+const fn default_pool_size() -> i32 {
+	crate::databases::pooler::DEFAULT_POOL_SIZE
+}
+
+const fn default_max_client_conn() -> i32 {
+	crate::databases::pooler::DEFAULT_MAX_CLIENT_CONN
 }
 
 /// A compose stack, with the compose file inline.
@@ -402,6 +433,8 @@ mod tests {
 			git_ref: Some("main".into()),
 			build: Some("dockerfile".into()),
 			static_site: None,
+			predeploy_command: None,
+			predeploy_timeout: None,
 			dockerfile: Some("Dockerfile".into()),
 			image: None,
 			port: 8080,

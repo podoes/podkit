@@ -8,7 +8,7 @@
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -28,7 +28,9 @@ use podkit_core::applications::{BuildStrategy, SourceKind};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::builds::StaticSettings;
 use podkit_core::builds::service::{self, AppInput, AppView};
+use podkit_core::error::{AppResult, ServerError};
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
+use podkit_core::predeploy;
 use podkit_core::servers::ServerStatus;
 use podkit_core::state::AppState;
 
@@ -42,13 +44,23 @@ const FIELDS: &[&str] = &[
 	"b_static_command",
 	"b_static_output",
 	"b_static_spa",
+	"b_predeploy",
+	"b_predeploy_timeout",
 ];
 
+/// The signals of an image application's form.
+const IMAGE_FIELDS: &[&str] = &["b_predeploy", "b_predeploy_timeout"];
+
 pub fn router() -> Router<AppState> {
-	Router::new().route(
-		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/build",
-		get(build_page).post(save),
-	)
+	Router::new()
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/build",
+			get(build_page).post(save),
+		)
+		.route(
+			"/teams/{team_id}/projects/{project_id}/apps/{app_id}/build/predeploy",
+			post(save_predeploy),
+		)
 }
 
 #[derive(Deserialize, Default)]
@@ -66,6 +78,8 @@ struct Signals {
 	b_static_command: String,
 	b_static_output: String,
 	b_static_spa: bool,
+	b_predeploy: String,
+	b_predeploy_timeout: String,
 }
 
 fn strategy_word(strategy: BuildStrategy, path: &str) -> String {
@@ -143,24 +157,83 @@ fn source_card(app: &ApplicationView) -> Markup {
 	})
 }
 
-/// A command to run once before a release takes over: designed, with nothing behind it yet.
-fn pre_deploy_card() -> Markup {
+/// The timeouts the form offers, in seconds.
+const TIMEOUTS: [(u32, &str); 5] = [
+	(60, "1 minute"),
+	(300, "5 minutes"),
+	(600, "10 minutes"),
+	(1800, "30 minutes"),
+	(3600, "1 hour"),
+];
+
+/// The command run once before a release takes over; `editable` for someone who may save it.
+fn pre_deploy_card(setting: &predeploy::Settings, editable: bool) -> Markup {
+	let stored = setting.timeout_secs;
+	// A value the API or a file set, which saving the form must keep.
+	let other = (!TIMEOUTS.iter().any(|(secs, _)| *secs == stored))
+		.then(|| (stored, format!("{stored} seconds")));
 	card(&html! {
-		(card_section("Pre-deploy", Some("For migrations and other one-time steps."), Some(&soon_tag())))
-		(card_content(&later_controls("pre-deploy", &html! {
-			div class="flex flex-col gap-4" {
-				label class=(LABEL) {
-					"Pre-deploy command"
-					input class={ (INPUT) " font-mono" } type="text" placeholder="sqlx migrate run";
-					span class=(HELP) { "Will run once per deploy in a one-off container with the new image and variables, before any replica starts." }
+		(card_section("Pre-deploy", Some("For migrations and other one-time steps."), None))
+		(card_content(&html! {
+			@if editable {
+				div class="flex flex-col gap-4" {
+					label class=(LABEL) {
+						"Pre-deploy command"
+						textarea class={ (TEXTAREA) " font-mono" } rows="2" autocomplete="off" spellcheck="false"
+							autocapitalize="none" placeholder="sqlx migrate run" "data-bind:b_predeploy" {}
+						span class=(HELP) {
+							"Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, "
+							"before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. "
+							"If it fails the deploy stops and the live version keeps serving. Leave empty to skip."
+						}
+					}
+					label class=(LABEL) {
+						"Timeout"
+						select class=(SELECT) "data-bind:b_predeploy_timeout" {
+							button { selectedcontent {} }
+							@for (secs, title) in TIMEOUTS.iter().map(|(s, t)| (*s, *t))
+								.chain(other.as_ref().map(|(s, t)| (*s, t.as_str()))) {
+								option value=(secs) selected[secs == stored] { (title) }
+							}
+						}
+					}
 				}
-				div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-					label class=(LABEL) { "Timeout" select class=(SELECT) { option { "5 minutes" } } }
-					label class=(LABEL) { "If it fails" select class=(SELECT) { option { "Stop the deploy, keep the live version" } } }
+			} @else {
+				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
+					div class="flex flex-col gap-1 sm:col-span-2" {
+						dt class="text-muted-foreground" { "Pre-deploy command" }
+						dd class="m-0 font-medium font-mono break-all" {
+							@if setting.command.is_empty() { "None" } @else { (setting.command) }
+						}
+					}
+					div class="flex flex-col gap-1" {
+						dt class="text-muted-foreground" { "Timeout" }
+						dd class="m-0 font-medium" { (stored) " seconds" }
+					}
 				}
 			}
-		})))
+		}))
 	})
+}
+
+/// The whole form of an application that runs a registry image: it has nothing to build.
+fn image_form(base: &str, app: &ApplicationView, setting: &predeploy::Settings) -> Markup {
+	let signals = json!({
+		"b_predeploy": setting.command,
+		"b_predeploy_timeout": setting.timeout_secs.to_string(),
+		"_error": "",
+	});
+	let save = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/build/predeploy"))
+	);
+	html! {
+		form class="flex flex-col gap-6" data-signals=(signals.to_string()) "data-on:submit"=(save) {
+			(source_card(app))
+			(pre_deploy_card(setting, true))
+			(save_bar(IMAGE_FIELDS))
+		}
+	}
 }
 
 fn summary(view: &AppView, app: &ApplicationView) -> Markup {
@@ -225,7 +298,12 @@ fn static_fields() -> Markup {
 	}
 }
 
-fn form(base: &str, view: &AppView, app: &ApplicationView) -> Markup {
+fn form(
+	base: &str,
+	view: &AppView,
+	app: &ApplicationView,
+	setting: &predeploy::Settings,
+) -> Markup {
 	let signals = json!({
 		"b_server": view.settings.build_server_id.map(|s| s.0.to_string()).unwrap_or_default(),
 		"b_cache": view.settings.cache_enabled,
@@ -235,6 +313,8 @@ fn form(base: &str, view: &AppView, app: &ApplicationView) -> Markup {
 		"b_static_command": view.static_site.build_command,
 		"b_static_output": view.static_site.output_dir,
 		"b_static_spa": view.static_site.spa,
+		"b_predeploy": setting.command,
+		"b_predeploy_timeout": setting.timeout_secs.to_string(),
 		"_error": "",
 	});
 	let save = format!(
@@ -298,7 +378,7 @@ fn form(base: &str, view: &AppView, app: &ApplicationView) -> Markup {
 					}
 				}))
 			}))
-			(pre_deploy_card())
+			(pre_deploy_card(setting, true))
 			(save_bar(FIELDS))
 		}
 	}
@@ -315,14 +395,44 @@ async fn build_page(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let base = app_url(ctx.team.id, project.id, app.id);
-	let content = if !view.git {
-		html! { (source_card(&app)) (pre_deploy_card()) }
-	} else if ctx.perms.can(Action::Update, Resource::Application) {
-		form(&base, &view, &app)
-	} else {
-		html! { (source_card(&app)) (summary(&view, &app)) }
+	let setting = predeploy::get(&s, ctx.user.id, ctx.team.id, project.id, app.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
+	let content = match (
+		view.git,
+		ctx.perms.can(Action::Update, Resource::Application),
+	) {
+		(true, true) => form(&base, &view, &app, &setting),
+		(false, true) => image_form(&base, &app, &setting),
+		(true, false) => html! {
+			(source_card(&app)) (summary(&view, &app)) (pre_deploy_card(&setting, false))
+		},
+		(false, false) => html! { (source_card(&app)) (pre_deploy_card(&setting, false)) },
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Build, &content).await)
+}
+
+/// The pre-deploy setting the signals describe.
+fn predeploy_update(sig: &Signals) -> AppResult<predeploy::Update> {
+	let timeout = sig
+		.b_predeploy_timeout
+		.parse()
+		.map_err(|_| ServerError::Validation("Choose a pre-deploy timeout.".to_owned()))?;
+	let setting = predeploy::Settings::new(&sig.b_predeploy, timeout)?;
+	Ok(predeploy::Update {
+		command: Some(setting.command),
+		timeout_secs: Some(setting.timeout_secs),
+	})
+}
+
+fn saved(result: AppResult<()>) -> Response {
+	match result {
+		Ok(()) => sse::signals(&json!({ "_error": "" }))
+			.and(toast_ok("Build settings saved"))
+			.and(save_bar_saved())
+			.into_response(),
+		Err(e) => error::action(&e),
+	}
 }
 
 async fn save(
@@ -332,6 +442,11 @@ async fn save(
 	ReadSignals(sig): ReadSignals<Signals>,
 ) -> Response {
 	let Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)> = path;
+	// Checked before anything is stored, so a refused command leaves the build settings alone.
+	let update = match predeploy_update(&sig) {
+		Ok(update) => update,
+		Err(e) => return error::action(&e),
+	};
 	let input = AppInput {
 		build_server: sig.b_server,
 		cache: sig.b_cache,
@@ -344,11 +459,29 @@ async fn save(
 			spa: sig.b_static_spa,
 		}),
 	};
-	match service::save_app(&s, ctx.user.id, ctx.team.id, project, app, &input).await {
-		Ok(()) => sse::signals(&json!({ "_error": "" }))
-			.and(toast_ok("Build settings saved"))
-			.and(save_bar_saved())
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+	saved(
+		async {
+			service::save_app(&s, ctx.user.id, ctx.team.id, project, app, &input).await?;
+			predeploy::set(&s, ctx.user.id, ctx.team.id, project, app, update).await?;
+			Ok(())
+		}
+		.await,
+	)
+}
+
+async fn save_predeploy(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	path: AppPath,
+	ReadSignals(sig): ReadSignals<Signals>,
+) -> Response {
+	let Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)> = path;
+	saved(
+		async {
+			let update = predeploy_update(&sig)?;
+			predeploy::set(&s, ctx.user.id, ctx.team.id, project, app, update).await?;
+			Ok(())
+		}
+		.await,
+	)
 }

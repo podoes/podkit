@@ -272,6 +272,7 @@ fn app_on_b(service: &str, edge_hosts: &[&str], ip: IpAddr) -> DeploySpec {
 			access: None,
 			edge_hosts: edge_hosts.iter().map(ToString::to_string).collect(),
 			tunnel_hosts: vec![],
+			request_log: false,
 		}),
 		network_aliases: vec![],
 		volumes: vec![],
@@ -293,6 +294,7 @@ fn app_on_b(service: &str, edge_hosts: &[&str], ip: IpAddr) -> DeploySpec {
 		sleep: None,
 		canary: None,
 		egress: None,
+		predeploy: None,
 	}
 }
 
@@ -307,6 +309,7 @@ fn custom(hosts: &[&str]) -> Routing {
 		access: None,
 		edge_hosts: vec![],
 		tunnel_hosts: vec![],
+		request_log: false,
 	}
 }
 

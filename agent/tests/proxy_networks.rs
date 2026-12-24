@@ -48,6 +48,7 @@ fn spec(service: &str, host: &str, network: &str, ingress: &Ingress) -> DeploySp
 			https_port: None,
 			edge_hosts: vec![],
 			tunnel_hosts: vec![],
+			request_log: false,
 			access: Some(AccessRules::default()),
 		}),
 		network_aliases: vec![],
@@ -74,6 +75,7 @@ fn spec(service: &str, host: &str, network: &str, ingress: &Ingress) -> DeploySp
 		sleep: None,
 		canary: None,
 		egress: None,
+		predeploy: None,
 	}
 }
 

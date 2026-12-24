@@ -14,6 +14,7 @@ use rustix::fs::{CWD, Mode, OFlags, mkdirat, openat};
 use rustix::io::Errno;
 
 use crate::podman::{ContainerSpec, Podman, summary_name};
+use crate::runtimes::ClassSpec;
 
 /// Held from the check of a sourced mount until its container exists.
 static CREATING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -209,6 +210,26 @@ pub async fn create(
 	}
 	podman
 		.create_container(spec)
+		.await
+		.map_err(|e| format!("container create failed: {e}"))
+}
+
+/// [`create`], for a container with a runtime class.
+///
+/// # Errors
+/// As [`create`].
+pub async fn create_in_class(
+	podman: &Podman,
+	spec: ClassSpec,
+	volumes: &[VolumeMount],
+) -> Result<String, String> {
+	let _creating = CREATING.lock().await;
+	let new = folders(volumes)?;
+	if !new.is_empty() {
+		nesting(&new, &mounted(podman, &[]).await?)?;
+	}
+	podman
+		.create_in_class(spec)
 		.await
 		.map_err(|e| format!("container create failed: {e}"))
 }

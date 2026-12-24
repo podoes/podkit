@@ -144,11 +144,11 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 	Ok(())
 }
 
-fn db_path(ctx: &Ctx, project: &str, id: &str, rest: &str) -> String {
+pub(super) fn db_path(ctx: &Ctx, project: &str, id: &str, rest: &str) -> String {
 	ctx.team_path(&format!("/projects/{project}/databases/{id}{rest}"))
 }
 
-async fn create(ctx: &Ctx, project: &str, name: &str, server: &Value) -> Result<String> {
+pub(super) async fn create(ctx: &Ctx, project: &str, name: &str, server: &Value) -> Result<String> {
 	Ok(ctx
 		.post(
 			&ctx.team_path(&format!("/projects/{project}/databases")),
@@ -161,7 +161,12 @@ async fn create(ctx: &Ctx, project: &str, name: &str, server: &Value) -> Result<
 
 /// Waits until the database runs in a container other than `old`; returns the container. A
 /// failed database is an error with its message.
-async fn running(ctx: &Ctx, project: &str, id: &str, old: Option<&str>) -> Result<String> {
+pub(super) async fn running(
+	ctx: &Ctx,
+	project: &str,
+	id: &str,
+	old: Option<&str>,
+) -> Result<String> {
 	until(&format!("database {id} runs"), 480, || async {
 		let d = ctx.get(&db_path(ctx, project, id, "")).await?;
 		match (d["status"].as_str(), d["container_id"].as_str()) {
@@ -173,7 +178,7 @@ async fn running(ctx: &Ctx, project: &str, id: &str, old: Option<&str>) -> Resul
 	.await
 }
 
-async fn database_ids(ctx: &Ctx, project: &str) -> Result<Vec<String>> {
+pub(super) async fn database_ids(ctx: &Ctx, project: &str) -> Result<Vec<String>> {
 	let list = ctx
 		.get(&ctx.team_path(&format!("/projects/{project}/databases")))
 		.await?;
@@ -199,7 +204,7 @@ pub(super) async fn remove(ctx: &Ctx, project: &str, id: &str) -> Result<()> {
 }
 
 /// Restores to `at` as a new database; returns its id and its container once it runs.
-async fn restore(
+pub(super) async fn restore(
 	ctx: &Ctx,
 	project: &str,
 	source: &str,
@@ -253,11 +258,11 @@ async fn epoch_now(ctx: &Ctx, container: &str) -> Result<i64> {
 
 /// What `sql` prints in the database's own `psql`. The container is "running" while the image's
 /// first start still restarts the server once, so the first calls can find no socket.
-async fn psql(ctx: &Ctx, container: &str, sql: &str) -> Result<String> {
+pub(super) async fn psql(ctx: &Ctx, container: &str, sql: &str) -> Result<String> {
 	// Through the user manager: `podman exec` puts the process in the container's cgroup, which
-	// only a process of the user's systemd session may do.
+	// only a process of the user's systemd session may do. It would make one `$` of a `$$`.
 	let cmd = format!(
-		"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait \
+		"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait --expand-environment=no \
 		 /run/current-system/sw/bin/podman exec {container} psql -U podkit -d podkit -tA -c \"{sql}\""
 	);
 	until(

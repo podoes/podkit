@@ -41,6 +41,7 @@ impl<'a> Draft<'a> {
 		let key = NodeKey::new(kind, i64::try_from(self.graph.nodes.len()).unwrap_or(0) + 1);
 		self.at.insert((env.0, kind, name), key);
 		self.graph.nodes.push(Node {
+			pooled: false,
 			secret_changed: false,
 			key,
 			name: name.to_owned(),

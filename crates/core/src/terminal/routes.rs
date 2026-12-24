@@ -82,10 +82,10 @@ async fn open(
 		let caller = caller(&s, token).await?;
 		// A path nobody could have a terminal at is the same 404 as one that is not theirs.
 		let subject = Subject::parse(&resource).ok_or(ServerError::NotFound)?;
-		let (Some(team), Some(project)) = (q.team, q.project) else {
+		let Some(team) = q.team else {
 			return Err(ServerError::NotFound);
 		};
-		let prepared = service::prepare(&s, &caller, team, project, &subject).await?;
+		let prepared = service::prepare(&s, &caller, team, q.project, &subject).await?;
 		Ok(prepared)
 	}
 	.await;

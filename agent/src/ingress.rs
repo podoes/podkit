@@ -47,6 +47,47 @@ const API_PORT: u16 = 8083;
 /// Traefik's default (0.1, 0.3, 1.2, 5).
 const LATENCY_BUCKETS: &str = "0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10";
 
+/// Where Traefik writes its access log: a tmpfs of its own, so the unmasked lines of the
+/// routers that log never reach a disk. [`crate::requestlog`] empties it.
+pub(crate) const ACCESS_LOG_DIR: &str = "/run/podkit-access";
+/// The size of that tmpfs. A full one drops lines; requests are served all the same.
+const ACCESS_LOG_MB: u32 = 16;
+/// What of a request Traefik writes down. Everything else, every header included, is left out.
+const ACCESS_LOG_FIELDS: [&str; 9] = [
+	"StartUTC",
+	"RequestMethod",
+	"RequestHost",
+	"RequestPath",
+	"DownstreamStatus",
+	"Duration",
+	"DownstreamContentSize",
+	"ClientHost",
+	"RouterName",
+];
+
+/// The access log, off on every entrypoint so that only a router that asks for it is logged
+/// (`traefik.http.routers.<name>.observability.accesslogs`).
+fn access_log_command(entrypoints: &[&str]) -> Vec<String> {
+	let mut command = vec![
+		"--accesslog=true".to_string(),
+		format!("--accesslog.filepath={ACCESS_LOG_DIR}/access.log"),
+		"--accesslog.format=json".to_string(),
+		"--accesslog.fields.defaultmode=drop".to_string(),
+		"--accesslog.fields.headers.defaultmode=drop".to_string(),
+	];
+	command.extend(
+		ACCESS_LOG_FIELDS
+			.iter()
+			.map(|f| format!("--accesslog.fields.names.{f}=keep")),
+	);
+	command.extend(
+		entrypoints
+			.iter()
+			.map(|e| format!("--entrypoints.{e}.observability.accesslogs=false")),
+	);
+	command
+}
+
 /// Name of the entrypoint on the private address ([`Ingress::private`]).
 pub(crate) const PRIVATE_ENTRYPOINT: &str = "private";
 
@@ -59,7 +100,7 @@ const DYNAMIC_DIR_IN_CONTAINER: &str = "/dynamic";
 /// The Traefik command line for `ingress`; `file_provider` adds the one that reads the routes
 /// other servers' applications are served by ([`crate::remote_routes`]), and `tunnel`, the address
 /// of the server's `cloudflared`, the `tunnel` entrypoint it forwards to.
-fn traefik_command(
+pub(crate) fn traefik_command(
 	ingress: &Ingress,
 	file_provider: bool,
 	tunnel: Option<std::net::Ipv4Addr>,
@@ -141,6 +182,17 @@ fn traefik_command(
 			command.extend(dns_resolver_command(ingress, email, resolver));
 		}
 	}
+	let mut entrypoints = vec!["web", "metrics", "traefik"];
+	if ingress.private.is_some() {
+		entrypoints.push(PRIVATE_ENTRYPOINT);
+	}
+	if tunnel.is_some() {
+		entrypoints.push(TUNNEL_ENTRYPOINT);
+	}
+	if ingress.acme_email.is_some() {
+		entrypoints.push("websecure");
+	}
+	command.extend(access_log_command(&entrypoints));
 	command
 }
 
@@ -351,6 +403,7 @@ async fn ensure_planned_traefik(
 			labels: vec![(CONFIG_HASH_LABEL.to_string(), hash)],
 			binds,
 			env,
+			tmpfs: vec![(ACCESS_LOG_DIR.to_string(), ACCESS_LOG_MB)],
 			..Default::default()
 		})
 		.await?;
@@ -985,7 +1038,7 @@ fn config_hash(
 	tunnel: Option<std::net::Ipv4Addr>,
 ) -> String {
 	let mut input = format!(
-		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|api-v1|{LATENCY_BUCKETS}",
+		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|api-v1|access-log-v1|{LATENCY_BUCKETS}",
 		ingress.http_port, ingress.https_port, ingress.acme_email
 	);
 	// Only with a test CA, so an install without one keeps its hash and its Traefik.
@@ -2570,6 +2623,7 @@ mod tests {
 			https_port: None,
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 		}
 	}
 
@@ -2996,10 +3050,11 @@ mod tests {
 		let on = traefik_command(&ingress(80), false, Some(cloudflared));
 		assert!(!off.iter().any(|c| c.contains("entrypoints.tunnel")));
 		assert_eq!(
-			on[off.len()..],
+			on.iter().filter(|c| !off.contains(c)).collect::<Vec<_>>(),
 			[
 				"--entrypoints.tunnel.address=:8081",
 				"--entrypoints.tunnel.forwardedheaders.trustedips=10.89.0.254/32",
+				"--entrypoints.tunnel.observability.accesslogs=false",
 			]
 		);
 		assert!(

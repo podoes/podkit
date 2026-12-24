@@ -236,10 +236,18 @@ pub async fn make(
 
 	// The preview's application and databases count against the team like any other: a pull
 	// request cannot take the team past its limits.
+	let ids: Vec<i64> = plan.databases.iter().map(|d| d.source.0).collect();
+	let poolers = crate::databases::pooler::pooled(&s.db, &ids).await?.len();
 	let (mut cpu, mut memory) = (0_i64, 0_i64);
 	for (mem, cores) in std::iter::once((plan.memory_mb, plan.cpu))
 		.chain(plan.databases.iter().map(|d| (d.memory_mb, d.cpu)))
-	{
+		.chain(std::iter::repeat_n(
+			(
+				crate::databases::pooler::MEMORY_MB,
+				crate::databases::pooler::CPU,
+			),
+			poolers,
+		)) {
 		let [c, m] = crate::quotas::service::reserved_copies(Some(mem), Some(f64::from(cores)), 1);
 		cpu = cpu.saturating_add(c.add);
 		memory = memory.saturating_add(m.add);

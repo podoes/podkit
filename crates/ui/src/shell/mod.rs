@@ -99,31 +99,6 @@ pub fn app_page(ctx: &TeamCtx, title: &str, breadcrumbs: &[Crumb<'_>], body: &Ma
 	frame(ctx, title, breadcrumbs, settings_place(ctx).as_ref(), body)
 }
 
-/// An application's Requests page sits after its Logs, wherever the caller's list has those.
-fn with_requests(place: &Place) -> Option<Place> {
-	if place.label != "Application sections" {
-		return None;
-	}
-	let at = place.top.iter().position(|i| i.label == "Logs")?;
-	let href = format!("{}/requests", place.top[at].href.strip_suffix("/logs")?);
-	if place.top.iter().any(|i| i.href == href) {
-		return None;
-	}
-	let mut top = place.top.clone();
-	let mut requests = nav::item("Requests", href, "globe");
-	requests.soon = true;
-	top.insert(at + 1, requests);
-	Some(Place {
-		label: place.label,
-		back: place.back.clone(),
-		head: place.head.clone(),
-		phone_head: place.phone_head.clone(),
-		top,
-		groups: place.groups.clone(),
-		current: place.current.clone(),
-	})
-}
-
 /// A team page inside `place`: the sidebar lists the place's pages.
 pub fn place_page(
 	ctx: &TeamCtx,
@@ -143,8 +118,6 @@ fn frame(
 	body: &Markup,
 ) -> Markup {
 	let collapsed = sidebar_collapsed();
-	let extended = place.and_then(with_requests);
-	let place = extended.as_ref().or(place);
 	let view = view::View::of_page(ctx, place.is_some());
 	layout::document_with_head(
 		title,

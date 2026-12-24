@@ -113,8 +113,16 @@ agent_used_anon_baseline_kb=1280
 # Secret providers, volume sources, and volumes, domains and external resources on the canvas (#452,
 # #455, #419, #458, #454) took the server to 31280 KB on CI, so the baseline moves to 28928 KB (budget
 # 31820 KB). They add no dependency.
-server_bin_baseline_kb=28928
-agent_bin_baseline_kb=8960
+# The data view, the Postgres major upgrades and the sandboxes (#468, #467, #460: their services,
+# routes, pages and agent modules) took the server to 32484 KB on CI, 664 KB over that budget, so the
+# baseline moves to 30016 KB (budget 33018 KB). They add no dependency.
+server_bin_baseline_kb=30016
+# The runtime class probe and the create through the libpod API (#460) took the agent to 9884 KB on CI,
+# 28 KB over the budget of 9856 KB. v0.3.0 adds more to the agent, so the baseline moves to 9216 KB
+# (budget 10137 KB). No new dependency.
+# The same three features took the agent to 10172 KB, 35 KB over that budget, so the baseline moves to
+# 9472 KB (budget 10419 KB). They add no dependency.
+agent_bin_baseline_kb=9472
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").
 allowed_libs="libc libm libgcc_s ld-linux-*"

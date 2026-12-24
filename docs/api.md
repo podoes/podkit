@@ -49,6 +49,7 @@ A row made under something that a delete removed meanwhile (an application, data
 | `write` | create and update |
 | `deploy` | deploy, restart, stop |
 | `delete` | delete |
+| `sandbox` | every [sandbox](sandboxes.md) route, and nothing else |
 | `root` | everything, and the only scope that can manage tokens |
 
 A token is the **intersection** of three things: the scopes it carries, your own permissions in the team (a token never does more than you can), and its project limit. A token works only in the team it was made in; other teams answer `404`. A project-limited token gets `404` for other projects.
@@ -246,6 +247,24 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 `shared`), `PATCH /{id}` (`name`, `read_only`, `relabel`), `DELETE /{id}` (`409` while volumes use it),
 `POST /{id}/test`, and `PUT` or `DELETE /{id}/grants/{team}`.
 
+## Connection pooling
+
+`PUT …/databases/{id}/pooler` turns PgBouncer on for a Postgres database, `DELETE` turns it off; the connection then has `pooled_url` beside `internal_url`. See [Connection pooling](pooling.md).
+
+`POST …/databases/{id}/upgrade` moves a Postgres database to a newer major version; see [Postgres major version upgrades](database-upgrades.md).
+
+## Data view
+
+`…/databases/{id}/data/…` lists a Postgres or MySQL database's tables and rows, runs one read-only statement and, with the team's write mode, edits single rows. See [Data view](data-view.md).
+
+## Sandboxes
+
+See [sandboxes.md](sandboxes.md). Under `/api/v1/teams/{team}/sandboxes`: `GET` and `POST`, `GET …/templates`, `GET …/runtimes` (and `PUT` for the instance administrator, with a session), and per sandbox `GET`, `DELETE`, `…/exec`, `…/file`, `…/files`, `…/extend` and `…/kill`.
+
+## Request log
+
+`GET`, `PUT …/applications/{app}/requests/settings` (`read application`, `update application`) read and set `enabled`, `retention_hours` (1 to 168), `keep_query` and `client_ip` (`full`, `masked`, `none`). `GET …/applications/{app}/requests` (`read application`) searches what was recorded. See [request-log.md](request-log.md).
+
 ## External resources
 
 See [external-resources.md](external-resources.md). Under
@@ -406,6 +425,10 @@ curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" $AU/check          # check 
 - `last_result` is `up_to_date`, `deployed`, `skipped_bad`, `busy` (a deploy was in progress), `frozen`, `outside_window`, `not_running` (nothing runs, so nothing is updated) or `error` (`last_detail` says why). After `busy`, `frozen` and `outside_window` the next check comes after 15 minutes; after `error` within the hour.
 - A container under auto-update carries the label `podkit.autoupdate=registry`. podkit does not set `io.containers.autoupdate`: podman's own `podman auto-update` would pick the container up and fail on it, since it is not a systemd unit, and podkit's check is what redeploys it.
 - A tag pinned by digest (`app@sha256:…`) and a git application cannot be auto-updated (`400`).
+
+## Containers on a server
+
+Everything on a server's host, under `/teams/{team}/servers/{server}/host`; see [containers.md](containers.md).
 
 ## Notifications
 

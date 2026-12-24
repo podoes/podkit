@@ -8,7 +8,6 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
-use datastar::consts::ElementPatchMode;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -19,12 +18,11 @@ use super::{
 	Tab, connection, database_url, engine_label, id, lenient, load, number, page, recent, when,
 };
 use crate::components::{
-	BannerKind, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge, button_class, card,
-	card_content, card_section, empty_state, grid_2, later_controls, notice, save_bar,
-	save_bar_saved, soon_tag, table,
+	BUTTON, BannerKind, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge, button_class,
+	card, card_content, card_section, empty_state, grid_2, notice, save_bar, save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
-use crate::live::job_log;
+use crate::live::{job_log, log_failure};
 use crate::pages::apps::chrome;
 use crate::pages::backups::history::human_size;
 use crate::pages::server_pick::{placed, placed_note};
@@ -36,6 +34,7 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
 use podkit_core::backups::service as backups;
 use podkit_core::backups::targets::service as targets;
+use podkit_core::databases::pooler::{self, PoolMode, PoolerInput, PoolerView};
 use podkit_core::databases::service::{self, DatabaseDetail, SettingsInput};
 use podkit_core::databases::{Database, DatabaseStatus, EngineKind};
 use podkit_core::error::ServerError;
@@ -59,6 +58,10 @@ pub fn router() -> Router<AppState> {
 		.route(
 			"/teams/{team_id}/projects/{project_id}/databases/{database_id}/settings",
 			get(settings_page).post(save),
+		)
+		.route(
+			"/teams/{team_id}/projects/{project_id}/databases/{database_id}/pooler",
+			post(save_pooling),
 		)
 		.route(
 			"/teams/{team_id}/projects/{project_id}/databases/{database_id}/schedule",
@@ -196,8 +199,7 @@ async fn who_connects(
 				html! {
 					span class="ui-mono break-words" { (c.keys.join(", ")) }
 				},
-				// Every application talks to the engine itself: there is no pooler yet.
-				html! { (badge(Tone::Neutral, "Direct")) },
+				html! { (badge(Tone::Neutral, if c.pooled { "PgBouncer" } else { "Direct" })) },
 			]
 		})
 		.collect();
@@ -213,13 +215,23 @@ async fn who_connects(
 	})))
 }
 
-/// The design's pooling card. `PgBouncer` has no backend yet, so it says so and every control
-/// in it is off.
-fn pooling() -> Markup {
+/// The pooling card: the switch, the settings and what transaction mode breaks.
+fn pooling(pooler: Option<&PoolerView>, base: &str) -> Markup {
+	let save = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/pooler"))
+	);
+	let signals = json!({
+		"pool_on": pooler.is_some(),
+		"pool_mode": pooler.map_or("transaction", |p| p.mode.as_str()),
+		"pool_size": pooler.map_or_else(String::new, |p| p.pool_size.to_string()),
+		"pool_clients": pooler.map_or_else(String::new, |p| p.max_client_conn.to_string()),
+		"pool_port": pooler.and_then(|p| p.public_port).map_or_else(String::new, |p| p.to_string()),
+	});
 	card(&html! {
-		(card_section("Pooling", None, Some(&soon_tag())))
+		(card_section("Pooling", None, None))
 		(card_content(&html! {
-			(later_controls("pooling", &html! {
+			form id="pooling" class="flex flex-col gap-4" "data-signals"=(signals.to_string()) "data-on:submit"=(save) {
 				label class="flex items-start justify-between gap-4" {
 					span class="flex min-w-0 flex-col gap-0.5" {
 						span class="text-sm font-medium" { "PgBouncer connection pooling" }
@@ -227,29 +239,103 @@ fn pooling() -> Markup {
 							"Puts a pooler in front of Postgres. Apps connect to it and share a small pool of real connections."
 						}
 					}
-					input type="checkbox" role="switch" switch class=(SWITCH) disabled;
+					input type="checkbox" role="switch" switch class=(SWITCH) checked[pooler.is_some()] "data-bind"="pool_on";
+				}
+				@if let Some(message) = pooler.and_then(|p| p.status_message.as_deref()) {
+					(notice(BannerKind::Error, &html! { "The pooler is not running as set: " (message) }, None))
 				}
 				div class="ui-pool-fields" {
 					label class=(LABEL) {
 						"Pool mode"
-						select class=(SELECT) disabled { option { "Transaction" } }
+						select class=(SELECT) "data-bind"="pool_mode" {
+							option value="transaction" { "Transaction" }
+							option value="session" { "Session" }
+						}
 					}
 					label class=(LABEL) {
 						"Pool size"
-						input class=(INPUT) type="text" disabled;
+						input class=(INPUT) type="text" inputmode="numeric" placeholder="20" "data-bind"="pool_size";
 					}
 					label class=(LABEL) {
 						"Max clients"
-						input class=(INPUT) type="text" disabled;
+						input class=(INPUT) type="text" inputmode="numeric" placeholder="200" "data-bind"="pool_clients";
 					}
 				}
-			}))
-			(notice(BannerKind::Info, &html! {
-				"Transaction mode breaks session features like " code { "LISTEN" }
-				" and prepared statements across transactions. Use the direct string for migrations."
-			}, None))
+				@if let Some(p) = pooler {
+					p class="ui-hint" {
+						"Pool size up to " (p.max_pool_size) ", clients up to " (p.max_client_conn_ceiling)
+						", from the database's max_connections."
+					}
+				}
+				label class=(LABEL) {
+					"Public port of the pooler"
+					input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind"="pool_port";
+					span class="ui-hint" { "Separate from the database's own public port, and off unless set here." }
+				}
+				(notice(BannerKind::Info, &html! {
+					"Transaction mode breaks " code { "LISTEN" } ", session " code { "SET" } ", SQL "
+					code { "PREPARE" } ", session advisory locks and " code { "WITH HOLD" }
+					" cursors; drivers' protocol-level prepared statements work. Use the direct string for migrations."
+				}, None))
+				p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
+				div class="flex justify-end" {
+					button type="submit" class=(BUTTON) { "Save pooling" }
+				}
+			}
 		}))
 	})
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+#[allow(clippy::struct_field_names, reason = "the names of the page's signals")]
+struct PoolingSignals {
+	pool_on: bool,
+	pool_mode: String,
+	#[serde(deserialize_with = "lenient")]
+	pool_size: String,
+	#[serde(deserialize_with = "lenient")]
+	pool_clients: String,
+	#[serde(deserialize_with = "lenient")]
+	pool_port: String,
+}
+
+impl PoolingSignals {
+	fn input(&self) -> Result<PoolerInput, ServerError> {
+		Ok(PoolerInput {
+			mode: if self.pool_mode == PoolMode::Session.as_str() {
+				PoolMode::Session
+			} else {
+				PoolMode::Transaction
+			},
+			pool_size: number(&self.pool_size, "Pool size")?,
+			max_client_conn: number(&self.pool_clients, "Max clients")?,
+			public_port: number(&self.pool_port, "Public port")?,
+		})
+	}
+}
+
+async fn save_pooling(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((team, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
+	ReadSignals(sig): ReadSignals<PoolingSignals>,
+) -> Response {
+	let user = ctx.user.id;
+	let result = async {
+		if sig.pool_on {
+			pooler::configure(&s, user, ctx.team.id, project, database, sig.input()?)
+				.await
+				.map(|_| ())
+		} else {
+			pooler::disable(&s, user, ctx.team.id, project, database).await
+		}
+	}
+	.await;
+	match result {
+		Ok(()) => sse::redirect(&database_url(team, project, database)).into_response(),
+		Err(e) => error::action(&e),
+	}
 }
 
 /// What the latest job is doing, when it needs saying: one line that leads to its log.
@@ -290,15 +376,22 @@ async fn general_page(
 	} else {
 		None
 	};
-	let pooled = database.engine == EngineKind::Postgres && connection.is_some();
+	let can_pool = database.engine == EngineKind::Postgres && connection.is_some();
+	let pooler = if can_pool {
+		pooler::view(&s, ctx.user.id, ctx.team.id, project.id, database.id)
+			.await
+			.map_err(fail)?
+	} else {
+		None
+	};
 
 	let content = html! {
 		div class="flex flex-col gap-6" {
 			@if let Some(notice) = job_notice(&d, &base) { (notice) }
 			(tiles)
 			@if let Some(connection) = &connection {
-				@if pooled {
-					(grid_2(&html! { (pooling()) (connection) }))
+				@if can_pool {
+					(grid_2(&html! { (pooling(pooler.as_ref(), &base)) (connection) }))
 				} @else {
 					(connection)
 				}
@@ -400,17 +493,6 @@ async fn job_log_stream(
 		),
 		Err(e) => log_failure("job-log", &e),
 	}
-}
-
-/// A log stream that could not start: say so inside the log and stop the "Live" indicator.
-pub(super) fn log_failure(target: &str, e: &ServerError) -> Response {
-	let message = error::message(e);
-	let line = html! {
-		div class="break-all whitespace-pre-wrap text-muted-foreground" { (message) }
-	};
-	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
-		.and(sse::signals(&json!({ "_live": false })))
-		.into_response()
 }
 
 // --- settings -----------------------------------------------------------------------------

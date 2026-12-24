@@ -68,7 +68,8 @@ What an application, database, stack, model and network can say is in the
   describes itself in an `[...apps.<name>.static]` table (`image`, `command`, `output`, `spa`). `port`
   is required. `domains` (custom hostnames) and `volumes` (mount paths) are
   lists; `env` is a table. `models` links the application to models of the same project, by name.
-  `volumes = ["/data"]` is a data volume of the application's own.
+  `volumes = ["/data"]` is a data volume of the application's own. `predeploy_command` (with
+  `predeploy_timeout` in seconds) is the [pre-deploy command](../builds.md#pre-deploy-command).
 - **Volumes** that stand on their own, are shared, or hold a file are in the environment's
   `volumes` table: `kind = "file"` with `content` (a `${secret:…}` placeholder when exported), or a
   data volume with a `server`. An application mounts one with

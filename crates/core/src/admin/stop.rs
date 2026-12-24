@@ -1,5 +1,6 @@
 //! `stop everything` of a suspended team: queues the stop of every running application,
-//! database, model and stack through the stop paths each already has. Reads and backups
+//! database, model and stack through the stop paths each already has, and ends its sandboxes.
+//! Reads and backups
 //! are untouched.
 
 use sqlx::PgPool;
@@ -8,7 +9,7 @@ use crate::error::AppResult;
 use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId};
 use crate::jobs::JobKind;
 use crate::state::AppState;
-use crate::{databases, deployments, models, scope, stacks};
+use crate::{databases, deployments, models, sandboxes, scope, stacks};
 
 /// What `stop everything` did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -17,6 +18,7 @@ pub struct Stopped {
 	pub databases: u32,
 	pub models: u32,
 	pub stacks: u32,
+	pub sandboxes: u32,
 	/// What could not be stopped (one sentence each); the rest was.
 	pub failed: Vec<String>,
 }
@@ -111,5 +113,6 @@ pub async fn everything(s: &AppState, team: TeamId) -> AppResult<Stopped> {
 			Err(e) => out.failed.push(format!("stack {id}: {e}")),
 		}
 	}
+	out.sandboxes = sandboxes::service::kill_all(s, team).await?;
 	Ok(out)
 }

@@ -147,7 +147,7 @@ async fn send(
 	)
 }
 
-const ALL_TOOLS: [&str; 14] = [
+const ALL_TOOLS: [&str; 22] = [
 	"list_projects",
 	"list_resources",
 	"get_resource",
@@ -161,7 +161,15 @@ const ALL_TOOLS: [&str; 14] = [
 	"set_env_var",
 	"create_from_template",
 	"run_cron_task",
+	"upgrade_database",
 	"delete_resource",
+	"sandbox_create",
+	"sandbox_exec",
+	"sandbox_write_file",
+	"sandbox_read_file",
+	"sandbox_list_files",
+	"sandbox_extend",
+	"sandbox_kill",
 ];
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
@@ -783,7 +791,7 @@ async fn mcp_resources_and_prompt(db: PgPool) {
 			.as_array()
 			.unwrap()
 			.len(),
-		2
+		3
 	);
 
 	let prompts = w.rpc(&token, "prompts/list", json!({})).await;

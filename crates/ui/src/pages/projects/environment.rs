@@ -43,6 +43,7 @@ use podkit_core::deployments::stages::{self, Stages};
 use podkit_core::environments;
 use podkit_core::external_resources::service as external_resources;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
+use podkit_core::predeploy;
 use podkit_core::projects::overview::{
 	self, DeployWeek, DeploymentRecord, EnvironmentView, Pick, ResourceCard, ResourceKind,
 	ResourceStatus,
@@ -717,7 +718,7 @@ fn deploy_banner(
 	list: &Listing<'_>,
 	records: &[DeploymentRecord],
 	title: Option<&str>,
-	shape: (bool, bool),
+	shape: (bool, bool, Option<predeploy::State>),
 ) -> Markup {
 	let mut flying = records
 		.iter()
@@ -755,8 +756,8 @@ fn deploy_banner(
 							"."
 						}
 					}
-					@let (git, gated) = shape;
-					@let steps = Stages::new(git, gated, d.status, d.gate);
+					@let (git, gated, predeploy) = shape;
+					@let steps = Stages::new(git, gated, d.status, d.gate, predeploy);
 					(stepper("Deployment steps", &steps.names, &Current::At(steps.number())))
 				}
 			}
@@ -764,16 +765,19 @@ fn deploy_banner(
 	}
 }
 
-/// The source and health check of the application the banner names, which decide its steps.
-async fn shape_of(s: &AppState, records: &[DeploymentRecord]) -> (bool, bool) {
+/// What decides the steps of the deployment the banner names.
+async fn shape_of(
+	s: &AppState,
+	records: &[DeploymentRecord],
+) -> (bool, bool, Option<predeploy::State>) {
 	let newest = records
 		.iter()
 		.find(|d| overview::deployment_in_flight(d.status));
 	match newest {
-		Some(d) => stages::shape(&s.db, d.application)
+		Some(d) => stages::shape(&s.db, d.application, d.id)
 			.await
 			.unwrap_or_default(),
-		None => (false, false),
+		None => (false, false, None),
 	}
 }
 

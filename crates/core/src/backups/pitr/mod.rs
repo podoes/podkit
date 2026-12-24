@@ -48,25 +48,45 @@ fn root(target: &BackupTarget, database: DatabaseId) -> String {
 	format!("{prefix}{sep}pitr/db-{database}/")
 }
 
-/// Where a database's WAL objects are: `<prefix>/pitr/db-{id}/wal/`.
-#[must_use]
-pub fn wal_prefix(target: &BackupTarget, database: DatabaseId) -> String {
-	format!("{}wal/", root(target, database))
+/// The archive of one copy of the data (see [`crate::databases::upgrade`]): a new cluster
+/// names its segments like the old one did, so each has its own path.
+fn copy_root(target: &BackupTarget, database: DatabaseId, generation: i64) -> String {
+	match generation {
+		0 => root(target, database),
+		g => format!("{}g{g}/", root(target, database)),
+	}
 }
 
-/// `<prefix>/pitr/db-{id}/wal/<segment>.gz`.
+/// Where a database's WAL objects are: `<prefix>/pitr/db-{id}/wal/`, with `g{n}/` before
+/// `wal/` after an upgrade.
 #[must_use]
-pub fn wal_key(target: &BackupTarget, database: DatabaseId, segment: &str) -> String {
-	format!("{}{segment}.gz", wal_prefix(target, database))
+pub fn wal_prefix(target: &BackupTarget, database: DatabaseId, generation: i64) -> String {
+	format!("{}wal/", copy_root(target, database, generation))
+}
+
+/// `<wal prefix><segment>.gz`.
+#[must_use]
+pub fn wal_key(
+	target: &BackupTarget,
+	database: DatabaseId,
+	generation: i64,
+	segment: &str,
+) -> String {
+	format!("{}{segment}.gz", wal_prefix(target, database, generation))
 }
 
 /// `<prefix>/pitr/db-{id}/base/<started_at>.tar.gz`, the start in UTC as `20261206T030000Z`.
 #[must_use]
-pub fn base_key(target: &BackupTarget, database: DatabaseId, started_at: OffsetDateTime) -> String {
+pub fn base_key(
+	target: &BackupTarget,
+	database: DatabaseId,
+	generation: i64,
+	started_at: OffsetDateTime,
+) -> String {
 	let t = started_at.to_offset(UtcOffset::UTC);
 	format!(
 		"{}base/{:04}{:02}{:02}T{:02}{:02}{:02}Z.tar.gz",
-		root(target, database),
+		copy_root(target, database, generation),
 		t.year(),
 		u8::from(t.month()),
 		t.day(),
@@ -206,7 +226,8 @@ pub async fn insert_base(
 	database: DatabaseId,
 ) -> Result<BaseBackup, sqlx::Error> {
 	sqlx::query_as(concat!(
-		"INSERT INTO pitr_base_backups (database_id) VALUES ($1) RETURNING ",
+		"INSERT INTO pitr_base_backups (database_id, generation)
+		SELECT id, generation FROM databases WHERE id = $1 RETURNING ",
 		columns!()
 	))
 	.bind(database)
@@ -237,7 +258,9 @@ pub async fn list_bases(
 	sqlx::query_as(concat!(
 		"SELECT ",
 		columns!(),
-		" FROM pitr_base_backups WHERE database_id = $1 ORDER BY id DESC LIMIT $2"
+		" FROM pitr_base_backups WHERE database_id = $1
+			AND generation = (SELECT generation FROM databases WHERE id = $1)
+		ORDER BY id DESC LIMIT $2"
 	))
 	.bind(database)
 	.bind(limit)
@@ -254,7 +277,9 @@ pub async fn usable_bases(
 		"SELECT ",
 		columns!(),
 		" FROM pitr_base_backups
-		WHERE database_id = $1 AND status = 'succeeded' ORDER BY finished_at DESC"
+		WHERE database_id = $1 AND status = 'succeeded'
+			AND generation = (SELECT generation FROM databases WHERE id = $1)
+		ORDER BY finished_at DESC"
 	))
 	.bind(database)
 	.fetch_all(db)
@@ -279,10 +304,14 @@ pub async fn base_active(
 }
 
 pub(crate) async fn mark_base_running(db: impl PgExecutor<'_>, id: i64) -> Result<(), sqlx::Error> {
-	sqlx::query("UPDATE pitr_base_backups SET status = 'running' WHERE id = $1")
-		.bind(id)
-		.execute(db)
-		.await?;
+	// Queued before an upgrade, taken after it: it is of the copy that serves now.
+	sqlx::query(
+		"UPDATE pitr_base_backups b SET status = 'running', generation = d.generation
+		FROM databases d WHERE b.id = $1 AND d.id = b.database_id",
+	)
+	.bind(id)
+	.execute(db)
+	.await?;
 	Ok(())
 }
 

@@ -1,5 +1,6 @@
-//! A server's Containers and Volumes tabs. Containers lists what podkit runs there, with the
-//! per-container list still to come; Volumes lists the applications' volumes on the server.
+//! A server's Volumes tab, the applications' volumes on the server, and the list of what the
+//! team runs there, which the Containers tab ([`super::host`]) shows to those who may not see
+//! the whole host.
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -10,30 +11,25 @@ use maud::{Markup, html};
 use super::ServerTab;
 use super::detail::Frame;
 use crate::charts::{Unit, format_value};
-use crate::components::{empty_state, later_notice, later_table, status_badge, table};
+use crate::components::{empty_state, status_badge, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::infrastructure::{kind_label, resource_href, state_of};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ServerId, TeamId};
-use podkit_core::infrastructure::service::{self as infrastructure_service, Tenant};
+use podkit_core::infrastructure::service::Tenant;
 use podkit_core::state::AppState;
 use podkit_core::volumes::service::{self as volumes, ServerVolume};
 
 pub fn router() -> Router<AppState> {
-	Router::new()
-		.route(
-			"/teams/{team_id}/servers/{server_id}/containers",
-			get(containers),
-		)
-		.route(
-			"/teams/{team_id}/servers/{server_id}/volumes",
-			get(volumes_tab),
-		)
+	Router::new().route(
+		"/teams/{team_id}/servers/{server_id}/volumes",
+		get(volumes_tab),
+	)
 }
 
 /// What podkit runs on the server, with its state and memory.
-fn runs_here(ctx: &TeamCtx, server: ServerId, tenants: &[Tenant]) -> Markup {
+pub(super) fn runs_here(ctx: &TeamCtx, server: ServerId, tenants: &[Tenant]) -> Markup {
 	let rows: Vec<Vec<Markup>> = tenants
 		.iter()
 		.filter(|t| t.server_id == server)
@@ -64,31 +60,6 @@ fn runs_here(ctx: &TeamCtx, server: ServerId, tenants: &[Tenant]) -> Markup {
 			}
 		}
 	}
-}
-
-async fn containers(
-	State(s): State<AppState>,
-	ctx: TeamCtx,
-	Path((_, id)): Path<(TeamId, ServerId)>,
-) -> Result<Markup, Response> {
-	let frame = Frame::load(&s, &ctx, id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let tenants = infrastructure_service::tenants(&s.db, ctx.user.id, ctx.team.id)
-		.await
-		.map_err(|e| error::page(&ctx, &e))?;
-	let content = html! {
-		(runs_here(&ctx, id, &tenants))
-		section class="ui-stack" aria-labelledby="containers-title" {
-			h2 id="containers-title" class="ui-sec-h" { "Containers" }
-			(later_notice(
-				"Every container on this server, with its image, state, owner, logs and details, including ones podkit did not start.",
-				Some(&html! { "open a resource above for its logs and terminal." }),
-			))
-			(later_table("Containers", &["Container", "Image", "State", "Owner"], "Containers are not listed yet."))
-		}
-	};
-	Ok(frame.render(&ctx, ServerTab::Containers, Some("Containers"), &content))
 }
 
 fn volume_table(ctx: &TeamCtx, volumes: &[ServerVolume]) -> Markup {

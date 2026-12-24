@@ -6,24 +6,31 @@ mod canary;
 mod canvas;
 mod common;
 mod containers;
+mod dataview;
 mod dns;
 mod dogfood;
 mod egress;
 mod failover;
 mod forgejo;
+mod host_containers;
 mod iac;
 mod install;
 mod mcp;
 mod password;
 mod pitr;
+mod pooler;
+mod predeploy;
 mod proxy;
 mod quadlet;
+mod requests;
+mod sandboxes;
 mod secrets;
 mod servers;
 mod sleep;
 mod templates;
 mod tls;
 mod trusted_proxies;
+mod upgrade;
 mod volumes;
 
 use anyhow::Result;
@@ -63,12 +70,19 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),
+	("deployments.predeploy.live", scenario!(predeploy::live)),
+	("apps.requests.live", scenario!(requests::live)),
+	("sandboxes.live", scenario!(sandboxes::live)),
+	("servers.containers.live", scenario!(host_containers::live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("canvas.batch.apply", scenario!(canvas::batch_apply)),
 	("canvas.volume.mounts", scenario!(canvas::volume_mounts)),
 	("autodeploy.forgejo", scenario!(forgejo::autodeploy)),
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
+	("databases.pooler.live", scenario!(pooler::live)),
+	("databases.upgrade.live", scenario!(upgrade::live)),
+	("databases.dataview.live", scenario!(dataview::live)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),
 	("dns.paths.podgate", scenario!(dns::paths_podgate)),

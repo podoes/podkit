@@ -7,6 +7,7 @@ pub mod build_cache;
 mod busy;
 pub mod canary;
 pub mod cron;
+pub mod data;
 pub mod dbstats;
 pub mod deploy;
 pub mod dns;
@@ -19,10 +20,12 @@ pub mod firewall;
 pub mod gateway;
 pub mod hardware;
 pub mod health;
+pub mod host;
 pub mod ingress;
 pub mod labels;
 pub mod lease;
 pub mod logstore;
+pub mod managed;
 pub mod mcp_bridge;
 pub mod model_download;
 pub mod networks;
@@ -31,13 +34,18 @@ pub mod pitr;
 pub mod podgate;
 pub mod podgate_events;
 pub mod podman;
+pub mod pooler;
+pub mod predeploy;
 pub mod probe;
 pub mod prometheus;
 pub mod railpack;
 pub mod registry;
 pub mod remote_routes;
 pub mod replicas;
+pub mod requestlog;
 pub mod routes;
+pub mod runtimes;
+pub mod sandbox;
 pub mod scan;
 pub mod source;
 pub mod sources;
@@ -46,6 +54,7 @@ pub mod stats;
 pub mod supervisor;
 pub mod terminal;
 pub mod tunnel;
+pub mod upgrade;
 pub mod volume_backup;
 pub mod work;
 
@@ -69,6 +78,6 @@ impl Ctx {
 	/// Container operations against this server's Podman.
 	#[must_use]
 	pub fn podman(&self) -> podman::Podman {
-		podman::Podman::new(self.docker.clone())
+		podman::Podman::new(self.docker.clone()).with_socket(&self.podman_socket)
 	}
 }

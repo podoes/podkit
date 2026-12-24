@@ -62,6 +62,7 @@ fn stream_name(stream: Stream) -> &'static str {
 		Stream::Stdout => "stdout",
 		Stream::Stderr => "stderr",
 		Stream::System => "system",
+		Stream::Request => "request",
 		Stream::Unknown => "unknown",
 	}
 }

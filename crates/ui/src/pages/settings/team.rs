@@ -16,7 +16,7 @@ use super::frame::{settings_body_with, settings_crumbs};
 use crate::components::{
 	AvatarField, INPUT, LABEL, MarkSize, SELECT, Size, Tone, Variant, avatar_field, button_class,
 	card, card_content, card_heading, card_section, dialog_open_button, icon, later_controls,
-	save_bar, save_bar_saved, soon_tag, team_mark,
+	save_bar, save_bar_in, save_bar_saved, save_bar_saved_in, soon_tag, team_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -25,6 +25,7 @@ use crate::sse::js_string;
 use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::avatars::{self, MAX_UPLOAD};
+use podkit_core::databases::data;
 use podkit_core::state::AppState;
 use podkit_core::teams::service;
 
@@ -40,6 +41,10 @@ pub fn router() -> Router<AppState> {
 			post(remove_avatar),
 		)
 		.route("/teams/{team_id}/settings/delete", post(delete_team))
+		.route(
+			"/teams/{team_id}/settings/database-data",
+			post(save_data_view),
+		)
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -48,9 +53,14 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		.map_err(|e| error::page(&ctx, &e))?;
 	let can_rename = ctx.perms.can(Action::Update, Resource::Team);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Team);
+	let data_view = data::settings(&s.db, ctx.user.id, ctx.team.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
 	let signals = format!(
-		"{{name: {}, confirm: '', _error: '', _busy: false}}",
-		js_string(&ctx.team.name)
+		"{{name: {}, confirm: '', _error: '', _busy: false, data_write: {}, data_timeout: '{}', _data_error: ''}}",
+		js_string(&ctx.team.name),
+		data_view.write_mode,
+		data_view.timeout_s
 	);
 	let url = format!("/teams/{}/settings", ctx.team.id);
 	let remove = format!("{url}/avatar/remove");
@@ -85,6 +95,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}))
 				}))
 			}
+			(data_view_card(&url, can_rename, data_view))
 			(smtp_card(&s, &ctx))
 			(integrations_card(&ctx))
 			(card(&html! {
@@ -227,6 +238,79 @@ fn smtp_card(s: &AppState, ctx: &TeamCtx) -> Markup {
 			}))
 		}))
 	})
+}
+
+/// Whether the data view of the team's databases may edit rows, and how long a statement runs.
+fn data_view_card(url: &str, can_update: bool, current: data::Settings) -> Markup {
+	let heading = card_heading(
+		"Database data view",
+		Some("The Data tab of Postgres and MySQL databases. Reads are always read only."),
+	);
+	if !can_update {
+		let write = if current.write_mode { "on" } else { "off" };
+		return card(&html! {
+			(heading)
+			(card_content(&html! {
+				p class="text-sm" { "Write mode is " (write) ". A statement runs for at most " (current.timeout_s) " s." }
+				p class="ui-hint" { "Only people who can update the team may change this." }
+			}))
+		});
+	}
+	let save = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{url}/database-data"))
+	);
+	html! {
+		form class="flex flex-col gap-6" "data-on:submit"=(save) {
+			(card(&html! {
+				(heading)
+				(card_content(&html! {
+					label class="ui-check" {
+						input type="checkbox" data-bind="data_write" checked[current.write_mode];
+						"Write mode: edit, add and delete single rows"
+					}
+					label class=(LABEL) {
+						"Statement timeout in seconds"
+						input class=(INPUT) type="number" min="1" max="60" required inputmode="numeric" data-bind="data_timeout" value=(current.timeout_s);
+					}
+				}))
+			}))
+			(save_bar_in("data", &["data_write", "data_timeout"]))
+		}
+	}
+}
+
+#[derive(Deserialize)]
+struct DataViewSignals {
+	data_write: bool,
+	/// A number input gives a number or, emptied, a string.
+	data_timeout: serde_json::Value,
+}
+
+async fn save_data_view(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	ReadSignals(sig): ReadSignals<DataViewSignals>,
+) -> Response {
+	let timeout = sig
+		.data_timeout
+		.as_i64()
+		.or_else(|| sig.data_timeout.as_str()?.trim().parse().ok())
+		.and_then(|n| i32::try_from(n).ok());
+	let settings = data::Settings {
+		write_mode: sig.data_write,
+		// Out of range is refused with the message that names the range.
+		timeout_s: timeout.unwrap_or(0),
+	};
+	match data::set_settings(&s, ctx.user.id, ctx.team.id, settings).await {
+		Ok(()) => sse::signals(&serde_json::json!({ "_data_error": "" }))
+			.and(sse::toast("Data view settings saved"))
+			.and(save_bar_saved_in("data"))
+			.into_response(),
+		Err(e) => {
+			sse::signals(&serde_json::json!({ "_data_error": error::message(&e) })).into_response()
+		}
+	}
 }
 
 /// The integrations whose keys live on pages of their own.

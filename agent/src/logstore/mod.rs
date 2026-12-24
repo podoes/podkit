@@ -83,7 +83,7 @@ fn default_config() -> LogConfig {
 }
 
 /// Writes `bytes` to `path` readable by the agent's user only (the config holds a secret).
-fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 	let tmp = path.with_extension("tmp");
 	let mut file = std::fs::OpenOptions::new()
 		.write(true)
@@ -213,6 +213,16 @@ impl LogStore {
 			}
 		}
 		Ok(())
+	}
+
+	/// Offers a line stored elsewhere to the forwarding, when one is set up.
+	pub(crate) fn forward(&self, svc: &str, record: &LogRecord) {
+		if let Some(exporter) = self.exporter().as_ref() {
+			exporter.offer(Outgoing {
+				svc: svc.to_owned(),
+				record: record.clone(),
+			});
+		}
 	}
 
 	/// Runs a search on a blocking thread: it reads files.

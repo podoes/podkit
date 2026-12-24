@@ -150,7 +150,12 @@ pub async fn port_warnings(
 		"SELECT d.id, d.project_id, d.name, d.public_port FROM databases d \
 		 JOIN projects p ON p.id = d.project_id \
 		 WHERE d.server_id = $1 AND p.team_id = $2 AND d.public_port IS NOT NULL \
-		 ORDER BY d.name, d.id",
+		 UNION ALL \
+		 SELECT d.id, d.project_id, d.name, q.public_port FROM databases d \
+		 JOIN projects p ON p.id = d.project_id \
+		 JOIN database_poolers q ON q.database_id = d.id \
+		 WHERE d.server_id = $1 AND p.team_id = $2 AND q.public_port IS NOT NULL \
+		 ORDER BY 3, 1, 4",
 	)
 	.bind(server)
 	.bind(team)

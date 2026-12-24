@@ -20,11 +20,21 @@ An agent can do exactly what its token can: the token's scopes, its team and its
 | `set_env_var` | `write` | Set an application variable. **Write-only**: stored encrypted, never shown again |
 | `create_from_template` | `deploy` | Deploy a template into a project |
 | `run_cron_task` | `deploy` | Run a scheduled task now (it is queued, and the task's own concurrency setting still applies). Audited as `cron.run` by **MCP** |
+| `upgrade_database` | `write` | Upgrade a Postgres database to a newer major version; needs the `create database_upgrade` permission, and `acknowledge_warnings` when the preflight has warnings. Audited as `database.upgrade` by **MCP** |
 | `delete_resource` | `delete` | Delete a resource. Needs `confirm`: the resource's exact name |
+| `sandbox_create` | `write` | Start a [sandbox](sandboxes.md). No network unless `network` is `open` |
+| `sandbox_exec` | `deploy` | Run a command line in a sandbox |
+| `sandbox_write_file` | `write` | Write a text file in a sandbox |
+| `sandbox_read_file` | `read:sensitive` | Read a text file of a sandbox |
+| `sandbox_list_files` | `read` | List a folder of a sandbox |
+| `sandbox_extend` | `write` | Set a sandbox's idle timeout |
+| `sandbox_kill` | `delete` | Stop a sandbox |
+
+The `sandbox` scope allows every `sandbox_*` tool and nothing else, and a token with that scope alone is offered only those tools. What the code in a sandbox prints or writes is the agent's to read: command output has the sandbox's secret values masked, files do not.
 
 A refused call comes back as a tool error naming the missing scope (`403`), or `404` for another team's or another project's resources. Secrets are never returned, whatever the token: database passwords, deploy keys, tokens and `user:password@` in URLs are masked (`•••`), even for a `read:sensitive` or `root` token.
 
-The project tree is also offered as MCP **resources** (`podkit://projects`, `podkit://projects/{id}/resources`, `podkit://projects/{id}/{kind}/{id}`), and there is one **prompt**, `diagnose_failing_deploy`, which walks the agent through the deployment error, the logs and the scan, and tells it to change nothing until you agree.
+The project tree is also offered as MCP **resources** (`podkit://projects`, `podkit://projects/{id}/resources`, `podkit://projects/{id}/{kind}/{id}`, and `podkit://projects/{id}/application/{id}/requests`, the [request log](request-log.md) of the last hour), and there is one **prompt**, `diagnose_failing_deploy`, which walks the agent through the deployment error, the logs and the scan, and tells it to change nothing until you agree.
 
 Running a task executes its command, so the API asks the `deploy` scope for it (`POST …/cron/{task}/run`), over MCP and over plain HTTP alike.
 

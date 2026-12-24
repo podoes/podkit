@@ -106,6 +106,7 @@ fn log_search_merge_says_when_an_agent_stopped_early() {
 
 fn input() -> SettingsInput {
 	SettingsInput {
+		request_max_mb: None,
 		retention_days: 7,
 		max_mb: 1024,
 		export_kind: String::new(),

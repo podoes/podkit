@@ -47,7 +47,10 @@ struct Fixture {
 impl Fixture {
 	/// Alice, her team, a project `shop` and the local server; no application yet.
 	async fn new(db: &PgPool) -> Self {
-		let state = state(db.clone());
+		Self::over(state(db.clone()), db).await
+	}
+
+	async fn over(state: AppState, db: &PgPool) -> Self {
 		let app = crate::routes(state.clone()).await.unwrap();
 		let (cookie, team) = ui_session(&app, "alice").await;
 		post_signals(
@@ -705,6 +708,7 @@ async fn the_build_tab_saves_a_static_site_and_refuses_one_outside_the_repositor
 			"b_server": "", "b_cache": true, "b_strategy": strategy, "b_dockerfile": "Dockerfile",
 			"b_static_image": "docker.io/library/node:22", "b_static_command": "npm run build",
 			"b_static_output": output, "b_static_spa": true,
+			"b_predeploy": "", "b_predeploy_timeout": "600",
 		})
 	};
 	let (_, _, body) =
@@ -717,6 +721,31 @@ async fn the_build_tab_saves_a_static_site_and_refuses_one_outside_the_repositor
 	assert_contains(&page, "&quot;b_strategy&quot;:&quot;static&quot;");
 	assert_contains(&page, "&quot;b_static_output&quot;:&quot;build&quot;");
 	assert_contains(&page, "&quot;b_static_spa&quot;:true");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_build_tab_saves_the_pre_deploy_command_of_an_image_application(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	f.create_image("web", json!({})).await;
+	let id = application_id(&db, "web").await;
+	let uri = format!("{}/{id}/build", f.base());
+	let (_, page) = f.get(&uri).await;
+	assert_contains(&page, "Pre-deploy command");
+	assert_contains(&page, "&quot;b_predeploy_timeout&quot;:&quot;600&quot;");
+
+	let save = |command: &str| json!({ "b_predeploy": command, "b_predeploy_timeout": "300" });
+	let body = f
+		.post(&format!("{uri}/predeploy"), &save("./migrate --up"))
+		.await;
+	assert_contains(&body, "Build settings saved");
+	let (_, page) = f.get(&uri).await;
+	assert_contains(&page, "&quot;b_predeploy&quot;:&quot;./migrate --up&quot;");
+	assert_contains(&page, "&quot;b_predeploy_timeout&quot;:&quot;300&quot;");
+
+	let body = f
+		.post(&format!("{uri}/predeploy"), &save(&"x".repeat(5000)))
+		.await;
+	assert_contains(&body, "longer than 4096 characters");
 }
 
 /// Was `settings_are_prefilled_and_saving_toasts`.
@@ -3087,18 +3116,110 @@ async fn a_release_that_was_taken_over_reads_replaced_and_missing_uptime_says_so
 	assert_contains(&list, ">Replaced</span>");
 }
 
+/// A server whose agent records requests and has one hostile line.
+fn request_agent(socket: &std::path::Path) {
+	use axum::Json;
+	use axum::routing::{get, post, put};
+
+	let agent = Router::new()
+		.route(
+			"/v1/health",
+			get(|| async {
+				Json(json!({ "version": "0.2.0", "podman_version": "5",
+					"features": [proto::FEATURE_REQUEST_LOG] }))
+			}),
+		)
+		.route(
+			"/v1/requests/config",
+			put(|| async { Json(json!({ "bytes": [] })) }),
+		)
+		.route(
+			"/v1/requests/search",
+			post(|| async {
+				Json(json!({
+					"entries": [{ "ts": 1_700_000_000_000_i64, "method": "GET", "host": "shop.test",
+						"path": "/<script>alert(1)</script>", "status": 502, "duration_ms": 1834.2,
+						"bytes": 2048, "client": "203.0.113.0", "router": "app-1@docker" }],
+					"summary": { "matched": 4, "errors_5xx": 1, "p50_ms": 12.0, "p95_ms": 1834.2,
+						"busiest_path": ["/v1/me", 3] },
+					"partial": false, "truncated": true,
+				}))
+			}),
+		);
+	let listener = tokio::net::UnixListener::bind(socket).unwrap();
+	tokio::spawn(async move { axum::serve(listener, agent).await.unwrap() });
+}
+
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn requests_says_it_is_coming_and_is_the_404_for_another_team(db: PgPool) {
+async fn requests_are_off_until_switched_on_and_their_paths_cannot_become_markup(db: PgPool) {
 	let f = Fixture::with_web(&db).await;
+	request_agent(&f.state.config.local_agent_socket);
 	let page = f.page("requests").await;
-	assert_contains(&page, "Coming later");
-	assert_contains(&page, "No requests are recorded yet.");
-	assert_contains(&page, "disabled");
+	assert_contains(&page, "Request logging is off");
+	assert_contains(&page, "Record requests");
+	assert_contains(&page, "No requests match.");
+	assert_not_contains(&page, "Coming later");
+
+	let saved = f
+		.post(
+			&f.url("requests"),
+			&json!({ "rq_on": true, "rq_keep": "72", "rq_client": "none", "rq_query": false }),
+		)
+		.await;
+	assert_contains(&saved, "reload");
+	let page = f.page("requests").await;
+	assert_contains(&page, "Recording requests");
+	assert_contains(&page, "3 days");
+	assert_contains(&page, "no client address");
+	assert_contains(&page, "Redeploy to start");
+	assert_contains(&page, "/&lt;script&gt;alert(1)&lt;/script&gt;");
+	assert_not_contains(&page, "<script>alert(1)");
+	assert_contains(&page, "75% of requests");
+	assert_contains(&page, "1834 ms");
+
+	let tail = f.page("requests?tail=1&status=5xx").await;
+	assert_contains(&tail, "/requests/stream?q=&amp;status=5xx");
+	let refused = f.page("requests?min_ms=soon").await;
+	assert_contains(&refused, "the minimum duration is a number of milliseconds");
+
 	let (_, bob_team) = ui_session(&f.app, "bob").await;
 	let stranger = ui_login(&f.app, "bob").await;
 	assert_ne!(bob_team, f.team);
-	let (status, _, _) = get_html(&f.app, &f.url("/requests"), Some(&stranger)).await;
-	assert_eq!(status, StatusCode::NOT_FOUND);
+	for tab in ["requests", "requests/stream"] {
+		let (status, _, _) = get_html(&f.app, &f.url(tab), Some(&stranger)).await;
+		assert_eq!(status, StatusCode::NOT_FOUND, "{tab}");
+	}
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_requests_tail_ends_when_the_person_signs_out(db: PgPool) {
+	let mut state = state(db.clone());
+	state.access_recheck = std::time::Duration::from_millis(100);
+	let mut f = Fixture::over(state, &db).await;
+	f.create("web", json!({})).await;
+	f.application = application_id(&db, "web").await;
+	request_agent(&f.state.config.local_agent_socket);
+	f.post(
+		&f.url("requests"),
+		&json!({ "rq_on": true, "rq_keep": "24", "rq_client": "masked", "rq_query": false }),
+	)
+	.await;
+
+	let (app, uri, cookie) = (f.app.clone(), f.url("requests/stream"), f.cookie.clone());
+	let mut tail = tokio::spawn(async move { get_html(&app, &uri, Some(&cookie)).await });
+	let still_open = tokio::time::timeout(std::time::Duration::from_secs(3), &mut tail).await;
+	assert!(
+		still_open.is_err(),
+		"the tail runs while the person is signed in"
+	);
+	f.post_empty("/logout").await;
+	let (status, _, body) = tokio::time::timeout(std::time::Duration::from_secs(5), tail)
+		.await
+		.expect("the tail outlived the session")
+		.unwrap();
+	assert_eq!(status, StatusCode::OK);
+	assert_contains(&body, "alert(1)");
+	assert_contains(&body, r#""_live":false"#);
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

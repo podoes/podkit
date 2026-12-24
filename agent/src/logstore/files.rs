@@ -37,6 +37,8 @@ pub struct Segment {
 struct Writer {
 	file: File,
 	path: PathBuf,
+	/// The time in the segment's name.
+	first_ts: i64,
 	size: u64,
 	used: Instant,
 }
@@ -54,6 +56,8 @@ pub struct Removed {
 pub struct Files {
 	dir: PathBuf,
 	segment_bytes: u64,
+	/// A segment also closes once its first line is this much older than the one being added.
+	segment_ms: i64,
 	writers: Mutex<HashMap<String, Writer>>,
 }
 
@@ -107,7 +111,18 @@ impl Files {
 		Self {
 			dir,
 			segment_bytes,
+			segment_ms: i64::MAX,
 			writers: Mutex::default(),
+		}
+	}
+
+	#[must_use]
+	/// [`Self::new`] whose segments span at most `segment_ms`, so that retention by the age of
+	/// a file's last write is never more than that late for its oldest line.
+	pub fn with_segment_span(dir: PathBuf, segment_ms: i64) -> Self {
+		Self {
+			segment_ms,
+			..Self::new(dir)
 		}
 	}
 
@@ -143,16 +158,18 @@ impl Files {
 			};
 			let mut bytes = serde_json::to_vec(&stored).map_err(std::io::Error::other)?;
 			bytes.push(b'\n');
-			let full = writers
-				.get(svc)
-				.is_some_and(|w| w.size > 0 && w.size + bytes.len() as u64 > self.segment_bytes);
+			let full = writers.get(svc).is_some_and(|w| {
+				w.size > 0
+					&& (w.size + bytes.len() as u64 > self.segment_bytes
+						|| record.ts.saturating_sub(w.first_ts) >= self.segment_ms)
+			});
 			if full {
 				writers.remove(svc);
 			}
 			if !writers.contains_key(svc) {
 				writers.insert(
 					svc.to_owned(),
-					open_writer(&dir, record.ts, self.segment_bytes, full)?,
+					open_writer(&dir, record.ts, self.segment_bytes, self.segment_ms, full)?,
 				);
 			}
 			let Some(writer) = writers.get_mut(svc) else {
@@ -214,9 +231,15 @@ impl Files {
 	/// resource directories go too.
 	pub fn enforce(&self, retention_days: u32, max_bytes: u64, now: i64) -> Removed {
 		let cutoff = now.saturating_sub(i64::from(retention_days) * 86_400_000);
+		self.enforce_by(|_| cutoff, max_bytes)
+	}
+
+	/// [`Self::enforce`] with each resource's own cutoff: segments last written before it go.
+	pub fn enforce_by(&self, cutoff: impl Fn(&str) -> i64, max_bytes: u64) -> Removed {
 		let mut removed = Removed::default();
 		let mut keep: Vec<(String, Segment)> = Vec::new();
 		for svc in self.services() {
+			let cutoff = cutoff(&svc);
 			for s in self.segments(&svc) {
 				if s.modified < cutoff {
 					self.remove(&svc, &s, &mut removed);
@@ -241,6 +264,21 @@ impl Files {
 			}
 		}
 		removed
+	}
+
+	/// Deletes everything stored for one resource.
+	///
+	/// # Errors
+	/// The disk refuses.
+	pub fn remove_service(&self, svc: &str) -> std::io::Result<()> {
+		if !valid_service(svc) {
+			return Ok(());
+		}
+		self.lock().remove(svc);
+		match std::fs::remove_dir_all(self.dir.join(svc)) {
+			Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+			_ => Ok(()),
+		}
 	}
 
 	fn remove(&self, svc: &str, segment: &Segment, removed: &mut Removed) {
@@ -276,16 +314,24 @@ fn clip(line: &str) -> &str {
 
 /// Appends to the newest segment while it has room, otherwise (or when `fresh`, after a
 /// rotation) starts one named after `ts`.
-fn open_writer(dir: &Path, ts: i64, segment_bytes: u64, fresh: bool) -> std::io::Result<Writer> {
+fn open_writer(
+	dir: &Path,
+	ts: i64,
+	segment_bytes: u64,
+	segment_ms: i64,
+	fresh: bool,
+) -> std::io::Result<Writer> {
 	std::fs::create_dir_all(dir)?;
 	if !fresh
 		&& let Some(last) = segments_in(dir).pop()
 		&& last.size < segment_bytes
+		&& ts.saturating_sub(last.first_ts) < segment_ms
 	{
 		let file = OpenOptions::new().append(true).open(&last.path)?;
 		return Ok(Writer {
 			file,
 			path: last.path,
+			first_ts: last.first_ts,
 			size: last.size,
 			used: Instant::now(),
 		});
@@ -296,6 +342,7 @@ fn open_writer(dir: &Path, ts: i64, segment_bytes: u64, fresh: bool) -> std::io:
 	Ok(Writer {
 		file,
 		path,
+		first_ts: ts.max(0),
 		size,
 		used: Instant::now(),
 	})

@@ -60,6 +60,12 @@ pub async fn run(
 	if database.status == DatabaseStatus::Deleting && !remove {
 		return Err(failed("database is being deleted"));
 	}
+	// A pooler job does nothing to an upgrading database, and a removal ends the upgrade.
+	if !remove && !matches!(job.kind, JobKind::DatabaseUpgrade | JobKind::DatabasePooler) {
+		crate::databases::upgrade::refuse_during(&state.db, database.id)
+			.await
+			.map_err(|e| failed(e.to_string()))?;
+	}
 
 	let server = servers::find(&state.db, database.server_id)
 		.await
@@ -75,16 +81,45 @@ pub async fn run(
 
 	match job.kind {
 		JobKind::DatabaseProvision => {
-			provision(state, job, cancel, log, &database, &client, true).await
+			provision(state, job, cancel, log, &database, &client, true).await?;
+			follow_pooler(state, job, log, &database, &client).await;
+			Ok(())
 		}
-		JobKind::DatabaseStart => set_running(state, log, &database, &client, true).await,
-		JobKind::DatabaseStop => set_running(state, log, &database, &client, false).await,
+		JobKind::DatabaseStart | JobKind::DatabaseStop => {
+			let start = job.kind == JobKind::DatabaseStart;
+			set_running(state, log, &database, &client, start).await?;
+			follow_pooler(state, job, log, &database, &client).await;
+			Ok(())
+		}
+		JobKind::DatabasePooler => {
+			crate::databases::pooler::converge(state, job.id.0, database.id, &client)
+				.await
+				.map_err(|e| failed(e.to_string()))
+		}
 		JobKind::PitrRestore => {
 			crate::backups::pitr::run_restore(state, job, cancel, log, &database, &client).await
+		}
+		JobKind::DatabaseUpgrade => {
+			crate::databases::upgrade::run(state, job, cancel, log, &database, &client).await
 		}
 		JobKind::DatabaseRemove => remove_database(state, log, &database, &client, false).await,
 		JobKind::DatabasePurge => remove_database(state, log, &database, &client, true).await,
 		_ => Err(failed("not a database job")),
+	}
+}
+
+/// Brings the database's pooler after the database. Its failure is the pooler's, recorded on its
+/// row and in the log: the database itself is fine.
+async fn follow_pooler(
+	state: &AppState,
+	job: &Job,
+	log: &mut JobLog,
+	database: &Database,
+	client: &AgentClient,
+) {
+	if let Err(e) = crate::databases::pooler::converge(state, job.id.0, database.id, client).await {
+		log.push(Stream::System, &format!("connection pooler: {e}"))
+			.await;
 	}
 }
 
@@ -101,9 +136,15 @@ pub(crate) async fn provision(
 	ready: bool,
 ) -> Result<(), JobFailure> {
 	// Leaves `running` so the status sync does not flag the container this deploy replaces.
-	databases::set_status(&state.db, database.id, DatabaseStatus::Pending, None)
-		.await
-		.map_err(|e| db_failure(&e))?;
+	// An upgrade's database stays `upgrading` until the upgrade says otherwise.
+	sqlx::query(
+		"UPDATE databases SET status = 'pending', status_message = NULL, updated_at = NOW()
+		WHERE id = $1 AND status <> 'upgrading'",
+	)
+	.bind(database.id)
+	.execute(&state.db)
+	.await
+	.map_err(|e| db_failure(&e))?;
 
 	let spec = full_spec(state, job.id.0, database).await?;
 	let team = crate::quotas::service::team_of_project(&state.db, database.project_id)
@@ -238,7 +279,17 @@ async fn spec_with_env(
 	let recovering = crate::backups::pitr::recovering(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	let mut spec = build_spec(state, instance_id, database, ingress, recovering)?;
+	let generation = databases::generation(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let mut spec = build_spec(
+		state,
+		instance_id,
+		database,
+		ingress,
+		recovering,
+		generation,
+	)?;
 	spec.env = crate::shared_env::resolve::inherited_env(
 		state,
 		database.project_id,
@@ -259,6 +310,7 @@ fn build_spec(
 	database: &Database,
 	ingress: proto::Ingress,
 	recovering: bool,
+	generation: i64,
 ) -> Result<DeploySpec, JobFailure> {
 	let credentials = databases::decrypt_credentials(&state.secrets, database).map_err(|e| {
 		tracing::error!(database = database.id.0, "{e}");
@@ -277,7 +329,7 @@ fn build_spec(
 		.collect();
 
 	let mut volumes = vec![VolumeMount {
-		name: data_volume(database.id),
+		name: data_volume(database.id, generation),
 		path: engine.data_path(&database.version).to_owned(),
 		read_only: false,
 		source: proto::VolumeSource::default(),
@@ -288,7 +340,7 @@ fn build_spec(
 	let mut entrypoint = None;
 	if database.pitr_enabled {
 		volumes.push(VolumeMount {
-			name: wal_volume(database.id),
+			name: wal_volume(database.id, generation),
 			path: engines::WAL_SPOOL.to_owned(),
 			read_only: false,
 			source: proto::VolumeSource::default(),
@@ -341,16 +393,24 @@ fn build_spec(
 		canary: None,
 		egress: None,
 		ingress,
+		predeploy: None,
 	})
 }
 
-pub(crate) fn data_volume(id: DatabaseId) -> String {
-	format!("podkit-db-{id}-data")
+/// The volume of one copy of the data; generation 0 is the one the database was created with.
+pub(crate) fn data_volume(id: DatabaseId, generation: i64) -> String {
+	match generation {
+		0 => format!("podkit-db-{id}-data"),
+		g => format!("podkit-db-{id}-data-g{g}"),
+	}
 }
 
-/// The spool the server archives its WAL into until it is shipped.
-pub(crate) fn wal_volume(id: DatabaseId) -> String {
-	format!("podkit-db-{id}-wal")
+/// The spool the server of that copy archives its WAL into until it is shipped.
+pub(crate) fn wal_volume(id: DatabaseId, generation: i64) -> String {
+	match generation {
+		0 => format!("podkit-db-{id}-wal"),
+		g => format!("podkit-db-{id}-wal-g{g}"),
+	}
 }
 
 /// The WAL a server recovering to a time replays; gone once it has promoted.
@@ -400,17 +460,39 @@ async fn remove_database(
 ) -> Result<(), JobFailure> {
 	log.push(Stream::System, "removing database containers")
 		.await;
+	if crate::databases::pooler::find(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.is_some()
+	{
+		crate::databases::pooler::remove_containers(client, database.id)
+			.await
+			.map_err(agent_failure)?;
+	}
 	client
 		.send(Method::DELETE, &format!("/v1/services/db-{}", database.id))
 		.await
 		.map_err(agent_failure)?;
 	if purge {
 		log.push(Stream::System, "removing data volume").await;
-		for volume in [
-			data_volume(database.id),
-			wal_volume(database.id),
-			wal_restore_volume(database.id),
-		] {
+		// An upgrade leaves a second copy, and its temporary containers if it was cut off.
+		let generations = crate::databases::upgrade::generations(&state.db, database.id)
+			.await
+			.map_err(|e| db_failure(&e))?;
+		if generations.len() > 1 {
+			client
+				.send(
+					Method::DELETE,
+					&format!("/v1/database-upgrades/{}", database.id),
+				)
+				.await
+				.map_err(agent_failure)?;
+		}
+		let volumes = generations
+			.iter()
+			.flat_map(|&g| [data_volume(database.id, g), wal_volume(database.id, g)])
+			.chain([wal_restore_volume(database.id)]);
+		for volume in volumes {
 			client
 				.send(Method::DELETE, &format!("/v1/volumes/{volume}"))
 				.await

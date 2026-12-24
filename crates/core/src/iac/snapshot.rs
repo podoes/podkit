@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::doc::{
 	AppDoc, CronDoc, DatabaseDoc, EnvironmentDoc, MemberDoc, ModelDoc, ModelLinkDoc, MountDoc,
-	NetworkDoc, ProjectDoc, StackDoc, StackDomainDoc, StaticDoc, VolumeDoc,
+	NetworkDoc, PoolerDoc, ProjectDoc, StackDoc, StackDomainDoc, StaticDoc, VolumeDoc,
 };
 use super::objects::{
 	DEFAULT_CONCURRENCY, DEFAULT_ZONE, Key, Kind, Secrets, as_cpu, default_alias, names,
@@ -212,6 +212,8 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				let name = names::env_var(&slug, &app.name, &var.key);
 				env_map.insert(var.key, secret(&mut secrets, name, value));
 			}
+			let predeploy = crate::predeploy::settings(db, app.id).await?;
+			let has_predeploy = !predeploy.command.is_empty();
 			let mut doc_app = AppDoc {
 				server: lookup.server(app.server_id),
 				slug: app.slug.clone(),
@@ -232,6 +234,8 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 					None
 				},
 				dockerfile: git.then(|| app.dockerfile_path.clone()),
+				predeploy_timeout: has_predeploy.then_some(predeploy.timeout_secs),
+				predeploy_command: has_predeploy.then_some(predeploy.command),
 				image: app.image.clone().filter(|_| !git),
 				port: app.container_port,
 				memory_mb: app.memory_limit_mb,
@@ -321,6 +325,14 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				(ResourceKind::Database.as_str(), database.id.0),
 				(slug.clone(), database.name.clone()),
 			);
+			let pooler = crate::databases::pooler::enabled(db, database.id)
+				.await?
+				.map(|p| PoolerDoc {
+					mode: p.mode,
+					pool_size: p.pool_size,
+					max_client_conn: p.max_client_conn,
+					public_port: p.public_port,
+				});
 			out.databases.insert(
 				database.name.clone(),
 				DatabaseDoc {
@@ -330,6 +342,7 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 					public_port: database.public_port,
 					memory_mb: database.memory_limit_mb,
 					cpu: cpu(database.cpu_limit),
+					pooler,
 				},
 			);
 		}

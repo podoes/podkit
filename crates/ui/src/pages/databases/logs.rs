@@ -8,11 +8,10 @@ use axum::response::Response;
 use axum::routing::get;
 use maud::{Markup, html};
 
-use super::general::log_failure;
 use super::{Tab, database_url, load, page};
 use crate::components::{card, card_content, card_section, empty_state, log_viewer};
 use crate::extract::TeamCtx;
-use crate::live::container_log;
+use crate::live::{container_log, log_failure};
 use podkit_core::auth::SessionToken;
 use podkit_core::auth::access::StreamAccess;
 use podkit_core::databases::service;

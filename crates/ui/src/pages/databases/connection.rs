@@ -15,7 +15,7 @@ use serde_json::json;
 use super::{Tab, copy_row, database_url, engine_label, forbid_unless_allowed};
 use crate::components::{
 	BUTTON_OUTLINE, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
-	icon, later_controls, soon_tag,
+	icon,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -79,7 +79,7 @@ async fn connection_page(
 }
 
 /// The Overview's **Connection strings** card: the string applications use (hidden until
-/// **Reveal**), the password, the pooled string PostgreSQL will have, and the parts of the
+/// **Reveal**), the password, what there is of the pooled string, and the parts of the
 /// address under a disclosure. Nothing here holds a secret.
 pub(super) fn card_of(info: Option<&ConnectionInfo>, database: &Database, base: &str) -> Markup {
 	let engine = database.engine;
@@ -96,12 +96,17 @@ pub(super) fn card_of(info: Option<&ConnectionInfo>, database: &Database, base: 
 			}
 			(masked(base))
 			@if engine == EngineKind::Postgres {
-				(later_controls("pooled-string", &html! {
-					label class=(LABEL) {
-						span class="flex items-center gap-2" { "Pooled (apps)" (soon_tag()) }
-						input class=(INPUT) type="text" disabled placeholder="Needs connection pooling";
+				div class="ui-field-group" {
+					p class="text-sm font-medium" { "Pooled (apps)" }
+					@if let Some((_, port)) = info.and_then(|i| i.pooled.as_ref()) {
+						p class="ui-hint" {
+							"Through PgBouncer, port " (port) ". Reference it as "
+							code { "${{db." (database.name) ".pooled_url}}" } "."
+						}
+					} @else {
+						p class="ui-hint" { "Turn connection pooling on to get a second string." }
 					}
-				}))
+				}
 			}
 			@if let Some(info) = info {
 				details class="ui-disclosure" {
@@ -187,6 +192,12 @@ async fn reveal(
 			(copy_row("Internal URL", &connection.internal_url))
 			@if let Some(public) = &connection.public_url {
 				(copy_row("Public URL", public))
+			}
+			@if let Some(pooled) = &connection.pooled_url {
+				(copy_row("Pooled URL", pooled))
+			}
+			@if let Some(public) = &connection.pooled_public_url {
+				(copy_row("Public pooled URL", public))
 			}
 		}
 	};

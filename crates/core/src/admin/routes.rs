@@ -400,6 +400,7 @@ struct StoppedResponse {
 	databases: u32,
 	models: u32,
 	stacks: u32,
+	sandboxes: u32,
 	failed: Vec<String>,
 }
 
@@ -410,6 +411,7 @@ impl From<Stopped> for StoppedResponse {
 			databases: s.databases,
 			models: s.models,
 			stacks: s.stacks,
+			sandboxes: s.sandboxes,
 			failed: s.failed,
 		}
 	}

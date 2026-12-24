@@ -180,7 +180,7 @@ async fn built_in_roles_hold_what_the_docs_say(db: PgPool) {
 
 	// Viewer is Member under another name.
 	assert_eq!(viewer, member);
-	assert_eq!(member.len(), 26);
+	assert_eq!(member.len(), 28);
 	assert!(!member.contains("read audit"));
 
 	// Developer reads what Member reads and deploys, but runs nothing of the team itself.
@@ -584,7 +584,7 @@ async fn permissions_are_known_not_empty_and_never_create_team(db: PgPool) {
 	let (s, list) = call(&app, "GET", "/api/v1/permissions", Some(&alice), None).await;
 	assert_eq!(s, StatusCode::OK);
 	let list = list.as_array().unwrap();
-	assert_eq!(list.len(), 102);
+	assert_eq!(list.len(), 114);
 	assert!(
 		!list
 			.iter()

@@ -148,9 +148,10 @@ async fn page(
 	Ok(app_page(&ctx, "Logs", &[("Logs", None)], &body))
 }
 
-const FIELDS: [&str; 7] = [
+const FIELDS: [&str; 8] = [
 	"retention_days",
 	"max_mb",
+	"request_max_mb",
 	"export_kind",
 	"export_url",
 	"export_tenant",
@@ -187,6 +188,7 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 	let signals = json!({
 		"retention_days": settings.retention_days,
 		"max_mb": settings.max_mb,
+		"request_max_mb": settings.request_max_mb,
 		"export_kind": export.map_or("", |e| e.kind.as_str()),
 		"export_url": export.map_or("", |e| e.url.as_str()),
 		"export_tenant": export.and_then(|e| e.tenant.as_deref()).unwrap_or(""),
@@ -210,6 +212,11 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 						"Size cap per server (MB)"
 						input class=(INPUT) type="number" inputmode="numeric" required min=(MIN_MAX_MB) "data-bind:max_mb";
 						span class=(HELP) { "1024 MB is 1 GB." }
+					}
+					label class=(LABEL) {
+						"Request log cap per server (MB)"
+						input class=(INPUT) type="number" inputmode="numeric" required min=(MIN_MAX_MB) "data-bind:request_max_mb";
+						span class=(HELP) { "For applications that record requests." }
 					}
 				}
 				fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" {
@@ -266,6 +273,7 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 struct Signals {
 	retention_days: i32,
 	max_mb: i32,
+	request_max_mb: Option<i32>,
 	export_kind: String,
 	export_url: String,
 	export_tenant: String,
@@ -282,6 +290,7 @@ async fn save(
 	let input = SettingsInput {
 		retention_days: sig.retention_days,
 		max_mb: sig.max_mb,
+		request_max_mb: sig.request_max_mb,
 		export_kind: sig.export_kind,
 		export_url: sig.export_url,
 		export_tenant: sig.export_tenant,

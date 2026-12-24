@@ -227,9 +227,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	)
 	.await;
 	agent::egress::spawn(podman.clone());
+	agent::runtimes::spawn(podman.clone());
 	agent::aardvark::clear_stale(&podman).await;
 	agent::scan::sweep(&podman, &args.data_dir).await;
 	agent::railpack::sweep(&podman).await;
+	agent::predeploy::sweep(&podman).await;
+	agent::upgrade::sweep(&podman).await;
 	let supervisor = Supervisor::start(podman.clone(), &args.data_dir).await;
 	let gateway_dir = agent::gateway::sidecar::dir(&args.data_dir);
 	let ctx = Arc::new(Ctx {
@@ -247,6 +250,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 	// Follows the containers' logs into the log store (retention, search, export).
 	agent::logstore::collector::spawn(ctx.podman(), agent::logstore::for_dir(&ctx.data_dir));
+	// Takes the request log out of the proxy's memory and keeps it to its retention.
+	agent::requestlog::spawn(ctx.podman(), agent::requestlog::for_dir(&ctx.data_dir));
 
 	// A sidecar from before a restart or an upgrade is replaced by one of this binary.
 	if let Some(config) = agent::gateway::sidecar::read_config(&gateway_dir)

@@ -54,6 +54,7 @@ fn net(id: i64, label: &str, auto: bool) -> NetRef {
 
 fn node(kind: ResourceKind, id: i64, environment: i64, name: &str) -> Node {
 	Node {
+		pooled: false,
 		key: NodeKey::new(kind, id),
 		name: name.to_owned(),
 		detail: String::new(),
@@ -559,6 +560,7 @@ fn graph_rules_a_reverse_drop_is_the_same_wire_flipped() {
 	assert_eq!(
 		forward,
 		Intent::Variable {
+			pooled: false,
 			consumer: a(1),
 			provider: d(2)
 		}
@@ -1144,6 +1146,7 @@ async fn graph_a_new_password_flags_referencing_applications_until_they_deploy(d
 fn wires(from: NodeKey, to: &[NodeKey]) -> Vec<Change> {
 	to.iter()
 		.map(|to| Change::Wire {
+			pooled: false,
 			from,
 			to: *to,
 			mount: None,
@@ -1607,6 +1610,7 @@ fn v(id: i64) -> NodeKey {
 
 fn mount_wire(from: NodeKey, to: NodeKey, path: &str) -> Change {
 	Change::Wire {
+		pooled: false,
 		from,
 		to,
 		vars: None,
@@ -1883,6 +1887,7 @@ async fn graph_a_moved_domain_is_served_by_the_old_app_until_the_new_one_runs(db
 		access: None,
 		edge_hosts: Vec::new(),
 		tunnel_hosts: Vec::new(),
+		request_log: false,
 	};
 	crate::domains::release_moved(&f.state, ApplicationId(new), &routing)
 		.await
@@ -2022,6 +2027,7 @@ fn graph_external_wire_is_refused_with_its_reason() {
 fn graph_external_link_is_one_edge_and_its_unlink_removes_only_its_variables() {
 	let g = billing();
 	let wire = |from: NodeKey, to: NodeKey| Change::Wire {
+		pooled: false,
 		from,
 		to,
 		mount: None,
@@ -2143,4 +2149,30 @@ async fn graph_external_wire_writes_references_into_apps_and_stacks(db: PgPool) 
 	revoke_permission(&f.db, role, "read", "env_var").await;
 	let err = f.wire(s(stack), x(billing)).await.unwrap_err();
 	assert!(matches!(err, ServerError::Forbidden), "{err:?}");
+}
+
+#[test]
+fn graph_rules_a_wire_takes_the_pooled_url_only_of_a_pooled_database() {
+	let mut g = storefront();
+	let refused = rules::plan(&g, a(1), d(2), Some(Typed::Pooled)).unwrap_err();
+	assert!(
+		refused.0.contains("Connection pooling is off for"),
+		"{}",
+		refused.0
+	);
+	let at = g.nodes.iter().position(|n| n.key == d(2)).unwrap();
+	g.nodes[at].pooled = true;
+	let sets = |typed| {
+		rules::plan(&g, a(1), d(2), typed)
+			.unwrap()
+			.steps
+			.into_iter()
+			.find_map(|s| match s {
+				Step::SetVariable { from, .. } => Some(from),
+				_ => None,
+			})
+			.unwrap()
+	};
+	assert_eq!(sets(Some(Typed::Pooled)).as_deref(), Some("pooled_url"));
+	assert_eq!(sets(None), None);
 }

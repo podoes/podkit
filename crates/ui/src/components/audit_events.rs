@@ -50,6 +50,7 @@ pub fn href(team: TeamId, e: &Event) -> Option<String> {
 		("external", Some(id)) => in_project(&format!("/external/{id}")),
 		("volume", _) => in_project(&format!("/apps/{}/volumes", diff_id("application_id")?)),
 		("backup", _) => in_project(&format!("/databases/{}", diff_id("database_id")?)),
+		("sandbox", Some(id)) => Some(format!("{base}/sandboxes/{id}")),
 		("server", Some(id)) => Some(format!("{base}/servers/{id}")),
 		("ssh_key", _) => Some(format!("{base}/keys")),
 		("git_provider", _) => Some(format!("{base}/git-providers")),

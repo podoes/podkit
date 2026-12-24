@@ -68,6 +68,8 @@ pub enum QuotaKind {
 	Stacks,
 	/// Environments made by cloning another one.
 	Previews,
+	/// Sandboxes that are starting or running.
+	Sandboxes,
 	/// CPU reserved, in thousandths of a core.
 	CpuMillis,
 	/// Memory reserved, in MB.
@@ -148,12 +150,13 @@ impl Group {
 
 impl QuotaKind {
 	/// Every kind, in the order the page lists them.
-	pub const ALL: [Self; 11] = [
+	pub const ALL: [Self; 12] = [
 		Self::Applications,
 		Self::Databases,
 		Self::Models,
 		Self::Stacks,
 		Self::Previews,
+		Self::Sandboxes,
 		Self::CpuMillis,
 		Self::MemoryMb,
 		Self::DiskMb,
@@ -171,6 +174,7 @@ impl QuotaKind {
 			Self::Models => "models",
 			Self::Stacks => "stacks",
 			Self::Previews => "previews",
+			Self::Sandboxes => "sandboxes",
 			Self::CpuMillis => "cpu_millis",
 			Self::MemoryMb => "memory_mb",
 			Self::DiskMb => "disk_mb",
@@ -195,6 +199,7 @@ impl QuotaKind {
 			Self::Models => "Models",
 			Self::Stacks => "Stacks",
 			Self::Previews => "Previews",
+			Self::Sandboxes => "Sandboxes",
 			Self::CpuMillis => "CPU",
 			Self::MemoryMb => "Memory",
 			Self::DiskMb => "Disk",
@@ -213,6 +218,7 @@ impl QuotaKind {
 			Self::Models => "models",
 			Self::Stacks => "stacks",
 			Self::Previews => "previews",
+			Self::Sandboxes => "sandboxes",
 			Self::CpuMillis => "CPU",
 			Self::MemoryMb => "memory",
 			Self::DiskMb => "disk",
@@ -226,9 +232,12 @@ impl QuotaKind {
 	#[must_use]
 	pub const fn group(self) -> Group {
 		match self {
-			Self::Applications | Self::Databases | Self::Models | Self::Stacks | Self::Previews => {
-				Group::Resources
-			}
+			Self::Applications
+			| Self::Databases
+			| Self::Models
+			| Self::Stacks
+			| Self::Previews
+			| Self::Sandboxes => Group::Resources,
 			Self::CpuMillis | Self::MemoryMb | Self::DiskMb | Self::Gpus => Group::Capacity,
 			Self::ModelTokens | Self::BuildMinutes => Group::Monthly,
 		}

@@ -153,7 +153,7 @@ pub(crate) async fn log(
 	.await
 }
 
-async fn phase(tx: &mpsc::Sender<Event>, phase: Phase) -> Result<(), String> {
+pub(crate) async fn phase(tx: &mpsc::Sender<Event>, phase: Phase) -> Result<(), String> {
 	emit(tx, Event::Phase { phase }).await
 }
 
@@ -223,6 +223,11 @@ async fn execute(
 	} else {
 		spec
 	};
+	// Before anything is retired or started: a command that fails leaves the running
+	// containers as they are.
+	if let Some(predeploy) = &spec.predeploy {
+		crate::predeploy::run(&podman, spec, &image, predeploy, tx).await?;
+	}
 	let service = &spec.service;
 	let count = spec.replicas.map_or(1, |r| r.count as usize);
 	let names: Vec<String> = (0..count)
@@ -839,6 +844,9 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 	validate_options(spec)?;
 	ingress::validate_sleep(spec)?;
 	crate::canary::validate(spec)?;
+	if let Some(predeploy) = &spec.predeploy {
+		crate::predeploy::validate(predeploy)?;
+	}
 	if let Some(replicas) = &spec.replicas {
 		replicas::validate(replicas)?;
 		if replicas.sticky && spec.routing.is_none() {
@@ -1031,7 +1039,7 @@ fn check_gpu_support(request: &GpuRequest, cdi: &Cdi, kfd_present: bool) -> Resu
 
 /// The Traefik labels of a routed service: the network to reach it on, its routers and the
 /// middlewares of its access rules. Nothing for a service that is not routed.
-fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
+pub(crate) fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	let (Some(routing), Some(port)) = (&spec.routing, spec.container_port) else {
 		return Vec::new();
 	};
@@ -1073,6 +1081,19 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 		));
 		ingress::adapt_labels_for_podgate(&mut labels, routing);
 		labels.extend(spec.sleep.map(ingress::sleep_labels).into_iter().flatten());
+	} else if routing.request_log {
+		let logged: Vec<_> = labels
+			.iter()
+			.filter_map(|(key, _)| key.strip_suffix(".rule"))
+			.filter(|router| router.starts_with("traefik.http.routers."))
+			.map(|router| {
+				(
+					format!("{router}.observability.accesslogs"),
+					"true".to_string(),
+				)
+			})
+			.collect();
+		labels.extend(logged);
 	}
 	labels
 }
@@ -1205,6 +1226,7 @@ fn container_spec(
 		network,
 		aliases,
 		ipv4: None,
+		network_of: None,
 		extra_networks,
 		labels,
 		binds: spec
@@ -1546,6 +1568,7 @@ mod tests {
 				access: None,
 				edge_hosts: Vec::new(),
 				tunnel_hosts: Vec::new(),
+				request_log: false,
 			}),
 			network_aliases: vec!["db".to_string()],
 			volumes: vec![],
@@ -1576,6 +1599,7 @@ mod tests {
 			sleep: None,
 			canary: None,
 			egress: None,
+			predeploy: None,
 		}
 	}
 
@@ -1885,6 +1909,37 @@ mod tests {
 			"*.shop.example.com".to_string(),
 		];
 		s
+	}
+
+	#[test]
+	fn every_router_of_a_logging_application_logs_and_no_router_of_another() {
+		let logged = |spec: &DeploySpec| {
+			traefik_labels(spec)
+				.into_iter()
+				.filter(|(k, _)| k.contains(".observability."))
+				.collect::<Vec<_>>()
+		};
+		let mut s = spec();
+		s.ingress.private = Some(proto::PrivateEntry {
+			host_ip: "10.0.0.2".to_string(),
+			port: 8480,
+		});
+		let routing = s.routing.as_mut().unwrap();
+		routing.https_hosts = vec!["x.example.com".to_string()];
+		routing.edge_hosts = vec!["x.example.com".to_string()];
+		assert_eq!(logged(&s), []);
+		s.routing.as_mut().unwrap().request_log = true;
+		let on = |router: &str| {
+			(
+				format!("traefik.http.routers.{router}.observability.accesslogs"),
+				"true".to_string(),
+			)
+		};
+		let mut got = logged(&s);
+		got.sort();
+		assert_eq!(got, [on("app-1-edge"), on("app-1-secure"), on("app-1")]);
+		s.ingress.proxy = proto::Proxy::Podgate;
+		assert_eq!(logged(&s), []);
 	}
 
 	#[test]
@@ -2964,6 +3019,7 @@ mod tests {
 					access: None,
 					edge_hosts: Vec::new(),
 					tunnel_hosts: Vec::new(),
+					request_log: false,
 				});
 				s.container_port = Some(80);
 			})

@@ -55,7 +55,7 @@ fn fail(e: &ServerError) -> Response {
 /// The shape of a database's state; one being removed reads as at rest.
 const fn shape(status: DatabaseStatus) -> Shape {
 	match status {
-		DatabaseStatus::Pending => Shape::Pending,
+		DatabaseStatus::Pending | DatabaseStatus::Upgrading => Shape::Pending,
 		DatabaseStatus::Running => Shape::Running,
 		DatabaseStatus::Stopped | DatabaseStatus::Deleting => Shape::Stopped,
 		DatabaseStatus::Failed => Shape::Failed,

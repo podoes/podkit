@@ -10,7 +10,7 @@
 //! lives in a guard's `Drop`, because the handler's future is dropped without being polled
 //! again.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,6 +28,8 @@ use crate::podman::{ContainerSpec, Podman};
 const MAX_LINE: usize = 8 * 1024;
 /// How long to wait for Podman to report a finished container or exec.
 const EXIT_WAIT: Duration = Duration::from_secs(30);
+/// Lines of output a failed one-off command reports with its exit code.
+const TAIL_LINES: usize = 20;
 
 /// Runs the request and sends the terminal event.
 pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
@@ -48,7 +50,8 @@ pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
 			egress,
 		} => {
 			let task = Container {
-				run_id: req.run_id,
+				name: format!("podkit-cron-{}", req.run_id),
+				labels: vec![("podkit.cron".to_owned(), req.run_id.to_string())],
 				image,
 				auth,
 				command,
@@ -59,7 +62,7 @@ pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
 				volumes,
 				egress,
 			};
-			run_container(&podman, task, &tx).await
+			run_container(&podman, task, &tx, None).await
 		}
 	};
 	let event = match result {
@@ -298,17 +301,19 @@ async fn exit_code(docker: &Docker, exec_id: &str) -> Result<i64, String> {
 
 // ----- container ------------------------------------------------------------------------
 
-struct Container {
-	run_id: i64,
-	image: String,
-	auth: Option<RegistryAuth>,
-	command: String,
-	env: Vec<(String, String)>,
-	attach: Vec<NetworkAttach>,
-	memory_bytes: Option<i64>,
-	cpu_cores: Option<f64>,
-	volumes: Vec<VolumeMount>,
-	egress: Option<Box<proto::Egress>>,
+/// A command run in a container of its own, which is removed afterwards.
+pub(crate) struct Container {
+	pub(crate) name: String,
+	pub(crate) labels: Vec<(String, String)>,
+	pub(crate) image: String,
+	pub(crate) auth: Option<RegistryAuth>,
+	pub(crate) command: String,
+	pub(crate) env: Vec<(String, String)>,
+	pub(crate) attach: Vec<NetworkAttach>,
+	pub(crate) memory_bytes: Option<i64>,
+	pub(crate) cpu_cores: Option<f64>,
+	pub(crate) volumes: Vec<VolumeMount>,
+	pub(crate) egress: Option<Box<proto::Egress>>,
 }
 
 /// Removes the container however the run ends.
@@ -323,7 +328,7 @@ impl Drop for ContainerGuard {
 		let name = std::mem::take(&mut self.name);
 		tokio::spawn(async move {
 			if let Err(e) = podman.remove(&name).await {
-				tracing::warn!(container = %name, error = %e, "removing a cron container failed");
+				tracing::warn!(container = %name, error = %e, "removing a one-off container failed");
 			}
 		});
 	}
@@ -357,10 +362,21 @@ fn validate(task: &Container) -> Result<(), String> {
 	Ok(())
 }
 
-async fn run_container(
+/// Keeps the last `keep` lines in `tail` when given one.
+fn remember(tail: &mut VecDeque<String>, lines: &[(Stream, String)]) {
+	for (_, line) in lines {
+		if tail.len() == TAIL_LINES {
+			tail.pop_front();
+		}
+		tail.push_back(line.clone());
+	}
+}
+
+pub(crate) async fn run_container(
 	podman: &Podman,
 	task: Container,
 	tx: &mpsc::Sender<Event>,
+	mut tail: Option<&mut VecDeque<String>>,
 ) -> Result<i64, String> {
 	validate(&task)?;
 	if podman
@@ -388,7 +404,7 @@ async fn run_container(
 			.map_err(|e| format!("network {} setup failed: {e}", a.name))?;
 	}
 
-	let name = format!("podkit-cron-{}", task.run_id);
+	let name = task.name;
 	// A leftover of a run the agent lost track of.
 	podman
 		.remove(&name)
@@ -398,14 +414,14 @@ async fn run_container(
 	let first = networks.next().map(|a| a.name.clone()).unwrap_or_default();
 	let spec = ContainerSpec {
 		name: name.clone(),
-		image: task.image.clone(),
-		command: Some(vec![task.command.clone()]),
+		image: task.image,
+		command: Some(vec![task.command]),
 		entrypoint: Some(vec!["/bin/sh".to_owned(), "-c".to_owned()]),
-		env: task.env.clone(),
+		env: task.env,
 		network: first,
 		// No aliases: this container must not answer to the application's name.
 		extra_networks: networks.map(|a| (a.name.clone(), Vec::new())).collect(),
-		labels: vec![("podkit.cron".to_owned(), task.run_id.to_string())],
+		labels: task.labels,
 		binds: task
 			.volumes
 			.iter()
@@ -435,9 +451,17 @@ async fn run_container(
 	let mut logs = std::pin::pin!(podman.logs(&name, None, true));
 	while let Some(item) = logs.next().await {
 		let chunk = item.map_err(|e| format!("reading the container's output failed: {e}"))?;
-		send(tx, lines.feed(&chunk)).await?;
+		let fed = lines.feed(&chunk);
+		if let Some(tail) = &mut tail {
+			remember(tail, &fed);
+		}
+		send(tx, fed).await?;
 	}
-	send(tx, lines.finish()).await?;
+	let rest = lines.finish();
+	if let Some(tail) = &mut tail {
+		remember(tail, &rest);
+	}
+	send(tx, rest).await?;
 
 	let deadline = tokio::time::Instant::now() + EXIT_WAIT;
 	loop {
@@ -508,7 +532,8 @@ mod tests {
 	fn a_container_task_is_validated() {
 		let task = |edit: fn(&mut Container)| {
 			let mut task = Container {
-				run_id: 1,
+				name: "podkit-cron-1".to_owned(),
+				labels: Vec::new(),
 				image: "busybox".to_owned(),
 				auth: None,
 				command: "date".to_owned(),

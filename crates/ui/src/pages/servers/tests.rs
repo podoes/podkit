@@ -1577,9 +1577,8 @@ async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
 	let main = page_main(&body);
 	assert_contains(main, "aria-current=\"page\">Containers");
 	assert_contains(main, "Storefront");
-	// The container list is designed and has no data source: it says so and shows no rows.
-	assert_contains(main, "Coming later");
-	assert_contains(main, "Containers are not listed yet.");
+	// No agent answers here: the team still sees what it runs, and why the rest is missing.
+	assert_contains(main, "The containers could not be listed.");
 
 	let (s, _, body) = get_html(&app, &format!("{page}/volumes"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
@@ -1593,4 +1592,40 @@ async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
 	let (_, _, body) = get_html(&app, &format!("{page}/volumes"), Some(&cookie)).await;
 	assert_not_contains(page_main(&body), &name);
 	assert_contains(page_main(&body), "permission to see volumes");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_page_lists_the_runtime_classes_the_agent_last_reported(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let (server, _) = local_server(&db, team).await;
+	let url = format!("/teams/{team}/servers/{server}");
+	let report = async |health: Value| {
+		let health: proto::Health = serde_json::from_value(health).unwrap();
+		podkit_core::servers::record_podman(&db, podkit_core::ids::ServerId(server), &health)
+			.await
+			.unwrap();
+		page_main(&get_html(&app, &url, Some(&cookie)).await.2).to_owned()
+	};
+
+	let new = report(json!({
+		"version": "0.3.0", "podman_version": "6.2.1", "features": ["egress"],
+		"runtimes": ["crun", "runsc", "kata"], "default_runtime": "crun",
+	}))
+	.await;
+	assert_contains(&new, "crun</span> (default)");
+	assert_contains(&new, "A user-space kernel (gVisor)");
+	assert_contains(&new, "This version of podkit cannot describe this class.");
+
+	// An older agent says nothing about classes: none are offered any more.
+	let old = report(json!({"version": "0.2.0", "podman_version": "6.2.1"})).await;
+	assert_contains(&old, "The agent has not reported a runtime class.");
+	assert_not_contains(&old, "gVisor");
+	let stored: (Option<String>, Vec<String>) =
+		sqlx::query_as("SELECT reported_version, features FROM servers WHERE id = $1")
+			.bind(server)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert_eq!(stored, (Some("0.2.0".to_owned()), Vec::new()));
 }

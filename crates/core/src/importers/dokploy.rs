@@ -157,6 +157,8 @@ fn new_app(port: i32) -> AppDoc {
 		git_ref: None,
 		build: None,
 		static_site: None,
+		predeploy_command: None,
+		predeploy_timeout: None,
 		dockerfile: None,
 		image: None,
 		port,

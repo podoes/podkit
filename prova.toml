@@ -130,6 +130,24 @@ run = ["bin/podkit-e2e", "scenario", "canary.promote.live"]
 timeout_secs = 900
 
 [[scenario]]
+id = "deployments.predeploy.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "deployments.predeploy.live"]
+timeout_secs = 1500
+
+[[scenario]]
+id = "sandboxes.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "sandboxes.live"]
+timeout_secs = 1500
+
+[[scenario]]
+id = "servers.containers.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "servers.containers.live"]
+timeout_secs = 900
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -146,6 +164,30 @@ id = "pitr.restore.garage"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
 timeout_secs = 1800
+
+[[scenario]]
+id = "apps.requests.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "apps.requests.live"]
+timeout_secs = 900
+
+[[scenario]]
+id = "databases.pooler.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.pooler.live"]
+timeout_secs = 1800
+
+[[scenario]]
+id = "databases.upgrade.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.upgrade.live"]
+timeout_secs = 2400
+
+[[scenario]]
+id = "databases.dataview.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.dataview.live"]
+timeout_secs = 1200
 
 [[scenario]]
 id = "failover.edge"
@@ -346,6 +388,23 @@ paths = ["crates/core/src/deployments/**", "crates/core/src/jobs/**"]
 scenarios = ["smoke.deployments"]
 
 [[feature]]
+id = "deployments.predeploy"
+title = "Run a command once per deploy, in the new image, before any new container starts"
+doc = "docs/builds.md"
+paths = ["crates/core/src/predeploy/**", "agent/src/predeploy.rs", "agent/tests/predeploy.rs"]
+scenarios = ["deployments.predeploy.live"]
+
+[[feature]]
+id = "sandboxes"
+title = "Run untrusted code in short-lived, locked down containers"
+doc = "docs/sandboxes.md"
+paths = ["crates/core/src/sandboxes/**", "crates/proto/src/sandbox.rs", "agent/src/sandbox.rs", "agent/tests/sandbox.rs", "crates/ui/src/pages/sandboxes/**"]
+scenarios = ["sandboxes.live"]
+unproven = [
+	{ what = "a sandbox in the runsc or runc class", issue = 579, blocks_release = false },
+]
+
+[[feature]]
 id = "canary"
 title = "Promote a new version gradually with a canary ramp"
 doc = "docs/canary.md"
@@ -412,6 +471,31 @@ paths = ["crates/core/src/databases/**", "crates/ui/src/pages/databases/**"]
 scenarios = ["smoke.databases"]
 
 [[feature]]
+id = "database_pooler"
+title = "Pool the connections of a Postgres database with PgBouncer"
+doc = "docs/pooling.md"
+paths = ["crates/core/src/databases/pooler.rs", "agent/src/pooler.rs"]
+scenarios = ["databases.pooler.live"]
+
+[[feature]]
+id = "database_upgrade"
+title = "Upgrade Postgres to a newer major version, with a preflight and a roll back"
+doc = "docs/database-upgrades.md"
+paths = ["crates/core/src/databases/upgrade/**", "agent/src/upgrade.rs", "crates/ui/src/pages/databases/upgrade.rs"]
+scenarios = ["databases.upgrade.live"]
+unproven = [
+	{ what = "an agent or control plane killed in the middle of an upgrade, outside the ignored upgrade_live tests", issue = 583, blocks_release = false },
+	{ what = "the verified backup before and the point-in-time restore after an upgrade, outside the ignored upgrade_live tests", issue = 583, blocks_release = false },
+]
+
+[[feature]]
+id = "database_data_view"
+title = "Browse the tables of a database, run read-only SQL and edit single rows"
+doc = "docs/data-view.md"
+paths = ["crates/core/src/databases/data.rs", "crates/core/src/databases/data/**", "crates/proto/src/data.rs", "agent/src/data.rs", "agent/src/data/**", "crates/ui/src/pages/databases/data.rs", "crates/ui/src/pages/databases/data/**"]
+scenarios = ["databases.dataview.live"]
+
+[[feature]]
 id = "shared_env"
 title = "Share environment variables and encrypted secrets across applications"
 doc = "docs/secrets.md"
@@ -443,11 +527,32 @@ paths = ["crates/core/src/ssh_keys/**", "crates/ui/src/pages/keys/**"]
 scenarios = ["smoke.ssh-keys"]
 
 [[feature]]
+id = "servers.runtimes"
+title = "See which OCI runtime classes a server can start a container with"
+doc = "docs/design/runtime.md"
+paths = ["agent/src/runtimes.rs"]
+scenarios = ["servers.remote.rootless", "servers.remote.rootful"]
+unproven = [
+	{ what = "a runsc container on rootless Podman: exec, file copy, network none, egress rules, memory and process limits", issue = 579, blocks_release = false },
+]
+
+[[feature]]
 id = "servers.remote"
 title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"
 paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/verified/src/placement.rs", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
 scenarios = ["servers.remote.rootless", "servers.remote.rootful", "rootless.dns.recovery", "smoke.servers"]
+
+[[feature]]
+id = "servers.containers"
+title = "See every container on a server, act on the ones podkit did not make, and prune what is unused"
+doc = "docs/containers.md"
+paths = ["crates/core/src/servers/host*.rs", "agent/src/host.rs", "agent/src/host/**", "agent/src/managed.rs", "agent/tests/host.rs", "crates/proto/src/host.rs", "crates/ui/src/pages/servers/host*.rs"]
+scenarios = ["servers.containers.live"]
+unproven = [
+	{ what = "a prune of an image through a real agent in the lab: the scenario prunes a volume", issue = 586, blocks_release = false },
+	{ what = "a terminal in a container podkit did not make, against a real Podman", issue = 586, blocks_release = false },
+]
 
 [[feature]]
 id = "install.local"
@@ -571,6 +676,13 @@ title = "Read and search application logs"
 doc = "docs/api.md"
 paths = ["crates/core/src/logs.rs", "crates/core/src/log_search/**", "crates/ui/src/pages/logs/**"]
 scenarios = ["smoke.logs"]
+
+[[feature]]
+id = "request_log"
+title = "Record, search and tail the requests the proxy serves an application"
+doc = "docs/request-log.md"
+paths = ["crates/core/src/request_log/**", "agent/src/requestlog.rs", "agent/src/requestlog/**", "crates/ui/src/pages/apps/requests.rs", "crates/proto/src/requests.rs"]
+scenarios = ["apps.requests.live"]
 
 [[feature]]
 id = "terminal"

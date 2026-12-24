@@ -19,7 +19,7 @@ use podkit_core::logs::LogHub;
 use podkit_core::state::{self, AppState, Config, Smtp, check_acme_overrides};
 use podkit_core::{
 	auth, auto_update, autodeploy, backups, client_ip, db, maintenance, mcp_servers, metrics, net,
-	registries, servers, ssh_keys, templates, volume_backups,
+	registries, sandboxes, servers, ssh_keys, templates, volume_backups,
 };
 
 use podkit_ui::routes;
@@ -149,6 +149,7 @@ async fn run() -> AppResult<()> {
 	let dispatcher = tokio::spawn(worker::run_dispatcher(state.clone(), shutdown.clone()));
 	tokio::spawn(worker::run_keeper(state.clone()));
 	tokio::spawn(servers::sync::run(state.clone(), shutdown.clone()));
+	tokio::spawn(sandboxes::sweeper::run(state.clone(), shutdown.clone()));
 	tokio::spawn(metrics::sampler::run(
 		state.clone(),
 		std::time::Duration::from_secs(

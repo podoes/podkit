@@ -593,6 +593,7 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 			https_port: Some(HTTPS_PORT),
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				redirect_www: true,
 				redirect_permanent: true,
@@ -628,6 +629,7 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 		sleep: None,
 		canary: None,
 		egress: None,
+		predeploy: None,
 	};
 	let body = reqwest::Client::new()
 		.post(format!("http://{addr}/v1/deploy"))

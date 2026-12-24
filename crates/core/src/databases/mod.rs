@@ -1,10 +1,13 @@
 //! Managed databases: one container per row, run on one of the team's
 //! servers through the job queue. Rows live in the `databases` table.
 
+pub mod data;
 pub mod engines;
+pub mod pooler;
 mod routes;
 pub mod run;
 pub mod service;
+pub mod upgrade;
 
 use crypto::age::SecretBox;
 use proto::Engine;
@@ -58,6 +61,8 @@ pub enum DatabaseStatus {
 	Failed,
 	/// A remove job is queued or running.
 	Deleting,
+	/// A version upgrade or its roll back holds it; see [`upgrade`].
+	Upgrading,
 }
 
 /// Row from the `databases` table.
@@ -97,6 +102,17 @@ impl Database {
 	pub fn engine(&self) -> Engine {
 		self.engine.into()
 	}
+}
+
+/// The copy of the data that serves; see [`upgrade`].
+///
+/// # Errors
+/// The database fails, or there is no such database.
+pub async fn generation(db: impl PgExecutor<'_>, id: DatabaseId) -> Result<i64, sqlx::Error> {
+	sqlx::query_scalar("SELECT generation FROM databases WHERE id = $1")
+		.bind(id)
+		.fetch_one(db)
+		.await
 }
 
 /// What the engine container is configured with. Redis ignores `username`

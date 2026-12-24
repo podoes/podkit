@@ -662,3 +662,33 @@ async fn a_command_on_an_old_agent_is_refused_naming_the_server_and_version(db: 
 		"{body}"
 	);
 }
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_exec_token_reaches_no_sandbox_and_no_host_container(db: PgPool) {
+	let w = World::new(db).await;
+	let (exec, _) = make_token(&w, &w.session, "shells", json!(["exec"])).await;
+	for resource in ["sandbox-9".to_owned(), format!("host-1-{}", "a".repeat(64))] {
+		let uri = format!("/ws/terminal/{resource}?team={}", w.team);
+		let refused = w
+			.app
+			.clone()
+			.oneshot(
+				Request::builder()
+					.uri(uri)
+					.header(header::AUTHORIZATION, format!("Bearer {exec}"))
+					.body(Body::empty())
+					.unwrap(),
+			)
+			.await
+			.unwrap();
+		assert_eq!(refused.status(), StatusCode::FORBIDDEN, "{resource}");
+		let body = axum::body::to_bytes(refused.into_body(), 1024)
+			.await
+			.unwrap();
+		assert!(
+			String::from_utf8_lossy(&body).contains("lacks the root scope"),
+			"{resource}: {body:?}"
+		);
+	}
+	assert!(w.actions().await.is_empty());
+}

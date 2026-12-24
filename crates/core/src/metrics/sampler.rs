@@ -81,6 +81,7 @@ async fn sample(state: &AppState, memory: &Shared, server: &Server) {
 	}
 	sample_extras(state, memory, server, &agent, now, &sample).await;
 	crate::log_search::sync::tick(state, server, &agent).await;
+	crate::request_log::sync::tick(state, server, &agent).await;
 }
 
 /// The figures beyond CPU and memory: HTTP rates, volumes and VRAM from the stats already

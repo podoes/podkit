@@ -63,6 +63,8 @@ fn new_app(port: i32) -> AppDoc {
 		git_ref: None,
 		build: None,
 		static_site: None,
+		predeploy_command: None,
+		predeploy_timeout: None,
 		dockerfile: None,
 		image: None,
 		port,
@@ -210,7 +212,10 @@ fn application(b: &mut Builder, at: &Place, app: &Value) {
 	}
 	for (key, label) in [
 		("customNginxConfig", "a custom nginx configuration"),
-		("preDeployFunction", "a pre-deploy function"),
+		(
+			"preDeployFunction",
+			"a pre-deploy function (JavaScript that edits the service, not a command: set predeploy_command for a migration)",
+		),
 		("serviceUpdateOverride", "a Docker service update override"),
 		("redirectDomain", "a redirect domain"),
 	] {
