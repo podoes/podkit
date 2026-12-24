@@ -32,6 +32,7 @@ pub mod podgate;
 pub mod podgate_events;
 pub mod podman;
 pub mod pooler;
+pub mod predeploy;
 pub mod probe;
 pub mod prometheus;
 pub mod railpack;
@@ -39,6 +40,7 @@ pub mod registry;
 pub mod remote_routes;
 pub mod replicas;
 pub mod routes;
+pub mod runtimes;
 pub mod scan;
 pub mod source;
 pub mod sources;
@@ -70,6 +72,6 @@ impl Ctx {
 	/// Container operations against this server's Podman.
 	#[must_use]
 	pub fn podman(&self) -> podman::Podman {
-		podman::Podman::new(self.docker.clone())
+		podman::Podman::new(self.docker.clone()).with_socket(&self.podman_socket)
 	}
 }

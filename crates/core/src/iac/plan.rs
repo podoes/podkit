@@ -577,6 +577,19 @@ pub fn validate_doc(project: &ProjectDoc, refs: &Refs) -> Vec<Issue> {
 				)),
 				(_, None) => {}
 			}
+			match (&app.predeploy_command, app.predeploy_timeout) {
+				(None, Some(_)) => issues.push(Issue::new(
+					format!("{at}.predeploy_timeout"),
+					"predeploy_timeout needs predeploy_command",
+				)),
+				(Some(command), timeout) => {
+					let timeout = timeout.unwrap_or(crate::predeploy::DEFAULT_TIMEOUT_SECS);
+					if let Err(e) = crate::predeploy::Settings::new(command, timeout) {
+						issues.push(Issue::new(format!("{at}.predeploy_command"), e.to_string()));
+					}
+				}
+				(None, None) => {}
+			}
 			if !(1..=65535).contains(&app.port) {
 				issues.push(Issue::new(format!("{at}.port"), "port is 1 to 65535"));
 			}

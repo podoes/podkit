@@ -34,6 +34,13 @@ pub struct Health {
 	/// agent.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<EgressStatus>,
+	/// OCI runtime classes this agent has started a probe container with, sorted
+	/// (`crun`, `krun`, `runc`, `runsc`). Empty from an older agent.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub runtimes: Vec<String>,
+	/// Podman's own default class. Absent from an older agent.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub default_runtime: Option<String>,
 }
 
 /// A [`Health::features`] entry: the agent checks out the exact `commit` of a [`Source::Git`]
@@ -186,6 +193,10 @@ SELECT current_setting('max_connections'), false;
 "
 	)
 }
+
+/// A [`Health::features`] entry: the agent runs [`DeploySpec::predeploy`]. An older agent ignores
+/// the field and would skip the command without a word, so the control plane checks this first.
+pub const FEATURE_PREDEPLOY: &str = "predeploy";
 
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
@@ -762,6 +773,20 @@ pub struct DeploySpec {
 	/// control plane's quota guard. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<Egress>,
+	/// A command to run once in the new image before any new container starts. Gated on
+	/// [`FEATURE_PREDEPLOY`]: an older agent would ignore it and deploy unmigrated. Absent in
+	/// older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub predeploy: Option<PreDeploy>,
+}
+
+/// The one-off command of [`DeploySpec::predeploy`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreDeploy {
+	/// Run as `sh -c`.
+	pub command: String,
+	/// Seconds it may run before it is killed and the deploy fails.
+	pub timeout_secs: u32,
 }
 
 /// How a canary rollout ramps up and when it is pulled back. The fields are podgate's own
@@ -2230,6 +2255,9 @@ pub enum Phase {
 	Cloning,
 	/// Building the image.
 	Building,
+	/// Running the application's pre-deploy command in the new image.
+	#[serde(rename = "predeploy")]
+	PreDeploy,
 	/// Creating and starting the container.
 	Starting,
 	/// Waiting for the container to stay up.
@@ -3257,6 +3285,7 @@ mod tests {
 		let old: Health =
 			serde_json::from_str(r#"{"version": "0.1.0", "podman_version": "5.4.0"}"#).unwrap();
 		assert_eq!(old.rootless, None);
+		assert!(old.runtimes.is_empty() && old.default_runtime.is_none());
 		assert!(!serde_json::to_string(&old).unwrap().contains("rootless"));
 		let new: Health = serde_json::from_str(
 			r#"{"version": "0.2.0", "podman_version": "5.4.0", "rootless": true}"#,

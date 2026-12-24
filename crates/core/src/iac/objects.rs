@@ -314,6 +314,19 @@ fn app_fields(flat: &Flat<'_>, app: &AppDoc) -> BTreeMap<String, Fv> {
 		opt(&mut f, "image", app.image.as_deref());
 	}
 	val(&mut f, "port", app.port);
+	opt(
+		&mut f,
+		"predeploy_command",
+		app.predeploy_command.as_deref(),
+	);
+	if app.predeploy_command.is_some() {
+		val(
+			&mut f,
+			"predeploy_timeout",
+			app.predeploy_timeout
+				.unwrap_or(crate::predeploy::DEFAULT_TIMEOUT_SECS),
+		);
+	}
 	opt(&mut f, "memory_mb", app.memory_mb);
 	opt(&mut f, "cpu", app.cpu.map(as_cpu));
 	opt(&mut f, "deploy_key", app.deploy_key.as_deref());

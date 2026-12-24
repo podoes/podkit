@@ -89,6 +89,8 @@ pub struct DeploymentView {
 	pub promoted_from: Option<PromotionOrigin>,
 	/// The first line of the pushed commit's message, when a push started it.
 	pub commit_message: Option<String>,
+	/// Where it stands with the pre-deploy command; `None` when it has none to run.
+	pub predeploy: Option<crate::predeploy::State>,
 	pub created_at: OffsetDateTime,
 	pub started_at: Option<OffsetDateTime>,
 	pub finished_at: Option<OffsetDateTime>,
@@ -163,6 +165,7 @@ struct Row {
 	promoted_from_environment: Option<String>,
 	promoted_from_application: Option<i64>,
 	commit_message: Option<String>,
+	predeploy: Option<crate::predeploy::State>,
 }
 
 impl From<Row> for DeploymentView {
@@ -198,6 +201,7 @@ impl From<Row> for DeploymentView {
 				.commit_message
 				.and_then(|m| m.lines().next().map(str::trim).map(str::to_owned))
 				.filter(|m| !m.is_empty()),
+			predeploy: r.predeploy,
 			created_at: r.created_at,
 			started_at: r.started_at,
 			finished_at: r.finished_at,
@@ -238,7 +242,7 @@ pub async fn list(
 	)
 	.await?;
 	let rows = sqlx::query_as::<_, Row>(
-		"SELECT d.id, d.status, d.commit_sha, d.image_tag, d.error_message, d.triggered_by, d.created_at, d.started_at, d.finished_at, h.state AS health_state, h.detail AS health_detail, h.rollback_of, d.promoted_from, d.promoted_from_environment, src.application_id AS promoted_from_application, (SELECT p.message FROM autodeploy_pushes p WHERE p.deployment_id = d.id ORDER BY p.id DESC LIMIT 1) AS commit_message FROM deployments d LEFT JOIN deployment_health h ON h.deployment_id = d.id LEFT JOIN deployments src ON src.id = d.promoted_from WHERE d.application_id = $1 ORDER BY d.id DESC LIMIT 50",
+		"SELECT d.id, d.status, d.commit_sha, d.image_tag, d.error_message, d.triggered_by, d.created_at, d.started_at, d.finished_at, h.state AS health_state, h.detail AS health_detail, h.rollback_of, d.promoted_from, d.promoted_from_environment, d.predeploy, src.application_id AS promoted_from_application, (SELECT p.message FROM autodeploy_pushes p WHERE p.deployment_id = d.id ORDER BY p.id DESC LIMIT 1) AS commit_message FROM deployments d LEFT JOIN deployment_health h ON h.deployment_id = d.id LEFT JOIN deployments src ON src.id = d.promoted_from WHERE d.application_id = $1 ORDER BY d.id DESC LIMIT 50",
 	)
 	.bind(app.id.0)
 	.fetch_all(db)
@@ -266,7 +270,7 @@ pub async fn get(
 	)
 	.await?;
 	sqlx::query_as::<_, Row>(
-		"SELECT d.id, d.status, d.commit_sha, d.image_tag, d.error_message, d.triggered_by, d.created_at, d.started_at, d.finished_at, h.state AS health_state, h.detail AS health_detail, h.rollback_of, d.promoted_from, d.promoted_from_environment, src.application_id AS promoted_from_application, (SELECT p.message FROM autodeploy_pushes p WHERE p.deployment_id = d.id ORDER BY p.id DESC LIMIT 1) AS commit_message FROM deployments d LEFT JOIN deployment_health h ON h.deployment_id = d.id LEFT JOIN deployments src ON src.id = d.promoted_from WHERE d.id = $1 AND d.application_id = $2",
+		"SELECT d.id, d.status, d.commit_sha, d.image_tag, d.error_message, d.triggered_by, d.created_at, d.started_at, d.finished_at, h.state AS health_state, h.detail AS health_detail, h.rollback_of, d.promoted_from, d.promoted_from_environment, d.predeploy, src.application_id AS promoted_from_application, (SELECT p.message FROM autodeploy_pushes p WHERE p.deployment_id = d.id ORDER BY p.id DESC LIMIT 1) AS commit_message FROM deployments d LEFT JOIN deployment_health h ON h.deployment_id = d.id LEFT JOIN deployments src ON src.id = d.promoted_from WHERE d.id = $1 AND d.application_id = $2",
 	)
 	.bind(id.0)
 	.bind(app.id.0)

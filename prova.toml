@@ -130,6 +130,12 @@ run = ["bin/podkit-e2e", "scenario", "canary.promote.live"]
 timeout_secs = 900
 
 [[scenario]]
+id = "deployments.predeploy.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "deployments.predeploy.live"]
+timeout_secs = 1500
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -352,6 +358,13 @@ paths = ["crates/core/src/deployments/**", "crates/core/src/jobs/**"]
 scenarios = ["smoke.deployments"]
 
 [[feature]]
+id = "deployments.predeploy"
+title = "Run a command once per deploy, in the new image, before any new container starts"
+doc = "docs/builds.md"
+paths = ["crates/core/src/predeploy/**", "agent/src/predeploy.rs", "agent/tests/predeploy.rs"]
+scenarios = ["deployments.predeploy.live"]
+
+[[feature]]
 id = "canary"
 title = "Promote a new version gradually with a canary ramp"
 doc = "docs/canary.md"
@@ -454,6 +467,16 @@ title = "Manage the SSH keys podkit uses to reach servers and git hosts"
 doc = "docs/install.md"
 paths = ["crates/core/src/ssh_keys/**", "crates/ui/src/pages/keys/**"]
 scenarios = ["smoke.ssh-keys"]
+
+[[feature]]
+id = "servers.runtimes"
+title = "See which OCI runtime classes a server can start a container with"
+doc = "docs/design/runtime.md"
+paths = ["agent/src/runtimes.rs"]
+scenarios = ["servers.remote.rootless", "servers.remote.rootful"]
+unproven = [
+	{ what = "a runsc container on rootless Podman: exec, file copy, network none, egress rules, memory and process limits", issue = 579, blocks_release = false },
+]
 
 [[feature]]
 id = "servers.remote"

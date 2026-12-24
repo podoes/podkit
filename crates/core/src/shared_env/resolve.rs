@@ -463,6 +463,12 @@ pub async fn app_env(
 	let session = session::current();
 	let secrets = match &session {
 		Some(session) => {
+			// What a job runs may print the connection string it was given.
+			for (_, fields) in &databases {
+				for (_, password) in fields.iter().filter(|(field, _)| *field == "password") {
+					session.redactor().add(password);
+				}
+			}
 			let mut wanted = Vec::new();
 			for r in &inherited {
 				wanted.extend(secret_refs(&format!("shared variable {}", r.key), &r.value));

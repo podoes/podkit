@@ -688,7 +688,7 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		"ceil()",
 		"round()",
 	];
-	const ALLOWED: [(&str, &str); 18] = [
+	const ALLOWED: [(&str, &str); 19] = [
 		("applications/service.rs", "m) * 1024 * 1024 > "), // an i32 MB count, checked just above
 		("applications/service.rs", "cpu.map(|c| c as f32)"), // narrowing after validate_limits
 		("databases/service.rs", "cpu.map(|c| c as f32)"),  // narrowing after validate_limits
@@ -707,6 +707,7 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		("models/run.rs", "assert_eq!(spec.memory_bytes"), // a unit test's expectation
 		("quadlet.rs", "s.memory_bytes = Some(512"),     // a unit test's fixture
 		("databases/pooler.rs", "i64::from(MEMORY_MB) * 1024 * 1024"), // the pooler's fixed 64 MB
+		("agent/src/runtimes.rs", "(cores * CPU_PERIOD as f64)"), // after check_limits, in the agent
 	];
 	let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 	let mut hits = Vec::new();

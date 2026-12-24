@@ -1542,3 +1542,66 @@ async fn iac_a_shared_file_volume_is_made_mounted_and_exported_to_the_same_file(
 	let plan = w.plan(&mounted, &secrets(), false).await;
 	assert!(plan["changes"].as_array().unwrap().is_empty(), "{plan}");
 }
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn iac_the_pre_deploy_command_applies_exports_and_is_removed(db: PgPool) {
+	let w = World::new(db, "alice").await;
+	let none = json!({});
+	let file = |extra: &str| {
+		format!(
+			r#"version = 1
+
+[projects.shop]
+name = "Shop"
+
+[projects.shop.environments.production]
+name = "production"
+
+[projects.shop.environments.production.apps.web]
+server = "{}"
+slug = "web"
+image = "docker.io/traefik/whoami:v1.10"
+port = 8080
+{extra}
+"#,
+			w.server
+		)
+	};
+	let stored = |db: &PgPool| {
+		let db = db.clone();
+		async move {
+			sqlx::query_as::<_, (Option<String>, i32)>(
+				"SELECT predeploy_command, predeploy_timeout_secs FROM applications",
+			)
+			.fetch_one(&db)
+			.await
+			.unwrap()
+		}
+	};
+
+	let with = file("predeploy_command = \"sqlx migrate run\"\npredeploy_timeout = 120");
+	let (s, applied) = w.apply(&with, &none, false).await;
+	assert_eq!(s, StatusCode::OK, "{applied}");
+	assert!(applied["report"]["failed"].is_null(), "{applied}");
+	assert_eq!(stored(&w.db).await, (Some("sqlx migrate run".into()), 120));
+
+	let exported = w.export().await;
+	assert!(
+		exported.contains("predeploy_command = \"sqlx migrate run\""),
+		"{exported}"
+	);
+	assert!(exported.contains("predeploy_timeout = 120"), "{exported}");
+	let plan = w.plan(&exported, &none, false).await;
+	assert_eq!(plan["changes"].as_array().unwrap().len(), 0, "{plan}");
+
+	let (s, applied) = w.apply(&file(""), &none, false).await;
+	assert_eq!(s, StatusCode::OK, "{applied}");
+	assert_eq!(stored(&w.db).await, (None, 600));
+
+	let plan = w.plan(&file("predeploy_timeout = 60"), &none, false).await;
+	assert!(
+		plan.to_string()
+			.contains("predeploy_timeout needs predeploy_command"),
+		"{plan}"
+	);
+}

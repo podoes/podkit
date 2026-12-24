@@ -215,11 +215,21 @@ fn coolify_maps_scheduled_tasks_to_cron() {
 }
 
 #[test]
+fn coolify_maps_the_pre_deployment_command() {
+	let imported = coolify::map(&fixture(COOLIFY), &options());
+	let apps = &project(&imported, "shop").environments["production"].apps;
+	assert_eq!(
+		apps["web"].predeploy_command.as_deref(),
+		Some("npm run migrate")
+	);
+	assert_said(&imported, Level::Check, "new container of the new image");
+}
+
+#[test]
 fn coolify_reports_what_podkit_has_no_field_for() {
 	let imported = coolify::map(&fixture(COOLIFY), &options());
 	for (level, needle) in [
 		(Level::Unmapped, "custom labels are not supported"),
-		(Level::Unmapped, "pre-deployment command is not supported"),
 		(Level::Unmapped, "install command is not supported"),
 		(Level::Unmapped, "base directory is not supported"),
 		(Level::Unmapped, "custom health check is not supported"),
@@ -1204,7 +1214,7 @@ fn coolify_parity_counts_what_mapped_was_left_out_and_has_no_field() {
 		[
 			(Project, 1, 0, 0),
 			(Environment, 2, 0, 0),
-			(App, 3, 1, 8),
+			(App, 3, 1, 7),
 			(Database, 2, 1, 2),
 			(Stack, 2, 1, 0),
 			(Variable, 6, 2, 1),
@@ -1213,7 +1223,7 @@ fn coolify_parity_counts_what_mapped_was_left_out_and_has_no_field() {
 			(Other, 0, 1, 0),
 		]
 	);
-	assert_eq!(imported.report.score_percent(), 52);
+	assert_eq!(imported.report.score_percent(), 53);
 }
 
 #[test]

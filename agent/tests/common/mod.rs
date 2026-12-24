@@ -482,6 +482,7 @@ pub async fn two_apps_share_a_host_by_path(proxy: proto::Proxy, plain_port: u16,
 		auto_update: false,
 		sleep: None,
 		canary: None,
+		predeploy: None,
 		egress: None,
 	};
 

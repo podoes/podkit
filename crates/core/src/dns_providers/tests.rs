@@ -43,6 +43,8 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		features: features.iter().map(|f| (*f).to_owned()).collect(),
 		rootless: None,
 		egress: None,
+		runtimes: Vec::new(),
+		default_runtime: None,
 	};
 	let (puts, deletes, held, tests) = (agent.clone(), agent.clone(), agent.clone(), agent.clone());
 	let app = Router::new()

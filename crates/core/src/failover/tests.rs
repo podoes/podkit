@@ -917,6 +917,8 @@ async fn failover_a_renewal_that_fails_may_still_have_reached_the_agent_so_the_w
 		features: vec![proto::FEATURE_LEASE.to_owned()],
 		rootless: None,
 		egress: None,
+		runtimes: Vec::new(),
+		default_runtime: None,
 	};
 	super::renew(&w.state, &server, &client, &health).await;
 

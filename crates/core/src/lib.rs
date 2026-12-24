@@ -73,6 +73,7 @@ pub mod net;
 pub mod networks;
 pub mod notifications;
 pub mod placement;
+pub mod predeploy;
 pub mod presets;
 pub mod previews;
 pub mod projects;

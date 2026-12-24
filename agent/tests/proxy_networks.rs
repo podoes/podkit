@@ -74,6 +74,7 @@ fn spec(service: &str, host: &str, network: &str, ingress: &Ingress) -> DeploySp
 		sleep: None,
 		canary: None,
 		egress: None,
+		predeploy: None,
 	}
 }
 

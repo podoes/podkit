@@ -460,9 +460,17 @@ async fn clone_env_copies_configuration_links_networks_and_shared_variables(db: 
 	.execute(&f.db)
 	.await
 	.unwrap();
+	let migrate = crate::predeploy::Settings::new("./migrate", 90).unwrap();
+	crate::predeploy::save(&f.db, ApplicationId(5001), &migrate)
+		.await
+		.unwrap();
 	let clone = f.clone(input("Staging", "staging")).await.unwrap();
 	let env = clone.environment_id.unwrap();
 	let app = Fx::cloned_app(&clone);
+	assert_eq!(
+		crate::predeploy::settings(&f.db, app).await.unwrap(),
+		migrate
+	);
 
 	// The canvas place goes to the copy, in the new environment.
 	let placed: (i64, i32, i32) =
