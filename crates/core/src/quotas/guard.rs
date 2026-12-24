@@ -34,6 +34,7 @@
 
 use std::borrow::Cow;
 
+use proto::sandbox::{SandboxNetwork, SandboxSpec};
 use proto::{BuildOptions, BuildRequest, CronRunRequest, CronTarget, DeploySpec, Egress, Source};
 use sqlx::PgPool;
 
@@ -514,6 +515,41 @@ pub async fn cron_run<'a>(
 	}
 	let egress = crate::egress::stamp(db, team, limited.is_some()).await?;
 	Ok(admit(request, egress))
+}
+
+impl Stamped for SandboxSpec {
+	fn egress(&self) -> Option<&Egress> {
+		self.egress.as_ref()
+	}
+
+	fn set_egress(&mut self, egress: Option<Egress>) {
+		self.egress = egress;
+	}
+}
+
+/// Checks a sandbox. Its CPU and memory were counted when its record was made; a team with
+/// outbound limits has them on an open sandbox too.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] saying which invariant the request breaks, or the team is
+/// suspended.
+pub async fn sandbox<'a>(
+	db: &PgPool,
+	team: TeamId,
+	spec: &'a SandboxSpec,
+) -> AppResult<Admitted<'a, SandboxSpec>> {
+	active(db, team).await?;
+	sane(
+		&format!("sandbox {}", spec.name),
+		Some(spec.memory_bytes),
+		Some(spec.cpu_cores),
+	)?;
+	let egress = if spec.network == SandboxNetwork::Open {
+		crate::egress::stamp(db, team, Team::of(db, team).await?.is_some()).await?
+	} else {
+		None
+	};
+	Ok(admit(spec, egress))
 }
 
 /// Checks a build on a build server.

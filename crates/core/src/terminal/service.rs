@@ -16,8 +16,9 @@ use crate::auth::tokens::{Grant, Scope};
 use crate::deployments;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
-	ApplicationId, DatabaseId, ProjectId, StackId, TeamId, TerminalSessionId, UserId,
+	ApplicationId, DatabaseId, ProjectId, SandboxId, StackId, TeamId, TerminalSessionId, UserId,
 };
+use crate::sandboxes;
 use crate::scope;
 use crate::stacks;
 use crate::state::AppState;
@@ -29,6 +30,8 @@ pub enum Subject {
 	App(ApplicationId),
 	Database(DatabaseId),
 	Stack(StackId, String),
+	/// `sandbox-9`: a team's, in no project.
+	Sandbox(SandboxId),
 }
 
 impl Subject {
@@ -38,6 +41,7 @@ impl Subject {
 		match kind {
 			"app" => Some(Self::App(ApplicationId(number(rest)?))),
 			"database" => Some(Self::Database(DatabaseId(number(rest)?))),
+			"sandbox" => Some(Self::Sandbox(SandboxId(number(rest)?))),
 			"stack" => {
 				let (id, service) = rest.split_once('-')?;
 				let ok = !service.is_empty()
@@ -60,6 +64,7 @@ impl Subject {
 			Self::App(id) => format!("app-{id}"),
 			Self::Database(id) => format!("database-{id}"),
 			Self::Stack(id, service) => format!("stack-{id}-{service}"),
+			Self::Sandbox(id) => format!("sandbox-{id}"),
 		}
 	}
 
@@ -68,6 +73,7 @@ impl Subject {
 			Self::App(_) => "application",
 			Self::Database(_) => "database",
 			Self::Stack(..) => "stack",
+			Self::Sandbox(_) => "sandbox",
 		}
 	}
 }
@@ -84,7 +90,7 @@ pub struct Caller {
 pub struct Prepared {
 	user: UserId,
 	team: TeamId,
-	project: ProjectId,
+	project: Option<ProjectId>,
 	server: crate::servers::Server,
 	container: String,
 	kind: &'static str,
@@ -108,7 +114,7 @@ pub struct Session {
 	target_kind: &'static str,
 	target_id: i64,
 	name: String,
-	project: ProjectId,
+	project: Option<ProjectId>,
 	service: Option<String>,
 	started: OffsetDateTime,
 }
@@ -122,7 +128,7 @@ pub async fn prepare(
 	s: &AppState,
 	caller: &Caller,
 	team: TeamId,
-	project: ProjectId,
+	project: Option<ProjectId>,
 	subject: &Subject,
 ) -> AppResult<Prepared> {
 	// A token reaches a shell only with `root`, and only in its own team and projects.
@@ -133,7 +139,7 @@ pub async fn prepare(
 		if !grant.allows(Scope::Root) {
 			return Err(ServerError::MissingScope(Scope::Root.as_str()));
 		}
-		if !grant.sees(project) {
+		if !project.map_or(!grant.is_limited(), |p| grant.sees(p)) {
 			return Err(ServerError::ProjectNotFound);
 		}
 		audit::note_token(grant.token);
@@ -146,8 +152,25 @@ pub async fn prepare(
 	}
 	authorize(&s.db, caller.user, team, Action::Create, Resource::Terminal).await?;
 
+	// Everything but a sandbox lives in a project.
+	let in_project = || project.ok_or(ServerError::NotFound);
 	let (server_id, container, target_id, name, service) = match subject {
+		Subject::Sandbox(id) => {
+			authorize(&s.db, caller.user, team, Action::Create, Resource::Sandbox).await?;
+			let sandbox = sandboxes::find(&s.db, team, *id)
+				.await?
+				.ok_or(ServerError::NotFound)?;
+			sandboxes::service::running(&sandbox)?;
+			(
+				sandbox.server_id,
+				Some(sandbox.container()),
+				sandbox.id.0,
+				sandbox.name,
+				None,
+			)
+		}
 		Subject::App(id) => {
+			let project = in_project()?;
 			let app = scope::application(&s.db, team, project, *id).await?;
 			let running = deployments::latest_running(&s.db, app.id).await?;
 			(
@@ -159,11 +182,11 @@ pub async fn prepare(
 			)
 		}
 		Subject::Database(id) => {
-			let db = scope::database(&s.db, team, project, *id).await?;
+			let db = scope::database(&s.db, team, in_project()?, *id).await?;
 			(db.server_id, db.container_id, db.id.0, db.name, None)
 		}
 		Subject::Stack(id, service) => {
-			let stack = scope::stack(&s.db, team, project, *id).await?;
+			let stack = scope::stack(&s.db, team, in_project()?, *id).await?;
 			let svc = stacks::find_service(&s.db, stack.id, service)
 				.await?
 				.ok_or(ServerError::NotFound)?;
@@ -181,7 +204,12 @@ pub async fn prepare(
 			"It isn't running, so there is no shell to open.".to_owned(),
 		));
 	};
-	let server = scope::server(&s.db, team, server_id).await?;
+	let server = if matches!(subject, Subject::Sandbox(_)) {
+		// It may run on a server lent to the team; the shell is in the team's own container.
+		scope::placeable_server(&s.db, team, server_id).await?
+	} else {
+		scope::server(&s.db, team, server_id).await?
+	};
 	Ok(Prepared {
 		user: caller.user,
 		team,
@@ -256,9 +284,11 @@ pub async fn open(
 
 impl Session {
 	fn target(&self) -> Target {
-		Target::new(self.target_kind, self.target_id)
-			.named(self.name.clone())
-			.in_project(self.project)
+		let target = Target::new(self.target_kind, self.target_id).named(self.name.clone());
+		match self.project {
+			Some(project) => target.in_project(project),
+			None => target,
+		}
 	}
 
 	/// The options the copy loop runs with.
@@ -273,6 +303,15 @@ impl Session {
 /// Writes down how the session ended: the row, the transcript if the team records, and the
 /// audit event. Keystrokes are never part of it, only how many there were.
 pub async fn finish(s: &AppState, session: &Session, outcome: &Outcome) {
+	// Its idle timeout starts again when the shell closes.
+	if session.target_kind == "sandbox"
+		&& let Err(e) = sqlx::query("UPDATE sandboxes SET last_activity_at = NOW() WHERE id = $1")
+			.bind(session.target_id)
+			.execute(&s.db)
+			.await
+	{
+		tracing::warn!("noting a sandbox's activity: {e}");
+	}
 	let ended = sqlx::query!(
 		"UPDATE terminal_sessions
 		SET ended_at = NOW(), end_reason = $2, transcript = $3, transcript_truncated = $4

@@ -26,6 +26,8 @@ const MAX_POINTS: usize = 60;
 /// Most bytes read back from one internal call.
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
+/// A create pulls an image and a command may run ten minutes.
+const SANDBOX_CALL_TIMEOUT: Duration = Duration::from_mins(11);
 const MASK: &str = "•••";
 
 /// The kinds of resource a project holds.
@@ -100,15 +102,26 @@ impl Session {
 		path: &str,
 		body: Option<Value>,
 	) -> Result<(StatusCode, Vec<u8>), String> {
+		let body = body.map(|b| ("application/json", Body::from(b.to_string())));
+		self.send_within(CALL_TIMEOUT, method, path, body).await
+	}
+
+	async fn send_within(
+		&self,
+		limit: Duration,
+		method: Method,
+		path: &str,
+		body: Option<(&str, Body)>,
+	) -> Result<(StatusCode, Vec<u8>), String> {
 		let mut request = Request::builder()
 			.method(method)
 			.uri(path)
 			.header(header::AUTHORIZATION, &self.authorization)
 			.header(header::USER_AGENT, "podkit-mcp");
 		let body = match body {
-			Some(b) => {
-				request = request.header(header::CONTENT_TYPE, "application/json");
-				Body::from(b.to_string())
+			Some((kind, body)) => {
+				request = request.header(header::CONTENT_TYPE, kind);
+				body
 			}
 			None => Body::empty(),
 		};
@@ -130,14 +143,18 @@ impl Session {
 			}
 			Ok::<_, String>((status, bytes))
 		};
-		tokio::time::timeout(CALL_TIMEOUT, work)
+		tokio::time::timeout(limit, work)
 			.await
 			.map_err(|_| "podkit took too long to answer".to_owned())?
 	}
 
 	/// A call whose success is JSON.
 	async fn json(&self, method: Method, path: &str, body: Option<Value>) -> Result<Value, String> {
-		let (status, bytes) = self.send(method, path, body).await?;
+		let answer = self.send(method, path, body).await?;
+		Self::read_json(answer)
+	}
+
+	fn read_json((status, bytes): (StatusCode, Vec<u8>)) -> Result<Value, String> {
 		let value = serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null);
 		if status.is_success() {
 			Ok(value)
@@ -191,6 +208,7 @@ impl Session {
 			"create_from_template" => self.template_deploy(args).await,
 			"run_cron_task" => self.run_cron_task(args).await,
 			"delete_resource" => self.delete(args).await,
+			name if name.starts_with("sandbox_") => self.sandbox(name, args).await,
 			other => Err(format!("unknown tool {other}")),
 		}
 	}
@@ -418,6 +436,107 @@ impl Session {
 		}
 		let path = format!("{}/{}/{id}", self.project_path(project), kind.segment());
 		self.json(Method::DELETE, &path, None).await
+	}
+
+	/// The `sandbox_*` tools: the sandbox routes, under the same checks.
+	async fn sandbox(&self, name: &str, args: &Value) -> Result<Value, String> {
+		let base = format!("/teams/{}/sandboxes", self.team().0);
+		if name == "sandbox_create" {
+			let body = ("application/json", Body::from(args.to_string()));
+			let answer = self
+				.send_within(SANDBOX_CALL_TIMEOUT, Method::POST, &base, Some(body))
+				.await?;
+			return Self::read_json(answer);
+		}
+		let one = format!("{base}/{}", int(args, "sandbox_id")?);
+		match name {
+			"sandbox_exec" => {
+				let mut command = args.as_object().cloned().unwrap_or_default();
+				command.remove("sandbox_id");
+				let body = (
+					"application/json",
+					Body::from(Value::Object(command).to_string()),
+				);
+				let answer = self
+					.send_within(
+						SANDBOX_CALL_TIMEOUT,
+						Method::POST,
+						&format!("{one}/exec"),
+						Some(body),
+					)
+					.await?;
+				Self::read_json(answer)
+			}
+			"sandbox_write_file" => {
+				let path = encode(text(args, "path")?);
+				let content = args
+					.get("content")
+					.and_then(Value::as_str)
+					.ok_or_else(|| "`content` is required".to_owned())?;
+				let body = ("application/octet-stream", Body::from(content.to_owned()));
+				let answer = self
+					.send_within(
+						SANDBOX_CALL_TIMEOUT,
+						Method::PUT,
+						&format!("{one}/file?path={path}"),
+						Some(body),
+					)
+					.await?;
+				Self::read_json(answer).map(|_| json!({ "written": content.len() }))
+			}
+			"sandbox_read_file" => {
+				let path = encode(text(args, "path")?);
+				let (status, bytes) = self
+					.send_within(
+						SANDBOX_CALL_TIMEOUT,
+						Method::GET,
+						&format!("{one}/file?path={path}"),
+						None,
+					)
+					.await?;
+				if !status.is_success() {
+					return Self::read_json((status, bytes));
+				}
+				Ok(match String::from_utf8(bytes) {
+					Ok(text) => Value::String(text),
+					Err(e) => json!({
+						"binary": true,
+						"bytes": e.as_bytes().len(),
+						"hint": "not text; inspect it with sandbox_exec, for example with xxd or base64",
+					}),
+				})
+			}
+			"sandbox_list_files" => {
+				let path = encode(text(args, "path")?);
+				self.get(&format!("{one}/files?path={path}")).await
+			}
+			"sandbox_extend" => {
+				let idle = int(args, "idle_timeout_s")?;
+				self.json(
+					Method::POST,
+					&format!("{one}/extend"),
+					Some(json!({ "idle_timeout_s": idle })),
+				)
+				.await
+			}
+			"sandbox_kill" => self.json(Method::POST, &format!("{one}/kill"), None).await,
+			other => Err(format!("unknown tool {other}")),
+		}
+	}
+
+	/// The tools this token may call: a token that only reaches sandboxes is offered only
+	/// their tools.
+	pub fn tools(&self) -> Vec<Value> {
+		let only_sandboxes = self.grant.scopes.iter().all(|s| *s == Scope::Sandbox);
+		let mut tools = tools();
+		if only_sandboxes {
+			tools.retain(|t| {
+				t["name"]
+					.as_str()
+					.is_some_and(|n| n.starts_with("sandbox_"))
+			});
+		}
+		tools
 	}
 
 	// --- resources -------------------------------------------------------------
@@ -705,6 +824,76 @@ pub fn tools() -> Vec<Value> {
 				"confirm": { "type": "string", "description": "The resource's exact name" },
 			}),
 			&["project_id", "kind", "id", "confirm"],
+			&destroys(),
+		),
+		tool(
+			"sandbox_create",
+			"Start a sandbox, a short-lived container for untrusted code. No network unless `network` is `open`. Name a `template` (base, python, node, bun, go, rust, alpine) or an `image`. Answers once it runs.",
+			&json!({
+				"template": { "type": "string" },
+				"image": { "type": "string" },
+				"name": { "type": "string" },
+				"server_id": { "type": "integer", "description": "The local server when left out" },
+				"network": { "type": "string", "enum": ["none", "open"] },
+				"runtime": { "type": "string", "enum": ["crun", "runc", "runsc"] },
+				"cpu": { "type": "number", "description": "Cores (default 0.5)" },
+				"memory_mb": { "type": "integer", "description": "Default 512" },
+				"pids_limit": { "type": "integer" },
+				"lifetime_s": { "type": "integer", "description": "Hard lifetime, at most 86400 (default 3600)" },
+				"idle_timeout_s": { "type": "integer", "description": "Default 300" },
+				"workspace": { "type": "object", "description": "{\"kind\":\"tmpfs\",\"size_mb\":256} or {\"kind\":\"volume\",\"volume_id\":1}; mounted at /workspace unless `path` says otherwise" },
+				"env": { "type": "array", "items": { "type": "object", "properties": { "key": { "type": "string" }, "value": { "type": "string" } }, "required": ["key", "value"] } },
+				"secrets_environment_id": { "type": "integer" },
+			}),
+			&[],
+			&writes(),
+		),
+		tool(
+			"sandbox_exec",
+			"Run a command line with `sh -c` in a sandbox. Returns stdout, stderr, exit_code, timed_out and truncated; a timeout exits 124 and kills what the command started.",
+			&json!({
+				"sandbox_id": id,
+				"cmd": { "type": "string" },
+				"cwd": { "type": "string" },
+				"env": { "type": "object", "additionalProperties": { "type": "string" } },
+				"timeout": { "type": "integer", "minimum": 1, "maximum": 600, "description": "Seconds (default 60)" },
+			}),
+			&["sandbox_id", "cmd"],
+			&writes(),
+		),
+		tool(
+			"sandbox_write_file",
+			"Write a text file in a sandbox, as the sandbox's user.",
+			&json!({ "sandbox_id": id, "path": { "type": "string" }, "content": { "type": "string" } }),
+			&["sandbox_id", "path", "content"],
+			&writes(),
+		),
+		tool(
+			"sandbox_read_file",
+			"Read a text file of a sandbox. Needs the `sandbox` or `read:sensitive` scope.",
+			&json!({ "sandbox_id": id, "path": { "type": "string" } }),
+			&["sandbox_id", "path"],
+			&read_only(),
+		),
+		tool(
+			"sandbox_list_files",
+			"List a directory in a sandbox.",
+			&json!({ "sandbox_id": id, "path": { "type": "string" } }),
+			&["sandbox_id", "path"],
+			&read_only(),
+		),
+		tool(
+			"sandbox_extend",
+			"Set a sandbox's idle timeout in seconds and restart it. Its hard lifetime cannot be moved.",
+			&json!({ "sandbox_id": id, "idle_timeout_s": { "type": "integer" } }),
+			&["sandbox_id", "idle_timeout_s"],
+			&writes(),
+		),
+		tool(
+			"sandbox_kill",
+			"Stop a sandbox and throw its files away.",
+			&json!({ "sandbox_id": id }),
+			&["sandbox_id"],
 			&destroys(),
 		),
 	]

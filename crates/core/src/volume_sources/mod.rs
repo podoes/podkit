@@ -280,16 +280,41 @@ pub async fn mount(
 		.bind(volume)
 		.fetch_one(db)
 		.await?;
+	Ok(folder(root, relabel, isolation, team, &subpath))
+}
+
+/// The folder of `subpath` under a source's root that is `team`'s.
+fn folder(
+	root: String,
+	relabel: Relabel,
+	isolation: Isolation,
+	team: TeamId,
+	subpath: &str,
+) -> proto::VolumeSource {
 	let subpath = match isolation {
-		Isolation::Whole => subpath,
+		Isolation::Whole => subpath.to_owned(),
 		Isolation::PerTeam if subpath.is_empty() => format!("team-{team}"),
 		Isolation::PerTeam => format!("team-{team}/{subpath}"),
 	};
-	Ok(proto::VolumeSource::HostPath {
+	proto::VolumeSource::HostPath {
 		root,
 		subpath,
 		relabel: relabel == Relabel::Shared,
-	})
+	}
+}
+
+impl Source {
+	/// What the agent is told to mount for `team`'s `subpath` of this source.
+	#[must_use]
+	pub fn folder(&self, team: TeamId, subpath: &str) -> proto::VolumeSource {
+		folder(
+			self.root.clone(),
+			self.relabel,
+			self.isolation,
+			team,
+			subpath,
+		)
+	}
 }
 
 /// Every source with its grants; instance administrator only.

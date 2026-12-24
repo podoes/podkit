@@ -43,17 +43,20 @@ pub enum Scope {
 	Deploy,
 	/// Delete.
 	Delete,
+	/// Everything about sandboxes, and nothing else.
+	Sandbox,
 	/// Everything, and the only scope that may manage tokens.
 	Root,
 }
 
 impl Scope {
-	pub const ALL: [Self; 6] = [
+	pub const ALL: [Self; 7] = [
 		Self::Read,
 		Self::ReadSensitive,
 		Self::Write,
 		Self::Deploy,
 		Self::Delete,
+		Self::Sandbox,
 		Self::Root,
 	];
 
@@ -64,6 +67,7 @@ impl Scope {
 			Self::Write => "write",
 			Self::Deploy => "deploy",
 			Self::Delete => "delete",
+			Self::Sandbox => "sandbox",
 			Self::Root => "root",
 		}
 	}

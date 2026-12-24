@@ -477,7 +477,7 @@ fn sources() -> Vec<(String, String)> {
 /// has to be added here with the check it goes through, or this test fails. (Nothing else can
 /// make one: the client's other methods refuse the launch paths, and the launch methods take
 /// what only the guard makes.)
-const CALLERS: [(&str, &str, &str); 9] = [
+const CALLERS: [(&str, &str, &str); 10] = [
 	(
 		"deployments/run.rs",
 		".deploy(admitted)",
@@ -515,6 +515,11 @@ const CALLERS: [(&str, &str, &str); 9] = [
 		"guard::cron_run (a command in a running container)",
 	),
 	(
+		"sandboxes/service.rs",
+		".create_sandbox(admitted)",
+		"guard::sandbox; its limits are counted when the record is made",
+	),
+	(
 		"builds/delivery.rs",
 		".build(request)",
 		"takes an Admitted<BuildRequest>; deployments/run.rs asks guard::build",
@@ -526,7 +531,12 @@ fn every_caller_of_the_agents_launch_requests_goes_through_the_guard() {
 	let all = sources();
 	// 1. The request paths themselves appear only in the client, which refuses them without an
 	// `Admitted`.
-	for path in ["\"/v1/deploy\"", "\"/v1/cron/run\"", "\"/v1/build\""] {
+	for path in [
+		"\"/v1/deploy\"",
+		"\"/v1/cron/run\"",
+		"\"/v1/build\"",
+		"\"/v1/sandboxes\"",
+	] {
 		for (file, text) in &all {
 			if file.ends_with("agents/client.rs") || file.ends_with("quotas/guard.rs") {
 				continue;
@@ -542,6 +552,7 @@ fn every_caller_of_the_agents_launch_requests_goes_through_the_guard() {
 		".deploy(admitted)",
 		".cron_run(admitted)",
 		".build(request)",
+		".create_sandbox(admitted)",
 	] {
 		for (file, text) in &all {
 			if text.contains(method) {

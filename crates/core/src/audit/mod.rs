@@ -306,6 +306,7 @@ into_i64!(
 	ScanId,
 	ScanIgnoreId,
 	RoleId,
+	SandboxId
 );
 
 // --- what changed --------------------------------------------------------------
@@ -428,7 +429,9 @@ fn past_tense(verb: &str) -> Option<&'static str> {
 		"rollback" => "Rolled back",
 		"cancel" => "Cancelled",
 		"start" => "Started",
-		"stop" => "Stopped",
+		"stop" | "kill" => "Stopped",
+		"exec" => "Ran a command in",
+		"extend" => "Extended",
 		"restart" => "Restarted",
 		"rotate" => "Rotated",
 		"reveal" => "Revealed",

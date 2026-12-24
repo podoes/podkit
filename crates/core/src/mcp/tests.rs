@@ -147,7 +147,7 @@ async fn send(
 	)
 }
 
-const ALL_TOOLS: [&str; 14] = [
+const ALL_TOOLS: [&str; 21] = [
 	"list_projects",
 	"list_resources",
 	"get_resource",
@@ -162,6 +162,13 @@ const ALL_TOOLS: [&str; 14] = [
 	"create_from_template",
 	"run_cron_task",
 	"delete_resource",
+	"sandbox_create",
+	"sandbox_exec",
+	"sandbox_write_file",
+	"sandbox_read_file",
+	"sandbox_list_files",
+	"sandbox_extend",
+	"sandbox_kill",
 ];
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]

@@ -61,10 +61,11 @@ pub enum Resource {
 	ApiToken,
 	SecretProvider,
 	ExternalResource,
+	Sandbox,
 }
 
 impl Resource {
-	pub const ALL: [Self; 29] = [
+	pub const ALL: [Self; 30] = [
 		Self::Team,
 		Self::Project,
 		Self::Membership,
@@ -94,6 +95,7 @@ impl Resource {
 		Self::ApiToken,
 		Self::SecretProvider,
 		Self::ExternalResource,
+		Self::Sandbox,
 	];
 
 	pub fn parse(raw: &str) -> Option<Self> {
@@ -132,6 +134,7 @@ impl Resource {
 			Self::ApiToken => "Members' API tokens",
 			Self::SecretProvider => "Secret providers",
 			Self::ExternalResource => "External resources",
+			Self::Sandbox => "Sandboxes",
 		}
 	}
 
@@ -166,6 +169,7 @@ impl Resource {
 			Self::ApiToken => "api_token",
 			Self::SecretProvider => "secret_provider",
 			Self::ExternalResource => "external_resource",
+			Self::Sandbox => "sandbox",
 		}
 	}
 }

@@ -142,6 +142,7 @@ fn month_start(now: OffsetDateTime) -> OffsetDateTime {
 ///
 /// # Errors
 /// Database failures only.
+#[allow(clippy::too_many_lines, reason = "one query per kind")]
 pub async fn used(
 	db: impl PgExecutor<'_>,
 	team: TeamId,
@@ -166,6 +167,9 @@ pub async fn used(
 			"SELECT (SELECT COUNT(*) FROM environment_clones WHERE team_id = $1 AND environment_id IS NOT NULL)
 				+ (SELECT COUNT(*) FROM previews WHERE team_id = $1 AND environment_id IS NOT NULL)"
 		}
+		QuotaKind::Sandboxes => {
+			"SELECT COUNT(*) FROM sandboxes WHERE team_id = $1 AND status IN ('creating', 'running')"
+		}
 		QuotaKind::Gpus => {
 			"SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1 AND m.gpu"
 		}
@@ -189,6 +193,9 @@ pub async fn used(
 				SELECT r.cpu_millis / 1000.0 FROM cron_runs r
 					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
 					WHERE p.team_id = $1 AND r.status = 'running'
+				UNION ALL
+				SELECT cpu_millis / 1000.0 FROM sandboxes
+					WHERE team_id = $1 AND status IN ('creating', 'running')
 			) x"
 		}
 		QuotaKind::MemoryMb => {
@@ -210,6 +217,9 @@ pub async fn used(
 				SELECT r.memory_mb FROM cron_runs r
 					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
 					WHERE p.team_id = $1 AND r.status = 'running'
+				UNION ALL
+				SELECT memory_mb::bigint FROM sandboxes
+					WHERE team_id = $1 AND status IN ('creating', 'running')
 			) x"
 		}
 		QuotaKind::DiskMb => {

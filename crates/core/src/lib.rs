@@ -83,6 +83,7 @@ pub mod registries;
 pub mod replicas;
 pub mod routes;
 pub mod run_flag;
+pub mod sandboxes;
 pub mod scanning;
 pub mod scope;
 pub mod search;

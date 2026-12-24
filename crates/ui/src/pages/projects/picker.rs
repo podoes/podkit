@@ -51,18 +51,13 @@ enum Link {
 	InEnv { path: &'static str },
 	/// A later feature's page, under the environment.
 	SoonInEnv { path: &'static str },
-	/// A later feature's page, under the team.
-	SoonInTeam { path: &'static str },
 	/// A later feature with no page yet.
 	Soon,
 }
 
 impl Link {
 	const fn soon(self) -> bool {
-		matches!(
-			self,
-			Self::SoonInEnv { .. } | Self::SoonInTeam { .. } | Self::Soon
-		)
+		matches!(self, Self::SoonInEnv { .. } | Self::Soon)
 	}
 
 	fn href(self, at: &Place) -> Option<String> {
@@ -83,7 +78,6 @@ impl Link {
 				"/teams/{}/projects/{}/{}{path}",
 				at.team, at.project, at.env
 			),
-			Self::SoonInTeam { path } => format!("/teams/{}{path}", at.team),
 			Self::Soon => return None,
 		})
 	}
@@ -280,15 +274,15 @@ const KINDS: &[Kind] = &[
 		&[Resource::Domain],
 		Link::Soon,
 	),
-	later(
-		"sandbox",
-		"More",
-		"Sandbox",
-		"A short-lived container for untrusted code.",
-		"terminal",
-		&[Resource::Application],
-		Link::SoonInTeam { path: "/sandboxes" },
-	),
+	Kind {
+		key: "sandbox",
+		group: "More",
+		title: "Sandbox",
+		summary: "A short-lived container for untrusted code.",
+		mark: Mark::Icon("terminal"),
+		needs: &[Resource::Sandbox],
+		link: Link::TeamPage { path: "/sandboxes" },
+	},
 	Kind {
 		key: "cron",
 		group: "More",
@@ -457,6 +451,6 @@ mod tests {
 			by("external"),
 			"/teams/1/projects/2/production/external/new?environment=3"
 		);
-		assert_eq!(by("sandbox"), "/teams/1/sandboxes");
+		assert_eq!(by("sandbox"), "/teams/1/sandboxes?project=2&environment=3");
 	}
 }

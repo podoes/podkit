@@ -56,8 +56,8 @@ pub fn main_items(ctx: &TeamCtx) -> Vec<NavItem> {
 	if can(Resource::Project) {
 		items.push(item("Templates", format!("{base}/templates"), "package"));
 	}
-	if can(Resource::Project) {
-		items.push(soon("Sandboxes", format!("{base}/sandboxes"), "terminal"));
+	if can(Resource::Sandbox) {
+		items.push(item("Sandboxes", format!("{base}/sandboxes"), "terminal"));
 	}
 	if let Some(first) = monitoring_items(ctx).into_iter().next() {
 		items.push(item("Monitoring", first.href, "activity"));

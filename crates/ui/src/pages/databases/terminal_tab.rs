@@ -30,7 +30,7 @@ async fn terminal_page(
 	let content = terminal::panel(
 		&s,
 		&ctx,
-		project.id,
+		Some(project.id),
 		&Subject::Database(d.database.id),
 		"database",
 		&d.database.name,

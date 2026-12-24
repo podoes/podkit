@@ -229,7 +229,7 @@ pub fn holds_secret(text: &str) -> bool {
 }
 
 /// `text` with the secret references `values` holds replaced; everything else as written.
-fn fill(text: &str, values: &Values) -> String {
+pub(crate) fn fill(text: &str, values: &Values) -> String {
 	if values.is_empty() || !text.contains("${{") {
 		return text.to_owned();
 	}

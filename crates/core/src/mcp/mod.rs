@@ -177,7 +177,7 @@ async fn run(session: &service::Session, method: &str, params: &Value) -> RpcRes
 	match method {
 		"initialize" => Ok(initialize(params)),
 		"ping" => Ok(json!({})),
-		"tools/list" => Ok(json!({ "tools": service::tools() })),
+		"tools/list" => Ok(json!({ "tools": session.tools() })),
 		"tools/call" => {
 			let name = params
 				.get("name")

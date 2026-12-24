@@ -543,7 +543,12 @@ pub async fn set_availability(
 
 /// What a team keeps that names a server and would go with it: each is listed by what a
 /// person called it, so that the refusal says what to remove first.
-const ATTACHED: [(&str, &str); 7] = [
+const ATTACHED: [(&str, &str); 8] = [
+	(
+		"sandboxes",
+		"SELECT name::TEXT FROM sandboxes WHERE server_id = $1
+		AND status IN ('creating', 'running') ORDER BY name",
+	),
 	(
 		"volume sources",
 		"SELECT name::TEXT FROM volume_sources WHERE server_id = $1 ORDER BY name",

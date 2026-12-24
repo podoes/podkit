@@ -41,6 +41,7 @@ id!(
 	VolumeId,
 	VolumeSourceId,
 	ExternalResourceId,
+	SandboxId,
 	DatabaseId,
 	BackupTargetId,
 	BackupId,
