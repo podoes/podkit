@@ -26,6 +26,7 @@ pub fn router() -> Router<AppState> {
 		.route("/{sandbox_id}/kill", post(kill))
 		.route("/{sandbox_id}/extend", post(extend))
 		.route("/{sandbox_id}/exec", post(exec))
+		.route("/{sandbox_id}/exec/stream", get(super::stream::open))
 		.route(
 			"/{sandbox_id}/file",
 			put(write)

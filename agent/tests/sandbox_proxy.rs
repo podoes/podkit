@@ -219,8 +219,12 @@ async fn sandbox_live_allowlist_reaches_listed_hosts_through_the_proxy_only() {
 	let name = format!("podkit-sbx-{}", std::process::id());
 	// The proxy trusts the upstreams' authority.
 	let settings = data.join("sandbox-proxy").join(&name);
-	std::fs::create_dir_all(&settings).unwrap();
-	std::fs::write(settings.join("roots.pem"), &upstream_ca.pem).unwrap();
+	std::fs::create_dir_all(data.join("sandbox-proxy")).unwrap();
+	std::fs::write(
+		data.join("sandbox-proxy").join("roots.pem"),
+		&upstream_ca.pem,
+	)
+	.unwrap();
 	let spec = SandboxSpec {
 		name: name.clone(),
 		image: SANDBOX_IMAGE.to_owned(),

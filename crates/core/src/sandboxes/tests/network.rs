@@ -152,14 +152,29 @@ async fn an_injected_secret_goes_to_the_proxy_and_the_sandbox_gets_a_placeholder
 	};
 	let secret = "${{ secret.vault.team/app:key }}";
 	for (inject, value, why) in [
-		(json!({ "host": "example.org" }), secret, "not on the allow list"),
+		(
+			json!({ "host": "example.org" }),
+			secret,
+			"not on the allow list",
+		),
 		(json!({ "host": "*.github.com" }), secret, "one host name"),
-		(json!({ "host": "api.github.com", "header": "Host" }), secret, "a request header"),
-		(json!({ "host": "api.github.com" }), "literal-value", "only a secret"),
+		(
+			json!({ "host": "api.github.com", "header": "Host" }),
+			secret,
+			"a request header",
+		),
+		(
+			json!({ "host": "api.github.com" }),
+			"literal-value",
+			"only a secret",
+		),
 	] {
 		let (s, refused) = f.send("POST", "", Some(body(inject.clone(), value))).await;
 		assert_eq!(s, StatusCode::BAD_REQUEST, "{inject}: {refused}");
-		assert!(refused["error"].as_str().unwrap().contains(why), "{refused}");
+		assert!(
+			refused["error"].as_str().unwrap().contains(why),
+			"{refused}"
+		);
 	}
 
 	let id = f
@@ -203,7 +218,9 @@ async fn an_injected_secret_goes_to_the_proxy_and_the_sandbox_gets_a_placeholder
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_token_ceiling_holds_for_the_api_and_mcp_alike(db: PgPool) {
 	let f = Fx::new(db).await;
-	let open = f.create(json!({ "template": "alpine", "network": "open" })).await;
+	let open = f
+		.create(json!({ "template": "alpine", "network": "open" }))
+		.await;
 	let token = f
 		.limited_token(
 			"agent",
@@ -212,11 +229,23 @@ async fn a_token_ceiling_holds_for_the_api_and_mcp_alike(db: PgPool) {
 		)
 		.await;
 	for (body, why) in [
-		(json!({ "template": "alpine", "network": "open" }), "the open network"),
-		(json!({ "template": "alpine", "runtime": "runc" }), "the runc runtime class"),
+		(
+			json!({ "template": "alpine", "network": "open" }),
+			"the open network",
+		),
+		(
+			json!({ "template": "alpine", "runtime": "runc" }),
+			"the runc runtime class",
+		),
 		(json!({ "template": "alpine", "cpu": 0.5 }), "more CPU"),
-		(json!({ "template": "alpine", "memory_mb": 512 }), "more memory"),
-		(json!({ "template": "alpine", "lifetime_s": 601 }), "more lifetime"),
+		(
+			json!({ "template": "alpine", "memory_mb": 512 }),
+			"more memory",
+		),
+		(
+			json!({ "template": "alpine", "lifetime_s": 601 }),
+			"more lifetime",
+		),
 		(
 			json!({ "template": "alpine", "network": "allowlist", "allow": ["example.com"] }),
 			"may not choose the hosts",
@@ -224,11 +253,19 @@ async fn a_token_ceiling_holds_for_the_api_and_mcp_alike(db: PgPool) {
 	] {
 		let (s, refused) = f.call(&token, "POST", "", Some(body.clone())).await;
 		assert_eq!(s, StatusCode::CONFLICT, "{body}: {refused}");
-		assert!(refused["error"].as_str().unwrap().contains(why), "{refused}");
+		assert!(
+			refused["error"].as_str().unwrap().contains(why),
+			"{refused}"
+		);
 	}
 	// Using a sandbox that reaches further than the token may is refused too.
 	let (s, refused) = f
-		.call(&token, "POST", &format!("/{open}/exec"), Some(json!({ "cmd": "true" })))
+		.call(
+			&token,
+			"POST",
+			&format!("/{open}/exec"),
+			Some(json!({ "cmd": "true" })),
+		)
 		.await;
 	assert_eq!(s, StatusCode::CONFLICT, "{refused}");
 	assert!(f.agent.asked("exec").is_empty());
@@ -261,4 +298,112 @@ async fn a_token_ceiling_holds_for_the_api_and_mcp_alike(db: PgPool) {
 		.await;
 		assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 	}
+}
+
+/// What a client of the streaming route reads: the output by stream, and the end.
+async fn stream(f: &Fx, token: &str, id: i64) -> Result<(String, Value), u16> {
+	use futures_util::{SinkExt as _, StreamExt as _};
+	use tokio_tungstenite::tungstenite::Message;
+	use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
+
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let address = listener.local_addr().unwrap();
+	let app = f.app.clone();
+	tokio::spawn(async move {
+		let service = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
+		axum::serve(listener, service).await.unwrap();
+	});
+	let url = format!(
+		"ws://{address}/api/v1/teams/{}/sandboxes/{id}/exec/stream",
+		f.team
+	);
+	let mut request = url.into_client_request().unwrap();
+	request
+		.headers_mut()
+		.insert("authorization", format!("Bearer {token}").parse().unwrap());
+	let tcp = tokio::net::TcpStream::connect(address).await.unwrap();
+	let mut socket = match tokio_tungstenite::client_async(request, tcp).await {
+		Ok((socket, _)) => socket,
+		Err(tokio_tungstenite::tungstenite::Error::Http(answer)) => {
+			return Err(answer.status().as_u16());
+		}
+		Err(e) => panic!("{e}"),
+	};
+	let command = json!({ "cmd": "make" }).to_string();
+	socket.send(Message::Text(command.into())).await.unwrap();
+	let mut output = String::new();
+	while let Some(Ok(message)) = socket.next().await {
+		match message {
+			Message::Binary(bytes) => output.push_str(&String::from_utf8_lossy(&bytes[1..])),
+			Message::Text(text) => {
+				return Ok((output, serde_json::from_str(text.as_str()).unwrap()));
+			}
+			_ => {}
+		}
+	}
+	panic!("the stream ended without its last message: {output:?}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_streamed_command_is_masked_audited_and_needs_to_run_one(db: PgPool) {
+	let f = Fx::new(db).await;
+	let (url, _vault) = fake_vault().await;
+	let environment = f.secrets(&url).await;
+	let id = f
+		.create(json!({
+			"template": "alpine", "secrets_environment_id": environment,
+			"env": [{ "key": "KEY", "value": "${{ secret.vault.team/app:key }}" }],
+		}))
+		.await;
+	// The value arrives in two pieces.
+	let (head, tail) = VALUE.split_at(VALUE.len() / 2);
+	*f.agent.exec.lock().unwrap() =
+		json!({ "chunks": [format!("key={head}"), format!("{tail} done")] });
+
+	let reader = f.api_token(&["read"]).await;
+	assert_eq!(stream(&f, &reader, id).await, Err(403));
+	assert!(f.agent.asked("stream").is_empty());
+
+	let runner = f.api_token(&["sandbox"]).await;
+	let (output, end) = stream(&f, &runner, id).await.unwrap();
+	assert_eq!(output, "key=[redacted] done");
+	assert_eq!(end["exit_code"], 3);
+	assert_eq!(f.agent.asked("stream")[0]["timeout_s"], 60);
+	let audited = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+		loop {
+			if let Some(entry) = f.audited("sandbox.exec").await.pop() {
+				return entry;
+			}
+			tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+		}
+	})
+	.await
+	.unwrap();
+	assert_eq!(audited, json!({ "cmd": "make", "exit_code": 3 }));
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_hours_a_sandbox_ran_are_metered_after_its_record_is_gone(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.create(alpine()).await;
+	// It ran for 90 minutes, ending an hour ago, across an hour boundary.
+	sqlx::query(
+		"UPDATE sandboxes SET
+			ran_at = date_trunc('hour', NOW()) - INTERVAL '2 hours 30 minutes',
+			ended_at = date_trunc('hour', NOW()) - INTERVAL '1 hour',
+			expires_at = NOW(), status = 'killed', removed = TRUE
+		WHERE id = $1",
+	)
+	.bind(id)
+	.execute(&f.db)
+	.await
+	.unwrap();
+	let (s, body) = f.send("DELETE", &format!("/{id}"), None).await;
+	assert_eq!(s, StatusCode::NO_CONTENT, "{body}");
+	let records = crate::quotas::metering::compute(&f.db, time::OffsetDateTime::now_utc())
+		.await
+		.unwrap();
+	let mut hours: Vec<f64> = records.iter().map(|r| r.sandbox_hours).collect();
+	hours.sort_by(f64::total_cmp);
+	assert_eq!(hours, [0.5, 1.0]);
 }

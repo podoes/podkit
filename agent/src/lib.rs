@@ -47,6 +47,7 @@ pub mod routes;
 pub mod runtimes;
 pub mod sandbox;
 pub mod sandbox_proxy;
+mod sandbox_stream;
 pub mod scan;
 pub mod source;
 pub mod sources;

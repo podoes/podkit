@@ -32,6 +32,17 @@ impl Redactor {
 		needles.sort_by_key(|n| std::cmp::Reverse(n.len()));
 	}
 
+	/// The same masking for output that arrives in pieces.
+	#[must_use]
+	pub fn scrubber(&self) -> outbound::scrub::Scrubber {
+		let needles = self.0.read().unwrap_or_else(PoisonError::into_inner);
+		outbound::scrub::Scrubber::new(
+			needles
+				.iter()
+				.map(|n| (n.clone().into_bytes(), MASK.as_bytes().to_vec())),
+		)
+	}
+
 	#[must_use]
 	pub fn apply<'a>(&self, text: &'a str) -> Cow<'a, str> {
 		let mut out = Cow::Borrowed(text);

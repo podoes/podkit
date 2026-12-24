@@ -24,6 +24,7 @@ use proto::sandbox::{
 	SandboxFiles, SandboxNetwork, SandboxProxy, SandboxSpec, SandboxState,
 };
 use tokio::io::AsyncWriteExt as _;
+use tokio::sync::mpsc;
 use tracing::warn;
 
 use crate::egress;
@@ -446,7 +447,19 @@ pub async fn ready(podman: &Podman, name: &str) -> Result<String, SandboxError> 
 		.unwrap_or_else(|| "/tmp".to_owned()))
 }
 
+/// One piece of a streamed command's output.
+#[derive(Debug)]
+pub struct Chunk {
+	/// Whether it came on standard error.
+	pub stderr: bool,
+	/// The bytes, as they came.
+	pub bytes: Vec<u8>,
+}
+
 struct Run<'a> {
+	/// Takes the output as it comes, in place of keeping it. A reader that goes away ends the
+	/// command.
+	sink: Option<&'a mpsc::Sender<Chunk>>,
 	argv: Vec<&'a str>,
 	env: Vec<String>,
 	cwd: Option<String>,
@@ -541,6 +554,8 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 	}
 
 	let mut out = Output::default();
+	let mut sent = [0_usize; 2];
+	let mut gone = false;
 	let mut first = FirstLine::default();
 	let mut poll = tokio::time::interval(POLL);
 	let mut ended: Option<Instant> = None;
@@ -548,15 +563,16 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 		tokio::select! {
 			item = output.next() => match item {
 				Some(Ok(LogOutput::StdOut { message } | LogOutput::Console { message })) => {
-					keep(&mut out.stdout, &message, run.cap, &mut out.truncated);
+					keep(&mut out.stdout, &message, run.cap - sent[0], &mut out.truncated);
 				}
 				Some(Ok(LogOutput::StdErr { message })) => {
 					let rest = first.strip(&message);
-					keep(&mut out.stderr, rest, run.cap, &mut out.truncated);
+					keep(&mut out.stderr, rest, run.cap - sent[1], &mut out.truncated);
 				}
 				Some(Ok(_)) => {}
 				Some(Err(_)) | None => break,
 			},
+			() = closed(run.sink) => gone = true,
 			_ = poll.tick() => {
 				if ended.is_some_and(|at| at.elapsed() >= DRAIN) {
 					break;
@@ -571,9 +587,35 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 				}
 			}
 		}
+		if let Some(sink) = run.sink {
+			for (stream, buffer) in [&mut out.stdout, &mut out.stderr].into_iter().enumerate() {
+				if buffer.is_empty() {
+					continue;
+				}
+				sent[stream] += buffer.len();
+				let chunk = Chunk {
+					stderr: stream == 1,
+					bytes: std::mem::take(buffer),
+				};
+				// A reader that stops reading must not hold the time limit off.
+				match tokio::time::timeout_at(deadline.into(), sink.send(chunk)).await {
+					Ok(Ok(())) => {}
+					Ok(Err(_)) => gone = true,
+					Err(_) => out.timed_out = true,
+				}
+			}
+		}
+		if gone || out.timed_out {
+			break;
+		}
 	}
 	drop(input);
 
+	if gone {
+		kill_since(podman, name, first.started).await?;
+		out.exit_code = 137;
+		return Ok(out);
+	}
 	if out.timed_out {
 		kill_since(podman, name, first.started).await?;
 		out.exit_code = 124;
@@ -597,6 +639,14 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 	}
 	out.exit_code = -1;
 	Ok(out)
+}
+
+/// Completes when nobody reads the stream any more.
+async fn closed(sink: Option<&mpsc::Sender<Chunk>>) {
+	match sink {
+		Some(sink) => sink.closed().await,
+		None => std::future::pending().await,
+	}
 }
 
 /// Kills what started since `since`. When that cannot be done, the sandbox is stopped: a command
@@ -635,6 +685,29 @@ pub async fn exec(
 	name: &str,
 	request: &SandboxExec,
 ) -> Result<SandboxExecResult, SandboxError> {
+	command(podman, name, request, None).await
+}
+
+/// As [`exec`], giving the output to `sink` as it comes; the answer's two streams are empty.
+/// Dropping the receiver kills the command.
+///
+/// # Errors
+/// As [`exec`].
+pub async fn exec_stream(
+	podman: &Podman,
+	name: &str,
+	request: &SandboxExec,
+	sink: &mpsc::Sender<Chunk>,
+) -> Result<SandboxExecResult, SandboxError> {
+	command(podman, name, request, Some(sink)).await
+}
+
+async fn command(
+	podman: &Podman,
+	name: &str,
+	request: &SandboxExec,
+	sink: Option<&mpsc::Sender<Chunk>>,
+) -> Result<SandboxExecResult, SandboxError> {
 	if request.cmd.is_empty() || request.cmd.len() > SANDBOX_MAX_CMD || request.cmd.contains('\0') {
 		return Err(SandboxError::Invalid(
 			"a command is between 1 byte and 64 KiB".to_owned(),
@@ -655,6 +728,7 @@ pub async fn exec(
 		podman,
 		name,
 		Run {
+			sink,
 			argv: vec!["sh", "-c", &request.cmd],
 			env: request
 				.env
@@ -694,6 +768,7 @@ async fn file_call<'a>(
 		podman,
 		name,
 		Run {
+			sink: None,
 			argv: vec!["sh", "-c", script, "sh", path, arg],
 			env: Vec::new(),
 			cwd: None,

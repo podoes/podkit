@@ -978,6 +978,8 @@ pub struct Bucket {
 	pub model_tokens: i64,
 	/// Minutes of builds.
 	pub build_minutes: f64,
+	/// Hours sandboxes ran.
+	pub sandbox_hours: f64,
 }
 
 /// The team's usage between `since` and `until`, oldest first; needs `read quota`.
@@ -1002,7 +1004,8 @@ pub async fn history(
 			COALESCE(SUM(gpu_hours), 0)::float8 AS gpu_hours,
 			COALESCE(SUM(egress_bytes), 0)::BIGINT AS egress_bytes,
 			COALESCE(SUM(model_tokens), 0)::BIGINT AS model_tokens,
-			COALESCE(SUM(build_minutes), 0)::float8 AS build_minutes
+			COALESCE(SUM(build_minutes), 0)::float8 AS build_minutes,
+			COALESCE(SUM(sandbox_hours), 0)::float8 AS sandbox_hours
 		FROM usage_records
 		WHERE team_id = $1 AND hour >= $2 AND hour < $3
 		GROUP BY 1 ORDER BY 1 LIMIT $4",
@@ -1016,7 +1019,7 @@ pub async fn history(
 	.await?)
 }
 
-const CSV_HEADER: &str = "time,cpu_seconds,memory_gb_hours,disk_gb_hours,gpu_hours,egress_bytes,model_tokens,build_minutes\r\n";
+const CSV_HEADER: &str = "time,cpu_seconds,memory_gb_hours,disk_gb_hours,gpu_hours,egress_bytes,model_tokens,build_minutes,sandbox_hours\r\n";
 
 /// `buckets` as CSV: numbers and times only, so nothing needs quoting.
 #[must_use]
@@ -1026,7 +1029,7 @@ pub fn to_csv(buckets: &[Bucket]) -> String {
 		let time = b.at.format(&Rfc3339).unwrap_or_default();
 		let _ = write!(
 			out,
-			"{time},{:.1},{:.4},{:.4},{:.4},{},{},{:.2}\r\n",
+			"{time},{:.1},{:.4},{:.4},{:.4},{},{},{:.2},{:.4}\r\n",
 			b.cpu_seconds,
 			b.memory_gb_hours,
 			b.disk_gb_hours,
@@ -1034,6 +1037,7 @@ pub fn to_csv(buckets: &[Bucket]) -> String {
 			b.egress_bytes,
 			b.model_tokens,
 			b.build_minutes,
+			b.sandbox_hours,
 		);
 	}
 	out
@@ -1085,5 +1089,12 @@ pub async fn purge(db: &PgPool) {
 			.await;
 	if let Err(e) = result {
 		tracing::warn!("failed to purge old usage records: {e}");
+	}
+	// Metered within a day of ending; kept a week for a server that was off.
+	let runs = sqlx::query("DELETE FROM sandbox_runs WHERE ended_at < NOW() - INTERVAL '7 days'")
+		.execute(db)
+		.await;
+	if let Err(e) = runs {
+		tracing::warn!("failed to purge old sandbox runs: {e}");
 	}
 }

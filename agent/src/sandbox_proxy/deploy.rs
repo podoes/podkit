@@ -22,7 +22,7 @@ use proto::sandbox::{SandboxBlocks, SandboxSpec};
 use time::OffsetDateTime;
 
 use super::certs::Authority;
-use super::{Binding, CONFIG, Config, PORT};
+use super::{Binding, CONFIG, Config, PORT, ROOTS};
 use crate::egress;
 use crate::model_download::IMAGE;
 use crate::podman::{ContainerSpec, Podman};
@@ -226,6 +226,14 @@ pub async fn start(
 	};
 	made.await
 		.map_err(|e| failed("making the proxy's folder", e))?;
+	// The operator's authorities for upstreams that no public one signs.
+	match tokio::fs::read(root.join(ROOTS)).await {
+		Ok(pem) => tokio::fs::write(folder.join(ROOTS), pem)
+			.await
+			.map_err(|e| failed("copying the server's authorities", e))?,
+		Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+		Err(e) => return Err(failed("reading the server's authorities", e)),
+	}
 	write(
 		&folder.join(CONFIG),
 		&Config {

@@ -20,7 +20,7 @@ use super::{
 	DEFAULT_PIDS, Injected, MAX_LIFETIME_S, RUNTIMES, Sandbox, SandboxNetwork, Status, Workspace,
 	container_name, templates::TEMPLATES,
 };
-use crate::agents::AgentClient;
+use crate::agents::{AgentClient, AgentTerminal};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::auth::tokens::{Ceiling, Scope};
@@ -971,7 +971,7 @@ async fn launch(
 		return made;
 	}
 	let running = sqlx::query(
-		"UPDATE sandboxes SET status = 'running', last_activity_at = NOW()
+		"UPDATE sandboxes SET status = 'running', last_activity_at = NOW(), ran_at = NOW()
 		WHERE id = $1 AND status = 'creating'",
 	)
 	.bind(id)
@@ -1115,6 +1115,17 @@ pub async fn delete(s: &AppState, caller: &Caller, team: TeamId, id: SandboxId) 
 				.to_owned(),
 		));
 	}
+	// Its hours are still to be metered once the record is gone.
+	sqlx::query(
+		"INSERT INTO sandbox_runs (sandbox_id, team_id, started_at, ended_at)
+		SELECT id, team_id, ran_at, LEAST(COALESCE(ended_at, NOW()), expires_at)
+		FROM sandboxes WHERE id = $1 AND team_id = $2 AND ran_at IS NOT NULL
+		ON CONFLICT DO NOTHING",
+	)
+	.bind(id)
+	.bind(team)
+	.execute(&s.db)
+	.await?;
 	sqlx::query("DELETE FROM sandboxes WHERE id = $1 AND team_id = $2")
 		.bind(id)
 		.bind(team)
@@ -1393,6 +1404,52 @@ pub struct Command {
 	pub timeout: Option<u32>,
 }
 
+/// The agent's request for a command, checked.
+fn request_of(command: Command) -> AppResult<SandboxExec> {
+	let timeout_s = command.timeout.unwrap_or(DEFAULT_EXEC_TIMEOUT_S);
+	if !(1..=SANDBOX_MAX_EXEC_S).contains(&timeout_s) {
+		return Err(invalid("a timeout is between 1 and 600 seconds"));
+	}
+	if command.cmd.trim().is_empty() || command.cmd.len() > SANDBOX_MAX_CMD {
+		return Err(invalid("a command is between 1 byte and 64 KiB"));
+	}
+	Ok(SandboxExec {
+		cmd: command.cmd,
+		cwd: command.cwd,
+		env: command.env.into_iter().collect(),
+		timeout_s,
+	})
+}
+
+/// Writes down a command that ran, with the sandbox's secret values masked in its line.
+async fn audit_exec(
+	s: &AppState,
+	caller: UserId,
+	sandbox: &Sandbox,
+	redactor: &Redactor,
+	cmd: &str,
+	exit_code: Option<i64>,
+) {
+	let mut line = redactor.apply(cmd).into_owned();
+	if line.len() > AUDITED_CMD {
+		line.truncate(line.floor_char_boundary(AUDITED_CMD));
+		line.push('\u{2026}');
+	}
+	let mut diff = Diff::new().set("cmd", line);
+	if let Some(exit_code) = exit_code {
+		diff = diff.set("exit_code", exit_code);
+	}
+	audit::log(
+		&s.db,
+		caller,
+		sandbox.team_id,
+		"sandbox.exec",
+		Target::new("sandbox", sandbox.id).named(&sandbox.name),
+		diff,
+	)
+	.await;
+}
+
 /// Runs a command line in the sandbox. The command line is audited, with the sandbox's secret
 /// values masked; the output is masked too and kept nowhere.
 ///
@@ -1405,29 +1462,17 @@ pub async fn exec(
 	id: SandboxId,
 	command: Command,
 ) -> AppResult<SandboxExecResult> {
-	let timeout_s = command.timeout.unwrap_or(DEFAULT_EXEC_TIMEOUT_S);
-	if !(1..=SANDBOX_MAX_EXEC_S).contains(&timeout_s) {
-		return Err(invalid("a timeout is between 1 and 600 seconds"));
-	}
-	if command.cmd.trim().is_empty() || command.cmd.len() > SANDBOX_MAX_CMD {
-		return Err(invalid("a command is between 1 byte and 64 KiB"));
-	}
+	let request = request_of(command)?;
 	let (sandbox, client) = usable(s, caller, team, id).await?;
 	let redactor = redactor(s, id).await?;
-	touch(&s.db, id, timeout_s).await;
-	let request = SandboxExec {
-		cmd: command.cmd.clone(),
-		cwd: command.cwd,
-		env: command.env.into_iter().collect(),
-		timeout_s,
-	};
+	touch(&s.db, id, request.timeout_s).await;
 	let body = serde_json::to_vec(&request).map_err(|_| ServerError::Internal)?;
 	let answer = client
 		.sandbox(
 			Method::POST,
 			&format!("/v1/sandboxes/{}/exec", sandbox.container()),
 			Some(body.into()),
-			Duration::from_secs(u64::from(timeout_s)) + EXEC_GRACE,
+			Duration::from_secs(u64::from(request.timeout_s)) + EXEC_GRACE,
 		)
 		.await
 		.and_then(|bytes| {
@@ -1437,28 +1482,57 @@ pub async fn exec(
 			})
 		});
 	touch(&s.db, id, 0).await;
-	let mut line = redactor.apply(&command.cmd).into_owned();
-	if line.len() > AUDITED_CMD {
-		line.truncate(line.floor_char_boundary(AUDITED_CMD));
-		line.push('…');
-	}
-	let mut diff = Diff::new().set("cmd", line);
-	if let Ok(result) = &answer {
-		diff = diff.set("exit_code", result.exit_code);
-	}
-	audit::log(
-		&s.db,
-		caller.user,
-		team,
-		"sandbox.exec",
-		Target::new("sandbox", id).named(&sandbox.name),
-		diff,
-	)
-	.await;
+	let exit_code = answer.as_ref().ok().map(|r| r.exit_code);
+	audit_exec(s, caller.user, &sandbox, &redactor, &request.cmd, exit_code).await;
 	let mut result = answer?;
 	result.stdout = redactor.apply(&result.stdout).into_owned();
 	result.stderr = redactor.apply(&result.stderr).into_owned();
 	Ok(result)
+}
+
+/// A streamed command that may run: who, where, and the socket to the agent.
+pub struct Opened {
+	pub agent: AgentTerminal,
+	pub redactor: Redactor,
+	sandbox: Sandbox,
+	user: UserId,
+}
+
+/// Everything [`exec`] checks, before the caller's socket is taken.
+///
+/// # Errors
+/// As [`exec`].
+pub async fn open_stream(
+	s: &AppState,
+	caller: &Caller,
+	team: TeamId,
+	id: SandboxId,
+) -> AppResult<Opened> {
+	let (sandbox, client) = usable(s, caller, team, id).await?;
+	Ok(Opened {
+		agent: client.sandbox_stream(&sandbox.container()).await?,
+		redactor: redactor(s, id).await?,
+		sandbox,
+		user: caller.user,
+	})
+}
+
+impl Opened {
+	/// The command as the agent's first message, and the idle timeout put off while it runs.
+	///
+	/// # Errors
+	/// The command is wrong.
+	pub async fn start(&self, s: &AppState, command: Command) -> AppResult<SandboxExec> {
+		let request = request_of(command)?;
+		touch(&s.db, self.sandbox.id, request.timeout_s).await;
+		Ok(request)
+	}
+
+	/// Audits a command that was sent, however it ended.
+	pub async fn finish(&self, s: &AppState, cmd: &str, exit_code: Option<i64>) {
+		touch(&s.db, self.sandbox.id, 0).await;
+		audit_exec(s, self.user, &self.sandbox, &self.redactor, cmd, exit_code).await;
+	}
 }
 
 fn check_path(path: &str) -> AppResult<()> {

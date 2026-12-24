@@ -8,7 +8,9 @@ ALTER TABLE sandboxes
 	-- Which variable is put into which header of which host; never a value.
 	ADD COLUMN injections JSONB NOT NULL DEFAULT '[]',
 	-- The API token that made it, for that token's count of sandboxes.
-	ADD COLUMN token_id BIGINT;
+	ADD COLUMN token_id BIGINT,
+	-- When its container ran; NULL when it never did, which costs nothing.
+	ADD COLUMN ran_at TIMESTAMPTZ;
 
 -- What a token with the `sandbox` scope may ask for at most; NULL for no ceiling.
 ALTER TABLE api_tokens ADD COLUMN sandbox_ceiling JSONB;

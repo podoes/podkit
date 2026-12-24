@@ -13,6 +13,7 @@ use crate::ids::{SandboxId, ServerId, TeamId, UserId};
 
 pub mod routes;
 pub mod service;
+mod stream;
 pub mod sweeper;
 pub mod templates;
 

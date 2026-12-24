@@ -23,6 +23,7 @@ mod predeploy;
 mod proxy;
 mod quadlet;
 mod requests;
+mod sandbox_allowlist;
 mod sandboxes;
 mod secrets;
 mod servers;
@@ -73,6 +74,10 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("deployments.predeploy.live", scenario!(predeploy::live)),
 	("apps.requests.live", scenario!(requests::live)),
 	("sandboxes.live", scenario!(sandboxes::live)),
+	(
+		"sandboxes.allowlist.live",
+		scenario!(sandbox_allowlist::live),
+	),
 	("servers.containers.live", scenario!(host_containers::live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("canvas.batch.apply", scenario!(canvas::batch_apply)),

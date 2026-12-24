@@ -18,6 +18,7 @@
 //! - **Egress bytes**: the proxy's outgoing byte rate for the resource (the HTTP series of the
 //!   charts card) × 300 s per slot. Resources without HTTP traffic have none.
 //! - **Model tokens**: `model_usage`, which the status sync fills from the gateway.
+//! - **Sandbox hours**: the time each sandbox's container ran, from the sandbox's record.
 //! - **Build minutes**: the time git-built applications spent between a deployment's start and
 //!   finish, counted in the hour the deployment started.
 //!
@@ -52,6 +53,8 @@ pub struct Record {
 	pub model_tokens: i64,
 	/// Build time.
 	pub build_minutes: f64,
+	/// Time sandboxes ran, summed over them.
+	pub sandbox_hours: f64,
 }
 
 /// The first instant of the hour `at` is in.
@@ -97,45 +100,63 @@ parts AS (
 		COALESCE(cpu, 0) / 100.0 * threads * 300.0 AS cpu_seconds,
 		COALESCE(mem, 0) / 1073741824.0 / 12.0 AS memory_gb_hours,
 		0::float8 AS disk_gb_hours, 0::float8 AS gpu_hours, 0::float8 AS egress_bytes,
-		0::float8 AS model_tokens, 0::float8 AS build_minutes
+		0::float8 AS model_tokens, 0::float8 AS build_minutes, 0::float8 AS sandbox_hours
 	FROM cpu_slots
 	UNION ALL
 	SELECT team_id, date_trunc('hour', slot, 'UTC'), 0, 0,
 		COALESCE(vol, 0) / 1073741824.0 / 12.0,
 		CASE WHEN COALESCE(vram, 0) > 0 THEN 1.0 / 12.0 ELSE 0 END,
-		COALESCE(out_rate, 0) * 300.0, 0, 0
+		COALESCE(out_rate, 0) * 300.0, 0, 0, 0
 	FROM ext_slots
 	UNION ALL
-	SELECT team_id, hour, 0, 0, 0, 0, 0, (input_tokens + output_tokens)::float8, 0
+	SELECT team_id, hour, 0, 0, 0, 0, 0, (input_tokens + output_tokens)::float8, 0, 0
 	FROM model_usage WHERE team_id IS NOT NULL AND hour >= $1 AND hour < $2
 	UNION ALL
 	SELECT p.team_id, date_trunc('hour', d.started_at, 'UTC'), 0, 0, 0, 0, 0, 0,
-		EXTRACT(EPOCH FROM (d.finished_at - d.started_at))::float8 / 60.0
+		EXTRACT(EPOCH FROM (d.finished_at - d.started_at))::float8 / 60.0, 0
 	FROM deployments d
 		JOIN applications a ON a.id = d.application_id
 		JOIN projects p ON p.id = a.project_id
 	WHERE a.source_kind = 'git' AND d.finished_at IS NOT NULL
 		AND d.started_at >= $1 AND d.started_at < $2
+	UNION ALL
+	SELECT r.team_id, h.hour, 0, 0, 0, 0, 0, 0, 0,
+		EXTRACT(EPOCH FROM (LEAST(r.ended_at, h.hour + INTERVAL '1 hour')
+			- GREATEST(r.started_at, h.hour)))::float8 / 3600.0
+	FROM (
+		SELECT team_id, ran_at AS started_at,
+			LEAST(COALESCE(ended_at, $2), expires_at) AS ended_at
+		FROM sandboxes WHERE ran_at IS NOT NULL
+		UNION ALL
+		SELECT team_id, started_at, ended_at FROM sandbox_runs
+	) r
+	CROSS JOIN LATERAL generate_series(
+		GREATEST(date_trunc('hour', r.started_at, 'UTC'), $1),
+		LEAST(r.ended_at, $2) - INTERVAL '1 microsecond',
+		INTERVAL '1 hour'
+	) AS h (hour)
+	WHERE r.ended_at > $1 AND r.started_at < $2
 ),
 total AS (
 	SELECT x.team_id, x.hour,
 		SUM(cpu_seconds) AS cpu_seconds, SUM(memory_gb_hours) AS memory_gb_hours,
 		SUM(disk_gb_hours) AS disk_gb_hours, SUM(gpu_hours) AS gpu_hours,
 		ROUND(SUM(egress_bytes))::BIGINT AS egress_bytes,
-		ROUND(SUM(model_tokens))::BIGINT AS model_tokens, SUM(build_minutes) AS build_minutes
+		ROUND(SUM(model_tokens))::BIGINT AS model_tokens, SUM(build_minutes) AS build_minutes,
+		SUM(sandbox_hours) AS sandbox_hours
 	FROM parts x JOIN teams t ON t.id = x.team_id
 	GROUP BY x.team_id, x.hour
 )
 INSERT INTO usage_records (team_id, hour, cpu_seconds, memory_gb_hours, disk_gb_hours, gpu_hours,
-	egress_bytes, model_tokens, build_minutes)
+	egress_bytes, model_tokens, build_minutes, sandbox_hours)
 SELECT team_id, hour, cpu_seconds, memory_gb_hours, disk_gb_hours, gpu_hours,
-	egress_bytes, model_tokens, build_minutes
+	egress_bytes, model_tokens, build_minutes, sandbox_hours
 FROM total
 WHERE cpu_seconds > 0 OR memory_gb_hours > 0 OR disk_gb_hours > 0 OR gpu_hours > 0
-	OR egress_bytes > 0 OR model_tokens > 0 OR build_minutes > 0
+	OR egress_bytes > 0 OR model_tokens > 0 OR build_minutes > 0 OR sandbox_hours > 0
 ON CONFLICT (team_id, hour) DO NOTHING
 RETURNING team_id, hour, cpu_seconds, memory_gb_hours, disk_gb_hours, gpu_hours,
-	egress_bytes, model_tokens, build_minutes";
+	egress_bytes, model_tokens, build_minutes, sandbox_hours";
 
 /// Writes the usage records still missing for the last 24 complete hours before `now` and
 /// returns the new ones.

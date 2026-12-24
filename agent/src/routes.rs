@@ -90,6 +90,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 			get(sandbox_state).delete(sandbox_delete),
 		)
 		.route("/v1/sandboxes/{name}/exec", post(sandbox_exec))
+		.route("/v1/sandboxes/{name}/exec/stream", get(sandbox_stream))
 		.route(
 			"/v1/sandboxes/{name}/file",
 			get(sandbox_read)
@@ -458,6 +459,17 @@ async fn sandbox_exec(
 		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
 		.map(Json)
 		.map_err(ApiError::from)
+}
+
+/// A command whose output comes as it is written; see [`crate::sandbox_stream`].
+async fn sandbox_stream(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	ws: WebSocketUpgrade,
+) -> Response {
+	let podman = ctx.podman();
+	ws.max_message_size(4 * proto::sandbox::SANDBOX_MAX_CMD)
+		.on_upgrade(move |socket| crate::sandbox_stream::serve(podman, name, socket))
 }
 
 #[derive(Debug, Deserialize)]

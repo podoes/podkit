@@ -51,13 +51,11 @@ impl Agent {
 
 fn serve_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
-	agent.features.lock().unwrap().extend(
-		[
-			proto::FEATURE_SANDBOXES,
-			proto::FEATURE_SANDBOX_ALLOWLIST,
-		]
-		.map(str::to_owned),
-	);
+	agent
+		.features
+		.lock()
+		.unwrap()
+		.extend([proto::FEATURE_SANDBOXES, proto::FEATURE_SANDBOX_ALLOWLIST].map(str::to_owned));
 	*agent.exec.lock().unwrap() = json!({
 		"stdout": "", "stderr": "", "exit_code": 0, "timed_out": false, "truncated": false
 	});
@@ -129,6 +127,26 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 					StatusCode::NO_CONTENT
 				},
 			),
+		)
+		.route(
+			"/v1/sandboxes/{name}/exec/stream",
+			get(|State(a): State<Arc<Agent>>, ws: axum::extract::WebSocketUpgrade| async move {
+				ws.on_upgrade(move |mut socket| async move {
+					use axum::extract::ws::Message;
+					let Some(Ok(Message::Text(command))) = socket.recv().await else {
+						return;
+					};
+					a.record("stream", serde_json::from_str(command.as_str()).unwrap());
+					let chunks = a.exec.lock().unwrap()["chunks"].clone();
+					for chunk in chunks.as_array().into_iter().flatten() {
+						let mut bytes = vec![1];
+						bytes.extend(chunk.as_str().unwrap().as_bytes());
+						let _ = socket.send(Message::Binary(bytes.into())).await;
+					}
+					let end = json!({ "exit_code": 3, "timed_out": false, "truncated": false });
+					let _ = socket.send(Message::Text(end.to_string().into())).await;
+				})
+			}),
 		)
 		.route(
 			"/v1/containers",

@@ -29,7 +29,7 @@ use podkit_core::audit::service::{self as audit, Filter};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{SandboxId, ServerId, TeamId};
-use podkit_core::sandboxes::service::{self, Caller, Command, NewSandbox, Variable};
+use podkit_core::sandboxes::service::{self, Caller, Command, Inject, NewSandbox, Variable};
 use podkit_core::sandboxes::templates::TEMPLATES;
 use podkit_core::sandboxes::{
 	DEFAULT_LIFETIME_S, RUNTIMES, Sandbox, SandboxNetwork, Status, Workspace, isolation, routes,
@@ -43,6 +43,9 @@ mod tests;
 
 /// What "Add 30 min" adds to the idle timeout.
 const MORE_IDLE_S: i32 = 30 * 60;
+/// What the allow list of a new sandbox starts with.
+const REGISTRIES: &str =
+	"pypi.org\nfiles.pythonhosted.org\nregistry.npmjs.org\nindex.crates.io\nstatic.crates.io";
 /// Ten megabytes of file and the multipart around it.
 const UPLOAD_LIMIT: usize = 11 << 20;
 
@@ -59,6 +62,8 @@ pub fn router() -> Router<AppState> {
 			post(upload).layer(DefaultBodyLimit::max(UPLOAD_LIMIT)),
 		)
 		.route(&format!("{ONE}/extend"), post(extend))
+		.route(&format!("{ONE}/allow"), post(save_allow))
+		.route(&format!("{ONE}/allow-blocked"), post(allow_blocked))
 		.route(&format!("{ONE}/stop"), post(stop))
 		.route(&format!("{ONE}/delete"), post(remove))
 }
@@ -189,6 +194,8 @@ fn new_form(team: TeamId, servers: &[servers::Server], allowed: Option<&[String]
 		"sb_network": "none",
 		"sb_tmpfs": false,
 		"sb_env": "",
+		"sb_allow": REGISTRIES,
+		"sb_inject": "",
 	});
 	let classes: Vec<&str> = RUNTIMES
 		.into_iter()
@@ -234,8 +241,21 @@ fn new_form(team: TeamId, servers: &[servers::Server], allowed: Option<&[String]
 			}
 			(radio_cards("Network", &html! {
 				(radio_card("network", "none", "No network", Some("Can't reach anything."), true, Some("sb_network")))
+				(radio_card("network", "allowlist", "Listed hosts only", Some("Through a proxy, to the names below."), false, Some("sb_network")))
 				(radio_card("network", "open", "Open", Some("The public internet. Never private addresses or this server."), false, Some("sb_network")))
 			}))
+			div class="flex flex-col gap-4" data-show="$sb_network === 'allowlist'" style="display: none" {
+				label class=(LABEL) {
+					"Allowed hosts"
+					textarea class={ (INPUT) " font-mono" } rows="5" spellcheck="false" "data-bind"="sb_allow" {}
+					span class="ui-hint" { "One per line: " code { "api.example.com" } ", " code { "*.example.com" } " for the names below it, and " code { ":port" } " for another than 443 and 80." }
+				}
+				label class=(LABEL) {
+					"Secrets the sandbox uses without reading"
+					textarea class={ (INPUT) " font-mono" } rows="2" spellcheck="false" placeholder="TOKEN api.github.com Authorization" "data-bind"="sb_inject" {}
+					span class="ui-hint" { "One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host." }
+				}
+			}
 			div class="ui-later-row" {
 				label class=(LABEL) {
 					"Server"
@@ -326,6 +346,37 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 	Ok(app_page(&ctx, "Sandboxes", &[("Sandboxes", None)], &body))
 }
 
+fn lines(sent: &Value, key: &str) -> Vec<String> {
+	sent[key]
+		.as_str()
+		.unwrap_or_default()
+		.lines()
+		.map(str::trim)
+		.filter(|l| !l.is_empty())
+		.map(str::to_owned)
+		.collect()
+}
+
+/// Puts each `variable host [header]` line on the variable it names.
+fn inject_into(env: &mut [Variable], rows: &[String]) -> Result<(), ServerError> {
+	for row in rows {
+		let mut words = row.split_whitespace();
+		let (Some(key), Some(host)) = (words.next(), words.next()) else {
+			return Err(ServerError::Validation(
+				"Write each as: variable host header.".to_owned(),
+			));
+		};
+		let variable = env.iter_mut().find(|v| v.key == key).ok_or_else(|| {
+			ServerError::Validation(format!("{key} is not one of the variables below."))
+		})?;
+		variable.inject = Some(Inject {
+			host: host.to_owned(),
+			header: words.next().map(str::to_owned),
+		});
+	}
+	Ok(())
+}
+
 fn field(sent: &Value, key: &str) -> String {
 	sent[key].as_str().unwrap_or_default().trim().to_owned()
 }
@@ -352,7 +403,17 @@ fn new_of(sent: &Value) -> Result<NewSandbox, ServerError> {
 				inject: None,
 			})
 		})
-		.collect::<Result<_, ServerError>>()?;
+		.collect::<Result<Vec<_>, ServerError>>()?;
+	let network =
+		SandboxNetwork::parse(&field(sent, "sb_network")).ok_or_else(|| pick("a network"))?;
+	let mut env = env;
+	// The fields are hidden, and keep their text, for another network.
+	let allow = if network == SandboxNetwork::Allowlist {
+		inject_into(&mut env, &lines(sent, "sb_inject"))?;
+		lines(sent, "sb_allow")
+	} else {
+		Vec::new()
+	};
 	Ok(NewSandbox {
 		name: some("sb_name"),
 		server_id: some("sb_server")
@@ -361,8 +422,8 @@ fn new_of(sent: &Value) -> Result<NewSandbox, ServerError> {
 		image: template.is_none().then(|| field(sent, "sb_image")),
 		template,
 		runtime: some("sb_runtime"),
-		network: SandboxNetwork::parse(&field(sent, "sb_network"))
-			.ok_or_else(|| pick("a network"))?,
+		network,
+		allow,
 		cpu: Some(cpu.parse().map_err(|_| pick("a size"))?),
 		memory_mb: Some(memory.parse().map_err(|_| pick("a size"))?),
 		lifetime_s: Some(
@@ -531,7 +592,22 @@ async fn page(
 		None
 	};
 	let history = activity(&s, &ctx, id).await;
-	let signals = json!({ "_error": "", "sb_cmd": "", "sb_dir": directory });
+	let network = if sandbox.network.0 == SandboxNetwork::Allowlist {
+		let seen = service::network(&s, &caller(&ctx), ctx.team.id, id)
+			.await
+			.map_err(|e| error::page(&ctx, &e))?;
+		Some(network_card(
+			&base,
+			&seen,
+			running && can(&ctx, Action::Update),
+		))
+	} else {
+		None
+	};
+	let signals = json!({
+		"_error": "", "sb_cmd": "", "sb_dir": directory,
+		"sb_allow": sandbox.allow.join("\n"), "sb_host": "",
+	});
 	let body = html! {
 		div class="ui-wide ui-later-page" data-signals=(signals.to_string()) {
 			(page_head(&sandbox.name, Some(&lede), Some(&actions)))
@@ -551,6 +627,7 @@ async fn page(
 					(files_card(&base, directory))
 				}
 			}
+			@if let Some(network) = &network { (network) }
 			@if let Some(shell) = &shell {
 				(card(&html! {
 					(card_section("Terminal", None, None))
@@ -565,6 +642,108 @@ async fn page(
 		(sandbox.name.as_str(), None),
 	];
 	Ok(app_page(&ctx, &sandbox.name, &crumbs, &body))
+}
+
+/// The allow list, the credentials and what the proxy refused. Host names among the refused are
+/// whatever the sandbox asked for.
+fn network_card(base: &str, seen: &service::Network, edit: bool) -> Markup {
+	let save = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/allow"))
+	);
+	let rows: Vec<Vec<Markup>> = seen
+		.recent
+		.iter()
+		.rev()
+		.map(|b| {
+			let entry = match b.port {
+				443 | 80 => b.host.clone(),
+				port => format!("{}:{port}", b.host),
+			};
+			// Only what the list could hold is offered.
+			let addable = outbound::allow::Rule::parse(&entry)
+				.is_ok_and(|r| !r.below && !seen.allow.contains(&r.to_string()));
+			let click = format!(
+				"$sb_host = {}; @post({})",
+				js_string(&entry),
+				js_string(&format!("{base}/allow-blocked"))
+			);
+			vec![
+				html! { span class="ui-mono break-all" { (b.host) } },
+				html! { (b.port) },
+				html! { (b.reason) },
+				html! {
+					@if edit && addable {
+						button type="button" class=(button_class(Variant::Outline, Size::Sm))
+							aria-label={ "Allow " (entry) } "data-on:click"=(click) { "Allow" }
+					}
+				},
+			]
+		})
+		.collect();
+	card(&html! {
+		(card_section("Network", Some("Reaches the hosts below through its proxy, and nothing else."), None))
+		(card_content(&html! {
+			@if edit {
+				form class="flex flex-col gap-2" "data-on:submit"=(save) {
+					label class=(LABEL) {
+						"Allowed hosts"
+						textarea class={ (INPUT) " font-mono" } rows="5" spellcheck="false" "data-bind"="sb_allow" {}
+					}
+					div class="flex justify-end" {
+						button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Save list" }
+					}
+				}
+			} @else {
+				ul class="ui-mono break-all" {
+					@for host in &seen.allow { li { (host) } }
+				}
+				@if seen.allow.is_empty() { p class="text-muted-foreground" { "No hosts." } }
+			}
+			@for i in &seen.injections {
+				p class="ui-hint break-all" { code { (i.variable) } " is added as " code { (i.header) } " to requests to " code { (i.host) } "." }
+			}
+			@if seen.blocked > 0 {
+				p { (seen.blocked) " refused since the proxy started. The latest:" }
+				(table("sandbox-blocked", "Refused connections", &["Host", "Port", "Why", "Allow"], &rows))
+			} @else {
+				p class="ui-hint" { "Nothing was refused." }
+			}
+			(form_error())
+		}))
+	})
+}
+
+async fn change_allow(
+	s: &AppState,
+	ctx: &TeamCtx,
+	id: SandboxId,
+	change: service::AllowChange<'_>,
+) -> Response {
+	match service::set_allow(s, &caller(ctx), ctx.team.id, id, change).await {
+		Ok(_) => sse::reload().into_response(),
+		Err(e) => error::action(&e),
+	}
+}
+
+async fn save_allow(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, id)): OnePath,
+	ReadSignals(sent): ReadSignals<Value>,
+) -> Response {
+	let entries = lines(&sent, "sb_allow");
+	change_allow(&s, &ctx, id, service::AllowChange::Set(&entries)).await
+}
+
+async fn allow_blocked(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, id)): OnePath,
+	ReadSignals(sent): ReadSignals<Value>,
+) -> Response {
+	let entry = field(&sent, "sb_host");
+	change_allow(&s, &ctx, id, service::AllowChange::Add(&entry)).await
 }
 
 async fn run(

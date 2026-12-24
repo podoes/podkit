@@ -172,6 +172,25 @@ pub struct SandboxExec {
 	pub timeout_s: u32,
 }
 
+/// The first byte of a binary message of a streamed command: standard output.
+pub const SANDBOX_STREAM_STDOUT: u8 = 1;
+/// The first byte of a binary message of a streamed command: standard error.
+pub const SANDBOX_STREAM_STDERR: u8 = 2;
+
+/// The last, text message of a streamed command.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SandboxStreamEnd {
+	/// The exit status; 124 when it timed out.
+	pub exit_code: i64,
+	/// Whether the time limit killed it.
+	pub timed_out: bool,
+	/// Whether a stream was cut at [`SANDBOX_MAX_OUTPUT`].
+	pub truncated: bool,
+	/// Why it did not run, or why its end is unknown.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub error: Option<String>,
+}
+
 /// What a command did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SandboxExecResult {
