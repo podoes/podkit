@@ -4,6 +4,7 @@ pub mod aardvark;
 mod backup;
 pub mod build;
 pub mod build_cache;
+pub mod bundle;
 mod busy;
 pub mod canary;
 pub mod cron;

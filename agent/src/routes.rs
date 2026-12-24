@@ -129,6 +129,13 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/volume-backups/dump", post(volume_dump))
 		.route("/v1/volume-backups/upload", post(volume_upload))
 		.route("/v1/volume-backups/restore", post(volume_restore))
+		.route("/v1/bundle/measure", post(bundle_measure))
+		.route(
+			"/v1/bundle/file",
+			get(bundle_read).put(bundle_write).delete(bundle_delete),
+		)
+		.route("/v1/bundle/restore-volume", post(bundle_restore_volume))
+		.route("/v1/bundle/restore-database", post(bundle_restore_database))
 		.route("/v1/model-downloads", post(model_download_route))
 		.route("/v1/probes", post(probe_route))
 		.route("/v1/ingress/ensure", post(ensure_ingress))
@@ -379,6 +386,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_SANDBOXES.to_owned(),
 			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
 			proto::FEATURE_REQUEST_LOG.to_owned(),
+			proto::bundle::FEATURE_BUNDLE.to_owned(),
 			proto::host::FEATURE_HOST_CONTAINERS.to_owned(),
 		],
 		rootless,
@@ -1654,6 +1662,86 @@ async fn volume_restore(
 	Json(req): Json<VolumeRestoreRequest>,
 ) -> Response {
 	ndjson(move |tx| crate::volume_backup::restore(ctx, req, tx))
+}
+
+fn bundle_path(ctx: &Ctx, path: &str) -> Result<std::path::PathBuf, ApiError> {
+	crate::bundle::staged(ctx, path).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))
+}
+
+async fn bundle_measure(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::bundle::StagedPath>,
+) -> Result<Json<proto::bundle::StagedFile>, ApiError> {
+	let path = bundle_path(&ctx, &req.path)?;
+	// Made by this agent from its own volume or database: nothing to bound.
+	tokio::task::spawn_blocking(move || crate::bundle::measure(&path, u64::MAX))
+		.await
+		.map_err(std::io::Error::other)
+		.and_then(|r| r)
+		.map(Json)
+		.map_err(|e| {
+			ApiError::new(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				format!("could not measure the file: {e}"),
+			)
+		})
+}
+
+async fn bundle_read(
+	State(ctx): State<Arc<Ctx>>,
+	Query(q): Query<proto::bundle::StagedPath>,
+) -> Result<Response, ApiError> {
+	let path = bundle_path(&ctx, &q.path)?;
+	let file = tokio::fs::File::open(path)
+		.await
+		.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "no such file"))?;
+	Ok(Body::from_stream(tokio_util::io::ReaderStream::new(file)).into_response())
+}
+
+#[derive(Deserialize)]
+struct BundleWrite {
+	name: String,
+	size: u64,
+	raw_bytes: u64,
+}
+
+async fn bundle_write(
+	State(ctx): State<Arc<Ctx>>,
+	Query(q): Query<BundleWrite>,
+	body: Body,
+) -> Result<Json<proto::bundle::StagedFile>, ApiError> {
+	crate::bundle::receive(&ctx, &q.name, q.size, q.raw_bytes, body.into_data_stream())
+		.await
+		.map(Json)
+		.map_err(|m| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, m))
+}
+
+async fn bundle_delete(
+	State(ctx): State<Arc<Ctx>>,
+	Query(q): Query<proto::bundle::StagedPath>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+	let path = bundle_path(&ctx, &q.path)?;
+	match tokio::fs::remove_file(path).await {
+		Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(ApiError::new(
+			StatusCode::INTERNAL_SERVER_ERROR,
+			format!("could not remove the file: {e}"),
+		)),
+		_ => Ok(Json(serde_json::json!({}))),
+	}
+}
+
+async fn bundle_restore_volume(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::bundle::RestoreStagedVolume>,
+) -> Response {
+	ndjson(move |tx| crate::bundle::restore_volume(ctx, req, tx))
+}
+
+async fn bundle_restore_database(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::bundle::RestoreStagedDatabase>,
+) -> Response {
+	ndjson(move |tx| crate::bundle::restore_database(ctx, req, tx))
 }
 
 async fn gateway_config(

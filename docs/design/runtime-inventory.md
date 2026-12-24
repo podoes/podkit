@@ -39,7 +39,7 @@ Engine API calls (bollard):
 - `stop_container`: `agent/src/podman.rs` (`stop`)
 - `stop_container`: `agent/src/podman.rs` (`stop_within`)
 - `upload_to_container`: `agent/src/backup.rs` (`restore_via_upload`)
-- `upload_to_container`: `agent/src/volume_backup.rs` (`restore_inner`)
+- `upload_to_container`: `agent/src/volume_backup.rs` (`extract`)
 - `wait_container`: `agent/src/railpack.rs` (`wait_exit`)
 - `wait_container`: `agent/src/runtimes.rs` (`probe_class`)
 - `wait_container`: `agent/src/scan.rs` (`execute`)

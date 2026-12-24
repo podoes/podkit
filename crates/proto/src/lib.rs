@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub mod access;
+pub mod bundle;
 pub mod cidr;
 pub mod data;
 pub mod egress;
