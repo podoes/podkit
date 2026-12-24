@@ -2153,6 +2153,9 @@ mod ingress_setup_tests {
 			let (now, most) = (seen_now.clone(), seen_most.clone());
 			async move {
 				let path = uri.path();
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
 					let at_once = now.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
 					most.fetch_max(at_once, std::sync::atomic::Ordering::SeqCst);
@@ -2292,6 +2295,9 @@ mod ingress_setup_tests {
 			let gate = seen.clone();
 			async move {
 				let path = uri.path();
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
 					gate.removing.notify_one();
 					gate.release.notified().await;
