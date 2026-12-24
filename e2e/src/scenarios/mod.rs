@@ -13,6 +13,7 @@ mod failover;
 mod forgejo;
 mod iac;
 mod install;
+mod log_teams;
 mod mcp;
 mod password;
 mod pitr;
@@ -63,6 +64,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("sleep.wake.redeploy", scenario!(sleep::wake_redeploy)),
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),
+	("logs.forwarding.teams", scenario!(log_teams::live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("canvas.batch.apply", scenario!(canvas::batch_apply)),
 	("canvas.volume.mounts", scenario!(canvas::volume_mounts)),
