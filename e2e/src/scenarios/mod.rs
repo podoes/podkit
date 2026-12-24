@@ -16,6 +16,7 @@ mod install;
 mod mcp;
 mod password;
 mod pitr;
+mod pooler;
 mod proxy;
 mod quadlet;
 mod secrets;
@@ -69,6 +70,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("autodeploy.forgejo", scenario!(forgejo::autodeploy)),
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
+	("databases.pooler.live", scenario!(pooler::live)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),
 	("dns.paths.podgate", scenario!(dns::paths_podgate)),

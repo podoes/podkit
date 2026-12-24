@@ -246,6 +246,10 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 `shared`), `PATCH /{id}` (`name`, `read_only`, `relabel`), `DELETE /{id}` (`409` while volumes use it),
 `POST /{id}/test`, and `PUT` or `DELETE /{id}/grants/{team}`.
 
+## Connection pooling
+
+`PUT …/databases/{id}/pooler` turns PgBouncer on for a Postgres database, `DELETE` turns it off; the connection then has `pooled_url` beside `internal_url`. See [Connection pooling](pooling.md).
+
 ## External resources
 
 See [external-resources.md](external-resources.md). Under

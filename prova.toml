@@ -148,6 +148,12 @@ run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "databases.pooler.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.pooler.live"]
+timeout_secs = 1800
+
+[[scenario]]
 id = "failover.edge"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "failover.edge"]
@@ -410,6 +416,13 @@ title = "Create managed databases and connect them to applications"
 doc = "docs/api.md"
 paths = ["crates/core/src/databases/**", "crates/ui/src/pages/databases/**"]
 scenarios = ["smoke.databases"]
+
+[[feature]]
+id = "database_pooler"
+title = "Pool the connections of a Postgres database with PgBouncer"
+doc = "docs/pooling.md"
+paths = ["crates/core/src/databases/pooler.rs", "agent/src/pooler.rs"]
+scenarios = ["databases.pooler.live"]
 
 [[feature]]
 id = "shared_env"
