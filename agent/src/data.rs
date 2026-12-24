@@ -33,14 +33,16 @@ const GRACE: Duration = Duration::from_secs(20);
 const MAX_OUTPUT: usize = 8 * DATA_MAX_BYTES;
 const MAX_ERROR: usize = 2000;
 
-/// Makes the role as far as it is missing, and takes from every role but the existing ones what
-/// `PUBLIC` holds and would let the role write: temporary tables, `CREATE` in a schema, new large
-/// objects and logical messages. Every step is skipped once done. It ends by printing whatever
+/// Makes the role as far as it is missing. A read-only transaction refuses every write of a
+/// query but a logical message, so `pg_logical_emit_message` is taken from `PUBLIC`. It is
+/// granted to nobody: a grant that names a role would be in the dumps, which then restore
+/// only where that role exists. Every step is skipped once done. It ends by printing whatever
 /// still lets the role write.
 const POSTGRES_SETUP: &str = r"SET client_min_messages = warning;
+-- A superuser's session: nothing a role of this database made may stand in for a built-in.
+SET search_path = pg_catalog, pg_temp;
 DO $pk$
 DECLARE
-	others text;
 	item record;
 BEGIN
 	PERFORM pg_advisory_xact_lock(hashtext('podkit_ro'));
@@ -67,35 +69,11 @@ BEGIN
 	IF NOT pg_has_role('podkit_ro', 'pg_read_all_data', 'MEMBER') THEN
 		GRANT pg_read_all_data TO podkit_ro;
 	END IF;
-	SELECT string_agg(quote_ident(rolname), ', ') INTO others FROM pg_roles
-		-- podkit's own logins need none of it, and a dump that named them would not restore.
-		WHERE rolname NOT IN ('podkit_ro', 'podkit_pooler') AND rolname !~ '^pg_' AND NOT rolsuper;
-	IF EXISTS (SELECT 1 FROM pg_database d,
-		aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
-		WHERE d.datname = current_database() AND a.grantee = 0 AND a.privilege_type = 'TEMPORARY') THEN
-		IF others IS NOT NULL THEN
-			EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO %s', current_database(), others);
-		END IF;
-		EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
-	END IF;
-	FOR item IN SELECT n.nspname FROM pg_namespace n
-		WHERE n.nspname !~ '^pg_(temp|toast)' AND EXISTS (
-			SELECT 1 FROM aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) a
-			WHERE a.grantee = 0 AND a.privilege_type = 'CREATE') LOOP
-		IF others IS NOT NULL THEN
-			EXECUTE format('GRANT CREATE ON SCHEMA %I TO %s', item.nspname, others);
-		END IF;
-		EXECUTE format('REVOKE CREATE ON SCHEMA %I FROM PUBLIC', item.nspname);
-	END LOOP;
 	FOR item IN SELECT p.oid::regprocedure AS signature FROM pg_proc p
-		WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname IN ('lo_creat', 'lo_create',
-			'lo_from_bytea', 'lo_put', 'lowrite', 'lo_unlink', 'lo_truncate', 'lo_truncate64',
-			'pg_logical_emit_message') AND EXISTS (
+		WHERE p.pronamespace = 'pg_catalog'::regnamespace
+			AND p.proname = 'pg_logical_emit_message' AND EXISTS (
 			SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
 			WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE') LOOP
-		IF others IS NOT NULL THEN
-			EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %s', item.signature, others);
-		END IF;
 		EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', item.signature);
 	END LOOP;
 END $pk$;
@@ -177,26 +155,28 @@ BEGIN READ ONLY;
 DO $pk$
 DECLARE
 	item record;
-	line text;
+	line pg_catalog.text;
 	seen int := 0;
 	size bigint := 0;
 BEGIN
-	RAISE NOTICE 'pk:p %', pg_backend_pid();
-	FOR item IN EXECUTE convert_from(decode('{}', 'hex'), 'UTF8') LOOP
-		seen := seen + 1;
-		IF seen > {DATA_MAX_ROWS} THEN
+	RAISE NOTICE 'pk:p %', pg_catalog.pg_backend_pid();
+	FOR item IN EXECUTE pg_catalog.convert_from(pg_catalog.decode('{}', 'hex'), 'UTF8') LOOP
+		seen := seen OPERATOR(pg_catalog.+) 1;
+		IF seen OPERATOR(pg_catalog.>) {DATA_MAX_ROWS} THEN
 			RAISE NOTICE 'pk:t';
 			EXIT;
 		END IF;
-		SELECT json_agg(json_build_array(key, left(value, {DATA_MAX_CELL_CHARS}),
-			length(value) > {DATA_MAX_CELL_CHARS}))::text INTO line
-			FROM json_each_text(row_to_json(item));
-		size := size + coalesce(octet_length(line), 0);
-		IF size > {DATA_MAX_BYTES} THEN
+		SELECT pg_catalog.json_agg(pg_catalog.json_build_array(key,
+			pg_catalog.left(value, {DATA_MAX_CELL_CHARS}),
+			pg_catalog.length(value) OPERATOR(pg_catalog.>) {DATA_MAX_CELL_CHARS}))::pg_catalog.text
+			INTO line FROM pg_catalog.json_each_text(pg_catalog.row_to_json(item));
+		size := size OPERATOR(pg_catalog.+) coalesce(pg_catalog.octet_length(line), 0);
+		IF size OPERATOR(pg_catalog.>) {DATA_MAX_BYTES} THEN
 			RAISE NOTICE 'pk:t';
 			EXIT;
 		END IF;
-		RAISE NOTICE 'pk:r %', encode(convert_to(coalesce(line, '[]'), 'UTF8'), 'hex');
+		RAISE NOTICE 'pk:r %', pg_catalog.encode(
+			pg_catalog.convert_to(coalesce(line, '[]'), 'UTF8'), 'hex');
 	END LOOP;
 END $pk$;
 ROLLBACK;
@@ -466,7 +446,8 @@ impl Reading {
 				// Only the first such notice is the script's own.
 				if self.running.kill.is_none() {
 					self.started(format!(
-						"exec psql -X -q -w -U \"$POSTGRES_USER\" -d postgres -c \"SELECT \
+						"PGOPTIONS='-c search_path=pg_catalog,pg_temp' exec psql -X -q -w \
+						 -U \"$POSTGRES_USER\" -d postgres -c \"SELECT \
 						 pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid = {pid} AND \
 						 usename = 'podkit_ro'\""
 					));

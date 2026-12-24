@@ -458,6 +458,8 @@ async fn an_upgrade_copies_into_a_new_volume_and_serves_from_it(db: PgPool) {
 	);
 	let copy = &asked[0].1;
 	assert_eq!(copy["old_volume"], format!("podkit-db-{id}-data"));
+	// A generated id, which a restored control plane does not hand out again.
+	assert!(upgrade > 1 << 53, "{upgrade}");
 	assert_eq!(
 		copy["new_volume"],
 		format!("podkit-db-{id}-data-g{upgrade}")
@@ -744,4 +746,114 @@ async fn blocks_warnings_old_agents_and_roles_are_refused(db: PgPool) {
 		assert_eq!(s, StatusCode::FORBIDDEN, "{method} {rest}: {body}");
 	}
 	assert_eq!(f.row(id).await, ("running".to_owned(), "17".to_owned()));
+}
+
+async fn limit_team(f: &Fx) {
+	sqlx::query(
+		"INSERT INTO team_quotas (team_id, kind, hard_limit)
+		VALUES ($1, 'cpu_millis', 8000), ($1, 'memory_mb', 8192)",
+	)
+	.bind(f.team)
+	.execute(&f.db)
+	.await
+	.unwrap();
+}
+
+async fn unlimit_team(f: &Fx) {
+	sqlx::query("DELETE FROM team_quotas WHERE team_id = $1")
+		.bind(f.team)
+		.execute(&f.db)
+		.await
+		.unwrap();
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_database_without_the_limits_the_quota_asks_for_is_never_stopped(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.database().await;
+	sqlx::query("UPDATE databases SET memory_limit_mb = NULL, cpu_limit = NULL")
+		.execute(&f.db)
+		.await
+		.unwrap();
+	let path = format!("/databases/{id}/upgrade");
+	let asked = Some(json!({ "version": "18", "acknowledge_warnings": true }));
+	limit_team(&f).await;
+	let (s, body) = f.send("POST", &path, asked.clone()).await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+
+	// The quota came between the request and the copy.
+	unlimit_team(&f).await;
+	f.upgrade(id).await;
+	limit_team(&f).await;
+	let failure = f.run(JobKind::DatabaseUpgrade, id).await.unwrap_err();
+	assert!(failure.contains("set a CPU limit"), "{failure}");
+	assert!(f.agent.take().is_empty());
+	assert_eq!(f.row(id).await, ("running".to_owned(), "17".to_owned()));
+
+	unlimit_team(&f).await;
+	f.upgrade(id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	limit_team(&f).await;
+	let (s, body) = f
+		.send(
+			"POST",
+			&format!("{path}/rollback"),
+			Some(json!({ "confirm": "pg" })),
+		)
+		.await;
+	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+	assert_eq!(f.row(id).await, ("running".to_owned(), "18".to_owned()));
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_volume_the_agent_refused_to_write_over_is_not_deleted(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.database().await;
+	*f.agent.copy_fails.lock().unwrap() = Some(proto::UPGRADE_TARGET_EXISTS.to_owned());
+	f.upgrade(id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap_err();
+	assert_eq!(volumes_deleted(&f.agent.take()), Vec::<String>::new());
+	assert_eq!(f.row(id).await, ("running".to_owned(), "17".to_owned()));
+	let status = f.status(id).await;
+	assert_eq!(status["phase"], "failed");
+	assert_eq!(status["error"], proto::UPGRADE_TARGET_EXISTS);
+	assert!(status["kept_version"].is_null(), "{status}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn wal_is_shipped_until_the_copy_and_a_revert_asks_for_a_new_base_backup(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.database().await;
+	sqlx::query(
+		"INSERT INTO backup_targets
+			(id, team_id, name, endpoint, region, bucket, access_key_id, secret_access_key)
+		VALUES (1, $1, 't', 'http://127.0.0.1:1', 'r', 'b', 'k', 's')",
+	)
+	.bind(f.team)
+	.execute(&f.db)
+	.await
+	.unwrap();
+	sqlx::query("UPDATE databases SET pitr_enabled = TRUE, backup_target_id = 1")
+		.execute(&f.db)
+		.await
+		.unwrap();
+
+	f.upgrade(id).await;
+	for (phase, shipped) in [("queued", true), ("preparing", true), ("copying", false)] {
+		f.set_phase(id, phase).await;
+		let found = crate::backups::pitr::shippable(&f.db).await.unwrap();
+		assert_eq!(found.len(), usize::from(shipped), "{phase}");
+	}
+
+	// Cut off while copying.
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	let due: bool = sqlx::query_scalar(
+		"SELECT pitr_enabled_at IS NOT NULL
+			AND EXISTS (SELECT 1 FROM jobs WHERE kind = 'pitr_base' AND status = 'queued')
+		FROM databases",
+	)
+	.fetch_one(&f.db)
+	.await
+	.unwrap();
+	assert!(due);
 }

@@ -200,6 +200,14 @@ fn check_target(database: &Database, version: &str) -> AppResult<()> {
 	Ok(())
 }
 
+/// Refuses a database without a limit its team's quota asks of it: the deploy that ends an
+/// upgrade or a roll back would be refused, with the database stopped.
+async fn check_limits(s: &AppState, team: TeamId, database: &Database) -> AppResult<()> {
+	crate::quotas::required::required(&s.db, team)
+		.await?
+		.check_set("database", database.memory_limit_mb, database.cpu_limit)
+}
+
 /// Refuses a server whose agent cannot upgrade.
 async fn check_agent(s: &AppState, database: &Database, client: &AgentClient) -> AppResult<()> {
 	let health = client.health().await?;
@@ -361,6 +369,7 @@ pub async fn start(
 		));
 	}
 	crate::quotas::service::check_deploy(s, team, "database").await?;
+	check_limits(s, team, &database).await?;
 	let client = client_of(s, team, &database).await?;
 	let report = check(s, &database, &client, version).await?;
 	let listed = |level: Level| {
@@ -430,13 +439,14 @@ pub async fn start(
 	}
 	let upgrade: Upgrade = sqlx::query_as(
 		"INSERT INTO database_upgrades
-			(database_id, from_version, to_version, from_generation, requested_by)
-		SELECT id, version, $2, generation, $3 FROM databases WHERE id = $1
+			(id, database_id, from_version, to_version, from_generation, requested_by)
+		SELECT $4, id, version, $2, generation, $3 FROM databases WHERE id = $1
 		RETURNING *",
 	)
 	.bind(database.id)
 	.bind(version)
 	.bind(user)
+	.bind(crypto::generate_id())
 	.fetch_one(&mut *tx)
 	.await?;
 	tx.commit().await?;
@@ -486,6 +496,7 @@ pub async fn roll_back(
 			"the database is being deleted".to_owned(),
 		));
 	}
+	check_limits(s, team, &database).await?;
 	let mut tx = s.db.begin().await?;
 	let moved = sqlx::query(
 		"UPDATE database_upgrades SET phase = 'rolling_back', kept_until = NULL, error = NULL,

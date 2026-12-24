@@ -28,6 +28,10 @@ The new image is asked which extensions it ships. The downtime shown is an estim
 4. Row counts of every table, sequence values, large objects, roles with their password verifiers and database settings are compared. A difference stops the upgrade.
 5. The database switches to the new volume and starts. The URL and the passwords do not change. The pooler comes back.
 
+A team with a CPU or memory limit needs both limits set on the database before it can be upgraded or rolled back.
+
+The new volume must not exist yet. One that does is left as it is and the upgrade fails: after a restore of the control plane it can be the only copy of what was written since.
+
 If anything fails before the switch, the old version starts again and the upgrade says why. The server's own error message is in the job log. If the agent or podkit stops in the middle, the upgrade is picked up within about a minute of both being back, and ends on one version or the other.
 
 The pre-upgrade server settings changed with `ALTER SYSTEM` and edits to `pg_hba.conf` are not carried over.
@@ -42,4 +46,8 @@ The API: `GET …/databases/{id}/upgrade`, `POST …/upgrade/preflight` and `POS
 
 A new cluster starts a new WAL archive, under `pitr/db-{id}/g{n}/` in the backup target, with a base backup taken right after the upgrade. A restore to a time uses the archive of the version that runs, so it cannot go back before the upgrade.
 
-To recover to a moment before the upgrade, within the 7 days: take a backup of the new version if you need what it has, roll back, and restore to that time. The old archive is kept until the new one holds as many base backups as the database keeps and the old data is gone. Until then it can also be replayed by hand with a Postgres of the old major: unpack a base backup from `pitr/db-{id}/base/` and recover from `pitr/db-{id}/wal/`. The last segment before the upgrade may be missing from the archive, up to 60 seconds of writes; the kept volume has them.
+To recover to a moment before the upgrade, within the 7 days: take a backup of the new version if you need what it has, roll back, and restore to that time. The old archive is kept until the new one holds as many base backups as the database keeps and the old data is gone. Until then it can also be replayed by hand with a Postgres of the old major: unpack a base backup from `pitr/db-{id}/base/` and recover from `pitr/db-{id}/wal/`.
+
+WAL is shipped while the upgrade takes its backup, and once more just before the copy. What the database wrote after that may be missing from the archive: the segment that was not yet full, at most 60 seconds of writes, and whatever was written while the database was being stopped. The kept volume has it.
+
+After an upgrade that failed once the database was stopped, the old archive may miss a stretch of WAL, so podkit takes a new base backup at once. A restore to a time between the upgrade attempt and that backup can fail.

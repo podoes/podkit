@@ -75,6 +75,9 @@ pub struct Column {
 	pub kind: ColumnKind,
 	/// Its place in the primary key.
 	pub key: Option<i64>,
+	/// The schema of the `=` of its primary key index. Postgres only.
+	#[serde(skip)]
+	pub equals: Option<String>,
 	/// Write mode can set it.
 	pub writable: bool,
 }
@@ -342,6 +345,7 @@ async fn columns(s: &AppState, open: &Open, schema: &str, table: &str) -> AppRes
 				data_type: text(row.get(1)).unwrap_or_default().to_owned(),
 				kind,
 				key: text(row.get(2)).and_then(|k| k.parse().ok()),
+				equals: text(row.get(5)).map(str::to_owned),
 				// An array reads as JSON, which is not how Postgres takes one back; binary
 				// text would be stored as it is typed.
 				writable: text(row.get(4)) != Some("true")

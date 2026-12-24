@@ -43,15 +43,23 @@ pub async fn run(state: AppState, shutdown: CancellationToken) {
 	}
 }
 
-pub(super) async fn sweep(state: &AppState) {
-	let ids: Vec<DatabaseId> = match sqlx::query_scalar(
-		"SELECT id FROM databases
-		WHERE pitr_enabled AND status = 'running' AND container_id IS NOT NULL
-			AND backup_target_id IS NOT NULL ORDER BY id",
+/// The databases whose spool can be read. One that is being upgraded serves until its copy
+/// starts, and its WAL goes on being shipped until then.
+pub(crate) async fn shippable(db: &sqlx::PgPool) -> Result<Vec<DatabaseId>, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT id FROM databases d
+		WHERE pitr_enabled AND container_id IS NOT NULL AND backup_target_id IS NOT NULL
+			AND (status = 'running' OR (status = 'upgrading' AND EXISTS (
+				SELECT 1 FROM database_upgrades u
+				WHERE u.database_id = d.id AND u.phase IN ('queued', 'preparing'))))
+		ORDER BY id",
 	)
-	.fetch_all(&state.db)
+	.fetch_all(db)
 	.await
-	{
+}
+
+pub(super) async fn sweep(state: &AppState) {
+	let ids = match shippable(&state.db).await {
 		Ok(ids) => ids,
 		Err(e) => {
 			warn!("point-in-time scheduler could not list databases: {e}");
@@ -76,7 +84,10 @@ async fn tick(state: &AppState, id: DatabaseId) {
 	if let Err(e) = ship(state, &database).await {
 		warn!(database = id.0, "WAL shipping failed: {e}");
 	}
-	if let Err(e) = queue_base(state, &database).await {
+	// A base backup of a database about to be upgraded would be of the old version.
+	if database.status == databases::DatabaseStatus::Running
+		&& let Err(e) = queue_base(state, &database).await
+	{
 		warn!(database = id.0, "cannot queue a base backup: {e}");
 	}
 }
@@ -106,12 +117,17 @@ fn archived_until(
 	until
 }
 
-async fn ship(state: &AppState, database: &Database) -> Result<(), String> {
+pub(crate) async fn ship(state: &AppState, database: &Database) -> Result<(), String> {
 	let access = backups::pitr::service::access(state, database).await?;
 	let container = database
 		.container_id
 		.as_deref()
 		.ok_or("the database has no container")?;
+	// Read before the spool is listed: an upgrade that swaps meanwhile must not move these
+	// segments to the new archive.
+	let generation = databases::generation(&state.db, database.id)
+		.await
+		.map_err(|e| e.to_string())?;
 	let listed = access
 		.client
 		.wal_list(container)
@@ -123,9 +139,6 @@ async fn ship(state: &AppState, database: &Database) -> Result<(), String> {
 	if segments.is_empty() {
 		return Ok(());
 	}
-	let generation = databases::generation(&state.db, database.id)
-		.await
-		.map_err(|e| e.to_string())?;
 	let ships = segments
 		.iter()
 		.map(|segment| {

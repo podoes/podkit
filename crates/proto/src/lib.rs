@@ -163,7 +163,8 @@ pub fn pooler_setup_sql(owner: &str, password: &str) -> String {
 	let owner = literal(owner);
 	let password = literal(password);
 	format!(
-		"SET log_statement = 'none';
+		"SET search_path = pg_catalog, pg_temp;
+SET log_statement = 'none';
 SET log_min_duration_statement = -1;
 SET log_min_error_statement = 'panic';
 SET password_encryption = 'scram-sha-256';
@@ -198,7 +199,8 @@ SELECT current_setting('max_connections'), EXISTS (
 #[must_use]
 pub fn pooler_drop_sql() -> String {
 	format!(
-		"DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
+		"SET search_path = pg_catalog, pg_temp;
+DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
 DROP ROLE IF EXISTS {POOLER_ROLE};
 SELECT current_setting('max_connections'), false;
 "
@@ -286,6 +288,11 @@ pub struct UpgradeProbe {
 	pub maintenance_database_settings: u64,
 }
 
+/// The agent's answer when `new_volume` of an [`UpgradeRunRequest`] is already there. It
+/// touched nothing.
+pub const UPGRADE_TARGET_EXISTS: &str =
+	"the volume of the new version exists already and may hold newer data: it was left as it is";
+
 /// `POST /v1/database-upgrades` body: copy `old_volume` into the new, empty `new_volume` of the
 /// new major. The database's containers are stopped and removed first; the old volume is left
 /// as it is. The answer is a stream ending in [`Event::Done`] once every row count and sequence
@@ -304,7 +311,7 @@ pub struct UpgradeRunRequest {
 	pub old_data_path: String,
 	/// The image of the new major.
 	pub new_image: String,
-	/// The volume for the copy; anything already in it is removed.
+	/// The volume for the copy, which must not exist yet.
 	pub new_volume: String,
 	/// Where the new image expects it.
 	pub new_data_path: String,
@@ -2614,7 +2621,7 @@ impl Engine {
 	pub fn stats_cmd(self) -> &'static str {
 		match self {
 			Self::Postgres => {
-				r#"PGOPTIONS='-c default_transaction_read_only=on' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT numbackends || '|' || pg_database_size(datname) || '|' || (xact_commit + xact_rollback) || '|' FROM pg_stat_database WHERE datname = current_database()""#
+				r#"PGOPTIONS='-c default_transaction_read_only=on -c search_path=pg_catalog,pg_temp' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT numbackends || '|' || pg_database_size(datname) || '|' || (xact_commit + xact_rollback) || '|' FROM pg_stat_database WHERE datname = current_database()""#
 			}
 			Self::Mysql => {
 				r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B -e "SET SESSION TRANSACTION READ ONLY; SELECT CONCAT_WS('|', (SELECT VARIABLE_VALUE FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Threads_connected'), (SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = '$MYSQL_DATABASE'), (SELECT VARIABLE_VALUE FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Questions'), '')""#
@@ -2652,7 +2659,7 @@ impl Engine {
 	pub fn count_cmd(self) -> Option<&'static str> {
 		match self {
 			Self::Postgres => Some(
-				r#"PGOPTIONS='-c default_transaction_read_only=on' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'""#,
+				r#"PGOPTIONS='-c default_transaction_read_only=on -c search_path=pg_catalog,pg_temp' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'""#,
 			),
 			Self::Mysql => Some(
 				r#"mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'" "$MYSQL_DATABASE""#,

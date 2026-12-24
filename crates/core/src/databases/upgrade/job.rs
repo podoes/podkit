@@ -160,6 +160,14 @@ async fn start(
 		.await
 		.map_err(|e| db_failure(&e))?;
 
+	// The quota may have changed since the request.
+	let team = crate::quotas::service::team_of_project(&state.db, database.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("the database's project no longer exists"))?;
+	super::check_limits(state, team, database)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	set_phase(state, upgrade.id, Phase::Copying).await?;
 	match copy(state, cancel, log, database, client, upgrade).await {
 		Ok(()) => {}
@@ -283,6 +291,13 @@ async fn copy(
 			.await
 			.map_err(|e| db_failure(&e))?;
 	}
+	// What the spool holds now; after the stop nothing reads it.
+	if database.pitr_enabled
+		&& let Err(e) = backups::pitr::ship_waiting(state, database).await
+	{
+		log.push(Stream::System, &format!("shipping the last WAL: {e}"))
+			.await;
+	}
 	sqlx::query("UPDATE databases SET container_id = NULL WHERE id = $1")
 		.bind(database.id)
 		.execute(&state.db)
@@ -364,7 +379,9 @@ async fn settle(
 	let mut tx = state.db.begin().await.map_err(|e| db_failure(&e))?;
 	let moved = sqlx::query(
 		"UPDATE database_upgrades SET phase = $3, finished_at = NOW(), updated_at = NOW(),
-			kept_until = NOW() + make_interval(days => $4),
+			-- A volume the agent refused to write over is not this upgrade's to delete.
+			kept_until = CASE WHEN error = $5 THEN NULL
+				ELSE NOW() + make_interval(days => $4) END,
 			error = CASE WHEN $3 = 'failed' THEN error END
 		WHERE id = $1 AND phase = $2",
 	)
@@ -372,6 +389,7 @@ async fn settle(
 	.bind(from)
 	.bind(to)
 	.bind(kept_days)
+	.bind(proto::UPGRADE_TARGET_EXISTS)
 	.execute(&mut *tx)
 	.await
 	.map_err(|e| db_failure(&e))?
@@ -480,10 +498,20 @@ async fn revert(
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
 	clear(client, database).await?;
+	// The temporary old server archived nothing, so the WAL may have a hole here: a new base
+	// backup is due.
+	sqlx::query("UPDATE databases SET pitr_enabled_at = NOW() WHERE id = $1 AND pitr_enabled")
+		.bind(database.id)
+		.execute(&state.db)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	let database = reload(state, database).await?;
 	provision(state, job, cancel, log, &database, client, false).await?;
 	if settle(state, upgrade, Phase::Reverting, Phase::Failed, 0).await? {
 		follow_pooler(state, job, log, &database, client).await;
+		if database.pitr_enabled {
+			base_backup(state, &database).await;
+		}
 		super::notify(
 			state,
 			upgrade,
