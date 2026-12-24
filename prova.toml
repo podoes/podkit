@@ -220,6 +220,12 @@ run = ["bin/podkit-e2e", "scenario", "iac.podgate"]
 timeout_secs = 1200
 
 [[scenario]]
+id = "bundle.roundtrip"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "bundle.roundtrip"]
+timeout_secs = 1800
+
+[[scenario]]
 id = "auth.password.change"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "auth.password.change"]
@@ -637,6 +643,16 @@ title = "Describe a project as code and apply it with podkit iac"
 doc = "docs/api.md"
 paths = ["crates/core/src/iac/**", "crates/core/src/presets/**", "crates/ui/src/pages/iac/**", "crates/ui/src/pages/presets/**"]
 scenarios = ["smoke.iac", "iac.podgate"]
+
+[[feature]]
+id = "bundles"
+title = "Move a project and its data to another podkit as one sealed bundle"
+doc = "docs/iac/bundles.md"
+paths = ["crates/core/src/bundle/**", "agent/src/bundle.rs", "crates/proto/src/bundle.rs", "cli/src/files.rs"]
+scenarios = ["bundle.roundtrip"]
+unproven = [
+	{ what = "a bundle moving between two podkit instances: the scenario exports, deletes and imports on one", issue = 471, blocks_release = false },
+]
 
 [[feature]]
 id = "models"
