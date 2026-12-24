@@ -244,7 +244,8 @@ impl IntoResponse for ApiError {
 
 /// Container, service and volume names end up in Podman API paths.
 fn check_ref(s: &str) -> Result<(), ApiError> {
-	let ok = !s.is_empty()
+	// Names become paths: `.` and `..` would be another directory.
+	let ok = !matches!(s, "" | "." | "..")
 		&& s.len() <= 255
 		&& s.bytes()
 			.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'));
@@ -1484,6 +1485,21 @@ async fn pooler_auth(
 		.await
 		.map(Json)
 		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+#[cfg(test)]
+mod ref_tests {
+	use super::check_ref;
+
+	#[test]
+	fn a_name_that_is_another_directory_is_refused() {
+		for bad in ["", ".", "..", "a/b", "../x"] {
+			assert!(check_ref(bad).is_err(), "{bad:?} was accepted");
+		}
+		for good in ["app-7", "stack-7-db", "podkit-db-1.old"] {
+			assert!(check_ref(good).is_ok(), "{good:?} was refused");
+		}
+	}
 }
 
 #[cfg(test)]

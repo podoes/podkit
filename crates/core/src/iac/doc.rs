@@ -290,6 +290,8 @@ const fn default_pool_size() -> i32 {
 const fn default_max_client_conn() -> i32 {
 	crate::databases::pooler::DEFAULT_MAX_CLIENT_CONN
 }
+
+/// A compose stack, with the compose file inline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StackDoc {
