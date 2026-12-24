@@ -31,8 +31,8 @@ use proto::host::{
 	HostAction, HostContainers, HostInspect, PruneRequest, Pruned, Reclaimable, ReclaimableRequest,
 };
 use proto::sandbox::{
-	SANDBOX_MAX_FILE, SANDBOX_PREFIX, SandboxExec, SandboxExecResult, SandboxFiles, SandboxSpec,
-	SandboxState,
+	SANDBOX_MAX_FILE, SANDBOX_PREFIX, SandboxAllow, SandboxBlocks, SandboxExec, SandboxExecResult,
+	SandboxFiles, SandboxSpec, SandboxState,
 };
 
 /// Events buffered between a job and the response body.
@@ -97,6 +97,10 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
 		)
 		.route("/v1/sandboxes/{name}/files", get(sandbox_list))
+		.route(
+			"/v1/sandboxes/{name}/network",
+			get(sandbox_blocks).put(sandbox_allow),
+		)
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
 		.route(
@@ -377,6 +381,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::data::FEATURE_DATA_VIEW.to_owned(),
 			proto::FEATURE_PREDEPLOY.to_owned(),
 			proto::FEATURE_SANDBOXES.to_owned(),
+			proto::FEATURE_SANDBOX_ALLOWLIST.to_owned(),
 			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
 			proto::FEATURE_REQUEST_LOG.to_owned(),
 			proto::host::FEATURE_HOST_CONTAINERS.to_owned(),
@@ -413,7 +418,8 @@ async fn sandbox_create(
 	Json(spec): Json<SandboxSpec>,
 ) -> Result<StatusCode, ApiError> {
 	let podman = ctx.podman();
-	tokio::spawn(async move { crate::sandbox::create(&podman, &spec).await })
+	let data_dir = ctx.data_dir.clone();
+	tokio::spawn(async move { crate::sandbox::create(&podman, &data_dir, &spec).await })
 		.await
 		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
 		.map_err(ApiError::from)?;
@@ -434,7 +440,7 @@ async fn sandbox_delete(
 	State(ctx): State<Arc<Ctx>>,
 	Path(name): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-	crate::sandbox::delete(&ctx.podman(), &name)
+	crate::sandbox::delete(&ctx.podman(), &ctx.data_dir, &name)
 		.await
 		.map_err(ApiError::from)?;
 	Ok(StatusCode::NO_CONTENT)
@@ -490,6 +496,27 @@ async fn sandbox_list(
 		.await
 		.map(Json)
 		.map_err(ApiError::from)
+}
+
+async fn sandbox_blocks(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<Json<SandboxBlocks>, ApiError> {
+	crate::sandbox::blocks(&ctx.podman(), &name)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_allow(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Json(body): Json<SandboxAllow>,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::set_allow(&ctx.data_dir, &name, &body.allow)
+		.await
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
 }
 
 /// Changes the outbound rules in force for the limited networks of this server.

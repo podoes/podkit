@@ -312,6 +312,14 @@ pub async fn verify_sandbox(podman: &Podman) -> Result<(), String> {
 		.map_err(|why| format!("this sandbox's network limits are not in force: {why}"))
 }
 
+/// Whether the table in force has rules for `subnet` itself, whatever else it was loaded for.
+pub async fn covers(subnet: &str) -> bool {
+	let Some(e) = get() else { return false };
+	run(&e.nft_argv(&["list", "table", "inet", TABLE]), None)
+		.await
+		.is_ok_and(|table| table.contains(&format!("ip saddr {subnet} ")))
+}
+
 /// Loads the table again after a sandbox went, so its subnet is free of rules.
 pub async fn refresh(podman: &Podman) {
 	if let Some(e) = get()

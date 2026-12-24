@@ -2,8 +2,8 @@
 //!
 //! A sandbox is created only by [`Podman::create_in_class`], with every capability dropped, a
 //! non-root user, no new privileges, limits on processes, memory (no swap) and CPU, no IPv6, and
-//! either no network or one of its own whose way to private addresses is closed
-//! ([`crate::egress`]). Its lifetime is the OCI `timeout` of the container, which `conmon` on the
+//! either no network, one of its own whose way to private addresses is closed
+//! ([`crate::egress`]), or one with no way out but a proxy ([`crate::sandbox_proxy`]). Its lifetime is the OCI `timeout` of the container, which `conmon` on the
 //! host enforces: nothing in the container can reach it, and it holds with the agent and the
 //! Podman API stopped.
 //!
@@ -11,6 +11,7 @@
 //! permissions and a symlink resolves inside the container.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -19,8 +20,8 @@ use bollard::exec::{CreateExecOptions, StartExecResults};
 use futures_util::StreamExt as _;
 use proto::sandbox::{
 	SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT,
-	SANDBOX_PREFIX, SANDBOX_USER, SandboxExec, SandboxExecResult, SandboxFile, SandboxFiles,
-	SandboxNetwork, SandboxSpec, SandboxState,
+	SANDBOX_PREFIX, SANDBOX_USER, SandboxBlocks, SandboxExec, SandboxExecResult, SandboxFile,
+	SandboxFiles, SandboxNetwork, SandboxProxy, SandboxSpec, SandboxState,
 };
 use tokio::io::AsyncWriteExt as _;
 use tracing::warn;
@@ -28,6 +29,7 @@ use tracing::warn;
 use crate::egress;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 use crate::runtimes::ClassSpec;
+use crate::sandbox_proxy::deploy;
 
 /// The label that says what a sandbox may reach.
 const LABEL: &str = "podkit.sandbox";
@@ -184,6 +186,12 @@ fn check_spec(spec: &SandboxSpec) -> Result<(), SandboxError> {
 	if !(1..=MAX_LIFETIME_S).contains(&spec.lifetime_s) {
 		return invalid("the lifetime is at most 24 hours");
 	}
+	if (spec.network == SandboxNetwork::Allowlist) != spec.proxy.is_some() {
+		return invalid("an allow list goes with the allowlist network, and only with it");
+	}
+	if let Some(proxy) = &spec.proxy {
+		check_proxy(proxy)?;
+	}
 	if spec.memory_bytes <= 0 || spec.cpu_cores <= 0.0 {
 		return invalid("a sandbox needs a memory and a CPU limit");
 	}
@@ -197,8 +205,27 @@ fn check_spec(spec: &SandboxSpec) -> Result<(), SandboxError> {
 	Ok(())
 }
 
+fn check_proxy(proxy: &SandboxProxy) -> Result<(), SandboxError> {
+	let invalid = |m: &str| Err(SandboxError::Invalid(m.to_owned()));
+	outbound::allow::normalize(&proxy.allow).map_err(SandboxError::Invalid)?;
+	for credential in &proxy.inject {
+		if outbound::allow::host(&credential.host).as_ref() != Some(&credential.host) {
+			return invalid("a credential is for one host name");
+		}
+		if credential.header.parse::<axum::http::HeaderName>().is_err() {
+			return invalid("a credential goes in a named header");
+		}
+		if credential.placeholder.len() < 16
+			|| axum::http::HeaderValue::from_str(&credential.value).is_err()
+		{
+			return invalid("a credential's value cannot be a header value");
+		}
+	}
+	Ok(())
+}
+
 fn class_spec(spec: &SandboxSpec) -> ClassSpec {
-	let open = spec.network == SandboxNetwork::Open;
+	let bridged = spec.network != SandboxNetwork::None;
 	let workspace = spec.workspace.as_ref();
 	let mut env = spec.env.clone();
 	if !env.iter().any(|(k, _)| k == "HOME") {
@@ -211,12 +238,12 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 			entrypoint: Some(vec!["sleep".to_owned()]),
 			command: Some(vec![FOREVER_S.to_owned()]),
 			env,
-			network: if open {
+			network: if bridged {
 				spec.name.clone()
 			} else {
 				String::new()
 			},
-			no_network: !open,
+			no_network: !bridged,
 			labels: vec![(LABEL.to_owned(), spec.network.as_str().to_owned())],
 			binds: workspace
 				.and_then(crate::sources::bind)
@@ -245,7 +272,7 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 		pids_limit: Some(spec.pids_limit),
 		no_swap: true,
 		timeout_s: Some(spec.lifetime_s),
-		disable_ipv6: open,
+		disable_ipv6: bridged,
 		account: Some((
 			"sandbox:*:1000:1000::/tmp:/bin/sh".to_owned(),
 			"sandbox:x:1000:".to_owned(),
@@ -269,11 +296,16 @@ async fn pull(podman: &Podman, image: &str) -> Result<(), SandboxError> {
 }
 
 /// Creates and starts the sandbox. A failure leaves neither container nor network.
+/// `data_dir` holds the settings of an allowlist sandbox's proxy.
 ///
 /// # Errors
 /// The spec is wrong, the image cannot be pulled, the runtime class is missing, or an open
 /// sandbox's limits cannot be applied on this server.
-pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxError> {
+pub async fn create(
+	podman: &Podman,
+	data_dir: &Path,
+	spec: &SandboxSpec,
+) -> Result<(), SandboxError> {
 	check_spec(spec)?;
 	if podman.inspect(&spec.name).await?.is_some() {
 		return Err(SandboxError::Invalid(format!("{} exists", spec.name)));
@@ -285,21 +317,39 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 			.await
 			.map_err(SandboxError::Failed)?;
 	}
+	let allowlist = spec.network == SandboxNetwork::Allowlist;
 	let made = async {
+		let mut class = class_spec(spec);
+		let mut authority = None;
 		if open {
 			podman.create_network(&spec.name, false).await?;
+		} else if allowlist {
+			let (address, certificate) = deploy::start(podman, data_dir, spec).await?;
+			authority = certificate;
+			for (key, value) in deploy::environment(address, authority.is_some()) {
+				if !class.container.env.iter().any(|(k, _)| *k == key) {
+					class.container.env.push((key, value));
+				}
+			}
 		}
 		let workspace = spec.workspace.as_slice();
-		crate::sources::create_in_class(podman, class_spec(spec), workspace)
+		crate::sources::create_in_class(podman, class, workspace)
 			.await
 			.map_err(SandboxError::Failed)?;
-		if open {
+		if let Some(pem) = authority {
+			deploy::install_authority(podman, &spec.name, &pem).await?;
+		}
+		if open || allowlist {
 			// The network exists from here on and nothing of the image runs before the limits
-			// are in force.
+			// are in force: the sandbox's own, or its proxy's.
 			podman.init(&spec.name).await?;
+		}
+		if open {
 			egress::verify_sandbox(podman)
 				.await
 				.map_err(SandboxError::Failed)?;
+		} else if allowlist {
+			deploy::verify(podman, &spec.name).await?;
 		}
 		podman.start(&spec.name).await?;
 		if !running(podman, &spec.name).await? {
@@ -311,7 +361,7 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 	}
 	.await;
 	if made.is_err()
-		&& let Err(e) = delete(podman, &spec.name).await
+		&& let Err(e) = delete(podman, data_dir, &spec.name).await
 	{
 		warn!(sandbox = spec.name, error = %e, "removing a sandbox that failed to start");
 	}
@@ -322,9 +372,10 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 ///
 /// # Errors
 /// Podman refuses the removal.
-pub async fn delete(podman: &Podman, name: &str) -> Result<(), SandboxError> {
+pub async fn delete(podman: &Podman, data_dir: &Path, name: &str) -> Result<(), SandboxError> {
 	check_name(name)?;
 	podman.remove(name).await?;
+	deploy::remove(podman, data_dir, name).await?;
 	egress::forget(name).await;
 	match podman.remove_network(name).await {
 		Ok(()) => egress::refresh(podman).await,
@@ -376,15 +427,18 @@ pub async fn ready(podman: &Podman, name: &str) -> Result<String, SandboxError> 
 		return Err(SandboxError::NotRunning);
 	}
 	let config = info.config.unwrap_or_default();
-	let open = config
+	let network = config
 		.labels
 		.as_ref()
 		.and_then(|l| l.get(LABEL))
-		.is_some_and(|v| v == SandboxNetwork::Open.as_str());
-	if open {
-		egress::verify_sandbox(podman)
+		.and_then(|v| SandboxNetwork::parse(v))
+		.unwrap_or_default();
+	match network {
+		SandboxNetwork::None => {}
+		SandboxNetwork::Allowlist => deploy::verify(podman, name).await?,
+		SandboxNetwork::Open => egress::verify_sandbox(podman)
 			.await
-			.map_err(SandboxError::Failed)?;
+			.map_err(SandboxError::Failed)?,
 	}
 	Ok(config
 		.working_dir
@@ -662,6 +716,24 @@ async fn file_call<'a>(
 			Err(SandboxError::Failed(format!("{path}: {why}")))
 		}
 	}
+}
+
+/// What the proxy of a sandbox refused.
+///
+/// # Errors
+/// Not a sandbox's name, or it has no proxy.
+pub async fn blocks(podman: &Podman, name: &str) -> Result<SandboxBlocks, SandboxError> {
+	check_name(name)?;
+	deploy::blocks(podman, name).await
+}
+
+/// Puts a new allow list of a sandbox in force.
+///
+/// # Errors
+/// Not a sandbox's name, a wrong entry, or it has no proxy.
+pub async fn set_allow(data_dir: &Path, name: &str, allow: &[String]) -> Result<(), SandboxError> {
+	check_name(name)?;
+	deploy::set_allow(data_dir, name, allow).await
 }
 
 /// The bytes of a file.

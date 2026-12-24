@@ -114,6 +114,10 @@ pub const FEATURE_POOLER: &str = "database-pooler";
 /// A [`Health::features`] entry: the agent runs sandboxes (`/v1/sandboxes`).
 pub const FEATURE_SANDBOXES: &str = "sandboxes";
 
+/// A [`Health::features`] entry: the agent runs `allowlist` sandboxes and their proxy, with
+/// credential injection.
+pub const FEATURE_SANDBOX_ALLOWLIST: &str = "sandbox-allowlist";
+
 /// `PUT /v1/containers/{id}/pooler-auth` body, for a Postgres database container.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct PoolerAuth {

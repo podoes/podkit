@@ -30,6 +30,8 @@ pub enum SandboxNetwork {
 	/// Loopback only.
 	#[default]
 	None,
+	/// Nothing but a proxy that reaches the hosts of the sandbox's allow list.
+	Allowlist,
 	/// A network of its own that reaches the public internet and no private address.
 	Open,
 }
@@ -40,6 +42,7 @@ impl SandboxNetwork {
 	pub const fn as_str(self) -> &'static str {
 		match self {
 			Self::None => "none",
+			Self::Allowlist => "allowlist",
 			Self::Open => "open",
 		}
 	}
@@ -47,10 +50,77 @@ impl SandboxNetwork {
 	/// From the stored name.
 	#[must_use]
 	pub fn parse(raw: &str) -> Option<Self> {
-		[Self::None, Self::Open]
+		[Self::None, Self::Allowlist, Self::Open]
 			.into_iter()
 			.find(|n| n.as_str() == raw)
 	}
+}
+
+/// A credential the proxy puts into requests to one host; the sandbox only has a placeholder.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct SandboxInjection {
+	/// The one host, as the allow list writes names.
+	pub host: String,
+	/// Its TLS port.
+	pub port: u16,
+	/// The request header the placeholder is replaced in.
+	pub header: String,
+	/// What the sandbox holds instead of the value.
+	pub placeholder: String,
+	/// The secret itself.
+	pub value: String,
+}
+
+// The value never reaches a log.
+impl std::fmt::Debug for SandboxInjection {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("SandboxInjection")
+			.field("host", &self.host)
+			.field("port", &self.port)
+			.field("header", &self.header)
+			.finish_non_exhaustive()
+	}
+}
+
+/// What the proxy of an [`SandboxNetwork::Allowlist`] sandbox is given.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SandboxProxy {
+	/// The allow list's entries.
+	#[serde(default)]
+	pub allow: Vec<String>,
+	/// Addresses refused on top of every private one: podkit's and its servers' own.
+	#[serde(default)]
+	pub refused: Vec<std::net::IpAddr>,
+	/// The credentials put into requests.
+	#[serde(default)]
+	pub inject: Vec<SandboxInjection>,
+}
+
+/// `PUT /v1/sandboxes/{name}/network` body.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SandboxAllow {
+	/// The whole new allow list.
+	pub allow: Vec<String>,
+}
+
+/// One connection the proxy refused. The host is what the sandbox asked for: hostile text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SandboxBlocked {
+	/// Cut at 100 characters, printable ASCII only.
+	pub host: String,
+	/// The port asked for, 0 when there was none.
+	pub port: u16,
+	/// Why, in the proxy's words.
+	pub reason: String,
+}
+
+/// `GET /v1/sandboxes/{name}/network` answer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SandboxBlocks {
+	/// Refusals since the proxy started.
+	pub blocked: u64,
+	/// The last few, each host and port once, oldest first.
+	pub recent: Vec<SandboxBlocked>,
 }
 
 /// `POST /v1/sandboxes` body.
@@ -76,6 +146,9 @@ pub struct SandboxSpec {
 	/// What it may reach.
 	#[serde(default)]
 	pub network: SandboxNetwork,
+	/// The proxy of an allowlist sandbox.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub proxy: Option<SandboxProxy>,
 	/// The outbound limits of a limited team, on top of what every open sandbox is refused.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<Egress>,

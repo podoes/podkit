@@ -97,6 +97,7 @@ fn mark(status: Status) -> Markup {
 fn network_tag(network: SandboxNetwork) -> Markup {
 	match network {
 		SandboxNetwork::None => html! { span class="ui-tag ui-tag-neutral" { "None" } },
+		SandboxNetwork::Allowlist => html! { span class="ui-tag ui-tag-neutral" { "Allow list" } },
 		SandboxNetwork::Open => html! { span class="ui-tag ui-tag-warning" { "Open" } },
 	}
 }
@@ -505,6 +506,7 @@ async fn page(
 		size(sandbox.memory_mb),
 		match sandbox.network.0 {
 			SandboxNetwork::None => "no network",
+			SandboxNetwork::Allowlist => "listed hosts only",
 			SandboxNetwork::Open => "open network",
 		},
 		sandbox.runtime,

@@ -558,6 +558,7 @@ pub async fn create(
 		network: new.network,
 		egress: None,
 		workspace: mounted.volume,
+		proxy: None,
 	};
 	let state = s.clone();
 	tokio::spawn(async move { launch(&state, team, id, client, spec, mounted.copy).await })
