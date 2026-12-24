@@ -226,7 +226,6 @@ async fn hardened(podman: &Podman, name: &str) {
 	assert!(refused > 0, "no fork was refused");
 }
 
-/// Memory: a process that outgrows the limit is killed.
 /// An image with a health check of its own, built with the `podman` command and removed with
 /// the containers.
 #[tokio::test]
@@ -293,6 +292,7 @@ async fn runtimes_live_no_health_check_of_the_image_runs() {
 	assert_eq!(ran, [false, true], "the ordinary one shows checks do run here");
 }
 
+/// Memory: a process that outgrows the limit is killed.
 #[tokio::test]
 #[ignore = "needs a rootless Podman"]
 async fn runtimes_live_outgrowing_the_memory_limit_is_killed() {
