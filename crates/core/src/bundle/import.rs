@@ -36,13 +36,13 @@ use crate::state::AppState;
 use crate::{applications, deployments, projects, scope, stacks};
 
 /// How long a new database may take to start before its restore gives up.
-const DATABASE_START: Duration = Duration::from_secs(600);
+const DATABASE_START: Duration = Duration::from_mins(10);
 /// A database that runs may not accept connections yet; the restore is tried again.
 const RESTORE_TRIES: u32 = 12;
 const RESTORE_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 5000 });
 
 /// An upload that sends nothing for this long is given up.
-const STALL: Duration = Duration::from_secs(15 * 60);
+const STALL: Duration = Duration::from_mins(15);
 
 /// What the caller chooses.
 #[derive(Default, Deserialize)]
@@ -205,7 +205,7 @@ pub async fn apply(
 	let state = state.clone();
 	tokio::spawn(async move {
 		let work = run(&state, user, team, read, deploy, &tx);
-		let event = match audit::quiet(work).await {
+		let event = match Box::pin(audit::quiet(work)).await {
 			Ok(()) => Event::Done,
 			Err(e) => Event::Failed {
 				message: format!("{e}. Run the same import again to finish it."),
@@ -715,7 +715,7 @@ async fn has_run(state: &AppState, project: ProjectId) -> AppResult<bool> {
 	.await?)
 }
 
-async fn say(tx: &mpsc::Sender<Event>, line: impl Into<String>) {
+fn say(tx: &mpsc::Sender<Event>, line: impl Into<String>) {
 	// A caller that went away misses the lines; the import goes on.
 	let _ = tx.try_send(Event::Log {
 		stream: proto::Stream::System,
@@ -781,7 +781,7 @@ async fn run(
 		made.id
 	};
 
-	say(tx, format!("making the resources of {slug}")).await;
+	say(tx, format!("making the resources of {slug}"));
 	let wanted = input(&slug, held(&prepared.doc), prepared.secrets.clone(), fresh)?;
 	apply_file(state, user, team, project, &wanted).await?;
 
@@ -800,7 +800,7 @@ async fn run(
 		let Some((client, path)) = staged.0.first().cloned() else {
 			continue;
 		};
-		say(tx, format!("restoring {}", data.what.describe())).await;
+		say(tx, format!("restoring {}", data.what.describe()));
 		restore(state, &client, &path, &ids, data, target.place).await?;
 		sqlx::query(
 			"UPDATE bundle_imports SET restored = array_append(restored, $2) WHERE project_id = $1",
@@ -901,7 +901,7 @@ async fn start_project(
 			.fetch_one(&state.db)
 			.await?;
 			if !ran {
-				say(tx, format!("deploying {}", app.name)).await;
+				say(tx, format!("deploying {}", app.name));
 				deployments::service::deploy(state, user, team, project, app.id).await?;
 			}
 		}
@@ -911,7 +911,7 @@ async fn start_project(
 				.iter()
 				.all(|s| s.container_id.is_none());
 			if never {
-				say(tx, format!("deploying {}", stack.name)).await;
+				say(tx, format!("deploying {}", stack.name));
 				stacks::service::deploy(state, user, team, project, stack.id).await?;
 			}
 		}

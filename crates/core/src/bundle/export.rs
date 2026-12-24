@@ -2,6 +2,7 @@
 //! what was stopped for it is running again before the first byte is downloaded, however
 //! slow the download is. Then the whole bundle is encrypted as it streams out.
 
+use std::collections::hash_map::Entry as Slot;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{self, Write};
 use std::time::Duration;
@@ -29,7 +30,7 @@ use crate::state::AppState;
 use crate::{applications, deployments, scope, stacks, volume_backups};
 
 /// A download that takes nothing for this long is given up, and its files removed.
-const STALL: Duration = Duration::from_secs(15 * 60);
+const STALL: Duration = Duration::from_mins(15);
 const CHUNK: usize = 64 * 1024;
 
 pub struct Options {
@@ -370,11 +371,8 @@ async fn capture(
 				what.describe()
 			)));
 		}
-		if !clients.contains_key(&target.server) {
-			clients.insert(
-				target.server,
-				data::agent(state, team, target.server).await?,
-			);
+		if let Slot::Vacant(slot) = clients.entry(target.server) {
+			slot.insert(data::agent(state, team, target.server).await?);
 		}
 		plan.push((what, target));
 	}
@@ -391,38 +389,7 @@ async fn capture(
 		Vec::new()
 	};
 
-	let mut files = Staged::default();
-	let mut entries = Vec::new();
-	let mut failure = None;
-	for (what, target) in plan {
-		let client = clients[&target.server].clone();
-		match take(&client, &target.place).await {
-			Ok(path) => {
-				files.0.push((client.clone(), path.clone()));
-				match client.bundle_measure(&path).await {
-					Ok(file) => entries.push(Data {
-						what,
-						size: file.size,
-						sha256: file.sha256,
-						raw_bytes: file.raw_bytes,
-					}),
-					Err(e) => failure = Some(format!("{}: {e}", what.describe())),
-				}
-			}
-			// Never deployed, so there is nothing to copy.
-			Err(message) if message.contains("is not available") && message.contains("404") => {
-				left_out.push(note(
-					"volume data",
-					&what.describe(),
-					"the volume does not exist on the server yet",
-				));
-			}
-			Err(message) => failure = Some(format!("{}: {message}", what.describe())),
-		}
-		if failure.is_some() {
-			break;
-		}
-	}
+	let (files, entries, failure) = take_all(plan, &clients, &mut left_out).await;
 	// Started again whatever the reads did.
 	let problems = start(&stopped).await;
 	if let Some(failure) = failure {
@@ -455,6 +422,52 @@ async fn capture(
 		secrets: secrets_toml,
 		files,
 	})
+}
+
+/// Takes every piece of data to its server's disk and measures it. Stops at the first
+/// failure, which is returned so the caller can start what it stopped.
+async fn take_all(
+	plan: Vec<(DataRef, data::Target)>,
+	clients: &HashMap<ServerId, crate::agents::AgentClient>,
+	left_out: &mut Vec<Note>,
+) -> (Staged, Vec<Data>, Option<String>) {
+	let mut files = Staged::default();
+	let mut entries = Vec::new();
+	for (what, target) in plan {
+		let client = clients[&target.server].clone();
+		match take(&client, &target.place).await {
+			Ok(path) => {
+				files.0.push((client.clone(), path.clone()));
+				match client.bundle_measure(&path).await {
+					Ok(file) => entries.push(Data {
+						what,
+						size: file.size,
+						sha256: file.sha256,
+						raw_bytes: file.raw_bytes,
+					}),
+					Err(e) => {
+						return (files, entries, Some(format!("{}: {e}", what.describe())));
+					}
+				}
+			}
+			// Never deployed, so there is nothing to copy.
+			Err(message) if message.contains("is not available") && message.contains("404") => {
+				left_out.push(note(
+					"volume data",
+					&what.describe(),
+					"the volume does not exist on the server yet",
+				));
+			}
+			Err(message) => {
+				return (
+					files,
+					entries,
+					Some(format!("{}: {message}", what.describe())),
+				);
+			}
+		}
+	}
+	(files, entries, None)
 }
 
 /// Dumps a database or archives a volume on its server, and returns the file's path there.
@@ -515,9 +528,9 @@ async fn stop_project(state: &AppState, team: TeamId, project: ProjectId) -> App
 			found.push((stack.server_id, None, ids));
 		}
 		for (server, app, mut ids) in found {
-			if !clients.contains_key(&server) {
+			if let Slot::Vacant(slot) = clients.entry(server) {
 				let row = scope::resource_server(&state.db, team, server).await?;
-				clients.insert(server, state.agents.client(state, &row).await?);
+				slot.insert(state.agents.client(state, &row).await?);
 			}
 			if let Some(app) = app
 				&& let Some(live) = deployments::latest_running(&state.db, app).await?

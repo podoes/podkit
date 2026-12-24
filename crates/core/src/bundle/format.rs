@@ -256,7 +256,8 @@ pub fn end(out: &mut impl Write) -> io::Result<()> {
 }
 
 fn padding(size: u64) -> usize {
-	(BLOCK - (size % BLOCK as u64) as usize) % BLOCK
+	let over = usize::try_from(size % BLOCK as u64).unwrap_or_default();
+	(BLOCK - over) % BLOCK
 }
 
 /// What comes before the data.
@@ -265,6 +266,13 @@ pub struct Head {
 	pub manifest: Manifest,
 	pub toml: String,
 	pub secrets: String,
+}
+
+/// What is read of a manifest first, so a newer one is named as such.
+#[derive(Deserialize)]
+struct Kind {
+	format: String,
+	version: u32,
 }
 
 /// Reads a bundle's plaintext in order.
@@ -369,11 +377,6 @@ impl<R: Read> Reader<R> {
 		let mut pad = [0u8; BLOCK];
 		self.exact(&mut pad[..padding(size)])?;
 
-		#[derive(Deserialize)]
-		struct Kind {
-			format: String,
-			version: u32,
-		}
 		let kind: Kind =
 			serde_json::from_slice(&json).map_err(|_| damaged("bundle.json is not a manifest"))?;
 		if kind.format != FORMAT {
