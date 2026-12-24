@@ -133,8 +133,10 @@ async fn requests_reach_the_disk_only_masked_and_only_for_the_router_that_logs()
 	);
 	labels.insert("traefik.docker.network".to_owned(), NETWORK.to_owned());
 	labels.insert("podkit.test".to_owned(), "requests".to_owned());
-	let serve = "while true; do printf 'HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: \
-		close\\r\\n\\r\\nok' | nc -l -p 8000 >/dev/null; done";
+	// A server per connection, so none is refused between two.
+	let serve = r#"printf '%s\n' '#!/bin/sh' 'while read -r l && [ ${#l} -gt 1 ]; do :; done' \
+		"printf 'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok'" > /serve
+		chmod +x /serve && exec nc -lk -p 8000 -e /serve"#;
 	podman
 		.create_container(ContainerSpec {
 			name: NAMES[1].to_owned(),
