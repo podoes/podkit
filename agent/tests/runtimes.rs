@@ -227,6 +227,72 @@ async fn hardened(podman: &Podman, name: &str) {
 }
 
 /// Memory: a process that outgrows the limit is killed.
+/// An image with a health check of its own, built with the `podman` command and removed with
+/// the containers.
+#[tokio::test]
+#[ignore = "needs a rootless Podman and the podman command"]
+async fn runtimes_live_no_health_check_of_the_image_runs() {
+	let podman = connect();
+	ensure_image(&podman).await;
+	let image = format!("localhost/podkit-live-health-{}", std::process::id());
+	let dir = tempfile::tempdir().unwrap();
+	std::fs::write(
+		dir.path().join("Containerfile"),
+		format!("FROM {IMAGE}\nHEALTHCHECK --interval=1s CMD true\n"),
+	)
+	.unwrap();
+	let cli = |args: &[&str]| {
+		std::process::Command::new("podman")
+			.args(args)
+			.output()
+			.expect("podman runs")
+	};
+	let built = cli(&[
+		"build",
+		"--format",
+		"docker",
+		"-t",
+		&image,
+		&dir.path().display().to_string(),
+	]);
+	assert!(
+		built.status.success(),
+		"{}",
+		String::from_utf8_lossy(&built.stderr)
+	);
+
+	let pid = std::process::id();
+	let (classed, plain) = (
+		format!("podkit-health-class-{pid}"),
+		format!("podkit-health-plain-{pid}"),
+	);
+	let mut spec = sleeper(&classed, &class());
+	spec.container.image.clone_from(&image);
+	let mut ordinary = spec.container.clone();
+	ordinary.name.clone_from(&plain);
+	podman.create_in_class(spec).await.unwrap();
+	podman.create_container(ordinary).await.unwrap();
+	for name in [&classed, &plain] {
+		podman.start(name).await.unwrap();
+	}
+	tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+	let mut ran = Vec::new();
+	for name in [&classed, &plain] {
+		let log = podman
+			.inspect(name)
+			.await
+			.unwrap()
+			.and_then(|c| c.state)
+			.and_then(|s| s.health)
+			.and_then(|h| h.log)
+			.unwrap_or_default();
+		ran.push(!log.is_empty());
+		podman.remove(name).await.unwrap();
+	}
+	cli(&["rmi", &image]);
+	assert_eq!(ran, [false, true], "the ordinary one shows checks do run here");
+}
+
 #[tokio::test]
 #[ignore = "needs a rootless Podman"]
 async fn runtimes_live_outgrowing_the_memory_limit_is_killed() {
