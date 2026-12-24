@@ -94,6 +94,8 @@ pub fn required_scope(method: &Method, segments: &[&str]) -> Scope {
 	{
 		Scope::Delete
 	} else if segments.last() == Some(&"plan")
+		// An export changes nothing either; what it reveals needs `read:sensitive`.
+		|| segments.last() == Some(&"bundle-export")
 		// Asking what a preset needs changes nothing either.
 		|| (segments.last() == Some(&"needs") && segments.contains(&"presets"))
 	{
