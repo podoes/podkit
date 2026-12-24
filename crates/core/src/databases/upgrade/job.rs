@@ -160,6 +160,14 @@ async fn start(
 		.await
 		.map_err(|e| db_failure(&e))?;
 
+	// The quota may have changed since the request.
+	let team = crate::quotas::service::team_of_project(&state.db, database.project_id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("the database's project no longer exists"))?;
+	super::check_limits(state, team, database)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	set_phase(state, upgrade.id, Phase::Copying).await?;
 	match copy(state, cancel, log, database, client, upgrade).await {
 		Ok(()) => {}
