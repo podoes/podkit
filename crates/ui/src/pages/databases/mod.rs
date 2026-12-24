@@ -2,8 +2,8 @@
 //!
 //! A head (engine logo, kind, name with its status, then address, server and size, with
 //! Restart, Open console and a menu) over a row of tabs, each a page of its own: Overview
-//! (figures, pooling, the connection strings and who connects), Data and Upgrade (designed,
-//! coming later), Backups (see `pages::backups`), Monitoring, Logs (with the latest job)
+//! (figures, pooling, the connection strings and who connects), Data (see `data`), Upgrade
+//! (designed, coming later), Backups (see `pages::backups`), Monitoring, Logs (with the latest job)
 //! and Settings, whose pages are the port and limits, the networks, security, the Quadlet
 //! units, the terminal, and the identifiers with the danger zone. The create flow is one
 //! page, `create`.
@@ -35,6 +35,7 @@ mod advanced;
 mod coming;
 mod connection;
 mod create;
+mod data;
 mod general;
 mod header;
 mod logs;
@@ -64,6 +65,7 @@ pub fn router() -> Router<AppState> {
 		.merge(quadlet_tab::router())
 		.merge(advanced::router())
 		.merge(coming::router())
+		.merge(data::router())
 }
 
 // --- urls and small pieces ----------------------------------------------------
@@ -294,11 +296,9 @@ impl Tab {
 		match self {
 			Self::General | Self::Logs | Self::Settings => true,
 			Self::Terminal => can(Action::Create, Resource::Terminal),
-			Self::Connection | Self::Data | Self::Upgrade => {
-				can(Action::Update, Resource::Database)
-			}
+			Self::Connection | Self::Upgrade => can(Action::Update, Resource::Database),
 			Self::Backups => can(Action::Read, Resource::Backup),
-			Self::Monitoring | Self::Networks => can(Action::Read, Resource::Database),
+			Self::Data | Self::Monitoring | Self::Networks => can(Action::Read, Resource::Database),
 			Self::Security => can(Action::Read, Resource::Scan),
 			Self::Quadlet => crate::pages::quadlet::tab_allowed(ctx, Resource::Database),
 			Self::Advanced => {
@@ -326,7 +326,7 @@ fn tab_row(ctx: &TeamCtx, database: &Database, active: Tab) -> Markup {
 		})
 		.collect();
 	html! {
-		(tabs_with_soon("Database sections", &items, &["Data", "Upgrade"]))
+		(tabs_with_soon("Database sections", &items, &["Upgrade"]))
 		@if in_settings {
 			nav class="ui-range ui-subnav" aria-label="Database settings" {
 				@for tab in Tab::SETTINGS.into_iter().filter(shown) {

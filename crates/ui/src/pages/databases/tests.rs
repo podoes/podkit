@@ -940,22 +940,22 @@ async fn settings_gathers_the_pages_that_were_tabs_of_their_own(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn data_and_upgrade_are_coming_later_and_do_nothing(db: PgPool) {
+async fn upgrade_is_coming_later_and_does_nothing(db: PgPool) {
 	let f = Fixture::new(&db).await;
 	let id = f.create(&db, "orders", json!({})).await;
-	for (tab, title) in [("data", "Tables"), ("upgrade", "Major version upgrade")] {
-		let url = format!("{}/{tab}", f.url(id));
-		let (s, page) = f.get(&url).await;
-		assert_eq!(s, StatusCode::OK, "{tab}");
-		assert_contains(&page, "Coming later");
-		assert_contains(&page, title);
-		assert_contains(page_main(&page), "<fieldset class=\"ui-later-set\"");
-	}
+	let url = format!("{}/upgrade", f.url(id));
+	let (s, page) = f.get(&url).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&page, "Coming later");
+	assert_contains(&page, "Major version upgrade");
+	assert_contains(page_main(&page), "<fieldset class=\"ui-later-set\"");
+	// A database that is not running has no rows to show, and says so.
+	let (s, page) = f.get(&format!("{}/data", f.url(id))).await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(page_main(&page), "the database is not running");
 	let carol = f.member("carol").await;
-	for tab in ["data", "upgrade"] {
-		let (s, _, _) = get_html(&f.app, &format!("{}/{tab}", f.url(id)), Some(&carol)).await;
-		assert_eq!(s, StatusCode::FORBIDDEN, "{tab}");
-	}
+	let (s, _, _) = get_html(&f.app, &url, Some(&carol)).await;
+	assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
