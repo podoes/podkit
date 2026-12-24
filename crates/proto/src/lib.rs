@@ -96,6 +96,97 @@ pub const FEATURE_EGRESS: &str = "egress";
 /// field and would create a named volume, so the control plane checks this first.
 pub const FEATURE_VOLUME_SOURCES: &str = "volume-sources";
 
+/// A [`Health::features`] entry: the agent answers `PUT /v1/containers/{id}/pooler-auth`, which
+/// manages the login role a connection pooler looks passwords up with.
+pub const FEATURE_POOLER: &str = "database-pooler";
+
+/// `PUT /v1/containers/{id}/pooler-auth` body, for a Postgres database container.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct PoolerAuth {
+	/// The database's own user: the one superuser the lookup answers for.
+	pub owner: String,
+	/// The password of the lookup role; `None` drops the role and its function.
+	pub password: Option<String>,
+}
+
+impl std::fmt::Debug for PoolerAuth {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("PoolerAuth")
+			.field("owner", &self.owner)
+			.field("password", &self.password.as_ref().map(|_| "<redacted>"))
+			.finish()
+	}
+}
+
+/// The answer to [`PoolerAuth`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PoolerAuthResult {
+	/// The server's `max_connections`.
+	pub max_connections: u32,
+}
+
+/// The login role a connection pooler looks passwords up with, and the schema of its function.
+///
+/// The role can do nothing beyond what every role can but call one `SECURITY DEFINER` function,
+/// which answers with SCRAM verifiers only: an md5 hash logs in as it is, so it is never handed
+/// out. It answers for no superuser except the database's own user, whose password the
+/// applications already hold. Everything lives in the `postgres` database, which podkit's dumps
+/// and restores leave alone.
+pub const POOLER_ROLE: &str = "podkit_pooler";
+
+fn literal(text: &str) -> String {
+	format!("'{}'", text.replace('\'', "''"))
+}
+
+/// Makes or refreshes the role and its function; running it again changes nothing but the
+/// password. Its last statement prints `max_connections|owner has an md5 password`.
+#[must_use]
+pub fn pooler_setup_sql(owner: &str, password: &str) -> String {
+	let owner = literal(owner);
+	let password = literal(password);
+	format!(
+		"SET log_statement = 'none';
+SET log_min_duration_statement = -1;
+SET log_min_error_statement = 'panic';
+SET password_encryption = 'scram-sha-256';
+DO $do$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{POOLER_ROLE}') THEN
+		CREATE ROLE {POOLER_ROLE};
+	END IF;
+END $do$;
+ALTER ROLE {POOLER_ROLE} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD {password};
+CREATE SCHEMA IF NOT EXISTS {POOLER_ROLE};
+REVOKE ALL ON SCHEMA {POOLER_ROLE} FROM PUBLIC;
+GRANT USAGE ON SCHEMA {POOLER_ROLE} TO {POOLER_ROLE};
+CREATE OR REPLACE FUNCTION {POOLER_ROLE}.lookup(wanted text)
+RETURNS TABLE (username text, password text)
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $f$
+	SELECT rolname::text, rolpassword::text FROM pg_catalog.pg_authid
+	WHERE rolname = wanted AND rolcanlogin
+		AND (NOT rolsuper OR rolname = {owner})
+		AND rolpassword LIKE 'SCRAM-SHA-256$%'
+		AND (rolvaliduntil IS NULL OR rolvaliduntil > pg_catalog.now())
+$f$;
+REVOKE ALL ON FUNCTION {POOLER_ROLE}.lookup(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION {POOLER_ROLE}.lookup(text) TO {POOLER_ROLE};
+SELECT current_setting('max_connections'), EXISTS (
+	SELECT 1 FROM pg_catalog.pg_authid WHERE rolname = {owner} AND rolpassword LIKE 'md5%');
+"
+	)
+}
+
+/// Drops the function and the role, if they exist.
+#[must_use]
+pub fn pooler_drop_sql() -> String {
+	format!(
+		"DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
+DROP ROLE IF EXISTS {POOLER_ROLE};
+SELECT current_setting('max_connections'), false;
+"
+	)
+}
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.

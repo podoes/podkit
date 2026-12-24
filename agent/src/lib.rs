@@ -31,6 +31,7 @@ pub mod pitr;
 pub mod podgate;
 pub mod podgate_events;
 pub mod podman;
+pub mod pooler;
 pub mod probe;
 pub mod prometheus;
 pub mod railpack;

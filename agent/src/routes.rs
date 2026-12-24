@@ -51,6 +51,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/logs", get(container_logs))
 		.route("/v1/containers/{id}/exec", post(container_exec))
 		.route("/v1/containers/{id}/health", get(container_health))
+		.route("/v1/containers/{id}/pooler-auth", put(pooler_auth))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
@@ -322,6 +323,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_EGRESS.to_owned(),
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
+			proto::FEATURE_POOLER.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: rootless.ok().and_then(Result::ok),
@@ -1003,6 +1005,12 @@ async fn delete_service(
 			.map_err(|e| ApiError::podman(&format!("removing {name} failed"), &e))?;
 	}
 	deploy::sync_ingress_networks(&podman).await;
+	// The files mounted into the service may hold passwords; they go with its containers.
+	if let Err(e) = tokio::fs::remove_dir_all(ctx.data_dir.join("stack-files").join(&service)).await
+		&& e.kind() != std::io::ErrorKind::NotFound
+	{
+		warn!(service, error = %e, "removing mounted files failed");
+	}
 
 	match podman.service_images(&service).await {
 		Ok(images) => {
@@ -1448,6 +1456,34 @@ async fn container_exec(
 			.map_err(|_| ApiError::new(StatusCode::GATEWAY_TIMEOUT, "the command timed out"))?
 			.map_err(|e| ApiError::podman("exec failed", &e))?;
 	Ok(Json(proto::ExecResult { exit_code, output }))
+}
+
+async fn pooler_auth(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::PoolerAuth>,
+) -> Result<Json<proto::PoolerAuthResult>, ApiError> {
+	check_ref(&id)?;
+	let podman = ctx.podman();
+	let info = podman
+		.inspect(&id)
+		.await
+		.map_err(|e| ApiError::podman("inspect failed", &e))?
+		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, format!("container {id} not found")))?;
+	let is_database = info.config.and_then(|c| c.labels).is_some_and(|l| {
+		l.get("podkit.service")
+			.is_some_and(|s| s.starts_with("db-"))
+	});
+	if !is_database {
+		return Err(ApiError::new(
+			StatusCode::FORBIDDEN,
+			"a pooler role is only made in a database container",
+		));
+	}
+	crate::pooler::apply(podman.docker(), &id, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
 }
 
 #[cfg(test)]
