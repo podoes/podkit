@@ -119,34 +119,33 @@ impl DnsProvider {
 	}
 }
 
-/// The teams whose providers the agent behind `$1` (a server id; `$2`: whether it is the local one)
-/// serves: the team that owns a server of that agent, the teams it is lent to, and the teams with
+/// The teams whose providers the agent behind the server rows `$1` (see [`servers::host_ids`])
+/// serves: the teams that own a row of that agent, the teams it is lent to, and the teams with
 /// an application, database, model or stack placed there. A grant counts before the first
 /// resource, so a provider saved after the grant is already on the agent when the first
 /// application with a domain deploys; revoking it ends it once nothing of the team is left there.
 /// The one place this is decided: [`for_server`] and [`serving`] both read it.
 macro_rules! agent_teams {
 	() => {
-		"SELECT s.team_id FROM servers s WHERE s.id = $1 OR (s.is_local AND $2)
+		"SELECT s.team_id FROM servers s WHERE s.id = ANY($1)
 		UNION
-		SELECT g.team_id FROM server_grants g JOIN servers s ON s.id = g.server_id
-			WHERE s.id = $1 OR (s.is_local AND $2)
+		SELECT g.team_id FROM server_grants g WHERE g.server_id = ANY($1)
 		UNION
 		SELECT p.team_id FROM projects p JOIN (
 			SELECT project_id, server_id FROM applications
 			UNION ALL SELECT project_id, server_id FROM databases
 			UNION ALL SELECT project_id, server_id FROM models
 			UNION ALL SELECT project_id, server_id FROM stacks
-		) r ON r.project_id = p.id JOIN servers s ON s.id = r.server_id
-			WHERE s.id = $1 OR (s.is_local AND $2)"
+		) r ON r.project_id = p.id
+			WHERE r.server_id = ANY($1)"
 	};
 }
 
 /// The providers the agent behind `server` serves, ordered by id so that renaming one never
 /// reorders what the proxy configuration hashes.
 ///
-/// Every local server row reaches the one agent and proxy of the podkit host, and every team
-/// that owns, is lent, or has something on a server of that agent has its providers there: or two
+/// Several server rows can be one agent and proxy (every local one, or two teams' rows for the
+/// same remote server), and every team that owns, is lent, or has something on a server of that agent has its providers there: or two
 /// teams deploying in turn would send different lists and replace the proxy each time. A provider
 /// goes to no agent where its team has neither a server, a grant nor a resource. Each provider is
 /// a file of its own on the agent (see `agent::dns`), so a team's secret is never in another's.
@@ -158,8 +157,7 @@ pub async fn for_server(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>
 		agent_teams!(),
 		") ORDER BY id"
 	))
-	.bind(server.id)
-	.bind(server.is_local)
+	.bind(servers::host_ids(db, server.id).await?)
 	.fetch_all(db)
 	.await
 }
@@ -174,8 +172,7 @@ async fn serving(db: &PgPool, team: TeamId) -> Result<Vec<Server>, sqlx::Error> 
 			continue;
 		}
 		let teams: Vec<i64> = sqlx::query_scalar(agent_teams!())
-			.bind(server.id)
-			.bind(server.is_local)
+			.bind(servers::host_ids(db, server.id).await?)
 			.fetch_all(db)
 			.await?;
 		if teams.contains(&team.0) {
@@ -198,18 +195,14 @@ pub async fn in_use(db: &PgPool, server: &Server) -> Result<Vec<DnsProvider>, sq
 		" FROM dns_providers WHERE id IN (
 			SELECT d.dns_provider_id FROM custom_domains d
 			JOIN applications a ON a.id = d.application_id
-			JOIN servers s ON s.id = a.server_id
-			WHERE d.dns_provider_id IS NOT NULL AND (s.id = $1 OR (s.is_local AND $2))
+			WHERE d.dns_provider_id IS NOT NULL AND a.server_id = ANY($1)
 			UNION
 			SELECT p.dns_provider_id FROM preview_settings p
 			JOIN applications a ON a.id = p.application_id
-			JOIN servers s ON s.id = a.server_id
-			WHERE p.enabled AND p.dns_provider_id IS NOT NULL
-				AND (s.id = $1 OR (s.is_local AND $2))
+			WHERE p.enabled AND p.dns_provider_id IS NOT NULL AND a.server_id = ANY($1)
 		) ORDER BY id"
 	))
-	.bind(server.id)
-	.bind(server.is_local)
+	.bind(servers::host_ids(db, server.id).await?)
 	.fetch_all(db)
 	.await
 }

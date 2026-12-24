@@ -949,3 +949,42 @@ async fn the_api_runs_a_test_and_names_the_server_zone_and_every_step(db: PgPool
 	assert!(body["server"].is_string());
 	assert!(body.get("secret").is_none());
 }
+
+/// Two teams that each added the same remote server: the one agent keeps both teams'
+/// providers, whichever row's reconcile asks, so neither deletes the other's.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn one_remote_host_with_two_rows_keeps_both_teams_providers(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let (bob, bob_team) = borrower(&r, &db, "bob").await;
+	for (id, team) in [(901_i64, r.team.0), (902, bob_team.0)] {
+		sqlx::query(
+			"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path, is_local)
+			VALUES ($1, $2, 'remote', 'Remote.example.com', 'root', $3, '/run/podman.sock', FALSE)",
+		)
+		.bind(id)
+		.bind(team)
+		.bind(crate::tests::seed_key(&db, team, &format!("remote key {id}")).await)
+		.execute(&db)
+		.await
+		.unwrap();
+	}
+	let mine = service::create(&r.s, r.user, r.team, webhook("mine", None))
+		.await
+		.unwrap()
+		.provider;
+	let bobs = service::create(&r.s, bob, bob_team, webhook("bobs", None))
+		.await
+		.unwrap()
+		.provider;
+	let mut expected = [mine.id, bobs.id];
+	expected.sort_by_key(|id| id.0);
+	for row in [901, 902] {
+		let ids: Vec<DnsProviderId> = for_server(&db, &local(&db, ServerId(row)).await)
+			.await
+			.unwrap()
+			.iter()
+			.map(|p| p.id)
+			.collect();
+		assert_eq!(ids, expected, "row {row}");
+	}
+}
