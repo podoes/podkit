@@ -1064,9 +1064,6 @@ struct TerminalQuery {
 	rows: Option<u16>,
 }
 
-/// An interactive shell in the container over a WebSocket (see [`crate::terminal`]). The
-/// exec is created before the upgrade, so a missing or stopped container is an ordinary
-/// 404 or 409 answer.
 impl From<HostError> for ApiError {
 	fn from(e: HostError) -> Self {
 		let status = match &e {
@@ -1162,6 +1159,9 @@ async fn open_terminal(
 	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
 }
 
+/// An interactive shell in the container over a WebSocket (see [`crate::terminal`]). The
+/// exec is created before the upgrade, so a missing or stopped container is an ordinary
+/// 404 or 409 answer.
 async fn container_terminal(
 	State(ctx): State<Arc<Ctx>>,
 	Path(id): Path<String>,
