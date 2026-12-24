@@ -80,6 +80,8 @@ pub struct Ctx {
 	pub api: Api,
 	/// podkit's address, as `PODKIT_URL` gives it.
 	pub url: String,
+	/// The API token, for the requests `Api` has no method for.
+	token: String,
 	pub team: String,
 	pub nodes: Nodes,
 	pub run_id: String,
@@ -95,9 +97,11 @@ impl Ctx {
 		let nodes_file =
 			std::fs::read_to_string(var("PROVA_NODES")?).context("read $PROVA_NODES")?;
 		let url = var("PODKIT_URL")?;
+		let token = var("PODKIT_TOKEN")?;
 		Ok(Self {
-			api: Api::new(cli::client(), &url, &var("PODKIT_TOKEN")?),
+			api: Api::new(cli::client(), &url, &token),
 			url,
+			token,
 			team: var("PODKIT_TEAM")?,
 			nodes: serde_json::from_str(&nodes_file).context("parse $PROVA_NODES")?,
 			run_id: var("PROVA_RUN_ID")?,
@@ -123,6 +127,21 @@ impl Ctx {
 
 	pub async fn delete(&self, path: &str) -> Result<Value> {
 		self.api.delete(path).await.map_err(fail)
+	}
+
+	pub async fn patch(&self, path: &str, body: &Value) -> Result<()> {
+		let r = cli::client()
+			.patch(format!("{}/api/v1{path}", self.url))
+			.bearer_auth(&self.token)
+			.json(body)
+			.send()
+			.await
+			.with_context(|| format!("PATCH {path}"))?;
+		let status = r.status();
+		if !status.is_success() {
+			bail!("PATCH {path}: {status}: {}", r.text().await?);
+		}
+		Ok(())
 	}
 }
 

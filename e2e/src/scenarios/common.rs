@@ -4,6 +4,10 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
+use tokio::net::TcpStream;
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::{self, http};
 
 use crate::ctx::{Ctx, until};
 
@@ -313,6 +317,28 @@ impl Session {
 		tokio::time::timeout(std::time::Duration::from_secs(10), read)
 			.await
 			.unwrap_or(Ok(false))
+	}
+
+	/// The WebSocket a terminal page opens, as this session and from podkit's own origin.
+	pub async fn terminal(
+		&self,
+		path: &str,
+	) -> Result<WebSocketStream<TcpStream>, tungstenite::Error> {
+		let (_, authority) = self.base.split_once("://").unwrap_or(("", &self.base));
+		let authority = authority.trim_end_matches('/');
+		let mut request = format!("ws://{authority}{path}").into_client_request()?;
+		for (name, value) in [("cookie", &self.cookie), ("origin", &self.base)] {
+			request.headers_mut().insert(
+				name,
+				value
+					.parse()
+					.map_err(|e| tungstenite::Error::HttpFormat(http::Error::from(e)))?,
+			);
+		}
+		let stream = TcpStream::connect(authority).await?;
+		tokio_tungstenite::client_async(request, stream)
+			.await
+			.map(|(socket, _)| socket)
 	}
 
 	/// POST a form's signals to a page, as the page's own script does; the event stream that
