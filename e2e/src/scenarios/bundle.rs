@@ -118,8 +118,7 @@ async fn import(
 ) -> Result<(u16, String)> {
 	let choices =
 		json!({ "passphrase": passphrase, "servers": { server: server }, "deploy": true });
-	let response = request(ctx, "/bundles/apply")
-		?
+	let response = request(ctx, "/bundles/apply")?
 		.header(
 			"x-podkit-bundle",
 			base64::engine::general_purpose::STANDARD.encode(choices.to_string()),

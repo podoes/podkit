@@ -743,7 +743,12 @@ async fn bundle_export_needs_the_right_to_reveal_and_both_sides_are_audited(db: 
 		.unwrap();
 	let w = World { project, ..w };
 	let (s, body) = w.export(&w.token, false).await;
-	assert_eq!(s, StatusCode::FORBIDDEN, "{}", String::from_utf8_lossy(&body));
+	assert_eq!(
+		s,
+		StatusCode::FORBIDDEN,
+		"{}",
+		String::from_utf8_lossy(&body)
+	);
 }
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]

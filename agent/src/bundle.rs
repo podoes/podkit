@@ -167,7 +167,7 @@ mod tests {
 			std::fs::File::create(&path).unwrap(),
 			flate2::Compression::default(),
 		);
-		gz.write_all(&[0; 100_000]).unwrap();
+		gz.write_all(&vec![0; 100_000]).unwrap();
 		gz.finish().unwrap();
 
 		assert_eq!(measure(&path, 100_000).unwrap().raw_bytes, 100_000);

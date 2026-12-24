@@ -568,13 +568,13 @@ pub(crate) async fn extract(
 	podman
 		.ensure_volume(volume)
 		.await
-		.map_err(|e| format!("volume {} setup failed: {e}", volume))?;
+		.map_err(|e| format!("volume {volume} setup failed: {e}"))?;
 	let docker = long_docker(ctx)?;
 	let name = format!("podkit-volrs-{seq}");
-	let _helper = start_helper(ctx, &name, &volume, false, tx).await?;
+	let _helper = start_helper(ctx, &name, volume, false, tx).await?;
 
 	if wipe {
-		log(tx, format!("emptying {}", volume)).await?;
+		log(tx, format!("emptying {volume}")).await?;
 		let script = format!("find {MOUNT} -mindepth 1 -delete");
 		let exec = exec_sh(&docker, &name, script, false).await?;
 		let mut stderr = StderrLines::default();
@@ -585,7 +585,7 @@ pub(crate) async fn extract(
 		}
 	}
 
-	log(tx, format!("extracting into {}", volume)).await?;
+	log(tx, format!("extracting into {volume}")).await?;
 	let (chunks, decoder) = inflate_file(path)?;
 	let body = stream::unfold(chunks, |mut rx| async move {
 		rx.recv().await.map(|item| (item, rx))
@@ -601,7 +601,7 @@ pub(crate) async fn extract(
 		.await
 		.map_err(|e| format!("decompress task failed: {e}"))?;
 	inflated.map_err(|e| format!("decompress: {e}"))?;
-	uploaded.map_err(|e| format!("extracting into {}: {e}", volume))?;
+	uploaded.map_err(|e| format!("extracting into {volume}: {e}"))?;
 	Ok(())
 }
 
