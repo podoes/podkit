@@ -94,6 +94,10 @@ when it ends, however it ends.
   most), fails the deploy with the exit code and the last lines of output. The running containers are
   not touched, nothing is rolled back and `deploy_failed` fires. The deploy deadline is extended by
   the timeout.
+- **What the output shows.** Values from a secret provider and the passwords of databases the
+  variables refer to are masked in the log and in the error. Any other value the command prints is
+  shown, to everyone who may read the application. Notifications carry the exit code only, not the
+  output.
 - **Old and new overlap.** The release that is live keeps serving while the command runs, so a
   migration must leave the database usable by it.
 

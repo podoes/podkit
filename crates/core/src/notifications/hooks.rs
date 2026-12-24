@@ -164,15 +164,17 @@ pub async fn job_finished(state: &AppState, job: &Job, result: &Result<(), JobFa
 	let db = &state.db;
 	let event = match job.kind {
 		JobKind::Deploy => {
-			let app = sqlx::query_scalar::<_, i64>(
-				"SELECT application_id FROM deployments WHERE id = $1",
+			let deployment = sqlx::query_as::<_, (i64, bool)>(
+				"SELECT application_id, predeploy IS NOT DISTINCT FROM 'running'
+				FROM deployments WHERE id = $1",
 			)
 			.bind(job.target_id)
 			.fetch_optional(db)
 			.await
 			.ok()
 			.flatten();
-			let Some(target) = application(db, app.unwrap_or_default()).await else {
+			let (app, in_predeploy) = deployment.unwrap_or_default();
+			let Some(target) = application(db, app).await else {
 				return;
 			};
 			let link = format!("{}/deployments", target.link);
@@ -183,13 +185,22 @@ pub async fn job_finished(state: &AppState, job: &Job, result: &Result<(), JobFa
 						format!("{} deployed", target.name),
 					)
 					.link(link),
-				Err(e) => target
-					.event(
-						EventKind::DeployFailed,
-						format!("Deploy of {} failed", target.name),
-					)
-					.body(clip(failure_text(e), 500))
-					.link(link),
+				Err(e) => {
+					let text = failure_text(e);
+					// After the first line comes what the command printed, which stays in podkit.
+					let text = if in_predeploy {
+						text.lines().next().unwrap_or(text)
+					} else {
+						text
+					};
+					target
+						.event(
+							EventKind::DeployFailed,
+							format!("Deploy of {} failed", target.name),
+						)
+						.body(clip(text, 500))
+						.link(link)
+				}
 			}
 		}
 		JobKind::StackDeploy => {

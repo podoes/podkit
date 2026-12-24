@@ -1918,6 +1918,43 @@ async fn notifications_a_failed_deploy_raises_one_event_scoped_to_its_project(db
 	assert_eq!(w.tick(now() + Duration::seconds(2)).await.sent, 0);
 }
 
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn notifications_a_failed_pre_deploy_command_keeps_its_output_out_of_the_message(db: PgPool) {
+	let w = world(db).await;
+	let hook = stub().await;
+	let (project, env, job) = seed_deployment(&w).await;
+	let c = w
+		.channel(
+			"chat",
+			ChannelKind::Discord,
+			url_only(&format!("{}/h", hook.url)),
+		)
+		.await;
+	w.rule(
+		"web fails",
+		&[EventKind::DeployFailed],
+		&[c],
+		(Some(project), Some(env)),
+		Severity::Info,
+	)
+	.await;
+	sqlx::query("UPDATE deployments SET predeploy = 'running' WHERE id = $1")
+		.bind(job.target_id)
+		.execute(w.db())
+		.await
+		.unwrap();
+
+	let failure = Err(crate::jobs::JobFailure::Failed(
+		"the pre-deploy command failed with exit code 3\nrow 7: ada@example.com".to_owned(),
+	));
+	super::hooks::job_finished(&w.s, &job, &failure).await;
+	assert_eq!(w.tick(now() + Duration::seconds(1)).await.sent, 1);
+	assert_eq!(
+		hook.requests()[0].json()["embeds"][0]["description"],
+		"the pre-deploy command failed with exit code 3"
+	);
+}
+
 // --- live: a real ntfy server ------------------------------------------------------------------------------------------------
 
 const LIVE_NAME: &str = "pk-t_ff8dba23-ntfy";
