@@ -138,11 +138,12 @@ async fn token(app: &Router, session: &str, team: i64, name: &str, scopes: Value
 	made["secret"].as_str().unwrap().to_owned()
 }
 
-#[sqlx::test(migrator = "crate::db::MIGRATOR")]
-async fn env_vars_api_resolved_needs_read_sensitive_and_audits_every_call(db: PgPool) {
+/// A team with an application whose variables are a literal, a database reference and a secret
+/// reference; the app, its owner's session, the team and the `resolved` URL.
+async fn revealable(db: &PgPool) -> (Router, String, i64, String) {
 	let app = app(db.clone()).await;
 	let (session, team) = user_with_team(&app, "alice").await;
-	let url = env_url(&app, &db, &session, team).await;
+	let url = env_url(&app, db, &session, team).await;
 	let project: i64 = url.split('/').nth(6).unwrap().parse().unwrap();
 	let (s, out) = call(
 		&app,
@@ -150,7 +151,7 @@ async fn env_vars_api_resolved_needs_read_sensitive_and_audits_every_call(db: Pg
 		&format!("/api/v1/teams/{team}/projects/{project}/databases"),
 		Some(&session),
 		Some(json!({ "name": "pg", "engine": "postgres",
-			"server_id": local_server_id(&db, team).await })),
+			"server_id": local_server_id(db, team).await })),
 	)
 	.await;
 	assert!(s.is_success(), "{s} {out}");
@@ -172,31 +173,41 @@ async fn env_vars_api_resolved_needs_read_sensitive_and_audits_every_call(db: Pg
 	)
 	.await;
 	assert!(s.is_success(), "{s} {out}");
+	(app, session, team, format!("{url}/resolved"))
+}
 
-	let resolved = format!("{url}/resolved");
-	let narrow = token(
-		&app,
-		&session,
-		team,
-		"narrow",
-		json!(["read", "write", "exec"]),
-	)
-	.await;
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn env_vars_api_resolved_needs_a_token_with_read_sensitive(db: PgPool) {
+	let (app, session, team, resolved) = revealable(&db).await;
+	let narrow = token(&app, &session, team, "narrow", json!(["read", "write", "exec"])).await;
 	let (s, out) = call(&app, "GET", &resolved, Some(&narrow), None).await;
-	assert_eq!(s, StatusCode::FORBIDDEN);
+	assert_eq!(s, StatusCode::FORBIDDEN, "{out}");
 	assert!(out.to_string().contains("read:sensitive"), "{out}");
 	assert!(!out.to_string().contains("hunter2"), "{out}");
 	assert!(reveals(&db).await.is_empty());
+}
 
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn env_vars_api_resolved_needs_an_owner_who_may_update_variables(db: PgPool) {
+	let (app, session, team, resolved) = revealable(&db).await;
+	let bob = crate::tests::signup(&app, "bob").await;
+	crate::tests::join_by_invite(&app, &session, team, &bob, "bob@example.com", 2).await;
+	let bobs = token(&app, &bob, team, "bobs", json!(["read:sensitive"])).await;
+	let (s, out) = call(&app, "GET", &resolved, Some(&bobs), None).await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{out}");
+	assert!(!out.to_string().contains("hunter2"), "{out}");
+	assert!(reveals(&db).await.is_empty());
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn env_vars_api_resolved_answers_values_and_audits_every_call(db: PgPool) {
+	let (app, session, team, resolved) = revealable(&db).await;
 	let may = token(&app, &session, team, "may", json!(["read:sensitive"])).await;
 	for calls in 1..=2 {
 		let (s, out) = call(&app, "GET", &resolved, Some(&may), None).await;
 		assert_eq!(s, StatusCode::OK, "{out}");
 		assert_eq!(out["variables"]["PLAIN"], json!("hunter2"));
-		assert_eq!(
-			out["variables"]["HOST"].as_str().map(str::is_empty),
-			Some(false)
-		);
+		assert_eq!(out["variables"]["HOST"], json!("podkit"));
 		assert_eq!(out["variables"].get("VAULTED"), None);
 		assert_eq!(out["unresolved"], json!(["VAULTED"]));
 		let rows = reveals(&db).await;
@@ -206,13 +217,4 @@ async fn env_vars_api_resolved_needs_read_sensitive_and_audits_every_call(db: Pg
 			"{rows:?}"
 		);
 	}
-
-	// The token's owner must be someone who may reveal: a member who may only read may not.
-	let bob = crate::tests::signup(&app, "bob").await;
-	crate::tests::join_by_invite(&app, &session, team, &bob, "bob@example.com", 2).await;
-	let bobs = token(&app, &bob, team, "bobs", json!(["read:sensitive"])).await;
-	let (s, out) = call(&app, "GET", &resolved, Some(&bobs), None).await;
-	assert_eq!(s, StatusCode::FORBIDDEN, "{out}");
-	assert!(!out.to_string().contains("hunter2"), "{out}");
-	assert_eq!(reveals(&db).await.len(), 2);
 }
