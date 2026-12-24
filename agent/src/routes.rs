@@ -322,6 +322,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_EGRESS.to_owned(),
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
+			proto::FEATURE_PREDEPLOY.to_owned(),
 		],
 		// Best effort: a host where `/info` fails still answers healthy.
 		rootless: rootless.ok().and_then(Result::ok),

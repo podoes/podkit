@@ -96,6 +96,10 @@ pub const FEATURE_EGRESS: &str = "egress";
 /// field and would create a named volume, so the control plane checks this first.
 pub const FEATURE_VOLUME_SOURCES: &str = "volume-sources";
 
+/// A [`Health::features`] entry: the agent runs [`DeploySpec::predeploy`]. An older agent ignores
+/// the field and would skip the command without a word, so the control plane checks this first.
+pub const FEATURE_PREDEPLOY: &str = "predeploy";
+
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
 /// have passed since the last renewal it saw answered.
@@ -671,6 +675,20 @@ pub struct DeploySpec {
 	/// control plane's quota guard. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<Egress>,
+	/// A command to run once in the new image before any new container starts. Gated on
+	/// [`FEATURE_PREDEPLOY`]: an older agent would ignore it and deploy unmigrated. Absent in
+	/// older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub predeploy: Option<PreDeploy>,
+}
+
+/// The one-off command of [`DeploySpec::predeploy`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreDeploy {
+	/// Run as `sh -c`.
+	pub command: String,
+	/// Seconds it may run before it is killed and the deploy fails.
+	pub timeout_secs: u32,
 }
 
 /// How a canary rollout ramps up and when it is pulled back. The fields are podgate's own
@@ -2139,6 +2157,9 @@ pub enum Phase {
 	Cloning,
 	/// Building the image.
 	Building,
+	/// Running the application's pre-deploy command in the new image.
+	#[serde(rename = "predeploy")]
+	PreDeploy,
 	/// Creating and starting the container.
 	Starting,
 	/// Waiting for the container to stay up.

@@ -1001,6 +1001,7 @@ mod tests {
 			sleep: None,
 			canary: None,
 			egress: None,
+			predeploy: None,
 		}
 	}
 

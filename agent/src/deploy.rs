@@ -153,7 +153,7 @@ pub(crate) async fn log(
 	.await
 }
 
-async fn phase(tx: &mpsc::Sender<Event>, phase: Phase) -> Result<(), String> {
+pub(crate) async fn phase(tx: &mpsc::Sender<Event>, phase: Phase) -> Result<(), String> {
 	emit(tx, Event::Phase { phase }).await
 }
 
@@ -223,6 +223,11 @@ async fn execute(
 	} else {
 		spec
 	};
+	// Before anything is retired or started: a command that fails leaves the running
+	// containers as they are.
+	if let Some(predeploy) = &spec.predeploy {
+		crate::predeploy::run(&podman, spec, &image, predeploy, tx).await?;
+	}
 	let service = &spec.service;
 	let count = spec.replicas.map_or(1, |r| r.count as usize);
 	let names: Vec<String> = (0..count)
@@ -839,6 +844,9 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 	validate_options(spec)?;
 	ingress::validate_sleep(spec)?;
 	crate::canary::validate(spec)?;
+	if let Some(predeploy) = &spec.predeploy {
+		crate::predeploy::validate(predeploy)?;
+	}
 	if let Some(replicas) = &spec.replicas {
 		replicas::validate(replicas)?;
 		if replicas.sticky && spec.routing.is_none() {
@@ -1576,6 +1584,7 @@ mod tests {
 			sleep: None,
 			canary: None,
 			egress: None,
+			predeploy: None,
 		}
 	}
 

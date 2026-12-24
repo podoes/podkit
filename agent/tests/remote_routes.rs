@@ -293,6 +293,7 @@ fn app_on_b(service: &str, edge_hosts: &[&str], ip: IpAddr) -> DeploySpec {
 		sleep: None,
 		canary: None,
 		egress: None,
+		predeploy: None,
 	}
 }
 
