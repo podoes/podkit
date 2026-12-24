@@ -18,7 +18,7 @@ A token without `read:sensitive` sees no query strings and cannot search inside 
 
 ## The guarantee about the server's disk
 
-Traefik writes its access log, with the unmasked path and address, only into a 16 MiB `tmpfs` inside its own container: memory, not the disk (the kernel may swap it, if the server has swap). Only that container, the agent's user and root can read it. Only routers of applications with the log on write to it. The agent takes the lines every two seconds, drops the query string and masks the address as the application says, and only then writes to its data directory, readable by the agent's user alone. When the agent is down, the `tmpfs` fills and further lines are dropped; requests are served as usual.
+Traefik writes its access log, with the unmasked path and address, only into a 16 MiB `tmpfs` inside its own container: memory, not the disk (the kernel may swap it, if the server has swap). Only that container, the agent's user and root can read it. Only routers of applications with the log on write to it. While any application logs, the agent keeps one shell loop running in the Traefik container and takes the lines through it every two seconds, drops the query string and masks the address as the application says, and only then writes to its data directory, readable by the agent's user alone. When the agent is down or slow, the `tmpfs` fills and further lines are dropped; requests are served as usual.
 
 An application that was switched off and not yet deployed still makes Traefik write its lines into memory. The agent discards them.
 
@@ -27,6 +27,10 @@ An application that was switched off and not yet deployed still makes Traefik wr
 Lines are kept for 24 hours unless you choose otherwise, at most 7 days. Each server also has a size cap for request logs, 256 MB unless the team sets another under **Logs** (retention and forwarding). The agent deletes the oldest files first, also while the control plane is unreachable. A search never returns a line older than the retention; the file holding it may outlive it by up to an hour.
 
 Deleting the application deletes its lines on the control plane's next check of the server. A server that cannot be reached then keeps them until their retention. Lines stay on the server that recorded them: moving an application to another server, or a failover, drops them at that check. The stored bytes count towards the team's disk quota.
+
+## Servers several teams share
+
+Every team's `local` server is the same machine with one agent, and so are two teams' rows for the same remote host. Each team reads only its own applications. The size cap there is the largest request log cap among those teams (256 MB for a team that set none). The agent holds one log forwarding target for the machine, so request lines are forwarded only while exactly one of those teams has forwarding set up, and only that team's lines.
 
 ## Searching
 

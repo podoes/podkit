@@ -1288,6 +1288,31 @@ impl Podman {
 			.map(|item| item.map_err(PodmanError::from))
 	}
 
+	/// Starts `cmd` in a running container and hands back its stdin and output, for a command
+	/// that is talked to for as long as it runs.
+	///
+	/// # Errors
+	/// Podman is unreachable or refuses the exec.
+	pub async fn exec_duplex(
+		&self,
+		container: &str,
+		cmd: &[&str],
+	) -> Result<bollard::exec::StartExecResults, PodmanError> {
+		let created = self
+			.docker
+			.create_exec(
+				container,
+				bollard::exec::CreateExecOptions::<String> {
+					attach_stdin: Some(true),
+					attach_stdout: Some(true),
+					cmd: Some(cmd.iter().map(|c| (*c).to_owned()).collect()),
+					..Default::default()
+				},
+			)
+			.await?;
+		Ok(self.docker.start_exec(&created.id, None).await?)
+	}
+
 	/// Runs `cmd` in a running container and returns its exit status and stdout. Stderr is
 	/// dropped. Nothing is written to the command's stdin.
 	///

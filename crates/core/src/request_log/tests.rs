@@ -204,7 +204,11 @@ impl Fx {
 	}
 
 	async fn tick(&self) {
-		let server = crate::servers::find(&self.db, ServerId(self.server))
+		self.tick_server(self.server).await;
+	}
+
+	async fn tick_server(&self, id: i64) {
+		let server = crate::servers::find(&self.db, ServerId(id))
 			.await
 			.unwrap()
 			.unwrap();
@@ -295,7 +299,8 @@ async fn request_log_is_off_until_switched_on_and_the_settings_round_trip(db: Pg
 	assert_eq!(config.apps.len(), 1);
 	assert_eq!(config.apps[0].retention_hours, 168);
 	assert_eq!(config.apps[0].client_ip, ClientIpMode::None);
-	assert!(config.apps[0].enabled && config.apps[0].keep_query && config.apps[0].forward);
+	assert!(config.apps[0].enabled && config.apps[0].keep_query);
+	assert!(!config.apps[0].forward, "nothing to forward to is set up");
 
 	let audited: i64 = sqlx::query_scalar(
 		"SELECT COUNT(*) FROM audit_events WHERE action = 'application.request_log'",
@@ -543,32 +548,112 @@ async fn request_log_reaches_the_proxy_with_the_next_deploy_and_leaves_with_the_
 	assert!(f.agent.last_config().apps.is_empty());
 }
 
+/// Every team's `local` row is one agent, which deletes the lines of every application a
+/// config does not list and holds one forwarding target.
 #[db_test(migrator = "crate::db::MIGRATOR")]
-async fn request_log_of_another_teams_application_is_not_forwarded_to_the_servers_team(db: PgPool) {
+async fn request_log_keeps_two_teams_on_one_host_apart(db: PgPool) {
 	let f = Fx::new(db).await;
-	let app = f.application("web").await;
+	let alices = f.application("web").await;
+	let (bob, bobs) = user_with_team(&f.app, "bob").await;
+	let (s, project) = call(
+		&f.app,
+		"POST",
+		&format!("/api/v1/teams/{bobs}/projects"),
+		Some(&bob),
+		Some(json!({ "name": "blog", "slug": "blog" })),
+	)
+	.await;
+	assert!(s.is_success(), "{project}");
+	let bobs_server = server_id(&f.db, bobs).await;
+	assert_ne!(bobs_server, f.server);
+	let bobs_apps = format!(
+		"/api/v1/teams/{bobs}/projects/{}/applications",
+		project["id"]
+	);
+	let (s, made) = call(
+		&f.app,
+		"POST",
+		&bobs_apps,
+		Some(&bob),
+		Some(json!({ "name": "api", "slug": "api", "image": "nginx:1",
+			"container_port": 80, "server_id": bobs_server })),
+	)
+	.await;
+	assert!(s.is_success(), "{made}");
+	let bobs_app = made["id"].as_i64().unwrap();
 	assert_eq!(
-		f.set(app, json!({ "enabled": true })).await.0,
+		f.set(alices, json!({ "enabled": true })).await.0,
 		StatusCode::OK
 	);
-	// The server belongs to another team and is lent to this one.
-	let (_, bobs) = user_with_team(&f.app, "bob").await;
-	sqlx::query("UPDATE servers SET team_id = $2 WHERE id = $1")
-		.bind(f.server)
-		.bind(bobs)
+	let (s, body) = call(
+		&f.app,
+		"PUT",
+		&format!("{bobs_apps}/{bobs_app}/requests/settings"),
+		Some(&bob),
+		Some(json!({ "enabled": true })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	f.agent.serve(alices, "/alices", 200, "203.0.113.7");
+	f.agent.serve(bobs_app, "/bobs", 200, "203.0.113.7");
+
+	for server in [f.server, bobs_server] {
+		f.tick_server(server).await;
+	}
+	assert_eq!(f.paths(alices, "").await, ["/alices"]);
+	let (s, found) = call(
+		&f.app,
+		"GET",
+		&format!("{bobs_apps}/{bobs_app}/requests"),
+		Some(&bob),
+		None,
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{found}");
+	assert_eq!(found["requests"].as_array().unwrap().len(), 1, "{found}");
+	assert_eq!(found["requests"][0]["path"], "/bobs");
+	for team in [f.team, bobs] {
+		let disk = crate::quotas::service::used(
+			&f.db,
+			TeamId(team),
+			QuotaKind::DiskMb,
+			time::OffsetDateTime::now_utc(),
+		)
+		.await
+		.unwrap();
+		assert_eq!(disk, 1, "team {team}");
+	}
+
+	// The largest cap of the two teams, and lines marked for forwarding only while one team
+	// alone has set it up.
+	let forwards = async |team: i64, kind: Option<&str>, max_mb: i32| {
+		sqlx::query(
+			"INSERT INTO log_settings (team_id, retention_days, max_mb, request_max_mb,
+				export_kind, export_url)
+			VALUES ($1, 7, 1024, $3, $2, CASE WHEN $2::TEXT IS NULL THEN NULL
+				ELSE 'http://loki.test' END)
+			ON CONFLICT (team_id) DO UPDATE SET export_kind = EXCLUDED.export_kind,
+				export_url = EXCLUDED.export_url, request_max_mb = EXCLUDED.request_max_mb",
+		)
+		.bind(team)
+		.bind(kind)
+		.bind(max_mb)
 		.execute(&f.db)
 		.await
 		.unwrap();
-	sqlx::query(
-		"INSERT INTO log_settings (team_id, retention_days, max_mb, request_max_mb)
-		VALUES ($1, 7, 1024, 32)",
-	)
-	.bind(bobs)
-	.execute(&f.db)
-	.await
-	.unwrap();
-	f.tick().await;
-	let config = f.agent.last_config();
-	assert_eq!(config.max_bytes, 32 << 20);
-	assert!(!config.apps[0].forward);
+		f.tick().await;
+		let config = f.agent.last_config();
+		let forward = |app| {
+			config
+				.apps
+				.iter()
+				.find(|a| a.application_id == app)
+				.unwrap()
+				.forward
+		};
+		(config.max_bytes >> 20, forward(alices), forward(bobs_app))
+	};
+	assert_eq!(forwards(f.team, Some("loki"), 32).await, (256, true, false));
+	assert_eq!(forwards(bobs, None, 512).await, (512, true, false));
+	assert_eq!(forwards(bobs, Some("loki"), 16).await, (32, false, false));
 }

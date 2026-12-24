@@ -2,6 +2,7 @@
 //!
 //! Traefik writes the lines of the routers that log into a tmpfs inside its own container
 //! ([`crate::ingress::ACCESS_LOG_DIR`]). [`spawn`] takes them out every couple of seconds,
+//! through one shell loop it keeps running in that container while anything logs,
 //! drops what the application does not keep (the query string, all or part of the client's
 //! address) and only then writes to the server's disk, one directory of rotating files per
 //! application under `<data dir>/requests/`, as [`crate::logstore`] does for container logs.
@@ -15,15 +16,20 @@ use std::io::{BufRead, BufReader, Read};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
+use bollard::container::LogOutput;
+use bollard::exec::StartExecResults;
+use futures_util::StreamExt as _;
 use proto::requests::{
 	ClientIpMode, RequestEntry, RequestLogApp, RequestLogConfig, RequestLogStatus,
 	RequestSearchRequest, RequestSearchResult, RequestSummary,
 };
 use proto::{LogRecord, Stream};
 use serde::Deserialize;
+use tokio::io::{AsyncWrite, AsyncWriteExt as _};
 
 use crate::logstore::detect::parse_rfc3339_ms;
 use crate::logstore::files::{Files, now};
@@ -49,6 +55,8 @@ const MAX_PATHS: usize = 10_000;
 const MAX_PATH: usize = 2048;
 const MAX_HOST: usize = 253;
 const MAX_METHOD: usize = 32;
+/// The most of one unfinished line kept while it arrives.
+const MAX_LINE_BUFFER: usize = 4 << 20;
 const CONFIG_FILE: &str = "config.json";
 
 /// How often the proxy's lines are taken while some application logs, and while none does (a
@@ -56,12 +64,192 @@ const CONFIG_FILE: &str = "config.json";
 const DRAIN: Duration = Duration::from_secs(2);
 const IDLE_DRAIN: Duration = Duration::from_secs(30);
 const MAINTAIN: Duration = Duration::from_secs(60);
+/// The most a failed drain waits before it tries again.
+const MAX_BACKOFF: Duration = Duration::from_secs(30);
+/// A drain loop that says nothing for this long is given up.
+const DRAIN_SILENCE: Duration = Duration::from_secs(30);
 
-/// Moves the log aside, has Traefik open a new one (`USR1`) and prints the old. A batch left
-/// by an agent that stopped half way is printed first.
-const DRAIN_SCRIPT: &str = "cd /run/podkit-access 2>/dev/null || exit 0; \
-	[ -f batch ] || { [ -s access.log ] || exit 0; mv access.log batch; }; \
-	kill -USR1 1; sleep 0.1; cat batch && rm -f batch";
+/// Runs in the proxy's container. For each `take` it reads on stdin it moves the log aside, has
+/// Traefik open a new one (`USR1`), prints the old (first one a killed loop left) and then a
+/// line with a single `.`. It only prints when asked, so a slow reader holds it back and the
+/// log fills its tmpfs and no more. It ends on anything else, on a closed stdin, or after a
+/// minute without a request; a loop left by an agent that went away is killed by the next one.
+const DRAIN_SCRIPT: &str = r#"cd /run/podkit-access 2>/dev/null || exit 0
+old=$(cat drain.pid 2>/dev/null)
+if [ -n "$old" ] && grep -q podkit-drain "/proc/$old/cmdline" 2>/dev/null; then
+	pkill -P "$old"
+	kill "$old"
+fi
+echo $$ > drain.pid
+while read -r -t 60 word && [ "$word" = take ]; do
+	[ -f batch ] || { [ -s access.log ] && mv access.log batch; }
+	if [ -f batch ]; then
+		kill -USR1 1
+		sleep 0.1
+		cat batch && rm -f batch
+		echo
+	fi
+	echo .
+done"#;
+
+/// Removes the whole lines at the front of `buffer` and returns them, and whether the last was
+/// the end of a batch. A line cut by the stream stays for the next chunk.
+fn whole_lines(buffer: &mut Vec<u8>) -> (Vec<u8>, bool) {
+	let Some(end) = buffer.iter().rposition(|b| *b == b'\n') else {
+		return (Vec::new(), false);
+	};
+	let mut lines: Vec<u8> = buffer.drain(..=end).collect();
+	let done = lines == b".\n" || lines.ends_with(b"\n.\n");
+	if done {
+		lines.truncate(lines.len() - 2);
+	}
+	(lines, done)
+}
+
+/// A running [`DRAIN_SCRIPT`].
+struct Session {
+	input: Pin<Box<dyn AsyncWrite + Send>>,
+	output:
+		Pin<Box<dyn futures_util::Stream<Item = Result<LogOutput, bollard::errors::Error>> + Send>>,
+}
+
+impl Session {
+	async fn open(podman: &Podman, proxy: &str) -> Result<Self, String> {
+		let started = podman
+			.exec_duplex(proxy, &["sh", "-c", DRAIN_SCRIPT, "podkit-drain"])
+			.await
+			.map_err(|e| e.to_string())?;
+		match started {
+			StartExecResults::Attached { output, input } => Ok(Self { input, output }),
+			StartExecResults::Detached => Err("the drain started detached".to_owned()),
+		}
+	}
+
+	async fn say(&mut self, word: &str) -> Result<(), String> {
+		let write = async {
+			self.input.write_all(word.as_bytes()).await?;
+			self.input.flush().await
+		};
+		tokio::time::timeout(DRAIN_SILENCE, write)
+			.await
+			.map_err(|_| "the drain does not take its input".to_owned())?
+			.map_err(|e| e.to_string())
+	}
+
+	/// Takes one batch and stores it as it arrives.
+	async fn take(
+		&mut self,
+		store: &Arc<RequestStore>,
+		logs: &Arc<LogStore>,
+	) -> Result<(), String> {
+		self.say("take\n").await?;
+		let mut buffer = Vec::new();
+		loop {
+			let chunk = tokio::time::timeout(DRAIN_SILENCE, self.output.next())
+				.await
+				.map_err(|_| "the drain went silent".to_owned())?
+				.ok_or_else(|| "the drain ended".to_owned())?
+				.map_err(|e| e.to_string())?;
+			let LogOutput::StdOut { message } = chunk else {
+				continue;
+			};
+			buffer.extend_from_slice(&message);
+			let (lines, done) = whole_lines(&mut buffer);
+			if !lines.is_empty() {
+				let (store, logs) = (Arc::clone(store), Arc::clone(logs));
+				tokio::task::spawn_blocking(move || {
+					store.ingest(&String::from_utf8_lossy(&lines), &logs);
+				})
+				.await
+				.map_err(|e| e.to_string())?;
+			}
+			if done {
+				return Ok(());
+			}
+			// No line of Traefik's is this long; what is left of it will not parse.
+			if buffer.len() > MAX_LINE_BUFFER {
+				buffer.clear();
+			}
+		}
+	}
+
+	/// Ends the loop and waits until it is gone.
+	async fn close(mut self) {
+		if self.say("quit\n").await.is_ok() {
+			let _ = tokio::time::timeout(DRAIN_SILENCE, async {
+				while self.output.next().await.is_some() {}
+			})
+			.await;
+		}
+	}
+}
+
+/// Takes the proxy's lines: keeps a [`Session`] open while something logs.
+pub struct Drainer {
+	proxy: String,
+	session: Option<Session>,
+	backoff: Duration,
+	retry_at: Option<Instant>,
+	idle_at: Option<Instant>,
+}
+
+impl Drainer {
+	/// For the proxy container named `proxy`.
+	#[must_use]
+	pub fn new(proxy: &str) -> Self {
+		Self {
+			proxy: proxy.to_owned(),
+			session: None,
+			backoff: DRAIN,
+			retry_at: None,
+			idle_at: None,
+		}
+	}
+
+	/// One turn, every [`DRAIN`].
+	pub async fn tick(&mut self, podman: &Podman, store: &Arc<RequestStore>, logs: &Arc<LogStore>) {
+		let logging = store.any_enabled();
+		if logging {
+			if self.retry_at.is_some_and(|at| Instant::now() < at) {
+				return;
+			}
+		} else {
+			if let Some(session) = self.session.take() {
+				session.close().await;
+			}
+			// A server nothing was ever recorded on is left alone.
+			if store.config().apps.is_empty()
+				|| self.idle_at.is_some_and(|at| at.elapsed() < IDLE_DRAIN)
+			{
+				return;
+			}
+			self.idle_at = Some(Instant::now());
+		}
+		let taken = async {
+			let mut session = match self.session.take() {
+				Some(session) => session,
+				None => Session::open(podman, &self.proxy).await?,
+			};
+			session.take(store, logs).await?;
+			Ok::<_, String>(session)
+		}
+		.await;
+		match taken {
+			Ok(session) if logging => {
+				self.session = Some(session);
+				self.backoff = DRAIN;
+				self.retry_at = None;
+			}
+			Ok(session) => session.close().await,
+			// No Traefik on this server, or it is being replaced.
+			Err(e) => {
+				tracing::debug!(error = %e, "no access log to take");
+				self.retry_at = Some(Instant::now() + self.backoff);
+				self.backoff = (self.backoff * 2).min(MAX_BACKOFF);
+			}
+		}
+	}
+}
 
 /// The request log of one agent.
 pub struct RequestStore {
@@ -523,20 +711,11 @@ pub fn spawn(podman: Podman, store: Arc<RequestStore>) -> tokio::task::JoinHandl
 			.unwrap_or_else(|| store.files.dir()),
 	);
 	tokio::spawn(async move {
-		let mut drained: Option<Instant> = None;
+		let mut drainer = Drainer::new(crate::ingress::TRAEFIK_CONTAINER_NAME);
 		let mut maintained: Option<Instant> = None;
 		loop {
 			tokio::time::sleep(DRAIN).await;
-			if store.any_enabled() || drained.is_none_or(|t| t.elapsed() >= IDLE_DRAIN) {
-				drained = Some(Instant::now());
-				drain(
-					&podman,
-					crate::ingress::TRAEFIK_CONTAINER_NAME,
-					&store,
-					&logs,
-				)
-				.await;
-			}
+			drainer.tick(&podman, &store, &logs).await;
 			if maintained.is_none_or(|t| t.elapsed() >= MAINTAIN) {
 				maintained = Some(Instant::now());
 				let store = Arc::clone(&store);
@@ -544,19 +723,6 @@ pub fn spawn(podman: Podman, store: Arc<RequestStore>) -> tokio::task::JoinHandl
 			}
 		}
 	})
-}
-
-/// Takes what the proxy has written since the last time.
-pub async fn drain(podman: &Podman, proxy: &str, store: &Arc<RequestStore>, logs: &Arc<LogStore>) {
-	match podman.exec_output(proxy, &["sh", "-c", DRAIN_SCRIPT]).await {
-		Ok((_, batch)) if !batch.is_empty() => {
-			let (store, logs) = (Arc::clone(store), Arc::clone(logs));
-			let _ = tokio::task::spawn_blocking(move || store.ingest(&batch, &logs)).await;
-		}
-		Ok(_) => {}
-		// No Traefik on this server, or it is being replaced.
-		Err(e) => tracing::debug!(error = %e, "no access log to take"),
-	}
 }
 
 #[cfg(test)]

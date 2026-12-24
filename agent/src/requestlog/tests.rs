@@ -346,4 +346,23 @@ fn switching_off_keeps_the_lines_and_removing_the_application_deletes_them() {
 	assert_eq!(mode & 0o077, 0);
 }
 
+#[test]
+fn a_line_cut_by_the_stream_is_not_read_until_it_is_whole() {
+	let stream = b"{\"a\":1}\n{\"b\":\".\"}\n\n.\n";
+	for size in 1..=stream.len() {
+		let mut buffer = Vec::new();
+		let mut got = Vec::new();
+		let mut ends = 0;
+		for chunk in stream.chunks(size) {
+			buffer.extend_from_slice(chunk);
+			let (lines, done) = whole_lines(&mut buffer);
+			assert!(lines.is_empty() || lines.ends_with(b"\n"), "size {size}");
+			got.extend(lines);
+			ends += u32::from(done);
+		}
+		assert_eq!(got, b"{\"a\":1}\n{\"b\":\".\"}\n\n", "size {size}");
+		assert_eq!((ends, buffer.len()), (1, 0), "size {size}");
+	}
+}
+
 mod live;
