@@ -1,10 +1,10 @@
 //! Remote servers enrolled over SSH.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
-use super::common::{create_app, expect_page, server_active};
-use crate::ctx::Ctx;
+use super::common::{Session, create_app, expect_page, server_active};
+use crate::ctx::{Ctx, until};
 
 /// Enroll `node` as a server named after it, unless the team has it already. Returns its id.
 pub async fn enroll(ctx: &Ctx, node: &str, user: &str, socket: &str) -> Result<Value> {
@@ -55,9 +55,30 @@ pub async fn enroll(ctx: &Ctx, node: &str, user: &str, socket: &str) -> Result<V
 	Ok(server["id"].clone())
 }
 
+/// The agent probes its host after it starts; the server's page lists what started once the next
+/// status sync has stored it.
+async fn runtime_classes_listed(ctx: &Ctx, id: &Value) -> Result<()> {
+	let session = Session::open(ctx).await?;
+	let path = ctx.team_path(&format!("/servers/{id}"));
+	until(
+		"the server page lists crun as the default runtime class",
+		180,
+		|| async {
+			let page = session.get(&path).await?;
+			if page.contains("crun</span> (default)") {
+				Ok(Some(()))
+			} else {
+				bail!("crun is not listed yet")
+			}
+		},
+	)
+	.await
+}
+
 async fn remote(ctx: &Ctx, node: &str, user: &str, socket: &str) -> Result<()> {
 	let id = enroll(ctx, node, user, socket).await?;
 	server_active(ctx, node, 300).await?;
+	runtime_classes_listed(ctx, &id).await?;
 	let app = create_app(ctx, node, &id).await?;
 	app.deploy(ctx).await?;
 	expect_page(&ctx.nodes.url(node, 80)?, app.host(), "Hostname:", 60).await?;

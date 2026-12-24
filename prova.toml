@@ -443,6 +443,16 @@ paths = ["crates/core/src/ssh_keys/**", "crates/ui/src/pages/keys/**"]
 scenarios = ["smoke.ssh-keys"]
 
 [[feature]]
+id = "servers.runtimes"
+title = "See which OCI runtime classes a server can start a container with"
+doc = "docs/design/runtime.md"
+paths = ["agent/src/runtimes.rs"]
+scenarios = ["servers.remote.rootless", "servers.remote.rootful"]
+unproven = [
+	{ what = "a runsc container on rootless Podman: exec, file copy, network none, egress rules, memory and process limits", issue = 460, blocks_release = false },
+]
+
+[[feature]]
 id = "servers.remote"
 title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"

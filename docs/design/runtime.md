@@ -1,7 +1,7 @@
 # Runtime seam, capability report and OCI runtime class (spike, #459)
 
-Status: **accepted by the owner on 2026-12-24.** No backend code has changed yet; #460 builds on
-it. The decision is to stay on Podman, add a runtime class for sandboxes only, and report what an
+Status: **accepted by the owner on 2026-12-24.** The capability report and the libpod
+create are in the agent; #460 builds on them. The decision is to stay on Podman, add a runtime class for sandboxes only, and report what an
 agent can do the way it already does.
 
 ## Decision in short
@@ -168,13 +168,37 @@ would not need this.
 | Which agents have it | Default on the test host | Host must install it; not on the test host | Host needs crun built with libkrun; present on the test host | Host must install it; not on the test host |
 | `/dev/kvm` | No | No | Yes ([manual](https://github.com/containers/crun/blob/main/krun.1.md)) | No with the default `systrap` platform ([platforms](https://gvisor.dev/docs/user_guide/platforms/)) |
 | `exec` | Yes (tested) | Not tested | **No** (tested: `the handler does not support exec`) | Not tested |
-| Start, rootless | Tested | Not tested | Tested: guest kernel 6.12.91 on host 6.18.67 | Not tested; see [rootless](https://gvisor.dev/docs/user_guide/rootless/) for device cgroup and networking limits |
+| Start, rootless | Tested | Not tested | Tested: guest kernel 6.12.91 on host 6.18.67 | **Did not start** (see below) |
 | Network | Bridge (tested) | Not tested | Sockets proxied by the VMM (TSI): reaches and serves peers by name on a podkit-style bridge (tested); no UDP listen; the guest does not see the bridge interface | Own network stack ([networking](https://gvisor.dev/docs/user_guide/networking/)); not tested |
 | GPU | CDI, as today | Not tested | virtio-gpu through `/dev/dri` only, per the manual; CUDA not expected to work (inferred, not tested) | NVIDIA only, listed models and driver versions ([GPU](https://gvisor.dev/docs/user_guide/gpu/)); not tested |
 | Other costs | None | None | RAM defaults to the memory limit, else 1024 MiB; at most 16 vCPUs ([manual](https://github.com/containers/crun/blob/main/krun.1.md)) | Syscall overhead and compatibility gaps ([compatibility](https://gvisor.dev/docs/user_guide/compatibility/)) |
 
-Not tested for any class but `crun`: memory, CPU and process limits, the egress nft rules, and
-the lifetime enforcement #460 asks for.
+Not tested for any class but `crun`: `exec`, file copy, memory, CPU and process limits, the
+egress nft rules, and the lifetime enforcement #460 asks for.
+
+### Measured with the agent's own code
+
+Podman 6.2.1, rootless, kernel 6.18.67 (`agent/tests/runtimes.rs`, `agent/tests/egress.rs`):
+
+- The probe needs no registry: the agent imports an empty tar as an image, runs its own binary
+  in it with no network in each class, and removes the container and the image. This host
+  reports `crun` and `krun`.
+- A libpod create with only a memory limit got the same capabilities, seccomp, swap, process
+  limit, sysctls, `oom_score_adj` and file limit as a compatible create.
+- With `crun`, a container with all capabilities dropped, a non-root user, `none` network and a
+  tmpfs takes `exec` and file copy; its memory, swap, CPU and process limits hold; a limited
+  team's container has its blocked ports refused.
+- `runsc` (nixpkgs gVisor 20261207.4, from a shell with `no_new_privs` set) does not start
+  rootless. With Podman's systemd cgroup manager it fails with `systemd error: Access denied as
+  the requested operation requires interactive authentication`. With `cgroupfs` it fails with
+  `open /sys/fs/cgroup/cgroup.subtree_control: permission denied`. With `--ignore-cgroups`,
+  which gives up the limits, it fails with `starting sandbox: creating process: out of memory`.
+  The probe therefore does not list it.
+
+So `runsc` is not proved, and sandboxes may not claim isolation with it. #460 must show on a
+real rootless host or the VM lab that `runsc` starts and keeps memory and process limits, then
+run the two live tests with `PODKIT_TEST_RUNTIME=runsc`. The lab's `rootless` host has `runsc`
+installed.
 
 Because `krun` has no `exec`, it would also break the terminal, cron commands in a running
 container, database backups and database statistics, which all use `exec`
