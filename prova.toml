@@ -142,6 +142,12 @@ run = ["bin/podkit-e2e", "scenario", "sandboxes.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "servers.containers.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "servers.containers.live"]
+timeout_secs = 900
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -530,6 +536,17 @@ title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"
 paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/verified/src/placement.rs", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
 scenarios = ["servers.remote.rootless", "servers.remote.rootful", "rootless.dns.recovery", "smoke.servers"]
+
+[[feature]]
+id = "servers.containers"
+title = "See every container on a server, act on the ones podkit did not make, and prune what is unused"
+doc = "docs/containers.md"
+paths = ["crates/core/src/servers/host*.rs", "agent/src/host.rs", "agent/src/host/**", "agent/src/managed.rs", "agent/tests/host.rs", "crates/proto/src/host.rs", "crates/ui/src/pages/servers/host*.rs"]
+scenarios = ["servers.containers.live"]
+unproven = [
+	{ what = "a prune from the page through a real agent: the lab's scenario does not prune", issue = 472, blocks_release = false },
+	{ what = "a terminal in a container podkit did not make, against a real Podman", issue = 472, blocks_release = false },
+]
 
 [[feature]]
 id = "install.local"

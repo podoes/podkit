@@ -12,6 +12,7 @@ mod dogfood;
 mod egress;
 mod failover;
 mod forgejo;
+mod host_containers;
 mod iac;
 mod install;
 mod mcp;
@@ -70,6 +71,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("canary.promote.live", scenario!(canary::promote_live)),
 	("deployments.predeploy.live", scenario!(predeploy::live)),
 	("sandboxes.live", scenario!(sandboxes::live)),
+	("servers.containers.live", scenario!(host_containers::live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("canvas.batch.apply", scenario!(canvas::batch_apply)),
 	("canvas.volume.mounts", scenario!(canvas::volume_mounts)),
