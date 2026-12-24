@@ -184,7 +184,14 @@ async fn env_vars_api_resolved_needs_a_token_with_read_sensitive(db: PgPool) {
 		.execute(&db)
 		.await
 		.unwrap();
-	let narrow = token(&app, &session, team, "narrow", json!(["read", "write", "exec"])).await;
+	let narrow = token(
+		&app,
+		&session,
+		team,
+		"narrow",
+		json!(["read", "write", "exec"]),
+	)
+	.await;
 	let (s, out) = call(&app, "GET", &resolved, Some(&narrow), None).await;
 	assert_eq!(s, StatusCode::FORBIDDEN, "{out}");
 	assert!(out.to_string().contains("read:sensitive"), "{out}");
