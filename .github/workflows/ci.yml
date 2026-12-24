@@ -64,6 +64,19 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.0
       - uses: Swatinem/rust-cache@v2
+      # The database lives as long as the job, so durability only slows the tests down.
+      - name: turn off Postgres durability
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c 'ALTER SYSTEM SET fsync = off' \
+            -c 'ALTER SYSTEM SET full_page_writes = off' \
+            -c 'ALTER SYSTEM SET synchronous_commit = off' \
+            -c 'SELECT pg_reload_conf()'
+          for setting in fsync full_page_writes synchronous_commit; do
+            value=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SHOW $setting")
+            echo "$setting = $value"
+            test "$value" = off
+          done
       - name: install sqlx-cli
         run: cargo install sqlx-cli --no-default-features --features postgres,rustls --locked
       - name: run migrations
@@ -170,7 +183,12 @@ jobs:
         with:
           context: .
           target: e2e-bins
-          build-args: ORDERED=0
+          # A pull request skips LTO and splits codegen to shorten the lab's wait. main and tags
+          # test the release profile, and `footprint` measures it on every run.
+          build-args: |
+            ORDERED=0
+            ${{ github.event_name == 'pull_request' && 'CARGO_PROFILE_RELEASE_LTO=false' || '' }}
+            ${{ github.event_name == 'pull_request' && 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16' || '' }}
           outputs: type=local,dest=target/e2e-bin
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -256,6 +274,42 @@ jobs:
           push: false
           target: final
 
+  # The image of a commit on main or of a version tag, built once, beside the other jobs, and
+  # pushed by digest with no tag. `publish` tags that digest after the gates. It is a job of its
+  # own so that the pull request build above never holds a token that can write packages.
+  docker-push:
+    name: docker / push digest
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: image version
+        id: version
+        run: echo "version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        id: build
+        with:
+          context: .
+          target: final
+          outputs: type=image,name=ghcr.io/podoes/podkit,push-by-digest=true,name-canonical=true,push=true
+          # `source` links the package to this repository on GHCR. `version` is the version the
+          # binaries print for `--version`; `revision` is the commit the image was built from.
+          labels: |
+            org.opencontainers.image.source=https://github.com/podoes/podkit
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
   # A commit on main, or a version tag, is published only once every other job has passed on it,
   # so podkit-templates' CI can run `podkit check-templates` from an image that is known good.
   # Main gets :main and :<sha>. A tag vX.Y.Z gets :X.Y.Z, :latest and :<sha>, and a pre-release
@@ -263,7 +317,7 @@ jobs:
   publish:
     name: docker / publish
     if: github.event_name == 'push'
-    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit, e2e-map, e2e-vm, formal-tla, formal-verus]
+    needs: [rust-fmt, rust-clippy, rust-test, footprint, rust-audit, e2e-map, e2e-vm, formal-tla, formal-verus, docker-push]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -278,27 +332,27 @@ jobs:
             scripts/image-tags.sh "$GITHUB_REF_TYPE" "$GITHUB_REF_NAME" "$GITHUB_SHA"
             echo EOF
           } >> "$GITHUB_OUTPUT"
-      - name: image version
-        id: version
-        run: echo "version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          target: final
-          tags: ${{ steps.tags.outputs.list }}
-          # `source` links the package to this repository on GHCR. `version` is the version the
-          # binaries print for `--version`; `revision` is the commit the image was built from.
-          labels: |
-            org.opencontainers.image.source=https://github.com/podoes/podkit
-            org.opencontainers.image.version=${{ steps.version.outputs.version }}
-            org.opencontainers.image.revision=${{ github.sha }}
+      # Tags what `docker-push` built from this commit, and fails if a tag ends up naming
+      # anything else: `imagetools create` can wrap a manifest in a new index.
+      - name: tag the image
+        env:
+          DIGEST: ${{ needs.docker-push.outputs.digest }}
+          TAGS: ${{ steps.tags.outputs.list }}
+        run: |
+          mapfile -t tags <<<"$TAGS"
+          args=()
+          for tag in "${tags[@]}"; do args+=(--tag "$tag"); done
+          docker buildx imagetools create --prefer-index=false "${args[@]}" "ghcr.io/podoes/podkit@$DIGEST"
+          for tag in "${tags[@]}"; do
+            got=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+            echo "$tag $got"
+            test "$got" = "$DIGEST"
+          done
 
   # A tag's image is up, so the release can point at it. A re-run of a tag that already has a
   # release leaves it alone: its notes may have been edited by hand.
