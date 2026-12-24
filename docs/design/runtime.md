@@ -1,10 +1,10 @@
 # Runtime seam, capability report and OCI runtime class (spike, #459)
 
-Status: **proposal for the owner.** Nothing here is decided and no backend code changed. The
-boring choices are the recommended ones: stay on Podman, add a runtime class for sandboxes
-only, and report what an agent can do the way it already does.
+Status: **accepted by the owner on 2026-12-24.** No backend code has changed yet; #460 builds on
+it. The decision is to stay on Podman, add a runtime class for sandboxes only, and report what an
+agent can do the way it already does.
 
-## Proposal in short
+## Decision in short
 
 - **Docker backend: no, not in v0.3.0.** Nobody needs it yet, and the work is in the Podman
   specifics below, not in the API calls.
@@ -193,9 +193,9 @@ small switch.
   cannot; it never falls back.
 - Applications: not in v0.3.0.
 
-## 5. Scope decision (proposal)
+## 5. Scope decision
 
-| Question | Recommendation | When |
+| Question | Decision | When |
 |---|---|---|
 | Docker backend | No. Look again when a user cannot run Podman. No abstraction is added now. | Not scheduled |
 | Capability report | Yes: section 3. | v0.3.0, first |
