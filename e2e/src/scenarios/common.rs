@@ -310,9 +310,9 @@ impl Session {
 			}
 			Ok(false)
 		};
-		Ok(tokio::time::timeout(std::time::Duration::from_secs(10), read)
+		tokio::time::timeout(std::time::Duration::from_secs(10), read)
 			.await
-			.unwrap_or(Ok(false))?)
+			.unwrap_or(Ok(false))
 	}
 
 	/// POST a form's signals to a page, as the page's own script does; the event stream that

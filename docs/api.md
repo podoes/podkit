@@ -422,6 +422,10 @@ curl -s -X POST -H "Authorization: Bearer $PK_TOKEN" $AU/check          # check 
 - A container under auto-update carries the label `podkit.autoupdate=registry`. podkit does not set `io.containers.autoupdate`: podman's own `podman auto-update` would pick the container up and fail on it, since it is not a systemd unit, and podkit's check is what redeploys it.
 - A tag pinned by digest (`app@sha256:…`) and a git application cannot be auto-updated (`400`).
 
+## Containers on a server
+
+Everything on a server's host, under `/teams/{team}/servers/{server}/host`; see [containers.md](containers.md).
+
 ## Notifications
 
 Channels say where a message goes, rules say which events go to which channels, metric alerts raise events of their own. Settings → Notifications in the web UI manages the same things. Webhook URLs, bot tokens, signing secrets and the SMTP password are write-only: no response ever contains them (a channel lists only its host as `hint`).

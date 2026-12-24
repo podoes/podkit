@@ -17,8 +17,8 @@ use super::contents::runs_here;
 use super::detail::Frame;
 use crate::charts::{Unit, format_value};
 use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, Size, Variant, banner, button_class, chip,
-	chip_group, dialog, dialog_cancel, dialog_open_button, empty_state, log_viewer, table,
+	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, Size, TabItem, Variant, banner, button_class,
+	dialog, dialog_cancel, dialog_open_button, empty_state, log_viewer, table, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::live::{container_log, log_failure};
@@ -107,13 +107,24 @@ enum Show {
 }
 
 impl Show {
-	const ALL: [(Self, &'static str, &'static str); 5] = [
-		(Self::All, "all", "All"),
-		(Self::Managed, "managed", "Managed"),
-		(Self::Unmanaged, "unmanaged", "Unmanaged"),
-		(Self::Running, "running", "Running"),
-		(Self::Stopped, "stopped", "Stopped"),
+	const ALL: [(Self, &'static str); 5] = [
+		(Self::All, "All"),
+		(Self::Managed, "Managed"),
+		(Self::Unmanaged, "Unmanaged"),
+		(Self::Running, "Running"),
+		(Self::Stopped, "Stopped"),
 	];
+
+	/// Its name in the query.
+	const fn key(self) -> &'static str {
+		match self {
+			Self::All => "all",
+			Self::Managed => "managed",
+			Self::Unmanaged => "unmanaged",
+			Self::Running => "running",
+			Self::Stopped => "stopped",
+		}
+	}
 
 	fn keeps(self, c: &ContainerView) -> bool {
 		let running = c.state == ContainerState::Running;
@@ -230,6 +241,7 @@ fn host_note(listing: &Listing) -> Markup {
 
 fn listing_section(ctx: &TeamCtx, server: ServerId, listing: &Listing, show: Show) -> Markup {
 	let base = list_url(ctx.team.id, server);
+	let hrefs = Show::ALL.map(|(value, _)| format!("{base}?show={}", value.key()));
 	let shown: Vec<&ContainerView> = listing
 		.containers
 		.iter()
@@ -240,11 +252,12 @@ fn listing_section(ctx: &TeamCtx, server: ServerId, listing: &Listing, show: Sho
 			h2 id="containers-title" class="ui-sec-h" { "Containers" }
 			(host_note(listing))
 			p class="ui-lede" { "What podkit runs is read-only here: act on it through its resource. Unmanaged containers are outside podkit's limits and policies." }
-			(chip_group("Show", &html! {
-				@for (value, key, label) in Show::ALL {
-					(chip(label, &format!("{base}?show={key}"), value == show, None))
-				}
-			}))
+			// Tabs, not chips: five of them scroll in one row on a phone.
+			(tabs("Show containers", &Show::ALL.map(|(value, label)| TabItem {
+				label,
+				href: &hrefs[value as usize],
+				current: value == show,
+			})))
 			@if shown.is_empty() {
 				(empty_state("box", "No containers to show.", None, None))
 			} @else {
@@ -319,20 +332,22 @@ fn actions(ctx: &TeamCtx, server: ServerId, c: &HostInspect) -> Markup {
 	let base = format!("{}/{}", list_url(ctx.team.id, server), c.id);
 	let update = ctx.perms.can(Action::Update, Resource::HostContainer);
 	let running = c.state == ContainerState::Running;
+	// Small, so the four stand in one row on a phone.
+	let small = button_class(Variant::Outline, Size::Sm);
 	html! {
 		div class="flex flex-wrap items-center gap-2" {
 			@if update && !running {
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(format!("@post('{base}/start')")) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Start" }
+				button type="button" class=(&small) "data-on:click"=(format!("@post('{base}/start')")) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Start" }
 			}
 			@if update && running {
-				(confirmed("stop-container", "Stop", "Its processes are told to stop, then killed.", &format!("{base}/stop"), BUTTON_OUTLINE))
-				(confirmed("restart-container", "Restart", "It is stopped and started again.", &format!("{base}/restart"), BUTTON_OUTLINE))
+				(confirmed("stop-container", "Stop", "Its processes are told to stop, then killed.", &format!("{base}/stop"), &small))
+				(confirmed("restart-container", "Restart", "It is stopped and started again.", &format!("{base}/restart"), &small))
 			}
 			@if ctx.perms.can(Action::Delete, Resource::HostContainer) {
-				(confirmed("remove-container", "Remove", "The container and what was written inside it are gone for good. Its volumes are kept, anonymous ones too; they then show under unused volumes.", &format!("{base}/remove"), BUTTON_DANGER))
+				(confirmed("remove-container", "Remove", "The container and what was written inside it are gone for good. Its volumes are kept, anonymous ones too; they then show under unused volumes.", &format!("{base}/remove"), &format!("{BUTTON_DANGER} ui-button-sm")))
 			}
 			@if running && terminal::allowed(ctx) {
-				a class=(BUTTON_OUTLINE) href=(format!("{base}/terminal")) data-nav="false" { "Terminal" }
+				a class=(&small) href=(format!("{base}/terminal")) data-nav="false" { "Terminal" }
 			}
 		}
 	}

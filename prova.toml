@@ -544,7 +544,7 @@ doc = "docs/containers.md"
 paths = ["crates/core/src/servers/host*.rs", "agent/src/host.rs", "agent/src/host/**", "agent/src/managed.rs", "agent/tests/host.rs", "crates/proto/src/host.rs", "crates/ui/src/pages/servers/host*.rs"]
 scenarios = ["servers.containers.live"]
 unproven = [
-	{ what = "a prune from the page through a real agent: the lab's scenario does not prune", issue = 472, blocks_release = false },
+	{ what = "a prune of an image through a real agent in the lab: the scenario prunes a volume", issue = 472, blocks_release = false },
 	{ what = "a terminal in a container podkit did not make, against a real Podman", issue = 472, blocks_release = false },
 ]
 

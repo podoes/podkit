@@ -584,7 +584,7 @@ async fn permissions_are_known_not_empty_and_never_create_team(db: PgPool) {
 	let (s, list) = call(&app, "GET", "/api/v1/permissions", Some(&alice), None).await;
 	assert_eq!(s, StatusCode::OK);
 	let list = list.as_array().unwrap();
-	assert_eq!(list.len(), 110);
+	assert_eq!(list.len(), 114);
 	assert!(
 		!list
 			.iter()

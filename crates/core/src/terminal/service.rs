@@ -175,15 +175,7 @@ pub async fn prepare(
 	let in_project = || project.ok_or(ServerError::NotFound);
 	let (server_id, container, target_id, name, service) = match subject {
 		Subject::Host(server, container) => {
-			// Refused here, before anything is recorded, when it is podkit's.
-			let found = host::inspect(s, caller, team, *server, container, false).await?;
-			(
-				*server,
-				Some(container.clone()),
-				server.0,
-				found.name,
-				Some(container.clone()),
-			)
+			host_container(s, caller, team, *server, container).await?
 		}
 		Subject::Sandbox(id) => {
 			authorize(&s.db, caller.user, team, Action::Create, Resource::Sandbox).await?;
@@ -256,6 +248,25 @@ pub async fn prepare(
 		name,
 		service,
 	})
+}
+
+/// A container podkit did not make, as [`prepare`] takes it: refused here, before anything is
+/// recorded, when the caller may not reach the host or it is podkit's.
+async fn host_container(
+	s: &AppState,
+	caller: &Caller,
+	team: TeamId,
+	server: ServerId,
+	container: &str,
+) -> AppResult<(ServerId, Option<String>, i64, String, Option<String>)> {
+	let found = host::inspect(s, caller, team, server, container, false).await?;
+	Ok((
+		server,
+		Some(found.id.clone()),
+		server.0,
+		found.name,
+		Some(found.id),
+	))
 }
 
 /// Connects to the container's agent and records the start.
