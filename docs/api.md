@@ -50,7 +50,7 @@ A row made under something that a delete removed meanwhile (an application, data
 | `deploy` | deploy, restart, stop |
 | `delete` | delete |
 | `sandbox` | every [sandbox](sandboxes.md) route, and nothing else |
-| `exec` | a shell or a command in an application, database or stack service (the terminal's WebSocket). `write` does not include it, and it is off by default |
+| `exec` | a shell or a command in an application, database or stack service (the terminal's WebSocket). `write` does not include it, and it is off by default. A command in a container can read the container's environment, so this scope reaches its secrets without `read:sensitive` |
 | `root` | everything, and the only scope that can manage tokens |
 
 A token is the **intersection** of three things: the scopes it carries, your own permissions in the team (a token never does more than you can), and its project limit. A token works only in the team it was made in; other teams answer `404`. A project-limited token gets `404` for other projects.
