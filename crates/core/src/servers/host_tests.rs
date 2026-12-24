@@ -481,6 +481,8 @@ async fn a_server_is_not_told_another_teams_images(db: PgPool) {
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn the_server_page_says_which_routed_containers_podkit_did_not_make(db: PgPool) {
 	let w = World::reporting(db, r#","unfiltered_routes":["podkit-dash","whoami"]"#).await;
+	// Bob's row of this machine, made before the remote one so the lookup finds it.
+	let bobs = tests::server_id(&w.db, w.bob_team).await;
 	let remote = w.remote(w.bob_team).await;
 	crate::servers::sync::sweep(&w.state).await;
 	let message = async |id: i64| -> Option<String> {
@@ -497,10 +499,7 @@ async fn the_server_page_says_which_routed_containers_podkit_did_not_make(db: Pg
 	assert_eq!(message(remote).await.as_deref(), Some(expected));
 	let admins = tests::server_id(&w.db, w.admin_team).await;
 	assert_eq!(message(admins).await.as_deref(), Some(expected));
-	assert_eq!(
-		message(tests::server_id(&w.db, w.bob_team).await).await,
-		None
-	);
+	assert_eq!(message(bobs).await, None);
 
 	// An agent that reports nothing any more takes the message off.
 	crate::servers::mark_active(&w.db, crate::ids::ServerId(remote), None)
