@@ -1,6 +1,7 @@
 //! Managed databases: one container per row, run on one of the team's
 //! servers through the job queue. Rows live in the `databases` table.
 
+pub mod data;
 pub mod engines;
 pub mod pooler;
 mod routes;

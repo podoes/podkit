@@ -1611,18 +1611,17 @@ async fn the_page_lists_the_runtime_classes_the_agent_last_reported(db: PgPool) 
 
 	let new = report(json!({
 		"version": "0.3.0", "podman_version": "6.2.1", "features": ["egress"],
-		"runtimes": ["crun", "krun", "kata"], "default_runtime": "crun",
+		"runtimes": ["crun", "runsc", "kata"], "default_runtime": "crun",
 	}))
 	.await;
 	assert_contains(&new, "crun</span> (default)");
-	assert_contains(&new, "A microVM with its own kernel.");
+	assert_contains(&new, "A user-space kernel (gVisor)");
 	assert_contains(&new, "This version of podkit cannot describe this class.");
-	assert_not_contains(&new, "gVisor");
 
 	// An older agent says nothing about classes: none are offered any more.
 	let old = report(json!({"version": "0.2.0", "podman_version": "6.2.1"})).await;
 	assert_contains(&old, "The agent has not reported a runtime class.");
-	assert_not_contains(&old, "microVM");
+	assert_not_contains(&old, "gVisor");
 	let stored: (Option<String>, Vec<String>) =
 		sqlx::query_as("SELECT reported_version, features FROM servers WHERE id = $1")
 			.bind(server)

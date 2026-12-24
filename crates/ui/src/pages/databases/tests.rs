@@ -940,18 +940,12 @@ async fn settings_gathers_the_pages_that_were_tabs_of_their_own(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn data_is_coming_later_and_does_nothing(db: PgPool) {
+async fn the_data_tab_of_a_stopped_database_says_so(db: PgPool) {
 	let f = Fixture::new(&db).await;
 	let id = f.create(&db, "orders", json!({})).await;
-	let url = format!("{}/data", f.url(id));
-	let (s, page) = f.get(&url).await;
+	let (s, page) = f.get(&format!("{}/data", f.url(id))).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&page, "Coming later");
-	assert_contains(&page, "Tables");
-	assert_contains(page_main(&page), "<fieldset class=\"ui-later-set\"");
-	let carol = f.member("carol").await;
-	let (s, _, _) = get_html(&f.app, &url, Some(&carol)).await;
-	assert_eq!(s, StatusCode::FORBIDDEN);
+	assert_contains(page_main(&page), "the database is not running");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

@@ -252,6 +252,10 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 
 `POST …/databases/{id}/upgrade` moves a Postgres database to a newer major version; see [Postgres major version upgrades](database-upgrades.md).
 
+## Data view
+
+`…/databases/{id}/data/…` lists a Postgres or MySQL database's tables and rows, runs one read-only statement and, with the team's write mode, edits single rows. See [Data view](data-view.md).
+
 ## External resources
 
 See [external-resources.md](external-resources.md). Under

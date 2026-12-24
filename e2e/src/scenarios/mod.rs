@@ -6,6 +6,7 @@ mod canary;
 mod canvas;
 mod common;
 mod containers;
+mod dataview;
 mod dns;
 mod dogfood;
 mod egress;
@@ -75,6 +76,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("databases.pooler.live", scenario!(pooler::live)),
 	("databases.upgrade.live", scenario!(upgrade::live)),
+	("databases.dataview.live", scenario!(dataview::live)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),
 	("dns.paths.podgate", scenario!(dns::paths_podgate)),

@@ -58,6 +58,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 			"/v1/database-upgrades/{database}",
 			delete(database_upgrade_clear),
 		)
+		.route("/v1/containers/{id}/data", post(container_data))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
@@ -336,6 +337,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
 			proto::FEATURE_POOLER.to_owned(),
+			proto::data::FEATURE_DATA_VIEW.to_owned(),
 			proto::FEATURE_PREDEPLOY.to_owned(),
 			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
 		],
@@ -1506,10 +1508,20 @@ async fn pooler_auth(
 	Path(id): Path<String>,
 	Json(req): Json<proto::PoolerAuth>,
 ) -> Result<Json<proto::PoolerAuthResult>, ApiError> {
-	check_ref(&id)?;
+	let podman = database_container(&ctx, &id, "a pooler role is only made").await?;
+	crate::pooler::apply(podman.docker(), &id, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+/// Podman, once `id` is known to be a database's container. `refusal` starts the answer to any
+/// other.
+async fn database_container(ctx: &Ctx, id: &str, refusal: &str) -> Result<Podman, ApiError> {
+	check_ref(id)?;
 	let podman = ctx.podman();
 	let info = podman
-		.inspect(&id)
+		.inspect(id)
 		.await
 		.map_err(|e| ApiError::podman("inspect failed", &e))?
 		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, format!("container {id} not found")))?;
@@ -1520,10 +1532,19 @@ async fn pooler_auth(
 	if !is_database {
 		return Err(ApiError::new(
 			StatusCode::FORBIDDEN,
-			"a pooler role is only made in a database container",
+			format!("{refusal} in a database container"),
 		));
 	}
-	crate::pooler::apply(podman.docker(), &id, &req)
+	Ok(podman)
+}
+
+async fn container_data(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::data::DataRequest>,
+) -> Result<Json<proto::data::DataResult>, ApiError> {
+	let podman = database_container(&ctx, &id, "statements are only run").await?;
+	crate::data::run(podman.docker(), &id, &req)
 		.await
 		.map(Json)
 		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))

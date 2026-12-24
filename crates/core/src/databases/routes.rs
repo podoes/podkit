@@ -40,6 +40,7 @@ pub fn router() -> Router<AppState> {
 		.route("/{database_id}/stop", post(stop))
 		.route("/{database_id}/restart", post(restart))
 		.route("/{database_id}/logs", get(logs))
+		.merge(super::data::router())
 }
 
 #[derive(Deserialize)]

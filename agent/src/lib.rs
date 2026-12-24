@@ -7,6 +7,7 @@ pub mod build_cache;
 mod busy;
 pub mod canary;
 pub mod cron;
+pub mod data;
 pub mod dbstats;
 pub mod deploy;
 pub mod dns;
