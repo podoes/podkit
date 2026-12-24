@@ -160,6 +160,12 @@ run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "apps.requests.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "apps.requests.live"]
+timeout_secs = 900
+
+[[scenario]]
 id = "databases.pooler.live"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "databases.pooler.live"]
@@ -653,6 +659,13 @@ title = "Read and search application logs"
 doc = "docs/api.md"
 paths = ["crates/core/src/logs.rs", "crates/core/src/log_search/**", "crates/ui/src/pages/logs/**"]
 scenarios = ["smoke.logs"]
+
+[[feature]]
+id = "request_log"
+title = "Record, search and tail the requests the proxy serves an application"
+doc = "docs/request-log.md"
+paths = ["crates/core/src/request_log/**", "agent/src/requestlog.rs", "agent/src/requestlog/**", "crates/ui/src/pages/apps/requests.rs", "crates/proto/src/requests.rs"]
+scenarios = ["apps.requests.live"]
 
 [[feature]]
 id = "terminal"

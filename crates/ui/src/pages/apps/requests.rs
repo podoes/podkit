@@ -242,10 +242,26 @@ fn results(found: &Result<RequestSearchResult, String>) -> Markup {
 		_ => (dash.to_owned(), None),
 	};
 	let stats = [
-		Stat { label: "Requests", value: &matched, sub: None },
-		Stat { label: "5xx", value: &errors, sub: None },
-		Stat { label: "p95", value: &p95, sub: p50.as_deref() },
-		Stat { label: "Busiest path", value: &busiest, sub: share.as_deref() },
+		Stat {
+			label: "Requests",
+			value: &matched,
+			sub: None,
+		},
+		Stat {
+			label: "5xx",
+			value: &errors,
+			sub: None,
+		},
+		Stat {
+			label: "p95",
+			value: &p95,
+			sub: p50.as_deref(),
+		},
+		Stat {
+			label: "Busiest path",
+			value: &busiest,
+			sub: share.as_deref(),
+		},
 	];
 	html! {
 		div id="requests-results" class="flex min-w-0 flex-col gap-4" {
@@ -287,7 +303,11 @@ fn banner(view: &View) -> Markup {
 			.map_or_else(|| format!("{hours} hours"), |r| r.1.to_owned())
 	};
 	if let Some(why) = &view.unavailable {
-		return notice(BannerKind::Warning, &html! { b { "Requests cannot be recorded" } p { (why) } }, None);
+		return notice(
+			BannerKind::Warning,
+			&html! { b { "Requests cannot be recorded" } p { (why) } },
+			None,
+		);
 	}
 	let settings = view.settings;
 	if !settings.enabled {
@@ -320,7 +340,10 @@ fn banner(view: &View) -> Markup {
 
 fn recording(base: &str, view: &View, can_update: bool) -> Markup {
 	let s = view.settings;
-	let post = format!("evt.preventDefault(); @post({})", js_string(&format!("{base}/requests")));
+	let post = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/requests"))
+	);
 	let signals = json!({
 		"rq_on": s.enabled,
 		"rq_keep": s.retention_hours.to_string(),
@@ -409,7 +432,10 @@ async fn requests_page(
 		.await
 		.map_err(|e| error::message(&e));
 	let can_update = ctx.perms.can(Action::Update, Resource::Application);
-	let stream = format!("@get({})", js_string(&format!("{action}/stream?{}", params.query_string())));
+	let stream = format!(
+		"@get({})",
+		js_string(&format!("{action}/stream?{}", params.query_string()))
+	);
 	let content = html! {
 		(banner(&view))
 		(filters(&action, &params))
@@ -451,9 +477,8 @@ async fn tail(
 			PatchElements::new(results(&found.map_err(|e| error::message(&e))).0)
 				.write_as_axum_sse_event()
 		});
-		let stop = (!more).then(|| {
-			PatchSignals::new(r#"{"_live":false}"#.to_owned()).write_as_axum_sse_event()
-		});
+		let stop = (!more)
+			.then(|| PatchSignals::new(r#"{"_live":false}"#.to_owned()).write_as_axum_sse_event());
 		let next = more.then_some((s, ctx, access, params));
 		Some((
 			stream::iter(patch.into_iter().chain(stop).map(Ok::<_, Infallible>)),
@@ -467,6 +492,7 @@ async fn tail(
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
+#[allow(clippy::struct_field_names, reason = "the page's signal names")]
 struct Signals {
 	rq_on: bool,
 	rq_keep: String,

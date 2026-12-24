@@ -21,6 +21,7 @@ mod pooler;
 mod predeploy;
 mod proxy;
 mod quadlet;
+mod requests;
 mod sandboxes;
 mod secrets;
 mod servers;
@@ -69,6 +70,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),
 	("deployments.predeploy.live", scenario!(predeploy::live)),
+	("apps.requests.live", scenario!(requests::live)),
 	("sandboxes.live", scenario!(sandboxes::live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("canvas.batch.apply", scenario!(canvas::batch_apply)),

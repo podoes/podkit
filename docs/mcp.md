@@ -34,7 +34,7 @@ The `sandbox` scope allows every `sandbox_*` tool and nothing else, and a token 
 
 A refused call comes back as a tool error naming the missing scope (`403`), or `404` for another team's or another project's resources. Secrets are never returned, whatever the token: database passwords, deploy keys, tokens and `user:password@` in URLs are masked (`•••`), even for a `read:sensitive` or `root` token.
 
-The project tree is also offered as MCP **resources** (`podkit://projects`, `podkit://projects/{id}/resources`, `podkit://projects/{id}/{kind}/{id}`), and there is one **prompt**, `diagnose_failing_deploy`, which walks the agent through the deployment error, the logs and the scan, and tells it to change nothing until you agree.
+The project tree is also offered as MCP **resources** (`podkit://projects`, `podkit://projects/{id}/resources`, `podkit://projects/{id}/{kind}/{id}`, and `podkit://projects/{id}/application/{id}/requests`, the [request log](request-log.md) of the last hour), and there is one **prompt**, `diagnose_failing_deploy`, which walks the agent through the deployment error, the logs and the scan, and tells it to change nothing until you agree.
 
 Running a task executes its command, so the API asks the `deploy` scope for it (`POST …/cron/{task}/run`), over MCP and over plain HTTP alike.
 

@@ -3208,7 +3208,10 @@ async fn the_requests_tail_ends_when_the_person_signs_out(db: PgPool) {
 	let (app, uri, cookie) = (f.app.clone(), f.url("requests/stream"), f.cookie.clone());
 	let mut tail = tokio::spawn(async move { get_html(&app, &uri, Some(&cookie)).await });
 	let still_open = tokio::time::timeout(std::time::Duration::from_secs(3), &mut tail).await;
-	assert!(still_open.is_err(), "the tail runs while the person is signed in");
+	assert!(
+		still_open.is_err(),
+		"the tail runs while the person is signed in"
+	);
 	f.post_empty("/logout").await;
 	let (status, _, body) = tokio::time::timeout(std::time::Duration::from_secs(5), tail)
 		.await

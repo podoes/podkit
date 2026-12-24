@@ -261,6 +261,10 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 
 See [sandboxes.md](sandboxes.md). Under `/api/v1/teams/{team}/sandboxes`: `GET` and `POST`, `GET …/templates`, `GET …/runtimes` (and `PUT` for the instance administrator, with a session), and per sandbox `GET`, `DELETE`, `…/exec`, `…/file`, `…/files`, `…/extend` and `…/kill`.
 
+## Request log
+
+`GET`, `PUT …/applications/{app}/requests/settings` (`read application`, `update application`) read and set `enabled`, `retention_hours` (1 to 168), `keep_query` and `client_ip` (`full`, `masked`, `none`). `GET …/applications/{app}/requests` (`read application`) searches what was recorded. See [request-log.md](request-log.md).
+
 ## External resources
 
 See [external-resources.md](external-resources.md). Under
