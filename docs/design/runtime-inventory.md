@@ -68,7 +68,7 @@ Through the `Podman` wrapper:
 - `agent/src/railpack.rs`: `create_container`, `inspect`, `list`, `remove`, `start`
 - `agent/src/routes.rs`: `inspect`, `list`, `network_members`, `remove`, `service_containers`, `start`, `stop`
 - `agent/src/runtimes.rs`: `probe_class`
-- `agent/src/sandbox.rs`: `inspect`, `remove`, `start`, `stop`
+- `agent/src/sandbox.rs`: `inspect`, `list`, `remove`, `start`, `stop`
 - `agent/src/scan.rs`: `create_container`, `inspect`, `list`, `remove`, `start`
 - `agent/src/sources.rs`: `create_container`, `list`
 - `agent/src/stats.rs`: `list`
