@@ -51,6 +51,8 @@ pub enum Why {
 	ReachesProduction,
 	/// The pull request is from a fork and nobody has let forks read variables.
 	Fork,
+	/// It reads a storage bucket, and a preview has no bucket of its own.
+	Bucket,
 }
 
 /// What becomes of one variable.
@@ -189,7 +191,12 @@ impl Plan {
 				let withheld_secret = (resolve::holds_secret(&template)
 					|| resolve::holds_external(&template))
 					&& (no_variables || !v.marked);
-				let fate = if mentions {
+				let fate = if resolve::refs(&template)
+					.iter()
+					.any(|r| r.scope == resolve::RefScope::Bucket)
+				{
+					Fate::Drop(Why::Bucket)
+				} else if mentions {
 					Fate::Drop(Why::ReachesProduction)
 				} else if rewrote && withheld_secret {
 					Fate::Drop(if no_variables {

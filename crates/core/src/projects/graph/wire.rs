@@ -3,7 +3,7 @@
 //! write path of its own; this only orders them and checks, before the first change, that
 //! the caller may make every one.
 
-use super::rules::{self, Batch, Change, Intent, Plan, Step, Typed};
+use super::rules::{self, Batch, Change, Intent, Plan, Step, Typed, provider_reference};
 use super::{Edge, Graph, Node, NodeKey, build};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::authorize;
@@ -133,7 +133,8 @@ async fn run(
 	})
 }
 
-/// `external.link` or `external.unlink`, once the plan's changes are made.
+/// `external.link` or `external.unlink` (`bucket.…` for a storage bucket), once the plan's
+/// changes are made.
 async fn audit_external(
 	s: &AppState,
 	user: UserId,
@@ -149,12 +150,17 @@ async fn audit_external(
 		return Ok(());
 	};
 	let mut names = Vec::new();
-	let mut action = "external.link";
+	let bucket = provider.kind == ResourceKind::Bucket;
+	let mut action = if bucket { "bucket.link" } else { "external.link" };
 	for step in &plan.steps {
 		match step {
 			Step::SetVariable { key, .. } => names.push(key.as_str()),
 			Step::RemoveVariable { key, .. } => {
-				action = "external.unlink";
+				action = if bucket {
+					"bucket.unlink"
+				} else {
+					"external.unlink"
+				};
 				names.push(key.as_str());
 			}
 			_ => {}
@@ -165,7 +171,7 @@ async fn audit_external(
 		user,
 		team,
 		action,
-		Target::new("external", provider.id)
+		Target::new(if bucket { "bucket" } else { "external" }, provider.id)
 			.named(&node(graph, *provider)?.name)
 			.in_project(project),
 		Diff::new()
@@ -239,7 +245,7 @@ async fn run_step(
 				resolve::database_reference(provider, from.as_deref().unwrap_or("url"))
 			} else {
 				from.as_deref()
-					.and_then(|var| resolve::external_reference(provider, var))
+					.and_then(|var| provider_reference(ends.1.kind, provider, var))
 			}
 			.ok_or_else(|| {
 				ServerError::Validation(format!(
@@ -486,8 +492,11 @@ fn net_kind(key: NodeKey) -> networks::ResourceKind {
 		ResourceKind::Model => networks::ResourceKind::Model,
 		ResourceKind::Stack => networks::ResourceKind::Stack,
 		// A volume joins no network: no plan asks.
-		ResourceKind::Volume | ResourceKind::External | ResourceKind::Domain => {
-			unreachable!("volumes, external resources and domains are on no network")
+		ResourceKind::Volume
+		| ResourceKind::External
+		| ResourceKind::Bucket
+		| ResourceKind::Domain => {
+			unreachable!("volumes, external resources, buckets and domains are on no network")
 		}
 	}
 }

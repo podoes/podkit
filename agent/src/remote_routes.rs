@@ -653,7 +653,7 @@ mod tests {
 			host: "shop.example.com".to_string(),
 			prefix: "/api".to_string(),
 			strip: true,
-			provider: None,
+			provider: None, upstream_host: None,
 		}];
 		let http = config(r);
 		let router = &http["routers"]["app-1-secure-path0"];
@@ -1000,7 +1000,7 @@ mod tests {
 					host: "a.example.com".into(),
 					prefix: "/api/".into(),
 					strip: false,
-					provider: None,
+					provider: None, upstream_host: None,
 				}];
 			})
 			.contains("invalid path prefix")

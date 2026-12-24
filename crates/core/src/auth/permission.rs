@@ -64,10 +64,11 @@ pub enum Resource {
 	Sandbox,
 	DatabaseUpgrade,
 	HostContainer,
+	Bucket,
 }
 
 impl Resource {
-	pub const ALL: [Self; 32] = [
+	pub const ALL: [Self; 33] = [
 		Self::Team,
 		Self::Project,
 		Self::Membership,
@@ -100,6 +101,7 @@ impl Resource {
 		Self::Sandbox,
 		Self::DatabaseUpgrade,
 		Self::HostContainer,
+		Self::Bucket,
 	];
 
 	pub fn parse(raw: &str) -> Option<Self> {
@@ -138,6 +140,7 @@ impl Resource {
 			Self::ApiToken => "Members' API tokens",
 			Self::SecretProvider => "Secret providers",
 			Self::ExternalResource => "External resources",
+			Self::Bucket => "Storage buckets",
 			Self::Sandbox => "Sandboxes",
 			Self::DatabaseUpgrade => "Database upgrades",
 			Self::HostContainer => "Host containers",
@@ -178,6 +181,7 @@ impl Resource {
 			Self::Sandbox => "sandbox",
 			Self::DatabaseUpgrade => "database_upgrade",
 			Self::HostContainer => "host_container",
+			Self::Bucket => "bucket",
 		}
 	}
 }

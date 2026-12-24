@@ -215,6 +215,7 @@ fn nodes<'a>(project: &'a ProjectDoc, draft: &mut Draft<'a>) {
 			| ResourceKind::Model
 			| ResourceKind::Volume
 			| ResourceKind::External
+			| ResourceKind::Bucket
 			| ResourceKind::Domain => continue,
 		};
 		node.logo_url = crate::templates::find(&node.name)

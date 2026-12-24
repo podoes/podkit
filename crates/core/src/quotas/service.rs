@@ -186,6 +186,8 @@ pub async fn used(
 				UNION ALL
 				SELECT 0.25::float8 FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
 				UNION ALL
+				SELECT 0.5::float8 FROM buckets b JOIN environments e ON e.id = b.environment_id JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1
+				UNION ALL
 				SELECT ss.cpu_millis / 1000.0 FROM stack_services ss
 					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
 					WHERE p.team_id = $1 AND ss.status <> 'removing'
@@ -208,6 +210,8 @@ pub async fn used(
 				UNION ALL
 				SELECT 64::bigint FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
 				UNION ALL
+				SELECT 256::bigint FROM buckets b JOIN environments e ON e.id = b.environment_id JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1
+				UNION ALL
 				SELECT m.memory_limit_mb::bigint FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
 				UNION ALL
 				SELECT ss.memory_mb FROM stack_services ss
@@ -224,7 +228,8 @@ pub async fn used(
 		}
 		QuotaKind::DiskMb => {
 			// The latest volume size of each resource, if it was measured in the last day, what
-			// request logs take, and the second copy an upgraded database keeps.
+			// request logs take, the second copy an upgraded database keeps, and the size limit
+			// of each storage bucket.
 			"WITH res AS (
 				SELECT 'application'::text AS kind, a.id AS rid FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'database', d.id FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
@@ -238,6 +243,10 @@ pub async fn used(
 				ORDER BY e.kind, e.resource_id, e.at DESC)
 				UNION ALL
 				SELECT q.bytes FROM request_logs q JOIN res r ON r.kind = 'application' AND r.rid = q.application_id
+				UNION ALL
+				SELECT b.size_limit_mb::bigint * 1048576 FROM buckets b
+				JOIN environments e ON e.id = b.environment_id
+				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1
 				UNION ALL
 				SELECT u.bytes FROM database_upgrades u JOIN res r ON r.kind = 'database' AND r.rid = u.database_id
 				WHERE u.kept_until IS NOT NULL OR u.phase IN ('swapped', 'rolling_back')

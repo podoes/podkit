@@ -76,6 +76,15 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/exec", post(container_exec))
 		.route("/v1/containers/{id}/health", get(container_health))
 		.route("/v1/containers/{id}/pooler-auth", put(pooler_auth))
+		.route("/v1/containers/{id}/bucket", put(bucket_setup))
+		.route(
+			"/v1/containers/{id}/bucket-request",
+			post(bucket_request)
+				// The object in base64, and the request around it.
+				.layer(DefaultBodyLimit::max(
+					proto::bucket::MAX_OBJECT_BYTES * 4 / 3 + 64 * 1024,
+				)),
+		)
 		.route("/v1/database-upgrades", post(database_upgrade))
 		.route("/v1/database-upgrades/probe", post(database_upgrade_probe))
 		.route(
@@ -380,6 +389,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
 			proto::FEATURE_REQUEST_LOG.to_owned(),
 			proto::host::FEATURE_HOST_CONTAINERS.to_owned(),
+			proto::bucket::FEATURE_BUCKETS.to_owned(),
 		],
 		rootless,
 		egress: Some(egress),
@@ -1796,6 +1806,65 @@ async fn database_container(ctx: &Ctx, id: &str, refusal: &str) -> Result<Podman
 		));
 	}
 	Ok(podman)
+}
+
+/// The bucket number of the bucket container `id`; anything else is refused.
+async fn bucket_container(
+	ctx: &Ctx,
+	id: &str,
+) -> Result<(Podman, i64, bollard::models::ContainerInspectResponse), ApiError> {
+	check_ref(id)?;
+	let podman = ctx.podman();
+	let info = podman
+		.inspect(id)
+		.await
+		.map_err(|e| ApiError::podman("inspect failed", &e))?
+		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, format!("container {id} not found")))?;
+	let bucket = info
+		.config
+		.as_ref()
+		.and_then(|c| c.labels.as_ref())
+		.and_then(|l| l.get("podkit.service")?.strip_prefix("bucket-")?.parse().ok())
+		.ok_or_else(|| {
+			ApiError::new(
+				StatusCode::FORBIDDEN,
+				"not a bucket's container".to_owned(),
+			)
+		})?;
+	Ok((podman, bucket, info))
+}
+
+async fn bucket_setup(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::bucket::BucketSetup>,
+) -> Result<Json<proto::bucket::BucketState>, ApiError> {
+	let (podman, ..) = bucket_container(&ctx, &id).await?;
+	crate::bucket::apply(podman.docker(), &id, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+async fn bucket_request(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::bucket::BucketRequest>,
+) -> Result<Json<proto::bucket::BucketResponse>, ApiError> {
+	let (podman, bucket, info) = bucket_container(&ctx, &id).await?;
+	crate::bucket::validate(&proto::bucket::host(bucket), &req)
+		.map_err(|message| ApiError::new(StatusCode::BAD_REQUEST, message))?;
+	let network = crate::networks::probe_network(
+		info.network_settings
+			.as_ref()
+			.and_then(|n| n.networks.as_ref())
+			.map(|n| n.keys().map(String::as_str).collect())
+			.unwrap_or_default(),
+	);
+	crate::bucket::request(&podman, &ctx.data_dir, &network, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
 }
 
 async fn container_data(

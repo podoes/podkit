@@ -12,7 +12,7 @@ use crate::state::AppState;
 use crate::{
 	admin, applications, audit, auth, auto_update, avatars, backups, canary, catalog, cloudflare,
 	control_plane_backup, cron, databases, deployments, dns_providers, domains, edge, egress,
-	env_vars, environments, external_resources, failover, git_providers, iac, importers, links,
+	buckets, env_vars, environments, external_resources, failover, git_providers, iac, importers, links,
 	log_search, logos, mcp, mcp_servers, members, metrics, model_files, models, moves, networks,
 	notifications, predeploy, presets, projects, quadlet, quotas, registries, request_log,
 	sandboxes, scanning, secret_providers, servers, sleep, ssh_keys, stacks, tailscale, teams,
@@ -168,6 +168,10 @@ pub async fn routes_with(
 		.nest(&format!("{APP}/deploy-diff"), deployments::diff_router())
 		.nest(&format!("{APP}/volumes"), volumes::app_router())
 		.nest("/teams/{team_id}/sandboxes", sandboxes::routes::router())
+		.nest(
+			"/teams/{team_id}/projects/{project_id}/buckets",
+			buckets::router(),
+		)
 		.nest(
 			"/teams/{team_id}/projects/{project_id}/external-resources",
 			external_resources::routes::router(),

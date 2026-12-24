@@ -1,0 +1,499 @@
+//! `cargo test -p podkit-core --lib -- buckets`. The agent is a stub.
+
+use std::sync::{Arc, Mutex};
+
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{StatusCode, header};
+use axum::response::IntoResponse;
+use axum::routing::{delete, get, post, put};
+use axum::{Json, Router};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tokio_util::sync::CancellationToken;
+
+use crate::ids::{BucketId, EnvironmentId, ProjectId, TeamId};
+use crate::jobs::{self, JobKind};
+use crate::quotas::QuotaKind;
+use crate::state::AppState;
+use crate::tests::{call, db_test, server_id, state, user_with_team};
+
+/// What the stub agent was asked, in order.
+#[derive(Default)]
+struct Agent {
+	asked: Mutex<Vec<(&'static str, Value)>>,
+}
+
+impl Agent {
+	fn take(&self) -> Vec<(&'static str, Value)> {
+		std::mem::take(&mut self.asked.lock().unwrap())
+	}
+
+	fn record(&self, what: &'static str, value: Value) {
+		self.asked.lock().unwrap().push((what, value));
+	}
+
+	fn last(asked: &[(&'static str, Value)], what: &str) -> Value {
+		asked
+			.iter()
+			.rev()
+			.find(|(w, _)| *w == what)
+			.unwrap_or_else(|| panic!("no {what} in {asked:?}"))
+			.1
+			.clone()
+	}
+}
+
+fn serve_agent(state: &AppState) -> Arc<Agent> {
+	let agent = Arc::new(Agent::default());
+	let app = Router::new()
+		.route(
+			"/v1/health",
+			get(|| async {
+				Json(json!({ "version": "0.3.0", "podman_version": "5",
+					"features": [proto::bucket::FEATURE_BUCKETS] }))
+			}),
+		)
+		.route(
+			"/v1/deploy",
+			post(|State(a): State<Arc<Agent>>, body: Bytes| async move {
+				let spec: Value = serde_json::from_slice(&body).unwrap();
+				let service = spec["service"].as_str().unwrap().to_owned();
+				a.record("deploy", spec);
+				let event = serde_json::to_string(&proto::Event::Deployed {
+					container_id: format!("ctr-{service}"),
+					image: "image".to_owned(),
+					commit_sha: None,
+				})
+				.unwrap();
+				(
+					[(header::CONTENT_TYPE, "application/x-ndjson")],
+					format!("{event}\n"),
+				)
+					.into_response()
+			}),
+		)
+		.route(
+			"/v1/containers/{id}/bucket",
+			put(
+				|State(a): State<Arc<Agent>>, Json(body): Json<Value>| async move {
+					a.record("setup", body);
+					Json(json!({ "bytes": 1_288_490_189_u64, "objects": 3 }))
+				},
+			),
+		)
+		.route("/v1/services/{name}", delete(|| async { StatusCode::NO_CONTENT }))
+		.route(
+			"/v1/volumes/{name}",
+			delete(
+				|State(a): State<Arc<Agent>>,
+				 axum::extract::Path(name): axum::extract::Path<String>| async move {
+					a.record("volume", json!(name));
+					StatusCode::NO_CONTENT
+				},
+			),
+		)
+		.with_state(agent.clone());
+	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
+	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+	agent
+}
+
+struct Fx {
+	db: PgPool,
+	state: AppState,
+	app: Router,
+	agent: Arc<Agent>,
+	token: String,
+	team: i64,
+	project: i64,
+	server: i64,
+}
+
+impl Fx {
+	async fn new(db: PgPool) -> Self {
+		let state = state(db.clone());
+		let app = crate::routes::routes(state.clone()).await.unwrap();
+		let agent = serve_agent(&state);
+		let (token, team) = user_with_team(&app, "alice").await;
+		let (s, project) = call(
+			&app,
+			"POST",
+			&format!("/api/v1/teams/{team}/projects"),
+			Some(&token),
+			Some(json!({ "name": "shop", "slug": "shop" })),
+		)
+		.await;
+		assert!(s.is_success(), "{project}");
+		Self {
+			server: server_id(&db, team).await,
+			project: project["id"].as_i64().unwrap(),
+			db,
+			state,
+			app,
+			agent,
+			token,
+			team,
+		}
+	}
+
+	fn uri(&self, rest: &str) -> String {
+		format!(
+			"/api/v1/teams/{}/projects/{}{rest}",
+			self.team, self.project
+		)
+	}
+
+	async fn send(&self, method: &str, rest: &str, body: Option<Value>) -> (StatusCode, Value) {
+		call(&self.app, method, &self.uri(rest), Some(&self.token), body).await
+	}
+
+	async fn create(&self, name: &str, limit_mb: i32) -> (StatusCode, Value) {
+		self.send(
+			"POST",
+			"/buckets",
+			Some(json!({ "name": name, "size_limit_mb": limit_mb, "server_id": self.server })),
+		)
+		.await
+	}
+
+	/// A running bucket.
+	async fn bucket(&self, name: &str) -> i64 {
+		let (s, made) = self.create(name, 10 * 1024).await;
+		assert!(s.is_success(), "{made}");
+		let id = made["id"].as_i64().unwrap();
+		self.run(JobKind::BucketDeploy, id).await;
+		id
+	}
+
+	async fn run(&self, kind: JobKind, id: i64) {
+		let job = jobs::latest_for(&self.db, kind, id)
+			.await
+			.unwrap()
+			.expect("a queued job");
+		let mut log = self.state.logs.open(job.id).await.unwrap();
+		super::run::run(&self.state, &job, &CancellationToken::new(), &mut log)
+			.await
+			.unwrap_or_else(|e| panic!("{kind:?} of {id}: {e:?}"));
+		log.finish().await;
+		sqlx::query("UPDATE jobs SET status = 'succeeded' WHERE id = $1")
+			.bind(job.id)
+			.execute(&self.db)
+			.await
+			.unwrap();
+	}
+
+	async fn environment(&self) -> EnvironmentId {
+		crate::environments::service::resolve(
+			&self.db,
+			TeamId(self.team),
+			ProjectId(self.project),
+			None,
+		)
+		.await
+		.unwrap()
+	}
+
+	/// What a variable holding `text` resolves to in `environment`.
+	async fn resolve(&self, environment: EnvironmentId, text: &str) -> Result<String, String> {
+		crate::shared_env::resolve::app_env(
+			&self.state,
+			ProjectId(self.project),
+			environment,
+			vec![("V".to_owned(), text.to_owned())],
+		)
+		.await
+		.map(|env| env.into_iter().find(|(k, _)| k == "V").unwrap().1)
+		.map_err(|e| e.to_string())
+	}
+}
+
+const ACCESS: &str = "${{bucket.media.S3_ACCESS_KEY_ID}}";
+const SECRET: &str = "${{bucket.media.S3_SECRET_ACCESS_KEY}}";
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn keys_differ_per_bucket_and_rotation_changes_what_a_reference_reads(db: PgPool) {
+	let f = Fx::new(db).await;
+	let media = f.bucket("media").await;
+	f.bucket("exports").await;
+	let env = f.environment().await;
+
+	let access = f.resolve(env, ACCESS).await.unwrap();
+	let secret = f.resolve(env, SECRET).await.unwrap();
+	assert!(access.starts_with("GK") && access.len() == 26, "{access}");
+	assert_eq!(secret.len(), 64);
+	assert_ne!(
+		access,
+		f.resolve(env, "${{bucket.exports.S3_ACCESS_KEY_ID}}")
+			.await
+			.unwrap()
+	);
+	assert_ne!(
+		secret,
+		f.resolve(env, "${{bucket.exports.S3_SECRET_ACCESS_KEY}}")
+			.await
+			.unwrap()
+	);
+	assert_eq!(
+		f.resolve(env, "${{bucket.media.S3_ENDPOINT}}/${{bucket.media.S3_BUCKET}} ${{bucket.media.S3_REGION}} ${{bucket.media.S3_FORCE_PATH_STYLE}}")
+			.await
+			.unwrap(),
+		format!("http://podkit-bucket-{media}:3900/media garage true")
+	);
+
+	f.agent.take();
+	let (s, body) = f.send("POST", &format!("/buckets/{media}/rotate"), None).await;
+	assert!(s.is_success(), "{body}");
+	f.run(JobKind::BucketConfigure, media).await;
+	let rotated = f.resolve(env, ACCESS).await.unwrap();
+	assert_ne!(rotated, access);
+	assert_ne!(f.resolve(env, SECRET).await.unwrap(), secret);
+	// The engine is told the new pair only: the old one stops working.
+	let setup = Agent::last(&f.agent.take(), "setup");
+	let keys: Vec<&str> = setup["keys"]
+		.as_array()
+		.unwrap()
+		.iter()
+		.map(|k| k["access_key_id"].as_str().unwrap())
+		.collect();
+	assert_eq!(keys, [rotated.as_str()]);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_reference_reads_only_a_bucket_of_its_own_environment(db: PgPool) {
+	let f = Fx::new(db).await;
+	f.bucket("media").await;
+	let (s, other) = f
+		.send("POST", "/environments", Some(json!({ "name": "Staging", "slug": "staging" })))
+		.await;
+	assert!(s.is_success(), "{other}");
+	let other = EnvironmentId(other["id"].as_i64().unwrap());
+	assert_eq!(
+		f.resolve(other, ACCESS).await.unwrap_err(),
+		"env var V refers to ${{bucket.media.S3_ACCESS_KEY_ID}}, but this environment has no storage bucket of that name"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_size_limit_counts_against_the_disk_quota(db: PgPool) {
+	let f = Fx::new(db).await;
+	let used = || async {
+		crate::quotas::service::used(
+			&f.db,
+			TeamId(f.team),
+			QuotaKind::DiskMb,
+			time::OffsetDateTime::now_utc(),
+		)
+		.await
+		.unwrap()
+	};
+	assert_eq!(used().await, 0);
+	f.bucket("media").await;
+	assert_eq!(used().await, 10_240);
+	sqlx::query("INSERT INTO team_quotas (team_id, kind, hard_limit) VALUES ($1, 'disk_mb', 12000)")
+		.bind(f.team)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	let (s, body) = f.create("exports", 2048).await;
+	assert!(!s.is_success(), "{body}");
+	assert!(
+		body["error"].as_str().unwrap().starts_with("Disk limit reached"),
+		"{body}"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_engine_is_private_and_its_keys_are_not_in_the_environment(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.bucket("media").await;
+	let asked = f.agent.take();
+	let spec = Agent::last(&asked, "deploy");
+	let setup = Agent::last(&asked, "setup");
+	assert_eq!(spec["env"], json!([]));
+	assert_eq!(spec["published_ports"], json!([]));
+	assert_eq!(spec["routing"], Value::Null);
+	let env = f.environment().await;
+	assert_eq!(spec["attach"][0]["name"], format!("podkit-env-{env}"));
+	let config = spec["options"]["files"][0]["content"].as_str().unwrap();
+	assert!(config.contains("rpc_bind_addr = \"127.0.0.1:3901\""), "{config}");
+	assert!(!config.contains("admin"), "{config}");
+	let secret = setup["keys"][0]["secret_access_key"].as_str().unwrap();
+	assert!(!spec.to_string().contains(secret));
+	assert_eq!(setup["quota_bytes"], 10_737_418_240_u64);
+	assert_eq!(setup["website"], false);
+
+	// No read of the bucket shows a key, and the use is what the engine said.
+	for rest in [format!("/buckets/{id}"), "/buckets".to_owned()] {
+		let (s, body) = f.send("GET", &rest, None).await;
+		assert!(s.is_success(), "{body}");
+		let body = body.to_string();
+		assert!(!body.contains(secret), "{body}");
+		assert!(!body.contains(setup["keys"][0]["access_key_id"].as_str().unwrap()));
+		assert!(body.contains("\"used_bytes\":1288490189"), "{body}");
+	}
+	let bucket = super::find(&f.db, BucketId(id)).await.unwrap().unwrap();
+	assert_eq!(bucket.space(), "1.2 of 10 GB");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn anonymous_read_is_routed_for_the_prefix_only(db: PgPool) {
+	let mut f = Fx::new(db).await;
+	f.state = {
+		let mut config = (*f.state.config).clone();
+		config.acme_email = Some("ops@example.com".to_owned());
+		AppState {
+			config: Arc::new(config),
+			..f.state.clone()
+		}
+	};
+	f.app = crate::routes::routes(f.state.clone()).await.unwrap();
+	let id = f.bucket("media").await;
+	let expose = |body: Value| {
+		let f = &f;
+		async move {
+			f.send("PUT", &format!("/buckets/{id}/public"), Some(body))
+				.await
+		}
+	};
+	let (s, body) = expose(json!({ "public": "read", "domain": "files.example.com" })).await;
+	assert!(!s.is_success(), "the whole bucket is never anonymous: {body}");
+	let (s, body) =
+		expose(json!({ "public": "read", "domain": "files.example.com", "prefix": "public/" }))
+			.await;
+	assert!(s.is_success(), "{body}");
+	f.agent.take();
+	f.run(JobKind::BucketDeploy, id).await;
+	let asked = f.agent.take();
+	let spec = Agent::last(&asked, "deploy");
+	let setup = Agent::last(&asked, "setup");
+	assert_eq!(spec["container_port"], 3902);
+	assert_eq!(spec["routing"]["https_hosts"], json!([]));
+	let path = &spec["routing"]["paths"][0];
+	assert_eq!(path["host"], "files.example.com");
+	assert_eq!(path["prefix"], "/public");
+	// Only the proxy knows the name anonymous reads resolve.
+	assert_eq!(path["upstream_host"], setup["web_alias"]);
+	assert_ne!(setup["web_alias"], "media");
+	assert_eq!(setup["website"], true);
+	assert_eq!(
+		spec["routing"]["access"]["response_headers"]["Content-Security-Policy"],
+		"sandbox; default-src 'none'"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_referred_bucket_is_kept_and_deleting_keeps_the_data_unless_named(db: PgPool) {
+	let f = Fx::new(db).await;
+	let media = f.bucket("media").await;
+	let (s, app) = f
+		.send(
+			"POST",
+			"/applications",
+			Some(json!({ "name": "web", "slug": "web", "server_id": f.server,
+				"image": "nginx:1.27", "container_port": 80 })),
+		)
+		.await;
+	assert!(s.is_success(), "{app}");
+	let app = app["id"].as_i64().unwrap();
+	let (s, var) = f
+		.send(
+			"POST",
+			&format!("/applications/{app}/env"),
+			Some(json!({ "key": "S3_KEY", "value": ACCESS })),
+		)
+		.await;
+	assert!(s.is_success(), "{var}");
+
+	let (s, body) = f.send("DELETE", &format!("/buckets/{media}"), None).await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+	assert!(body["error"].as_str().unwrap().contains("web"), "{body}");
+
+	// The data volume is the bucket's: neither mounted nor deleted beside it.
+	let volume: i64 = sqlx::query_scalar("SELECT volume_id FROM buckets WHERE id = $1")
+		.bind(media)
+		.fetch_one(&f.db)
+		.await
+		.unwrap();
+	let (s, body) = f.send("DELETE", &format!("/volumes/{volume}"), None).await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+	let (s, body) = f
+		.send(
+			"POST",
+			&format!("/applications/{app}/volumes"),
+			Some(json!({ "volume_id": volume, "mount_path": "/data" })),
+		)
+		.await;
+	assert!(!s.is_success(), "{body}");
+
+	sqlx::query("DELETE FROM env_vars WHERE application_id = $1")
+		.bind(app)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	let (s, body) = f
+		.send(
+			"DELETE",
+			&format!("/buckets/{media}"),
+			Some(json!({ "delete_data": "wrong" })),
+		)
+		.await;
+	assert!(!s.is_success(), "{body}");
+	let (s, body) = f.send("DELETE", &format!("/buckets/{media}"), None).await;
+	assert!(s.is_success(), "{body}");
+	f.agent.take();
+	f.run(JobKind::BucketRemove, media).await;
+	assert!(f.agent.take().iter().all(|(w, _)| *w != "volume"));
+	let kept: String = sqlx::query_scalar("SELECT label::TEXT FROM volumes WHERE id = $1")
+		.bind(volume)
+		.fetch_one(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(kept, "media-data");
+
+	let exports = f.bucket("exports").await;
+	let (s, body) = f
+		.send(
+			"DELETE",
+			&format!("/buckets/{exports}"),
+			Some(json!({ "delete_data": "exports" })),
+		)
+		.await;
+	assert!(s.is_success(), "{body}");
+	f.agent.take();
+	f.run(JobKind::BucketPurge, exports).await;
+	assert!(f.agent.take().iter().any(|(w, _)| *w == "volume"));
+	let volumes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM volumes WHERE label = 'exports-data'")
+		.fetch_one(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(volumes, 0);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_token_needs_read_sensitive_for_keys_and_objects(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.bucket("media").await;
+	let (s, made) = call(
+		&f.app,
+		"POST",
+		&format!("/api/v1/teams/{}/api-tokens", f.team),
+		Some(&f.token),
+		Some(json!({ "name": "ro", "scopes": ["read"] })),
+	)
+	.await;
+	assert!(s.is_success(), "{made}");
+	let token = made["token"].as_str().unwrap();
+	for rest in ["credentials", "objects", "objects/content?key=a"] {
+		let (s, body) = call(
+			&f.app,
+			"GET",
+			&f.uri(&format!("/buckets/{id}/{rest}")),
+			Some(token),
+			None,
+		)
+		.await;
+		assert_eq!(s, StatusCode::FORBIDDEN, "{rest}: {body}");
+		assert!(body.to_string().contains("read:sensitive"), "{rest}: {body}");
+	}
+}

@@ -231,6 +231,33 @@ pub async fn search(db: &PgPool, user: UserId, team: TeamId, query: &str) -> App
 		);
 	}
 
+	if perms.can(Action::Read, Resource::Bucket) {
+		let rows: Vec<(i64, String, ProjectId, String, EnvironmentId, String)> = sqlx::query_as(
+			"SELECT b.id, b.name::TEXT, p.id, p.name::TEXT, e.id, e.name::TEXT
+			FROM buckets b
+			JOIN environments e ON e.id = b.environment_id
+			JOIN projects p ON p.id = e.project_id
+			WHERE p.team_id = $1 AND b.name ILIKE $2
+			ORDER BY b.name, b.id
+			LIMIT $3",
+		)
+		.bind(team)
+		.bind(&like)
+		.bind(PER_KIND)
+		.fetch_all(db)
+		.await?;
+		hits.extend(
+			rows.into_iter()
+				.map(|(id, name, pid, pname, eid, ename)| Hit {
+					kind: Kind::Bucket,
+					id,
+					name,
+					project: Some((pid, pname)),
+					environment: Some((eid, ename)),
+				}),
+		);
+	}
+
 	if perms.can(Action::Read, Resource::Server) {
 		let rows = sqlx::query!(
 			r#"

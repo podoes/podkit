@@ -243,7 +243,7 @@ pub async fn get(
 
 async fn detail(s: &AppState, stored: Stored) -> AppResult<Detail> {
 	let name = &stored.resource.name;
-	let mut used_by = super::consumers(s, stored.resource.environment_id).await?;
+	let mut used_by = super::consumers(s, stored.resource.environment_id, RefScope::Ext).await?;
 	for consumer in &mut used_by {
 		consumer.reads.retain(|r| &r.resource == name);
 	}
