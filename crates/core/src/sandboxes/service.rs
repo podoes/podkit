@@ -608,6 +608,20 @@ async fn book(
 	crate::teams::hold(&mut tx, team).await?;
 	quotas::service::lock_and_check(s, &mut tx, team, &needs).await?;
 	crate::servers::hold(&mut tx, server).await?;
+	// Asked again and held, so that a revoke or a delete either sees this row or comes first.
+	match &record.new.workspace {
+		Workspace::Source { source_id, .. } => {
+			crate::volume_sources::granted(&mut tx, *source_id, team).await?;
+		}
+		Workspace::Volume { volume_id, .. } => {
+			sqlx::query("SELECT id FROM volumes WHERE id = $1 AND deleting_since IS NULL FOR SHARE")
+				.bind(volume_id)
+				.fetch_optional(&mut *tx)
+				.await?
+				.ok_or(ServerError::NotFound)?;
+		}
+		Workspace::None | Workspace::Tmpfs { .. } => {}
+	}
 	sqlx::query(
 		"INSERT INTO sandboxes (id, team_id, server_id, created_by, via_token, name, image,
 			runtime, network, memory_mb, cpu_millis, pids_limit, idle_s, lifetime_s, workspace,

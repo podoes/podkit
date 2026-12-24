@@ -689,6 +689,48 @@ async fn a_team_mounts_only_a_granted_source_and_only_inside_it(db: PgPool) {
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_sandbox_keeps_its_source_and_its_data_volume_until_its_container_is_gone(db: PgPool) {
+	let fx = Fx::new(db).await;
+	let source = fx.source("tank", "per_team", true).await;
+	let data = fx.volume(json!({ "name": "state", "kind": "data", "server_id": fx.server })).await;
+	for (id, workspace) in [
+		(1_i64, json!({ "kind": "source", "source_id": source, "path": "/w" })),
+		(2, json!({ "kind": "volume", "volume_id": data, "path": "/w" })),
+	] {
+		sqlx::query(
+			"INSERT INTO sandboxes (id, team_id, server_id, name, image, runtime, network,
+				memory_mb, cpu_millis, pids_limit, idle_s, lifetime_s, workspace, expires_at, status, via_token)
+			VALUES ($1, $2, $3, 'box', 'alpine', 'crun', 'none', 64, 500, 64, 300, 3600, $4,
+				NOW() + INTERVAL '1 hour', 'killed', FALSE)",
+		)
+		.bind(id)
+		.bind(fx.team)
+		.bind(fx.server)
+		.bind(workspace)
+		.execute(&fx.db)
+		.await
+		.unwrap();
+	}
+	let grant = format!("/{source}/grants/{}", fx.team);
+	let volume = format!("/volumes/{data}");
+
+	let (s, body) = fx.admin("DELETE", &grant, None).await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+	assert!(body.to_string().contains("sandbox box"), "{body}");
+	let (s, body) = fx.send("DELETE", &volume, None).await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+
+	sqlx::query("UPDATE sandboxes SET removed = TRUE")
+		.execute(&fx.db)
+		.await
+		.unwrap();
+	let (s, body) = fx.admin("DELETE", &grant, None).await;
+	assert!(s.is_success(), "{body}");
+	let (s, body) = fx.send("DELETE", &volume, None).await;
+	assert!(s.is_success(), "{body}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_whole_source_is_read_only_and_a_tmpfs_holds_nothing_back(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let library = fx.source("media", "whole", true).await;
