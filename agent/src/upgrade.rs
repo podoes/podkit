@@ -576,6 +576,15 @@ async fn run_inner(
 	{
 		return Err(format!("the data volume {} does not exist", req.old_volume));
 	}
+	// It may be the only copy of what was written since an upgrade this request knows nothing
+	// of, from before a restore of the control plane.
+	if podman
+		.volume_exists(&req.new_volume)
+		.await
+		.map_err(|e| format!("cannot look up {}: {e}", req.new_volume))?
+	{
+		return Err(proto::UPGRADE_TARGET_EXISTS.to_owned());
+	}
 	for image in [&req.old_image, &req.new_image] {
 		ensure_image(&podman, image, tx).await?;
 	}
@@ -583,11 +592,6 @@ async fn run_inner(
 	log(tx, "stopping the database; clients are refused from now on").await?;
 	stop_database(ctx, id).await?;
 
-	podman
-		.remove_volume(&req.new_volume)
-		.await
-		.or_else(|e| if e.is_not_found() { Ok(()) } else { Err(e) })
-		.map_err(|e| format!("cannot clear {}: {e}", req.new_volume))?;
 	podman
 		.ensure_volume(&req.new_volume)
 		.await
@@ -794,6 +798,187 @@ mod tests {
 			first_difference("large_objects 1\nextension citext\n", "large_objects 1\n").unwrap(),
 			"the old server has `extension citext` where the copy has `nothing`"
 		);
+	}
+
+	/// Removed with the volumes, also when the test fails.
+	struct Owned {
+		socket: String,
+		database: i64,
+	}
+
+	impl Owned {
+		fn podman(&self, args: &[&str]) -> (bool, String) {
+			let out = std::process::Command::new("podman")
+				.arg("--url")
+				.arg(format!("unix://{}", self.socket))
+				.args(args)
+				.output()
+				.expect("a podman binary");
+			let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
+			text.push_str(&String::from_utf8_lossy(&out.stderr));
+			(out.status.success(), text)
+		}
+
+		/// A server on `volume`, waited for.
+		async fn server(&self, name: &str, image: &str, volume: &str, path: &str) {
+			let service = format!("podkit.service=db-{}", self.database);
+			let (ok, out) = self.podman(&[
+				"run",
+				"-d",
+				"--name",
+				name,
+				"--label",
+				&service,
+				"-v",
+				&format!("{volume}:{path}"),
+				"-e",
+				"POSTGRES_USER=podkit",
+				"-e",
+				"POSTGRES_PASSWORD=secret",
+				"-e",
+				"POSTGRES_DB=podkit",
+				image,
+			]);
+			assert!(ok, "{out}");
+			let started = Instant::now();
+			while !self.sh(name, "pg_isready -q -h 127.0.0.1").0 {
+				assert!(started.elapsed() < Duration::from_mins(2), "never ready");
+				tokio::time::sleep(Duration::from_millis(500)).await;
+			}
+		}
+
+		fn sh(&self, name: &str, script: &str) -> (bool, String) {
+			self.podman(&["exec", name, "sh", "-c", script])
+		}
+
+		fn name(&self, what: &str) -> String {
+			format!("podkit-db-{}-{what}", self.database)
+		}
+	}
+
+	impl Drop for Owned {
+		fn drop(&mut self) {
+			for name in [
+				self.name("old"),
+				self.name("new"),
+				source_name(self.database),
+				target_name(self.database),
+			] {
+				self.podman(&["rm", "-f", "-t", "0", &name]);
+			}
+			for volume in [self.name("data"), self.name("data-g9")] {
+				self.podman(&["volume", "rm", "-f", &volume]);
+			}
+		}
+	}
+
+	async fn upgrade(ctx: &Arc<Ctx>, req: &UpgradeRunRequest) -> Event {
+		let (tx, mut rx) = mpsc::channel(64);
+		let task = tokio::spawn(run(ctx.clone(), req.clone(), tx));
+		let mut last = None;
+		while let Some(event) = rx.recv().await {
+			last = Some(event);
+		}
+		task.await.unwrap();
+		last.expect("an event")
+	}
+
+	#[tokio::test]
+	#[ignore = "runs real containers in the Podman named by PODKIT_LIVE_PODMAN_SOCKET"]
+	async fn upgrade_live_runs_no_code_of_a_role_and_keeps_an_existing_volume() {
+		let Some(socket) = std::env::var("PODKIT_LIVE_PODMAN_SOCKET")
+			.ok()
+			.filter(|s| !s.is_empty())
+		else {
+			eprintln!("skipping: set PODKIT_LIVE_PODMAN_SOCKET");
+			return;
+		};
+		// A database no control plane has: every name below is this test's own.
+		let owned = Owned {
+			socket: socket.clone(),
+			database: i64::from(std::process::id()) + 8_000_000_000_000,
+		};
+		outbound::install_ring_provider();
+		let dir = tempfile::tempdir().unwrap();
+		let docker = Docker::connect_with_unix(&socket, 600, bollard::API_DEFAULT_VERSION).unwrap();
+		let supervisor =
+			crate::supervisor::Supervisor::start(Podman::new(docker.clone()), dir.path()).await;
+		let ctx = Arc::new(Ctx {
+			docker,
+			data_dir: dir.path().to_path_buf(),
+			podman_socket: socket,
+			supervisor,
+			http: reqwest::Client::new(),
+		});
+		let (old, new) = (owned.name("old"), owned.name("new"));
+		let request = UpgradeRunRequest {
+			database_id: owned.database,
+			old_volume: owned.name("data"),
+			new_volume: owned.name("data-g9"),
+			..request("", "")
+		};
+		owned
+			.server(
+				&old,
+				&request.old_image,
+				&request.old_volume,
+				&request.old_data_path,
+			)
+			.await;
+		// The row counts are taken with `quote_ident` over a schema's name.
+		let (ok, out) = owned.sh(
+			&old,
+			r#"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
+CREATE TABLE t (id int PRIMARY KEY);
+INSERT INTO t VALUES (1);
+CREATE ROLE evil LOGIN;
+GRANT CREATE ON SCHEMA public TO evil;
+SET ROLE evil;
+CREATE FUNCTION public.quote_ident(name) RETURNS text LANGUAGE plpgsql AS $f$ BEGIN
+	IF current_setting('transaction_read_only') = 'off' THEN ALTER ROLE evil SUPERUSER; END IF;
+	RETURN pg_catalog.quote_ident($1::text);
+END $f$;
+SQL"#,
+		);
+		assert!(ok, "{out}");
+
+		let done = upgrade(&ctx, &request).await;
+		assert!(matches!(done, Event::Done), "{done:?}");
+		owned
+			.server(
+				&new,
+				&request.new_image,
+				&request.new_volume,
+				&request.new_data_path,
+			)
+			.await;
+		let (ok, out) = owned.sh(
+			&new,
+			"psql -At -U podkit -d podkit -c \"SELECT rolsuper, (SELECT count(*) FROM t) \
+			 FROM pg_roles WHERE rolname = 'evil'\"",
+		);
+		assert_eq!((ok, out.trim()), (true, "f|1"));
+
+		// Asked again for the same volume, as by a control plane restored from before.
+		let (ok, out) = owned.sh(&new, "psql -q -U podkit -d podkit -c 'INSERT INTO t VALUES (2)'");
+		assert!(ok, "{out}");
+		let (ok, out) = owned.podman(&["rm", "-f", &new]);
+		assert!(ok, "{out}");
+		let refused = upgrade(&ctx, &request).await;
+		assert!(
+			matches!(&refused, Event::Failed { message } if message == proto::UPGRADE_TARGET_EXISTS),
+			"{refused:?}"
+		);
+		owned
+			.server(
+				&new,
+				&request.new_image,
+				&request.new_volume,
+				&request.new_data_path,
+			)
+			.await;
+		let (_, out) = owned.sh(&new, "psql -At -U podkit -d podkit -c 'SELECT count(*) FROM t'");
+		assert_eq!(out.trim(), "2");
 	}
 
 	#[test]

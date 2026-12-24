@@ -28,6 +28,10 @@ The new image is asked which extensions it ships. The downtime shown is an estim
 4. Row counts of every table, sequence values, large objects, roles with their password verifiers and database settings are compared. A difference stops the upgrade.
 5. The database switches to the new volume and starts. The URL and the passwords do not change. The pooler comes back.
 
+A team with a CPU or memory limit needs both limits set on the database before it can be upgraded or rolled back.
+
+The new volume must not exist yet. One that does is left as it is and the upgrade fails: after a restore of the control plane it can be the only copy of what was written since.
+
 If anything fails before the switch, the old version starts again and the upgrade says why. The server's own error message is in the job log. If the agent or podkit stops in the middle, the upgrade is picked up within about a minute of both being back, and ends on one version or the other.
 
 The pre-upgrade server settings changed with `ALTER SYSTEM` and edits to `pg_hba.conf` are not carried over.

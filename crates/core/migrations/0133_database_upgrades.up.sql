@@ -1,7 +1,8 @@
 -- Postgres major version upgrades.
 --
 -- `databases.generation` names the copy of the data that serves: 0 is the one the database was
--- created with, an upgrade writes a new one numbered by its own row. The data volume, the WAL
+-- created with, an upgrade writes a new one numbered by its own row, whose generated id a restored control plane
+-- never hands out again. The data volume, the WAL
 -- spool volume and the path of the point-in-time archive all follow it, so no two clusters ever
 -- write the same place.
 ALTER TABLE databases ADD COLUMN generation BIGINT NOT NULL DEFAULT 0;
@@ -17,7 +18,7 @@ ALTER TABLE pitr_wal_segments
 -- `kept_until` is set while a second copy is on the server: the old one of a `done` upgrade,
 -- the new one of a `failed` or `rolled_back` one. `bytes` is its size, counted as disk.
 CREATE TABLE database_upgrades (
-	id BIGSERIAL PRIMARY KEY,
+	id BIGINT PRIMARY KEY,
 	database_id BIGINT NOT NULL REFERENCES databases(id) ON DELETE CASCADE,
 	from_version VARCHAR(20) NOT NULL,
 	to_version VARCHAR(20) NOT NULL,

@@ -364,7 +364,9 @@ async fn settle(
 	let mut tx = state.db.begin().await.map_err(|e| db_failure(&e))?;
 	let moved = sqlx::query(
 		"UPDATE database_upgrades SET phase = $3, finished_at = NOW(), updated_at = NOW(),
-			kept_until = NOW() + make_interval(days => $4),
+			-- A volume the agent refused to write over is not this upgrade's to delete.
+			kept_until = CASE WHEN error = $5 THEN NULL
+				ELSE NOW() + make_interval(days => $4) END,
 			error = CASE WHEN $3 = 'failed' THEN error END
 		WHERE id = $1 AND phase = $2",
 	)
@@ -372,6 +374,7 @@ async fn settle(
 	.bind(from)
 	.bind(to)
 	.bind(kept_days)
+	.bind(proto::UPGRADE_TARGET_EXISTS)
 	.execute(&mut *tx)
 	.await
 	.map_err(|e| db_failure(&e))?

@@ -430,13 +430,14 @@ pub async fn start(
 	}
 	let upgrade: Upgrade = sqlx::query_as(
 		"INSERT INTO database_upgrades
-			(database_id, from_version, to_version, from_generation, requested_by)
-		SELECT id, version, $2, generation, $3 FROM databases WHERE id = $1
+			(id, database_id, from_version, to_version, from_generation, requested_by)
+		SELECT $4, id, version, $2, generation, $3 FROM databases WHERE id = $1
 		RETURNING *",
 	)
 	.bind(database.id)
 	.bind(version)
 	.bind(user)
+	.bind(crypto::generate_id())
 	.fetch_one(&mut *tx)
 	.await?;
 	tx.commit().await?;

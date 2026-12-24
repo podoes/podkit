@@ -458,6 +458,8 @@ async fn an_upgrade_copies_into_a_new_volume_and_serves_from_it(db: PgPool) {
 	);
 	let copy = &asked[0].1;
 	assert_eq!(copy["old_volume"], format!("podkit-db-{id}-data"));
+	// A generated id, which a restored control plane does not hand out again.
+	assert!(upgrade > 1 << 53, "{upgrade}");
 	assert_eq!(
 		copy["new_volume"],
 		format!("podkit-db-{id}-data-g{upgrade}")

@@ -284,6 +284,11 @@ pub struct UpgradeProbe {
 	pub maintenance_database_settings: u64,
 }
 
+/// The agent's answer when `new_volume` of an [`UpgradeRunRequest`] is already there. It
+/// touched nothing.
+pub const UPGRADE_TARGET_EXISTS: &str =
+	"the volume of the new version exists already and may hold newer data: it was left as it is";
+
 /// `POST /v1/database-upgrades` body: copy `old_volume` into the new, empty `new_volume` of the
 /// new major. The database's containers are stopped and removed first; the old volume is left
 /// as it is. The answer is a stream ending in [`Event::Done`] once every row count and sequence
@@ -302,7 +307,7 @@ pub struct UpgradeRunRequest {
 	pub old_data_path: String,
 	/// The image of the new major.
 	pub new_image: String,
-	/// The volume for the copy; anything already in it is removed.
+	/// The volume for the copy, which must not exist yet.
 	pub new_volume: String,
 	/// Where the new image expects it.
 	pub new_data_path: String,
