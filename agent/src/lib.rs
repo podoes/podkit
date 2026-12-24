@@ -33,7 +33,6 @@ pub mod podgate_events;
 pub mod podman;
 pub mod pooler;
 pub mod predeploy;
-pub mod upgrade;
 pub mod probe;
 pub mod prometheus;
 pub mod railpack;
@@ -50,6 +49,7 @@ pub mod stats;
 pub mod supervisor;
 pub mod terminal;
 pub mod tunnel;
+pub mod upgrade;
 pub mod volume_backup;
 pub mod work;
 

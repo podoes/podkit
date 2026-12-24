@@ -369,7 +369,8 @@ pub async fn probe(ctx: &Ctx, req: &UpgradeProbeRequest) -> Result<UpgradeProbe,
 // --- verification ---
 
 /// Roles, databases and settings; everything here must be equal in the copy.
-const SERVER_REPORT: &str = "SELECT 'role ' || quote_ident(rolname) || ' ' || concat_ws(',', rolsuper, rolinherit,
+const SERVER_REPORT: &str =
+	"SELECT 'role ' || quote_ident(rolname) || ' ' || concat_ws(',', rolsuper, rolinherit,
 	rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls, rolconnlimit,
 	md5(coalesce(rolpassword, '')))
 FROM pg_authid WHERE rolname !~ '^pg_' ORDER BY rolname COLLATE \"C\";

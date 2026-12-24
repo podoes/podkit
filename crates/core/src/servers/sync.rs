@@ -128,6 +128,9 @@ async fn settle(state: &AppState, server: &Server, probe: Probe) {
 	// rather than only marked crashed.
 	crate::health_gate::watch::sweep(state, server.id, &client).await;
 
+	if let Err(e) = crate::databases::upgrade::reconcile(state, server.id).await {
+		tracing::warn!(server = %server.id, error = %e, "queueing database upgrades failed");
+	}
 	if let Err(e) = crate::databases::pooler::reconcile(state, server.id, &client).await {
 		tracing::warn!(server = %server.id, error = %e, "status sync could not check poolers");
 	}

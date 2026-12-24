@@ -169,7 +169,7 @@ pub async fn candidate(
 	.await
 }
 
-async fn insert(
+pub(crate) async fn insert(
 	db: impl PgExecutor<'_>,
 	database: DatabaseId,
 	backup: Option<&Candidate>,

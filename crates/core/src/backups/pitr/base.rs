@@ -59,7 +59,10 @@ pub async fn run(
 	)
 	.await?;
 
-	let key = base_key(&access.target, database.id, base.started_at);
+	let generation = databases::generation(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let key = base_key(&access.target, database.id, generation, base.started_at);
 	let url = s3::presign(&access.target, &access.secret, s3::Method::Put, &key)
 		.map_err(|e| failed(e.to_string()))?;
 	let Event::BaseBackedUp {
@@ -154,6 +157,62 @@ async fn enforce_retention(
 	}
 }
 
+/// The archive of the cluster before an upgrade stays until the new one holds as many base
+/// backups as are kept, and no roll back to the old cluster is possible any more.
+async fn remove_older_copies(
+	state: &AppState,
+	database: DatabaseId,
+	generation: i64,
+	access: &super::service::Access,
+	log: &mut JobLog,
+) -> Result<(), String> {
+	let due: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM pitr_base_backups WHERE database_id = $1 AND generation <> $2
+			UNION ALL SELECT 1 FROM pitr_wal_segments WHERE database_id = $1 AND generation <> $2)
+		AND NOT EXISTS (SELECT 1 FROM database_upgrades WHERE database_id = $1
+			AND (kept_until IS NOT NULL OR phase NOT IN ('done', 'failed', 'rolled_back')))",
+	)
+	.bind(database)
+	.bind(generation)
+	.fetch_one(&state.db)
+	.await
+	.map_err(|e| e.to_string())?;
+	if !due {
+		return Ok(());
+	}
+	let root = super::root(&access.target, database);
+	let own = super::copy_root(&access.target, database, generation);
+	let (wal, base) = (format!("{own}wal/"), format!("{own}base/"));
+	let listed = s3::list(&state.outbound, &access.target, &access.secret, &root)
+		.await
+		.map_err(|e| format!("cannot list the archive: {e}"))?;
+	for object in listed
+		.iter()
+		.filter(|o| !o.key.starts_with(&wal) && !o.key.starts_with(&base))
+	{
+		s3::delete(&state.outbound, &access.target, &access.secret, &object.key)
+			.await
+			.map_err(|e| format!("cannot delete {}: {e}", object.key))?;
+	}
+	for sql in [
+		"DELETE FROM pitr_base_backups WHERE database_id = $1 AND generation <> $2",
+		"DELETE FROM pitr_wal_segments WHERE database_id = $1 AND generation <> $2",
+	] {
+		sqlx::query(sql)
+			.bind(database)
+			.bind(generation)
+			.execute(&state.db)
+			.await
+			.map_err(|e| e.to_string())?;
+	}
+	log.push(
+		LogStream::System,
+		"removed the archive from before the upgrade",
+	)
+	.await;
+	Ok(())
+}
+
 async fn remove_expired(
 	state: &AppState,
 	database: DatabaseId,
@@ -165,7 +224,13 @@ async fn remove_expired(
 		.await
 		.map_err(|e| e.to_string())?;
 	let keep = usize::try_from(keep).unwrap_or(1);
-	let prefix = wal_prefix(&access.target, database);
+	let generation = databases::generation(&state.db, database)
+		.await
+		.map_err(|e| e.to_string())?;
+	if bases.len() >= keep {
+		remove_older_copies(state, database, generation, access, log).await?;
+	}
+	let prefix = wal_prefix(&access.target, database, generation);
 	let listed = s3::list(&state.outbound, &access.target, &access.secret, &prefix)
 		.await
 		.map_err(|e| format!("cannot list the WAL archive: {e}"))?;
@@ -196,12 +261,16 @@ async fn remove_expired(
 			.map_err(|e| format!("cannot delete {key}: {e}"))?;
 	}
 	if let Some(before) = &gone.before {
-		sqlx::query("DELETE FROM pitr_wal_segments WHERE database_id = $1 AND left(name, 24) < $2")
-			.bind(database)
-			.bind(before)
-			.execute(&state.db)
-			.await
-			.map_err(|e| e.to_string())?;
+		sqlx::query(
+			"DELETE FROM pitr_wal_segments
+			WHERE database_id = $1 AND left(name, 24) < $2 AND generation = $3",
+		)
+		.bind(database)
+		.bind(before)
+		.bind(generation)
+		.execute(&state.db)
+		.await
+		.map_err(|e| e.to_string())?;
 	}
 	if !gone.wal_keys.is_empty() {
 		log.push(

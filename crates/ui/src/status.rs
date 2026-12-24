@@ -138,6 +138,7 @@ impl Status for DatabaseStatus {
 			Self::Stopped => "Stopped",
 			Self::Failed => "Failed",
 			Self::Deleting => "Deleting",
+			Self::Upgrading => "Upgrading",
 		}
 	}
 
@@ -148,12 +149,13 @@ impl Status for DatabaseStatus {
 			Self::Stopped => Tone::Neutral,
 			Self::Failed => Tone::Danger,
 			Self::Deleting => Tone::Warning,
+			Self::Upgrading => Tone::Progress,
 		}
 	}
 
 	fn in_flight(self) -> bool {
 		match self {
-			Self::Pending | Self::Deleting => true,
+			Self::Pending | Self::Deleting | Self::Upgrading => true,
 			Self::Running | Self::Stopped | Self::Failed => false,
 		}
 	}
@@ -347,6 +349,7 @@ mod tests {
 			DatabaseStatus::Stopped,
 			DatabaseStatus::Failed,
 			DatabaseStatus::Deleting,
+			DatabaseStatus::Upgrading,
 		] {
 			assert!(status_badge(s).0.contains(s.label()));
 		}

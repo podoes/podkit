@@ -123,10 +123,13 @@ async fn ship(state: &AppState, database: &Database) -> Result<(), String> {
 	if segments.is_empty() {
 		return Ok(());
 	}
+	let generation = databases::generation(&state.db, database.id)
+		.await
+		.map_err(|e| e.to_string())?;
 	let ships = segments
 		.iter()
 		.map(|segment| {
-			let key = wal_key(&access.target, database.id, &segment.name);
+			let key = wal_key(&access.target, database.id, generation, &segment.name);
 			s3::presign(&access.target, &access.secret, s3::Method::Put, &key)
 				.map(|url| WalShip {
 					name: segment.name.clone(),
@@ -149,12 +152,13 @@ async fn ship(state: &AppState, database: &Database) -> Result<(), String> {
 			continue;
 		};
 		sqlx::query(
-			"INSERT INTO pitr_wal_segments (database_id, name, completed_at) VALUES ($1, $2, $3)
-			ON CONFLICT DO NOTHING",
+			"INSERT INTO pitr_wal_segments (database_id, name, completed_at, generation)
+			VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
 		)
 		.bind(database.id)
 		.bind(&segment.name)
 		.bind(completed)
+		.bind(generation)
 		.execute(&state.db)
 		.await
 		.map_err(|e| format!("cannot record a shipped segment: {e}"))?;
@@ -162,10 +166,11 @@ async fn ship(state: &AppState, database: &Database) -> Result<(), String> {
 	if let Some(until) = archived_until(segments, &shipped.results) {
 		sqlx::query(
 			"UPDATE databases SET pitr_archived_until = GREATEST(pitr_archived_until, $2)
-			WHERE id = $1",
+			WHERE id = $1 AND generation = $3",
 		)
 		.bind(database.id)
 		.bind(until)
+		.bind(generation)
 		.execute(&state.db)
 		.await
 		.map_err(|e| format!("cannot record how far the archive reaches: {e}"))?;

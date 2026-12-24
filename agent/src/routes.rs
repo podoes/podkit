@@ -54,7 +54,10 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/pooler-auth", put(pooler_auth))
 		.route("/v1/database-upgrades", post(database_upgrade))
 		.route("/v1/database-upgrades/probe", post(database_upgrade_probe))
-		.route("/v1/database-upgrades/{database}", delete(database_upgrade_clear))
+		.route(
+			"/v1/database-upgrades/{database}",
+			delete(database_upgrade_clear),
+		)
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))

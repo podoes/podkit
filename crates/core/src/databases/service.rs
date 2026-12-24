@@ -717,6 +717,7 @@ pub async fn update_settings(
 ) -> AppResult<(Database, bool)> {
 	authorize(&s.db, user, team, Action::Update, Resource::Database).await?;
 	let database = scope::database(&s.db, team, project, id).await?;
+	databases::upgrade::refuse_during(&s.db, database.id).await?;
 	crate::applications::service::validate_limits(body.memory_limit_mb, body.cpu_limit)?;
 	crate::quotas::required::required(&s.db, team).await?.keep(
 		"database",
@@ -847,6 +848,7 @@ async fn lifecycle(
 ) -> AppResult<Database> {
 	authorize(&s.db, user, team, Action::Update, Resource::Database).await?;
 	let database = scope::database(&s.db, team, project, id).await?;
+	databases::upgrade::refuse_during(&s.db, database.id).await?;
 	if matches!(kind, JobKind::DatabaseStart) {
 		crate::quotas::service::check_deploy(s, team, "database").await?;
 	}
@@ -961,6 +963,9 @@ pub async fn remove(
 		"database's name",
 	)
 	.await?;
+	if left_on.is_none() {
+		databases::upgrade::refuse_during(&s.db, database.id).await?;
+	}
 
 	databases::set_status(&s.db, database.id, DatabaseStatus::Deleting, None).await?;
 	database.status = DatabaseStatus::Deleting;

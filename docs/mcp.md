@@ -20,6 +20,7 @@ An agent can do exactly what its token can: the token's scopes, its team and its
 | `set_env_var` | `write` | Set an application variable. **Write-only**: stored encrypted, never shown again |
 | `create_from_template` | `deploy` | Deploy a template into a project |
 | `run_cron_task` | `deploy` | Run a scheduled task now (it is queued, and the task's own concurrency setting still applies). Audited as `cron.run` by **MCP** |
+| `upgrade_database` | `write` | Upgrade a Postgres database to a newer major version; needs the `create database_upgrade` permission, and `acknowledge_warnings` when the preflight has warnings. Audited as `database.upgrade` by **MCP** |
 | `delete_resource` | `delete` | Delete a resource. Needs `confirm`: the resource's exact name |
 
 A refused call comes back as a tool error naming the missing scope (`403`), or `404` for another team's or another project's resources. Secrets are never returned, whatever the token: database passwords, deploy keys, tokens and `user:password@` in URLs are masked (`•••`), even for a `read:sensitive` or `root` token.
