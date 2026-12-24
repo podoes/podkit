@@ -64,6 +64,19 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.0
       - uses: Swatinem/rust-cache@v2
+      # The database lives as long as the job, so durability only slows the tests down.
+      - name: turn off Postgres durability
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c 'ALTER SYSTEM SET fsync = off' \
+            -c 'ALTER SYSTEM SET full_page_writes = off' \
+            -c 'ALTER SYSTEM SET synchronous_commit = off' \
+            -c 'SELECT pg_reload_conf()'
+          for setting in fsync full_page_writes synchronous_commit; do
+            value=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "SHOW $setting")
+            echo "$setting = $value"
+            test "$value" = off
+          done
       - name: install sqlx-cli
         run: cargo install sqlx-cli --no-default-features --features postgres,rustls --locked
       - name: run migrations

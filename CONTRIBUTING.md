@@ -38,6 +38,10 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
 ```
 
+`scripts/test-db.sh` runs the tests against a temporary Postgres with durability off, which is
+faster and leaves the devenv database alone. It takes another command as arguments, for example
+`scripts/test-db.sh cargo test -p podkit-core members::`.
+
 Pre-commit hooks (rustfmt, nixfmt) run automatically via `devenv`'s
 `git-hooks.nix`, so no separate setup is needed inside the devenv shell.
 
