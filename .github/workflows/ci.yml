@@ -183,7 +183,12 @@ jobs:
         with:
           context: .
           target: e2e-bins
-          build-args: ORDERED=0
+          # A pull request skips LTO and splits codegen to shorten the lab's wait. main and tags
+          # test the release profile, and `footprint` measures it on every run.
+          build-args: |
+            ORDERED=0
+            ${{ github.event_name == 'pull_request' && 'CARGO_PROFILE_RELEASE_LTO=false' || '' }}
+            ${{ github.event_name == 'pull_request' && 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16' || '' }}
           outputs: type=local,dest=target/e2e-bin
           cache-from: type=gha
           cache-to: type=gha,mode=max
