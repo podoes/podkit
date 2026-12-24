@@ -13,6 +13,10 @@ ENV OPENSSL_STATIC=1 RUSTFLAGS="-C link-arg=-fuse-ld=lld"
 # 0 skips the second link that lays out the start-up code (docs/footprint.md): the same program,
 # for builds where only its behaviour is under test.
 ARG ORDERED=1
+# Pull requests pass these to link the lab binaries faster. Left unset, Cargo.toml's release
+# profile applies.
+ARG CARGO_PROFILE_RELEASE_LTO
+ARG CARGO_PROFILE_RELEASE_CODEGEN_UNITS
 
 RUN --mount=type=bind,source=crates,target=crates \
     --mount=type=bind,source=agent,target=agent \
