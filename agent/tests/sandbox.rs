@@ -33,6 +33,7 @@ fn spec(name: &str) -> SandboxSpec {
 	SandboxSpec {
 		name: name.to_owned(),
 		image: IMAGE.to_owned(),
+		builtin: false,
 		runtime: "crun".to_owned(),
 		env: vec![("GREETING".to_owned(), "hello".to_owned())],
 		memory_bytes: MEMORY,

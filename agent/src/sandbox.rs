@@ -274,13 +274,17 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 	}
 }
 
-async fn pull(podman: &Podman, image: &str) -> Result<(), SandboxError> {
+async fn pull(podman: &Podman, image: &str, builtin: bool) -> Result<(), SandboxError> {
 	// Pulled even when the server has it: an image another team fetched with its registry
-	// credentials is not this sandbox's to run. A digest names one image and is enough offline.
+	// credentials is not this sandbox's to run, and a refused pull says so. Only podkit's own
+	// templates, public and pinned by digest, run from the server's copy.
 	let mut pull = std::pin::pin!(podman.pull_image(image));
 	while let Some(item) = pull.next().await {
 		if let Err(e) = item {
-			if image.contains("@sha256:") && podman.inspect_image(image).await?.is_some() {
+			if builtin
+				&& image.contains("@sha256:")
+				&& podman.inspect_image(image).await?.is_some()
+			{
 				return Ok(());
 			}
 			return Err(SandboxError::Failed(format!("cannot pull {image}: {e}")));
@@ -315,7 +319,7 @@ async fn create_within(
 	if podman.inspect(&spec.name).await?.is_some() {
 		return Err(SandboxError::Invalid(format!("{} exists", spec.name)));
 	}
-	tokio::time::timeout_at(deadline, pull(podman, &spec.image))
+	tokio::time::timeout_at(deadline, pull(podman, &spec.image, spec.builtin))
 		.await
 		.map_err(|_| too_slow())??;
 	let open = spec.network == SandboxNetwork::Open;
@@ -864,6 +868,23 @@ mod tests {
 			"lifetime_s": 60,
 		}))
 		.unwrap()
+	}
+
+	#[tokio::test]
+	async fn only_a_template_runs_from_the_servers_copy_when_the_pull_is_refused() {
+		for builtin in [false, true] {
+			let dir = tempfile::tempdir().unwrap();
+			let (podman, calls) = fake_podman(dir.path(), "", 401);
+			let spec = SandboxSpec { builtin, ..spec() };
+			let made = create(&podman, &spec).await;
+			assert_eq!(made.is_ok(), builtin, "{made:?}");
+			let created = calls
+				.lock()
+				.unwrap()
+				.iter()
+				.any(|c| c.ends_with("/containers/create"));
+			assert_eq!(created, builtin);
+		}
 	}
 
 	#[tokio::test]

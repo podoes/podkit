@@ -63,6 +63,10 @@ pub struct SandboxSpec {
 	pub name: String,
 	/// The image, which needs `sh` and `sleep`.
 	pub image: String,
+	/// The image is one of podkit's own templates: a copy the server holds may run when the
+	/// pull fails.
+	#[serde(default)]
+	pub builtin: bool,
 	/// The OCI runtime class, one the agent reports.
 	pub runtime: String,
 	/// Variables of the container.

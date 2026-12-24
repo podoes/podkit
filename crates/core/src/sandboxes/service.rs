@@ -548,6 +548,7 @@ pub async fn create(
 
 	let spec = SandboxSpec {
 		name: container_name(id),
+		builtin: TEMPLATES.iter().any(|t| t.image == image),
 		image,
 		runtime,
 		env: resolved.env,
