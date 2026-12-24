@@ -677,9 +677,6 @@ pub async fn podman_facts(
 pub fn runtime_isolation(class: &str) -> Option<&'static str> {
 	Some(match class {
 		"crun" | "runc" => "Namespaces and cgroups. The host kernel is shared.",
-		"krun" => {
-			"A microVM with its own kernel. Commands cannot be run inside a running container."
-		}
 		"runsc" => "A user-space kernel (gVisor) answers the container's system calls.",
 		_ => return None,
 	})

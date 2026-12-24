@@ -69,9 +69,9 @@ async fn runtimes_live_probe_lists_what_starts_and_leaves_nothing() {
 	println!("started classes: {started:?}");
 	assert!(started.contains(&"crun".to_owned()), "{started:?}");
 	for class in &started {
-		assert!(["crun", "krun", "runc", "runsc"].contains(&class.as_str()));
+		assert!(["crun", "runc", "runsc"].contains(&class.as_str()));
 	}
-	for class in ["crun", "krun", "runc", "runsc"] {
+	for class in ["crun", "runc", "runsc"] {
 		let name = format!("podkit-runtime-probe-{class}");
 		assert!(podman.inspect(&name).await.unwrap().is_none(), "{name}");
 	}
