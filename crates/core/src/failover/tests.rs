@@ -90,7 +90,7 @@ impl World {
 		sqlx::query(
 			"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path,
 				is_local, status, agent_version, health, health_since, last_seen_at, hardware)
-			VALUES ($1, $2, $3, '203.0.113.7', 'root', $4, '/run/podman.sock', FALSE, 'active',
+			VALUES ($1, $2, $3, $3 || '.test', 'root', $4, '/run/podman.sock', FALSE, 'active',
 				'0.0.9', $5, NOW(), NOW(), $6::JSONB)",
 		)
 		.bind(id)
@@ -979,4 +979,43 @@ async fn failover_a_target_without_a_private_address_is_passed_over_for_an_edge_
 		.unwrap();
 	reschedule_due(&w.state, now).await;
 	assert_eq!(w.moves(app).await.len(), 1);
+}
+
+/// Two rows of one host are one agent, which replaces the whole set at each renewal: either
+/// row's renewal fences both teams' applications, and counts for both rows.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn failover_a_lease_names_the_applications_of_every_row_of_the_host(db: PgPool) {
+	let w = World::new(db).await;
+	let seen = w.agent(w.a, &[proto::FEATURE_LEASE]);
+	let mine = w.auto_app("shop", w.a).await;
+	let twins = w.auto_app("blog", w.b).await;
+	sqlx::query(
+		"UPDATE servers SET hostname = (SELECT hostname FROM servers WHERE id = $1) WHERE id = $2",
+	)
+	.bind(w.a)
+	.bind(w.b)
+	.execute(&w.state.db)
+	.await
+	.unwrap();
+	sqlx::query("UPDATE servers SET lease_renewed_at = NULL, lease_listed_at = NULL")
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	let server = crate::servers::find(&w.state.db, ServerId(w.a))
+		.await
+		.unwrap()
+		.unwrap();
+	let client = w.state.agents.client(&w.state, &server).await.unwrap();
+	let health = client.health().await.unwrap();
+	super::renew(&w.state, &server, &client, &health).await;
+	let mut both = [format!("app-{mine}"), format!("app-{twins}")];
+	both.sort();
+	assert_eq!(seen.lock().unwrap().leases[0]["services"], json!(both));
+	let marked: bool =
+		sqlx::query_scalar("SELECT lease_renewed_at IS NOT NULL FROM servers WHERE id = $1")
+			.bind(w.b)
+			.fetch_one(&w.state.db)
+			.await
+			.unwrap();
+	assert!(marked, "the other row's lease runs from the same renewal");
 }
