@@ -404,8 +404,8 @@ async fn a_server_is_not_told_another_teams_images(db: PgPool) {
 		let project = project["id"].as_i64().unwrap();
 		sqlx::query(
 			"INSERT INTO applications
-				(id, project_id, server_id, name, slug, repo_url, source, image, container_port)
-			VALUES ($1, $2, $3, $4, $4, '', 'image', $4 || '/app:1', 3000)",
+				(id, project_id, server_id, name, slug, repo_url, source_kind, image, container_port)
+			VALUES ($1, $2, $3, $4, $4, NULL, 'image', $4 || '/app:1', 3000)",
 		)
 		.bind(id)
 		.bind(project)
