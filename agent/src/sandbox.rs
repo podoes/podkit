@@ -31,6 +31,8 @@ use crate::runtimes::ClassSpec;
 
 /// The label that says what a sandbox may reach.
 const LABEL: &str = "podkit.sandbox";
+/// The label that names the control plane which made a sandbox.
+const OWNER_LABEL: &str = "podkit.instance";
 /// Longer than any lifetime: the OCI timeout ends the container, not this.
 const FOREVER_S: &str = "100000";
 const MAX_LIFETIME_S: u64 = 24 * 60 * 60;
@@ -238,7 +240,10 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 				String::new()
 			},
 			no_network: !open,
-			labels: vec![(LABEL.to_owned(), spec.network.as_str().to_owned())],
+			labels: vec![
+				(LABEL.to_owned(), spec.network.as_str().to_owned()),
+				(OWNER_LABEL.to_owned(), spec.owner.clone()),
+			],
 			binds: workspace
 				.and_then(crate::sources::bind)
 				.into_iter()
@@ -398,6 +403,26 @@ async fn running(podman: &Podman, name: &str) -> Result<bool, SandboxError> {
 		.and_then(|c| c.state)
 		.and_then(|s| s.running)
 		.unwrap_or(false))
+}
+
+/// The names of the sandbox containers the control plane `owner` made. A container without the
+/// label is nobody's.
+///
+/// # Errors
+/// Podman is unreachable.
+pub async fn owned(podman: &Podman, owner: &str) -> Result<Vec<String>, SandboxError> {
+	Ok(podman
+		.list(SANDBOX_PREFIX)
+		.await?
+		.iter()
+		.filter(|c| {
+			c.labels
+				.as_ref()
+				.and_then(|l| l.get(OWNER_LABEL))
+				.is_some_and(|label| !owner.is_empty() && label == owner)
+		})
+		.filter_map(|c| crate::podman::summary_name(c).map(str::to_owned))
+		.collect())
 }
 
 /// Whether the sandbox runs.

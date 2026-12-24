@@ -85,6 +85,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/data", post(container_data))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
 		.route("/v1/sandboxes", post(sandbox_create))
+		.route("/v1/sandbox-owners/{owner}", get(sandbox_owned))
 		.route(
 			"/v1/sandboxes/{name}",
 			get(sandbox_state).delete(sandbox_delete),
@@ -418,6 +419,16 @@ async fn sandbox_create(
 		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
 		.map_err(ApiError::from)?;
 	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_owned(
+	State(ctx): State<Arc<Ctx>>,
+	Path(owner): Path<String>,
+) -> Result<Json<Vec<String>>, ApiError> {
+	crate::sandbox::owned(&ctx.podman(), &owner)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
 }
 
 async fn sandbox_state(

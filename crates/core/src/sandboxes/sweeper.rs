@@ -149,6 +149,8 @@ async fn stopped(s: &AppState, id: SandboxId, server: ServerId) -> bool {
 /// # Errors
 /// The database fails.
 pub async fn orphans(s: &AppState) -> Result<(), sqlx::Error> {
+	let owner = super::instance_id(&s.db).await?;
+	let route = &format!("/v1/sandbox-owners/{owner}");
 	let servers: Vec<i64> = sqlx::query_scalar(
 		"(SELECT id FROM servers WHERE is_local ORDER BY id LIMIT 1)
 		UNION
@@ -161,20 +163,12 @@ pub async fn orphans(s: &AppState) -> Result<(), sqlx::Error> {
 			let Some(client) = client(s, ServerId(server)).await else {
 				return;
 			};
-			let containers: Vec<proto::ContainerInfo> = match client
-				.json(
-					Method::GET,
-					&format!("/v1/containers?prefix={}", proto::sandbox::SANDBOX_PREFIX),
-					None::<&()>,
-				)
-				.await
-			{
+			let containers: Vec<String> = match client.json(Method::GET, route, None::<&()>).await {
 				Ok(containers) => containers,
 				Err(_) => return,
 			};
 			for container in containers {
 				let Some(id) = container
-					.name
 					.strip_prefix(proto::sandbox::SANDBOX_PREFIX)
 					.and_then(|id| id.parse::<i64>().ok())
 				else {
@@ -190,9 +184,9 @@ pub async fn orphans(s: &AppState) -> Result<(), sqlx::Error> {
 				.fetch_one(&s.db)
 				.await;
 				if matches!(live, Ok(false))
-					&& let Err(e) = delete_on_agent(&client, &container.name).await
+					&& let Err(e) = delete_on_agent(&client, &container).await
 				{
-					tracing::debug!(container = container.name, "removing it failed: {e}");
+					tracing::debug!(container, "removing it failed: {e}");
 				}
 			}
 		})

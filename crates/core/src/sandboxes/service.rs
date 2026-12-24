@@ -546,8 +546,10 @@ pub async fn create(
 	)
 	.await;
 
+	let owner = super::instance_id(&s.db).await?;
 	let spec = SandboxSpec {
 		name: container_name(id),
+		owner,
 		builtin: TEMPLATES.iter().any(|t| t.image == image),
 		image,
 		runtime,

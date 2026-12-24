@@ -61,6 +61,10 @@ impl SandboxNetwork {
 pub struct SandboxSpec {
 	/// The container's name: [`SANDBOX_PREFIX`] and digits.
 	pub name: String,
+	/// The id of the control plane that asks. The container is labelled with it, and only that
+	/// control plane sweeps it: several may share an agent.
+	#[serde(default)]
+	pub owner: String,
 	/// The image, which needs `sh` and `sleep`.
 	pub image: String,
 	/// The image is one of podkit's own templates: a copy the server holds may run when the

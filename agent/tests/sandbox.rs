@@ -32,6 +32,7 @@ fn name(n: u32) -> String {
 fn spec(name: &str) -> SandboxSpec {
 	SandboxSpec {
 		name: name.to_owned(),
+		owner: "live-test".to_owned(),
 		image: IMAGE.to_owned(),
 		builtin: false,
 		runtime: "crun".to_owned(),
@@ -88,6 +89,9 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 	let podman = connect();
 	let name = name(1);
 	sandbox::create(&podman, &spec(&name)).await.unwrap();
+	let owned = sandbox::owned(&podman, "live-test").await.unwrap();
+	let others = sandbox::owned(&podman, "another").await.unwrap();
+	assert!(owned.contains(&name) && !others.contains(&name), "{owned:?} {others:?}");
 
 	let who = sh(
 		&podman,

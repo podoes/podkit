@@ -29,6 +29,8 @@ struct Agent {
 	/// Whether it answers removals at all.
 	unreachable: Mutex<bool>,
 	containers: Mutex<Vec<String>>,
+	/// The control plane that made each, by container name.
+	owners: Mutex<std::collections::BTreeMap<String, String>>,
 }
 
 impl Agent {
@@ -76,10 +78,10 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 					return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": why })))
 						.into_response();
 				}
-				a.containers
-					.lock()
-					.unwrap()
-					.push(spec["name"].as_str().unwrap().to_owned());
+				let name = spec["name"].as_str().unwrap().to_owned();
+				let owner = spec["owner"].as_str().unwrap().to_owned();
+				a.owners.lock().unwrap().insert(name.clone(), owner);
+				a.containers.lock().unwrap().push(name);
 				a.record("create", spec);
 				StatusCode::NO_CONTENT.into_response()
 			}),
@@ -113,14 +115,16 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 			get(|| async { "content" }).put(|| async { StatusCode::NO_CONTENT }),
 		)
 		.route(
-			"/v1/containers",
-			get(|State(a): State<Arc<Agent>>| async move {
-				let list: Vec<Value> = a
+			"/v1/sandbox-owners/{owner}",
+			get(|State(a): State<Arc<Agent>>, Path(owner): Path<String>| async move {
+				let owners = a.owners.lock().unwrap();
+				let list: Vec<String> = a
 					.containers
 					.lock()
 					.unwrap()
 					.iter()
-					.map(|name| json!({ "id": name, "name": name, "state": "running", "exit_code": null, "gave_up": false }))
+					.filter(|name| owners.get(*name) == Some(&owner))
+					.cloned()
 					.collect();
 				Json(list)
 			}),
@@ -712,11 +716,18 @@ async fn a_server_with_a_live_sandbox_is_kept_and_a_deleted_team_takes_its_conta
 async fn a_container_without_a_record_is_removed(db: PgPool) {
 	let f = Fx::new(db).await;
 	let kept = f.create(alpine()).await;
-	f.agent
-		.containers
-		.lock()
-		.unwrap()
-		.push("podkit-sbx-1".to_owned());
+	let owner = super::instance_id(&f.db).await.unwrap();
+	// One of this control plane's without a record, one of another's and one without a label.
+	for (name, owner) in [
+		("podkit-sbx-1", Some(owner)),
+		("podkit-sbx-2", Some("another".to_owned())),
+		("podkit-sbx-3", None),
+	] {
+		f.agent.containers.lock().unwrap().push(name.to_owned());
+		if let Some(owner) = owner {
+			f.agent.owners.lock().unwrap().insert(name.to_owned(), owner);
+		}
+	}
 	sweeper::orphans(&f.state).await.unwrap();
 	assert_eq!(f.agent.asked("delete"), [json!("podkit-sbx-1")]);
 	assert_eq!(f.status(kept).await, "running");
