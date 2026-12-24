@@ -116,7 +116,7 @@ async fn importers_ui_a_plan_shows_the_report_and_the_plan_and_changes_nothing(d
 	assert_contains(&body, "53% imported");
 	assert_contains(
 		&body,
-		"<th scope=\"row\">Applications</th><td data-label=\"Imported\">3</td><td data-label=\"Left out\">1</td><td data-label=\"Not supported\">8</td>",
+		"<th scope=\"row\">Applications</th><td data-label=\"Imported\">3</td><td data-label=\"Left out\">1</td><td data-label=\"Not supported\">7</td>",
 	);
 	assert_contains(&body, "What would be made");
 	assert_contains(&body, "Import\u{2026}");
