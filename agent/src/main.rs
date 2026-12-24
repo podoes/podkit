@@ -232,6 +232,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	agent::scan::sweep(&podman, &args.data_dir).await;
 	agent::railpack::sweep(&podman).await;
 	agent::predeploy::sweep(&podman).await;
+	agent::upgrade::sweep(&podman).await;
 	let supervisor = Supervisor::start(podman.clone(), &args.data_dir).await;
 	let gateway_dir = agent::gateway::sidecar::dir(&args.data_dir);
 	let ctx = Arc::new(Ctx {

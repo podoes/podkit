@@ -1213,6 +1213,7 @@ fn container_spec(
 		network,
 		aliases,
 		ipv4: None,
+		network_of: None,
 		extra_networks,
 		labels,
 		binds: spec

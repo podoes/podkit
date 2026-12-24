@@ -120,7 +120,7 @@ async fn host_cpu() -> Option<f64> {
 	cpu_percent(now, later)
 }
 
-async fn disk_stats(path: &Path) -> Option<DiskStats> {
+pub(crate) async fn disk_stats(path: &Path) -> Option<DiskStats> {
 	let out = run("df", &["-Pk", &path.to_string_lossy()]).await?;
 	let (used, free, total) = parse_df(&out)?;
 	Some(DiskStats {

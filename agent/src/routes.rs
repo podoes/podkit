@@ -52,6 +52,9 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/exec", post(container_exec))
 		.route("/v1/containers/{id}/health", get(container_health))
 		.route("/v1/containers/{id}/pooler-auth", put(pooler_auth))
+		.route("/v1/database-upgrades", post(database_upgrade))
+		.route("/v1/database-upgrades/probe", post(database_upgrade_probe))
+		.route("/v1/database-upgrades/{database}", delete(database_upgrade_clear))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
@@ -331,6 +334,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
 			proto::FEATURE_POOLER.to_owned(),
 			proto::FEATURE_PREDEPLOY.to_owned(),
+			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
 		],
 		rootless,
 		egress: Some(egress),
@@ -1328,6 +1332,34 @@ async fn pitr_relax(
 	Json(req): Json<proto::PitrRelaxRequest>,
 ) -> Response {
 	ndjson(move |tx| crate::pitr::relax(ctx, req, tx))
+}
+
+async fn database_upgrade(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::UpgradeRunRequest>,
+) -> Response {
+	ndjson(move |tx| crate::upgrade::run(ctx, req, tx))
+}
+
+async fn database_upgrade_probe(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::UpgradeProbeRequest>,
+) -> Result<Json<proto::UpgradeProbe>, ApiError> {
+	check_ref(&req.container)?;
+	crate::upgrade::probe(&ctx, &req)
+		.await
+		.map(Json)
+		.map_err(|m| ApiError::new(StatusCode::CONFLICT, m))
+}
+
+async fn database_upgrade_clear(
+	State(ctx): State<Arc<Ctx>>,
+	Path(database): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+	crate::upgrade::clear(&ctx.podman(), database)
+		.await
+		.map_err(|m| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m))?;
+	Ok(StatusCode::NO_CONTENT)
 }
 
 async fn backup_drill(

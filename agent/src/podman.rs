@@ -154,6 +154,9 @@ pub struct ContainerSpec {
 	/// No network at all, loopback only (`--network none`); `network` and
 	/// `extra_networks` must then be empty.
 	pub no_network: bool,
+	/// Shares the network of this container (`--network container:NAME`); `network` and
+	/// `extra_networks` must then be empty.
+	pub network_of: Option<String>,
 	/// Outbound limits of a limited team's container; see [`crate::egress`].
 	pub egress: Option<proto::Egress>,
 	/// Settings only compose stacks use. `restart`, `isolated`, `net_aliases`
@@ -943,7 +946,10 @@ impl Podman {
 						binds: (!spec.binds.is_empty()).then_some(spec.binds),
 						memory: spec.memory_bytes,
 						nano_cpus,
-						network_mode: spec.no_network.then(|| "none".to_string()),
+						network_mode: spec
+							.network_of
+							.map(|other| format!("container:{other}"))
+							.or_else(|| spec.no_network.then(|| "none".to_string())),
 						readonly_rootfs: o.read_only.then_some(true),
 						init: o.init.then_some(true),
 						tmpfs: (!o.tmpfs.is_empty() || !spec.tmpfs.is_empty()).then(|| {
@@ -1039,6 +1045,40 @@ impl Podman {
 			.stop_container(name, None::<StopContainerOptions>)
 			.await?;
 		Ok(())
+	}
+
+	/// Stops a container, giving it `seconds` to end by itself before it is killed. One that
+	/// is already stopped or gone is fine.
+	///
+	/// # Errors
+	/// Podman rejects the request.
+	pub async fn stop_within(&self, name: &str, seconds: i32) -> Result<(), PodmanError> {
+		let options = StopContainerOptions {
+			t: Some(seconds),
+			..StopContainerOptions::default()
+		};
+		match self.docker.stop_container(name, Some(options)).await {
+			Ok(_)
+			| Err(bollard::errors::Error::DockerResponseServerError {
+				status_code: 304 | 404,
+				..
+			}) => Ok(()),
+			Err(e) => Err(e.into()),
+		}
+	}
+
+	/// Whether a volume of this name exists.
+	///
+	/// # Errors
+	/// Podman rejects the request.
+	pub async fn volume_exists(&self, name: &str) -> Result<bool, PodmanError> {
+		match self.docker.inspect_volume(name).await {
+			Ok(_) => Ok(true),
+			Err(bollard::errors::Error::DockerResponseServerError {
+				status_code: 404, ..
+			}) => Ok(false),
+			Err(e) => Err(e.into()),
+		}
 	}
 
 	/// Force-removes a container; a missing one is fine. Removals of containers that share a
