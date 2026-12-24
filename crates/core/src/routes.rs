@@ -96,6 +96,10 @@ pub async fn routes_with(
 		)
 		.nest("/teams/{team_id}/importers", importers::router())
 		.nest("/teams/{team_id}/servers", servers::router())
+		.nest(
+			"/teams/{team_id}/servers/{server_id}/host",
+			servers::host_router(),
+		)
 		.nest("/teams/{team_id}/ssh-keys", ssh_keys::router())
 		.nest("/teams/{team_id}/git-providers", git_providers::router())
 		.nest(

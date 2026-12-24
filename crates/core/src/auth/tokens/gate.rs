@@ -89,6 +89,8 @@ pub fn required_scope(method: &Method, segments: &[&str]) -> Scope {
 	} else if method == Method::DELETE
 		// Stopping a sandbox throws its files away.
 		|| (segments.last() == Some(&"kill") && segments.contains(&"sandboxes"))
+		// Pruning a host removes its images and volumes for good.
+		|| (segments.last() == Some(&"prune") && segments.contains(&"host"))
 	{
 		Scope::Delete
 	} else if segments.last() == Some(&"plan")

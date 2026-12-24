@@ -143,6 +143,26 @@ fn socket_user(socket: &str) -> Option<String> {
 	)
 }
 
+/// [`stats::resource_of`], and the database behind a pooler and the application behind a
+/// tailnet sidecar, so their team is known.
+fn resource_of(service: &str) -> Option<proto::ResourceRef> {
+	let belonging = [
+		("pooler-", "database"),
+		(proto::TAILSCALE_SERVICE_PREFIX, "application"),
+	];
+	belonging
+		.into_iter()
+		.find_map(|(prefix, kind)| {
+			let id = service.strip_prefix(prefix)?;
+			Some(proto::ResourceRef {
+				kind: kind.to_owned(),
+				id: id.strip_prefix("app-").unwrap_or(id).parse().ok()?,
+				service: None,
+			})
+		})
+		.or_else(|| stats::resource_of(service))
+}
+
 /// Every container of the host, with what runs ones use now.
 ///
 /// # Errors
@@ -177,7 +197,7 @@ pub async fn list(podman: &Podman, host: &Host) -> Result<HostContainers, HostEr
 						.labels
 						.as_ref()
 						.and_then(|l| l.get("podkit.service"))
-						.and_then(|s| stats::resource_of(s)),
+						.and_then(|s| resource_of(s)),
 				}),
 				id,
 			})

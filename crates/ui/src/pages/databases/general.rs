@@ -8,7 +8,6 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
-use datastar::consts::ElementPatchMode;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -23,7 +22,7 @@ use crate::components::{
 	card, card_content, card_section, empty_state, grid_2, notice, save_bar, save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
-use crate::live::job_log;
+use crate::live::{job_log, log_failure};
 use crate::pages::apps::chrome;
 use crate::pages::backups::history::human_size;
 use crate::pages::server_pick::{placed, placed_note};
@@ -494,17 +493,6 @@ async fn job_log_stream(
 		),
 		Err(e) => log_failure("job-log", &e),
 	}
-}
-
-/// A log stream that could not start: say so inside the log and stop the "Live" indicator.
-pub(super) fn log_failure(target: &str, e: &ServerError) -> Response {
-	let message = error::message(e);
-	let line = html! {
-		div class="break-all whitespace-pre-wrap text-muted-foreground" { (message) }
-	};
-	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
-		.and(sse::signals(&json!({ "_live": false })))
-		.into_response()
 }
 
 // --- settings -----------------------------------------------------------------------------
