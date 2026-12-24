@@ -419,12 +419,13 @@ async fn a_referred_bucket_is_kept_and_deleting_keeps_the_data_unless_named(db: 
 	assert_eq!(s, StatusCode::CONFLICT, "{body}");
 	let (s, body) = f
 		.send(
-			"POST",
-			&format!("/applications/{app}/volumes"),
-			Some(json!({ "volume_id": volume, "mount_path": "/data" })),
+			"PUT",
+			&format!("/applications/{app}/volumes/{volume}"),
+			Some(json!({ "mount_path": "/data" })),
 		)
 		.await;
-	assert!(!s.is_success(), "{body}");
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+	assert!(body["error"].as_str().unwrap().contains("storage bucket media"), "{body}");
 
 	sqlx::query("DELETE FROM env_vars WHERE application_id = $1")
 		.bind(app)
