@@ -16,7 +16,9 @@ use crate::ids::{BucketId, EnvironmentId, ProjectId, TeamId};
 use crate::jobs::{self, JobKind};
 use crate::quotas::QuotaKind;
 use crate::state::AppState;
-use crate::tests::{call, db_test, server_id, state, user_with_team};
+use crate::tests::{
+	call, db_test, member_role, revoke_permission, server_id, state, user_with_team,
+};
 
 /// What the stub agent was asked, in order.
 #[derive(Default)]
@@ -527,4 +529,38 @@ async fn a_token_needs_read_sensitive_for_keys_and_objects(db: PgPool) {
 			"{rest}: {body}"
 		);
 	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn writing_a_reference_to_a_key_takes_what_revealing_it_takes(db: PgPool) {
+	let f = Fx::new(db).await;
+	f.bucket("media").await;
+	let (s, app) = f
+		.send(
+			"POST",
+			"/applications",
+			Some(json!({ "name": "web", "slug": "web", "server_id": f.server,
+				"image": "nginx:1.27", "container_port": 80 })),
+		)
+		.await;
+	assert!(s.is_success(), "{app}");
+	let vars = format!("/applications/{}/env-vars", app["id"].as_i64().unwrap());
+	let role = member_role(&f.db, f.team, "alice").await;
+	revoke_permission(&f.db, role, "update", "bucket").await;
+	let (s, body) = f
+		.send(
+			"POST",
+			&vars,
+			Some(json!({ "key": "S3_KEY", "value": ACCESS })),
+		)
+		.await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+	let (s, body) = f
+		.send(
+			"POST",
+			&vars,
+			Some(json!({ "key": "S3_URL", "value": "${{bucket.media.S3_ENDPOINT}}" })),
+		)
+		.await;
+	assert!(s.is_success(), "{body}");
 }
