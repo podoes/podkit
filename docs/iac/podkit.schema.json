@@ -270,7 +270,18 @@
 				},
 				"public_port": { "type": "integer", "minimum": 1, "maximum": 65535 },
 				"memory_mb": { "type": "integer", "minimum": 1 },
-				"cpu": { "type": "number", "exclusiveMinimum": 0 }
+				"cpu": { "type": "number", "exclusiveMinimum": 0 },
+				"pooler": {
+					"description": "Connection pooling (PgBouncer) in front of a Postgres database; off when left out.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"mode": { "enum": ["transaction", "session"] },
+						"pool_size": { "type": "integer", "minimum": 1 },
+						"max_client_conn": { "type": "integer", "minimum": 1, "maximum": 10000 },
+						"public_port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+					}
+				}
 			}
 		},
 		"stack": {

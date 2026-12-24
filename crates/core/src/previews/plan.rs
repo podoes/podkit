@@ -148,8 +148,10 @@ impl Plan {
 		let mut used: Vec<&DbIn> = Vec::new();
 		for v in i.vars {
 			for d in i.dbs {
-				let mentioned =
-					v.value.contains(&d.host) || resolve::refers_to_database(&v.value, &d.name);
+				let mentioned = v.value.contains(&d.host)
+					|| v.value
+						.contains(&crate::databases::pooler::host_marker(d.id.0))
+					|| resolve::refers_to_database(&v.value, &d.name);
 				if mentioned && !used.iter().any(|u| u.id == d.id) {
 					used.push(d);
 				}

@@ -466,6 +466,7 @@ async fn dispatch(
 		| JobKind::DatabaseStop
 		| JobKind::DatabaseRemove
 		| JobKind::DatabasePurge
+		| JobKind::DatabasePooler
 		| JobKind::PitrRestore => crate::databases::run::run(state, job, token, log).await,
 		JobKind::PitrBase => crate::backups::pitr::run_base(state, job, token, log).await,
 		JobKind::Backup => crate::backups::run_backup(state, job, token, log).await,

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::doc::{AppDoc, ProjectDoc};
+use super::doc::{AppDoc, PoolerDoc, ProjectDoc};
 use super::objects::{
 	DEFAULT_BUILD, DEFAULT_DOCKERFILE, DEFAULT_REF, Key, Kind, Resolved, Secrets, default_alias,
 	is_collection,
@@ -463,6 +463,17 @@ impl Cx<'_> {
 			},
 		)
 		.await?;
+		if let Some(pooler) = &doc.pooler {
+			databases::pooler::configure(
+				self.state,
+				self.user,
+				self.team,
+				self.project,
+				made.id,
+				pooler_input(pooler),
+			)
+			.await?;
+		}
 		self.ids.objects.insert(Self::key(change), made.id.0);
 		Ok(())
 	}
@@ -493,6 +504,26 @@ impl Cx<'_> {
 			},
 		)
 		.await?;
+		// Only what differs: saving the pooler again would recreate its container.
+		let touched = change.fields.iter().any(|f| f.field.starts_with("pooler."));
+		match &doc.pooler {
+			_ if !touched => {}
+			Some(pooler) => {
+				databases::pooler::configure(
+					self.state,
+					self.user,
+					self.team,
+					self.project,
+					id,
+					pooler_input(pooler),
+				)
+				.await?;
+			}
+			None => {
+				databases::pooler::disable(self.state, self.user, self.team, self.project, id)
+					.await?;
+			}
+		}
 		Ok(())
 	}
 
@@ -1138,4 +1169,13 @@ pub async fn run(cx: &mut Cx<'_>, plan: &Plan, opts: Options) -> Report {
 			.collect();
 	}
 	report
+}
+
+fn pooler_input(doc: &PoolerDoc) -> databases::pooler::PoolerInput {
+	databases::pooler::PoolerInput {
+		mode: doc.mode,
+		pool_size: Some(doc.pool_size),
+		max_client_conn: Some(doc.max_client_conn),
+		public_port: doc.public_port,
+	}
 }

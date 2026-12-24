@@ -28,6 +28,8 @@ pub enum JobKind {
 	DatabaseRemove,
 	/// `target_id` is a database id.
 	DatabasePurge,
+	/// `target_id` is a database id. Makes its connection pooler match its settings.
+	DatabasePooler,
 	/// `target_id` is a backup id.
 	Backup,
 	/// `target_id` is a backup id, not a database id.
@@ -281,6 +283,18 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 				.bind(target_id)
 				.execute(&state.db)
 				.await
+		}
+		JobKind::DatabasePooler => {
+			let message = match failure {
+				JobFailure::Cancelled => "cancelled",
+				JobFailure::Failed(m) => m.as_str(),
+			};
+			crate::databases::pooler::set_message(
+				&state.db,
+				crate::ids::DatabaseId(target_id),
+				message,
+			)
+			.await
 		}
 		JobKind::Backup => {
 			let message = match failure {

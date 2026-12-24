@@ -146,7 +146,7 @@ fn source_card(app: &ApplicationView) -> Markup {
 /// A command to run once before a release takes over: designed, with nothing behind it yet.
 fn pre_deploy_card() -> Markup {
 	card(&html! {
-		(card_section("Pre-deploy", Some("For migrations and other one-time steps."), Some(&soon_tag())))
+		(card_section("Pre-deploy", Some("For migrations and other one-time steps. A migration uses the direct database URL, not the pooled one."), Some(&soon_tag())))
 		(card_content(&later_controls("pre-deploy", &html! {
 			div class="flex flex-col gap-4" {
 				label class=(LABEL) {

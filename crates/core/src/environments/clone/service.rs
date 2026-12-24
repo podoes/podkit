@@ -319,6 +319,13 @@ pub async fn clone(
 	for m in &snap.models {
 		add(m.model.memory_limit_mb, None);
 	}
+	let ids: Vec<i64> = snap.databases.iter().map(|d| d.db.id.0).collect();
+	for _ in crate::databases::pooler::pooled(&s.db, &ids).await? {
+		add(
+			Some(crate::databases::pooler::MEMORY_MB),
+			Some(f64::from(crate::databases::pooler::CPU)),
+		);
+	}
 	for st in &snap.stacks {
 		let (c, m) = crate::stacks::reserved(&s.db, st.stack.id).await?;
 		cpu = cpu.saturating_add(c);

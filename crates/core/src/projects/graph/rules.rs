@@ -36,6 +36,9 @@ pub enum Change {
 		/// under its own name.
 		#[serde(default, skip_serializing_if = "Option::is_none")]
 		vars: Option<ExternalInput>,
+		/// An application gets the database's pooled URL instead of the direct one.
+		#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+		pooled: bool,
 	},
 	Unwire {
 		from: NodeKey,
@@ -79,12 +82,21 @@ pub struct VarPick {
 pub enum Typed<'a> {
 	Mount(&'a MountInput),
 	Vars(&'a ExternalInput),
+	/// The pooled URL of a database.
+	Pooled,
 }
 
 impl<'a> Typed<'a> {
 	#[must_use]
-	pub fn of(mount: Option<&'a MountInput>, vars: Option<&'a ExternalInput>) -> Option<Self> {
-		mount.map(Self::Mount).or_else(|| vars.map(Self::Vars))
+	pub fn of(
+		mount: Option<&'a MountInput>,
+		vars: Option<&'a ExternalInput>,
+		pooled: bool,
+	) -> Option<Self> {
+		mount
+			.map(Self::Mount)
+			.or_else(|| vars.map(Self::Vars))
+			.or_else(|| pooled.then_some(Self::Pooled))
 	}
 }
 
@@ -106,6 +118,8 @@ pub enum Intent {
 	Variable {
 		consumer: NodeKey,
 		provider: NodeKey,
+		/// Its pooled URL rather than the direct one.
+		pooled: bool,
 	},
 	/// An application or stack reads variables of an external resource.
 	External {
@@ -144,7 +158,8 @@ pub enum Step {
 	SetVariable {
 		node: NodeKey,
 		key: String,
-		/// The variable of an external resource it refers to; `None` is a database's URL.
+		/// The variable of an external resource it refers to; of a database, `None` is its
+		/// URL and `pooled_url` the one through its pooler.
 		from: Option<String>,
 	},
 	LinkModel {
@@ -220,7 +235,9 @@ impl Plan {
 	#[must_use]
 	pub fn ends(&self) -> (NodeKey, NodeKey) {
 		match &self.intent {
-			Intent::Variable { consumer, provider }
+			Intent::Variable {
+				consumer, provider, ..
+			}
 			| Intent::External {
 				consumer, provider, ..
 			} => (*consumer, *provider),
@@ -417,6 +434,7 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 			Ok(Intent::Variable {
 				consumer: a.key,
 				provider: b.key,
+				pooled: false,
 			})
 		}
 		_ => {
@@ -610,6 +628,26 @@ fn with_input(graph: &Graph, intent: Intent, typed: Option<Typed<'_>>) -> Result
 		};
 		return with_vars(graph, consumer, provider, vars, input);
 	}
+	if let (
+		Intent::Variable {
+			consumer, provider, ..
+		},
+		Some(Typed::Pooled),
+	) = (&intent, typed)
+	{
+		let database = graph.node(*provider);
+		if !database.is_some_and(|d| d.pooled) {
+			return refuse(format!(
+				"Connection pooling is off for {}",
+				database.map_or("this database", |d| d.name.as_str())
+			));
+		}
+		return Ok(Intent::Variable {
+			consumer: *consumer,
+			provider: *provider,
+			pooled: true,
+		});
+	}
 	let input = match typed {
 		Some(Typed::Mount(input)) => Some(input),
 		_ => None,
@@ -701,12 +739,16 @@ pub fn variable_key(consumer: &Node, provider: &Node) -> String {
 pub fn plan_of(graph: &Graph, intent: Intent) -> Plan {
 	let mut steps = Vec::new();
 	match &intent {
-		Intent::Variable { consumer, provider } => {
+		Intent::Variable {
+			consumer,
+			provider,
+			pooled,
+		} => {
 			if let (Some(c), Some(p)) = (graph.node(*consumer), graph.node(*provider)) {
 				steps.push(Step::SetVariable {
 					node: *consumer,
 					key: variable_key(c, p),
-					from: None,
+					from: pooled.then(|| "pooled_url".to_owned()),
 				});
 				if ran(c) {
 					steps.push(Step::Redeploy { node: *consumer });
@@ -841,6 +883,7 @@ pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
 			Intent::Variable {
 				consumer: edge.from,
 				provider: edge.to,
+				pooled: false,
 			}
 		}
 		EdgeKind::Gateway => {
@@ -1071,7 +1114,13 @@ pub fn batch(graph: &Graph, changes: &[Change]) -> Batch {
 					to,
 					mount,
 					vars,
-				} => plan(&next, *from, *to, Typed::of(mount.as_ref(), vars.as_ref())),
+					pooled,
+				} => plan(
+					&next,
+					*from,
+					*to,
+					Typed::of(mount.as_ref(), vars.as_ref(), *pooled),
+				),
 				Change::Unwire {
 					from,
 					to,

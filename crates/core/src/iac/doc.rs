@@ -264,9 +264,32 @@ pub struct DatabaseDoc {
 	pub memory_mb: Option<i32>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub cpu: Option<f64>,
+	/// Connection pooling in front of a Postgres database; off when omitted.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub pooler: Option<PoolerDoc>,
 }
 
-/// A compose stack, with the compose file inline.
+/// The connection pooler of a Postgres database.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PoolerDoc {
+	#[serde(default)]
+	pub mode: crate::databases::pooler::PoolMode,
+	#[serde(default = "default_pool_size")]
+	pub pool_size: i32,
+	#[serde(default = "default_max_client_conn")]
+	pub max_client_conn: i32,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub public_port: Option<i32>,
+}
+
+const fn default_pool_size() -> i32 {
+	crate::databases::pooler::DEFAULT_POOL_SIZE
+}
+
+const fn default_max_client_conn() -> i32 {
+	crate::databases::pooler::DEFAULT_MAX_CLIENT_CONN
+}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StackDoc {

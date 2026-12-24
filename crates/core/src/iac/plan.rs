@@ -599,6 +599,12 @@ pub fn validate_doc(project: &ProjectDoc, refs: &Refs) -> Vec<Issue> {
 				));
 			}
 			let at = format!("{at}.databases.{name}");
+			if db.pooler.is_some() && db.engine != "postgres" {
+				issues.push(Issue::new(
+					format!("{at}.pooler"),
+					"connection pooling is for Postgres only".to_owned(),
+				));
+			}
 			if !named(&refs.servers, &db.server) {
 				issues.push(Issue::new(
 					format!("{at}.server"),

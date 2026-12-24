@@ -7,6 +7,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
+use super::pooler::{self, PoolerInput, PoolerView};
 use super::service::{self, Connection, CreateInput, SettingsInput};
 use super::{Database, DatabaseStatus, EngineKind};
 use crate::applications::routes::log_events;
@@ -23,6 +24,10 @@ pub fn router() -> Router<AppState> {
 		.route("/", post(create).get(list))
 		.route("/{database_id}", get(get_one).delete(remove))
 		.route("/{database_id}/settings", put(update_settings))
+		.route(
+			"/{database_id}/pooler",
+			put(configure_pooler).delete(disable_pooler),
+		)
 		.route("/{database_id}/start", post(start))
 		.route("/{database_id}/stop", post(stop))
 		.route("/{database_id}/restart", post(restart))
@@ -119,6 +124,9 @@ struct DatabaseResponse {
 	pitr_base_schedule: String,
 	/// Unix seconds: a restore to a time up to here has its WAL.
 	pitr_archived_until: Option<i64>,
+	/// The connection pooler's settings, on `GET` of one database while pooling is on.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pooler: Option<PoolerView>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	connection: Option<Connection>,
 }
@@ -146,6 +154,7 @@ impl From<&Database> for DatabaseResponse {
 			pitr_enabled: d.pitr_enabled,
 			pitr_base_schedule: d.pitr_base_schedule.clone(),
 			pitr_archived_until: d.pitr_archived_until.map(OffsetDateTime::unix_timestamp),
+			pooler: None,
 			connection: None,
 		}
 	}
@@ -201,6 +210,9 @@ async fn get_one(
 	let (database, connection) =
 		service::get_with_connection(&s, user.id, team, project, id).await?;
 	let mut response = DatabaseResponse::from(&database);
+	response.pooler = pooler::enabled(&s.db, id)
+		.await?
+		.map(|p| PoolerView::from(&p));
 	// Passwords come out only for a session or a token with `read:sensitive`.
 	response.connection = connection.filter(|_| user.can_reveal());
 	if response.connection.is_some() {
@@ -246,6 +258,29 @@ async fn update_settings(
 		StatusCode::OK
 	};
 	Ok((status, Json(DatabaseResponse::from(&database))))
+}
+
+/// Turns connection pooling on, or replaces its settings; omitted fields take their defaults.
+/// Caller must hold `update database`.
+async fn configure_pooler(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
+	Json(body): Json<PoolerInput>,
+) -> AppResult<(StatusCode, Json<PoolerView>)> {
+	let view = pooler::configure(&s, user.id, team, project, id, body).await?;
+	Ok((StatusCode::ACCEPTED, Json(view)))
+}
+
+/// Turns connection pooling off. Refused while applications use the pooled URL. Caller must
+/// hold `update database`.
+async fn disable_pooler(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
+) -> AppResult<StatusCode> {
+	pooler::disable(&s, user.id, team, project, id).await?;
+	Ok(StatusCode::ACCEPTED)
 }
 
 /// Starts the stopped container. Caller must hold `update database`.

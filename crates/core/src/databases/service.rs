@@ -7,6 +7,7 @@ use serde::Serialize;
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
+use super::pooler::{self, Pooler};
 use super::{
 	Credentials, Database, DatabaseStatus, EngineKind, NAME_CONSTRAINT, NewDatabase,
 	PORT_CONSTRAINT, SettingsUpdate, engines,
@@ -66,6 +67,11 @@ pub struct Connection {
 	pub internal_url: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub public_url: Option<String>,
+	/// Through the connection pooler, while pooling is on.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub pooled_url: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub pooled_public_url: Option<String>,
 	pub username: String,
 	pub password: String,
 	pub database: String,
@@ -80,6 +86,8 @@ pub struct ConnectionInfo {
 	pub database: String,
 	/// Host and published port, when a public port is set.
 	pub public: Option<(String, u16)>,
+	/// The pooler's host and port inside podkit, while pooling is on.
+	pub pooled: Option<(String, u16)>,
 }
 
 /// A database with what a page about it shows. Carries no credentials.
@@ -139,7 +147,7 @@ pub(crate) fn unique_conflict(e: sqlx::Error) -> ServerError {
 }
 
 /// The ingress ports belong to Traefik, so a database cannot publish them.
-fn validate_public_port(state: &AppState, port: Option<i32>) -> AppResult<()> {
+pub(super) fn validate_public_port(state: &AppState, port: Option<i32>) -> AppResult<()> {
 	let Some(port) = port else {
 		return Ok(());
 	};
@@ -189,6 +197,8 @@ pub struct Consumer {
 	pub name: String,
 	/// The names of the variables that point at the database.
 	pub keys: Vec<String>,
+	/// One of them goes through the connection pooler.
+	pub pooled: bool,
 }
 
 /// The applications of the database's environment whose own variables refer to it or hold a
@@ -285,7 +295,10 @@ async fn holders(
 			continue;
 		};
 		let refers = resolve::refers_to_database(&value, &database.name);
-		if !refers && !value.contains(&marker) {
+		if !refers
+			&& !value.contains(&marker)
+			&& !value.contains(&super::pooler::host_marker(database.id.0))
+		{
 			continue;
 		}
 		if found.last().is_none_or(|(c, _)| c.app != app) {
@@ -293,10 +306,12 @@ async fn holders(
 				app,
 				name,
 				keys: Vec::new(),
+				pooled: false,
 			};
 			found.push((consumer, Vec::new()));
 		}
 		if let Some((consumer, references)) = found.last_mut() {
+			consumer.pooled |= super::pooler::uses_pooled_url(&value, &database);
 			consumer.keys.push(key.clone());
 			if refers {
 				references.push((key, value));
@@ -531,13 +546,23 @@ fn connection_of(
 	database: &Database,
 	server: &Server,
 	credentials: Credentials,
+	pooler: Option<&Pooler>,
 ) -> (Connection, ConnectionInfo) {
 	let engine = engines::spec(database.engine());
 	let host = databases::internal_host(database.id);
 	let public_port = database
 		.public_port
 		.and_then(|port| u16::try_from(port).ok());
+	let pooled_at = pooler.map(|_| (pooler::internal_host(database.id), pooler::PORT));
+	let pooled_public = pooler
+		.and_then(|p| p.public_port)
+		.and_then(|port| u16::try_from(port).ok());
 	let connection = Connection {
+		pooled_url: pooled_at
+			.as_ref()
+			.map(|(host, port)| pooler::url(host, *port, &credentials)),
+		pooled_public_url: pooled_public
+			.map(|port| pooler::url(&server.hostname, port, &credentials)),
 		internal_url: engine.url(&host, engine.port, &credentials),
 		public_url: public_port.map(|port| engine.url(&server.hostname, port, &credentials)),
 		username: credentials.username.clone(),
@@ -550,6 +575,7 @@ fn connection_of(
 		username: credentials.username,
 		database: credentials.database,
 		public: public_port.map(|port| (server.hostname.clone(), port)),
+		pooled: pooled_at,
 	};
 	(connection, info)
 }
@@ -568,7 +594,8 @@ pub async fn get_with_connection(
 		Ok(()) => {
 			let server = scope::resource_server(&s.db, team, database.server_id).await?;
 			let credentials = credentials_of(s, &database)?;
-			let (connection, _) = connection_of(&database, &server, credentials);
+			let pooler = pooler::enabled(&s.db, database.id).await?;
+			let (connection, _) = connection_of(&database, &server, credentials, pooler.as_ref());
 			Ok((database, Some(connection)))
 		}
 		Err(ServerError::Forbidden | ServerError::TeamSuspended) => Ok((database, None)),
@@ -591,7 +618,10 @@ pub async fn connection_info(
 		(database, Some(_)) => {
 			let server = scope::resource_server(&s.db, team, database.server_id).await?;
 			let credentials = credentials_of(s, &database)?;
-			Ok(Some(connection_of(&database, &server, credentials).1))
+			let pooler = pooler::enabled(&s.db, database.id).await?;
+			Ok(Some(
+				connection_of(&database, &server, credentials, pooler.as_ref()).1,
+			))
 		}
 	}
 }

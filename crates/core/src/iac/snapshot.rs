@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::doc::{
 	AppDoc, CronDoc, DatabaseDoc, EnvironmentDoc, MemberDoc, ModelDoc, ModelLinkDoc, MountDoc,
-	NetworkDoc, ProjectDoc, StackDoc, StackDomainDoc, StaticDoc, VolumeDoc,
+	NetworkDoc, PoolerDoc, ProjectDoc, StackDoc, StackDomainDoc, StaticDoc, VolumeDoc,
 };
 use super::objects::{
 	DEFAULT_CONCURRENCY, DEFAULT_ZONE, Key, Kind, Secrets, as_cpu, default_alias, names,
@@ -321,6 +321,14 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				(ResourceKind::Database.as_str(), database.id.0),
 				(slug.clone(), database.name.clone()),
 			);
+			let pooler = crate::databases::pooler::enabled(db, database.id)
+				.await?
+				.map(|p| PoolerDoc {
+					mode: p.mode,
+					pool_size: p.pool_size,
+					max_client_conn: p.max_client_conn,
+					public_port: p.public_port,
+				});
 			out.databases.insert(
 				database.name.clone(),
 				DatabaseDoc {
@@ -330,6 +338,7 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 					public_port: database.public_port,
 					memory_mb: database.memory_limit_mb,
 					cpu: cpu(database.cpu_limit),
+					pooler,
 				},
 			);
 		}

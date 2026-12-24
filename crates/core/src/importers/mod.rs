@@ -842,6 +842,7 @@ pub fn managed_database(
 		public_port,
 		memory_mb: None,
 		cpu: None,
+		pooler: None,
 	})
 }
 

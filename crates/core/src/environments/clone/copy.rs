@@ -212,6 +212,7 @@ pub async fn apply(
 			},
 		)
 		.await?;
+		crate::databases::pooler::copy(&mut *conn, s, old.id, new.id).await?;
 		for n in &d.networks {
 			networks::upsert_member(&mut *conn, *n, ResourceKind::Database, new.id.0, &[]).await?;
 		}

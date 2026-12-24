@@ -235,9 +235,11 @@ async fn run_step(
 			let (consumer, provider) = ends;
 			debug_assert_eq!(consumer, *key);
 			let provider = &node(graph, provider)?.name;
-			let reference = match from {
-				Some(var) => resolve::external_reference(provider, var),
-				None => resolve::database_url_reference(provider),
+			let reference = if ends.1.kind == ResourceKind::Database {
+				resolve::database_reference(provider, from.as_deref().unwrap_or("url"))
+			} else {
+				from.as_deref()
+					.and_then(|var| resolve::external_reference(provider, var))
 			}
 			.ok_or_else(|| {
 				ServerError::Validation(format!(
