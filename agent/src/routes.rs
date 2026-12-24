@@ -129,13 +129,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/volume-backups/dump", post(volume_dump))
 		.route("/v1/volume-backups/upload", post(volume_upload))
 		.route("/v1/volume-backups/restore", post(volume_restore))
-		.route("/v1/bundle/measure", post(bundle_measure))
-		.route(
-			"/v1/bundle/file",
-			get(bundle_read).put(bundle_write).delete(bundle_delete),
-		)
-		.route("/v1/bundle/restore-volume", post(bundle_restore_volume))
-		.route("/v1/bundle/restore-database", post(bundle_restore_database))
+		.merge(bundle_router())
 		.route("/v1/model-downloads", post(model_download_route))
 		.route("/v1/probes", post(probe_route))
 		.route("/v1/ingress/ensure", post(ensure_ingress))
@@ -159,6 +153,17 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/images/export", get(image_export))
 		.route("/v1/images/import", post(image_import))
 		.with_state(ctx)
+}
+
+fn bundle_router() -> Router<Arc<Ctx>> {
+	Router::new()
+		.route("/v1/bundle/measure", post(bundle_measure))
+		.route(
+			"/v1/bundle/file",
+			get(bundle_read).put(bundle_write).delete(bundle_delete),
+		)
+		.route("/v1/bundle/restore-volume", post(bundle_restore_volume))
+		.route("/v1/bundle/restore-database", post(bundle_restore_database))
 }
 
 async fn build_route(
