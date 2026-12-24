@@ -142,8 +142,9 @@ async fn stopped(s: &AppState, id: SandboxId, server: ServerId) -> bool {
 		.is_some_and(|state| !state.running)
 }
 
-/// Removes sandbox containers no record accounts for: a deleted team's, on a server that did
-/// not answer then. Every team's local server is one agent, asked once.
+/// Removes sandbox containers no live record accounts for: a deleted team's on a server that did
+/// not answer then, or one that appeared after its record ended. Every team's local server is one
+/// agent, asked once.
 ///
 /// # Errors
 /// The database fails.
@@ -179,13 +180,16 @@ pub async fn orphans(s: &AppState) -> Result<(), sqlx::Error> {
 				else {
 					continue;
 				};
-				// Asked after the listing: a record is made before its container.
-				let known: Result<bool, _> =
-					sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM sandboxes WHERE id = $1)")
-						.bind(id)
-						.fetch_one(&s.db)
-						.await;
-				if matches!(known, Ok(false))
+				// Asked after the listing: a record is made before its container. An ended
+				// record's container may still appear, when the agent finished a create late.
+				let live: Result<bool, _> = sqlx::query_scalar(
+					"SELECT EXISTS (SELECT 1 FROM sandboxes
+					WHERE id = $1 AND status IN ('creating', 'running'))",
+				)
+				.bind(id)
+				.fetch_one(&s.db)
+				.await;
+				if matches!(live, Ok(false))
 					&& let Err(e) = delete_on_agent(&client, &container.name).await
 				{
 					tracing::debug!(container = container.name, "removing it failed: {e}");

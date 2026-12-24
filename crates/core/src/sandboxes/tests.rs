@@ -723,6 +723,25 @@ async fn a_container_without_a_record_is_removed(db: PgPool) {
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_container_of_a_removed_or_ended_record_is_removed(db: PgPool) {
+	let f = Fx::new(db).await;
+	let removed = f.create(alpine()).await;
+	let ended = f.create(alpine()).await;
+	sqlx::query("UPDATE sandboxes SET status = 'failed', removed = id = $1 WHERE id IN ($1, $2)")
+		.bind(removed)
+		.bind(ended)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	sweeper::orphans(&f.state).await.unwrap();
+	let mut asked = f.agent.asked("delete");
+	asked.sort_by_key(Value::to_string);
+	let mut both = [removed, ended].map(|id| json!(format!("podkit-sbx-{id}")));
+	both.sort_by_key(Value::to_string);
+	assert_eq!(asked, both);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn mcp_tools_hold_to_the_tokens_scope(db: PgPool) {
 	let f = Fx::new(db).await;
 	let rpc = async |token: &str, method: &str, params: Value| {
