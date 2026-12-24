@@ -692,7 +692,9 @@ async fn a_team_mounts_only_a_granted_source_and_only_inside_it(db: PgPool) {
 async fn a_sandbox_keeps_its_source_and_its_data_volume_until_its_container_is_gone(db: PgPool) {
 	let fx = Fx::new(db).await;
 	let source = fx.source("tank", "per_team", true).await;
-	let data = fx.volume(json!({ "name": "state", "kind": "data", "server_id": fx.server })).await;
+	let data = fx
+		.volume(json!({ "name": "state", "kind": "data", "server_id": fx.server }))
+		.await;
 	for (id, workspace) in [
 		(
 			1_i64,
