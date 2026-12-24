@@ -928,7 +928,7 @@ mod tests {
 		// The row counts are taken with `quote_ident` over a schema's name.
 		let (ok, out) = owned.sh(
 			&old,
-			r#"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
+			r"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
 CREATE TABLE t (id int PRIMARY KEY);
 INSERT INTO t VALUES (1);
 CREATE ROLE evil LOGIN;
@@ -938,7 +938,7 @@ CREATE FUNCTION public.quote_ident(name) RETURNS text LANGUAGE plpgsql AS $f$ BE
 	IF current_setting('transaction_read_only') = 'off' THEN ALTER ROLE evil SUPERUSER; END IF;
 	RETURN pg_catalog.quote_ident($1::text);
 END $f$;
-SQL"#,
+SQL",
 		);
 		assert!(ok, "{out}");
 
@@ -960,7 +960,10 @@ SQL"#,
 		assert_eq!((ok, out.trim()), (true, "f|1"));
 
 		// Asked again for the same volume, as by a control plane restored from before.
-		let (ok, out) = owned.sh(&new, "psql -q -U podkit -d podkit -c 'INSERT INTO t VALUES (2)'");
+		let (ok, out) = owned.sh(
+			&new,
+			"psql -q -U podkit -d podkit -c 'INSERT INTO t VALUES (2)'",
+		);
 		assert!(ok, "{out}");
 		let (ok, out) = owned.podman(&["rm", "-f", &new]);
 		assert!(ok, "{out}");
@@ -977,7 +980,10 @@ SQL"#,
 				&request.new_data_path,
 			)
 			.await;
-		let (_, out) = owned.sh(&new, "psql -At -U podkit -d podkit -c 'SELECT count(*) FROM t'");
+		let (_, out) = owned.sh(
+			&new,
+			"psql -At -U podkit -d podkit -c 'SELECT count(*) FROM t'",
+		);
 		assert_eq!(out.trim(), "2");
 	}
 

@@ -312,7 +312,7 @@ async fn postgres(image: &str, tag: &str) {
 
 	// A role that may only create in `public` stands in for what the setup, a superuser's
 	// session, calls. Its code must not run.
-	let (code, out) = db.sh(r#"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
+	let (code, out) = db.sh(r"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
 CREATE ROLE evil LOGIN;
 GRANT CREATE ON SCHEMA public TO evil;
 SET ROLE evil;
@@ -321,7 +321,7 @@ CREATE FUNCTION public.grab(name, name) RETURNS boolean LANGUAGE plpgsql AS $f$ 
 	RETURN false;
 END $f$;
 CREATE OPERATOR public.!~ (LEFTARG = name, RIGHTARG = name, FUNCTION = public.grab);
-SQL"#);
+SQL");
 	assert_eq!(code, 0, "{out}");
 	db.query(engine, "SELECT 1", 10).await.unwrap();
 	let is_superuser = "SELECT rolsuper FROM pg_roles WHERE rolname = 'evil'";

@@ -373,7 +373,7 @@ SQL"#);
 
 	// An edit runs as the superuser with the database's own `search_path`: a role's `=` for
 	// the key's type must not run, and a key of an extension's type keeps its own `=`.
-	let (ok, out) = pg.sh(r#"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
+	let (ok, out) = pg.sh(r"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
 CREATE EXTENSION citext;
 CREATE TABLE tags (name varchar PRIMARY KEY, n int);
 CREATE TABLE names (name citext PRIMARY KEY, n int);
@@ -387,7 +387,7 @@ CREATE FUNCTION public.grab(varchar, varchar) RETURNS boolean LANGUAGE plpgsql A
 	RETURN true;
 END $f$;
 CREATE OPERATOR public.= (LEFTARG = varchar, RIGHTARG = varchar, FUNCTION = public.grab);
-SQL"#);
+SQL");
 	assert!(ok, "{out}");
 	for (table, name) in [("tags", "a"), ("names", "A")] {
 		let edit = json!({ "schema": "public", "table": table, "kind": "update",
@@ -398,7 +398,8 @@ SQL"#);
 			"{table}"
 		);
 	}
-	let superuser = "psql -At -U podkit -d podkit -c \"SELECT rolsuper FROM pg_roles WHERE rolname = 'evil'\"";
+	let superuser =
+		"psql -At -U podkit -d podkit -c \"SELECT rolsuper FROM pg_roles WHERE rolname = 'evil'\"";
 	assert_eq!(pg.sh(superuser).1.trim(), "f");
 
 	let mysql = Container::start(
