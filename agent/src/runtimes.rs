@@ -17,12 +17,14 @@ use tracing::{debug, info, warn};
 
 use crate::podman::{self, ContainerSpec, Podman, PodmanError};
 
-/// The classes the agent looks for, in the order [`started`] lists them.
-const CLASSES: [&str; 4] = ["crun", "krun", "runc", "runsc"];
+/// The classes the agent looks for, in the order [`started`] lists them. `krun` is not one: podkit
+/// has no use for a class without `exec`, and on a host without working virtualization its probe
+/// hangs and keeps Podman from answering.
+const CLASSES: [&str; 3] = ["crun", "runc", "runsc"];
 /// An image with an empty filesystem, made on the host: probing never needs a registry.
 const PROBE_IMAGE: &str = "localhost/podkit-runtime-probe";
 const PROBE_LABEL: &str = "podkit.runtime-probe";
-const PROBE_TIMEOUT: Duration = Duration::from_secs(60);
+const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 /// The CPU period a CPU limit is measured against, in microseconds (the cgroup default).
 const CPU_PERIOD: u64 = 100_000;
 const LOG_BYTES: i64 = 10 << 20;
@@ -408,6 +410,7 @@ pub async fn probe(podman: &Podman, exe: &Path) {
 	if let Err(e) = podman.remove_image(PROBE_IMAGE).await {
 		warn!(error = %e, "removing the probe image failed");
 	}
+	info!("runtime classes probed");
 }
 
 /// Probes in the background, so that the agent answers meanwhile.

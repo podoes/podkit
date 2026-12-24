@@ -22,14 +22,14 @@ pub async fn podman(ctx: &Ctx, node: &str, args: &str) -> Result<String> {
 
 /// Runs `script` with `sh -c` inside `container` on `node` and returns its stdout. The rootless
 /// agent's containers live in the `podkit` user's systemd session, which `podman exec` must be
-/// part of to join the container's cgroup.
+/// part of to join the container's cgroup. systemd would put its own values in place of `${…}`.
 pub async fn exec(ctx: &Ctx, node: &str, container: &str, script: &str) -> Result<String> {
 	let quoted = format!("'{}'", script.replace('\'', r"'\''"));
 	let cmd = if node == "rootful" {
 		format!("podman exec {container} sh -c {quoted}")
 	} else {
 		format!(
-			"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait \
+			"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait --expand-environment=no \
 			 /run/current-system/sw/bin/podman exec {container} sh -c {quoted}"
 		)
 	};
