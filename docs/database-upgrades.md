@@ -46,4 +46,8 @@ The API: `GET …/databases/{id}/upgrade`, `POST …/upgrade/preflight` and `POS
 
 A new cluster starts a new WAL archive, under `pitr/db-{id}/g{n}/` in the backup target, with a base backup taken right after the upgrade. A restore to a time uses the archive of the version that runs, so it cannot go back before the upgrade.
 
-To recover to a moment before the upgrade, within the 7 days: take a backup of the new version if you need what it has, roll back, and restore to that time. The old archive is kept until the new one holds as many base backups as the database keeps and the old data is gone. Until then it can also be replayed by hand with a Postgres of the old major: unpack a base backup from `pitr/db-{id}/base/` and recover from `pitr/db-{id}/wal/`. The last segment before the upgrade may be missing from the archive, up to 60 seconds of writes; the kept volume has them.
+To recover to a moment before the upgrade, within the 7 days: take a backup of the new version if you need what it has, roll back, and restore to that time. The old archive is kept until the new one holds as many base backups as the database keeps and the old data is gone. Until then it can also be replayed by hand with a Postgres of the old major: unpack a base backup from `pitr/db-{id}/base/` and recover from `pitr/db-{id}/wal/`.
+
+WAL is shipped while the upgrade takes its backup, and once more just before the copy. What the database wrote after that may be missing from the archive: the segment that was not yet full, at most 60 seconds of writes, and whatever was written while the database was being stopped. The kept volume has it.
+
+After an upgrade that failed once the database was stopped, the old archive may miss a stretch of WAL, so podkit takes a new base backup at once. A restore to a time between the upgrade attempt and that backup can fail.

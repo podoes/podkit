@@ -32,6 +32,9 @@ pub(crate) use restore::drill_request;
 pub use restore::{recovering, run as run_restore, set_recovered};
 pub use routes::router;
 pub use ship::run as run_shipping;
+pub(crate) use ship::ship as ship_waiting;
+#[cfg(test)]
+pub(crate) use ship::shippable;
 
 /// Postgres 17 and 18 name a segment by its timeline and position: 24 hex digits.
 const SEGMENT_LEN: usize = 24;

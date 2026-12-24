@@ -291,6 +291,13 @@ async fn copy(
 			.await
 			.map_err(|e| db_failure(&e))?;
 	}
+	// What the spool holds now; after the stop nothing reads it.
+	if database.pitr_enabled
+		&& let Err(e) = backups::pitr::ship_waiting(state, database).await
+	{
+		log.push(Stream::System, &format!("shipping the last WAL: {e}"))
+			.await;
+	}
 	sqlx::query("UPDATE databases SET container_id = NULL WHERE id = $1")
 		.bind(database.id)
 		.execute(&state.db)
@@ -491,10 +498,20 @@ async fn revert(
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
 	clear(client, database).await?;
+	// The temporary old server archived nothing, so the WAL may have a hole here: a new base
+	// backup is due.
+	sqlx::query("UPDATE databases SET pitr_enabled_at = NOW() WHERE id = $1 AND pitr_enabled")
+		.bind(database.id)
+		.execute(&state.db)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	let database = reload(state, database).await?;
 	provision(state, job, cancel, log, &database, client, false).await?;
 	if settle(state, upgrade, Phase::Reverting, Phase::Failed, 0).await? {
 		follow_pooler(state, job, log, &database, client).await;
+		if database.pitr_enabled {
+			base_backup(state, &database).await;
+		}
 		super::notify(
 			state,
 			upgrade,
