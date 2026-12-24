@@ -180,6 +180,8 @@ pub async fn used(
 				UNION ALL
 				SELECT CASE WHEN d.cpu_limit > 65536 THEN 65536 ELSE d.cpu_limit::float8 END FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL
+				SELECT 0.25::float8 FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
+				UNION ALL
 				SELECT ss.cpu_millis / 1000.0 FROM stack_services ss
 					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
 					WHERE p.team_id = $1 AND ss.status <> 'removing'
@@ -196,6 +198,8 @@ pub async fn used(
 					LEFT JOIN application_replicas r ON r.application_id = a.id WHERE p.team_id = $1
 				UNION ALL
 				SELECT d.memory_limit_mb::bigint FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
+				UNION ALL
+				SELECT 64::bigint FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
 				UNION ALL
 				SELECT m.memory_limit_mb::bigint FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
 				UNION ALL

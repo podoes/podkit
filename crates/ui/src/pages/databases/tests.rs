@@ -1037,3 +1037,41 @@ async fn the_json_api_keeps_its_behaviour(db: PgPool) {
 	);
 	assert_eq!(status_of(&db, id).await, "deleting");
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_pooled_database_shows_its_pooler_and_gives_a_second_string_on_reveal(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	let id = f.create(&db, "orders", json!({})).await;
+	let tab = f.url(id);
+	let (_, off) = f.get(&tab).await;
+	assert_contains(&off, "Turn connection pooling on to get a second string.");
+
+	sqlx::query(
+		"INSERT INTO database_poolers (database_id, mode, pool_size, max_client_conn, password)
+		VALUES ($1, 'session', 7, 300, ''::bytea)",
+	)
+	.bind(id)
+	.execute(&db)
+	.await
+	.unwrap();
+	let (_, on) = f.get(&tab).await;
+	assert_contains(&on, "Through PgBouncer, port 6432.");
+	assert_contains(&on, "${{db.orders.pooled_url}}");
+	assert_contains(&on, "&quot;pool_size&quot;:&quot;7&quot;");
+	assert_contains(&on, "&quot;pool_mode&quot;:&quot;session&quot;");
+	assert_not_contains(&on, "postgres://");
+
+	let shown = f.post(&format!("{tab}/reveal"), &json!({})).await;
+	assert_contains(&shown, &format!("@podkit-pooler-{id}:6432/podkit"));
+
+	// The switch off saves without any other field.
+	f.post(&format!("{tab}/pooler"), &json!({ "pool_on": false }))
+		.await;
+	let enabled: bool =
+		sqlx::query_scalar("SELECT enabled FROM database_poolers WHERE database_id = $1")
+			.bind(id)
+			.fetch_one(&db)
+			.await
+			.unwrap();
+	assert!(!enabled);
+}

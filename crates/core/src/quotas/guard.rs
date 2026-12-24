@@ -296,6 +296,22 @@ async fn charged(db: &PgPool, team: TeamId, service: &str) -> AppResult<Option<C
 		.await?;
 		return Ok(found.map(|(m, c)| row(m.map(i64::from), c.map(f64::from), 1, false)));
 	}
+	if let Some(id) = id_after(service, "pooler-") {
+		let found: Option<(i64,)> = sqlx::query_as(
+			"SELECT p.database_id FROM database_poolers p JOIN databases d ON d.id = p.database_id
+			JOIN projects pr ON pr.id = d.project_id
+			WHERE p.database_id = $1 AND p.enabled AND pr.team_id = $2",
+		)
+		.bind(id)
+		.bind(team.0)
+		.fetch_optional(db)
+		.await?;
+		let fixed = (
+			Some(i64::from(crate::databases::pooler::MEMORY_MB)),
+			Some(f64::from(crate::databases::pooler::CPU)),
+		);
+		return Ok(found.map(|_| row(fixed.0, fixed.1, 1, false)));
+	}
 	if let Some(id) = id_after(service, "model-") {
 		let found: Option<(Option<i32>,)> = sqlx::query_as(
 			"SELECT m.memory_limit_mb FROM models m

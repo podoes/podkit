@@ -82,6 +82,8 @@ impl ExternalForm {
 pub enum Fields {
 	Mount(MountForm),
 	External(ExternalForm),
+	/// Which URL of a pooled database: `true` is the pooled one.
+	Pooled(bool),
 }
 
 impl Fields {
@@ -89,6 +91,7 @@ impl Fields {
 	pub fn signals(&self) -> Value {
 		match self {
 			Self::Mount(f) => json!({ "cvPath": f.path, "cvRo": f.read_only }),
+			Self::Pooled(pooled) => json!({ "cvPooled": pooled }),
 			Self::External(f) => {
 				let mut out = Map::new();
 				out.insert("cvPrefix".to_owned(), f.prefix.clone().into());
@@ -107,6 +110,7 @@ impl Fields {
 		match self {
 			Self::Mount(f) => f.error = Some(why),
 			Self::External(f) => f.error = Some(why),
+			Self::Pooled(_) => {}
 		}
 	}
 }
@@ -115,6 +119,9 @@ impl Fields {
 fn change_of(form: &Fields, from: NodeKey, to: NodeKey) -> String {
 	let (from, to) = (js_string(&from.to_string()), js_string(&to.to_string()));
 	match form {
+		Fields::Pooled(_) => {
+			format!("JSON.stringify({{op: 'wire', from: {from}, to: {to}, pooled: $cvPooled}})")
+		}
 		Fields::Mount(_) => format!(
 			"JSON.stringify({{op: 'wire', from: {from}, to: {to}, mount: {{path: $cvPath, read_only: $cvRo}}}})"
 		),
@@ -183,7 +190,9 @@ fn rows_of(graph: &Graph, plan: &Plan, step: &Step) -> Vec<(&'static str, Markup
 			"Env var",
 			html! {
 				"Inject " code { (key) } " into " code { (name(graph, *node)) }
-				@if let Some(var) = from {
+				@if matches!(plan.intent, Intent::Variable { pooled: true, .. }) {
+					small { "The pooled URL, through the connection pooler. Secret, write-only." }
+				} @else if let Some(var) = from {
 					small { "A reference to " (name(graph, plan.ends().1)) "'s " (var) ". The value is never shown." }
 				} @else {
 					small { "Secret, write-only. The value is never shown." }
@@ -417,6 +426,19 @@ fn unplanned(
 	)
 }
 
+/// Direct or pooled, for a database with connection pooling on. Each change asks the server
+/// again, so the list says what will be injected.
+fn pooled_fields(c: &Cx<'_>, pooled: bool) -> Markup {
+	let check = format!("@get({})", js_string(&c.url("/wire/preview?edited=true")));
+	html! {
+		div class="ui-check-row" {
+			input id="cv-pooled" type="checkbox" class="ui-checkbox" checked[pooled] "data-bind"="cvPooled" "data-on:change"=(check);
+			label for="cv-pooled" class="ui-check-title" { "Use the pooled URL" }
+		}
+		p class="ui-cv-note" { "Leave it off for migrations and anything that needs session features." }
+	}
+}
+
 /// The popover element, ready to patch into `#cv-pop`.
 ///
 /// With `pick`, it also carries a select of everything `from` may be wired to (the list
@@ -486,6 +508,7 @@ pub fn popover(
 					@match form {
 						Some(Fields::Mount(form)) => (mount_fields(c, form)),
 						Some(Fields::External(form)) => (external_fields(c, form)),
+						Some(Fields::Pooled(pooled)) => (pooled_fields(c, *pooled)),
 						None => {}
 					}
 					@if !rows.is_empty() {

@@ -75,16 +75,42 @@ pub async fn run(
 
 	match job.kind {
 		JobKind::DatabaseProvision => {
-			provision(state, job, cancel, log, &database, &client, true).await
+			provision(state, job, cancel, log, &database, &client, true).await?;
+			follow_pooler(state, job, log, &database, &client).await;
+			Ok(())
 		}
-		JobKind::DatabaseStart => set_running(state, log, &database, &client, true).await,
-		JobKind::DatabaseStop => set_running(state, log, &database, &client, false).await,
+		JobKind::DatabaseStart | JobKind::DatabaseStop => {
+			let start = job.kind == JobKind::DatabaseStart;
+			set_running(state, log, &database, &client, start).await?;
+			follow_pooler(state, job, log, &database, &client).await;
+			Ok(())
+		}
+		JobKind::DatabasePooler => {
+			crate::databases::pooler::converge(state, job.id.0, database.id, &client)
+				.await
+				.map_err(|e| failed(e.to_string()))
+		}
 		JobKind::PitrRestore => {
 			crate::backups::pitr::run_restore(state, job, cancel, log, &database, &client).await
 		}
 		JobKind::DatabaseRemove => remove_database(state, log, &database, &client, false).await,
 		JobKind::DatabasePurge => remove_database(state, log, &database, &client, true).await,
 		_ => Err(failed("not a database job")),
+	}
+}
+
+/// Brings the database's pooler after the database. Its failure is the pooler's, recorded on its
+/// row and in the log: the database itself is fine.
+async fn follow_pooler(
+	state: &AppState,
+	job: &Job,
+	log: &mut JobLog,
+	database: &Database,
+	client: &AgentClient,
+) {
+	if let Err(e) = crate::databases::pooler::converge(state, job.id.0, database.id, client).await {
+		log.push(Stream::System, &format!("connection pooler: {e}"))
+			.await;
 	}
 }
 
@@ -341,6 +367,7 @@ fn build_spec(
 		canary: None,
 		egress: None,
 		ingress,
+		predeploy: None,
 	})
 }
 
@@ -400,6 +427,15 @@ async fn remove_database(
 ) -> Result<(), JobFailure> {
 	log.push(Stream::System, "removing database containers")
 		.await;
+	if crate::databases::pooler::find(&state.db, database.id)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.is_some()
+	{
+		crate::databases::pooler::remove_containers(client, database.id)
+			.await
+			.map_err(agent_failure)?;
+	}
 	client
 		.send(Method::DELETE, &format!("/v1/services/db-{}", database.id))
 		.await

@@ -35,6 +35,10 @@ pub struct Fingerprint {
 	pub settings: BTreeMap<String, String>,
 }
 
+/// The one setting a fingerprint holds only while it is set, so that applications without one
+/// show no change.
+const PREDEPLOY: &str = "pre-deploy command";
+
 fn mebibytes(bytes: i64) -> String {
 	format!("{} MB", bytes / (1024 * 1024))
 }
@@ -153,6 +157,17 @@ impl Fingerprint {
 }
 
 impl Fingerprint {
+	/// Adds the pre-deploy command, which is a setting of the application and not of the
+	/// spec: a restart or a rollback sends none.
+	pub fn set_predeploy(&mut self, setting: &crate::predeploy::Settings) {
+		if !setting.command.is_empty() {
+			self.settings.insert(
+				PREDEPLOY.to_owned(),
+				format!("{} (at most {}s)", setting.command, setting.timeout_secs),
+			);
+		}
+	}
+
 	/// Tags the variables that read a secret as they are written, not as they resolved
 	/// (`templates`: name, value, text): the diff fetches no secret, so it compares the text.
 	pub fn keep_references(
@@ -245,6 +260,16 @@ pub fn between(
 			from: base.settings.get(name).cloned(),
 			to: value.clone(),
 		})
+		.chain(
+			base.settings
+				.get(PREDEPLOY)
+				.filter(|_| !new.settings.contains_key(PREDEPLOY))
+				.map(|was| Change {
+					name: PREDEPLOY.to_owned(),
+					from: Some(was.clone()),
+					to: "none".to_owned(),
+				}),
+		)
 		.collect();
 	(source_was, env, settings)
 }
@@ -304,7 +329,8 @@ pub async fn get(
 	.bind(application.id)
 	.fetch_optional(&s.db)
 	.await?;
-	let now = Fingerprint::of(&spec, &application, &s.secrets);
+	let mut now = Fingerprint::of(&spec, &application, &s.secrets);
+	now.set_predeploy(&crate::predeploy::settings(&s.db, application.id).await?);
 	let was = last.as_ref().map(|l| &l.deployed_config.0);
 	let (source_was, env, settings) = between(was, &now);
 	Ok(DeployDiff {

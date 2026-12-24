@@ -154,6 +154,15 @@ pub async fn apply(
 		.bind(old.id)
 		.execute(&mut *conn)
 		.await?;
+		sqlx::query(
+			"UPDATE applications n SET predeploy_command = o.predeploy_command, \
+				predeploy_timeout_secs = o.predeploy_timeout_secs \
+			 FROM applications o WHERE n.id = $1 AND o.id = $2",
+		)
+		.bind(new.id)
+		.bind(old.id)
+		.execute(&mut *conn)
+		.await?;
 		for v in &a.env_vars {
 			// One that does not open is copied as it is: the deploy names it.
 			let renamed = if blank || moves.is_empty() {
@@ -212,6 +221,7 @@ pub async fn apply(
 			},
 		)
 		.await?;
+		crate::databases::pooler::copy(&mut *conn, s, old.id, new.id).await?;
 		for n in &d.networks {
 			networks::upsert_member(&mut *conn, *n, ResourceKind::Database, new.id.0, &[]).await?;
 		}

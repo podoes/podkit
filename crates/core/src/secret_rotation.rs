@@ -285,6 +285,7 @@ mod tests {
 			("git_providers", "credentials"),
 			("backup_targets", "secret_access_key"),
 			("databases", "credentials"),
+			("database_poolers", "password"),
 			("notification_channels", "secret"),
 			("stacks", "env"),
 			("auth_providers", "client_secret"),

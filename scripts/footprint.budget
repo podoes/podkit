@@ -114,7 +114,10 @@ agent_used_anon_baseline_kb=1280
 # #455, #419, #458, #454) took the server to 31280 KB on CI, so the baseline moves to 28928 KB (budget
 # 31820 KB). They add no dependency.
 server_bin_baseline_kb=28928
-agent_bin_baseline_kb=8960
+# The runtime class probe and the create through the libpod API (#460) took the agent to 9884 KB on CI,
+# 28 KB over the budget of 9856 KB. v0.3.0 adds more to the agent, so the baseline moves to 9216 KB
+# (budget 10137 KB). No new dependency.
+agent_bin_baseline_kb=9216
 # The shared libraries a binary may ask for (stems, globs allowed). Anything else is a new
 # native dependency: OpenSSL arriving with webauthn-rs 0.5 cost 3 MB (docs/footprint.md, "Wave B").
 allowed_libs="libc libm libgcc_s ld-linux-*"

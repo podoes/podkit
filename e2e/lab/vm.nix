@@ -220,6 +220,10 @@ in
 
     rootless = { nodes, ... }: {
       imports = [ common ];
+      # gVisor, so that the `runsc` runtime class can be tried on a rootless host.
+      virtualisation.containers.containersConf.settings.engine.runtimes.runsc = [
+        "${pkgs.gvisor}/bin/runsc"
+      ];
       # Containers resolve through this node's resolver. BIND on `acme` answers for the zone and
       # forwards every other name to the user-mode network's resolver.
       networking.nameservers = [ nodes.acme.networking.primaryIPAddress ];

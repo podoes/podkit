@@ -106,6 +106,9 @@ struct Signals {
 	path: String,
 	#[serde(default, rename = "cvRo")]
 	read_only: bool,
+	/// Whether a wire to a database takes its pooled URL.
+	#[serde(default, rename = "cvPooled")]
+	pooled: bool,
 	/// The prefix of an external resource's variables, and how many rows it has.
 	#[serde(default, rename = "cvPrefix")]
 	prefix: String,
@@ -287,7 +290,7 @@ fn body(
 	let mut signals = json!({
 		"cvFrom": "", "cvTo": "", "cvKind": "", "cvLabel": "", "cvPick": false,
 		"cvEnv": shown, "cvStaged": "", "cvAdd": "", "cvFocus": -1,
-		"cvNode": "", "cvX": 0, "cvY": 0, "cvPath": "", "cvRo": false, "cvPrefix": "", "cvVars": 0,
+		"cvNode": "", "cvX": 0, "cvY": 0, "cvPath": "", "cvRo": false, "cvPooled": false, "cvPrefix": "", "cvVars": 0,
 		"seen": seen_of(graph), "_error": "", "_busy": false,
 	});
 	let new_volume = ctx.perms.can(Action::Create, Resource::Volume);
@@ -649,6 +652,9 @@ fn fields_of(
 				error: None,
 			}))
 		}
+		Ok(Intent::Variable { provider, .. }) if graph.node(provider)?.pooled => {
+			Some(popover::Fields::Pooled(typed.is_some_and(|t| t.pooled)))
+		}
 		_ => None,
 	}
 }
@@ -664,6 +670,7 @@ async fn offer_of(
 	form: Option<&mut popover::Fields>,
 	pick: bool,
 ) -> Result<Option<popover::Offer>, ServerError> {
+	let pooled = matches!(form.as_deref(), Some(popover::Fields::Pooled(true)));
 	let (mount, vars) = match form.as_deref() {
 		Some(popover::Fields::Mount(f)) => (
 			Some(MountInput {
@@ -673,13 +680,14 @@ async fn offer_of(
 			None,
 		),
 		Some(popover::Fields::External(f)) => (None, Some(f.input())),
-		None => (None, None),
+		Some(popover::Fields::Pooled(_)) | None => (None, None),
 	};
 	let change = Change::Wire {
 		from,
 		to,
 		mount: mount.clone(),
 		vars: vars.clone(),
+		pooled,
 	};
 	staged.push(change.clone());
 	let st = wire::stage(s, ctx.user.id, ctx.team.id, project, &staged).await?;
@@ -704,7 +712,7 @@ async fn offer_of(
 			project,
 			from,
 			to,
-			Typed::of(mount.as_ref(), vars.as_ref()),
+			Typed::of(mount.as_ref(), vars.as_ref(), pooled),
 		)
 		.await
 		.is_ok_and(|(_, alone)| alone == item.plan);
@@ -811,7 +819,7 @@ async fn wire_apply(
 		project,
 		from,
 		to,
-		Typed::of(mount.as_ref(), vars.as_ref()),
+		Typed::of(mount.as_ref(), vars.as_ref(), sig.pooled),
 	)
 	.await
 	{

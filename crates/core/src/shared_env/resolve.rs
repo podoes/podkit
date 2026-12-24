@@ -40,9 +40,17 @@ pub enum ResolveError {
 	#[error("{owner} refers to {reference}, but this environment has no database of that name")]
 	NoDatabase { owner: String, reference: String },
 	#[error(
-		"{owner} refers to {reference}: a database reference ends in .url, .host, .port, .user, .password or .name"
+		"{owner} refers to {reference}: a database reference ends in .url, .pooled_url, .host, .port, .user, .password or .name"
 	)]
 	DatabaseField { owner: String, reference: String },
+	#[error(
+		"{owner} refers to {reference}, but connection pooling is off for the database {database}: turn it on, or use .url"
+	)]
+	PoolingOff {
+		owner: String,
+		reference: String,
+		database: String,
+	},
 	#[error("{owner} refers to {reference}: {reason}")]
 	Secret {
 		owner: String,
@@ -242,10 +250,16 @@ fn secret_value(values: &Values, r: Reference<'_>) -> Option<String> {
 /// hold (only rows made before such names were refused).
 #[must_use]
 pub fn database_url_reference(name: &str) -> Option<String> {
+	database_reference(name, "url")
+}
+
+/// `${{db.<name>.<field>}}`, as [`database_url_reference`].
+#[must_use]
+pub fn database_reference(name: &str, field: &str) -> Option<String> {
 	let text = Reference {
 		scope: RefScope::Db,
 		name,
-		field: Some("url"),
+		field: Some(field),
 	}
 	.to_string();
 	refers_to_database(&text, name).then_some(text)
@@ -312,7 +326,7 @@ async fn referenced_databases(
 	s: &AppState,
 	environment: EnvironmentId,
 	own: &[(String, String)],
-) -> Result<Vec<(String, [(&'static str, String); 6])>, ResolveError> {
+) -> Result<Vec<(String, Vec<(&'static str, String)>)>, ResolveError> {
 	let names: BTreeSet<&str> = own
 		.iter()
 		.flat_map(|(_, value)| refs(value))
@@ -331,6 +345,8 @@ async fn referenced_databases(
 	.bind(names)
 	.fetch_all(&s.db)
 	.await?;
+	let ids: Vec<i64> = rows.iter().map(|d| d.id.0).collect();
+	let pooled = databases::pooler::pooled(&s.db, &ids).await?;
 	rows.into_iter()
 		.map(|database| {
 			let c = databases::decrypt_credentials(&s.secrets, &database).map_err(|e| {
@@ -339,7 +355,12 @@ async fn referenced_databases(
 			})?;
 			let spec = engines::spec(database.engine());
 			let host = databases::internal_host(database.id);
-			let fields = [
+			// `None` while pooling is off: the reference is then refused.
+			let pooled_url = pooled.contains(&database.id.0).then(|| {
+				let host = databases::pooler::internal_host(database.id);
+				databases::pooler::url(&host, databases::pooler::PORT, &c)
+			});
+			let mut fields = vec![
 				("url", spec.url(&host, spec.port, &c)),
 				("host", host),
 				("port", spec.port.to_string()),
@@ -347,6 +368,7 @@ async fn referenced_databases(
 				("password", c.password),
 				("name", c.database),
 			];
+			fields.extend(pooled_url.map(|url| ("pooled_url", url)));
 			Ok((database.name, fields))
 		})
 		.collect()
@@ -441,6 +463,12 @@ pub async fn app_env(
 	let session = session::current();
 	let secrets = match &session {
 		Some(session) => {
+			// What a job runs may print the connection string it was given.
+			for (_, fields) in &databases {
+				for (_, password) in fields.iter().filter(|(field, _)| *field == "password") {
+					session.redactor().add(password);
+				}
+			}
 			let mut wanted = Vec::new();
 			for r in &inherited {
 				wanted.extend(secret_refs(&format!("shared variable {}", r.key), &r.value));
@@ -534,7 +562,7 @@ fn external_of<'a>(externals: &'a Referenced, r: Reference<'_>) -> Option<&'a Va
 fn unresolved(
 	key: &str,
 	missing: &[Reference<'_>],
-	databases: &[(String, [(&'static str, String); 6])],
+	databases: &[(String, Vec<(&'static str, String)>)],
 	externals: &Referenced,
 ) -> ResolveError {
 	let owner = format!("env var {key}");
@@ -547,6 +575,16 @@ fn unresolved(
 		};
 	}
 	match missing.iter().find(|r| r.scope == RefScope::Db) {
+		Some(r)
+			if r.field == Some("pooled_url")
+				&& databases.iter().any(|(name, _)| name == r.name) =>
+		{
+			ResolveError::PoolingOff {
+				owner,
+				reference: r.to_string(),
+				database: r.name.to_owned(),
+			}
+		}
 		Some(r) if databases.iter().any(|(name, _)| name == r.name) => {
 			ResolveError::DatabaseField {
 				owner,

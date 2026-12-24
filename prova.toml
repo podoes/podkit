@@ -130,6 +130,12 @@ run = ["bin/podkit-e2e", "scenario", "canary.promote.live"]
 timeout_secs = 900
 
 [[scenario]]
+id = "deployments.predeploy.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "deployments.predeploy.live"]
+timeout_secs = 1500
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -145,6 +151,12 @@ timeout_secs = 900
 id = "pitr.restore.garage"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
+timeout_secs = 1800
+
+[[scenario]]
+id = "databases.pooler.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.pooler.live"]
 timeout_secs = 1800
 
 [[scenario]]
@@ -346,6 +358,13 @@ paths = ["crates/core/src/deployments/**", "crates/core/src/jobs/**"]
 scenarios = ["smoke.deployments"]
 
 [[feature]]
+id = "deployments.predeploy"
+title = "Run a command once per deploy, in the new image, before any new container starts"
+doc = "docs/builds.md"
+paths = ["crates/core/src/predeploy/**", "agent/src/predeploy.rs", "agent/tests/predeploy.rs"]
+scenarios = ["deployments.predeploy.live"]
+
+[[feature]]
 id = "canary"
 title = "Promote a new version gradually with a canary ramp"
 doc = "docs/canary.md"
@@ -412,6 +431,13 @@ paths = ["crates/core/src/databases/**", "crates/ui/src/pages/databases/**"]
 scenarios = ["smoke.databases"]
 
 [[feature]]
+id = "database_pooler"
+title = "Pool the connections of a Postgres database with PgBouncer"
+doc = "docs/pooling.md"
+paths = ["crates/core/src/databases/pooler.rs", "agent/src/pooler.rs"]
+scenarios = ["databases.pooler.live"]
+
+[[feature]]
 id = "shared_env"
 title = "Share environment variables and encrypted secrets across applications"
 doc = "docs/secrets.md"
@@ -441,6 +467,16 @@ title = "Manage the SSH keys podkit uses to reach servers and git hosts"
 doc = "docs/install.md"
 paths = ["crates/core/src/ssh_keys/**", "crates/ui/src/pages/keys/**"]
 scenarios = ["smoke.ssh-keys"]
+
+[[feature]]
+id = "servers.runtimes"
+title = "See which OCI runtime classes a server can start a container with"
+doc = "docs/design/runtime.md"
+paths = ["agent/src/runtimes.rs"]
+scenarios = ["servers.remote.rootless", "servers.remote.rootful"]
+unproven = [
+	{ what = "a runsc container on rootless Podman: exec, file copy, network none, egress rules, memory and process limits", issue = 579, blocks_release = false },
+]
 
 [[feature]]
 id = "servers.remote"

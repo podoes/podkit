@@ -162,6 +162,10 @@ pub struct NetRef {
 	pub auto: bool,
 }
 
+#[allow(
+	clippy::struct_excessive_bools,
+	reason = "independent facts about one node"
+)]
 #[derive(Debug, Clone)]
 pub struct Node {
 	pub key: NodeKey,
@@ -178,6 +182,8 @@ pub struct Node {
 	pub nets: Vec<NetRef>,
 	/// A database's connection variable (`DATABASE_URL`, `REDIS_URL`).
 	pub var: Option<String>,
+	/// A database with connection pooling on: a wire may pick its pooled URL.
+	pub pooled: bool,
 	/// The names of the env vars an application has (never the values).
 	pub env_keys: Vec<String>,
 	pub scan: Option<Scan>,
@@ -510,6 +516,7 @@ fn node_of(card: overview::ResourceCard, environment: EnvironmentId, home: &Home
 			.as_deref()
 			.map(|e| engine_var(e).to_owned())
 			.filter(|_| card.kind == ResourceKind::Database),
+		pooled: false,
 		env_keys: Vec::new(),
 		scan: None,
 		external: None,
@@ -543,6 +550,11 @@ async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>)
 			.find(|(_, e, n)| *e == environment && n == name)
 			.map(|(key, ..)| *key)
 	};
+	let database_ids: Vec<i64> = dbs.iter().map(|(key, ..)| key.id).collect();
+	let pooled = crate::databases::pooler::pooled(&s.db, &database_ids).await?;
+	for node in nodes.iter_mut() {
+		node.pooled = node.key.kind == ResourceKind::Database && pooled.contains(&node.key.id);
+	}
 	for node in nodes.iter_mut().filter(|n| n.is_consumer()) {
 		let vars: Vec<(String, String)> = if node.key.kind == ResourceKind::Application {
 			env_vars::list(&s.db, ApplicationId(node.key.id))
@@ -581,7 +593,9 @@ async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>)
 					.iter()
 					.any(|r| r.scope == resolve::RefScope::Db && r.name == name);
 				if *db_env == node.environment
-					&& (referred || value.contains(&db_host_marker(db.id)))
+					&& (referred
+						|| value.contains(&db_host_marker(db.id))
+						|| value.contains(&crate::databases::pooler::host_marker(db.id)))
 				{
 					edges.push(Edge {
 						from: node.key,
@@ -622,6 +636,7 @@ async fn external_nodes(s: &AppState, project: ProjectId, nodes: &mut Vec<Node>)
 			server: None,
 			nets: Vec::new(),
 			var: None,
+			pooled: false,
 			env_keys: Vec::new(),
 			scan: None,
 			external: Some(ExternalData {
@@ -719,6 +734,7 @@ async fn volume_nodes(
 			server: v.server_id,
 			nets: Vec::new(),
 			var: None,
+			pooled: false,
 			env_keys: Vec::new(),
 			scan: None,
 			external: None,
@@ -909,6 +925,7 @@ async fn domain_nodes(
 			server: Some(first.server),
 			nets: Vec::new(),
 			var: None,
+			pooled: false,
 			env_keys: Vec::new(),
 			scan: None,
 			external: None,

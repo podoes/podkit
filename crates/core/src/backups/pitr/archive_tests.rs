@@ -101,6 +101,8 @@ fn fake_agent(state: &AppState) {
 					features: Vec::new(),
 					rootless: None,
 					egress: None,
+					runtimes: Vec::new(),
+					default_runtime: None,
 				})
 			}),
 		)

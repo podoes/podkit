@@ -82,6 +82,7 @@ pub async fn remote(ctx: &Ctx) -> Result<()> {
 			),
 			&json!({
 				"b_server": builder.to_string(), "b_cache": true, "b_strategy": "dockerfile",
+				"b_predeploy": "", "b_predeploy_timeout": "600",
 				"b_dockerfile": "Dockerfile", "b_static_image": "", "b_static_command": "",
 				"b_static_output": "", "b_static_spa": false,
 			}),

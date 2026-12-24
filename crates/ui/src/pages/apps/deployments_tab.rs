@@ -197,7 +197,13 @@ pub(super) async fn gated(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) ->
 /// The stages a deployment in flight goes through, as far as its status tells them apart,
 /// with the one it is at.
 pub(super) fn stages(d: &DeploymentView, git: bool, gated: bool) -> Markup {
-	let Stages { names, at } = Stages::new(git, gated, d.status, d.gate.as_ref().map(|g| g.state));
+	let Stages { names, at } = Stages::new(
+		git,
+		gated,
+		d.status,
+		d.gate.as_ref().map(|g| g.state),
+		d.predeploy,
+	);
 	html! {
 		ol class="ui-stages" aria-label="Stages" {
 			@for (i, name) in names.iter().enumerate() {

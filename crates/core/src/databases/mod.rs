@@ -2,6 +2,7 @@
 //! servers through the job queue. Rows live in the `databases` table.
 
 pub mod engines;
+pub mod pooler;
 mod routes;
 pub mod run;
 pub mod service;

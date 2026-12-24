@@ -872,7 +872,7 @@ impl AgentClient {
 		.await
 	}
 
-	async fn json_within<T: DeserializeOwned>(
+	pub(crate) async fn json_within<T: DeserializeOwned>(
 		&self,
 		limit: Duration,
 		method: Method,

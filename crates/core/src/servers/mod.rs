@@ -583,11 +583,28 @@ pub async fn mark_active(db: impl sqlx::PgExecutor<'_>, id: ServerId) -> Result<
 	Ok(())
 }
 
-/// Longest Podman version kept (the column's width); a longer one is cut.
-const PODMAN_VERSION_MAX: usize = 40;
+/// Longest version or name an agent reports that is kept (the columns' width); a longer one is
+/// cut.
+const REPORTED_MAX: usize = 40;
+/// Most features or runtime classes kept of one answer.
+const REPORTED_LIST_MAX: usize = 64;
 
-/// Stores what the agent's health check said about Podman. Writes only on a change, so a
-/// sweep of steady servers costs no row versions.
+fn reported(value: &str) -> String {
+	value.chars().take(REPORTED_MAX).collect()
+}
+
+fn reported_list(values: &[String]) -> Vec<String> {
+	values
+		.iter()
+		.take(REPORTED_LIST_MAX)
+		.map(|v| reported(v))
+		.collect()
+}
+
+/// Stores what the agent's health check said about itself and Podman. Writes only on a change,
+/// so a sweep of steady servers costs no row versions.
+///
+/// The stored copy is for pages; a refusal is decided from a live answer.
 ///
 /// # Errors
 /// The database rejects the write.
@@ -596,21 +613,22 @@ pub async fn record_podman(
 	id: ServerId,
 	health: &proto::Health,
 ) -> Result<(), sqlx::Error> {
-	let version: String = health
-		.podman_version
-		.chars()
-		.take(PODMAN_VERSION_MAX)
-		.collect();
-	let version = Some(version).filter(|v| !v.is_empty());
+	let non_empty = |v: &str| Some(reported(v)).filter(|v| !v.is_empty());
 	sqlx::query!(
 		r#"
-			UPDATE servers SET podman_version = $2, podman_rootless = $3
+			UPDATE servers SET podman_version = $2, podman_rootless = $3,
+				reported_version = $4, features = $5, runtimes = $6, default_runtime = $7
 			WHERE id = $1
-				AND (podman_version IS DISTINCT FROM $2 OR podman_rootless IS DISTINCT FROM $3)
+				AND (podman_version, podman_rootless, reported_version, features, runtimes, default_runtime)
+					IS DISTINCT FROM ($2, $3, $4, $5, $6, $7)
 		"#,
 		id as ServerId,
-		version,
+		non_empty(&health.podman_version),
 		health.rootless,
+		non_empty(&health.version),
+		&reported_list(&health.features),
+		&reported_list(&health.runtimes),
+		health.default_runtime.as_deref().and_then(non_empty),
 	)
 	.execute(db)
 	.await?;
@@ -623,6 +641,10 @@ pub struct PodmanFacts {
 	pub version: Option<String>,
 	/// `None` until an agent that reports it has answered.
 	pub rootless: Option<bool>,
+	/// The OCI runtime classes the agent could start a container with; empty from an older one.
+	pub runtimes: Vec<String>,
+	/// Podman's default class.
+	pub default_runtime: Option<String>,
 }
 
 /// The Podman facts of a server, as `record_podman` stored them.
@@ -633,13 +655,31 @@ pub async fn podman_facts(
 	db: impl sqlx::PgExecutor<'_>,
 	id: ServerId,
 ) -> Result<PodmanFacts, sqlx::Error> {
-	let (version, rootless) = sqlx::query_as::<_, (Option<String>, Option<bool>)>(
-		"SELECT podman_version, podman_rootless FROM servers WHERE id = $1",
-	)
-	.bind(id)
-	.fetch_one(db)
-	.await?;
-	Ok(PodmanFacts { version, rootless })
+	let (version, rootless, runtimes, default_runtime) =
+		sqlx::query_as::<_, (Option<String>, Option<bool>, Vec<String>, Option<String>)>(
+			"SELECT podman_version, podman_rootless, runtimes, default_runtime
+			FROM servers WHERE id = $1",
+		)
+		.bind(id)
+		.fetch_one(db)
+		.await?;
+	Ok(PodmanFacts {
+		version,
+		rootless,
+		runtimes,
+		default_runtime,
+	})
+}
+
+/// What an OCI runtime class keeps a container apart with, for the classes podkit can describe.
+/// It changes with podkit releases, not per host, so it is not part of the wire.
+#[must_use]
+pub fn runtime_isolation(class: &str) -> Option<&'static str> {
+	Some(match class {
+		"crun" | "runc" => "Namespaces and cgroups. The host kernel is shared.",
+		"runsc" => "A user-space kernel (gVisor) answers the container's system calls.",
+		_ => return None,
+	})
 }
 
 /// What the sidebar's agent card says about a team's servers: how many there are, how many

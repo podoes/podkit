@@ -88,7 +88,15 @@ pub async fn notify_failed(s: &AppState, app: &Application, preview: &Preview, w
 		format!("preview:{}", preview.id),
 		format!("The preview of {} #{} failed", app.name, preview.number),
 	)
-	.body(why.chars().take(500).collect::<String>())
+	// The lines after the first are what a command of the deploy printed.
+	.body(
+		why.lines()
+			.next()
+			.unwrap_or_default()
+			.chars()
+			.take(500)
+			.collect::<String>(),
+	)
 	.scope(app.project_id, Some(app.environment_id))
 	.link(format!(
 		"/teams/{}/projects/{}/apps/{}/git",

@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use agent::egress::{self, Tools};
 use agent::podman::{ContainerSpec, Podman};
+use agent::runtimes::ClassSpec;
 use proto::{Egress, EgressRules, EgressState};
 
 const IMAGE: &str = "docker.io/library/alpine:3.20";
@@ -259,6 +260,27 @@ async fn egress_live_limited_networks_are_limited_and_nothing_else_is() {
 		private.connect("c-unl", HOST, blocked_port).0,
 		"a container of an unlimited network reaches it"
 	);
+
+	// A container with a runtime class is admitted and limited the same way.
+	outbound::install_ring_provider();
+	let name = "c-class";
+	podman
+		.create_in_class(ClassSpec {
+			container: spec(name, "lim", limited(ports_only.clone())),
+			runtime: std::env::var("PODKIT_TEST_RUNTIME").unwrap_or_else(|_| "crun".to_owned()),
+			..Default::default()
+		})
+		.await
+		.expect("create in class");
+	podman.start(name).await.expect("start");
+	assert!(private.connect(name, HOST, open_port).0);
+	let (open, took) = private.connect(name, HOST, blocked_port);
+	assert!(
+		!open && took < QUICK,
+		"the blocked port is refused for a class container: {took:?}"
+	);
+	assert_eq!(egress::status(&podman).await.containers, [name, "c-lim"]);
+	podman.remove(name).await.unwrap();
 
 	// The start window: a container of a limited network that was running, and talking to a
 	// blocked port, before its address was in the table. Loading the table cuts that
