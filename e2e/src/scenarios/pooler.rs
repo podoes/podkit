@@ -87,7 +87,7 @@ async fn prove(ctx: &Ctx, project: &str, server: &Value, target: &Value) -> Resu
 		ctx,
 		&container,
 		&format!(
-			"COPY (SELECT 1) TO PROGRAM 'echo SELECT pg_sleep(0.05) > /tmp/q.sql; \
+			"COPY (SELECT 1) TO PROGRAM 'echo ''SELECT pg_sleep(0.05)'' > /tmp/q.sql; \
 			 (PGPASSWORD={password} pgbench -n -c 200 -j 4 -T 30 -f /tmp/q.sql -h {host} -p 6432 -U podkit podkit \
 			 > /tmp/bench.log 2>&1 &)'"
 		),
