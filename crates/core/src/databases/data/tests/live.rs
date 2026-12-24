@@ -46,6 +46,11 @@ impl Container {
 			args.extend(["-e", e]);
 		}
 		args.push(image);
+		if tag == "other" {
+			// A database server that is not podkit's: no label.
+			let at = args.iter().position(|a| *a == "--label").unwrap();
+			args.drain(at..at + 2);
+		}
 		let out = podman(socket, &args);
 		assert!(
 			out.status.success(),
@@ -318,6 +323,40 @@ INSERT INTO "Odd ""s"""."t.\x; --" (tenant, id) SELECT 1, g FROM generate_series
 SQL"#);
 	assert!(ok, "{out}");
 	let data = live.database("postgres", &pg).await;
+
+	// The agent runs statements in podkit's database containers only, whatever else could.
+	let other = Container::start(
+		&live.socket,
+		"other",
+		"docker.io/library/postgres:18-alpine",
+		&[
+			"POSTGRES_USER=podkit",
+			"POSTGRES_PASSWORD=secret",
+			"POSTGRES_DB=podkit",
+		],
+		"pg_isready -q -h 127.0.0.1",
+	)
+	.await;
+	let database = data
+		.split('/')
+		.rev()
+		.nth(1)
+		.unwrap()
+		.parse::<i64>()
+		.unwrap();
+	let set = "UPDATE databases SET container_id = $2 WHERE id = $1";
+	for (name, allowed) in [(&other.name, false), (&pg.name, true)] {
+		sqlx::query(set)
+			.bind(database)
+			.bind(name)
+			.execute(&live.db)
+			.await
+			.unwrap();
+		let uri = format!("{data}/tables");
+		let (s, body) = call(&live.app, "GET", &uri, Some(&live.token), None).await;
+		assert_eq!(s.is_success(), allowed, "{name}: {body}");
+	}
+
 	browse_and_edit(&live, &data, "Odd \"s\"", "t.\\x; --").await;
 
 	// A child table may repeat the parent's key: an edit that would change both changes neither.
