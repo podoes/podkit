@@ -9,7 +9,7 @@ use cli::api::{EXIT_USAGE, Fail};
 use cli::args::{self, Command, USAGE};
 use cli::commands::{self, Ctx, Push};
 use cli::config::{self, Settings};
-use cli::{Target, import, relay};
+use cli::{Target, files, import, relay};
 use tokio::io::BufReader;
 
 fn env(k: &str) -> Option<String> {
@@ -65,6 +65,7 @@ async fn run(command: Command) -> Result<(), Fail> {
 		Command::Version => println!("podkit {}", env!("CARGO_PKG_VERSION")),
 		Command::Mcp => return mcp().await,
 		Command::Import(args) => return run_import(args).await,
+		Command::Files(args) => return run_files(args).await,
 		Command::Login { url, token, place } => {
 			let current = settings(None, None)?;
 			commands::login(&config_path()?, &current, url, token, place).await?;
@@ -164,6 +165,15 @@ async fn mcp() -> Result<(), Fail> {
 	)
 	.await
 	.map_err(|e| Fail::new(format!("podkit mcp: {e}")))
+}
+
+async fn run_files(args: Vec<String>) -> Result<(), Fail> {
+	if args.iter().any(|a| a == "--help" || a == "-h") {
+		print!("{}", files::USAGE);
+		return Ok(());
+	}
+	let parsed = files::parse(args)?;
+	files::run(&ctx(&parsed.place)?, parsed).await
 }
 
 async fn run_import(args: Vec<String>) -> Result<(), Fail> {
