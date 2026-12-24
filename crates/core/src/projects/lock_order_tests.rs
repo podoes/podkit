@@ -126,7 +126,7 @@ async fn a_preview_copying_an_application_and_the_delete_of_its_server_do_not_de
 /// Every table with a foreign key to `servers`, and what a delete of the server does with its
 /// rows. A table that is not here has not been read for its lock order against
 /// `servers::service::remove`: read it (the table is in `verification/README.md`), then add it.
-const SERVER_TABLES: [(&str, &str); 29] = [
+const SERVER_TABLES: [(&str, &str); 30] = [
 	("app_build_settings", "SET NULL"),
 	("application_moves", "SET NULL"),
 	("applications", "RESTRICT"),
