@@ -414,6 +414,6 @@ async fn foreign_story(podman: Podman, socket: String) {
 		tokio::time::sleep(Duration::from_millis(300)).await;
 	}
 	for _ in 0..8 {
-		assert_eq!(ask().await.as_deref(), Some("own\n"));
+		assert_eq!(ask().await.as_deref(), Some("own"));
 	}
 }
