@@ -144,12 +144,11 @@ impl Status for DatabaseStatus {
 
 	fn tone(self) -> Tone {
 		match self {
-			Self::Pending => Tone::Progress,
+			Self::Pending | Self::Upgrading => Tone::Progress,
 			Self::Running => Tone::Success,
 			Self::Stopped => Tone::Neutral,
 			Self::Failed => Tone::Danger,
 			Self::Deleting => Tone::Warning,
-			Self::Upgrading => Tone::Progress,
 		}
 	}
 

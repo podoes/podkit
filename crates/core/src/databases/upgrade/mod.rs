@@ -339,6 +339,10 @@ pub async fn run_preflight(
 /// # Errors
 /// As [`run_preflight`]; `Conflict` for a block, an unacknowledged warning, a job already
 /// waiting or a second copy still kept; `QuotaExceeded`.
+#[allow(
+	clippy::too_many_lines,
+	reason = "the checks, the row and the audit of one request, in order"
+)]
 pub async fn start(
 	s: &AppState,
 	user: UserId,

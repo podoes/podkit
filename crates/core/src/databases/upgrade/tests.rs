@@ -469,6 +469,16 @@ async fn an_upgrade_copies_into_a_new_volume_and_serves_from_it(db: PgPool) {
 	assert_eq!(status["phase"], "done");
 	assert_eq!(status["kept_version"], "17");
 	assert_eq!(status["can_roll_back"], true);
+	// The old copy counts as disk: 1 GB of data.
+	let used = crate::quotas::service::used(
+		&f.db,
+		crate::ids::TeamId(f.team),
+		crate::quotas::QuotaKind::DiskMb,
+		OffsetDateTime::now_utc(),
+	)
+	.await
+	.unwrap();
+	assert_eq!(used, 1024);
 	let days: i32 = sqlx::query_scalar(
 		"SELECT ROUND(EXTRACT(EPOCH FROM kept_until - NOW()) / 86400)::int FROM database_upgrades",
 	)

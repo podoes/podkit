@@ -364,12 +364,11 @@ impl Writer {
 						.bind(n)
 						.execute(open)
 						.await;
-					match written {
-						Ok(_) => acknowledged.lock().unwrap().push(n),
-						Err(_) => {
-							*refused.lock().unwrap() += 1;
-							connection = None;
-						}
+					if written.is_ok() {
+						acknowledged.lock().unwrap().push(n);
+					} else {
+						*refused.lock().unwrap() += 1;
+						connection = None;
 					}
 				}
 			}
@@ -715,6 +714,10 @@ async fn upgrade_live_of_an_archiving_database_backs_up_first_and_restores_after
 	}
 }
 
+#[allow(
+	clippy::too_many_lines,
+	reason = "one scenario, in the order it happens"
+)]
 async fn archiving(live: &Live, made: &mut Vec<i64>) {
 	sqlx::query(
 		"INSERT INTO backup_targets

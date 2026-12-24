@@ -593,41 +593,8 @@ async fn run_inner(
 
 	let source = source_name(id);
 	let target = target_name(id);
-	let labels = vec![(LABEL.to_owned(), id.to_string())];
 	log(tx, "starting the old server with no network").await?;
-	podman
-		.create_container(ContainerSpec {
-			name: source.clone(),
-			image: req.old_image.clone(),
-			command: Some(
-				[
-					"postgres",
-					"-c",
-					"listen_addresses=127.0.0.1",
-					"-c",
-					"default_transaction_read_only=on",
-					"-c",
-					"autovacuum=off",
-					"-c",
-					"archive_mode=off",
-				]
-				.map(str::to_owned)
-				.to_vec(),
-			),
-			labels: labels.clone(),
-			binds: vec![format!("{}:{}", req.old_volume, req.old_data_path)],
-			memory_bytes: req.memory_bytes,
-			stop_timeout_s: Some(STOP_TIMEOUT_S.unsigned_abs()),
-			no_network: true,
-			..Default::default()
-		})
-		.await
-		.map_err(|e| format!("cannot create the old server: {e}"))?;
-	podman
-		.start(&source)
-		.await
-		.map_err(|e| format!("cannot start the old server: {e}"))?;
-	wait_ready(&podman, &source, "5432").await?;
+	start_source(&podman, req, &source).await?;
 	let old = Server {
 		container: &source,
 		port: "5432",
@@ -644,34 +611,7 @@ async fn run_inner(
 	}
 
 	log(tx, "starting the new server on an empty volume").await?;
-	podman
-		.create_container(ContainerSpec {
-			name: target.clone(),
-			image: req.new_image.clone(),
-			env: [
-				("POSTGRES_USER", req.user.as_str()),
-				("POSTGRES_PASSWORD", &req.password),
-				// The dump creates the other databases itself.
-				("POSTGRES_DB", "postgres"),
-				// The source holds 5432 of the shared loopback.
-				("PGPORT", "5433"),
-			]
-			.map(|(k, v)| (k.to_owned(), v.to_owned()))
-			.to_vec(),
-			labels,
-			binds: vec![format!("{}:{}", req.new_volume, req.new_data_path)],
-			memory_bytes: req.memory_bytes,
-			stop_timeout_s: Some(STOP_TIMEOUT_S.unsigned_abs()),
-			network_of: Some(source.clone()),
-			..Default::default()
-		})
-		.await
-		.map_err(|e| format!("cannot create the new server: {e}"))?;
-	podman
-		.start(&target)
-		.await
-		.map_err(|e| format!("cannot start the new server: {e}"))?;
-	wait_ready(&podman, &target, "5433").await?;
+	start_target(&podman, req, &target, &source).await?;
 
 	log(tx, "copying every database, role and setting").await?;
 	let env = [
@@ -716,6 +656,81 @@ async fn run_inner(
 			.map_err(|e| format!("stopping {name} failed: {e}"))?;
 	}
 	remove_containers(&podman, id).await
+}
+
+/// The old server on its own volume, reachable by nobody: no network, and no SQL session
+/// writes.
+async fn start_source(podman: &Podman, req: &UpgradeRunRequest, name: &str) -> Result<(), String> {
+	podman
+		.create_container(ContainerSpec {
+			name: name.to_owned(),
+			image: req.old_image.clone(),
+			command: Some(
+				[
+					"postgres",
+					"-c",
+					"listen_addresses=127.0.0.1",
+					"-c",
+					"default_transaction_read_only=on",
+					"-c",
+					"autovacuum=off",
+					"-c",
+					"archive_mode=off",
+				]
+				.map(str::to_owned)
+				.to_vec(),
+			),
+			labels: vec![(LABEL.to_owned(), req.database_id.to_string())],
+			binds: vec![format!("{}:{}", req.old_volume, req.old_data_path)],
+			memory_bytes: req.memory_bytes,
+			stop_timeout_s: Some(STOP_TIMEOUT_S.unsigned_abs()),
+			no_network: true,
+			..Default::default()
+		})
+		.await
+		.map_err(|e| format!("cannot create the old server: {e}"))?;
+	podman
+		.start(name)
+		.await
+		.map_err(|e| format!("cannot start the old server: {e}"))?;
+	wait_ready(podman, name, "5432").await
+}
+
+/// The new server on its empty volume, in the old one's network.
+async fn start_target(
+	podman: &Podman,
+	req: &UpgradeRunRequest,
+	name: &str,
+	source: &str,
+) -> Result<(), String> {
+	podman
+		.create_container(ContainerSpec {
+			name: name.to_owned(),
+			image: req.new_image.clone(),
+			env: [
+				("POSTGRES_USER", req.user.as_str()),
+				("POSTGRES_PASSWORD", &req.password),
+				// The dump creates the other databases itself.
+				("POSTGRES_DB", "postgres"),
+				// The source holds 5432 of the shared loopback.
+				("PGPORT", "5433"),
+			]
+			.map(|(k, v)| (k.to_owned(), v.to_owned()))
+			.to_vec(),
+			labels: vec![(LABEL.to_owned(), req.database_id.to_string())],
+			binds: vec![format!("{}:{}", req.new_volume, req.new_data_path)],
+			memory_bytes: req.memory_bytes,
+			stop_timeout_s: Some(STOP_TIMEOUT_S.unsigned_abs()),
+			network_of: Some(source.to_owned()),
+			..Default::default()
+		})
+		.await
+		.map_err(|e| format!("cannot create the new server: {e}"))?;
+	podman
+		.start(name)
+		.await
+		.map_err(|e| format!("cannot start the new server: {e}"))?;
+	wait_ready(podman, name, "5433").await
 }
 
 /// Copies the database into its new volume.

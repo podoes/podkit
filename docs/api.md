@@ -250,6 +250,8 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 
 `PUT …/databases/{id}/pooler` turns PgBouncer on for a Postgres database, `DELETE` turns it off; the connection then has `pooled_url` beside `internal_url`. See [Connection pooling](pooling.md).
 
+`POST …/databases/{id}/upgrade` moves a Postgres database to a newer major version; see [Postgres major version upgrades](database-upgrades.md).
+
 ## External resources
 
 See [external-resources.md](external-resources.md). Under
