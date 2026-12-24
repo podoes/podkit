@@ -372,6 +372,104 @@ async fn a_prune_sends_what_was_chosen_keeps_rollback_images_and_is_recorded(db:
 	assert_eq!(diff["volumes"], json!(["orphan"]));
 }
 
+/// The agent is told only about images that can run on its host: what is placed there, and what
+/// the teams that own or borrow it could bring there.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_server_is_not_told_another_teams_images(db: PgPool) {
+	let w = World::new(db).await;
+	let server = w.remote(w.bob_team).await;
+	let (carol, carol_team) = user_with_team(&w.app, "carol").await;
+	sqlx::query("INSERT INTO server_grants (server_id, team_id) VALUES ($1, $2)")
+		.bind(server)
+		.bind(carol_team)
+		.execute(&w.db)
+		.await
+		.unwrap();
+
+	// Every team's resources are on its `local` server, which is not this host.
+	for (id, team, session, name) in [
+		(6101, w.admin_team, &w.admin, "alice"),
+		(6102, w.bob_team, &w.bob, "bob"),
+		(6103, carol_team, &carol, "carol"),
+	] {
+		let (s, project) = w
+			.call(
+				"POST",
+				&format!("/api/v1/teams/{team}/projects"),
+				session,
+				Some(json!({ "name": name, "slug": name })),
+			)
+			.await;
+		assert!(s.is_success(), "{project}");
+		let project = project["id"].as_i64().unwrap();
+		sqlx::query(
+			"INSERT INTO applications
+				(id, project_id, server_id, name, slug, repo_url, source, image, container_port)
+			VALUES ($1, $2, $3, $4, $4, '', 'image', $4 || '/app:1', 3000)",
+		)
+		.bind(id)
+		.bind(project)
+		.bind(tests::server_id(&w.db, team).await)
+		.bind(name)
+		.execute(&w.db)
+		.await
+		.unwrap();
+		tests::insert_deployment(
+			&w.db,
+			id,
+			id + 1000,
+			"stopped",
+			Some(&format!("{name}/rollback:1")),
+			None,
+		)
+		.await;
+		let (s, stack) = w
+			.call(
+				"POST",
+				&format!("/api/v1/teams/{team}/projects/{project}/stacks"),
+				session,
+				Some(json!({
+					"name": "shop", "server_id": tests::server_id(&w.db, team).await,
+					"compose_yaml": format!("services:\n  web:\n    image: {name}/stack:1\n"),
+				})),
+			)
+			.await;
+		assert!(s.is_success(), "{stack}");
+	}
+
+	let url = World::url(w.bob_team, server, "/reclaimable");
+	let (s, body) = w.call("GET", &url, &w.bob, None).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	let asked = w.asked();
+	let sent: Value = serde_json::from_str(
+		asked
+			.last()
+			.unwrap()
+			.split_once("/v1/host/reclaimable ")
+			.unwrap()
+			.1,
+	)
+	.unwrap();
+	let mut kept: Vec<&str> = sent["keep_images"]
+		.as_array()
+		.unwrap()
+		.iter()
+		.filter_map(Value::as_str)
+		.collect();
+	kept.sort_unstable();
+	assert_eq!(
+		kept,
+		[
+			"bob/app:1",
+			"bob/rollback:1",
+			"bob/stack:1",
+			"carol/app:1",
+			"carol/rollback:1",
+			"carol/stack:1",
+		]
+	);
+}
+
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_action_names_a_full_id_is_recorded_and_an_old_agent_is_named(db: PgPool) {
 	let w = World::new(db).await;
