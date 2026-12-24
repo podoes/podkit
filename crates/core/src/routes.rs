@@ -108,6 +108,10 @@ pub async fn routes_with(
 		.nest("/teams/{team_id}/notifications", notifications::router())
 		.nest("/teams/{team_id}/uptime", uptime::router())
 		.nest("/teams/{team_id}/terminal", terminal::router())
+		.nest(
+			"/teams/{team_id}/database-data",
+			databases::data::settings_router(),
+		)
 		.nest("/teams/{team_id}/logs", log_search::router())
 		.nest("/teams/{team_id}/tailscale", tailscale::router())
 		.nest(&format!("{APP}/tailscale"), tailscale::application_router())
