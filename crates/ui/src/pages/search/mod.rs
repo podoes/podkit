@@ -21,7 +21,7 @@ use crate::pages::{databases, models};
 use crate::shell::nav;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
-use podkit_core::ids::{ApplicationId, DatabaseId, ModelId, TeamId};
+use podkit_core::ids::{ApplicationId, BucketId, DatabaseId, ModelId, TeamId};
 use podkit_core::search::{Hit, Kind};
 use podkit_core::state::AppState;
 
@@ -85,6 +85,7 @@ fn groups(ctx: &TeamCtx, q: &str, hits: &[Hit]) -> Vec<Group> {
 		Kind::Database,
 		Kind::Model,
 		Kind::Volume,
+		Kind::Bucket,
 		Kind::Server,
 	]
 	.into_iter()
@@ -194,6 +195,7 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 		Kind::Model => "Model",
 		Kind::Volume => "Volume",
 		Kind::External => "External resource",
+		Kind::Bucket => "Storage bucket",
 		Kind::Server => "Server",
 	};
 	let mut detail = kind.to_owned();
@@ -223,6 +225,10 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 		(Kind::Volume, Some(project)) => (
 			"hard-drive",
 			format!("/teams/{team}/projects/{project}/volumes/{}", hit.id),
+		),
+		(Kind::Bucket, Some(project)) => (
+			"archive",
+			crate::pages::buckets::url(team, project, BucketId(hit.id)),
 		),
 		(Kind::Server, _) => ("server", format!("/teams/{team}/servers/{}", hit.id)),
 		// A resource always has its project; one that somehow does not goes to the team.

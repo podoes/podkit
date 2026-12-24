@@ -620,7 +620,7 @@ async fn remove_target(
 	ctx: TeamCtx,
 	Path((_, target)): Path<(TeamId, BackupTargetId)>,
 ) -> Response {
-	match targets::remove(&s.db, ctx.user.id, ctx.team.id, target).await {
+	match targets::remove(&s, ctx.user.id, ctx.team.id, target).await {
 		Ok(_) => sse::redirect(&targets_url(ctx.team.id)).into_response(),
 		Err(e) => sse::signals(&json!({ "_delete_error": error::message(&e) })).into_response(),
 	}

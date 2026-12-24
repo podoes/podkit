@@ -222,6 +222,23 @@ async fn needs_redeploy(
 	Ok(out)
 }
 
+/// Asks the engine again what it holds, when someone looks and the last answer is a minute old.
+/// There is no timer: each question runs a command in the container.
+pub(crate) async fn remeasure(s: &AppState, bucket: &Bucket) -> AppResult<()> {
+	let due = sqlx::query(
+		"UPDATE buckets SET used_at = NOW() WHERE id = $1 AND status = 'running'
+			AND (used_at IS NULL OR used_at < NOW() - INTERVAL '1 minute')",
+	)
+	.bind(bucket.id)
+	.execute(&s.db)
+	.await?
+	.rows_affected();
+	if due > 0 {
+		run::enqueue(s, JobKind::BucketConfigure, bucket).await?;
+	}
+	Ok(())
+}
+
 /// One bucket with what refers to it; needs `read bucket`.
 ///
 /// # Errors
@@ -235,6 +252,7 @@ pub async fn get(
 ) -> AppResult<Detail> {
 	authorize(&s.db, user, team, Action::Read, Resource::Bucket).await?;
 	let bucket = scoped(&s.db, team, project, id).await?;
+	remeasure(s, &bucket).await?;
 	let server = sqlx::query_scalar("SELECT name::TEXT FROM servers WHERE id = $1")
 		.bind(bucket.server_id)
 		.fetch_one(&s.db)

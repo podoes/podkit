@@ -10,6 +10,7 @@ use maud::{Markup, html};
 use super::components::Tone;
 use super::sse::js_string;
 use podkit_core::backups::BackupStatus;
+use podkit_core::buckets::BucketStatus;
 use podkit_core::databases::DatabaseStatus;
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::environments::clone::CloneStatus;
@@ -270,6 +271,32 @@ impl Status for StackStatus {
 			Self::Deploying | Self::Deleting => true,
 			Self::Pending | Self::Running | Self::Stopped | Self::Failed => false,
 		}
+	}
+}
+
+impl Status for BucketStatus {
+	fn label(self) -> &'static str {
+		match self {
+			Self::Pending => "Pending",
+			Self::Running => "Running",
+			Self::Stopped => "Stopped",
+			Self::Failed => "Failed",
+			Self::Deleting => "Deleting",
+		}
+	}
+
+	fn tone(self) -> Tone {
+		match self {
+			Self::Pending => Tone::Progress,
+			Self::Running => Tone::Success,
+			Self::Stopped => Tone::Neutral,
+			Self::Failed => Tone::Danger,
+			Self::Deleting => Tone::Warning,
+		}
+	}
+
+	fn in_flight(self) -> bool {
+		matches!(self, Self::Pending | Self::Deleting)
 	}
 }
 

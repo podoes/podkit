@@ -119,6 +119,35 @@ fn key_ids(list: &Value) -> Vec<&str> {
 		.collect()
 }
 
+/// A data volume a deleted or restored bucket left already holds a bucket under another name:
+/// it is renamed, so its objects are the new bucket's.
+async fn adopt(docker: &Docker, container: &str, alias: &str) -> Result<(), String> {
+	let held = admin(docker, container, "ListBuckets", &json!({})).await?;
+	let Some([only]) = held.as_array().map(Vec::as_slice) else {
+		return Ok(());
+	};
+	let (Some(id), old) = (only["id"].as_str(), only["globalAliases"].as_array()) else {
+		return Ok(());
+	};
+	admin(
+		docker,
+		container,
+		"AddBucketAlias",
+		&json!({ "bucketId": id, "globalAlias": alias }),
+	)
+	.await?;
+	for old in old.into_iter().flatten() {
+		admin(
+			docker,
+			container,
+			"RemoveBucketAlias",
+			&json!({ "bucketId": id, "globalAlias": old }),
+		)
+		.await?;
+	}
+	Ok(())
+}
+
 /// Makes the engine match `setup`.
 ///
 /// # Errors
@@ -140,6 +169,10 @@ pub async fn apply(
 	};
 	let by_name = json!({ "globalAlias": setup.web_alias });
 	let mut bucket = admin(docker, container, "GetBucketInfo", &by_name).await;
+	if bucket.is_err() {
+		adopt(docker, container, &setup.web_alias).await?;
+		bucket = admin(docker, container, "GetBucketInfo", &by_name).await;
+	}
 	if bucket.is_err() {
 		let mut tries = 0;
 		bucket = loop {

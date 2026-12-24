@@ -18,6 +18,8 @@ CREATE TABLE buckets (
 	status_message TEXT,
 	container_id VARCHAR(128),
 	used_bytes BIGINT,
+	-- When the engine was last asked, so that looking at a bucket asks it once a minute.
+	used_at TIMESTAMPTZ,
 	public VARCHAR(8) NOT NULL DEFAULT 'off' CHECK (public IN ('off', 'api', 'read')),
 	domain VARCHAR(255) CONSTRAINT buckets_domain_key UNIQUE,
 	public_prefix VARCHAR(128) NOT NULL DEFAULT '',

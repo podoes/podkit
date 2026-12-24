@@ -105,13 +105,16 @@ impl<'a> Cx<'a> {
 			ResourceKind::Stack => format!("{base}/stacks/{}", key.id),
 			ResourceKind::Volume => format!("{base}/volumes/{}", key.id),
 			ResourceKind::External => format!("{base}/external/{}", key.id),
+			ResourceKind::Bucket => format!("{base}/buckets/{}", key.id),
 			// The page of the domain, under the application of the route that names it.
 			ResourceKind::Domain => self
 				.graph
 				.node(key)
 				.and_then(|n| n.domain.as_ref())
-				.map_or_else(String::new, |d| {
-					format!("{}/domains/{}", self.node_href(d.app), key.id)
+				.map_or_else(String::new, |d| match d.app.kind {
+					// A bucket's domain is set on the bucket's page.
+					ResourceKind::Bucket => self.node_href(d.app),
+					_ => format!("{}/domains/{}", self.node_href(d.app), key.id),
 				}),
 		}
 	}

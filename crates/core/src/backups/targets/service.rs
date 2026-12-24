@@ -262,11 +262,12 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Back
 /// their target and backups made to it keep their rows but can no longer be restored. Caller
 /// must hold `delete backup` on the team.
 pub async fn remove(
-	db: &PgPool,
+	s: &AppState,
 	user: UserId,
 	team: TeamId,
 	id: BackupTargetId,
 ) -> AppResult<BackupTargetId> {
+	let db = &s.db;
 	authorize(db, user, team, Action::Delete, Resource::Backup).await?;
 	let target = scope::backup_target(db, team, id).await?;
 	let archiving: Vec<String> = sqlx::query_scalar(
@@ -281,6 +282,11 @@ pub async fn remove(
 			archiving.join(", ")
 		)));
 	}
+	let bucket: Option<crate::ids::BucketId> =
+		sqlx::query_scalar("SELECT bucket_id FROM backup_targets WHERE id = $1")
+			.bind(target.id)
+			.fetch_one(db)
+			.await?;
 	sqlx::query!(
 		"DELETE FROM backup_targets WHERE id = $1",
 		target.id as BackupTargetId,
@@ -296,6 +302,12 @@ pub async fn remove(
 		Diff::new().set("name", target.name.clone()),
 	)
 	.await;
+	// The bucket it wrote into stops taking its key.
+	if let Some(id) = bucket
+		&& let Some(bucket) = crate::buckets::find(db, id).await?
+	{
+		crate::buckets::run::enqueue(s, crate::jobs::JobKind::BucketConfigure, &bucket).await?;
+	}
 	Ok(target.id)
 }
 

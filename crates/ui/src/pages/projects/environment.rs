@@ -28,7 +28,7 @@ use crate::charts::{sparkline, trend};
 use crate::components::{
 	BUTTON_DANGER, Current, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Tone, Variant,
 	button_class, dialog, dialog_cancel, dropdown_menu, empty_state, icon, menu_label,
-	menu_separator, security_badge, skeleton_row, soon_tag, stepper,
+	menu_separator, security_badge, skeleton_row, stepper,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -38,6 +38,8 @@ use crate::sse::js_string;
 use crate::status::poll;
 use crate::{error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::buckets::Bucket;
+use podkit_core::buckets::service as buckets;
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::stages::{self, Stages};
 use podkit_core::environments;
@@ -283,6 +285,7 @@ fn resource_href(team: TeamId, project: ProjectId, card: &ResourceCard) -> Strin
 		ResourceKind::External => {
 			format!("{}/external/{}", project_url(team, project), card.id)
 		}
+		ResourceKind::Bucket => format!("{}/buckets/{}", project_url(team, project), card.id),
 		// An environment's cards hold no domains.
 		ResourceKind::Domain => project_url(team, project),
 	}
@@ -365,7 +368,10 @@ const fn subject_of(card: &ResourceCard) -> Option<Subject> {
 		ResourceKind::Database => Subject::Database(podkit_core::ids::DatabaseId(card.id)),
 		ResourceKind::Model => Subject::Model(podkit_core::ids::ModelId(card.id)),
 		ResourceKind::Stack => Subject::Stack(podkit_core::ids::StackId(card.id)),
-		ResourceKind::Volume | ResourceKind::External | ResourceKind::Domain => return None,
+		ResourceKind::Volume
+		| ResourceKind::External
+		| ResourceKind::Bucket
+		| ResourceKind::Domain => return None,
 	})
 }
 
@@ -403,9 +409,10 @@ struct Listing<'a> {
 struct Beside {
 	volumes: Vec<Summary>,
 	external: Vec<external_resources::Summary>,
+	buckets: Vec<Bucket>,
 }
 
-/// The environment's volumes and external resources, for someone who may read them.
+/// The environment's volumes, external resources and buckets, for someone who may read them.
 async fn beside_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Beside {
 	let (user, team, project) = (ctx.user.id, ctx.team.id, view.project.id);
 	let environment = Some(view.environment.id);
@@ -414,6 +421,9 @@ async fn beside_of(s: &AppState, ctx: &TeamCtx, view: &EnvironmentView) -> Besid
 			.await
 			.unwrap_or_default(),
 		external: external_resources::list_in_project(s, user, team, project, environment)
+			.await
+			.unwrap_or_default(),
+		buckets: buckets::list_in_project(s, user, team, project, environment)
 			.await
 			.unwrap_or_default(),
 	}
@@ -584,29 +594,26 @@ fn skeleton_rows() -> Markup {
 	}
 }
 
-/// What another part of podkit will list in a panel, marked so it is never taken for a
-/// resource.
-fn soon_row(icon_name: &str, title: &str, what: &str) -> Markup {
-	html! {
-		li class="ui-res-soon" {
-			span class="ui-res-tile" aria-hidden="true" { (icon(icon_name)) }
-			span class="ui-res-soon-t" { (title) }
-			span class="ui-res-soon-w" { (what) }
-			(soon_tag())
-		}
-	}
+/// The buckets the search box keeps; the type filter picks among the other resources.
+fn shown_buckets<'a>(list: &Listing<'a>, filter: &Filter) -> Vec<&'a Bucket> {
+	let q = filter.q.to_lowercase();
+	list.beside
+		.buckets
+		.iter()
+		.filter(|b| filter.kind.is_none() && b.name.contains(&q))
+		.collect()
 }
 
-/// A panel of rows: the databases, or the models. `soon` is the row for what is coming.
+/// A panel of rows: the databases and buckets, or the models. `extra` is rows of its own.
 fn rows_panel(
 	list: &Listing<'_>,
 	title: &str,
 	note: Option<&Markup>,
 	cards: &[(usize, &ResourceCard)],
-	soon: Option<&Markup>,
+	extra: Option<&Markup>,
 ) -> Markup {
 	html! {
-		@if !cards.is_empty() || soon.is_some() {
+		@if !cards.is_empty() || extra.is_some() {
 			section class="ui-card ui-res-panel" aria-label=(title) {
 				div class="ui-res-panel-h" {
 					h2 class="ui-card-title" { (title) }
@@ -616,7 +623,7 @@ fn rows_panel(
 					@for (i, card) in cards {
 						(resource(list, card, *i, true))
 					}
-					@if let Some(soon) = soon { (soon) }
+					@if let Some(extra) = extra { (extra) }
 				}
 			}
 		}
@@ -693,11 +700,12 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 					}
 					// A filtered list shows only what matched; otherwise both panels stand,
 					// so what is coming is where it will be.
-					@if !filter.is_active() || !databases.is_empty() || !models.is_empty() {
+					@let shown_buckets = shown_buckets(list, filter);
+					@if !databases.is_empty() || !models.is_empty() || !shown_buckets.is_empty() {
 						div class="ui-res-panels" {
-							@let data_soon = (!filter.is_active())
-								.then(|| soon_row("archive", "Buckets", "Object storage"));
-							(rows_panel(list, "Data", backup_note(list, &databases).as_ref(), &databases, data_soon.as_ref()))
+							@let bucket_rows = (!shown_buckets.is_empty())
+								.then(|| crate::pages::buckets::rows(ctx.team.id, view.project.id, &shown_buckets));
+							(rows_panel(list, "Data", backup_note(list, &databases).as_ref(), &databases, bucket_rows.as_ref()))
 							(rows_panel(list, "Models", None, &models, None))
 						}
 					}

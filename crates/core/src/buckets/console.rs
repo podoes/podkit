@@ -19,6 +19,7 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::auth::tokens::require_reveal;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BucketId, ProjectId, TeamId, UserId};
+use crate::jobs::JobKind;
 use crate::state::AppState;
 use crate::throttle;
 
@@ -232,7 +233,7 @@ pub async fn upload(
 		.sign(SIGNATURE_TTL);
 	send(s, &open, "PUT", &url, Some(content)).await?;
 	audit_object(s, user, team, project, &open.bucket, "bucket.object.upload", key).await;
-	Ok(())
+	run::enqueue(s, JobKind::BucketConfigure, &open.bucket).await
 }
 
 /// Deletes one object; needs `update bucket`.
@@ -254,7 +255,7 @@ pub async fn delete(
 		.sign(SIGNATURE_TTL);
 	send(s, &open, "DELETE", &url, None).await?;
 	audit_object(s, user, team, project, &open.bucket, "bucket.object.delete", key).await;
-	Ok(())
+	run::enqueue(s, JobKind::BucketConfigure, &open.bucket).await
 }
 
 async fn audit_object(
