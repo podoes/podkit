@@ -8,7 +8,7 @@ podkit ships five built-in roles, the same in every team and never editable, and
 | --- | --- |
 | **Owner** | Everything, including deleting the team. |
 | **Admin** | Everything an Owner can do except ending the team. See below. |
-| **Developer** | Builds and runs what the team deploys. Reads the rest. |
+| **Developer** | Builds and runs what the team deploys. Reads the rest, except [host containers](containers.md). |
 | **Member** | Reads. The role an invite or an added member gets unless you pick another. |
 | **Viewer** | The same permissions as Member, named for intent. A test keeps the two identical. |
 
@@ -50,6 +50,7 @@ Each cell lists the actions the role has on the resource, as `CRUD`: **C**reate,
 | External resources | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
 | Sandboxes | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
 | Database upgrades | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Host containers | `CRUD` | `CRUD` | `----` | `----` | `----` |
 <!-- matrix:end -->
 
 Choices behind the table:

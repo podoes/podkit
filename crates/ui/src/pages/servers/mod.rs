@@ -25,6 +25,9 @@ pub(crate) use usage::percent;
 mod contents;
 mod drain;
 mod grants;
+mod host;
+#[cfg(test)]
+mod host_tests;
 mod key_picker;
 mod list;
 mod monitoring;
@@ -40,6 +43,7 @@ pub fn router() -> Router<AppState> {
 		.merge(list::router())
 		.merge(detail::router())
 		.merge(contents::router())
+		.merge(host::router())
 		.merge(settings_page::router())
 		.merge(drain::router())
 		.merge(grants::router())

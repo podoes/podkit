@@ -16,10 +16,12 @@ use crate::auth::tokens::{Grant, Scope};
 use crate::deployments;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
-	ApplicationId, DatabaseId, ProjectId, SandboxId, StackId, TeamId, TerminalSessionId, UserId,
+	ApplicationId, DatabaseId, ProjectId, SandboxId, ServerId, StackId, TeamId, TerminalSessionId,
+	UserId,
 };
 use crate::sandboxes;
 use crate::scope;
+use crate::servers::host;
 use crate::stacks;
 use crate::state::AppState;
 
@@ -32,6 +34,8 @@ pub enum Subject {
 	Stack(StackId, String),
 	/// `sandbox-9`: a team's, in no project.
 	Sandbox(SandboxId),
+	/// `host-4-<full id>`: a container on server 4 that podkit did not make.
+	Host(ServerId, String),
 }
 
 impl Subject {
@@ -42,6 +46,17 @@ impl Subject {
 			"app" => Some(Self::App(ApplicationId(number(rest)?))),
 			"database" => Some(Self::Database(DatabaseId(number(rest)?))),
 			"sandbox" => Some(Self::Sandbox(SandboxId(number(rest)?))),
+			"host" => {
+				let (server, container) = rest.split_once('-')?;
+				proto::host::is_full_id(container)
+					.then(|| {
+						Self::Host(
+							ServerId(number(server).unwrap_or_default()),
+							container.to_owned(),
+						)
+					})
+					.filter(|_| number(server).is_some())
+			}
 			"stack" => {
 				let (id, service) = rest.split_once('-')?;
 				let ok = !service.is_empty()
@@ -65,6 +80,7 @@ impl Subject {
 			Self::Database(id) => format!("database-{id}"),
 			Self::Stack(id, service) => format!("stack-{id}-{service}"),
 			Self::Sandbox(id) => format!("sandbox-{id}"),
+			Self::Host(server, container) => format!("host-{server}-{container}"),
 		}
 	}
 
@@ -74,6 +90,7 @@ impl Subject {
 			Self::Database(_) => "database",
 			Self::Stack(..) => "stack",
 			Self::Sandbox(_) => "sandbox",
+			Self::Host(..) => "host_container",
 		}
 	}
 }
@@ -93,6 +110,8 @@ pub struct Prepared {
 	project: Option<ProjectId>,
 	server: crate::servers::Server,
 	container: String,
+	/// Where the agent serves this container: `/v1/containers` or the host view's.
+	agent_path: &'static str,
 	kind: &'static str,
 	target_id: i64,
 	name: String,
@@ -155,6 +174,9 @@ pub async fn prepare(
 	// Everything but a sandbox lives in a project.
 	let in_project = || project.ok_or(ServerError::NotFound);
 	let (server_id, container, target_id, name, service) = match subject {
+		Subject::Host(server, container) => {
+			host_container(s, caller, team, *server, container).await?
+		}
 		Subject::Sandbox(id) => {
 			authorize(&s.db, caller.user, team, Action::Create, Resource::Sandbox).await?;
 			let sandbox = sandboxes::find(&s.db, team, *id)
@@ -216,11 +238,35 @@ pub async fn prepare(
 		project,
 		server,
 		container,
+		agent_path: if matches!(subject, Subject::Host(..)) {
+			"/v1/host/containers"
+		} else {
+			"/v1/containers"
+		},
 		kind: subject.kind(),
 		target_id,
 		name,
 		service,
 	})
+}
+
+/// A container podkit did not make, as [`prepare`] takes it: refused here, before anything is
+/// recorded, when the caller may not reach the host or it is podkit's.
+async fn host_container(
+	s: &AppState,
+	caller: &Caller,
+	team: TeamId,
+	server: ServerId,
+	container: &str,
+) -> AppResult<(ServerId, Option<String>, i64, String, Option<String>)> {
+	let found = host::inspect(s, caller, team, server, container, false).await?;
+	Ok((
+		server,
+		Some(found.id.clone()),
+		server.0,
+		found.name,
+		Some(found.id),
+	))
 }
 
 /// Connects to the container's agent and records the start.
@@ -235,7 +281,9 @@ pub async fn open(
 	rows: u16,
 ) -> AppResult<(Session, AgentTerminal)> {
 	let client = s.agents.client(s, &prepared.server).await?;
-	let agent = client.terminal(&prepared.container, cols, rows).await?;
+	let agent = client
+		.terminal(prepared.agent_path, &prepared.container, cols, rows)
+		.await?;
 
 	let record = sqlx::query_scalar!(
 		"SELECT terminal_record FROM teams WHERE id = $1",

@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use bollard::query_parameters::{CreateImageOptions, WaitContainerOptions};
 use futures_util::StreamExt as _;
+use reqwest::Method;
 use serde_json::{Map, Value, json};
 use tracing::{debug, info, warn};
 
@@ -314,12 +315,17 @@ impl Podman {
 	/// # Errors
 	/// Podman rejects it.
 	pub async fn init(&self, name: &str) -> Result<(), PodmanError> {
-		self.libpod(&format!("containers/{name}/init"), None)
+		self.libpod(Method::POST, &format!("containers/{name}/init"), None)
 			.await?;
 		Ok(())
 	}
 
-	async fn libpod(&self, path: &str, body: Option<&Value>) -> Result<Value, PodmanError> {
+	pub(crate) async fn libpod(
+		&self,
+		method: Method,
+		path: &str,
+		body: Option<&Value>,
+	) -> Result<Value, PodmanError> {
 		let socket = self.socket().ok_or_else(|| {
 			PodmanError::Invalid("no Podman socket for the libpod API".to_owned())
 		})?;
@@ -329,7 +335,7 @@ impl Podman {
 			.timeout(Duration::from_secs(podman::REQUEST_TIMEOUT_SECS))
 			.build()
 			.map_err(transport)?
-			.post(format!("http://podman/v4.0.0/libpod/{path}"));
+			.request(method, format!("http://podman/v4.0.0/libpod/{path}"));
 		if let Some(body) = body {
 			request = request.json(body);
 		}
@@ -352,7 +358,9 @@ impl Podman {
 	}
 
 	async fn libpod_create(&self, body: &Value) -> Result<String, PodmanError> {
-		let mut answer = self.libpod("containers/create", Some(body)).await?;
+		let mut answer = self
+			.libpod(Method::POST, "containers/create", Some(body))
+			.await?;
 		match answer["Id"].take() {
 			Value::String(id) => Ok(id),
 			_ => Err(PodmanError::Build(

@@ -287,6 +287,34 @@ impl Session {
 		Ok(text)
 	}
 
+	/// Whether `needle` arrives on an event stream that does not end by itself.
+	pub async fn first_events(&self, path: &str, needle: &str) -> Result<bool> {
+		let mut r = cli::client()
+			.get(format!("{}{path}", self.base))
+			.header("datastar-request", "true")
+			.header("cookie", &self.cookie)
+			.send()
+			.await
+			.with_context(|| format!("GET {path}"))?;
+		let status = r.status();
+		if !status.is_success() {
+			bail!("GET {path}: {status}");
+		}
+		let mut seen = String::new();
+		let read = async {
+			while let Some(chunk) = r.chunk().await? {
+				seen.push_str(&String::from_utf8_lossy(&chunk));
+				if seen.contains(needle) {
+					return Ok::<_, anyhow::Error>(true);
+				}
+			}
+			Ok(false)
+		};
+		tokio::time::timeout(std::time::Duration::from_secs(10), read)
+			.await
+			.unwrap_or(Ok(false))
+	}
+
 	/// POST a form's signals to a page, as the page's own script does; the event stream that
 	/// answers.
 	pub async fn post(&self, path: &str, signals: &Value) -> Result<String> {

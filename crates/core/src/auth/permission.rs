@@ -63,10 +63,11 @@ pub enum Resource {
 	ExternalResource,
 	Sandbox,
 	DatabaseUpgrade,
+	HostContainer,
 }
 
 impl Resource {
-	pub const ALL: [Self; 31] = [
+	pub const ALL: [Self; 32] = [
 		Self::Team,
 		Self::Project,
 		Self::Membership,
@@ -98,6 +99,7 @@ impl Resource {
 		Self::ExternalResource,
 		Self::Sandbox,
 		Self::DatabaseUpgrade,
+		Self::HostContainer,
 	];
 
 	pub fn parse(raw: &str) -> Option<Self> {
@@ -138,6 +140,7 @@ impl Resource {
 			Self::ExternalResource => "External resources",
 			Self::Sandbox => "Sandboxes",
 			Self::DatabaseUpgrade => "Database upgrades",
+			Self::HostContainer => "Host containers",
 		}
 	}
 
@@ -174,6 +177,7 @@ impl Resource {
 			Self::ExternalResource => "external_resource",
 			Self::Sandbox => "sandbox",
 			Self::DatabaseUpgrade => "database_upgrade",
+			Self::HostContainer => "host_container",
 		}
 	}
 }
@@ -186,6 +190,10 @@ pub fn describe(action: Action, resource: Resource) -> String {
 		(Action::Create, Resource::DatabaseUpgrade) => "Upgrade databases".to_owned(),
 		(Action::Update, Resource::DatabaseUpgrade) => "Roll back database upgrades".to_owned(),
 		(Action::Delete, Resource::DatabaseUpgrade) => "Delete pre-upgrade data".to_owned(),
+		(Action::Update, Resource::HostContainer) => {
+			"Start, stop and restart host containers".to_owned()
+		}
+		(Action::Delete, Resource::HostContainer) => "Remove and prune host containers".to_owned(),
 		_ => {
 			let verb = match action {
 				Action::Create => "Create",

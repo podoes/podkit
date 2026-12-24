@@ -602,6 +602,30 @@ impl AgentClient {
 		self.json_within(REQUEST_TIMEOUT, method, path, body).await
 	}
 
+	/// What a prune of the host would remove (`POST /v1/host/reclaimable`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn reclaimable(
+		&self,
+		request: &proto::host::ReclaimableRequest,
+	) -> Result<proto::host::Reclaimable, ServerError> {
+		self.json(Method::POST, "/v1/host/reclaimable", Some(request))
+			.await
+	}
+
+	/// Removes what a preview showed (`POST /v1/host/prune`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn prune_host(
+		&self,
+		request: &proto::host::PruneRequest,
+	) -> Result<proto::host::Pruned, ServerError> {
+		self.json_within(PRUNE_TIMEOUT, Method::POST, "/v1/host/prune", Some(request))
+			.await
+	}
+
 	/// Expects a 2xx response and ignores its body.
 	///
 	/// # Errors
@@ -693,6 +717,7 @@ impl AgentClient {
 	/// `AgentUnavailable` otherwise.
 	pub async fn terminal(
 		&self,
+		containers: &str,
 		container: &str,
 		cols: u16,
 		rows: u16,
@@ -705,7 +730,7 @@ impl AgentClient {
 				.map_err(unavailable("connect to agent"))
 		})
 		.await?;
-		let uri = format!("ws://agent/v1/containers/{container}/terminal?cols={cols}&rows={rows}");
+		let uri = format!("ws://agent{containers}/{container}/terminal?cols={cols}&rows={rows}");
 		let handshake = tokio_tungstenite::client_async(uri, stream);
 		match with_timeout(REQUEST_TIMEOUT, async { Ok(handshake.await) }).await? {
 			Ok((socket, _)) => Ok(AgentTerminal {

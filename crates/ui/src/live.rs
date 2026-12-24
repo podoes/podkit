@@ -16,9 +16,11 @@ use datastar::prelude::*;
 use futures_util::StreamExt;
 use futures_util::stream::{self, BoxStream, Stream};
 use maud::{Markup, html};
+use serde_json::json;
 use tokio::time::{Instant, timeout_at};
 
-use super::sse::js_string;
+use super::sse::{self, js_string};
+use crate::error;
 use podkit_core::applications::routes::{AgentLogStep, agent_log_step};
 use podkit_core::auth::access::StreamAccess;
 use podkit_core::error::ServerError;
@@ -132,6 +134,17 @@ pub(crate) fn job_log(
 		})
 		.boxed();
 	respond(items, target_id, access)
+}
+
+/// A log stream that could not start: say so inside the log and stop the "Live" indicator.
+pub(crate) fn log_failure(target: &str, e: &ServerError) -> Response {
+	let message = error::message(e);
+	let line = html! {
+		div class="break-all whitespace-pre-wrap text-muted-foreground" { (message) }
+	};
+	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
+		.and(sse::signals(&json!({ "_live": false })))
+		.into_response()
 }
 
 /// Streams a container's log from the agent into `#target_id`. The tail the

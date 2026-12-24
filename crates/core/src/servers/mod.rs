@@ -3,10 +3,15 @@
 pub mod bootstrap;
 pub mod hardware;
 pub mod health;
+pub mod host;
+mod host_routes;
+#[cfg(test)]
+mod host_tests;
 mod routes;
 pub mod service;
 pub mod sync;
 
+pub use host_routes::router as host_router;
 pub use routes::router;
 
 use base64::Engine;

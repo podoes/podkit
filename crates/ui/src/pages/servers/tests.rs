@@ -1577,9 +1577,8 @@ async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
 	let main = page_main(&body);
 	assert_contains(main, "aria-current=\"page\">Containers");
 	assert_contains(main, "Storefront");
-	// The container list is designed and has no data source: it says so and shows no rows.
-	assert_contains(main, "Coming later");
-	assert_contains(main, "Containers are not listed yet.");
+	// No agent answers here: the team still sees what it runs, and why the rest is missing.
+	assert_contains(main, "The containers could not be listed.");
 
 	let (s, _, body) = get_html(&app, &format!("{page}/volumes"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
