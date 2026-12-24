@@ -11,6 +11,7 @@ use time::OffsetDateTime;
 use super::pump::{self, MAX_TRANSCRIPT, Outcome};
 use crate::agents::AgentTerminal;
 use crate::audit::{self, Diff, Target};
+use crate::auth::access::Need;
 use crate::auth::permission::{self, Action, Resource, authorize};
 use crate::auth::tokens::{Grant, Scope};
 use crate::deployments;
@@ -84,6 +85,18 @@ impl Subject {
 		}
 	}
 
+	/// What a shell in it takes: asked before it opens and again while it is open.
+	const fn needs(&self) -> [Need; 2] {
+		let subject = match self {
+			Self::App(_) => Need::Role(Action::Read, Resource::Application),
+			Self::Database(_) => Need::Role(Action::Read, Resource::Database),
+			Self::Stack(..) => Need::Role(Action::Read, Resource::Stack),
+			Self::Sandbox(_) => Need::Role(Action::Create, Resource::Sandbox),
+			Self::Host(..) => Need::Role(Action::Read, Resource::HostContainer),
+		};
+		[Need::Role(Action::Create, Resource::Terminal), subject]
+	}
+
 	const fn kind(&self) -> &'static str {
 		match self {
 			Self::App(_) => "application",
@@ -116,12 +129,18 @@ pub struct Prepared {
 	target_id: i64,
 	name: String,
 	service: Option<String>,
+	needs: [Need; 2],
 }
 
 impl Prepared {
 	/// Whose terminal it is and in which team.
 	pub fn who(&self) -> (UserId, TeamId) {
 		(self.user, self.team)
+	}
+
+	/// What has to stay allowed while it is open.
+	pub fn needs(&self) -> [Need; 2] {
+		self.needs
 	}
 }
 
@@ -169,7 +188,10 @@ pub async fn prepare(
 	{
 		return Err(ServerError::NotFound);
 	}
-	authorize(&s.db, caller.user, team, Action::Create, Resource::Terminal).await?;
+	let needs = subject.needs();
+	for need in needs {
+		need.check(&s.db, caller.user, team).await?;
+	}
 
 	// Everything but a sandbox lives in a project.
 	let in_project = || project.ok_or(ServerError::NotFound);
@@ -178,7 +200,6 @@ pub async fn prepare(
 			host_container(s, caller, team, *server, container).await?
 		}
 		Subject::Sandbox(id) => {
-			authorize(&s.db, caller.user, team, Action::Create, Resource::Sandbox).await?;
 			let sandbox = sandboxes::find(&s.db, team, *id)
 				.await?
 				.ok_or(ServerError::NotFound)?;
@@ -247,6 +268,7 @@ pub async fn prepare(
 		target_id,
 		name,
 		service,
+		needs,
 	})
 }
 

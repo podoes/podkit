@@ -14,7 +14,8 @@ use tracing::warn;
 use super::service::{self, AppInput, ApplicationView};
 use crate::auth::AuthUser;
 use crate::auth::SessionToken;
-use crate::auth::access::StreamAccess;
+use crate::auth::access::{Need, StreamAccess};
+use crate::auth::permission::{Action, Resource};
 use crate::change::Change;
 use crate::deployments::{self, DeploymentResponse};
 use crate::environments::EnvironmentFilter;
@@ -427,7 +428,13 @@ pub async fn logs(
 	)
 	.await?;
 
-	let access = StreamAccess::watch(&s, token, user.id, team);
+	let access = StreamAccess::watch(
+		&s,
+		token,
+		user.id,
+		team,
+		Need::Role(Action::Read, Resource::Application),
+	);
 	Ok(Sse::new(log_events(events, access)).keep_alive(KeepAlive::default()))
 }
 

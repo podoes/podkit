@@ -20,7 +20,7 @@ use crate::sse::js_string;
 use crate::status::poll;
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cron::service;
 use podkit_core::cron::{CronRun, CronTask, RunStatus};
@@ -224,7 +224,13 @@ async fn log(
 			&s,
 			run.job_id,
 			"cron-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Cron),
+			),
 		),
 		Err(e) => {
 			let status = e.status();
