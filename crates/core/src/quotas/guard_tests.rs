@@ -683,7 +683,7 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		"ceil()",
 		"round()",
 	];
-	const ALLOWED: [(&str, &str); 17] = [
+	const ALLOWED: [(&str, &str); 18] = [
 		("applications/service.rs", "m) * 1024 * 1024 > "), // an i32 MB count, checked just above
 		("applications/service.rs", "cpu.map(|c| c as f32)"), // narrowing after validate_limits
 		("databases/service.rs", "cpu.map(|c| c as f32)"),  // narrowing after validate_limits
@@ -699,8 +699,9 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		("iac/objects.rs", "let narrow = cpu as f32"), // compares a file's value with the stored REAL only
 		("proto/src/lib.rs", "cores as f32 >= MIN_CPU_CORES as f32"), // the floor's comparison, not a conversion
 		("agent/src/podman.rs", "c * BUILD_CPU_PERIOD"), // a build cap from guard::build, at least 1000 of 100000
-		("models/run.rs", "assert_eq!(spec.memory_bytes"), // a unit test's expectation
-		("quadlet.rs", "s.memory_bytes = Some(512"),     // a unit test's fixture
+		("agent/src/runtimes.rs", "(cores * CPU_PERIOD as f64)"), // after check_limits, in the agent
+		("models/run.rs", "assert_eq!(spec.memory_bytes"),        // a unit test's expectation
+		("quadlet.rs", "s.memory_bytes = Some(512"),              // a unit test's fixture
 	];
 	let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 	let mut hits = Vec::new();
