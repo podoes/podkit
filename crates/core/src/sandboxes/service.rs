@@ -887,16 +887,69 @@ pub(crate) fn running(sandbox: &Sandbox) -> AppResult<()> {
 	Err(ServerError::Conflict(why.to_owned()))
 }
 
+/// What a call does with what a sandbox was given.
+#[derive(Debug, Clone, Copy)]
+struct Reach {
+	/// It can read secrets or a file volume's content back.
+	reads: bool,
+	/// It can write to a volume or a folder that outlives the sandbox.
+	writes: bool,
+}
+
+/// A token needs `read:sensitive` to reach the secrets or the file volume a sandbox was given,
+/// and `write` to reach a volume or folder mounted writable: what it took to put them there.
+async fn token_reaches(
+	db: &PgPool,
+	caller: &Caller,
+	sandbox: &Sandbox,
+	reach: Reach,
+) -> AppResult<()> {
+	if caller.grant.is_none() {
+		return Ok(());
+	}
+	let secrets: bool =
+		sqlx::query_scalar("SELECT secrets IS NOT NULL FROM sandboxes WHERE id = $1")
+			.bind(sandbox.id)
+			.fetch_one(db)
+			.await?;
+	let (file, writable) = match &sandbox.workspace.0 {
+		Workspace::Volume { volume_id, .. } => {
+			let kind: Option<String> =
+				sqlx::query_scalar("SELECT kind::TEXT FROM volumes WHERE id = $1")
+					.bind(volume_id)
+					.fetch_optional(db)
+					.await?;
+			match kind.as_deref() {
+				Some("data") => (false, true),
+				Some(_) => (true, false),
+				// Deleted since: take it for either.
+				None => (true, true),
+			}
+		}
+		Workspace::Source { writable, .. } => (false, *writable),
+		Workspace::None | Workspace::Tmpfs { .. } => (false, false),
+	};
+	if reach.reads && (secrets || file) {
+		token_has(caller, Scope::ReadSensitive)?;
+	}
+	if reach.writes && writable {
+		token_has(caller, Scope::Write)?;
+	}
+	Ok(())
+}
+
 /// The running sandbox a command or file call is for, and its agent. They need `create
-/// sandbox`.
+/// sandbox`, and a token what [`token_reaches`] asks.
 async fn usable(
 	s: &AppState,
 	caller: &Caller,
 	team: TeamId,
 	id: SandboxId,
+	reach: Reach,
 ) -> AppResult<(Sandbox, AgentClient)> {
 	allow(&s.db, caller, team, Action::Create).await?;
 	let sandbox = one(&s.db, team, id).await?;
+	token_reaches(&s.db, caller, &sandbox, reach).await?;
 	running(&sandbox)?;
 	let (server, client) = client_of(s, &sandbox).await?;
 	capable(&client, &server).await?;
@@ -969,7 +1022,11 @@ pub async fn exec(
 	if command.cmd.trim().is_empty() || command.cmd.len() > SANDBOX_MAX_CMD {
 		return Err(invalid("a command is between 1 byte and 64 KiB"));
 	}
-	let (sandbox, client) = usable(s, caller, team, id).await?;
+	let reach = Reach {
+		reads: true,
+		writes: true,
+	};
+	let (sandbox, client) = usable(s, caller, team, id, reach).await?;
 	let redactor = redactor(s, id).await?;
 	touch(&s.db, id, timeout_s).await;
 	let request = SandboxExec {
@@ -1049,7 +1106,11 @@ pub async fn read_file(
 	{
 		token_has(caller, Scope::ReadSensitive)?;
 	}
-	let (sandbox, client) = usable(s, caller, team, id).await?;
+	let reach = Reach {
+		reads: true,
+		writes: false,
+	};
+	let (sandbox, client) = usable(s, caller, team, id, reach).await?;
 	client
 		.sandbox(
 			Method::GET,
@@ -1095,7 +1156,11 @@ pub async fn write_file(
 			"a file is at most 10 MB".to_owned(),
 		));
 	}
-	let (sandbox, client) = usable(s, caller, team, id).await?;
+	let reach = Reach {
+		reads: false,
+		writes: true,
+	};
+	let (sandbox, client) = usable(s, caller, team, id, reach).await?;
 	write_to(&client, &sandbox.container(), path, content).await?;
 	touch(&s.db, id, 0).await;
 	Ok(())
@@ -1113,7 +1178,12 @@ pub async fn list_files(
 	path: &str,
 ) -> AppResult<SandboxFiles> {
 	check_path(path)?;
-	let (sandbox, client) = usable(s, caller, team, id).await?;
+	// Names and sizes only.
+	let reach = Reach {
+		reads: false,
+		writes: false,
+	};
+	let (sandbox, client) = usable(s, caller, team, id, reach).await?;
 	let bytes = client
 		.sandbox(
 			Method::GET,

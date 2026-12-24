@@ -835,6 +835,46 @@ async fn mcp_tools_hold_to_the_tokens_scope(db: PgPool) {
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_token_needs_more_to_reach_into_a_sandbox_that_holds_more(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.create(alpine()).await;
+	let narrow = f.api_token(&["sandbox"]).await;
+	let reader = f.api_token(&["sandbox", "read:sensitive"]).await;
+	let writer = f.api_token(&["sandbox", "write"]).await;
+	// What a command, a file read and a file write answer `token`.
+	let reach = async |token: &str| {
+		let exec = json!({ "cmd": "true" });
+		let file = format!("/{id}/file?path=/tmp/a");
+		[
+			f.call(token, "POST", &format!("/{id}/exec"), Some(exec)).await.0,
+			f.call(token, "GET", &file, None).await.0,
+			f.call(token, "PUT", &file, Some(json!("x"))).await.0,
+		]
+		.map(|status| status != StatusCode::FORBIDDEN)
+	};
+	assert_eq!(reach(&narrow).await, [true, true, true]);
+
+	let secrets = f.state.secrets.encrypt("[]").unwrap();
+	sqlx::query("UPDATE sandboxes SET secrets = $1")
+		.bind(secrets)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	assert_eq!(reach(&narrow).await, [false, false, true]);
+	assert_eq!(reach(&reader).await, [true, true, true]);
+
+	sqlx::query(
+		"UPDATE sandboxes SET secrets = NULL, workspace =
+			'{\"kind\":\"source\",\"source_id\":1,\"path\":\"/w\",\"writable\":true}'",
+	)
+	.execute(&f.db)
+	.await
+	.unwrap();
+	assert_eq!(reach(&narrow).await, [false, true, false]);
+	assert_eq!(reach(&writer).await, [true, true, true]);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn stopping_everything_of_a_suspended_team_ends_its_sandboxes(db: PgPool) {
 	let f = Fx::new(db).await;
 	let id = f.create(alpine()).await;

@@ -110,6 +110,13 @@ The value is given to the container as an ordinary environment variable, so **th
 | `delete` | Stop and delete |
 | `sandbox` | All of the above on sandboxes, and nothing else in podkit. It cannot mount volumes or use secrets without `write` or `read:sensitive` as well |
 
+A sandbox that holds more than itself asks more of a token, whoever started it:
+
+- Given secrets or a file volume: commands and file reads need `read:sensitive` as well.
+- With a data volume or a writable source folder mounted: commands and file writes need `write` as well.
+
+The terminal needs a `root` token in any case.
+
 A token limited to projects cannot reach sandboxes: they are in no project. A ceiling on the runtime class, network and size a token may ask for does not exist yet.
 
 The instance administrator can limit a team to runtime classes: `PUT /api/v1/teams/{team}/sandboxes/runtimes` with `{"runtimes":["runsc"]}`, or an empty list for any.
