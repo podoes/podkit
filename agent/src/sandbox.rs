@@ -426,7 +426,12 @@ fn start_time(stat: &str) -> Option<u64> {
 	stat.rsplit_once(") ")?.1.split(' ').nth(19)?.parse().ok()
 }
 
-/// Takes the wrapper's own line, up to its newline, off the front of standard error.
+/// The longest first line of standard error that is buffered; a `stat` line is far shorter.
+const MAX_FIRST_LINE: usize = 4096;
+
+/// Takes the wrapper's own line, up to its newline, off the front of standard error. The image
+/// chooses `sh`, so the line may never end: past [`MAX_FIRST_LINE`] it is ordinary output and
+/// the start time stays unknown.
 #[derive(Default)]
 struct FirstLine {
 	line: Vec<u8>,
@@ -439,7 +444,13 @@ impl FirstLine {
 		if self.seen {
 			return bytes;
 		}
-		let Some(at) = bytes.iter().position(|b| *b == b'\n') else {
+		let at = bytes.iter().position(|b| *b == b'\n');
+		if self.line.len() + at.unwrap_or(bytes.len()) > MAX_FIRST_LINE {
+			self.line = Vec::new();
+			self.seen = true;
+			return bytes;
+		}
+		let Some(at) = at else {
 			self.line.extend_from_slice(bytes);
 			return &[];
 		};
@@ -740,6 +751,18 @@ pub async fn list_files(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn a_first_line_that_never_ends_is_not_buffered_past_the_cap() {
+		let mut first = FirstLine::default();
+		let (mut kept, mut truncated) = (Vec::new(), false);
+		let chunk = [b'x'; 1024];
+		for _ in 0..4096 {
+			keep(&mut kept, first.strip(&chunk), 8192, &mut truncated);
+			assert!(first.line.len() <= MAX_FIRST_LINE);
+		}
+		assert_eq!((first.started, kept.len(), truncated), (None, 8192, true));
+	}
 
 	#[test]
 	fn the_start_time_is_read_past_a_name_with_spaces_and_parentheses() {
