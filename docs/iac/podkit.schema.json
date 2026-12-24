@@ -194,6 +194,18 @@
 					"type": "string"
 				},
 				"image": { "type": "string", "minLength": 1 },
+				"predeploy_command": {
+					"description": "Run once per deploy with sh -c, in the new image, before any new container starts. A failure fails the deploy.",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4096
+				},
+				"predeploy_timeout": {
+					"description": "Seconds predeploy_command may run; 600 by default.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 3600
+				},
 				"port": { "type": "integer", "minimum": 1, "maximum": 65535 },
 				"memory_mb": { "type": "integer", "minimum": 1 },
 				"cpu": { "type": "number", "exclusiveMinimum": 0 },

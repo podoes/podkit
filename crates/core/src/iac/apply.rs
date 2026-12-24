@@ -24,6 +24,7 @@ use crate::ids::{
 	RegistryId, ServerId, StackId, TeamId, UserId, VolumeId,
 };
 use crate::networks::ResourceKind;
+use crate::predeploy;
 use crate::state::AppState;
 use crate::volumes::VolumeKind;
 use crate::{
@@ -878,6 +879,23 @@ impl Cx<'_> {
 				.map(super::doc::StaticDoc::settings)
 				.unwrap_or_default();
 			builds::save_static_settings(&s.db, id, &site).await?;
+		}
+
+		if (change.action == Action::Create && doc.predeploy_command.is_some())
+			|| (change.action != Action::Create
+				&& change
+					.fields
+					.iter()
+					.any(|f| f.field.starts_with("predeploy_")))
+		{
+			let update = predeploy::Update {
+				command: Some(doc.predeploy_command.clone().unwrap_or_default()),
+				timeout_secs: Some(
+					doc.predeploy_timeout
+						.unwrap_or(predeploy::DEFAULT_TIMEOUT_SECS),
+				),
+			};
+			predeploy::set(s, self.user, self.team, self.project, id, update).await?;
 		}
 
 		// Removed mounts first: what replaces one may want its path.

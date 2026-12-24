@@ -207,7 +207,6 @@ fn report_vars(b: &mut Builder, at: &str, v: &Vars) {
 fn unmapped_settings(b: &mut Builder, kind: ObjectKind, at: &str, app: &Value) {
 	let labels = [
 		("custom_docker_run_options", "custom docker run options"),
-		("pre_deployment_command", "pre-deployment command"),
 		("post_deployment_command", "post-deployment command"),
 		("install_command", "install command"),
 		("build_command", "build command"),
@@ -302,6 +301,8 @@ fn new_app(port: i32) -> AppDoc {
 		git_ref: None,
 		build: None,
 		static_site: None,
+		predeploy_command: None,
+		predeploy_timeout: None,
 		dockerfile: None,
 		image: None,
 		port,
@@ -455,6 +456,13 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 		let list = compose_domains(app.get("docker_compose_domains").unwrap_or(&Value::Null));
 		let domains = stack_domains(b, &shown, &list);
 		unmapped_settings(b, ObjectKind::Stack, &shown, app);
+		if text(app, "pre_deployment_command").is_some() {
+			b.unmapped(
+				ObjectKind::Stack,
+				&shown,
+				"pre-deployment command is not supported",
+			);
+		}
 		report_vars(b, &shown, &v);
 		b.stack(
 			&at,
@@ -581,6 +589,19 @@ fn application(b: &mut Builder, snap: &Snapshot, places: &[(i64, Place)], app: &
 		}
 	}
 	unmapped_settings(b, ObjectKind::App, &shown, app);
+	if let Some(command) = text(app, "pre_deployment_command") {
+		match crate::predeploy::Settings::new(command, crate::predeploy::DEFAULT_TIMEOUT_SECS) {
+			Ok(_) => {
+				doc.predeploy_command = Some(command.to_owned());
+				b.check(
+					ObjectKind::App,
+					&shown,
+					"the pre-deployment command runs in a new container of the new image, without volumes, not in the running one",
+				);
+			}
+			Err(e) => b.unmapped(ObjectKind::App, &shown, e.to_string()),
+		}
+	}
 	report_vars(b, &shown, &v);
 	let key = b.app(
 		&at,

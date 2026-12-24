@@ -201,6 +201,12 @@ pub struct AppDoc {
 	pub static_site: Option<StaticDoc>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub dockerfile: Option<String>,
+	/// A command run once per deploy, in the new image, before any new container starts.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub predeploy_command: Option<String>,
+	/// Seconds it may run; 600 when left out, 3600 at most.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub predeploy_timeout: Option<u32>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub image: Option<String>,
 	pub port: i32,
@@ -402,6 +408,8 @@ mod tests {
 			git_ref: Some("main".into()),
 			build: Some("dockerfile".into()),
 			static_site: None,
+			predeploy_command: None,
+			predeploy_timeout: None,
 			dockerfile: Some("Dockerfile".into()),
 			image: None,
 			port: 8080,

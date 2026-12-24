@@ -22,6 +22,8 @@ pub struct LiveDeploy {
 	pub gated: bool,
 	/// Where the health check stands, once it has started.
 	pub gate: Option<GateState>,
+	/// Where it stands with the pre-deploy command.
+	pub predeploy: Option<crate::predeploy::State>,
 }
 
 /// The deployment in flight, else one that just ended: live for two minutes, failed for ten.
@@ -45,11 +47,12 @@ pub async fn live_deploy(
 		"SELECT d.id, a.id AS application, a.project_id AS project, a.name::TEXT AS name,
 			d.status, a.source_kind = 'git' AS git,
 			EXISTS (SELECT 1 FROM application_health c WHERE c.application_id = a.id) AS gated,
-			(SELECT h.state FROM deployment_health h WHERE h.deployment_id = d.id) AS gate
+			(SELECT h.state FROM deployment_health h WHERE h.deployment_id = d.id) AS gate,
+			d.predeploy
 		FROM applications a
 		JOIN projects p ON p.id = a.project_id
 		CROSS JOIN LATERAL (
-			SELECT id, status, finished_at FROM deployments
+			SELECT id, status, finished_at, predeploy FROM deployments
 			WHERE application_id = a.id ORDER BY id DESC LIMIT 1
 		) d
 		WHERE p.team_id = $1 AND d.id IS DISTINCT FROM $2

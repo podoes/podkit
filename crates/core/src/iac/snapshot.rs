@@ -212,6 +212,8 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				let name = names::env_var(&slug, &app.name, &var.key);
 				env_map.insert(var.key, secret(&mut secrets, name, value));
 			}
+			let predeploy = crate::predeploy::settings(db, app.id).await?;
+			let has_predeploy = !predeploy.command.is_empty();
 			let mut doc_app = AppDoc {
 				server: lookup.server(app.server_id),
 				slug: app.slug.clone(),
@@ -232,6 +234,8 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 					None
 				},
 				dockerfile: git.then(|| app.dockerfile_path.clone()),
+				predeploy_timeout: has_predeploy.then_some(predeploy.timeout_secs),
+				predeploy_command: has_predeploy.then_some(predeploy.command),
 				image: app.image.clone().filter(|_| !git),
 				port: app.container_port,
 				memory_mb: app.memory_limit_mb,

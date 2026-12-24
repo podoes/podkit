@@ -56,7 +56,13 @@ pub fn deploy_card(ctx: &TeamCtx, view: &View, deploy: &LiveDeploy) -> Markup {
 		DeploymentStatus::Failed | DeploymentStatus::Crashed
 	);
 	let done = deploy.status == DeploymentStatus::Running;
-	let stages = Stages::new(deploy.git, deploy.gated, deploy.status, deploy.gate);
+	let stages = Stages::new(
+		deploy.git,
+		deploy.gated,
+		deploy.status,
+		deploy.gate,
+		deploy.predeploy,
+	);
 	let steps = stages.names.len();
 	let tone = if failed {
 		"ui-deploy ui-deploy-failed"
@@ -282,8 +288,9 @@ mod tests {
 			git: false,
 			gated: false,
 			gate: None,
+			predeploy: None,
 		};
-		let at = |d: &LiveDeploy| Stages::new(d.git, d.gated, d.status, d.gate);
+		let at = |d: &LiveDeploy| Stages::new(d.git, d.gated, d.status, d.gate, d.predeploy);
 		assert_eq!((at(&deploy).number(), at(&deploy).names.len()), (1, 3));
 		deploy.git = true;
 		deploy.gated = true;

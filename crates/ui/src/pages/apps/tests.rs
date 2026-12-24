@@ -705,6 +705,7 @@ async fn the_build_tab_saves_a_static_site_and_refuses_one_outside_the_repositor
 			"b_server": "", "b_cache": true, "b_strategy": strategy, "b_dockerfile": "Dockerfile",
 			"b_static_image": "docker.io/library/node:22", "b_static_command": "npm run build",
 			"b_static_output": output, "b_static_spa": true,
+			"b_predeploy": "", "b_predeploy_timeout": "600",
 		})
 	};
 	let (_, _, body) =
@@ -717,6 +718,31 @@ async fn the_build_tab_saves_a_static_site_and_refuses_one_outside_the_repositor
 	assert_contains(&page, "&quot;b_strategy&quot;:&quot;static&quot;");
 	assert_contains(&page, "&quot;b_static_output&quot;:&quot;build&quot;");
 	assert_contains(&page, "&quot;b_static_spa&quot;:true");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_build_tab_saves_the_pre_deploy_command_of_an_image_application(db: PgPool) {
+	let f = Fixture::new(&db).await;
+	f.create_image("web", json!({})).await;
+	let id = application_id(&db, "web").await;
+	let uri = format!("{}/{id}/build", f.base());
+	let (_, page) = f.get(&uri).await;
+	assert_contains(&page, "Pre-deploy command");
+	assert_contains(&page, "&quot;b_predeploy_timeout&quot;:&quot;600&quot;");
+
+	let save = |command: &str| json!({ "b_predeploy": command, "b_predeploy_timeout": "300" });
+	let body = f
+		.post(&format!("{uri}/predeploy"), &save("./migrate --up"))
+		.await;
+	assert_contains(&body, "Build settings saved");
+	let (_, page) = f.get(&uri).await;
+	assert_contains(&page, "&quot;b_predeploy&quot;:&quot;./migrate --up&quot;");
+	assert_contains(&page, "&quot;b_predeploy_timeout&quot;:&quot;300&quot;");
+
+	let body = f
+		.post(&format!("{uri}/predeploy"), &save(&"x".repeat(5000)))
+		.await;
+	assert_contains(&body, "longer than 4096 characters");
 }
 
 /// Was `settings_are_prefilled_and_saving_toasts`.

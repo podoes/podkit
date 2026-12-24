@@ -227,6 +227,15 @@ async fn insert_from(
 	.await
 }
 
+/// Whether a queued deployment may run the application's pre-deploy command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Predeploy {
+	/// The deploy decides ([`crate::predeploy::applies`]).
+	AsConfigured,
+	/// A move or a failover puts what already ran somewhere else.
+	Skip,
+}
+
 fn being_deleted() -> ServerError {
 	ServerError::Conflict("This application is being deleted.".to_owned())
 }
@@ -320,6 +329,7 @@ pub async fn queue_for_move(
 		reuse.and_then(|d| d.commit_sha.as_deref()),
 		image_tag,
 		None,
+		Predeploy::Skip,
 	)
 	.await
 }
@@ -342,6 +352,7 @@ pub async fn queue_for_failover(
 		live.as_ref().and_then(|d| d.commit_sha.as_deref()),
 		None,
 		None,
+		Predeploy::Skip,
 	)
 	.await
 }
@@ -357,6 +368,7 @@ async fn insert_and_enqueue(
 	commit_sha: Option<&str>,
 	image_tag: Option<&str>,
 	origin: Option<Origin<'_>>,
+	predeploy: Predeploy,
 ) -> Result<Deployment, ServerError> {
 	let mut tx = state.db.begin().await?;
 	let deployment = insert_from(
@@ -369,6 +381,9 @@ async fn insert_and_enqueue(
 	)
 	.await?
 	.ok_or_else(being_deleted)?;
+	if predeploy == Predeploy::Skip {
+		crate::predeploy::set_state(&mut *tx, deployment.id, crate::predeploy::State::Skip).await?;
+	}
 	jobs::insert(
 		&mut *tx,
 		JobKind::Deploy,
@@ -406,8 +421,16 @@ async fn queue_from(
 		crate::quotas::service::check_builds(state, app).await?;
 	}
 
-	let deployment =
-		insert_and_enqueue(state, app, triggered_by, commit_sha, image_tag, origin).await?;
+	let deployment = insert_and_enqueue(
+		state,
+		app,
+		triggered_by,
+		commit_sha,
+		image_tag,
+		origin,
+		Predeploy::AsConfigured,
+	)
+	.await?;
 	if triggered_by.is_none()
 		&& let Some(ctx) = crate::audit::system_in_project(&state.db, app.project_id).await
 	{
