@@ -53,6 +53,11 @@ pub struct ClassSpec {
 	pub pids_limit: Option<i64>,
 	/// No swap beyond the memory limit; needs one.
 	pub no_swap: bool,
+	/// Seconds after the start at which the container monitor on the host kills the container.
+	/// It holds with the agent and the Podman API stopped.
+	pub timeout_s: Option<u64>,
+	/// No IPv6 addresses inside, so no link-local way to the host.
+	pub disable_ipv6: bool,
 }
 
 /// The `SpecGenerator` body of `POST /libpod/containers/create`.
@@ -67,6 +72,8 @@ fn spec_body(spec: ClassSpec, image: &str) -> Result<Value, String> {
 		no_new_privileges,
 		pids_limit,
 		no_swap,
+		timeout_s,
+		disable_ipv6,
 	} = spec;
 	let ContainerSpec {
 		name,
@@ -211,7 +218,15 @@ fn spec_body(spec: ClassSpec, image: &str) -> Result<Value, String> {
 		.chain(option_labels)
 		.chain(limited.then(|| ("podkit.egress".to_owned(), "limited".to_owned())))
 		.collect();
-	let sysctls = podman::container_sysctls(&[], no_network);
+	let mut sysctls = podman::container_sysctls(&[], no_network);
+	if disable_ipv6 {
+		for key in [
+			"net.ipv6.conf.all.disable_ipv6",
+			"net.ipv6.conf.default.disable_ipv6",
+		] {
+			sysctls.insert(key.to_owned(), "1".to_owned());
+		}
+	}
 
 	let mut body = json!({
 		"name": name,
@@ -247,6 +262,7 @@ fn spec_body(spec: ClassSpec, image: &str) -> Result<Value, String> {
 		("user", user.map(Value::from)),
 		("work_dir", working_dir.map(Value::from)),
 		("stop_timeout", stop_timeout_s.map(Value::from)),
+		("timeout", timeout_s.map(Value::from)),
 		(
 			"oom_score_adj",
 			podman::own_oom_score_adj().map(Value::from),
@@ -281,34 +297,50 @@ impl Podman {
 		self.libpod_create(&body).await
 	}
 
-	async fn libpod_create(&self, body: &Value) -> Result<String, PodmanError> {
+	/// Sets a created container up, its network included, without running anything in it.
+	///
+	/// # Errors
+	/// Podman rejects it.
+	pub async fn init(&self, name: &str) -> Result<(), PodmanError> {
+		self.libpod(&format!("containers/{name}/init"), None)
+			.await?;
+		Ok(())
+	}
+
+	async fn libpod(&self, path: &str, body: Option<&Value>) -> Result<Value, PodmanError> {
 		let socket = self.socket().ok_or_else(|| {
 			PodmanError::Invalid("no Podman socket for the libpod API".to_owned())
 		})?;
 		let transport = |e: reqwest::Error| PodmanError::Io(std::io::Error::other(e));
-		let response = reqwest::Client::builder()
+		let mut request = reqwest::Client::builder()
 			.unix_socket(socket.strip_prefix("unix://").unwrap_or(socket))
 			.timeout(Duration::from_secs(podman::REQUEST_TIMEOUT_SECS))
 			.build()
 			.map_err(transport)?
-			.post("http://podman/v4.0.0/libpod/containers/create")
-			.json(body)
-			.send()
-			.await
-			.map_err(transport)?;
+			.post(format!("http://podman/v4.0.0/libpod/{path}"));
+		if let Some(body) = body {
+			request = request.json(body);
+		}
+		let response = request.send().await.map_err(transport)?;
 		let status = response.status();
-		let mut answer: Value = response.json().await.map_err(transport)?;
+		let text = response.bytes().await.map_err(transport)?;
+		let answer: Value = serde_json::from_slice(&text).unwrap_or_default();
 		if !status.is_success() {
 			return Err(PodmanError::Api(
 				bollard::errors::Error::DockerResponseServerError {
 					status_code: status.as_u16(),
 					message: answer["message"]
 						.as_str()
-						.unwrap_or("Podman refused the container")
+						.unwrap_or("Podman refused the request")
 						.to_owned(),
 				},
 			));
 		}
+		Ok(answer)
+	}
+
+	async fn libpod_create(&self, body: &Value) -> Result<String, PodmanError> {
+		let mut answer = self.libpod("containers/create", Some(body)).await?;
 		match answer["Id"].take() {
 			Value::String(id) => Ok(id),
 			_ => Err(PodmanError::Build(

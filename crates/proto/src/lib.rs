@@ -12,6 +12,7 @@ pub mod access;
 pub mod cidr;
 pub mod egress;
 pub mod quadlet;
+pub mod sandbox;
 
 pub use egress::{Egress, EgressRules, EgressState, EgressStatus};
 
@@ -106,6 +107,9 @@ pub const FEATURE_VOLUME_SOURCES: &str = "volume-sources";
 /// A [`Health::features`] entry: the agent answers `PUT /v1/containers/{id}/pooler-auth`, which
 /// manages the login role a connection pooler looks passwords up with.
 pub const FEATURE_POOLER: &str = "database-pooler";
+
+/// A [`Health::features`] entry: the agent runs sandboxes (`/v1/sandboxes`).
+pub const FEATURE_SANDBOXES: &str = "sandboxes";
 
 /// `PUT /v1/containers/{id}/pooler-auth` body, for a Postgres database container.
 #[derive(Clone, Serialize, Deserialize)]

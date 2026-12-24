@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Path, Query, State, WebSocketUpgrade};
+use axum::extract::{DefaultBodyLimit, Path, Query, State, WebSocketUpgrade};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
@@ -24,7 +24,12 @@ use tokio::sync::mpsc;
 use tracing::warn;
 
 use crate::podman::{Podman, PodmanError, summary_name};
+use crate::sandbox::SandboxError;
 use crate::{Ctx, backup, deploy};
+use proto::sandbox::{
+	SANDBOX_MAX_FILE, SANDBOX_PREFIX, SandboxExec, SandboxExecResult, SandboxFiles, SandboxSpec,
+	SandboxState,
+};
 
 /// Events buffered between a job and the response body.
 const STREAM_CAPACITY: usize = 256;
@@ -53,6 +58,19 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/health", get(container_health))
 		.route("/v1/containers/{id}/pooler-auth", put(pooler_auth))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
+		.route("/v1/sandboxes", post(sandbox_create))
+		.route(
+			"/v1/sandboxes/{name}",
+			get(sandbox_state).delete(sandbox_delete),
+		)
+		.route("/v1/sandboxes/{name}/exec", post(sandbox_exec))
+		.route(
+			"/v1/sandboxes/{name}/file",
+			get(sandbox_read)
+				.put(sandbox_write)
+				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
+		)
+		.route("/v1/sandboxes/{name}/files", get(sandbox_list))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
 		.route(
@@ -331,6 +349,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
 			proto::FEATURE_POOLER.to_owned(),
 			proto::FEATURE_PREDEPLOY.to_owned(),
+			proto::FEATURE_SANDBOXES.to_owned(),
 		],
 		rootless,
 		egress: Some(egress),
@@ -342,6 +361,105 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 async fn probe_source(Json(req): Json<proto::ProbeSourceRequest>) -> Result<StatusCode, ApiError> {
 	crate::sources::probe(&req.root).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
 	Ok(StatusCode::NO_CONTENT)
+}
+
+impl From<SandboxError> for ApiError {
+	fn from(e: SandboxError) -> Self {
+		let status = match &e {
+			SandboxError::Invalid(_) => StatusCode::BAD_REQUEST,
+			SandboxError::NotFound(_) => StatusCode::NOT_FOUND,
+			SandboxError::NotRunning | SandboxError::Busy => StatusCode::CONFLICT,
+			SandboxError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+			SandboxError::Failed(_) | SandboxError::Podman(_) => StatusCode::INTERNAL_SERVER_ERROR,
+		};
+		Self::new(status, e.to_string())
+	}
+}
+
+/// Creates and starts a sandbox. The work runs on even when the caller goes away, so a sandbox
+/// is never left half made.
+async fn sandbox_create(
+	State(ctx): State<Arc<Ctx>>,
+	Json(spec): Json<SandboxSpec>,
+) -> Result<StatusCode, ApiError> {
+	let podman = ctx.podman();
+	tokio::spawn(async move { crate::sandbox::create(&podman, &spec).await })
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_state(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<Json<SandboxState>, ApiError> {
+	crate::sandbox::state(&ctx.podman(), &name)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_delete(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::delete(&ctx.podman(), &name)
+		.await
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_exec(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Json(request): Json<SandboxExec>,
+) -> Result<Json<SandboxExecResult>, ApiError> {
+	let podman = ctx.podman();
+	// Spawned so that the time limit is kept when the caller goes away.
+	tokio::spawn(async move { crate::sandbox::exec(&podman, &name, &request).await })
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+#[derive(Debug, Deserialize)]
+struct PathQuery {
+	path: String,
+}
+
+async fn sandbox_read(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+) -> Result<Vec<u8>, ApiError> {
+	crate::sandbox::read_file(&ctx.podman(), &name, &q.path)
+		.await
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_write(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+	content: Bytes,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::write_file(&ctx.podman(), &name, &q.path, &content)
+		.await
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_list(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+) -> Result<Json<SandboxFiles>, ApiError> {
+	crate::sandbox::list_files(&ctx.podman(), &name, &q.path)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
 }
 
 /// Changes the outbound rules in force for the limited networks of this server.
@@ -930,6 +1048,12 @@ async fn container_terminal(
 ) -> Result<Response, ApiError> {
 	check_ref(&id)?;
 	let podman = ctx.podman();
+	// A sandbox's shell, as its commands, needs the sandbox's network limits in force.
+	if id.starts_with(SANDBOX_PREFIX) {
+		crate::sandbox::ready(&podman, &id)
+			.await
+			.map_err(ApiError::from)?;
+	}
 	let exec = crate::terminal::prepare(&podman, &id)
 		.await
 		.map_err(|e| ApiError::podman("terminal failed", &e))?;

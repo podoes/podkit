@@ -25,7 +25,11 @@ fn valid_chars(name: &str) -> bool {
 /// one the user imported, never a system or host network.
 #[must_use]
 pub fn valid_member_network(name: &str) -> bool {
-	valid_chars(name) && name != proto::SYSTEM_NETWORK && !RESERVED.contains(&name)
+	valid_chars(name)
+		&& name != proto::SYSTEM_NETWORK
+		&& !RESERVED.contains(&name)
+		// A sandbox's network is its own: nothing else may join it.
+		&& !name.starts_with(proto::sandbox::SANDBOX_PREFIX)
 }
 
 /// Whether `name` is one of the networks podkit creates itself (the only ones

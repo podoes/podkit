@@ -1,0 +1,740 @@
+//! Sandboxes: containers for code nobody trusts.
+//!
+//! A sandbox is created only by [`Podman::create_in_class`], with every capability dropped, a
+//! non-root user, no new privileges, limits on processes, memory (no swap) and CPU, no IPv6, and
+//! either no network or one of its own whose way to private addresses is closed
+//! ([`crate::egress`]). Its lifetime is the OCI `timeout` of the container, which `conmon` on the
+//! host enforces: nothing in the container can reach it, and it holds with the agent and the
+//! Podman API stopped.
+//!
+//! Commands and file calls are execs as the sandbox's user, so the kernel applies file
+//! permissions and a symlink resolves inside the container.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use bollard::container::LogOutput;
+use bollard::exec::{CreateExecOptions, StartExecResults};
+use futures_util::StreamExt as _;
+use proto::sandbox::{
+	SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT,
+	SANDBOX_PREFIX, SANDBOX_USER, SandboxExec, SandboxExecResult, SandboxFile, SandboxFiles,
+	SandboxNetwork, SandboxSpec, SandboxState,
+};
+use tokio::io::AsyncWriteExt as _;
+use tracing::warn;
+
+use crate::egress;
+use crate::podman::{ContainerSpec, Podman, PodmanError};
+use crate::runtimes::ClassSpec;
+
+/// The label that says what a sandbox may reach.
+const LABEL: &str = "podkit.sandbox";
+/// Longer than any lifetime: the OCI timeout ends the container, not this.
+const FOREVER_S: &str = "100000";
+const MAX_LIFETIME_S: u64 = 24 * 60 * 60;
+const MAX_PIDS: i64 = 4096;
+const FILE_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long an operation waits for the one before it in the same sandbox.
+const BUSY_WAIT: Duration = Duration::from_secs(5);
+const POLL: Duration = Duration::from_millis(100);
+/// How long output is still read after the command ended: a process it left running may hold
+/// the pipe open for ever.
+const DRAIN: Duration = Duration::from_millis(300);
+
+/// Writes the start time of its own process as the first line of stderr, then becomes the
+/// command, so everything the command starts is at least that old.
+const WRAPPER: &str = r#"read -r s </proc/$$/stat; printf '%s\n' "$s" >&2; exec "$@""#;
+
+/// Stops, then kills, every process of the sandbox's user that started at or after `$1`, again
+/// until there is none new: a stopped process cannot fork, and `setsid` or a second fork changes
+/// neither the user nor the start time. Builtins only, so a full process limit cannot stop it.
+const KILL: &str = r#"stopped=
+while :; do
+	new=
+	for d in /proc/[0-9]*; do
+		p=${d#/proc/}
+		[ "$p" = 1 ] && continue
+		[ "$p" = "$$" ] && continue
+		case " $stopped " in *" $p "*) continue ;; esac
+		l=
+		while IFS= read -r x || [ -n "$x" ]; do l="$l$x "; done 2>/dev/null <"$d/stat"
+		set -- "$1" ${l##*) }
+		[ "${21:-0}" -ge "$1" ] || continue
+		kill -STOP "$p" 2>/dev/null || continue
+		stopped="$stopped $p"
+		new=1
+	done
+	[ -n "$new" ] || break
+done
+for p in $stopped; do kill -KILL "$p" 2>/dev/null; done
+:"#;
+
+const READ: &str = r#"[ -e "$1" ] || exit 44
+[ -f "$1" ] || exit 45
+exec head -c "$2" "$1""#;
+
+const WRITE: &str = r#"d=${1%/*}
+mkdir -p "${d:-/}" && head -c "$2" >"$1" && [ "$(wc -c <"$1")" -eq "$2" ]"#;
+
+const LIST: &str = r#"[ -e "$1" ] || exit 44
+[ -d "$1" ] || exit 45
+cd "$1" || exit 1
+n=0
+for f in * .[!.]* ..?*; do
+	[ -e "$f" ] || [ -L "$f" ] || continue
+	if [ -L "$f" ]; then t=symlink; elif [ -d "$f" ]; then t=dir; elif [ -f "$f" ]; then t=file; else t=other; fi
+	s=$(stat -c %s "./$f" 2>/dev/null) || s=0
+	printf '%s\0%s\0%s\0' "$t" "$s" "$f"
+	n=$((n + 1))
+	[ "$n" -ge "$2" ] && break
+done
+:"#;
+
+/// Why a sandbox call failed.
+#[derive(Debug, thiserror::Error)]
+pub enum SandboxError {
+	/// The request is wrong.
+	#[error("{0}")]
+	Invalid(String),
+	/// No such sandbox or file.
+	#[error("{0}")]
+	NotFound(String),
+	/// The container does not run any more.
+	#[error("the sandbox is not running")]
+	NotRunning,
+	/// Another command runs in it.
+	#[error("a command is still running in this sandbox")]
+	Busy,
+	/// The file is larger than [`SANDBOX_MAX_FILE`].
+	#[error("the file is larger than {} MB", SANDBOX_MAX_FILE >> 20)]
+	TooLarge,
+	/// The server cannot give what was asked, or an operation in the sandbox failed.
+	#[error("{0}")]
+	Failed(String),
+	/// Podman.
+	#[error(transparent)]
+	Podman(#[from] PodmanError),
+}
+
+impl From<bollard::errors::Error> for SandboxError {
+	fn from(e: bollard::errors::Error) -> Self {
+		Self::Podman(e.into())
+	}
+}
+
+/// One lock per sandbox: commands and file calls run one at a time, so that killing what a
+/// command started on a timeout cannot take another call's processes with it.
+static LOCKS: Mutex<Option<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = Mutex::new(None);
+
+async fn hold(name: &str) -> Result<tokio::sync::OwnedMutexGuard<()>, SandboxError> {
+	let lock = LOCKS
+		.lock()
+		.unwrap_or_else(PoisonError::into_inner)
+		.get_or_insert_default()
+		.entry(name.to_owned())
+		.or_default()
+		.clone();
+	tokio::time::timeout(BUSY_WAIT, lock.lock_owned())
+		.await
+		.map_err(|_| SandboxError::Busy)
+}
+
+fn check_name(name: &str) -> Result<(), SandboxError> {
+	let id = name.strip_prefix(SANDBOX_PREFIX).unwrap_or_default();
+	if id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()) {
+		return Err(SandboxError::Invalid(format!("{name:?} is not a sandbox")));
+	}
+	Ok(())
+}
+
+fn check_path(path: &str) -> Result<(), SandboxError> {
+	if !path.starts_with('/') || path.len() > 4096 || path.contains('\0') {
+		return Err(SandboxError::Invalid(
+			"a path in a sandbox is absolute".to_owned(),
+		));
+	}
+	Ok(())
+}
+
+fn check_env(env: &[(String, String)]) -> Result<(), SandboxError> {
+	for (key, value) in env {
+		if key.is_empty() || key.contains(['=', '\0']) || value.contains('\0') {
+			return Err(SandboxError::Invalid(format!("invalid variable {key:?}")));
+		}
+	}
+	Ok(())
+}
+
+fn check_spec(spec: &SandboxSpec) -> Result<(), SandboxError> {
+	let invalid = |m: &str| Err(SandboxError::Invalid(m.to_owned()));
+	check_name(&spec.name)?;
+	check_env(&spec.env)?;
+	if spec.runtime.is_empty() || spec.runtime == "krun" {
+		// krun has no exec, so nothing could be run in the sandbox.
+		return invalid("a sandbox needs a runtime class with exec");
+	}
+	if spec.image.is_empty() || spec.image.starts_with("localhost/") {
+		return invalid("a sandbox runs an image from a registry");
+	}
+	if !(1..=MAX_PIDS).contains(&spec.pids_limit) {
+		return invalid("the process limit is out of range");
+	}
+	if !(1..=MAX_LIFETIME_S).contains(&spec.lifetime_s) {
+		return invalid("the lifetime is at most 24 hours");
+	}
+	if spec.memory_bytes <= 0 || spec.cpu_cores <= 0.0 {
+		return invalid("a sandbox needs a memory and a CPU limit");
+	}
+	if let Some(workspace) = &spec.workspace {
+		check_path(&workspace.path)?;
+		if workspace.path == "/" || workspace.path.contains(':') {
+			return invalid("the workspace is a directory other than /");
+		}
+		crate::sources::validate(workspace).map_err(SandboxError::Invalid)?;
+	}
+	Ok(())
+}
+
+fn class_spec(spec: &SandboxSpec) -> ClassSpec {
+	let open = spec.network == SandboxNetwork::Open;
+	let workspace = spec.workspace.as_ref();
+	let mut env = spec.env.clone();
+	if !env.iter().any(|(k, _)| k == "HOME") {
+		env.push(("HOME".to_owned(), "/tmp".to_owned()));
+	}
+	ClassSpec {
+		container: ContainerSpec {
+			name: spec.name.clone(),
+			image: spec.image.clone(),
+			entrypoint: Some(vec!["sleep".to_owned()]),
+			command: Some(vec![FOREVER_S.to_owned()]),
+			env,
+			network: if open {
+				spec.name.clone()
+			} else {
+				String::new()
+			},
+			no_network: !open,
+			labels: vec![(LABEL.to_owned(), spec.network.as_str().to_owned())],
+			binds: workspace
+				.and_then(crate::sources::bind)
+				.into_iter()
+				.collect(),
+			tmpfs: workspace
+				.and_then(crate::sources::tmpfs)
+				.into_iter()
+				.collect(),
+			memory_bytes: Some(spec.memory_bytes),
+			cpu_cores: Some(spec.cpu_cores),
+			egress: spec.egress.clone(),
+			stop_timeout_s: Some(0),
+			options: proto::ContainerOptions {
+				user: Some(SANDBOX_USER.to_owned()),
+				cap_drop: vec!["ALL".to_owned()],
+				working_dir: workspace.map(|w| w.path.clone()),
+				// Reaps what commands leave behind, which would count against the process limit.
+				init: true,
+				..Default::default()
+			},
+			..Default::default()
+		},
+		runtime: spec.runtime.clone(),
+		no_new_privileges: true,
+		pids_limit: Some(spec.pids_limit),
+		no_swap: true,
+		timeout_s: Some(spec.lifetime_s),
+		disable_ipv6: open,
+	}
+}
+
+async fn pull(podman: &Podman, image: &str) -> Result<(), SandboxError> {
+	// Pulled even when the server has it: an image another team fetched with its registry
+	// credentials is not this sandbox's to run. A digest names one image and is enough offline.
+	let mut pull = std::pin::pin!(podman.pull_image(image));
+	while let Some(item) = pull.next().await {
+		if let Err(e) = item {
+			if image.contains("@sha256:") && podman.inspect_image(image).await?.is_some() {
+				return Ok(());
+			}
+			return Err(SandboxError::Failed(format!("cannot pull {image}: {e}")));
+		}
+	}
+	Ok(())
+}
+
+/// Creates and starts the sandbox. A failure leaves neither container nor network.
+///
+/// # Errors
+/// The spec is wrong, the image cannot be pulled, the runtime class is missing, or an open
+/// sandbox's limits cannot be applied on this server.
+pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxError> {
+	check_spec(spec)?;
+	if podman.inspect(&spec.name).await?.is_some() {
+		return Err(SandboxError::Invalid(format!("{} exists", spec.name)));
+	}
+	pull(podman, &spec.image).await?;
+	let open = spec.network == SandboxNetwork::Open;
+	if open {
+		egress::admit_sandbox(&spec.name)
+			.await
+			.map_err(SandboxError::Failed)?;
+	}
+	let made = async {
+		if open {
+			podman.create_network(&spec.name, false).await?;
+		}
+		let workspace = spec.workspace.as_slice();
+		crate::sources::create_in_class(podman, class_spec(spec), workspace)
+			.await
+			.map_err(SandboxError::Failed)?;
+		if open {
+			// The network exists from here on and nothing of the image runs before the limits
+			// are in force.
+			podman.init(&spec.name).await?;
+			egress::verify_sandbox(podman)
+				.await
+				.map_err(SandboxError::Failed)?;
+		}
+		podman.start(&spec.name).await?;
+		if !running(podman, &spec.name).await? {
+			return Err(SandboxError::Failed(
+				"the sandbox stopped as it started: its image needs `sh` and `sleep`".to_owned(),
+			));
+		}
+		Ok(())
+	}
+	.await;
+	if made.is_err()
+		&& let Err(e) = delete(podman, &spec.name).await
+	{
+		warn!(sandbox = spec.name, error = %e, "removing a sandbox that failed to start");
+	}
+	made
+}
+
+/// Removes the sandbox, its anonymous volumes and its network; a missing one is fine.
+///
+/// # Errors
+/// Podman refuses the removal.
+pub async fn delete(podman: &Podman, name: &str) -> Result<(), SandboxError> {
+	check_name(name)?;
+	podman.remove(name).await?;
+	egress::forget(name).await;
+	match podman.remove_network(name).await {
+		Ok(()) => egress::refresh(podman).await,
+		Err(e) if e.is_not_found() => {}
+		Err(e) => return Err(e.into()),
+	}
+	if let Some(locks) = LOCKS
+		.lock()
+		.unwrap_or_else(PoisonError::into_inner)
+		.as_mut()
+	{
+		locks.remove(name);
+	}
+	Ok(())
+}
+
+async fn running(podman: &Podman, name: &str) -> Result<bool, SandboxError> {
+	Ok(podman
+		.inspect(name)
+		.await?
+		.and_then(|c| c.state)
+		.and_then(|s| s.running)
+		.unwrap_or(false))
+}
+
+/// Whether the sandbox runs.
+///
+/// # Errors
+/// Not a sandbox's name, or Podman is unreachable.
+pub async fn state(podman: &Podman, name: &str) -> Result<SandboxState, SandboxError> {
+	check_name(name)?;
+	Ok(SandboxState {
+		running: running(podman, name).await?,
+	})
+}
+
+/// Refuses a sandbox that does not run, and one whose network limits are not in force; returns
+/// the directory commands start in.
+///
+/// # Errors
+/// The sandbox is missing, stopped or cannot be limited.
+pub async fn ready(podman: &Podman, name: &str) -> Result<String, SandboxError> {
+	check_name(name)?;
+	let info = podman
+		.inspect(name)
+		.await?
+		.ok_or_else(|| SandboxError::NotFound("no such sandbox".to_owned()))?;
+	if info.state.and_then(|s| s.running) != Some(true) {
+		return Err(SandboxError::NotRunning);
+	}
+	let config = info.config.unwrap_or_default();
+	let open = config
+		.labels
+		.as_ref()
+		.and_then(|l| l.get(LABEL))
+		.is_some_and(|v| v == SandboxNetwork::Open.as_str());
+	if open {
+		egress::verify_sandbox(podman)
+			.await
+			.map_err(SandboxError::Failed)?;
+	}
+	Ok(config
+		.working_dir
+		.filter(|d| !d.is_empty() && d != "/")
+		.unwrap_or_else(|| "/tmp".to_owned()))
+}
+
+struct Run<'a> {
+	argv: Vec<&'a str>,
+	env: Vec<String>,
+	cwd: Option<String>,
+	stdin: Option<&'a [u8]>,
+	cap: usize,
+	timeout: Duration,
+}
+
+#[derive(Debug, Default)]
+struct Output {
+	stdout: Vec<u8>,
+	stderr: Vec<u8>,
+	exit_code: i64,
+	timed_out: bool,
+	truncated: bool,
+}
+
+fn keep(into: &mut Vec<u8>, bytes: &[u8], cap: usize, truncated: &mut bool) {
+	let room = cap.saturating_sub(into.len());
+	*truncated |= bytes.len() > room;
+	into.extend_from_slice(&bytes[..bytes.len().min(room)]);
+}
+
+/// The 22nd field of a `/proc/<pid>/stat` line: when the process started.
+fn start_time(stat: &str) -> Option<u64> {
+	stat.rsplit_once(") ")?.1.split(' ').nth(19)?.parse().ok()
+}
+
+/// Takes the wrapper's own line, up to its newline, off the front of standard error.
+#[derive(Default)]
+struct FirstLine {
+	line: Vec<u8>,
+	seen: bool,
+	started: Option<u64>,
+}
+
+impl FirstLine {
+	fn strip<'a>(&mut self, bytes: &'a [u8]) -> &'a [u8] {
+		if self.seen {
+			return bytes;
+		}
+		let Some(at) = bytes.iter().position(|b| *b == b'\n') else {
+			self.line.extend_from_slice(bytes);
+			return &[];
+		};
+		self.line.extend_from_slice(&bytes[..at]);
+		self.started = start_time(&String::from_utf8_lossy(&self.line));
+		self.seen = true;
+		&bytes[at + 1..]
+	}
+}
+
+async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, SandboxError> {
+	let docker = podman.docker();
+	let cmd = ["sh", "-c", WRAPPER, "sh"]
+		.into_iter()
+		.chain(run.argv)
+		.map(str::to_owned)
+		.collect();
+	let created = docker
+		.create_exec(
+			name,
+			CreateExecOptions::<String> {
+				attach_stdin: Some(run.stdin.is_some()),
+				attach_stdout: Some(true),
+				attach_stderr: Some(true),
+				user: Some(SANDBOX_USER.to_owned()),
+				env: Some(run.env),
+				working_dir: run.cwd,
+				cmd: Some(cmd),
+				..Default::default()
+			},
+		)
+		.await?;
+	let deadline = Instant::now() + run.timeout;
+	let StartExecResults::Attached {
+		mut output,
+		mut input,
+	} = docker.start_exec(&created.id, None).await?
+	else {
+		return Err(SandboxError::Failed(
+			"the command did not attach".to_owned(),
+		));
+	};
+	if let Some(bytes) = run.stdin {
+		let write = async {
+			input.write_all(bytes).await?;
+			input.flush().await
+		};
+		// A command that already failed stops reading; its exit status says why.
+		let _ = tokio::time::timeout(run.timeout, write).await;
+	}
+
+	let mut out = Output::default();
+	let mut first = FirstLine::default();
+	let mut poll = tokio::time::interval(POLL);
+	let mut ended: Option<Instant> = None;
+	loop {
+		tokio::select! {
+			item = output.next() => match item {
+				Some(Ok(LogOutput::StdOut { message } | LogOutput::Console { message })) => {
+					keep(&mut out.stdout, &message, run.cap, &mut out.truncated);
+				}
+				Some(Ok(LogOutput::StdErr { message })) => {
+					let rest = first.strip(&message);
+					keep(&mut out.stderr, rest, run.cap, &mut out.truncated);
+				}
+				Some(Ok(_)) => {}
+				Some(Err(_)) | None => break,
+			},
+			_ = poll.tick() => {
+				if ended.is_some_and(|at| at.elapsed() >= DRAIN) {
+					break;
+				}
+				if ended.is_none() {
+					if docker.inspect_exec(&created.id).await?.running != Some(true) {
+						ended = Some(Instant::now());
+					} else if Instant::now() >= deadline {
+						out.timed_out = true;
+						break;
+					}
+				}
+			}
+		}
+	}
+	drop(input);
+
+	if out.timed_out {
+		kill_since(podman, name, first.started).await?;
+		out.exit_code = 124;
+		return Ok(out);
+	}
+	// Podman can report the exec as running for a moment after its output closed.
+	for _ in 0..50 {
+		let info = docker.inspect_exec(&created.id).await?;
+		if info.running != Some(true) {
+			out.exit_code = info.exit_code.unwrap_or(-1);
+			return Ok(out);
+		}
+		if Instant::now() >= deadline {
+			// It closed its output and runs on.
+			kill_since(podman, name, first.started).await?;
+			out.timed_out = true;
+			out.exit_code = 124;
+			return Ok(out);
+		}
+		tokio::time::sleep(POLL).await;
+	}
+	out.exit_code = -1;
+	Ok(out)
+}
+
+/// Kills what started since `since`. When that cannot be done, the sandbox is stopped: a command
+/// must not outlive its time limit.
+async fn kill_since(podman: &Podman, name: &str, since: Option<u64>) -> Result<(), SandboxError> {
+	let killed = async {
+		let since = since
+			.ok_or("the command's start time is unknown")?
+			.to_string();
+		let (code, _) = tokio::time::timeout(
+			Duration::from_secs(20),
+			podman.exec_output(name, &["sh", "-c", KILL, "sh", &since]),
+		)
+		.await
+		.map_err(|_| "it did not finish")?
+		.map_err(|_| "it could not run")?;
+		(code == 0).then_some(()).ok_or("it failed")
+	}
+	.await;
+	if let Err(why) = killed {
+		warn!(
+			sandbox = name,
+			why, "cannot kill a timed out command; stopping the sandbox"
+		);
+		podman.stop(name).await?;
+	}
+	Ok(())
+}
+
+/// Runs a command line in the sandbox.
+///
+/// # Errors
+/// The request is wrong, the sandbox does not run or is busy, or Podman fails.
+pub async fn exec(
+	podman: &Podman,
+	name: &str,
+	request: &SandboxExec,
+) -> Result<SandboxExecResult, SandboxError> {
+	if request.cmd.is_empty() || request.cmd.len() > SANDBOX_MAX_CMD || request.cmd.contains('\0') {
+		return Err(SandboxError::Invalid(
+			"a command is between 1 byte and 64 KiB".to_owned(),
+		));
+	}
+	if !(1..=SANDBOX_MAX_EXEC_S).contains(&request.timeout_s) {
+		return Err(SandboxError::Invalid(
+			"a timeout is between 1 and 600 seconds".to_owned(),
+		));
+	}
+	check_env(&request.env)?;
+	if let Some(cwd) = &request.cwd {
+		check_path(cwd)?;
+	}
+	let _held = hold(name).await?;
+	let workspace = ready(podman, name).await?;
+	let out = run(
+		podman,
+		name,
+		Run {
+			argv: vec!["sh", "-c", &request.cmd],
+			env: request
+				.env
+				.iter()
+				.map(|(k, v)| format!("{k}={v}"))
+				.collect(),
+			cwd: Some(request.cwd.clone().unwrap_or(workspace)),
+			stdin: None,
+			cap: SANDBOX_MAX_OUTPUT,
+			timeout: Duration::from_secs(u64::from(request.timeout_s)),
+		},
+	)
+	.await?;
+	Ok(SandboxExecResult {
+		stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+		stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+		exit_code: out.exit_code,
+		timed_out: out.timed_out,
+		truncated: out.truncated,
+	})
+}
+
+/// Runs one of the file scripts on `path` as the sandbox's user.
+async fn file_call<'a>(
+	podman: &Podman,
+	name: &str,
+	script: &'a str,
+	path: &'a str,
+	arg: &'a str,
+	stdin: Option<&'a [u8]>,
+	cap: usize,
+) -> Result<Output, SandboxError> {
+	check_path(path)?;
+	let _held = hold(name).await?;
+	ready(podman, name).await?;
+	let out = run(
+		podman,
+		name,
+		Run {
+			argv: vec!["sh", "-c", script, "sh", path, arg],
+			env: Vec::new(),
+			cwd: None,
+			stdin,
+			cap,
+			timeout: FILE_TIMEOUT,
+		},
+	)
+	.await?;
+	match out.exit_code {
+		0 => Ok(out),
+		44 => Err(SandboxError::NotFound(format!("{path} does not exist"))),
+		45 => Err(SandboxError::Invalid(format!(
+			"{path} is not the kind of entry this needs"
+		))),
+		_ if out.timed_out => Err(SandboxError::Failed(format!("{path}: it took too long"))),
+		_ => {
+			let why = String::from_utf8_lossy(&out.stderr);
+			let why = why.trim().lines().last().unwrap_or("it failed");
+			Err(SandboxError::Failed(format!("{path}: {why}")))
+		}
+	}
+}
+
+/// The bytes of a file.
+///
+/// # Errors
+/// As [`exec`]; also when the file is missing, not readable by the sandbox's user or too large.
+pub async fn read_file(podman: &Podman, name: &str, path: &str) -> Result<Vec<u8>, SandboxError> {
+	let limit = (SANDBOX_MAX_FILE + 1).to_string();
+	let out = file_call(podman, name, READ, path, &limit, None, SANDBOX_MAX_FILE + 1).await?;
+	if out.stdout.len() > SANDBOX_MAX_FILE {
+		return Err(SandboxError::TooLarge);
+	}
+	Ok(out.stdout)
+}
+
+/// Writes a file, making its directory.
+///
+/// # Errors
+/// As [`exec`]; also when the sandbox's user may not write there or the content is too large.
+pub async fn write_file(
+	podman: &Podman,
+	name: &str,
+	path: &str,
+	content: &[u8],
+) -> Result<(), SandboxError> {
+	if content.len() > SANDBOX_MAX_FILE {
+		return Err(SandboxError::TooLarge);
+	}
+	let length = content.len().to_string();
+	file_call(
+		podman,
+		name,
+		WRITE,
+		path,
+		&length,
+		Some(content),
+		SANDBOX_MAX_OUTPUT,
+	)
+	.await?;
+	Ok(())
+}
+
+/// The entries of a directory.
+///
+/// # Errors
+/// As [`exec`]; also when the path is no directory the sandbox's user may list.
+pub async fn list_files(
+	podman: &Podman,
+	name: &str,
+	path: &str,
+) -> Result<SandboxFiles, SandboxError> {
+	let limit = (SANDBOX_MAX_LIST + 1).to_string();
+	// A name is at most 255 bytes, so this holds the most entries the script writes.
+	let cap = (SANDBOX_MAX_LIST + 1) * 300;
+	let out = file_call(podman, name, LIST, path, &limit, None, cap).await?;
+	let mut fields = out.stdout.split(|b| *b == 0);
+	let mut entries = Vec::new();
+	while let (Some(kind), Some(size), Some(file)) = (fields.next(), fields.next(), fields.next()) {
+		entries.push(SandboxFile {
+			name: String::from_utf8_lossy(file).into_owned(),
+			kind: String::from_utf8_lossy(kind).into_owned(),
+			size: String::from_utf8_lossy(size).parse().unwrap_or(0),
+		});
+	}
+	let truncated = entries.len() > SANDBOX_MAX_LIST;
+	entries.truncate(SANDBOX_MAX_LIST);
+	entries.sort_by(|a, b| a.name.cmp(&b.name));
+	Ok(SandboxFiles { entries, truncated })
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn the_start_time_is_read_past_a_name_with_spaces_and_parentheses() {
+		let stat = "7 (a) b (c) S 1 7 7 0 -1 4194560 90 0 0 0 0 0 0 0 20 0 1 0 4242 1 1";
+		assert_eq!(start_time(stat), Some(4242));
+	}
+}
