@@ -21,19 +21,32 @@ pub const COMMANDS: &[(&str, &str)] = &[
 	("whoami", "--json"),
 	("apps", "--team --project --json"),
 	("status", "--team --project --json"),
-	("deploy", "--wait --settle --timeout --team --project --json"),
+	(
+		"deploy",
+		"--wait --settle --timeout --team --project --json",
+	),
 	("deployments", "--limit --team --project --json"),
-	("rollback", "--to --wait --settle --timeout --team --project --json"),
+	(
+		"rollback",
+		"--to --wait --settle --timeout --team --project --json",
+	),
 	("logs", "--follow --tail --team --project"),
 	("exec", "--team --project"),
 	("shell", "--team --project"),
 	("connect", "--team --project"),
+	(
+		"sandbox",
+		"create ls exec cp kill --template --image --name --server --network --runtime --cpu --memory --lifetime --idle --env --cwd --timeout --team --json",
+	),
 	("run", "--team --project"),
 	(
 		"env",
 		"pull push set unset ls --force --yes --prune --allow-empty --dry-run --json --team --project",
 	),
-	("templates", "deploy import --server --name --set --yes --team --project --json"),
+	(
+		"templates",
+		"deploy import --server --name --set --yes --team --project --json",
+	),
 	("import", "coolify dokploy caprover"),
 	("mcp", ""),
 	("completion", "bash zsh fish"),
@@ -81,9 +94,8 @@ compdef _podkit podkit
 			arms.replace(") words=", ") words_=")
 		),
 		Shell::Fish => {
-			let mut out = format!(
-				"complete -c podkit -n __fish_use_subcommand -f -a \"{names}\"\n"
-			);
+			let mut out =
+				format!("complete -c podkit -n __fish_use_subcommand -f -a \"{names}\"\n");
 			for (name, words) in COMMANDS {
 				for word in words.split_whitespace() {
 					let what = match word.strip_prefix("--") {

@@ -9,7 +9,7 @@ use cli::api::{EXIT_USAGE, Fail};
 use cli::args::{self, Command, USAGE};
 use cli::commands::{self, Ctx, Push};
 use cli::config::{self, Settings};
-use cli::{Target, completion, import, relay};
+use cli::{Target, completion, import, relay, sandbox};
 use tokio::io::BufReader;
 
 fn env(k: &str) -> Option<String> {
@@ -57,6 +57,7 @@ fn ctx(place: &args::Place) -> Result<Ctx, Fail> {
 	Ctx::new(settings(place.team.as_deref(), place.project.as_deref())?)
 }
 
+#[allow(clippy::too_many_lines, reason = "one arm per command")]
 async fn run(command: Command) -> Result<(), Fail> {
 	match command {
 		Command::Help(None) => print!("{USAGE}"),
@@ -68,6 +69,9 @@ async fn run(command: Command) -> Result<(), Fail> {
 		Command::Version => println!("podkit {}", env!("CARGO_PKG_VERSION")),
 		Command::Mcp => return mcp().await,
 		Command::Completion(shell) => print!("{}", completion::script(shell)),
+		Command::Sandbox(place, command) => {
+			sandbox::run(&ctx(&place)?, &place, command).await?;
+		}
 		Command::Run { app, place, argv } => {
 			commands::run(&ctx(&place)?, &place, &app, &argv).await?;
 		}

@@ -2,6 +2,7 @@
 //! touches the network or the disk.
 
 use crate::completion::Shell;
+use crate::sandbox::{self, SandboxCommand};
 
 /// Which team and project a command works in, from `--team` and `--project`. Unset ones
 /// come from the environment or the config file, or are worked out.
@@ -137,6 +138,7 @@ pub enum Command {
 		key: String,
 	},
 	Completion(Shell),
+	Sandbox(Place, SandboxCommand),
 	Templates {
 		/// Words to search the catalog for.
 		query: Option<String>,
@@ -176,6 +178,7 @@ Usage: podkit <command> [options]
   exec <target> -- <cmd> run a command in a running container
   shell <target>         open a shell in a running container
   connect <database>     open the database's own client, already signed in
+  sandbox <command>      short-lived containers: create, ls, exec, cp, kill
   env ls <app>           list the names of the application's variables
   env set <app> KEY=v    set one variable
   env unset <app> KEY    delete one variable
@@ -208,6 +211,7 @@ was cancelled or was rolled back. run, exec, shell and connect exit with the com
 
 /// The help of one command.
 #[must_use]
+#[allow(clippy::too_many_lines, reason = "one table of help texts")]
 pub fn help(command: &str) -> Option<&'static str> {
 	Some(match command {
 		"login" => {
@@ -315,6 +319,7 @@ password the container holds; it is never on a command line. Pipe a script to ru
 The token needs the exec scope (or root).
 "
 		}
+		"sandbox" => sandbox::HELP,
 		"completion" => {
 			"Usage: podkit completion <bash|zsh|fish>
 
@@ -377,18 +382,18 @@ result is a stack that podkit marks as unofficial.
 
 /// Options and positional arguments of one command.
 #[derive(Debug, Default)]
-struct Opts {
-	positional: Vec<String>,
+pub(crate) struct Opts {
+	pub(crate) positional: Vec<String>,
 	switches: Vec<&'static str>,
-	values: Vec<(&'static str, String)>,
+	pub(crate) values: Vec<(&'static str, String)>,
 }
 
 impl Opts {
-	fn has(&self, name: &str) -> bool {
+	pub(crate) fn has(&self, name: &str) -> bool {
 		self.switches.contains(&name)
 	}
 
-	fn value(&self, name: &str) -> Option<String> {
+	pub(crate) fn value(&self, name: &str) -> Option<String> {
 		self.values
 			.iter()
 			.rev()
@@ -417,7 +422,7 @@ fn long(arg: &str) -> &str {
 
 /// Splits `args` into positional ones, the `switches` given and the `valued` options with
 /// their values (`--name value` or `--name=value`).
-fn split(
+pub(crate) fn split(
 	args: Vec<String>,
 	switches: &[&'static str],
 	valued: &[&'static str],
@@ -590,6 +595,12 @@ pub fn parse(args: Vec<String>) -> Result<Command, String> {
 		return Ok(Command::Help(None));
 	};
 	let rest: Vec<String> = it.collect();
+	if command == "sandbox" {
+		return Ok(match sandbox::parse(rest)? {
+			Some((place, sandbox)) => Command::Sandbox(place, sandbox),
+			None => Command::Help(Some(command)),
+		});
+	}
 	if ["run", "exec", "shell"].contains(&command.as_str()) {
 		return command_line(&command, rest);
 	}
@@ -726,7 +737,10 @@ pub fn parse(args: Vec<String>) -> Result<Command, String> {
 		"status" => {
 			let o = split(rest, &["--json"], &PLACE)?;
 			if !o.positional.is_empty() {
-				return Err(format!("podkit status takes no arguments\n\n{}", usage("status")));
+				return Err(format!(
+					"podkit status takes no arguments\n\n{}",
+					usage("status")
+				));
 			}
 			Ok(Command::Status {
 				place: o.place(),
@@ -1149,11 +1163,15 @@ mod tests {
 	fn what_follows_the_dashes_is_the_commands_own() {
 		let line = |args: &[&str]| parse(args.iter().map(|a| (*a).to_owned()).collect());
 		assert_eq!(
-			line(&["exec", "web", "-p", "shop", "--", "sh", "-c", "a  b", "--help", "-p"]),
+			line(&[
+				"exec", "web", "-p", "shop", "--", "sh", "-c", "a  b", "--help", "-p"
+			]),
 			Ok(Command::Exec {
 				target: "web".into(),
 				place: place(None, Some("shop")),
-				argv: ["sh", "-c", "a  b", "--help", "-p"].map(String::from).to_vec(),
+				argv: ["sh", "-c", "a  b", "--help", "-p"]
+					.map(String::from)
+					.to_vec(),
 			})
 		);
 		assert!(matches!(

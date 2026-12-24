@@ -7,7 +7,7 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{RawQuery, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use cli::api::Api;
 use cli::commands::{Ctx, Target, client_command, status_report};
@@ -28,10 +28,7 @@ struct Seen {
 type Shared = Arc<Mutex<Seen>>;
 
 fn full(headers: &HeaderMap) -> bool {
-	headers
-		.get("authorization")
-		.and_then(|v| v.to_str().ok())
-		== Some(&format!("Bearer {FULL}"))
+	headers.get("authorization").and_then(|v| v.to_str().ok()) == Some(&format!("Bearer {FULL}"))
 }
 
 async fn resolved(headers: HeaderMap) -> Response {
@@ -42,8 +39,10 @@ async fn resolved(headers: HeaderMap) -> Response {
 		)
 			.into_response();
 	}
-	Json(json!({ "variables": { "GREETING": "hello there", "TOKEN": "hunter2" }, "unresolved": [] }))
-		.into_response()
+	Json(
+		json!({ "variables": { "GREETING": "hello there", "TOKEN": "hunter2" }, "unresolved": [] }),
+	)
+	.into_response()
 }
 
 async fn terminal(
@@ -59,7 +58,10 @@ async fn terminal(
 		)
 			.into_response();
 	}
-	seen.lock().unwrap().terminal.push(query.unwrap_or_default());
+	seen.lock()
+		.unwrap()
+		.terminal
+		.push(query.unwrap_or_default());
 	ws.on_upgrade(move |socket| answer(seen, socket))
 }
 
@@ -91,7 +93,10 @@ async fn stand_in() -> (String, Shared) {
 	let seen = Shared::default();
 	let app = "/api/v1/teams/1/projects/2/applications";
 	let router = Router::new()
-		.route("/api/v1/teams", get(async || Json(json!([{ "id": 1, "slug": "t" }]))))
+		.route(
+			"/api/v1/teams",
+			get(async || Json(json!([{ "id": 1, "slug": "t" }]))),
+		)
 		.route(
 			"/api/v1/teams/1/projects",
 			get(async || Json(json!([{ "id": 2, "slug": "shop" }]))),
@@ -112,8 +117,10 @@ async fn stand_in() -> (String, Shared) {
 		.route(
 			"/api/v1/teams/1/projects/2/databases",
 			get(async || {
-				Json(json!([{ "id": 6, "name": "pg", "engine": "postgres", "version": "18",
-					"status": "running", "server_id": 9 }]))
+				Json(
+					json!([{ "id": 6, "name": "pg", "engine": "postgres", "version": "18",
+					"status": "running", "server_id": 9 }]),
+				)
 			}),
 		)
 		.route(
@@ -123,15 +130,44 @@ async fn stand_in() -> (String, Shared) {
 		.route(&format!("{app}/3/env-vars/resolved"), get(resolved))
 		.route(
 			&format!("{app}/3/env-vars"),
-			get(async || Json(json!([{ "id": 8, "application_id": 3, "key": "TOKEN" }])))
-				.post(async |State(seen): State<Shared>, body: String| {
+			get(async || Json(json!([{ "id": 8, "application_id": 3, "key": "TOKEN" }]))).post(
+				async |State(seen): State<Shared>, body: String| {
 					seen.lock().unwrap().terminal.push(body);
 					Json(json!({}))
-				}),
+				},
+			),
 		)
 		.route(
 			&format!("{app}/3/env-vars/8"),
 			delete(async || Json(json!({ "id": 8 }))),
+		)
+		.route(
+			"/api/v1/teams/1/sandboxes",
+			get(async || {
+				Json(json!([
+					{ "id": 40, "name": "box", "status": "killed" },
+					{ "id": 41, "name": "box", "status": "running" },
+				]))
+			}),
+		)
+		.route(
+			"/api/v1/teams/1/sandboxes/41/exec",
+			post(async |body: String| {
+				let cmd = serde_json::from_str::<Value>(&body).unwrap()["cmd"].clone();
+				Json(json!({ "stdout": cmd, "stderr": "warn", "exit_code": 3,
+					"timed_out": false, "truncated": false }))
+			}),
+		)
+		.route(
+			"/api/v1/teams/1/sandboxes/41/file",
+			get(async |State(seen): State<Shared>| seen.lock().unwrap().terminal.concat()).put(
+				async |State(seen): State<Shared>, RawQuery(q): RawQuery, body: String| {
+					seen.lock()
+						.unwrap()
+						.terminal
+						.push(format!("{}={body}", q.unwrap()));
+				},
+			),
 		)
 		.route("/ws/terminal/{resource}", get(terminal))
 		.with_state(Arc::clone(&seen));
@@ -177,7 +213,14 @@ async fn run_gives_the_command_the_variables_and_passes_its_status_on() {
 	let (code, out, err) = podkit(
 		&url,
 		FULL,
-		&["run", "web", "--", "sh", "-c", "printf %s \"$GREETING\"; cat; exit 5"],
+		&[
+			"run",
+			"web",
+			"--",
+			"sh",
+			"-c",
+			"printf %s \"$GREETING\"; cat; exit 5",
+		],
 		" and stdin",
 	)
 	.await;
@@ -209,9 +252,15 @@ async fn exec_sends_the_argv_as_it_is_and_keeps_the_streams_and_status() {
 		"piped in\n",
 	)
 	.await;
-	assert_eq!((code, out.as_str(), err.as_str()), (7, "piped in\n", "oops"));
+	assert_eq!(
+		(code, out.as_str(), err.as_str()),
+		(7, "piped in\n", "oops")
+	);
 	let seen = seen.lock().unwrap();
-	assert_eq!(seen.terminal[0], "team=1&project=2&cols=80&rows=24&exec=true");
+	assert_eq!(
+		seen.terminal[0],
+		"team=1&project=2&cols=80&rows=24&exec=true"
+	);
 	let command: Value = serde_json::from_str(&seen.terminal[1]).unwrap();
 	assert_eq!(
 		command,
@@ -224,7 +273,10 @@ async fn exec_without_the_scope_is_refused_naming_it() {
 	let (url, _) = stand_in().await;
 	let (code, out, err) = podkit(&url, "pk_abc_read", &["exec", "web", "--", "true"], "").await;
 	assert_eq!((code, out.as_str()), (1, ""));
-	assert!(err.contains("403: this API token lacks the exec scope"), "{err}");
+	assert!(
+		err.contains("403: this API token lacks the exec scope"),
+		"{err}"
+	);
 }
 
 #[tokio::test]
@@ -264,7 +316,10 @@ async fn a_session_writes_each_stream_where_it_belongs() {
 	)
 	.await
 	.unwrap();
-	assert_eq!((code, out.as_slice(), errors.as_slice()), (7, &b"PING\n"[..], &b"oops"[..]));
+	assert_eq!(
+		(code, out.as_slice(), errors.as_slice()),
+		(7, &b"PING\n"[..], &b"oops"[..])
+	);
 }
 
 #[tokio::test]
@@ -280,7 +335,9 @@ async fn status_and_variables_as_json() {
 	})
 	.unwrap();
 	assert_eq!(
-		status_report(&ctx, &cli::args::Place::default()).await.unwrap(),
+		status_report(&ctx, &cli::args::Place::default())
+			.await
+			.unwrap(),
 		json!({
 			"applications": [{ "project": "shop", "id": 3, "slug": "web", "server": "node-1",
 				"deployment": { "id": 5, "status": "running", "commit_sha": "abc", "health": "healthy" } }],
@@ -296,7 +353,10 @@ async fn status_and_variables_as_json() {
 	let (code, out, err) = podkit(&url, FULL, &["env", "ls", "web", "--json"], "").await;
 	assert_eq!(code, 0, "{err}");
 	let out: Value = serde_json::from_str(&out).unwrap();
-	assert_eq!(out, json!([{ "id": 8, "application_id": 3, "key": "TOKEN" }]));
+	assert_eq!(
+		out,
+		json!([{ "id": 8, "application_id": 3, "key": "TOKEN" }])
+	);
 	let (code, out, _) = podkit(&url, FULL, &["env", "ls", "web"], "").await;
 	assert_eq!((code, out.as_str()), (0, "TOKEN\n"));
 }
@@ -320,4 +380,35 @@ async fn env_set_reads_a_secret_from_stdin_and_unset_names_a_missing_one() {
 	assert_eq!(code, 0, "{err}");
 	let (code, _, err) = podkit(&url, FULL, &["env", "unset", "web", "NOPE"], "").await;
 	assert_eq!(code, 2, "{err}");
+}
+
+#[tokio::test]
+async fn sandbox_exec_and_cp_reach_the_running_one_of_that_name() {
+	let (url, _) = stand_in().await;
+	let (code, out, err) = podkit(
+		&url,
+		FULL,
+		&["sandbox", "exec", "box", "--", "ls", "a b"],
+		"",
+	)
+	.await;
+	assert_eq!(
+		(code, out.as_str(), err.as_str()),
+		(3, "'ls' 'a b'", "warn")
+	);
+
+	let (code, _, err) = podkit(
+		&url,
+		FULL,
+		&["sandbox", "cp", "-", "box:/tmp/a b"],
+		"content",
+	)
+	.await;
+	assert_eq!(code, 0, "{err}");
+	let (code, out, err) = podkit(&url, FULL, &["sandbox", "cp", "box:/tmp/a b", "-"], "").await;
+	assert_eq!(
+		(code, out.as_str()),
+		(0, "path=/tmp/a%20b=content"),
+		"{err}"
+	);
 }

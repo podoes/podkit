@@ -50,6 +50,7 @@ A row made under something that a delete removed meanwhile (an application, data
 | `deploy` | deploy, restart, stop |
 | `delete` | delete |
 | `sandbox` | every [sandbox](sandboxes.md) route, and nothing else |
+| `exec` | a shell or a command in an application, database or stack service (the terminal's WebSocket). `write` does not include it, and it is off by default |
 | `root` | everything, and the only scope that can manage tokens |
 
 A token is the **intersection** of three things: the scopes it carries, your own permissions in the team (a token never does more than you can), and its project limit. A token works only in the team it was made in; other teams answer `404`. A project-limited token gets `404` for other projects.
@@ -98,6 +99,16 @@ curl -s -X DELETE -H "Authorization: Bearer $SESSION" $M                # remove
 ```
 
 A token that is not that member's in this team is `404` (`TokenNotFound`). As for removing, a member whose role can do more than the caller's is `400` for revoking and is left out of the lists. The audit log records `member.remove` (with `role_id`, `tokens_revoked` and `invites_dropped`), `api_token.revoke` for each token that went with the member (with `user_id` and `reason: "member.remove"`) and `api_token.revoke` with the `user_id` when an Owner revokes one. In the dashboard it is Settings → Members: "Remove from team" in a row's menu, confirmed by typing the member's email address, and a card of the members' tokens with a revoke button each.
+
+### Terminals and commands
+
+`GET /ws/terminal/{resource}?team=&project=&cols=&rows=` is the WebSocket of the [web terminal](roles.md): `app-{id}`, `database-{id}` or `stack-{id}-{service}`. A session needs `create terminal`; an API token also needs the `exec` scope (`root` includes it). `sandbox-{id}` and `host-{server}-{container}` take `root` from a token, as before: `exec` does not reach them. A token's open terminal ends within about fifteen seconds of the token being revoked or expiring, or its owner losing the team or the permission.
+
+Without `exec=true` it is the container's shell. With `exec=true` (applications, databases and stack services) the first text frame is `{"type":"exec","argv":["ls","-l"],"tty":false}`, and the arguments run as they are, with no shell. Binary frames towards the server are input; `{"type":"eof"}` ends it (without a TTY) and `{"type":"resize","cols":80,"rows":24}` resizes it. Each binary frame back starts with one byte, `1` for standard output (all of a TTY's) or `2` for standard error. The session ends with `{"type":"exit","code":0}` or `{"type":"error","message":"…"}`. The server's agent must be of this release; an older one is refused by name and version. Audited as `terminal.start` and `terminal.end` with the token; the command and what is typed are not recorded.
+
+### Resolved variables
+
+`GET /api/v1/teams/{team}/projects/{project}/applications/{app}/env-vars/resolved` answers `{"variables":{…},"unresolved":[…]}`: the application's own and inherited shared variables with database and external references filled in, for [`podkit run`](cli.md). It needs `read env_var` and `update env_var`, plus what writing each reference takes (`read` and `update database` for a password, `read secret_provider`, `read external_resource`), and an API token needs `read:sensitive`. Variables that read a secret provider are only resolved by a deploy, so they are named in `unresolved` and left out. Every call is audited as `env.reveal` with the application and the names, never the values.
 
 ## Promote between environments
 

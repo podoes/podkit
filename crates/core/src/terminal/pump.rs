@@ -95,6 +95,98 @@ fn clamp(cols: u16, rows: u16) -> (u16, u16) {
 	)
 }
 
+/// What the other end types and asks, until it goes or the agent stops taking it.
+async fn up<BR, AT>(
+	browser_rx: &mut BR,
+	agent_tx: &mut AT,
+	exec: bool,
+	bytes_in: &mut u64,
+	resizes: &mut u32,
+	moved: &impl Fn(),
+) -> EndReason
+where
+	BR: Stream<Item = Frame> + Unpin,
+	AT: Sink<Frame> + Unpin,
+{
+	// An exec takes its command once.
+	let mut commanded = !exec;
+	loop {
+		let frame = match browser_rx.next().await {
+			Some(Frame::Binary(bytes)) => {
+				*bytes_in += bytes.len() as u64;
+				moved();
+				Frame::Binary(bytes)
+			}
+			Some(Frame::Text(text)) => {
+				let control = match serde_json::from_str(&text) {
+					Ok(TerminalControl::Resize { cols, rows }) => {
+						let (cols, rows) = clamp(cols, rows);
+						*resizes += 1;
+						TerminalControl::Resize { cols, rows }
+					}
+					Ok(command @ TerminalControl::Exec { .. }) if !commanded => {
+						commanded = true;
+						command
+					}
+					Ok(TerminalControl::Eof) if exec => TerminalControl::Eof,
+					_ => continue,
+				};
+				Frame::Text(serde_json::to_string(&control).unwrap_or_default())
+			}
+			Some(Frame::Close) | None => return EndReason::Closed,
+		};
+		if agent_tx.send(frame).await.is_err() {
+			return EndReason::Error;
+		}
+	}
+}
+
+/// What the container prints and says, until it ends or the other end stops taking it.
+async fn down<AR, BT>(
+	agent_rx: &mut AR,
+	browser_tx: &mut BT,
+	options: Options,
+	(bytes_out, exit_code): (&mut u64, &mut Option<i64>),
+	(transcript, truncated): (&mut Option<Vec<u8>>, &mut bool),
+	moved: &impl Fn(),
+) -> EndReason
+where
+	AR: Stream<Item = Frame> + Unpin,
+	BT: Sink<Frame> + Unpin,
+{
+	loop {
+		match agent_rx.next().await {
+			Some(Frame::Binary(bytes)) => {
+				// An exec's frames start with the stream they are of.
+				let printed = &bytes[usize::from(options.exec).min(bytes.len())..];
+				*bytes_out += printed.len() as u64;
+				moved();
+				if let (Some(limit), Some(log)) = (options.record, transcript.as_mut()) {
+					let room = limit.saturating_sub(log.len());
+					log.extend_from_slice(&printed[..printed.len().min(room)]);
+					*truncated |= printed.len() > room;
+				}
+				if browser_tx.send(Frame::Binary(bytes)).await.is_err() {
+					return EndReason::Closed;
+				}
+			}
+			Some(Frame::Text(text)) => match serde_json::from_str::<TerminalNotice>(&text) {
+				Ok(TerminalNotice::Exit { code }) => {
+					*exit_code = code;
+					let _ = browser_tx.send(Frame::Text(text)).await;
+					return EndReason::Exited;
+				}
+				Ok(TerminalNotice::Error { .. }) => {
+					let _ = browser_tx.send(Frame::Text(text)).await;
+					return EndReason::Error;
+				}
+				Err(_) => {}
+			},
+			Some(Frame::Close) | None => return EndReason::Exited,
+		}
+	}
+}
+
 /// Runs the session until one side ends, the idle timeout fires or `revoked` completes (the
 /// person may no longer have the terminal: see `auth::access::ended`).
 ///
@@ -129,76 +221,22 @@ where
 		*deadline.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now() + options.idle;
 	};
 
-	let (bytes_in, resizes) = (&mut out.bytes_in, &mut out.resizes);
-	let up = async {
-		// An exec takes its command once.
-		let mut commanded = !options.exec;
-		loop {
-			let frame = match browser_rx.next().await {
-				Some(Frame::Binary(bytes)) => {
-					*bytes_in += bytes.len() as u64;
-					moved();
-					Frame::Binary(bytes)
-				}
-				Some(Frame::Text(text)) => {
-					let control = match serde_json::from_str(&text) {
-						Ok(TerminalControl::Resize { cols, rows }) => {
-							let (cols, rows) = clamp(cols, rows);
-							*resizes += 1;
-							TerminalControl::Resize { cols, rows }
-						}
-						Ok(command @ TerminalControl::Exec { .. }) if !commanded => {
-							commanded = true;
-							command
-						}
-						Ok(TerminalControl::Eof) if options.exec => TerminalControl::Eof,
-						_ => continue,
-					};
-					Frame::Text(serde_json::to_string(&control).unwrap_or_default())
-				}
-				Some(Frame::Close) | None => return EndReason::Closed,
-			};
-			if agent_tx.send(frame).await.is_err() {
-				return EndReason::Error;
-			}
-		}
-	};
-
-	let (bytes_out, exit_code) = (&mut out.bytes_out, &mut out.exit_code);
-	let (transcript, truncated) = (&mut out.transcript, &mut out.truncated);
-	let down = async {
-		loop {
-			match agent_rx.next().await {
-				Some(Frame::Binary(bytes)) => {
-					// An exec's frames start with the stream they are of.
-					let printed = &bytes[usize::from(options.exec).min(bytes.len())..];
-					*bytes_out += printed.len() as u64;
-					moved();
-					if let (Some(limit), Some(log)) = (options.record, transcript.as_mut()) {
-						let room = limit.saturating_sub(log.len());
-						log.extend_from_slice(&printed[..printed.len().min(room)]);
-						*truncated |= printed.len() > room;
-					}
-					if browser_tx.send(Frame::Binary(bytes)).await.is_err() {
-						return EndReason::Closed;
-					}
-				}
-				Some(Frame::Text(text)) => match serde_json::from_str::<TerminalNotice>(&text) {
-					Ok(TerminalNotice::Exit { code }) => {
-						*exit_code = code;
-						let _ = browser_tx.send(Frame::Text(text)).await;
-						return EndReason::Exited;
-					}
-					Ok(TerminalNotice::Error { .. }) => {
-						let _ = browser_tx.send(Frame::Text(text)).await;
-						return EndReason::Error;
-					}
-					Err(_) => {}
-				},
-				Some(Frame::Close) | None => return EndReason::Exited,
-			}
-		}
-	};
+	let up = up(
+		&mut browser_rx,
+		&mut agent_tx,
+		options.exec,
+		&mut out.bytes_in,
+		&mut out.resizes,
+		&moved,
+	);
+	let down = down(
+		&mut agent_rx,
+		&mut browser_tx,
+		options,
+		(&mut out.bytes_out, &mut out.exit_code),
+		(&mut out.transcript, &mut out.truncated),
+		&moved,
+	);
 
 	let idle = async {
 		loop {
@@ -231,7 +269,9 @@ where
 		EndReason::Closed | EndReason::Exited | EndReason::Error => None,
 	};
 	if let Some(message) = message {
-		let _ = browser_tx.send(notice(&TerminalNotice::Error { message })).await;
+		let _ = browser_tx
+			.send(notice(&TerminalNotice::Error { message }))
+			.await;
 	}
 	// Ask both sides to wrap up. Dropping the agent socket closes the shell's stdin.
 	let _ = browser_tx.send(Frame::Close).await;
@@ -381,7 +421,7 @@ mod tests {
 			a.rx,
 			a.tx,
 			Options {
-				idle: Duration::from_secs(900),
+				idle: Duration::from_mins(15),
 				record: Some(64),
 				exec: true,
 			},

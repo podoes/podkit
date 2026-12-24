@@ -4,6 +4,7 @@ mod apps;
 mod builds;
 mod canary;
 mod canvas;
+mod cli_daily;
 mod common;
 mod containers;
 mod dataview;
@@ -100,6 +101,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 		scenario!(trusted_proxies::rootless_dns_recovery),
 	),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
+	("cli.daily.live", scenario!(cli_daily::live)),
 	("builds.remote", scenario!(builds::remote)),
 	("egress.limit.live", scenario!(egress::limit_live)),
 	("volumes.backup.live", scenario!(volumes::backup_live)),

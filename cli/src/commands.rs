@@ -81,11 +81,11 @@ pub fn pick<'a>(
 	}
 }
 
-fn id_of(v: &Value) -> i64 {
+pub(crate) fn id_of(v: &Value) -> i64 {
 	v["id"].as_i64().unwrap_or_default()
 }
 
-fn text(v: &Value, key: &str) -> String {
+pub(crate) fn text(v: &Value, key: &str) -> String {
 	v[key].as_str().unwrap_or_default().to_owned()
 }
 
@@ -148,7 +148,7 @@ impl Ctx {
 		})
 	}
 
-	async fn team(&self, place: &Place) -> Result<Value> {
+	pub(crate) async fn team(&self, place: &Place) -> Result<Value> {
 		let teams = self.api.get("/teams").await?;
 		let teams = teams.as_array().cloned().unwrap_or_default();
 		let wanted = place.team.as_deref().or(self.settings.team.as_deref());
@@ -247,7 +247,7 @@ pub fn table(rows: &[Vec<String>]) -> String {
 	out
 }
 
-fn print_json(v: &Value) {
+pub(crate) fn print_json(v: &Value) {
 	println!(
 		"{}",
 		serde_json::to_string_pretty(v).unwrap_or_else(|_| v.to_string())
@@ -1337,13 +1337,20 @@ async fn revealed(ctx: &Ctx, app: &AppRef) -> Result<(BTreeMap<String, String>, 
 	Ok((variables, unresolved))
 }
 
-/// `podkit run`. On Unix the command takes this process's place, so its exit status and the
-/// signals it gets are its own.
+/// The command of `podkit run`, ready to start: `argv` with the application's variables in
+/// its environment.
 ///
 /// # Errors
-/// When podkit will not reveal the variables or the command cannot be run; on other systems
-/// also the command's own failing status.
-pub async fn run(ctx: &Ctx, place: &Place, app: &str, argv: &[String]) -> Result<()> {
+/// When podkit will not reveal the variables.
+pub async fn run_command(
+	ctx: &Ctx,
+	place: &Place,
+	app: &str,
+	argv: &[String],
+) -> Result<std::process::Command> {
+	let [program, rest @ ..] = argv else {
+		return Err(Fail::usage("name the command after --"));
+	};
 	let app = ctx.app(place, app).await?;
 	let (variables, unresolved) = revealed(ctx, &app).await?;
 	if !unresolved.is_empty() {
@@ -1352,14 +1359,22 @@ pub async fn run(ctx: &Ctx, place: &Place, app: &str, argv: &[String]) -> Result
 			unresolved.join(", ")
 		);
 	}
-	let [program, args @ ..] = argv else {
-		return Err(Fail::usage("name the command after --"));
-	};
 	let mut command = std::process::Command::new(program);
-	command.args(args).envs(&variables);
+	command.args(rest).envs(&variables);
+	Ok(command)
+}
+
+/// `podkit run`. On Unix the command takes this process's place, so its exit status and the
+/// signals it gets are its own.
+///
+/// # Errors
+/// As [`run_command`], or when the command cannot be started; on other systems also the
+/// command's own failing status.
+pub async fn run(ctx: &Ctx, place: &Place, app: &str, argv: &[String]) -> Result<()> {
+	let mut command = run_command(ctx, place, app, argv).await?;
 	let failed = |e: std::io::Error| Fail {
 		code: 127,
-		message: format!("could not run {program}: {e}"),
+		message: format!("could not run the command: {e}"),
 	};
 	#[cfg(unix)]
 	{
@@ -1453,8 +1468,12 @@ fn only<T>(mut found: Vec<T>, wanted: &str, hint: &str) -> Result<T> {
 }
 
 /// What `exec` was asked for: an application or database, or `<stack>/<service>`.
-async fn target(ctx: &Ctx, place: &Place, wanted: &str) -> Result<Target> {
-	const HINT: &str = "say app:<name>, db:<name> or <stack>/<service>, or pick the project with --project";
+///
+/// # Errors
+/// When nothing or several things are called that.
+pub async fn target(ctx: &Ctx, place: &Place, wanted: &str) -> Result<Target> {
+	const HINT: &str =
+		"say app:<name>, db:<name> or <stack>/<service>, or pick the project with --project";
 	if let Some((stack, service)) = wanted.split_once('/') {
 		let (team, stacks) = every(ctx, place, "stacks").await?;
 		let found: Vec<Target> = stacks
@@ -1504,7 +1523,10 @@ async fn attach(ctx: &Ctx, target: &Target, argv: &[String]) -> Result<()> {
 	let tty = interactive && std::io::stdout().is_terminal();
 	let size = if tty { session::window() } else { (80, 24) };
 	let command = (!argv.is_empty()).then_some(Exec { argv, tty });
-	let socket = ctx.api.socket(&target.path(command.is_some(), size)).await?;
+	let socket = ctx
+		.api
+		.socket(&target.path(command.is_some(), size))
+		.await?;
 	exited(session::local(socket, command, tty).await?)
 }
 
@@ -1660,7 +1682,9 @@ pub async fn status(ctx: &Ctx, place: &Place, json: bool) -> Result<()> {
 	print!("{}", table(&rows));
 	let databases = report["databases"].as_array().filter(|d| !d.is_empty());
 	if let Some(databases) = databases {
-		let mut rows = vec![header(&["DATABASE", "PROJECT", "ENGINE", "STATUS", "SERVER"])];
+		let mut rows = vec![header(&[
+			"DATABASE", "PROJECT", "ENGINE", "STATUS", "SERVER",
+		])];
 		for database in databases {
 			rows.push(vec![
 				text(database, "name"),

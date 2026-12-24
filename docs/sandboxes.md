@@ -2,7 +2,7 @@
 
 A sandbox is a short-lived container for code nobody has reviewed, such as the code an AI agent writes. You start it, run commands in it, move files in and out, and it disappears. It belongs to a team, not to a project, so deleting a project never stops one.
 
-Sandboxes are made from the dashboard (**Sandboxes**), the JSON API and [MCP](mcp.md). Read [the threat model](#threat-model) before you run hostile code in one: podkit does not yet claim isolation against hostile code for any runtime class.
+Sandboxes are made from the dashboard (**Sandboxes**), the JSON API, [MCP](mcp.md) and the command line ([`podkit sandbox`](cli.md#sandbox)). Read [the threat model](#threat-model) before you run hostile code in one: podkit does not yet claim isolation against hostile code for any runtime class.
 
 ## Requirements
 
@@ -152,4 +152,4 @@ A flaw in the runtime that lets code out of the container, without a kernel flaw
 
 ## Not there yet
 
-An allow list of host names, credentials a sandbox can use without reading, `podkit sandbox` commands, streaming output, token ceilings, metering, and GPUs.
+An allow list of host names, credentials a sandbox can use without reading, streaming output, token ceilings, metering, and GPUs.

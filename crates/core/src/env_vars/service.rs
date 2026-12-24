@@ -157,7 +157,11 @@ pub async fn reveal(
 	let mut own = Vec::new();
 	for row in super::list(&s.db, app.id).await? {
 		let value = s.secrets.decrypt(&row.value).map_err(|e| {
-			tracing::error!(application = app.id.0, "env var {} decrypt failed: {e}", row.key);
+			tracing::error!(
+				application = app.id.0,
+				"env var {} decrypt failed: {e}",
+				row.key
+			);
 			ServerError::Internal
 		})?;
 		own.push((row.key, value));
@@ -184,7 +188,10 @@ pub async fn reveal(
 			.named(&app.slug)
 			.in_project(project),
 		Diff::new()
-			.set("keys", revealed.variables.keys().cloned().collect::<Vec<_>>())
+			.set(
+				"keys",
+				revealed.variables.keys().cloned().collect::<Vec<_>>(),
+			)
 			.secret("values"),
 	)
 	.await;

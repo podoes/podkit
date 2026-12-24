@@ -305,11 +305,13 @@ async fn terminal_live_echo_hi_comes_back_through_the_websocket(db: PgPool) {
 			}
 			tokio::time::sleep(Duration::from_millis(100)).await;
 		}
-		assert_eq!(actions, ["terminal.start", "terminal.end"]);
-		let reason: String = sqlx::query_scalar("SELECT end_reason FROM terminal_sessions")
-			.fetch_one(&db)
-			.await
-			.unwrap();
+		// The shell and the three commands.
+		assert_eq!(actions, ["terminal.start", "terminal.end"].repeat(4));
+		let reason: String =
+			sqlx::query_scalar("SELECT DISTINCT end_reason FROM terminal_sessions")
+				.fetch_one(&db)
+				.await
+				.unwrap();
 		assert_eq!(reason, "exited");
 	});
 	let result = futures_util::FutureExt::catch_unwind(outcome).await;

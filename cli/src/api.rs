@@ -81,6 +81,11 @@ impl Api {
 				.header("content-type", "application/json")
 				.body(body.to_string());
 		}
+		self.checked(req).await
+	}
+
+	/// Sends `req`; an answer that is not a success is the refusal it says.
+	async fn checked(&self, req: reqwest::RequestBuilder) -> Result<Response> {
 		let response = req
 			.send()
 			.await
@@ -91,6 +96,32 @@ impl Api {
 		let status = response.status();
 		let text = response.text().await.unwrap_or_default();
 		Err(refused(status, &text))
+	}
+
+	/// `GET /api/v1{path}` as the bytes it answers.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn get_bytes(&self, path: &str) -> Result<Vec<u8>> {
+		let response = self.send(Method::GET, path, None).await?;
+		let bytes = response
+			.bytes()
+			.await
+			.map_err(|e| Fail::new(format!("podkit's answer was cut off: {e}")))?;
+		Ok(bytes.into())
+	}
+
+	/// `PUT /api/v1{path}` with `content` as the body.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn put_bytes(&self, path: &str, content: Vec<u8>) -> Result<()> {
+		let req = self
+			.client
+			.put(self.url(path))
+			.bearer_auth(&self.token)
+			.body(content);
+		self.checked(req).await.map(drop)
 	}
 
 	async fn json(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value> {
@@ -143,9 +174,8 @@ impl Api {
 	/// # Errors
 	/// When podkit cannot be reached or refuses.
 	pub async fn socket(&self, path: &str) -> Result<WebSocketStream<reqwest::Upgraded>> {
-		let unreachable = |e: reqwest::Error| {
-			Fail::new(format!("could not reach podkit at {}: {e}", self.base))
-		};
+		let unreachable =
+			|e: reqwest::Error| Fail::new(format!("could not reach podkit at {}: {e}", self.base));
 		// The upgrade is HTTP/1.1's; `self.client` installed the TLS provider.
 		let client = reqwest::Client::builder()
 			.http1_only()
@@ -182,20 +212,12 @@ impl Api {
 	/// # Errors
 	/// When podkit cannot be reached or refuses.
 	pub async fn events(&self, path: &str) -> Result<Response> {
-		let response = self
+		let req = self
 			.client
 			.get(self.url(path))
 			.bearer_auth(&self.token)
-			.header("accept", "text/event-stream")
-			.send()
-			.await
-			.map_err(|e| Fail::new(format!("could not reach podkit at {}: {e}", self.base)))?;
-		if response.status().is_success() {
-			return Ok(response);
-		}
-		let status = response.status();
-		let text = response.text().await.unwrap_or_default();
-		Err(refused(status, &text))
+			.header("accept", "text/event-stream");
+		self.checked(req).await
 	}
 }
 

@@ -17,11 +17,12 @@ use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, ResizeExecOptions, StartExecOptions, StartExecResults};
 use bytes::Bytes;
+use futures_util::stream::SplitStream;
 use futures_util::{SinkExt, StreamExt};
 use proto::{
 	EXEC_STDERR, EXEC_STDOUT, TERMINAL_MAX_COLS, TERMINAL_MAX_ROWS, TerminalControl, TerminalNotice,
 };
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tracing::{debug, warn};
 
 use crate::podman::{Podman, PodmanError};
@@ -184,7 +185,12 @@ async fn resize(podman: &Podman, exec_id: &str, cols: u16, rows: u16) {
 /// Waits for [`TerminalControl::Exec`], runs it in `container` and copies both ways until
 /// the command ends or the socket does. A command without a TTY outlives a socket that
 /// closes early, as with `podman exec`.
-pub async fn serve_exec(podman: Podman, container: String, size: (u16, u16), mut socket: WebSocket) {
+pub async fn serve_exec(
+	podman: Podman,
+	container: String,
+	size: (u16, u16),
+	mut socket: WebSocket,
+) {
 	let first = tokio::time::timeout(EXEC_WAIT, async {
 		while let Some(Ok(message)) = socket.recv().await {
 			if let Message::Text(text) = message {
@@ -229,32 +235,8 @@ pub async fn serve_exec(podman: Podman, container: String, size: (u16, u16), mut
 
 	// The two directions run apart: a command that is not reading its input must not stop its
 	// output from being read, nor the other way round.
-	let (mut to_caller, mut from_caller) = socket.split();
-	let feed = async {
-		let mut open = true;
-		while let Some(Ok(message)) = from_caller.next().await {
-			match message {
-				Message::Binary(bytes) if open => {
-					// A command that closed its input still runs: keep listening.
-					open = input.write_all(&bytes).await.is_ok() && input.flush().await.is_ok();
-				}
-				Message::Text(text) => match serde_json::from_str(&text) {
-					Ok(TerminalControl::Resize { cols, rows }) if tty => {
-						let (cols, rows) = clamp_size(Some(cols), Some(rows));
-						resize(&podman, &exec_id, cols, rows).await;
-					}
-					// A terminal has no end of input: closing it would take the tty with it.
-					Ok(TerminalControl::Eof) if open && !tty => {
-						open = false;
-						let _ = input.shutdown().await;
-					}
-					_ => {}
-				},
-				Message::Close(_) => break,
-				Message::Binary(_) | Message::Ping(_) | Message::Pong(_) => {}
-			}
-		}
-	};
+	let (mut to_caller, from_caller) = socket.split();
+	let feed = feed_exec(&podman, &exec_id, tty, from_caller, &mut input);
 	let drain = async {
 		while let Some(Ok(item)) = output.next().await {
 			let (stream, message) = match item {
@@ -292,6 +274,39 @@ pub async fn serve_exec(podman: Podman, container: String, size: (u16, u16), mut
 				reason: "command ended".into(),
 			})))
 			.await;
+	}
+}
+
+/// Writes what the caller sends into the command, until the caller goes.
+async fn feed_exec(
+	podman: &Podman,
+	exec_id: &str,
+	tty: bool,
+	mut from_caller: SplitStream<WebSocket>,
+	input: &mut (impl AsyncWrite + Unpin),
+) {
+	let mut open = true;
+	while let Some(Ok(message)) = from_caller.next().await {
+		match message {
+			Message::Binary(bytes) if open => {
+				// A command that closed its input still runs: keep listening.
+				open = input.write_all(&bytes).await.is_ok() && input.flush().await.is_ok();
+			}
+			Message::Text(text) => match serde_json::from_str(&text) {
+				Ok(TerminalControl::Resize { cols, rows }) if tty => {
+					let (cols, rows) = clamp_size(Some(cols), Some(rows));
+					resize(podman, exec_id, cols, rows).await;
+				}
+				// A terminal has no end of input: closing it would take the tty with it.
+				Ok(TerminalControl::Eof) if open && !tty => {
+					open = false;
+					let _ = input.shutdown().await;
+				}
+				_ => {}
+			},
+			Message::Close(_) => break,
+			Message::Binary(_) | Message::Ping(_) | Message::Pong(_) => {}
+		}
 	}
 }
 

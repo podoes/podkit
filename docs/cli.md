@@ -1,6 +1,6 @@
 # Command line
 
-`podkit` is a small binary (the `cli` crate) that works over the [JSON API](api.md) with an API token. It can log in, list applications, deploy and follow the build, roll back, print logs and sync a `.env` file. It also serves [MCP over stdio](mcp.md) (`podkit mcp`) and runs the [importers](importers.md) (`podkit import`).
+`podkit` is a small binary (the `cli` crate) that works over the [JSON API](api.md) with an API token. It can log in, list applications, deploy and follow the build, roll back, print logs, run commands with an application's variables or inside its containers, set variables and drive [sandboxes](sandboxes.md). It also serves [MCP over stdio](mcp.md) (`podkit mcp`) and runs the [importers](importers.md) (`podkit import`).
 
 ```sh
 cargo install --path cli          # or: cargo build -p cli --release, then target/release/podkit
@@ -15,6 +15,11 @@ Make an API token in **Settings → API tokens** (or [with the API](api.md#api-t
 | `whoami`, `apps`, `deployments`, `logs`, `env pull` | `read` |
 | `deploy`, `rollback` | `read`, `deploy` |
 | `env push` | `read`, `write` (and `delete` for `--prune`) |
+| `status`, `env ls` | `read` |
+| `env set`, `env unset` | `read`, `write` (`delete` for `unset`; `read:sensitive` for a value that refers to a secret) |
+| `run` | `read:sensitive` |
+| `exec`, `shell`, `connect` | `read`, `exec` |
+| `sandbox` | `sandbox` |
 
 ```sh
 printf %s "$TOKEN" | podkit login --url https://podkit.example.com
@@ -49,6 +54,16 @@ podkit rollback web [--to 1234] [--wait]          # put the previous good image 
 podkit logs web -f [-n 500]                       # the running container's output
 podkit env pull web [.env.web] [--force]
 podkit env push web .env.web [--yes] [--prune] [--dry-run]
+podkit env ls web [--json]                        # names, never values
+podkit env set web KEY=value                      # or KEY / KEY=- to read stdin
+podkit env unset web KEY
+podkit status [--project chiko-web] [--json]      # apps, deployments, health, servers, databases
+podkit run web -- npm run migrate                 # here, with web's variables
+podkit exec web -- ls -l /app                     # in web's container
+podkit shell web
+podkit connect pg                                 # psql, mysql, redis-cli or mongosh
+podkit sandbox create --template python
+podkit completion bash|zsh|fish
 ```
 
 ### deploy --wait
@@ -83,6 +98,32 @@ Push these changes to web? [y/N]
 
 It then sends the variables in one request to `POST …/env-vars/bulk` (one transaction per 500 variables). A variable the application has and the file leaves empty is skipped unless `--allow-empty`, so a pulled file pushed back blanks nothing. `--prune` deletes the application's variables that are not in the file. `--yes` skips the question; without a terminal it is required. Changes take effect on the next deploy.
 
+### run
+
+`run` asks for the resolved variables ([`GET …/env-vars/resolved`](api.md#resolved-variables)) and starts the command with them added to your environment. It takes the command's place, so the exit status and signals are the command's. Database references hold the database's internal host, which only containers on its server can reach. Variables that read a [secret provider](secrets.md) are resolved only by a deploy: they are left out, with a warning naming them.
+
+The token needs `read:sensitive`, and you need `update env_var` (and what writing each reference takes). Otherwise nothing is run and no value is received. Each call is in the audit log as `env.reveal`.
+
+### exec, shell and connect
+
+They use the dashboard terminal's WebSocket, so the same things hold: the `terminal` permission, the audit trail (`terminal.start` and `terminal.end`, naming the token), the team's transcript option and the 15 minute idle limit (a silent command is closed too). The token needs the `exec` scope, which `write` does not include.
+
+`<target>` is an application or database by slug, name or id, or `<stack>/<service>`; `app:<name>` and `db:<name>` settle a name both have. `exec` runs exactly the arguments after `--`, with no shell: say `-- sh -c '…'` for one. With a terminal on stdin and stdout the command gets a TTY, resized with your window; otherwise stdin is passed on, stdout and stderr stay apart, and podkit exits with the command's status. Interactive use needs Linux or macOS. Without a TTY, a command keeps running if you interrupt podkit.
+
+`connect` starts the engine's client in the database's own container, which reads the password from its environment: it is on no command line, here or there, and in no audit row. `mongosh` signs in from inside the shell for the same reason.
+
+### sandbox
+
+```sh
+podkit sandbox create --template python [--network open] [--memory 1024] [--lifetime 2h]
+podkit sandbox ls
+podkit sandbox exec <name> -- python3 -c 'print(1)'
+podkit sandbox cp main.py <name>:/tmp/main.py     # and back; - is stdin or stdout
+podkit sandbox kill <name>
+```
+
+See [Sandboxes](sandboxes.md) for what they are. `exec` waits for the command and then prints its output (at most 1 MB a stream); it exits with the command's status, `124` when `--timeout` (default 60s, at most 10m) stopped it. `cp` moves one file of at most 10 MB.
+
 ## Exit status
 
 | Status | Meaning |
@@ -91,6 +132,8 @@ It then sends the variables in one request to `POST …/env-vars/bulk` (one tran
 | 1 | failed: podkit unreachable or refused (the message names the status and the fix), or `--wait` timed out |
 | 2 | usage or configuration mistake: unknown option, no token, unknown team, project or application |
 | 3 | the deploy or rollback failed, was cancelled, or the health gate kept or rolled it back |
+
+`run`, `exec`, `shell`, `connect` and `sandbox exec` exit with the status of the command they ran (`127` when `run` cannot start it, 128 plus the signal when a terminal session is ended by one).
 
 ## GitHub Actions
 

@@ -174,7 +174,14 @@ async fn env_vars_api_resolved_needs_read_sensitive_and_audits_every_call(db: Pg
 	assert!(s.is_success(), "{s} {out}");
 
 	let resolved = format!("{url}/resolved");
-	let narrow = token(&app, &session, team, "narrow", json!(["read", "write", "exec"])).await;
+	let narrow = token(
+		&app,
+		&session,
+		team,
+		"narrow",
+		json!(["read", "write", "exec"]),
+	)
+	.await;
 	let (s, out) = call(&app, "GET", &resolved, Some(&narrow), None).await;
 	assert_eq!(s, StatusCode::FORBIDDEN);
 	assert!(out.to_string().contains("read:sensitive"), "{out}");
@@ -186,12 +193,18 @@ async fn env_vars_api_resolved_needs_read_sensitive_and_audits_every_call(db: Pg
 		let (s, out) = call(&app, "GET", &resolved, Some(&may), None).await;
 		assert_eq!(s, StatusCode::OK, "{out}");
 		assert_eq!(out["variables"]["PLAIN"], json!("hunter2"));
-		assert_eq!(out["variables"]["HOST"].as_str().map(str::is_empty), Some(false));
+		assert_eq!(
+			out["variables"]["HOST"].as_str().map(str::is_empty),
+			Some(false)
+		);
 		assert_eq!(out["variables"].get("VAULTED"), None);
 		assert_eq!(out["unresolved"], json!(["VAULTED"]));
 		let rows = reveals(&db).await;
 		assert_eq!(rows.len(), calls);
-		assert!(rows[0].contains("PLAIN") && !rows[0].contains("hunter2"), "{rows:?}");
+		assert!(
+			rows[0].contains("PLAIN") && !rows[0].contains("hunter2"),
+			"{rows:?}"
+		);
 	}
 
 	// The token's owner must be someone who may reveal: a member who may only read may not.

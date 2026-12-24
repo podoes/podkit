@@ -642,9 +642,10 @@ async fn a_command_on_an_old_agent_is_refused_naming_the_server_and_version(db: 
 	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
 	let addr = listener.local_addr().unwrap();
 	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-	let mut req = format!("ws://{addr}/ws/terminal/app-5002?team={team}&project={project}&exec=true")
-		.into_client_request()
-		.unwrap();
+	let mut req =
+		format!("ws://{addr}/ws/terminal/app-5002?team={team}&project={project}&exec=true")
+			.into_client_request()
+			.unwrap();
 	req.headers_mut().insert(
 		header::AUTHORIZATION,
 		format!("Bearer {session}").parse().unwrap(),

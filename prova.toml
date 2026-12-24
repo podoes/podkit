@@ -136,6 +136,12 @@ run = ["bin/podkit-e2e", "scenario", "deployments.predeploy.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "cli.daily.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "cli.daily.live"]
+timeout_secs = 1500
+
+[[scenario]]
 id = "sandboxes.live"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "sandboxes.live"]
@@ -393,6 +399,16 @@ title = "Run a command once per deploy, in the new image, before any new contain
 doc = "docs/builds.md"
 paths = ["crates/core/src/predeploy/**", "agent/src/predeploy.rs", "agent/tests/predeploy.rs"]
 scenarios = ["deployments.predeploy.live"]
+
+[[feature]]
+id = "cli.daily"
+title = "Run, exec, shell, connect, status, variables and sandboxes from the command line"
+doc = "docs/cli.md"
+paths = ["cli/src/**", "crates/core/src/terminal/**", "agent/src/terminal.rs", "crates/core/src/env_vars/**"]
+scenarios = ["cli.daily.live"]
+unproven = [
+	{ what = "an interactive terminal from the command line: raw mode, window resize and restoring the terminal after a signal or a panic", issue = 463, blocks_release = false },
+]
 
 [[feature]]
 id = "sandboxes"
