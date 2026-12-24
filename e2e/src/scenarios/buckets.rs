@@ -119,7 +119,7 @@ async fn prove(
 		"S3_SECRET_ACCESS_KEY",
 	] {
 		ctx.post(
-			&app.app_path(ctx, "/env"),
+			&app.app_path(ctx, "/env-vars"),
 			&json!({"key": field, "value": format!("${{{{bucket.media.{field}}}}}")}),
 		)
 		.await

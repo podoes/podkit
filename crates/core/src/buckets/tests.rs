@@ -399,7 +399,7 @@ async fn a_referred_bucket_is_kept_and_deleting_keeps_the_data_unless_named(db: 
 	let (s, var) = f
 		.send(
 			"POST",
-			&format!("/applications/{app}/env"),
+			&format!("/applications/{app}/env-vars"),
 			Some(json!({ "key": "S3_KEY", "value": ACCESS })),
 		)
 		.await;

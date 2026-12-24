@@ -51,6 +51,7 @@ Each cell lists the actions the role has on the resource, as `CRUD`: **C**reate,
 | Sandboxes | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
 | Database upgrades | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
 | Host containers | `CRUD` | `CRUD` | `----` | `----` | `----` |
+| Storage buckets | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
 <!-- matrix:end -->
 
 Choices behind the table:
