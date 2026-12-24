@@ -51,7 +51,7 @@ async fn upgrade(ctx: &Ctx, project: &str, id: &str) -> Result<Value> {
 	ended(ctx, project, id).await
 }
 
-async fn ended(ctx: &Ctx, project: &str, id: &str) -> Result<Value> {
+pub(super) async fn ended(ctx: &Ctx, project: &str, id: &str) -> Result<Value> {
 	until("the upgrade ends", 900, || async {
 		let upgrade = ctx.get(&db_path(ctx, project, id, "/upgrade")).await?["upgrade"].clone();
 		match upgrade["phase"].as_str() {
@@ -63,7 +63,7 @@ async fn ended(ctx: &Ctx, project: &str, id: &str) -> Result<Value> {
 	.await
 }
 
-async fn version(ctx: &Ctx, container: &str) -> Result<String> {
+pub(super) async fn version(ctx: &Ctx, container: &str) -> Result<String> {
 	psql(
 		ctx,
 		container,

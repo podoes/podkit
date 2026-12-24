@@ -31,6 +31,7 @@ mod templates;
 mod tls;
 mod trusted_proxies;
 mod upgrade;
+mod upgrade_faults;
 mod volumes;
 
 use anyhow::Result;
@@ -82,6 +83,11 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("databases.pooler.live", scenario!(pooler::live)),
 	("databases.upgrade.live", scenario!(upgrade::live)),
+	(
+		"databases.upgrade.interrupted",
+		scenario!(upgrade_faults::interrupted),
+	),
+	("databases.upgrade.pitr", scenario!(upgrade_faults::pitr)),
 	("databases.dataview.live", scenario!(dataview::live)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),

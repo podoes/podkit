@@ -15,6 +15,10 @@ cd "$(dirname "$0")/.."
 			w["failover.edge"] = 400; w["sleep.wake.redeploy"] = 260; w["pitr.restore.garage"] = 250
 			w["sleep.agent.restart"] = 215; w["proxy.switch.live"] = 150; w["smoke.templates"] = 95
 			w["trusted.proxies.rootless"] = 85; w["tls.acme.pebble.edge"] = 80
+			# Not measured yet.
+			w["databases.upgrade.interrupted"] = 420; w["databases.upgrade.pitr"] = 360
+			w["databases.upgrade.live"] = 200; w["databases.pooler.live"] = 130
+			w["servers.containers.live"] = 130
 		}
 		{ print (($1 in w) ? w[$1] : 15), NR, $1 }' |
 	sort -k1,1nr -k2,2n |

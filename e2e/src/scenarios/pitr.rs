@@ -77,18 +77,7 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 		"CREATE TABLE orders (n int, batch text); SELECT pg_switch_wal()",
 	)
 	.await?;
-	until("a base backup is stored", 480, || async {
-		let o = ctx.get(&db_path(ctx, project, source, "/pitr")).await?;
-		let bases = o["base_backups"].as_array().context("no base_backups")?;
-		if let Some(failed) = bases.iter().find(|b| b["status"] == "failed") {
-			bail!("a base backup failed: {}", failed["error"]);
-		}
-		Ok(bases
-			.iter()
-			.any(|b| b["status"] == "succeeded")
-			.then_some(()))
-	})
-	.await?;
+	base_stored(ctx, project, source).await?;
 
 	psql(
 		ctx,
@@ -106,18 +95,8 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 	)
 	.await?;
 	tokio::time::sleep(Duration::from_secs(3)).await;
-	let after = epoch_now(ctx, &container).await?;
-	tokio::time::sleep(Duration::from_secs(2)).await;
-	psql(ctx, &container, "SELECT pg_switch_wal()").await?;
 	// The archive reaches a segment that closed after rows B were committed.
-	until("the WAL with rows B is archived", 300, || async {
-		let d = ctx.get(&db_path(ctx, project, source, "")).await?;
-		Ok(d["pitr_archived_until"]
-			.as_i64()
-			.is_some_and(|t| t > after)
-			.then_some(()))
-	})
-	.await?;
+	archived(ctx, project, source, &container).await?;
 
 	let (before_b, copy) = restore(ctx, project, source, &noted, "orders-before-b").await?;
 	let a = count(ctx, &copy, "a").await?;
@@ -142,6 +121,38 @@ async fn run(ctx: &Ctx, project: &str, source: &str, target: &Value) -> Result<(
 	let all = psql(ctx, &container, "SELECT count(*) FROM orders").await?;
 	ensure!(all == "800", "the source has {all} rows, want 800");
 	Ok(())
+}
+
+/// Waits until the running version of the database has a base backup in the archive.
+pub(super) async fn base_stored(ctx: &Ctx, project: &str, id: &str) -> Result<()> {
+	until("a base backup is stored", 480, || async {
+		let o = ctx.get(&db_path(ctx, project, id, "/pitr")).await?;
+		let bases = o["base_backups"].as_array().context("no base_backups")?;
+		if let Some(failed) = bases.iter().find(|b| b["status"] == "failed") {
+			bail!("a base backup failed: {}", failed["error"]);
+		}
+		Ok(bases
+			.iter()
+			.any(|b| b["status"] == "succeeded")
+			.then_some(()))
+	})
+	.await
+}
+
+/// Ends the WAL segment and waits until the archive holds one closed after everything
+/// committed before this call.
+pub(super) async fn archived(ctx: &Ctx, project: &str, id: &str, container: &str) -> Result<()> {
+	let after = epoch_now(ctx, container).await?;
+	tokio::time::sleep(Duration::from_secs(2)).await;
+	psql(ctx, container, "SELECT pg_switch_wal()").await?;
+	until("the WAL written so far is archived", 300, || async {
+		let d = ctx.get(&db_path(ctx, project, id, "")).await?;
+		Ok(d["pitr_archived_until"]
+			.as_i64()
+			.is_some_and(|t| t > after)
+			.then_some(()))
+	})
+	.await
 }
 
 pub(super) fn db_path(ctx: &Ctx, project: &str, id: &str, rest: &str) -> String {
@@ -235,7 +246,7 @@ async fn count(ctx: &Ctx, container: &str, batch: &str) -> Result<String> {
 }
 
 /// The database's own clock, the one recovery targets are compared with.
-async fn rfc3339_now(ctx: &Ctx, container: &str) -> Result<String> {
+pub(super) async fn rfc3339_now(ctx: &Ctx, container: &str) -> Result<String> {
 	psql(
 		ctx,
 		container,
