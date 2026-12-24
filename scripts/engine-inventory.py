@@ -31,15 +31,15 @@ CAPABILITIES = (
 # Methods of `bollard::Docker`.
 BOLLARD = {
     "containers": (
-        "create_container inspect_container list_containers remove_container start_container "
-        "stop_container wait_container upload_to_container download_from_container"
+        "create_container inspect_container list_containers remove_container restart_container "
+        "start_container stop_container wait_container upload_to_container download_from_container"
     ),
     "images": "create_image export_image import_image_stream inspect_image list_images remove_image",
     "networks": (
         "connect_network create_network disconnect_network inspect_network list_networks "
         "remove_network"
     ),
-    "volumes": "create_volume inspect_volume remove_volume",
+    "volumes": "create_volume inspect_volume list_volumes remove_volume",
     "events": "events",
     "logs": "logs",
     "exec": "create_exec start_exec inspect_exec resize_exec",

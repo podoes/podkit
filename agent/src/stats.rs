@@ -6,6 +6,7 @@
 //! previous sample is kept in memory; the first one after a start waits a
 //! moment and reads twice.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -140,6 +141,53 @@ async fn nvidia_usage() -> Option<(f64, u64)> {
 	None
 }
 
+/// The CPU share and memory now of each of `ids` that answers in time. CPU needs the sample
+/// before it, kept in `previous`, which holds `ids` only afterwards.
+pub(crate) async fn sample(
+	podman: &Podman,
+	ids: Vec<String>,
+	previous: &Mutex<Vec<(String, CgroupCpu)>>,
+) -> HashMap<String, (Option<f64>, u64)> {
+	let samples: Vec<(String, ContainerStatsResponse)> = futures_util::stream::iter(ids)
+		.map(|id| async move {
+			let sample = tokio::time::timeout(STATS_TIMEOUT, podman.stats_once(&id))
+				.await
+				.ok()?
+				.ok()??;
+			Some((id, sample))
+		})
+		.buffer_unordered(CONCURRENT_CONTAINERS)
+		.filter_map(std::future::ready)
+		.collect()
+		.await;
+
+	let prev = previous
+		.lock()
+		.map(|mut p| std::mem::take(&mut *p))
+		.unwrap_or_default();
+	let mut current = Vec::with_capacity(samples.len());
+	let mut out = HashMap::with_capacity(samples.len());
+	for (id, sample) in samples {
+		let cpu = cgroup_cpu(&sample);
+		let before = prev
+			.iter()
+			.find(|(k, _)| *k == id)
+			.map(|(_, v)| *v)
+			.or_else(|| precpu(&sample));
+		let cpu_percent = cpu
+			.zip(before)
+			.and_then(|(now, before)| container_cpu_percent(before, now));
+		if let Some(cpu) = cpu {
+			current.push((id.clone(), cpu));
+		}
+		out.insert(id, (cpu_percent, container_mem(&sample)));
+	}
+	if let Ok(mut p) = previous.lock() {
+		*p = current;
+	}
+	out
+}
+
 async fn containers(podman: &Podman) -> (Vec<ContainerStats>, Vec<ContainerSummary>) {
 	let Ok(summaries) = podman.list(CONTAINER_PREFIX).await else {
 		return (Vec::new(), Vec::new());
@@ -155,50 +203,20 @@ async fn containers(podman: &Podman) -> (Vec<ContainerStats>, Vec<ContainerSumma
 		})
 		.collect();
 
-	let samples: Vec<(String, String, ResourceRef, ContainerStatsResponse)> =
-		futures_util::stream::iter(targets)
-			.map(|(id, name, resource)| async move {
-				let sample = tokio::time::timeout(STATS_TIMEOUT, podman.stats_once(&id))
-					.await
-					.ok()?
-					.ok()??;
-				Some((id, name, resource, sample))
+	let ids = targets.iter().map(|(id, _, _)| id.clone()).collect();
+	let sampled = sample(podman, ids, &PREV_CONTAINER_CPU).await;
+	let mut out: Vec<ContainerStats> = targets
+		.into_iter()
+		.filter_map(|(id, name, resource)| {
+			let (cpu_percent, mem_used) = *sampled.get(&id)?;
+			Some(ContainerStats {
+				name,
+				resource,
+				cpu_percent,
+				mem_used,
 			})
-			.buffer_unordered(CONCURRENT_CONTAINERS)
-			.filter_map(std::future::ready)
-			.collect()
-			.await;
-
-	let mut prev = PREV_CONTAINER_CPU
-		.lock()
-		.map(|mut p| std::mem::take(&mut *p))
-		.unwrap_or_default();
-	let mut current = Vec::with_capacity(samples.len());
-	let mut out = Vec::with_capacity(samples.len());
-	for (id, name, resource, sample) in samples {
-		let cpu = cgroup_cpu(&sample);
-		let before = prev
-			.iter()
-			.find(|(k, _)| *k == id)
-			.map(|(_, v)| *v)
-			.or_else(|| precpu(&sample));
-		let cpu_percent = cpu
-			.zip(before)
-			.and_then(|(now, before)| container_cpu_percent(before, now));
-		if let Some(cpu) = cpu {
-			current.push((id, cpu));
-		}
-		out.push(ContainerStats {
-			name,
-			resource,
-			cpu_percent,
-			mem_used: container_mem(&sample),
-		});
-	}
-	prev.clear();
-	if let Ok(mut p) = PREV_CONTAINER_CPU.lock() {
-		*p = current;
-	}
+		})
+		.collect();
 	out.sort_by(|a, b| a.name.cmp(&b.name));
 	(out, summaries)
 }

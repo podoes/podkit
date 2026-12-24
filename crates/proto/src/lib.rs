@@ -12,6 +12,7 @@ pub mod access;
 pub mod cidr;
 pub mod data;
 pub mod egress;
+pub mod host;
 pub mod quadlet;
 pub mod sandbox;
 

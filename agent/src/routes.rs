@@ -23,9 +23,13 @@ use serde::Deserialize;
 use tokio::sync::mpsc;
 use tracing::warn;
 
+use crate::host::{self, HostError};
 use crate::podman::{Podman, PodmanError, summary_name};
 use crate::sandbox::SandboxError;
 use crate::{Ctx, backup, deploy};
+use proto::host::{
+	HostAction, HostContainers, HostInspect, PruneRequest, Pruned, Reclaimable, ReclaimableRequest,
+};
 use proto::sandbox::{
 	SANDBOX_MAX_FILE, SANDBOX_PREFIX, SandboxExec, SandboxExecResult, SandboxFiles, SandboxSpec,
 	SandboxState,
@@ -34,6 +38,18 @@ use proto::sandbox::{
 /// Events buffered between a job and the response body.
 const STREAM_CAPACITY: usize = 256;
 const DEFAULT_PREFIX: &str = "podkit-";
+
+/// The whole host, podkit's or not; see [`crate::host`].
+fn host_router() -> Router<Arc<Ctx>> {
+	Router::new()
+		.route("/v1/host/containers", get(host_list))
+		.route("/v1/host/containers/{id}", get(host_inspect))
+		.route("/v1/host/containers/{id}/logs", get(host_logs))
+		.route("/v1/host/containers/{id}/terminal", get(host_terminal))
+		.route("/v1/host/containers/{id}/{action}", post(host_action))
+		.route("/v1/host/reclaimable", post(host_reclaimable))
+		.route("/v1/host/prune", post(host_prune))
+}
 
 /// Builds the router for all `/v1` routes.
 pub fn router(ctx: Arc<Ctx>) -> Router {
@@ -50,6 +66,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/logs/status", get(logs_status))
 		.route("/v1/deploy", post(deploy_route))
 		.route("/v1/containers", get(list_containers))
+		.merge(host_router())
 		.route("/v1/podgate/events", get(podgate_events))
 		.route("/v1/containers/{id}/start", post(start_container))
 		.route("/v1/containers/{id}/stop", post(stop_container))
@@ -359,6 +376,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_PREDEPLOY.to_owned(),
 			proto::FEATURE_SANDBOXES.to_owned(),
 			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
+			proto::host::FEATURE_HOST_CONTAINERS.to_owned(),
 		],
 		rootless,
 		egress: Some(egress),
@@ -1049,6 +1067,101 @@ struct TerminalQuery {
 /// An interactive shell in the container over a WebSocket (see [`crate::terminal`]). The
 /// exec is created before the upgrade, so a missing or stopped container is an ordinary
 /// 404 or 409 answer.
+impl From<HostError> for ApiError {
+	fn from(e: HostError) -> Self {
+		let status = match &e {
+			HostError::NotAnId => StatusCode::BAD_REQUEST,
+			HostError::NotFound => StatusCode::NOT_FOUND,
+			HostError::Managed => StatusCode::CONFLICT,
+			HostError::Podman(e) => return Self::podman("podman failed", e),
+		};
+		Self::new(status, e.to_string())
+	}
+}
+
+async fn host_list(State(ctx): State<Arc<Ctx>>) -> Result<Json<HostContainers>, ApiError> {
+	Ok(Json(host::list(&ctx.podman(), &host::host_of(&ctx)).await?))
+}
+
+#[derive(Deserialize)]
+struct RevealQuery {
+	#[serde(default)]
+	reveal: bool,
+}
+
+async fn host_inspect(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<RevealQuery>,
+) -> Result<Json<HostInspect>, ApiError> {
+	Ok(Json(
+		host::inspect(&ctx.podman(), &host::host_of(&ctx), &id, query.reveal).await?,
+	))
+}
+
+async fn host_action(
+	State(ctx): State<Arc<Ctx>>,
+	Path((id, action)): Path<(String, String)>,
+) -> Result<StatusCode, ApiError> {
+	let action = HostAction::parse(&action)
+		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no such action"))?;
+	host::act(&ctx.podman(), &host::host_of(&ctx), &id, action).await?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn host_logs(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<LogsQuery>,
+) -> Result<Response, ApiError> {
+	let podman = ctx.podman();
+	host::unmanaged(&podman, &host::host_of(&ctx), &id).await?;
+	let follow = query.follow.unwrap_or(false);
+	Ok(ndjson(move |tx| {
+		stream_logs(podman, id, query.tail, follow, tx)
+	}))
+}
+
+async fn host_terminal(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<TerminalQuery>,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	let podman = ctx.podman();
+	host::unmanaged(&podman, &host::host_of(&ctx), &id).await?;
+	open_terminal(podman, &id, &query, ws).await
+}
+
+async fn host_reclaimable(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<ReclaimableRequest>,
+) -> Result<Json<Reclaimable>, ApiError> {
+	Ok(Json(
+		host::reclaimable(&ctx.podman(), &req.keep_images).await?,
+	))
+}
+
+async fn host_prune(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<PruneRequest>,
+) -> Result<Json<Pruned>, ApiError> {
+	Ok(Json(host::prune(&ctx.podman(), &req).await?))
+}
+
+async fn open_terminal(
+	podman: Podman,
+	id: &str,
+	query: &TerminalQuery,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	let exec = crate::terminal::prepare(&podman, id)
+		.await
+		.map_err(|e| ApiError::podman("terminal failed", &e))?;
+	let size = crate::terminal::clamp_size(query.cols, query.rows);
+	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
+}
+
 async fn container_terminal(
 	State(ctx): State<Arc<Ctx>>,
 	Path(id): Path<String>,
@@ -1063,11 +1176,7 @@ async fn container_terminal(
 			.await
 			.map_err(ApiError::from)?;
 	}
-	let exec = crate::terminal::prepare(&podman, &id)
-		.await
-		.map_err(|e| ApiError::podman("terminal failed", &e))?;
-	let size = crate::terminal::clamp_size(query.cols, query.rows);
-	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
+	open_terminal(podman, &id, &query, ws).await
 }
 
 async fn container_logs(
