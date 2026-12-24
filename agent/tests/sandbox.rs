@@ -209,6 +209,44 @@ async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 
 #[tokio::test]
 #[ignore = "needs a rootless Podman"]
+async fn sandbox_live_processes_that_wake_each_other_do_not_outlive_a_timeout() {
+	let podman = connect();
+	let name = name(7);
+	sandbox::create(&podman, &spec(&name)).await.unwrap();
+
+	// Each keeps resuming the other, and forks once the other is dead.
+	let pair = r#"cat >/tmp/pair <<'EOF'
+while :; do
+	kill -CONT "$1" 2>/dev/null
+	s=
+	read -r _ _ s _ </proc/$1/stat 2>/dev/null
+	case $s in Z | X | '') sleep 307 >/dev/null 2>&1 & exit ;; esac
+done
+EOF
+i=0
+while [ $i -lt 8 ]; do
+	sh -c 'sh /tmp/pair $$ & exec sh /tmp/pair $!' >/dev/null 2>&1 &
+	i=$((i + 1))
+done
+sleep 308"#;
+	let mut survived = Vec::new();
+	for _ in 0..5 {
+		let out = sh(&podman, &name, pair, 3).await;
+		assert!(out.timed_out, "{out:?}");
+		if !sandbox::state(&podman, &name).await.unwrap().running {
+			break;
+		}
+		let left = processes(&podman, &name).await;
+		if left.contains("sleep 30") || left.contains("/tmp/pair") {
+			survived.push(left);
+		}
+	}
+	sandbox::delete(&podman, &name).await.unwrap();
+	assert!(survived.is_empty(), "outlived the timeout: {survived:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs a rootless Podman"]
 async fn sandbox_live_the_lifetime_ends_it_whatever_runs_inside() {
 	let podman = connect();
 	let name = name(3);

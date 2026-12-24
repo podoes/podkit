@@ -49,8 +49,14 @@ const WRAPPER: &str = r#"read -r s </proc/$$/stat; printf '%s\n' "$s" >&2; exec 
 
 /// Stops, then kills, every process of the sandbox's user that started at or after `$1`, again
 /// until there is none new: a stopped process cannot fork, and `setsid` or a second fork changes
-/// neither the user nor the start time. Builtins only, so a full process limit cannot stop it.
-const KILL: &str = r#"stopped=
+/// neither the user nor the start time. Processes can wake each other with `SIGCONT` and fork
+/// before they die, so it looks again afterwards and fails while any of them is left; a killed
+/// one is given 50 looks to go. Builtins only, so a full process limit cannot stop it.
+const KILL: &str = r#"stat() {
+	l=
+	while IFS= read -r x || [ -n "$x" ]; do l="$l$x "; done 2>/dev/null <"$1/stat"
+}
+stopped=
 while :; do
 	new=
 	for d in /proc/[0-9]*; do
@@ -58,8 +64,7 @@ while :; do
 		[ "$p" = 1 ] && continue
 		[ "$p" = "$$" ] && continue
 		case " $stopped " in *" $p "*) continue ;; esac
-		l=
-		while IFS= read -r x || [ -n "$x" ]; do l="$l$x "; done 2>/dev/null <"$d/stat"
+		stat "$d"
 		set -- "$1" ${l##*) }
 		[ "${21:-0}" -ge "$1" ] || continue
 		kill -STOP "$p" 2>/dev/null || continue
@@ -69,7 +74,23 @@ while :; do
 	[ -n "$new" ] || break
 done
 for p in $stopped; do kill -KILL "$p" 2>/dev/null; done
-:"#;
+n=0
+while [ "$n" -lt 50 ]; do
+	left=
+	for d in /proc/[0-9]*; do
+		p=${d#/proc/}
+		[ "$p" = 1 ] && continue
+		[ "$p" = "$$" ] && continue
+		stat "$d"
+		set -- "$1" ${l##*) }
+		[ "${21:-0}" -ge "$1" ] || continue
+		case $2 in Z | X) continue ;; esac
+		kill -0 "$p" 2>/dev/null && left=1
+	done
+	[ -n "$left" ] || exit 0
+	n=$((n + 1))
+done
+exit 1"#;
 
 const READ: &str = r#"[ -e "$1" ] || exit 44
 [ -f "$1" ] || exit 45
