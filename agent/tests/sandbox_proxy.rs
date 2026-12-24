@@ -374,6 +374,31 @@ async fn sandbox_live_allowlist_reaches_listed_hosts_through_the_proxy_only() {
 	.await;
 	assert_eq!(out.stdout, "api 56\nother 0\n", "{out:?}");
 
+	// A streamed command: its output as it comes, and killed when the reader leaves.
+	let (sink, mut output) = tokio::sync::mpsc::channel(4);
+	let request = SandboxExec {
+		cmd: "echo out; echo err >&2; sleep 60".to_owned(),
+		cwd: None,
+		env: Vec::new(),
+		timeout_s: 30,
+	};
+	let started = Instant::now();
+	let running = sandbox::exec_stream(&podman, &name, &request, &sink);
+	let reader = async move {
+		let mut seen = [Vec::new(), Vec::new()];
+		while seen.iter().any(Vec::is_empty) {
+			let chunk = output.recv().await.expect("output before the end");
+			seen[usize::from(chunk.stderr)].extend(chunk.bytes);
+		}
+		seen
+	};
+	let (result, seen) = tokio::join!(running, reader);
+	assert_eq!(seen, [b"out\n".to_vec(), b"err\n".to_vec()]);
+	assert_eq!(result.unwrap().exit_code, 137);
+	assert!(started.elapsed() < Duration::from_secs(20), "{started:?}");
+	let out = sh(&podman, &name, "ps -o args | grep -c '[s]leep 60' || true").await;
+	assert_eq!(out.stdout.trim(), "0", "{out:?}");
+
 	// The value is in nothing Podman or the proxy shows.
 	for shown in [
 		private.must(&["inspect", &name]),

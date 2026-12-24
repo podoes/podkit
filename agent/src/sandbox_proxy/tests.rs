@@ -370,3 +370,64 @@ async fn taking_a_host_off_the_list_closes_its_tunnels() {
 	let (_, status) = open(&running, &format!("localhost:{port}")).await;
 	assert_eq!(status, "HTTP/1.1 403 Forbidden");
 }
+
+/// Answers every TLS request with `answer` as written.
+async fn raw_upstream(ca: &Authority, answer: String) -> u16 {
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let port = listener.local_addr().unwrap().port();
+	let tls = tokio_rustls::TlsAcceptor::from(server_tls(&binding(ca, port)).unwrap());
+	tokio::spawn(async move {
+		while let Ok((stream, _)) = listener.accept().await {
+			let Ok(mut stream) = tls.accept(stream).await else {
+				continue;
+			};
+			let mut request = [0; 4096];
+			let _ = stream.read(&mut request).await;
+			let _ = stream.write_all(answer.as_bytes()).await;
+			let _ = stream.shutdown().await;
+		}
+	});
+	port
+}
+
+#[tokio::test]
+async fn an_answer_that_cannot_be_searched_for_the_value_is_not_passed_on() {
+	for head in [
+		"content-encoding: gzip\r\ncontent-length: 18",
+		"transfer-encoding: gzip, chunked",
+	] {
+		let inject_ca = authority();
+		let upstream_ca = authority();
+		let port = raw_upstream(
+			&upstream_ca,
+			format!("HTTP/1.1 200 OK\r\n{head}\r\n\r\n12\r\n{SECRET}\r\n0\r\n\r\n"),
+		)
+		.await;
+		let mut given = config(&[format!("localhost:{port}")]);
+		given.inject = vec![binding(&inject_ca, port)];
+		let running = proxy(&given, Some(&upstream_ca.pem), true).await;
+		let (stream, _) = open(&running, &format!("localhost:{port}")).await;
+		let mut stream = tls(stream, &inject_ca, "localhost").await.unwrap();
+		let got = ask(
+			&mut stream,
+			"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+		)
+		.await;
+		assert!(got.starts_with("HTTP/1.1 502"), "{head}: {got}");
+		assert!(!got.contains(SECRET), "{got}");
+	}
+}
+
+#[tokio::test]
+async fn only_the_sandboxs_own_network_is_served() {
+	let mut given = config(&[]);
+	given.client_net = "10.9.8.0/24".to_owned();
+	let running = proxy(&given, None, false).await;
+	let mut stream = TcpStream::connect(running.address).await.unwrap();
+	let got = ask(
+		&mut stream,
+		"GET http://example.com/ HTTP/1.1\r\nHost: x\r\n\r\n",
+	)
+	.await;
+	assert_eq!(got, "");
+}

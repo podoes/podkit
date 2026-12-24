@@ -51,6 +51,29 @@ fn host_router() -> Router<Arc<Ctx>> {
 		.route("/v1/host/prune", post(host_prune))
 }
 
+/// The sandboxes; see [`crate::sandbox`].
+fn sandbox_router() -> Router<Arc<Ctx>> {
+	Router::new()
+		.route("/v1/sandboxes", post(sandbox_create))
+		.route(
+			"/v1/sandboxes/{name}",
+			get(sandbox_state).delete(sandbox_delete),
+		)
+		.route("/v1/sandboxes/{name}/exec", post(sandbox_exec))
+		.route("/v1/sandboxes/{name}/exec/stream", get(sandbox_stream))
+		.route(
+			"/v1/sandboxes/{name}/file",
+			get(sandbox_read)
+				.put(sandbox_write)
+				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
+		)
+		.route("/v1/sandboxes/{name}/files", get(sandbox_list))
+		.route(
+			"/v1/sandboxes/{name}/network",
+			get(sandbox_blocks).put(sandbox_allow),
+		)
+}
+
 /// Builds the router for all `/v1` routes.
 pub fn router(ctx: Arc<Ctx>) -> Router {
 	Router::new()
@@ -84,24 +107,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		)
 		.route("/v1/containers/{id}/data", post(container_data))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
-		.route("/v1/sandboxes", post(sandbox_create))
-		.route(
-			"/v1/sandboxes/{name}",
-			get(sandbox_state).delete(sandbox_delete),
-		)
-		.route("/v1/sandboxes/{name}/exec", post(sandbox_exec))
-		.route("/v1/sandboxes/{name}/exec/stream", get(sandbox_stream))
-		.route(
-			"/v1/sandboxes/{name}/file",
-			get(sandbox_read)
-				.put(sandbox_write)
-				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
-		)
-		.route("/v1/sandboxes/{name}/files", get(sandbox_list))
-		.route(
-			"/v1/sandboxes/{name}/network",
-			get(sandbox_blocks).put(sandbox_allow),
-		)
+		.merge(sandbox_router())
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
 		.route(

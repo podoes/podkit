@@ -176,7 +176,7 @@ A token with the `sandbox` scope (and not `root`) can be limited, when it is mad
   "max_sandboxes":3,"cpu":1,"memory_mb":1024,"lifetime_s":3600}}
 ```
 
-An absent limit does not limit, except `edit_allow_list`: it is `false` unless said, and then the token may not choose any allowed host, on a new sandbox or a running one. The networks are ordered `none` < `allowlist` < `open`. The ceiling holds for the API and MCP, for making a sandbox and for using one that someone else made. A default above the ceiling is lowered to it; a value asked for above it is refused. A token that may choose hosts can allow any public one, so for HTTPS `allowlist` with that right is close to `open`.
+An absent limit does not limit, except `edit_allow_list`: it is `false` unless said, and then the token may not choose any allowed host, on a new sandbox or a running one. The networks are ordered `none` < `allowlist` < `open`. The ceiling holds for the API and MCP when a sandbox is made; its network and runtime classes also hold for using one that someone else made. A default above the ceiling is lowered to it; a value asked for above it is refused. A token that may choose hosts can allow any public one, so for HTTPS `allowlist` with that right is close to `open`.
 
 The instance administrator can limit a team to runtime classes: `PUT /api/v1/teams/{team}/sandboxes/runtimes` with `{"runtimes":["runsc"]}`, or an empty list for any.
 

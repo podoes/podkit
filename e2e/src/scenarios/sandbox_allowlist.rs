@@ -25,13 +25,13 @@ const FOLDER: &str = "/tmp/e2e-sandbox-upstream";
 const ROOTS: &str = "/home/podkit/.podkit/sandbox-proxy";
 
 /// An authority and a certificate for both names, made with the image's `openssl`.
-const CERTS: &str = r#"set -e
+const CERTS: &str = r"set -e
 cd /tls
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -days 2 -nodes -keyout ca.key -out ca.pem -subj /CN=e2e-upstream -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign
 openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout key.pem -out csr -subj /CN=e2e
 printf 'subjectAltName=DNS:API,DNS:OTHER\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nauthorityKeyIdentifier=keyid\n' >ext
 openssl x509 -req -in csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 2 -extfile ext -out cert.pem
-"#;
+";
 
 /// Prints the host and `Authorization` of every request and answers with them.
 const ECHO: &str = r#"

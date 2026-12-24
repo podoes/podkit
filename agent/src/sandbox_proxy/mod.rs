@@ -257,6 +257,7 @@ impl Proxy {
 		})
 	}
 
+	#[cfg_attr(not(test), allow(clippy::unused_self, reason = "tests reach loopback"))]
 	fn public(&self, policy: &Policy, address: IpAddr) -> bool {
 		#[cfg(test)]
 		if self.loopback && address.is_loopback() {
@@ -387,9 +388,12 @@ fn basic(value: &HeaderValue) -> Option<Vec<u8>> {
 	STANDARD.decode(encoded.trim()).ok()
 }
 
+/// Each value to mask, and what takes its place.
+type Needles = Vec<(Vec<u8>, Vec<u8>)>;
+
 /// Puts each value where its header holds the placeholder and returns what must be masked in the
 /// answer. A value that cannot be a header value is an error that does not quote it.
-fn fill(headers: &mut HeaderMap, intercept: &Intercept) -> Result<Vec<(Vec<u8>, Vec<u8>)>, ()> {
+fn fill(headers: &mut HeaderMap, intercept: &Intercept) -> Result<Needles, ()> {
 	let mut needles = Vec::new();
 	for (name, placeholder, value) in &intercept.headers {
 		needles.push((value.clone().into_bytes(), placeholder.clone().into_bytes()));
@@ -558,13 +562,18 @@ struct Upstream {
 }
 
 impl Upstream {
-	async fn open(&self, proxy: &Proxy) -> Result<Sender, Answer> {
+	async fn open(&self, proxy: &Proxy) -> Result<Sender, Box<Answer>> {
 		let policy = proxy.policy();
 		let stream = proxy
 			.connect(&policy, &self.host, self.port)
 			.await
-			.map_err(|why| unreached(proxy, &self.host, self.port, &why))?;
-		let failed = || answer(StatusCode::BAD_GATEWAY, "podkit: TLS to the host failed\n");
+			.map_err(|why| Box::new(unreached(proxy, &self.host, self.port, &why)))?;
+		let failed = || {
+			Box::new(answer(
+				StatusCode::BAD_GATEWAY,
+				"podkit: TLS to the host failed\n",
+			))
+		};
 		let name = ServerName::try_from(self.host.clone()).map_err(|_| failed())?;
 		let stream = tokio::time::timeout(CONNECT_TIMEOUT, proxy.upstream.connect(name, stream))
 			.await
@@ -608,7 +617,7 @@ impl Upstream {
 		let Ok(authority) = HeaderValue::from_str(&authority) else {
 			return forbidden();
 		};
-		let head = request.method() == Method::HEAD;
+		let bodyless = request.method() == Method::HEAD;
 		let headers = request.headers_mut();
 		strip_connection_headers(headers);
 		headers.remove(hyper::header::CONTENT_LENGTH);
@@ -635,7 +644,7 @@ impl Upstream {
 			Some(sender) => sender,
 			None => match self.open(&proxy).await {
 				Ok(sender) => sender,
-				Err(refused) => return refused,
+				Err(refused) => return *refused,
 			},
 		};
 		let Ok(Ok(mut response)) = tokio::time::timeout(IDLE, sender.send_request(request)).await
@@ -644,39 +653,51 @@ impl Upstream {
 		};
 		*held = Some(sender);
 		drop(held);
-		let encoded = response
-			.headers()
-			.get_all(hyper::header::CONTENT_ENCODING)
-			.iter()
-			.any(|v| !v.as_bytes().eq_ignore_ascii_case(b"identity"));
-		if encoded || response.status() == StatusCode::SWITCHING_PROTOCOLS {
-			return answer(
-				StatusCode::BAD_GATEWAY,
-				"podkit: the host answered in a form that cannot be checked\n",
-			);
-		}
-		strip_connection_headers(response.headers_mut());
-		for value in response.headers_mut().values_mut() {
-			let mut scrub = Scrubber::new(needles.iter().cloned());
-			let mut masked = scrub.push(value.as_bytes());
-			masked.extend(scrub.finish());
-			if masked != value.as_bytes() {
-				*value = HeaderValue::from_bytes(&masked)
-					.unwrap_or_else(|_| HeaderValue::from_static("***"));
-			}
-		}
-		if !head {
-			response.headers_mut().remove(hyper::header::CONTENT_LENGTH);
-		}
-		response.map(|inner| {
-			Masked {
-				inner,
-				scrubber: Scrubber::new(needles),
-				done: false,
-			}
-			.boxed()
-		})
+		masked(response, needles, bodyless)
 	}
+}
+
+/// The answer as the client gets it: searched for the credential, or refused when it cannot be.
+fn masked(mut response: Response<Incoming>, needles: Needles, bodyless: bool) -> Answer {
+	// Chunks are taken apart by hyper; any other coding would leave the value unreadable.
+	let coded = |name, plain: &[u8]| {
+		response
+			.headers()
+			.get_all(name)
+			.iter()
+			.any(|v| !v.as_bytes().eq_ignore_ascii_case(plain))
+	};
+	let encoded = coded(hyper::header::CONTENT_ENCODING, b"identity")
+		|| coded(hyper::header::TRANSFER_ENCODING, b"chunked");
+	if encoded || response.status() == StatusCode::SWITCHING_PROTOCOLS {
+		return answer(
+			StatusCode::BAD_GATEWAY,
+			"podkit: the host answered in a form that cannot be checked\n",
+		);
+	}
+	strip_connection_headers(response.headers_mut());
+	// An unusual reason phrase would be written back as it came.
+	response.extensions_mut().clear();
+	for value in response.headers_mut().values_mut() {
+		let mut scrub = Scrubber::new(needles.iter().cloned());
+		let mut masked = scrub.push(value.as_bytes());
+		masked.extend(scrub.finish());
+		if masked != value.as_bytes() {
+			*value = HeaderValue::from_bytes(&masked)
+				.unwrap_or_else(|_| HeaderValue::from_static("***"));
+		}
+	}
+	if !bodyless {
+		response.headers_mut().remove(hyper::header::CONTENT_LENGTH);
+	}
+	response.map(|inner| {
+		Masked {
+			inner,
+			scrubber: Scrubber::new(needles),
+			done: false,
+		}
+		.boxed()
+	})
 }
 
 fn server() -> hyper::server::conn::http1::Builder {

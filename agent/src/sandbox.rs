@@ -512,6 +512,7 @@ impl FirstLine {
 	}
 }
 
+#[allow(clippy::too_many_lines, reason = "one exec, from its start to its end")]
 async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, SandboxError> {
 	let docker = podman.docker();
 	let cmd = ["sh", "-c", WRAPPER, "sh"]

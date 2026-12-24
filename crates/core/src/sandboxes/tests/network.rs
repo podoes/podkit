@@ -301,7 +301,12 @@ async fn a_token_ceiling_holds_for_the_api_and_mcp_alike(db: PgPool) {
 }
 
 /// What a client of the streaming route reads: the output by stream, and the end.
-async fn stream(f: &Fx, token: &str, id: i64) -> Result<(String, Value), u16> {
+async fn stream(
+	f: &Fx,
+	token: &str,
+	id: i64,
+	origin: Option<&str>,
+) -> Result<(String, Value), u16> {
 	use futures_util::{SinkExt as _, StreamExt as _};
 	use tokio_tungstenite::tungstenite::Message;
 	use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
@@ -318,6 +323,11 @@ async fn stream(f: &Fx, token: &str, id: i64) -> Result<(String, Value), u16> {
 		f.team
 	);
 	let mut request = url.into_client_request().unwrap();
+	if let Some(origin) = origin {
+		request
+			.headers_mut()
+			.insert("origin", origin.parse().unwrap());
+	}
 	request
 		.headers_mut()
 		.insert("authorization", format!("Bearer {token}").parse().unwrap());
@@ -361,11 +371,15 @@ async fn a_streamed_command_is_masked_audited_and_needs_to_run_one(db: PgPool) {
 		json!({ "chunks": [format!("key={head}"), format!("{tail} done")] });
 
 	let reader = f.api_token(&["read"]).await;
-	assert_eq!(stream(&f, &reader, id).await, Err(403));
+	assert_eq!(stream(&f, &reader, id, None).await, Err(403));
+	let runner = f.api_token(&["sandbox"]).await;
+	assert_eq!(
+		stream(&f, &runner, id, Some("https://evil.example")).await,
+		Err(403)
+	);
 	assert!(f.agent.asked("stream").is_empty());
 
-	let runner = f.api_token(&["sandbox"]).await;
-	let (output, end) = stream(&f, &runner, id).await.unwrap();
+	let (output, end) = stream(&f, &runner, id, None).await.unwrap();
 	assert_eq!(output, "key=[redacted] done");
 	assert_eq!(end["exit_code"], 3);
 	assert_eq!(f.agent.asked("stream")[0]["timeout_s"], 60);
