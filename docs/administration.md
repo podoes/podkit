@@ -92,7 +92,7 @@ usage and the members.
   suspended…` (a database is read without its connection details, which are a change right), and the check that every container launch passes (deploys, restarts, scheduled runs,
   builds, failover) refuses it too, so no path starts a container. What runs keeps running unless you
   choose **stop everything**, which stops every running application and queues the stop of every running
-  database, model and stack. Backups, which podkit starts itself, keep running. Nothing that was
+  database, model and stack, and ends every sandbox. Backups, which podkit starts itself, keep running. Nothing that was
   stopped starts again when you lift the suspension. Audited as `admin.team_suspended` and
   `admin.team_unsuspended`, in the team's own log too.
 - **Delete.** Refused while the team has an application, database, model, stack or a server of its own

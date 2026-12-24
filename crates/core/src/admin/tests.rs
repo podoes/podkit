@@ -1593,7 +1593,7 @@ async fn suspending_with_stop_queues_the_stops(db: PgPool) {
 	assert_eq!(s, StatusCode::OK, "{b}");
 	assert_eq!(
 		b["stopped"],
-		json!({ "applications": 1, "databases": 1, "models": 0, "stacks": 0, "failed": [] })
+		json!({ "applications": 1, "databases": 1, "models": 0, "stacks": 0, "sandboxes": 0, "failed": [] })
 	);
 	assert_eq!(*stopped.lock().unwrap(), ["c1"]);
 	let status: String = sqlx::query_scalar(

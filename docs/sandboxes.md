@@ -89,7 +89,7 @@ Without a workspace, files go to the container's own filesystem (the sandbox's u
 | `{"kind":"volume","volume_id":1}` | A data volume of the team on the same server, mounted read-write. It keeps what the sandbox writes. Files in it that user `1000` may not write stay that way. A file volume's content is copied to the path instead |
 | `{"kind":"source","source_id":1,"subpath":""}` | A folder of a [volume source](volumes.md) the administrator granted the team. Read-only unless `writable` is set and the source allows it |
 
-There are no other host paths. A volume or a source needs the permission to change volumes, and a token the `write` scope.
+There are no other host paths. A volume or a source needs the permission to change volumes, and a token the `write` scope. A file volume also needs `read:sensitive`, because commands can print its content.
 
 ## Secrets
 

@@ -803,3 +803,56 @@ async fn mcp_tools_hold_to_the_tokens_scope(db: PgPool) {
 		assert!(refused.starts_with("403"), "{name}: {refused}");
 	}
 }
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn stopping_everything_of_a_suspended_team_ends_its_sandboxes(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.create(alpine()).await;
+	let (s, body) = call(
+		&f.app,
+		"POST",
+		&format!("/api/v1/instance/teams/{}/suspend", f.team),
+		Some(&f.token),
+		Some(json!({ "stop": true })),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	assert_eq!(body["stopped"]["sandboxes"], 1, "{body}");
+	assert_eq!(f.status(id).await, "killed");
+	assert!(f.agent.containers.lock().unwrap().is_empty());
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_token_that_cannot_read_secrets_cannot_copy_a_file_volume_into_a_sandbox(db: PgPool) {
+	let f = Fx::new(db).await;
+	let teams = format!("/api/v1/teams/{}", f.team);
+	let (s, project) = call(
+		&f.app,
+		"POST",
+		&format!("{teams}/projects"),
+		Some(&f.token),
+		Some(json!({ "name": "shop", "slug": "shop" })),
+	)
+	.await;
+	assert!(s.is_success(), "{project}");
+	let (s, volume) = call(
+		&f.app,
+		"POST",
+		&format!("{teams}/projects/{}/volumes", project["id"]),
+		Some(&f.token),
+		Some(json!({ "name": "app.conf", "kind": "file", "content": "password=hunter2" })),
+	)
+	.await;
+	assert!(s.is_success(), "{volume}");
+	let body = json!({
+		"template": "alpine",
+		"workspace": { "kind": "volume", "volume_id": volume["id"], "path": "/tmp/app.conf" },
+	});
+	let writer = f.api_token(&["write", "deploy"]).await;
+	let (s, refused) = f.call(&writer, "POST", "", Some(body.clone())).await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{refused}");
+	assert!(refused.to_string().contains("read:sensitive"), "{refused}");
+	let trusted = f.api_token(&["write", "read:sensitive"]).await;
+	let (s, made) = f.call(&trusted, "POST", "", Some(body)).await;
+	assert_eq!(s, StatusCode::CREATED, "{made}");
+}

@@ -375,6 +375,8 @@ async fn resolve_workspace(
 			let volume = volume_of(&s.db, team, *volume_id).await?;
 			match volume.kind.as_str() {
 				"file" => {
+					// Commands in the sandbox print it back.
+					token_has(caller, Scope::ReadSensitive)?;
 					let content = crate::volumes::content(&s.db, &s.secrets, *volume_id).await?;
 					mounted.copy = Some((path.clone(), content));
 				}
@@ -753,6 +755,28 @@ async fn kill_one(s: &AppState, sandbox: &Sandbox) -> AppResult<bool> {
 			Ok(false)
 		}
 	}
+}
+
+/// Stops every live sandbox of a suspended team; returns how many. A container whose server does
+/// not answer is removed by the sweeper.
+///
+/// # Errors
+/// The database fails.
+pub(crate) async fn kill_all(s: &AppState, team: TeamId) -> AppResult<u32> {
+	let mut stopped = 0;
+	let live: Vec<SandboxId> = sqlx::query_scalar(
+		"SELECT id FROM sandboxes WHERE team_id = $1 AND status IN ('creating', 'running')",
+	)
+	.bind(team)
+	.fetch_all(&s.db)
+	.await?;
+	for id in live {
+		if let Some(sandbox) = super::find(&s.db, team, id).await? {
+			kill_one(s, &sandbox).await?;
+			stopped += 1;
+		}
+	}
+	Ok(stopped)
 }
 
 /// Stops the sandbox and removes its container; its record stays.
