@@ -18,7 +18,7 @@ A token without `read:sensitive` sees no query strings and cannot search inside 
 
 ## The guarantee about the server's disk
 
-Traefik writes its access log, with the unmasked path and address, only into a 16 MiB `tmpfs` inside its own container: memory, not the disk (the kernel may swap it, if the server has swap). Only routers of applications with the log on write to it. The agent takes the lines every two seconds, drops the query string and masks the address as the application says, and only then writes to its data directory, readable by the agent's user alone. When the agent is down, the `tmpfs` fills and further lines are dropped; requests are served as usual.
+Traefik writes its access log, with the unmasked path and address, only into a 16 MiB `tmpfs` inside its own container: memory, not the disk (the kernel may swap it, if the server has swap). Only that container, the agent's user and root can read it. Only routers of applications with the log on write to it. The agent takes the lines every two seconds, drops the query string and masks the address as the application says, and only then writes to its data directory, readable by the agent's user alone. When the agent is down, the `tmpfs` fills and further lines are dropped; requests are served as usual.
 
 An application that was switched off and not yet deployed still makes Traefik write its lines into memory. The agent discards them.
 
@@ -26,7 +26,7 @@ An application that was switched off and not yet deployed still makes Traefik wr
 
 Lines are kept for 24 hours unless you choose otherwise, at most 7 days. Each server also has a size cap for request logs, 256 MB unless the team sets another under **Logs** (retention and forwarding). The agent deletes the oldest files first, also while the control plane is unreachable. A search never returns a line older than the retention; the file holding it may outlive it by up to an hour.
 
-Deleting the application deletes its lines. The stored bytes count towards the team's disk quota.
+Deleting the application deletes its lines on the control plane's next check of the server. A server that cannot be reached then keeps them until their retention. Lines stay on the server that recorded them: moving an application to another server, or a failover, drops them at that check. The stored bytes count towards the team's disk quota.
 
 ## Searching
 
@@ -45,3 +45,5 @@ With [log forwarding](api.md) set up, request lines go out the same way, one JSO
 * On a server set up before this version, updating the agent **replaces the Traefik container once** (it gains the log settings), which interrupts connections for a moment, as other proxy changes do. Switching a log on or off later never restarts the proxy.
 * An application served through another server's proxy (its edge) is recorded by its own server, where its containers run.
 * Compose stacks have no request log.
+* A preview or a cloned environment is an application of its own and starts with the log off.
+* Every replica and every domain of an application is in the same log. A line belongs to the application whose router served it, so a domain moved to another application takes none of the old lines with it.

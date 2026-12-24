@@ -26,7 +26,7 @@ use proto::{LogRecord, Stream};
 use serde::Deserialize;
 
 use crate::logstore::detect::parse_rfc3339_ms;
-use crate::logstore::files::{Files, now, valid_service};
+use crate::logstore::files::{Files, now};
 use crate::logstore::{BadConfig, LogStore, write_private};
 use crate::podman::Podman;
 
@@ -417,7 +417,6 @@ impl RequestStore {
 			.filter(|t| !t.is_empty())
 			.map(str::to_lowercase);
 		let svc = service(req.application_id);
-		debug_assert!(valid_service(&svc));
 
 		let started = Instant::now();
 		let mut read = 0u64;
