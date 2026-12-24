@@ -196,11 +196,17 @@ pub async fn rootless_dns_recovery(ctx: &Ctx) -> Result<()> {
 		.await
 		.context("remove the containers")?;
 	agent_up(ctx, &id).await?;
-	let left = ssh(format!("{PODMAN} ps -aq | wc -l")).await?;
-	ensure!(
-		left.trim() == "0",
-		"the host is not empty before the file is planted: {left}"
-	);
+	// The agent tries the host's runtime classes in containers of its own when it starts, and
+	// creating one clears the file. It logs when it is done.
+	until("the host is empty and the agent has probed it", 90, || async {
+		let probed = ssh(format!(
+			"journalctl -b -o cat _PID=$({AGENT} show -P MainPID podkit-agent.service) | grep -c 'runtime classes probed'; true"
+		))
+		.await?;
+		let left = ssh(format!("{PODMAN} ps -aq | wc -l")).await?;
+		Ok((probed.trim() == "1" && left.trim() == "0").then_some(()))
+	})
+	.await?;
 
 	let dir = format!("{RUN}/aardvark-dns");
 	ssh(format!(

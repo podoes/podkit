@@ -103,7 +103,7 @@ pub struct Health {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub egress: Option<EgressStatus>,
 	/// OCI runtime classes this agent has started a probe container with, sorted
-	/// (`crun`, `krun`, `runc`, `runsc`). Empty from an older agent.
+	/// (`crun`, `runc`, `runsc`). Empty from an older agent.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub runtimes: Vec<String>,
 	/// Podman's own default class. Absent from an older agent.
@@ -182,7 +182,12 @@ Podman 6.2.1, rootless, kernel 6.18.67 (`agent/tests/runtimes.rs`, `agent/tests/
 
 - The probe needs no registry: the agent imports an empty tar as an image, runs its own binary
   in it with no network in each class, and removes the container and the image. This host
-  reports `crun` and `krun`.
+  reports `crun`.
+- `krun` is not probed. In the VM lab, a host without working nested virtualization, its microVM
+  hung until the time limit, and Podman stopped answering meanwhile, so status checks failed.
+  podkit has no use for a class without `exec`.
+- `runsc` does not start on the lab's rootless host either: `runsc: creating container: systemd
+  error: Permission denied`.
 - A libpod create with only a memory limit got the same capabilities, seccomp, swap, process
   limit, sysctls, `oom_score_adj` and file limit as a compatible create.
 - With `crun`, a container with all capabilities dropped, a non-root user, `none` network and a
@@ -224,7 +229,7 @@ small switch.
 | Docker backend | No. Look again when a user cannot run Podman. No abstraction is added now. | Not scheduled |
 | Capability report | Yes: section 3. | v0.3.0, first |
 | Runtime class for sandboxes | Yes: `crun`, `runc`, `runsc`. | v0.3.0 |
-| `krun` for sandboxes | No until `exec` and files work in the VM (an in-guest helper, or upstream support). The agent still reports it. | Later |
+| `krun` for sandboxes | No until `exec` and files work in the VM (an in-guest helper, or upstream support). The agent does not look for it: its probe hung the lab host. | Later |
 | Runtime class per application | No. Sandboxes first; then decide from what broke. | After v0.3.0 |
 | **Can #460 proceed?** | **Yes.** Its class list comes from the capability report. It may claim isolation against hostile code only for a class its VM tier exercised. With `runc` or `crun` it must say the host kernel is shared. If card R3 fails, sandboxes ship with that statement and no isolation claim. | v0.3.0 |
 
