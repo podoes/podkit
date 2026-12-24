@@ -98,7 +98,11 @@ pub async fn access(
 	id: ServerId,
 	action: Action,
 ) -> AppResult<Server> {
-	if caller.grant.as_ref().is_some_and(|g| g.team != team) {
+	if caller
+		.grant
+		.as_ref()
+		.is_some_and(|g| g.team != team || g.is_limited())
+	{
 		return Err(ServerError::NotFound);
 	}
 	authorize(db, caller.user, team, action, Resource::HostContainer).await?;
