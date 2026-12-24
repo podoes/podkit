@@ -465,6 +465,13 @@ impl RequestStore {
 		if config
 			.apps
 			.iter()
+			.any(|a| a.team_max_bytes != 0 && a.team_max_bytes < MIN_MAX_BYTES)
+		{
+			return Err(BadConfig("the size cap must be at least 16 MiB".to_owned()));
+		}
+		if config
+			.apps
+			.iter()
 			.any(|a| !(1..=MAX_RETENTION_HOURS).contains(&a.retention_hours))
 		{
 			return Err(BadConfig(format!(
@@ -513,20 +520,25 @@ impl RequestStore {
 	pub fn maintain(&self) {
 		let config = self.config();
 		let now = now();
-		let cutoffs: HashMap<String, i64> = config
+		let rules: HashMap<String, (i64, i64, u64)> = config
 			.apps
 			.iter()
 			.map(|a| {
-				(
-					service(a.application_id),
-					now - i64::from(a.retention_hours) * 3_600_000,
-				)
+				let cutoff = now - i64::from(a.retention_hours) * 3_600_000;
+				// A control plane that names no teams' caps leaves one group for all.
+				let group = match a.team_max_bytes {
+					0 => (cutoff, 0, config.max_bytes),
+					cap => (cutoff, a.team, cap),
+				};
+				(service(a.application_id), group)
 			})
 			.collect();
-		self.files.enforce_by(
-			|svc| cutoffs.get(svc).copied().unwrap_or(i64::MAX),
-			config.max_bytes,
-		);
+		self.files.enforce_groups(|svc| {
+			rules
+				.get(svc)
+				.copied()
+				.unwrap_or((i64::MAX, 0, config.max_bytes))
+		});
 		self.files.close_idle();
 	}
 
@@ -573,9 +585,7 @@ impl RequestStore {
 				continue;
 			}
 			if apps.get(&id).is_some_and(|a| a.forward) {
-				for record in &records {
-					forward.forward(&svc, record);
-				}
+				forward.forward(&svc, &records);
 			}
 		}
 	}

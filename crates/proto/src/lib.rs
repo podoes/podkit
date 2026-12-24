@@ -656,16 +656,43 @@ pub struct LogExport {
 	pub allow_private: bool,
 }
 
-/// `PUT /v1/logs/config` body: how long and how much the agent keeps, and where it forwards.
+/// A [`Health::features`] entry: the agent keeps and forwards logs per team, from
+/// [`LogConfig::teams`]. An older agent holds one forwarding target for the whole host.
+pub const FEATURE_LOG_TEAMS: &str = "log-teams";
+
+/// One team's settings on a host, and which of the agent's services are its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LogConfig {
-	/// Lines older than this many days are deleted.
+pub struct LogTeam {
+	/// The team.
+	pub id: i64,
+	/// Lines of its services older than this many days are deleted.
 	pub retention_days: u32,
-	/// The oldest files go while the logs take more than this many bytes.
+	/// Its oldest files go while its logs take more than this many bytes.
 	pub max_bytes: u64,
-	/// Forwarding, if any.
+	/// Where its lines are forwarded, if anywhere.
 	#[serde(default)]
 	pub export: Option<LogExport>,
+	/// The `podkit.service` values that are its own (`app-7`, `db-3`, `model-2`, and `stack-4`
+	/// for all the services of a stack).
+	pub services: Vec<String>,
+}
+
+/// `PUT /v1/logs/config` body: how long and how much the agent keeps, and where it forwards.
+/// One body for the whole host, whichever team's server row it is sent through.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogConfig {
+	/// Lines of a service no team in [`Self::teams`] claims are deleted after this many days.
+	pub retention_days: u32,
+	/// The oldest of those lines go while they take more than this many bytes.
+	pub max_bytes: u64,
+	/// For an agent without [`FEATURE_LOG_TEAMS`], which forwards every line of the host here:
+	/// set only while one team uses the host. An agent with the feature ignores it.
+	#[serde(default)]
+	pub export: Option<LogExport>,
+	/// What each team using the host keeps and where its lines go. A line of a service none of
+	/// them claims is stored and forwarded nowhere.
+	#[serde(default)]
+	pub teams: Vec<LogTeam>,
 }
 
 /// `GET /v1/logs/status` answer.
@@ -682,6 +709,9 @@ pub struct LogStatus {
 	/// Unix milliseconds of the oldest stored line (by file), if any.
 	#[serde(default)]
 	pub oldest: Option<i64>,
+	/// [`Self::export_dropped`] by the team whose lines they were.
+	#[serde(default)]
+	pub dropped_by_team: std::collections::BTreeMap<i64, u64>,
 }
 /// `POST /v1/containers/{id}/exec` body. The agent runs the command only in a container of a
 /// tailnet sidecar service (`podkit.service` starting with [`TAILSCALE_SERVICE_PREFIX`]).

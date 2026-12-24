@@ -549,7 +549,7 @@ async fn request_log_reaches_the_proxy_with_the_next_deploy_and_leaves_with_the_
 }
 
 /// Every team's `local` row is one agent, which deletes the lines of every application a
-/// config does not list and holds one forwarding target.
+/// config does not list. An older one holds one forwarding target for all of them.
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn request_log_keeps_two_teams_on_one_host_apart(db: PgPool) {
 	let f = Fx::new(db).await;
@@ -624,8 +624,9 @@ async fn request_log_keeps_two_teams_on_one_host_apart(db: PgPool) {
 		assert_eq!(disk, 1, "team {team}");
 	}
 
-	// The largest cap of the two teams, and lines marked for forwarding only while one team
-	// alone has set it up.
+	// Each team's own cap and the largest for an agent that knows one. Lines are forwarded for
+	// each team that set it up, by an agent that keeps them apart; an older one forwards none
+	// while two teams use the host.
 	let forwards = async |team: i64, kind: Option<&str>, max_mb: i32| {
 		sqlx::query(
 			"INSERT INTO log_settings (team_id, retention_days, max_mb, request_max_mb,
@@ -643,17 +644,35 @@ async fn request_log_keeps_two_teams_on_one_host_apart(db: PgPool) {
 		.unwrap();
 		f.tick().await;
 		let config = f.agent.last_config();
-		let forward = |app| {
-			config
+		let of = |app| {
+			let found = config
 				.apps
 				.iter()
 				.find(|a| a.application_id == app)
-				.unwrap()
-				.forward
+				.unwrap();
+			(found.forward, found.team_max_bytes >> 20)
 		};
-		(config.max_bytes >> 20, forward(alices), forward(bobs_app))
+		(config.max_bytes >> 20, of(alices), of(bobs_app))
 	};
-	assert_eq!(forwards(f.team, Some("loki"), 32).await, (256, true, false));
-	assert_eq!(forwards(bobs, None, 512).await, (512, true, false));
-	assert_eq!(forwards(bobs, Some("loki"), 16).await, (32, false, false));
+	let team_features = |features: &[&str]| {
+		*f.agent.features.lock().unwrap() = features.iter().map(|s| (*s).to_owned()).collect();
+	};
+	team_features(&[proto::FEATURE_REQUEST_LOG, proto::FEATURE_LOG_TEAMS]);
+	assert_eq!(
+		forwards(f.team, Some("loki"), 32).await,
+		(256, (true, 32), (false, 256))
+	);
+	assert_eq!(
+		forwards(bobs, Some("loki"), 16).await,
+		(32, (true, 32), (true, 16))
+	);
+	team_features(&[proto::FEATURE_REQUEST_LOG]);
+	assert_eq!(
+		forwards(bobs, None, 512).await,
+		(512, (false, 32), (false, 512))
+	);
+	assert_eq!(
+		forwards(bobs, Some("loki"), 16).await,
+		(32, (false, 32), (false, 16))
+	);
 }

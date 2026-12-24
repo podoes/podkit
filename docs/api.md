@@ -261,6 +261,15 @@ The administrator manages them under `/api/v1/instance/volume-sources`: `GET`, `
 
 See [sandboxes.md](sandboxes.md). Under `/api/v1/teams/{team}/sandboxes`: `GET` and `POST`, `GET …/templates`, `GET …/runtimes` (and `PUT` for the instance administrator, with a session), and per sandbox `GET`, `DELETE`, `…/exec`, `…/file`, `…/files`, `…/extend` and `…/kill`.
 
+## Logs on a server several teams share
+
+Every administrator team's `local` server is one machine with one agent, and so are two teams' rows for the same remote server, or a server one team lends another. The agent is told about all of them at once:
+
+- A line is forwarded only to the backend of the team that owns the application, database, model or stack. A resource the agent has not been told of yet is stored and forwarded nowhere: a new resource's first lines, written before the next hand-over (within `METRICS_INTERVAL_SECS`, 30 s by default), are not forwarded later.
+- Each team's retention and size cap apply to its own lines. The cap is per team per server, so a shared server can hold the sum of them. Lines no team claims (of a deleted resource) are kept to the longest retention and largest cap among the teams.
+- An agent older than this keeps one setting for the machine. It gets forwarding only while one team uses the server; otherwise nothing is forwarded, and `GET …/logs/settings` (`not_forwarded_from`) and the Logs page name the server. It keeps every line to the longest retention and largest cap among the teams.
+- An agent newer than the control plane forwards nothing until the control plane is updated.
+
 ## Request log
 
 `GET`, `PUT …/applications/{app}/requests/settings` (`read application`, `update application`) read and set `enabled`, `retention_hours` (1 to 168), `keep_query` and `client_ip` (`full`, `masked`, `none`). `GET …/applications/{app}/requests` (`read application`) searches what was recorded. See [request-log.md](request-log.md).

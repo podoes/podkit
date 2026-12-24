@@ -43,17 +43,22 @@ struct SettingsResponse {
 	max_mb: i32,
 	request_max_mb: i32,
 	export: Option<ExportResponse>,
+	/// Servers that do not forward the team's lines until their agent is updated.
+	not_forwarded_from: Vec<String>,
 }
 
-impl From<Settings> for SettingsResponse {
-	fn from(s: Settings) -> Self {
-		Self {
-			retention_days: s.retention_days,
-			max_mb: s.max_mb,
-			request_max_mb: s.request_max_mb,
-			export: s.export.as_ref().map(Into::into),
-		}
-	}
+async fn settings_response(
+	s: &AppState,
+	team: TeamId,
+	settings: Settings,
+) -> AppResult<Json<SettingsResponse>> {
+	Ok(Json(SettingsResponse {
+		retention_days: settings.retention_days,
+		max_mb: settings.max_mb,
+		request_max_mb: settings.request_max_mb,
+		export: settings.export.as_ref().map(Into::into),
+		not_forwarded_from: super::sync::withheld(&s.db, team).await?,
+	}))
 }
 
 async fn get_settings(
@@ -61,7 +66,8 @@ async fn get_settings(
 	user: AuthUser,
 	Path(team): Path<TeamId>,
 ) -> AppResult<Json<SettingsResponse>> {
-	Ok(Json(service::settings(&s.db, user.id, team).await?.into()))
+	let settings = service::settings(&s.db, user.id, team).await?;
+	settings_response(&s, team, settings).await
 }
 
 async fn put_settings(
@@ -70,11 +76,8 @@ async fn put_settings(
 	Path(team): Path<TeamId>,
 	Json(input): Json<SettingsInput>,
 ) -> AppResult<Json<SettingsResponse>> {
-	Ok(Json(
-		service::update_settings(&s, user.id, team, &input)
-			.await?
-			.into(),
-	))
+	let settings = service::update_settings(&s, user.id, team, &input).await?;
+	settings_response(&s, team, settings).await
 }
 
 #[derive(Serialize)]

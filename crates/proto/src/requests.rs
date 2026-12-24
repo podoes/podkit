@@ -28,8 +28,15 @@ pub struct RequestLogApp {
 	pub keep_query: bool,
 	/// What is stored of the client's address.
 	pub client_ip: ClientIpMode,
-	/// Whether lines also go to the server's log forwarding.
+	/// Whether lines also go to the log forwarding of the application's team.
 	pub forward: bool,
+	/// The team the application is of.
+	#[serde(default)]
+	pub team: i64,
+	/// The oldest of that team's request lines go while they take more than this many bytes;
+	/// 0 leaves only [`RequestLogConfig::max_bytes`], for all of them together.
+	#[serde(default)]
+	pub team_max_bytes: u64,
 }
 
 /// `PUT /v1/requests/config` body: every application of the server with a request log. The
