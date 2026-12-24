@@ -688,14 +688,22 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 		.await
 		.unwrap();
 	assert!(served.contains("www-app"), "{served:?}");
-	let shown = std::process::Command::new("sh")
-		.arg("-c")
-		.arg(format!(
-			"echo | openssl s_client -connect 127.0.0.1:{HTTPS_PORT} -servername www.shop.example.test 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
-		))
-		.output()
-		.unwrap();
-	let shown = String::from_utf8_lossy(&shown.stdout).to_string();
+	// Traefik answers with its default certificate until the other spelling's is issued.
+	let mut shown = String::new();
+	for _ in 0..90 {
+		let out = std::process::Command::new("sh")
+			.arg("-c")
+			.arg(format!(
+				"echo | openssl s_client -connect 127.0.0.1:{HTTPS_PORT} -servername www.shop.example.test 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
+			))
+			.output()
+			.unwrap();
+		shown = String::from_utf8_lossy(&out.stdout).to_string();
+		if shown.contains("Pebble") {
+			break;
+		}
+		tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+	}
 	assert!(
 		shown.contains("www.shop.example.test") && shown.contains("Pebble"),
 		"a certificate of its own for the other spelling: {shown}"
