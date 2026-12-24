@@ -235,7 +235,7 @@ async fn requests_reach_the_disk_only_masked_and_only_for_the_router_that_logs()
 	assert_eq!(execs(&socket, since), 1);
 	assert_eq!(search(&store, 1).entries.last().unwrap().path, "/turn14");
 
-	// A batch larger than a stream frame arrives whole, and the proxy waits for a slow agent.
+	// A batch larger than a stream frame arrives whole.
 	let long = "x".repeat(900);
 	for n in 0..400 {
 		assert_eq!(get("logged.test", &format!("/big{n}/{long}")).await, 200);
