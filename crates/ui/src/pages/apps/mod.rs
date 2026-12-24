@@ -266,8 +266,6 @@ impl Tab {
 		let can = |action, resource| ctx.perms.can(action, resource);
 		match self {
 			Self::Settings | Self::Logs => true,
-			// What the proxy would record is the application's output in another form.
-			Self::Requests => can(Action::Read, Resource::Logs),
 			Self::Terminal => can(Action::Create, Resource::Terminal),
 			Self::Env => can(Action::Read, Resource::EnvVar),
 			Self::Domains | Self::Access => can(Action::Read, Resource::Domain),
@@ -280,7 +278,8 @@ impl Tab {
 			Self::Models => {
 				can(Action::Read, Resource::Model) || can(Action::Read, Resource::Application)
 			}
-			Self::Networks
+			Self::Requests
+			| Self::Networks
 			| Self::Monitoring
 			| Self::Git
 			| Self::Build
@@ -374,6 +373,7 @@ fn place(
 		entry(ctx, app, Tab::Overview, "Overview", "house"),
 		entry(ctx, app, Tab::Deployments, "Deployments", "rocket"),
 		entry(ctx, app, Tab::Logs, "Logs", "scroll-text"),
+		entry(ctx, app, Tab::Requests, "Requests", "globe"),
 		entry(ctx, app, Tab::Monitoring, "Monitoring", "activity"),
 		entry(ctx, app, Tab::Terminal, "Terminal", "terminal"),
 	]
