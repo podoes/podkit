@@ -1317,7 +1317,8 @@ impl Podman {
 	/// dropped. Nothing is written to the command's stdin.
 	///
 	/// # Errors
-	/// Podman is unreachable or refuses the exec (no such container, not running).
+	/// Podman is unreachable or refuses the exec (no such container, not running), or the
+	/// command writes more than [`EXEC_OUTPUT_MAX`] bytes to stdout.
 	pub async fn exec_output(
 		&self,
 		container: &str,
@@ -1335,16 +1336,12 @@ impl Podman {
 				},
 			)
 			.await?;
-		let mut stdout = Vec::new();
-		if let bollard::exec::StartExecResults::Attached { mut output, .. } =
-			self.docker.start_exec(&created.id, None).await?
-		{
-			while let Some(item) = output.next().await {
-				if let LogOutput::StdOut { message } | LogOutput::Console { message } = item? {
-					stdout.extend_from_slice(&message);
-				}
+		let stdout = match self.docker.start_exec(&created.id, None).await? {
+			bollard::exec::StartExecResults::Attached { output, .. } => {
+				collect_stdout(output).await?
 			}
-		}
+			bollard::exec::StartExecResults::Detached => Vec::new(),
+		};
 		// Podman can report the exec as still running for a moment after its output closed.
 		for _ in 0..20 {
 			let info = self.docker.inspect_exec(&created.id).await?;
@@ -1533,9 +1530,44 @@ fn lists_rootless(options: &[String]) -> bool {
 		.any(|o| o.split(',').any(|kv| kv.trim() == "name=rootless"))
 }
 
+/// The most of a command's stdout [`Podman::exec_output`] keeps: what runs in a container
+/// decides how much it writes, and the agent's memory is every team's.
+pub const EXEC_OUTPUT_MAX: usize = 16 << 20;
+
+async fn collect_stdout(
+	output: impl Stream<Item = Result<LogOutput, bollard::errors::Error>>,
+) -> Result<Vec<u8>, PodmanError> {
+	let mut output = std::pin::pin!(output);
+	let mut stdout = Vec::new();
+	while let Some(item) = output.next().await {
+		if let LogOutput::StdOut { message } | LogOutput::Console { message } = item? {
+			if message.len() > EXEC_OUTPUT_MAX - stdout.len() {
+				return Err(PodmanError::Invalid(format!(
+					"the command wrote more than {} MB",
+					EXEC_OUTPUT_MAX >> 20
+				)));
+			}
+			stdout.extend_from_slice(&message);
+		}
+	}
+	Ok(stdout)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[tokio::test]
+	async fn an_endless_output_without_a_newline_is_refused_at_the_cap() {
+		let chunk = bytes::Bytes::from(vec![b'x'; 64 << 10]);
+		let endless = stream::repeat_with(move || {
+			Ok(LogOutput::StdOut {
+				message: chunk.clone(),
+			})
+		});
+		let refused = collect_stdout(endless).await.unwrap_err();
+		assert_eq!(refused.to_string(), "the command wrote more than 16 MB");
+	}
 
 	#[test]
 	fn a_limited_container_drops_the_capabilities_that_change_its_address() {
