@@ -30,7 +30,7 @@ use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use proto::{Egress, EgressRules, EgressState, EgressStatus};
@@ -181,8 +181,24 @@ struct Inner {
 	/// Counts the names admitted in this process, and when each came: a sweep that listed the
 	/// containers earlier than a name was admitted must not drop it.
 	epoch: u64,
-	admitted_at: BTreeMap<String, u64>,
+	admitted_at: BTreeMap<String, (u64, Weak<()>)>,
 }
+
+impl Inner {
+	/// Marks `name` as being made: no sweep drops it while the returned value lives.
+	fn admitted(&mut self, name: &str) -> Admission {
+		let admission = Admission::default();
+		self.epoch += 1;
+		self.admitted_at
+			.insert(name.to_owned(), (self.epoch, Arc::downgrade(&admission.0)));
+		admission
+	}
+}
+
+/// Held by whoever is making an admitted container, until it exists or the making failed: a
+/// sweep that does not list it yet keeps its name.
+#[derive(Debug, Default)]
+pub struct Admission(Arc<()>);
 
 /// The enforcer of one agent.
 #[derive(Debug)]
@@ -260,10 +276,10 @@ pub fn get() -> Option<Arc<Enforcer>> {
 ///
 /// # Errors
 /// The message of the refusal; it reaches the deploy log.
-pub async fn admit(egress: Option<&Egress>, container: &str) -> Result<(), String> {
+pub async fn admit(egress: Option<&Egress>, container: &str) -> Result<Admission, String> {
 	match (egress, get()) {
 		(Some(egress), Some(e)) => e.limit(egress, container).await,
-		_ => Ok(()),
+		_ => Ok(Admission::default()),
 	}
 }
 
@@ -271,43 +287,26 @@ pub async fn admit(egress: Option<&Egress>, container: &str) -> Result<(), Strin
 ///
 /// # Errors
 /// The message of the refusal.
-pub async fn admit_sandbox(name: &str) -> Result<(), String> {
-	let refuse = |why: &str| {
-		Err(format!(
-			"this server cannot limit a sandbox's network, so it runs no open sandbox: {why}"
-		))
+pub async fn admit_sandbox(name: &str) -> Result<Admission, String> {
+	let admitted = match get() {
+		Some(e) => e.sandbox(name).await,
+		None => Err("egress limits are not set up in this agent".to_owned()),
 	};
-	let Some(e) = get() else {
-		return refuse("egress limits are not set up in this agent");
-	};
-	let mut inner = e.inner.lock().await;
-	if let Err(why) = e.ready(&mut inner).await {
-		return refuse(&why);
-	}
-	inner.epoch += 1;
-	let epoch = inner.epoch;
-	inner.admitted_at.insert(name.to_owned(), epoch);
-	inner.saved.sandboxes.insert(name.to_owned());
-	e.persist(&inner.saved).await;
-	Ok(())
+	admitted.map_err(|why| {
+		format!("this server cannot limit a sandbox's network, so it runs no open sandbox: {why}")
+	})
 }
 
-/// Makes sure the table that limits the running open sandboxes is in force, loading it when a
-/// restarted network namespace lost it.
+/// Makes sure the table in force refuses what the open sandbox `name` must not reach, loading
+/// it when a restarted network namespace lost it.
 ///
 /// # Errors
-/// It cannot be applied.
-pub async fn verify_sandbox(podman: &Podman) -> Result<(), String> {
+/// It cannot be applied, or the table in force does not cover the sandbox's network.
+pub async fn verify_sandbox(podman: &Podman, name: &str) -> Result<(), String> {
 	let Some(e) = get() else {
 		return Err("egress limits are not set up in this agent".to_owned());
 	};
-	let layout = e.layout(podman).await?;
-	if let Some(rendered) = e.desired(&layout).await
-		&& e.is_loaded(&rendered.marker).await
-	{
-		return Ok(());
-	}
-	e.apply(podman)
+	e.verify(podman, name)
 		.await
 		.map_err(|why| format!("this sandbox's network limits are not in force: {why}"))
 }
@@ -679,7 +678,43 @@ impl Enforcer {
 		}
 	}
 
-	async fn limit(&self, egress: &Egress, container: &str) -> Result<(), String> {
+	async fn sandbox(&self, name: &str) -> Result<Admission, String> {
+		let mut inner = self.inner.lock().await;
+		self.ready(&mut inner).await?;
+		let admission = inner.admitted(name);
+		inner.saved.sandboxes.insert(name.to_owned());
+		self.persist(&inner.saved).await;
+		Ok(admission)
+	}
+
+	async fn verify(&self, podman: &Podman, name: &str) -> Result<(), String> {
+		{
+			let mut inner = self.inner.lock().await;
+			if inner.saved.sandboxes.insert(name.to_owned()) {
+				self.persist(&inner.saved).await;
+			}
+		}
+		let layout = self.layout(podman).await?;
+		let current = match self.desired(&layout).await {
+			Some(rendered) => self.is_loaded(&rendered.marker).await,
+			None => false,
+		};
+		if !current {
+			self.apply(podman).await?;
+		}
+		let own = sandbox_nets(
+			&self.networks().await?,
+			&BTreeSet::from([name.to_owned()]),
+		)?;
+		let table = run(&self.nft_argv(&["list", "table", "inet", TABLE]), None).await?;
+		let covered = |(subnet, _): &(String, String)| table.contains(&format!("ip saddr {subnet} "));
+		if own.is_empty() || !own.iter().all(covered) {
+			return Err("the table does not cover its network".to_owned());
+		}
+		Ok(())
+	}
+
+	async fn limit(&self, egress: &Egress, container: &str) -> Result<Admission, String> {
 		let rules = egress.rules.normalized()?;
 		let mut inner = self.inner.lock().await;
 		if let Err(why) = self.ready(&mut inner).await {
@@ -699,12 +734,10 @@ impl Enforcer {
 			inner.saved.rules = Some(rules);
 			inner.saved.required = egress.required;
 		}
-		inner.epoch += 1;
-		let epoch = inner.epoch;
-		inner.admitted_at.insert(container.to_owned(), epoch);
+		let admission = inner.admitted(container);
 		inner.saved.limited.insert(container.to_owned());
 		self.persist(&inner.saved).await;
-		Ok(())
+		Ok(admission)
 	}
 
 	/// Whether the tools are there; a found answer is kept, a missing tool is looked for again.
@@ -780,9 +813,7 @@ impl Enforcer {
 		}
 		names.sort();
 		let (v6, v4): (Vec<_>, Vec<_>) = addresses.into_iter().partition(IpAddr::is_ipv6);
-		let mut argv: Vec<&str> = self.tools.podman.iter().map(String::as_str).collect();
-		argv.extend(["network", "ls", "--format", "json"]);
-		let networks = run(&argv, None).await?;
+		let networks = self.networks().await?;
 		let (subnets4, subnets6) = subnets_from(&networks)?;
 		let sandboxes = sandbox_nets(&networks, &self.inner.lock().await.saved.sandboxes)?;
 		Ok(Layout {
@@ -793,6 +824,13 @@ impl Enforcer {
 			subnets6,
 			sandboxes,
 		})
+	}
+
+	/// `podman network ls` as JSON.
+	async fn networks(&self) -> Result<String, String> {
+		let mut argv: Vec<&str> = self.tools.podman.iter().map(String::as_str).collect();
+		argv.extend(["network", "ls", "--format", "json"]);
+		run(&argv, None).await
 	}
 
 	/// The table that should be in force for `layout`; `None` when no limited container runs
@@ -866,14 +904,19 @@ impl Enforcer {
 		self.prune_to(started, &present).await;
 	}
 
-	/// Drops the names that are not in `present`, except those admitted after `started`: the
-	/// listing `present` came from may have been taken before their container existed.
+	/// Drops the names that are not in `present`, except those still being made and those
+	/// admitted after `started`: the listing `present` came from may have been taken before
+	/// their container existed.
 	async fn prune_to(&self, started: u64, present: &BTreeSet<String>) {
 		let mut inner = self.inner.lock().await;
 		let admitted = std::mem::take(&mut inner.admitted_at);
 		let before = inner.saved.limited.len() + inner.saved.sandboxes.len();
-		let stays =
-			|n: &String| present.contains(n) || admitted.get(n).is_some_and(|at| *at > started);
+		let stays = |n: &String| {
+			present.contains(n)
+				|| admitted
+					.get(n)
+					.is_some_and(|(at, making)| *at > started || making.strong_count() > 0)
+		};
 		inner.saved.limited.retain(stays);
 		inner.saved.sandboxes.retain(stays);
 		inner.admitted_at = admitted;
@@ -1782,6 +1825,46 @@ esac"#
 		assert_eq!(
 			e.inner.lock().await.saved.limited,
 			BTreeSet::from(["old".to_owned()])
+		);
+	}
+
+	#[tokio::test]
+	async fn a_reconcile_between_admission_and_creation_keeps_the_name_and_the_rules() {
+		let fake = Fake::new(true, true).await;
+		let e = &fake.enforcer;
+		let containers = Arc::new(std::sync::Mutex::new(Vec::new()));
+		let podman = fake_podman(fake.dir.path(), containers);
+		let _sandbox = e.sandbox("podkit-sbx-7").await.unwrap();
+		let _app = e.limit(&limited(true), "app").await.unwrap();
+
+		// The sweep starts after both were admitted and before either container exists.
+		e.prune(&podman).await;
+		{
+			let inner = e.inner.lock().await;
+			assert_eq!(inner.saved.limited, BTreeSet::from(["app".to_owned()]));
+			assert_eq!(
+				inner.saved.sandboxes,
+				BTreeSet::from(["podkit-sbx-7".to_owned()])
+			);
+		}
+
+		assert!(
+			e.verify(&podman, "podkit-sbx-7").await.is_err(),
+			"its network does not exist, so nothing covers it"
+		);
+		std::fs::write(
+			fake.dir.path().join("networks.json"),
+			r#"[{"name":"podkit-sbx-7","driver":"bridge",
+				"subnets":[{"subnet":"10.89.7.0/24","gateway":"10.89.7.1"}]}]"#,
+		)
+		.unwrap();
+		// Even a name that was lost is put back before the table is judged.
+		e.inner.lock().await.saved.sandboxes.clear();
+		e.verify(&podman, "podkit-sbx-7").await.unwrap();
+		assert!(
+			fake.loaded().contains("ip saddr 10.89.7.0/24 counter reject"),
+			"{}",
+			fake.loaded()
 		);
 	}
 

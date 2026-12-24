@@ -280,11 +280,16 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 	}
 	pull(podman, &spec.image).await?;
 	let open = spec.network == SandboxNetwork::Open;
-	if open {
-		egress::admit_sandbox(&spec.name)
-			.await
-			.map_err(SandboxError::Failed)?;
-	}
+	// Held to the end: the name stays known while the container is being made.
+	let _admitted = if open {
+		Some(
+			egress::admit_sandbox(&spec.name)
+				.await
+				.map_err(SandboxError::Failed)?,
+		)
+	} else {
+		None
+	};
 	let made = async {
 		if open {
 			podman.create_network(&spec.name, false).await?;
@@ -297,7 +302,7 @@ pub async fn create(podman: &Podman, spec: &SandboxSpec) -> Result<(), SandboxEr
 			// The network exists from here on and nothing of the image runs before the limits
 			// are in force.
 			podman.init(&spec.name).await?;
-			egress::verify_sandbox(podman)
+			egress::verify_sandbox(podman, &spec.name)
 				.await
 				.map_err(SandboxError::Failed)?;
 		}
@@ -382,7 +387,7 @@ pub async fn ready(podman: &Podman, name: &str) -> Result<String, SandboxError> 
 		.and_then(|l| l.get(LABEL))
 		.is_some_and(|v| v == SandboxNetwork::Open.as_str());
 	if open {
-		egress::verify_sandbox(podman)
+		egress::verify_sandbox(podman, name)
 			.await
 			.map_err(SandboxError::Failed)?;
 	}

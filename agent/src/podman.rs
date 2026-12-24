@@ -885,7 +885,7 @@ impl Podman {
 		});
 		let image = self.checked_image(&spec).await?;
 		check_limits(spec.memory_bytes, spec.cpu_cores).map_err(PodmanError::Build)?;
-		crate::egress::admit(spec.egress.as_ref(), &spec.name)
+		let _admitted = crate::egress::admit(spec.egress.as_ref(), &spec.name)
 			.await
 			.map_err(PodmanError::Build)?;
 		// podman only accepts whole nano-cpus, so truncation is exact enough.

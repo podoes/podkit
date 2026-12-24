@@ -304,7 +304,7 @@ impl Podman {
 			.map_err(PodmanError::Invalid)?;
 		let (name, egress) = (container.name.clone(), container.egress.clone());
 		let body = spec_body(spec, &image).map_err(PodmanError::Invalid)?;
-		crate::egress::admit(egress.as_ref(), &name)
+		let _admitted = crate::egress::admit(egress.as_ref(), &name)
 			.await
 			.map_err(PodmanError::Build)?;
 		self.libpod_create(&body).await
