@@ -7,7 +7,7 @@ use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
-use proto::sandbox::{SANDBOX_MAX_FILE, SandboxExecResult, SandboxFiles};
+use proto::sandbox::{SANDBOX_MAX_FILE, SandboxAllow, SandboxExecResult, SandboxFiles};
 use serde::{Deserialize, Serialize};
 
 use super::service::{self, Caller, Command, NewSandbox};
@@ -33,6 +33,7 @@ pub fn router() -> Router<AppState> {
 				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
 		)
 		.route("/{sandbox_id}/files", get(files))
+		.route("/{sandbox_id}/network", get(network).put(put_network))
 }
 
 fn caller(user: AuthUser) -> Caller {
@@ -125,6 +126,26 @@ async fn kill(
 	Path((team, id)): Path<(TeamId, SandboxId)>,
 ) -> AppResult<Json<Sandbox>> {
 	Ok(Json(service::kill(&s, &caller(user), team, id).await?))
+}
+
+async fn network(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, SandboxId)>,
+) -> AppResult<Json<service::Network>> {
+	Ok(Json(service::network(&s, &caller(user), team, id).await?))
+}
+
+async fn put_network(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, id)): Path<(TeamId, SandboxId)>,
+	Json(body): Json<SandboxAllow>,
+) -> AppResult<Json<Sandbox>> {
+	let change = service::AllowChange::Set(&body.allow);
+	Ok(Json(
+		service::set_allow(&s, &caller(user), team, id, change).await?,
+	))
 }
 
 #[derive(Deserialize)]

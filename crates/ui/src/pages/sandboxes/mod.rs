@@ -349,6 +349,7 @@ fn new_of(sent: &Value) -> Result<NewSandbox, ServerError> {
 			Ok(Variable {
 				key: key.trim().to_owned(),
 				value: value.to_owned(),
+				inject: None,
 			})
 		})
 		.collect::<Result<_, ServerError>>()?;

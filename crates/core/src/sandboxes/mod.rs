@@ -112,6 +112,16 @@ fn workspace_path() -> String {
 	"/workspace".to_owned()
 }
 
+/// A credential a sandbox uses without reading it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Injected {
+	/// The variable that holds the placeholder in the sandbox.
+	pub variable: String,
+	/// `host` or `host:port`.
+	pub host: String,
+	pub header: String,
+}
+
 /// Row of `sandboxes`, without its secrets.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Sandbox {
@@ -129,6 +139,10 @@ pub struct Sandbox {
 	pub runtime: String,
 	#[sqlx(try_from = "String")]
 	pub network: Network,
+	/// The allow list of an allowlist sandbox.
+	pub allow: Vec<String>,
+	/// Which variable the proxy puts into which header of which host.
+	pub injections: sqlx::types::Json<Vec<Injected>>,
 	pub memory_mb: i32,
 	pub cpu_millis: i32,
 	pub pids_limit: i32,
@@ -185,7 +199,8 @@ pub fn container_name(id: SandboxId) -> String {
 const COLUMNS: &str = "id, team_id, server_id, \
 	(SELECT name::TEXT FROM servers v WHERE v.id = sandboxes.server_id) AS server, \
 	(SELECT name::TEXT FROM users u WHERE u.id = sandboxes.created_by) AS started_by, created_by, via_token, name::TEXT AS name, \
-	image::TEXT AS image, runtime::TEXT AS runtime, network::TEXT AS network, memory_mb, \
+	image::TEXT AS image, runtime::TEXT AS runtime, network::TEXT AS network, allow, injections, \
+	memory_mb, \
 	cpu_millis, pids_limit, idle_s, lifetime_s, workspace, variables, status, status_message, \
 	removed, created_at, expires_at, last_activity_at";
 

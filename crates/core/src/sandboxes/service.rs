@@ -5,9 +5,11 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::http::Method;
+use outbound::allow::Rule;
 use proto::sandbox::{
-	SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SandboxExec, SandboxExecResult,
-	SandboxFiles, SandboxSpec,
+	SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SandboxAllow, SandboxBlocked,
+	SandboxBlocks, SandboxExec, SandboxExecResult, SandboxFiles, SandboxInjection, SandboxProxy,
+	SandboxSpec,
 };
 use proto::{VolumeMount, VolumeSource};
 use serde::{Deserialize, Serialize};
@@ -15,13 +17,13 @@ use sqlx::PgPool;
 
 use super::{
 	DEFAULT_CPU, DEFAULT_EXEC_TIMEOUT_S, DEFAULT_IDLE_S, DEFAULT_LIFETIME_S, DEFAULT_MEMORY_MB,
-	DEFAULT_PIDS, MAX_LIFETIME_S, RUNTIMES, Sandbox, SandboxNetwork, Status, Workspace,
+	DEFAULT_PIDS, Injected, MAX_LIFETIME_S, RUNTIMES, Sandbox, SandboxNetwork, Status, Workspace,
 	container_name, templates::TEMPLATES,
 };
 use crate::agents::AgentClient;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
-use crate::auth::tokens::Scope;
+use crate::auth::tokens::{Ceiling, Scope};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{EnvironmentId, ProjectId, SandboxId, ServerId, TeamId, UserId, VolumeId};
 use crate::quotas::{self, QuotaKind, service::Need};
@@ -37,6 +39,8 @@ pub const CREATE_LIMIT: Duration = Duration::from_mins(10);
 /// What the agent may take for a command beyond the command's own time limit.
 const EXEC_GRACE: Duration = Duration::from_secs(30);
 const FILE_LIMIT: Duration = Duration::from_secs(90);
+const NETWORK_LIMIT: Duration = Duration::from_secs(20);
+const RESOLVE_LIMIT: Duration = Duration::from_secs(3);
 pub const DELETE_LIMIT: Duration = Duration::from_secs(60);
 const MAX_VARIABLES: usize = 100;
 const MAX_VARIABLE_BYTES: usize = 64 * 1024;
@@ -48,6 +52,19 @@ const AUDITED_CMD: usize = 4096;
 pub struct Variable {
 	pub key: String,
 	pub value: String,
+	/// With it the sandbox holds a placeholder, and the proxy puts the value into requests to
+	/// one host.
+	pub inject: Option<Inject>,
+}
+
+/// Where the value of a variable goes.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inject {
+	/// A name of the allow list, with `:port` when it is not 443.
+	pub host: String,
+	/// `Authorization` when left out.
+	pub header: Option<String>,
 }
 
 /// A request to create a sandbox. Everything but what to run has a default.
@@ -63,6 +80,10 @@ pub struct NewSandbox {
 	pub runtime: Option<String>,
 	#[serde(default)]
 	pub network: SandboxNetwork,
+	/// The hosts an allowlist sandbox may reach: `name`, `*.name`, each with an optional
+	/// `:port`.
+	#[serde(default)]
+	pub allow: Vec<String>,
 	/// Cores.
 	pub cpu: Option<f64>,
 	pub memory_mb: Option<i32>,
@@ -171,12 +192,20 @@ struct Limits {
 	lifetime_s: i32,
 }
 
-fn limits_of(new: &NewSandbox) -> AppResult<Limits> {
-	let memory_mb = new.memory_mb.unwrap_or(DEFAULT_MEMORY_MB);
+fn limits_of(new: &NewSandbox, ceiling: Option<&Ceiling>) -> AppResult<Limits> {
+	let top = ceiling.cloned().unwrap_or_default();
+	// A default above the token's ceiling is the ceiling; a value asked for above it is refused.
+	let memory_mb = new.memory_mb.unwrap_or_else(|| {
+		top.memory_mb
+			.map_or(DEFAULT_MEMORY_MB, |m| m.min(DEFAULT_MEMORY_MB))
+	});
 	if !(32..=1 << 20).contains(&memory_mb) {
 		return Err(invalid("memory is between 32 MB and 1 TB"));
 	}
-	let millis = quotas::guard::cpu_millis_of("sandbox", new.cpu.unwrap_or(DEFAULT_CPU))?;
+	let cpu = new
+		.cpu
+		.unwrap_or_else(|| top.cpu.map_or(DEFAULT_CPU, |c| c.min(DEFAULT_CPU)));
+	let millis = quotas::guard::cpu_millis_of("sandbox", cpu)?;
 	if !(100..=256_000).contains(&millis) {
 		return Err(invalid("CPU is between 0.1 and 256 cores"));
 	}
@@ -184,12 +213,24 @@ fn limits_of(new: &NewSandbox) -> AppResult<Limits> {
 	if !(16..=4096).contains(&pids) {
 		return Err(invalid("the process limit is between 16 and 4096"));
 	}
-	let lifetime_s = new.lifetime_s.unwrap_or(DEFAULT_LIFETIME_S);
+	let lifetime_s = new.lifetime_s.unwrap_or_else(|| {
+		top.lifetime_s
+			.map_or(DEFAULT_LIFETIME_S, |l| l.min(DEFAULT_LIFETIME_S))
+	});
 	if !(10..=MAX_LIFETIME_S).contains(&lifetime_s) {
 		return Err(invalid("the lifetime is between 10 seconds and 24 hours"));
 	}
 	let idle_s = new.idle_timeout_s.unwrap_or(DEFAULT_IDLE_S);
 	check_idle(idle_s)?;
+	if top.cpu.is_some_and(|c| cpu > c) {
+		return Err(above("CPU"));
+	}
+	if top.memory_mb.is_some_and(|m| memory_mb > m) {
+		return Err(above("memory"));
+	}
+	if top.lifetime_s.is_some_and(|l| lifetime_s > l) {
+		return Err(above("lifetime"));
+	}
 	Ok(Limits {
 		memory_mb,
 		cpu_millis: i32::try_from(millis).map_err(|_| invalid("CPU is at most 256 cores"))?,
@@ -197,6 +238,154 @@ fn limits_of(new: &NewSandbox) -> AppResult<Limits> {
 		idle_s,
 		lifetime_s,
 	})
+}
+
+fn above(what: &str) -> ServerError {
+	ServerError::Conflict(format!(
+		"that is more {what} than this token's sandboxes may have"
+	))
+}
+
+fn ceiling_of(caller: &Caller) -> Option<&Ceiling> {
+	caller.grant.as_ref()?.ceiling.as_ref()
+}
+
+/// Refuses a sandbox that reaches further than the caller's token may make one: using it is
+/// reaching as far.
+fn within_ceiling(caller: &Caller, network: SandboxNetwork, runtime: &str) -> AppResult<()> {
+	let Some(ceiling) = ceiling_of(caller) else {
+		return Ok(());
+	};
+	if !ceiling.reaches(network) {
+		return Err(ServerError::Conflict(format!(
+			"this token's sandboxes may not have the {} network",
+			network.as_str()
+		)));
+	}
+	if !ceiling.runs_in(runtime) {
+		return Err(ServerError::Conflict(format!(
+			"this token's sandboxes may not use the {runtime} runtime class"
+		)));
+	}
+	Ok(())
+}
+
+fn may_choose_hosts(caller: &Caller) -> AppResult<()> {
+	if ceiling_of(caller).is_some_and(|c| !c.edit_allow_list) {
+		return Err(ServerError::Conflict(
+			"this token may not choose the hosts of an allow list".to_owned(),
+		));
+	}
+	Ok(())
+}
+
+/// Headers that say where a request goes or how it is framed: a credential goes in none.
+const NOT_FOR_CREDENTIALS: [&str; 9] = [
+	"host",
+	"content-length",
+	"transfer-encoding",
+	"connection",
+	"upgrade",
+	"te",
+	"trailer",
+	"range",
+	"accept-encoding",
+];
+
+/// The host, port and header a variable's credential goes to.
+struct CredentialTarget {
+	host: String,
+	port: u16,
+	header: String,
+}
+
+fn injection_target(variable: &Variable, rules: &[Rule]) -> AppResult<Option<CredentialTarget>> {
+	let Some(inject) = &variable.inject else {
+		return Ok(None);
+	};
+	let key = &variable.key;
+	let text = inject.host.trim();
+	let rule = Rule::parse(text)
+		.ok()
+		.filter(|r| !r.below)
+		.ok_or_else(|| invalid(format!("{key}: a credential goes to one host name")))?;
+	let port = rule.port.unwrap_or(443);
+	if !rules.iter().any(|r| r.allows(&rule.host, port)) {
+		return Err(invalid(format!(
+			"{key}: {} is not on the allow list",
+			rule.host
+		)));
+	}
+	let header = inject.header.as_deref().unwrap_or("Authorization");
+	let plain = !header.is_empty()
+		&& header.len() <= 100
+		&& header
+			.bytes()
+			.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'));
+	let lower = header.to_ascii_lowercase();
+	if !plain || NOT_FOR_CREDENTIALS.contains(&lower.as_str()) || lower.starts_with("proxy-") {
+		return Err(invalid(format!(
+			"{key}: a credential goes in a request header such as Authorization or x-api-key"
+		)));
+	}
+	if resolve::refs(&variable.value).is_empty() {
+		return Err(invalid(format!(
+			"{key}: only a secret is put into requests, write it as ${{{{secret.<provider>.<ref>}}}}"
+		)));
+	}
+	Ok(Some(CredentialTarget {
+		host: rule.host,
+		port,
+		header: header.to_owned(),
+	}))
+}
+
+/// The allow list and the credential targets, checked against each other.
+fn network_of(new: &NewSandbox) -> AppResult<(Vec<String>, Vec<(usize, CredentialTarget)>)> {
+	if new.network != SandboxNetwork::Allowlist {
+		if !new.allow.is_empty() || new.env.iter().any(|v| v.inject.is_some()) {
+			return Err(invalid(
+				"an allow list and injected credentials need the allowlist network",
+			));
+		}
+		return Ok((Vec::new(), Vec::new()));
+	}
+	let allow = outbound::allow::normalize(&new.allow).map_err(invalid)?;
+	let rules: Vec<Rule> = allow.iter().filter_map(|r| Rule::parse(r).ok()).collect();
+	let mut targets = Vec::new();
+	for (i, variable) in new.env.iter().enumerate() {
+		if let Some(target) = injection_target(variable, &rules)? {
+			targets.push((i, target));
+		}
+	}
+	Ok((allow, targets))
+}
+
+/// podkit's and every server's own addresses, which the proxy refuses though they are public.
+async fn own_addresses(s: &AppState) -> AppResult<Vec<std::net::IpAddr>> {
+	let mut names: Vec<String> = sqlx::query_scalar("SELECT DISTINCT hostname::TEXT FROM servers")
+		.fetch_all(&s.db)
+		.await?;
+	names.extend(
+		s.config
+			.public_url
+			.as_deref()
+			.and_then(|u| url::Url::parse(u).ok())
+			.and_then(|u| u.host_str().map(str::to_owned)),
+	);
+	let found = futures_util::future::join_all(names.iter().map(|name| {
+		tokio::time::timeout(RESOLVE_LIMIT, tokio::net::lookup_host((name.as_str(), 0)))
+	}))
+	.await;
+	let mut addresses: Vec<std::net::IpAddr> = found
+		.into_iter()
+		.filter_map(|r| r.ok()?.ok())
+		.flatten()
+		.map(|a| a.ip())
+		.collect();
+	addresses.sort();
+	addresses.dedup();
+	Ok(addresses)
 }
 
 fn check_idle(idle_s: i32) -> AppResult<()> {
@@ -305,6 +494,35 @@ async fn resolve_variables(
 	out.references.sort();
 	out.references.dedup();
 	Ok(out)
+}
+
+/// Puts a placeholder where an injected variable's value was and returns the credentials for
+/// the proxy, with the variable each came from.
+fn hide(
+	env: &mut [(String, String)],
+	targets: Vec<(usize, CredentialTarget)>,
+) -> AppResult<Vec<(String, SandboxInjection)>> {
+	targets
+		.into_iter()
+		.map(|(i, target)| {
+			let (key, value) = &mut env[i];
+			// A shorter one could not be masked without masking ordinary words.
+			if value.len() < 8 || axum::http::HeaderValue::from_str(value).is_err() {
+				return Err(invalid(format!(
+					"{key}: its value cannot go in a header: at least 8 printable ASCII characters"
+				)));
+			}
+			let placeholder = format!("podkit-secret-{}", crypto::generate_token(16));
+			let injection = SandboxInjection {
+				host: target.host,
+				port: target.port,
+				header: target.header,
+				value: std::mem::replace(value, placeholder.clone()),
+				placeholder,
+			};
+			Ok((key.clone(), injection))
+		})
+		.collect()
 }
 
 /// What the workspace asked for becomes: a mount, and a file to copy in once it runs.
@@ -485,8 +703,13 @@ pub async fn create(
 ) -> AppResult<Sandbox> {
 	allow(&s.db, caller, team, Action::Create).await?;
 	let image = image_of(&new)?.to_owned();
-	let limits = limits_of(&new)?;
+	let ceiling = ceiling_of(caller);
+	let limits = limits_of(&new, ceiling)?;
 	check_variables(&new.env)?;
+	let (allowed_hosts, targets) = network_of(&new)?;
+	if !allowed_hosts.is_empty() {
+		may_choose_hosts(caller)?;
+	}
 	if let Some(name) = &new.name {
 		check_name(name)?;
 	}
@@ -497,7 +720,20 @@ pub async fn create(
 	let server = crate::scope::placeable_server(&s.db, team, server).await?;
 	let client = s.agents.client(s, &server).await?;
 	let health = capable(&client, &server).await?;
-	let allowed = super::allowed_runtimes(&s.db, team).await?;
+	if new.network == SandboxNetwork::Allowlist {
+		supports_allowlist(&health, &server)?;
+	}
+	let mut allowed = super::allowed_runtimes(&s.db, team).await?;
+	if let Some(classes) = ceiling.map(|c| &c.runtimes).filter(|c| !c.is_empty()) {
+		let team_allows = allowed.take();
+		allowed = Some(
+			classes
+				.iter()
+				.filter(|c| team_allows.as_ref().is_none_or(|a| a.contains(c)))
+				.cloned()
+				.collect(),
+		);
+	}
 	let runtime = super::choose_runtime(
 		&server.name,
 		new.runtime.as_deref(),
@@ -505,9 +741,33 @@ pub async fn create(
 		allowed.as_deref(),
 	)
 	.map_err(ServerError::Conflict)?;
+	within_ceiling(caller, new.network, &runtime)?;
 	let mounted =
 		resolve_workspace(s, caller, team, &server, limits.memory_mb, &new.workspace).await?;
-	let resolved = resolve_variables(s, caller, team, new.secrets_environment_id, &new.env).await?;
+	let mut resolved =
+		resolve_variables(s, caller, team, new.secrets_environment_id, &new.env).await?;
+	let inject = hide(&mut resolved.env, targets)?;
+	let injections: Vec<Injected> = inject
+		.iter()
+		.map(|(variable, i)| Injected {
+			variable: variable.clone(),
+			host: if i.port == 443 {
+				i.host.clone()
+			} else {
+				format!("{}:{}", i.host, i.port)
+			},
+			header: i.header.clone(),
+		})
+		.collect();
+	let proxy = if new.network == SandboxNetwork::Allowlist {
+		Some(SandboxProxy {
+			allow: allowed_hosts.clone(),
+			refused: own_addresses(s).await?,
+			inject: inject.into_iter().map(|(_, i)| i).collect(),
+		})
+	} else {
+		None
+	};
 	let sealed = if resolved.secrets.is_empty() {
 		None
 	} else {
@@ -526,6 +786,8 @@ pub async fn create(
 		image: &image,
 		runtime: &runtime,
 		new: &new,
+		allow: &allowed_hosts,
+		injections: &injections,
 		limits: &limits,
 		secrets: sealed,
 	};
@@ -542,6 +804,15 @@ pub async fn create(
 			.set("image", image.as_str())
 			.set("runtime", runtime.as_str())
 			.set("network", new.network.as_str())
+			.set("allow", allowed_hosts.join(", "))
+			.set(
+				"injected",
+				injections
+					.iter()
+					.map(|i| format!("{} to {} {}", i.variable, i.host, i.header))
+					.collect::<Vec<_>>()
+					.join(", "),
+			)
 			.set("secrets", resolved.references.join(", ")),
 	)
 	.await;
@@ -558,7 +829,7 @@ pub async fn create(
 		network: new.network,
 		egress: None,
 		workspace: mounted.volume,
-		proxy: None,
+		proxy,
 	};
 	let state = s.clone();
 	tokio::spawn(async move { launch(&state, team, id, client, spec, mounted.copy).await })
@@ -577,6 +848,8 @@ struct Record<'a> {
 	image: &'a str,
 	runtime: &'a str,
 	new: &'a NewSandbox,
+	allow: &'a [String],
+	injections: &'a [Injected],
 	limits: &'a Limits,
 	secrets: Option<Vec<u8>>,
 }
@@ -599,13 +872,31 @@ async fn book(
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	quotas::service::lock_and_check(s, &mut tx, team, &needs).await?;
+	// Counted under the team's lock, so two creates cannot both take the last place.
+	if let Some(grant) = &caller.grant
+		&& let Some(most) = ceiling_of(caller).and_then(|c| c.max_sandboxes)
+	{
+		let live: i64 = sqlx::query_scalar(
+			"SELECT COUNT(*) FROM sandboxes
+			WHERE team_id = $1 AND token_id = $2 AND status IN ('creating', 'running')",
+		)
+		.bind(team)
+		.bind(grant.token)
+		.fetch_one(&mut *tx)
+		.await?;
+		if live >= i64::from(most) {
+			return Err(ServerError::Conflict(format!(
+				"this token may have {most} sandboxes at once"
+			)));
+		}
+	}
 	crate::servers::hold(&mut tx, server).await?;
 	sqlx::query(
 		"INSERT INTO sandboxes (id, team_id, server_id, created_by, via_token, name, image,
 			runtime, network, memory_mb, cpu_millis, pids_limit, idle_s, lifetime_s, workspace,
-			variables, secrets, expires_at)
+			variables, secrets, expires_at, allow, injections, token_id)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-			NOW() + make_interval(secs => $14))",
+			NOW() + make_interval(secs => $14), $18, $19, $20)",
 	)
 	.bind(record.id)
 	.bind(team)
@@ -631,6 +922,9 @@ async fn book(
 			.collect::<Vec<_>>(),
 	)
 	.bind(record.secrets)
+	.bind(record.allow)
+	.bind(sqlx::types::Json(record.injections))
+	.bind(caller.grant.as_ref().map(|g| g.token))
 	.execute(&mut *tx)
 	.await?;
 	tx.commit().await?;
@@ -885,6 +1179,156 @@ pub(crate) fn running(sandbox: &Sandbox) -> AppResult<()> {
 	Err(ServerError::Conflict(why.to_owned()))
 }
 
+fn supports_allowlist(health: &proto::Health, server: &Server) -> AppResult<()> {
+	if health
+		.features
+		.iter()
+		.any(|f| f == proto::FEATURE_SANDBOX_ALLOWLIST)
+	{
+		return Ok(());
+	}
+	Err(ServerError::Conflict(format!(
+		"the agent on server {} (version {}) is too old for allow lists: update podkit-agent",
+		server.name, health.version
+	)))
+}
+
+/// An allow list with what the proxy refused.
+#[derive(Debug, Clone, Serialize)]
+pub struct Network {
+	pub allow: Vec<String>,
+	pub injections: Vec<Injected>,
+	/// Refusals since the proxy started; 0 when the sandbox does not run.
+	pub blocked: u64,
+	/// The last few. The host names are whatever the sandbox asked for.
+	pub recent: Vec<SandboxBlocked>,
+}
+
+fn allowlist(sandbox: &Sandbox) -> AppResult<()> {
+	if sandbox.network.0 == SandboxNetwork::Allowlist {
+		Ok(())
+	} else {
+		Err(ServerError::Conflict(
+			"the sandbox has no allow list".to_owned(),
+		))
+	}
+}
+
+/// The allow list of a sandbox and what its proxy refused.
+///
+/// # Errors
+/// As [`get`]; `Conflict` for a sandbox without an allow list.
+pub async fn network(
+	s: &AppState,
+	caller: &Caller,
+	team: TeamId,
+	id: SandboxId,
+) -> AppResult<Network> {
+	allow(&s.db, caller, team, Action::Read).await?;
+	let sandbox = one(&s.db, team, id).await?;
+	allowlist(&sandbox)?;
+	let mut blocks = SandboxBlocks::default();
+	if running(&sandbox).is_ok()
+		&& let Ok((_, client)) = client_of(s, &sandbox).await
+	{
+		// A server that does not answer leaves the counts empty, not the page.
+		let route = format!("/v1/sandboxes/{}/network", sandbox.container());
+		if let Ok(bytes) = client
+			.sandbox(Method::GET, &route, None, NETWORK_LIMIT)
+			.await
+		{
+			blocks = serde_json::from_slice(&bytes).unwrap_or_default();
+		}
+	}
+	Ok(Network {
+		allow: sandbox.allow,
+		injections: sandbox.injections.0,
+		blocked: blocks.blocked,
+		recent: blocks.recent,
+	})
+}
+
+/// What a change of the allow list does.
+pub enum AllowChange<'a> {
+	/// The whole new list.
+	Set(&'a [String]),
+	/// One more entry: what "Allow" on a refused host does.
+	Add(&'a str),
+}
+
+/// Changes the allow list of a running sandbox; it takes effect without a restart.
+///
+/// # Errors
+/// `Forbidden` without `update sandbox`; `Conflict` when it does not run or has no allow list,
+/// or the token may not choose hosts; a wrong entry.
+pub async fn set_allow(
+	s: &AppState,
+	caller: &Caller,
+	team: TeamId,
+	id: SandboxId,
+	change: AllowChange<'_>,
+) -> AppResult<Sandbox> {
+	allow(&s.db, caller, team, Action::Update).await?;
+	may_choose_hosts(caller)?;
+	let sandbox = one(&s.db, team, id).await?;
+	within_ceiling(caller, sandbox.network.0, &sandbox.runtime)?;
+	allowlist(&sandbox)?;
+	running(&sandbox)?;
+	let (server, client) = client_of(s, &sandbox).await?;
+	supports_allowlist(&capable(&client, &server).await?, &server)?;
+
+	// The row is held so that two edits cannot lose each other's entry.
+	let mut tx = s.db.begin().await?;
+	let before: Vec<String> =
+		sqlx::query_scalar("SELECT allow FROM sandboxes WHERE id = $1 FOR UPDATE")
+			.bind(id)
+			.fetch_one(&mut *tx)
+			.await?;
+	let wanted = match change {
+		AllowChange::Set(entries) => entries.to_vec(),
+		AllowChange::Add(entry) => {
+			let mut entries = before.clone();
+			entries.push(entry.to_owned());
+			entries
+		}
+	};
+	let after = outbound::allow::normalize(&wanted).map_err(invalid)?;
+	let body = serde_json::to_vec(&SandboxAllow {
+		allow: after.clone(),
+	})
+	.map_err(|_| ServerError::Internal)?;
+	client
+		.sandbox(
+			Method::PUT,
+			&format!("/v1/sandboxes/{}/network", sandbox.container()),
+			Some(body.into()),
+			NETWORK_LIMIT,
+		)
+		.await?;
+	sqlx::query("UPDATE sandboxes SET allow = $2 WHERE id = $1")
+		.bind(id)
+		.bind(&after)
+		.execute(&mut *tx)
+		.await?;
+	tx.commit().await?;
+
+	let added = after.iter().any(|e| !before.contains(e));
+	audit::log(
+		&s.db,
+		caller.user,
+		team,
+		if added {
+			"sandbox.network.allow"
+		} else {
+			"sandbox.network.remove"
+		},
+		Target::new("sandbox", id).named(&sandbox.name),
+		Diff::new().change("allow", before.join(", "), after.join(", ")),
+	)
+	.await;
+	one(&s.db, team, id).await
+}
+
 /// The running sandbox a command or file call is for, and its agent. They need `create
 /// sandbox`.
 async fn usable(
@@ -895,6 +1339,7 @@ async fn usable(
 ) -> AppResult<(Sandbox, AgentClient)> {
 	allow(&s.db, caller, team, Action::Create).await?;
 	let sandbox = one(&s.db, team, id).await?;
+	within_ceiling(caller, sandbox.network.0, &sandbox.runtime)?;
 	running(&sandbox)?;
 	let (server, client) = client_of(s, &sandbox).await?;
 	capable(&client, &server).await?;
