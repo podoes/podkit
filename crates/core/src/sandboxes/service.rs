@@ -614,11 +614,13 @@ async fn book(
 			crate::volume_sources::granted(&mut tx, *source_id, team).await?;
 		}
 		Workspace::Volume { volume_id, .. } => {
-			sqlx::query("SELECT id FROM volumes WHERE id = $1 AND deleting_since IS NULL FOR SHARE")
-				.bind(volume_id)
-				.fetch_optional(&mut *tx)
-				.await?
-				.ok_or(ServerError::NotFound)?;
+			sqlx::query(
+				"SELECT id FROM volumes WHERE id = $1 AND deleting_since IS NULL FOR SHARE",
+			)
+			.bind(volume_id)
+			.fetch_optional(&mut *tx)
+			.await?
+			.ok_or(ServerError::NotFound)?;
 		}
 		Workspace::None | Workspace::Tmpfs { .. } => {}
 	}

@@ -694,8 +694,14 @@ async fn a_sandbox_keeps_its_source_and_its_data_volume_until_its_container_is_g
 	let source = fx.source("tank", "per_team", true).await;
 	let data = fx.volume(json!({ "name": "state", "kind": "data", "server_id": fx.server })).await;
 	for (id, workspace) in [
-		(1_i64, json!({ "kind": "source", "source_id": source, "path": "/w" })),
-		(2, json!({ "kind": "volume", "volume_id": data, "path": "/w" })),
+		(
+			1_i64,
+			json!({ "kind": "source", "source_id": source, "path": "/w" }),
+		),
+		(
+			2,
+			json!({ "kind": "volume", "volume_id": data, "path": "/w" }),
+		),
 	] {
 		sqlx::query(
 			"INSERT INTO sandboxes (id, team_id, server_id, name, image, runtime, network,

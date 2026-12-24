@@ -289,7 +289,11 @@ async fn runtimes_live_no_health_check_of_the_image_runs() {
 		podman.remove(name).await.unwrap();
 	}
 	cli(&["rmi", &image]);
-	assert_eq!(ran, [false, true], "the ordinary one shows checks do run here");
+	assert_eq!(
+		ran,
+		[false, true],
+		"the ordinary one shows checks do run here"
+	);
 }
 
 /// Memory: a process that outgrows the limit is killed.

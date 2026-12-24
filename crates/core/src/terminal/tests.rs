@@ -39,10 +39,8 @@ struct World {
 
 const CONTAINER: &str = "ctr-terminal-1";
 
-type Handshake = Result<
-	tokio_tungstenite::WebSocketStream<TcpStream>,
-	tokio_tungstenite::tungstenite::Error,
->;
+type Handshake =
+	Result<tokio_tungstenite::WebSocketStream<TcpStream>, tokio_tungstenite::tungstenite::Error>;
 
 /// Serves the routes on a real port and opens the terminal at `uri` as `bearer`.
 pub(crate) async fn handshake(app: &Router, uri: &str, bearer: &str) -> Handshake {
@@ -339,7 +337,10 @@ async fn a_project_limited_token_opens_no_sandbox_by_naming_its_project(db: PgPo
 	.execute(&w.db)
 	.await
 	.unwrap();
-	let uri = format!("/ws/terminal/sandbox-77?team={}&project={}", w.team, w.project);
+	let uri = format!(
+		"/ws/terminal/sandbox-77?team={}&project={}",
+		w.team, w.project
+	);
 	let limited = token("limited", json!([w.project])).await;
 	let refused = w.open(&uri, &limited).await;
 	assert!(
@@ -349,7 +350,9 @@ async fn a_project_limited_token_opens_no_sandbox_by_naming_its_project(db: PgPo
 		refused.map(drop)
 	);
 	let unlimited = token("whole team", json!([])).await;
-	w.open(&uri, &unlimited).await.expect("the team's token opens it");
+	w.open(&uri, &unlimited)
+		.await
+		.expect("the team's token opens it");
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

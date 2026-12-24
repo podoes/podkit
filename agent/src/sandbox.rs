@@ -18,9 +18,9 @@ use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, StartExecResults};
 use futures_util::StreamExt as _;
 use proto::sandbox::{
-	SANDBOX_CREATE_LIMIT_S, SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE, SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT,
-	SANDBOX_PREFIX, SANDBOX_USER, SandboxExec, SandboxExecResult, SandboxFile, SandboxFiles,
-	SandboxNetwork, SandboxSpec, SandboxState,
+	SANDBOX_CREATE_LIMIT_S, SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE,
+	SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT, SANDBOX_PREFIX, SANDBOX_USER, SandboxExec,
+	SandboxExecResult, SandboxFile, SandboxFiles, SandboxNetwork, SandboxSpec, SandboxState,
 };
 use tokio::io::AsyncWriteExt as _;
 use tracing::warn;
@@ -286,9 +286,7 @@ async fn pull(podman: &Podman, image: &str, builtin: bool) -> Result<(), Sandbox
 	let mut pull = std::pin::pin!(podman.pull_image(image));
 	while let Some(item) = pull.next().await {
 		if let Err(e) = item {
-			if builtin
-				&& image.contains("@sha256:")
-				&& podman.inspect_image(image).await?.is_some()
+			if builtin && image.contains("@sha256:") && podman.inspect_image(image).await?.is_some()
 			{
 				return Ok(());
 			}
@@ -858,7 +856,9 @@ mod tests {
 					Method::POST if path.ends_with("/libpod/containers/create") => {
 						json(serde_json::json!({ "Id": "abc" }))
 					}
-					Method::GET if path.ends_with("/json") && path.contains("/containers/podkit") => {
+					Method::GET
+						if path.ends_with("/json") && path.contains("/containers/podkit") =>
+					{
 						if created {
 							json(serde_json::json!({ "Id": "abc", "State": { "Running": true } }))
 						} else {
@@ -919,13 +919,20 @@ mod tests {
 			let (podman, calls) = fake_podman(dir.path(), hang, 200);
 			let limit = Duration::from_millis(500);
 			let failed = create_within(&podman, &spec(), limit).await.unwrap_err();
-			assert!(failed.to_string().contains("did not start within"), "{failed}");
+			assert!(
+				failed.to_string().contains("did not start within"),
+				"{failed}"
+			);
 			let calls = calls.lock().unwrap();
 			let created = calls.iter().any(|c| c.ends_with("/containers/create"));
 			let removed = calls
 				.iter()
 				.any(|c| c.starts_with("DELETE") && c.ends_with("/containers/podkit-sbx-7"));
-			assert_eq!((created, removed), (hang == "/start", hang == "/start"), "{calls:?}");
+			assert_eq!(
+				(created, removed),
+				(hang == "/start", hang == "/start"),
+				"{calls:?}"
+			);
 		}
 	}
 

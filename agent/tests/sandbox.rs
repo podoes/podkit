@@ -91,7 +91,10 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 	sandbox::create(&podman, &spec(&name)).await.unwrap();
 	let owned = sandbox::owned(&podman, "live-test").await.unwrap();
 	let others = sandbox::owned(&podman, "another").await.unwrap();
-	assert!(owned.contains(&name) && !others.contains(&name), "{owned:?} {others:?}");
+	assert!(
+		owned.contains(&name) && !others.contains(&name),
+		"{owned:?} {others:?}"
+	);
 
 	let who = sh(
 		&podman,

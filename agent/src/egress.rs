@@ -702,12 +702,10 @@ impl Enforcer {
 		if !current {
 			self.apply(podman).await?;
 		}
-		let own = sandbox_nets(
-			&self.networks().await?,
-			&BTreeSet::from([name.to_owned()]),
-		)?;
+		let own = sandbox_nets(&self.networks().await?, &BTreeSet::from([name.to_owned()]))?;
 		let table = run(&self.nft_argv(&["list", "table", "inet", TABLE]), None).await?;
-		let covered = |(subnet, _): &(String, String)| table.contains(&format!("ip saddr {subnet} "));
+		let covered =
+			|(subnet, _): &(String, String)| table.contains(&format!("ip saddr {subnet} "));
 		if own.is_empty() || !own.iter().all(covered) {
 			return Err("the table does not cover its network".to_owned());
 		}
@@ -1862,7 +1860,8 @@ esac"#
 		e.inner.lock().await.saved.sandboxes.clear();
 		e.verify(&podman, "podkit-sbx-7").await.unwrap();
 		assert!(
-			fake.loaded().contains("ip saddr 10.89.7.0/24 counter reject"),
+			fake.loaded()
+				.contains("ip saddr 10.89.7.0/24 counter reject"),
 			"{}",
 			fake.loaded()
 		);

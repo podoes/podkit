@@ -276,8 +276,8 @@ async fn a_project_limited_token_reaches_no_host_container_by_naming_its_project
 		"/ws/terminal/host-{server}-{PLAIN}?team={}&project={}",
 		w.bob_team, project["id"]
 	);
-	let refused = crate::terminal::tests::handshake(&w.app, &uri, made["secret"].as_str().unwrap())
-		.await;
+	let refused =
+		crate::terminal::tests::handshake(&w.app, &uri, made["secret"].as_str().unwrap()).await;
 	assert!(
 		matches!(&refused, Err(tokio_tungstenite::tungstenite::Error::Http(r))
 			if r.status() == StatusCode::NOT_FOUND),

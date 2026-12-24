@@ -77,7 +77,10 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 			post(|State(a): State<Arc<Agent>>, body: Bytes| async move {
 				let spec: Value = serde_json::from_slice(&body).unwrap();
 				if let Some(why) = a.refuses.lock().unwrap().clone() {
-					return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": why })))
+					return (
+						StatusCode::INTERNAL_SERVER_ERROR,
+						Json(json!({ "error": why })),
+					)
 						.into_response();
 				}
 				let name = spec["name"].as_str().unwrap().to_owned();
@@ -90,10 +93,12 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 		)
 		.route(
 			"/v1/sandboxes/{name}",
-			get(|State(a): State<Arc<Agent>>, Path(name): Path<String>| async move {
-				let running = a.containers.lock().unwrap().contains(&name);
-				Json(json!({ "running": running }))
-			})
+			get(
+				|State(a): State<Arc<Agent>>, Path(name): Path<String>| async move {
+					let running = a.containers.lock().unwrap().contains(&name);
+					Json(json!({ "running": running }))
+				},
+			)
 			.delete(
 				|State(a): State<Arc<Agent>>, Path(name): Path<String>| async move {
 					if *a.unreachable.lock().unwrap() {
@@ -107,10 +112,12 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 		)
 		.route(
 			"/v1/sandboxes/{name}/exec",
-			post(|State(a): State<Arc<Agent>>, Json(request): Json<Value>| async move {
-				a.record("exec", request);
-				Json(a.exec.lock().unwrap().clone())
-			}),
+			post(
+				|State(a): State<Arc<Agent>>, Json(request): Json<Value>| async move {
+					a.record("exec", request);
+					Json(a.exec.lock().unwrap().clone())
+				},
+			),
 		)
 		.route(
 			"/v1/sandboxes/{name}/file",
@@ -118,18 +125,20 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 		)
 		.route(
 			"/v1/sandbox-owners/{owner}",
-			get(|State(a): State<Arc<Agent>>, Path(owner): Path<String>| async move {
-				let owners = a.owners.lock().unwrap();
-				let list: Vec<String> = a
-					.containers
-					.lock()
-					.unwrap()
-					.iter()
-					.filter(|name| owners.get(*name) == Some(&owner))
-					.cloned()
-					.collect();
-				Json(list)
-			}),
+			get(
+				|State(a): State<Arc<Agent>>, Path(owner): Path<String>| async move {
+					let owners = a.owners.lock().unwrap();
+					let list: Vec<String> = a
+						.containers
+						.lock()
+						.unwrap()
+						.iter()
+						.filter(|name| owners.get(*name) == Some(&owner))
+						.cloned()
+						.collect();
+					Json(list)
+				},
+			),
 		)
 		.with_state(agent.clone());
 	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
@@ -476,7 +485,9 @@ async fn a_command_passes_the_timeout_exit_on_and_masks_secrets(db: PgPool) {
 	let developer = signup(&f.app, "dev").await;
 	join_by_invite(&f.app, &f.token, f.team, &developer, "dev@example.com", 3).await;
 	revoke_permission(&f.db, 3, "read", "secret_provider").await;
-	let (s, body) = f.call(&developer, "POST", "", Some(with_secret.clone())).await;
+	let (s, body) = f
+		.call(&developer, "POST", "", Some(with_secret.clone()))
+		.await;
 	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
 
 	let id = f.create(with_secret).await;
@@ -734,7 +745,11 @@ async fn a_container_without_a_record_is_removed(db: PgPool) {
 	] {
 		f.agent.containers.lock().unwrap().push(name.to_owned());
 		if let Some(owner) = owner {
-			f.agent.owners.lock().unwrap().insert(name.to_owned(), owner);
+			f.agent
+				.owners
+				.lock()
+				.unwrap()
+				.insert(name.to_owned(), owner);
 		}
 	}
 	sweeper::orphans(&f.state).await.unwrap();
@@ -855,7 +870,9 @@ async fn a_token_needs_more_to_reach_into_a_sandbox_that_holds_more(db: PgPool) 
 		let exec = json!({ "cmd": "true" });
 		let file = format!("/{id}/file?path=/tmp/a");
 		[
-			f.call(token, "POST", &format!("/{id}/exec"), Some(exec)).await.0,
+			f.call(token, "POST", &format!("/{id}/exec"), Some(exec))
+				.await
+				.0,
 			f.call(token, "GET", &file, None).await.0,
 			f.call(token, "PUT", &file, Some(json!("x"))).await.0,
 		]
