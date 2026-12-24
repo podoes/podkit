@@ -111,7 +111,7 @@ async fn new_page(
 		.collect();
 	let offers = podkit_core::volume_sources::offers(&s.db, team)
 		.await
-		.map_err(fail)?;
+		.map_err(|e| fail(e.into()))?;
 	let taken: Vec<VolumeId> = buckets::list_in_project(&s, user, team, at.project.id, Some(at.env.id))
 		.await
 		.map_err(fail)?

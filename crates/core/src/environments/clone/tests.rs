@@ -1387,7 +1387,6 @@ async fn followups_clone_needs_the_cron_permissions_for_a_source_that_has_tasks(
 }
 
 fn empty_snapshot(f: &Fx) -> plan::Snapshot {
-		buckets: Vec::new(),
 	plan::Snapshot {
 		buckets: Vec::new(),
 		external: Vec::new(),
