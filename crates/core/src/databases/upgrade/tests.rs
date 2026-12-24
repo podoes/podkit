@@ -621,7 +621,31 @@ async fn a_roll_back_needs_the_name_and_delete_now_never_takes_the_serving_copy(
 	f.upgrade(id).await;
 	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
 	f.agent.take();
+	let upgrade = f.upgrade_id(id).await;
 	sqlx::query("UPDATE database_upgrades SET kept_until = NOW() WHERE phase = 'done'")
+		.execute(&f.db)
+		.await
+		.unwrap();
+	// Even a row that says the serving copy is due removes nothing.
+	sqlx::query("UPDATE databases SET generation = 0 WHERE id = $1")
+		.bind(id)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	jobs::enqueue(
+		&f.state,
+		JobKind::DatabaseUpgrade,
+		crate::ids::ServerId(f.server),
+		id,
+		format!("db:{id}"),
+	)
+	.await
+	.unwrap();
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	assert_eq!(volumes_deleted(&f.agent.take()), Vec::<String>::new());
+	sqlx::query("UPDATE databases SET generation = $2 WHERE id = $1")
+		.bind(id)
+		.bind(upgrade)
 		.execute(&f.db)
 		.await
 		.unwrap();
