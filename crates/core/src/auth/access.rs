@@ -10,8 +10,10 @@ use tokio_util::sync::CancellationToken;
 use super::permission::{Action, Resource, authorize};
 use super::{SessionToken, session, tokens};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{TeamId, UserId};
+use crate::ids::{ServerId, TeamId, UserId};
+use crate::servers::host;
 use crate::state::AppState;
+use crate::terminal::service::Caller;
 
 /// How often an open terminal or stream asks whether its person may still have it.
 pub const RECHECK: Duration = Duration::from_secs(15);
@@ -22,14 +24,23 @@ pub const RECHECK: Duration = Duration::from_secs(15);
 pub enum Need {
 	/// What the person's role must hold in the team.
 	Role(Action, Resource),
+	/// [`host::access`] to this server: on `local` the role alone is not enough.
+	Host(Action, ServerId),
 }
 
 impl Need {
 	/// # Errors
-	/// As [`authorize`].
+	/// As [`authorize`] and [`host::access`].
 	pub async fn check(self, db: &PgPool, user: UserId, team: TeamId) -> AppResult<()> {
 		match self {
 			Self::Role(action, resource) => authorize(db, user, team, action, resource).await,
+			Self::Host(action, server) => {
+				// A token has no say in this: the ones `local` refuses never got this far.
+				let person = Caller { user, grant: None };
+				host::access(db, &person, team, server, action)
+					.await
+					.map(drop)
+			}
 		}
 	}
 }
@@ -45,6 +56,7 @@ pub async fn ended(s: &AppState, token: &str, (user, team): (UserId, TeamId), ne
 		for need in needs {
 			if let Err(
 				ServerError::NotFound
+				| ServerError::ServerNotFound
 				| ServerError::Forbidden
 				| ServerError::TeamSuspended
 				| ServerError::TwoFactorRequired,

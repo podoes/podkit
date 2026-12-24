@@ -27,7 +27,7 @@ use crate::error;
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
@@ -458,7 +458,13 @@ async fn tail(
 	if let Err(e) = search(&s, &ctx, (project, app), &params).await {
 		return error::message(&e).into_response();
 	}
-	let access = StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id);
+	let access = StreamAccess::watch(
+		&s,
+		token,
+		ctx.user.id,
+		ctx.team.id,
+		Need::Role(Action::Read, Resource::Application),
+	);
 	let started = tokio::time::Instant::now();
 	let state = Some((s, ctx, access, params));
 	let events = stream::unfold(state, move |state| async move {

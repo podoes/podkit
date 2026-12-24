@@ -92,7 +92,7 @@ impl Subject {
 			Self::Database(_) => Need::Role(Action::Read, Resource::Database),
 			Self::Stack(..) => Need::Role(Action::Read, Resource::Stack),
 			Self::Sandbox(_) => Need::Role(Action::Create, Resource::Sandbox),
-			Self::Host(..) => Need::Role(Action::Read, Resource::HostContainer),
+			Self::Host(server, _) => Need::Host(Action::Read, *server),
 		};
 		[Need::Role(Action::Create, Resource::Terminal), subject]
 	}
