@@ -29,8 +29,10 @@ WantedBy=default.target
 
 The relay container, which Traefik routes to like any other container (its `traefik.*` labels are
 the ones podkit writes for a custom domain; give it `traefik.http.services.<name>.loadbalancer.server.port=8080`).
-Traefik reads only containers that carry a `podkit.service` label, so a relay made without one, for
-example before podkit filtered on it, has to be removed and run again with it:
+Traefik reads only containers that carry a `podkit.service` label. While a relay made without one
+runs, for example from before podkit filtered on it, Traefik stays unfiltered and the server's page
+names the relay. Remove it and run it again with the label; the next deploy of an application with a
+domain then applies the filter:
 
 ```sh
 podman run -d --name podkit-dash --network podkit \

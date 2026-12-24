@@ -21,14 +21,14 @@ const PLAIN: &str = "11111111111111111111111111111111111111111111111111111111111
 type Log = Arc<Mutex<Vec<String>>>;
 
 /// An agent with one plain container and one of podkit's, which records what it is asked.
-fn fake_agent(socket: &PathBuf, features: &'static str, log: Log) {
+fn fake_agent(socket: &PathBuf, features: &'static str, health: &'static str, log: Log) {
 	let app = Router::new().fallback(move |method: Method, uri: Uri, body: Bytes| {
 		let log = log.clone();
 		async move {
 			let path = uri.path().to_owned();
 			if path == "/v1/health" {
 				return json_of(&format!(
-					r#"{{"version":"0.9.0","podman_version":"5","features":[{features}]}}"#
+					r#"{{"version":"0.9.0","podman_version":"5","features":[{features}]{health}}}"#
 				));
 			}
 			log.lock()
@@ -90,6 +90,11 @@ struct World {
 
 impl World {
 	async fn new(db: PgPool) -> Self {
+		Self::reporting(db, "").await
+	}
+
+	/// With `health` added to what the agent says of itself.
+	async fn reporting(db: PgPool, health: &'static str) -> Self {
 		let state = tests::state(db.clone());
 		let app = crate::routes::routes(state.clone()).await.unwrap();
 		let (admin, admin_team) = user_with_team(&app, "alice").await;
@@ -102,6 +107,7 @@ impl World {
 		fake_agent(
 			&state.config.local_agent_socket,
 			r#""host-containers""#,
+			health,
 			log.clone(),
 		);
 		Self {
@@ -468,6 +474,39 @@ async fn a_server_is_not_told_another_teams_images(db: PgPool) {
 			"carol/stack:1",
 		]
 	);
+}
+
+/// The server's page names what Traefik routes that podkit did not make, and stops once the agent
+/// no longer reports it. Another team's row of this machine learns no names.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_server_page_says_which_routed_containers_podkit_did_not_make(db: PgPool) {
+	let w = World::reporting(db, r#","unfiltered_routes":["podkit-dash","whoami"]"#).await;
+	let remote = w.remote(w.bob_team).await;
+	crate::servers::sync::sweep(&w.state).await;
+	let message = async |id: i64| -> Option<String> {
+		sqlx::query_scalar("SELECT status_message FROM servers WHERE id = $1")
+			.bind(id)
+			.fetch_one(&w.db)
+			.await
+			.unwrap()
+	};
+	let expected = "Traefik also routes containers podkit did not make: podkit-dash, whoami. Their \
+		labels could take an application's route. Remove each and run it again with the label \
+		podkit.service=<its name>, then deploy an application that has a domain: podkit then limits \
+		Traefik to its own containers.";
+	assert_eq!(message(remote).await.as_deref(), Some(expected));
+	let admins = tests::server_id(&w.db, w.admin_team).await;
+	assert_eq!(message(admins).await.as_deref(), Some(expected));
+	assert_eq!(
+		message(tests::server_id(&w.db, w.bob_team).await).await,
+		None
+	);
+
+	// An agent that reports nothing any more takes the message off.
+	crate::servers::mark_active(&w.db, crate::ids::ServerId(remote), None)
+		.await
+		.unwrap();
+	assert_eq!(message(remote).await, None);
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

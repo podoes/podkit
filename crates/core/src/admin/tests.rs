@@ -1268,6 +1268,7 @@ fn fake_agent(st: &AppState) -> Arc<Mutex<Vec<String>>> {
 					egress: None,
 					runtimes: Vec::new(),
 					default_runtime: None,
+					unfiltered_routes: Vec::new(),
 				})
 			}),
 		)

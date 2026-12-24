@@ -338,10 +338,11 @@ const HEALTH_PROBE: std::time::Duration = std::time::Duration::from_secs(3);
 
 async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 	let podman = ctx.podman();
-	let (version, host, egress) = tokio::join!(
+	let (version, host, egress, unfiltered) = tokio::join!(
 		tokio::time::timeout(HEALTH_PROBE, podman.version()),
 		tokio::time::timeout(HEALTH_PROBE, podman.host_facts()),
 		crate::egress::status(&podman),
+		tokio::time::timeout(HEALTH_PROBE, crate::ingress::unfiltered_routes(&podman)),
 	);
 	let podman_version = match version {
 		Ok(version) => version.map_err(|e| ApiError::podman("podman unreachable", &e))?,
@@ -385,6 +386,8 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 		egress: Some(egress),
 		runtimes: crate::runtimes::started(),
 		default_runtime,
+		// Best effort, like the facts above.
+		unfiltered_routes: unfiltered.ok().and_then(Result::ok).unwrap_or_default(),
 	}))
 }
 
