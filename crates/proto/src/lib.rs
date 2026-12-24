@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod access;
 pub mod cidr;
+pub mod data;
 pub mod egress;
 pub mod quadlet;
 
