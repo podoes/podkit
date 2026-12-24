@@ -74,6 +74,37 @@ instruction. The checkout is the repository's, so it is not trusted: a symlink a
 removed as the link and replaced, never written through, so a build cannot overwrite a file
 outside its tree.
 
+## Pre-deploy command
+
+App → Build → "Pre-deploy command" runs a shell command once per deploy, in the new image, after the
+build or pull and before any new container starts. Its job is database migrations. It is also
+`predeploy_command` and `predeploy_timeout` in `podkit.toml`, and
+`PUT …/applications/{id}/predeploy` in the API (`{"command": "sqlx migrate run", "timeout_secs": 600}`).
+
+The command runs with `sh -c` in a container of its own, so the image needs `sh`. It gets the
+application's variables, environment networks, CPU and memory limits and outbound limits. It gets no
+published ports, no routing, no health check and **no volumes**: a migration that needs files from a
+volume cannot run here. Its output is part of the deployment log, and the container is removed
+when it ends, however it ends.
+
+- **It must be safe to run twice.** A retried deploy runs it again for the same release.
+- **Use the database's direct URL**, not one that goes through a connection pooler. Migration tools
+  take session locks, which a pooler in transaction mode does not keep.
+- **Failure.** A non-zero exit, or running longer than the timeout (10 minutes by default, 1 hour at
+  most), fails the deploy with the exit code and the last lines of output. The running containers are
+  not touched, nothing is rolled back and `deploy_failed` fires. The deploy deadline is extended by
+  the timeout.
+- **Old and new overlap.** The release that is live keeps serving while the command runs, so a
+  migration must leave the database usable by it.
+
+It runs for every deploy that builds or pulls (including pushes, previews with the preview's own
+variables, and canaries, once before the canary starts) and for a promotion or any other deploy of
+an image the application has never run. It does not run for a restart, a rollback, a redeploy of the
+running image (a changed secret, a moved domain), a wake from sleep, a move or a failover. Deploys of
+one application are queued, so two never run it at once.
+
+The agent on the server must support it; an older one is refused before anything is sent.
+
 ## Layer cache
 
 Podman keeps the layers of every build as untagged intermediate images. A later build with the
