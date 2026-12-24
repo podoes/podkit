@@ -37,7 +37,9 @@ the next deploy, like the other access rules.
 ## Reserved labels
 
 `traefik.*`, `podgate.*` and `podkit.*` labels route traffic and attribute logs and charts, so only
-podkit sets them. Three places could set one, and each is handled:
+podkit sets them. Traefik reads only containers that carry a `podkit.service` label, so the
+`traefik.*` labels of a container started by hand or by another tool on the server do nothing.
+Three places could set one through podkit, and each is handled:
 
 - **A stack service.** A label in lower case is dropped with a warning when the stack is read. One in
   another case (`Traefik.Enable`) is not caught there and is refused by the agent at deploy.

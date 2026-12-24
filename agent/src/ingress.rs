@@ -109,6 +109,9 @@ pub(crate) fn traefik_command(
 		"--providers.docker=true".to_string(),
 		"--providers.docker.endpoint=unix:///var/run/docker.sock".to_string(),
 		"--providers.docker.exposedbydefault=false".to_string(),
+		// `traefik.enable` alone is any container on the host: one podkit did not make could join
+		// an application's load balancer, take its host or, reusing a router name, switch it off.
+		"--providers.docker.constraints=LabelRegex(`podkit.service`,`.+`)".to_string(),
 		"--entrypoints.web.address=:80".to_string(),
 		// Prometheus metrics on a loopback-only entrypoint, per service (not per router).
 		format!("--entrypoints.metrics.address={METRICS_ADDRESS}:{METRICS_PORT}"),

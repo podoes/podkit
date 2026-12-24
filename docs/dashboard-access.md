@@ -28,10 +28,13 @@ WantedBy=default.target
 ```
 
 The relay container, which Traefik routes to like any other container (its `traefik.*` labels are
-the ones podkit writes for a custom domain; give it `traefik.http.services.<name>.loadbalancer.server.port=8080`):
+the ones podkit writes for a custom domain; give it `traefik.http.services.<name>.loadbalancer.server.port=8080`).
+Traefik reads only containers that carry a `podkit.service` label, so a relay made without one, for
+example before podkit filtered on it, has to be removed and run again with it:
 
 ```sh
 podman run -d --name podkit-dash --network podkit \
+  --label podkit.service=dashboard \
   -v "$XDG_RUNTIME_DIR/podkit-dash:/dash" \
   docker.io/alpine/socat:1.8.0.3 \
   -t 30 TCP-LISTEN:8080,fork,reuseaddr UNIX-CONNECT:/dash/dash.sock
@@ -52,6 +55,7 @@ container, which Traefik ignores. The relay above, with them:
 
 ```sh
 podman run -d --name podkit-dash --network podkit \
+  --label podkit.service=dashboard \
   --label podgate.tls=acme --label podgate.tls.challenge=dns-01 \
   -v "$XDG_RUNTIME_DIR/podkit-dash:/dash" \
   docker.io/alpine/socat:1.8.0.3 \
