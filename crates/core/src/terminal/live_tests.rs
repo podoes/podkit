@@ -305,8 +305,13 @@ async fn terminal_live_echo_hi_comes_back_through_the_websocket(db: PgPool) {
 			}
 			tokio::time::sleep(Duration::from_millis(100)).await;
 		}
-		// The shell and the three commands.
-		assert_eq!(actions, ["terminal.start", "terminal.end"].repeat(4));
+		// The shell and the three commands. An end is written after its socket closed, so it may
+		// follow the next start.
+		actions.sort();
+		assert_eq!(
+			actions,
+			[["terminal.end"; 4], ["terminal.start"; 4]].concat()
+		);
 		let reason: String =
 			sqlx::query_scalar("SELECT DISTINCT end_reason FROM terminal_sessions")
 				.fetch_one(&db)
