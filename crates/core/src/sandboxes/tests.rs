@@ -49,6 +49,7 @@ impl Agent {
 	}
 }
 
+#[allow(clippy::too_many_lines, reason = "one stub agent, one route after another")]
 fn serve_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
 	agent
