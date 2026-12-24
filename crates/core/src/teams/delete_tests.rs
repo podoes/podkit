@@ -1276,6 +1276,7 @@ async fn only_the_borrower_tables_restrict_a_server(db: PgPool) {
 		restricting,
 		[
 			"applications",
+			"buckets",
 			"databases",
 			"model_files",
 			"models",

@@ -477,7 +477,12 @@ fn sources() -> Vec<(String, String)> {
 /// has to be added here with the check it goes through, or this test fails. (Nothing else can
 /// make one: the client's other methods refuse the launch paths, and the launch methods take
 /// what only the guard makes.)
-const CALLERS: [(&str, &str, &str); 10] = [
+const CALLERS: [(&str, &str, &str); 11] = [
+	(
+		"buckets/run.rs",
+		".deploy(admitted)",
+		"guard::deploy, with the bucket's row and its fixed reservation",
+	),
 	(
 		"deployments/run.rs",
 		".deploy(admitted)",
@@ -699,7 +704,9 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		"ceil()",
 		"round()",
 	];
-	const ALLOWED: [(&str, &str); 19] = [
+	const ALLOWED: [(&str, &str); 21] = [
+		("buckets/mod.rs", "i64::from(MEMORY_MB) * 1024 * 1024"), // the bucket's fixed 256 MB
+		("buckets/mod.rs", "bucket.size_limit_mb.unsigned_abs()"), // disk, not memory: the engine's quota
 		("applications/service.rs", "m) * 1024 * 1024 > "), // an i32 MB count, checked just above
 		("applications/service.rs", "cpu.map(|c| c as f32)"), // narrowing after validate_limits
 		("databases/service.rs", "cpu.map(|c| c as f32)"),  // narrowing after validate_limits

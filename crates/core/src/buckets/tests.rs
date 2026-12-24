@@ -483,7 +483,7 @@ async fn a_token_needs_read_sensitive_for_keys_and_objects(db: PgPool) {
 	)
 	.await;
 	assert!(s.is_success(), "{made}");
-	let token = made["token"].as_str().unwrap();
+	let token = made["secret"].as_str().unwrap();
 	for rest in ["credentials", "objects", "objects/content?key=a"] {
 		let (s, body) = call(
 			&f.app,

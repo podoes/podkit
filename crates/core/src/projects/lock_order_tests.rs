@@ -112,7 +112,7 @@ async fn a_preview_copying_an_application_and_the_delete_of_its_server_do_not_de
 	assert_eq!(status, StatusCode::CONFLICT, "{body}");
 	assert_eq!(
 		body["error"],
-		"This server still runs applications or databases. Remove them first."
+		"This server still runs applications, databases or storage buckets. Remove them first."
 	);
 	let applications: i64 =
 		sqlx::query_scalar("SELECT COUNT(*) FROM applications WHERE server_id = $1")
@@ -131,6 +131,7 @@ const SERVER_TABLES: [(&str, &str); 29] = [
 	("application_moves", "SET NULL"),
 	("applications", "RESTRICT"),
 	("applications", "SET NULL"),
+	("buckets", "RESTRICT"),
 	("build_settings", "SET NULL"),
 	("control_plane_backup_settings", "SET NULL"),
 	("cron_tasks", "CASCADE"),

@@ -971,6 +971,10 @@ async fn borrowers(
 			SELECT p.team_id FROM stacks r JOIN projects p ON p.id = r.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
+			SELECT p.team_id FROM buckets r JOIN environments e ON e.id = r.environment_id
+				JOIN projects p ON p.id = e.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
 			SELECT p.team_id FROM cron_tasks r JOIN projects p ON p.id = r.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
