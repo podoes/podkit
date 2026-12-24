@@ -449,7 +449,15 @@ async fn bundle_page(
 	let title = format!("Export {}", project.name);
 	let can_bundle = can_export
 		&& ctx.perms.can(Action::Read, Resource::Backup)
-		&& ctx.perms.can(Action::Read, Resource::EnvVar);
+		&& [
+			Resource::EnvVar,
+			Resource::Database,
+			Resource::Model,
+			Resource::Stack,
+			Resource::Volume,
+		]
+		.into_iter()
+		.all(|r| ctx.perms.can(Action::Update, r));
 	let can_stop = ctx.perms.can(Action::Update, Resource::Deployment)
 		&& ctx.perms.can(Action::Update, Resource::Stack);
 	let body = html! {
@@ -489,7 +497,7 @@ async fn bundle_page(
 						div class="flex flex-col gap-4" {
 							@if ctx.perms.can(Action::Create, Resource::Project) {
 								p { "Bundles are imported on the command line, which shows the plan first and makes a new project only with --apply:" }
-								pre class="overflow-x-auto text-sm" {
+								pre class="whitespace-pre-wrap break-words text-sm" {
 									code { "podkit project import " (project.slug) ".podkit --map-server local=local\n" }
 									code { "podkit project import " (project.slug) ".podkit --map-server local=local --apply --deploy" }
 								}

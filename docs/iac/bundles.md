@@ -72,9 +72,14 @@ data was restored, the import refuses to write over it.
 
 ## Permissions
 
-Exporting needs read access to everything in the project, and a token needs `read:sensitive`
-(`--stop` also needs `deploy`). Importing needs the right to create projects and what the file
-creates; a token needs `write`, plus `deploy` with `--deploy`. Both are in the audit log.
+Exporting needs read access to everything in the project and the right to change its variables,
+databases, models, stacks and volumes, because the bundle carries their secrets and data; a
+token needs `read:sensitive` (`--stop` also needs `deploy`). Importing needs the right to create
+projects, what the file creates, and to change databases and volumes when the bundle holds
+data; a token needs `write`, plus `deploy` with `--deploy`. Both are in the audit log.
+
+Import only bundles you trust: a bundle chooses the images and compose files that are deployed,
+and a database dump is SQL run as the database's superuser. The plan shows what would be made.
 
 ## The API
 

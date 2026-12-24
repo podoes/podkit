@@ -720,6 +720,57 @@ async fn bundle_export_needs_a_token_that_may_reveal_secrets_and_a_new_enough_ag
 	assert!(w.agent.calls_with("dump").is_empty());
 }
 
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_export_needs_the_right_to_reveal_and_both_sides_are_audited(db: PgPool) {
+	let w = World::new(db).await;
+	let bundle = w.bundle().await;
+	w.delete_project().await;
+	let (s, lines) = w.import("apply", bundle, PASSPHRASE).await;
+	assert_eq!(s, StatusCode::OK, "{lines}");
+	let audited: Vec<String> = sqlx::query_scalar(
+		"SELECT action FROM audit_events WHERE action LIKE 'bundle.%' ORDER BY action",
+	)
+	.fetch_all(&w.db)
+	.await
+	.unwrap();
+	assert_eq!(audited, ["bundle.export", "bundle.import"]);
+
+	let role = crate::tests::member_role(&w.db, w.team, "alice").await;
+	crate::tests::revoke_permission(&w.db, role, "update", "env_var").await;
+	let project: i64 = sqlx::query_scalar("SELECT id FROM projects")
+		.fetch_one(&w.db)
+		.await
+		.unwrap();
+	let w = World { project, ..w };
+	let (s, body) = w.export(&w.token, false).await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{}", String::from_utf8_lossy(&body));
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_import_does_not_restore_over_a_project_that_ran_since_it_stopped(db: PgPool) {
+	let w = World::new(db).await;
+	let bundle = w.bundle().await;
+	w.delete_project().await;
+	w.agent.fail_database_restore.store(true, Ordering::SeqCst);
+	let (_, lines) = w.import("apply", bundle.clone(), PASSPHRASE).await;
+	assert!(lines.contains("psql: boom"), "{lines}");
+
+	sqlx::query(
+		"INSERT INTO deployments (id, application_id, status)
+		SELECT 1, id, 'running' FROM applications",
+	)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	w.agent.fail_database_restore.store(false, Ordering::SeqCst);
+	let restores = w.agent.calls_with("restore-").len();
+	let (s, body) = w.import("apply", bundle, PASSPHRASE).await;
+
+	assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+	assert!(body.contains("has been deployed since"), "{body}");
+	assert_eq!(w.agent.calls_with("restore-").len(), restores);
+}
+
 // ----- hostile input, read straight from the format
 
 fn manifest(data: &[u8]) -> Manifest {

@@ -99,7 +99,7 @@ async fn containers_of(ctx: &Ctx, project: &str) -> Result<(String, String)> {
 	Ok((web, postgres))
 }
 
-async fn request(ctx: &Ctx, path: &str) -> Result<reqwest::RequestBuilder> {
+fn request(ctx: &Ctx, path: &str) -> Result<reqwest::RequestBuilder> {
 	let token = std::env::var("PODKIT_TOKEN").context("PODKIT_TOKEN is not set")?;
 	Ok(cli::client()
 		.post(format!(
@@ -119,7 +119,7 @@ async fn import(
 	let choices =
 		json!({ "passphrase": passphrase, "servers": { server: server }, "deploy": true });
 	let response = request(ctx, "/bundles/apply")
-		.await?
+		?
 		.header(
 			"x-podkit-bundle",
 			base64::engine::general_purpose::STANDARD.encode(choices.to_string()),
@@ -165,8 +165,7 @@ async fn prove(ctx: &Ctx, server: &str, slug: &str, project: &str) -> Result<()>
 	)
 	.await?;
 
-	let response = request(ctx, &format!("/projects/{project}/bundle-export"))
-		.await?
+	let response = request(ctx, &format!("/projects/{project}/bundle-export"))?
 		.header("content-type", "application/json")
 		.body(json!({ "passphrase": PASSPHRASE, "stop": true }).to_string())
 		.send()
@@ -204,11 +203,11 @@ async fn prove(ctx: &Ctx, server: &str, slug: &str, project: &str) -> Result<()>
 		.pop()
 		.context("the import made no project")?;
 	let (web, postgres) = containers_of(ctx, &project).await?;
-	let served = exec(ctx, NODE, &web, "cat /data/proof; echo $GREETING").await?;
+	let output = exec(ctx, NODE, &web, "cat /data/proof; echo $GREETING").await?;
 	ensure!(
-		served.split_whitespace().collect::<Vec<_>>()
+		output.split_whitespace().collect::<Vec<_>>()
 			== [format!("file-{}", ctx.run_id).as_str(), secret.as_str()],
-		"the file and the variable: {served}"
+		"the file and the variable: {output}"
 	);
 	let row = psql(ctx, &postgres, "SELECT v FROM proof").await?;
 	ensure!(row == format!("row-{}", ctx.run_id), "the row: {row}");

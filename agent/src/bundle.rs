@@ -152,3 +152,26 @@ pub async fn restore_database(ctx: Arc<Ctx>, req: RestoreStagedDatabase, tx: mps
 	};
 	let _ = tx.send(event).await;
 }
+
+#[cfg(test)]
+mod tests {
+	use std::io::Write as _;
+
+	use super::*;
+
+	#[test]
+	fn bundle_a_file_that_inflates_past_what_it_declared_is_refused() {
+		let dir = tempfile::tempdir().unwrap();
+		let path = dir.path().join("f.gz");
+		let mut gz = flate2::write::GzEncoder::new(
+			std::fs::File::create(&path).unwrap(),
+			flate2::Compression::default(),
+		);
+		gz.write_all(&[0; 100_000]).unwrap();
+		gz.finish().unwrap();
+
+		assert_eq!(measure(&path, 100_000).unwrap().raw_bytes, 100_000);
+		let refused = measure(&path, 99_999).unwrap_err().to_string();
+		assert!(refused.contains("inflates to more"), "{refused}");
+	}
+}

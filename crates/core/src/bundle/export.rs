@@ -61,6 +61,16 @@ pub async fn export(
 ) -> AppResult<(String, mpsc::Receiver<io::Result<Bytes>>)> {
 	crate::auth::tokens::require_reveal()?;
 	authorize_reads(state, user, team).await?;
+	// The bundle holds secret values and data: what revealing them takes, as for Quadlet.
+	for resource in [
+		Resource::EnvVar,
+		Resource::Database,
+		Resource::Model,
+		Resource::Stack,
+		Resource::Volume,
+	] {
+		authorize(&state.db, user, team, Action::Update, resource).await?;
+	}
 	authorize(&state.db, user, team, Action::Read, Resource::Backup).await?;
 	if options.stop {
 		authorize(&state.db, user, team, Action::Update, Resource::Deployment).await?;

@@ -385,14 +385,15 @@ fn print_plan(plan: &Value) {
 	print_changes(&plan["changes"]);
 	for data in plan["data"].as_array().into_iter().flatten() {
 		println!(
-			"  {} {} ({} bytes compressed)",
+			"  {} {} ({} bytes in the bundle, {} unpacked)",
 			if data["restored"] == true {
 				"already restored"
 			} else {
 				"restore"
 			},
 			data["what"].as_str().unwrap_or("?"),
-			data["bytes"].as_u64().unwrap_or_default()
+			data["bytes"].as_u64().unwrap_or_default(),
+			data["unpacked"].as_u64().unwrap_or_default()
 		);
 	}
 	for (old, new) in plan["servers"].as_object().into_iter().flatten() {

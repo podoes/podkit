@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use axum::body::Body;
 use bytes::Bytes;
-use futures_util::{StreamExt, TryStreamExt};
+use futures_util::StreamExt;
 use proto::Event;
 use proto::bundle::{RestoreStagedDatabase, RestoreStagedVolume};
 use serde::{Deserialize, Serialize};
@@ -41,6 +41,9 @@ const DATABASE_START: Duration = Duration::from_secs(600);
 const RESTORE_TRIES: u32 = 12;
 const RESTORE_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 5000 });
 
+/// An upload that sends nothing for this long is given up.
+const STALL: Duration = Duration::from_secs(15 * 60);
+
 /// What the caller chooses.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -67,6 +70,8 @@ pub enum State {
 pub struct DataPlan {
 	pub what: String,
 	pub bytes: u64,
+	/// What it unpacks to on the server.
+	pub unpacked: u64,
 	pub restored: bool,
 }
 
@@ -171,6 +176,11 @@ pub async fn apply(
 	let read = read(state, user, team, body, key, options, true).await?;
 	if !read.prepared.plan.issues.is_empty() {
 		return Ok(Applying::Refused(Box::new(read.prepared.plan)));
+	}
+	// Writing data is more than creating what holds it, and a resumed import creates nothing.
+	if !read.staged.is_empty() {
+		authorize(&state.db, user, team, Action::Update, Resource::Database).await?;
+		authorize(&state.db, user, team, Action::Update, Resource::Volume).await?;
 	}
 	// Recorded here, while the request is at hand: what runs next has no caller to name.
 	if read.prepared.plan.state != State::Done {
@@ -280,8 +290,14 @@ async fn read(
 ) -> AppResult<Opened> {
 	let runtime = Handle::current();
 	let state = state.clone();
-	let stream = body.into_data_stream().map_err(io::Error::other);
-	let input = SyncIoBridge::new(StreamReader::new(stream));
+	let stream = futures_util::stream::unfold(Some(body.into_data_stream()), |body| async move {
+		let mut body = body?;
+		match tokio::time::timeout(STALL, body.next()).await {
+			Ok(chunk) => chunk.map(|c| (c.map_err(io::Error::other), Some(body))),
+			Err(_) => Some((Err(io::Error::other("the upload stalled")), None)),
+		}
+	});
+	let input = SyncIoBridge::new(StreamReader::new(Box::pin(stream)));
 	tokio::task::spawn_blocking(move || {
 		let refused = |e: BundleError| invalid(e.to_string());
 		let mut reader = Reader::open(input, &key).map_err(refused)?;
@@ -642,12 +658,17 @@ async fn prepare(
 			issues.push(e.to_string());
 		}
 	}
-	if let Some(project) = ours.filter(|_| plan_state == State::Resume) {
-		for what in started_before_restore(state, user, team, project, manifest, &restored).await? {
-			issues.push(format!(
-				"{what} is not restored yet, but what uses it has been deployed since: restoring would write over its data. Delete the project and import again"
-			));
-		}
+	if let Some(project) = ours.filter(|_| plan_state == State::Resume)
+		&& manifest
+			.data
+			.iter()
+			.any(|d| !restored.contains(&key_of(&d.what)))
+		&& has_run(state, project).await?
+	{
+		issues.push(
+			"something in the project has been deployed since the import stopped, and data is still to restore: restoring would write over it. Delete the project and import again"
+				.to_owned(),
+		);
 	}
 
 	let data = manifest
@@ -656,6 +677,7 @@ async fn prepare(
 		.map(|d| DataPlan {
 			what: d.what.describe(),
 			bytes: d.size,
+			unpacked: d.raw_bytes,
 			restored: plan_state == State::Done || restored.contains(&key_of(&d.what)),
 		})
 		.collect();
@@ -677,38 +699,20 @@ async fn prepare(
 	})
 }
 
-/// Volumes still to restore whose applications have run since.
-async fn started_before_restore(
-	state: &AppState,
-	user: UserId,
-	team: TeamId,
-	project: ProjectId,
-	manifest: &super::format::Manifest,
-	restored: &BTreeSet<String>,
-) -> AppResult<Vec<String>> {
-	let row = scope::project(&state.db, team, project).await?;
-	let lookup = Lookup::load(state, user, team).await?;
-	let ids = snapshot::read(state, &row, &lookup).await?.ids;
-	let mut started = Vec::new();
-	for data in &manifest.data {
-		if restored.contains(&key_of(&data.what)) {
-			continue;
-		}
-		// What is not made yet cannot have run.
-		let Ok(target) = data::resolve(state, &ids, &data.what).await else {
-			continue;
-		};
-		let ran: bool = sqlx::query_scalar(
-			"SELECT EXISTS (SELECT 1 FROM deployments WHERE application_id = ANY($1))",
-		)
-		.bind(&target.mounters)
-		.fetch_one(&state.db)
-		.await?;
-		if ran {
-			started.push(data.what.describe());
-		}
-	}
-	Ok(started)
+/// Whether any application or stack of the project has been started. An import deploys only
+/// once all data is restored, so before that it was someone else.
+async fn has_run(state: &AppState, project: ProjectId) -> AppResult<bool> {
+	Ok(sqlx::query_scalar(
+		"SELECT EXISTS (
+			SELECT 1 FROM deployments d JOIN applications a ON a.id = d.application_id
+				WHERE a.project_id = $1
+			UNION ALL
+			SELECT 1 FROM stack_services s JOIN stacks st ON st.id = s.stack_id
+				WHERE st.project_id = $1 AND s.container_id IS NOT NULL)",
+	)
+	.bind(project)
+	.fetch_one(&state.db)
+	.await?)
 }
 
 async fn say(tx: &mpsc::Sender<Event>, line: impl Into<String>) {

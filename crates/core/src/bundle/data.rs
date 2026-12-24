@@ -29,8 +29,6 @@ pub(super) enum Place {
 pub(super) struct Target {
 	pub server: ServerId,
 	pub place: Place,
-	/// Applications that mount the volume.
-	pub mounters: Vec<ApplicationId>,
 }
 
 fn gone(what: &DataRef) -> ServerError {
@@ -51,15 +49,9 @@ pub(super) async fn resolve(state: &AppState, ids: &Ids, what: &DataRef) -> AppR
 			let volume = volumes::find(db, VolumeId(id(Kind::Volume, environment, name)?))
 				.await?
 				.ok_or_else(|| gone(what))?;
-			let mounters = volumes::mounts_of(db, &[volume.id])
-				.await?
-				.into_iter()
-				.map(|m| m.application_id)
-				.collect();
 			Ok(Target {
 				server: volume.server_id.ok_or_else(|| gone(what))?,
 				place: Place::Volume(volume.name),
-				mounters,
 			})
 		}
 		DataRef::AppVolume {
@@ -79,7 +71,6 @@ pub(super) async fn resolve(state: &AppState, ids: &Ids, what: &DataRef) -> AppR
 			Ok(Target {
 				server: volume.server_id.ok_or_else(|| gone(what))?,
 				place: Place::Volume(volume.name),
-				mounters: vec![app],
 			})
 		}
 		DataRef::Database { environment, name } => {
@@ -94,7 +85,6 @@ pub(super) async fn resolve(state: &AppState, ids: &Ids, what: &DataRef) -> AppR
 					engine: database.engine(),
 					status: database.status,
 				},
-				mounters: Vec::new(),
 			})
 		}
 		DataRef::StackVolume {
@@ -108,7 +98,6 @@ pub(super) async fn resolve(state: &AppState, ids: &Ids, what: &DataRef) -> AppR
 			Ok(Target {
 				server: stack.server_id,
 				place: Place::Volume(stacks::translate::volume_name(stack.id.0, volume)),
-				mounters: Vec::new(),
 			})
 		}
 	}
