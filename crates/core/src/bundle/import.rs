@@ -764,7 +764,7 @@ async fn run(
 		staged,
 	} = read;
 	if prepared.plan.state == State::Done {
-		say(tx, "this bundle is already imported; nothing to do").await;
+		say(tx, "this bundle is already imported; nothing to do");
 		return Ok(());
 	}
 	let slug = prepared.plan.project.clone();
