@@ -138,6 +138,7 @@ fn resource_for(kind: &str) -> Option<Resource> {
 		"database" => Resource::Database,
 		"model" => Resource::Model,
 		"stack" => Resource::Stack,
+		"bucket" => Resource::Bucket,
 		_ => return None,
 	})
 }

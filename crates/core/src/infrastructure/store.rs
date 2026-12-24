@@ -148,6 +148,9 @@ pub async fn placements(db: &PgPool, team: TeamId) -> Result<Vec<Placed>, sqlx::
 				UNION ALL
 				SELECT 'stack', s.id, s.name, s.slug, s.project_id, s.environment_id, s.server_id, s.status
 				FROM stacks s
+				UNION ALL
+				SELECT 'bucket', b.id, b.name, '', n.project_id, b.environment_id, b.server_id, b.status
+				FROM buckets b JOIN environments n ON n.id = b.environment_id
 			) r
 			JOIN projects p ON p.id = r.project_id
 			JOIN environments e ON e.id = r.environment_id

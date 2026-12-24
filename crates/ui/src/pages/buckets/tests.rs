@@ -26,8 +26,8 @@ async fn a_bucket_page_holds_no_key_and_is_only_the_teams_own(db: PgPool) {
 
 	// A bucket as the service leaves it once it runs.
 	sqlx::query(
-		"INSERT INTO volumes (id, environment_id, server_id, label, kind, standalone)
-		SELECT 5001, e.id, s.id, 'media-data', 'data', TRUE FROM environments e, servers s
+		"INSERT INTO volumes (id, environment_id, server_id, name, label, kind, standalone)
+		SELECT 5001, e.id, s.id, 'podkit-vol-5001', 'media-data', 'data', TRUE FROM environments e, servers s
 		WHERE e.project_id = $1 AND s.team_id = $2",
 	)
 	.bind(project)

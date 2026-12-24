@@ -335,7 +335,7 @@ pub(super) fn delete_dialog(ctx: &TeamCtx, server: &Server, here: &[&str]) -> Ma
 					@if here.is_empty() {
 						"Nothing of yours runs on it."
 					} @else {
-						"Runs on it now: " (here.join(", ")) ". A server that still runs applications or databases is not deleted."
+						"Runs on it now: " (here.join(", ")) ". A server that still runs applications, databases or storage buckets is not deleted."
 					}
 				}
 				p { "Type " strong { (server.name) } " to confirm." }

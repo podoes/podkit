@@ -492,7 +492,7 @@ async fn deleting_needs_the_exact_name_and_shows_refusals_inline(db: PgPool) {
 		&json!({ "confirm": "edge-2" }),
 	)
 	.await;
-	assert_contains(&body, "still runs applications or databases");
+	assert_contains(&body, "still runs applications, databases or storage buckets");
 	assert_eq!(count(&db, "servers").await, 2);
 }
 
