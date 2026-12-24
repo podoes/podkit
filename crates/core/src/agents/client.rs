@@ -392,6 +392,40 @@ impl AgentClient {
 		self.send_json(Method::PUT, "/v1/logs/config", config).await
 	}
 
+	/// Tells the agent which applications of its server log their requests.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn request_log_config(
+		&self,
+		config: &proto::requests::RequestLogConfig,
+	) -> Result<proto::requests::RequestLogStatus, ServerError> {
+		self.json_within(
+			REQUEST_TIMEOUT,
+			Method::PUT,
+			"/v1/requests/config",
+			Some(config),
+		)
+		.await
+	}
+
+	/// Searches one application's request log.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn request_search(
+		&self,
+		req: &proto::requests::RequestSearchRequest,
+	) -> Result<proto::requests::RequestSearchResult, ServerError> {
+		self.json_within_messages(
+			REQUEST_TIMEOUT,
+			Method::POST,
+			"/v1/requests/search",
+			Some(req),
+		)
+		.await
+	}
+
 	/// What the agent's log store holds and how forwarding is doing.
 	///
 	/// # Errors

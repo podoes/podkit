@@ -14,9 +14,9 @@ use crate::{
 	control_plane_backup, cron, databases, deployments, dns_providers, domains, edge, egress,
 	env_vars, environments, external_resources, failover, git_providers, iac, importers, links,
 	log_search, logos, mcp, mcp_servers, members, metrics, model_files, models, moves, networks,
-	notifications, predeploy, presets, projects, quadlet, quotas, registries, sandboxes, scanning,
-	secret_providers, servers, sleep, ssh_keys, stacks, tailscale, teams, templates, terminal,
-	uptime, volume_backups, volume_sources, volumes, webhooks,
+	notifications, predeploy, presets, projects, quadlet, quotas, registries, request_log,
+	sandboxes, scanning, secret_providers, servers, sleep, ssh_keys, stacks, tailscale, teams,
+	templates, terminal, uptime, volume_backups, volume_sources, volumes, webhooks,
 };
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/applications/{application_id}";
@@ -147,6 +147,7 @@ pub async fn routes_with(
 			"/teams/{team_id}/projects/{project_id}/applications",
 			applications::router(),
 		)
+		.nest(&format!("{APP}/requests"), request_log::router())
 		.nest(&format!("{APP}/deployments"), deployments::router())
 		.nest(&format!("{APP}/auto-update"), auto_update::router())
 		.nest(

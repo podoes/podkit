@@ -395,6 +395,7 @@ impl RequestStore {
 	/// The newest matching lines of one application, within its retention, and figures over all
 	/// that matched. Reads the newest files first and stops at its time or byte budget.
 	#[must_use]
+	#[allow(clippy::too_many_lines, reason = "one pass over the files")]
 	pub fn search(&self, req: &RequestSearchRequest) -> RequestSearchResult {
 		let Some(retention) = self
 			.config()
@@ -458,9 +459,14 @@ impl RequestStore {
 				if record.ts < since || record.ts >= until {
 					continue;
 				}
-				let Ok(e) = serde_json::from_str::<RequestEntry>(&record.line) else {
+				let Ok(mut e) = serde_json::from_str::<RequestEntry>(&record.line) else {
 					continue;
 				};
+				if req.redact_query
+					&& let Some(at) = e.path.find('?')
+				{
+					e.path.truncate(at);
+				}
 				if !matches(&e, req, text.as_deref()) {
 					continue;
 				}
@@ -473,7 +479,12 @@ impl RequestStore {
 				} else if paths.len() < MAX_PATHS {
 					paths.insert(path.to_owned(), 1);
 				}
-				heap.push(Reverse((record.ts, order, record.line)));
+				let line = if req.redact_query {
+					serde_json::to_string(&e).unwrap_or_default()
+				} else {
+					record.line
+				};
+				heap.push(Reverse((record.ts, order, line)));
 				if heap.len() > limit {
 					heap.pop();
 				}

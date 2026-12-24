@@ -692,6 +692,9 @@ pub(crate) async fn build_spec(
 			})?,
 		});
 	}
+	let request_log = crate::request_log::service::enabled(&state.db, application.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	// Internal-only takes the application off the ingress, the way an MCP server is.
 	let routing = (mcp.is_none() && !custom.internal_only).then(|| {
 		let http_hosts = vec![applications::public_hostname(&application.slug, server)];
@@ -706,7 +709,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: custom.hosts(),
 				tunnel_hosts: Vec::new(),
-				request_log: false,
+				request_log,
 			},
 			None => Routing {
 				http_hosts,
@@ -718,7 +721,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: Vec::new(),
 				tunnel_hosts: custom.tunnel_hosts.clone(),
-				request_log: false,
+				request_log,
 			},
 		}
 	});

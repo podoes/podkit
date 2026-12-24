@@ -223,8 +223,8 @@ pub async fn used(
 			) x"
 		}
 		QuotaKind::DiskMb => {
-			// The latest volume size of each resource, if it was measured in the last day, and
-			// the second copy an upgraded database keeps.
+			// The latest volume size of each resource, if it was measured in the last day, what
+			// request logs take, and the second copy an upgraded database keeps.
 			"WITH res AS (
 				SELECT 'application'::text AS kind, a.id AS rid FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'database', d.id FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
@@ -236,6 +236,8 @@ pub async fn used(
 				FROM resource_extra_metrics e JOIN res r ON r.kind = e.kind AND r.rid = e.resource_id
 				WHERE e.volume_bytes IS NOT NULL AND e.at > NOW() - INTERVAL '1 day'
 				ORDER BY e.kind, e.resource_id, e.at DESC)
+				UNION ALL
+				SELECT q.bytes FROM request_logs q JOIN res r ON r.kind = 'application' AND r.rid = q.application_id
 				UNION ALL
 				SELECT u.bytes FROM database_upgrades u JOIN res r ON r.kind = 'database' AND r.rid = u.database_id
 				WHERE u.kept_until IS NOT NULL OR u.phase IN ('swapped', 'rolling_back')

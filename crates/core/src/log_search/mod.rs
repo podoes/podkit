@@ -94,6 +94,8 @@ pub struct Export {
 pub struct Settings {
 	pub retention_days: i32,
 	pub max_mb: i32,
+	/// The most the request logs of one server take.
+	pub request_max_mb: i32,
 	pub export: Option<Export>,
 }
 
@@ -102,6 +104,7 @@ impl Default for Settings {
 		Self {
 			retention_days: DEFAULT_RETENTION_DAYS,
 			max_mb: DEFAULT_MAX_MB,
+			request_max_mb: crate::request_log::DEFAULT_MAX_MB,
 			export: None,
 		}
 	}

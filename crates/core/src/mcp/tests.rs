@@ -791,7 +791,7 @@ async fn mcp_resources_and_prompt(db: PgPool) {
 			.as_array()
 			.unwrap()
 			.len(),
-		2
+		3
 	);
 
 	let prompts = w.rpc(&token, "prompts/list", json!({})).await;

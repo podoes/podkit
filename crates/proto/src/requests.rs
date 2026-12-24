@@ -94,6 +94,8 @@ pub struct RequestSearchRequest {
 	pub text: Option<String>,
 	/// Most lines to return, the newest ones.
 	pub limit: u32,
+	/// Leave the query strings out, before matching too: for a caller who may not see them.
+	pub redact_query: bool,
 }
 
 /// Figures over every line that matched, not only the returned ones.

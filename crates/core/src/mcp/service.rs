@@ -596,6 +596,14 @@ impl Session {
 				self.run("list_resources", &json!({ "project_id": p }))
 					.await
 			}
+			[p, "application", id, "requests"] => {
+				let (project, id) = (number(p)?, number(id)?);
+				self.get(&format!(
+					"/teams/{}/projects/{project}/applications/{id}/requests",
+					self.team().0
+				))
+				.await
+			}
 			[p, kind, id] => {
 				self.run(
 					"get_resource",
@@ -615,12 +623,22 @@ impl Session {
 	}
 }
 
+fn number(part: &str) -> Result<i64, String> {
+	part.parse().map_err(|_| format!("`{part}` is not an id"))
+}
+
 pub fn resource_templates() -> Value {
 	json!({ "resourceTemplates": [
 		{
 			"uriTemplate": "podkit://projects/{project_id}/resources",
 			"name": "project-resources",
 			"description": "Applications, databases, models and stacks of one project",
+			"mimeType": "application/json",
+		},
+		{
+			"uriTemplate": "podkit://projects/{project_id}/application/{id}/requests",
+			"name": "application-requests",
+			"description": "The requests the proxy served one application in the last hour, when its request log is on",
 			"mimeType": "application/json",
 		},
 		{

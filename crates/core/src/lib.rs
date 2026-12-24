@@ -81,6 +81,7 @@ pub mod quadlet;
 pub mod quotas;
 pub mod registries;
 pub mod replicas;
+pub mod request_log;
 pub mod routes;
 pub mod run_flag;
 pub mod sandboxes;
