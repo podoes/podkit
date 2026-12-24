@@ -9,6 +9,7 @@
 //!
 //! Run with `cargo test -p agent --test sandbox_proxy -- --ignored --nocapture`.
 
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -101,7 +102,6 @@ impl Private {
 		for name in ["run", "tmp"] {
 			std::fs::create_dir_all(dir.join(name)).unwrap();
 		}
-		use std::os::unix::fs::PermissionsExt as _;
 		// The egress limits run `podman unshare` on the same storage.
 		let wrapper = dir.join("podman.sh");
 		let args = Self::args(&dir).join(" ");

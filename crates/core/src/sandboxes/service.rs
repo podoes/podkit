@@ -340,8 +340,11 @@ fn injection_target(variable: &Variable, rules: &[Rule]) -> AppResult<Option<Cre
 	}))
 }
 
+/// Each injected variable's place among the variables, and where its value goes.
+type Targets = Vec<(usize, CredentialTarget)>;
+
 /// The allow list and the credential targets, checked against each other.
-fn network_of(new: &NewSandbox) -> AppResult<(Vec<String>, Vec<(usize, CredentialTarget)>)> {
+fn network_of(new: &NewSandbox) -> AppResult<(Vec<String>, Targets)> {
 	if new.network != SandboxNetwork::Allowlist {
 		if !new.allow.is_empty() || new.env.iter().any(|v| v.inject.is_some()) {
 			return Err(invalid(
@@ -695,6 +698,7 @@ async fn capable(client: &AgentClient, server: &Server) -> AppResult<proto::Heal
 /// # Errors
 /// `Forbidden` without `create sandbox`; a refused limit, class, image, workspace or secret;
 /// the server's own reason when it cannot make the container.
+#[allow(clippy::too_many_lines, reason = "one create, checked and then made")]
 pub async fn create(
 	s: &AppState,
 	caller: &Caller,

@@ -647,7 +647,7 @@ impl Upstream {
 				Err(refused) => return *refused,
 			},
 		};
-		let Ok(Ok(mut response)) = tokio::time::timeout(IDLE, sender.send_request(request)).await
+		let Ok(Ok(response)) = tokio::time::timeout(IDLE, sender.send_request(request)).await
 		else {
 			return answer(StatusCode::BAD_GATEWAY, "podkit: the host did not answer\n");
 		};
