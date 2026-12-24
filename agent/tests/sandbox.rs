@@ -183,8 +183,8 @@ async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 	let took = began.elapsed();
 	let left = processes(&podman, &name).await;
 	let loud = sh(&podman, &name, "yes | head -c 3000000", 30).await;
-	// It closes its output and runs on.
-	let quiet = sh(&podman, &name, "exec >/dev/null 2>&1; sleep 306", 2).await;
+	// It closes its output and runs on, past the time a closed output is waited for.
+	let quiet = sh(&podman, &name, "exec >/dev/null 2>&1; sleep 306", 8).await;
 	let after_quiet = processes(&podman, &name).await;
 	sandbox::delete(&podman, &name).await.unwrap();
 

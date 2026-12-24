@@ -541,8 +541,9 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 		out.exit_code = 124;
 		return Ok(out);
 	}
-	// Podman can report the exec as running for a moment after its output closed.
-	for _ in 0..50 {
+	// The output can close while the command runs on, and Podman can report the exec as running
+	// for a moment after it ended.
+	loop {
 		let info = docker.inspect_exec(&created.id).await?;
 		if info.running != Some(true) {
 			out.exit_code = info.exit_code.unwrap_or(-1);
@@ -557,8 +558,6 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 		}
 		tokio::time::sleep(POLL).await;
 	}
-	out.exit_code = -1;
-	Ok(out)
 }
 
 /// Kills what started since `since`. When that cannot be done, the sandbox is stopped: a command
