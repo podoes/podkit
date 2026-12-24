@@ -130,6 +130,12 @@ run = ["bin/podkit-e2e", "scenario", "canary.promote.live"]
 timeout_secs = 900
 
 [[scenario]]
+id = "deployments.predeploy.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "deployments.predeploy.live"]
+timeout_secs = 1500
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -344,6 +350,13 @@ title = "Deploy, track and roll back application deployments"
 doc = "docs/canary.md"
 paths = ["crates/core/src/deployments/**", "crates/core/src/jobs/**"]
 scenarios = ["smoke.deployments"]
+
+[[feature]]
+id = "deployments.predeploy"
+title = "Run a command once per deploy, in the new image, before any new container starts"
+doc = "docs/builds.md"
+paths = ["crates/core/src/predeploy/**", "agent/src/predeploy.rs", "agent/tests/predeploy.rs"]
+scenarios = ["deployments.predeploy.live"]
 
 [[feature]]
 id = "canary"
