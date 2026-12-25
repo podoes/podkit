@@ -1,0 +1,86 @@
+event: datastar-patch-elements
+data: elements <span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<div id="server-status" class="ui-stack">
+<p class="ui-lede">Hardware not reported yet.</p>
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Last answered</dt>
+<dd>
+<time datetime="DATE" title="DATE">just now</time>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Address</dt>
+<dd>this host</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman socket</dt>
+<dd>
+<span class="font-mono">/run/podman.sock</span>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Agent version</dt>
+<dd>0.3.0</dd>
+</div>
+<div class="ui-fact">
+<dt>Architecture</dt>
+<dd>x86_64</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman</dt>
+<dd>5.4.0</dd>
+</div>
+</dl>
+</div>
+
+
+<!-- server_id 10: 200 -->
+event: datastar-patch-elements
+data: elements <span id="server-badge">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</span>
+<div id="server-status" class="ui-stack">
+<p class="ui-err">ssh: connection refused</p>
+<p class="ui-lede">Hardware not reported yet.</p>
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Address</dt>
+<dd>10.0.0.10:22</dd>
+</div>
+<div class="ui-fact">
+<dt>SSH user</dt>
+<dd>podkit</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman socket</dt>
+<dd>
+<span class="font-mono">/run/podman.sock</span>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Agent version</dt>
+<dd>not installed yet</dd>
+</div>
+<div class="ui-fact">
+<dt>Architecture</dt>
+<dd>unknown</dd>
+</div>
+<div class="ui-fact">
+<dt>Host key</dt>
+<dd>not pinned yet; the next bootstrap scans it</dd>
+</div>
+</dl>
+</div>
+
+

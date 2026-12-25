@@ -1,0 +1,1719 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Infrastructure</h1>
+<p class="ui-lede">The servers and networks your projects run on.</p>
+</div>
+<div class="ui-page-actions">
+<a href="/teams/1/servers?add=true" class="ui-button ui-button-default">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add server</a>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/servers" class="ui-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<dl class="ui-stats" aria-label="Infrastructure figures">
+<div>
+<dt>Servers</dt>
+<dd>3</dd>
+<dd class="ui-stats-sub">1 online</dd>
+</div>
+<div>
+<dt>Resources</dt>
+<dd>12</dd>
+<dd class="ui-stats-sub">4 applications, 3 databases, 2 models, 2 stacks</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>1</dd>
+<dd class="ui-stats-sub">0 for environments, 1 others</dd>
+</div>
+<div>
+<dt>Expiring</dt>
+<dd>0</dd>
+<dd class="ui-stats-sub">TLS certificates of uptime checks</dd>
+</div>
+</dl>
+<section class="ui-card" aria-labelledby="setup-title">
+<div class="ui-card-h">
+<div>
+<h2 id="setup-title" class="ui-card-title">Set up your infrastructure</h2>
+<p class="ui-card-sub">5 of 6 steps done. Next: Scanning is on. The vulnerability database downloads with the first scan.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/infrastructure/setup/dismiss')">Dismiss</button>
+<a href="/teams/1/infrastructure/setup?step=security" class="ui-button ui-button-outline">Continue setup</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ol class="ui-setup-steps" aria-label="Setup steps">
+<li>
+<a href="/teams/1/infrastructure/setup?step=server">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Server<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=proxy">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Proxy<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=networks">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Networks<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=access">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Access<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=security">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>Security<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=project">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>First project<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+</ol>
+</div>
+</section>
+<div class="ui-infra-cols">
+<section class="ui-card" aria-labelledby="infra-servers">
+<div class="ui-card-h">
+<h2 id="infra-servers" class="ui-card-title">Servers</h2>
+<div class="ui-card-action">
+<a href="/teams/1/servers" class="ui-button ui-button-outline ui-button-sm">All servers</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="ui-infra-list">
+<li class="ui-infra-server" aria-labelledby="infra-server-10">
+<div class="ui-infra-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<div class="ui-infra-title">
+<h3 id="infra-server-10" class="ui-row-name">
+<a href="/teams/1/servers/10">edge-fra</a>
+</h3>
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</div>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+<p class="ui-err">ssh: connection refused</p>
+</div>
+</div>
+<div class="ui-infra-meters">
+<p class="ui-row-sub">No readings yet.</p>
+<span class="ui-infra-note">2 resources</span>
+</div>
+<details class="ui-infra-more">
+<summary>Details<span class="ui-visually-hidden"> of edge-fra</span>
+</summary>
+<dl class="ui-infra-facts">
+<div>
+<dt>Proxy</dt>
+<dd>
+<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>
+<span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</dd>
+</div>
+<div>
+<dt>Scanner</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Scanning on</span>
+<span class="ui-infra-note">Database downloads with the first scan</span>
+</dd>
+</div>
+</dl>
+<div class="ui-infra-res">
+<div class="ui-infra-proj">
+<h3 class="ui-infra-proj-name">
+<a href="/teams/1/projects/1">Shop</a>
+</h3>
+<div class="ui-infra-env">
+<span class="ui-infra-env-name">Staging</span>
+<ul class="ui-infra-chips" aria-label="Staging in Shop">
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/3">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Pending</span>
+</span>preview</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/databases/3">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>legacy</a>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</details>
+</li>
+<li class="ui-infra-server" aria-labelledby="infra-server-1">
+<div class="ui-infra-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<div class="ui-infra-title">
+<h3 id="infra-server-1" class="ui-row-name">
+<a href="/teams/1/servers/1">local</a>
+</h3>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+</div>
+<div class="ui-infra-meters">
+<p class="ui-row-sub">No readings yet.</p>
+<span class="ui-infra-note">10 resources</span>
+</div>
+<details class="ui-infra-more">
+<summary>Details<span class="ui-visually-hidden"> of local</span>
+</summary>
+<dl class="ui-infra-facts">
+<div>
+<dt>Proxy</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Traefik running</span>
+<span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>
+<ul class="ui-infra-chips" aria-label="Networks on local">
+<li>
+<a class="ui-infra-chip" title="Shared network, no outbound access" href="/teams/1/infrastructure/networks#server-1">backplane<span class="ui-infra-count">1</span>
+</a>
+</li>
+</ul>
+</dd>
+</div>
+<div>
+<dt>Scanner</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Scanning on</span>
+<span class="ui-infra-note">Database downloads with the first scan</span>
+</dd>
+</div>
+</dl>
+<div class="ui-infra-res">
+<div class="ui-infra-proj">
+<h3 class="ui-infra-proj-name">
+<a href="/teams/1/projects/1">Shop</a>
+</h3>
+<div class="ui-infra-env">
+<span class="ui-infra-env-name">production</span>
+<ul class="ui-infra-chips" aria-label="production in Shop">
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/1">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>storefront</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/4">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>tools</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/2">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>worker</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/buckets/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>assets</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/databases/2">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Stopped</span>
+</span>cache</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/databases/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>orders</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/models/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>assistant</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/models/2">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>coder</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/stacks/2">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>broken</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/stacks/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>observability</a>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</details>
+</li>
+<li class="ui-infra-server" aria-labelledby="infra-server-11">
+<div class="ui-infra-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<div class="ui-infra-title">
+<h3 id="infra-server-11" class="ui-row-name">
+<a href="/teams/1/servers/11">new-box</a>
+</h3>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Pending</span>
+</span>
+</div>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+</div>
+<div class="ui-infra-meters">
+<p class="ui-row-sub">No readings yet.</p>
+<span class="ui-infra-note">0 resources</span>
+</div>
+<details class="ui-infra-more">
+<summary>Details<span class="ui-visually-hidden"> of new-box</span>
+</summary>
+<dl class="ui-infra-facts">
+<div>
+<dt>Proxy</dt>
+<dd>
+<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>
+<span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</dd>
+</div>
+<div>
+<dt>Scanner</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Scanning on</span>
+<span class="ui-infra-note">Database downloads with the first scan</span>
+</dd>
+</div>
+</dl>
+<p class="ui-infra-note">Nothing runs here yet.</p>
+<p class="ui-row-sub">No readings yet.</p>
+</details>
+</li>
+</ul>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="infra-attention">
+<div class="ui-card-h">
+<h2 id="infra-attention" class="ui-card-title">Needs attention</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>edge-fra</b> is unreachable.</div>
+<a href="/teams/1/servers/10" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> edge-fra</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>legacy</b> failed.</div>
+<a href="/teams/1/projects/1/databases/3" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> legacy</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>storefront</b> failed.</div>
+<a href="/teams/1/projects/1/apps/1" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> storefront</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>worker</b> failed.</div>
+<a href="/teams/1/projects/1/apps/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> worker</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>coder</b> failed.</div>
+<a href="/teams/1/projects/1/models/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> coder</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>broken</b> failed.</div>
+<a href="/teams/1/projects/1/stacks/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> broken</span>
+</a>
+</div>
+</div>
+</section>
+</div>
+<details class="ui-card ui-infra-where">
+<summary class="ui-card-h">
+<h2 id="infra-where" class="ui-card-title">What runs where</h2>
+<span class="ui-infra-note">12 resources</span>
+</summary>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="what-runs-where-caption" id="what-runs-where">
+<table class="ui-table">
+<caption id="what-runs-where-caption" class="ui-visually-hidden">Every resource with its server, networks and address</caption>
+<thead>
+<tr>
+<th scope="col">Resource</th>
+<th scope="col">Server</th>
+<th scope="col">Networks</th>
+<th scope="col">Address</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Pending</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/3">preview</a>
+</span>
+<span class="ui-row-sub">Application · Shop / Staging</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/10">edge-fra</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://preview.10-0-0-10.sslip.io">preview.10-0-0-10.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/databases/3">legacy</a>
+</span>
+<span class="ui-row-sub">Database · Shop / Staging</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/10">edge-fra</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+</span>
+<span class="ui-row-sub">Application · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">backplane</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://storefront.127-0-0-1.sslip.io">storefront.127-0-0-1.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/4">tools</a>
+</span>
+<span class="ui-row-sub">Application · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://tools.127-0-0-1.sslip.io">tools.127-0-0-1.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/2">worker</a>
+</span>
+<span class="ui-row-sub">Application · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://worker.127-0-0-1.sslip.io">worker.127-0-0-1.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/buckets/1">assets</a>
+</span>
+<span class="ui-row-sub">Storage bucket · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Stopped</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/databases/2">cache</a>
+</span>
+<span class="ui-row-sub">Database · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/databases/1">orders</a>
+</span>
+<span class="ui-row-sub">Database · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/models/1">assistant</a>
+</span>
+<span class="ui-row-sub">Model · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/models/2">coder</a>
+</span>
+<span class="ui-row-sub">Model · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/stacks/2">broken</a>
+</span>
+<span class="ui-row-sub">Stack · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/stacks/1">observability</a>
+</span>
+<span class="ui-row-sub">Stack · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</details>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Infrastructure</h1>
+<p class="ui-lede">The servers and networks your projects run on.</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/servers" class="ui-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<dl class="ui-stats" aria-label="Infrastructure figures">
+<div>
+<dt>Servers</dt>
+<dd>3</dd>
+<dd class="ui-stats-sub">1 online</dd>
+</div>
+<div>
+<dt>Resources</dt>
+<dd>12</dd>
+<dd class="ui-stats-sub">4 applications, 3 databases, 2 models, 2 stacks</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>1</dd>
+<dd class="ui-stats-sub">0 for environments, 1 others</dd>
+</div>
+<div>
+<dt>Expiring</dt>
+<dd>0</dd>
+<dd class="ui-stats-sub">TLS certificates of uptime checks</dd>
+</div>
+</dl>
+<section class="ui-card" aria-labelledby="setup-title">
+<div class="ui-card-h">
+<div>
+<h2 id="setup-title" class="ui-card-title">Set up your infrastructure</h2>
+<p class="ui-card-sub">5 of 6 steps done. Next: Scanning is on. The vulnerability database downloads with the first scan.</p>
+</div>
+<div class="ui-card-action">
+<a href="/teams/1/infrastructure/setup?step=security" class="ui-button ui-button-outline">Continue setup</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ol class="ui-setup-steps" aria-label="Setup steps">
+<li>
+<a href="/teams/1/infrastructure/setup?step=server">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Server<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=proxy">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Proxy<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=networks">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Networks<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=access">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>Access<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=security">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>Security<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/infrastructure/setup?step=project">
+<span class="ui-todo-mark" data-state="done" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>First project<span class="ui-visually-hidden"> (Done)</span>
+</a>
+</li>
+</ol>
+</div>
+</section>
+<div class="ui-infra-cols">
+<section class="ui-card" aria-labelledby="infra-servers">
+<div class="ui-card-h">
+<h2 id="infra-servers" class="ui-card-title">Servers</h2>
+<div class="ui-card-action">
+<a href="/teams/1/servers" class="ui-button ui-button-outline ui-button-sm">All servers</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="ui-infra-list">
+<li class="ui-infra-server" aria-labelledby="infra-server-10">
+<div class="ui-infra-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<div class="ui-infra-title">
+<h3 id="infra-server-10" class="ui-row-name">
+<a href="/teams/1/servers/10">edge-fra</a>
+</h3>
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</div>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+<p class="ui-err">ssh: connection refused</p>
+</div>
+</div>
+<div class="ui-infra-meters">
+<p class="ui-row-sub">No readings yet.</p>
+<span class="ui-infra-note">2 resources</span>
+</div>
+<details class="ui-infra-more">
+<summary>Details<span class="ui-visually-hidden"> of edge-fra</span>
+</summary>
+<dl class="ui-infra-facts">
+<div>
+<dt>Proxy</dt>
+<dd>
+<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>
+<span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</dd>
+</div>
+<div>
+<dt>Scanner</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Scanning on</span>
+<span class="ui-infra-note">Database downloads with the first scan</span>
+</dd>
+</div>
+</dl>
+<div class="ui-infra-res">
+<div class="ui-infra-proj">
+<h3 class="ui-infra-proj-name">
+<a href="/teams/1/projects/1">Shop</a>
+</h3>
+<div class="ui-infra-env">
+<span class="ui-infra-env-name">Staging</span>
+<ul class="ui-infra-chips" aria-label="Staging in Shop">
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/3">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Pending</span>
+</span>preview</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/databases/3">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>legacy</a>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</details>
+</li>
+<li class="ui-infra-server" aria-labelledby="infra-server-1">
+<div class="ui-infra-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<div class="ui-infra-title">
+<h3 id="infra-server-1" class="ui-row-name">
+<a href="/teams/1/servers/1">local</a>
+</h3>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+</div>
+<div class="ui-infra-meters">
+<p class="ui-row-sub">No readings yet.</p>
+<span class="ui-infra-note">10 resources</span>
+</div>
+<details class="ui-infra-more">
+<summary>Details<span class="ui-visually-hidden"> of local</span>
+</summary>
+<dl class="ui-infra-facts">
+<div>
+<dt>Proxy</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Traefik running</span>
+<span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>
+<ul class="ui-infra-chips" aria-label="Networks on local">
+<li>
+<a class="ui-infra-chip" title="Shared network, no outbound access" href="/teams/1/infrastructure/networks#server-1">backplane<span class="ui-infra-count">1</span>
+</a>
+</li>
+</ul>
+</dd>
+</div>
+<div>
+<dt>Scanner</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Scanning on</span>
+<span class="ui-infra-note">Database downloads with the first scan</span>
+</dd>
+</div>
+</dl>
+<div class="ui-infra-res">
+<div class="ui-infra-proj">
+<h3 class="ui-infra-proj-name">
+<a href="/teams/1/projects/1">Shop</a>
+</h3>
+<div class="ui-infra-env">
+<span class="ui-infra-env-name">production</span>
+<ul class="ui-infra-chips" aria-label="production in Shop">
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/1">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>storefront</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/4">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>tools</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/apps/2">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>worker</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/buckets/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>assets</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/databases/2">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Stopped</span>
+</span>cache</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/databases/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>orders</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/models/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>assistant</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/models/2">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>coder</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/stacks/2">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>broken</a>
+</li>
+<li>
+<a class="ui-infra-chip" href="/teams/1/projects/1/stacks/1">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>observability</a>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</details>
+</li>
+<li class="ui-infra-server" aria-labelledby="infra-server-11">
+<div class="ui-infra-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<div class="ui-infra-title">
+<h3 id="infra-server-11" class="ui-row-name">
+<a href="/teams/1/servers/11">new-box</a>
+</h3>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Pending</span>
+</span>
+</div>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+</div>
+<div class="ui-infra-meters">
+<p class="ui-row-sub">No readings yet.</p>
+<span class="ui-infra-note">0 resources</span>
+</div>
+<details class="ui-infra-more">
+<summary>Details<span class="ui-visually-hidden"> of new-box</span>
+</summary>
+<dl class="ui-infra-facts">
+<div>
+<dt>Proxy</dt>
+<dd>
+<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>
+<span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</dd>
+</div>
+<div>
+<dt>Scanner</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Scanning on</span>
+<span class="ui-infra-note">Database downloads with the first scan</span>
+</dd>
+</div>
+</dl>
+<p class="ui-infra-note">Nothing runs here yet.</p>
+<p class="ui-row-sub">No readings yet.</p>
+</details>
+</li>
+</ul>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="infra-attention">
+<div class="ui-card-h">
+<h2 id="infra-attention" class="ui-card-title">Needs attention</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>edge-fra</b> is unreachable.</div>
+<a href="/teams/1/servers/10" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> edge-fra</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>legacy</b> failed.</div>
+<a href="/teams/1/projects/1/databases/3" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> legacy</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>storefront</b> failed.</div>
+<a href="/teams/1/projects/1/apps/1" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> storefront</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>worker</b> failed.</div>
+<a href="/teams/1/projects/1/apps/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> worker</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>coder</b> failed.</div>
+<a href="/teams/1/projects/1/models/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> coder</span>
+</a>
+</div>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>broken</b> failed.</div>
+<a href="/teams/1/projects/1/stacks/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> broken</span>
+</a>
+</div>
+</div>
+</section>
+</div>
+<details class="ui-card ui-infra-where">
+<summary class="ui-card-h">
+<h2 id="infra-where" class="ui-card-title">What runs where</h2>
+<span class="ui-infra-note">12 resources</span>
+</summary>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="what-runs-where-caption" id="what-runs-where">
+<table class="ui-table">
+<caption id="what-runs-where-caption" class="ui-visually-hidden">Every resource with its server, networks and address</caption>
+<thead>
+<tr>
+<th scope="col">Resource</th>
+<th scope="col">Server</th>
+<th scope="col">Networks</th>
+<th scope="col">Address</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Pending</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/3">preview</a>
+</span>
+<span class="ui-row-sub">Application · Shop / Staging</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/10">edge-fra</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://preview.10-0-0-10.sslip.io">preview.10-0-0-10.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/databases/3">legacy</a>
+</span>
+<span class="ui-row-sub">Database · Shop / Staging</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/10">edge-fra</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+</span>
+<span class="ui-row-sub">Application · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">backplane</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://storefront.127-0-0-1.sslip.io">storefront.127-0-0-1.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/4">tools</a>
+</span>
+<span class="ui-row-sub">Application · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://tools.127-0-0-1.sslip.io">tools.127-0-0-1.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/apps/2">worker</a>
+</span>
+<span class="ui-row-sub">Application · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<a class="font-mono text-xs underline-offset-4 hover:underline" href="http://worker.127-0-0-1.sslip.io">worker.127-0-0-1.sslip.io</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/buckets/1">assets</a>
+</span>
+<span class="ui-row-sub">Storage bucket · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Stopped</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/databases/2">cache</a>
+</span>
+<span class="ui-row-sub">Database · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/databases/1">orders</a>
+</span>
+<span class="ui-row-sub">Database · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/models/1">assistant</a>
+</span>
+<span class="ui-row-sub">Model · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/models/2">coder</a>
+</span>
+<span class="ui-row-sub">Model · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Failed</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/stacks/2">broken</a>
+</span>
+<span class="ui-row-sub">Stack · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-infra-what">
+<span class="ui-infra-what-name">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span class="ui-visually-hidden">Running</span>
+</span>
+<a class="font-medium underline-offset-4 hover:underline" href="/teams/1/projects/1/stacks/1">observability</a>
+</span>
+<span class="ui-row-sub">Stack · Shop / production</span>
+</span>
+</th>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td data-label="Networks">
+<span class="text-muted-foreground">None</span>
+</td>
+<td data-label="Address">
+<span class="text-muted-foreground">Internal only</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</details>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Infrastructure</h1>
+<p class="ui-lede">The servers and networks your projects run on.</p>
+</div>
+<div class="ui-page-actions">
+<a href="/teams/4/servers?add=true" class="ui-button ui-button-default">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add server</a>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/4/infrastructure" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/4/servers" class="ui-tab">Servers</a>
+<a href="/teams/4/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/4/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<dl class="ui-stats" aria-label="Infrastructure figures">
+<div>
+<dt>Servers</dt>
+<dd>0</dd>
+<dd class="ui-stats-sub">0 online</dd>
+</div>
+<div>
+<dt>Resources</dt>
+<dd>0</dd>
+<dd class="ui-stats-sub">none yet</dd>
+</div>
+<div>
+<dt>Networks</dt>
+<dd>0</dd>
+<dd class="ui-stats-sub">0 for environments, 0 others</dd>
+</div>
+<div>
+<dt>Expiring</dt>
+<dd>0</dd>
+<dd class="ui-stats-sub">TLS certificates of uptime checks</dd>
+</div>
+</dl>
+<section class="ui-card" aria-labelledby="setup-title">
+<div class="ui-card-h">
+<div>
+<h2 id="setup-title" class="ui-card-title">Set up your infrastructure</h2>
+<p class="ui-card-sub">0 of 6 steps done. Next: No server yet. Add one with a key from the vault.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/4/infrastructure/setup/dismiss')">Dismiss</button>
+<a href="/teams/4/infrastructure/setup?step=server" class="ui-button ui-button-outline">Continue setup</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ol class="ui-setup-steps" aria-label="Setup steps">
+<li>
+<a href="/teams/4/infrastructure/setup?step=server">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>Server<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+<li>
+<a href="/teams/4/infrastructure/setup?step=proxy">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>Proxy<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+<li>
+<a href="/teams/4/infrastructure/setup?step=networks">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>Networks<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+<li>
+<a href="/teams/4/infrastructure/setup?step=access">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>Access<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+<li>
+<a href="/teams/4/infrastructure/setup?step=security">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>Security<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+<li>
+<a href="/teams/4/infrastructure/setup?step=project">
+<span class="ui-todo-mark" data-state="todo" aria-hidden="true">
+</span>First project<span class="ui-visually-hidden"> (To do)</span>
+</a>
+</li>
+</ol>
+</div>
+</section>
+<div class="ui-infra">
+<section class="ui-card" aria-labelledby="infra-servers">
+<div class="ui-card-h">
+<h2 id="infra-servers" class="ui-card-title">Servers</h2>
+<div class="ui-card-action">
+<a href="/teams/4/servers" class="ui-button ui-button-outline ui-button-sm">All servers</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="ui-infra-list">
+</ul>
+</div>
+</section>
+</div>
+<section class="ui-card" aria-labelledby="infra-where">
+<div class="ui-card-h">
+<h2 id="infra-where" class="ui-card-title">What runs where</h2>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing runs yet</h2>
+<p class="ui-empty-text">A resource shows up here with its server, its networks and its address as soon as you make one.</p>
+<div class="ui-empty-act">
+<a href="/teams/4/projects" class="ui-button ui-button-default">Go to projects</a>
+</div>
+</div>
+</section>
+</div>
+</main>

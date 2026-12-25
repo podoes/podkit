@@ -1,0 +1,924 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;0 3 * * *&quot;,&quot;backup_target_id&quot;:&quot;1&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;1024&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;15432&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · PostgreSQL 17</p>
+<div class="ui-reshead-title">
+<h1>orders</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">podkit-db-1:5432</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions ui-app-compact">
+<button type="button" class="ui-button ui-button-outline ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/databases/1/terminal">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Open console</a>
+<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" command="toggle-popover" commandfor="db-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="db-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
+<div class="ui-menu-label">Database</div>
+<a class="ui-menu-item ui-app-collapsed" href="/teams/1/projects/1/databases/1/terminal">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Open console</a>
+<button type="button" class="ui-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/1" class="ui-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/1/data" class="ui-tab">Data</a>
+<a href="/teams/1/projects/1/databases/1/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/1/upgrade" class="ui-tab">Upgrade</a>
+<a href="/teams/1/projects/1/databases/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Database settings">
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/settings">General</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/quadlet" aria-current="page">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/terminal">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/advanced">Advanced</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Quadlet units</h2>
+<p class="ui-card-sub">What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid gap-3 text-sm">
+<div>
+<dt class="text-muted-foreground">Install to</dt>
+<dd class="font-mono">~/.config/containers/systemd/</dd>
+<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Start</dt>
+<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-db-1.service</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Env files</dt>
+<dd>
+<span class="font-mono">podkit-db-1.env</span> holds API_KEY, REGION, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB</dd>
+<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+</div>
+</dl>
+<p class="mt-4 text-sm">
+<a class="underline" href="/teams/1/projects/1/quadlet">Export every unit of the project, with a README</a>
+</p>
+</div>
+</div>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-0-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-0-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-env-1.network</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-env-1.network</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-env-1.network">
+<div id="quadlet-unit-0">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman network podkit-env-1, as podkit creates it.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Network]</div>
+<div class="ui-log-line" data-lv="INFO">NetworkName=podkit-env-1</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-1-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-1-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-1-data.volume</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-1-data.volume</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-1-data.volume">
+<div id="quadlet-unit-1">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman volume podkit-db-1-data. An existing volume of that name (podkit's) is used as it is.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Volume]</div>
+<div class="ui-log-line" data-lv="INFO">VolumeName=podkit-db-1-data</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-2-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-2-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-1.container</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-1.container</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-1.container">
+<div id="quadlet-unit-2">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. The container of podkit service db-1.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Unit]</div>
+<div class="ui-log-line" data-lv="INFO">Description=podkit database orders</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Container]</div>
+<div class="ui-log-line" data-lv="INFO">Image=docker.io/library/postgres:17-alpine</div>
+<div class="ui-log-line" data-lv="INFO">AutoUpdate=registry</div>
+<div class="ui-log-line" data-lv="INFO">ContainerName=podkit-db-1</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=db-1; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="DEBUG"># Variables, their values in podkit-db-1.env: API_KEY, REGION, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB</div>
+<div class="ui-log-line" data-lv="INFO">EnvironmentFile=podkit-db-1.env</div>
+<div class="ui-log-line" data-lv="INFO">Network=podkit-env-1.network:alias=podkit-db-1</div>
+<div class="ui-log-line" data-lv="INFO">PublishPort=15432:5432</div>
+<div class="ui-log-line" data-lv="INFO">Volume=podkit-db-1-data.volume:/var/lib/postgresql/data</div>
+<div class="ui-log-line" data-lv="INFO">PodmanArgs=--memory=1073741824</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Service]</div>
+<div class="ui-log-line" data-lv="INFO">Restart=always</div>
+<div class="ui-log-line" data-lv="DEBUG"># Room for the image pull on the first start.</div>
+<div class="ui-log-line" data-lv="INFO">TimeoutStartSec=900</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Install]</div>
+<div class="ui-log-line" data-lv="INFO">WantedBy=default.target</div>
+</div>
+</div>
+</section>
+</div>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono break-all">orders</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</label>
+<label class="flex cursor-pointer items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
+<p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'orders'" disabled>Delete database</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;0 3 * * *&quot;,&quot;backup_target_id&quot;:&quot;1&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;1024&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;15432&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · PostgreSQL 17</p>
+<div class="ui-reshead-title">
+<h1>orders</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions ui-app-compact">
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/1" class="ui-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/1/data" class="ui-tab">Data</a>
+<a href="/teams/1/projects/1/databases/1/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/1/upgrade" class="ui-tab">Upgrade</a>
+<a href="/teams/1/projects/1/databases/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Database settings">
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/settings">General</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/1/quadlet" aria-current="page">Quadlet</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Quadlet units</h2>
+<p class="ui-card-sub">What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid gap-3 text-sm">
+<div>
+<dt class="text-muted-foreground">Install to</dt>
+<dd class="font-mono">~/.config/containers/systemd/</dd>
+<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Start</dt>
+<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-db-1.service</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Env files</dt>
+<dd>
+<span class="font-mono">podkit-db-1.env</span> holds API_KEY, REGION, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB</dd>
+<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+</div>
+</dl>
+<p class="mt-4 text-sm">
+<a class="underline" href="/teams/1/projects/1/quadlet">Export every unit of the project, with a README</a>
+</p>
+</div>
+</div>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-0-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-0-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-env-1.network</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-env-1.network</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-env-1.network">
+<div id="quadlet-unit-0">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman network podkit-env-1, as podkit creates it.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Network]</div>
+<div class="ui-log-line" data-lv="INFO">NetworkName=podkit-env-1</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-1-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-1-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-1-data.volume</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-1-data.volume</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-1-data.volume">
+<div id="quadlet-unit-1">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman volume podkit-db-1-data. An existing volume of that name (podkit's) is used as it is.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Volume]</div>
+<div class="ui-log-line" data-lv="INFO">VolumeName=podkit-db-1-data</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-2-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-2-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-1.container</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-1.container</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-1.container">
+<div id="quadlet-unit-2">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. The container of podkit service db-1.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Unit]</div>
+<div class="ui-log-line" data-lv="INFO">Description=podkit database orders</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Container]</div>
+<div class="ui-log-line" data-lv="INFO">Image=docker.io/library/postgres:17-alpine</div>
+<div class="ui-log-line" data-lv="INFO">AutoUpdate=registry</div>
+<div class="ui-log-line" data-lv="INFO">ContainerName=podkit-db-1</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=db-1; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="DEBUG"># Variables, their values in podkit-db-1.env: API_KEY, REGION, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB</div>
+<div class="ui-log-line" data-lv="INFO">EnvironmentFile=podkit-db-1.env</div>
+<div class="ui-log-line" data-lv="INFO">Network=podkit-env-1.network:alias=podkit-db-1</div>
+<div class="ui-log-line" data-lv="INFO">PublishPort=15432:5432</div>
+<div class="ui-log-line" data-lv="INFO">Volume=podkit-db-1-data.volume:/var/lib/postgresql/data</div>
+<div class="ui-log-line" data-lv="INFO">PodmanArgs=--memory=1073741824</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Service]</div>
+<div class="ui-log-line" data-lv="INFO">Restart=always</div>
+<div class="ui-log-line" data-lv="DEBUG"># Room for the image pull on the first start.</div>
+<div class="ui-log-line" data-lv="INFO">TimeoutStartSec=900</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Install]</div>
+<div class="ui-log-line" data-lv="INFO">WantedBy=default.target</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+<!-- database_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;&quot;,&quot;backup_target_id&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · Redis 8</p>
+<div class="ui-reshead-title">
+<h1>cache</h1>
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Stopped</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">podkit-db-2:6379</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start</button>
+<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" command="toggle-popover" commandfor="db-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="db-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
+<div class="ui-menu-label">Database</div>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/2" class="ui-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/2/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/2/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/2/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/2/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Database settings">
+<a class="ui-range-link" href="/teams/1/projects/1/databases/2/settings">General</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/2/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/2/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/2/quadlet" aria-current="page">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/2/terminal">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/2/advanced">Advanced</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Quadlet units</h2>
+<p class="ui-card-sub">What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid gap-3 text-sm">
+<div>
+<dt class="text-muted-foreground">Install to</dt>
+<dd class="font-mono">~/.config/containers/systemd/</dd>
+<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Start</dt>
+<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-db-2.service</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Env files</dt>
+<dd>
+<span class="font-mono">podkit-db-2.env</span> holds API_KEY, REGION, REDIS_PASSWORD</dd>
+<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+</div>
+</dl>
+<p class="mt-4 text-sm">
+<a class="underline" href="/teams/1/projects/1/quadlet">Export every unit of the project, with a README</a>
+</p>
+</div>
+</div>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-0-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-0-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-env-1.network</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-env-1.network</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-env-1.network">
+<div id="quadlet-unit-0">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman network podkit-env-1, as podkit creates it.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Network]</div>
+<div class="ui-log-line" data-lv="INFO">NetworkName=podkit-env-1</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-1-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-1-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-2-data.volume</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-2-data.volume</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-2-data.volume">
+<div id="quadlet-unit-1">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman volume podkit-db-2-data. An existing volume of that name (podkit's) is used as it is.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Volume]</div>
+<div class="ui-log-line" data-lv="INFO">VolumeName=podkit-db-2-data</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-2-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-2-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-2.container</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-2.container</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-2.container">
+<div id="quadlet-unit-2">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. The container of podkit service db-2.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Unit]</div>
+<div class="ui-log-line" data-lv="INFO">Description=podkit database cache</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Container]</div>
+<div class="ui-log-line" data-lv="INFO">Image=docker.io/library/redis:8-alpine</div>
+<div class="ui-log-line" data-lv="INFO">AutoUpdate=registry</div>
+<div class="ui-log-line" data-lv="INFO">ContainerName=podkit-db-2</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=db-2; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="INFO">Exec=sh -c &quot;exec redis-server --requirepass \&quot;$REDIS_PASSWORD\&quot; --appendonly yes&quot;</div>
+<div class="ui-log-line" data-lv="DEBUG"># Variables, their values in podkit-db-2.env: API_KEY, REGION, REDIS_PASSWORD</div>
+<div class="ui-log-line" data-lv="INFO">EnvironmentFile=podkit-db-2.env</div>
+<div class="ui-log-line" data-lv="INFO">Network=podkit-env-1.network:alias=podkit-db-2</div>
+<div class="ui-log-line" data-lv="INFO">Volume=podkit-db-2-data.volume:/data</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Service]</div>
+<div class="ui-log-line" data-lv="INFO">Restart=always</div>
+<div class="ui-log-line" data-lv="DEBUG"># Room for the image pull on the first start.</div>
+<div class="ui-log-line" data-lv="INFO">TimeoutStartSec=900</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Install]</div>
+<div class="ui-log-line" data-lv="INFO">WantedBy=default.target</div>
+</div>
+</div>
+</section>
+</div>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono break-all">cache</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</label>
+<label class="flex cursor-pointer items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
+<p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'cache'" disabled>Delete database</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- database_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;&quot;,&quot;backup_target_id&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="mysql" data-tint="teal">My</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · MySQL 8.4</p>
+<div class="ui-reshead-title">
+<h1>legacy</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">podkit-db-3:3306</span>
+<span>edge-fra</span>
+</div>
+<p class="ui-reshead-note">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<span>image pull failed</span>
+</p>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start</button>
+<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" command="toggle-popover" commandfor="db-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="db-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
+<div class="ui-menu-label">Database</div>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/3" class="ui-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/3/data" class="ui-tab">Data</a>
+<a href="/teams/1/projects/1/databases/3/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/3/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/3/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/3/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Database settings">
+<a class="ui-range-link" href="/teams/1/projects/1/databases/3/settings">General</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/3/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/3/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/3/quadlet" aria-current="page">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/3/terminal">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/databases/3/advanced">Advanced</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Quadlet units</h2>
+<p class="ui-card-sub">What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid gap-3 text-sm">
+<div>
+<dt class="text-muted-foreground">Install to</dt>
+<dd class="font-mono">~/.config/containers/systemd/</dd>
+<dd class="text-xs text-muted-foreground">On server edge-fra, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Start</dt>
+<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-db-3.service</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Env files</dt>
+<dd>
+<span class="font-mono">podkit-db-3.env</span> holds REGION, MYSQL_ROOT_PASSWORD, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE</dd>
+<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+</div>
+</dl>
+<p class="mt-4 text-sm">
+<a class="underline" href="/teams/1/projects/1/quadlet">Export every unit of the project, with a README</a>
+</p>
+</div>
+</div>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-0-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-0-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-env-3.network</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-env-3.network</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-env-3.network">
+<div id="quadlet-unit-0">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman network podkit-env-3, as podkit creates it.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Network]</div>
+<div class="ui-log-line" data-lv="INFO">NetworkName=podkit-env-3</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-1-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-1-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-3-data.volume</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-3-data.volume</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-3-data.volume">
+<div id="quadlet-unit-1">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman volume podkit-db-3-data. An existing volume of that name (podkit's) is used as it is.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Volume]</div>
+<div class="ui-log-line" data-lv="INFO">VolumeName=podkit-db-3-data</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-2-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-2-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-db-3.container</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-db-3.container</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-db-3.container">
+<div id="quadlet-unit-2">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. The container of podkit service db-3.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Unit]</div>
+<div class="ui-log-line" data-lv="INFO">Description=podkit database legacy</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Container]</div>
+<div class="ui-log-line" data-lv="INFO">Image=docker.io/library/mysql:8.4</div>
+<div class="ui-log-line" data-lv="INFO">AutoUpdate=registry</div>
+<div class="ui-log-line" data-lv="INFO">ContainerName=podkit-db-3</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=db-3; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="DEBUG"># Variables, their values in podkit-db-3.env: REGION, MYSQL_ROOT_PASSWORD, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE</div>
+<div class="ui-log-line" data-lv="INFO">EnvironmentFile=podkit-db-3.env</div>
+<div class="ui-log-line" data-lv="INFO">Network=podkit-env-3.network:alias=podkit-db-3</div>
+<div class="ui-log-line" data-lv="INFO">Volume=podkit-db-3-data.volume:/var/lib/mysql</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Service]</div>
+<div class="ui-log-line" data-lv="INFO">Restart=always</div>
+<div class="ui-log-line" data-lv="DEBUG"># Room for the image pull on the first start.</div>
+<div class="ui-log-line" data-lv="INFO">TimeoutStartSec=900</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Install]</div>
+<div class="ui-log-line" data-lv="INFO">WantedBy=default.target</div>
+</div>
+</div>
+</section>
+</div>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono break-all">legacy</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</label>
+<label class="flex cursor-pointer items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
+<p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'legacy'" disabled>Delete database</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

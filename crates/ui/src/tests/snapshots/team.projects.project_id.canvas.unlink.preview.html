@@ -1,0 +1,22 @@
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast role="alert">
+<span class="ui-toast-ic ui-toast-ic-err">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">That link no longer exists</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+

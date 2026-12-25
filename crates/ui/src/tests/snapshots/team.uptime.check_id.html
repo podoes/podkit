@@ -1,0 +1,522 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;enabled&quot;:true,&quot;expected_status&quot;:200,&quot;host&quot;:&quot;&quot;,&quot;interval_secs&quot;:60,&quot;keyword&quot;:&quot;&quot;,&quot;kind&quot;:&quot;http&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;name&quot;:&quot;storefront&quot;,&quot;port&quot;:443,&quot;status_name&quot;:&quot;&quot;,&quot;status_visible&quot;:true,&quot;timeout_secs&quot;:10,&quot;tls_skip_verify&quot;:false,&quot;tls_warn_days&quot;:14,&quot;url&quot;:&quot;https://shop.example.com&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>storefront</h1>
+<p class="ui-lede">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Up</span>
+</span>
+</p>
+</div>
+<div class="flex flex-wrap gap-2">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/uptime/1/run')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Check now</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="delete-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-check-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-b">
+<dl class="ui-dest-facts">
+<dt>Address</dt>
+<dd class="ui-mono">https://shop.example.com</dd>
+<dt>Every</dt>
+<dd>60 s, gives up after 10 s</dd>
+<dt>Expects</dt>
+<dd>status 200, GET</dd>
+<dt>State</dt>
+<dd>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Up</span>
+</span> since <time datetime="DATE" title="DATE">3 d ago</time>
+</dd>
+<dt>Last run</dt>
+<dd>
+<time datetime="DATE" title="DATE">2 h ago</time>, 42 ms</dd>
+<dt>Added by</dt>
+<dd>a team member</dd>
+</dl>
+</div>
+</div>
+<section id="uptime-metrics" aria-labelledby="uptime-metrics-title" class="flex flex-col gap-4" data-signals="{_tables: false}" data-on-interval__duration.30s="document.hidden || @get('/teams/1/uptime/1/chart?range=24h')" data-on:visibilitychange__window="document.hidden || @get('/teams/1/uptime/1/chart?range=24h')">
+<div class="ui-range-bar">
+<h2 id="uptime-metrics-title" class="ui-sec-h">Metrics</h2>
+<div class="ui-range-tools">
+<nav aria-label="Time range" class="ui-range">
+<a href="/teams/1/uptime/1?range=1h" class="ui-range-link">1h</a>
+<a href="/teams/1/uptime/1?range=24h" class="ui-range-link" aria-current="true">24h</a>
+<a href="/teams/1/uptime/1?range=7d" class="ui-range-link">7d</a>
+</nav>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
+</div>
+</div>
+<div id="metrics-body" class="flex flex-col gap-4">
+<div class="grid gap-x-8 gap-y-8 lg:grid-cols-2" data-class="{'lg:grid-cols-2': !$_tables}">
+<figure id="chart-latency" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-latency-title" class="text-sm font-medium">Response time</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-2" aria-hidden="true">
+</span>Response time</span>
+</div>
+</figcaption>
+<p id="chart-latency-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+</div>
+<p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Incidents</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">No incidents. A check goes down after 3 failed runs in a row.</p>
+</div>
+</div>
+<div class="ui-card">
+<form id="uptime-edit" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/1/edit')">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Settings</h2>
+<p class="ui-card-sub">Changing the address starts the check over.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+</label>
+<label class="ui-label">Type<select class="ui-field ui-select" data-bind:kind>
+<option value="http" selected>HTTP(S) request</option>
+<option value="tcp">TCP connection</option>
+</select>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="$kind == 'http'" style="">
+<label class="ui-label">URL<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
+<span class="ui-hint">Do not put a password or token in the address: it is shown to everyone on the team.</span>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Method<select class="ui-field ui-select" data-bind:method>
+<option value="GET">GET</option>
+<option value="HEAD">HEAD</option>
+</select>
+</label>
+<label class="ui-label">Expected status<input class="ui-field" type="number" min="0" max="599" data-bind:expected_status>
+<span class="ui-hint">0 accepts anything below 400.</span>
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Keyword (optional)<input class="ui-field" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
+<span class="ui-hint">The answer must contain it. Needs GET.</span>
+</label>
+<label class="ui-label">Warn before the certificate expires (days)<input class="ui-field" type="number" min="0" max="90" data-bind:tls_warn_days>
+<span class="ui-hint">HTTPS only. 0 turns the warning off.</span>
+</label>
+</div>
+<div class="flex flex-col gap-1">
+<div class="ui-check">
+<input id="chk-skip-tls" type="checkbox" class="ui-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
+<label for="chk-skip-tls" class="cursor-pointer">Skip TLS verification</label>
+</div>
+<span id="skip-tls-hint" class="ui-hint">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
+</div>
+</div>
+<div class="ui-pair" data-show="$kind == 'tcp'" style="display: none">
+<label class="ui-label">Host<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
+</label>
+<label class="ui-label">Port<input class="ui-field" type="number" min="1" max="65535" data-bind:port>
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Check every (seconds)<input class="ui-field" type="number" min="30" max="86400" required data-bind:interval_secs>
+<span class="ui-hint">30 at the least.</span>
+</label>
+<label class="ui-label">Give up after (seconds)<input class="ui-field" type="number" min="1" max="60" required data-bind:timeout_secs>
+</label>
+</div>
+<div class="ui-check">
+<input id="chk-enabled" type="checkbox" class="ui-checkbox" data-bind:enabled>
+<label for="chk-enabled" class="cursor-pointer">Run this check</label>
+</div>
+<fieldset class="flex flex-col gap-3">
+<legend class="text-sm font-medium">Public status page</legend>
+<div class="ui-check">
+<input id="chk-visible" type="checkbox" class="ui-checkbox" data-bind:status_visible>
+<label for="chk-visible" class="cursor-pointer">Show this check on the status page</label>
+</div>
+<label class="ui-label">Name on the status page<input class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
+<span class="ui-hint">The page shows this name, the state and the uptime, never the address.</span>
+</label>
+</fieldset>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {name: $name, kind: $kind, url: $url, method: $method, expected_status: $expected_status, keyword: $keyword, host: $host, port: $port, timeout_secs: $timeout_secs, interval_secs: $interval_secs, tls_warn_days: $tls_warn_days, tls_skip_verify: $tls_skip_verify, enabled: $enabled, status_visible: $status_visible, status_name: $status_name})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($name !== $_initial.name || $kind !== $_initial.kind || $url !== $_initial.url || $method !== $_initial.method || $expected_status !== $_initial.expected_status || $keyword !== $_initial.keyword || $host !== $_initial.host || $port !== $_initial.port || $timeout_secs !== $_initial.timeout_secs || $interval_secs !== $_initial.interval_secs || $tls_warn_days !== $_initial.tls_warn_days || $tls_skip_verify !== $_initial.tls_skip_verify || $enabled !== $_initial.enabled || $status_visible !== $_initial.status_visible || $status_name !== $_initial.status_name)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$name !== $_initial.name, $kind !== $_initial.kind, $url !== $_initial.url, $method !== $_initial.method, $expected_status !== $_initial.expected_status, $keyword !== $_initial.keyword, $host !== $_initial.host, $port !== $_initial.port, $timeout_secs !== $_initial.timeout_secs, $interval_secs !== $_initial.interval_secs, $tls_warn_days !== $_initial.tls_warn_days, $tls_skip_verify !== $_initial.tls_skip_verify, $enabled !== $_initial.enabled, $status_visible !== $_initial.status_visible, $status_name !== $_initial.status_name].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$name = $_initial.name; $kind = $_initial.kind; $url = $_initial.url; $method = $_initial.method; $expected_status = $_initial.expected_status; $keyword = $_initial.keyword; $host = $_initial.host; $port = $_initial.port; $timeout_secs = $_initial.timeout_secs; $interval_secs = $_initial.interval_secs; $tls_warn_days = $_initial.tls_warn_days; $tls_skip_verify = $_initial.tls_skip_verify; $enabled = $_initial.enabled; $status_visible = $_initial.status_visible; $status_name = $_initial.status_name; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+<dialog id="delete-check-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-check-dialog-title" aria-describedby="delete-check-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-check-dialog-title" class="ui-dialog-title">Delete this check?</h2>
+<p id="delete-check-dialog-description" class="ui-dialog-desc">Its history and incidents go with it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all">storefront</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/uptime/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete check</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;enabled&quot;:true,&quot;expected_status&quot;:200,&quot;host&quot;:&quot;&quot;,&quot;interval_secs&quot;:60,&quot;keyword&quot;:&quot;&quot;,&quot;kind&quot;:&quot;http&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;name&quot;:&quot;storefront&quot;,&quot;port&quot;:443,&quot;status_name&quot;:&quot;&quot;,&quot;status_visible&quot;:true,&quot;timeout_secs&quot;:10,&quot;tls_skip_verify&quot;:false,&quot;tls_warn_days&quot;:14,&quot;url&quot;:&quot;https://shop.example.com&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>storefront</h1>
+<p class="ui-lede">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Up</span>
+</span>
+</p>
+</div>
+<div class="flex flex-wrap gap-2">
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-b">
+<dl class="ui-dest-facts">
+<dt>Address</dt>
+<dd class="ui-mono">https://shop.example.com</dd>
+<dt>Every</dt>
+<dd>60 s, gives up after 10 s</dd>
+<dt>Expects</dt>
+<dd>status 200, GET</dd>
+<dt>State</dt>
+<dd>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Up</span>
+</span> since <time datetime="DATE" title="DATE">3 d ago</time>
+</dd>
+<dt>Last run</dt>
+<dd>
+<time datetime="DATE" title="DATE">2 h ago</time>, 42 ms</dd>
+<dt>Added by</dt>
+<dd>a team member</dd>
+</dl>
+</div>
+</div>
+<section id="uptime-metrics" aria-labelledby="uptime-metrics-title" class="flex flex-col gap-4" data-signals="{_tables: false}" data-on-interval__duration.30s="document.hidden || @get('/teams/1/uptime/1/chart?range=24h')" data-on:visibilitychange__window="document.hidden || @get('/teams/1/uptime/1/chart?range=24h')">
+<div class="ui-range-bar">
+<h2 id="uptime-metrics-title" class="ui-sec-h">Metrics</h2>
+<div class="ui-range-tools">
+<nav aria-label="Time range" class="ui-range">
+<a href="/teams/1/uptime/1?range=1h" class="ui-range-link">1h</a>
+<a href="/teams/1/uptime/1?range=24h" class="ui-range-link" aria-current="true">24h</a>
+<a href="/teams/1/uptime/1?range=7d" class="ui-range-link">7d</a>
+</nav>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
+</div>
+</div>
+<div id="metrics-body" class="flex flex-col gap-4">
+<div class="grid gap-x-8 gap-y-8 lg:grid-cols-2" data-class="{'lg:grid-cols-2': !$_tables}">
+<figure id="chart-latency" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-latency-title" class="text-sm font-medium">Response time</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-2" aria-hidden="true">
+</span>Response time</span>
+</div>
+</figcaption>
+<p id="chart-latency-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+</div>
+<p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Incidents</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">No incidents. A check goes down after 3 failed runs in a row.</p>
+</div>
+</div>
+</div>
+</main>
+<!-- check_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;enabled&quot;:false,&quot;expected_status&quot;:200,&quot;host&quot;:&quot;mail.example.com&quot;,&quot;interval_secs&quot;:60,&quot;keyword&quot;:&quot;&quot;,&quot;kind&quot;:&quot;tcp&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;name&quot;:&quot;smtp&quot;,&quot;port&quot;:25,&quot;status_name&quot;:&quot;&quot;,&quot;status_visible&quot;:false,&quot;timeout_secs&quot;:10,&quot;tls_skip_verify&quot;:false,&quot;tls_warn_days&quot;:14,&quot;url&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>smtp</h1>
+<p class="ui-lede">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Down</span>
+</span> <span class="ui-tag ui-tag-neutral">Paused</span>
+</p>
+</div>
+<div class="flex flex-wrap gap-2">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/uptime/2/run')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Check now</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="delete-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-check-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-b">
+<dl class="ui-dest-facts">
+<dt>Address</dt>
+<dd class="ui-mono">mail.example.com:25</dd>
+<dt>Every</dt>
+<dd>60 s, gives up after 10 s</dd>
+<dt>State</dt>
+<dd>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Down</span>
+</span> since <time datetime="DATE" title="DATE">1 d ago</time>
+</dd>
+<dt>Last run</dt>
+<dd>
+<time datetime="DATE" title="DATE">2 h ago</time>
+</dd>
+<dt>Last error</dt>
+<dd>connection refused</dd>
+<dt>Added by</dt>
+<dd>a team member</dd>
+</dl>
+</div>
+</div>
+<section id="uptime-metrics" aria-labelledby="uptime-metrics-title" class="flex flex-col gap-4" data-signals="{_tables: false}" data-on-interval__duration.30s="document.hidden || @get('/teams/1/uptime/2/chart?range=24h')" data-on:visibilitychange__window="document.hidden || @get('/teams/1/uptime/2/chart?range=24h')">
+<div class="ui-range-bar">
+<h2 id="uptime-metrics-title" class="ui-sec-h">Metrics</h2>
+<div class="ui-range-tools">
+<nav aria-label="Time range" class="ui-range">
+<a href="/teams/1/uptime/2?range=1h" class="ui-range-link">1h</a>
+<a href="/teams/1/uptime/2?range=24h" class="ui-range-link" aria-current="true">24h</a>
+<a href="/teams/1/uptime/2?range=7d" class="ui-range-link">7d</a>
+</nav>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
+</div>
+</div>
+<div id="metrics-body" class="flex flex-col gap-4">
+<div class="grid gap-x-8 gap-y-8 lg:grid-cols-2" data-class="{'lg:grid-cols-2': !$_tables}">
+<figure id="chart-latency" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-latency-title" class="text-sm font-medium">Response time</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-2" aria-hidden="true">
+</span>Response time</span>
+</div>
+</figcaption>
+<p id="chart-latency-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+</div>
+<p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Incidents</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 grid list-none p-0">
+<li class="ui-list-row">
+<div class="ui-list-main">
+<strong>Down <time datetime="DATE" title="DATE">1 d ago</time>
+</strong>
+<p>
+<span class="ui-tag ui-tag-danger">Still down</span> · connection refused</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="ui-card">
+<form id="uptime-edit" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/2/edit')">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Settings</h2>
+<p class="ui-card-sub">Changing the address starts the check over.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+</label>
+<label class="ui-label">Type<select class="ui-field ui-select" data-bind:kind>
+<option value="http">HTTP(S) request</option>
+<option value="tcp" selected>TCP connection</option>
+</select>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="$kind == 'http'" style="display: none">
+<label class="ui-label">URL<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
+<span class="ui-hint">Do not put a password or token in the address: it is shown to everyone on the team.</span>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Method<select class="ui-field ui-select" data-bind:method>
+<option value="GET">GET</option>
+<option value="HEAD">HEAD</option>
+</select>
+</label>
+<label class="ui-label">Expected status<input class="ui-field" type="number" min="0" max="599" data-bind:expected_status>
+<span class="ui-hint">0 accepts anything below 400.</span>
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Keyword (optional)<input class="ui-field" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
+<span class="ui-hint">The answer must contain it. Needs GET.</span>
+</label>
+<label class="ui-label">Warn before the certificate expires (days)<input class="ui-field" type="number" min="0" max="90" data-bind:tls_warn_days>
+<span class="ui-hint">HTTPS only. 0 turns the warning off.</span>
+</label>
+</div>
+<div class="flex flex-col gap-1">
+<div class="ui-check">
+<input id="chk-skip-tls" type="checkbox" class="ui-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
+<label for="chk-skip-tls" class="cursor-pointer">Skip TLS verification</label>
+</div>
+<span id="skip-tls-hint" class="ui-hint">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
+</div>
+</div>
+<div class="ui-pair" data-show="$kind == 'tcp'" style="">
+<label class="ui-label">Host<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
+</label>
+<label class="ui-label">Port<input class="ui-field" type="number" min="1" max="65535" data-bind:port>
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Check every (seconds)<input class="ui-field" type="number" min="30" max="86400" required data-bind:interval_secs>
+<span class="ui-hint">30 at the least.</span>
+</label>
+<label class="ui-label">Give up after (seconds)<input class="ui-field" type="number" min="1" max="60" required data-bind:timeout_secs>
+</label>
+</div>
+<div class="ui-check">
+<input id="chk-enabled" type="checkbox" class="ui-checkbox" data-bind:enabled>
+<label for="chk-enabled" class="cursor-pointer">Run this check</label>
+</div>
+<fieldset class="flex flex-col gap-3">
+<legend class="text-sm font-medium">Public status page</legend>
+<div class="ui-check">
+<input id="chk-visible" type="checkbox" class="ui-checkbox" data-bind:status_visible>
+<label for="chk-visible" class="cursor-pointer">Show this check on the status page</label>
+</div>
+<label class="ui-label">Name on the status page<input class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
+<span class="ui-hint">The page shows this name, the state and the uptime, never the address.</span>
+</label>
+</fieldset>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {name: $name, kind: $kind, url: $url, method: $method, expected_status: $expected_status, keyword: $keyword, host: $host, port: $port, timeout_secs: $timeout_secs, interval_secs: $interval_secs, tls_warn_days: $tls_warn_days, tls_skip_verify: $tls_skip_verify, enabled: $enabled, status_visible: $status_visible, status_name: $status_name})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($name !== $_initial.name || $kind !== $_initial.kind || $url !== $_initial.url || $method !== $_initial.method || $expected_status !== $_initial.expected_status || $keyword !== $_initial.keyword || $host !== $_initial.host || $port !== $_initial.port || $timeout_secs !== $_initial.timeout_secs || $interval_secs !== $_initial.interval_secs || $tls_warn_days !== $_initial.tls_warn_days || $tls_skip_verify !== $_initial.tls_skip_verify || $enabled !== $_initial.enabled || $status_visible !== $_initial.status_visible || $status_name !== $_initial.status_name)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$name !== $_initial.name, $kind !== $_initial.kind, $url !== $_initial.url, $method !== $_initial.method, $expected_status !== $_initial.expected_status, $keyword !== $_initial.keyword, $host !== $_initial.host, $port !== $_initial.port, $timeout_secs !== $_initial.timeout_secs, $interval_secs !== $_initial.interval_secs, $tls_warn_days !== $_initial.tls_warn_days, $tls_skip_verify !== $_initial.tls_skip_verify, $enabled !== $_initial.enabled, $status_visible !== $_initial.status_visible, $status_name !== $_initial.status_name].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$name = $_initial.name; $kind = $_initial.kind; $url = $_initial.url; $method = $_initial.method; $expected_status = $_initial.expected_status; $keyword = $_initial.keyword; $host = $_initial.host; $port = $_initial.port; $timeout_secs = $_initial.timeout_secs; $interval_secs = $_initial.interval_secs; $tls_warn_days = $_initial.tls_warn_days; $tls_skip_verify = $_initial.tls_skip_verify; $enabled = $_initial.enabled; $status_visible = $_initial.status_visible; $status_name = $_initial.status_name; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+<dialog id="delete-check-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-check-dialog-title" aria-describedby="delete-check-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-check-dialog-title" class="ui-dialog-title">Delete this check?</h2>
+<p id="delete-check-dialog-description" class="ui-dialog-desc">Its history and incidents go with it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all">smtp</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/uptime/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete check</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

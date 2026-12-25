@@ -1,0 +1,174 @@
+event: datastar-patch-elements
+data: elements <div id="deployment-status" class="flex flex-col gap-4">
+<div class="ui-box-head">
+<div>
+<h2 class="ui-box-title">Deployment 0123456</h2>
+<p class="ui-box-sub">Deployed by hand</p>
+</div>
+</div>
+<dl class="ui-facts ui-facts-row" aria-label="Deployment #1">
+<div>
+<dt>Status</dt>
+<dd>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</dd>
+</div>
+<div>
+<dt>Trigger</dt>
+<dd>Manual</dd>
+</div>
+<div>
+<dt>Commit</dt>
+<dd>
+<code>0123456</code>
+</dd>
+</div>
+<div>
+<dt>Started</dt>
+<dd>DATE</dd>
+</div>
+<div>
+<dt>Duration</dt>
+<dd>1m 30s</dd>
+</div>
+</dl>
+<p id="scan-line-deployment-1" class="ui-meta" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span>Scanned: 1 critical (1 act now)</span>
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>storefront</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</p>
+<p class="ui-head-ref">shop/storefront @ main</p>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="deployment-status" class="flex flex-col gap-4">
+<div class="ui-box-head">
+<div>
+<h2 class="ui-box-title">Deployment 0123456</h2>
+<p class="ui-box-sub">Deployed by hand</p>
+</div>
+</div>
+<dl class="ui-facts ui-facts-row" aria-label="Deployment #1">
+<div>
+<dt>Status</dt>
+<dd>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</dd>
+</div>
+<div>
+<dt>Trigger</dt>
+<dd>Manual</dd>
+</div>
+<div>
+<dt>Commit</dt>
+<dd>
+<code>0123456</code>
+</dd>
+</div>
+<div>
+<dt>Started</dt>
+<dd>DATE</dd>
+</div>
+<div>
+<dt>Duration</dt>
+<dd>1m 30s</dd>
+</div>
+</dl>
+<p id="scan-line-deployment-1" class="ui-meta" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span>Scanned: 1 critical (1 act now)</span>
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>storefront</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</p>
+<p class="ui-head-ref">shop/storefront @ main</p>
+</div>
+</div>
+
+
+<!-- app_id 2: 200 -->
+event: datastar-patch-signals
+data: signals {"_action_error":"That no longer exists."}
+
+

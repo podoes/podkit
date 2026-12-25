@@ -1,0 +1,442 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Sandboxes</h1>
+<p class="ui-lede">Short-lived containers for code you don't trust: something an AI wrote, a script from an issue. No network by default, gone when time runs out.</p>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Sandboxes</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="sandboxes-caption" id="sandboxes">
+<table class="ui-table">
+<caption id="sandboxes-caption" class="ui-visually-hidden">Sandboxes</caption>
+<thead>
+<tr>
+<th scope="col">Sandbox</th>
+<th scope="col">Image</th>
+<th scope="col">Started by</th>
+<th scope="col">Network</th>
+<th scope="col">Time left</th>
+<th scope="col">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="underline underline-offset-4" href="/teams/1/sandboxes/1">scratchpad</a>
+</th>
+<td data-label="Image">
+<span class="ui-mono break-all">python:3.13</span>
+</td>
+<td data-label="Started by">alice</td>
+<td data-label="Network">
+<span class="ui-tag ui-tag-neutral">None</span>
+</td>
+<td data-label="Time left">59 min</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="underline underline-offset-4" href="/teams/1/sandboxes/2">old-run</a>
+</th>
+<td data-label="Image">
+<span class="ui-mono break-all">node:24</span>
+</td>
+<td data-label="Started by">alice</td>
+<td data-label="Network">
+<span class="ui-tag ui-tag-warning">Open</span>
+</td>
+<td data-label="Time left">
+<span class="text-muted-foreground">–</span>
+</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Expired</span>
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">New sandbox</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form id="new-sandbox" class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;pypi.org\nfiles.pythonhosted.org\nregistry.npmjs.org\nindex.crates.io\nstatic.crates.io&quot;,&quot;sb_env&quot;:&quot;&quot;,&quot;sb_image&quot;:&quot;&quot;,&quot;sb_inject&quot;:&quot;&quot;,&quot;sb_lifetime&quot;:&quot;3600&quot;,&quot;sb_name&quot;:&quot;&quot;,&quot;sb_network&quot;:&quot;none&quot;,&quot;sb_runtime&quot;:&quot;&quot;,&quot;sb_server&quot;:&quot;10&quot;,&quot;sb_size&quot;:&quot;0.5/512&quot;,&quot;sb_template&quot;:&quot;python&quot;,&quot;sb_tmpfs&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes')">
+<div class="ui-later-row">
+<label class="ui-label">Image<select class="ui-field ui-select" data-bind="sb_template">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="base">base</option>
+<option value="python">python</option>
+<option value="node">node</option>
+<option value="bun">bun</option>
+<option value="go">go</option>
+<option value="rust">rust</option>
+<option value="alpine">alpine</option>
+<option value="">Another image</option>
+</select>
+</label>
+<label class="ui-label">Lifetime<select class="ui-field ui-select" data-bind="sb_lifetime">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="900">15 minutes</option>
+<option value="3600">1 hour</option>
+<option value="14400">4 hours</option>
+<option value="86400">24 hours</option>
+</select>
+</label>
+<label class="ui-label">Size<select class="ui-field ui-select" data-bind="sb_size">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="0.5/512">0.5 vCPU · 512 MB</option>
+<option value="1/1024">1 vCPU · 1 GB</option>
+<option value="2/4096">2 vCPU · 4 GB</option>
+</select>
+</label>
+</div>
+<label class="ui-label" data-show="$sb_template === ''" style="display: none">Image reference<input class="ui-field font-mono" type="text" maxlength="255" placeholder="docker.io/library/ruby:3.4-slim" autocomplete="off" data-bind="sb_image">
+<span class="ui-hint">Any image with <code>sh</code> and <code>sleep</code>.</span>
+</label>
+<fieldset class="ui-choice-grid">
+<legend class="ui-visually-hidden">Network</legend>
+<label class="ui-choice">
+<input type="radio" name="network" value="none" checked data-bind="sb_network">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">No network</span>
+<span class="text-xs text-muted-foreground">Can't reach anything.</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="network" value="allowlist" data-bind="sb_network">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Listed hosts only</span>
+<span class="text-xs text-muted-foreground">Through a proxy, to the names below.</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="network" value="open" data-bind="sb_network">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Open</span>
+<span class="text-xs text-muted-foreground">The public internet. Never private addresses or this server.</span>
+</span>
+</label>
+</fieldset>
+<div class="flex flex-col gap-4" data-show="$sb_network === 'allowlist'" style="display: none">
+<label class="ui-label">Allowed hosts<textarea class="ui-field font-mono" rows="5" spellcheck="false" data-bind="sb_allow">
+</textarea>
+<span class="ui-hint">One per line: <code>api.example.com</code>, <code>*.example.com</code> for the names below it, and <code>:port</code> for another than 443 and 80.</span>
+</label>
+<label class="ui-label">Secrets the sandbox uses without reading<textarea class="ui-field font-mono" rows="2" spellcheck="false" placeholder="TOKEN api.github.com Authorization" data-bind="sb_inject">
+</textarea>
+<span class="ui-hint">One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host.</span>
+</label>
+</div>
+<div class="ui-later-row">
+<label class="ui-label">Server<select class="ui-field ui-select" data-bind="sb_server">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="10">edge-fra</option>
+<option value="1">local</option>
+<option value="11">new-box</option>
+</select>
+</label>
+<label class="ui-label">Runtime class<select class="ui-field ui-select" data-bind="sb_runtime">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">The server's default</option>
+<option value="crun">crun</option>
+<option value="runc">runc</option>
+<option value="runsc">runsc</option>
+</select>
+</label>
+<label class="ui-label">Name<input class="ui-field" type="text" maxlength="60" placeholder="sb-7k2q" autocomplete="off" data-bind="sb_name">
+</label>
+</div>
+<p class="ui-hint" data-show="$sb_runtime !== 'runsc'">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+<p class="ui-hint" data-show="$sb_runtime === 'runsc'" style="display: none">gVisor: the sandbox's system calls go to a kernel in user space. podkit has not proved this class, so treat the host's kernel as shared.</p>
+<label class="flex items-center gap-2 text-sm">
+<input type="checkbox" data-bind="sb_tmpfs">A 256 MB in-memory workspace at /workspace</label>
+<label class="ui-label">Variables<textarea class="ui-field font-mono" rows="2" spellcheck="false" placeholder="KEY=value" data-bind="sb_env">
+</textarea>
+<span class="ui-hint">One per line. Whatever runs in the sandbox can read them.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end gap-2">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start sandbox</button>
+</div>
+<p class="ui-hint" data-show="$_busy" style="display: none" role="status">Starting. Pulling an image can take a few minutes.</p>
+</form>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Sandboxes</h1>
+<p class="ui-lede">Short-lived containers for code you don't trust: something an AI wrote, a script from an issue. No network by default, gone when time runs out.</p>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Sandboxes</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="sandboxes-caption" id="sandboxes">
+<table class="ui-table">
+<caption id="sandboxes-caption" class="ui-visually-hidden">Sandboxes</caption>
+<thead>
+<tr>
+<th scope="col">Sandbox</th>
+<th scope="col">Image</th>
+<th scope="col">Started by</th>
+<th scope="col">Network</th>
+<th scope="col">Time left</th>
+<th scope="col">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="underline underline-offset-4" href="/teams/1/sandboxes/1">scratchpad</a>
+</th>
+<td data-label="Image">
+<span class="ui-mono break-all">python:3.13</span>
+</td>
+<td data-label="Started by">alice</td>
+<td data-label="Network">
+<span class="ui-tag ui-tag-neutral">None</span>
+</td>
+<td data-label="Time left">59 min</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="underline underline-offset-4" href="/teams/1/sandboxes/2">old-run</a>
+</th>
+<td data-label="Image">
+<span class="ui-mono break-all">node:24</span>
+</td>
+<td data-label="Started by">alice</td>
+<td data-label="Network">
+<span class="ui-tag ui-tag-warning">Open</span>
+</td>
+<td data-label="Time left">
+<span class="text-muted-foreground">–</span>
+</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Expired</span>
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Sandboxes</h1>
+<p class="ui-lede">Short-lived containers for code you don't trust: something an AI wrote, a script from an issue. No network by default, gone when time runs out.</p>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Sandboxes</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No sandboxes</h2>
+<p class="ui-empty-text">Start one here, or let an MCP client make one with sandbox_create.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">New sandbox</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form id="new-sandbox" class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;pypi.org\nfiles.pythonhosted.org\nregistry.npmjs.org\nindex.crates.io\nstatic.crates.io&quot;,&quot;sb_env&quot;:&quot;&quot;,&quot;sb_image&quot;:&quot;&quot;,&quot;sb_inject&quot;:&quot;&quot;,&quot;sb_lifetime&quot;:&quot;3600&quot;,&quot;sb_name&quot;:&quot;&quot;,&quot;sb_network&quot;:&quot;none&quot;,&quot;sb_runtime&quot;:&quot;&quot;,&quot;sb_server&quot;:&quot;&quot;,&quot;sb_size&quot;:&quot;0.5/512&quot;,&quot;sb_template&quot;:&quot;python&quot;,&quot;sb_tmpfs&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/4/sandboxes')">
+<div class="ui-later-row">
+<label class="ui-label">Image<select class="ui-field ui-select" data-bind="sb_template">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="base">base</option>
+<option value="python">python</option>
+<option value="node">node</option>
+<option value="bun">bun</option>
+<option value="go">go</option>
+<option value="rust">rust</option>
+<option value="alpine">alpine</option>
+<option value="">Another image</option>
+</select>
+</label>
+<label class="ui-label">Lifetime<select class="ui-field ui-select" data-bind="sb_lifetime">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="900">15 minutes</option>
+<option value="3600">1 hour</option>
+<option value="14400">4 hours</option>
+<option value="86400">24 hours</option>
+</select>
+</label>
+<label class="ui-label">Size<select class="ui-field ui-select" data-bind="sb_size">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="0.5/512">0.5 vCPU · 512 MB</option>
+<option value="1/1024">1 vCPU · 1 GB</option>
+<option value="2/4096">2 vCPU · 4 GB</option>
+</select>
+</label>
+</div>
+<label class="ui-label" data-show="$sb_template === ''" style="display: none">Image reference<input class="ui-field font-mono" type="text" maxlength="255" placeholder="docker.io/library/ruby:3.4-slim" autocomplete="off" data-bind="sb_image">
+<span class="ui-hint">Any image with <code>sh</code> and <code>sleep</code>.</span>
+</label>
+<fieldset class="ui-choice-grid">
+<legend class="ui-visually-hidden">Network</legend>
+<label class="ui-choice">
+<input type="radio" name="network" value="none" checked data-bind="sb_network">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">No network</span>
+<span class="text-xs text-muted-foreground">Can't reach anything.</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="network" value="allowlist" data-bind="sb_network">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Listed hosts only</span>
+<span class="text-xs text-muted-foreground">Through a proxy, to the names below.</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="network" value="open" data-bind="sb_network">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Open</span>
+<span class="text-xs text-muted-foreground">The public internet. Never private addresses or this server.</span>
+</span>
+</label>
+</fieldset>
+<div class="flex flex-col gap-4" data-show="$sb_network === 'allowlist'" style="display: none">
+<label class="ui-label">Allowed hosts<textarea class="ui-field font-mono" rows="5" spellcheck="false" data-bind="sb_allow">
+</textarea>
+<span class="ui-hint">One per line: <code>api.example.com</code>, <code>*.example.com</code> for the names below it, and <code>:port</code> for another than 443 and 80.</span>
+</label>
+<label class="ui-label">Secrets the sandbox uses without reading<textarea class="ui-field font-mono" rows="2" spellcheck="false" placeholder="TOKEN api.github.com Authorization" data-bind="sb_inject">
+</textarea>
+<span class="ui-hint">One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host.</span>
+</label>
+</div>
+<div class="ui-later-row">
+<label class="ui-label">Server<select class="ui-field ui-select" data-bind="sb_server">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+</select>
+</label>
+<label class="ui-label">Runtime class<select class="ui-field ui-select" data-bind="sb_runtime">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">The server's default</option>
+<option value="crun">crun</option>
+<option value="runc">runc</option>
+<option value="runsc">runsc</option>
+</select>
+</label>
+<label class="ui-label">Name<input class="ui-field" type="text" maxlength="60" placeholder="sb-7k2q" autocomplete="off" data-bind="sb_name">
+</label>
+</div>
+<p class="ui-hint" data-show="$sb_runtime !== 'runsc'">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+<p class="ui-hint" data-show="$sb_runtime === 'runsc'" style="display: none">gVisor: the sandbox's system calls go to a kernel in user space. podkit has not proved this class, so treat the host's kernel as shared.</p>
+<label class="flex items-center gap-2 text-sm">
+<input type="checkbox" data-bind="sb_tmpfs">A 256 MB in-memory workspace at /workspace</label>
+<label class="ui-label">Variables<textarea class="ui-field font-mono" rows="2" spellcheck="false" placeholder="KEY=value" data-bind="sb_env">
+</textarea>
+<span class="ui-hint">One per line. Whatever runs in the sandbox can read them.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end gap-2">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start sandbox</button>
+</div>
+<p class="ui-hint" data-show="$_busy" style="display: none" role="status">Starting. Pulling an image can take a few minutes.</p>
+</form>
+</div>
+</div>
+</div>
+</main>

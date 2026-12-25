@@ -1,0 +1,739 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>API tokens</h1>
+<p class="ui-lede">For scripts and CI. A token is shown once and stored hashed.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="new-token" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-token').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>New token</button>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;p1&quot;:false,&quot;p2&quot;:false,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
+<div id="token-list">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Your tokens<span class="ui-count">1</span>
+</h2>
+<p class="ui-card-sub">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
+</div>
+</div>
+<div>
+<table class="ui-table">
+<caption class="ui-visually-hidden">Your API tokens</caption>
+<thead>
+<tr>
+<th scope="col">Name</th>
+<th scope="col">Token</th>
+<th scope="col">Scopes</th>
+<th scope="col">Projects</th>
+<th scope="col">Expires</th>
+<th scope="col">Last used</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">ci</th>
+<td data-label="Token" class="ui-mono">pk_pk_abcd_…</td>
+<td data-label="Scopes">
+<div class="ui-token-scopes">
+<span class="ui-tag ui-tag-neutral">read</span>
+<span class="ui-tag ui-tag-neutral">deploy</span>
+</div>
+</td>
+<td data-label="Projects">All projects</td>
+<td data-label="Expires">Never</td>
+<td data-label="Last used">Never</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-danger" aria-label="Revoke ci" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">Revoke</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div id="token-created" class="ui-slot">
+</div>
+<dialog id="new-token" class="ui-dialog" closedby="any" aria-labelledby="new-token-title" aria-describedby="new-token-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="new-token-title" class="ui-dialog-title">Create a token</h2>
+<p id="new-token-description" class="ui-dialog-desc">It acts as you, limited to what you tick. The secret is shown once, right after.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="CI deploy" data-bind:name>
+</label>
+<label class="ui-label">Expires<select class="ui-field ui-select" data-bind:expires>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="30">In 30 days</option>
+<option value="90" selected>In 90 days</option>
+<option value="365">In a year</option>
+<option value="">Never</option>
+</select>
+</label>
+</div>
+<fieldset class="ui-token-fieldset">
+<legend>Scopes</legend>
+<div class="ui-token-scope-row">
+<input id="tok-s_read" type="checkbox" class="ui-checkbox" data-bind="s_read" checked aria-describedby="tok-s_read-hint">
+<label for="tok-s_read" class="ui-token-scope">
+<span class="ui-check-title ui-mono">read</span>
+<small id="tok-s_read-hint">Read anything you can read. Secrets stay hidden.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_read_sensitive" type="checkbox" class="ui-checkbox" data-bind="s_read_sensitive" aria-describedby="tok-s_read_sensitive-hint">
+<label for="tok-s_read_sensitive" class="ui-token-scope">
+<span class="ui-check-title ui-mono">read:sensitive</span>
+<small id="tok-s_read_sensitive-hint">Also reveal secrets, such as database passwords.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_write" type="checkbox" class="ui-checkbox" data-bind="s_write" aria-describedby="tok-s_write-hint">
+<label for="tok-s_write" class="ui-token-scope">
+<span class="ui-check-title ui-mono">write</span>
+<small id="tok-s_write-hint">Create and update.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_deploy" type="checkbox" class="ui-checkbox" data-bind="s_deploy" aria-describedby="tok-s_deploy-hint">
+<label for="tok-s_deploy" class="ui-token-scope">
+<span class="ui-check-title ui-mono">deploy</span>
+<small id="tok-s_deploy-hint">Deploy, restart and stop.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_delete" type="checkbox" class="ui-checkbox" data-bind="s_delete" aria-describedby="tok-s_delete-hint">
+<label for="tok-s_delete" class="ui-token-scope">
+<span class="ui-check-title ui-mono">delete</span>
+<small id="tok-s_delete-hint">Delete.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_sandbox" type="checkbox" class="ui-checkbox" data-bind="s_sandbox" aria-describedby="tok-s_sandbox-hint">
+<label for="tok-s_sandbox" class="ui-token-scope">
+<span class="ui-check-title ui-mono">sandbox</span>
+<small id="tok-s_sandbox-hint">Everything about sandboxes, and nothing else.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_exec" type="checkbox" class="ui-checkbox" data-bind="s_exec" aria-describedby="tok-s_exec-hint">
+<label for="tok-s_exec" class="ui-token-scope">
+<span class="ui-check-title ui-mono">exec</span>
+<small id="tok-s_exec-hint">Open shells and run commands in containers.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_root" type="checkbox" class="ui-checkbox" data-bind="s_root" aria-describedby="tok-s_root-hint">
+<label for="tok-s_root" class="ui-token-scope">
+<span class="ui-check-title ui-mono">root</span>
+<small id="tok-s_root-hint">Everything above, and managing API tokens.</small>
+</label>
+</div>
+</fieldset>
+<fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none">
+<legend>Sandbox limits</legend>
+<div class="ui-check">
+<input id="tok-c-on" type="checkbox" class="ui-checkbox" data-bind="c_on">
+<label for="tok-c-on" class="cursor-pointer">Limit what its sandboxes can be. Set once, now.</label>
+</div>
+<div class="flex flex-col gap-3" data-show="$c_on" style="display: none">
+<div class="ui-pair">
+<label class="ui-label">Widest network<select class="ui-field ui-select" data-bind="c_network">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="none">No network</option>
+<option value="allowlist">Listed hosts only</option>
+<option value="open">Open</option>
+</select>
+</label>
+<label class="ui-label">Most sandboxes at once<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_max">
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">CPU cores each<input class="ui-field" type="number" min="0" step="0.1" inputmode="decimal" autocomplete="off" data-bind="c_cpu">
+</label>
+<label class="ui-label">Memory each, MB<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_memory">
+</label>
+</div>
+<label class="ui-label">Longest lifetime, minutes<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_minutes">
+</label>
+<div class="ui-check">
+<input id="tok-c-edit" type="checkbox" class="ui-checkbox" data-bind="c_edit">
+<label for="tok-c-edit" class="cursor-pointer">May choose which hosts an allow list holds</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-crun" type="checkbox" class="ui-checkbox" data-bind="c_crun">
+<label for="tok-c-crun" class="cursor-pointer">Runtime class <code>crun</code> (none ticked: any)</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-runc" type="checkbox" class="ui-checkbox" data-bind="c_runc">
+<label for="tok-c-runc" class="cursor-pointer">Runtime class <code>runc</code> (none ticked: any)</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-runsc" type="checkbox" class="ui-checkbox" data-bind="c_runsc">
+<label for="tok-c-runsc" class="cursor-pointer">Runtime class <code>runsc</code> (none ticked: any)</label>
+</div>
+</div>
+</fieldset>
+<fieldset class="ui-token-fieldset">
+<legend>Projects</legend>
+<p class="ui-hint">Leave all unchecked for every project of this team, or pick the ones the token may reach. Other projects answer as if they did not exist.</p>
+<div class="ui-check">
+<input id="tok-p2" type="checkbox" class="ui-checkbox" data-bind="p2">
+<label for="tok-p2" class="cursor-pointer">Blog</label>
+</div>
+<div class="ui-check">
+<input id="tok-p1" type="checkbox" class="ui-checkbox" data-bind="p1">
+<label for="tok-p1" class="cursor-pointer">Shop</label>
+</div>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="create-token" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_rev_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>API tokens</h1>
+<p class="ui-lede">For scripts and CI. A token is shown once and stored hashed.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="new-token" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-token').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>New token</button>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;p1&quot;:false,&quot;p2&quot;:false,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
+<div id="token-list">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Your tokens<span class="ui-count">0</span>
+</h2>
+<p class="ui-card-sub">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
+</div>
+</div>
+<div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No API tokens yet.</h2>
+<p class="ui-empty-text">Make one with New token to call the API from a script or a CI job.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="token-created" class="ui-slot">
+</div>
+<dialog id="new-token" class="ui-dialog" closedby="any" aria-labelledby="new-token-title" aria-describedby="new-token-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="new-token-title" class="ui-dialog-title">Create a token</h2>
+<p id="new-token-description" class="ui-dialog-desc">It acts as you, limited to what you tick. The secret is shown once, right after.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="CI deploy" data-bind:name>
+</label>
+<label class="ui-label">Expires<select class="ui-field ui-select" data-bind:expires>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="30">In 30 days</option>
+<option value="90" selected>In 90 days</option>
+<option value="365">In a year</option>
+<option value="">Never</option>
+</select>
+</label>
+</div>
+<fieldset class="ui-token-fieldset">
+<legend>Scopes</legend>
+<div class="ui-token-scope-row">
+<input id="tok-s_read" type="checkbox" class="ui-checkbox" data-bind="s_read" checked aria-describedby="tok-s_read-hint">
+<label for="tok-s_read" class="ui-token-scope">
+<span class="ui-check-title ui-mono">read</span>
+<small id="tok-s_read-hint">Read anything you can read. Secrets stay hidden.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_read_sensitive" type="checkbox" class="ui-checkbox" data-bind="s_read_sensitive" aria-describedby="tok-s_read_sensitive-hint">
+<label for="tok-s_read_sensitive" class="ui-token-scope">
+<span class="ui-check-title ui-mono">read:sensitive</span>
+<small id="tok-s_read_sensitive-hint">Also reveal secrets, such as database passwords.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_write" type="checkbox" class="ui-checkbox" data-bind="s_write" aria-describedby="tok-s_write-hint">
+<label for="tok-s_write" class="ui-token-scope">
+<span class="ui-check-title ui-mono">write</span>
+<small id="tok-s_write-hint">Create and update.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_deploy" type="checkbox" class="ui-checkbox" data-bind="s_deploy" aria-describedby="tok-s_deploy-hint">
+<label for="tok-s_deploy" class="ui-token-scope">
+<span class="ui-check-title ui-mono">deploy</span>
+<small id="tok-s_deploy-hint">Deploy, restart and stop.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_delete" type="checkbox" class="ui-checkbox" data-bind="s_delete" aria-describedby="tok-s_delete-hint">
+<label for="tok-s_delete" class="ui-token-scope">
+<span class="ui-check-title ui-mono">delete</span>
+<small id="tok-s_delete-hint">Delete.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_sandbox" type="checkbox" class="ui-checkbox" data-bind="s_sandbox" aria-describedby="tok-s_sandbox-hint">
+<label for="tok-s_sandbox" class="ui-token-scope">
+<span class="ui-check-title ui-mono">sandbox</span>
+<small id="tok-s_sandbox-hint">Everything about sandboxes, and nothing else.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_exec" type="checkbox" class="ui-checkbox" data-bind="s_exec" aria-describedby="tok-s_exec-hint">
+<label for="tok-s_exec" class="ui-token-scope">
+<span class="ui-check-title ui-mono">exec</span>
+<small id="tok-s_exec-hint">Open shells and run commands in containers.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_root" type="checkbox" class="ui-checkbox" data-bind="s_root" aria-describedby="tok-s_root-hint">
+<label for="tok-s_root" class="ui-token-scope">
+<span class="ui-check-title ui-mono">root</span>
+<small id="tok-s_root-hint">Everything above, and managing API tokens.</small>
+</label>
+</div>
+</fieldset>
+<fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none">
+<legend>Sandbox limits</legend>
+<div class="ui-check">
+<input id="tok-c-on" type="checkbox" class="ui-checkbox" data-bind="c_on">
+<label for="tok-c-on" class="cursor-pointer">Limit what its sandboxes can be. Set once, now.</label>
+</div>
+<div class="flex flex-col gap-3" data-show="$c_on" style="display: none">
+<div class="ui-pair">
+<label class="ui-label">Widest network<select class="ui-field ui-select" data-bind="c_network">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="none">No network</option>
+<option value="allowlist">Listed hosts only</option>
+<option value="open">Open</option>
+</select>
+</label>
+<label class="ui-label">Most sandboxes at once<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_max">
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">CPU cores each<input class="ui-field" type="number" min="0" step="0.1" inputmode="decimal" autocomplete="off" data-bind="c_cpu">
+</label>
+<label class="ui-label">Memory each, MB<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_memory">
+</label>
+</div>
+<label class="ui-label">Longest lifetime, minutes<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_minutes">
+</label>
+<div class="ui-check">
+<input id="tok-c-edit" type="checkbox" class="ui-checkbox" data-bind="c_edit">
+<label for="tok-c-edit" class="cursor-pointer">May choose which hosts an allow list holds</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-crun" type="checkbox" class="ui-checkbox" data-bind="c_crun">
+<label for="tok-c-crun" class="cursor-pointer">Runtime class <code>crun</code> (none ticked: any)</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-runc" type="checkbox" class="ui-checkbox" data-bind="c_runc">
+<label for="tok-c-runc" class="cursor-pointer">Runtime class <code>runc</code> (none ticked: any)</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-runsc" type="checkbox" class="ui-checkbox" data-bind="c_runsc">
+<label for="tok-c-runsc" class="cursor-pointer">Runtime class <code>runsc</code> (none ticked: any)</label>
+</div>
+</div>
+</fieldset>
+<fieldset class="ui-token-fieldset">
+<legend>Projects</legend>
+<p class="ui-hint">Leave all unchecked for every project of this team, or pick the ones the token may reach. Other projects answer as if they did not exist.</p>
+<div class="ui-check">
+<input id="tok-p2" type="checkbox" class="ui-checkbox" data-bind="p2">
+<label for="tok-p2" class="cursor-pointer">Blog</label>
+</div>
+<div class="ui-check">
+<input id="tok-p1" type="checkbox" class="ui-checkbox" data-bind="p1">
+<label for="tok-p1" class="cursor-pointer">Shop</label>
+</div>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="create-token" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_rev_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>API tokens</h1>
+<p class="ui-lede">For scripts and CI. A token is shown once and stored hashed.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="new-token" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-token').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>New token</button>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
+<div id="token-list">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Your tokens<span class="ui-count">0</span>
+</h2>
+<p class="ui-card-sub">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
+</div>
+</div>
+<div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No API tokens yet.</h2>
+<p class="ui-empty-text">Make one with New token to call the API from a script or a CI job.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="token-created" class="ui-slot">
+</div>
+<dialog id="new-token" class="ui-dialog" closedby="any" aria-labelledby="new-token-title" aria-describedby="new-token-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="new-token-title" class="ui-dialog-title">Create a token</h2>
+<p id="new-token-description" class="ui-dialog-desc">It acts as you, limited to what you tick. The secret is shown once, right after.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/api-tokens')">
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="CI deploy" data-bind:name>
+</label>
+<label class="ui-label">Expires<select class="ui-field ui-select" data-bind:expires>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="30">In 30 days</option>
+<option value="90" selected>In 90 days</option>
+<option value="365">In a year</option>
+<option value="">Never</option>
+</select>
+</label>
+</div>
+<fieldset class="ui-token-fieldset">
+<legend>Scopes</legend>
+<div class="ui-token-scope-row">
+<input id="tok-s_read" type="checkbox" class="ui-checkbox" data-bind="s_read" checked aria-describedby="tok-s_read-hint">
+<label for="tok-s_read" class="ui-token-scope">
+<span class="ui-check-title ui-mono">read</span>
+<small id="tok-s_read-hint">Read anything you can read. Secrets stay hidden.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_read_sensitive" type="checkbox" class="ui-checkbox" data-bind="s_read_sensitive" aria-describedby="tok-s_read_sensitive-hint">
+<label for="tok-s_read_sensitive" class="ui-token-scope">
+<span class="ui-check-title ui-mono">read:sensitive</span>
+<small id="tok-s_read_sensitive-hint">Also reveal secrets, such as database passwords.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_write" type="checkbox" class="ui-checkbox" data-bind="s_write" aria-describedby="tok-s_write-hint">
+<label for="tok-s_write" class="ui-token-scope">
+<span class="ui-check-title ui-mono">write</span>
+<small id="tok-s_write-hint">Create and update.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_deploy" type="checkbox" class="ui-checkbox" data-bind="s_deploy" aria-describedby="tok-s_deploy-hint">
+<label for="tok-s_deploy" class="ui-token-scope">
+<span class="ui-check-title ui-mono">deploy</span>
+<small id="tok-s_deploy-hint">Deploy, restart and stop.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_delete" type="checkbox" class="ui-checkbox" data-bind="s_delete" aria-describedby="tok-s_delete-hint">
+<label for="tok-s_delete" class="ui-token-scope">
+<span class="ui-check-title ui-mono">delete</span>
+<small id="tok-s_delete-hint">Delete.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_sandbox" type="checkbox" class="ui-checkbox" data-bind="s_sandbox" aria-describedby="tok-s_sandbox-hint">
+<label for="tok-s_sandbox" class="ui-token-scope">
+<span class="ui-check-title ui-mono">sandbox</span>
+<small id="tok-s_sandbox-hint">Everything about sandboxes, and nothing else.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_exec" type="checkbox" class="ui-checkbox" data-bind="s_exec" aria-describedby="tok-s_exec-hint">
+<label for="tok-s_exec" class="ui-token-scope">
+<span class="ui-check-title ui-mono">exec</span>
+<small id="tok-s_exec-hint">Open shells and run commands in containers.</small>
+</label>
+</div>
+<div class="ui-token-scope-row">
+<input id="tok-s_root" type="checkbox" class="ui-checkbox" data-bind="s_root" aria-describedby="tok-s_root-hint">
+<label for="tok-s_root" class="ui-token-scope">
+<span class="ui-check-title ui-mono">root</span>
+<small id="tok-s_root-hint">Everything above, and managing API tokens.</small>
+</label>
+</div>
+</fieldset>
+<fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none">
+<legend>Sandbox limits</legend>
+<div class="ui-check">
+<input id="tok-c-on" type="checkbox" class="ui-checkbox" data-bind="c_on">
+<label for="tok-c-on" class="cursor-pointer">Limit what its sandboxes can be. Set once, now.</label>
+</div>
+<div class="flex flex-col gap-3" data-show="$c_on" style="display: none">
+<div class="ui-pair">
+<label class="ui-label">Widest network<select class="ui-field ui-select" data-bind="c_network">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="none">No network</option>
+<option value="allowlist">Listed hosts only</option>
+<option value="open">Open</option>
+</select>
+</label>
+<label class="ui-label">Most sandboxes at once<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_max">
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">CPU cores each<input class="ui-field" type="number" min="0" step="0.1" inputmode="decimal" autocomplete="off" data-bind="c_cpu">
+</label>
+<label class="ui-label">Memory each, MB<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_memory">
+</label>
+</div>
+<label class="ui-label">Longest lifetime, minutes<input class="ui-field" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_minutes">
+</label>
+<div class="ui-check">
+<input id="tok-c-edit" type="checkbox" class="ui-checkbox" data-bind="c_edit">
+<label for="tok-c-edit" class="cursor-pointer">May choose which hosts an allow list holds</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-crun" type="checkbox" class="ui-checkbox" data-bind="c_crun">
+<label for="tok-c-crun" class="cursor-pointer">Runtime class <code>crun</code> (none ticked: any)</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-runc" type="checkbox" class="ui-checkbox" data-bind="c_runc">
+<label for="tok-c-runc" class="cursor-pointer">Runtime class <code>runc</code> (none ticked: any)</label>
+</div>
+<div class="ui-check">
+<input id="tok-c-runsc" type="checkbox" class="ui-checkbox" data-bind="c_runsc">
+<label for="tok-c-runsc" class="cursor-pointer">Runtime class <code>runsc</code> (none ticked: any)</label>
+</div>
+</div>
+</fieldset>
+<fieldset class="ui-token-fieldset">
+<legend>Projects</legend>
+<p class="ui-hint">The token can reach every project of this team.</p>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="create-token" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_rev_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/settings/api-tokens/' + $_rev_id + '/revoke')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>

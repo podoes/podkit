@@ -1,0 +1,182 @@
+event: datastar-patch-elements
+data: elements <div id="cron-runs">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runs</h2>
+<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Run now</button>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
+<table class="ui-table">
+<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Took</th>
+<th scope="col">Result</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Scheduled</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">12 s</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="cron-runs">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runs</h2>
+<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+</div>
+<div class="ui-card-action">
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
+<table class="ui-table">
+<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Took</th>
+<th scope="col">Result</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Scheduled</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">12 s</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- task_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="cron-runs">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runs</h2>
+<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/2/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Run now</button>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
+<table class="ui-table">
+<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Took</th>
+<th scope="col">Result</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Run now</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">3 s</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<p class="ui-hint">exit code 1</p>
+<p class="ui-cell-err">exit status 1</p>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+

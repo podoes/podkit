@@ -1,0 +1,400 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_rev_id: '', _rev_name: '', _rev_error: ''}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>MCP servers</h1>
+<p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
+</div>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/settings/api-tokens">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>New token</a>
+</div>
+</header>
+<nav aria-label="Models sections" class="ui-tabs">
+<a href="/teams/1/models" class="ui-tab">Models</a>
+<a href="/teams/1/models/mcp" class="ui-tab ui-tab-on" aria-current="page">MCP</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team MCP server</h2>
+<p class="ui-card-sub">Built into podkit. Point an AI client at the address and give it a token.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-mcp-facts">
+<div>
+<dt>podkit MCP endpoint</dt>
+<dd>
+<code>https://podkit.example.com/mcp</code>
+</dd>
+</div>
+<div>
+<dt>Tools</dt>
+<dd>
+<code>list_projects, list_resources, get_resource, get_logs, get_metrics, get_scan, list_templates, deploy, restart, stop, set_env_var, create_from_template, run_cron_task, upgrade_database, delete_resource, sandbox_create, sandbox_exec, sandbox_write_file, sandbox_read_file, sandbox_list_files, sandbox_network, sandbox_set_allow, sandbox_extend, sandbox_kill</code>
+</dd>
+</div>
+</dl>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tokens</h2>
+<p class="ui-card-sub">Your API tokens in this team. Each of them works at the address above.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-tokens-caption" id="mcp-tokens">
+<table class="ui-table">
+<caption id="mcp-tokens-caption" class="ui-visually-hidden">Your API tokens</caption>
+<thead>
+<tr>
+<th scope="col">Token</th>
+<th scope="col">Name</th>
+<th scope="col">Scope</th>
+<th scope="col">Last used</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<code class="ui-mono">pk_pk_abcd_…</code>
+</th>
+<td data-label="Name">ci</td>
+<td data-label="Scope">
+<span class="ui-chips">
+<span class="ui-tag ui-tag-neutral">read</span>
+<span class="ui-tag ui-tag-neutral">deploy</span>
+</span>
+</td>
+<td data-label="Last used">Never</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-danger ui-button-sm" aria-label="Revoke ci" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">Revoke</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Apps that serve MCP</h2>
+<p class="ui-card-sub">Reached only by the apps linked to them, never from the internet.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-apps-caption" id="mcp-apps">
+<table class="ui-table">
+<caption id="mcp-apps-caption" class="ui-visually-hidden">Apps that serve MCP</caption>
+<thead>
+<tr>
+<th scope="col">App</th>
+<th scope="col">Project</th>
+<th scope="col">Endpoint</th>
+<th scope="col">Linked apps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/mcp/4">tools</a>
+</th>
+<td data-label="Project">Shop</td>
+<td data-label="Endpoint">
+<code class="ui-mono break-all">http://llm.podkit.internal:8088/mcp/tools</code>
+</td>
+<td data-label="Linked apps">1</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_rev_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_rev_id: '', _rev_name: '', _rev_error: ''}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>MCP servers</h1>
+<p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
+</div>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/settings/api-tokens">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>New token</a>
+</div>
+</header>
+<nav aria-label="Models sections" class="ui-tabs">
+<a href="/teams/1/models" class="ui-tab">Models</a>
+<a href="/teams/1/models/mcp" class="ui-tab ui-tab-on" aria-current="page">MCP</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team MCP server</h2>
+<p class="ui-card-sub">Built into podkit. Point an AI client at the address and give it a token.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-mcp-facts">
+<div>
+<dt>podkit MCP endpoint</dt>
+<dd>
+<code>https://podkit.example.com/mcp</code>
+</dd>
+</div>
+<div>
+<dt>Tools</dt>
+<dd>
+<code>list_projects, list_resources, get_resource, get_logs, get_metrics, get_scan, list_templates, deploy, restart, stop, set_env_var, create_from_template, run_cron_task, upgrade_database, delete_resource, sandbox_create, sandbox_exec, sandbox_write_file, sandbox_read_file, sandbox_list_files, sandbox_network, sandbox_set_allow, sandbox_extend, sandbox_kill</code>
+</dd>
+</div>
+</dl>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tokens</h2>
+<p class="ui-card-sub">Your API tokens in this team. Each of them works at the address above.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">No token yet. An AI client signs in with one.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Apps that serve MCP</h2>
+<p class="ui-card-sub">Reached only by the apps linked to them, never from the internet.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-apps-caption" id="mcp-apps">
+<table class="ui-table">
+<caption id="mcp-apps-caption" class="ui-visually-hidden">Apps that serve MCP</caption>
+<thead>
+<tr>
+<th scope="col">App</th>
+<th scope="col">Project</th>
+<th scope="col">Endpoint</th>
+<th scope="col">Linked apps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/mcp/4">tools</a>
+</th>
+<td data-label="Project">Shop</td>
+<td data-label="Endpoint">
+<code class="ui-mono break-all">http://llm.podkit.internal:8088/mcp/tools</code>
+</td>
+<td data-label="Linked apps">1</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_rev_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_rev_id: '', _rev_name: '', _rev_error: ''}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>MCP servers</h1>
+<p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
+</div>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/4/settings/api-tokens">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>New token</a>
+</div>
+</header>
+<nav aria-label="Models sections" class="ui-tabs">
+<a href="/teams/4/models" class="ui-tab">Models</a>
+<a href="/teams/4/models/mcp" class="ui-tab ui-tab-on" aria-current="page">MCP</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team MCP server</h2>
+<p class="ui-card-sub">Built into podkit. Point an AI client at the address and give it a token.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-mcp-facts">
+<div>
+<dt>podkit MCP endpoint</dt>
+<dd>
+<code>https://podkit.example.com/mcp</code>
+</dd>
+</div>
+<div>
+<dt>Tools</dt>
+<dd>
+<code>list_projects, list_resources, get_resource, get_logs, get_metrics, get_scan, list_templates, deploy, restart, stop, set_env_var, create_from_template, run_cron_task, upgrade_database, delete_resource, sandbox_create, sandbox_exec, sandbox_write_file, sandbox_read_file, sandbox_list_files, sandbox_network, sandbox_set_allow, sandbox_extend, sandbox_kill</code>
+</dd>
+</div>
+</dl>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tokens</h2>
+<p class="ui-card-sub">Your API tokens in this team. Each of them works at the address above.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">No token yet. An AI client signs in with one.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Apps that serve MCP</h2>
+<p class="ui-card-sub">Reached only by the apps linked to them, never from the internet.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">No project runs an MCP server yet. Make one from a project's new resource page.</p>
+</div>
+</div>
+<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_rev_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

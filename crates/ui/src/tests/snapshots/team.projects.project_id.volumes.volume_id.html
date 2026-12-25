@@ -1,0 +1,317 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Volume · data</p>
+<div class="ui-reshead-title">
+<h1>uploads</h1>
+<span class="ui-tag ui-tag-neutral">1 mount</span>
+</div>
+<div class="ui-head-sub">
+<span>local</span>
+<span class="ui-head-ref">podkit-vol-1</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline" href="#new-file-volume">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>New file volume</a>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="attach-volume-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('attach-volume-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Attach to an app</button>
+</div>
+</div>
+<nav aria-label="Volume sections" class="ui-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_app&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;/app/uploads&quot;,&quot;attach_ro&quot;:false,&quot;content&quot;:&quot;&quot;,&quot;file_content&quot;:&quot;&quot;,&quot;file_name&quot;:&quot;&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Mounted by</h2>
+<p class="ui-card-sub">Detaching redeploys the app. The data stays.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="volume-mounts-caption" id="volume-mounts">
+<table class="ui-table">
+<caption id="volume-mounts-caption" class="ui-visually-hidden">Applications that mount this volume</caption>
+<thead>
+<tr>
+<th scope="col">App</th>
+<th scope="col">Mount path</th>
+<th scope="col">Access</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="ui-link" href="/teams/1/projects/1/apps/1/volumes">storefront</a>
+</th>
+<td data-label="Mount path">
+<span class="ui-mono break-all">/app/uploads</span>
+</td>
+<td data-label="Access">
+<span class="ui-tag ui-tag-neutral">Read and write</span>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="if (confirm('Detach\u0020uploads\u0020from\u0020storefront?\u0020The\u0020data\u0020stays;\u0020a\u0020running\u0020app\u0020is\u0020redeployed.')) @post('/teams/1/projects/1/volumes/1/detach/1')">Detach<span class="sr-only"> storefront</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-two">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">About</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts ui-facts-col">
+<div>
+<dt>Kind</dt>
+<dd>Data volume on one server</dd>
+</div>
+<div>
+<dt>Server</dt>
+<dd>local</dd>
+</div>
+<div>
+<dt>Created</dt>
+<dd>DATE</dd>
+</div>
+<div>
+<dt>Standalone</dt>
+<dd>Yes, kept when an app is deleted</dd>
+</div>
+</dl>
+</div>
+</div>
+<div id="new-file-volume">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">New file volume</h2>
+<p class="ui-card-sub">A file volume holds text, encrypted at rest, and mounts read only. It has no server, so apps anywhere can share it.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/new-file')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="nginx.conf" data-bind:file_name>
+</label>
+<label class="ui-label">Content<textarea class="ui-field ui-textarea font-mono text-sm" rows="5" spellcheck="false" data-bind:file_content>
+</textarea>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-outline">Create</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-danger-zone">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Danger zone</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex max-w-prose flex-col gap-1">
+<p class="text-sm font-medium">Delete uploads</p>
+<p class="text-sm text-muted-foreground">1 app still mounts it. Detach first.</p>
+</div>
+<button type="button" class="ui-button ui-button-danger-solid" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete volume</button>
+</div>
+</div>
+</div>
+</div>
+<dialog id="attach-volume-dialog" class="ui-dialog" closedby="any" aria-labelledby="attach-volume-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="attach-volume-dialog-title" class="ui-dialog-title">Attach to an app</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="attach-volume-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/attach')">
+<label class="ui-label">App<select class="ui-field ui-select" required data-bind:attach_app>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose an app</option>
+<option value="2">worker</option>
+<option value="4">tools</option>
+</select>
+</label>
+<label class="ui-label">Mount path<input class="ui-field font-mono" type="text" required autocomplete="off" spellcheck="false" data-bind:attach_path>
+</label>
+<div class="ui-check-row">
+<input id="attach-volume-ro" type="checkbox" class="ui-checkbox" data-bind:attach_ro>
+<label for="attach-volume-ro" class="ui-check-title">Read only</label>
+</div>
+<p class="text-sm text-muted-foreground">A running app is redeployed. An app of another environment or, for a data volume, another server is not offered.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="attach-volume-form" class="ui-button ui-button-default">Attach</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Volume · data</p>
+<div class="ui-reshead-title">
+<h1>uploads</h1>
+<span class="ui-tag ui-tag-neutral">1 mount</span>
+</div>
+<div class="ui-head-sub">
+<span>local</span>
+<span class="ui-head-ref">podkit-vol-1</span>
+</div>
+</div>
+<div class="ui-app-actions">
+</div>
+</div>
+<nav aria-label="Volume sections" class="ui-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_app&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;/app/uploads&quot;,&quot;attach_ro&quot;:false,&quot;content&quot;:&quot;&quot;,&quot;file_content&quot;:&quot;&quot;,&quot;file_name&quot;:&quot;&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Mounted by</h2>
+<p class="ui-card-sub">Detaching redeploys the app. The data stays.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="volume-mounts-caption" id="volume-mounts">
+<table class="ui-table">
+<caption id="volume-mounts-caption" class="ui-visually-hidden">Applications that mount this volume</caption>
+<thead>
+<tr>
+<th scope="col">App</th>
+<th scope="col">Mount path</th>
+<th scope="col">Access</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="ui-link" href="/teams/1/projects/1/apps/1/volumes">storefront</a>
+</th>
+<td data-label="Mount path">
+<span class="ui-mono break-all">/app/uploads</span>
+</td>
+<td data-label="Access">
+<span class="ui-tag ui-tag-neutral">Read and write</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-two">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">About</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts ui-facts-col">
+<div>
+<dt>Kind</dt>
+<dd>Data volume on one server</dd>
+</div>
+<div>
+<dt>Server</dt>
+<dd>local</dd>
+</div>
+<div>
+<dt>Created</dt>
+<dd>DATE</dd>
+</div>
+<div>
+<dt>Standalone</dt>
+<dd>Yes, kept when an app is deleted</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>

@@ -1,0 +1,160 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{step: 1, catalog: 'qwen3-8-flash-next', recipe: 'ud-iq2-xs', server: '', project: '2', environment: '', name: 'Qwen3.8-Flash-Next', served: '', ctx: '8192', _error: ''}">
+<header class="ui-page-head">
+<div class="ui-head-id">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
+<div class="ui-page-title">
+<p class="ui-eyebrow">Catalog</p>
+<h1>Qwen3.8-Flash-Next</h1>
+<p class="ui-lede">Qwen · 180B · other · Not ranked</p>
+</div>
+</div>
+</header>
+<section id="setup-step-2" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-2-title">
+<h2 id="setup-step-2-title" class="text-base font-semibold">Server</h2>
+<form method="get" action="/teams/1/models/catalog/qwen3-8-flash-next" class="flex flex-col gap-3">
+<label class="ui-label">Server<select class="ui-field ui-select" name="server" data-on:change="el.form.requestSubmit()">
+<option value="1">local</option>
+<option value="10">edge-fra</option>
+<option value="11">new-box</option>
+</select>
+</label>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Rate against this server</button>
+</noscript>
+</form>
+<p class="text-sm text-muted-foreground">This server hasn't reported its hardware yet, so fit can't be rated.</p>
+</section>
+<form class="flex flex-col gap-8" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/recipe')">
+<section id="setup-step-3" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-3-title">
+<h2 id="setup-step-3-title" class="text-base font-semibold">Recipe</h2>
+<p class="text-sm text-muted-foreground">What to download and how to run it, best fit first.</p>
+<ul class="flex flex-col gap-3">
+<li>
+<label class="ui-option text-sm">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span class="flex items-center gap-2 font-medium">
+<input type="radio" name="recipe" value="ud-iq2-xs" data-bind:recipe>UD-IQ2_XS · llama.cpp (CUDA)</span>
+</div>
+<p class="text-muted-foreground">Download 75.8 GB · needs about 88.8 GB</p>
+</label>
+</li>
+<li>
+<label class="ui-option text-sm">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span class="flex items-center gap-2 font-medium">
+<input type="radio" name="recipe" value="ud-q4-k-xl" data-bind:recipe>UD-Q4_K_XL · llama.cpp (CUDA)</span>
+</div>
+<p class="text-muted-foreground">Download 111 GB · needs about 130 GB</p>
+</label>
+</li>
+</ul>
+</section>
+<section id="setup-step-4" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-4-title">
+<h2 id="setup-step-4-title" class="text-base font-semibold">Overrides</h2>
+<p class="text-sm text-muted-foreground">Optional. The defaults are fine for most models.</p>
+<div class="flex flex-col gap-4">
+<label class="ui-label">Project<select class="ui-field ui-select" required data-bind:project>
+<option value="2">Blog</option>
+<option value="1">Shop</option>
+</select>
+</label>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" data-bind:name>
+</label>
+<label class="ui-label">Name clients send as `model` (optional)<input class="ui-field" type="text" maxlength="100" placeholder="defaults to the slug" data-bind:served>
+</label>
+<label class="ui-label">Context size (tokens)<input class="ui-field" type="number" min="256" max="1048576" data-bind:ctx>
+</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</section>
+<div class="flex flex-wrap gap-3">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy || !$server">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download</button>
+<a class="ui-button ui-button-outline" href="/teams/1/models/catalog">Back to the catalog</a>
+</div>
+</form>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{step: 1, catalog: 'qwen3-8-flash-next', recipe: 'ud-iq2-xs', server: '', project: '2', environment: '', name: 'Qwen3.8-Flash-Next', served: '', ctx: '8192', _error: ''}">
+<header class="ui-page-head">
+<div class="ui-head-id">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
+<div class="ui-page-title">
+<p class="ui-eyebrow">Catalog</p>
+<h1>Qwen3.8-Flash-Next</h1>
+<p class="ui-lede">Qwen · 180B · other · Not ranked</p>
+</div>
+</div>
+</header>
+<section id="setup-step-2" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-2-title">
+<h2 id="setup-step-2-title" class="text-base font-semibold">Server</h2>
+<form method="get" action="/teams/1/models/catalog/qwen3-8-flash-next" class="flex flex-col gap-3">
+<label class="ui-label">Server<select class="ui-field ui-select" name="server" data-on:change="el.form.requestSubmit()">
+<option value="1">local</option>
+<option value="10">edge-fra</option>
+<option value="11">new-box</option>
+</select>
+</label>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Rate against this server</button>
+</noscript>
+</form>
+<p class="text-sm text-muted-foreground">This server hasn't reported its hardware yet, so fit can't be rated.</p>
+</section>
+<form class="flex flex-col gap-8" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/recipe')">
+<section id="setup-step-3" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-3-title">
+<h2 id="setup-step-3-title" class="text-base font-semibold">Recipe</h2>
+<p class="text-sm text-muted-foreground">What to download and how to run it, best fit first.</p>
+<ul class="flex flex-col gap-3">
+<li>
+<label class="ui-option text-sm">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span class="flex items-center gap-2 font-medium">
+<input type="radio" name="recipe" value="ud-iq2-xs" data-bind:recipe>UD-IQ2_XS · llama.cpp (CUDA)</span>
+</div>
+<p class="text-muted-foreground">Download 75.8 GB · needs about 88.8 GB</p>
+</label>
+</li>
+<li>
+<label class="ui-option text-sm">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span class="flex items-center gap-2 font-medium">
+<input type="radio" name="recipe" value="ud-q4-k-xl" data-bind:recipe>UD-Q4_K_XL · llama.cpp (CUDA)</span>
+</div>
+<p class="text-muted-foreground">Download 111 GB · needs about 130 GB</p>
+</label>
+</li>
+</ul>
+</section>
+<section id="setup-step-4" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-4-title">
+<h2 id="setup-step-4-title" class="text-base font-semibold">Overrides</h2>
+<p class="text-sm text-muted-foreground">Optional. The defaults are fine for most models.</p>
+<div class="flex flex-col gap-4">
+<label class="ui-label">Project<select class="ui-field ui-select" required data-bind:project>
+<option value="2">Blog</option>
+<option value="1">Shop</option>
+</select>
+</label>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" data-bind:name>
+</label>
+<label class="ui-label">Name clients send as `model` (optional)<input class="ui-field" type="text" maxlength="100" placeholder="defaults to the slug" data-bind:served>
+</label>
+<label class="ui-label">Context size (tokens)<input class="ui-field" type="number" min="256" max="1048576" data-bind:ctx>
+</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</section>
+<div class="flex flex-wrap gap-3">
+<a class="ui-button ui-button-outline" href="/teams/1/models/catalog">Back to the catalog</a>
+</div>
+</form>
+</div>
+</main>

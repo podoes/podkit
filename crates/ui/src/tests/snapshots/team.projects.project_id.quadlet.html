@@ -1,0 +1,110 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<p class="ui-eyebrow">Shop</p>
+<h1>Eject to Quadlet</h1>
+<p class="ui-lede">Every container of this project as Podman Quadlet units, with a README on installing and starting them. A way to run them with systemd alone, or to read what podkit runs.</p>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Export units</h2>
+<p class="ui-card-sub">One folder per server, each with its units and a README.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form method="post" action="/teams/1/projects/1/quadlet/export" class="flex flex-col gap-4">
+<label class="ui-label">Environment<select class="ui-field ui-select max-w-md" name="environment">
+<option value="">All environments</option>
+<option value="1">production</option>
+<option value="3">Staging</option>
+</select>
+</label>
+<label class="ui-check text-sm">
+<input type="checkbox" class="ui-checkbox" name="secrets" value="on">Include the env files, with their secret values. This is recorded in the audit log.</label>
+<div>
+<button type="submit" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download .tar.gz</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">What stops working</h2>
+<p class="ui-card-sub">Containers started from the units run on their own. podkit no longer does any of this for them:</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="flex list-disc flex-col gap-1 pl-5 text-sm">
+<li>Traefik routing, domains, HTTPS and access rules</li>
+<li>Deploys from git, webhooks, previews and rollbacks</li>
+<li>Backups and restores of databases and volumes</li>
+<li>Cron jobs, uptime checks, metrics, logs and the terminal in podkit</li>
+<li>Variable changes: the env files hold the values of the moment you export</li>
+</ul>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<p class="ui-eyebrow">Shop</p>
+<h1>Eject to Quadlet</h1>
+<p class="ui-lede">Every container of this project as Podman Quadlet units, with a README on installing and starting them. A way to run them with systemd alone, or to read what podkit runs.</p>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Export units</h2>
+<p class="ui-card-sub">One folder per server, each with its units and a README.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form method="post" action="/teams/1/projects/1/quadlet/export" class="flex flex-col gap-4">
+<label class="ui-label">Environment<select class="ui-field ui-select max-w-md" name="environment">
+<option value="">All environments</option>
+<option value="1">production</option>
+<option value="3">Staging</option>
+</select>
+</label>
+<p class="text-sm text-muted-foreground">The archive has no env files: putting secrets in it needs update rights on variables, databases, models and stacks.</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download .tar.gz</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">What stops working</h2>
+<p class="ui-card-sub">Containers started from the units run on their own. podkit no longer does any of this for them:</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="flex list-disc flex-col gap-1 pl-5 text-sm">
+<li>Traefik routing, domains, HTTPS and access rules</li>
+<li>Deploys from git, webhooks, previews and rollbacks</li>
+<li>Backups and restores of databases and volumes</li>
+<li>Cron jobs, uptime checks, metrics, logs and the terminal in podkit</li>
+<li>Variable changes: the env files hold the values of the moment you export</li>
+</ul>
+</div>
+</div>
+</div>
+</main>

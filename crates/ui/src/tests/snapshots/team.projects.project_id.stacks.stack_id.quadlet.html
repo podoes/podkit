@@ -1,0 +1,596 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>observability</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/quadlet" aria-current="page">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/terminal">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/advanced">Advanced</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Quadlet units</h2>
+<p class="ui-card-sub">What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid gap-3 text-sm">
+<div>
+<dt class="text-muted-foreground">Install to</dt>
+<dd class="font-mono">~/.config/containers/systemd/</dd>
+<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Start</dt>
+<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-stack-1-grafana.service</dd>
+</div>
+</dl>
+<p class="mt-4 text-sm">
+<a class="underline" href="/teams/1/projects/1/quadlet">Export every unit of the project, with a README</a>
+</p>
+</div>
+</div>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-0-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-0-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-1.network</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1.network</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-1.network">
+<div id="quadlet-unit-0">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman network podkit-stack-1, as podkit creates it.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Network]</div>
+<div class="ui-log-line" data-lv="INFO">NetworkName=podkit-stack-1</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-1-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-1-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-1-data.volume</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-data.volume</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-1-data.volume">
+<div id="quadlet-unit-1">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman volume podkit-stack-1-data. An existing volume of that name (podkit's) is used as it is.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Volume]</div>
+<div class="ui-log-line" data-lv="INFO">VolumeName=podkit-stack-1-data</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-2-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-2-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-1-grafana.container</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-grafana.container</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-1-grafana.container">
+<div id="quadlet-unit-2">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. The container of podkit service stack-1-grafana.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Unit]</div>
+<div class="ui-log-line" data-lv="INFO">Description=podkit stack observability, service grafana</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Container]</div>
+<div class="ui-log-line" data-lv="INFO">Image=grafana/grafana</div>
+<div class="ui-log-line" data-lv="INFO">ContainerName=podkit-stack-1-grafana</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=stack-1-grafana; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="INFO">Network=podkit-stack-1.network:alias=podkit-stack-1-grafana,alias=grafana</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit routes grafana.example.com to port 3000 through Traefik; nothing here does. Publish a port or put a reverse proxy in front.</div>
+<div class="ui-log-line" data-lv="INFO">Volume=podkit-stack-1-data.volume:/var/lib/grafana</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Service]</div>
+<div class="ui-log-line" data-lv="INFO">Restart=always</div>
+<div class="ui-log-line" data-lv="DEBUG"># Room for the image pull on the first start.</div>
+<div class="ui-log-line" data-lv="INFO">TimeoutStartSec=900</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Install]</div>
+<div class="ui-log-line" data-lv="INFO">WantedBy=default.target</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>observability</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/quadlet" aria-current="page">Quadlet</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Quadlet units</h2>
+<p class="ui-card-sub">What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid gap-3 text-sm">
+<div>
+<dt class="text-muted-foreground">Install to</dt>
+<dd class="font-mono">~/.config/containers/systemd/</dd>
+<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Start</dt>
+<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-stack-1-grafana.service</dd>
+</div>
+</dl>
+<p class="mt-4 text-sm">
+<a class="underline" href="/teams/1/projects/1/quadlet">Export every unit of the project, with a README</a>
+</p>
+</div>
+</div>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-0-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-0-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-1.network</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1.network</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-1.network">
+<div id="quadlet-unit-0">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman network podkit-stack-1, as podkit creates it.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Network]</div>
+<div class="ui-log-line" data-lv="INFO">NetworkName=podkit-stack-1</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-1-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-1-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-1-data.volume</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-data.volume</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-1-data.volume">
+<div id="quadlet-unit-1">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman volume podkit-stack-1-data. An existing volume of that name (podkit's) is used as it is.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Volume]</div>
+<div class="ui-log-line" data-lv="INFO">VolumeName=podkit-stack-1-data</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-2-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-2-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-1-grafana.container</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-grafana.container</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-1-grafana.container">
+<div id="quadlet-unit-2">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. The container of podkit service stack-1-grafana.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Unit]</div>
+<div class="ui-log-line" data-lv="INFO">Description=podkit stack observability, service grafana</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Container]</div>
+<div class="ui-log-line" data-lv="INFO">Image=grafana/grafana</div>
+<div class="ui-log-line" data-lv="INFO">ContainerName=podkit-stack-1-grafana</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=stack-1-grafana; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="INFO">Network=podkit-stack-1.network:alias=podkit-stack-1-grafana,alias=grafana</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit routes grafana.example.com to port 3000 through Traefik; nothing here does. Publish a port or put a reverse proxy in front.</div>
+<div class="ui-log-line" data-lv="INFO">Volume=podkit-stack-1-data.volume:/var/lib/grafana</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Service]</div>
+<div class="ui-log-line" data-lv="INFO">Restart=always</div>
+<div class="ui-log-line" data-lv="DEBUG"># Room for the image pull on the first start.</div>
+<div class="ui-log-line" data-lv="INFO">TimeoutStartSec=900</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Install]</div>
+<div class="ui-log-line" data-lv="INFO">WantedBy=default.target</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+<!-- stack_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>broken</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<div data-status-message>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>This stack failed.</b> port already in use</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/2" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/2/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/2/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/2/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/2/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/2/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/quadlet" aria-current="page">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/terminal">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/advanced">Advanced</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Quadlet units</h2>
+<p class="ui-card-sub">What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid gap-3 text-sm">
+<div>
+<dt class="text-muted-foreground">Install to</dt>
+<dd class="font-mono">~/.config/containers/systemd/</dd>
+<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+</div>
+<div>
+<dt class="text-muted-foreground">Start</dt>
+<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-stack-2-web.service</dd>
+</div>
+</dl>
+<p class="mt-4 text-sm">
+<a class="underline" href="/teams/1/projects/1/quadlet">Export every unit of the project, with a README</a>
+</p>
+</div>
+</div>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-0-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-0-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-2.network</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-2.network</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-2.network">
+<div id="quadlet-unit-0">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. Podman network podkit-stack-2, as podkit creates it.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Network]</div>
+<div class="ui-log-line" data-lv="INFO">NetworkName=podkit-stack-2</div>
+</div>
+</div>
+</section>
+<section class="ui-logbox" aria-labelledby="quadlet-unit-1-title">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 id="quadlet-unit-1-title" class="ui-logbar-title">Generated Quadlet unit <span class="ui-logbar-id font-mono">podkit-stack-2-web.container</span>
+</h2>
+<div class="ui-logbar-end">
+<span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-2-web.container</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label="Contents of podkit-stack-2-web.container">
+<div id="quadlet-unit-1">
+<div class="ui-log-line" data-lv="DEBUG"># Generated by podkit. The container of podkit service stack-2-web.</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Unit]</div>
+<div class="ui-log-line" data-lv="INFO">Description=podkit stack broken, service web</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Container]</div>
+<div class="ui-log-line" data-lv="INFO">Image=nginx</div>
+<div class="ui-log-line" data-lv="INFO">ContainerName=podkit-stack-2-web</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=stack-2-web; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="INFO">Network=podkit-stack-2.network:alias=web</div>
+<div class="ui-log-line" data-lv="DEBUG"># podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Service]</div>
+<div class="ui-log-line" data-lv="INFO">Restart=always</div>
+<div class="ui-log-line" data-lv="DEBUG"># Room for the image pull on the first start.</div>
+<div class="ui-log-line" data-lv="INFO">TimeoutStartSec=900</div>
+<div class="ui-log-line" data-lv="INFO"> </div>
+<div class="ui-log-line" data-lv="STEP">[Install]</div>
+<div class="ui-log-line" data-lv="INFO">WantedBy=default.target</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>

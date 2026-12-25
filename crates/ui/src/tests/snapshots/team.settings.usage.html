@@ -1,0 +1,955 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Usage &amp; limits</h1>
+<p class="ui-lede">What the team reserves, and the most it may reserve.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage and limits</h2>
+<p class="ui-card-sub">What this team uses now against the limits set for it. Passing 80% of a limit sends a notification; at the limit, creating and deploying more is refused until something is freed or the limit is raised.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-usage-group">
+<h3>Resources</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Applications</span>
+<span class="ui-usage-fig">4 applications · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Databases</span>
+<span class="ui-usage-fig">3 databases · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Models</span>
+<span class="ui-usage-fig">2 models · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Stacks</span>
+<span class="ui-usage-fig">2 stacks · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Previews</span>
+<span class="ui-usage-fig">1 previews · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Sandboxes</span>
+<span class="ui-usage-fig">1 sandboxes · no limit</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Capacity</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">CPU</span>
+<span class="ui-usage-fig">3 cores · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Memory</span>
+<span class="ui-usage-fig">4.25 GB · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Disk</span>
+<span class="ui-usage-fig">1 GB · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">GPUs</span>
+<span class="ui-usage-fig">1 GPUs · no limit</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>This month</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Model tokens</span>
+<span class="ui-usage-fig">0 · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Build minutes</span>
+<span class="ui-usage-fig">3 min · no limit</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">History</h2>
+<p class="ui-card-sub">Metered every hour from the samples podkit already takes, shown per day (UTC).</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">Nothing metered yet. Usage is written once an hour, so the first figures appear within an hour of something running.</p>
+<div class="ui-usage-actions mt-4">
+<a href="/teams/1/settings/usage/export?grain=hour&amp;days=30" download class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg> Hourly CSV</a>
+<a href="/teams/1/settings/usage/export?grain=day&amp;days=90" download class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg> Daily CSV</a>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team limits</h2>
+<p class="ui-card-sub">Only you, as the instance administrator, see this. Leave a field empty for no limit. The limits apply to this team only.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-6" data-signals="{q_applications: '', q_databases: '', q_models: '', q_stacks: '', q_previews: '', q_sandboxes: '', q_cpu_millis: '', q_memory_mb: '', q_disk_mb: '', q_gpus: '', q_model_tokens: '', q_build_minutes: '', _limits_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage')">
+<div class="ui-usage-group">
+<h3>Resources</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Applications<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_applications">
+</label>
+<label class="ui-label">Databases<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_databases">
+</label>
+<label class="ui-label">Models<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_models">
+</label>
+<label class="ui-label">Stacks<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_stacks">
+</label>
+<label class="ui-label">Previews<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_previews">
+</label>
+<label class="ui-label">Sandboxes<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_sandboxes">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Capacity</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">CPU <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_cpu_millis">
+</label>
+<label class="ui-label">Memory <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_memory_mb">
+</label>
+<label class="ui-label">Disk <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_disk_mb">
+</label>
+<label class="ui-label">GPUs<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_gpus">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>This month</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_model_tokens">
+</label>
+<label class="ui-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_build_minutes">
+</label>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_limits: ''}" data-effect="$_initial_limits === '' &amp;&amp; ($_initial_limits = {q_applications: $q_applications, q_databases: $q_databases, q_models: $q_models, q_stacks: $q_stacks, q_previews: $q_previews, q_sandboxes: $q_sandboxes, q_cpu_millis: $q_cpu_millis, q_memory_mb: $q_memory_mb, q_disk_mb: $q_disk_mb, q_gpus: $q_gpus, q_model_tokens: $q_model_tokens, q_build_minutes: $q_build_minutes})" data-attr:data-dirty="$_initial_limits !== '' &amp;&amp; ($q_applications !== $_initial_limits.q_applications || $q_databases !== $_initial_limits.q_databases || $q_models !== $_initial_limits.q_models || $q_stacks !== $_initial_limits.q_stacks || $q_previews !== $_initial_limits.q_previews || $q_sandboxes !== $_initial_limits.q_sandboxes || $q_cpu_millis !== $_initial_limits.q_cpu_millis || $q_memory_mb !== $_initial_limits.q_memory_mb || $q_disk_mb !== $_initial_limits.q_disk_mb || $q_gpus !== $_initial_limits.q_gpus || $q_model_tokens !== $_initial_limits.q_model_tokens || $q_build_minutes !== $_initial_limits.q_build_minutes)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_limits === '' ? 0 : [$q_applications !== $_initial_limits.q_applications, $q_databases !== $_initial_limits.q_databases, $q_models !== $_initial_limits.q_models, $q_stacks !== $_initial_limits.q_stacks, $q_previews !== $_initial_limits.q_previews, $q_sandboxes !== $_initial_limits.q_sandboxes, $q_cpu_millis !== $_initial_limits.q_cpu_millis, $q_memory_mb !== $_initial_limits.q_memory_mb, $q_disk_mb !== $_initial_limits.q_disk_mb, $q_gpus !== $_initial_limits.q_gpus, $q_model_tokens !== $_initial_limits.q_model_tokens, $q_build_minutes !== $_initial_limits.q_build_minutes].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_limits_error" data-text="$_limits_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$q_applications = $_initial_limits.q_applications; $q_databases = $_initial_limits.q_databases; $q_models = $_initial_limits.q_models; $q_stacks = $_initial_limits.q_stacks; $q_previews = $_initial_limits.q_previews; $q_sandboxes = $_initial_limits.q_sandboxes; $q_cpu_millis = $_initial_limits.q_cpu_millis; $q_memory_mb = $_initial_limits.q_memory_mb; $q_disk_mb = $_initial_limits.q_disk_mb; $q_gpus = $_initial_limits.q_gpus; $q_model_tokens = $_initial_limits.q_model_tokens; $q_build_minutes = $_initial_limits.q_build_minutes; $_limits_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_limits_busy" data-attr:disabled="$_limits_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Defaults for new teams</h2>
+<p class="ui-card-sub">Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-6" data-signals="{d_applications: '10', d_databases: '3', d_models: '0', d_stacks: '', d_previews: '', d_sandboxes: '', d_cpu_millis: '2', d_memory_mb: '4', d_disk_mb: '20', d_gpus: '0', d_model_tokens: '0', d_build_minutes: '300', d_container_cpu: '0.5', d_container_memory: '0.5', d_build_cpu: '2', d_build_memory: '4', _defaults_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage/defaults')">
+<div class="ui-usage-group">
+<h3>Resources</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Applications<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_applications">
+</label>
+<label class="ui-label">Databases<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_databases">
+</label>
+<label class="ui-label">Models<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_models">
+</label>
+<label class="ui-label">Stacks<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_stacks">
+</label>
+<label class="ui-label">Previews<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_previews">
+</label>
+<label class="ui-label">Sandboxes<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_sandboxes">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Capacity</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">CPU <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_cpu_millis">
+</label>
+<label class="ui-label">Memory <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_memory_mb">
+</label>
+<label class="ui-label">Disk <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_disk_mb">
+</label>
+<label class="ui-label">GPUs<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_gpus">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>This month</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_model_tokens">
+</label>
+<label class="ui-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_build_minutes">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Container limits</h3>
+<p class="mb-2 text-sm text-muted-foreground">A team that has a CPU or memory limit must run everything with one. What is made without one gets the first two; the build caps limit every build of such a team.</p>
+<div class="ui-quota-grid">
+<label class="ui-label">CPU <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_cpu">
+</label>
+<label class="ui-label">Memory <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_memory">
+</label>
+<label class="ui-label">Build CPU cap <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_cpu">
+</label>
+<label class="ui-label">Build memory cap <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_memory">
+</label>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_defaults: ''}" data-effect="$_initial_defaults === '' &amp;&amp; ($_initial_defaults = {d_applications: $d_applications, d_databases: $d_databases, d_models: $d_models, d_stacks: $d_stacks, d_previews: $d_previews, d_sandboxes: $d_sandboxes, d_cpu_millis: $d_cpu_millis, d_memory_mb: $d_memory_mb, d_disk_mb: $d_disk_mb, d_gpus: $d_gpus, d_model_tokens: $d_model_tokens, d_build_minutes: $d_build_minutes, d_container_cpu: $d_container_cpu, d_container_memory: $d_container_memory, d_build_cpu: $d_build_cpu, d_build_memory: $d_build_memory})" data-attr:data-dirty="$_initial_defaults !== '' &amp;&amp; ($d_applications !== $_initial_defaults.d_applications || $d_databases !== $_initial_defaults.d_databases || $d_models !== $_initial_defaults.d_models || $d_stacks !== $_initial_defaults.d_stacks || $d_previews !== $_initial_defaults.d_previews || $d_sandboxes !== $_initial_defaults.d_sandboxes || $d_cpu_millis !== $_initial_defaults.d_cpu_millis || $d_memory_mb !== $_initial_defaults.d_memory_mb || $d_disk_mb !== $_initial_defaults.d_disk_mb || $d_gpus !== $_initial_defaults.d_gpus || $d_model_tokens !== $_initial_defaults.d_model_tokens || $d_build_minutes !== $_initial_defaults.d_build_minutes || $d_container_cpu !== $_initial_defaults.d_container_cpu || $d_container_memory !== $_initial_defaults.d_container_memory || $d_build_cpu !== $_initial_defaults.d_build_cpu || $d_build_memory !== $_initial_defaults.d_build_memory)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_defaults === '' ? 0 : [$d_applications !== $_initial_defaults.d_applications, $d_databases !== $_initial_defaults.d_databases, $d_models !== $_initial_defaults.d_models, $d_stacks !== $_initial_defaults.d_stacks, $d_previews !== $_initial_defaults.d_previews, $d_sandboxes !== $_initial_defaults.d_sandboxes, $d_cpu_millis !== $_initial_defaults.d_cpu_millis, $d_memory_mb !== $_initial_defaults.d_memory_mb, $d_disk_mb !== $_initial_defaults.d_disk_mb, $d_gpus !== $_initial_defaults.d_gpus, $d_model_tokens !== $_initial_defaults.d_model_tokens, $d_build_minutes !== $_initial_defaults.d_build_minutes, $d_container_cpu !== $_initial_defaults.d_container_cpu, $d_container_memory !== $_initial_defaults.d_container_memory, $d_build_cpu !== $_initial_defaults.d_build_cpu, $d_build_memory !== $_initial_defaults.d_build_memory].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_defaults_error" data-text="$_defaults_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$d_applications = $_initial_defaults.d_applications; $d_databases = $_initial_defaults.d_databases; $d_models = $_initial_defaults.d_models; $d_stacks = $_initial_defaults.d_stacks; $d_previews = $_initial_defaults.d_previews; $d_sandboxes = $_initial_defaults.d_sandboxes; $d_cpu_millis = $_initial_defaults.d_cpu_millis; $d_memory_mb = $_initial_defaults.d_memory_mb; $d_disk_mb = $_initial_defaults.d_disk_mb; $d_gpus = $_initial_defaults.d_gpus; $d_model_tokens = $_initial_defaults.d_model_tokens; $d_build_minutes = $_initial_defaults.d_build_minutes; $d_container_cpu = $_initial_defaults.d_container_cpu; $d_container_memory = $_initial_defaults.d_container_memory; $d_build_cpu = $_initial_defaults.d_build_cpu; $d_build_memory = $_initial_defaults.d_build_memory; $_defaults_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_defaults_busy" data-attr:disabled="$_defaults_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Outbound limits for limited teams</h2>
+<p class="ui-card-sub">Containers of a team with a CPU or memory limit may not reach the ports and address ranges below, and may not open more connections than the ceilings. Only you, as the instance administrator, see this.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-2">
+<h3 class="text-sm font-medium">Servers</h3>
+<p class="text-sm text-muted-foreground">Each server's agent says whether it applies the limits. Rootless Podman needs <code>nft</code> and <code>podman</code> on the agent's path; rootful Podman needs the agent to run as root. Builds of limited teams are not covered. A change here reaches the servers within half a minute and a team's containers when the team next deploys them.</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="egress-servers-caption" id="egress-servers">
+<table class="ui-table">
+<caption id="egress-servers-caption" class="ui-visually-hidden">Outbound limits per server</caption>
+<thead>
+<tr>
+<th scope="col">Server</th>
+<th scope="col">State</th>
+<th scope="col">How</th>
+<th scope="col">Why not</th>
+<th scope="col">Limited containers</th>
+<th scope="col">Builds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">edge-fra</th>
+<td data-label="State">
+<span class="ui-tag ui-tag-warning">Unknown</span>
+</td>
+<td data-label="How">none</td>
+<td data-label="Why not">the agent has not reported, or is too old to</td>
+<td data-label="Limited containers">none</td>
+<td data-label="Builds">not covered</td>
+</tr>
+<tr>
+<th scope="row">local</th>
+<td data-label="State">
+<span class="ui-tag ui-tag-warning">Unknown</span>
+</td>
+<td data-label="How">none</td>
+<td data-label="Why not">the agent has not reported, or is too old to</td>
+<td data-label="Limited containers">none</td>
+<td data-label="Builds">not covered</td>
+</tr>
+<tr>
+<th scope="row">new-box</th>
+<td data-label="State">
+<span class="ui-tag ui-tag-warning">Unknown</span>
+</td>
+<td data-label="How">none</td>
+<td data-label="Why not">the agent has not reported, or is too old to</td>
+<td data-label="Limited containers">none</td>
+<td data-label="Builds">not covered</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage/egress')">
+<div class="ui-check-row">
+<input id="e-enabled" type="checkbox" switch role="switch" class="ui-switch" data-bind:e_enabled>
+<div>
+<label for="e-enabled" class="ui-check-title">Limit the containers of limited teams</label>
+<small>Off: no container is limited. Your own teams and teams without limits are never limited.</small>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="e-enforcement" class="ui-label">When a server cannot apply the limits</label>
+<div class="ui-select-wrap">
+<select id="e-enforcement" class="ui-field ui-select" data-bind:e_enforcement>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="required">Refuse to start the containers of limited teams</option>
+<option value="best_effort">Start them and show the server as not enforced</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<label class="ui-label">Blocked ports (TCP and UDP, separated by commas)<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:e_ports>
+<span class="ui-hint">Port lists are best effort: a miner or a mail relay can use 443.</span>
+</label>
+<label class="ui-label">Blocked address ranges (one per line)<textarea class="ui-field ui-textarea font-mono text-sm" rows="8" spellcheck="false" data-bind:e_cidrs>
+</textarea>
+<span class="ui-hint">Networks of this server's own containers stay reachable whatever is listed.</span>
+</label>
+<label class="ui-label">Most simultaneous connections per container (0 for no limit)<input class="ui-field" type="text" inputmode="numeric" autocomplete="off" data-bind:e_max>
+</label>
+<label class="ui-label">Most new connections per second per container (0 for no limit)<input class="ui-field" type="text" inputmode="numeric" autocomplete="off" data-bind:e_rate>
+</label>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_egress: ''}" data-effect="$_initial_egress === '' &amp;&amp; ($_initial_egress = {e_enabled: $e_enabled, e_enforcement: $e_enforcement, e_ports: $e_ports, e_cidrs: $e_cidrs, e_max: $e_max, e_rate: $e_rate})" data-attr:data-dirty="$_initial_egress !== '' &amp;&amp; ($e_enabled !== $_initial_egress.e_enabled || $e_enforcement !== $_initial_egress.e_enforcement || $e_ports !== $_initial_egress.e_ports || $e_cidrs !== $_initial_egress.e_cidrs || $e_max !== $_initial_egress.e_max || $e_rate !== $_initial_egress.e_rate)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_egress === '' ? 0 : [$e_enabled !== $_initial_egress.e_enabled, $e_enforcement !== $_initial_egress.e_enforcement, $e_ports !== $_initial_egress.e_ports, $e_cidrs !== $_initial_egress.e_cidrs, $e_max !== $_initial_egress.e_max, $e_rate !== $_initial_egress.e_rate].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_egress_error" data-text="$_egress_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$e_enabled = $_initial_egress.e_enabled; $e_enforcement = $_initial_egress.e_enforcement; $e_ports = $_initial_egress.e_ports; $e_cidrs = $_initial_egress.e_cidrs; $e_max = $_initial_egress.e_max; $e_rate = $_initial_egress.e_rate; $_egress_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_egress_busy" data-attr:disabled="$_egress_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<div class="flex flex-col gap-2">
+<h3 class="text-sm font-medium">Exempt teams</h3>
+<p class="text-sm text-muted-foreground">A team here is not limited even with a CPU or memory limit, from its next deploy.</p>
+<div class="flex items-end gap-3">
+<label class="ui-label">Team id<input class="ui-field" type="text" inputmode="numeric" autocomplete="off" data-bind:e_team>
+</label>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/settings/usage/egress/exempt')">Exempt</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Usage &amp; limits</h1>
+<p class="ui-lede">What the team reserves, and the most it may reserve.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage and limits</h2>
+<p class="ui-card-sub">What this team uses now against the limits set for it. Passing 80% of a limit sends a notification; at the limit, creating and deploying more is refused until something is freed or the limit is raised.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-usage-group">
+<h3>Resources</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Applications</span>
+<span class="ui-usage-fig">4 applications · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Databases</span>
+<span class="ui-usage-fig">3 databases · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Models</span>
+<span class="ui-usage-fig">2 models · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Stacks</span>
+<span class="ui-usage-fig">2 stacks · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Previews</span>
+<span class="ui-usage-fig">1 previews · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Sandboxes</span>
+<span class="ui-usage-fig">1 sandboxes · no limit</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Capacity</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">CPU</span>
+<span class="ui-usage-fig">3 cores · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Memory</span>
+<span class="ui-usage-fig">4.25 GB · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Disk</span>
+<span class="ui-usage-fig">1 GB · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">GPUs</span>
+<span class="ui-usage-fig">1 GPUs · no limit</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>This month</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Model tokens</span>
+<span class="ui-usage-fig">0 · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Build minutes</span>
+<span class="ui-usage-fig">3 min · no limit</span>
+</div>
+</div>
+</div>
+</div>
+<p class="mt-4 text-sm text-muted-foreground">Limits are set by the administrator of this podkit instance. A team starts with the instance's defaults for new teams.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">History</h2>
+<p class="ui-card-sub">Metered every hour from the samples podkit already takes, shown per day (UTC).</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">Nothing metered yet. Usage is written once an hour, so the first figures appear within an hour of something running.</p>
+<div class="ui-usage-actions mt-4">
+<a href="/teams/1/settings/usage/export?grain=hour&amp;days=30" download class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg> Hourly CSV</a>
+<a href="/teams/1/settings/usage/export?grain=day&amp;days=90" download class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg> Daily CSV</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Usage &amp; limits</h1>
+<p class="ui-lede">What the team reserves, and the most it may reserve.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage and limits</h2>
+<p class="ui-card-sub">What this team uses now against the limits set for it. Passing 80% of a limit sends a notification; at the limit, creating and deploying more is refused until something is freed or the limit is raised.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-usage-group">
+<h3>Resources</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Applications</span>
+<span class="ui-usage-fig">0 applications · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Databases</span>
+<span class="ui-usage-fig">0 databases · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Models</span>
+<span class="ui-usage-fig">0 models · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Stacks</span>
+<span class="ui-usage-fig">0 stacks · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Previews</span>
+<span class="ui-usage-fig">0 previews · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Sandboxes</span>
+<span class="ui-usage-fig">0 sandboxes · no limit</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Capacity</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">CPU</span>
+<span class="ui-usage-fig">0 cores · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Memory</span>
+<span class="ui-usage-fig">0 MB · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Disk</span>
+<span class="ui-usage-fig">0 MB · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">GPUs</span>
+<span class="ui-usage-fig">0 GPUs · no limit</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>This month</h3>
+<div class="ui-usage-list">
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Model tokens</span>
+<span class="ui-usage-fig">0 · no limit</span>
+</div>
+</div>
+<div class="ui-usage-row">
+<div class="ui-usage-head">
+<span class="ui-usage-name">Build minutes</span>
+<span class="ui-usage-fig">0 min · no limit</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">History</h2>
+<p class="ui-card-sub">Metered every hour from the samples podkit already takes, shown per day (UTC).</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">Nothing metered yet. Usage is written once an hour, so the first figures appear within an hour of something running.</p>
+<div class="ui-usage-actions mt-4">
+<a href="/teams/4/settings/usage/export?grain=hour&amp;days=30" download class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg> Hourly CSV</a>
+<a href="/teams/4/settings/usage/export?grain=day&amp;days=90" download class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg> Daily CSV</a>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team limits</h2>
+<p class="ui-card-sub">Only you, as the instance administrator, see this. Leave a field empty for no limit. The limits apply to this team only.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-6" data-signals="{q_applications: '', q_databases: '', q_models: '', q_stacks: '', q_previews: '', q_sandboxes: '', q_cpu_millis: '', q_memory_mb: '', q_disk_mb: '', q_gpus: '', q_model_tokens: '', q_build_minutes: '', _limits_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage')">
+<div class="ui-usage-group">
+<h3>Resources</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Applications<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_applications">
+</label>
+<label class="ui-label">Databases<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_databases">
+</label>
+<label class="ui-label">Models<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_models">
+</label>
+<label class="ui-label">Stacks<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_stacks">
+</label>
+<label class="ui-label">Previews<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_previews">
+</label>
+<label class="ui-label">Sandboxes<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_sandboxes">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Capacity</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">CPU <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_cpu_millis">
+</label>
+<label class="ui-label">Memory <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_memory_mb">
+</label>
+<label class="ui-label">Disk <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_disk_mb">
+</label>
+<label class="ui-label">GPUs<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_gpus">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>This month</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_model_tokens">
+</label>
+<label class="ui-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_build_minutes">
+</label>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_limits: ''}" data-effect="$_initial_limits === '' &amp;&amp; ($_initial_limits = {q_applications: $q_applications, q_databases: $q_databases, q_models: $q_models, q_stacks: $q_stacks, q_previews: $q_previews, q_sandboxes: $q_sandboxes, q_cpu_millis: $q_cpu_millis, q_memory_mb: $q_memory_mb, q_disk_mb: $q_disk_mb, q_gpus: $q_gpus, q_model_tokens: $q_model_tokens, q_build_minutes: $q_build_minutes})" data-attr:data-dirty="$_initial_limits !== '' &amp;&amp; ($q_applications !== $_initial_limits.q_applications || $q_databases !== $_initial_limits.q_databases || $q_models !== $_initial_limits.q_models || $q_stacks !== $_initial_limits.q_stacks || $q_previews !== $_initial_limits.q_previews || $q_sandboxes !== $_initial_limits.q_sandboxes || $q_cpu_millis !== $_initial_limits.q_cpu_millis || $q_memory_mb !== $_initial_limits.q_memory_mb || $q_disk_mb !== $_initial_limits.q_disk_mb || $q_gpus !== $_initial_limits.q_gpus || $q_model_tokens !== $_initial_limits.q_model_tokens || $q_build_minutes !== $_initial_limits.q_build_minutes)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_limits === '' ? 0 : [$q_applications !== $_initial_limits.q_applications, $q_databases !== $_initial_limits.q_databases, $q_models !== $_initial_limits.q_models, $q_stacks !== $_initial_limits.q_stacks, $q_previews !== $_initial_limits.q_previews, $q_sandboxes !== $_initial_limits.q_sandboxes, $q_cpu_millis !== $_initial_limits.q_cpu_millis, $q_memory_mb !== $_initial_limits.q_memory_mb, $q_disk_mb !== $_initial_limits.q_disk_mb, $q_gpus !== $_initial_limits.q_gpus, $q_model_tokens !== $_initial_limits.q_model_tokens, $q_build_minutes !== $_initial_limits.q_build_minutes].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_limits_error" data-text="$_limits_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$q_applications = $_initial_limits.q_applications; $q_databases = $_initial_limits.q_databases; $q_models = $_initial_limits.q_models; $q_stacks = $_initial_limits.q_stacks; $q_previews = $_initial_limits.q_previews; $q_sandboxes = $_initial_limits.q_sandboxes; $q_cpu_millis = $_initial_limits.q_cpu_millis; $q_memory_mb = $_initial_limits.q_memory_mb; $q_disk_mb = $_initial_limits.q_disk_mb; $q_gpus = $_initial_limits.q_gpus; $q_model_tokens = $_initial_limits.q_model_tokens; $q_build_minutes = $_initial_limits.q_build_minutes; $_limits_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_limits_busy" data-attr:disabled="$_limits_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Defaults for new teams</h2>
+<p class="ui-card-sub">Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-6" data-signals="{d_applications: '10', d_databases: '3', d_models: '0', d_stacks: '', d_previews: '', d_sandboxes: '', d_cpu_millis: '2', d_memory_mb: '4', d_disk_mb: '20', d_gpus: '0', d_model_tokens: '0', d_build_minutes: '300', d_container_cpu: '0.5', d_container_memory: '0.5', d_build_cpu: '2', d_build_memory: '4', _defaults_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage/defaults')">
+<div class="ui-usage-group">
+<h3>Resources</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Applications<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_applications">
+</label>
+<label class="ui-label">Databases<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_databases">
+</label>
+<label class="ui-label">Models<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_models">
+</label>
+<label class="ui-label">Stacks<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_stacks">
+</label>
+<label class="ui-label">Previews<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_previews">
+</label>
+<label class="ui-label">Sandboxes<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_sandboxes">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Capacity</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">CPU <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_cpu_millis">
+</label>
+<label class="ui-label">Memory <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_memory_mb">
+</label>
+<label class="ui-label">Disk <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_disk_mb">
+</label>
+<label class="ui-label">GPUs<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_gpus">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>This month</h3>
+<div class="ui-quota-grid">
+<label class="ui-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_model_tokens">
+</label>
+<label class="ui-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_build_minutes">
+</label>
+</div>
+</div>
+<div class="ui-usage-group">
+<h3>Container limits</h3>
+<p class="mb-2 text-sm text-muted-foreground">A team that has a CPU or memory limit must run everything with one. What is made without one gets the first two; the build caps limit every build of such a team.</p>
+<div class="ui-quota-grid">
+<label class="ui-label">CPU <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_cpu">
+</label>
+<label class="ui-label">Memory <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_memory">
+</label>
+<label class="ui-label">Build CPU cap <span class="ui-quota-unit">(cores)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_cpu">
+</label>
+<label class="ui-label">Build memory cap <span class="ui-quota-unit">(GB)</span>
+<input class="ui-field" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_memory">
+</label>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_defaults: ''}" data-effect="$_initial_defaults === '' &amp;&amp; ($_initial_defaults = {d_applications: $d_applications, d_databases: $d_databases, d_models: $d_models, d_stacks: $d_stacks, d_previews: $d_previews, d_sandboxes: $d_sandboxes, d_cpu_millis: $d_cpu_millis, d_memory_mb: $d_memory_mb, d_disk_mb: $d_disk_mb, d_gpus: $d_gpus, d_model_tokens: $d_model_tokens, d_build_minutes: $d_build_minutes, d_container_cpu: $d_container_cpu, d_container_memory: $d_container_memory, d_build_cpu: $d_build_cpu, d_build_memory: $d_build_memory})" data-attr:data-dirty="$_initial_defaults !== '' &amp;&amp; ($d_applications !== $_initial_defaults.d_applications || $d_databases !== $_initial_defaults.d_databases || $d_models !== $_initial_defaults.d_models || $d_stacks !== $_initial_defaults.d_stacks || $d_previews !== $_initial_defaults.d_previews || $d_sandboxes !== $_initial_defaults.d_sandboxes || $d_cpu_millis !== $_initial_defaults.d_cpu_millis || $d_memory_mb !== $_initial_defaults.d_memory_mb || $d_disk_mb !== $_initial_defaults.d_disk_mb || $d_gpus !== $_initial_defaults.d_gpus || $d_model_tokens !== $_initial_defaults.d_model_tokens || $d_build_minutes !== $_initial_defaults.d_build_minutes || $d_container_cpu !== $_initial_defaults.d_container_cpu || $d_container_memory !== $_initial_defaults.d_container_memory || $d_build_cpu !== $_initial_defaults.d_build_cpu || $d_build_memory !== $_initial_defaults.d_build_memory)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_defaults === '' ? 0 : [$d_applications !== $_initial_defaults.d_applications, $d_databases !== $_initial_defaults.d_databases, $d_models !== $_initial_defaults.d_models, $d_stacks !== $_initial_defaults.d_stacks, $d_previews !== $_initial_defaults.d_previews, $d_sandboxes !== $_initial_defaults.d_sandboxes, $d_cpu_millis !== $_initial_defaults.d_cpu_millis, $d_memory_mb !== $_initial_defaults.d_memory_mb, $d_disk_mb !== $_initial_defaults.d_disk_mb, $d_gpus !== $_initial_defaults.d_gpus, $d_model_tokens !== $_initial_defaults.d_model_tokens, $d_build_minutes !== $_initial_defaults.d_build_minutes, $d_container_cpu !== $_initial_defaults.d_container_cpu, $d_container_memory !== $_initial_defaults.d_container_memory, $d_build_cpu !== $_initial_defaults.d_build_cpu, $d_build_memory !== $_initial_defaults.d_build_memory].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_defaults_error" data-text="$_defaults_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$d_applications = $_initial_defaults.d_applications; $d_databases = $_initial_defaults.d_databases; $d_models = $_initial_defaults.d_models; $d_stacks = $_initial_defaults.d_stacks; $d_previews = $_initial_defaults.d_previews; $d_sandboxes = $_initial_defaults.d_sandboxes; $d_cpu_millis = $_initial_defaults.d_cpu_millis; $d_memory_mb = $_initial_defaults.d_memory_mb; $d_disk_mb = $_initial_defaults.d_disk_mb; $d_gpus = $_initial_defaults.d_gpus; $d_model_tokens = $_initial_defaults.d_model_tokens; $d_build_minutes = $_initial_defaults.d_build_minutes; $d_container_cpu = $_initial_defaults.d_container_cpu; $d_container_memory = $_initial_defaults.d_container_memory; $d_build_cpu = $_initial_defaults.d_build_cpu; $d_build_memory = $_initial_defaults.d_build_memory; $_defaults_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_defaults_busy" data-attr:disabled="$_defaults_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Outbound limits for limited teams</h2>
+<p class="ui-card-sub">Containers of a team with a CPU or memory limit may not reach the ports and address ranges below, and may not open more connections than the ceilings. Only you, as the instance administrator, see this.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-2">
+<h3 class="text-sm font-medium">Servers</h3>
+<p class="text-sm text-muted-foreground">Each server's agent says whether it applies the limits. Rootless Podman needs <code>nft</code> and <code>podman</code> on the agent's path; rootful Podman needs the agent to run as root. Builds of limited teams are not covered. A change here reaches the servers within half a minute and a team's containers when the team next deploys them.</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="egress-servers-caption" id="egress-servers">
+<table class="ui-table">
+<caption id="egress-servers-caption" class="ui-visually-hidden">Outbound limits per server</caption>
+<thead>
+<tr>
+<th scope="col">Server</th>
+<th scope="col">State</th>
+<th scope="col">How</th>
+<th scope="col">Why not</th>
+<th scope="col">Limited containers</th>
+<th scope="col">Builds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">edge-fra</th>
+<td data-label="State">
+<span class="ui-tag ui-tag-warning">Unknown</span>
+</td>
+<td data-label="How">none</td>
+<td data-label="Why not">the agent has not reported, or is too old to</td>
+<td data-label="Limited containers">none</td>
+<td data-label="Builds">not covered</td>
+</tr>
+<tr>
+<th scope="row">local</th>
+<td data-label="State">
+<span class="ui-tag ui-tag-warning">Unknown</span>
+</td>
+<td data-label="How">none</td>
+<td data-label="Why not">the agent has not reported, or is too old to</td>
+<td data-label="Limited containers">none</td>
+<td data-label="Builds">not covered</td>
+</tr>
+<tr>
+<th scope="row">new-box</th>
+<td data-label="State">
+<span class="ui-tag ui-tag-warning">Unknown</span>
+</td>
+<td data-label="How">none</td>
+<td data-label="Why not">the agent has not reported, or is too old to</td>
+<td data-label="Limited containers">none</td>
+<td data-label="Builds">not covered</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage/egress')">
+<div class="ui-check-row">
+<input id="e-enabled" type="checkbox" switch role="switch" class="ui-switch" data-bind:e_enabled>
+<div>
+<label for="e-enabled" class="ui-check-title">Limit the containers of limited teams</label>
+<small>Off: no container is limited. Your own teams and teams without limits are never limited.</small>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="e-enforcement" class="ui-label">When a server cannot apply the limits</label>
+<div class="ui-select-wrap">
+<select id="e-enforcement" class="ui-field ui-select" data-bind:e_enforcement>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="required">Refuse to start the containers of limited teams</option>
+<option value="best_effort">Start them and show the server as not enforced</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<label class="ui-label">Blocked ports (TCP and UDP, separated by commas)<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:e_ports>
+<span class="ui-hint">Port lists are best effort: a miner or a mail relay can use 443.</span>
+</label>
+<label class="ui-label">Blocked address ranges (one per line)<textarea class="ui-field ui-textarea font-mono text-sm" rows="8" spellcheck="false" data-bind:e_cidrs>
+</textarea>
+<span class="ui-hint">Networks of this server's own containers stay reachable whatever is listed.</span>
+</label>
+<label class="ui-label">Most simultaneous connections per container (0 for no limit)<input class="ui-field" type="text" inputmode="numeric" autocomplete="off" data-bind:e_max>
+</label>
+<label class="ui-label">Most new connections per second per container (0 for no limit)<input class="ui-field" type="text" inputmode="numeric" autocomplete="off" data-bind:e_rate>
+</label>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_egress: ''}" data-effect="$_initial_egress === '' &amp;&amp; ($_initial_egress = {e_enabled: $e_enabled, e_enforcement: $e_enforcement, e_ports: $e_ports, e_cidrs: $e_cidrs, e_max: $e_max, e_rate: $e_rate})" data-attr:data-dirty="$_initial_egress !== '' &amp;&amp; ($e_enabled !== $_initial_egress.e_enabled || $e_enforcement !== $_initial_egress.e_enforcement || $e_ports !== $_initial_egress.e_ports || $e_cidrs !== $_initial_egress.e_cidrs || $e_max !== $_initial_egress.e_max || $e_rate !== $_initial_egress.e_rate)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_egress === '' ? 0 : [$e_enabled !== $_initial_egress.e_enabled, $e_enforcement !== $_initial_egress.e_enforcement, $e_ports !== $_initial_egress.e_ports, $e_cidrs !== $_initial_egress.e_cidrs, $e_max !== $_initial_egress.e_max, $e_rate !== $_initial_egress.e_rate].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_egress_error" data-text="$_egress_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$e_enabled = $_initial_egress.e_enabled; $e_enforcement = $_initial_egress.e_enforcement; $e_ports = $_initial_egress.e_ports; $e_cidrs = $_initial_egress.e_cidrs; $e_max = $_initial_egress.e_max; $e_rate = $_initial_egress.e_rate; $_egress_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_egress_busy" data-attr:disabled="$_egress_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<div class="flex flex-col gap-2">
+<h3 class="text-sm font-medium">Exempt teams</h3>
+<p class="text-sm text-muted-foreground">A team here is not limited even with a CPU or memory limit, from its next deploy.</p>
+<div class="flex items-end gap-3">
+<label class="ui-label">Team id<input class="ui-field" type="text" inputmode="numeric" autocomplete="off" data-bind:e_team>
+</label>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/4/settings/usage/egress/exempt')">Exempt</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>

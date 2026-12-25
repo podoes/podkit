@@ -1,0 +1,474 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page" data-signals="{_error: ''}">
+<header class="ui-later-head">
+<span class="ui-later-mark" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+</span>
+<div class="ui-later-head-id">
+<p class="ui-later-kind">Domain</p>
+<div class="ui-domain-title">
+<h1>shop.example.com</h1>
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>HTTP only</span>
+</span>
+</div>
+<p class="ui-later-sub">Plain HTTP · None: no ACME email is set</p>
+</div>
+<div class="ui-later-acts ui-later-foot">
+<a class="ui-button ui-button-outline" href="/teams/1/projects/1/apps/1/domains">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add route</a>
+<button type="button" class="ui-button ui-button-danger" command="show-modal" commandfor="domain-remove" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('domain-remove').showModal()">Remove domain</button>
+</div>
+</header>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b class="ui-banner-title">HTTPS is off for custom domains</b>No ACME email is configured on this podkit server. Set <code>ACME_EMAIL</code> in its configuration and restart it to get certificates.</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Routes</h2>
+<p class="ui-card-sub">The longest matching path answers a request.</p>
+</div>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domain-routes-caption" id="domain-routes">
+<table class="ui-table">
+<caption id="domain-routes-caption" class="ui-visually-hidden">Routes of this hostname</caption>
+<thead>
+<tr>
+<th scope="col">Path</th>
+<th scope="col">Goes to</th>
+<th scope="col">Prefix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<code>/</code> (this route)</th>
+<td data-label="Goes to">
+<a href="/teams/1/projects/1/apps/1">storefront</a>
+</td>
+<td data-label="Prefix">Kept</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-grid-2">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Certificate</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-domain-facts">
+<div>
+<dt>Served over</dt>
+<dd>Plain HTTP</dd>
+</div>
+<div>
+<dt>Challenge</dt>
+<dd>None: no ACME email is set</dd>
+</div>
+<div>
+<dt>Issuer</dt>
+<dd>None</dd>
+</div>
+<div>
+<dt>Valid until</dt>
+<dd>Not read by podkit</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS record</h2>
+<p class="ui-card-sub">Set this at your DNS provider.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-domain-facts">
+<div>
+<dt>Type</dt>
+<dd>
+<code>CNAME</code>
+</dd>
+</div>
+<div>
+<dt>Name</dt>
+<dd>
+<code>shop.example.com</code>
+</dd>
+</div>
+<div>
+<dt>Value</dt>
+<dd>
+<code>localhost</code>
+</dd>
+</div>
+</dl>
+<p class="ui-hint">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
+<p class="ui-hint">The domain starts to answer after the next deploy, once the record has propagated.</p>
+</div>
+</div>
+</div>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>podkit will check the DNS records of a domain, renew its certificate on demand and move a route to another application.</p>
+<p>Until then: check the record with your DNS tool, and move a route by removing it and adding it to the other application.</p>
+</div>
+</div>
+<div class="ui-grid-2">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS check</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">DNS check (coming later)</caption>
+<thead>
+<tr>
+<th scope="col">Result</th>
+<th scope="col">Record</th>
+<th scope="col">Points to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="3">Not checked.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<fieldset class="ui-later-set" id="domain-renew" disabled aria-describedby="domain-renew-why">
+<p id="domain-renew-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="ui-later-foot">
+<button type="button" class="ui-button ui-button-outline">Renew certificate</button>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Point elsewhere</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="domain-move" disabled aria-describedby="domain-move-why">
+<p id="domain-move-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">Application<select class="ui-field ui-select">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option>storefront</option>
+</select>
+</label>
+<div class="ui-later-foot">
+<button type="button" class="ui-button ui-button-outline">Move route</button>
+</div>
+</fieldset>
+</div>
+</div>
+</div>
+<dialog id="domain-remove" class="ui-dialog" closedby="any" aria-labelledby="domain-remove-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="domain-remove-title" class="ui-dialog-title">Remove shop.example.com?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<p>
+<strong>shop.example.com</strong> will stop routing to <strong>storefront</strong>. The change applies on the application's next deploy.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/domains/1/remove')">Remove domain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page" data-signals="{_error: ''}">
+<header class="ui-later-head">
+<span class="ui-later-mark" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+</span>
+<div class="ui-later-head-id">
+<p class="ui-later-kind">Domain</p>
+<div class="ui-domain-title">
+<h1>shop.example.com</h1>
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>HTTP only</span>
+</span>
+</div>
+<p class="ui-later-sub">Plain HTTP · None: no ACME email is set</p>
+</div>
+<div class="ui-later-acts ui-later-foot">
+</div>
+</header>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b class="ui-banner-title">HTTPS is off for custom domains</b>No ACME email is configured on this podkit server. Set <code>ACME_EMAIL</code> in its configuration and restart it to get certificates.</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Routes</h2>
+<p class="ui-card-sub">The longest matching path answers a request.</p>
+</div>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domain-routes-caption" id="domain-routes">
+<table class="ui-table">
+<caption id="domain-routes-caption" class="ui-visually-hidden">Routes of this hostname</caption>
+<thead>
+<tr>
+<th scope="col">Path</th>
+<th scope="col">Goes to</th>
+<th scope="col">Prefix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<code>/</code> (this route)</th>
+<td data-label="Goes to">
+<a href="/teams/1/projects/1/apps/1">storefront</a>
+</td>
+<td data-label="Prefix">Kept</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-grid-2">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Certificate</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-domain-facts">
+<div>
+<dt>Served over</dt>
+<dd>Plain HTTP</dd>
+</div>
+<div>
+<dt>Challenge</dt>
+<dd>None: no ACME email is set</dd>
+</div>
+<div>
+<dt>Issuer</dt>
+<dd>None</dd>
+</div>
+<div>
+<dt>Valid until</dt>
+<dd>Not read by podkit</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS record</h2>
+<p class="ui-card-sub">Set this at your DNS provider.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-domain-facts">
+<div>
+<dt>Type</dt>
+<dd>
+<code>CNAME</code>
+</dd>
+</div>
+<div>
+<dt>Name</dt>
+<dd>
+<code>shop.example.com</code>
+</dd>
+</div>
+<div>
+<dt>Value</dt>
+<dd>
+<code>localhost</code>
+</dd>
+</div>
+</dl>
+<p class="ui-hint">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
+<p class="ui-hint">The domain starts to answer after the next deploy, once the record has propagated.</p>
+</div>
+</div>
+</div>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>podkit will check the DNS records of a domain, renew its certificate on demand and move a route to another application.</p>
+<p>Until then: check the record with your DNS tool, and move a route by removing it and adding it to the other application.</p>
+</div>
+</div>
+<div class="ui-grid-2">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS check</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">DNS check (coming later)</caption>
+<thead>
+<tr>
+<th scope="col">Result</th>
+<th scope="col">Record</th>
+<th scope="col">Points to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="3">Not checked.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<fieldset class="ui-later-set" id="domain-renew" disabled aria-describedby="domain-renew-why">
+<p id="domain-renew-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="ui-later-foot">
+<button type="button" class="ui-button ui-button-outline">Renew certificate</button>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Point elsewhere</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="domain-move" disabled aria-describedby="domain-move-why">
+<p id="domain-move-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">Application<select class="ui-field ui-select">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option>storefront</option>
+</select>
+</label>
+<div class="ui-later-foot">
+<button type="button" class="ui-button ui-button-outline">Move route</button>
+</div>
+</fieldset>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 404 -->
+<main id="main" tabindex="-1" class="ui-page">
+<section class="ui-nf" aria-labelledby="nf-t">
+<p class="ui-nf-code">404</p>
+<h1 id="nf-t">This page isn’t here</h1>
+<p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/projects/1/apps/2/domains/1</code>. It may have been deleted or renamed, or it belongs to another team.</p>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/projects">
+<span>Go to projects</span>
+</a>
+<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Go back</span>
+</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span>Search</span>
+<kbd class="ui-kbd">Ctrl K</kbd>
+</button>
+</div>
+</section>
+</main>
+<!-- app_id 3: 404 -->
+<main id="main" tabindex="-1" class="ui-page">
+<section class="ui-nf" aria-labelledby="nf-t">
+<p class="ui-nf-code">404</p>
+<h1 id="nf-t">This page isn’t here</h1>
+<p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/projects/1/apps/3/domains/1</code>. It may have been deleted or renamed, or it belongs to another team.</p>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/projects">
+<span>Go to projects</span>
+</a>
+<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Go back</span>
+</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span>Search</span>
+<kbd class="ui-kbd">Ctrl K</kbd>
+</button>
+</div>
+</section>
+</main>

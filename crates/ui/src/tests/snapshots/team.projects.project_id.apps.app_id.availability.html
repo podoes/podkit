@@ -1,0 +1,979 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Failover &amp; sleep</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="saved">
+</div>
+<form class="flex flex-col gap-6" data-signals="{&quot;_failover_error&quot;:&quot;&quot;,&quot;failover_mode&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/failover')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Failover</h2>
+<p class="ui-card-sub">Start the application on another server of the environment's pool when its server is down.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="failover-on" type="checkbox" switch role="switch" class="ui-switch" value="auto" data-bind:failover_mode>
+<label for="failover-on" class="ui-check-title">Start it on another server if local goes down</label>
+</div>
+<fieldset class="ui-later-set" id="standby" disabled aria-describedby="standby-why">
+<p id="standby-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">
+<span class="flex items-center gap-2">Standby server<span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select">
+<option>Any healthy server of the environment's pool</option>
+</select>
+</label>
+</fieldset>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>It cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>The agent on local does not keep a lease yet, so a copy that lost the control plane would not stop. Upgrade it; this is checked every 30 seconds.</li>
+<li>The environment's pool needs at least two healthy servers, one of them this one. Set the pool on the environment first.</li>
+<li>It has a volume. Its data is on the server, so it cannot start elsewhere when the server is down.</li>
+<li>It is linked to models through the gateway of local. Unlink the models, move it, and link them again.</li>
+<li>It is an MCP server or uses one through the gateway of local, which is tied to that server.</li>
+<li>It is attached to the network backplane on local, which only exist there. Detach it first.</li>
+</ul>
+</div>
+</div>
+<div>
+<a href="/teams/1/projects/1/apps/1/volumes" class="ui-button ui-button-outline ui-button-sm">Volumes</a>
+</div>
+<p class="text-xs text-muted-foreground">A stopped server's copy stops itself after two minutes without the control plane, so an outage of podkit itself that long stops every application with failover on. Databases and applications with volumes are never moved.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_failover: ''}" data-effect="$_initial_failover === '' &amp;&amp; ($_initial_failover = {failover_mode: $failover_mode})" data-attr:data-dirty="$_initial_failover !== '' &amp;&amp; ($failover_mode !== $_initial_failover.failover_mode)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_failover === '' ? 0 : [$failover_mode !== $_initial_failover.failover_mode].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_failover_error" data-text="$_failover_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$failover_mode = $_initial_failover.failover_mode; $_failover_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_failover_busy" data-attr:disabled="$_failover_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<form class="flex flex-col gap-6" data-signals="{&quot;_sleep_error&quot;:&quot;&quot;,&quot;sl_idle&quot;:&quot;&quot;,&quot;sl_wake&quot;:&quot;30&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/sleep')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Sleep</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="sleep-on" type="checkbox" switch role="switch" class="ui-switch" data-effect="el.checked = $sl_idle !== ''" data-on:change="$sl_idle = el.checked ? '3600' : ''">
+<div class="min-w-0">
+<label for="sleep-on" class="ui-check-title">Sleep when idle</label>
+<small>Stops the container when no request comes, and starts it on the next one. The visitor waits for it.</small>
+</div>
+</div>
+<label class="ui-label">Idle for<select class="ui-field ui-select" data-bind:sl_idle>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Never, it stays awake</option>
+<option value="300">5 minutes</option>
+<option value="900">15 minutes</option>
+<option value="1800">30 minutes</option>
+<option value="3600">1 hour</option>
+<option value="21600">6 hours</option>
+<option value="86400">24 hours</option>
+</select>
+</label>
+<p class="ui-hint">The first request after sleeping waits for the application to start.</p>
+<details class="ui-disclosure">
+<summary>How long a request waits</summary>
+<label class="ui-label pt-4">A request waits for it to start (seconds)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:sl_wake>
+<span class="text-xs font-normal text-muted-foreground">1 to 3600. After that the visitor gets a 503.</span>
+</label>
+</details>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Sleeping cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>Sleeping when idle needs podgate on this server.</li>
+</ul>
+</div>
+</div>
+<p class="text-xs text-muted-foreground">Applies from the next deploy. An uptime monitor on the application keeps it awake, and so does anything else that sends it a request.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_sleep: ''}" data-effect="$_initial_sleep === '' &amp;&amp; ($_initial_sleep = {sl_idle: $sl_idle, sl_wake: $sl_wake})" data-attr:data-dirty="$_initial_sleep !== '' &amp;&amp; ($sl_idle !== $_initial_sleep.sl_idle || $sl_wake !== $_initial_sleep.sl_wake)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_sleep === '' ? 0 : [$sl_idle !== $_initial_sleep.sl_idle, $sl_wake !== $_initial_sleep.sl_wake].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_sleep_error" data-text="$_sleep_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$sl_idle = $_initial_sleep.sl_idle; $sl_wake = $_initial_sleep.sl_wake; $_sleep_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_sleep_busy" data-attr:disabled="$_sleep_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Failover &amp; sleep</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Failover</h2>
+<p class="ui-card-sub">Start the application on another server of the environment's pool when its server is down.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<p class="text-sm">Nothing moves it when its server is down.</p>
+<fieldset class="ui-later-set" id="standby" disabled aria-describedby="standby-why">
+<p id="standby-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">
+<span class="flex items-center gap-2">Standby server<span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select">
+<option>Any healthy server of the environment's pool</option>
+</select>
+</label>
+</fieldset>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>It cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>The agent on local does not keep a lease yet, so a copy that lost the control plane would not stop. Upgrade it; this is checked every 30 seconds.</li>
+<li>The environment's pool needs at least two healthy servers, one of them this one. Set the pool on the environment first.</li>
+<li>It has a volume. Its data is on the server, so it cannot start elsewhere when the server is down.</li>
+<li>It is linked to models through the gateway of local. Unlink the models, move it, and link them again.</li>
+<li>It is an MCP server or uses one through the gateway of local, which is tied to that server.</li>
+<li>It is attached to the network backplane on local, which only exist there. Detach it first.</li>
+</ul>
+</div>
+</div>
+<div>
+<a href="/teams/1/projects/1/apps/1/volumes" class="ui-button ui-button-outline ui-button-sm">Volumes</a>
+</div>
+<p class="text-xs text-muted-foreground">A stopped server's copy stops itself after two minutes without the control plane, so an outage of podkit itself that long stops every application with failover on. Databases and applications with volumes are never moved.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Sleep</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<p class="text-sm">It stays awake.</p>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Sleeping cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>Sleeping when idle needs podgate on this server.</li>
+</ul>
+</div>
+</div>
+<p class="text-xs text-muted-foreground">Applies from the next deploy. An uptime monitor on the application keeps it awake, and so does anything else that sends it a request.</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Failover &amp; sleep</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="saved">
+</div>
+<form class="flex flex-col gap-6" data-signals="{&quot;_failover_error&quot;:&quot;&quot;,&quot;failover_mode&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/failover')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Failover</h2>
+<p class="ui-card-sub">Start the application on another server of the environment's pool when its server is down.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="failover-on" type="checkbox" switch role="switch" class="ui-switch" value="auto" data-bind:failover_mode>
+<label for="failover-on" class="ui-check-title">Start it on another server if local goes down</label>
+</div>
+<fieldset class="ui-later-set" id="standby" disabled aria-describedby="standby-why">
+<p id="standby-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">
+<span class="flex items-center gap-2">Standby server<span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select">
+<option>Any healthy server of the environment's pool</option>
+</select>
+</label>
+</fieldset>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>It cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>The agent on local does not keep a lease yet, so a copy that lost the control plane would not stop. Upgrade it; this is checked every 30 seconds.</li>
+<li>The environment's pool needs at least two healthy servers, one of them this one. Set the pool on the environment first.</li>
+</ul>
+</div>
+</div>
+<p class="text-xs text-muted-foreground">A stopped server's copy stops itself after two minutes without the control plane, so an outage of podkit itself that long stops every application with failover on. Databases and applications with volumes are never moved.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_failover: ''}" data-effect="$_initial_failover === '' &amp;&amp; ($_initial_failover = {failover_mode: $failover_mode})" data-attr:data-dirty="$_initial_failover !== '' &amp;&amp; ($failover_mode !== $_initial_failover.failover_mode)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_failover === '' ? 0 : [$failover_mode !== $_initial_failover.failover_mode].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_failover_error" data-text="$_failover_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$failover_mode = $_initial_failover.failover_mode; $_failover_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_failover_busy" data-attr:disabled="$_failover_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<form class="flex flex-col gap-6" data-signals="{&quot;_sleep_error&quot;:&quot;&quot;,&quot;sl_idle&quot;:&quot;&quot;,&quot;sl_wake&quot;:&quot;30&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/sleep')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Sleep</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="sleep-on" type="checkbox" switch role="switch" class="ui-switch" data-effect="el.checked = $sl_idle !== ''" data-on:change="$sl_idle = el.checked ? '3600' : ''">
+<div class="min-w-0">
+<label for="sleep-on" class="ui-check-title">Sleep when idle</label>
+<small>Stops the container when no request comes, and starts it on the next one. The visitor waits for it.</small>
+</div>
+</div>
+<label class="ui-label">Idle for<select class="ui-field ui-select" data-bind:sl_idle>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Never, it stays awake</option>
+<option value="300">5 minutes</option>
+<option value="900">15 minutes</option>
+<option value="1800">30 minutes</option>
+<option value="3600">1 hour</option>
+<option value="21600">6 hours</option>
+<option value="86400">24 hours</option>
+</select>
+</label>
+<p class="ui-hint">The first request after sleeping waits for the application to start.</p>
+<details class="ui-disclosure">
+<summary>How long a request waits</summary>
+<label class="ui-label pt-4">A request waits for it to start (seconds)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:sl_wake>
+<span class="text-xs font-normal text-muted-foreground">1 to 3600. After that the visitor gets a 503.</span>
+</label>
+</details>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Sleeping cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>Sleeping when idle needs podgate on this server.</li>
+<li>Sleeping when idle needs one replica.</li>
+</ul>
+</div>
+</div>
+<p class="text-xs text-muted-foreground">Applies from the next deploy. An uptime monitor on the application keeps it awake, and so does anything else that sends it a request.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_sleep: ''}" data-effect="$_initial_sleep === '' &amp;&amp; ($_initial_sleep = {sl_idle: $sl_idle, sl_wake: $sl_wake})" data-attr:data-dirty="$_initial_sleep !== '' &amp;&amp; ($sl_idle !== $_initial_sleep.sl_idle || $sl_wake !== $_initial_sleep.sl_wake)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_sleep === '' ? 0 : [$sl_idle !== $_initial_sleep.sl_idle, $sl_wake !== $_initial_sleep.sl_wake].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_sleep_error" data-text="$_sleep_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$sl_idle = $_initial_sleep.sl_idle; $sl_wake = $_initial_sleep.sl_wake; $_sleep_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_sleep_busy" data-attr:disabled="$_sleep_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Failover &amp; sleep</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="saved">
+</div>
+<form class="flex flex-col gap-6" data-signals="{&quot;_failover_error&quot;:&quot;&quot;,&quot;failover_mode&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/failover')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Failover</h2>
+<p class="ui-card-sub">Start the application on another server of the environment's pool when its server is down.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="failover-on" type="checkbox" switch role="switch" class="ui-switch" value="auto" data-bind:failover_mode>
+<label for="failover-on" class="ui-check-title">Start it on another server if edge-fra goes down</label>
+</div>
+<fieldset class="ui-later-set" id="standby" disabled aria-describedby="standby-why">
+<p id="standby-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">
+<span class="flex items-center gap-2">Standby server<span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select">
+<option>Any healthy server of the environment's pool</option>
+</select>
+</label>
+</fieldset>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>It cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>The agent on edge-fra does not keep a lease yet, so a copy that lost the control plane would not stop. Upgrade it; this is checked every 30 seconds.</li>
+<li>The environment's pool needs at least two healthy servers, one of them this one. Set the pool on the environment first.</li>
+</ul>
+</div>
+</div>
+<p class="text-xs text-muted-foreground">A stopped server's copy stops itself after two minutes without the control plane, so an outage of podkit itself that long stops every application with failover on. Databases and applications with volumes are never moved.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_failover: ''}" data-effect="$_initial_failover === '' &amp;&amp; ($_initial_failover = {failover_mode: $failover_mode})" data-attr:data-dirty="$_initial_failover !== '' &amp;&amp; ($failover_mode !== $_initial_failover.failover_mode)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_failover === '' ? 0 : [$failover_mode !== $_initial_failover.failover_mode].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_failover_error" data-text="$_failover_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$failover_mode = $_initial_failover.failover_mode; $_failover_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_failover_busy" data-attr:disabled="$_failover_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<form class="flex flex-col gap-6" data-signals="{&quot;_sleep_error&quot;:&quot;&quot;,&quot;sl_idle&quot;:&quot;&quot;,&quot;sl_wake&quot;:&quot;30&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/sleep')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Sleep</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="sleep-on" type="checkbox" switch role="switch" class="ui-switch" data-effect="el.checked = $sl_idle !== ''" data-on:change="$sl_idle = el.checked ? '3600' : ''">
+<div class="min-w-0">
+<label for="sleep-on" class="ui-check-title">Sleep when idle</label>
+<small>Stops the container when no request comes, and starts it on the next one. The visitor waits for it.</small>
+</div>
+</div>
+<label class="ui-label">Idle for<select class="ui-field ui-select" data-bind:sl_idle>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Never, it stays awake</option>
+<option value="300">5 minutes</option>
+<option value="900">15 minutes</option>
+<option value="1800">30 minutes</option>
+<option value="3600">1 hour</option>
+<option value="21600">6 hours</option>
+<option value="86400">24 hours</option>
+</select>
+</label>
+<p class="ui-hint">The first request after sleeping waits for the application to start.</p>
+<details class="ui-disclosure">
+<summary>How long a request waits</summary>
+<label class="ui-label pt-4">A request waits for it to start (seconds)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:sl_wake>
+<span class="text-xs font-normal text-muted-foreground">1 to 3600. After that the visitor gets a 503.</span>
+</label>
+</details>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Sleeping cannot be turned on yet</b>
+<ul class="m-0 list-disc pl-5">
+<li>Sleeping when idle needs podgate on this server.</li>
+</ul>
+</div>
+</div>
+<p class="text-xs text-muted-foreground">Applies from the next deploy. An uptime monitor on the application keeps it awake, and so does anything else that sends it a request.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_sleep: ''}" data-effect="$_initial_sleep === '' &amp;&amp; ($_initial_sleep = {sl_idle: $sl_idle, sl_wake: $sl_wake})" data-attr:data-dirty="$_initial_sleep !== '' &amp;&amp; ($sl_idle !== $_initial_sleep.sl_idle || $sl_wake !== $_initial_sleep.sl_wake)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_sleep === '' ? 0 : [$sl_idle !== $_initial_sleep.sl_idle, $sl_wake !== $_initial_sleep.sl_wake].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_sleep_error" data-text="$_sleep_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$sl_idle = $_initial_sleep.sl_idle; $sl_wake = $_initial_sleep.sl_wake; $_sleep_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_sleep_busy" data-attr:disabled="$_sleep_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

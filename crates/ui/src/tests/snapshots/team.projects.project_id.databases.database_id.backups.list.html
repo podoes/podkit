@@ -1,0 +1,253 @@
+event: datastar-patch-elements
+data: elements <div id="backup-section">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups</h2>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>Back up now</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="backup-table-caption" id="backup-table">
+<table class="ui-table">
+<caption id="backup-table-caption" class="ui-visually-hidden">Backups of this database</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Size</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<span class="whitespace-nowrap">—</span>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<p class="ui-cell-err">upload failed: 403</p>
+</div>
+</td>
+<td class="ui-table-act">
+<button id="backup-menu-2-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="backup-menu-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="backup-menu-2" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="backup-menu-2-trigger">
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-backup-dialog" aria-haspopup="dialog" data-on:click="$backup_id = '2'; $_delete_label = 'DATE\u0020TIME UTC'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<span class="whitespace-nowrap">1.0 MB</span>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<button id="backup-menu-1-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="backup-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="backup-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="backup-menu-1-trigger">
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="restore-dialog" aria-haspopup="dialog" data-on:click="$restore_id = '1'; $confirm = ''; $_dialog_error = ''; $_restore_label = 'DATE\u0020TIME UTC'; el.commandForElement || document.getElementById('restore-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
+<use href="/static/icons.svg?v=HASH#rotate-ccw">
+</use>
+</svg>Restore</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-backup-dialog" aria-haspopup="dialog" data-on:click="$backup_id = '1'; $_delete_label = 'DATE\u0020TIME UTC,\uVERSION.0\u0020MB'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="backup-section">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups</h2>
+</div>
+<div class="ui-card-action">
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="backup-table-caption" id="backup-table">
+<table class="ui-table">
+<caption id="backup-table-caption" class="ui-visually-hidden">Backups of this database</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Size</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<span class="whitespace-nowrap">—</span>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<p class="ui-cell-err">upload failed: 403</p>
+</div>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<span class="whitespace-nowrap">1.0 MB</span>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- database_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="backup-section">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups</h2>
+</div>
+<div class="ui-card-action">
+<p class="ui-hint ui-card-why">redis backups are not supported.</p>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No backups yet.</h2>
+<p class="ui-empty-text">A backup is a dump of this database, stored in the destination. Back one up now or set a schedule.</p>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- database_id 3: 200 -->
+event: datastar-patch-elements
+data: elements <div id="backup-section">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups</h2>
+</div>
+<div class="ui-card-action">
+<p class="ui-hint ui-card-why">configure a backup target first.</p>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No backups yet.</h2>
+<p class="ui-empty-text">A backup is a dump of this database, stored in the destination. Back one up now or set a schedule.</p>
+</div>
+</div>
+</div>
+</div>
+
+

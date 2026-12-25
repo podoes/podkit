@@ -1,0 +1,452 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Logs</h1>
+<p class="ui-lede">What your containers printed, searchable across deploys. Kept up to 7 days. Times are UTC.</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="log-alert" disabled aria-describedby="log-alert-why">
+<p id="log-alert-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
+<use href="/static/icons.svg?v=HASH#bell">
+</use>
+</svg>Create alert<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+<a href="/teams/1/logs?tail=1" class="ui-button ui-button-default">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Live tail</a>
+</div>
+</header>
+<nav aria-label="Monitoring sections" class="ui-tabs">
+<a href="/teams/1/logs" class="ui-tab ui-tab-on" aria-current="page">Logs</a>
+<a href="/teams/1/uptime" class="ui-tab">Uptime</a>
+<a href="/teams/1/cron" class="ui-tab">Scheduled jobs</a>
+</nav>
+<div class="flex flex-col gap-4">
+<search class="ui-card ui-logs-card">
+<form class="ui-logs-form" method="get" action="/teams/1/logs" aria-label="Search the stored logs">
+<input type="hidden" name="level" value="any">
+<div class="ui-field-icon ui-logs-q">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input class="ui-field" type="search" name="q" value="" maxlength="500" autocomplete="off" aria-label="Text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="error, a request id, a pattern">
+</div>
+<div class="ui-logs-pick">
+<select class="ui-field ui-select" name="r" aria-label="Resource" data-on:change="el.form.requestSubmit()">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All resources</option>
+<option value="model-1">Shop / assistant (Model)</option>
+<option value="stack-2">Shop / broken (Stack)</option>
+<option value="db-2">Shop / cache (Database)</option>
+<option value="model-2">Shop / coder (Model)</option>
+<option value="db-3">Shop / legacy (Database)</option>
+<option value="stack-1">Shop / observability (Stack)</option>
+<option value="db-1">Shop / orders (Database)</option>
+<option value="app-3">Shop / preview (Application)</option>
+<option value="app-1">Shop / storefront (Application)</option>
+<option value="app-4">Shop / tools (Application)</option>
+<option value="app-2">Shop / worker (Application)</option>
+</select>
+</div>
+<div class="ui-logs-range">
+<select class="ui-field ui-select" name="range" aria-label="Range" data-on:change="el.form.requestSubmit()">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1h">Last hour</option>
+<option value="6h">Last 6 hours</option>
+<option value="24h" selected>Last 24 hours</option>
+<option value="7d">Last 7 days</option>
+<option value="30d">Last 30 days</option>
+</select>
+</div>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+<div class="ui-logs-checks">
+<div class="ui-check">
+<input id="logs-regex" type="checkbox" class="ui-checkbox" name="regex" value="1">
+<label for="logs-regex" class="cursor-pointer">Regular expression</label>
+</div>
+</div>
+</form>
+<div class="ui-logs-chips">
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Project">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Project</span>
+<a class="ui-chip" href="/teams/1/logs" aria-current="true">All projects</a>
+<a class="ui-chip" href="/teams/1/logs?project=Shop">Shop</a>
+</div>
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Level">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Level</span>
+<a class="ui-chip" href="/teams/1/logs" aria-current="true">Any</a>
+<a class="ui-chip" href="/teams/1/logs?level=info">Info and up</a>
+<a class="ui-chip" href="/teams/1/logs?level=warn">Warnings and errors</a>
+<a class="ui-chip" href="/teams/1/logs?level=error">Errors</a>
+</div>
+</div>
+</search>
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('history-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('history-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('history-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('history-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('history-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the stored logs" data-bind:_q data-on:input__debounce.150ms="document.getElementById('history-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="history-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Stored logs" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="history-log" data-init="@get('/teams/1/logs/stream')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>A chart of lines over time, with errors marked, above the results.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Retention and forwarding</h2>
+<p class="ui-card-sub">Applies to every server of the team. Whichever limit is reached first deletes the oldest lines.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;clear_authorization&quot;:false,&quot;export_authorization&quot;:&quot;&quot;,&quot;export_kind&quot;:&quot;&quot;,&quot;export_tenant&quot;:&quot;&quot;,&quot;export_url&quot;:&quot;&quot;,&quot;max_mb&quot;:1024,&quot;request_max_mb&quot;:256,&quot;retention_days&quot;:7}" data-on:submit="evt.preventDefault(); @post('/teams/1/logs')">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Keep lines for (days)<input class="ui-field" type="number" inputmode="numeric" required min="1" max="3650" data-bind:retention_days>
+</label>
+<label class="ui-label">Size cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:max_mb>
+<span class="text-xs font-normal text-muted-foreground">1024 MB is 1 GB.</span>
+</label>
+<label class="ui-label">Request log cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:request_max_mb>
+<span class="text-xs font-normal text-muted-foreground">For applications that record requests.</span>
+</label>
+</div>
+<fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+<legend class="mb-2 text-sm font-medium">Forward every line to</legend>
+<div class="flex flex-wrap gap-x-6 gap-y-2">
+<label class="flex items-center gap-2 text-sm font-normal">
+<input type="radio" name="export_kind" value="" data-bind:export_kind>Nowhere</label>
+<label class="flex items-center gap-2 text-sm font-normal">
+<input type="radio" name="export_kind" value="loki" data-bind:export_kind>Loki</label>
+<label class="flex items-center gap-2 text-sm font-normal">
+<input type="radio" name="export_kind" value="otlp" data-bind:export_kind>OpenTelemetry (OTLP/HTTP)</label>
+</div>
+<span class="text-xs font-normal text-muted-foreground">Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here.</span>
+</fieldset>
+<div class="flex flex-col gap-4" data-show="$export_kind !== ''">
+<label class="ui-label">Address<input class="ui-field font-mono" type="url" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://loki.example.com/loki/api/v1/push" data-bind:export_url>
+<span class="text-xs font-normal text-muted-foreground">Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs.</span>
+</label>
+<label class="ui-label" data-show="$export_kind === 'loki'">Tenant (X-Scope-OrgID)<input class="ui-field" type="text" maxlength="200" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:export_tenant>
+<span class="text-xs font-normal text-muted-foreground">Leave empty for a Loki without multi-tenancy.</span>
+</label>
+<label class="ui-label">Authorization header<input class="ui-field font-mono" type="password" maxlength="2000" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Bearer …  or  Basic …" data-bind:export_authorization>
+<span class="text-xs font-normal text-muted-foreground">Sent as the Authorization header. Write-only: it is never shown again.</span>
+</label>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {retention_days: $retention_days, max_mb: $max_mb, request_max_mb: $request_max_mb, export_kind: $export_kind, export_url: $export_url, export_tenant: $export_tenant, export_authorization: $export_authorization, clear_authorization: $clear_authorization})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($retention_days !== $_initial.retention_days || $max_mb !== $_initial.max_mb || $request_max_mb !== $_initial.request_max_mb || $export_kind !== $_initial.export_kind || $export_url !== $_initial.export_url || $export_tenant !== $_initial.export_tenant || $export_authorization !== $_initial.export_authorization || $clear_authorization !== $_initial.clear_authorization)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$retention_days !== $_initial.retention_days, $max_mb !== $_initial.max_mb, $request_max_mb !== $_initial.request_max_mb, $export_kind !== $_initial.export_kind, $export_url !== $_initial.export_url, $export_tenant !== $_initial.export_tenant, $export_authorization !== $_initial.export_authorization, $clear_authorization !== $_initial.clear_authorization].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$retention_days = $_initial.retention_days; $max_mb = $_initial.max_mb; $request_max_mb = $_initial.request_max_mb; $export_kind = $_initial.export_kind; $export_url = $_initial.export_url; $export_tenant = $_initial.export_tenant; $export_authorization = $_initial.export_authorization; $clear_authorization = $_initial.clear_authorization; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Logs</h1>
+<p class="ui-lede">What your containers printed, searchable across deploys. Kept up to 7 days. Times are UTC.</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="log-alert" disabled aria-describedby="log-alert-why">
+<p id="log-alert-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
+<use href="/static/icons.svg?v=HASH#bell">
+</use>
+</svg>Create alert<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+<a href="/teams/1/logs?tail=1" class="ui-button ui-button-default">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Live tail</a>
+</div>
+</header>
+<nav aria-label="Monitoring sections" class="ui-tabs">
+<a href="/teams/1/logs" class="ui-tab ui-tab-on" aria-current="page">Logs</a>
+<a href="/teams/1/uptime" class="ui-tab">Uptime</a>
+<a href="/teams/1/cron" class="ui-tab">Scheduled jobs</a>
+</nav>
+<div class="flex flex-col gap-4">
+<search class="ui-card ui-logs-card">
+<form class="ui-logs-form" method="get" action="/teams/1/logs" aria-label="Search the stored logs">
+<input type="hidden" name="level" value="any">
+<div class="ui-field-icon ui-logs-q">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input class="ui-field" type="search" name="q" value="" maxlength="500" autocomplete="off" aria-label="Text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="error, a request id, a pattern">
+</div>
+<div class="ui-logs-pick">
+<select class="ui-field ui-select" name="r" aria-label="Resource" data-on:change="el.form.requestSubmit()">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All resources</option>
+<option value="model-1">Shop / assistant (Model)</option>
+<option value="stack-2">Shop / broken (Stack)</option>
+<option value="db-2">Shop / cache (Database)</option>
+<option value="model-2">Shop / coder (Model)</option>
+<option value="db-3">Shop / legacy (Database)</option>
+<option value="stack-1">Shop / observability (Stack)</option>
+<option value="db-1">Shop / orders (Database)</option>
+<option value="app-3">Shop / preview (Application)</option>
+<option value="app-1">Shop / storefront (Application)</option>
+<option value="app-4">Shop / tools (Application)</option>
+<option value="app-2">Shop / worker (Application)</option>
+</select>
+</div>
+<div class="ui-logs-range">
+<select class="ui-field ui-select" name="range" aria-label="Range" data-on:change="el.form.requestSubmit()">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1h">Last hour</option>
+<option value="6h">Last 6 hours</option>
+<option value="24h" selected>Last 24 hours</option>
+<option value="7d">Last 7 days</option>
+<option value="30d">Last 30 days</option>
+</select>
+</div>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+<div class="ui-logs-checks">
+<div class="ui-check">
+<input id="logs-regex" type="checkbox" class="ui-checkbox" name="regex" value="1">
+<label for="logs-regex" class="cursor-pointer">Regular expression</label>
+</div>
+</div>
+</form>
+<div class="ui-logs-chips">
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Project">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Project</span>
+<a class="ui-chip" href="/teams/1/logs" aria-current="true">All projects</a>
+<a class="ui-chip" href="/teams/1/logs?project=Shop">Shop</a>
+</div>
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Level">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Level</span>
+<a class="ui-chip" href="/teams/1/logs" aria-current="true">Any</a>
+<a class="ui-chip" href="/teams/1/logs?level=info">Info and up</a>
+<a class="ui-chip" href="/teams/1/logs?level=warn">Warnings and errors</a>
+<a class="ui-chip" href="/teams/1/logs?level=error">Errors</a>
+</div>
+</div>
+</search>
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('history-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('history-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('history-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('history-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('history-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the stored logs" data-bind:_q data-on:input__debounce.150ms="document.getElementById('history-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="history-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Stored logs" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="history-log" data-init="@get('/teams/1/logs/stream')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>A chart of lines over time, with errors marked, above the results.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Retention and forwarding</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm">Lines are kept for 7 days or 1024 MB per server, whichever comes first.</p>
+<p class="mt-2 text-sm text-muted-foreground">Only people who can update logs may change this.</p>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Logs</h1>
+<p class="ui-lede">What your containers printed, searchable across deploys. Kept up to 7 days. Times are UTC.</p>
+</div>
+</header>
+<nav aria-label="Monitoring sections" class="ui-tabs">
+<a href="/teams/4/logs" class="ui-tab ui-tab-on" aria-current="page">Logs</a>
+<a href="/teams/4/uptime" class="ui-tab">Uptime</a>
+<a href="/teams/4/cron" class="ui-tab">Scheduled jobs</a>
+</nav>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
+<use href="/static/icons.svg?v=HASH#scroll-text">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing to search yet.</h2>
+<p class="ui-empty-text">Logs are stored for the applications, databases, models and stacks of this team once they run.</p>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Retention and forwarding</h2>
+<p class="ui-card-sub">Applies to every server of the team. Whichever limit is reached first deletes the oldest lines.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;clear_authorization&quot;:false,&quot;export_authorization&quot;:&quot;&quot;,&quot;export_kind&quot;:&quot;&quot;,&quot;export_tenant&quot;:&quot;&quot;,&quot;export_url&quot;:&quot;&quot;,&quot;max_mb&quot;:1024,&quot;request_max_mb&quot;:256,&quot;retention_days&quot;:7}" data-on:submit="evt.preventDefault(); @post('/teams/4/logs')">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Keep lines for (days)<input class="ui-field" type="number" inputmode="numeric" required min="1" max="3650" data-bind:retention_days>
+</label>
+<label class="ui-label">Size cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:max_mb>
+<span class="text-xs font-normal text-muted-foreground">1024 MB is 1 GB.</span>
+</label>
+<label class="ui-label">Request log cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:request_max_mb>
+<span class="text-xs font-normal text-muted-foreground">For applications that record requests.</span>
+</label>
+</div>
+<fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+<legend class="mb-2 text-sm font-medium">Forward every line to</legend>
+<div class="flex flex-wrap gap-x-6 gap-y-2">
+<label class="flex items-center gap-2 text-sm font-normal">
+<input type="radio" name="export_kind" value="" data-bind:export_kind>Nowhere</label>
+<label class="flex items-center gap-2 text-sm font-normal">
+<input type="radio" name="export_kind" value="loki" data-bind:export_kind>Loki</label>
+<label class="flex items-center gap-2 text-sm font-normal">
+<input type="radio" name="export_kind" value="otlp" data-bind:export_kind>OpenTelemetry (OTLP/HTTP)</label>
+</div>
+<span class="text-xs font-normal text-muted-foreground">Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here.</span>
+</fieldset>
+<div class="flex flex-col gap-4" data-show="$export_kind !== ''">
+<label class="ui-label">Address<input class="ui-field font-mono" type="url" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://loki.example.com/loki/api/v1/push" data-bind:export_url>
+<span class="text-xs font-normal text-muted-foreground">Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs.</span>
+</label>
+<label class="ui-label" data-show="$export_kind === 'loki'">Tenant (X-Scope-OrgID)<input class="ui-field" type="text" maxlength="200" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:export_tenant>
+<span class="text-xs font-normal text-muted-foreground">Leave empty for a Loki without multi-tenancy.</span>
+</label>
+<label class="ui-label">Authorization header<input class="ui-field font-mono" type="password" maxlength="2000" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Bearer …  or  Basic …" data-bind:export_authorization>
+<span class="text-xs font-normal text-muted-foreground">Sent as the Authorization header. Write-only: it is never shown again.</span>
+</label>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {retention_days: $retention_days, max_mb: $max_mb, request_max_mb: $request_max_mb, export_kind: $export_kind, export_url: $export_url, export_tenant: $export_tenant, export_authorization: $export_authorization, clear_authorization: $clear_authorization})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($retention_days !== $_initial.retention_days || $max_mb !== $_initial.max_mb || $request_max_mb !== $_initial.request_max_mb || $export_kind !== $_initial.export_kind || $export_url !== $_initial.export_url || $export_tenant !== $_initial.export_tenant || $export_authorization !== $_initial.export_authorization || $clear_authorization !== $_initial.clear_authorization)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$retention_days !== $_initial.retention_days, $max_mb !== $_initial.max_mb, $request_max_mb !== $_initial.request_max_mb, $export_kind !== $_initial.export_kind, $export_url !== $_initial.export_url, $export_tenant !== $_initial.export_tenant, $export_authorization !== $_initial.export_authorization, $clear_authorization !== $_initial.clear_authorization].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$retention_days = $_initial.retention_days; $max_mb = $_initial.max_mb; $request_max_mb = $_initial.request_max_mb; $export_kind = $_initial.export_kind; $export_url = $_initial.export_url; $export_tenant = $_initial.export_tenant; $export_authorization = $_initial.export_authorization; $clear_authorization = $_initial.clear_authorization; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+</div>
+</main>

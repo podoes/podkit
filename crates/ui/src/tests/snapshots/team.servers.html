@@ -1,0 +1,416 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{name: '', hostname: '', ssh_port: 22, ssh_user: '', ssh_key_id: '', ssh_private_key: '', podman_socket_path: '%t/podman/podman.sock', _step: 1, _busy: false, _error: ''}" data-on:close__capture="($_step == 3 &amp;&amp; @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})); $_step = 1; $ssh_private_key = ''; $ssh_key_id = ''; $_error = ''">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Servers</h1>
+<p class="ui-lede">The podman hosts this team deploys to.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-server').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add a server</button>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/1/servers" class="ui-tab ui-tab-on" aria-current="page">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<div id="server-list">
+<ul class="ui-srv-list ui-reveal" aria-label="Servers">
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/10" class="ui-row-link">edge-fra</a>
+</h2>
+<p class="ui-row-sub">Linux · 10.0.0.10:22</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+<p class="ui-err">ssh: connection refused</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/1" class="ui-row-link">local</a> <span class="ui-tag ui-tag-neutral">Local</span>
+</h2>
+<p class="ui-row-sub">Linux · x86_64 · this host · Agent 0.3.0</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/11" class="ui-row-link">new-box</a>
+</h2>
+<p class="ui-row-sub">Linux · 10.0.0.11:22</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Pending</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+</ul>
+<div hidden data-on-interval__duration.3s="document.hidden || document.querySelector('dialog[open]') || @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})">
+</div>
+</div>
+<div hidden data-on-interval__duration.30s="document.hidden || document.querySelector('dialog[open]') || @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})">
+</div>
+<dialog id="add-server" class="ui-dialog" closedby="any" aria-labelledby="add-server-title" aria-describedby="add-server-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-server-title" class="ui-dialog-title">Add a server</h2>
+<p id="add-server-description" class="ui-dialog-desc">podkit connects over SSH, installs its agent and starts it. The server stays pending until that finishes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-server-form" novalidate class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); $_step == 1 ? ([...document.getElementById('add-step-1').elements].every(e =&gt; e.reportValidity()) &amp;&amp; ($_step = 2)) : $_step == 2 &amp;&amp; [...document.getElementById('add-step-2').elements].every(e =&gt; e.reportValidity()) &amp;&amp; @post('/teams/1/servers')" data-indicator:_busy>
+<ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps">
+<li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 1, 'font-medium': $_step == 1}" data-attr:aria-current="$_step == 1 ? 'step' : null">
+<span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">1</span>Connection</li>
+<li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 2, 'font-medium': $_step == 2}" data-attr:aria-current="$_step == 2 ? 'step' : null">
+<span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">2</span>SSH key</li>
+<li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 3, 'font-medium': $_step == 3}" data-attr:aria-current="$_step == 3 ? 'step' : null">
+<span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">3</span>Bootstrap</li>
+</ol>
+<fieldset id="add-step-1" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 1">
+<legend class="ui-visually-hidden">Connection</legend>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="build-box" autofocus data-bind:name>
+</label>
+<div class="grid gap-4 sm:grid-cols-3">
+<div class="sm:col-span-2">
+<label class="ui-label">Hostname or IP<input class="ui-field" type="text" required placeholder="203.0.113.10" autocomplete="off" data-bind:hostname>
+</label>
+</div>
+<label class="ui-label">SSH port<input class="ui-field" type="number" required min="1" max="65535" data-bind:ssh_port>
+</label>
+</div>
+<label class="ui-label">SSH user<input class="ui-field" type="text" required placeholder="root" autocomplete="off" data-bind:ssh_user>
+</label>
+</fieldset>
+<fieldset id="add-step-2" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 2" style="display: none">
+<legend class="ui-visually-hidden">SSH key</legend>
+<div id="add-key-picker" class="flex flex-col gap-4">
+<label class="ui-label">SSH key<select class="ui-field ui-select" required data-bind:ssh_key_id data-on:change="el.value === 'generate' &amp;&amp; @post('/teams/1/servers/key')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose a key</option>
+<option value="1">deploy · Ed25519</option>
+<option value="import">Import a key…</option>
+<option value="generate">Generate a new key…</option>
+</select>
+<span class="ui-hint">podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers.</span>
+</label>
+<label class="ui-label" data-show="$ssh_key_id === 'import'" style="display: none">Private key<textarea class="ui-field ui-textarea font-mono text-sm" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" data-attr:required="$ssh_key_id === 'import'" placeholder="Paste an OpenSSH or PEM private key" data-bind:ssh_private_key>
+</textarea>
+<span class="text-xs font-normal text-muted-foreground">Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused.</span>
+</label>
+</div>
+<label class="ui-label">Podman socket path<input class="ui-field" type="text" required autocomplete="off" data-bind:podman_socket_path>
+<span class="text-xs font-normal text-muted-foreground">Where podman listens on that host. <code>%t</code> is systemd's runtime directory: <code>/run</code> for root, <code>/run/user/&lt;uid&gt;</code> for a normal user. The default works for both.</span>
+</label>
+</fieldset>
+<div id="add-server-result" class="flex flex-col gap-3" data-show="$_step == 3" style="display: none">
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 1">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="add-server-form" class="ui-button ui-button-default">Next</button>
+</div>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 2" style="display: none">
+<button type="button" class="ui-button ui-button-outline" data-on:click="$_step = 1">Back</button>
+<button type="submit" form="add-server-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Add server and bootstrap</button>
+</div>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 3" style="display: none">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Close</button>
+</form>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{name: '', hostname: '', ssh_port: 22, ssh_user: '', ssh_key_id: '', ssh_private_key: '', podman_socket_path: '%t/podman/podman.sock', _step: 1, _busy: false, _error: ''}" data-on:close__capture="($_step == 3 &amp;&amp; @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})); $_step = 1; $ssh_private_key = ''; $ssh_key_id = ''; $_error = ''">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Servers</h1>
+<p class="ui-lede">The podman hosts this team deploys to.</p>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/1/servers" class="ui-tab ui-tab-on" aria-current="page">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<div id="server-list">
+<ul class="ui-srv-list ui-reveal" aria-label="Servers">
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/10" class="ui-row-link">edge-fra</a>
+</h2>
+<p class="ui-row-sub">Linux · 10.0.0.10:22</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+<p class="ui-err">ssh: connection refused</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/1" class="ui-row-link">local</a> <span class="ui-tag ui-tag-neutral">Local</span>
+</h2>
+<p class="ui-row-sub">Linux · x86_64 · this host · Agent 0.3.0</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/11" class="ui-row-link">new-box</a>
+</h2>
+<p class="ui-row-sub">Linux · 10.0.0.11:22</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Pending</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+</ul>
+<div hidden data-on-interval__duration.3s="document.hidden || document.querySelector('dialog[open]') || @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})">
+</div>
+</div>
+<div hidden data-on-interval__duration.30s="document.hidden || document.querySelector('dialog[open]') || @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})">
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{name: '', hostname: '', ssh_port: 22, ssh_user: '', ssh_key_id: '', ssh_private_key: '', podman_socket_path: '%t/podman/podman.sock', _step: 1, _busy: false, _error: ''}" data-on:close__capture="($_step == 3 &amp;&amp; @get('/teams/4/servers/rows', {filterSignals: {include: /^$/}})); $_step = 1; $ssh_private_key = ''; $ssh_key_id = ''; $_error = ''">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Servers</h1>
+<p class="ui-lede">The podman hosts this team deploys to.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-server').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add a server</button>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/4/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/4/servers" class="ui-tab ui-tab-on" aria-current="page">Servers</a>
+<a href="/teams/4/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/4/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<div id="server-list">
+<p class="ui-lede">Add a server, or ask the administrator to lend you one.</p>
+</div>
+<div hidden data-on-interval__duration.30s="document.hidden || document.querySelector('dialog[open]') || @get('/teams/4/servers/rows', {filterSignals: {include: /^$/}})">
+</div>
+<dialog id="add-server" class="ui-dialog" closedby="any" aria-labelledby="add-server-title" aria-describedby="add-server-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-server-title" class="ui-dialog-title">Add a server</h2>
+<p id="add-server-description" class="ui-dialog-desc">podkit connects over SSH, installs its agent and starts it. The server stays pending until that finishes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-server-form" novalidate class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); $_step == 1 ? ([...document.getElementById('add-step-1').elements].every(e =&gt; e.reportValidity()) &amp;&amp; ($_step = 2)) : $_step == 2 &amp;&amp; [...document.getElementById('add-step-2').elements].every(e =&gt; e.reportValidity()) &amp;&amp; @post('/teams/4/servers')" data-indicator:_busy>
+<ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps">
+<li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 1, 'font-medium': $_step == 1}" data-attr:aria-current="$_step == 1 ? 'step' : null">
+<span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">1</span>Connection</li>
+<li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 2, 'font-medium': $_step == 2}" data-attr:aria-current="$_step == 2 ? 'step' : null">
+<span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">2</span>SSH key</li>
+<li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 3, 'font-medium': $_step == 3}" data-attr:aria-current="$_step == 3 ? 'step' : null">
+<span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">3</span>Bootstrap</li>
+</ol>
+<fieldset id="add-step-1" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 1">
+<legend class="ui-visually-hidden">Connection</legend>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="build-box" autofocus data-bind:name>
+</label>
+<div class="grid gap-4 sm:grid-cols-3">
+<div class="sm:col-span-2">
+<label class="ui-label">Hostname or IP<input class="ui-field" type="text" required placeholder="203.0.113.10" autocomplete="off" data-bind:hostname>
+</label>
+</div>
+<label class="ui-label">SSH port<input class="ui-field" type="number" required min="1" max="65535" data-bind:ssh_port>
+</label>
+</div>
+<label class="ui-label">SSH user<input class="ui-field" type="text" required placeholder="root" autocomplete="off" data-bind:ssh_user>
+</label>
+</fieldset>
+<fieldset id="add-step-2" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 2" style="display: none">
+<legend class="ui-visually-hidden">SSH key</legend>
+<div id="add-key-picker" class="flex flex-col gap-4">
+<label class="ui-label">SSH key<select class="ui-field ui-select" required data-bind:ssh_key_id data-on:change="el.value === 'generate' &amp;&amp; @post('/teams/4/servers/key')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose a key</option>
+<option value="import">Import a key…</option>
+<option value="generate">Generate a new key…</option>
+</select>
+<span class="ui-hint">podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers.</span>
+</label>
+<label class="ui-label" data-show="$ssh_key_id === 'import'" style="display: none">Private key<textarea class="ui-field ui-textarea font-mono text-sm" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" data-attr:required="$ssh_key_id === 'import'" placeholder="Paste an OpenSSH or PEM private key" data-bind:ssh_private_key>
+</textarea>
+<span class="text-xs font-normal text-muted-foreground">Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused.</span>
+</label>
+</div>
+<label class="ui-label">Podman socket path<input class="ui-field" type="text" required autocomplete="off" data-bind:podman_socket_path>
+<span class="text-xs font-normal text-muted-foreground">Where podman listens on that host. <code>%t</code> is systemd's runtime directory: <code>/run</code> for root, <code>/run/user/&lt;uid&gt;</code> for a normal user. The default works for both.</span>
+</label>
+</fieldset>
+<div id="add-server-result" class="flex flex-col gap-3" data-show="$_step == 3" style="display: none">
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 1">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="add-server-form" class="ui-button ui-button-default">Next</button>
+</div>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 2" style="display: none">
+<button type="button" class="ui-button ui-button-outline" data-on:click="$_step = 1">Back</button>
+<button type="submit" form="add-server-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Add server and bootstrap</button>
+</div>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 3" style="display: none">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Close</button>
+</form>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

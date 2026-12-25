@@ -1,0 +1,1075 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Domains</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;domain_hostname&quot;:&quot;&quot;,&quot;domain_path&quot;:&quot;&quot;,&quot;domain_provider&quot;:&quot;&quot;,&quot;domain_strip&quot;:false,&quot;domain_tunnel&quot;:false}">
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="domain-add" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('domain-add').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add domain</button>
+<a class="ui-button ui-button-outline" href="http://storefront.127-0-0-1.sslip.io:8088" target="_blank" rel="noopener noreferrer">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>Generated URL</a>
+</div>
+<div class="rounded-[length:var(--r-md)] border border-warning/30 bg-warning/15 px-4 py-3 text-sm" role="note">
+<strong>HTTPS is off for custom domains. </strong>No ACME email is configured on this podkit server, so custom domains are served over plain HTTP. Set <code class="font-mono">ACME_EMAIL</code> in the server's configuration and restart it to get automatic Let's Encrypt certificates.</div>
+<div id="saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Domains</h2>
+<p class="ui-card-sub">Hostnames that route to this application, besides its generated one.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div id="domain-list" class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domains-table-caption" id="domains-table">
+<table class="ui-table">
+<caption id="domains-table-caption" class="ui-visually-hidden">Domains of this application</caption>
+<thead>
+<tr>
+<th scope="col">Domain</th>
+<th scope="col">Path</th>
+<th scope="col">Certificate</th>
+<th scope="col">Challenge</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="break-all" href="/teams/1/projects/1/apps/1/domains/1">shop.example.com</a>
+</th>
+<td data-label="Path">
+<span class="flex flex-wrap items-center gap-2">
+<code class="font-mono break-all">/</code>
+</span>
+</td>
+<td data-label="Certificate">
+<span class="ui-tag ui-tag-warning">HTTP only</span>
+</td>
+<td data-label="Challenge">
+<code class="font-mono">—</code>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Remove shop.example.com" data-on:click="@post('/teams/1/projects/1/apps/1/domains/1/delete')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<a href="http://storefront.127-0-0-1.sslip.io:8088" class="inline-flex min-w-0 items-center gap-1 font-medium hover:underline" target="_blank" rel="noopener noreferrer">
+<span class="break-all">http://storefront.127-0-0-1.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</th>
+<td data-label="Path">
+<code class="font-mono">/</code>
+</td>
+<td data-label="Certificate">
+<span class="ui-tag ui-tag-neutral">HTTP</span>
+</td>
+<td data-label="Challenge">generated</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS setup</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-3 text-sm">
+<p>At your DNS provider, add a <strong>CNAME</strong> record for the hostname pointing to:</p>
+<code class="w-fit rounded-[length:var(--r-xs)] border border-border bg-muted px-2 py-1 font-mono break-all">localhost</code>
+<p class="text-muted-foreground">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
+<p class="text-muted-foreground">podkit doesn't check DNS. The domain starts to answer after the next deploy, once the record has propagated.</p>
+</div>
+</div>
+</div>
+<dialog id="domain-add" class="ui-dialog" closedby="any" aria-labelledby="domain-add-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="domain-add-title" class="ui-dialog-title">Add a domain</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/domains')">
+<span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
+</span>
+<label class="ui-label">Hostname<input class="ui-field font-mono" type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_hostname>
+</label>
+<label class="ui-label">Certificate<select class="ui-field ui-select" data-bind:domain_provider>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">HTTP-01 (automatic)</option>
+<option value="1">DNS-01 via hooks (example.com)</option>
+</select>
+<span class="ui-hint">A wildcard such as *.example.com is only proven over DNS. <a class="underline" href="/teams/1/dns-providers">DNS providers</a>
+</span>
+</label>
+<label class="ui-label">Path prefix (optional)<input class="ui-field font-mono" type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_path>
+<span class="ui-hint">Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it.</span>
+</label>
+<label class="flex items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:domain_strip>Strip the prefix before the request reaches the application</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="domain-add-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add domain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Domains</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;domain_hostname&quot;:&quot;&quot;,&quot;domain_path&quot;:&quot;&quot;,&quot;domain_provider&quot;:&quot;&quot;,&quot;domain_strip&quot;:false,&quot;domain_tunnel&quot;:false}">
+<div class="ui-page-actions">
+<a class="ui-button ui-button-outline" href="http://storefront.127-0-0-1.sslip.io:8088" target="_blank" rel="noopener noreferrer">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>Generated URL</a>
+</div>
+<div class="rounded-[length:var(--r-md)] border border-warning/30 bg-warning/15 px-4 py-3 text-sm" role="note">
+<strong>HTTPS is off for custom domains. </strong>No ACME email is configured on this podkit server, so custom domains are served over plain HTTP. Set <code class="font-mono">ACME_EMAIL</code> in the server's configuration and restart it to get automatic Let's Encrypt certificates.</div>
+<div id="saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Domains</h2>
+<p class="ui-card-sub">Hostnames that route to this application, besides its generated one.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div id="domain-list" class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domains-table-caption" id="domains-table">
+<table class="ui-table">
+<caption id="domains-table-caption" class="ui-visually-hidden">Domains of this application</caption>
+<thead>
+<tr>
+<th scope="col">Domain</th>
+<th scope="col">Path</th>
+<th scope="col">Certificate</th>
+<th scope="col">Challenge</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="break-all" href="/teams/1/projects/1/apps/1/domains/1">shop.example.com</a>
+</th>
+<td data-label="Path">
+<span class="flex flex-wrap items-center gap-2">
+<code class="font-mono break-all">/</code>
+</span>
+</td>
+<td data-label="Certificate">
+<span class="ui-tag ui-tag-warning">HTTP only</span>
+</td>
+<td data-label="Challenge">
+<code class="font-mono">—</code>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<a href="http://storefront.127-0-0-1.sslip.io:8088" class="inline-flex min-w-0 items-center gap-1 font-medium hover:underline" target="_blank" rel="noopener noreferrer">
+<span class="break-all">http://storefront.127-0-0-1.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</th>
+<td data-label="Path">
+<code class="font-mono">/</code>
+</td>
+<td data-label="Certificate">
+<span class="ui-tag ui-tag-neutral">HTTP</span>
+</td>
+<td data-label="Challenge">generated</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS setup</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-3 text-sm">
+<p>At your DNS provider, add a <strong>CNAME</strong> record for the hostname pointing to:</p>
+<code class="w-fit rounded-[length:var(--r-xs)] border border-border bg-muted px-2 py-1 font-mono break-all">localhost</code>
+<p class="text-muted-foreground">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
+<p class="text-muted-foreground">podkit doesn't check DNS. The domain starts to answer after the next deploy, once the record has propagated.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Domains</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;domain_hostname&quot;:&quot;&quot;,&quot;domain_path&quot;:&quot;&quot;,&quot;domain_provider&quot;:&quot;&quot;,&quot;domain_strip&quot;:false,&quot;domain_tunnel&quot;:false}">
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="domain-add" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('domain-add').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add domain</button>
+<a class="ui-button ui-button-outline" href="http://worker.127-0-0-1.sslip.io:8088" target="_blank" rel="noopener noreferrer">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>Generated URL</a>
+</div>
+<div class="rounded-[length:var(--r-md)] border border-warning/30 bg-warning/15 px-4 py-3 text-sm" role="note">
+<strong>HTTPS is off for custom domains. </strong>No ACME email is configured on this podkit server, so custom domains are served over plain HTTP. Set <code class="font-mono">ACME_EMAIL</code> in the server's configuration and restart it to get automatic Let's Encrypt certificates.</div>
+<div id="saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Domains</h2>
+<p class="ui-card-sub">Hostnames that route to this application, besides its generated one.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div id="domain-list" class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domains-table-caption" id="domains-table">
+<table class="ui-table">
+<caption id="domains-table-caption" class="ui-visually-hidden">Domains of this application</caption>
+<thead>
+<tr>
+<th scope="col">Domain</th>
+<th scope="col">Path</th>
+<th scope="col">Certificate</th>
+<th scope="col">Challenge</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a href="http://worker.127-0-0-1.sslip.io:8088" class="inline-flex min-w-0 items-center gap-1 font-medium hover:underline" target="_blank" rel="noopener noreferrer">
+<span class="break-all">http://worker.127-0-0-1.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</th>
+<td data-label="Path">
+<code class="font-mono">/</code>
+</td>
+<td data-label="Certificate">
+<span class="ui-tag ui-tag-neutral">HTTP</span>
+</td>
+<td data-label="Challenge">generated</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No custom domains yet.</h2>
+<p class="ui-empty-text">Point a hostname at this application and add it here.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS setup</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-3 text-sm">
+<p>At your DNS provider, add a <strong>CNAME</strong> record for the hostname pointing to:</p>
+<code class="w-fit rounded-[length:var(--r-xs)] border border-border bg-muted px-2 py-1 font-mono break-all">localhost</code>
+<p class="text-muted-foreground">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
+<p class="text-muted-foreground">podkit doesn't check DNS. The domain starts to answer after the next deploy, once the record has propagated.</p>
+</div>
+</div>
+</div>
+<dialog id="domain-add" class="ui-dialog" closedby="any" aria-labelledby="domain-add-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="domain-add-title" class="ui-dialog-title">Add a domain</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/domains')">
+<span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
+</span>
+<label class="ui-label">Hostname<input class="ui-field font-mono" type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_hostname>
+</label>
+<label class="ui-label">Certificate<select class="ui-field ui-select" data-bind:domain_provider>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">HTTP-01 (automatic)</option>
+<option value="1">DNS-01 via hooks (example.com)</option>
+</select>
+<span class="ui-hint">A wildcard such as *.example.com is only proven over DNS. <a class="underline" href="/teams/1/dns-providers">DNS providers</a>
+</span>
+</label>
+<label class="ui-label">Path prefix (optional)<input class="ui-field font-mono" type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_path>
+<span class="ui-hint">Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it.</span>
+</label>
+<label class="flex items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:domain_strip>Strip the prefix before the request reaches the application</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="domain-add-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add domain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Domains</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;domain_hostname&quot;:&quot;&quot;,&quot;domain_path&quot;:&quot;&quot;,&quot;domain_provider&quot;:&quot;&quot;,&quot;domain_strip&quot;:false,&quot;domain_tunnel&quot;:false}">
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="domain-add" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('domain-add').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add domain</button>
+<a class="ui-button ui-button-outline" href="http://preview.10-0-0-10.sslip.io:8088" target="_blank" rel="noopener noreferrer">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>Generated URL</a>
+</div>
+<div class="rounded-[length:var(--r-md)] border border-warning/30 bg-warning/15 px-4 py-3 text-sm" role="note">
+<strong>HTTPS is off for custom domains. </strong>No ACME email is configured on this podkit server, so custom domains are served over plain HTTP. Set <code class="font-mono">ACME_EMAIL</code> in the server's configuration and restart it to get automatic Let's Encrypt certificates.</div>
+<div id="saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Domains</h2>
+<p class="ui-card-sub">Hostnames that route to this application, besides its generated one.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div id="domain-list" class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domains-table-caption" id="domains-table">
+<table class="ui-table">
+<caption id="domains-table-caption" class="ui-visually-hidden">Domains of this application</caption>
+<thead>
+<tr>
+<th scope="col">Domain</th>
+<th scope="col">Path</th>
+<th scope="col">Certificate</th>
+<th scope="col">Challenge</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a href="http://preview.10-0-0-10.sslip.io:8088" class="inline-flex min-w-0 items-center gap-1 font-medium hover:underline" target="_blank" rel="noopener noreferrer">
+<span class="break-all">http://preview.10-0-0-10.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</th>
+<td data-label="Path">
+<code class="font-mono">/</code>
+</td>
+<td data-label="Certificate">
+<span class="ui-tag ui-tag-neutral">HTTP</span>
+</td>
+<td data-label="Challenge">generated</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No custom domains yet.</h2>
+<p class="ui-empty-text">Point a hostname at this application and add it here.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">DNS setup</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-3 text-sm">
+<p>At your DNS provider, add an <strong>A</strong> record (<strong>AAAA</strong> for an IPv6 address) for the hostname pointing to:</p>
+<code class="w-fit rounded-[length:var(--r-xs)] border border-border bg-muted px-2 py-1 font-mono break-all">10.0.0.10</code>
+<p class="text-muted-foreground">podkit doesn't check DNS. The domain starts to answer after the next deploy, once the record has propagated.</p>
+</div>
+</div>
+</div>
+<dialog id="domain-add" class="ui-dialog" closedby="any" aria-labelledby="domain-add-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="domain-add-title" class="ui-dialog-title">Add a domain</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/domains')">
+<span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
+</span>
+<label class="ui-label">Hostname<input class="ui-field font-mono" type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_hostname>
+</label>
+<label class="ui-label">Certificate<select class="ui-field ui-select" data-bind:domain_provider>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">HTTP-01 (automatic)</option>
+<option value="1">DNS-01 via hooks (example.com)</option>
+</select>
+<span class="ui-hint">A wildcard such as *.example.com is only proven over DNS. <a class="underline" href="/teams/1/dns-providers">DNS providers</a>
+</span>
+</label>
+<label class="ui-label">Path prefix (optional)<input class="ui-field font-mono" type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_path>
+<span class="ui-hint">Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it.</span>
+</label>
+<label class="flex items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:domain_strip>Strip the prefix before the request reaches the application</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="domain-add-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add domain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

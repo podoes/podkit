@@ -1,0 +1,29 @@
+event: datastar-patch-elements
+data: selector #host-log
+data: mode append
+data: elements <div class="break-all whitespace-pre-wrap text-muted-foreground">server agent unavailable</div>
+
+event: datastar-patch-signals
+data: signals {"_live":false}
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: selector #host-log
+data: mode append
+data: elements <div class="break-all whitespace-pre-wrap text-muted-foreground">You don't have permission to do that.</div>
+
+event: datastar-patch-signals
+data: signals {"_live":false}
+
+
+<!-- server_id 10: 200 -->
+event: datastar-patch-elements
+data: selector #host-log
+data: mode append
+data: elements <div class="break-all whitespace-pre-wrap text-muted-foreground">server agent is not installed yet; bootstrap the server first</div>
+
+event: datastar-patch-signals
+data: signals {"_live":false}
+
+

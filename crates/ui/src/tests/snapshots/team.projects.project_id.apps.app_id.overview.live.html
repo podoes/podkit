@@ -1,0 +1,127 @@
+event: datastar-patch-elements
+data: elements <div id="app-deploying" hidden>
+</div>
+
+event: datastar-patch-elements
+data: elements <section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
+<div class="ui-box-head">
+<h2 id="versions-title" class="ui-box-title">Versions</h2>
+<a class="ui-box-link" href="/teams/1/projects/1/apps/1/deployments">All deployments</a>
+</div>
+<ul>
+<li class="ui-version">
+<div class="ui-version-id">
+<a href="/teams/1/projects/1/apps/1/deployments/2">Deployed by hand</a>
+<p>
+<code>fedcba9</code>, Manual, <time datetime="DATE" title="DATE">2 d ago</time>
+</p>
+</div>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<div class="ui-version-act">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/apps/1/deployments/2">See why</a>
+</div>
+</li>
+<li class="ui-version">
+<div class="ui-version-id">
+<a href="/teams/1/projects/1/apps/1/deployments/1">Deployed by hand</a>
+<p>
+<code>0123456</code>, Manual, <time datetime="DATE" title="DATE">3 d ago</time>
+</p>
+</div>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Live</span>
+</span>
+<div class="ui-version-act">
+</div>
+</li>
+</ul>
+</section>
+
+
+<!-- app_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="app-deploying" hidden>
+</div>
+
+event: datastar-patch-elements
+data: elements <section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
+<div class="ui-box-head">
+<h2 id="versions-title" class="ui-box-title">Versions</h2>
+<a class="ui-box-link" href="/teams/1/projects/1/apps/2/deployments">All deployments</a>
+</div>
+<ul>
+<li class="ui-version">
+<div class="ui-version-id">
+<a href="/teams/1/projects/1/apps/2/deployments/3">Deployed by hand</a>
+<p>Manual, <time datetime="DATE" title="DATE">5 d ago</time>
+</p>
+</div>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+<div class="ui-version-act">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/apps/2/deployments/3">See why</a>
+</div>
+</li>
+</ul>
+</section>
+
+
+<!-- app_id 3: 200 -->
+event: datastar-patch-elements
+data: elements <section id="app-deploying" class="ui-deploying" aria-labelledby="deploying-title">
+<div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/apps/3/overview/live')">
+</div>
+<div class="ui-box-head">
+<div>
+<h2 id="deploying-title" class="ui-box-title">Deploying #4</h2>
+<p class="ui-box-sub">Queued <time datetime="DATE" title="DATE">5 h ago</time>.</p>
+</div>
+<button type="button" class="ui-button ui-button-outline ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">Cancel deploy</button>
+</div>
+<ol class="ui-stages" aria-label="Stages">
+<li data-state="next">Clone</li>
+<li data-state="next">Build</li>
+<li data-state="next">Start</li>
+<li data-state="next">Switch traffic</li>
+</ol>
+<div id="tail-box-4" class="ui-tail" data-ignore-morph role="group" aria-label="Build log, newest lines">
+<div id="build-tail-4" data-init="@get('/teams/1/projects/1/apps/3/deployments/4/log-tail')">
+</div>
+</div>
+<a class="ui-box-link" href="/teams/1/projects/1/apps/3/deployments/4">Open the full log</a>
+</section>
+
+event: datastar-patch-elements
+data: elements <section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
+<div class="ui-box-head">
+<h2 id="versions-title" class="ui-box-title">Versions</h2>
+<a class="ui-box-link" href="/teams/1/projects/1/apps/3/deployments">All deployments</a>
+</div>
+<ul>
+<li class="ui-version">
+<div class="ui-version-id">
+<a href="/teams/1/projects/1/apps/3/deployments/4">Deployed by hand</a>
+<p>Manual, <time datetime="DATE" title="DATE">5 h ago</time>
+</p>
+</div>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued…</span>
+</span>
+<div class="ui-version-act">
+</div>
+</li>
+</ul>
+</section>
+
+

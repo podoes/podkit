@@ -1,0 +1,60 @@
+event: datastar-patch-elements
+data: elements <div id="promote-body" class="flex flex-col gap-4">
+<dl class="ui-facts ui-facts-row" aria-label="What would be deployed">
+<div>
+<dt>From</dt>
+<dd>production</dd>
+</div>
+<div>
+<dt>Deployment</dt>
+<dd>
+<a href="/teams/1/projects/1/apps/1/deployments/1">#1</a>
+</dd>
+</div>
+<div>
+<dt>Commit</dt>
+<dd>
+<code>0123456</code>
+</dd>
+</div>
+<div>
+<dt>Image</dt>
+<dd>
+<code class="break-all">storefront:1</code>
+</dd>
+</div>
+</dl>
+<ul class="flex flex-col gap-2" aria-label="Environments to promote to">
+<li class="flex flex-wrap items-center justify-between gap-3 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-medium">Staging</span>
+<span class="text-xs text-destructive">No application in Staging matches: looked for `storefront` or `storefront-staging`. Create it there (or clone the environment) first.</span>
+</div>
+</li>
+</ul>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+
+<!-- app_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="promote-body" class="flex flex-col gap-4">
+<p class="text-sm">worker is not running in production, so there is no image to promote. Deploy it first.</p>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+
+<!-- app_id 3: 200 -->
+event: datastar-patch-elements
+data: elements <div id="promote-body" class="flex flex-col gap-4">
+<p class="text-sm">preview is not running in Staging, so there is no image to promote. Deploy it first.</p>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+

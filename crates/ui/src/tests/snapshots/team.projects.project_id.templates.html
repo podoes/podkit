@@ -1,0 +1,1030 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-tpl-page" data-signals="{&quot;category&quot;:&quot;&quot;,&quot;q&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Templates</h1>
+<p id="tpl-count" class="ui-lede" aria-live="polite">29 ready-to-run services. Each one is a compose file and a few questions.</p>
+<p class="ui-lede">Deploying into <strong>Shop</strong>.</p>
+</div>
+</header>
+<form method="get" action="/teams/1/projects/1/templates" role="search" class="ui-tpl-search" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/templates/results')">
+<div class="ui-field-icon">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" name="q" value="" class="ui-field" autocomplete="off" maxlength="100" aria-label="Search templates" placeholder="Search templates" data-bind:q data-on:input__debounce.300ms="@get('/teams/1/projects/1/templates/results')">
+</div>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+</noscript>
+</form>
+<div id="tpl-browser" class="ui-tpl-layout">
+<nav aria-label="Categories" class="ui-tpl-cats">
+<a href="/teams/1/projects/1/templates" class="ui-chip" aria-current="page">
+<span>All</span>
+<span class="ui-chip-n">29</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=ai" class="ui-chip">
+<span>AI</span>
+<span class="ui-chip-n">6</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=analytics" class="ui-chip">
+<span>Analytics</span>
+<span class="ui-chip-n">2</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=automation" class="ui-chip">
+<span>Automation</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=cms" class="ui-chip">
+<span>CMS</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=communication" class="ui-chip">
+<span>Communication</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=database" class="ui-chip">
+<span>Databases</span>
+<span class="ui-chip-n">4</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=development" class="ui-chip">
+<span>Development</span>
+<span class="ui-chip-n">2</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=finance" class="ui-chip">
+<span>Finance</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=games" class="ui-chip">
+<span>Games</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=monitoring" class="ui-chip">
+<span>Monitoring</span>
+<span class="ui-chip-n">3</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=productivity" class="ui-chip">
+<span>Productivity</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=storage" class="ui-chip">
+<span>Storage</span>
+<span class="ui-chip-n">2</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=tools" class="ui-chip">
+<span>Tools</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=other" class="ui-chip">
+<span>Other</span>
+<span class="ui-chip-n">3</span>
+</a>
+</nav>
+<ul class="ui-tpl-list" data-grid-nav>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-answer.55ecd875.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/answer" class="ui-link-card-link">Answer</a>
+</h2>
+<p>Answer is an open-source Q&amp;A platform for building a self-hosted question-and-answer service.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Other</span>
+<span class="ui-tag ui-tag-neutral">Postgres</span>
+<span class="ui-tpl-ver">v1.4.1</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-bytebase.f6851b1f.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/bytebase" class="ui-link-card-link">Bytebase</a>
+</h2>
+<p>Bytebase is a database management tool that allows you to manage your databases with ease. It provides a simple and effective solution for managing your databases from anywhere.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Databases</span>
+<span class="ui-tag ui-tag-danger">Broken</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-chromium.b79fc91e.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/chromium" class="ui-link-card-link">Chromium</a>
+</h2>
+<p>Chromium is an open-source browser project that is designed to provide a safer, faster, and more stable way for all users to experience the web in a containerized environment.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Development</span>
+<span class="ui-tpl-ver">v5f5dd27e-ls102</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-clickhouse.0abe724a.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/clickhouse" class="ui-link-card-link">ClickHouse</a>
+</h2>
+<p>ClickHouse is a fast, open-source columnar database built for real-time analytics.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Databases</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-couchdb.6df2d9a9.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/couchdb" class="ui-link-card-link">CouchDB</a>
+</h2>
+<p>CouchDB is a document-oriented NoSQL database that excels at replication and horizontal scaling.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Databases</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-registry.ebc40d9f.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/registry" class="ui-link-card-link">Docker Registry</a>
+</h2>
+<p>Distribution implementation for storing and distributing of Docker container images and artifacts.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Development</span>
+<span class="ui-tpl-ver">v2</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-forgejo.ffc7867e.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/forgejo" class="ui-link-card-link">Forgejo</a>
+</h2>
+<p>Forgejo is a self-hosted lightweight software forge. Easy to install and low maintenance, it just does the job</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Storage</span>
+<span class="ui-tag ui-tag-neutral">Postgres</span>
+<span class="ui-tpl-ver">v16</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-garage.3c1266ba.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/garage" class="ui-link-card-link">Garage S3</a>
+</h2>
+<p>Garage is an open-source distributed object storage service tailored for self-hosting.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Storage</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/ghost.df7293a2.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/ghost" class="ui-link-card-link">Ghost</a>
+</h2>
+<p>Ghost is an open-source publishing platform for blogs, newsletters, and paid memberships.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">CMS</span>
+<span class="ui-tag ui-tag-neutral">MySQL</span>
+<span class="ui-tpl-ver">v6.0.0</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-gotify.6436a30a.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/gotify" class="ui-link-card-link">Gotify</a>
+</h2>
+<p>Gotify is a simple server for sending and receiving self-hosted push notifications.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Other</span>
+<span class="ui-tpl-ver">v2.9.1</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-grafana.52313a02.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/grafana" class="ui-link-card-link">Grafana</a>
+</h2>
+<p>Grafana is an open-source dashboard tool for monitoring and visualizing data.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Monitoring</span>
+<span class="ui-tpl-ver">v12.4</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/hermes-agent.5fa94d86.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/hermes-agent" class="ui-link-card-link">Hermes Agent</a>
+</h2>
+<p>Self-improving AI agent by Nous Research with a web dashboard and an OpenAI-compatible API. Point it at any OpenAI-compatible endpoint, for example a podkit model's gateway.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v2026.6.19</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-it-tools.70b67286.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/it-tools" class="ui-link-card-link">IT Tools</a>
+</h2>
+<p>A collection of handy online it-tools for developers.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Tools</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-java.03746f57.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/java" class="ui-link-card-link">Java Runtime (Multi-Version)</a>
+</h2>
+<p>Configurable Java runtime environment supporting versions 8, 11, 16, 17, and 21. Perfect for Minecraft servers, Spring Boot apps, and custom Java applications.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Games</span>
+<span class="ui-tpl-ver">v8-21</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-maybe.18953cbe.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/maybe" class="ui-link-card-link">Maybe</a>
+</h2>
+<p>Maybe is a self-hosted finance tracking application designed to simplify budgeting and expenses.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Finance</span>
+<span class="ui-tag ui-tag-neutral">Postgres</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-fetch.0f5b104d.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-fetch" class="ui-link-card-link">MCP Fetch</a>
+</h2>
+<p>Reference MCP server that fetches a URL from the internet and hands the page to the model as markdown. Link it to an agent application to give the agent web access.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-filesystem.a7e2f690.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-filesystem" class="ui-link-card-link">MCP Filesystem</a>
+</h2>
+<p>Reference MCP server that reads, searches and writes files under one directory. Its /data volume is the only place it can reach. Link it to an agent application to give the agent a workspace.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v1.0.2</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-github.3f34793c.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-github" class="ui-link-card-link">MCP GitHub</a>
+</h2>
+<p>GitHub's own MCP server: repositories, issues, pull requests, code search and Actions as tools for an agent, with a personal access token you choose the scopes of.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v2.2.0</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-memory.da4ae231.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-memory" class="ui-link-card-link">MCP Memory</a>
+</h2>
+<p>Reference MCP server that gives an agent a persistent knowledge graph: entities, relations and observations that survive restarts, kept in a volume.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/n8n.45b28210.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/n8n" class="ui-link-card-link">n8n</a>
+</h2>
+<p>Workflow automation with a visual editor and AI nodes. Link a podkit model to the application and its OpenAI-compatible endpoint is in the environment (OPENAI_BASE_URL, OPENAI_API_KEY, PODKIT_MODEL), readable in workflows as $env.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Automation</span>
+<span class="ui-tpl-ver">v1.123.0</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-nginx.50c74b86.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/nginx" class="ui-link-card-link">Nginx</a>
+</h2>
+<p>Nginx is a high-performance web server and reverse proxy.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Other</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-ntfy.259bee45.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/ntfy" class="ui-link-card-link">NTFY</a>
+</h2>
+<p>ntfy lets you send push notifications to your phone or desktop via scripts from any computer, using simple HTTP PUT or POST requests.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Monitoring</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-open-webui.02bd2d65.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/open-webui" class="ui-link-card-link">Open WebUI</a>
+</h2>
+<p>Open WebUI is an OpenSource ChatGPT-style chat interface for running AI models.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Communication</span>
+<span class="ui-tpl-ver">v0.3.7</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/openclaw.ff1d09f5.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/openclaw" class="ui-link-card-link">OpenClaw</a>
+</h2>
+<p>Personal AI assistant with a gateway for chat apps and tools. Link a podkit model to the application and OpenClaw talks to it through OPENAI_BASE_URL and OPENAI_API_KEY.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v2026.2.6</span>
+</div>
+</li>
+</ul>
+<nav aria-label="Pages" class="ui-tpl-pager">
+<span>
+</span>
+<span class="ui-hint">Page 1 of 2</span>
+<a href="/teams/1/projects/1/templates?page=2" class="ui-button ui-button-outline">Next<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
+<use href="/static/icons.svg?v=HASH#chevron-right">
+</use>
+</svg>
+</a>
+</nav>
+</div>
+<p class="ui-tpl-source">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/templates/refresh')" data-indicator:refreshing data-attr:disabled="$refreshing">Refresh the catalog</button>
+</p>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-tpl-page" data-signals="{&quot;category&quot;:&quot;&quot;,&quot;q&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Templates</h1>
+<p id="tpl-count" class="ui-lede" aria-live="polite">29 ready-to-run services. Each one is a compose file and a few questions.</p>
+<p class="ui-lede">Deploying into <strong>Shop</strong>.</p>
+</div>
+</header>
+<form method="get" action="/teams/1/projects/1/templates" role="search" class="ui-tpl-search" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/templates/results')">
+<div class="ui-field-icon">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" name="q" value="" class="ui-field" autocomplete="off" maxlength="100" aria-label="Search templates" placeholder="Search templates" data-bind:q data-on:input__debounce.300ms="@get('/teams/1/projects/1/templates/results')">
+</div>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+</noscript>
+</form>
+<div id="tpl-browser" class="ui-tpl-layout">
+<nav aria-label="Categories" class="ui-tpl-cats">
+<a href="/teams/1/projects/1/templates" class="ui-chip" aria-current="page">
+<span>All</span>
+<span class="ui-chip-n">29</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=ai" class="ui-chip">
+<span>AI</span>
+<span class="ui-chip-n">6</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=analytics" class="ui-chip">
+<span>Analytics</span>
+<span class="ui-chip-n">2</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=automation" class="ui-chip">
+<span>Automation</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=cms" class="ui-chip">
+<span>CMS</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=communication" class="ui-chip">
+<span>Communication</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=database" class="ui-chip">
+<span>Databases</span>
+<span class="ui-chip-n">4</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=development" class="ui-chip">
+<span>Development</span>
+<span class="ui-chip-n">2</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=finance" class="ui-chip">
+<span>Finance</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=games" class="ui-chip">
+<span>Games</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=monitoring" class="ui-chip">
+<span>Monitoring</span>
+<span class="ui-chip-n">3</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=productivity" class="ui-chip">
+<span>Productivity</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=storage" class="ui-chip">
+<span>Storage</span>
+<span class="ui-chip-n">2</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=tools" class="ui-chip">
+<span>Tools</span>
+<span class="ui-chip-n">1</span>
+</a>
+<a href="/teams/1/projects/1/templates?category=other" class="ui-chip">
+<span>Other</span>
+<span class="ui-chip-n">3</span>
+</a>
+</nav>
+<ul class="ui-tpl-list" data-grid-nav>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-answer.55ecd875.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/answer" class="ui-link-card-link">Answer</a>
+</h2>
+<p>Answer is an open-source Q&amp;A platform for building a self-hosted question-and-answer service.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Other</span>
+<span class="ui-tag ui-tag-neutral">Postgres</span>
+<span class="ui-tpl-ver">v1.4.1</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-bytebase.f6851b1f.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/bytebase" class="ui-link-card-link">Bytebase</a>
+</h2>
+<p>Bytebase is a database management tool that allows you to manage your databases with ease. It provides a simple and effective solution for managing your databases from anywhere.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Databases</span>
+<span class="ui-tag ui-tag-danger">Broken</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-chromium.b79fc91e.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/chromium" class="ui-link-card-link">Chromium</a>
+</h2>
+<p>Chromium is an open-source browser project that is designed to provide a safer, faster, and more stable way for all users to experience the web in a containerized environment.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Development</span>
+<span class="ui-tpl-ver">v5f5dd27e-ls102</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-clickhouse.0abe724a.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/clickhouse" class="ui-link-card-link">ClickHouse</a>
+</h2>
+<p>ClickHouse is a fast, open-source columnar database built for real-time analytics.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Databases</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-couchdb.6df2d9a9.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/couchdb" class="ui-link-card-link">CouchDB</a>
+</h2>
+<p>CouchDB is a document-oriented NoSQL database that excels at replication and horizontal scaling.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Databases</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-registry.ebc40d9f.png" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/registry" class="ui-link-card-link">Docker Registry</a>
+</h2>
+<p>Distribution implementation for storing and distributing of Docker container images and artifacts.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Development</span>
+<span class="ui-tpl-ver">v2</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-forgejo.ffc7867e.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/forgejo" class="ui-link-card-link">Forgejo</a>
+</h2>
+<p>Forgejo is a self-hosted lightweight software forge. Easy to install and low maintenance, it just does the job</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Storage</span>
+<span class="ui-tag ui-tag-neutral">Postgres</span>
+<span class="ui-tpl-ver">v16</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-garage.3c1266ba.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/garage" class="ui-link-card-link">Garage S3</a>
+</h2>
+<p>Garage is an open-source distributed object storage service tailored for self-hosting.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Storage</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/ghost.df7293a2.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/ghost" class="ui-link-card-link">Ghost</a>
+</h2>
+<p>Ghost is an open-source publishing platform for blogs, newsletters, and paid memberships.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">CMS</span>
+<span class="ui-tag ui-tag-neutral">MySQL</span>
+<span class="ui-tpl-ver">v6.0.0</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-gotify.6436a30a.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/gotify" class="ui-link-card-link">Gotify</a>
+</h2>
+<p>Gotify is a simple server for sending and receiving self-hosted push notifications.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Other</span>
+<span class="ui-tpl-ver">v2.9.1</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-grafana.52313a02.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/grafana" class="ui-link-card-link">Grafana</a>
+</h2>
+<p>Grafana is an open-source dashboard tool for monitoring and visualizing data.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Monitoring</span>
+<span class="ui-tpl-ver">v12.4</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/hermes-agent.5fa94d86.svg" alt="" width="40" height="40" decoding="async">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/hermes-agent" class="ui-link-card-link">Hermes Agent</a>
+</h2>
+<p>Self-improving AI agent by Nous Research with a web dashboard and an OpenAI-compatible API. Point it at any OpenAI-compatible endpoint, for example a podkit model's gateway.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v2026.6.19</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-it-tools.70b67286.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/it-tools" class="ui-link-card-link">IT Tools</a>
+</h2>
+<p>A collection of handy online it-tools for developers.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Tools</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-java.03746f57.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/java" class="ui-link-card-link">Java Runtime (Multi-Version)</a>
+</h2>
+<p>Configurable Java runtime environment supporting versions 8, 11, 16, 17, and 21. Perfect for Minecraft servers, Spring Boot apps, and custom Java applications.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Games</span>
+<span class="ui-tpl-ver">v8-21</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-maybe.18953cbe.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/maybe" class="ui-link-card-link">Maybe</a>
+</h2>
+<p>Maybe is a self-hosted finance tracking application designed to simplify budgeting and expenses.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Finance</span>
+<span class="ui-tag ui-tag-neutral">Postgres</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-fetch.0f5b104d.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-fetch" class="ui-link-card-link">MCP Fetch</a>
+</h2>
+<p>Reference MCP server that fetches a URL from the internet and hands the page to the model as markdown. Link it to an agent application to give the agent web access.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-filesystem.a7e2f690.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-filesystem" class="ui-link-card-link">MCP Filesystem</a>
+</h2>
+<p>Reference MCP server that reads, searches and writes files under one directory. Its /data volume is the only place it can reach. Link it to an agent application to give the agent a workspace.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v1.0.2</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-github.3f34793c.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-github" class="ui-link-card-link">MCP GitHub</a>
+</h2>
+<p>GitHub's own MCP server: repositories, issues, pull requests, code search and Actions as tools for an agent, with a personal access token you choose the scopes of.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v2.2.0</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-mcp-memory.da4ae231.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/mcp-memory" class="ui-link-card-link">MCP Memory</a>
+</h2>
+<p>Reference MCP server that gives an agent a persistent knowledge graph: entities, relations and observations that survive restarts, kept in a volume.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/n8n.45b28210.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/n8n" class="ui-link-card-link">n8n</a>
+</h2>
+<p>Workflow automation with a visual editor and AI nodes. Link a podkit model to the application and its OpenAI-compatible endpoint is in the environment (OPENAI_BASE_URL, OPENAI_API_KEY, PODKIT_MODEL), readable in workflows as $env.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Automation</span>
+<span class="ui-tpl-ver">v1.123.0</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-nginx.50c74b86.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/nginx" class="ui-link-card-link">Nginx</a>
+</h2>
+<p>Nginx is a high-performance web server and reverse proxy.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Other</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-ntfy.259bee45.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/ntfy" class="ui-link-card-link">NTFY</a>
+</h2>
+<p>ntfy lets you send push notifications to your phone or desktop via scripts from any computer, using simple HTTP PUT or POST requests.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Monitoring</span>
+<span class="ui-tpl-ver">latest</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/t-open-webui.02bd2d65.png" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/open-webui" class="ui-link-card-link">Open WebUI</a>
+</h2>
+<p>Open WebUI is an OpenSource ChatGPT-style chat interface for running AI models.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">Communication</span>
+<span class="ui-tpl-ver">v0.3.7</span>
+</div>
+</li>
+<li class="ui-link-card ui-tpl-card">
+<div class="ui-tpl-head">
+<span class="ui-logo ui-logo-md ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/openclaw.ff1d09f5.svg" alt="" width="40" height="40" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+<div class="ui-tpl-main">
+<h2>
+<a href="/teams/1/projects/1/templates/openclaw" class="ui-link-card-link">OpenClaw</a>
+</h2>
+<p>Personal AI assistant with a gateway for chat apps and tools. Link a podkit model to the application and OpenClaw talks to it through OPENAI_BASE_URL and OPENAI_API_KEY.</p>
+</div>
+</div>
+<div class="ui-tpl-meta">
+<span class="ui-tag ui-tag-neutral">AI</span>
+<span class="ui-tpl-ver">v2026.2.6</span>
+</div>
+</li>
+</ul>
+<nav aria-label="Pages" class="ui-tpl-pager">
+<span>
+</span>
+<span class="ui-hint">Page 1 of 2</span>
+<a href="/teams/1/projects/1/templates?page=2" class="ui-button ui-button-outline">Next<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
+<use href="/static/icons.svg?v=HASH#chevron-right">
+</use>
+</svg>
+</a>
+</nav>
+</div>
+<p class="ui-tpl-source">
+</p>
+</div>
+</main>

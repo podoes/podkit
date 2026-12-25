@@ -1,0 +1,616 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
+<p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Terminal<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+<span data-on:click="@get('/teams/1/servers/1/drain/plan')">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
+<use href="/static/icons.svg?v=HASH#log-out">
+</use>
+</svg>Drain server</button>
+</span>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-srv-set">
+<section class="ui-stack" aria-labelledby="proxy-title" data-signals="{&quot;_proxy_busy&quot;:false,&quot;_proxy_error&quot;:&quot;&quot;,&quot;ingress_proxy&quot;:&quot;&quot;}">
+<h2 id="proxy-title" class="ui-sec-h">Reverse proxy</h2>
+<p class="ui-lede">Routes web traffic to the applications on this server by hostname. Saving switches a running server at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy are unreachable until the new one is up. With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Reverse proxy</legend>
+<label class="ui-label">Proxy<select class="ui-field ui-select" data-bind:ingress_proxy>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Instance default (Traefik)</option>
+<option value="traefik">Traefik</option>
+<option value="podgate">podgate (experimental)</option>
+</select>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_proxy_busy data-attr:disabled="$_proxy_busy">Save</button>
+</div>
+</form>
+</section>
+<section class="ui-stack" aria-labelledby="tunnel-title" data-signals="{&quot;_tunnel_busy&quot;:false,&quot;_tunnel_error&quot;:&quot;&quot;,&quot;tunnel_account&quot;:&quot;1&quot;}">
+<h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
+<p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/tunnel')">
+<label class="ui-label">Cloudflare account<select class="ui-field ui-select" data-bind:tunnel_account>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">shop-cf</option>
+</select>
+</label>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_tunnel_busy data-attr:disabled="$_tunnel_busy">Turn on</button>
+</div>
+</form>
+<p class="text-sm text-destructive" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
+</p>
+</section>
+<section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
+<h2 id="availability-title" class="ui-sec-h">Availability</h2>
+<p class="ui-lede">podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once nothing has answered for the grace window. Other servers reach it at its private address.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Availability</legend>
+<label class="ui-label">Private address<input class="ui-field font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10.0.0.12" data-bind:private_address>
+</label>
+<label class="ui-label">Grace window (minutes)<input class="ui-field" type="number" min="1" max="30" step="1" data-bind:grace_min>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_avail_busy data-attr:disabled="$_avail_busy">Save</button>
+</div>
+</form>
+<p class="ui-lede">No change of state yet.</p>
+</section>
+<section class="ui-stack" aria-labelledby="address-title" data-signals="{&quot;_addr_busy&quot;:false,&quot;_addr_error&quot;:&quot;&quot;,&quot;public_address&quot;:&quot;&quot;}">
+<h2 id="address-title" class="ui-sec-h">Public address</h2>
+<p class="ui-lede">The address this machine is reached at from outside. Applications get a name built from it, such as <span class="font-mono">app.203-0-113-7.sslip.io</span>. Until it is set those names point at this machine itself (127.0.0.1), so they cannot be reached from anywhere else and no uptime check is made for them.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Public address</legend>
+<label class="ui-label">IPv4 address<input class="ui-field font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="203.0.113.7" data-bind:public_address>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_addr_error" data-text="$_addr_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_addr_busy data-attr:disabled="$_addr_busy">Save</button>
+</div>
+</form>
+</section>
+<section class="ui-stack" aria-labelledby="grants-title" data-signals="{&quot;_grant_busy&quot;:false,&quot;_grant_error&quot;:&quot;&quot;,&quot;grant_slug&quot;:&quot;&quot;}">
+<h2 id="grants-title" class="ui-sec-h">Lent to other teams</h2>
+<p class="ui-lede">A team you lend this server to can place its applications, databases, models and stacks here, and nothing else: no terminal, firewall, bootstrap or settings.</p>
+<div id="grants" class="ui-stack">
+<p class="ui-lede">Not lent to any team.</p>
+</div>
+<form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/grants')">
+<label class="ui-label">Team slug<input class="ui-field font-mono" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="acme" data-bind:grant_slug>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_grant_error" data-text="$_grant_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_grant_busy data-attr:disabled="$_grant_busy">Lend this server</button>
+</div>
+</form>
+</section>
+<section class="ui-stack" aria-labelledby="scan-title" data-signals="{&quot;_scan_busy&quot;:false,&quot;_scan_error&quot;:&quot;&quot;,&quot;scan_cpus&quot;:1.0,&quot;scan_enabled&quot;:true,&quot;scan_memory&quot;:1024,&quot;scan_retention&quot;:30}">
+<h2 id="scan-title" class="ui-sec-h">Image scanning</h2>
+<p class="ui-lede">Every image this server runs is scanned for known vulnerabilities when it deploys and once a day. The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. Each resource keeps its newest scan; older results are deleted after the retention below.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Image scanning</legend>
+<div class="ui-check-row">
+<input id="scan-enabled" type="checkbox" switch role="switch" class="ui-switch" data-bind:scan_enabled aria-describedby="scan-enabled-help">
+<div>
+<label for="scan-enabled" class="ui-check-title">Scan images</label>
+<small id="scan-enabled-help">Turn it off to stop scanning on this server. Earlier results stay.</small>
+</div>
+</div>
+<div class="grid gap-4 sm:grid-cols-2">
+<label class="ui-label">CPUs<input class="ui-field" type="number" min="0.25" max="8" step="0.25" required inputmode="decimal" data-bind:scan_cpus>
+</label>
+<label class="ui-label">Memory (MiB)<input class="ui-field" type="number" min="256" max="16384" step="64" required inputmode="numeric" data-bind:scan_memory>
+</label>
+</div>
+<label class="ui-label">Keep older results (days)<input class="ui-field" type="number" min="1" max="3650" step="1" required inputmode="numeric" data-bind:scan_retention>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_scan_error" data-text="$_scan_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_scan_busy data-attr:disabled="$_scan_busy">Save</button>
+</div>
+</form>
+</section>
+</div>
+<dialog id="drain-server" class="ui-dialog" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="drain-server-title" class="ui-dialog-title">Drain local</h2>
+<p id="drain-server-description" class="ui-dialog-desc">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3" data-signals="{drain_target: '', drain_backup: ''}">
+<div id="drain-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
+<p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Terminal<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-srv-set">
+<section class="ui-stack" aria-labelledby="proxy-title" data-signals="{&quot;_proxy_busy&quot;:false,&quot;_proxy_error&quot;:&quot;&quot;,&quot;ingress_proxy&quot;:&quot;&quot;}">
+<h2 id="proxy-title" class="ui-sec-h">Reverse proxy</h2>
+<p class="ui-lede">Routes web traffic to the applications on this server by hostname. Saving switches a running server at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy are unreachable until the new one is up. With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
+<legend class="ui-visually-hidden">Reverse proxy</legend>
+<label class="ui-label">Proxy<select class="ui-field ui-select" data-bind:ingress_proxy>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Instance default (Traefik)</option>
+<option value="traefik">Traefik</option>
+<option value="podgate">podgate (experimental)</option>
+</select>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
+</p>
+<p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
+</form>
+</section>
+<section class="ui-stack" aria-labelledby="tunnel-title" data-signals="{&quot;_tunnel_busy&quot;:false,&quot;_tunnel_error&quot;:&quot;&quot;,&quot;tunnel_account&quot;:&quot;1&quot;}">
+<h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
+<p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
+<p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
+</p>
+</section>
+<section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
+<h2 id="availability-title" class="ui-sec-h">Availability</h2>
+<p class="ui-lede">podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once nothing has answered for the grace window. Other servers reach it at its private address.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
+<legend class="ui-visually-hidden">Availability</legend>
+<label class="ui-label">Private address<input class="ui-field font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10.0.0.12" data-bind:private_address>
+</label>
+<label class="ui-label">Grace window (minutes)<input class="ui-field" type="number" min="1" max="30" step="1" data-bind:grace_min>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
+</p>
+<p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
+</form>
+<p class="ui-lede">No change of state yet.</p>
+</section>
+<section class="ui-stack" aria-labelledby="address-title" data-signals="{&quot;_addr_busy&quot;:false,&quot;_addr_error&quot;:&quot;&quot;,&quot;public_address&quot;:&quot;&quot;}">
+<h2 id="address-title" class="ui-sec-h">Public address</h2>
+<p class="ui-lede">The address this machine is reached at from outside. Applications get a name built from it, such as <span class="font-mono">app.203-0-113-7.sslip.io</span>. Until it is set those names point at this machine itself (127.0.0.1), so they cannot be reached from anywhere else and no uptime check is made for them.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
+<legend class="ui-visually-hidden">Public address</legend>
+<label class="ui-label">IPv4 address<input class="ui-field font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="203.0.113.7" data-bind:public_address>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_addr_error" data-text="$_addr_error" style="display: none">
+</p>
+<p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
+</form>
+</section>
+<section class="ui-stack" aria-labelledby="grants-title" data-signals="{&quot;_grant_busy&quot;:false,&quot;_grant_error&quot;:&quot;&quot;,&quot;grant_slug&quot;:&quot;&quot;}">
+<h2 id="grants-title" class="ui-sec-h">Lent to other teams</h2>
+<p class="ui-lede">A team you lend this server to can place its applications, databases, models and stacks here, and nothing else: no terminal, firewall, bootstrap or settings.</p>
+<div id="grants" class="ui-stack">
+<p class="ui-lede">Not lent to any team.</p>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="scan-title" data-signals="{&quot;_scan_busy&quot;:false,&quot;_scan_error&quot;:&quot;&quot;,&quot;scan_cpus&quot;:1.0,&quot;scan_enabled&quot;:true,&quot;scan_memory&quot;:1024,&quot;scan_retention&quot;:30}">
+<h2 id="scan-title" class="ui-sec-h">Image scanning</h2>
+<p class="ui-lede">Every image this server runs is scanned for known vulnerabilities when it deploys and once a day. The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. Each resource keeps its newest scan; older results are deleted after the retention below.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
+<legend class="ui-visually-hidden">Image scanning</legend>
+<div class="ui-check-row">
+<input id="scan-enabled" type="checkbox" switch role="switch" class="ui-switch" data-bind:scan_enabled aria-describedby="scan-enabled-help">
+<div>
+<label for="scan-enabled" class="ui-check-title">Scan images</label>
+<small id="scan-enabled-help">Turn it off to stop scanning on this server. Earlier results stay.</small>
+</div>
+</div>
+<div class="grid gap-4 sm:grid-cols-2">
+<label class="ui-label">CPUs<input class="ui-field" type="number" min="0.25" max="8" step="0.25" required inputmode="decimal" data-bind:scan_cpus>
+</label>
+<label class="ui-label">Memory (MiB)<input class="ui-field" type="number" min="256" max="16384" step="64" required inputmode="numeric" data-bind:scan_memory>
+</label>
+</div>
+<label class="ui-label">Keep older results (days)<input class="ui-field" type="number" min="1" max="3650" step="1" required inputmode="numeric" data-bind:scan_retention>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_scan_error" data-text="$_scan_error" style="display: none">
+</p>
+<p class="text-sm text-muted-foreground">Only people who can update scanning may change these.</p>
+</form>
+</section>
+</div>
+</div>
+</main>
+<!-- server_id 10: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>edge-fra</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</span>
+</div>
+<p class="ui-lede">Linux · 10.0.0.10:22</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
+<p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Terminal<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+<span data-on:click="@get('/teams/1/servers/10/drain/plan')">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
+<use href="/static/icons.svg?v=HASH#log-out">
+</use>
+</svg>Drain server</button>
+</span>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/10" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/10/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-srv-set">
+<section class="ui-stack" aria-labelledby="proxy-title" data-signals="{&quot;_proxy_busy&quot;:false,&quot;_proxy_error&quot;:&quot;&quot;,&quot;ingress_proxy&quot;:&quot;&quot;}">
+<h2 id="proxy-title" class="ui-sec-h">Reverse proxy</h2>
+<p class="ui-lede">Routes web traffic to the applications on this server by hostname. Saving switches a running server at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy are unreachable until the new one is up. With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/proxy')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Reverse proxy</legend>
+<label class="ui-label">Proxy<select class="ui-field ui-select" data-bind:ingress_proxy>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Instance default (Traefik)</option>
+<option value="traefik">Traefik</option>
+<option value="podgate">podgate (experimental)</option>
+</select>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_proxy_busy data-attr:disabled="$_proxy_busy">Save</button>
+</div>
+</form>
+</section>
+<section class="ui-stack" aria-labelledby="tunnel-title" data-signals="{&quot;_tunnel_busy&quot;:false,&quot;_tunnel_error&quot;:&quot;&quot;,&quot;tunnel_account&quot;:&quot;1&quot;}">
+<h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
+<p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/tunnel')">
+<label class="ui-label">Cloudflare account<select class="ui-field ui-select" data-bind:tunnel_account>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">shop-cf</option>
+</select>
+</label>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_tunnel_busy data-attr:disabled="$_tunnel_busy">Turn on</button>
+</div>
+</form>
+<p class="text-sm text-destructive" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
+</p>
+</section>
+<section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
+<h2 id="availability-title" class="ui-sec-h">Availability</h2>
+<p class="ui-lede">podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once nothing has answered for the grace window. Other servers reach it at its private address.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/availability')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Availability</legend>
+<label class="ui-label">Private address<input class="ui-field font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10.0.0.12" data-bind:private_address>
+</label>
+<label class="ui-label">Grace window (minutes)<input class="ui-field" type="number" min="1" max="30" step="1" data-bind:grace_min>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_avail_busy data-attr:disabled="$_avail_busy">Save</button>
+</div>
+</form>
+<p class="ui-lede">No change of state yet.</p>
+</section>
+<section class="ui-stack" aria-labelledby="grants-title" data-signals="{&quot;_grant_busy&quot;:false,&quot;_grant_error&quot;:&quot;&quot;,&quot;grant_slug&quot;:&quot;&quot;}">
+<h2 id="grants-title" class="ui-sec-h">Lent to other teams</h2>
+<p class="ui-lede">A team you lend this server to can place its applications, databases, models and stacks here, and nothing else: no terminal, firewall, bootstrap or settings.</p>
+<div id="grants" class="ui-stack">
+<p class="ui-lede">Not lent to any team.</p>
+</div>
+<form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/grants')">
+<label class="ui-label">Team slug<input class="ui-field font-mono" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="acme" data-bind:grant_slug>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_grant_error" data-text="$_grant_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_grant_busy data-attr:disabled="$_grant_busy">Lend this server</button>
+</div>
+</form>
+</section>
+<section class="ui-stack" aria-labelledby="scan-title" data-signals="{&quot;_scan_busy&quot;:false,&quot;_scan_error&quot;:&quot;&quot;,&quot;scan_cpus&quot;:1.0,&quot;scan_enabled&quot;:true,&quot;scan_memory&quot;:1024,&quot;scan_retention&quot;:30}">
+<h2 id="scan-title" class="ui-sec-h">Image scanning</h2>
+<p class="ui-lede">Every image this server runs is scanned for known vulnerabilities when it deploys and once a day. The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. Each resource keeps its newest scan; older results are deleted after the retention below.</p>
+<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/10')">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Image scanning</legend>
+<div class="ui-check-row">
+<input id="scan-enabled" type="checkbox" switch role="switch" class="ui-switch" data-bind:scan_enabled aria-describedby="scan-enabled-help">
+<div>
+<label for="scan-enabled" class="ui-check-title">Scan images</label>
+<small id="scan-enabled-help">Turn it off to stop scanning on this server. Earlier results stay.</small>
+</div>
+</div>
+<div class="grid gap-4 sm:grid-cols-2">
+<label class="ui-label">CPUs<input class="ui-field" type="number" min="0.25" max="8" step="0.25" required inputmode="decimal" data-bind:scan_cpus>
+</label>
+<label class="ui-label">Memory (MiB)<input class="ui-field" type="number" min="256" max="16384" step="64" required inputmode="numeric" data-bind:scan_memory>
+</label>
+</div>
+<label class="ui-label">Keep older results (days)<input class="ui-field" type="number" min="1" max="3650" step="1" required inputmode="numeric" data-bind:scan_retention>
+</label>
+</fieldset>
+<p class="text-sm text-destructive" role="alert" data-show="$_scan_error" data-text="$_scan_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_scan_busy data-attr:disabled="$_scan_busy">Save</button>
+</div>
+</form>
+</section>
+<section class="ui-stack ui-srv-danger" aria-labelledby="danger-title">
+<h2 id="danger-title" class="ui-sec-h">Connection and removal</h2>
+<p class="ui-lede">Re-running the bootstrap reinstalls the agent and refreshes its service unit over SSH. Reset the host key only if you changed the host.</p>
+<div class="ui-row-actions">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/servers/10/bootstrap')" data-indicator:_busy data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Re-run bootstrap</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="reset-host-key" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('reset-host-key').showModal()">Reset host key</button>
+<button type="button" class="ui-button ui-button-danger" command="show-modal" commandfor="delete-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-server').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete server</button>
+</div>
+</section>
+</div>
+<dialog id="reset-host-key" class="ui-dialog" closedby="any" aria-labelledby="reset-host-key-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="reset-host-key-title" class="ui-dialog-title">Reset the host key?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<p>podkit pins the server's SSH host key the first time it connects and refuses any other key afterwards. Reset it only when you know the host changed, for example after reinstalling its OS. If you did not change the host, a different key can mean someone is intercepting the connection.</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger" data-on:click="@post('/teams/1/servers/10/bootstrap?reset_host_key=true')" data-indicator:_busy data-attr:disabled="$_busy">Forget the key and bootstrap</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-server" class="ui-dialog" closedby="any" aria-labelledby="delete-server-title" aria-describedby="delete-server-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-server-title" class="ui-dialog-title">Delete server</h2>
+<p id="delete-server-description" class="ui-dialog-desc">podkit forgets this server. Nothing is removed from the host itself.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Runs on it now: preview, legacy. A server that still runs applications, databases or storage buckets is not deleted.</p>
+<p>Type <strong>edge-fra</strong> to confirm.</p>
+<input class="ui-field" type="text" autocomplete="off" aria-label="Server name" data-bind:confirm>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger" data-on:click="@post('/teams/1/servers/10/delete')" data-indicator:_busy data-attr:disabled="$_busy">Delete server</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="drain-server" class="ui-dialog" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="drain-server-title" class="ui-dialog-title">Drain edge-fra</h2>
+<p id="drain-server-description" class="ui-dialog-desc">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3" data-signals="{drain_target: '', drain_backup: ''}">
+<div id="drain-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

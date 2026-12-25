@@ -1,0 +1,110 @@
+event: datastar-patch-elements
+data: elements <div id="bk-status" class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Storage bucket</p>
+<div class="ui-reshead-title">
+<h1>assets</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>Private, environment network only</span>
+<span>data on volume <a class="ui-link" href="/teams/1/projects/1/volumes/4">bucket-data</a>
+</span>
+<span>Garage on local</span>
+</div>
+</div>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/buckets/1/restart')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="if (confirm('Stop\u0020the\u0020bucket?\u0020Applications\u0020cannot\u0020reach\u0020it\u0020until\u0020it\u0020is\u0020restarted.')) @post('/teams/1/projects/1/buckets/1/stop')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<a class="ui-button ui-button-outline" href="#bk-backup">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Use as backup target</a>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Space</h2>
+<p class="ui-card-sub">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-2">
+<progress class="ui-progress" max="100" value="0" aria-label="Space used">
+</progress>
+<span class="text-xs text-muted-foreground tabular-nums">0 of 1 GB used</span>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="bk-status" class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Storage bucket</p>
+<div class="ui-reshead-title">
+<h1>assets</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>Private, environment network only</span>
+<span>data on volume <a class="ui-link" href="/teams/1/projects/1/volumes/4">bucket-data</a>
+</span>
+<span>Garage on local</span>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Space</h2>
+<p class="ui-card-sub">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-2">
+<progress class="ui-progress" max="100" value="0" aria-label="Space used">
+</progress>
+<span class="text-xs text-muted-foreground tabular-nums">0 of 1 GB used</span>
+</div>
+</div>
+</div>
+</div>
+
+

@@ -1,0 +1,259 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ex_detail&quot;:&quot;Payment provider&quot;,&quot;ex_key&quot;:&quot;&quot;,&quot;ex_preset&quot;:&quot;custom&quot;,&quot;ex_src&quot;:&quot;literal&quot;,&quot;ex_val&quot;:&quot;&quot;}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">External resource · custom</p>
+<div class="ui-reshead-title">
+<h1>payments</h1>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">Payment provider</span>
+<span>Outside podkit, nothing probes it</span>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Variables</h2>
+<p class="ui-card-sub">Literal values are never shown again: replace them. Applications get a change at their next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="external-vars-caption" id="external-vars">
+<table class="ui-table">
+<caption id="external-vars-caption" class="ui-visually-hidden">Variables of this resource</caption>
+<thead>
+<tr>
+<th scope="col">Key</th>
+<th scope="col">Source</th>
+<th scope="col">Value</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono break-all">PAY_TOKEN</span>
+</th>
+<td data-label="Source">secret</td>
+<td data-label="Value">
+<span class="ui-mono break-all">t</span>
+</td>
+<td class="ui-table-act">
+<div class="flex gap-1 justify-end">
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="$ex_key = 'PAY_TOKEN'; $ex_src = 'secret'; $ex_val = ''; document.getElementById('ex-value').focus()">Replace<span class="sr-only"> PAY_TOKEN</span>
+</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="if (confirm('Remove\u0020PAY_TOKEN?')) @post('/teams/1/projects/1/external/1/variables/PAY_TOKEN/delete')">Remove<span class="sr-only"> PAY_TOKEN</span>
+</button>
+</div>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono break-all">PAY_URL</span>
+</th>
+<td data-label="Source">literal</td>
+<td data-label="Value">Set · write-only</td>
+<td class="ui-table-act">
+<div class="flex gap-1 justify-end">
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="$ex_key = 'PAY_URL'; $ex_src = 'literal'; $ex_val = ''; document.getElementById('ex-value').focus()">Replace<span class="sr-only"> PAY_URL</span>
+</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="if (confirm('Remove\u0020PAY_URL?')) @post('/teams/1/projects/1/external/1/variables/PAY_URL/delete')">Remove<span class="sr-only"> PAY_URL</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<form class="flex flex-col gap-2" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/variables')">
+<div class="ui-ext-row">
+<input class="ui-field font-mono" type="text" required maxlength="255" autocomplete="off" spellcheck="false" placeholder="KEY" aria-label="Variable name" data-bind="ex_key">
+<select class="ui-field ui-select" data-bind="ex_src" aria-label="Source">
+<button type="button">
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="literal">literal</option>
+<option value="secret">secret</option>
+</select>
+<input class="ui-field font-mono" id="ex-value" type="password" autocomplete="off" spellcheck="false" aria-label="Value" data-bind="ex_val" data-attr:type="$ex_src === 'secret' ? 'text' : 'password'" data-on:input__debounce.300ms="$ex_val.lastIndexOf('{{') &gt; $ex_val.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=ex_val&amp;input=ex-value')">
+<button type="submit" class="ui-button ui-button-outline">Add or replace</button>
+</div>
+<div data-show="$ex_val.lastIndexOf('{{') &gt; $ex_val.lastIndexOf('}}')" style="display: none">
+<ul id="ex-value-suggest" class="flex flex-wrap gap-1" aria-label="Reference suggestions">
+</ul>
+</div>
+</form>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Used by</h2>
+<p class="ui-card-sub">Unwiring on the canvas removes the references and redeploys. The resource stays.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-lede">Nothing refers to it.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Details</h2>
+<p class="ui-card-sub">The name cannot change: references are written with it.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/settings')">
+<label class="ui-label">Host<input class="ui-field" type="text" maxlength="255" autocomplete="off" data-bind="ex_detail">
+</label>
+<fieldset class="flex flex-wrap gap-4">
+<legend class="text-sm font-medium">Preset</legend>
+<label class="flex items-center gap-2">
+<input type="radio" name="preset" value="postgres" data-bind="ex_preset">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>postgres</label>
+<label class="flex items-center gap-2">
+<input type="radio" name="preset" value="mysql" data-bind="ex_preset">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="mysql" data-tint="teal">My</span>mysql</label>
+<label class="flex items-center gap-2">
+<input type="radio" name="preset" value="redis" data-bind="ex_preset">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>redis</label>
+<label class="flex items-center gap-2">
+<input type="radio" name="preset" value="mongodb" data-bind="ex_preset">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="mongodb" data-tint="green">Mg</span>mongodb</label>
+<label class="flex items-center gap-2">
+<input type="radio" name="preset" value="s3" data-bind="ex_preset">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="monogram" data-h="5">S3</span>s3</label>
+<label class="flex items-center gap-2">
+<input type="radio" name="preset" value="custom" data-bind="ex_preset">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>custom</label>
+</fieldset>
+<p class="ui-hint">Only picks the icon and fills in variable names.</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-outline">Save</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-danger-zone">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Danger zone</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-wrap items-center justify-between gap-4">
+<p class="max-w-prose text-sm text-muted-foreground">Nothing refers to it.</p>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="if (confirm('Delete\u0020payments?\u0020Its\u0020values\u0020are\u0020removed\u0020from\u0020podkit;\u0020the\u0020service\u0020itself\u0020is\u0020not\u0020touched.')) @post('/teams/1/projects/1/external/1/delete')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete resource</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ex_detail&quot;:&quot;Payment provider&quot;,&quot;ex_key&quot;:&quot;&quot;,&quot;ex_preset&quot;:&quot;custom&quot;,&quot;ex_src&quot;:&quot;literal&quot;,&quot;ex_val&quot;:&quot;&quot;}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">External resource · custom</p>
+<div class="ui-reshead-title">
+<h1>payments</h1>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">Payment provider</span>
+<span>Outside podkit, nothing probes it</span>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Variables</h2>
+<p class="ui-card-sub">Literal values are never shown again: replace them. Applications get a change at their next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="external-vars-caption" id="external-vars">
+<table class="ui-table">
+<caption id="external-vars-caption" class="ui-visually-hidden">Variables of this resource</caption>
+<thead>
+<tr>
+<th scope="col">Key</th>
+<th scope="col">Source</th>
+<th scope="col">Value</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono break-all">PAY_TOKEN</span>
+</th>
+<td data-label="Source">secret</td>
+<td data-label="Value">
+<span class="ui-mono break-all">t</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono break-all">PAY_URL</span>
+</th>
+<td data-label="Source">literal</td>
+<td data-label="Value">Set · write-only</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Used by</h2>
+<p class="ui-card-sub">Unwiring on the canvas removes the references and redeploys. The resource stays.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-lede">Nothing refers to it.</p>
+</div>
+</div>
+</div>
+</main>

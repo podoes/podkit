@@ -1,0 +1,120 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_applying&quot;:false,&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;ps_deploy&quot;:false,&quot;ps_name&quot;:&quot;Shop&quot;,&quot;ps_server_0&quot;:&quot;&quot;,&quot;ps_slug&quot;:&quot;shop&quot;,&quot;ps_target&quot;:&quot;new&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<p class="ui-eyebrow">Presets</p>
+<h1>Web and database</h1>
+<p class="ui-lede">Starter</p>
+</div>
+</header>
+<section class="ui-cv ui-cv-static" aria-label="What this preset makes" data-labels="on" data-nets="on">
+<div class="ui-cv-view" tabindex="0">
+<div class="ui-cv-world" style="width:268px;height:152px;--cv-gap:96px">
+<section class="ui-cv-env" aria-label="Production environment" style="--x:0px;--y:0px;--w:268px;--h:152px">
+<div class="ui-cv-env-h">
+<h3 class="ui-cv-env-t">Production</h3>
+</div>
+</section>
+<svg class="ui-cv-edges" width="268" height="152" aria-hidden="true">
+<defs>
+<marker id="cv-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+<path d="M1 1L9 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+</path>
+</marker>
+</defs>
+</svg>
+<ul class="ui-cv-nodes" aria-label="What it makes">
+<li class="ui-cv-node" style="--x:30px;--y:44px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/nginx.3860f0d3.svg" alt="" width="28" height="28" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+</span>
+<span class="ui-cv-open">web</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Application. </span>nginx:1</span>
+</li>
+</ul>
+<div class="ui-cv-elabels">
+</div>
+</div>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Where it goes, and what only you can answer</h2>
+<p class="ui-card-sub">Nothing is made until you apply.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/kept/1/plan')" data-indicator:_busy>
+<fieldset class="flex flex-col gap-3">
+<legend class="font-medium">Project</legend>
+<label class="ui-label" for="ps-target">Apply it to<select id="ps-target" class="ui-field ui-select" data-bind:ps_target>
+<option value="new">A new project</option>
+<option value="2">The project Blog (its parts are added, nothing is removed)</option>
+<option value="1">The project Shop (its parts are added, nothing is removed)</option>
+</select>
+</label>
+<div class="flex flex-col gap-3" data-show="$ps_target == 'new'">
+<label class="ui-label" for="ps-name">Name<input id="ps-name" class="ui-field" type="text" maxlength="120" data-bind:ps_name>
+</label>
+<label class="ui-label" for="ps-slug">Slug<input id="ps-slug" class="ui-field" type="text" maxlength="60" aria-describedby="ps-slug-help" data-bind:ps_slug>
+<span id="ps-slug-help" class="ui-hint">Lowercase letters, digits and hyphens. Applications are named after it.</span>
+</label>
+</div>
+</fieldset>
+<fieldset class="flex flex-col gap-3">
+<legend class="font-medium">A server for each part</legend>
+<label class="ui-label" for="server-0">production/app/web<select id="server-0" class="ui-field ui-select" required data-bind="ps_server_0">
+<option value="">Choose…</option>
+<option value="edge-fra">edge-fra</option>
+<option value="local">local</option>
+<option value="new-box">new-box</option>
+</select>
+</label>
+</fieldset>
+<div class="ui-check">
+<input id="ps-deploy" type="checkbox" class="ui-checkbox" data-bind:ps_deploy>
+<label for="ps-deploy" class="cursor-pointer">Deploy after applying</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-default" data-attr:disabled="$_busy">Plan</button>
+</div>
+</form>
+</div>
+</div>
+<div id="iac-result" aria-live="polite">
+</div>
+<dialog id="preset-apply" class="ui-dialog" closedby="any" aria-labelledby="preset-apply-title" aria-describedby="preset-apply-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="preset-apply-title" class="ui-dialog-title">Apply Web and database?</h2>
+<p id="preset-apply-description" class="ui-dialog-desc">It is planned again against what exists now, then applied. A change that fails stops the rest, and what was made before it stays.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<p class="text-sm" data-show="$ps_deploy" style="display: none">Deploy is on: what the preset makes is deployed.</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Not yet</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/presets/kept/1/apply')" data-indicator:_applying data-attr:disabled="$_applying">Apply</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

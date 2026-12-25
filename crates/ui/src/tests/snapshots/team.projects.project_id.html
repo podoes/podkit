@@ -1,0 +1,1929 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-res-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_filtering&quot;:false,&quot;cloneBlank&quot;:false,&quot;cloneData&quot;:false,&quot;cloneDeploy&quot;:false,&quot;cloneName&quot;:&quot;&quot;,&quot;cloneSlug&quot;:&quot;&quot;,&quot;cloneTarget&quot;:&quot;&quot;,&quot;envId&quot;:&quot;1&quot;,&quot;envName&quot;:&quot;production&quot;,&quot;newName&quot;:&quot;&quot;,&quot;newSlug&quot;:&quot;&quot;,&quot;q&quot;:&quot;&quot;,&quot;seen&quot;:&quot;application:1=failed;application:2=failed;application:4=running;database:1=running;database:2=stopped;model:1=running;model:2=failed;stack:1=running;stack:2=failed&quot;,&quot;type&quot;:&quot;all&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-res-titlebar">
+<h1>Shop</h1>
+<button id="environment-menu-trigger" type="button" class="ui-button ui-button-outline ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Environment: production. Switch or change" command="toggle-popover" commandfor="environment-menu">
+<span>production</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</button>
+<div id="environment-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="environment-menu-trigger">
+<div class="ui-menu-label">Environments</div>
+<a href="/teams/1/projects/1/production" class="ui-menu-item" aria-current="page">
+<span class="ui-menu-grow">production</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</a>
+<a href="/teams/1/projects/1/staging" class="ui-menu-item">
+<span class="ui-menu-grow">Staging</span>
+</a>
+<hr>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="environment-create" data-on:click="$_error = ''; el.commandForElement || document.getElementById('environment-create').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>New environment</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="environment-clone" data-on:click="$_error = ''; el.commandForElement || document.getElementById('environment-clone').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>Clone environment</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="environment-rename" data-on:click="$_error = ''; el.commandForElement || document.getElementById('environment-rename').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
+<use href="/static/icons.svg?v=HASH#pencil">
+</use>
+</svg>Rename</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="environment-delete" data-on:click="$_error = ''; el.commandForElement || document.getElementById('environment-delete').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-page-actions">
+<nav class="ui-range" aria-label="View">
+<a class="ui-range-link" href="/teams/1/projects/1/production" aria-current="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>List</a>
+<a class="ui-range-link" href="/teams/1/projects/1/canvas?env=production">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>Canvas</a>
+</nav>
+<button id="project-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More for Shop" command="toggle-popover" commandfor="project-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="project-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="project-menu-trigger">
+<div class="ui-menu-label">Project</div>
+<a href="/teams/1/projects/1/cron" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>Scheduled tasks</a>
+<a href="/teams/1/projects/1/shared-variables" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>Shared variables</a>
+<a href="/teams/1/projects/1/iac" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Infrastructure as code</a>
+<a href="/teams/1/projects/1/iac/bundle" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Export and import</a>
+<a href="/teams/1/projects/1/quadlet" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>Eject to Quadlet</a>
+</div>
+</div>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="new-volume-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-volume-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>New volume</button>
+<a href="/teams/1/projects/1/production/create" class="ui-button ui-button-default">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Create</a>
+</div>
+</header>
+<div id="env-deploy" class="contents">
+</div>
+<div class="ui-res-charts">
+<section class="ui-card ui-res-chart" aria-label="Requests">
+<h2 class="ui-card-title">Requests</h2>
+<p class="ui-res-nodata">No requests recorded in the last 24 hours. They appear once a public address is visited.</p>
+</section>
+<section class="ui-card ui-res-mem" aria-label="Memory">
+<h2 class="ui-card-title">Memory</h2>
+<p class="ui-res-nodata">No memory readings yet. podkit samples what is running every 30 seconds.</p>
+</section>
+</div>
+<details class="ui-res-find">
+<summary>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>Search and filter</summary>
+<form method="get" action="/teams/1/projects/1/production" role="search" class="ui-res-filter" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/production/resources')">
+<div class="ui-res-search">
+<span class="ui-res-search-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+</span>
+<input type="search" name="q" value="" class="ui-field" autocomplete="off" aria-label="Search resources" placeholder="Search resources" data-bind:q data-indicator:_filtering data-on:input__debounce.250ms="@get('/teams/1/projects/1/production/resources')">
+</div>
+<select name="type" class="ui-field ui-select ui-res-type" aria-label="Filter by type" data-bind:type data-indicator:_filtering data-on:change="@get('/teams/1/projects/1/production/resources')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="all" selected>All types</option>
+<option value="application">Applications</option>
+<option value="database">Databases</option>
+<option value="model">Models</option>
+<option value="stack">Stacks</option>
+</select>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Filter</button>
+</noscript>
+</form>
+</details>
+<div id="resource-grid" class="ui-res-region">
+<p class="ui-visually-hidden" aria-live="polite">9 resources</p>
+<div class="ui-res-skel" data-show="$_filtering" style="display: none" aria-hidden="true">
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+</div>
+<div class="ui-res-body" data-show="!$_filtering">
+<ul class="ui-res-list" aria-label="Applications">
+<li class="ui-res" data-kind="application" data-resource="1" data-status="failed" style="--i:0">
+<div class="ui-res-logo">
+<span class="ui-res-tile" data-source="git-branch" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/apps/1" class="ui-res-link">storefront</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Application</span>
+<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</a>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://storefront.127-0-0-1.sslip.io:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>storefront.127-0-0-1.sslip.io</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>forge.example.com/shop/storefront · main</span>
+<span class="ui-res-when">Deployed <time datetime="DATE" title="DATE">1 d ago</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="application" data-resource="2" data-status="failed" style="--i:1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" data-source="package" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/apps/2" class="ui-res-link">worker</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Application</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://worker.127-0-0-1.sslip.io:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>worker.127-0-0-1.sslip.io</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>ghcr.io/shop/worker:1.2</span>
+<span class="ui-res-when">Deployed <time datetime="DATE" title="DATE">4 d ago</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="application" data-resource="4" data-status="running" style="--i:2">
+<div class="ui-res-logo">
+<span class="ui-res-tile" data-source="package" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/apps/4" class="ui-res-link">tools</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Application</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://tools.127-0-0-1.sslip.io:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>tools.127-0-0-1.sslip.io</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>ghcr.io/shop/mcp:2</span>
+<span class="ui-res-when">Deployed <time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="stack" data-resource="1" data-status="running" style="--i:7">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/stacks/1" class="ui-res-link">observability</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Stack</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://grafana.example.com:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>grafana.example.com</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>1 service</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="stack" data-resource="2" data-status="failed" style="--i:8">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/stacks/2" class="ui-res-link">broken</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Stack</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<span class="ui-res-none">No public address</span>
+</div>
+<p class="ui-res-sub">
+<span>1 service</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+</ul>
+<div class="ui-res-panels">
+<section class="ui-card ui-res-panel" aria-label="Data">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">Data</h2>
+<p>Backed up <time datetime="DATE" title="DATE">1 d ago</time>
+</p>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="database" data-resource="1" data-status="running" style="--i:3">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/databases/1" class="ui-res-link">orders</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Database</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>PostgreSQL 17</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="database" data-resource="2" data-status="stopped" style="--i:4">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/databases/2" class="ui-res-link">cache</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Database</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Stopped</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Redis 8, no backups</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="bucket" data-resource="1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/buckets/1" class="ui-res-link">assets</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Storage bucket</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Storage bucket · 0 of 1 GB</span>
+</p>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</li>
+</ul>
+</section>
+<section class="ui-card ui-res-panel" aria-label="Models">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">Models</h2>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="model" data-resource="1" data-status="running" style="--i:5">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/models/1" class="ui-res-link">assistant</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Model</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="model" data-resource="2" data-status="failed" style="--i:6">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/models/2" class="ui-res-link">coder</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Model</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+</ul>
+</section>
+</div>
+</div>
+<section class="ui-card ui-res-panel" aria-label="Volumes">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">Volumes</h2>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="4">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/4" class="ui-res-link">bucket-data</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Data volume · 0 apps</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="2">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/2" class="ui-res-link">nginx.conf</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>File · 1 app</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="3">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/3" class="ui-res-link">scratch</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>tmpfs · 1 app</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/1" class="ui-res-link">uploads</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Data volume · 1 app</span>
+</p>
+</li>
+</ul>
+</section>
+<section class="ui-card ui-res-panel" aria-label="External resources">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">External resources</h2>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="external" data-resource="1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/external/1" class="ui-res-link">payments</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">External resource</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>custom · Payment provider</span>
+</p>
+</li>
+</ul>
+</section>
+</div>
+<div class="ui-res-more">
+<details class="ui-disclosure">
+<summary>Activity</summary>
+<div>
+<aside id="env-activity" class="ui-card ui-res-activity" aria-labelledby="env-activity-h">
+<div class="ui-res-act-h">
+<h2 id="env-activity-h" class="ui-card-title">Activity</h2>
+<p class="ui-res-act-week">4 deploys this week · 2 failed</p>
+<a href="/teams/1/settings/audit" class="ui-link ui-res-act-all">Audit log<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
+<use href="/static/icons.svg?v=HASH#arrow-right">
+</use>
+</svg>
+</a>
+</div>
+<ol class="ui-res-feed">
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/2">storefront</a>
+</p>
+<p class="ui-res-ev-line">Failed fedcba9: build failed: exit status 1</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">1 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/2">storefront</a>
+</p>
+<p class="ui-res-ev-line">Deploy started fedcba9</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">2 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/1">storefront</a>
+</p>
+<p class="ui-res-ev-line">Live 0123456</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">2 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/1">storefront</a>
+</p>
+<p class="ui-res-ev-line">Deploy started 0123456</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/4/deployments/5">tools</a>
+</p>
+<p class="ui-res-ev-line">Live</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/4/deployments/5">tools</a>
+</p>
+<p class="ui-res-ev-line">Deploy started</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">4 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/2/deployments/3">worker</a>
+</p>
+<p class="ui-res-ev-line">Crashed: container exited with code 137</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">4 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/2/deployments/3">worker</a>
+</p>
+<p class="ui-res-ev-line">Deploy started</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">5 d ago</time>
+</span>
+</li>
+</ol>
+</aside>
+</div>
+</details>
+<details class="ui-disclosure">
+<summary>Network and summary</summary>
+<div class="ui-res-about">
+<p id="env-summary" class="ui-lede">9 resources in production · 4 running · 4 failed · 1 stopped</p>
+</div>
+</details>
+<details class="ui-disclosure">
+<summary>Servers for Auto placement</summary>
+<div>
+<section class="ui-stack" aria-labelledby="pool-title" data-signals="{&quot;_pool_busy&quot;:false,&quot;_pool_error&quot;:&quot;&quot;,&quot;pool_1&quot;:false,&quot;pool_10&quot;:false,&quot;pool_11&quot;:false}">
+<h2 id="pool-title" class="ui-sec-h">Servers</h2>
+<p class="ui-lede">Auto placement picks among these servers when you create an application, database or stack here. With none ticked there is no Auto, and you pick a server each time.</p>
+<p class="ui-hint">A server's room is what its resources reserve through their limits. A resource without limits counts as 256 MB and 0.25 core.</p>
+<form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/1/servers')">
+<div class="ui-check">
+<input id="pool-10" type="checkbox" class="ui-checkbox" data-bind="pool_10">
+<label for="pool-10" class="cursor-pointer">edge-fra</label>
+</div>
+<div class="ui-check">
+<input id="pool-1" type="checkbox" class="ui-checkbox" data-bind="pool_1">
+<label for="pool-1" class="cursor-pointer">local</label>
+</div>
+<div class="ui-check">
+<input id="pool-11" type="checkbox" class="ui-checkbox" data-bind="pool_11">
+<label for="pool-11" class="cursor-pointer">new-box</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_pool_error" data-text="$_pool_error" style="display: none">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline" data-busy-label="Saving…" data-indicator:_pool_busy data-attr:disabled="$_pool_busy">Save servers</button>
+</div>
+</form>
+</section>
+</div>
+</details>
+</div>
+<dialog id="environment-create" class="ui-dialog" closedby="any" aria-labelledby="environment-create-title" aria-describedby="environment-create-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="environment-create-title" class="ui-dialog-title">New environment</h2>
+<p id="environment-create-description" class="ui-dialog-desc">An environment holds its own applications, databases and models, such as staging next to production.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="environment-create-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="e.g. Staging" data-bind="newName" data-on:input="$newSlug = $newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
+</label>
+<label class="ui-label">Slug<input class="ui-field font-mono" type="text" required maxlength="60" autocomplete="off" placeholder="e.g. staging" data-bind="newSlug">
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="environment-create-form" class="ui-button ui-button-default" data-busy-label="Creating…" data-indicator:_busy data-attr:disabled="$_busy">Create environment</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="environment-rename" class="ui-dialog" closedby="any" aria-labelledby="environment-rename-title" aria-describedby="environment-rename-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="environment-rename-title" class="ui-dialog-title">Rename environment</h2>
+<p id="environment-rename-description" class="ui-dialog-desc">Its slug and the links to it stay the same.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="environment-rename-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/rename')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus data-bind="envName">
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="environment-rename-form" class="ui-button ui-button-default" data-busy-label="Saving…" data-indicator:_busy data-attr:disabled="$_busy">Save name</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="environment-delete" class="ui-dialog" closedby="any" aria-labelledby="environment-delete-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="environment-delete-title" class="ui-dialog-title">Delete environment</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="environment-delete-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/delete')">
+<p>Delete the <strong>production</strong> environment? An environment can only be deleted once it is empty, and a project keeps at least one.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="submit" form="environment-delete-form" class="ui-button ui-button-danger" data-busy-label="Deleting…" data-indicator:_busy data-attr:disabled="$_busy">Delete environment</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="new-volume-dialog" class="ui-dialog" closedby="any" aria-labelledby="new-volume-dialog-title" aria-describedby="new-volume-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="new-volume-dialog-title" class="ui-dialog-title">New volume</h2>
+<p id="new-volume-dialog-description" class="ui-dialog-desc">A volume stands on its own: mount it on as many applications as need it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="new-volume-form" class="flex flex-col gap-4" data-signals="{&quot;vol_content&quot;:&quot;&quot;,&quot;vol_env&quot;:&quot;1&quot;,&quot;vol_kind&quot;:&quot;data&quot;,&quot;vol_name&quot;:&quot;&quot;,&quot;vol_server&quot;:&quot;&quot;,&quot;vol_size&quot;:&quot;64&quot;,&quot;vol_source&quot;:&quot;&quot;,&quot;vol_subpath&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/new')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autofocus autocomplete="off" spellcheck="false" data-bind:vol_name>
+</label>
+<label class="ui-label">Kind<select class="ui-field ui-select" data-bind:vol_kind>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="data">Data volume, on one server</option>
+<option value="file">File, mounted read only</option>
+<option value="tmpfs">tmpfs: memory, gone with the container</option>
+</select>
+</label>
+<label class="ui-label">Environment<select class="ui-field ui-select" data-bind:vol_env>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">production</option>
+<option value="3">Staging</option>
+</select>
+</label>
+<label class="ui-label" data-show="$vol_kind === 'data'">Server<select class="ui-field ui-select" data-bind:vol_server>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose a server</option>
+<option value="1">local</option>
+</select>
+</label>
+<label class="ui-label" data-show="$vol_kind === 'file'" style="display: none">Content<textarea class="ui-field ui-textarea font-mono text-sm font-mono" rows="8" spellcheck="false" data-bind:vol_content>
+</textarea>
+<span class="ui-hint">Encrypted at rest, at most 256 KiB.</span>
+</label>
+<label class="ui-label" data-show="$vol_kind === 'tmpfs'" style="display: none">Size cap, MB<input class="ui-field" type="number" min="1" max="65536" data-bind:vol_size>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="new-volume-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create volume</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="environment-clone" class="ui-dialog" closedby="any" aria-labelledby="environment-clone-title" aria-describedby="environment-clone-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="environment-clone-title" class="ui-dialog-title">Clone production</h2>
+<p id="environment-clone-description" class="ui-dialog-desc">Copy production into a new environment of this project: the same applications, databases, stacks and models, under their own names.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="environment-clone-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/clone')" data-on:input__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')" data-on:change__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')">
+<label class="ui-label">New environment<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus name="clone-name" placeholder="e.g. Staging" data-bind="cloneName" data-on:input="$cloneSlug = $cloneName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
+</label>
+<label class="ui-label">Slug<input class="ui-field font-mono" type="text" required maxlength="60" autocomplete="off" name="clone-slug" placeholder="e.g. staging" data-bind="cloneSlug">
+<span class="ui-hint">Added to the end of every name, slug and default domain: <code class="font-mono">shop-staging</code>.</span>
+</label>
+<div class="ui-clone-what">
+<p id="clone-what" class="ui-clone-what-h">Copy</p>
+<ul aria-labelledby="clone-what">
+<li>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>Apps and their settings</li>
+<li>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>Databases, stacks and models</li>
+<li>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>Volumes and variables</li>
+<li>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>External resources</li>
+<li class="ui-clone-later">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>Storage buckets are not copied</li>
+</ul>
+</div>
+<fieldset class="ui-clone-options">
+<legend>Options</legend>
+<label class="ui-check">
+<input type="checkbox" class="ui-checkbox" name="clone-blank" data-bind="cloneBlank">
+<span>
+<span class="ui-check-title">Leave secret values blank</span>
+<span class="ui-hint">Variable names are kept; their values and the stored git and registry logins are not copied.</span>
+</span>
+</label>
+<label class="ui-check">
+<input type="checkbox" class="ui-checkbox" name="clone-data" data-bind="cloneData">
+<span>
+<span class="ui-check-title">Copy the data too</span>
+<span class="ui-hint">Databases are dumped and restored, volumes copied, through a backup destination. The source keeps running.</span>
+</span>
+</label>
+<div class="flex flex-col gap-1" data-show="$cloneData" style="display: none">
+<label class="ui-label">Backup destination<select class="ui-field ui-select" name="clone-target" data-bind="cloneTarget">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose a destination</option>
+<option value="1">offsite</option>
+</select>
+</label>
+</div>
+<label class="ui-check">
+<input type="checkbox" class="ui-checkbox" name="clone-deploy" data-bind="cloneDeploy">
+<span>
+<span class="ui-check-title">Deploy after cloning</span>
+<span class="ui-hint">Deploy the applications and stacks and start the models. Otherwise nothing runs until you do.</span>
+</span>
+</label>
+</fieldset>
+<div id="clone-preview" class="ui-clone-preview" aria-live="polite">
+<p class="ui-hint">Name the environment to see what will be created.</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="environment-clone-form" class="ui-button ui-button-default" data-busy-label="Cloning…" data-indicator:_busy data-attr:disabled="$_busy">Clone</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-res-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_filtering&quot;:false,&quot;envId&quot;:&quot;1&quot;,&quot;envName&quot;:&quot;production&quot;,&quot;newName&quot;:&quot;&quot;,&quot;newSlug&quot;:&quot;&quot;,&quot;q&quot;:&quot;&quot;,&quot;seen&quot;:&quot;application:1=failed;application:2=failed;application:4=running;database:1=running;database:2=stopped;model:1=running;model:2=failed;stack:1=running;stack:2=failed&quot;,&quot;type&quot;:&quot;all&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-res-titlebar">
+<h1>Shop</h1>
+<button id="environment-menu-trigger" type="button" class="ui-button ui-button-outline ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Environment: production. Switch or change" command="toggle-popover" commandfor="environment-menu">
+<span>production</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</button>
+<div id="environment-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="environment-menu-trigger">
+<div class="ui-menu-label">Environments</div>
+<a href="/teams/1/projects/1/production" class="ui-menu-item" aria-current="page">
+<span class="ui-menu-grow">production</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</a>
+<a href="/teams/1/projects/1/staging" class="ui-menu-item">
+<span class="ui-menu-grow">Staging</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-page-actions">
+<nav class="ui-range" aria-label="View">
+<a class="ui-range-link" href="/teams/1/projects/1/production" aria-current="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>List</a>
+<a class="ui-range-link" href="/teams/1/projects/1/canvas?env=production">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>Canvas</a>
+</nav>
+<button id="project-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More for Shop" command="toggle-popover" commandfor="project-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="project-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="project-menu-trigger">
+<div class="ui-menu-label">Project</div>
+<a href="/teams/1/projects/1/cron" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>Scheduled tasks</a>
+<a href="/teams/1/projects/1/shared-variables" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>Shared variables</a>
+<a href="/teams/1/projects/1/iac" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Infrastructure as code</a>
+<a href="/teams/1/projects/1/iac/bundle" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Export and import</a>
+<a href="/teams/1/projects/1/quadlet" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>Eject to Quadlet</a>
+</div>
+</div>
+</div>
+</header>
+<div id="env-deploy" class="contents">
+</div>
+<div class="ui-res-charts">
+<section class="ui-card ui-res-chart" aria-label="Requests">
+<h2 class="ui-card-title">Requests</h2>
+<p class="ui-res-nodata">No requests recorded in the last 24 hours. They appear once a public address is visited.</p>
+</section>
+<section class="ui-card ui-res-mem" aria-label="Memory">
+<h2 class="ui-card-title">Memory</h2>
+<p class="ui-res-nodata">No memory readings yet. podkit samples what is running every 30 seconds.</p>
+</section>
+</div>
+<details class="ui-res-find">
+<summary>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>Search and filter</summary>
+<form method="get" action="/teams/1/projects/1/production" role="search" class="ui-res-filter" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/production/resources')">
+<div class="ui-res-search">
+<span class="ui-res-search-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+</span>
+<input type="search" name="q" value="" class="ui-field" autocomplete="off" aria-label="Search resources" placeholder="Search resources" data-bind:q data-indicator:_filtering data-on:input__debounce.250ms="@get('/teams/1/projects/1/production/resources')">
+</div>
+<select name="type" class="ui-field ui-select ui-res-type" aria-label="Filter by type" data-bind:type data-indicator:_filtering data-on:change="@get('/teams/1/projects/1/production/resources')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="all" selected>All types</option>
+<option value="application">Applications</option>
+<option value="database">Databases</option>
+<option value="model">Models</option>
+<option value="stack">Stacks</option>
+</select>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Filter</button>
+</noscript>
+</form>
+</details>
+<div id="resource-grid" class="ui-res-region">
+<p class="ui-visually-hidden" aria-live="polite">9 resources</p>
+<div class="ui-res-skel" data-show="$_filtering" style="display: none" aria-hidden="true">
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+<div class="ui-skeleton-row" aria-hidden="true">
+<span class="ui-skeleton h-8 w-8" aria-hidden="true">
+</span>
+<div>
+<span class="ui-skeleton h-3.5 w-2/5" aria-hidden="true">
+</span>
+<span class="ui-skeleton h-3 w-3/4" aria-hidden="true">
+</span>
+</div>
+<span class="ui-skeleton h-3.5 w-20" aria-hidden="true">
+</span>
+</div>
+</div>
+<div class="ui-res-body" data-show="!$_filtering">
+<ul class="ui-res-list" aria-label="Applications">
+<li class="ui-res" data-kind="application" data-resource="1" data-status="failed" style="--i:0">
+<div class="ui-res-logo">
+<span class="ui-res-tile" data-source="git-branch" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/apps/1" class="ui-res-link">storefront</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Application</span>
+<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</a>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://storefront.127-0-0-1.sslip.io:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>storefront.127-0-0-1.sslip.io</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>forge.example.com/shop/storefront · main</span>
+<span class="ui-res-when">Deployed <time datetime="DATE" title="DATE">1 d ago</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="application" data-resource="2" data-status="failed" style="--i:1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" data-source="package" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/apps/2" class="ui-res-link">worker</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Application</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://worker.127-0-0-1.sslip.io:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>worker.127-0-0-1.sslip.io</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>ghcr.io/shop/worker:1.2</span>
+<span class="ui-res-when">Deployed <time datetime="DATE" title="DATE">4 d ago</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="application" data-resource="4" data-status="running" style="--i:2">
+<div class="ui-res-logo">
+<span class="ui-res-tile" data-source="package" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/apps/4" class="ui-res-link">tools</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Application</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://tools.127-0-0-1.sslip.io:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>tools.127-0-0-1.sslip.io</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>ghcr.io/shop/mcp:2</span>
+<span class="ui-res-when">Deployed <time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="stack" data-resource="1" data-status="running" style="--i:7">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/stacks/1" class="ui-res-link">observability</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Stack</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<a href="http://grafana.example.com:8088" class="ui-res-url" target="_blank" rel="noopener noreferrer">
+<span>grafana.example.com</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<p class="ui-res-sub">
+<span>1 service</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+<li class="ui-res" data-kind="stack" data-resource="2" data-status="failed" style="--i:8">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/stacks/2" class="ui-res-link">broken</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Stack</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-res-meta">
+<span class="ui-res-none">No public address</span>
+</div>
+<p class="ui-res-sub">
+<span>1 service</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+</ul>
+<div class="ui-res-panels">
+<section class="ui-card ui-res-panel" aria-label="Data">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">Data</h2>
+<p>Backed up <time datetime="DATE" title="DATE">1 d ago</time>
+</p>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="database" data-resource="1" data-status="running" style="--i:3">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/databases/1" class="ui-res-link">orders</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Database</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>PostgreSQL 17</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="database" data-resource="2" data-status="stopped" style="--i:4">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/databases/2" class="ui-res-link">cache</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Database</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Stopped</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Redis 8, no backups</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="bucket" data-resource="1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/buckets/1" class="ui-res-link">assets</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Storage bucket</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Storage bucket · 0 of 1 GB</span>
+</p>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</li>
+</ul>
+</section>
+<section class="ui-card ui-res-panel" aria-label="Models">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">Models</h2>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="model" data-resource="1" data-status="running" style="--i:5">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/models/1" class="ui-res-link">assistant</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Model</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="model" data-resource="2" data-status="failed" style="--i:6">
+<div class="ui-res-logo">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/models/2" class="ui-res-link">coder</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Model</span>
+</span>
+</div>
+<div class="ui-res-status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-res-when">Updated <time datetime="DATE" title="DATE">just now</time>
+</span>
+</p>
+</li>
+</ul>
+</section>
+</div>
+</div>
+<section class="ui-card ui-res-panel" aria-label="Volumes">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">Volumes</h2>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="4">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/4" class="ui-res-link">bucket-data</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Data volume · 0 apps</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="2">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/2" class="ui-res-link">nginx.conf</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>File · 1 app</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="3">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/3" class="ui-res-link">scratch</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>tmpfs · 1 app</span>
+</p>
+</li>
+<li class="ui-res ui-res-row" data-kind="volume" data-resource="1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/volumes/1" class="ui-res-link">uploads</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">Volume</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>Data volume · 1 app</span>
+</p>
+</li>
+</ul>
+</section>
+<section class="ui-card ui-res-panel" aria-label="External resources">
+<div class="ui-res-panel-h">
+<h2 class="ui-card-title">External resources</h2>
+</div>
+<ul class="ui-res-rows">
+<li class="ui-res ui-res-row" data-kind="external" data-resource="1">
+<div class="ui-res-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+</span>
+</div>
+<div class="ui-res-main">
+<h3 class="ui-res-name">
+<a href="/teams/1/projects/1/external/1" class="ui-res-link">payments</a>
+</h3>
+<span class="ui-res-kind">
+<span class="ui-visually-hidden">External resource</span>
+</span>
+</div>
+<p class="ui-res-sub">
+<span>custom · Payment provider</span>
+</p>
+</li>
+</ul>
+</section>
+</div>
+<div class="ui-res-more">
+<details class="ui-disclosure">
+<summary>Activity</summary>
+<div>
+<aside id="env-activity" class="ui-card ui-res-activity" aria-labelledby="env-activity-h">
+<div class="ui-res-act-h">
+<h2 id="env-activity-h" class="ui-card-title">Activity</h2>
+<p class="ui-res-act-week">4 deploys this week · 2 failed</p>
+<a href="/teams/1/projects/1/apps/1/deployments" class="ui-link ui-res-act-all">All deployments<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
+<use href="/static/icons.svg?v=HASH#arrow-right">
+</use>
+</svg>
+</a>
+</div>
+<ol class="ui-res-feed">
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/2">storefront</a>
+</p>
+<p class="ui-res-ev-line">Failed fedcba9: build failed: exit status 1</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">1 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/2">storefront</a>
+</p>
+<p class="ui-res-ev-line">Deploy started fedcba9</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">2 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/1">storefront</a>
+</p>
+<p class="ui-res-ev-line">Live 0123456</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">2 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/1/deployments/1">storefront</a>
+</p>
+<p class="ui-res-ev-line">Deploy started 0123456</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/4/deployments/5">tools</a>
+</p>
+<p class="ui-res-ev-line">Live</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/4/deployments/5">tools</a>
+</p>
+<p class="ui-res-ev-line">Deploy started</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">4 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/2/deployments/3">worker</a>
+</p>
+<p class="ui-res-ev-line">Crashed: container exited with code 137</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">4 d ago</time>
+</span>
+</li>
+<li class="ui-res-ev">
+<span class="ui-res-ev-dot" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+</span>
+<div class="ui-res-ev-main">
+<p class="ui-res-ev-name">
+<a href="/teams/1/projects/1/apps/2/deployments/3">worker</a>
+</p>
+<p class="ui-res-ev-line">Deploy started</p>
+</div>
+<span class="ui-res-ev-when">
+<time datetime="DATE" title="DATE">5 d ago</time>
+</span>
+</li>
+</ol>
+</aside>
+</div>
+</details>
+<details class="ui-disclosure">
+<summary>Network and summary</summary>
+<div class="ui-res-about">
+<p id="env-summary" class="ui-lede">9 resources in production · 4 running · 4 failed · 1 stopped</p>
+</div>
+</details>
+<details class="ui-disclosure">
+<summary>Servers for Auto placement</summary>
+<div>
+<section class="ui-stack" aria-labelledby="pool-title" data-signals="{&quot;_pool_busy&quot;:false,&quot;_pool_error&quot;:&quot;&quot;}">
+<h2 id="pool-title" class="ui-sec-h">Servers</h2>
+<p class="ui-lede">Auto placement picks among these servers when you create an application, database or stack here. With none ticked there is no Auto, and you pick a server each time.</p>
+<p class="ui-hint">A server's room is what its resources reserve through their limits. A resource without limits counts as 256 MB and 0.25 core.</p>
+<p class="text-sm text-muted-foreground">No servers: Auto placement is off here.</p>
+</section>
+</div>
+</details>
+</div>
+</div>
+</main>

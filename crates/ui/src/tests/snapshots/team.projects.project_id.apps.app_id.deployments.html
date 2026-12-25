@@ -1,0 +1,1100 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dep">
+<section class="ui-box" aria-labelledby="deployments-title">
+<h2 id="deployments-title" class="ui-box-title">Deployments</h2>
+<div id="deployments">
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/2" aria-current="true">
+<code>fedcba9</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">2 d ago</time>
+</span>
+</li>
+<li class="ui-deps-row">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/1">
+<code>0123456</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Live</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</li>
+</ol>
+</div>
+</section>
+<div class="ui-box ui-dep-main">
+<div id="deployment-status" class="flex flex-col gap-4">
+<div class="ui-box-head">
+<div>
+<h2 class="ui-box-title">Deployment fedcba9</h2>
+<p class="ui-box-sub">Deployed by hand</p>
+</div>
+</div>
+<dl class="ui-facts ui-facts-row" aria-label="Deployment #2">
+<div>
+<dt>Status</dt>
+<dd>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</dd>
+</div>
+<div>
+<dt>Trigger</dt>
+<dd>Manual</dd>
+</div>
+<div>
+<dt>Commit</dt>
+<dd>
+<code>fedcba9</code>
+</dd>
+</div>
+<div>
+<dt>Started</dt>
+<dd>DATE</dd>
+</div>
+<div>
+<dt>Duration</dt>
+<dd>40s</dd>
+</div>
+</dl>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>This deployment failed.</b> build failed: exit status 1</div>
+</div>
+</div>
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 class="ui-logbar-title">Build log <span class="ui-logbar-id">#2</span>
+</h2>
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('build-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="build-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Build log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="build-log" data-init="@get('/teams/1/projects/1/apps/1/deployments/2/log')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dep">
+<section class="ui-box" aria-labelledby="deployments-title">
+<h2 id="deployments-title" class="ui-box-title">Deployments</h2>
+<div id="deployments">
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/2" aria-current="true">
+<code>fedcba9</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">2 d ago</time>
+</span>
+</li>
+<li class="ui-deps-row">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/1">
+<code>0123456</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Live</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">3 d ago</time>
+</span>
+</li>
+</ol>
+</div>
+</section>
+<div class="ui-box ui-dep-main">
+<div id="deployment-status" class="flex flex-col gap-4">
+<div class="ui-box-head">
+<div>
+<h2 class="ui-box-title">Deployment fedcba9</h2>
+<p class="ui-box-sub">Deployed by hand</p>
+</div>
+</div>
+<dl class="ui-facts ui-facts-row" aria-label="Deployment #2">
+<div>
+<dt>Status</dt>
+<dd>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</dd>
+</div>
+<div>
+<dt>Trigger</dt>
+<dd>Manual</dd>
+</div>
+<div>
+<dt>Commit</dt>
+<dd>
+<code>fedcba9</code>
+</dd>
+</div>
+<div>
+<dt>Started</dt>
+<dd>DATE</dd>
+</div>
+<div>
+<dt>Duration</dt>
+<dd>40s</dd>
+</div>
+</dl>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>This deployment failed.</b> build failed: exit status 1</div>
+</div>
+</div>
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 class="ui-logbar-title">Build log <span class="ui-logbar-id">#2</span>
+</h2>
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('build-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="build-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Build log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="build-log" data-init="@get('/teams/1/projects/1/apps/1/deployments/2/log')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dep">
+<section class="ui-box" aria-labelledby="deployments-title">
+<h2 id="deployments-title" class="ui-box-title">Deployments</h2>
+<div id="deployments">
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/2/deployments/3" aria-current="true">
+<code>#3</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">5 d ago</time>
+</span>
+<div class="ui-deps-actions">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">Rollback</button>
+</div>
+</li>
+</ol>
+</div>
+</section>
+<div class="ui-box ui-dep-main">
+<div id="deployment-status" class="flex flex-col gap-4">
+<div class="ui-box-head">
+<div>
+<h2 class="ui-box-title">Deployment #3</h2>
+<p class="ui-box-sub">Deployed by hand</p>
+</div>
+</div>
+<dl class="ui-facts ui-facts-row" aria-label="Deployment #3">
+<div>
+<dt>Status</dt>
+<dd>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+</dd>
+</div>
+<div>
+<dt>Trigger</dt>
+<dd>Manual</dd>
+</div>
+<div>
+<dt>Started</dt>
+<dd>DATE</dd>
+</div>
+<div>
+<dt>Duration</dt>
+<dd>30s</dd>
+</div>
+</dl>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>This deployment failed.</b> container exited with code 137</div>
+</div>
+</div>
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 class="ui-logbar-title">Build log <span class="ui-logbar-id">#3</span>
+</h2>
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('build-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="build-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Build log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="build-log" data-init="@get('/teams/1/projects/1/apps/2/deployments/3/log')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dep">
+<section class="ui-box" aria-labelledby="deployments-title">
+<h2 id="deployments-title" class="ui-box-title">Deployments</h2>
+<div id="deployments">
+<div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/apps/3/deployments/table?current=4')">
+</div>
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/3/deployments/4" aria-current="true">
+<code>#4</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued…</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">5 h ago</time>
+</span>
+</li>
+</ol>
+</div>
+</section>
+<div class="ui-box ui-dep-main">
+<div id="deployment-status" class="flex flex-col gap-4">
+<div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/apps/3/deployments/4/status')">
+</div>
+<div class="ui-box-head">
+<div>
+<h2 class="ui-box-title">Deploying #4</h2>
+<p class="ui-box-sub">Deployed by hand</p>
+</div>
+<button type="button" class="ui-button ui-button-outline ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Cancel deployment</button>
+</div>
+<ol class="ui-stages" aria-label="Stages">
+<li data-state="next">Clone</li>
+<li data-state="next">Build</li>
+<li data-state="next">Start</li>
+<li data-state="next">Switch traffic</li>
+</ol>
+<dl class="ui-facts ui-facts-row" aria-label="Deployment #4">
+<div>
+<dt>Status</dt>
+<dd>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued…</span>
+</span>
+</dd>
+</div>
+<div>
+<dt>Trigger</dt>
+<dd>Manual</dd>
+</div>
+<div>
+<dt>Commit</dt>
+<dd>Not cloned yet</dd>
+</div>
+<div>
+<dt>Started</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Duration</dt>
+<dd>—</dd>
+</div>
+</dl>
+</div>
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<h2 class="ui-logbar-title">Build log <span class="ui-logbar-id">#4</span>
+</h2>
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('build-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('build-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="build-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Build log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="build-log" data-init="@get('/teams/1/projects/1/apps/3/deployments/4/log')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
