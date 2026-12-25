@@ -28,7 +28,7 @@ use crate::backups::BackupStatus;
 use crate::deployments::{self, Deployment, DeploymentStatus};
 use crate::error::ServerError;
 use crate::ids::{ApplicationId, DrainId, MoveId, TeamId, UserId, VolumeBackupId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
 use crate::logs::JobLog;
 use crate::servers::{Server, ServerStatus};
 use crate::state::AppState;
@@ -267,7 +267,7 @@ async fn restore(
 		JobKind::VolumeRestore,
 		app.server_id,
 		row.id.0,
-		format!("app:{}", app.id),
+		LockKey::App(app.id),
 	)
 	.await
 	.map_err(|e| db_failure(&e))?;

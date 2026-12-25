@@ -14,7 +14,7 @@ use super::{Bucket, BucketStatus};
 use crate::agents::AgentClient;
 use crate::error::{AppResult, ServerError};
 use crate::ids::BucketId;
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
 use crate::logs::JobLog;
 use crate::servers::{self, Server};
 use crate::state::AppState;
@@ -53,7 +53,7 @@ pub(crate) async fn enqueue(s: &AppState, kind: JobKind, bucket: &Bucket) -> App
 		kind,
 		bucket.server_id,
 		bucket.id.0,
-		format!("volume:{}", bucket.volume_id),
+		LockKey::Volume(bucket.volume_id),
 	)
 	.await?;
 	Ok(())

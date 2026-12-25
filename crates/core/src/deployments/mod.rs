@@ -19,7 +19,7 @@ use time::OffsetDateTime;
 use crate::applications::Application;
 use crate::error::ServerError;
 use crate::ids::{ApplicationId, DeploymentId, UserId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use routes::{DeploymentResponse, diff_router, router};
@@ -429,7 +429,7 @@ async fn insert_and_enqueue(
 		JobKind::Deploy,
 		app.server_id,
 		deployment.id.0,
-		format!("app:{}", app.id),
+		LockKey::App(app.id),
 	)
 	.await?;
 	tx.commit().await?;

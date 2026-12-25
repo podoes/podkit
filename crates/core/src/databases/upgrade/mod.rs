@@ -20,7 +20,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{self, JobFailure, JobKind};
+use crate::jobs::{self, JobFailure, JobKind, LockKey};
 use crate::notifications::event::EventKind;
 use crate::state::AppState;
 use crate::{databases, scope};
@@ -696,7 +696,7 @@ pub(crate) async fn reconcile(state: &AppState, server: ServerId) -> AppResult<(
 			JobKind::DatabaseUpgrade,
 			server,
 			id.0,
-			format!("db:{id}"),
+			LockKey::Database(id),
 		)
 		.await?;
 	}

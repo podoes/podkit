@@ -23,7 +23,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::JobKind;
+use crate::jobs::{JobKind, LockKey};
 use crate::servers::{self, Server};
 use crate::shared_env::resolve;
 use crate::state::AppState;
@@ -536,8 +536,14 @@ pub(crate) async fn reconcile(
 				_ => false,
 			};
 		if wanted {
-			crate::jobs::enqueue(s, JobKind::DatabasePooler, server, id.0, format!("db:{id}"))
-				.await?;
+			crate::jobs::enqueue(
+				s,
+				JobKind::DatabasePooler,
+				server,
+				id.0,
+				LockKey::Database(id),
+			)
+			.await?;
 		}
 	}
 	Ok(())

@@ -72,8 +72,16 @@ const LISTS: &[List] = &[
 		&["resources"],
 		&["model_files", "sandboxes"],
 	),
-	("projects/mod.rs", &["resources"], &["model_files", "sandboxes"]),
-	("projects/nav.rs", &["sidebar"], &["model_files", "sandboxes"]),
+	(
+		"projects/mod.rs",
+		&["resources"],
+		&["model_files", "sandboxes"],
+	),
+	(
+		"projects/nav.rs",
+		&["sidebar"],
+		&["model_files", "sandboxes"],
+	),
 	// Missing stacks: the search does not find them.
 	(
 		"search/service.rs",
@@ -84,22 +92,46 @@ const LISTS: &[List] = &[
 	(
 		"projects/overview.rs",
 		&["states"],
-		&["buckets", "external_resources", "model_files", "sandboxes", "volumes"],
+		&[
+			"buckets",
+			"external_resources",
+			"model_files",
+			"sandboxes",
+			"volumes",
+		],
 	),
 	(
 		"metrics/overview.rs",
 		&["load"],
-		&["buckets", "external_resources", "model_files", "sandboxes", "volumes"],
+		&[
+			"buckets",
+			"external_resources",
+			"model_files",
+			"sandboxes",
+			"volumes",
+		],
 	),
 	(
 		"infrastructure/store.rs",
 		&["facts"],
-		&["buckets", "external_resources", "model_files", "sandboxes", "volumes"],
+		&[
+			"buckets",
+			"external_resources",
+			"model_files",
+			"sandboxes",
+			"volumes",
+		],
 	),
 	(
 		"servers/host.rs",
 		&["owners"],
-		&["buckets", "external_resources", "model_files", "sandboxes", "volumes"],
+		&[
+			"buckets",
+			"external_resources",
+			"model_files",
+			"sandboxes",
+			"volumes",
+		],
 	),
 	// Sandboxes are not placed in a project.
 	(
@@ -111,13 +143,25 @@ const LISTS: &[List] = &[
 	(
 		"notifications/service.rs",
 		&["alert_targets"],
-		&["buckets", "external_resources", "model_files", "sandboxes", "volumes"],
+		&[
+			"buckets",
+			"external_resources",
+			"model_files",
+			"sandboxes",
+			"volumes",
+		],
 	),
 	// Missing buckets: the graph's homes are those of the things put on networks by hand.
 	(
 		"projects/graph/mod.rs",
 		&["homes"],
-		&["buckets", "external_resources", "model_files", "sandboxes", "volumes"],
+		&[
+			"buckets",
+			"external_resources",
+			"model_files",
+			"sandboxes",
+			"volumes",
+		],
 	),
 	// These have no quota of their own.
 	(
@@ -135,7 +179,13 @@ const LISTS: &[List] = &[
 	(
 		"placement/grants.rs",
 		&["list"],
-		&["buckets", "external_resources", "model_files", "sandboxes", "volumes"],
+		&[
+			"buckets",
+			"external_resources",
+			"model_files",
+			"sandboxes",
+			"volumes",
+		],
 	),
 	// What a drain has to say about: missing sandboxes and volumes no application mounts.
 	(

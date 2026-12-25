@@ -26,7 +26,7 @@ use super::{BackupStatus, call, db_failure, failed, s3};
 use crate::databases::{self, Database, DatabaseStatus, engines};
 use crate::error::ServerError;
 use crate::ids::{BackupId, DatabaseId, RestoreDrillId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
 use crate::logs::JobLog;
 use crate::state::AppState;
 
@@ -376,7 +376,7 @@ pub async fn queue(
 		JobKind::RestoreDrill,
 		database.server_id,
 		drill.id.0,
-		format!("drill:{}", database.id),
+		LockKey::Drill(database.id),
 	)
 	.await
 	{

@@ -9,7 +9,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{Job, JobFailure, JobKind, JobStatus, fail_target};
+use super::{Job, JobFailure, JobKind, JobStatus, LockKey, fail_target};
 use crate::ids::JobId;
 use crate::logs::JobLog;
 use crate::state::AppState;
@@ -578,13 +578,13 @@ pub async fn cancel(state: &AppState, id: JobId) -> Result<bool, sqlx::Error> {
 	}))
 }
 
-/// Cancels every queued job and signals every running one that shares `lock_key`: what a
+/// Cancels every queued job and signals every running one that shares `lock`: what a
 /// delete does before it takes the row the jobs are about.
-pub async fn cancel_active(state: &AppState, lock_key: &str) -> Result<(), sqlx::Error> {
+pub async fn cancel_active(state: &AppState, lock: LockKey) -> Result<(), sqlx::Error> {
 	let active: Vec<JobId> = sqlx::query_scalar(
 		"SELECT id FROM jobs WHERE lock_key = $1 AND status IN ('queued', 'running')",
 	)
-	.bind(lock_key)
+	.bind(lock.to_string())
 	.fetch_all(&state.db)
 	.await?;
 	for job in active {

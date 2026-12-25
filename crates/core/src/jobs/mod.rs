@@ -2,12 +2,15 @@
 //! against a server's agent. This module holds the row type, enqueueing and
 //! the mapping from a failed job onto the row it was acting on.
 
+mod lock;
 pub mod worker;
 
 use sqlx::PgExecutor;
 
-use crate::ids::{JobId, ServerId};
+use crate::ids::{JobId, ServerId, StackId};
 use crate::state::AppState;
+
+pub use lock::LockKey;
 
 /// What a job does; `target_id` points at the row of the matching table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
@@ -141,16 +144,16 @@ pub enum JobFailure {
 	Failed(String),
 }
 
-/// Inserts a queued job and wakes the dispatcher. Jobs sharing a `lock_key`
+/// Inserts a queued job and wakes the dispatcher. Jobs sharing a `lock`
 /// never run concurrently.
 pub async fn enqueue(
 	state: &AppState,
 	kind: JobKind,
 	server: ServerId,
 	target_id: i64,
-	lock_key: String,
+	lock: LockKey,
 ) -> Result<JobId, sqlx::Error> {
-	let id = insert(&state.db, kind, server, target_id, lock_key).await?;
+	let id = insert(&state.db, kind, server, target_id, lock).await?;
 	state.jobs.notify.notify_one();
 	Ok(id)
 }
@@ -162,7 +165,7 @@ pub async fn insert(
 	kind: JobKind,
 	server: ServerId,
 	target_id: i64,
-	lock_key: String,
+	lock: LockKey,
 ) -> Result<JobId, sqlx::Error> {
 	let id = JobId::generate();
 	sqlx::query(
@@ -172,7 +175,7 @@ pub async fn insert(
 	.bind(kind)
 	.bind(server)
 	.bind(target_id)
-	.bind(lock_key)
+	.bind(lock.to_string())
 	.execute(db)
 	.await?;
 	Ok(id)
@@ -220,7 +223,7 @@ pub async fn latest_for_stack(
 		"SELECT id, kind, server_id, target_id, lock_key, status, error FROM jobs
 		WHERE lock_key = $1 ORDER BY id DESC LIMIT 1",
 	)
-	.bind(format!("stack:{stack}"))
+	.bind(LockKey::Stack(StackId(stack)).to_string())
 	.fetch_optional(db)
 	.await
 }

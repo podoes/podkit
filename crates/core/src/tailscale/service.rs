@@ -12,7 +12,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, ProjectId, TeamId, UserId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::scope;
 use crate::state::AppState;
 
@@ -226,14 +226,7 @@ async fn jobs_active(s: &AppState, app: ApplicationId) -> Result<bool, sqlx::Err
 }
 
 async fn queue(s: &AppState, kind: JobKind, app: &Application) -> Result<(), sqlx::Error> {
-	jobs::enqueue(
-		s,
-		kind,
-		app.server_id,
-		app.id.0,
-		format!("tailscale:{}", app.id),
-	)
-	.await?;
+	jobs::enqueue(s, kind, app.server_id, app.id.0, LockKey::Tailscale(app.id)).await?;
 	Ok(())
 }
 

@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use super::{Server, host_key_fingerprint};
 use crate::agents::tunnel::{self, SshTarget};
 use crate::ids::ServerId;
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
 use crate::logs::JobLog;
 use crate::state::AppState;
 use crate::validate;
@@ -500,7 +500,7 @@ pub async fn enqueue_outdated(state: &AppState) -> Result<(), sqlx::Error> {
 			JobKind::ServerBootstrap,
 			id,
 			id.0,
-			format!("server:{id}"),
+			LockKey::Server(id),
 		)
 		.await?;
 	}

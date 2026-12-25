@@ -19,7 +19,7 @@ use time::OffsetDateTime;
 
 use crate::error::ServerError;
 use crate::ids::{EnvironmentId, ModelFileId, ModelId, ProjectId, ServerId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use engines::EngineKind;
@@ -273,7 +273,7 @@ pub async fn enqueue(state: &AppState, kind: JobKind, model: &Model) -> Result<(
 		kind,
 		model.server_id,
 		model.id.0,
-		format!("model:{}", model.id),
+		LockKey::Model(model.id),
 	)
 	.await?;
 	Ok(())

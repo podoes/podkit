@@ -432,10 +432,19 @@ async fn a_job_on_a_volume_and_a_deploy_of_any_mounter_never_run_together(db: Pg
 	for app in [web, worker] {
 		assert_eq!(fx.attach(app, data, "/d", false).await.0, StatusCode::OK);
 	}
+	use crate::ids::{ApplicationId, VolumeId};
+	use crate::jobs::LockKey;
+
 	let server = crate::ids::ServerId(fx.server);
 	for (kind, lock) in [
-		(crate::jobs::JobKind::VolumeBackup, format!("volume:{data}")),
-		(crate::jobs::JobKind::Deploy, format!("app:{worker}")),
+		(
+			crate::jobs::JobKind::VolumeBackup,
+			LockKey::Volume(VolumeId(data)),
+		),
+		(
+			crate::jobs::JobKind::Deploy,
+			LockKey::App(ApplicationId(worker)),
+		),
 	] {
 		crate::jobs::insert(&fx.db, kind, server, 1, lock)
 			.await

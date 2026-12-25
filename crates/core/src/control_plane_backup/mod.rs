@@ -22,7 +22,7 @@ use crate::backups::{
 };
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, ControlPlaneBackupId, ServerId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
 use crate::logs::JobLog;
 use crate::quotas::service::is_instance_admin;
 use crate::servers;
@@ -31,7 +31,6 @@ use crate::state::AppState;
 pub use routes::router;
 
 /// Jobs sharing this key never run together, so two backups never write at once.
-const LOCK_KEY: &str = "control-plane";
 
 /// The one settings row.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -286,7 +285,7 @@ pub async fn queue(
 		JobKind::ControlPlaneBackup,
 		server,
 		id.0,
-		LOCK_KEY.to_owned(),
+		LockKey::ControlPlaneBackup,
 	)
 	.await
 	{

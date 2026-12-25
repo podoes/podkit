@@ -27,7 +27,7 @@ use crate::agents::AgentClient;
 use crate::databases::{self, Database};
 use crate::error::ServerError;
 use crate::ids::{BackupId, BackupTargetId, DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
 use crate::logs::JobLog;
 use crate::scope;
 use crate::state::AppState;
@@ -147,7 +147,7 @@ pub async fn queue(
 		JobKind::Backup,
 		server,
 		backup.id.0,
-		format!("db:{database}"),
+		LockKey::Database(database),
 	)
 	.await
 	{

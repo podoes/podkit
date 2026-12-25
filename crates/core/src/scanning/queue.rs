@@ -5,7 +5,7 @@ use time::OffsetDateTime;
 
 use super::{RESCAN_EVERY, ResourceKind, store};
 use crate::ids::{DeploymentId, ScanId, ServerId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 /// What a deploy hands over.
@@ -68,7 +68,7 @@ async fn queue_inner(
 		JobKind::ImageScan,
 		server,
 		id.0,
-		format!("scan:{server}"),
+		LockKey::Scan(server),
 	)
 	.await?;
 	Ok(Some(id))
@@ -114,7 +114,7 @@ pub(super) async fn queue_due_rescans(
 			JobKind::ImageRescan,
 			server,
 			server.0,
-			format!("scan:{server}"),
+			LockKey::Scan(server),
 		)
 		.await?;
 		queued += 1;

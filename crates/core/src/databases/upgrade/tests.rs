@@ -683,7 +683,7 @@ async fn a_roll_back_needs_the_name_and_delete_now_never_takes_the_serving_copy(
 		JobKind::DatabaseUpgrade,
 		crate::ids::ServerId(f.server),
 		id,
-		format!("db:{id}"),
+		crate::jobs::LockKey::Database(crate::ids::DatabaseId(id)),
 	)
 	.await
 	.unwrap();
@@ -700,7 +700,7 @@ async fn a_roll_back_needs_the_name_and_delete_now_never_takes_the_serving_copy(
 		JobKind::DatabaseUpgrade,
 		crate::ids::ServerId(f.server),
 		id,
-		format!("db:{id}"),
+		crate::jobs::LockKey::Database(crate::ids::DatabaseId(id)),
 	)
 	.await
 	.unwrap();
@@ -845,7 +845,7 @@ async fn queue_upgrade_job(f: &Fx, id: i64) {
 		JobKind::DatabaseUpgrade,
 		crate::ids::ServerId(f.server),
 		id,
-		format!("db:{id}"),
+		crate::jobs::LockKey::Database(crate::ids::DatabaseId(id)),
 	)
 	.await
 	.unwrap();

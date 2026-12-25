@@ -17,7 +17,7 @@ use super::{base_active, base_due, insert_base, list_bases, wal_key};
 use crate::backups::{self, s3};
 use crate::databases::{self, Database};
 use crate::ids::DatabaseId;
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 const INTERVAL: Duration = Duration::from_mins(1);
@@ -276,7 +276,7 @@ async fn queue_base(state: &AppState, database: &Database) -> Result<(), String>
 		JobKind::PitrBase,
 		database.server_id,
 		base.id,
-		format!("db:{}", database.id),
+		LockKey::Database(database.id),
 	)
 	.await
 	{

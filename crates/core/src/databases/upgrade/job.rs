@@ -17,7 +17,7 @@ use crate::backups::{self, drills};
 use crate::databases::run::{data_volume, provision, wal_volume};
 use crate::databases::{self, Database, engines};
 use crate::error::ServerError;
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
 use crate::logs::JobLog;
 use crate::notifications::event::EventKind;
 use crate::state::AppState;
@@ -527,7 +527,7 @@ async fn base_backup(state: &AppState, database: &Database) {
 			JobKind::PitrBase,
 			database.server_id,
 			base.id,
-			format!("db:{}", database.id),
+			LockKey::Database(database.id),
 		)
 		.await
 	};

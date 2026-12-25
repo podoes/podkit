@@ -11,7 +11,7 @@ use super::data;
 use crate::audit::{self, Diff, Target};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{JobId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{Job, JobFailure, JobKind, worker::INTERRUPTED};
+use crate::jobs::{Job, JobFailure, JobKind, LockKey, worker::INTERRUPTED};
 use crate::scope;
 use crate::state::AppState;
 
@@ -64,7 +64,7 @@ pub(super) async fn record(
 		.bind(JobKind::BundleRestart)
 		.bind(server)
 		.bind(restart)
-		.bind(format!("bundle:{restart}:{server}"))
+		.bind(LockKey::BundleRestart { restart, server }.to_string())
 		.bind(state.jobs.instance)
 		.execute(&mut *tx)
 		.await?;

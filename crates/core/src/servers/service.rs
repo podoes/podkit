@@ -9,7 +9,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ServerId, TeamId, UserId};
-use crate::jobs::{self, Job, JobKind};
+use crate::jobs::{self, Job, JobKind, LockKey};
 use crate::ssh_keys::{self, service::KeyChoice};
 use crate::state::AppState;
 use crate::{scope, validate};
@@ -48,7 +48,7 @@ async fn enqueue_bootstrap(s: &AppState, server: &Server) -> AppResult<()> {
 		JobKind::ServerBootstrap,
 		server.id,
 		server.id.0,
-		format!("server:{}", server.id),
+		LockKey::Server(server.id),
 	)
 	.await?;
 	Ok(())
