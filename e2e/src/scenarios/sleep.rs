@@ -7,8 +7,8 @@ use serde_json::json;
 
 use super::common::{Deployed, IMAGE, create_app, expect_page, local_server};
 use super::containers::running;
-use super::proxy::AGENT;
 use crate::ctx::{Ctx, until};
+use crate::remote::AS_PODKIT;
 
 /// The local server runs podgate. An application set to sleep after 60 seconds of no requests
 /// is stopped when idle and the control plane says it sleeps; a request is held, wakes it and is
@@ -169,7 +169,10 @@ async fn agent_away(ctx: &Ctx, app: &Deployed) -> Result<()> {
 /// `systemctl --user <verb>` on the agent of the lab's server.
 async fn agent(ctx: &Ctx, verb: &str) -> Result<()> {
 	ctx.nodes
-		.ssh("server", &format!("{AGENT} {verb} podkit-agent.service"))
+		.ssh(
+			"server",
+			&format!("{AS_PODKIT} systemctl --user {verb} podkit-agent.service"),
+		)
 		.await
 		.with_context(|| format!("{verb} the agent"))
 		.map(drop)

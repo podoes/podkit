@@ -6,6 +6,7 @@ use anyhow::{Result, bail};
 
 use super::common::{create_app, local_server};
 use crate::ctx::{Ctx, until};
+use crate::remote::AS_PODKIT;
 
 /// A custom domain that resolves to the dogfood host gets a certificate from Let's Encrypt. The name is under sslip.io because podkit refuses another team a name under the wildcard the dashboard holds. A TLS
 /// handshake that verifies against the public roots is the proof that the CA issued it.
@@ -43,9 +44,11 @@ pub async fn tls_letsencrypt(ctx: &Ctx) -> Result<()> {
 
 /// What Traefik on the dogfood host said about certificates, for the failure message: the nightly cannot be opened afterwards.
 async fn traefik_logs(ctx: &Ctx) -> String {
-	let cmd = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman logs --tail 400 podkit-traefik 2>&1 | grep -iE 'acme|certificate|error|rate|e2e-' | tail -25 | cut -c1-300";
+	let cmd = format!(
+		"{AS_PODKIT} podman logs --tail 400 podkit-traefik 2>&1 | grep -iE 'acme|certificate|error|rate|e2e-' | tail -25 | cut -c1-300"
+	);
 	ctx.nodes
-		.ssh("server", cmd)
+		.ssh("server", &cmd)
 		.await
 		.unwrap_or_else(|e| format!("no traefik logs: {e:#}"))
 }

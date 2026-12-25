@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::common::local_server;
 use crate::ctx::{Ctx, until};
+use crate::remote::{IN_PODKIT_SESSION, line};
 
 pub(super) const BUCKET: &str = "podkit-pitr";
 pub(super) const ACCESS_KEY: &str = "GK0123456789abcdef01234567";
@@ -270,11 +271,21 @@ async fn epoch_now(ctx: &Ctx, container: &str) -> Result<i64> {
 /// What `sql` prints in the database's own `psql`. The container is "running" while the image's
 /// first start still restarts the server once, so the first calls can find no socket.
 pub(super) async fn psql(ctx: &Ctx, container: &str, sql: &str) -> Result<String> {
-	// Through the user manager: `podman exec` puts the process in the container's cgroup, which
-	// only a process of the user's systemd session may do. It would make one `$` of a `$$`.
-	let cmd = format!(
-		"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait --expand-environment=no \
-		 /run/current-system/sw/bin/podman exec {container} psql -U podkit -d podkit -tA -c \"{sql}\""
+	let cmd = line(
+		IN_PODKIT_SESSION,
+		&[
+			"/run/current-system/sw/bin/podman",
+			"exec",
+			container,
+			"psql",
+			"-U",
+			"podkit",
+			"-d",
+			"podkit",
+			"-tA",
+			"-c",
+			sql,
+		],
 	);
 	until(
 		&format!("psql answers in container {container}"),
