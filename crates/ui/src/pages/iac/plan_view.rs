@@ -9,7 +9,7 @@ use crate::fmt;
 use maud::{Markup, html};
 use serde_json::Value;
 
-use crate::components::{BannerKind, Tone, banner, icon};
+use crate::components::{BannerKind, Tone, badge, banner, notice};
 use podkit_core::iac::apply::{Done, Report};
 use podkit_core::iac::plan::{Action, Change, Extra, Plan};
 use podkit_core::iac::service::{Applied, ProjectPlan};
@@ -97,7 +97,7 @@ fn change(c: &Change) -> Markup {
 	html! {
 		li class="ui-iac-change" data-action=(label(c.action).to_lowercase()) {
 			div class="ui-iac-head" {
-				span class=(tone(c.action).badge_class()) { (label(c.action)) }
+				(badge(tone(c.action), label(c.action)))
 				span class="ui-iac-kind" { (kind_name(c.kind)) }
 				strong class="ui-iac-name" { (c.name) }
 				@if let Some(env) = &c.environment {
@@ -106,7 +106,7 @@ fn change(c: &Change) -> Markup {
 					}
 				}
 				@if c.will_redeploy && c.action != Action::Delete {
-					span class=(Tone::Progress.badge_class()) { "Will redeploy" }
+					(badge(Tone::Progress, "Will redeploy"))
 				}
 			}
 			@if !c.fields.is_empty() { (fields(c)) }
@@ -117,7 +117,7 @@ fn change(c: &Change) -> Markup {
 fn extra(e: &Extra) -> Markup {
 	html! {
 		li class="ui-iac-extra-row" {
-			span class=(Tone::Neutral.badge_class()) { (kind_name(e.kind)) }
+			(badge(Tone::Neutral, kind_name(e.kind)))
 			strong class="ui-iac-name" { (e.name) }
 			@if let Some(env) = &e.environment { span class="ui-iac-where" { (env) } }
 			@if e.fields.is_empty() {
@@ -136,26 +136,23 @@ pub fn plan(p: &Plan) -> Markup {
 	html! {
 		div class="ui-iac" {
 			@if p.has_issues() {
-				div class="cn-notice cn-notice-danger" role="alert" {
-					(icon("circle-alert"))
-					div class="cn-notice-text" {
-						b { (fmt::count(p.issues.len(), "thing to fix", "things to fix")) } " before this can be applied. Nothing has changed."
-						ul class="ui-iac-issues" {
-							@for i in &p.issues {
-								li { code class="font-mono text-xs" { (i.path) } " " (i.message) }
-							}
+				(notice(BannerKind::Error, &html! {
+					b { (fmt::count(p.issues.len(), "thing to fix", "things to fix")) } " before this can be applied. Nothing has changed."
+					ul class="ui-iac-issues" {
+						@for i in &p.issues {
+							li { code class="font-mono text-xs" { (i.path) } " " (i.message) }
 						}
 					}
-				}
+				}, None))
 			}
 			p class="ui-iac-sum" role="status" {
 				@if p.is_empty() {
-					span class=(Tone::Success.badge_class()) { "Up to date" }
+					(badge(Tone::Success, "Up to date"))
 					span { "The project already matches the file." }
 				} @else {
-					span class=(Tone::Success.badge_class()) { (p.summary.create) " to create" }
-					span class=(Tone::Warning.badge_class()) { (p.summary.update) " to update" }
-					span class=(Tone::Danger.badge_class()) { (p.summary.delete) " to delete" }
+					(badge(Tone::Success, &format!("{} to create", p.summary.create)))
+					(badge(Tone::Warning, &format!("{} to update", p.summary.update)))
+					(badge(Tone::Danger, &format!("{} to delete", p.summary.delete)))
 				}
 				@if p.summary.unchanged > 0 {
 					span class="cn-help" { (p.summary.unchanged) " unchanged" }
@@ -187,7 +184,7 @@ fn done(d: &Done) -> Markup {
 	};
 	html! {
 		li class="ui-iac-extra-row" {
-			span class=(action.badge_class()) { (label(d.action)) }
+			(badge(action, label(d.action)))
 			span class="ui-iac-kind" { (kind_name(d.kind)) }
 			strong class="ui-iac-name" { (d.name) }
 			@if let Some(env) = &d.environment { span class="ui-iac-where" { (env) } }
