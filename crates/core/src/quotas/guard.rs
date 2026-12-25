@@ -397,7 +397,7 @@ pub async fn deploy<'a>(
 	spec: &'a DeploySpec,
 ) -> AppResult<Admitted<'a, DeploySpec>> {
 	active(db, team).await?;
-	crate::policies::spec(db, team, spec, None, false).await?;
+	crate::policies::spec(db, team, spec, None, None).await?;
 	limited(db, team, spec).await
 }
 
@@ -412,11 +412,11 @@ pub async fn rerun<'a>(
 	spec: &'a DeploySpec,
 ) -> AppResult<Admitted<'a, DeploySpec>> {
 	active(db, team).await?;
-	crate::policies::spec(db, team, spec, None, true).await?;
+	crate::policies::spec(db, team, spec, None, Some(&[])).await?;
 	limited(db, team, spec).await
 }
 
-/// [`deploy`], or with `keep` [`rerun`], for an application, whose image may be a reused one:
+/// [`deploy`], or with `keep` (what it goes back to ran with) [`rerun`], for an application, whose image may be a reused one:
 /// `origin` says where it came from ([`crate::policies::origin`]).
 ///
 /// # Errors
@@ -426,7 +426,7 @@ pub async fn app<'a>(
 	team: TeamId,
 	spec: &'a DeploySpec,
 	origin: &[String],
-	keep: bool,
+	keep: Option<&[String]>,
 ) -> AppResult<Admitted<'a, DeploySpec>> {
 	active(db, team).await?;
 	crate::policies::spec(db, team, spec, Some(origin), keep).await?;

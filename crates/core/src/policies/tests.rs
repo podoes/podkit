@@ -870,6 +870,10 @@ const UPDATED: [(&str, &[&str]); 9] = [
 
 /// Every writer of a judged row or column, and why no rule is skipped there.
 const WRITERS: &[(&str, &str)] = &[
+	(
+		"previews/protect.rs delete access_users",
+		"replaced by the source's",
+	),
 	("applications/mod.rs insert applications", "takes a Cleared"),
 	("applications/mod.rs update applications", "takes a Cleared"),
 	("databases/mod.rs insert databases", "takes a Cleared"),
@@ -1153,12 +1157,21 @@ pub(super) fn serve_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 		.route(
 			"/v1/deploy",
 			post(move |body: axum::body::Bytes| async move {
-				recorder
-					.lock()
-					.unwrap()
-					.push(serde_json::from_slice(&body).unwrap());
-				let done = json!({ "type": "deployed", "container_id": "c",
-					"image": "docker.io/library/nginx@sha256:one", "commit_sha": null });
+				let spec: Value = serde_json::from_slice(&body).unwrap();
+				let reference = spec["source"]["reference"].as_str().unwrap_or_default();
+				// A digest per tag; a local image is what it was sent as.
+				let image = match reference {
+					r if spec["source"]["pull"] == false => r.to_owned(),
+					r if r.ends_with(":2") => "docker.io/library/nginx@sha256:two".to_owned(),
+					_ => "docker.io/library/nginx@sha256:one".to_owned(),
+				};
+				let done = if reference.ends_with(":broken") {
+					json!({ "type": "failed", "message": "it did not start" })
+				} else {
+					json!({ "type": "deployed", "container_id": "c", "image": image,
+						"commit_sha": null })
+				};
+				recorder.lock().unwrap().push(spec);
 				(
 					[(header::CONTENT_TYPE, "application/x-ndjson")],
 					format!("{done}\n"),

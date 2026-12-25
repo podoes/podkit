@@ -429,7 +429,7 @@ pub async fn remove_user(
 /// bcrypt in the `$2y$` form Traefik's htpasswd reader accepts
 /// (<https://doc.traefik.io/traefik/middlewares/http/basicauth/>: "MD5, SHA1 and bcrypt").
 /// Cost 10: Traefik checks the hash on every request that carries a login.
-async fn hash_password(password: &str) -> AppResult<String> {
+pub(crate) async fn hash_password(password: &str) -> AppResult<String> {
 	let password = password.to_owned();
 	tokio::task::spawn_blocking(move || {
 		bcrypt::hash_with_result(password, 10)

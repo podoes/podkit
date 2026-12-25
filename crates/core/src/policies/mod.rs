@@ -21,7 +21,7 @@ use std::fmt;
 use std::net::IpAddr;
 
 use proto::cidr::{self, Cidr};
-use proto::{Build, BuildRequest, DeploySpec, Source, VolumeSource};
+use proto::{Build, BuildRequest, DeploySpec, PublishedPort, Source, VolumeSource};
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::error::{AppResult, ServerError};
@@ -505,6 +505,44 @@ pub(crate) fn spec_facts(spec: &DeploySpec, kind: Kind, own_image: bool) -> Vec<
 	facts
 }
 
+/// The services of a stack made from a template that the template says are databases, as the
+/// agent's service names: their image in the template is a database, whatever the stack names
+/// now.
+pub(crate) fn template_databases(stack: i64, source: &str) -> Vec<String> {
+	let loaded = source
+		.strip_prefix("template:")
+		.and_then(|t| t.split('@').next())
+		.and_then(crate::templates::find);
+	loaded.map_or_else(Vec::new, |loaded| {
+		loaded
+			.services
+			.iter()
+			.filter(|s| database_image(&s.image))
+			.map(|s| crate::stacks::translate::service_name(stack, &s.name))
+			.collect()
+	})
+}
+
+/// What the rules see of one stack service; every published port of one of `databases` is a
+/// database's.
+pub(crate) fn stack_facts<'a>(spec: &'a DeploySpec, databases: &[String]) -> Vec<Fact<'a>> {
+	let mut facts = spec_facts(spec, Kind::Stack, true);
+	if databases.contains(&spec.service) {
+		facts.extend(published(spec).map(|p| Fact::DatabasePort(i64::from(p.host))));
+	}
+	facts
+}
+
+/// The ports of a spec that are reached from outside the server: one bound to loopback is not.
+fn published(spec: &DeploySpec) -> impl Iterator<Item = &PublishedPort> {
+	spec.published_ports.iter().filter(|p| {
+		!p.host_ip
+			.as_deref()
+			.and_then(|ip| ip.parse::<IpAddr>().ok())
+			.is_some_and(|ip| ip.is_loopback())
+	})
+}
+
 /// Whether access rules leave someone out: a basic-auth user, or an allow list that does not
 /// cover every address.
 pub(crate) fn protected(allow: &[String], users: i64) -> bool {
@@ -517,10 +555,11 @@ pub(crate) fn protected(allow: &[String], users: i64) -> bool {
 
 /// The ports databases listen on: `PostgreSQL` and `PgBouncer`, `MySQL` and `MariaDB`, `MongoDB`,
 /// Redis and Valkey, `ClickHouse`'s HTTP port.
-const DATABASE_PORTS: [u16; 7] = [5432, 6432, 3306, 33060, 27017, 6379, 8123];
+const DATABASE_PORTS: [u16; 8] = [5432, 6432, 3306, 33060, 27017, 6379, 8123, 5984];
 
 /// Image names that are a database whatever port they are told to listen on.
-const DATABASE_IMAGES: [&str; 14] = [
+const DATABASE_IMAGES: [&str; 15] = [
+	"couchdb",
 	"postgres",
 	"postgresql",
 	"postgis",
@@ -549,17 +588,8 @@ fn stack_exposure<'a>(spec: &'a DeploySpec, facts: &mut Vec<Fact<'a>>) {
 	let database =
 		matches!(&spec.source, Source::Image { reference, .. } if database_image(reference));
 	facts.extend(
-		spec.published_ports
-			.iter()
-			.filter(|p| {
-				// A port bound to the server itself is reached from nowhere else.
-				let local = p
-					.host_ip
-					.as_deref()
-					.and_then(|ip| ip.parse::<IpAddr>().ok())
-					.is_some_and(|ip| ip.is_loopback());
-				!local && (database || DATABASE_PORTS.contains(&p.container))
-			})
+		published(spec)
+			.filter(|p| database || DATABASE_PORTS.contains(&p.container))
 			.map(|p| Fact::DatabasePort(i64::from(p.host))),
 	);
 	if let Some(routing) = &spec.routing {
@@ -600,7 +630,18 @@ async fn facts_of_spec<'a>(
 		}
 		_ => false,
 	};
-	let mut facts = spec_facts(spec, resource.kind, own_image);
+	let mut facts = if resource.kind == Kind::Stack {
+		let source: Option<String> = sqlx::query_scalar("SELECT source FROM stacks WHERE id = $1")
+			.bind(resource.id)
+			.fetch_optional(db)
+			.await?;
+		stack_facts(
+			spec,
+			&template_databases(resource.id, &source.unwrap_or_default()),
+		)
+	} else {
+		spec_facts(spec, resource.kind, own_image)
+	};
 	if let Some(origin) = origin {
 		facts.retain(|f| !matches!(f, Fact::Image(_) | Fact::GitRepo(_)));
 		facts.extend(origin.iter().filter_map(|k| Fact::parse(k)));
@@ -618,8 +659,11 @@ async fn last_ran(db: &PgPool, service: &str) -> Result<Vec<String>, sqlx::Error
 	Ok(facts.unwrap_or_default())
 }
 
-/// The deploy-time check, for [`crate::quotas::guard`]. With `keep` (a re-run of what already
-/// ran), the facts the service last ran with are not judged again.
+/// In a record: the container ran before there were records, so all of it is kept.
+const EVERYTHING: &str = "*";
+
+/// The deploy-time check, for [`crate::quotas::guard`]. `keep` is given for a re-run of what
+/// already ran: the facts the service last ran with, and these, are not judged again.
 ///
 /// # Errors
 /// [`ServerError::PolicyBlocked`] naming the rule and what to change.
@@ -628,20 +672,32 @@ pub(crate) async fn spec(
 	team: TeamId,
 	spec: &DeploySpec,
 	origin: Option<&[String]>,
-	keep: bool,
+	keep: Option<&[String]>,
 ) -> AppResult<()> {
 	let Some((resource, mut facts)) = facts_of_spec(db, spec, origin).await? else {
 		return Ok(());
 	};
-	if keep && !facts.is_empty() {
-		let ran = last_ran(db, &spec.service).await?;
-		facts.retain(|f| !ran.contains(&f.key()));
+	if let Some(also) = keep
+		&& !facts.is_empty()
+	{
+		drop_kept(&mut facts, also, &last_ran(db, &spec.service).await?);
 	}
 	let _cleared = check(db, team, Some(resource), &facts).await?;
 	Ok(())
 }
 
-/// Records that the container of `spec` runs: what a later re-run of it may keep.
+fn drop_kept(facts: &mut Vec<Fact<'_>>, also: &[String], ran: &[String]) {
+	facts.retain(|f| {
+		let key = f.key();
+		!also
+			.iter()
+			.chain(ran)
+			.any(|kept| *kept == key || kept == EVERYTHING)
+	});
+}
+
+/// Records that the container of `spec` runs: what a later re-run of it may keep. Returns
+/// what was recorded.
 ///
 /// # Errors
 /// Database failures only.
@@ -649,9 +705,9 @@ pub(crate) async fn ran(
 	db: &PgPool,
 	spec: &DeploySpec,
 	origin: Option<&[String]>,
-) -> Result<(), sqlx::Error> {
+) -> Result<Vec<String>, sqlx::Error> {
 	let Some((_, facts)) = facts_of_spec(db, spec, origin).await? else {
-		return Ok(());
+		return Ok(Vec::new());
 	};
 	let keys: Vec<String> = facts.iter().map(Fact::key).collect();
 	sqlx::query(
@@ -659,10 +715,10 @@ pub(crate) async fn ran(
 		ON CONFLICT (service) DO UPDATE SET facts = $2",
 	)
 	.bind(&spec.service)
-	.bind(keys)
+	.bind(&keys)
 	.execute(db)
 	.await?;
-	Ok(())
+	Ok(keys)
 }
 
 /// [`check`] for mounting a volume: one of a volume source is a folder of the server.
@@ -704,8 +760,7 @@ pub(crate) async fn build(
 		.chain(builder_fact(&request.build))
 		.collect();
 	if keep {
-		let ran = last_ran(db, &request.service).await?;
-		facts.retain(|f| !ran.contains(&f.key()));
+		drop_kept(&mut facts, &[], &last_ran(db, &request.service).await?);
 	}
 	let _cleared = check(db, team, Resource::of_service(&request.service), &facts).await?;
 	Ok(())

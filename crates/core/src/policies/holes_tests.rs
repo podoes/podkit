@@ -9,7 +9,9 @@ use super::tests::{Fx, IMAGE, run, serve_agent};
 use super::{Rule, protected};
 use crate::applications::Application;
 use crate::deployments::{self, Deployment};
-use crate::ids::{ApplicationId, BucketId, DatabaseId, EnvironmentId, ModelId, ServerId};
+use crate::ids::{
+	ApplicationId, BucketId, DatabaseId, EnvironmentId, ModelId, PreviewId, ServerId,
+};
 use crate::jobs::{self, JobKind};
 use crate::tests::{db_test, seed_model};
 
@@ -658,43 +660,461 @@ async fn two_changes_cannot_each_leave_the_other_as_the_protection(db: PgPool) {
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
-async fn upgrading_records_what_already_runs(db: PgPool) {
+async fn a_rollback_after_a_bad_deploy_is_never_refused(db: PgPool) {
 	let f = Fx::new(db).await;
+	let seen = serve_agent(&f.state);
 	let app = f.app("shop", "nginx:1").await;
-	let deployment = deployments::insert(&f.db, ApplicationId(app), None, None, Some("nginx:1"))
+	let (good, result) = f.deploy(app).await;
+	result.unwrap();
+	f.run_sql(
+		"UPDATE applications SET image = 'nginx:2' WHERE id = $1",
+		&[app],
+	)
+	.await;
+	f.deploy(app).await.1.unwrap();
+	f.every_rule().await;
+
+	let back = crate::deployments::service::rollback(
+		&f.state,
+		f.user,
+		f.team(),
+		f.project(),
+		ApplicationId(app),
+		good.id,
+	)
+	.await
+	.unwrap();
+	run(&f, back).await.expect("the rollback was refused");
+	assert_eq!(sent(&seen), 3);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_failed_deploy_is_judged_by_its_own_image(db: PgPool) {
+	let f = Fx::new(db).await;
+	let seen = serve_agent(&f.state);
+	let app = f.app("shop", "quay.io/own:broken").await;
+	let (failed, result) = f.deploy(app).await;
+	result.unwrap_err();
+	// As after a build on a build server: the image is there, the container never ran.
+	f.run_sql(
+		"UPDATE deployments SET image_tag = 'podkit/shop:1' WHERE id = $1",
+		&[failed.id.0],
+	)
+	.await;
+	f.run_sql(
+		"UPDATE applications SET image = 'allowed.test/app:1' WHERE id = $1",
+		&[app],
+	)
+	.await;
+	f.rule(Rule::AllowedRegistries, &["allowed.test"]).await;
+
+	let failed = deployments::find_by_id(&f.db, failed.id)
+		.await
+		.unwrap()
+		.unwrap();
+	blocked(
+		&f.again(app, &failed).await.unwrap_err(),
+		Rule::AllowedRegistries,
+	);
+	assert_eq!(sent(&seen), 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_stack_service_is_put_back_with_what_it_ran(db: PgPool) {
+	let f = Fx::new(db).await;
+	let seen = serve_agent(&f.state);
+	let stack = f
+		.created(
+			"stacks",
+			json!({ "name": "s", "server_id": f.server,
+				"compose_yaml": "services:\n  w:\n    image: nginx:1\n" }),
+		)
+		.await;
+	let (id, user, team, project) = (crate::ids::StackId(stack), f.user, f.team(), f.project());
+	let run_job = async |_: crate::ids::JobId| {
+		// One job of the stack is queued at a time.
+		let kinds = [JobKind::StackDeploy, JobKind::StackRestartService];
+		let mut latest = None;
+		for (kind, target) in [(kinds[0], stack), (kinds[1], 0)] {
+			let target = if kind == JobKind::StackRestartService {
+				sqlx::query_scalar("SELECT id FROM stack_services WHERE stack_id = $1")
+					.bind(stack)
+					.fetch_one(&f.db)
+					.await
+					.unwrap()
+			} else {
+				target
+			};
+			if let Some(job) = jobs::latest_for(&f.db, kind, target).await.unwrap()
+				&& job.status == jobs::JobStatus::Queued
+			{
+				latest = Some(job);
+			}
+		}
+		let job = latest.expect("a stack job is queued");
+		let mut log = f.state.logs.open(job.id).await.unwrap();
+		let cancel = CancellationToken::new();
+		let result = crate::stacks::run::run(&f.state, &job, &cancel, &mut log).await;
+		log.finish().await;
+		f.run_sql(
+			"UPDATE jobs SET status = 'succeeded' WHERE id = $1",
+			&[job.id.0],
+		)
+		.await;
+		result.map_err(|e| format!("{e:?}"))
+	};
+	let deploy = async || {
+		crate::stacks::service::deploy(&f.state, user, team, project, id)
+			.await
+			.map_err(|e| e.to_string())
+	};
+	run_job(deploy().await.unwrap().1).await.unwrap();
+	f.rule(Rule::AllowedRegistries, &["allowed.test"]).await;
+
+	let (_, restart) =
+		crate::stacks::service::restart_service(&f.state, user, team, project, id, "w")
+			.await
+			.unwrap();
+	run_job(restart).await.expect("the restart was refused");
+	// Crashed: a deploy of the same definition puts it back.
+	f.run_sql(
+		"UPDATE stack_services SET status = 'failed' WHERE stack_id = $1",
+		&[stack],
+	)
+	.await;
+	let (_, again) = deploy().await.expect("putting it back was refused");
+	run_job(again).await.expect("putting it back was refused");
+	assert_eq!(sent(&seen), 3);
+
+	// A changed one is a new deploy.
+	f.run_sql(
+		"UPDATE stacks SET compose_yaml = 'services:\n  w:\n    image: nginx:2\n' WHERE id = $1",
+		&[stack],
+	)
+	.await;
+	blocked(&deploy().await.unwrap_err(), Rule::AllowedRegistries);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_public_bucket_under_another_name_is_newly_public(db: PgPool) {
+	use crate::buckets::service::{Exposure, expose};
+	let f = Fx::new(db).await;
+	serve_agent(&f.state);
+	let (status, bucket) = f
+		.send(
+			"POST",
+			&format!("projects/{}/buckets", f.project),
+			json!({ "name": "assets", "size_limit_mb": 10, "server_id": f.server }),
+		)
+		.await;
+	assert!(status.is_success(), "{status} {bucket}");
+	let bucket = bucket["id"].as_i64().unwrap();
+	f.run_sql(
+		"UPDATE buckets SET public = 'api', domain = 'a.example.com' WHERE id = $1",
+		&[bucket],
+	)
+	.await;
+	f.rule(Rule::NoPublicDatabasePorts, &[]).await;
+	let to = async |domain: &str| {
+		let exposure = Exposure {
+			public: crate::buckets::Public::Api,
+			domain: domain.to_owned(),
+			prefix: String::new(),
+		};
+		expose(
+			&f.state,
+			f.user,
+			f.team(),
+			f.project(),
+			BucketId(bucket),
+			exposure,
+		)
+		.await
+		.map_err(|e| e.to_string())
+	};
+	blocked(
+		&to("b.example.com").await.unwrap_err(),
+		Rule::NoPublicDatabasePorts,
+	);
+	// Under the same name it is what it was; other checks may still say no.
+	let same = to("a.example.com").await;
+	assert!(
+		!same.as_ref().is_err_and(|e| e.contains(BLOCKED)),
+		"{same:?}"
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_database_from_a_template_is_known_under_any_name(db: PgPool) {
+	let f = Fx::new(db).await;
+	f.rule(Rule::NoPublicDatabasePorts, &[]).await;
+	// As a template deploy does: the stack keeps where it came from.
+	let create = async |name: &str, source: Option<&str>| {
+		let input = crate::stacks::service::CreateInput {
+			name: name.to_owned(),
+			server: crate::placement::Where::Server(ServerId(f.server)),
+			compose_yaml: "services:\n  couchdb:\n    image: registry.example.com/own/store\n    \
+				ports: [\"9999:9999\"]\n"
+				.to_owned(),
+			env: std::collections::BTreeMap::new(),
+			files: std::collections::BTreeMap::new(),
+			source: source.map(str::to_owned),
+			registry: None,
+			environment_id: None,
+			deploy: false,
+		};
+		crate::stacks::service::create(&f.state, f.user, f.team(), f.project(), input)
+			.await
+			.map(|_| ())
+			.map_err(|e| e.to_string())
+	};
+	create("own", None).await.unwrap();
+	let refused = create("known", Some("template:couchdb@latest"))
+		.await
+		.unwrap_err();
+	blocked(&refused, Rule::NoPublicDatabasePorts);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_fork_preview_never_holds_the_applications_passwords(db: PgPool) {
+	let f = Fx::new(db).await;
+	let app = f
+		.created(
+			"applications",
+			json!({ "name": "site", "slug": "site", "server_id": f.server,
+				"container_port": 80, "repo_url": "https://git.example.test/site.git" }),
+		)
+		.await;
+	f.save_access(app, "10.0.0.0/8", "").await.unwrap();
+	for user in ["ada", "bob"] {
+		crate::access_rules::service::set_password(
+			&f.db,
+			f.user,
+			f.team(),
+			f.project(),
+			ApplicationId(app),
+			user,
+			"long enough password",
+		)
+		.await
+		.unwrap();
+	}
+	let fork = preview_of(&f, app, 601, 1, true).await;
+	let own = preview_of(&f, app, 602, 2, false).await;
+
+	let users = async |copy: ApplicationId| -> Vec<(String, String)> {
+		sqlx::query_as(
+			"SELECT username, password_hash FROM access_users WHERE application_id = $1
+			ORDER BY username",
+		)
+		.bind(copy)
+		.fetch_all(&f.db)
+		.await
+		.unwrap()
+	};
+	let production = users(ApplicationId(app)).await;
+	assert_eq!(users(own.1).await, production);
+	let forked = users(fork.1).await;
+	assert_eq!(forked.len(), 1, "{forked:?}");
+	assert_eq!(forked[0].0, crate::previews::PREVIEW_USER);
+	let password = crate::previews::service::reveal_password(
+		&f.state,
+		f.user,
+		f.team(),
+		f.project(),
+		ApplicationId(app),
+		fork.0,
+	)
+	.await
+	.unwrap();
+	assert!(bcrypt::verify(&password, &forked[0].1).unwrap());
+	let allow: Vec<String> =
+		sqlx::query_scalar("SELECT allow_cidrs[1] FROM access_rules WHERE application_id = $1")
+			.bind(fork.1)
+			.fetch_all(&f.db)
+			.await
+			.unwrap();
+	assert_eq!(allow, ["10.0.0.0/8"]);
+
+	// The next deploy of each takes the rules as they are then.
+	crate::access_rules::service::remove_user(
+		&f.db,
+		f.user,
+		f.team(),
+		f.project(),
+		ApplicationId(app),
+		"bob",
+	)
+	.await
+	.unwrap();
+	for copy in [fork.1, own.1] {
+		crate::previews::protect_again(&f.state, copy)
+			.await
+			.unwrap();
+	}
+	assert_eq!(users(own.1).await, users(ApplicationId(app)).await);
+	let again = users(fork.1).await;
+	assert_eq!(again.len(), 1);
+	assert!(
+		bcrypt::verify(&password, &again[0].1).unwrap(),
+		"it changed"
+	);
+}
+
+/// Makes the preview of pull request `number` of `app`: its id and its application.
+async fn preview_of(
+	f: &Fx,
+	app: i64,
+	id: i64,
+	number: i64,
+	fork: bool,
+) -> (PreviewId, ApplicationId) {
+	sqlx::query(
+		"INSERT INTO previews (id, team_id, project_id, application_id, number, from_fork, state)
+		VALUES ($1, $2, $3, $4, $5::INTEGER, $6, 'queued')",
+	)
+	.bind(id)
+	.bind(f.team)
+	.bind(f.project)
+	.bind(app)
+	.bind(number)
+	.bind(fork)
+	.execute(&f.db)
+	.await
+	.unwrap();
+	let preview = crate::previews::find_by_id(&f.db, PreviewId(id))
+		.await
+		.unwrap()
+		.unwrap();
+	let found = f.found(app).await;
+	let settings = crate::previews::Settings {
+		enabled: true,
+		max_concurrent: 5,
+		..crate::previews::Settings::default()
+	};
+	assert!(
+		crate::previews::build::make(&f.state, &preview, &found, &settings)
+			.await
+			.unwrap()
+	);
+	let made = crate::previews::find_by_id(&f.db, PreviewId(id))
+		.await
+		.unwrap()
+		.unwrap();
+	(made.id, made.preview_application_id.unwrap())
+}
+
+/// Runs the backfill of the migration, as an upgrade does over what is already there.
+async fn upgrade(f: &Fx) {
+	let migration = include_str!("../../migrations/0143_policies.up.sql");
+	let backfill = &migration[migration.find("-- Backfill").unwrap()..];
+	sqlx::raw_sql(sqlx::AssertSqlSafe(backfill.to_owned()))
+		.execute(&f.db)
+		.await
+		.unwrap();
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn upgrading_remembers_everything_that_ran(db: PgPool) {
+	let f = Fx::new(db).await;
+	let crashed = f.app("crashed", "nginx:1").await;
+	let deployment =
+		deployments::insert(&f.db, ApplicationId(crashed), None, None, Some("nginx:1"))
+			.await
+			.unwrap();
+	f.run_sql(
+		"UPDATE deployments SET status = 'crashed' WHERE id = $1",
+		&[deployment.id.0],
+	)
+	.await;
+	// Internal when it was last deployed; made public and given another image since.
+	let edited = f.app("edited", "nginx:2").await;
+	let deployment = deployments::insert(&f.db, ApplicationId(edited), None, None, Some("nginx:1"))
 		.await
 		.unwrap();
 	f.run_sql(
-		"UPDATE deployments SET status = 'running' WHERE id = $1",
+		"UPDATE deployments SET status = 'running', deployed_config = '{\"source\": \"nginx:1\",
+			\"env\": {}, \"settings\": {\"domains\": \"not routed\"}}' WHERE id = $1",
 		&[deployment.id.0],
 	)
 	.await;
 	let database = f.database().await;
 	f.run_sql(
-		"UPDATE databases SET container_id = 'c', public_port = 15432 WHERE id = $1",
+		"UPDATE databases SET status = 'stopped' WHERE id = $1",
 		&[database],
 	)
 	.await;
-	let migration = include_str!("../../migrations/0143_policies.up.sql");
-	let backfill = migration.split_once("-- Backfill").unwrap().1;
-	let backfill = backfill.split_once("\nUPDATE").unwrap().1;
-	sqlx::raw_sql(sqlx::AssertSqlSafe(format!("UPDATE{backfill}")))
-		.execute(&f.db)
-		.await
-		.unwrap();
-	let ran: Vec<(String, Vec<String>)> =
-		sqlx::query_as("SELECT service, facts FROM policy_ran ORDER BY service")
+	let (_, model) = seed_model(&f.db, f.team, f.project, "own", "stopped", None).await;
+	let stack = f
+		.created(
+			"stacks",
+			json!({ "name": "s", "server_id": f.server,
+				"compose_yaml": "services:\n  Web_1:\n    image: nginx:1\n" }),
+		)
+		.await;
+	f.run_sql(
+		"UPDATE stack_services SET container_id = 'c' WHERE stack_id = $1",
+		&[stack],
+	)
+	.await;
+	let volume = f.host_volume().await;
+	f.run_sql(
+		"INSERT INTO buckets (id, environment_id, server_id, volume_id, name, size_limit_mb,
+			access_key_id, secret_key, rpc_secret, web_alias, status)
+		VALUES (78, $1, $2, $3, 'assets', 10, 'k', 'x', 'x', 'w', 'stopped')",
+		&[f.environment, f.server, volume],
+	)
+	.await;
+	// Made and never run.
+	f.app("fresh", "nginx:1").await;
+
+	upgrade(&f).await;
+
+	let ran: std::collections::BTreeMap<String, Vec<String>> =
+		sqlx::query_as("SELECT service, facts FROM policy_ran")
+			.fetch_all(&f.db)
+			.await
+			.unwrap()
+			.into_iter()
+			.collect();
+	let everything = vec!["*".to_owned()];
+	let expected = [
+		(format!("app-{crashed}"), everything.clone()),
+		(format!("app-{edited}"), vec!["image:nginx:1".to_owned()]),
+		("bucket-78".to_owned(), everything.clone()),
+		(format!("db-{database}"), everything.clone()),
+		(format!("model-{model}"), everything.clone()),
+		(format!("stack-{stack}-web-1"), everything),
+	];
+	assert_eq!(ran, expected.into_iter().collect());
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn what_ran_before_records_is_kept_once_and_recorded(db: PgPool) {
+	let f = Fx::new(db).await;
+	let seen = serve_agent(&f.state);
+	let app = f.app("shop", "nginx:1").await;
+	let (ran, result) = f.deploy(app).await;
+	result.unwrap();
+	f.run_sql("DELETE FROM policy_ran WHERE service LIKE 'app-%'", &[])
+		.await;
+	f.run_sql(
+		"UPDATE deployments SET policy_facts = NULL, policy_origin = NULL,
+			deployed_config = NULL",
+		&[],
+	)
+	.await;
+	upgrade(&f).await;
+	f.every_rule().await;
+
+	f.again(app, &ran).await.expect("restart");
+	f.moved(app, true).await.expect("failover");
+	assert_eq!(sent(&seen), 3);
+	let recorded: Vec<String> =
+		sqlx::query_scalar("SELECT unnest(facts) FROM policy_ran WHERE service = $1")
+			.bind(format!("app-{app}"))
 			.fetch_all(&f.db)
 			.await
 			.unwrap();
-	assert_eq!(
-		ran,
-		[
-			(
-				format!("app-{app}"),
-				vec!["image:nginx:1".to_owned(), "open".to_owned()]
-			),
-			(format!("db-{database}"), vec!["port:15432".to_owned()]),
-		]
-	);
+	assert!(!recorded.contains(&"*".to_owned()), "{recorded:?}");
 }

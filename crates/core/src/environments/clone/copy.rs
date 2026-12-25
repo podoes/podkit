@@ -148,7 +148,7 @@ pub async fn apply(
 			},
 		)
 		.await?;
-		copy_protection(&mut *conn, old.id, new.id).await?;
+		copy_protection(&mut *conn, old.id, new.id, true).await?;
 		// The clone builds the same archive as the original.
 		crate::uploads::store::copy_latest(&mut *conn, old.id, new.id).await?;
 		sqlx::query(
@@ -431,11 +431,12 @@ pub fn pair_of(pairs: &[Pair], kind: Kind, source: i64) -> Option<i64> {
 }
 
 /// The copy is reached as narrowly as its source: internal only, the same allow and deny
-/// lists, and the same basic-auth users with their passwords as stored.
-async fn copy_protection(
+/// lists, and (with `users`) the same basic-auth users with their passwords as stored.
+pub(crate) async fn copy_protection(
 	conn: &mut PgConnection,
 	from: ApplicationId,
 	to: ApplicationId,
+	users: bool,
 ) -> AppResult<()> {
 	sqlx::query(
 		"INSERT INTO access_rules (application_id, allow_cidrs, deny_cidrs, rate_average, \
@@ -448,13 +449,15 @@ async fn copy_protection(
 	.bind(from)
 	.execute(&mut *conn)
 	.await?;
-	sqlx::query(
-		"INSERT INTO access_users (application_id, username, password_hash) \
-		 SELECT $1, username, password_hash FROM access_users WHERE application_id = $2",
-	)
-	.bind(to)
-	.bind(from)
-	.execute(conn)
-	.await?;
+	if users {
+		sqlx::query(
+			"INSERT INTO access_users (application_id, username, password_hash) \
+			 SELECT $1, username, password_hash FROM access_users WHERE application_id = $2",
+		)
+		.bind(to)
+		.bind(from)
+		.execute(conn)
+		.await?;
+	}
 	Ok(())
 }

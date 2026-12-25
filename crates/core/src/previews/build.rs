@@ -328,6 +328,9 @@ pub async fn make(
 	.map(ApplicationId)
 	.ok_or(ServerError::Internal)?;
 
+	// A fork's preview must not hold the application's passwords, from the start.
+	super::protect(s, &mut tx, preview.id, (app.id, new_app), preview.from_fork).await?;
+
 	// The address is `pr-<n>-<app>`, and the container is capped below production's.
 	sqlx::query(
 		"UPDATE applications SET name = $2, slug = $3, memory_limit_mb = $4, cpu_limit = $5 WHERE id = $1",

@@ -134,7 +134,8 @@ pub async fn of(
 	Ok(done(current(db, app).await?))
 }
 
-/// Records where the image of a deployment that ran came from.
+/// Records where the image of a deployment comes from, as soon as that is decided: a later
+/// rollback to it is judged by this, whether it came up or not.
 ///
 /// # Errors
 /// Database failures only.
@@ -145,4 +146,43 @@ pub async fn record(db: &PgPool, id: DeploymentId, facts: &[String]) -> Result<(
 		.execute(db)
 		.await?;
 	Ok(())
+}
+
+/// Records what the container of a deployment ran with.
+///
+/// # Errors
+/// Database failures only.
+pub async fn record_facts(
+	db: &PgPool,
+	id: DeploymentId,
+	facts: &[String],
+) -> Result<(), sqlx::Error> {
+	sqlx::query("UPDATE deployments SET policy_facts = $2 WHERE id = $1")
+		.bind(id.0)
+		.bind(facts)
+		.execute(db)
+		.await?;
+	Ok(())
+}
+
+/// What the deployment `deployment` goes back to ran with: the last one of the application
+/// that ran the same image.
+///
+/// # Errors
+/// Database failures only.
+pub async fn ran_before(db: &PgPool, deployment: &Deployment) -> Result<Vec<String>, sqlx::Error> {
+	let Some(tag) = &deployment.image_tag else {
+		return Ok(Vec::new());
+	};
+	let facts: Option<Vec<String>> = sqlx::query_scalar(
+		"SELECT policy_facts FROM deployments
+		WHERE application_id = $1 AND image_tag = $2 AND id <> $3 AND policy_facts IS NOT NULL
+		ORDER BY id DESC LIMIT 1",
+	)
+	.bind(deployment.application_id)
+	.bind(tag)
+	.bind(deployment.id.0)
+	.fetch_optional(db)
+	.await?;
+	Ok(facts.unwrap_or_default())
 }

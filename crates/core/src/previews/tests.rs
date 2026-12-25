@@ -1889,6 +1889,7 @@ async fn previews_comment_is_made_once_edited_after_and_made_again_if_deleted(db
 #[test]
 fn previews_comment_texts_say_what_is_going_on_and_clip_reasons() {
 	let mut p = Preview {
+		has_password: false,
 		id: PreviewId(1),
 		team_id: TeamId(1),
 		project_id: ProjectId(1),

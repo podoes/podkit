@@ -39,8 +39,8 @@ async fn remember(
 	spec: &DeploySpec,
 	origin: &[String],
 ) -> Result<(), sqlx::Error> {
-	policies::origin::record(&state.db, deployment, origin).await?;
-	policies::ran(&state.db, spec, Some(origin)).await
+	let facts = policies::ran(&state.db, spec, Some(origin)).await?;
+	policies::origin::record_facts(&state.db, deployment, &facts).await
 }
 
 /// Pulls `pin`, the digest that ran, instead of the tag the application names now. The
@@ -117,6 +117,19 @@ pub async fn run(
 	let origin = policies::origin::of(&state.db, &application, &deployment, moved)
 		.await
 		.map_err(|e| db_failure(&e))?;
+	policies::origin::record(&state.db, deployment.id, &origin.facts)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	// What a re-run goes back to is read before this deployment names an image of its own.
+	let keep = if rerun {
+		Some(
+			policies::origin::ran_before(&state.db, &deployment)
+				.await
+				.map_err(|e| db_failure(&e))?,
+		)
+	} else {
+		None
+	};
 	// Decided before the build, which names an image for a deployment that had none.
 	let runs_predeploy = predeploy::applies(
 		&state.db,
@@ -162,6 +175,9 @@ pub async fn run(
 	// on another server, the image is moved here first, the way a remote build's is.
 	bring_promoted_image(state, team, &deployment, &server, cancel, log).await?;
 
+	previews::protect_again(state, application.id)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	let (mut spec, notes) = build_spec(state, &application, &deployment, &server).await?;
 	let configured = predeploy::settings(&state.db, application.id)
 		.await
@@ -199,7 +215,8 @@ pub async fn run(
 		*path = at;
 		_staged = Some(guard);
 	}
-	let admitted = crate::quotas::guard::app(&state.db, team, &spec, &origin.facts, rerun).await;
+	let admitted =
+		crate::quotas::guard::app(&state.db, team, &spec, &origin.facts, keep.as_deref()).await;
 	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
 		warn!(server = %server.id, "failed to start deploy stream: {e}");
