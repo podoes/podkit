@@ -11,16 +11,21 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input as TextInput, SelectField};
+use chadcn_components::icon as icons;
+use chadcn_components::menu::Item;
 use datastar::axum::ReadSignals;
 use datastar::consts::ElementPatchMode;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 
-use crate::components::{
-	CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, button_class, card, card_content,
-	card_section, dialog, dialog_cancel, icon, log_viewer,
-};
+use crate::components::{Tone, icon, log_viewer};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::live::job_log;
@@ -40,7 +45,7 @@ use podkit_core::ids::{BackupTargetId, CloneId, EnvironmentId, ProjectId, TeamId
 use podkit_core::state::AppState;
 use podkit_core::volume_backups;
 
-pub const DIALOG_ID: &str = "environment-clone";
+pub const DIALOG_ID: Id<'static> = Id::new("environment-clone");
 
 fn base(team: TeamId, project: ProjectId) -> String {
 	format!("/teams/{team}/projects/{project}/environments")
@@ -169,17 +174,15 @@ fn preview_plan(plan: &Plan) -> Markup {
 }
 
 /// The "Clone environment" item of the environment menu.
-pub fn menu_item(class: &str) -> Markup {
+pub fn menu_item() -> Item<'static> {
 	let fallback = format!(
 		"$_error = ''; el.commandForElement || document.getElementById({}).showModal()",
-		js_string(DIALOG_ID)
+		js_string(DIALOG_ID.as_str())
 	);
-	html! {
-		button type="button" class=(class) command="show-modal" commandfor=(DIALOG_ID)
-			"data-on:click"=(fallback) {
-			(icon("copy")) "Clone environment"
-		}
-	}
+	Item::button("Clone environment")
+		.icon(icons::COPY)
+		.opens(DIALOG_ID)
+		.attr("data-on:click", fallback)
 }
 
 /// The dialog. `source` is the environment in view; its id travels in the page's `envId`.
@@ -201,93 +204,90 @@ pub async fn clone_dialog(
 		"@post({})",
 		js_string(&format!("{}/clone/preview", base(ctx.team.id, project)))
 	);
-	dialog(
-		DIALOG_ID,
-		&format!("Clone {source_name}"),
-		Some(&format!(
-			"Copy {source_name} into a new environment of this project: the same applications, databases, stacks and models, under their own names."
-		)),
-		&html! {
-			form id="environment-clone-form" class="flex flex-col gap-4" "data-on:submit"=(post)
-				"data-on:input__debounce.300ms"=(preview) "data-on:change__debounce.300ms"=(preview) {
-				label class=(LABEL) {
-					"New environment"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus
-						name="clone-name" placeholder="e.g. Staging" "data-bind"="cloneName"
-						"data-on:input"="$cloneSlug = $cloneName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
+	let slugged = "$cloneSlug = $cloneName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
+	let option = |label: &'static str, name: &'static str, signal: &'static str, help: &'static str| {
+		Checkbox::new(Label(label), name)
+			.help(help)
+			.attr("data-bind", signal)
+	};
+	let target_ids: Vec<(String, &str)> = destinations
+		.iter()
+		.map(|(target, name)| (target.0.to_string(), name.as_str()))
+		.collect();
+	let target = target_ids.iter().fold(
+		SelectField::new(Label("Backup destination"), "clone-target")
+			.option("", "Choose a destination")
+			.attr("data-bind", "cloneTarget"),
+		|select, (value, name)| select.option(value, name),
+	);
+	let body = html! {
+		form id="environment-clone-form" class="flex flex-col gap-4" "data-on:submit"=(post)
+			"data-on:input__debounce.300ms"=(preview) "data-on:change__debounce.300ms"=(preview) {
+			(TextInput::new(Label("New environment"), "clone-name")
+				.required()
+				.autocomplete("off")
+				.placeholder("e.g. Staging")
+				.attr("maxlength", 60)
+				.flag("autofocus")
+				.attr("data-bind", "cloneName")
+				.attr("data-on:input", slugged))
+			(TextInput::new(Label("Slug"), "clone-slug")
+				.required()
+				.autocomplete("off")
+				.placeholder("e.g. staging")
+				.class("font-mono")
+				.help(html! { "Added to the end of every name, slug and default domain: " code class="font-mono" { "shop-staging" } "." })
+				.attr("maxlength", 60)
+				.attr("data-bind", "cloneSlug"))
+			// Everything of the environment is copied; there is nothing to untick.
+			div class="ui-clone-what" {
+				p id="clone-what" class="ui-clone-what-h" { "Copy" }
+				ul aria-labelledby="clone-what" {
+					li { (icon("check")) "Apps and their settings" }
+					li { (icon("check")) "Databases, stacks and models" }
+					li { (icon("check")) "Volumes and variables" }
+					li { (icon("check")) "External resources" }
+					li class="ui-clone-later" { (icon("minus")) "Storage buckets are not copied" }
 				}
-				label class=(LABEL) {
-					"Slug"
-					input class={ (INPUT) " font-mono" } type="text" required maxlength="60" autocomplete="off"
-						name="clone-slug" placeholder="e.g. staging" "data-bind"="cloneSlug";
-					span class="cn-help" { "Added to the end of every name, slug and default domain: " code class="font-mono" { "shop-staging" } "." }
-				}
-				// Everything of the environment is copied; there is nothing to untick.
-				div class="ui-clone-what" {
-					p id="clone-what" class="ui-clone-what-h" { "Copy" }
-					ul aria-labelledby="clone-what" {
-						li { (icon("check")) "Apps and their settings" }
-						li { (icon("check")) "Databases, stacks and models" }
-						li { (icon("check")) "Volumes and variables" }
-						li { (icon("check")) "External resources" }
-						li class="ui-clone-later" { (icon("minus")) "Storage buckets are not copied" }
-					}
-				}
-				fieldset class="ui-clone-options" {
-					legend { "Options" }
-					label class="ui-check" {
-						input type="checkbox" class=(CHECKBOX) name="clone-blank" "data-bind"="cloneBlank";
-						span {
-							span class="ui-check-title" { "Leave secret values blank" }
-							span class="cn-help" { "Variable names are kept; their values and the stored git and registry logins are not copied." }
-						}
-					}
-					label class="ui-check" {
-						input type="checkbox" class=(CHECKBOX) name="clone-data" "data-bind"="cloneData";
-						span {
-							span class="ui-check-title" { "Copy the data too" }
-							span class="cn-help" { "Databases are dumped and restored, volumes copied, through a backup destination. The source keeps running." }
-						}
-					}
-					div class="flex flex-col gap-1" "data-show"="$cloneData" style="display: none" {
-						label class=(LABEL) {
-							"Backup destination"
-							select class=(SELECT) name="clone-target" "data-bind"="cloneTarget" {
-								button { selectedcontent {} }
-								option value="" { "Choose a destination" }
-								@for (target, name) in &destinations {
-									option value=(target.0) { (name) }
-								}
-							}
-						}
-						@if destinations.is_empty() {
-							span class="cn-help" {
-								"There is no destination yet. "
-								@if can_add_destination {
-									a class="ui-link" href={ "/teams/" (ctx.team.id) "/backup-targets" } { "Add an S3 destination" }
-									" first."
-								}
-							}
-						}
-					}
-					label class="ui-check" {
-						input type="checkbox" class=(CHECKBOX) name="clone-deploy" "data-bind"="cloneDeploy";
-						span {
-							span class="ui-check-title" { "Deploy after cloning" }
-							span class="cn-help" { "Deploy the applications and stacks and start the models. Otherwise nothing runs until you do." }
-						}
-					}
-				}
-				(preview_note("Name the environment to see what will be created."))
-				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="environment-clone-form" class=(button_class(Variant::Default, Size::Md))
-				data-busy-label="Cloning\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Clone" }
-		},
-	)
+			fieldset class="ui-clone-options" {
+				legend { "Options" }
+				(option("Leave secret values blank", "clone-blank", "cloneBlank", "Variable names are kept; their values and the stored git and registry logins are not copied."))
+				(option("Copy the data too", "clone-data", "cloneData", "Databases are dumped and restored, volumes copied, through a backup destination. The source keeps running."))
+				div class="flex flex-col gap-1" "data-show"="$cloneData" style="display: none" {
+					(target)
+					@if destinations.is_empty() {
+						span class="cn-help" {
+							"There is no destination yet. "
+							@if can_add_destination {
+								a class="ui-link" href={ "/teams/" (ctx.team.id) "/backup-targets" } { "Add an S3 destination" }
+								" first."
+							}
+						}
+					}
+				}
+				(option("Deploy after cloning", "clone-deploy", "cloneDeploy", "Deploy the applications and stacks and start the models. Otherwise nothing runs until you do."))
+			}
+			(preview_note("Name the environment to see what will be created."))
+			(form_error())
+		}
+	};
+	Dialog::new(DIALOG_ID, &format!("Clone {source_name}"))
+		.description(&format!(
+			"Copy {source_name} into a new environment of this project: the same applications, databases, stacks and models, under their own names."
+		))
+		.body(body)
+		.footer(html! {
+			(Button::new("Cancel").closes(DIALOG_ID))
+			(Button::new("Clone")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "environment-clone-form")
+				.attr("data-busy-label", "Cloning\u{2026}")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
+		})
+		.render()
 }
 
 // --- the requests -----------------------------------------------------------------------------
@@ -488,15 +488,9 @@ async fn clone_page(
 					p class="ui-lede" { "The configuration is copied. Databases start, data is copied and resources are deployed as the options asked." }
 				}
 			}
-			(card(&html! {
-				(card_section("Progress", None, None))
-				(card_content(&progress_region(&ctx, project, &clone)))
-			}))
+			(Card::new().flush().title("Progress").body(progress_region(&ctx, project, &clone)))
 			@if clone.job_id.is_some() {
-				(card(&html! {
-					(card_section("Log", None, None))
-					(card_content(&log_viewer("clone-log", "Clone log", &log_url)))
-				}))
+				(Card::new().flush().title("Log").body(log_viewer("clone-log", "Clone log", &log_url)))
 			}
 		}
 	};

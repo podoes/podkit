@@ -184,3 +184,6 @@ a.ui-cv-conn-n:hover { text-decoration: underline; }
 /* The network a node is on, on its top edge: a moved node may lie over another frame. */
 .ui-cv-tag { position: absolute; inset-block-start: -0.55rem; inset-inline-end: var(--s-4); max-inline-size: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 var(--s-2); border: var(--bw) solid var(--border-strong); border-radius: var(--r-sm); background-color: var(--card); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1rem; }
 [data-lod="overview"] .ui-cv-tag { display: none; }
+
+/* Cards whose own class lays out their parts: the body wrapper takes no part in it. */
+.cn-card-flush:is(.ui-proj, .ui-attn, .ui-res-chart, .ui-res-mem, .ui-res-activity, .ui-res-panel, .ui-up) > .cn-card-body { display: contents; }
