@@ -37,8 +37,9 @@ use podkit_core::ids::{
 };
 use podkit_core::projects::overview::{ResourceKind, ResourceStatus};
 use podkit_core::projects::{self, Project};
-use podkit_core::servers::{self, ServerStatus};
+use podkit_core::servers::{self, Server, ServerStatus};
 use podkit_core::state::AppState;
+use podkit_core::volume_sources::Offer;
 use podkit_core::volumes::VolumeKind;
 use podkit_core::volumes::service as volumes;
 
@@ -91,6 +92,48 @@ pub(crate) fn rows(team: TeamId, project: ProjectId, shown: &[&Bucket]) -> Marku
 				}
 				p class="ui-res-sub" { span { "Storage bucket \u{b7} " (b.space()) } }
 				(status_badge(ResourceStatus::Bucket(b.status), false))
+			}
+		}
+	}
+}
+
+/// Where the bucket's data goes: a new volume, or one that nothing mounts.
+fn data_fields(offers: &[Offer], servers: &[Server], free: &[volumes::Summary]) -> Markup {
+	html! {
+		(radio_cards("Data lives on", &html! {
+			(radio_card("data", "new", "A new volume", Some("Created with the bucket."), true, Some("bk_data")))
+			(radio_card("data", "existing", "An existing volume", Some("One that nothing else mounts."), false, Some("bk_data")))
+		}))
+		div class="flex flex-col gap-4" data-show="$bk_data === 'new'" {
+			label class=(LABEL) {
+				"Volume source"
+				select class=(SELECT) "data-bind"="bk_source" {
+					button type="button" { selectedcontent {} }
+					option value="" { "Podman volumes on the server" }
+					@for o in offers {
+						@if !o.read_only { option value=(o.id.to_string()) { (o.name) " on " (o.server) } }
+					}
+				}
+				span class="ui-hint" { "Optional. Sources an admin registered." }
+			}
+			label class=(LABEL) data-show="$bk_source === ''" {
+				"Server"
+				select class=(SELECT) "data-bind"="bk_server" {
+					button type="button" { selectedcontent {} }
+					@for server in servers { option value=(server.id.0.to_string()) { (server.name) } }
+				}
+			}
+			label class=(LABEL) data-show="$bk_source !== ''" style="display: none" {
+				"Folder in the source"
+				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" "data-bind"="bk_subpath";
+			}
+		}
+		label class=(LABEL) data-show="$bk_data === 'existing'" style="display: none" {
+			"Volume"
+			select class=(SELECT) "data-bind"="bk_volume" {
+				button type="button" { selectedcontent {} }
+				option value="" { "Choose a volume" }
+				@for v in free { option value=(v.volume.id.to_string()) { (v.volume.label) } }
 			}
 		}
 	}
@@ -164,42 +207,7 @@ async fn new_page(
 							}
 							span class="ui-hint" { "The engine refuses uploads beyond it. It counts in full against the team's disk quota." }
 						}
-						(radio_cards("Data lives on", &html! {
-							(radio_card("data", "new", "A new volume", Some("Created with the bucket."), true, Some("bk_data")))
-							(radio_card("data", "existing", "An existing volume", Some("One that nothing else mounts."), false, Some("bk_data")))
-						}))
-						div class="flex flex-col gap-4" data-show="$bk_data === 'new'" {
-							label class=(LABEL) {
-								"Volume source"
-								select class=(SELECT) "data-bind"="bk_source" {
-									button type="button" { selectedcontent {} }
-									option value="" { "Podman volumes on the server" }
-									@for o in &offers {
-										@if !o.read_only { option value=(o.id.to_string()) { (o.name) " on " (o.server) } }
-									}
-								}
-								span class="ui-hint" { "Optional. Sources an admin registered." }
-							}
-							label class=(LABEL) data-show="$bk_source === ''" {
-								"Server"
-								select class=(SELECT) "data-bind"="bk_server" {
-									button type="button" { selectedcontent {} }
-									@for server in &servers { option value=(server.id.0.to_string()) { (server.name) } }
-								}
-							}
-							label class=(LABEL) data-show="$bk_source !== ''" style="display: none" {
-								"Folder in the source"
-								input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" "data-bind"="bk_subpath";
-							}
-						}
-						label class=(LABEL) data-show="$bk_data === 'existing'" style="display: none" {
-							"Volume"
-							select class=(SELECT) "data-bind"="bk_volume" {
-								button type="button" { selectedcontent {} }
-								option value="" { "Choose a volume" }
-								@for v in &free { option value=(v.volume.id.to_string()) { (v.volume.label) } }
-							}
-						}
+						(data_fields(&offers, &servers, &free))
 						(notice(
 							BannerKind::Info,
 							&html! { "Private by default: reachable only on the network of " (at.env.name) ". Public access is turned on later, from the bucket's page." },

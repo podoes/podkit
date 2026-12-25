@@ -233,10 +233,11 @@ pub fn state_word(kind: ResourceKind, state: NavState) -> Option<&'static str> {
 		// A volume does not run: it is never busy.
 		(NavState::Quiet, _)
 		| (NavState::Busy, ResourceKind::Volume | ResourceKind::External | ResourceKind::Domain) => None,
-		(NavState::Busy, ResourceKind::Bucket) => Some("Starting"),
 		(NavState::Failed, _) => Some("Failed"),
 		(NavState::Busy, ResourceKind::Application | ResourceKind::Stack) => Some("Deploying"),
-		(NavState::Busy, ResourceKind::Database | ResourceKind::Model) => Some("Starting"),
+		(NavState::Busy, ResourceKind::Database | ResourceKind::Model | ResourceKind::Bucket) => {
+			Some("Starting")
+		}
 	}
 }
 
