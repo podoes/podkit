@@ -181,7 +181,10 @@ const control = (el) => {
 };
 /* The label in the present tense, where the button gives one. */
 const relabel = (b) => {
-	const text = [...b.childNodes].reverse().find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+	const words = (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim();
+	// chadcn's button keeps its label in a span of its own.
+	const label = b.matches(".cn-button") && b.querySelector(":scope > span");
+	const text = [...(label || b).childNodes].reverse().find(words);
 	if (!b.dataset.busyLabel || !text) return () => {};
 	const was = text.textContent;
 	text.textContent = b.dataset.busyLabel;

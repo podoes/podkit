@@ -28,6 +28,7 @@ const SCRIPTS: &[&str] = &[
 	"confirm_dialog",
 	"dialog",
 	"field",
+	"file_drop",
 	"menu",
 	"save_bar",
 	"sidebar",
