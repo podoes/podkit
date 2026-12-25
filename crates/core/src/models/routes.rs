@@ -20,21 +20,30 @@ use crate::auth::permission::{Action, Resource};
 use crate::environments::EnvironmentFilter;
 use crate::error::AppResult;
 use crate::ids::{EnvironmentId, ModelFileId, ModelId, ProjectId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 use proto::GpuVendor;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/engines", get(engines_catalog))
-		.route("/{model_id}", get(show).delete(remove))
-		.route("/{model_id}/start", post(start))
-		.route("/{model_id}/stop", post(stop))
-		.route("/{model_id}/restart", post(restart))
-		.route("/{model_id}/logs", get(logs))
+		.route("/", post(api!(create => .status(202))).get(api!(list)))
+		.route("/engines", get(api!(engines_catalog)))
+		.route(
+			"/{model_id}",
+			get(api!(show)).delete(api!(remove => .status(202))),
+		)
+		.route("/{model_id}/start", post(api!(start => .status(202))))
+		.route("/{model_id}/stop", post(api!(stop => .status(202))))
+		.route("/{model_id}/restart", post(api!(restart => .status(202))))
+		.route(
+			"/{model_id}/logs",
+			get(api!(opaque logs => .sse::<crate::applications::routes::ContainerLogLine>())),
+		)
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ModelsCreateRequest"))]
 struct CreateRequest {
 	name: String,
 	/// The downloaded files to serve; the model runs on their server.
@@ -62,6 +71,7 @@ struct CreateRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ModelResponse {
 	id: ModelId,
 	project_id: ProjectId,
@@ -121,6 +131,7 @@ impl From<Model> for ModelResponse {
 type Accepted = AppResult<(StatusCode, Json<ModelResponse>)>;
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct EngineInfo {
 	engine: EngineKind,
 	label: &'static str,
@@ -273,6 +284,8 @@ async fn remove(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ModelsLogsParams"))]
 struct LogsParams {
 	#[serde(default = "default_tail")]
 	tail: u32,

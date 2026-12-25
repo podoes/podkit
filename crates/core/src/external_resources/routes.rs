@@ -10,15 +10,20 @@ use crate::auth::AuthUser;
 use crate::environments::EnvironmentFilter;
 use crate::error::AppResult;
 use crate::ids::{ExternalResourceId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{external_id}", get(one).patch(update).delete(remove))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route(
+			"/{external_id}",
+			get(api!(one)).patch(api!(update)).delete(api!(remove)),
+		)
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeleteExternalResponse {
 	pub id: ExternalResourceId,
 }

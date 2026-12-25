@@ -62,6 +62,7 @@ pub struct Issue {
 
 /// Something ignored or approximated; the stack still deploys.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Warning {
 	/// The service the key belongs to; `None` for top-level keys.
 	pub service: Option<String>,

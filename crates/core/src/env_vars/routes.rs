@@ -10,17 +10,22 @@ use crate::auth::AuthUser;
 use crate::auth::tokens::Scope;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, EnvVarId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(upsert).get(list))
-		.route("/bulk", post(bulk))
-		.route("/resolved", get(resolved))
-		.route("/{env_var_id}", delete(remove))
+		.route("/", post(api!(upsert)).get(api!(list)))
+		.route("/bulk", post(api!(bulk)))
+		.route(
+			"/resolved",
+			get(api!(opaque resolved => .json::<ResolvedEnvResponse>())),
+		)
+		.route("/{env_var_id}", delete(api!(remove)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct UpsertEnvVarRequest {
 	pub key: String,
 	pub value: String,
@@ -30,6 +35,7 @@ pub struct UpsertEnvVarRequest {
 /// Redact-on-read applies the same way `webhook_secret`/deploy keys do:
 /// the plaintext round-trips out exactly once, at write time.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EnvVarResponse {
 	pub id: EnvVarId,
 	pub application_id: ApplicationId,
@@ -47,6 +53,7 @@ impl From<&EnvVarKey> for EnvVarResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeleteEnvVarResponse {
 	pub id: EnvVarId,
 }
@@ -65,6 +72,7 @@ pub async fn upsert(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct BulkEnvVarRequest {
 	/// `.env` text: `KEY=value` lines, `#` comments, optional `export ` and quotes.
 	pub text: String,
@@ -72,12 +80,14 @@ pub struct BulkEnvVarRequest {
 
 /// A line of the text that was skipped: its number and what is wrong, never its content.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct BulkLineError {
 	pub line: usize,
 	pub message: &'static str,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct BulkEnvVarResponse {
 	/// How many variables were set (created or replaced).
 	pub saved: usize,
@@ -119,6 +129,7 @@ pub async fn list(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ResolvedEnvResponse {
 	pub variables: std::collections::BTreeMap<String, String>,
 	/// Names left out: they read a secret provider, which only a deploy does.

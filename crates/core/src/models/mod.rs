@@ -32,6 +32,7 @@ pub const SLUG_CONSTRAINT: &str = "models_slug_key";
 
 /// Lifecycle state of a model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum ModelStatus {

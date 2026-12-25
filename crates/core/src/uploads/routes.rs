@@ -11,10 +11,11 @@ use crate::auth::AuthUser;
 use crate::deployments::DeploymentResponse;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-	Router::new().route("/", post(create))
+	Router::new().route("/", post(api!(create => .status(202))))
 }
 
 async fn create(

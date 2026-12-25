@@ -15,26 +15,36 @@ use super::{Sandbox, templates::TEMPLATES, templates::Template};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{SandboxId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(create))
-		.route("/templates", get(templates))
-		.route("/runtimes", get(runtimes).put(put_runtimes))
-		.route("/{sandbox_id}", get(one).delete(remove))
-		.route("/{sandbox_id}/kill", post(kill))
-		.route("/{sandbox_id}/extend", post(extend))
-		.route("/{sandbox_id}/exec", post(exec))
-		.route("/{sandbox_id}/exec/stream", get(super::stream::open))
+		.route("/", get(api!(list)).post(api!(create => .status(201))))
+		.route("/templates", get(api!(templates)))
+		.route("/runtimes", get(api!(runtimes)).put(api!(put_runtimes)))
+		.route(
+			"/{sandbox_id}",
+			get(api!(one)).delete(api!(remove => .status(204))),
+		)
+		.route("/{sandbox_id}/kill", post(api!(kill)))
+		.route("/{sandbox_id}/extend", post(api!(extend)))
+		.route("/{sandbox_id}/exec", post(api!(exec)))
+		.route(
+			"/{sandbox_id}/exec/stream",
+			get(api!(opaque super::stream::open => .authenticated())),
+		)
 		.route(
 			"/{sandbox_id}/file",
-			put(write)
-				.get(read)
+			put(api!(write => .status(204)))
+				.get(api!(opaque read => .download("application/octet-stream")))
 				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
 		)
-		.route("/{sandbox_id}/files", get(files))
-		.route("/{sandbox_id}/network", get(network).put(put_network))
+		.route("/{sandbox_id}/files", get(api!(files)))
+		.route(
+			"/{sandbox_id}/network",
+			get(api!(network)).put(api!(put_network)),
+		)
 }
 
 fn caller(user: AuthUser) -> Caller {
@@ -72,6 +82,7 @@ async fn templates(
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 struct Runtimes {
 	/// The classes the team is limited to; empty for any.
@@ -150,6 +161,7 @@ async fn put_network(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 struct Extend {
 	idle_timeout_s: i32,
@@ -176,6 +188,8 @@ async fn exec(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SandboxesAt"))]
 struct At {
 	path: String,
 }

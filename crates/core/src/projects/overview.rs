@@ -27,6 +27,7 @@ use crate::{scope, servers};
 /// The kinds of thing an environment holds. A volume has no run status: it is listed beside
 /// the others, not among them ([`environment_view`] leaves it out).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub enum ResourceKind {
 	Application,
 	Database,

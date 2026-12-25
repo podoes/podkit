@@ -8,13 +8,14 @@ use tower_http::compression::predicate::{Predicate, SizeAbove};
 #[cfg(feature = "cloud")]
 use crate::billing;
 use crate::error::AppResult;
+use crate::openapi::api;
 use crate::state::AppState;
 use crate::{
 	admin, applications, audit, auth, auto_update, avatars, backups, buckets, bundle, canary,
 	catalog, cloudflare, control_plane_backup, cron, databases, deployments, dns_providers,
 	domains, edge, egress, env_vars, environments, external_resources, failover, git_providers,
 	iac, importers, links, log_search, logos, mcp, mcp_servers, members, metrics, model_files,
-	models, moves, networks, notifications, predeploy, presets, projects, quadlet, quotas,
+	models, moves, networks, notifications, openapi, predeploy, presets, projects, quadlet, quotas,
 	registries, request_log, sandboxes, scanning, secret_providers, servers, sleep, ssh_keys,
 	stacks, tailscale, teams, templates, terminal, uploads, uptime, volume_backups, volume_sources,
 	volumes, webhooks,
@@ -266,7 +267,8 @@ pub async fn routes_with(
 		.merge(logos::router())
 		.merge(git_providers::public_router())
 		.merge(avatars::public_router())
-		.route("/health", get(health))
+		.merge(openapi::router())
+		.route("/health", get(api!(health)))
 		.nest("/api/v1", api)
 		.nest("/webhooks", webhooks::router());
 	// The billing provider's callback: public, the provider checks its own signature.

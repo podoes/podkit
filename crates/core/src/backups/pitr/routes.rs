@@ -15,15 +15,17 @@ use super::{BaseBackup, BaseStatus};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(overview))
-		.route("/restore", post(restore))
+		.route("/", get(api!(overview)))
+		.route("/restore", post(api!(restore => .status(202))))
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct BaseBackupResponse {
 	id: i64,
 	status: BaseStatus,
@@ -57,6 +59,7 @@ impl From<&BaseBackup> for BaseBackupResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct OverviewResponse {
 	enabled: bool,
 	base_schedule: String,
@@ -85,6 +88,7 @@ async fn overview(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RestoreRequest {
 	/// RFC 3339, such as `2026-12-06T10:15:00Z`.
 	target_time: String,
@@ -93,6 +97,8 @@ struct RestoreRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BackupsPitrRestoreResponse"))]
 struct RestoreResponse {
 	/// The new database; poll it until `status` leaves `pending`.
 	database_id: DatabaseId,

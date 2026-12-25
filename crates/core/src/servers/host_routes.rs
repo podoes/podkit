@@ -16,19 +16,35 @@ use crate::auth::permission::Action;
 use crate::auth::{AuthUser, SessionToken};
 use crate::error::AppResult;
 use crate::ids::{ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 use crate::terminal::service::Caller;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/containers", get(list))
-		.route("/containers/{container}", get(inspect).delete(remove))
-		.route("/containers/{container}/logs", get(logs))
-		.route("/containers/{container}/start", post(start))
-		.route("/containers/{container}/stop", post(stop))
-		.route("/containers/{container}/restart", post(restart))
-		.route("/reclaimable", get(reclaimable))
-		.route("/prune", post(prune))
+		.route("/containers", get(api!(list)))
+		.route(
+			"/containers/{container}",
+			get(api!(inspect)).delete(api!(remove => .status(204))),
+		)
+		.route(
+			"/containers/{container}/logs",
+			get(api!(opaque logs => .sse::<crate::applications::routes::ContainerLogLine>())),
+		)
+		.route(
+			"/containers/{container}/start",
+			post(api!(start => .status(204))),
+		)
+		.route(
+			"/containers/{container}/stop",
+			post(api!(stop => .status(204))),
+		)
+		.route(
+			"/containers/{container}/restart",
+			post(api!(restart => .status(204))),
+		)
+		.route("/reclaimable", get(api!(reclaimable)))
+		.route("/prune", post(api!(prune)))
 }
 
 fn caller(user: AuthUser) -> Caller {
@@ -47,6 +63,7 @@ async fn list(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RevealParams {
 	#[serde(default)]
 	reveal: bool,
@@ -64,6 +81,8 @@ async fn inspect(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ServersHostRoutesLogsParams"))]
 struct LogsParams {
 	#[serde(default = "default_tail")]
 	tail: u32,
@@ -138,6 +157,7 @@ async fn reclaimable(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct PruneBody {
 	/// Image ids as the preview listed them.
 	#[serde(default)]

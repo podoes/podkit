@@ -19,24 +19,52 @@ use crate::auth::AuthUser;
 use crate::auth::tokens::Scope;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct Refused {
+	error: String,
+	plan: super::plan::Plan,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct PlannedProjects {
+	projects: Vec<super::service::ProjectPlan>,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct MadeProjects {
+	projects: Vec<super::service::Imported>,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct RefusedProjects {
+	error: String,
+	projects: Vec<super::service::ProjectPlan>,
+}
 
 /// Under `/teams/{team_id}/projects/{project_id}`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/export", get(export))
-		.route("/plan", post(plan))
-		.route("/apply", post(apply))
+		.route("/export", get(api!(opaque export => .download("application/toml"))))
+		.route("/plan", post(api!(opaque plan => .upload("application/toml").json::<super::plan::Plan>())))
+		.route("/apply", post(api!(opaque apply => .upload("application/toml").json::<super::service::Applied>().also::<super::service::Applied>(409).also::<Refused>(422))))
 }
 
 /// Under `/teams/{team_id}/import`.
 pub fn import_router() -> Router<AppState> {
 	Router::new()
-		.route("/plan", post(import_plan))
-		.route("/apply", post(import_apply))
+		.route("/plan", post(api!(opaque import_plan => .upload("application/toml").json::<PlannedProjects>())))
+		.route("/apply", post(api!(opaque import_apply => .upload("application/toml").json::<MadeProjects>().also::<MadeProjects>(409).also::<RefusedProjects>(422))))
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Flags {
 	#[serde(default)]
 	prune: Option<bool>,

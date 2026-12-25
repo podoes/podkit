@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 use crate::audit;
 use crate::auth::tokens::{self, PREFIX};
 use crate::error::ServerError;
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// The JSON API router, with its state, that tool calls are sent through.
@@ -55,7 +56,14 @@ pub fn tool_names() -> Vec<(String, bool)> {
 /// takes API tokens (a session is a person, not an agent).
 pub fn router(api: Router) -> Router<AppState> {
 	Router::new()
-		.route("/mcp", post(handle).get(not_allowed).delete(not_allowed))
+		.route(
+			"/mcp",
+			post(
+				api!(opaque handle => .authenticated().json::<serde_json::Value>().also::<()>(202)),
+			)
+			.get(api!(opaque not_allowed => .status(405)))
+			.delete(api!(opaque not_allowed => .status(405))),
+		)
 		.layer(Extension(Api(api)))
 }
 

@@ -28,6 +28,8 @@ pub const MAX_COMMAND_CHARS: usize = 4096;
 
 /// An application's pre-deploy setting. An empty command runs nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PredeploySettings"))]
 pub struct Settings {
 	pub command: String,
 	pub timeout_secs: u32,
@@ -86,7 +88,9 @@ impl Settings {
 
 /// What a request changes; a field left out keeps the stored value, an empty command removes it.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
+#[cfg_attr(feature = "openapi", schemars(rename = "PredeployUpdate"))]
 pub struct Update {
 	pub command: Option<String>,
 	pub timeout_secs: Option<u32>,

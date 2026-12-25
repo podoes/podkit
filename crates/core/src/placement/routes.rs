@@ -9,19 +9,26 @@ use super::pool::{self, PoolServer};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{EnvironmentId, ProjectId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Mounted in the environments router: `/{environment_id}/servers`.
 pub fn pool_router() -> Router<AppState> {
-	Router::new().route("/{environment_id}/servers", get(show_pool).put(set_pool))
+	Router::new().route(
+		"/{environment_id}/servers",
+		get(api!(show_pool)).put(api!(set_pool)),
+	)
 }
 
 /// Mounted in the servers router.
 pub fn grants_router() -> Router<AppState> {
 	Router::new()
-		.route("/lent", get(lent))
-		.route("/{server_id}/grants", get(list_grants).post(grant))
-		.route("/{server_id}/grants/{team_id}", delete(revoke))
+		.route("/lent", get(api!(lent)))
+		.route(
+			"/{server_id}/grants",
+			get(api!(list_grants)).post(api!(grant => .status(201))),
+		)
+		.route("/{server_id}/grants/{team_id}", delete(api!(revoke)))
 }
 
 async fn show_pool(
@@ -35,6 +42,7 @@ async fn show_pool(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct PoolRequest {
 	server_ids: Vec<ServerId>,
 }
@@ -67,6 +75,7 @@ async fn list_grants(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct GrantRequest {
 	/// The slug of the team to lend the server to.
 	team_slug: String,

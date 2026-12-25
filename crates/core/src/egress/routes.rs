@@ -12,18 +12,20 @@ use super::{Change, Settings, sync::STALE_AFTER_S};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::TeamId;
+use crate::openapi::api;
 use crate::quotas::service::is_instance_admin;
 use crate::state::AppState;
 
 /// Mounted at `/api/v1/instance/egress`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(overview).put(change))
-		.route("/teams/{team_id}", put(exempt))
+		.route("/", get(api!(overview)).put(api!(change)))
+		.route("/teams/{team_id}", put(api!(exempt)))
 }
 
 /// One server: whether it enforces the policy, and why not.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ServerView {
 	pub id: i64,
 	pub name: String,
@@ -41,12 +43,15 @@ pub struct ServerView {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TeamView {
 	id: i64,
 	name: String,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "EgressOverview"))]
 struct Overview {
 	#[serde(flatten)]
 	settings: Settings,
@@ -140,6 +145,7 @@ async fn change(
 }
 
 #[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 struct ExemptBody {
 	exempt: bool,

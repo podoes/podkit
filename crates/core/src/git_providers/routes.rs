@@ -10,28 +10,50 @@ use super::{Kind, UsedBy, hooks};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{GitProviderId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+/// What a delivery came to: one of these.
+struct GithubAnswer {
+	#[serde(skip_serializing_if = "Option::is_none")]
+	ignored: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pong: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	queued: Option<u32>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	held: Option<u32>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	previews: Option<usize>,
+}
 
 /// The JSON API, under `/teams/{team_id}/git-providers`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/github/manifest", post(manifest))
-		.route("/{provider_id}", get(show).delete(remove))
-		.route("/{provider_id}/test", post(test))
-		.route("/{provider_id}/repos", get(repos))
-		.route("/{provider_id}/branches", get(branches))
+		.route("/", post(api!(create => .status(201))).get(api!(list)))
+		.route("/github/manifest", post(api!(manifest)))
+		.route(
+			"/{provider_id}",
+			get(api!(show)).delete(api!(remove => .status(204))),
+		)
+		.route("/{provider_id}/test", post(api!(test)))
+		.route("/{provider_id}/repos", get(api!(repos)))
+		.route("/{provider_id}/branches", get(api!(branches)))
 }
 
 /// What providers call, mounted at the root: no session, authenticated by signature.
 pub fn public_router() -> Router<AppState> {
 	Router::new().route(
 		"/git-providers/github/webhook/{provider_id}",
-		post(hooks::github),
+		post(api!(opaque hooks::github => .json::<GithubAnswer>().also::<GithubAnswer>(202))),
 	)
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "GitProvidersCreateRequest"))]
 struct CreateRequest {
 	kind: Kind,
 	name: String,
@@ -46,6 +68,8 @@ struct CreateRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "GitProvidersUsedByResponse"))]
 struct UsedByResponse {
 	id: i64,
 	name: String,
@@ -66,6 +90,7 @@ impl From<&UsedBy> for UsedByResponse {
 
 /// A provider as the API shows it: never a token, a private key or a secret.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ProviderResponse {
 	id: GitProviderId,
 	team_id: TeamId,
@@ -154,6 +179,8 @@ async fn remove(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "GitProvidersTestResponse"))]
 struct TestResponse {
 	login: String,
 	detail: String,
@@ -172,6 +199,7 @@ async fn test(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RepoQuery {
 	#[serde(default)]
 	q: String,
@@ -184,6 +212,7 @@ fn first_page() -> u32 {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RepoResponse {
 	full_name: String,
 	default_branch: String,
@@ -191,6 +220,7 @@ struct RepoResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RepoPageResponse {
 	repos: Vec<RepoResponse>,
 	next_page: Option<u32>,
@@ -219,6 +249,7 @@ async fn repos(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct BranchQuery {
 	repo: String,
 }
@@ -235,6 +266,7 @@ async fn branches(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ManifestRequest {
 	name: String,
 	#[serde(default)]
@@ -245,6 +277,7 @@ struct ManifestRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ManifestResponse {
 	/// Post the form to this address, as the user's browser.
 	action: String,

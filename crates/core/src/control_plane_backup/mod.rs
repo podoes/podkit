@@ -676,12 +676,15 @@ pub async fn team_of(db: &PgPool, id: i64) -> Option<crate::ids::TeamId> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ControlPlaneBackupOverview"))]
 pub struct Overview {
 	pub settings: Option<SettingsView>,
 	pub backups: Vec<BackupView>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct SettingsView {
 	pub server_id: Option<ServerId>,
 	pub container: String,
@@ -696,6 +699,7 @@ pub struct SettingsView {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct BackupView {
 	pub id: ControlPlaneBackupId,
 	pub target_id: Option<BackupTargetId>,

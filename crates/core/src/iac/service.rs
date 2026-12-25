@@ -36,6 +36,8 @@ pub struct Input {
 
 /// An apply that ran: the plan it followed and what happened.
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "IacApplied"))]
 pub struct Applied {
 	pub plan: Plan,
 	pub report: Report,
@@ -363,6 +365,7 @@ pub async fn apply(
 
 /// The plan of one project of an import.
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ProjectPlan {
 	pub slug: String,
 	pub name: String,
@@ -482,6 +485,7 @@ pub async fn import_plan(
 
 /// The result of an import: the projects made, each with its apply.
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Imported {
 	pub slug: String,
 	pub project_id: ProjectId,

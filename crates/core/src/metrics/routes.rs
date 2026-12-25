@@ -11,42 +11,45 @@ use super::{Range, ResourcePoint, ServerPoint};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, ServerId, StackId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// `/teams/{t}/servers/{s}/metrics`.
 pub fn router() -> Router<AppState> {
-	Router::new().route("/", get(server))
+	Router::new().route("/", get(api!(server)))
 }
 
 /// `/teams/{t}/projects/{p}/applications/{a}/metrics`.
 pub fn application_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(application))
-		.route("/extra", get(application_extra))
+		.route("/", get(api!(application)))
+		.route("/extra", get(api!(application_extra)))
 }
 
 /// `/teams/{t}/projects/{p}/databases/{d}/metrics`.
 pub fn database_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(database))
-		.route("/extra", get(database_extra))
+		.route("/", get(api!(database)))
+		.route("/extra", get(api!(database_extra)))
 }
 
 /// `/teams/{t}/projects/{p}/models/{m}/metrics`.
 pub fn model_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(model))
-		.route("/extra", get(model_extra))
+		.route("/", get(api!(model)))
+		.route("/extra", get(api!(model_extra)))
 }
 
 /// `/teams/{t}/projects/{p}/stacks/{s}/metrics`.
 pub fn stack_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(stack))
-		.route("/extra", get(stack_extra))
+		.route("/", get(api!(stack)))
+		.route("/extra", get(api!(stack_extra)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "MetricsRangeQuery"))]
 struct RangeQuery {
 	/// `1h` (the default), `24h` or `7d`.
 	range: Option<String>,

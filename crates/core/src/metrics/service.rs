@@ -104,6 +104,7 @@ pub enum Target {
 
 /// Everything beyond CPU and memory that a resource's charts show.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Extras {
 	/// HTTP, database, volume, GPU and model series.
 	pub points: Vec<ExtPoint>,

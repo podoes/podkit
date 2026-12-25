@@ -32,6 +32,7 @@ const REQUESTS_PER_MINUTE: i64 = 60;
 const PAGE: &str = "100";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Object {
 	pub key: String,
 	pub size: u64,
@@ -40,6 +41,8 @@ pub struct Object {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BucketsConsolePage"))]
 pub struct Page {
 	pub objects: Vec<Object>,
 	/// Asks for the next page.

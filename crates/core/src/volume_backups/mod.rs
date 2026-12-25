@@ -44,6 +44,7 @@ const MAX_PARTS: u64 = 10_000;
 
 /// Whether a volume's owner keeps running while the volume is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum Consistency {
@@ -77,6 +78,7 @@ impl Consistency {
 
 /// Where a restore is, in order. `Succeeded`, `Failed` and `Cancelled` end it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum RestoreState {
@@ -135,6 +137,7 @@ impl RestoreState {
 
 /// Where a restore writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum RestoreMode {

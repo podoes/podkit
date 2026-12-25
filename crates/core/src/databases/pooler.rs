@@ -51,6 +51,7 @@ const MAX_CLIENTS: i32 = 10_000;
 const AUTH_TIMEOUT: Duration = Duration::from_secs(90);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum PoolMode {
@@ -87,6 +88,7 @@ pub struct Pooler {
 
 /// The settings the API and the pages show; no secret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PoolerView {
 	pub mode: PoolMode,
 	pub pool_size: i32,
@@ -117,6 +119,7 @@ impl From<&Pooler> for PoolerView {
 
 /// What a `PUT` sets; a field left out takes its default.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PoolerInput {
 	#[serde(default)]
 	pub mode: PoolMode,

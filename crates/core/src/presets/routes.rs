@@ -14,24 +14,48 @@ use crate::auth::AuthUser;
 use crate::auth::tokens::Scope;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{PresetId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct PresetRefused {
+	error: String,
+	plan: crate::iac::plan::Plan,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct PresetFailed {
+	error: String,
+	project_id: crate::ids::ProjectId,
+	applied: crate::iac::service::Applied,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct PresetFile {
+	preset: String,
+}
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(import))
-		.route("/catalog", get(catalog))
-		.route("/catalog/{id}", get(catalog_preset))
-		.route("/{preset_id}", get(one).delete(remove))
+		.route("/", get(api!(list)).post(api!(import => .status(201))))
+		.route("/catalog", get(api!(catalog)))
+		.route("/catalog/{id}", get(api!(catalog_preset)))
+		.route("/{preset_id}", get(api!(one)).delete(api!(remove => .status(204))))
 		.route(
 			"/from-project/{project_id}",
-			get(from_project).post(save_project),
+			get(api!(from_project => .json::<PresetFile>())).post(api!(save_project => .status(201))),
 		)
-		.route("/needs", post(needs))
-		.route("/plan", post(plan))
-		.route("/apply", post(apply))
+		.route("/needs", post(api!(needs)))
+		.route("/plan", post(api!(opaque plan => .json::<crate::iac::plan::Plan>())))
+		.route("/apply", post(api!(opaque apply => .json::<super::service::Applied>().also::<PresetRefused>(422).also::<PresetFailed>(409))))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PresetFileBody"))]
 struct Preset {
 	preset: String,
 }
@@ -110,6 +134,7 @@ async fn one(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Import {
 	#[serde(flatten)]
 	new: NewPreset,

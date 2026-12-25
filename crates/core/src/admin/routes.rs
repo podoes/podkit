@@ -19,33 +19,53 @@ use super::stop::Stopped;
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn users_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list_users))
-		.route("/{user_id}", get(get_user).delete(delete_user))
-		.route("/{user_id}/suspend", post(suspend_user))
-		.route("/{user_id}/unsuspend", post(unsuspend_user))
-		.route("/{user_id}/reset-second-factor", post(reset_second_factor))
+		.route("/", get(api!(list_users)))
+		.route(
+			"/{user_id}",
+			get(api!(get_user)).delete(api!(delete_user => .status(204))),
+		)
+		.route("/{user_id}/suspend", post(api!(suspend_user)))
+		.route("/{user_id}/unsuspend", post(api!(unsuspend_user)))
+		.route(
+			"/{user_id}/reset-second-factor",
+			post(api!(reset_second_factor)),
+		)
 }
 
 pub fn teams_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list_teams))
-		.route("/{team_id}", get(get_team).delete(delete_team))
-		.route("/{team_id}/suspend", post(suspend_team))
-		.route("/{team_id}/unsuspend", post(unsuspend_team))
+		.route("/", get(api!(list_teams)))
+		.route(
+			"/{team_id}",
+			get(api!(get_team)).delete(api!(delete_team => .status(204))),
+		)
+		.route("/{team_id}/suspend", post(api!(suspend_team)))
+		.route("/{team_id}/unsuspend", post(api!(unsuspend_team)))
 }
 
 pub fn admin_router() -> Router<AppState> {
-	Router::new().route("/transfer", post(transfer))
+	Router::new().route("/transfer", post(api!(transfer => .status(204))))
 }
 
 /// Whoever is calling, when they hold a session. A caller with no session, or one that is
 /// not valid, is told 404 like everyone else who is not the administrator: the console does
 /// not show that it is there. A token never gets in (the gate says 403 before this runs).
 struct Administrator(UserId);
+
+#[cfg(feature = "openapi")]
+impl crate::openapi::describe::Input for Administrator {
+	fn describe(
+		op: &mut crate::openapi::describe::Operation,
+		_g: &mut crate::openapi::describe::Gens,
+	) {
+		op.authenticated = true;
+	}
+}
 
 impl FromRequestParts<AppState> for Administrator {
 	type Rejection = ServerError;
@@ -70,6 +90,8 @@ fn when(t: OffsetDateTime) -> String {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AdminListParams"))]
 struct ListParams {
 	#[serde(rename = "q")]
 	search: Option<String>,
@@ -88,6 +110,8 @@ impl From<ListParams> for Filter {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AdminPageOf{T}"))]
 struct Page<T> {
 	items: Vec<T>,
 	total: i64,
@@ -105,6 +129,7 @@ fn page<T, U>(listing: &Listing<T>, filter: &Filter, show: fn(&T) -> U) -> Page<
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UserResponse {
 	id: UserId,
 	name: String,
@@ -136,6 +161,7 @@ impl From<&UserRow> for UserResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct MembershipResponse {
 	team_id: TeamId,
 	team_name: String,
@@ -157,6 +183,7 @@ impl From<&Membership> for MembershipResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UserDetailResponse {
 	#[serde(flatten)]
 	user: UserResponse,
@@ -173,6 +200,8 @@ impl From<&UserDetail> for UserDetailResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AdminUsageResponse"))]
 struct UsageResponse {
 	kind: &'static str,
 	used: i64,
@@ -190,6 +219,8 @@ impl From<&Usage> for UsageResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AdminTeamResponse"))]
 struct TeamResponse {
 	id: TeamId,
 	name: String,
@@ -221,6 +252,8 @@ impl From<&TeamRow> for TeamResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AdminMemberResponse"))]
 struct MemberResponse {
 	user_id: UserId,
 	name: String,
@@ -242,6 +275,7 @@ impl From<&Member> for MemberResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct BorrowerResponse {
 	/// A team that still has things on a server of this one.
 	team: String,
@@ -251,6 +285,7 @@ struct BorrowerResponse {
 /// What the team still has, and so whether a delete is refused: the counts and the borrowers
 /// are what `remove_team` checks, `blockers` its refusal sentences word for word.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ResourcesResponse {
 	applications: i64,
 	databases: i64,
@@ -298,6 +333,7 @@ impl From<&TeamDetail> for ResourcesResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TeamDetailResponse {
 	#[serde(flatten)]
 	team: TeamResponse,
@@ -390,6 +426,7 @@ async fn get_team(
 }
 
 #[derive(Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SuspendBody {
 	/// Also stop everything that runs in the team.
 	#[serde(default)]
@@ -397,6 +434,7 @@ struct SuspendBody {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct StoppedResponse {
 	applications: u32,
 	databases: u32,
@@ -422,6 +460,7 @@ impl From<Stopped> for StoppedResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SuspendedResponse {
 	#[serde(flatten)]
 	team: TeamResponse,
@@ -461,6 +500,7 @@ async fn delete_team(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TransferBody {
 	user_id: UserId,
 	password: String,

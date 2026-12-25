@@ -25,6 +25,8 @@ use time::OffsetDateTime;
 
 use crate::ids::{ApiTokenId, ProjectId, TeamId, UserId};
 
+#[cfg(all(test, feature = "openapi"))]
+pub(crate) use gate::check;
 pub use gate::{gate, require_reveal};
 pub(crate) use routes::TokenResponse;
 pub use routes::{expiry, router};
@@ -87,6 +89,7 @@ impl Scope {
 /// and never changed; an absent limit does not limit, except editing the allow list, which a
 /// ceiling allows only when it says so.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields, default)]
 pub struct Ceiling {
 	/// The runtime classes; empty for any.

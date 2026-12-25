@@ -21,6 +21,7 @@ const HEADROOM_PERCENT: u64 = 10;
 /// Which files of a repo to download: files matching an `include` glob, plus
 /// the explicitly listed `files`. Empty means the whole repo.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Selection {
 	#[serde(default)]
 	pub include: Vec<String>,

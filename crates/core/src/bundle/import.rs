@@ -59,7 +59,9 @@ pub struct Options {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "BundleImportState"))]
 pub enum State {
 	/// The project is made.
 	New,
@@ -71,6 +73,7 @@ pub enum State {
 
 /// One data file of the bundle and what happens to it.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DataPlan {
 	pub what: String,
 	pub bytes: u64,
@@ -80,6 +83,8 @@ pub struct DataPlan {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BundleImportPlan"))]
 pub struct Plan {
 	pub project: String,
 	pub state: State,

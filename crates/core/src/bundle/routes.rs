@@ -22,24 +22,37 @@ use crate::auth::AuthUser;
 use crate::auth::tokens::Scope;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ProjectId, TeamId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// The header an import's key and choices are in.
 const HEADER: &str = "x-podkit-bundle";
 
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+/// An import refused: nothing was changed.
+struct BundleRefused {
+	error: String,
+	plan: super::import::Plan,
+}
+
 /// Under `/teams/{team_id}/projects/{project_id}`.
 pub fn export_router() -> Router<AppState> {
-	Router::new().route("/bundle-export", post(export_bundle))
+	Router::new().route(
+		"/bundle-export",
+		post(api!(opaque export_bundle => .download("application/octet-stream"))),
+	)
 }
 
 /// Under `/teams/{team_id}/bundles`.
 pub fn import_router() -> Router<AppState> {
 	Router::new()
-		.route("/plan", post(plan))
-		.route("/apply", post(apply))
+		.route("/plan", post(api!(opaque plan => .header("x-podkit-bundle", true, "The key and the choices: base64 of a JSON object.").json::<super::import::Plan>())))
+		.route("/apply", post(api!(opaque apply => .header("x-podkit-bundle", true, "The key and the choices: base64 of a JSON object.").ndjson::<proto::Event>().also::<BundleRefused>(422))))
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 struct ExportBody {
 	passphrase: Option<String>,

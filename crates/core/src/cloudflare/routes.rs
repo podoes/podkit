@@ -11,20 +11,27 @@ use super::service::{self, AccountInput, TunnelView};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{CloudflareAccountId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn accounts_router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{id}", axum::routing::delete(remove))
-		.route("/{id}/token", axum::routing::put(replace_token))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{id}", axum::routing::delete(api!(remove)))
+		.route("/{id}/token", axum::routing::put(api!(replace_token)))
 }
 
 pub fn tunnel_router() -> Router<AppState> {
-	Router::new().route("/", axum::routing::get(show).put(enable).delete(disable))
+	Router::new().route(
+		"/",
+		axum::routing::get(api!(show))
+			.put(api!(enable))
+			.delete(api!(disable)),
+	)
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AccountBody {
 	name: String,
 	account_id: String,
@@ -35,6 +42,7 @@ struct AccountBody {
 
 /// No token.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AccountView {
 	id: CloudflareAccountId,
 	name: String,
@@ -83,6 +91,7 @@ async fn list(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TokenBody {
 	/// The new token, checked with Cloudflare for the account before it replaces the old one.
 	api_token: String,
@@ -99,6 +108,7 @@ async fn replace_token(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Removed {
 	id: CloudflareAccountId,
 }
@@ -113,6 +123,7 @@ async fn remove(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TunnelResponse {
 	enabled: bool,
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -146,6 +157,7 @@ async fn show(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct EnableBody {
 	cloudflare_account_id: CloudflareAccountId,
 }
@@ -161,6 +173,7 @@ async fn enable(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DisableQuery {
 	/// Forget the tunnel although Cloudflare or the agent refuses.
 	#[serde(default)]

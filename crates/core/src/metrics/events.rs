@@ -16,6 +16,7 @@ const MAX_MARKERS: i64 = 100;
 
 /// A restart, OOM kill or crash. `at` is unix seconds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EventMarker {
 	pub at: i64,
 	/// `exit`, `oom` or `restart`.
@@ -26,6 +27,7 @@ pub struct EventMarker {
 
 /// One deployment of an application. `at` is when it started, in unix seconds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeployMarker {
 	pub at: i64,
 	pub id: i64,

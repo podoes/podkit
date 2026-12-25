@@ -11,16 +11,21 @@ use super::{Usage, UsedBy};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{SshKeyId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{key_id}", get(show).delete(remove))
-		.route("/{key_id}/rotate", post(rotate))
+		.route("/", post(api!(create => .status(201))).get(api!(list)))
+		.route(
+			"/{key_id}",
+			get(api!(show)).delete(api!(remove => .status(204))),
+		)
+		.route("/{key_id}/rotate", post(api!(rotate)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateKeyRequest {
 	name: String,
 	/// Generate a key of this kind (`ed25519`, the default, or `rsa`). Not with `private_key`.
@@ -32,6 +37,8 @@ struct CreateKeyRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SshKeysUsedByResponse"))]
 struct UsedByResponse {
 	id: i64,
 	name: String,
@@ -50,6 +57,8 @@ impl From<&UsedBy> for UsedByResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SshKeysUsageResponse"))]
 struct UsageResponse {
 	servers: Vec<UsedByResponse>,
 	applications: Vec<UsedByResponse>,
@@ -66,6 +75,7 @@ impl From<&Usage> for UsageResponse {
 
 /// A key as the API shows it: the public half and who uses it, never the private one.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct KeyResponse {
 	id: SshKeyId,
 	team_id: TeamId,
@@ -100,6 +110,7 @@ impl From<&KeyView> for KeyResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ServerOutcomeResponse {
 	id: i64,
 	name: String,
@@ -110,6 +121,7 @@ struct ServerOutcomeResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RotationResponse {
 	old_key_id: SshKeyId,
 	/// `null` when nothing could be moved and no application needs the new key.

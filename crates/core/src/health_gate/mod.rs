@@ -152,8 +152,10 @@ impl HealthConfig {
 
 /// Where a deployment stands with the health gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "HealthGateState"))]
 pub enum State {
 	/// The new container runs and has not passed its check yet.
 	Waiting,

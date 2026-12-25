@@ -12,28 +12,31 @@ use super::{Link, Listed, McpServer, Transport};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Nested under `/teams/{team}/projects/{project}/mcp-servers`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(create))
-		.route("/{id}", get(show).put(update))
-		.route("/{id}/tools", post(tools))
-		.route("/{id}/links", get(server_links))
-		.route("/{id}/usage", get(usage))
+		.route("/", get(api!(list)).post(api!(create => .status(201))))
+		.route("/{id}", get(api!(show)).put(api!(update)))
+		.route("/{id}/tools", post(api!(tools)))
+		.route("/{id}/links", get(api!(server_links)))
+		.route("/{id}/usage", get(api!(usage)))
 }
 
 /// Nested under an application's path, at `/mcp`.
 pub fn app_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(app_links).post(link))
-		.route("/{mcp_id}", delete(unlink))
+		.route("/", get(api!(app_links)).post(api!(link => .status(201))))
+		.route("/{mcp_id}", delete(api!(unlink => .status(204))))
 }
 
 type ProjectPath = Path<(TeamId, ProjectId)>;
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "McpServersServerResponse"))]
 struct ServerResponse {
 	id: ApplicationId,
 	name: String,
@@ -80,6 +83,7 @@ impl ServerResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ListedResponse {
 	id: ApplicationId,
 	name: String,
@@ -114,6 +118,8 @@ async fn list(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "McpServersCreateRequest"))]
 struct CreateRequest {
 	name: String,
 	slug: Option<String>,
@@ -135,6 +141,7 @@ struct CreateRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateResponse {
 	#[serde(flatten)]
 	server: ServerResponse,
@@ -192,6 +199,7 @@ async fn create(
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ShowQuery {
 	/// Ask for the command line itself instead of `•••`.
 	#[serde(default)]
@@ -236,6 +244,8 @@ async fn show(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "McpServersUpdateRequest"))]
 struct UpdateRequest {
 	path: Option<String>,
 	command: Option<Vec<String>>,
@@ -262,6 +272,7 @@ async fn tools(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct LinkedAppResponse {
 	application_id: ApplicationId,
 	project_id: ProjectId,
@@ -286,6 +297,8 @@ async fn server_links(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "McpServersUsageResponse"))]
 struct UsageResponse {
 	key: String,
 	requests_24h: i64,
@@ -312,6 +325,8 @@ async fn usage(
 /// A link as the application sees it. No key: it is only ever handed to the
 /// application's own deploys.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "McpServersLinkResponse"))]
 struct LinkResponse {
 	mcp_server_id: ApplicationId,
 	name: String,
@@ -350,6 +365,8 @@ async fn app_links(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "McpServersLinkRequest"))]
 struct LinkRequest {
 	mcp_server_id: ApplicationId,
 }

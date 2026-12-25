@@ -14,16 +14,18 @@ use super::{ActorKind, Event};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApiTokenId, AuditEventId, ProjectId, TeamId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list))
-		.route("/export", get(export))
+		.route("/", get(api!(list)))
+		.route("/export", get(api!(opaque export => .download("text/csv"))))
 }
 
 /// Every filter is optional. Times are RFC 3339 (`2026-11-20T08:00:00Z`).
 #[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct AuditQuery {
 	pub actor: Option<UserId>,
 	pub actor_kind: Option<String>,
@@ -76,6 +78,7 @@ impl AuditQuery {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ActorResponse {
 	kind: ActorKind,
 	user_id: Option<UserId>,
@@ -84,6 +87,7 @@ struct ActorResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct EventResponse {
 	id: AuditEventId,
 	actor: ActorResponse,
@@ -124,6 +128,8 @@ impl From<&Event> for EventResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AuditListResponse"))]
 struct ListResponse {
 	events: Vec<EventResponse>,
 	/// Pass as `before` for the next page; absent on the last one.
