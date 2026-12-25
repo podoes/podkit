@@ -31,7 +31,7 @@ pub struct ProjectDetail {
 }
 
 /// A project name trimmed, 1 to 60 characters.
-pub(super) fn validate_name(name: &str) -> AppResult<String> {
+pub(crate) fn validate_name(name: &str) -> AppResult<String> {
 	let name = name.trim();
 	validate::text("Name", name, MAX_NAME_LEN)?;
 	Ok(name.to_owned())

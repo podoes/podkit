@@ -16,6 +16,7 @@ use tokio_util::io::{StreamReader, SyncIoBridge};
 
 use super::data::{self, Place, Staged};
 use super::format::{self, Data, DataRef, Entry, Manifest, Note, Seal};
+use super::restart;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::databases::{self, DatabaseStatus};
@@ -65,6 +66,8 @@ pub async fn export(
 	// The bundle holds secret values and data: what revealing them takes, as for Quadlet.
 	for resource in [
 		Resource::EnvVar,
+		// The git tokens and registry passwords of applications, which nothing else shows.
+		Resource::Application,
 		Resource::Database,
 		Resource::Model,
 		Resource::Stack,
@@ -275,6 +278,8 @@ async fn not_carried(state: &AppState, project: ProjectId, secrets: &str) -> App
 			FROM external_resources x JOIN envs e ON e.id = x.environment_id
 		UNION ALL SELECT 'shared variable', s.key, 'set it again at its project or environment'
 			FROM shared_env_vars s WHERE s.project_id = $1
+		UNION ALL SELECT 'bucket', e.slug || '/' || b.name, 'buckets and their objects are not in a bundle: make it again there and copy them'
+			FROM buckets b JOIN envs e ON e.id = b.environment_id
 		UNION ALL SELECT 'tailnet exposure', a.name, 'the tailnet belongs to the team'
 			FROM tailscale_exposures t JOIN apps a ON a.id = t.application_id";
 	let rows: Vec<(String, String, String)> = sqlx::query_as(SQL)
@@ -377,8 +382,8 @@ async fn capture(
 		plan.push((what, target));
 	}
 
-	let stopped = if stop {
-		stop_project(state, team, project.id).await?
+	let restart = if stop {
+		stop_project(state, user, team, project.id).await?
 	} else {
 		if !plan.is_empty() {
 			warnings.push(
@@ -386,19 +391,30 @@ async fn capture(
 					.to_owned(),
 			);
 		}
-		Vec::new()
+		None
 	};
 
 	let (files, entries, failure) = take_all(plan, &clients, &mut left_out).await;
 	// Started again whatever the reads did.
-	let problems = start(&stopped).await;
-	if let Some(failure) = failure {
+	let problems = match restart {
+		Some(restart) => restart::finish(state, restart).await,
+		None => None,
+	};
+	// A project that did not come back is what the caller must hear, not a download.
+	if let Some(problems) = problems {
 		return Err(ServerError::Conflict(format!(
-			"the export failed at {failure}{}",
-			problems.map(|p| format!("; and {p}")).unwrap_or_default()
+			"{}{problems}. podkit keeps trying to start them; export again once they run",
+			failure.map_or_else(
+				|| "the export stopped the project: ".to_owned(),
+				|f| format!("the export failed at {f}; and ")
+			)
 		)));
 	}
-	warnings.extend(problems);
+	if let Some(failure) = failure {
+		return Err(ServerError::Conflict(format!(
+			"the export failed at {failure}"
+		)));
+	}
 
 	let toml = {
 		let mut file = Doc::new();
@@ -487,6 +503,7 @@ async fn take(client: &crate::agents::AgentClient, place: &Place) -> Result<Stri
 			container, engine, ..
 		} => {
 			let request = DumpRequest {
+				bundle: true,
 				backup_id: BackupId::generate().0,
 				container: container.clone().unwrap_or_default(),
 				engine: *engine,
@@ -501,11 +518,14 @@ async fn take(client: &crate::agents::AgentClient, place: &Place) -> Result<Stri
 	}
 }
 
-type Stopped = Vec<(crate::agents::AgentClient, String)>;
-
-/// Stops the running containers of the project's applications and stacks. When one does
-/// not stop, those already stopped are started again.
-async fn stop_project(state: &AppState, team: TeamId, project: ProjectId) -> AppResult<Stopped> {
+/// Stops the running containers of the project's applications and stacks, written down first,
+/// and returns the id they are started again by. When one does not stop, all are started.
+async fn stop_project(
+	state: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+) -> AppResult<Option<i64>> {
 	let mut running: Vec<(ServerId, Vec<String>)> = Vec::new();
 	let mut clients = HashMap::new();
 	for environment in crate::environments::list_by_project(&state.db, project).await? {
@@ -541,33 +561,24 @@ async fn stop_project(state: &AppState, team: TeamId, project: ProjectId) -> App
 		}
 	}
 
-	let mut stopped = Stopped::new();
-	for (server, ids) in running {
-		let client = &clients[&server];
-		for id in ids {
-			if let Err(e) = data::container(client, &id, "stop").await {
-				let problems = start(&stopped).await;
-				return Err(ServerError::Conflict(format!(
-					"could not stop the project: {e}{}",
-					problems.map(|p| format!("; and {p}")).unwrap_or_default()
-				)));
-			}
-			stopped.push((client.clone(), id));
+	let running: Vec<(ServerId, String)> = running
+		.into_iter()
+		.flat_map(|(server, ids)| ids.into_iter().map(move |id| (server, id)))
+		.collect();
+	if running.is_empty() {
+		return Ok(None);
+	}
+	let restart = restart::record(state, user, team, project, &running).await?;
+	for (server, id) in &running {
+		if let Err(e) = data::container(&clients[server], id, "stop").await {
+			let problems = restart::finish(state, restart).await;
+			return Err(ServerError::Conflict(format!(
+				"could not stop the project: {e}{}",
+				problems.map(|p| format!("; and {p}")).unwrap_or_default()
+			)));
 		}
 	}
-	Ok(stopped)
-}
-
-/// Starts what was stopped, last first. Every one is tried.
-async fn start(stopped: &Stopped) -> Option<String> {
-	let mut problems = Vec::new();
-	for (client, id) in stopped.iter().rev() {
-		if let Err(e) = data::container(client, id, "start").await {
-			tracing::warn!(container = %id, "cannot start a container after an export: {e}");
-			problems.push(format!("{id} did not start again: {e}"));
-		}
-	}
-	(!problems.is_empty()).then(|| problems.join("; "))
+	Ok(Some(restart))
 }
 
 fn random_id() -> String {

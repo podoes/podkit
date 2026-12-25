@@ -127,6 +127,7 @@ impl Signals {
 			secrets,
 			prune: self.iac_prune,
 			deploy: self.iac_deploy,
+			reuse_networks: Vec::new(),
 		})
 	}
 }
@@ -382,15 +383,18 @@ fn closing(events: sse::Events) -> Response {
 // ----- export and import of a project
 
 /// The bundle export: a plain form, so the browser writes the download straight to disk.
-fn bundle_form(action: &str, can_stop: bool) -> Markup {
+fn bundle_form(action: &str, can_stop: bool, buckets: &[String]) -> Markup {
 	html! {
 		form method="post" action=(action) class="flex flex-col gap-4" {
 			p {
 				"One sealed file with the project, its secret values and the data of its volumes and databases. Nothing in it can be read without the key."
 			}
+			@if !buckets.is_empty() {
+				p { "Left out: the buckets " (buckets.join(", ")) " and their objects. Make them again where you import." }
+			}
 			label class=(LABEL) {
-				"Passphrase"
-				input class=(INPUT) type="password" name="passphrase" autocomplete="new-password";
+				"Passphrase, at least " (bundle::MIN_PASSPHRASE) " characters"
+				input class=(INPUT) type="password" name="passphrase" minlength=(bundle::MIN_PASSPHRASE) autocomplete="new-password";
 			}
 			label class=(LABEL) {
 				"Or an age public key"
@@ -451,6 +455,7 @@ async fn bundle_page(
 		&& ctx.perms.can(Action::Read, Resource::Backup)
 		&& [
 			Resource::EnvVar,
+			Resource::Application,
 			Resource::Database,
 			Resource::Model,
 			Resource::Stack,
@@ -460,6 +465,16 @@ async fn bundle_page(
 		.all(|r| ctx.perms.can(Action::Update, r));
 	let can_stop = ctx.perms.can(Action::Update, Resource::Deployment)
 		&& ctx.perms.can(Action::Update, Resource::Stack);
+	let buckets: Vec<String> = if can_bundle {
+		podkit_core::buckets::list(&s.db, project.id, None)
+			.await
+			.map_err(|e| error::page(&ctx, &e.into()))?
+			.into_iter()
+			.map(|b| b.name)
+			.collect()
+	} else {
+		Vec::new()
+	};
 	let body = html! {
 		div class="ui-wide ui-page-body" {
 			(page_head(
@@ -473,7 +488,7 @@ async fn bundle_page(
 					(card_content(&html! {
 						div class="flex flex-col gap-4" {
 							@if can_bundle {
-								(bundle_form(&format!("{base}/bundle"), can_stop))
+								(bundle_form(&format!("{base}/bundle"), can_stop, &buckets))
 							}
 							@if can_export {
 								p { "Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units." }

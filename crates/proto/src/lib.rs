@@ -2693,6 +2693,36 @@ impl Engine {
 		}
 	}
 
+	/// Shell command that writes the dump a project bundle carries, to be restored into a
+	/// database with another password: no users, roles or grants. `None` for Redis.
+	///
+	/// `mongodump` cannot leave one database's collections out of an archive, so the `MongoDB`
+	/// dump is a tar of its directory output with `admin.system.*` (users, roles) removed.
+	#[must_use]
+	pub fn bundle_dump_cmd(self) -> Option<&'static str> {
+		match self {
+			Self::Postgres => Some(
+				r#"pg_dump --clean --if-exists --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB""#,
+			),
+			Self::Mongodb => Some(
+				r#"d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --out="$d" >&2 && rm -f "$d"/admin/system.* && tar -cf - -C "$d" ."#,
+			),
+			Self::Mysql | Self::Redis => self.dump_cmd(),
+		}
+	}
+
+	/// Shell command that restores what [`Engine::bundle_dump_cmd`] wrote, read from stdin.
+	#[must_use]
+	pub fn bundle_restore_cmd(self) -> Option<&'static str> {
+		match self {
+			// A subshell, so that a redirect of stdin after it reaches `tar`.
+			Self::Mongodb => Some(
+				r#"(d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && tar -xf - -C "$d" && cat >/dev/null && mongorestore --drop -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin "$d")"#,
+			),
+			Self::Postgres | Self::Mysql | Self::Redis => self.restore_cmd(),
+		}
+	}
+
 	/// Object-key extension of a dump.
 	#[must_use]
 	pub fn dump_ext(self) -> Option<&'static str> {
@@ -2770,6 +2800,9 @@ pub fn parse_table_count(output: &str) -> Result<u64, String> {
 /// `POST /v1/backups/dump` body.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DumpRequest {
+	/// Write [`Engine::bundle_dump_cmd`]'s dump, for a project bundle.
+	#[serde(default)]
+	pub bundle: bool,
 	/// Names the dump file `<data_dir>/backups/{backup_id}.gz`.
 	pub backup_id: i64,
 	/// Container to exec in.

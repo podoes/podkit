@@ -493,6 +493,7 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?;
 	let dump = DumpRequest {
+		bundle: false,
 		backup_id: id.0,
 		container: config.container.clone(),
 		engine: Engine::Postgres,

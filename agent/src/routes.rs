@@ -1813,6 +1813,7 @@ async fn bundle_measure(
 	Json(req): Json<proto::bundle::StagedPath>,
 ) -> Result<Json<proto::bundle::StagedFile>, ApiError> {
 	let path = bundle_path(&ctx, &req.path)?;
+	crate::bundle::touch(&path);
 	// Made by this agent from its own volume or database: nothing to bound.
 	tokio::task::spawn_blocking(move || crate::bundle::measure(&path, u64::MAX))
 		.await
@@ -1832,6 +1833,7 @@ async fn bundle_read(
 	Query(q): Query<proto::bundle::StagedPath>,
 ) -> Result<Response, ApiError> {
 	let path = bundle_path(&ctx, &q.path)?;
+	crate::bundle::touch(&path);
 	let file = tokio::fs::File::open(path)
 		.await
 		.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "no such file"))?;

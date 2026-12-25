@@ -1026,9 +1026,18 @@ impl Podman {
 	/// # Errors
 	/// Podman rejects the request.
 	pub async fn start(&self, name: &str) -> Result<(), PodmanError> {
-		self.docker
+		match self
+			.docker
 			.start_container(name, None::<StartContainerOptions>)
-			.await?;
+			.await
+		{
+			// 304: it runs already.
+			Ok(_)
+			| Err(bollard::errors::Error::DockerResponseServerError {
+				status_code: 304, ..
+			}) => {}
+			Err(e) => return Err(e.into()),
+		}
 		if let Err(message) = crate::egress::after_start(self, name).await {
 			let _ = self.stop(name).await;
 			return Err(PodmanError::Build(message));

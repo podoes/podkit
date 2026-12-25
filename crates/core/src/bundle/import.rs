@@ -22,6 +22,7 @@ use tokio_util::io::{StreamReader, SyncIoBridge};
 
 use super::data::{self, Place, Staged};
 use super::format::{BundleError, Data, DataRef, Head, Key, Note, Reader};
+use super::lease::Lease;
 use crate::agents::AgentClient;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
@@ -31,7 +32,8 @@ use crate::iac::doc::{self, Doc, ProjectDoc};
 use crate::iac::objects::Secrets;
 use crate::iac::service::{self, Input, Outcome, authorize_reads};
 use crate::iac::snapshot::{self, Lookup};
-use crate::ids::{ProjectId, ServerId, TeamId, UserId};
+use crate::ids::{NetworkId, ProjectId, ServerId, TeamId, UserId};
+use crate::quotas::{QuotaKind, service::Need};
 use crate::state::AppState;
 use crate::{applications, deployments, projects, scope, stacks};
 
@@ -43,6 +45,8 @@ const RESTORE_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 10 } else 
 
 /// An upload that sends nothing for this long is given up.
 const STALL: Duration = Duration::from_mins(15);
+/// And one that is not done after this long, however it trickles in.
+const UPLOAD_DEADLINE: Duration = Duration::from_hours(6);
 
 /// What the caller chooses.
 #[derive(Default, Deserialize)]
@@ -98,6 +102,8 @@ struct Prepared {
 	secrets: Secrets,
 	project: Option<ProjectId>,
 	restored: BTreeSet<String>,
+	/// Networks an earlier run of this import made that have no member yet.
+	networks: Vec<NetworkId>,
 }
 
 /// A bundle read to its end: what it holds, and the files staged for an apply.
@@ -129,8 +135,10 @@ pub async fn plan(
 	options: Options,
 ) -> AppResult<Plan> {
 	authorize_import(state, user, team).await?;
-	let read = read(state, user, team, body, key, options, false).await?;
-	Ok(read.prepared.plan)
+	let lease = Lease::acquire(&state.db, team).await?;
+	let read = read(state, user, team, body, key, options, false).await;
+	lease.release().await;
+	Ok(read?.prepared.plan)
 }
 
 async fn authorize_import(state: &AppState, user: UserId, team: TeamId) -> AppResult<()> {
@@ -161,27 +169,14 @@ pub async fn apply(
 ) -> AppResult<Applying> {
 	authorize_import(state, user, team).await?;
 	let deploy = options.deploy;
-	let mut lock = state.db.begin().await?;
-	let free: bool = sqlx::query_scalar(
-		"SELECT pg_try_advisory_xact_lock(hashtextextended('bundle_import', $1))",
-	)
-	.bind(team.0)
-	.fetch_one(&mut *lock)
-	.await?;
-	if !free {
-		return Err(ServerError::Conflict(
-			"another bundle is being imported into this team".to_owned(),
-		));
-	}
-	let read = read(state, user, team, body, key, options, true).await?;
-	if !read.prepared.plan.issues.is_empty() {
-		return Ok(Applying::Refused(Box::new(read.prepared.plan)));
-	}
-	// Writing data is more than creating what holds it, and a resumed import creates nothing.
-	if !read.staged.is_empty() {
-		authorize(&state.db, user, team, Action::Update, Resource::Database).await?;
-		authorize(&state.db, user, team, Action::Update, Resource::Volume).await?;
-	}
+	let lease = Lease::acquire(&state.db, team).await?;
+	let read = match read(state, user, team, body, key, options, true).await {
+		Ok(read) if read.prepared.plan.issues.is_empty() => read,
+		other => {
+			lease.release().await;
+			return other.map(|read| Applying::Refused(Box::new(read.prepared.plan)));
+		}
+	};
 	// Recorded here, while the request is at hand: what runs next has no caller to name.
 	if read.prepared.plan.state != State::Done {
 		audit::log(
@@ -204,14 +199,14 @@ pub async fn apply(
 	let (tx, rx) = mpsc::channel(64);
 	let state = state.clone();
 	tokio::spawn(async move {
-		let work = run(&state, user, team, read, deploy, &tx);
+		let work = run(&state, user, team, read, deploy, &lease, &tx);
 		let event = match Box::pin(audit::quiet(work)).await {
 			Ok(()) => Event::Done,
 			Err(e) => Event::Failed {
 				message: format!("{e}. Run the same import again to finish it."),
 			},
 		};
-		drop(lock);
+		lease.release().await;
 		let _ = tx.send(event).await;
 	});
 	Ok(Applying::Running(rx))
@@ -277,6 +272,37 @@ fn stage<R: io::Read>(
 	Ok(staged)
 }
 
+/// The chunks of `body`, ended with an error when none comes for `stall` or the whole takes
+/// longer than `limit`.
+pub(super) fn bounded(
+	body: Body,
+	stall: Duration,
+	limit: Duration,
+) -> impl futures_util::Stream<Item = io::Result<Bytes>> {
+	let deadline = tokio::time::Instant::now() + limit;
+	futures_util::stream::unfold(Some(body.into_data_stream()), move |body| async move {
+		let mut body = body?;
+		let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+		let chunk = if left.is_zero() {
+			None
+		} else {
+			tokio::time::timeout(stall.min(left), body.next())
+				.await
+				.ok()
+		};
+		if let Some(chunk) = chunk {
+			chunk.map(|c| (c.map_err(io::Error::other), Some(body)))
+		} else {
+			let why = if left <= stall {
+				"the upload took too long"
+			} else {
+				"the upload stalled"
+			};
+			Some((Err(io::Error::other(why)), None))
+		}
+	})
+}
+
 /// Reads the whole bundle: its head, the plan it makes here, then every data file, each
 /// checked, and with `keep` staged where an apply needs it.
 async fn read(
@@ -290,19 +316,13 @@ async fn read(
 ) -> AppResult<Opened> {
 	let runtime = Handle::current();
 	let state = state.clone();
-	let stream = futures_util::stream::unfold(Some(body.into_data_stream()), |body| async move {
-		let mut body = body?;
-		match tokio::time::timeout(STALL, body.next()).await {
-			Ok(chunk) => chunk.map(|c| (c.map_err(io::Error::other), Some(body))),
-			Err(_) => Some((Err(io::Error::other("the upload stalled")), None)),
-		}
-	});
+	let stream = bounded(body, STALL, UPLOAD_DEADLINE);
 	let input = SyncIoBridge::new(StreamReader::new(Box::pin(stream)));
 	tokio::task::spawn_blocking(move || {
 		let refused = |e: BundleError| invalid(e.to_string());
 		let mut reader = Reader::open(input, &key).map_err(refused)?;
 		let head = reader.head().map_err(refused)?;
-		let prepared = runtime.block_on(prepare(&state, user, team, &head, &options))?;
+		let prepared = runtime.block_on(prepare(&state, user, team, &head, &options, keep))?;
 		let keep = keep && prepared.plan.issues.is_empty();
 		let mut staged = Vec::new();
 		for (i, data) in head.manifest.data.iter().enumerate() {
@@ -506,7 +526,13 @@ async fn strip_taken_hosts(
 	Ok(())
 }
 
-fn input(slug: &str, doc: ProjectDoc, secrets: Secrets, prune: bool) -> AppResult<Input> {
+fn input(
+	slug: &str,
+	doc: ProjectDoc,
+	secrets: Secrets,
+	prune: bool,
+	networks: &[NetworkId],
+) -> AppResult<Input> {
 	let mut file = Doc::new();
 	file.projects.insert(slug.to_owned(), doc);
 	Ok(Input {
@@ -514,6 +540,7 @@ fn input(slug: &str, doc: ProjectDoc, secrets: Secrets, prune: bool) -> AppResul
 		secrets,
 		prune,
 		deploy: false,
+		reuse_networks: networks.to_vec(),
 	})
 }
 
@@ -538,6 +565,8 @@ async fn prepare(
 	team: TeamId,
 	head: &Head,
 	options: &Options,
+	// The bundle is about to be staged: refuse now what an apply could not finish.
+	applying: bool,
 ) -> AppResult<Prepared> {
 	let manifest = &head.manifest;
 	let slug = manifest.project.clone();
@@ -599,34 +628,21 @@ async fn prepare(
 	}
 	let ours = existing.filter(|_| plan_state != State::New);
 	strip_taken_hosts(state, &mut doc, ours, &mut left_out).await?;
+	if crate::projects::service::validate_name(&doc.name).is_err() {
+		issues.push(format!("\"{}\" is not a project name", doc.name));
+	}
 
-	// An application's public name is unique on its server.
-	for environment in doc.environments.values() {
-		for app in environment.apps.values() {
-			let Some(&server) = lookup.servers.get(&app.server) else {
-				continue;
-			};
-			let taken: bool = sqlx::query_scalar(
-				"SELECT EXISTS (SELECT 1 FROM applications
-				WHERE server_id = $1 AND slug = $2 AND project_id IS DISTINCT FROM $3)",
-			)
-			.bind(server)
-			.bind(&app.slug)
-			.bind(ours)
-			.fetch_one(&state.db)
-			.await?;
-			if taken {
-				issues.push(format!(
-					"the application name \"{}\" is taken on server \"{}\"",
-					app.slug, app.server
-				));
-			}
-		}
+	let mut networks = Vec::new();
+	if plan_state != State::Done {
+		check_application_names(state, &doc, &lookup, ours, &mut issues).await?;
+		check_ports(state, &doc, &lookup, ours, &mut issues).await?;
+		networks = check_networks(state, &doc, &lookup, ours, &mut issues).await?;
 	}
 
 	let mut changes = Vec::new();
+	let mut planned = None;
 	if issues.is_empty() && plan_state != State::Done {
-		let wanted = input(&slug, held(&doc), secrets.clone(), false)?;
+		let wanted = input(&slug, held(&doc), secrets.clone(), false, &networks)?;
 		let iac = if let Some(project) = ours {
 			service::plan(state, user, team, project, &wanted).await?
 		} else {
@@ -641,7 +657,8 @@ async fn prepare(
 				.iter()
 				.map(|i| format!("{}: {}", i.path, i.message)),
 		);
-		changes = iac.changes;
+		changes.clone_from(&iac.changes);
+		planned = Some(iac);
 	}
 
 	let mut checked = std::collections::HashSet::new();
@@ -671,6 +688,22 @@ async fn prepare(
 		);
 	}
 
+	if let Some(iac) = planned.filter(|i| applying && issues.is_empty() && i.issues.is_empty()) {
+		let data_left = manifest
+			.data
+			.iter()
+			.any(|d| !restored.contains(&key_of(&d.what)));
+		authorize_apply(state, user, team, &doc, &iac, data_left, options.deploy).await?;
+	}
+	if issues.is_empty() && plan_state != State::Done {
+		let left: Vec<&Data> = manifest
+			.data
+			.iter()
+			.filter(|d| !restored.contains(&key_of(&d.what)))
+			.collect();
+		check_space(state, team, &doc, &lookup, &left, &mut issues).await?;
+	}
+
 	let data = manifest
 		.data
 		.iter()
@@ -696,7 +729,228 @@ async fn prepare(
 		secrets,
 		project: ours,
 		restored,
+		networks,
 	})
+}
+
+/// Every permission making the project takes, asked before a byte of data is staged.
+async fn authorize_apply(
+	state: &AppState,
+	user: UserId,
+	team: TeamId,
+	doc: &ProjectDoc,
+	plan: &crate::iac::plan::Plan,
+	data: bool,
+	deploy: bool,
+) -> AppResult<()> {
+	service::authorize_plan(state, user, team, plan, deploy).await?;
+	let environments = || doc.environments.values();
+	let mut more = Vec::new();
+	// Writing data is more than creating what holds it, and a resumed import creates nothing.
+	if data {
+		more.push((Action::Update, Resource::Database));
+		more.push((Action::Update, Resource::Volume));
+	}
+	if environments().any(|e| e.databases.values().any(|d| d.pooler.is_some())) {
+		more.push((Action::Update, Resource::Database));
+	}
+	// The tasks are made paused and switched on once the data is there.
+	if environments().any(|e| e.cron.values().any(|c| c.enabled != Some(false))) {
+		more.push((Action::Update, Resource::Cron));
+	}
+	if deploy && environments().any(|e| !e.apps.is_empty()) {
+		more.push((Action::Create, Resource::Deployment));
+	}
+	if deploy && environments().any(|e| !e.stacks.is_empty()) {
+		more.push((Action::Update, Resource::Stack));
+	}
+	for (action, resource) in more {
+		authorize(&state.db, user, team, action, resource).await?;
+	}
+	Ok(())
+}
+
+/// The data left to restore fits the team's disk quota and what each server has free.
+async fn check_space(
+	state: &AppState,
+	team: TeamId,
+	doc: &ProjectDoc,
+	lookup: &Lookup,
+	data: &[&Data],
+	issues: &mut Vec<String>,
+) -> AppResult<()> {
+	const MIB: u64 = 1 << 20;
+	// A staged file and what it unpacks to, which may share one disk.
+	let mut needed: BTreeMap<&str, u64> = BTreeMap::new();
+	let mut unpacked = 0u64;
+	for d in data {
+		if let Some(server) = placed_on(doc, &d.what) {
+			let need = needed.entry(server).or_default();
+			*need = need.saturating_add(d.size).saturating_add(d.raw_bytes);
+			unpacked = unpacked.saturating_add(d.raw_bytes);
+		}
+	}
+	if needed.is_empty() {
+		return Ok(());
+	}
+	let add = i64::try_from(unpacked.div_ceil(MIB)).unwrap_or(i64::MAX);
+	match crate::quotas::service::check_reserved(state, team, &[Need::of(QuotaKind::DiskMb, add)])
+		.await
+	{
+		Ok(()) => {}
+		Err(e @ ServerError::QuotaExceeded(_)) => issues.push(e.to_string()),
+		Err(e) => return Err(e),
+	}
+	for (name, bytes) in needed {
+		let Some(&server) = lookup.servers.get(name) else {
+			continue;
+		};
+		let hardware = match data::agent(state, team, server).await {
+			Ok(client) => client.hardware().await,
+			// Said already, where the agent was first asked.
+			Err(_) => continue,
+		};
+		let free = match hardware {
+			Ok(h) => h.disks.iter().map(|d| d.free_mb).min(),
+			Err(e) => {
+				issues.push(format!(
+					"cannot read the free space of server \"{name}\": {e}"
+				));
+				continue;
+			}
+		};
+		let need = bytes.div_ceil(MIB);
+		if let Some(free) = free.filter(|free| *free < need) {
+			issues.push(format!(
+				"server \"{name}\" has {free} MB free, and the data needs {need} MB"
+			));
+		}
+	}
+	Ok(())
+}
+
+/// An application's name is unique on its server, also between two that the mapping of
+/// servers puts together.
+async fn check_application_names(
+	state: &AppState,
+	doc: &ProjectDoc,
+	lookup: &Lookup,
+	project: Option<ProjectId>,
+	issues: &mut Vec<String>,
+) -> AppResult<()> {
+	let mut seen = BTreeSet::new();
+	for environment in doc.environments.values() {
+		for app in environment.apps.values() {
+			let Some(&server) = lookup.servers.get(&app.server) else {
+				continue;
+			};
+			let taken: bool = sqlx::query_scalar(
+				"SELECT EXISTS (SELECT 1 FROM applications
+				WHERE server_id = $1 AND slug = $2 AND project_id IS DISTINCT FROM $3)",
+			)
+			.bind(server)
+			.bind(&app.slug)
+			.bind(project)
+			.fetch_one(&state.db)
+			.await?;
+			if taken || !seen.insert((server.0, app.slug.as_str())) {
+				issues.push(format!(
+					"the application name \"{}\" is taken on server \"{}\"",
+					app.slug, app.server
+				));
+			}
+		}
+	}
+	Ok(())
+}
+
+/// A published port is one per server, over databases and poolers.
+async fn check_ports(
+	state: &AppState,
+	doc: &ProjectDoc,
+	lookup: &Lookup,
+	project: Option<ProjectId>,
+	issues: &mut Vec<String>,
+) -> AppResult<()> {
+	let mut seen = BTreeSet::new();
+	for environment in doc.environments.values() {
+		for database in environment.databases.values() {
+			let Some(&server) = lookup.servers.get(&database.server) else {
+				continue;
+			};
+			let pooler = database.pooler.as_ref().and_then(|p| p.public_port);
+			for port in [database.public_port, pooler].into_iter().flatten() {
+				let taken: bool = sqlx::query_scalar(
+					"SELECT EXISTS (
+						SELECT 1 FROM databases d
+							WHERE d.server_id = $1 AND d.public_port = $2
+								AND d.project_id IS DISTINCT FROM $3
+						UNION ALL
+						SELECT 1 FROM database_poolers p JOIN databases d ON d.id = p.database_id
+							WHERE d.server_id = $1 AND p.public_port = $2
+								AND d.project_id IS DISTINCT FROM $3)",
+				)
+				.bind(server)
+				.bind(port)
+				.bind(project)
+				.fetch_one(&state.db)
+				.await?;
+				if taken || !seen.insert((server.0, port)) {
+					issues.push(format!(
+						"public port {port} is taken on server \"{}\"",
+						database.server
+					));
+				}
+			}
+		}
+	}
+	Ok(())
+}
+
+/// A network name is one per server. For a resume, the ones this import made are reused: a
+/// user network made after the import began, with no member from outside the project.
+async fn check_networks(
+	state: &AppState,
+	doc: &ProjectDoc,
+	lookup: &Lookup,
+	project: Option<ProjectId>,
+	issues: &mut Vec<String>,
+) -> AppResult<Vec<NetworkId>> {
+	let mut reuse = Vec::new();
+	let mut seen = BTreeSet::new();
+	for network in &doc.networks {
+		let Some(&server) = lookup.servers.get(&network.server) else {
+			continue;
+		};
+		let Some(slug) = crate::networks::slugify(&network.name) else {
+			continue;
+		};
+		let existing: Option<(NetworkId, bool)> = sqlx::query_as(
+			"SELECT n.id, COALESCE(n.kind = 'user' AND NOT n.imported AND n.created_at >= i.started_at
+				AND NOT EXISTS (SELECT 1 FROM resource_networks r WHERE r.network_id = n.id
+					AND r.resource_id NOT IN (
+						SELECT id FROM applications WHERE project_id = $3
+						UNION ALL SELECT id FROM databases WHERE project_id = $3
+						UNION ALL SELECT id FROM models WHERE project_id = $3
+						UNION ALL SELECT id FROM stacks WHERE project_id = $3)), FALSE)
+			FROM networks n LEFT JOIN bundle_imports i ON i.project_id = $3
+			WHERE n.server_id = $1 AND n.slug = $2",
+		)
+		.bind(server)
+		.bind(&slug)
+		.bind(project)
+		.fetch_optional(&state.db)
+		.await?;
+		match existing {
+			Some((id, true)) if seen.insert((server.0, slug.clone())) => reuse.push(id),
+			None if seen.insert((server.0, slug.clone())) => {}
+			_ => issues.push(format!(
+				"a network \"{}\" already exists on server \"{}\"",
+				network.name, network.server
+			)),
+		}
+	}
+	Ok(reuse)
 }
 
 /// Whether any application or stack of the project has been started. An import deploys only
@@ -756,6 +1010,7 @@ async fn run(
 	team: TeamId,
 	read: Opened,
 	deploy: bool,
+	lease: &Lease,
 	tx: &mpsc::Sender<Event>,
 ) -> AppResult<()> {
 	let Opened {
@@ -772,17 +1027,29 @@ async fn run(
 	let project = if let Some(project) = prepared.project {
 		project
 	} else {
-		let made = projects::service::create(&state.db, user, team, &slug, &slug).await?;
+		authorize(&state.db, user, team, Action::Create, Resource::Project).await?;
+		let name = projects::service::validate_name(&prepared.doc.name)?;
+		// Both rows or neither: a project without its record would refuse every rerun.
+		let mut tx = state.db.begin().await?;
+		crate::teams::hold(&mut tx, team).await?;
+		let made = projects::insert(&mut *tx, team, &name, &slug).await?;
 		sqlx::query("INSERT INTO bundle_imports (project_id, bundle_id) VALUES ($1, $2)")
 			.bind(made.id)
 			.bind(&head.manifest.bundle_id)
-			.execute(&state.db)
+			.execute(&mut *tx)
 			.await?;
+		tx.commit().await?;
 		made.id
 	};
 
 	say(tx, format!("making the resources of {slug}"));
-	let wanted = input(&slug, held(&prepared.doc), prepared.secrets.clone(), fresh)?;
+	let wanted = input(
+		&slug,
+		held(&prepared.doc),
+		prepared.secrets.clone(),
+		fresh,
+		&prepared.networks,
+	)?;
 	apply_file(state, user, team, project, &wanted).await?;
 
 	let row = scope::project(&state.db, team, project).await?;
@@ -800,6 +1067,7 @@ async fn run(
 		let Some((client, path)) = staged.0.first().cloned() else {
 			continue;
 		};
+		lease.check().await?;
 		say(tx, format!("restoring {}", data.what.describe()));
 		restore(state, &client, &path, &ids, data, target.place).await?;
 		sqlx::query(
@@ -812,7 +1080,14 @@ async fn run(
 	}
 
 	// Everything is in place: the scheduled tasks may run.
-	let wanted = input(&slug, prepared.doc.clone(), prepared.secrets.clone(), false)?;
+	// The networks have their members by now, so the snapshot finds them.
+	let wanted = input(
+		&slug,
+		prepared.doc.clone(),
+		prepared.secrets.clone(),
+		false,
+		&prepared.networks,
+	)?;
 	apply_file(state, user, team, project, &wanted).await?;
 	if deploy {
 		start_project(state, user, team, project, tx).await?;

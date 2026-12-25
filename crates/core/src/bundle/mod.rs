@@ -13,9 +13,11 @@ pub mod data;
 pub mod export;
 pub mod format;
 pub mod import;
+mod lease;
+pub(crate) mod restart;
 mod routes;
 
-pub use routes::{download, export_router, import_router, seal_of};
+pub use routes::{MIN_PASSPHRASE, download, export_router, import_router, seal_of};
 
 #[cfg(test)]
 mod tests;
