@@ -5,8 +5,12 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::Button;
+use chadcn_components::card::Card;
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -14,15 +18,13 @@ use time::OffsetDateTime;
 use super::{form, list_url, state_badge};
 use crate::charts::{Chart, Series, Unit, line_chart};
 use crate::components::{
-	BUTTON_OUTLINE, MetricsSection, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_section, dialog, icon, metrics_body, metrics_section, percent_text, range_phrase,
-	save_bar, save_bar_saved,
+	Confirm, MetricsSection, Tone, badge, glyph, metrics_body, metrics_section, percent_text,
+	range_phrase, save_bar, save_bar_saved,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::pages::projects::cards::relative_time;
-use crate::sse::js_string;
-use crate::{error, sse};
+use crate::{act, error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{TeamId, UptimeCheckId};
 use podkit_core::metrics::Range;
@@ -154,32 +156,26 @@ fn incident_list(incidents: &[Incident], now: OffsetDateTime) -> Markup {
 	}
 }
 
+const DELETE_DIALOG: Id<'static> = Id::new("delete-check-dialog");
+
 fn delete_dialog(team: TeamId, check: &Check) -> Markup {
-	let action = format!(
-		"@post({})",
-		js_string(&format!("{}/delete", url(team, check.id)))
-	);
-	dialog(
-		"delete-check-dialog",
+	let action = act::post(&format!("{}/delete", url(team, check.id)));
+	Confirm::new(
+		DELETE_DIALOG.as_str(),
 		"Delete this check?",
-		Some("Its history and incidents go with it."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" { (check.name) } "?" }
-				@if check.auto_key.is_some() {
-					p class="text-sm text-muted-foreground" { "podkit made this check for an application domain. It will not make it again." }
-				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete check" }
-		},
+		"Delete check",
+		action,
 	)
+	.description("Its history and incidents go with it.")
+	.stacked()
+	.body(html! {
+		p { "Delete " strong class="break-all" { (check.name) } "?" }
+		@if check.auto_key.is_some() {
+			p class="text-sm text-muted-foreground" { "podkit made this check for an application domain. It will not make it again." }
+		}
+	})
+	.error("_delete_error")
+	.render()
 }
 
 async fn page(
@@ -217,11 +213,8 @@ async fn page(
 		map.insert("_error".into(), json!(""));
 		map.insert("_delete_error".into(), json!(""));
 	}
-	let run = format!("@post({})", js_string(&format!("{page_url}/run")));
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{page_url}/edit"))
-	);
+	let run = act::post(&format!("{page_url}/run"));
+	let post = act::submit(&format!("{page_url}/edit"));
 	let body = html! {
 		div class="flex flex-col gap-6" "data-signals"=(signals.to_string()) {
 			header class="ui-page-head" {
@@ -231,32 +224,27 @@ async fn page(
 				}
 				div class="flex flex-wrap gap-2" {
 					@if can_edit {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(run) { (icon("refresh-cw")) "Check now" }
+						(Button::new("Check now")
+							.icon(glyph("refresh-cw"))
+							.attr("data-on:click", run))
 					}
 					@if can_delete {
-						button type="button" class=(BUTTON_OUTLINE) command="show-modal" commandfor="delete-check-dialog" aria-haspopup="dialog"
-							"data-on:click"="el.commandForElement || document.getElementById('delete-check-dialog').showModal()" {
-							(icon("trash-2")) "Delete"
-						}
+						(Button::new("Delete").icon(icons::TRASH).opens(DELETE_DIALOG))
 					}
 				}
 			}
-			(card(&html! { (card_content(&facts(&check, &days, now))) }))
+			(Card::new().flush().body(facts(&check, &days, now)))
 			(metrics_section(&section, &charts(&points, range, now.unix_timestamp())))
-			(card(&html! {
-				(card_section("Incidents", None, None))
-				(card_content(&incident_list(&incidents, now)))
-			}))
+			(Card::new().flush().title("Incidents").body(incident_list(&incidents, now)))
 			@if can_edit {
-				(card(&html! {
-					form id="uptime-edit" "data-on:submit"=(post) {
-						(card_section("Settings", Some("Changing the address starts the check over."), None))
-						(card_content(&html! {
-							(form::fields(check.kind() == Kind::Http))
-						}))
-						(save_bar(EDIT_FIELDS))
-					}
-				}))
+				form id="uptime-edit" class="flex flex-col gap-6" "data-on:submit"=(post) {
+					(Card::new()
+						.flush()
+						.title("Settings")
+						.description("Changing the address starts the check over.")
+						.body(form::fields(check.kind() == Kind::Http)))
+					(save_bar(EDIT_FIELDS))
+				}
 			}
 			@if can_delete { (delete_dialog(ctx.team.id, &check)) }
 		}
