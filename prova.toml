@@ -644,7 +644,7 @@ doc = "docs/firewall.md"
 paths = ["crates/firewall/src/**", "crates/core/src/firewall/**", "crates/ui/src/pages/firewall/**"]
 scenarios = ["smoke.firewall"]
 unproven = [
-	{ what = "two teams' server rows of one machine against a real helper", issue = 594, blocks_release = false },
+	{ what = "two teams' server rows of one machine against a real helper", issue = 595, blocks_release = false },
 ]
 
 [[feature]]
@@ -713,7 +713,7 @@ doc = "docs/models-ui.md"
 paths = ["crates/core/src/models/**", "crates/core/src/model_files/**", "crates/core/src/catalog/**", "crates/core/src/links/**", "crates/ui/src/pages/models/**"]
 scenarios = ["smoke.models"]
 unproven = [
-	{ what = "two teams' model keys and same-named MCP servers behind one real gateway", issue = 594, blocks_release = false },
+	{ what = "two teams' model keys and same-named MCP servers behind one real gateway", issue = 595, blocks_release = false },
 	{ what = "GPU passthrough into the container of a deploy", issue = 484, blocks_release = false },
 	{ what = "which HostConfig exposes the GPU", issue = 485, blocks_release = false },
 ]
