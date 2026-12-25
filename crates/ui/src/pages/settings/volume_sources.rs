@@ -5,16 +5,20 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::frame::{head, settings_body_with, settings_crumbs};
-use crate::components::{
-	BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card,
-	card_content, card_heading, dialog, dialog_cancel, dialog_open_button, icon, table,
-};
+use crate::components::{Tone, badge, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -66,94 +70,113 @@ fn access(v: &View) -> &'static str {
 	}
 }
 
+fn manage_id(v: &View) -> String {
+	format!("volume-source-{}", v.source.id)
+}
+
 /// The grants, settings and removal of one source.
 fn manage(team: TeamId, v: &View, teams: &[(TeamId, String)]) -> Markup {
 	let at = format!("{}/{}", base(team), v.source.id);
 	let shared = v.source.relabel == Relabel::Shared;
-	let button = button_class(Variant::Outline, Size::Sm);
-	dialog(
-		&format!("volume-source-{}", v.source.id),
-		&v.source.name,
-		Some("Changes apply from the next deploy of each app."),
-		&html! {
-			div class="flex flex-col gap-4" {
-				div class="flex flex-wrap gap-2" {
-					button type="button" class=(button) "data-on:click"=(post_to(&format!("{at}/set/{}", if v.source.read_only { "writable" } else { "read-only" }))) {
-						@if v.source.read_only { "Allow writing" } @else { "Make read only" }
-					}
-					button type="button" class=(button) "data-on:click"=(post_to(&format!("{at}/set/{}", if shared { "no-relabel" } else { "relabel" }))) {
-						@if shared { "Stop relabelling" } @else { "Relabel for SELinux" }
+	let change = |label, url: String| {
+		Button::new(label)
+			.size(Size::Small)
+			.attr("data-on:click", post_to(&url))
+			.render()
+	};
+	let body = html! {
+		div class="flex flex-col gap-4" {
+			div class="flex flex-wrap gap-2" {
+				(change(
+					if v.source.read_only { "Allow writing" } else { "Make read only" },
+					format!("{at}/set/{}", if v.source.read_only { "writable" } else { "read-only" }),
+				))
+				(change(
+					if shared { "Stop relabelling" } else { "Relabel for SELinux" },
+					format!("{at}/set/{}", if shared { "no-relabel" } else { "relabel" }),
+				))
+			}
+			ul class="flex flex-col gap-2" aria-label="Teams that may use it" {
+				@for (id, name) in teams {
+					@let granted = v.teams.iter().any(|t| t.id == *id);
+					li class="flex items-center justify-between gap-3" {
+						span class="break-all" { (name) @if granted { " " (badge(Tone::Neutral, "Granted")) } }
+						(Button::new(if granted { "Revoke" } else { "Grant" })
+							.size(Size::Small)
+							.trailing(html! { span class="sr-only" { " " (name) } })
+							.attr("data-on:click", post_to(&format!("{at}/{}/{id}", if granted { "revoke" } else { "grant" }))))
 					}
 				}
-				ul class="flex flex-col gap-2" aria-label="Teams that may use it" {
-					@for (id, name) in teams {
-						@let granted = v.teams.iter().any(|t| t.id == *id);
-						li class="flex items-center justify-between gap-3" {
-							span class="break-all" { (name) @if granted { " " (badge(Tone::Neutral, "Granted")) } }
-							button type="button" class=(button) "data-on:click"=(post_to(&format!("{at}/{}/{id}", if granted { "revoke" } else { "grant" }))) {
-								@if granted { "Revoke" } @else { "Grant" }
-								span class="sr-only" { " " (name) }
-							}
-						}
-					}
-				}
-				(form_error())
 			}
-		},
-		&html! {
-			button type="button" class=(button_class(Variant::Destructive, Size::Md))
-				"data-on:click"=(format!("if (confirm({})) {}", js_string(&format!("Delete the source {}? The files on the server stay.", v.source.name)), post_to(&format!("{at}/delete")))) {
-				(icon("trash-2")) "Delete source"
-			}
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Done" }))
-		},
-	)
+			(form_error())
+		}
+	};
+	let delete = format!(
+		"if (confirm({})) {}",
+		js_string(&format!(
+			"Delete the source {}? The files on the server stay.",
+			v.source.name
+		)),
+		post_to(&format!("{at}/delete"))
+	);
+	let id = manage_id(v);
+	Dialog::new(Id::new(&id), &v.source.name)
+		.description("Changes apply from the next deploy of each app.")
+		.body(body)
+		.footer(html! {
+			(Button::new("Delete source")
+				.variant(Variant::DangerSolid)
+				.icon(icon::TRASH)
+				.attr("data-on:click", &delete))
+			(Button::new("Done").closes(Id::new(&id)))
+		})
+		.render()
 }
 
 fn add_form(team: TeamId, servers: &[(ServerId, String)]) -> Markup {
 	let submit = format!("evt.preventDefault(); {}", post_to(&base(team)));
-	card(&html! {
-		(card_heading("New source", Some("A folder of one server. To offer a network share, mount it on the server and register the mount point.")))
-		(card_content(&html! {
-			form class="flex flex-col gap-4" "data-on:submit"=(submit) {
-				label class=(LABEL) { "Name" input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:vs_name"; }
-				div class="ui-pair" {
-					label class=(LABEL) {
-						"Server"
-						select class=(SELECT) required "data-bind:vs_server" {
-							button { selectedcontent {} }
-							option value="" { "Choose a server" }
-							@for (id, name) in servers {
-								option value=(id.to_string()) { (name) }
-							}
-						}
-					}
-					label class=(LABEL) {
-						"Folder on the server"
-						input class={ (INPUT) " font-mono" } type="text" required placeholder="/srv/volumes" autocomplete="off" spellcheck="false" "data-bind:vs_root";
-					}
-				}
-				label class=(LABEL) {
-					"What teams see"
-					select class=(SELECT) "data-bind:vs_access" {
-						button { selectedcontent {} }
-						option value="per-team" { "A folder per team, read and write" }
-						option value="per-team-ro" { "A folder per team, read only" }
-						option value="whole-ro" { "The whole folder, read only" }
-						option value="whole" { "The whole folder, read and write" }
-					}
-				}
-				div class="ui-check-row" {
-					input id="volume-source-relabel" type="checkbox" class="cn-checkbox" "data-bind:vs_relabel";
-					label for="volume-source-relabel" class="ui-check-title" { "Relabel for SELinux, shared between containers" }
-				}
-				(form_error())
-				div class="ui-actions justify-end" {
-					button type="submit" class=(button_class(Variant::Default, Size::Md)) { (icon("plus")) "Add source" }
-				}
+	let ids: Vec<String> = servers.iter().map(|(id, _)| id.to_string()).collect();
+	let server = ids.iter().zip(servers).fold(
+		SelectField::new(Label("Server"), "vs_server").option("", "Choose a server"),
+		|select, (id, (_, name))| select.option(id, name),
+	);
+	let body = html! {
+		form class="flex flex-col gap-4" "data-on:submit"=(submit) {
+			(Input::new(Label("Name"), "vs_name")
+				.autocomplete("off")
+				.required()
+				.attr("maxlength", 60)
+				.flag("data-bind:vs_name"))
+			div class="ui-pair" {
+				(server.required().flag("data-bind:vs_server"))
+				(Input::new(Label("Folder on the server"), "vs_root")
+					.placeholder("/srv/volumes")
+					.autocomplete("off")
+					.required()
+					.class("font-mono")
+					.attr("spellcheck", "false")
+					.flag("data-bind:vs_root"))
 			}
-		}))
-	})
+			(SelectField::new(Label("What teams see"), "vs_access")
+				.option("per-team", "A folder per team, read and write")
+				.option("per-team-ro", "A folder per team, read only")
+				.option("whole-ro", "The whole folder, read only")
+				.option("whole", "The whole folder, read and write")
+				.flag("data-bind:vs_access"))
+			(Checkbox::new(Label("Relabel for SELinux, shared between containers"), "vs_relabel")
+				.id("volume-source-relabel")
+				.flag("data-bind:vs_relabel"))
+			(form_error())
+			div class="ui-actions justify-end" {
+				(Button::new("Add source").variant(Variant::Primary).icon(icon::PLUS).submit())
+			}
+		}
+	};
+	Card::new()
+		.title("New source")
+		.description("A folder of one server. To offer a network share, mount it on the server and register the mount point.")
+		.body(body)
+		.render()
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -176,8 +199,12 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				html! { (v.volumes) @if v.volumes == 1 { " volume" } @else { " volumes" } },
 				html! {
 					div class="flex gap-2 justify-end" {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test) { "Test" span class="sr-only" { " " (v.source.name) } }
-						(dialog_open_button(&format!("volume-source-{}", v.source.id), BUTTON_OUTLINE, &html! { "Manage" span class="sr-only" { " " (v.source.name) } }))
+						(Button::new("Test")
+							.trailing(html! { span class="sr-only" { " " (v.source.name) } })
+							.attr("data-on:click", &test))
+						(Button::new("Manage")
+							.opens(Id::new(&manage_id(v)))
+							.trailing(html! { span class="sr-only" { " " (v.source.name) } }))
 					}
 				},
 			]
@@ -189,16 +216,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	});
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
-			(card(&html! {
-				(card_heading("Sources", None))
-				(card_content(&html! {
-					@if rows.is_empty() {
-						p class="ui-lede" { "No sources yet. Teams can use one once you add it and grant it to them." }
-					} @else {
-						(table("volume-sources", "Volume sources", &["Source", "Folder", "Server", "Access", "Teams", "Used by", ""], &rows))
-					}
-					(form_error())
-				}))
+			(Card::new().title("Sources").body(html! {
+				@if rows.is_empty() {
+					p class="ui-lede" { "No sources yet. Teams can use one once you add it and grant it to them." }
+				} @else {
+					(table("volume-sources", "Volume sources", &["Source", "Folder", "Server", "Access", "Teams", "Used by", ""], &rows))
+				}
+				(form_error())
 			}))
 			(add_form(team, &servers))
 			@for v in &views {

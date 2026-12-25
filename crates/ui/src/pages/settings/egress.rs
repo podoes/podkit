@@ -6,15 +6,17 @@ use std::collections::HashMap;
 
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::field::{Input, SelectField, TextArea};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde_json::{Value, json};
 use tower_cookies::Cookies;
 
-use crate::components::{
-	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_heading, icon, save_bar_in, save_bar_saved, table,
-};
+use crate::components::{Tone, badge, save_bar_in, save_bar_saved, table};
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
 use crate::{error, shell};
@@ -107,12 +109,12 @@ pub fn card_of(team: TeamId, view: &View) -> Markup {
 		"e_team": "",
 		"_egress_error": "",
 	});
-	card(&html! {
-		(card_heading(
-			"Outbound limits for limited teams",
-			Some("Containers of a team with a CPU or memory limit may not reach the ports and address ranges below, and may not open more connections than the ceilings. Only you, as the instance administrator, see this."),
-		))
-		(card_content(&html! {
+	let number = |label: &'static str, signal: &'static str| {
+		Input::new(Label(label), signal)
+			.autocomplete("off")
+			.attr("inputmode", "numeric")
+	};
+	let body = html! {
 			div class="flex flex-col gap-6" {
 				div class="flex flex-col gap-2" {
 					h3 class="text-sm font-medium" { "Servers" }
@@ -125,42 +127,28 @@ pub fn card_of(team: TeamId, view: &View) -> Markup {
 				}
 				form class="flex flex-col gap-4" data-signals=(signals.to_string())
 					"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(team, ""))) ")" } {
-					div class="ui-check-row" {
-						input id="e-enabled" type="checkbox" switch role="switch" class="cn-switch" "data-bind:e_enabled";
-						div {
-							label for="e-enabled" class="ui-check-title" { "Limit the containers of limited teams" }
-							small { "Off: no container is limited. Your own teams and teams without limits are never limited." }
-						}
-					}
-					div class="cn-field" {
-						label for="e-enforcement" class=(LABEL) { "When a server cannot apply the limits" }
-						div class="cn-select" {
-							select id="e-enforcement" class=(SELECT) "data-bind:e_enforcement" {
-								button { selectedcontent {} }
-								option value="required" { "Refuse to start the containers of limited teams" }
-								option value="best_effort" { "Start them and show the server as not enforced" }
-							}
-							(icon("chevron-down"))
-						}
-					}
-					label class=(LABEL) {
-						"Blocked ports (TCP and UDP, separated by commas)"
-						input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind:e_ports";
-						span class="cn-help" { "Port lists are best effort: a miner or a mail relay can use 443." }
-					}
-					label class=(LABEL) {
-						"Blocked address ranges (one per line)"
-						textarea class="cn-input cn-textarea font-mono text-sm" rows="8" spellcheck="false" "data-bind:e_cidrs" {}
-						span class="cn-help" { "Networks of this server's own containers stay reachable whatever is listed." }
-					}
-					label class=(LABEL) {
-						"Most simultaneous connections per container (0 for no limit)"
-						input class=(INPUT) type="text" inputmode="numeric" autocomplete="off" "data-bind:e_max";
-					}
-					label class=(LABEL) {
-						"Most new connections per second per container (0 for no limit)"
-						input class=(INPUT) type="text" inputmode="numeric" autocomplete="off" "data-bind:e_rate";
-					}
+					(Switch::new(Label("Limit the containers of limited teams"), "e_enabled")
+						.id("e-enabled")
+						.help("Off: no container is limited. Your own teams and teams without limits are never limited.")
+						.flag("data-bind:e_enabled"))
+					(SelectField::new(Label("When a server cannot apply the limits"), "e_enforcement")
+						.id("e-enforcement")
+						.option("required", "Refuse to start the containers of limited teams")
+						.option("best_effort", "Start them and show the server as not enforced")
+						.flag("data-bind:e_enforcement"))
+					(Input::new(Label("Blocked ports (TCP and UDP, separated by commas)"), "e_ports")
+						.autocomplete("off")
+						.help("Port lists are best effort: a miner or a mail relay can use 443.")
+						.attr("spellcheck", "false")
+						.flag("data-bind:e_ports"))
+					(TextArea::new(Label("Blocked address ranges (one per line)"), "e_cidrs")
+						.rows(8)
+						.help("Networks of this server's own containers stay reachable whatever is listed.")
+						.class("font-mono text-sm")
+						.attr("spellcheck", "false")
+						.flag("data-bind:e_cidrs"))
+					(number("Most simultaneous connections per container (0 for no limit)", "e_max").flag("data-bind:e_max"))
+					(number("Most new connections per second per container (0 for no limit)", "e_rate").flag("data-bind:e_rate"))
 					(save_bar_in("egress", &FIELDS))
 				}
 				div class="flex flex-col gap-2" {
@@ -171,22 +159,24 @@ pub fn card_of(team: TeamId, view: &View) -> Markup {
 					@for (id, name) in &view.exempt {
 						div class="flex items-center gap-3" {
 							span class="text-sm" { (name) " (" (id) ")" }
-							button type="button" class=(button_class(Variant::Outline, Size::Sm))
-								"data-on:click"={ "@post(" (js_string(&url(team, &format!("/exempt/{id}/remove")))) ")" } { "Remove" }
+							(Button::new("Remove")
+								.size(Size::Small)
+								.attr("data-on:click", format_args!("@post({})", js_string(&url(team, &format!("/exempt/{id}/remove"))))))
 						}
 					}
 					div class="flex items-end gap-3" {
-						label class=(LABEL) {
-							"Team id"
-							input class=(INPUT) type="text" inputmode="numeric" autocomplete="off" "data-bind:e_team";
-						}
-						button type="button" class=(button_class(Variant::Outline, Size::Md))
-							"data-on:click"={ "@post(" (js_string(&url(team, "/exempt"))) ")" } { "Exempt" }
+						(number("Team id", "e_team").flag("data-bind:e_team"))
+						(Button::new("Exempt")
+							.attr("data-on:click", format_args!("@post({})", js_string(&url(team, "/exempt")))))
 					}
 				}
 			}
-		}))
-	})
+	};
+	Card::new()
+		.title("Outbound limits for limited teams")
+		.description("Containers of a team with a CPU or memory limit may not reach the ports and address ranges below, and may not open more connections than the ceilings. Only you, as the instance administrator, see this.")
+		.body(body)
+		.render()
 }
 
 fn text_of(sig: &HashMap<String, Value>, key: &str) -> String {

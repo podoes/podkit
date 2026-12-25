@@ -26,6 +26,7 @@ const SCRIPTS: &[&str] = &[
 	"app_shell",
 	"command_menu",
 	"confirm_dialog",
+	"date_picker",
 	"dialog",
 	"field",
 	"menu",

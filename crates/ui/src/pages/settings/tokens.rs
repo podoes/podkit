@@ -15,17 +15,22 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, InputKind, SelectField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::frame::{head, settings_body_with, settings_crumbs};
+use crate::act;
 use crate::components::{
-	BUTTON, BUTTON_DANGER, BannerKind, CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, badge,
-	banner, button_class, card, card_content, card_heading, copy_field, dialog, dialog_cancel,
-	dialog_open_button, empty_state, icon,
+	BannerKind, Confirm, Tone, badge, banner, copy_field, empty_state, icon, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -53,7 +58,8 @@ pub fn router() -> Router<AppState> {
 		)
 }
 
-const CREATE_DIALOG: &str = "new-token";
+const CREATE_DIALOG: Id<'static> = Id::new("new-token");
+const REVOKE_DIALOG: Id<'static> = Id::new("revoke-token-dialog");
 
 fn base(team: TeamId) -> String {
 	format!("/teams/{team}/settings/api-tokens")
@@ -123,95 +129,85 @@ fn expired(token: &ApiToken) -> bool {
 fn token_list(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Markup {
 	html! {
 		div id="token-list" {
-			(card(&html! {
-				div class="cn-card-head" {
-					div {
-						h2 class="cn-card-title" { "Your tokens" span class="ui-count" { (tokens.len()) } }
-						p class="cn-card-text" {
-							"Yours. Send one as "
-							code class="ui-mono" { "Authorization: Bearer pk_…" }
-							". See docs/api.md."
-						}
+			(Card::new()
+				.title("Your tokens")
+				.action(html! { span class="ui-count" { (tokens.len()) } })
+				.body(html! {
+					p class="text-sm text-muted-foreground" {
+						"Yours. Send one as "
+						code class="ui-mono" { "Authorization: Bearer pk_…" }
+						". See docs/api.md."
 					}
-				}
-				(token_rows(tokens, project_names))
-			}))
+					(token_rows(tokens, project_names))
+				}))
 		}
 	}
 }
 
 fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Markup {
-	html! {
-		div {
-			@if tokens.is_empty() {
-				div class="cn-card-body" {
-					(empty_state(
-						"terminal",
-						"No API tokens yet.",
-						Some("Make one with New token to call the API from a script or a CI job."),
-						None,
-					))
-				}
-			} @else {
-				table {
-					caption class="ui-visually-hidden" { "Your API tokens" }
-					thead {
-						tr {
-							th scope="col" { "Name" }
-							th scope="col" { "Token" }
-							th scope="col" { "Scopes" }
-							th scope="col" { "Projects" }
-							th scope="col" { "Expires" }
-							th scope="col" { "Last used" }
-							th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-						}
-					}
-					tbody {
-						@for t in tokens {
-							@let open = revoke_open(t);
-							tr {
-								th scope="row" { (t.name) }
-								td data-label="Token" class="ui-mono" { (podkit_core::auth::tokens::PREFIX) (t.prefix) "_…" }
-								td data-label="Scopes" {
-									div class="ui-token-scopes" {
-										@for scope in &t.scopes {
-											@if *scope == Scope::Root {
-												span class="cn-badge cn-badge-warning cn-badge-plain" { (scope.as_str()) }
-											} @else {
-												span class="cn-badge cn-badge-plain" { (scope.as_str()) }
-											}
-										}
-									}
-									@if let Some(ceiling) = &t.ceiling {
-										p class="cn-help" { (ceiling_words(ceiling)) }
-									}
-								}
-								td data-label="Projects" {
-									@if t.project_ids.is_empty() {
-										"All projects"
-									} @else {
-										@for (i, p) in t.project_ids.iter().enumerate() {
-											@if i > 0 { ", " }
-											@if let Some(name) = project_names.get(&p.0) { (name) } @else { "Project " (p.0) }
-										}
-									}
-								}
-								td data-label="Expires" { (expires_cell(t)) }
-								td data-label="Last used" { (last_used(t)) }
-								td class="cn-table-act" {
-									button type="button" class=(BUTTON_DANGER)
-										aria-label={ "Revoke " (t.name) } command="show-modal" commandfor="revoke-token-dialog"
-										aria-haspopup="dialog" "data-on:click"=(open) {
-										@if expired(t) { "Delete" } @else { "Revoke" }
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
+	if tokens.is_empty() {
+		return empty_state(
+			"terminal",
+			"No API tokens yet.",
+			Some("Make one with New token to call the API from a script or a CI job."),
+			None,
+		);
 	}
+	let rows: Vec<Vec<Markup>> = tokens
+		.iter()
+		.map(|t| {
+			vec![
+				html! { (t.name) },
+				html! { span class="ui-mono" { (podkit_core::auth::tokens::PREFIX) (t.prefix) "_…" } },
+				html! {
+					div class="ui-token-scopes" {
+						@for scope in &t.scopes {
+							(badge(if *scope == Scope::Root { Tone::Warning } else { Tone::Neutral }, scope.as_str()))
+						}
+					}
+					@if let Some(ceiling) = &t.ceiling {
+						p class="cn-help" { (ceiling_words(ceiling)) }
+					}
+				},
+				html! {
+					@if t.project_ids.is_empty() {
+						"All projects"
+					} @else {
+						@for (i, p) in t.project_ids.iter().enumerate() {
+							@if i > 0 { ", " }
+							@if let Some(name) = project_names.get(&p.0) { (name) } @else { "Project " (p.0) }
+						}
+					}
+				},
+				expires_cell(t),
+				last_used(t),
+				revoke_button(t),
+			]
+		})
+		.collect();
+	table(
+		"token-table",
+		"Your API tokens",
+		&[
+			"Name",
+			"Token",
+			"Scopes",
+			"Projects",
+			"Expires",
+			"Last used",
+			"",
+		],
+		&rows,
+	)
+}
+
+fn revoke_button(t: &ApiToken) -> Markup {
+	Button::new(if expired(t) { "Delete" } else { "Revoke" })
+		.variant(Variant::Danger)
+		.opens(REVOKE_DIALOG)
+		.attr("aria-label", format_args!("Revoke {}", t.name))
+		.attr("data-on:click", revoke_open(t))
+		.render()
 }
 
 /// What the button that revokes `t` runs: it fills the signals of [`revoke_dialog`], which
@@ -227,29 +223,19 @@ pub fn revoke_open(t: &ApiToken) -> String {
 /// The confirmation of a revoke. With `reload` the page is loaded again afterwards; without
 /// it the tokens page's own list is patched.
 pub fn revoke_dialog(team: TeamId, reload: bool) -> Markup {
-	let action = format!(
-		"@post({} + $_rev_id + '/revoke{}')",
-		js_string(&format!("{}/", base(team))),
-		if reload { "?reload=1" } else { "" }
-	);
-	dialog(
-		"revoke-token-dialog",
+	let verb = if reload { "revoke?reload=1" } else { "revoke" };
+	Confirm::new(
+		REVOKE_DIALOG.as_str(),
 		"Revoke this token?",
-		Some("Anything that uses it stops working at once. This cannot be undone."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Revoke " strong class="break-all" "data-text"="$_rev_name" {} "?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_rev_error" "data-text"="$_rev_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_revoking" "data-attr:disabled"="$_revoking" { "Revoke token" }
-		},
+		"Revoke token",
+		act::post_row(&base(team), "_rev_id", verb),
 	)
+	.description("Anything that uses it stops working at once. This cannot be undone.")
+	.busy("_revoking")
+	.stacked()
+	.body(html! { p { "Revoke " strong class="break-all" "data-text"="$_rev_name" {} "?" } })
+	.error("_rev_error")
+	.render()
 }
 
 /// A sandbox ceiling in a line.
@@ -284,34 +270,35 @@ fn ceiling_words(ceiling: &Ceiling) -> String {
 	format!("Sandboxes: {}", parts.join(" \u{b7} "))
 }
 
+/// A tick box of the create form, bound to `signal`.
+fn tick<'a>(label: &'a str, id: &'a str, signal: &'a str) -> Checkbox<'a> {
+	Checkbox::new(Label(label), signal)
+		.id(id)
+		.attr("data-bind", signal)
+}
+
 /// The limits of a `sandbox` token, shown once that scope is ticked.
 fn ceiling_fieldset() -> Markup {
-	let number = |signal: &str, label: &str, step: &str| {
-		html! {
-			label class=(LABEL) {
-				(label)
-				input class=(INPUT) type="number" min="0" step=(step) inputmode="decimal" autocomplete="off" "data-bind"=(signal);
-			}
-		}
+	let number = |signal: &'static str, label: &'static str, step: &'static str| {
+		Input::new(Label(label), signal)
+			.kind(InputKind::Number)
+			.autocomplete("off")
+			.attr("min", 0)
+			.attr("step", step)
+			.attr("inputmode", "decimal")
+			.attr("data-bind", signal)
 	};
 	html! {
 		fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none" {
 			legend { "Sandbox limits" }
-			div class="ui-check" {
-				input id="tok-c-on" type="checkbox" class=(CHECKBOX) "data-bind"="c_on";
-				label for="tok-c-on" class="cursor-pointer" { "Limit what its sandboxes can be. Set once, now." }
-			}
+			(tick("Limit what its sandboxes can be. Set once, now.", "tok-c-on", "c_on"))
 			div class="flex flex-col gap-3" data-show="$c_on" style="display: none" {
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"Widest network"
-						select class=(SELECT) "data-bind"="c_network" {
-							button type="button" { selectedcontent {} }
-							option value="none" { "No network" }
-							option value="allowlist" { "Listed hosts only" }
-							option value="open" { "Open" }
-						}
-					}
+					(SelectField::new(Label("Widest network"), "c_network")
+						.option("none", "No network")
+						.option("allowlist", "Listed hosts only")
+						.option("open", "Open")
+						.flag("data-bind:c_network"))
 					(number("c_max", "Most sandboxes at once", "1"))
 				}
 				div class="ui-pair" {
@@ -319,16 +306,13 @@ fn ceiling_fieldset() -> Markup {
 					(number("c_memory", "Memory each, MB", "1"))
 				}
 				(number("c_minutes", "Longest lifetime, minutes", "1"))
-				div class="ui-check" {
-					input id="tok-c-edit" type="checkbox" class=(CHECKBOX) "data-bind"="c_edit";
-					label for="tok-c-edit" class="cursor-pointer" { "May choose which hosts an allow list holds" }
-				}
+				(tick("May choose which hosts an allow list holds", "tok-c-edit", "c_edit"))
 				@for class in RUNTIMES {
-					@let id = format!("tok-c-{class}");
-					div class="ui-check" {
-						input id=(id) type="checkbox" class=(CHECKBOX) "data-bind"=(format!("c_{class}"));
-						label for=(id) class="cursor-pointer" { "Runtime class " code { (class) } " (none ticked: any)" }
-					}
+					(tick(
+						&format!("Runtime class {class} (none ticked: any)"),
+						&format!("tok-c-{class}"),
+						&format!("c_{class}"),
+					))
 				}
 			}
 		}
@@ -337,19 +321,13 @@ fn ceiling_fieldset() -> Markup {
 
 fn scopes_fieldset() -> Markup {
 	html! {
-		fieldset class="ui-token-fieldset" {
+		fieldset class="ui-token-fieldset ui-token-scope-names" {
 			legend { "Scopes" }
 			@for scope in Scope::ALL {
 				@let signal = scope_signal(scope);
-				@let id = format!("tok-{signal}");
-				div class="ui-token-scope-row" {
-					input id=(id) type="checkbox" class=(CHECKBOX) "data-bind"=(signal) checked[scope == Scope::Read]
-						aria-describedby={ (id) "-hint" };
-					label for=(id) class="ui-token-scope" {
-						span class="ui-check-title ui-mono" { (scope.as_str()) }
-						small id={ (id) "-hint" } { (blurb(scope)) }
-					}
-				}
+				(tick(scope.as_str(), &format!("tok-{signal}"), &signal)
+					.checked(scope == Scope::Read)
+					.help(blurb(scope)))
 			}
 		}
 	}
@@ -367,11 +345,8 @@ fn projects_fieldset(list: &[projects::Project]) -> Markup {
 				}
 			}
 			@for p in list {
-				@let id = format!("tok-p{}", p.id.0);
-				div class="ui-check" {
-					input id=(id) type="checkbox" class=(CHECKBOX) "data-bind"=(format!("p{}", p.id.0));
-					label for=(id) class="cursor-pointer" { (p.name) }
-				}
+				@let signal = format!("p{}", p.id.0);
+				(tick(&p.name, &format!("tok-{signal}"), &signal))
 			}
 		}
 	}
@@ -422,55 +397,58 @@ fn signals(projects: &[projects::Project]) -> Value {
 
 fn create_dialog(team: TeamId, list: &[projects::Project]) -> Markup {
 	let post = format!("evt.preventDefault(); @post({})", js_string(&base(team)));
-	dialog(
-		CREATE_DIALOG,
-		"Create a token",
-		Some("It acts as you, limited to what you tick. The secret is shown once, right after."),
-		&html! {
-			form id="create-token" class="flex flex-col gap-5" "data-on:submit"=(post) {
-				div class="ui-pair" {
-					label class=(LABEL) {
-						"Name"
-						input class=(INPUT) type="text" required maxlength="60" autocomplete="off" placeholder="CI deploy" "data-bind:name";
-					}
-					label class=(LABEL) {
-						"Expires"
-						select class=(SELECT) "data-bind:expires" {
-							button { selectedcontent {} }
-							option value="30" { "In 30 days" }
-							option value="90" selected { "In 90 days" }
-							option value="365" { "In a year" }
-							option value="" { "Never" }
-						}
-					}
-				}
-				(scopes_fieldset())
-				(ceiling_fieldset())
-				(projects_fieldset(list))
-				(form_error())
+	let body = html! {
+		form id="create-token" class="flex flex-col gap-5" "data-on:submit"=(post) {
+			div class="ui-pair" {
+				(Input::new(Label("Name"), "name")
+					.id("token-name")
+					.autocomplete("off")
+					.placeholder("CI deploy")
+					.required()
+					.attr("maxlength", 60)
+					.flag("data-bind:name"))
+				(SelectField::new(Label("Expires"), "expires")
+					.option("30", "In 30 days")
+					.option("90", "In 90 days")
+					.option("365", "In a year")
+					.option("", "Never")
+					.selected("90")
+					.flag("data-bind:expires"))
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="create-token" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-				"Create token"
-			}
-		},
-	)
+			(scopes_fieldset())
+			(ceiling_fieldset())
+			(projects_fieldset(list))
+			(form_error())
+		}
+	};
+	Dialog::new(CREATE_DIALOG, "Create a token")
+		.description(
+			"It acts as you, limited to what you tick. The secret is shown once, right after.",
+		)
+		.body(body)
+		.footer(html! {
+			(Button::new("Cancel").closes(CREATE_DIALOG))
+			(Button::new("Create token")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "create-token")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
+		})
+		.render()
 }
 
 /// The one-time reveal, patched over the empty `#token-created` after a create.
 fn created_panel(name: &str, secret: &str) -> Markup {
 	html! {
 		div id="token-created" class="ui-slot ui-slot-new" role="status" {
-			(card(&html! {
-				(card_heading("Token created", None))
-				(card_content(&html! {
+			(Card::new()
+				.title("Token created")
+				.body(html! {
 					(banner(BannerKind::Warning, None, "Copy it now. You won't see it again: podkit keeps a hash, not the token.", None))
 					p class="text-sm" { "Token " strong { (name) } }
 					(copy_field("token-secret", "API token", secret))
 				}))
-			}))
 		}
 	}
 }
@@ -489,11 +467,12 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 			(revoke_dialog(ctx.team.id, false))
 		}
 	};
-	let new = dialog_open_button(
-		CREATE_DIALOG,
-		BUTTON,
-		&html! { (icon("key-round")) "New token" },
-	);
+	let new = Button::new("New token")
+		.variant(Variant::Primary)
+		.class("ui-icon-lead")
+		.trailing(icon("key-round"))
+		.opens(CREATE_DIALOG)
+		.render();
 	let (title, lede) = head(&ctx);
 	Ok(app_page(
 		&ctx,
@@ -606,7 +585,8 @@ async fn create(
 				// Back to the form as rendered (and out of the "touched" state that paints an
 				// empty name red), then the signals to match.
 				.and(sse::script(&format!(
-					"document.getElementById('create-token').reset(); document.getElementById('{CREATE_DIALOG}').close(); document.getElementById('token-created').scrollIntoView({{block: 'nearest'}})",
+					"document.getElementById('create-token').reset(); document.getElementById('{}').close(); document.getElementById('token-created').scrollIntoView({{block: 'nearest'}})",
+					CREATE_DIALOG.as_str()
 				)))
 				.and(sse::signals(&reset))
 				.into_response()

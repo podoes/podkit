@@ -16,17 +16,24 @@ use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::{Checkbox, Switch};
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{
+	Input as TextInput, InputKind, PasswordField, SelectField, TextArea,
+};
+use chadcn_components::icon as glyph;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tower_cookies::Cookies;
 
 use super::frame::{settings_body, settings_crumbs};
 use crate::components::{
-	BUTTON, CHECKBOX, INPUT, LABEL, SELECT, Size, TEXTAREA, Tone, Variant, badge, button_class,
-	card, card_content, card_footer, card_heading, copy_field, icon, later_controls, later_table,
-	save_bar, save_bar_saved, soon_tag,
+	Tone, badge, copy_field, icon, later_controls, later_table, save_bar, save_bar_saved, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -99,35 +106,37 @@ fn policy_card(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{}/policy", base(ctx.team.id)))
 	);
-	card(&html! {
-		(card_heading("Two-step verification", Some("Ask every member of this team for a second step when they sign in.")))
+	let body = html! {
 		@if can_edit {
-			form "data-on:submit"=(save) {
-				(card_content(&html! {
-					div class="ui-check-row" {
-						input id="p-require" type="checkbox" switch role="switch" class="cn-switch" "data-bind:require" aria-describedby="p-require-help";
-						div {
-							label for="p-require" class="ui-check-title" { "Require two-step verification for members" }
-							small id="p-require-help" { "A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages." }
-						}
-					}
-					div class="cn-field" {
-						label class=(LABEL) for="p-grace" { "Grace period (days)" }
-						input id="p-grace" class={ (INPUT) " max-w-32" } type="number" min="0" max=(policy::MAX_GRACE_DAYS) inputmode="numeric" required "data-bind:grace" aria-describedby="p-grace-help";
-						p id="p-grace-help" class="cn-help" { "How long members have to set it up after you switch it on. 0 shuts them out at once." }
-					}
-					(status_line(policy, without))
-				}))
+			form class="flex flex-col gap-4" "data-on:submit"=(save) {
+				(Switch::new(Label("Require two-step verification for members"), "require")
+					.id("p-require")
+					.help("A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages.")
+					.flag("data-bind:require"))
+				(TextInput::new(Label("Grace period (days)"), "grace")
+					.id("p-grace")
+					.kind(InputKind::Number)
+					.required()
+					.help("How long members have to set it up after you switch it on. 0 shuts them out at once.")
+					.class("max-w-32")
+					.attr("min", 0)
+					.attr("max", policy::MAX_GRACE_DAYS)
+					.attr("inputmode", "numeric")
+					.flag("data-bind:grace"))
+				(status_line(policy, without))
 				(save_bar(&["require", "grace"]))
 			}
 		} @else {
-			(card_content(&html! {
-				p class="text-sm" { @if policy.required { "Required for members of this team." } @else { "Not required." } }
-				(status_line(policy, without))
-				p class="mt-2 text-sm text-muted-foreground" { "Only people who can update the team may change it." }
-			}))
+			p class="text-sm" { @if policy.required { "Required for members of this team." } @else { "Not required." } }
+			(status_line(policy, without))
+			p class="mt-2 text-sm text-muted-foreground" { "Only people who can update the team may change it." }
 		}
-	})
+	};
+	Card::new()
+		.title("Two-step verification")
+		.description("Ask every member of this team for a second step when they sign in.")
+		.body(body)
+		.render()
 }
 
 fn status_line(policy: &policy::Policy, without: &[String]) -> Markup {
@@ -156,10 +165,14 @@ fn provider_list(
 	add: &Markup,
 ) -> Markup {
 	let base = base(ctx.team.id);
-	card(&html! {
-		(card_heading(title, Some(text)))
+	let adding = if matches!(scope, Scope::Instance) {
+		"Add an instance provider"
+	} else {
+		"Add a team provider"
+	};
+	let body = html! {
 		@if list.is_empty() {
-			div class="cn-card-body" { p class="cn-help" { "No providers yet." } }
+			p class="cn-help" { "No providers yet." }
 		} @else {
 			ul class="ui-sec-list" aria-label=(title) {
 				@for p in list {
@@ -170,170 +183,197 @@ fn provider_list(
 						}
 						div class="ui-actions" {
 							@if !p.enabled { (badge(Tone::Warning, "Off")) }
-							a class=(button_class(Variant::Outline, Size::Md)) href={ (base) "/" (segment(scope)) "/providers/" (p.id) } { "Edit" }
+							(Button::link("Edit", &format!("{base}/{}/providers/{}", segment(scope), p.id)))
 						}
 					}
 				}
 			}
 		}
-		div class="cn-card-body" {
-			// Open when there is nothing to show yet, so the form is what the page offers.
-			details class="ui-disclosure" open[list.is_empty()] {
-				summary { @if matches!(scope, Scope::Instance) { "Add an instance provider" } @else { "Add a team provider" } }
-				(add)
-			}
-		}
-	})
+		// Open when there is nothing to show yet, so the form is what the page offers.
+		(Disclosure::new(Label(adding), add.clone()).open(list.is_empty()))
+	};
+	Card::new()
+		.title(title)
+		.description(text)
+		.body(body)
+		.render()
 }
 
 /// The designed controls that nothing backs yet: requiring SSO and SCIM provisioning.
 fn coming(ctx: &TeamCtx) -> Markup {
+	let help = format!(
+		"Members of {} will sign in through your provider only.",
+		ctx.team.name
+	);
+	let require = later_controls(
+		"require-sso",
+		&Switch::new(
+			Label("Require SSO for everyone except Owners"),
+			"require-sso-switch",
+		)
+		.help(html! { (help) " " (soon_tag()) })
+		.render(),
+	);
+	let scim = html! {
+		(later_table("SCIM tokens", &["Token", "Created", "Last sync"], "No SCIM tokens: this is not available yet."))
+		(later_controls("scim", &html! {
+			div {
+				(Button::new("New SCIM token")
+					.class("ui-icon-lead")
+					.trailing(html! { (icon("key-round")) (soon_tag()) }))
+			}
+		}))
+	};
 	html! {
-		(card(&html! {
-			(card_heading("Require single sign-on", None))
-			(card_content(&html! {
-				(later_controls("require-sso", &html! {
-					div class="ui-check-row" {
-						input id="require-sso-switch" type="checkbox" switch role="switch" class="cn-switch";
-						div {
-							label for="require-sso-switch" class="ui-check-title" { "Require SSO for everyone except Owners " (soon_tag()) }
-							small { "Members of " (ctx.team.name) " will sign in through your provider only." }
-						}
-					}
-				}))
-			}))
-		}))
-		(card(&html! {
-			(card_heading("SCIM provisioning", Some("Your identity provider will add and remove members here by itself.")))
-			(later_table("SCIM tokens", &["Token", "Created", "Last sync"], "No SCIM tokens: this is not available yet."))
-			(card_content(&later_controls("scim", &html! {
-				div { button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("key-round")) "New SCIM token " (soon_tag()) } }
-			})))
-		}))
+		(Card::new().title("Require single sign-on").body(require))
+		(Card::new()
+			.title("SCIM provisioning")
+			.description("Your identity provider will add and remove members here by itself.")
+			.body(scim))
 	}
 }
 
 /// The fields of the form, bound to signals `p_*`. `team` is the scope for the group mapping.
 fn fields(scope: Scope, editing: bool) -> Markup {
+	// Both the team's form and the instance's are on the page: ids are per scope.
+	let id = |field: &str| format!("p-{field}-{}", segment(scope));
 	html! {
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Kind"
-				select class=(SELECT) "data-bind:p_kind" disabled[editing] {
-					button { selectedcontent {} }
-					option value="oidc" { "OpenID Connect" }
-					option value="github" { "GitHub" }
-				}
-			}
-			label class=(LABEL) {
-				"Name"
-				input class=(INPUT) type="text" required maxlength="60" autocomplete="off" placeholder="Authentik" "data-bind:p_name";
-			}
+			(SelectField::new(Label("Kind"), "p_kind")
+				.id(&id("kind"))
+				.option("oidc", "OpenID Connect")
+				.option("github", "GitHub")
+				.disabled(editing)
+				.flag("data-bind:p_kind"))
+			(text("Name", "p_name", &id("name"))
+				.placeholder("Authentik")
+				.required()
+				.attr("maxlength", 60)
+				.flag("data-bind:p_name"))
 		}
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Slug"
-				input class=(INPUT) type="text" required maxlength="40" pattern="[a-z0-9\\-]+" autocomplete="off" placeholder="authentik" "data-bind:p_slug";
-			}
-			label class=(LABEL) {
-				"Issuer URL (OpenID Connect) or GitHub Enterprise address"
-				input class=(INPUT) type="url" autocomplete="off" placeholder="https://auth.example.com/application/o/podkit/" "data-bind:p_issuer";
-			}
+			(text("Slug", "p_slug", &id("slug"))
+				.placeholder("authentik")
+				.required()
+				.attr("maxlength", 40)
+				.attr("pattern", "[a-z0-9\\-]+")
+				.flag("data-bind:p_slug"))
+			(text("Issuer URL (OpenID Connect) or GitHub Enterprise address", "p_issuer", &id("issuer"))
+				.kind(InputKind::Url)
+				.placeholder("https://auth.example.com/application/o/podkit/")
+				.flag("data-bind:p_issuer"))
 		}
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Client ID"
-				input class=(INPUT) type="text" required autocomplete="off" "data-bind:p_client_id";
-			}
-			label class=(LABEL) {
-				"Client secret"
-				input class=(INPUT) type="password" autocomplete="new-password" placeholder=(if editing { "Unchanged" } else { "" }) "data-bind:p_secret";
-				small class="cn-help" { "Write-only: podkit stores it encrypted and never shows it again." }
-			}
+			(text("Client ID", "p_client_id", &id("client-id"))
+				.required()
+				.flag("data-bind:p_client_id"))
+			(PasswordField::new(Label("Client secret"), "p_secret")
+				.id(&id("secret"))
+				.new_password()
+				.help("Write-only: podkit stores it encrypted and never shows it again.")
+				.attr("placeholder", if editing { "Unchanged" } else { "" })
+				.flag("data-bind:p_secret"))
 		}
-		label class=(LABEL) {
-			"Scopes"
-			input class=(INPUT) type="text" autocomplete="off" placeholder="openid email profile" "data-bind:p_scopes";
-		}
-		div class="ui-check" {
-			input id={ "p-jit-" (segment(scope)) } type="checkbox" class=(CHECKBOX) "data-bind:p_jit";
-			label for={ "p-jit-" (segment(scope)) } class="cursor-pointer" { "Create an account on first sign-in, when the instance's registration policy allows new accounts" }
-		}
+		(text("Scopes", "p_scopes", &id("scopes"))
+			.placeholder("openid email profile")
+			.flag("data-bind:p_scopes"))
+		(Checkbox::new(Label("Create an account on first sign-in, when the instance's registration policy allows new accounts"), "p_jit")
+			.id(&id("jit"))
+			.flag("data-bind:p_jit"))
 		@if matches!(scope, Scope::Instance) {
-			div class="ui-check" {
-				input id={ "p-unverified-" (segment(scope)) } type="checkbox" class=(CHECKBOX) "data-bind:p_unverified";
-				label for={ "p-unverified-" (segment(scope)) } class="cursor-pointer" { "Trust the provider's email even when it does not say it was verified (Microsoft)" }
-			}
+			(Checkbox::new(Label("Trust the provider's email even when it does not say it was verified (Microsoft)"), "p_unverified")
+				.id(&id("unverified"))
+				.flag("data-bind:p_unverified"))
 		}
 		@if matches!(scope, Scope::Team(_)) {
-			label class=(LABEL) {
-				"Email domains it may create accounts for (one per line)"
-				textarea class=(TEXTAREA) rows="2" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" "aria-describedby"="p-domains-hint" "data-bind:p_domains" {}
-				small id="p-domains-hint" class="cn-help" { "A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account." }
-			}
+			(TextArea::new(Label("Email domains it may create accounts for (one per line)"), "p_domains")
+				.id(&id("domains"))
+				.rows(2)
+				.help("A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account.")
+				.class("font-mono text-sm")
+				.attr("spellcheck", "false")
+				.attr("autocapitalize", "none")
+				.attr("autocorrect", "off")
+				.attr("placeholder", "example.com")
+				.flag("data-bind:p_domains"))
 			div class="ui-pair" {
-				label class=(LABEL) {
-					"Groups claim"
-					input class=(INPUT) type="text" autocomplete="off" placeholder="groups" "data-bind:p_claim";
-				}
-				label class=(LABEL) {
-					"Group to role (one per line: group = Role)"
-					textarea class=(TEXTAREA) rows="3" placeholder="ops = Owner" "data-bind:p_groups" {}
-				}
+				(text("Groups claim", "p_claim", &id("claim"))
+					.placeholder("groups")
+					.flag("data-bind:p_claim"))
+				(TextArea::new(Label("Group to role (one per line: group = Role)"), "p_groups")
+					.id(&id("groups"))
+					.rows(3)
+					.class("font-mono text-sm")
+					.attr("placeholder", "ops = Owner")
+					.flag("data-bind:p_groups"))
 			}
 		}
-		div class="ui-check" {
-			input id={ "p-enabled-" (segment(scope)) } type="checkbox" class=(CHECKBOX) "data-bind:p_enabled";
-			label for={ "p-enabled-" (segment(scope)) } class="cursor-pointer" { "Show it on the sign-in page" }
-		}
+		(Checkbox::new(Label("Show it on the sign-in page"), "p_enabled")
+			.id(&id("enabled"))
+			.flag("data-bind:p_enabled"))
 	}
+}
+
+/// A one-line field of the provider form.
+fn text<'a>(label: &'a str, name: &'a str, id: &'a str) -> TextInput<'a> {
+	TextInput::new(Label(label), name)
+		.id(id)
+		.autocomplete("off")
 }
 
 /// Which of a team provider's domains the instance administrator approved.
 fn domain_status(list: &[Domain]) -> Markup {
-	html! {
-		@if !list.is_empty() {
-			(card(&html! {
-				(card_heading("Email domains", Some("A domain waits for the instance administrator before this provider may create accounts on it.")))
-				ul class="ui-sec-list" aria-label="Email domains" {
-					@for d in list {
-						li class="ui-sec-item" {
-							div class="ui-sec-main" { code { (d.name) } }
-							div class="ui-actions" {
-								@if d.approved { (badge(Tone::Success, "Approved")) } @else { (badge(Tone::Warning, "Waiting for approval")) }
-							}
-						}
+	if list.is_empty() {
+		return html! {};
+	}
+	let body = html! {
+		ul class="ui-sec-list" aria-label="Email domains" {
+			@for d in list {
+				li class="ui-sec-item" {
+					div class="ui-sec-main" { code { (d.name) } }
+					div class="ui-actions" {
+						@if d.approved { (badge(Tone::Success, "Approved")) } @else { (badge(Tone::Warning, "Waiting for approval")) }
 					}
 				}
-			}))
+			}
 		}
-	}
+	};
+	Card::new()
+		.title("Email domains")
+		.description(
+			"A domain waits for the instance administrator before this provider may create accounts on it.",
+		)
+		.body(body)
+		.render()
 }
 
 /// The instance administrator's queue of domains to approve.
 fn approvals(ctx: &TeamCtx, pending: &[Pending]) -> Markup {
+	if pending.is_empty() {
+		return html! {};
+	}
 	let b = base(ctx.team.id);
-	html! {
-		@if !pending.is_empty() {
-			(card(&html! {
-				(card_heading("Domains waiting for approval", Some("Team providers may create accounts only for domains you approve. Approve one when you know the team owns the domain.")))
-				ul class="ui-sec-list" aria-label="Domains waiting for approval" {
-					@for p in pending {
-						li class="ui-sec-item" {
-							div class="ui-sec-main" {
-								b { (p.domain) }
-								small class="cn-help" { (p.provider) " · team " (p.team) }
-							}
-							div class="ui-actions" {
-								button type="button" class=(button_class(Variant::Outline, Size::Md))
-									"data-on:click"=(format!("@post({})", js_string(&format!("{b}/domains/{}/{}/approve", p.provider_id, p.domain)))) { "Approve" }
-							}
-						}
+	let body = html! {
+		ul class="ui-sec-list" aria-label="Domains waiting for approval" {
+			@for p in pending {
+				li class="ui-sec-item" {
+					div class="ui-sec-main" {
+						b { (p.domain) }
+						small class="cn-help" { (p.provider) " · team " (p.team) }
+					}
+					div class="ui-actions" {
+						(Button::new("Approve")
+							.attr("data-on:click", format_args!("@post({})", js_string(&format!("{b}/domains/{}/{}/approve", p.provider_id, p.domain)))))
 					}
 				}
-			}))
+			}
 		}
-	}
+	};
+	Card::new()
+		.title("Domains waiting for approval")
+		.description("Team providers may create accounts only for domains you approve. Approve one when you know the team owns the domain.")
+		.body(body)
+		.render()
 }
 
 fn signals_for(p: Option<&Provider>, groups: &str, domains: &str) -> Value {
@@ -363,17 +403,24 @@ fn add_form(ctx: &TeamCtx, scope: Scope) -> Markup {
 		))
 	);
 	// The team's own form is the page's main action; the instance's is the quieter one.
-	let button = match scope {
-		Scope::Team(_) => BUTTON.to_owned(),
-		Scope::Instance => button_class(Variant::Outline, Size::Md),
+	let variant = match scope {
+		Scope::Team(_) => Variant::Primary,
+		Scope::Instance => Variant::Secondary,
 	};
 	html! {
-		form class="ui-pref-list" "data-on:submit"=(post) data-signals=(signals_for(None, "", "").to_string()) {
+		// `method="post"` keeps the client secret out of the address bar if the form is sent
+		// before the scripts run.
+		form class="ui-pref-list" method="post" "data-on:submit"=(post) data-signals=(signals_for(None, "", "").to_string()) {
 			p class="cn-help" { "Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save." }
 			(fields(scope, false))
 			(form_error())
 			div class="ui-actions justify-end" {
-				button type="submit" class=(button) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("plus")) span { "Add provider" } }
+				(Button::new("Add provider")
+					.variant(variant)
+					.icon(glyph::PLUS)
+					.submit()
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
 			}
 		}
 	}
@@ -436,26 +483,28 @@ async fn edit_page(
 		let _ = external_base(&s.config, &headers);
 		let content = html! {
 			div class="flex flex-col gap-6" data-signals=(signals_for(Some(&p), &groups, &domain_text).to_string()) {
-				(card(&html! {
-					(card_heading("Redirect URL", Some("Give this to the provider as the redirect (callback) URL of the application you made for podkit.")))
-					(card_content(&copy_field("sso-redirect", "Redirect URL", &redirect)))
-				}))
+				(Card::new()
+					.title("Redirect URL")
+					.description("Give this to the provider as the redirect (callback) URL of the application you made for podkit.")
+					.body(copy_field("sso-redirect", "Redirect URL", &redirect)))
 				@if matches!(scope, Scope::Team(_)) {
 					(domain_status(&listed))
 				}
-				form "data-on:submit"=(save) {
-					(card(&html! {
-						(card_heading(&p.name, Some("Leave the client secret empty to keep the one podkit has.")))
-						(card_content(&html! { (fields(scope, true)) }))
-					}))
+				form class="flex flex-col gap-6" method="post" "data-on:submit"=(save) {
+					(Card::new()
+						.title(&p.name)
+						.description("Leave the client secret empty to keep the one podkit has.")
+						.body(html! { div class="flex flex-col gap-4" { (fields(scope, true)) } }))
 					(save_bar(&["p_name", "p_slug", "p_issuer", "p_client_id", "p_secret", "p_scopes", "p_jit", "p_unverified", "p_domains", "p_claim", "p_groups", "p_enabled"]))
 				}
-				(card(&html! {
-					(card_heading("Remove this provider", Some("People who signed in through it can still sign in with their password. Accounts it created have none, so they would be locked out.")))
-					(card_footer(&html! {
-						button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(delete) { (icon("trash-2")) span { "Remove provider" } }
-					}))
-				}))
+				(Card::new()
+					.title("Remove this provider")
+					.description("People who signed in through it can still sign in with their password. Accounts it created have none, so they would be locked out.")
+					.footer(Button::new("Remove provider")
+						.variant(Variant::DangerSolid)
+						.icon(glyph::TRASH)
+						.attr("data-on:click", &delete)
+						.render()))
 			}
 		};
 		Ok(app_page(&ctx, "Single sign-on", &[("Settings", Some(format!("/teams/{}/settings", ctx.team.id))), ("Single sign-on", Some(b)), (&p.name, None)], &settings_body(&ctx, &content)))
