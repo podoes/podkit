@@ -2,6 +2,8 @@
 //! against a server's agent. This module holds the row type, enqueueing and
 //! the mapping from a failed job onto the row it was acting on.
 
+#[cfg(test)]
+mod fail_tests;
 mod lock;
 pub mod worker;
 
