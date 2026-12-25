@@ -724,7 +724,10 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		("agent/src/podman/containers.rs", ".map(|cores|"), // the line that follows
 		("cron/run.rs", "app.memory_limit_mb.map(|mb|"), // the application's i32 MB, validate_limits
 		("iac/objects.rs", "let narrow = cpu as f32"), // compares a file's value with the stored REAL only
-		("proto/src/deploy.rs", "cores as f32 >= MIN_CPU_CORES as f32"), // the floor's comparison, not a conversion
+		(
+			"proto/src/deploy.rs",
+			"cores as f32 >= MIN_CPU_CORES as f32",
+		), // the floor's comparison, not a conversion
 		("agent/src/podman/images.rs", "c * BUILD_CPU_PERIOD"), // a build cap from guard::build, at least 1000 of 100000
 		("models/run.rs", "assert_eq!(spec.memory_bytes"),      // a unit test's expectation
 		("quadlet.rs", "s.memory_bytes = Some(512"),            // a unit test's fixture
