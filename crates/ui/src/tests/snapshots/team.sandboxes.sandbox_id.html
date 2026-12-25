@@ -40,7 +40,7 @@
 <div class="cn-card-body">
 <pre id="sb-output" class="ui-later-term whitespace-pre-wrap break-all" tabindex="0" role="log" aria-label="Output">
 </pre>
-<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/run')">
+<form class="ui-later-inline" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/run')">
 <div class="min-w-0 flex-1 [&amp;_.cn-label]:sr-only">
 <div data-ui="input" class="cn-field">
 <label for="sb_cmd" class="cn-label">Command</label>
@@ -65,7 +65,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/files')">
+<form class="ui-later-inline" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/files')">
 <div class="min-w-0 flex-1 [&amp;_.cn-label]:sr-only">
 <div data-ui="input" class="cn-field">
 <label for="sb_dir" class="cn-label">Folder</label>

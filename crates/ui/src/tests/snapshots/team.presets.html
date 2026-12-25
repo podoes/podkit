@@ -151,7 +151,7 @@
 <div class="ui-stack">
 <h3 class="font-medium">Keep a preset from a file</h3>
 <p class="text-sm text-muted-foreground">A podkit.toml with one project. It is marked unofficial: nobody here wrote it.</p>
-<form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/keep')" data-indicator:_busy>
+<form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/keep')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="pk-name" class="cn-label">Name</label>
 <input id="pk-name" name="pk_name" type="text" required class="cn-input" maxlength="120" data-bind:pk_name>
@@ -321,7 +321,7 @@
 <div class="ui-stack">
 <h3 class="font-medium">Keep a preset from a file</h3>
 <p class="text-sm text-muted-foreground">A podkit.toml with one project. It is marked unofficial: nobody here wrote it.</p>
-<form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/4/presets/keep')" data-indicator:_busy>
+<form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/presets/keep')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="pk-name" class="cn-label">Name</label>
 <input id="pk-name" name="pk_name" type="text" required class="cn-input" maxlength="120" data-bind:pk_name>

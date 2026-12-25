@@ -90,7 +90,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
 <label class="flex flex-col gap-2 text-sm font-medium">
 <span class="sr-only">docker-compose.yml</span>
 <textarea class="cn-input cn-textarea font-mono text-sm min-h-96" spellcheck="false" autocomplete="off" wrap="off" data-bind:compose>
@@ -161,7 +161,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
 <label class="flex flex-col gap-2 text-sm font-medium">
 <span class="sr-only">docker-compose.yml</span>
 <textarea class="cn-input cn-textarea font-mono text-sm min-h-96" readonly spellcheck="false" wrap="off">services:
@@ -288,7 +288,7 @@ volumes:
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/compose')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/compose')">
 <label class="flex flex-col gap-2 text-sm font-medium">
 <span class="sr-only">docker-compose.yml</span>
 <textarea class="cn-input cn-textarea font-mono text-sm min-h-96" spellcheck="false" autocomplete="off" wrap="off" data-bind:compose>

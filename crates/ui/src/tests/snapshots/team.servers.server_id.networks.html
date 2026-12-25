@@ -280,7 +280,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="new-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks')">
+<form id="new-network-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks')">
 <div data-ui="input" class="cn-field">
 <label for="net-name" class="cn-label">Name</label>
 <input id="net-name" name="net_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:net_name>
@@ -337,7 +337,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="import-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks/import')">
+<form id="import-network-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks/import')">
 <div data-ui="input" class="cn-field">
 <label for="import-name" class="cn-label">Podman network name</label>
 <input id="import-name" name="import_name" type="text" autocomplete="off" aria-describedby="import-name-help" required class="cn-input" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>
@@ -775,7 +775,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="new-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks')">
+<form id="new-network-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks')">
 <div data-ui="input" class="cn-field">
 <label for="net-name" class="cn-label">Name</label>
 <input id="net-name" name="net_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:net_name>
@@ -832,7 +832,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="import-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks/import')">
+<form id="import-network-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks/import')">
 <div data-ui="input" class="cn-field">
 <label for="import-name" class="cn-label">Podman network name</label>
 <input id="import-name" name="import_name" type="text" autocomplete="off" aria-describedby="import-name-help" required class="cn-input" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>

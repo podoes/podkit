@@ -141,7 +141,7 @@
 <section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
 <h2 id="smtp-title" class="ui-sec-h">Email server</h2>
 <p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
-<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
@@ -260,7 +260,7 @@
 </ul>
 </div>
 </div>
-<form id="add-rule" aria-label="Add a rule" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/rules')">
+<form id="add-rule" aria-label="Add a rule" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/rules')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -665,7 +665,7 @@
 </ul>
 </div>
 </div>
-<form id="add-alert" aria-label="Add a metric alert" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/alerts')">
+<form id="add-alert" aria-label="Add a metric alert" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/alerts')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -773,7 +773,7 @@
 </section>
 <section class="ui-stack" aria-labelledby="noise-title" id="noise">
 <h2 id="noise-title" class="ui-sec-h">Noise control</h2>
-<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
@@ -865,7 +865,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/channels')" data-indicator:_ch_busy>
+<form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/channels')" data-indicator:_ch_busy>
 <div class="ui-pair">
 <div data-ui="input" class="cn-field">
 <label for="ch_name" class="cn-label">Name</label>
@@ -1176,7 +1176,7 @@
 <section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
 <h2 id="smtp-title" class="ui-sec-h">Email server</h2>
 <p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
-<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
@@ -1279,7 +1279,7 @@
 </section>
 <section class="ui-stack" aria-labelledby="noise-title" id="noise">
 <h2 id="noise-title" class="ui-sec-h">Noise control</h2>
-<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
@@ -1393,7 +1393,7 @@
 <section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
 <h2 id="smtp-title" class="ui-sec-h">Email server</h2>
 <p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
-<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/smtp')">
+<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/smtp')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
@@ -1495,7 +1495,7 @@
 <h2>No rules yet.</h2>
 <p>Without a rule an event only shows up in the bell.</p>
 </div>
-<form id="add-rule" aria-label="Add a rule" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/rules')">
+<form id="add-rule" aria-label="Add a rule" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/rules')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -1869,7 +1869,7 @@
 <h2>No metric alerts.</h2>
 <p>Try “Disk over 90% for 10 minutes” on your main server.</p>
 </div>
-<form id="add-alert" aria-label="Add a metric alert" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/alerts')">
+<form id="add-alert" aria-label="Add a metric alert" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/alerts')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -1962,7 +1962,7 @@
 </section>
 <section class="ui-stack" aria-labelledby="noise-title" id="noise">
 <h2 id="noise-title" class="ui-sec-h">Noise control</h2>
-<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/noise')">
+<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/noise')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
@@ -2054,7 +2054,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/channels')" data-indicator:_ch_busy>
+<form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/channels')" data-indicator:_ch_busy>
 <div class="ui-pair">
 <div data-ui="input" class="cn-field">
 <label for="ch_name" class="cn-label">Name</label>

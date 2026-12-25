@@ -139,7 +139,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="network-attach-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/1/attach')">
+<form id="network-attach-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/1/attach')">
 <span hidden data-effect="if ($_close === 'network-attach') { el.closest('dialog').close(); $_close = '' }">
 </span>
 <div data-ui="select" class="cn-field">
@@ -423,7 +423,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="network-attach-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/2/attach')">
+<form id="network-attach-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/2/attach')">
 <span hidden data-effect="if ($_close === 'network-attach') { el.closest('dialog').close(); $_close = '' }">
 </span>
 <div data-ui="select" class="cn-field">

@@ -84,7 +84,7 @@
 </div>
 </div>
 </div>
-<form id="cron-settings" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/1')" aria-label="Task settings">
+<form id="cron-settings" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/1')" aria-label="Task settings">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -512,7 +512,7 @@
 </div>
 </div>
 </div>
-<form id="cron-settings" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/2')" aria-label="Task settings">
+<form id="cron-settings" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/2')" aria-label="Task settings">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>

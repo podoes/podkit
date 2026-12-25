@@ -350,7 +350,7 @@ aliases = [&quot;web&quot;]
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/save/1')" data-indicator:_busy>
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/save/1')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="pv-name" class="cn-label">Name</label>
 <input id="pv-name" name="pv_name" type="text" required class="cn-input" maxlength="120" data-bind:pv_name>

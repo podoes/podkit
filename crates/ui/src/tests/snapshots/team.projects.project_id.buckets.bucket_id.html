@@ -196,7 +196,7 @@
 <span class="cn-sr">Warning: </span>
 <b class="ui-banner-title">Before you turn this on</b>Public access puts the bucket on the internet through a domain. With the whole API, anyone with the keys can write from anywhere. With anonymous read, anyone can download everything under the prefix without keys.</div>
 </div>
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/buckets/1/public')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/buckets/1/public')">
 <fieldset class="ui-choice-grid">
 <legend class="ui-visually-hidden">What is public</legend>
 <label class="ui-choice">
@@ -255,7 +255,7 @@
 </use>
 </svg>Upload</button>
 </form>
-<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/buckets/1/objects')">
+<form class="ui-later-inline" method="post" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/buckets/1/objects')">
 <input class="cn-input font-mono" type="text" aria-label="Keys that start with" placeholder="Keys that start with" autocomplete="off" spellcheck="false" data-bind="bk_list">
 <button type="submit" class="cn-button cn-button-secondary">List</button>
 </form>
@@ -297,7 +297,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); if (confirm($bk_confirm === '' ? 'Delete\u0020the\u0020bucket\u0020assets?\u0020Its\u0020data\u0020stays\u0020on\u0020the\u0020volume\u0020bucket-data.' : 'Delete\u0020the\u0020bucket\u0020assets\u0020AND\u0020all\u0020its\u0020data?')) @post('/teams/1/projects/1/buckets/1/delete')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); if (confirm($bk_confirm === '' ? 'Delete\u0020the\u0020bucket\u0020assets?\u0020Its\u0020data\u0020stays\u0020on\u0020the\u0020volume\u0020bucket-data.' : 'Delete\u0020the\u0020bucket\u0020assets\u0020AND\u0020all\u0020its\u0020data?')) @post('/teams/1/projects/1/buckets/1/delete')">
 <p class="max-w-prose text-sm text-muted-foreground">Deleting removes the bucket, its container and its keys. The data volume <b>bucket-data</b> is kept as a standalone volume.</p>
 <label class="cn-field cn-label">Also delete the data: type assets<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind="bk_confirm">
 </label>
@@ -499,7 +499,7 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/buckets/1/objects')">
+<form class="ui-later-inline" method="post" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/buckets/1/objects')">
 <input class="cn-input font-mono" type="text" aria-label="Keys that start with" placeholder="Keys that start with" autocomplete="off" spellcheck="false" data-bind="bk_list">
 <button type="submit" class="cn-button cn-button-secondary">List</button>
 </form>

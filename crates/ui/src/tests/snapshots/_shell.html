@@ -262,7 +262,7 @@
 </span>
 </div>
 <div id="side-folder-new" popover class="ui-side-form">
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/side/folder?project=2&amp;at=%2Fteams%2F1%2Fprojects&amp;p=2', {contentType: 'form'}); el.closest('[popover]').hidePopover()">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/side/folder?project=2&amp;at=%2Fteams%2F1%2Fprojects&amp;p=2', {contentType: 'form'}); el.closest('[popover]').hidePopover()">
 <label for="side-folder-new-name">New folder</label>
 <input id="side-folder-new-name" name="name" type="text" value="New folder" required maxlength="40" autocomplete="off" autofocus>
 <button type="submit" class="cn-button cn-button-secondary cn-button-sm">Save</button>
@@ -1280,7 +1280,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="project-create-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects')">
+<form id="project-create-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects')">
 <div data-ui="input" class="cn-field">
 <label for="project-name" class="cn-label">Name</label>
 <input id="project-name" name="name" type="text" placeholder="e.g. Web shop" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name data-on:input="$slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
@@ -1332,7 +1332,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="project-rename-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/rename')">
+<form id="project-rename-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/rename')">
 <div data-ui="input" class="cn-field">
 <label for="project-new-name" class="cn-label">Name</label>
 <input id="project-new-name" name="name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name>
@@ -1379,7 +1379,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="project-delete-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/delete')">
+<form id="project-delete-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/delete')">
 <p>Only an empty project can be deleted: remove its applications, databases, models and stacks first. Type <strong class="font-mono" data-text="$targetSlug">
 </strong> to confirm.</p>
 <div data-ui="input" class="cn-field">

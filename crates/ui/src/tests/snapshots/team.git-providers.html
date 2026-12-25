@@ -192,7 +192,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/github/start')" data-indicator:_busy>
+<form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/github/start')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gh-name" class="cn-label">App name</label>
 <input id="gh-name" name="gh-name" type="text" placeholder="podkit" autocomplete="off" aria-describedby="gh-name-help" required class="cn-input" maxlength="34" autofocus data-bind:gh_name>
@@ -263,7 +263,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="gitlab-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitlab')" data-indicator:_busy>
+<form id="gitlab-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitlab')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gitlab-name" class="cn-label">Name</label>
 <input id="gitlab-name" name="gitlab-name" type="text" placeholder="gitlab.com" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="gl_name">
@@ -337,7 +337,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="gitea-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitea')" data-indicator:_busy>
+<form id="gitea-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitea')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gitea-name" class="cn-label">Name</label>
 <input id="gitea-name" name="gitea-name" type="text" placeholder="home" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="ge_name">
@@ -411,7 +411,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="bitbucket-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/bitbucket')" data-indicator:_busy>
+<form id="bitbucket-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/bitbucket')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="bitbucket-name" class="cn-label">Name</label>
 <input id="bitbucket-name" name="bitbucket-name" type="text" placeholder="acme" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="bb_name">
@@ -745,7 +745,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/github/start')" data-indicator:_busy>
+<form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/github/start')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gh-name" class="cn-label">App name</label>
 <input id="gh-name" name="gh-name" type="text" placeholder="podkit" autocomplete="off" aria-describedby="gh-name-help" required class="cn-input" maxlength="34" autofocus data-bind:gh_name>
@@ -816,7 +816,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="gitlab-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitlab')" data-indicator:_busy>
+<form id="gitlab-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitlab')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gitlab-name" class="cn-label">Name</label>
 <input id="gitlab-name" name="gitlab-name" type="text" placeholder="gitlab.com" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="gl_name">
@@ -890,7 +890,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="gitea-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitea')" data-indicator:_busy>
+<form id="gitea-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitea')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gitea-name" class="cn-label">Name</label>
 <input id="gitea-name" name="gitea-name" type="text" placeholder="home" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="ge_name">
@@ -964,7 +964,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="bitbucket-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/bitbucket')" data-indicator:_busy>
+<form id="bitbucket-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/bitbucket')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="bitbucket-name" class="cn-label">Name</label>
 <input id="bitbucket-name" name="bitbucket-name" type="text" placeholder="acme" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="bb_name">

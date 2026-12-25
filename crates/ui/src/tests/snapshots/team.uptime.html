@@ -513,7 +513,7 @@
 </div>
 </div>
 <div id="status-page">
-<form id="uptime-status" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/status')">
+<form id="uptime-status" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/status')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -587,7 +587,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="uptime-add" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime')" data-indicator:_busy>
+<form id="uptime-add" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime')" data-indicator:_busy>
 <div class="ui-pair">
 <div data-ui="input" class="cn-field">
 <label for="check-name" class="cn-label">Name</label>
@@ -1239,7 +1239,7 @@
 </div>
 </div>
 <div id="status-page">
-<form id="uptime-status" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/status')">
+<form id="uptime-status" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/status')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -1345,7 +1345,7 @@
 </div>
 </div>
 <div id="status-page">
-<form id="uptime-status" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/uptime/status')">
+<form id="uptime-status" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/uptime/status')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -1417,7 +1417,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="uptime-add" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/uptime')" data-indicator:_busy>
+<form id="uptime-add" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/uptime')" data-indicator:_busy>
 <div class="ui-pair">
 <div data-ui="input" class="cn-field">
 <label for="check-name" class="cn-label">Name</label>

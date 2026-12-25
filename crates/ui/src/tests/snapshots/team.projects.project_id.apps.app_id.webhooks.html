@@ -514,7 +514,7 @@ http://localhost/webhooks/deploy/2</textarea>
 </div>
 </div>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;fz_eday&quot;:&quot;0&quot;,&quot;fz_etime&quot;:&quot;08:00&quot;,&quot;fz_from&quot;:&quot;&quot;,&quot;fz_kind&quot;:&quot;recurring&quot;,&quot;fz_note&quot;:&quot;&quot;,&quot;fz_offset&quot;:&quot;0&quot;,&quot;fz_sday&quot;:&quot;4&quot;,&quot;fz_stime&quot;:&quot;16:00&quot;,&quot;fz_to&quot;:&quot;&quot;}">
-<form class="flex flex-col gap-6" data-signals="{&quot;au_enabled&quot;:false,&quot;au_end&quot;:&quot;05:00&quot;,&quot;au_interval&quot;:&quot;daily&quot;,&quot;au_offset&quot;:&quot;0&quot;,&quot;au_start&quot;:&quot;02:00&quot;,&quot;au_window&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/auto-update')">
+<form class="flex flex-col gap-6" data-signals="{&quot;au_enabled&quot;:false,&quot;au_end&quot;:&quot;05:00&quot;,&quot;au_interval&quot;:&quot;daily&quot;,&quot;au_offset&quot;:&quot;0&quot;,&quot;au_start&quot;:&quot;02:00&quot;,&quot;au_window&quot;:false}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/auto-update')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -705,7 +705,7 @@ http://localhost/webhooks/deploy/2</textarea>
 </svg>
 </summary>
 <div class="cn-disclosure-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/git/freezes')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/git/freezes')">
 <fieldset data-ui="segmented" class="cn-field cn-fieldset">
 <legend class="cn-sr">How often</legend>
 <div class="cn-segments">

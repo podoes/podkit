@@ -88,7 +88,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form id="import-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/import/plan')" data-indicator:_busy>
+<form id="import-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/import/plan')" data-indicator:_busy>
 <fieldset class="ui-choice-grid">
 <legend class="ui-visually-hidden">Import from</legend>
 <label class="ui-choice">

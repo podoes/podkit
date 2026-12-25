@@ -10,7 +10,7 @@
 </div>
 </div>
 </header>
-<form id="cron-form" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron')" aria-label="New scheduled task">
+<form id="cron-form" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron')" aria-label="New scheduled task">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>

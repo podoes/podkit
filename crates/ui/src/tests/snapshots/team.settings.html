@@ -8,7 +8,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{name: 'alice', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings')">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings')">
 <div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
@@ -73,7 +73,7 @@
 </div>
 </div>
 </form>
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/database-data')">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/database-data')">
 <div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
@@ -505,7 +505,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{name: 'empty', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings')">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings')">
 <div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
@@ -570,7 +570,7 @@
 </div>
 </div>
 </form>
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/database-data')">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/database-data')">
 <div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>

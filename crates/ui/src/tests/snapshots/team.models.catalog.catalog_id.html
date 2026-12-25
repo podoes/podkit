@@ -35,7 +35,7 @@
 </form>
 <p class="text-sm text-muted-foreground">This server hasn't reported its hardware yet, so fit can't be rated.</p>
 </section>
-<form class="flex flex-col gap-8" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/recipe')">
+<form class="flex flex-col gap-8" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/recipe')">
 <section id="setup-step-3" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-3-title">
 <h2 id="setup-step-3-title" class="text-base font-semibold">Recipe</h2>
 <p class="text-sm text-muted-foreground">What to download and how to run it, best fit first.</p>
@@ -147,7 +147,7 @@
 </form>
 <p class="text-sm text-muted-foreground">This server hasn't reported its hardware yet, so fit can't be rated.</p>
 </section>
-<form class="flex flex-col gap-8" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/recipe')">
+<form class="flex flex-col gap-8" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/recipe')">
 <section id="setup-step-3" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-3-title">
 <h2 id="setup-step-3-title" class="text-base font-semibold">Recipe</h2>
 <p class="text-sm text-muted-foreground">What to download and how to run it, best fit first.</p>

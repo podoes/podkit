@@ -28,7 +28,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/volume-sources')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/volume-sources')">
 <div data-ui="input" class="cn-field">
 <label for="vs_name" class="cn-label">Name</label>
 <input id="vs_name" name="vs_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" data-bind:vs_name>
@@ -154,7 +154,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/volume-sources')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/volume-sources')">
 <div data-ui="input" class="cn-field">
 <label for="vs_name" class="cn-label">Name</label>
 <input id="vs_name" name="vs_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" data-bind:vs_name>

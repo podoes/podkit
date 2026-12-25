@@ -193,7 +193,7 @@
 </svg>
 </button>
 </div>
-<form id="tpl-deploy-form" class="cn-dialog-body" data-on:submit="evt.preventDefault(); @post('/teams/1/templates/answer/deploy')">
+<form id="tpl-deploy-form" class="cn-dialog-body" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/templates/answer/deploy')">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 <div data-ui="select" class="cn-field">
 <label for="tpl-project" class="cn-label">Project</label>

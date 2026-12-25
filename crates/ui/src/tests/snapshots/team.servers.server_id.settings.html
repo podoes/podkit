@@ -50,7 +50,7 @@
 <section class="ui-stack" aria-labelledby="proxy-title" data-signals="{&quot;_proxy_busy&quot;:false,&quot;_proxy_error&quot;:&quot;&quot;,&quot;ingress_proxy&quot;:&quot;&quot;}">
 <h2 id="proxy-title" class="ui-sec-h">Reverse proxy</h2>
 <p class="ui-lede">Routes web traffic to the applications on this server by hostname. Saving switches a running server at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy are unreachable until the new one is up. With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Reverse proxy</legend>
 <div data-ui="select" class="cn-field">
@@ -79,7 +79,7 @@
 <section class="ui-stack" aria-labelledby="tunnel-title" data-signals="{&quot;_tunnel_busy&quot;:false,&quot;_tunnel_error&quot;:&quot;&quot;,&quot;tunnel_account&quot;:&quot;1&quot;}">
 <h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
 <p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/tunnel')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/tunnel')">
 <div data-ui="select" class="cn-field">
 <label for="tunnel_account" class="cn-label">Cloudflare account</label>
 <div class="cn-select">
@@ -103,7 +103,7 @@
 <section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
 <h2 id="availability-title" class="ui-sec-h">Availability</h2>
 <p class="ui-lede">podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once nothing has answered for the grace window. Other servers reach it at its private address.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Availability</legend>
 <div data-ui="input" class="cn-field">
@@ -128,7 +128,7 @@
 <section class="ui-stack" aria-labelledby="address-title" data-signals="{&quot;_addr_busy&quot;:false,&quot;_addr_error&quot;:&quot;&quot;,&quot;public_address&quot;:&quot;&quot;}">
 <h2 id="address-title" class="ui-sec-h">Public address</h2>
 <p class="ui-lede">The address this machine is reached at from outside. Applications get a name built from it, such as <span class="font-mono">app.203-0-113-7.sslip.io</span>. Until it is set those names point at this machine itself (127.0.0.1), so they cannot be reached from anywhere else and no uptime check is made for them.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Public address</legend>
 <div data-ui="input" class="cn-field">
@@ -151,7 +151,7 @@
 <div id="grants" class="ui-stack">
 <p class="ui-lede">Not lent to any team.</p>
 </div>
-<form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/grants')">
+<form class="flex max-w-md flex-col gap-3" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/grants')">
 <div data-ui="input" class="cn-field">
 <label for="grant_slug" class="cn-label">Team slug</label>
 <input id="grant_slug" name="grant_slug" type="text" placeholder="acme" autocomplete="off" required class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:grant_slug>
@@ -168,7 +168,7 @@
 <section class="ui-stack" aria-labelledby="scan-title" data-signals="{&quot;_scan_busy&quot;:false,&quot;_scan_error&quot;:&quot;&quot;,&quot;scan_cpus&quot;:1.0,&quot;scan_enabled&quot;:true,&quot;scan_memory&quot;:1024,&quot;scan_retention&quot;:30}">
 <h2 id="scan-title" class="ui-sec-h">Image scanning</h2>
 <p class="ui-lede">Every image this server runs is scanned for known vulnerabilities when it deploys and once a day. The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. Each resource keeps its newest scan; older results are deleted after the retention below.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Image scanning</legend>
 <div data-ui="switch" class="cn-field">
@@ -300,7 +300,7 @@
 <section class="ui-stack" aria-labelledby="proxy-title" data-signals="{&quot;_proxy_busy&quot;:false,&quot;_proxy_error&quot;:&quot;&quot;,&quot;ingress_proxy&quot;:&quot;&quot;}">
 <h2 id="proxy-title" class="ui-sec-h">Reverse proxy</h2>
 <p class="ui-lede">Routes web traffic to the applications on this server by hostname. Saving switches a running server at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy are unreachable until the new one is up. With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Reverse proxy</legend>
 <div data-ui="select" class="cn-field">
@@ -332,7 +332,7 @@
 <section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
 <h2 id="availability-title" class="ui-sec-h">Availability</h2>
 <p class="ui-lede">podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once nothing has answered for the grace window. Other servers reach it at its private address.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Availability</legend>
 <div data-ui="input" class="cn-field">
@@ -353,7 +353,7 @@
 <section class="ui-stack" aria-labelledby="address-title" data-signals="{&quot;_addr_busy&quot;:false,&quot;_addr_error&quot;:&quot;&quot;,&quot;public_address&quot;:&quot;&quot;}">
 <h2 id="address-title" class="ui-sec-h">Public address</h2>
 <p class="ui-lede">The address this machine is reached at from outside. Applications get a name built from it, such as <span class="font-mono">app.203-0-113-7.sslip.io</span>. Until it is set those names point at this machine itself (127.0.0.1), so they cannot be reached from anywhere else and no uptime check is made for them.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Public address</legend>
 <div data-ui="input" class="cn-field">
@@ -376,7 +376,7 @@
 <section class="ui-stack" aria-labelledby="scan-title" data-signals="{&quot;_scan_busy&quot;:false,&quot;_scan_error&quot;:&quot;&quot;,&quot;scan_cpus&quot;:1.0,&quot;scan_enabled&quot;:true,&quot;scan_memory&quot;:1024,&quot;scan_retention&quot;:30}">
 <h2 id="scan-title" class="ui-sec-h">Image scanning</h2>
 <p class="ui-lede">Every image this server runs is scanned for known vulnerabilities when it deploys and once a day. The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. Each resource keeps its newest scan; older results are deleted after the retention below.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Image scanning</legend>
 <div data-ui="switch" class="cn-field">
@@ -464,7 +464,7 @@
 <section class="ui-stack" aria-labelledby="proxy-title" data-signals="{&quot;_proxy_busy&quot;:false,&quot;_proxy_error&quot;:&quot;&quot;,&quot;ingress_proxy&quot;:&quot;&quot;}">
 <h2 id="proxy-title" class="ui-sec-h">Reverse proxy</h2>
 <p class="ui-lede">Routes web traffic to the applications on this server by hostname. Saving switches a running server at once: the old proxy is removed and the new one takes the ports, so routed apps and a dashboard served by this proxy are unreachable until the new one is up. With an agent from 0.1.7 on the switch runs to its end even if this page loses its connection: reload it once the proxy is back. An older agent stops it with the connection, and podkit finishes it at its next status check. After switching to podgate, redeploy every application on the server: until then it is not routed. Switching back to Traefik needs no redeploy, except for applications that use raw Traefik labels, which podgate does not read.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/proxy')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/proxy')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Reverse proxy</legend>
 <div data-ui="select" class="cn-field">
@@ -493,7 +493,7 @@
 <section class="ui-stack" aria-labelledby="tunnel-title" data-signals="{&quot;_tunnel_busy&quot;:false,&quot;_tunnel_error&quot;:&quot;&quot;,&quot;tunnel_account&quot;:&quot;1&quot;}">
 <h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
 <p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/tunnel')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/tunnel')">
 <div data-ui="select" class="cn-field">
 <label for="tunnel_account" class="cn-label">Cloudflare account</label>
 <div class="cn-select">
@@ -517,7 +517,7 @@
 <section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
 <h2 id="availability-title" class="ui-sec-h">Availability</h2>
 <p class="ui-lede">podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once nothing has answered for the grace window. Other servers reach it at its private address.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/availability')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/availability')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Availability</legend>
 <div data-ui="input" class="cn-field">
@@ -545,7 +545,7 @@
 <div id="grants" class="ui-stack">
 <p class="ui-lede">Not lent to any team.</p>
 </div>
-<form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/grants')">
+<form class="flex max-w-md flex-col gap-3" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/grants')">
 <div data-ui="input" class="cn-field">
 <label for="grant_slug" class="cn-label">Team slug</label>
 <input id="grant_slug" name="grant_slug" type="text" placeholder="acme" autocomplete="off" required class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:grant_slug>
@@ -562,7 +562,7 @@
 <section class="ui-stack" aria-labelledby="scan-title" data-signals="{&quot;_scan_busy&quot;:false,&quot;_scan_error&quot;:&quot;&quot;,&quot;scan_cpus&quot;:1.0,&quot;scan_enabled&quot;:true,&quot;scan_memory&quot;:1024,&quot;scan_retention&quot;:30}">
 <h2 id="scan-title" class="ui-sec-h">Image scanning</h2>
 <p class="ui-lede">Every image this server runs is scanned for known vulnerabilities when it deploys and once a day. The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. Each resource keeps its newest scan; older results are deleted after the retention below.</p>
-<form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/10')">
+<form class="flex max-w-md flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/10')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Image scanning</legend>
 <div data-ui="switch" class="cn-field">

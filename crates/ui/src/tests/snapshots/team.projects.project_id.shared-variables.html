@@ -54,7 +54,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/shared-variables')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/shared-variables')">
 <div data-ui="input" class="cn-field">
 <label for="sv-key" class="cn-label">Name</label>
 <input id="sv-key" name="sv_key" type="text" placeholder="STRIPE_KEY" autocomplete="off" required class="cn-input font-mono" maxlength="255" spellcheck="false" data-bind:sv_key>

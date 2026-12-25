@@ -90,7 +90,7 @@
 <p class="text-sm text-muted-foreground">No incidents. A check goes down after 3 failed runs in a row.</p>
 </div>
 </div>
-<form id="uptime-edit" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/1/edit')">
+<form id="uptime-edit" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/1/edit')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
@@ -463,7 +463,7 @@
 </ul>
 </div>
 </div>
-<form id="uptime-edit" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/2/edit')">
+<form id="uptime-edit" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/2/edit')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>

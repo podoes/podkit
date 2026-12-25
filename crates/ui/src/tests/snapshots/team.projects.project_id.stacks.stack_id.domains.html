@@ -106,7 +106,7 @@
 </svg>
 </a>
 </div>
-<form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/domains/grafana')">
+<form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/domains/grafana')">
 <label class="flex flex-col gap-2 text-sm font-medium">
 <span class="sr-only">Hostname for grafana</span>
 <input class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="app.example.com" data-bind="h0">
@@ -318,7 +318,7 @@
 <span class="font-mono text-sm font-medium">web</span>
 <span class="cn-badge cn-badge-danger cn-badge-plain">Failed</span>
 </div>
-<form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/domains/web')">
+<form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/domains/web')">
 <label class="flex flex-col gap-2 text-sm font-medium">
 <span class="sr-only">Hostname for web</span>
 <input class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="app.example.com" data-bind="h0">

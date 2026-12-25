@@ -206,7 +206,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-destination" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/backup-targets')">
+<form id="add-destination" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/backup-targets')">
 <fieldset class="ui-choice-grid">
 <legend class="ui-visually-hidden">Provider</legend>
 <label class="ui-choice">
@@ -608,7 +608,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-destination" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/backup-targets')">
+<form id="add-destination" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/backup-targets')">
 <fieldset class="ui-choice-grid">
 <legend class="ui-visually-hidden">Provider</legend>
 <label class="ui-choice">

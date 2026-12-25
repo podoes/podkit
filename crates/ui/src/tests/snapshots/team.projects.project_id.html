@@ -821,7 +821,7 @@
 <h2 id="pool-title" class="ui-sec-h">Servers</h2>
 <p class="ui-lede">Auto placement picks among these servers when you create an application, database or stack here. With none ticked there is no Auto, and you pick a server each time.</p>
 <p class="cn-help">A server's room is what its resources reserve through their limits. A resource without limits counts as 256 MB and 0.25 core.</p>
-<form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/1/servers')">
+<form class="flex max-w-md flex-col gap-3" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/1/servers')">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="pool-10" name="pool_10" type="checkbox" class="cn-checkbox" data-bind="pool_10">
@@ -872,7 +872,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-create-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments')">
+<form id="environment-create-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments')">
 <div data-ui="input" class="cn-field">
 <label for="newName" class="cn-label">Name</label>
 <input id="newName" name="newName" type="text" placeholder="e.g. Staging" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="newName" data-on:input="$newSlug = $newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
@@ -924,7 +924,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-rename-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/rename')">
+<form id="environment-rename-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/rename')">
 <div data-ui="input" class="cn-field">
 <label for="envName" class="cn-label">Name</label>
 <input id="envName" name="envName" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="envName">
@@ -971,7 +971,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-delete-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/delete')">
+<form id="environment-delete-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/delete')">
 <p>Delete the <strong>production</strong> environment? An environment can only be deleted once it is empty, and a project keeps at least one.</p>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
@@ -1016,7 +1016,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="new-volume-form" class="flex flex-col gap-4" data-signals="{&quot;vol_content&quot;:&quot;&quot;,&quot;vol_env&quot;:&quot;1&quot;,&quot;vol_kind&quot;:&quot;data&quot;,&quot;vol_name&quot;:&quot;&quot;,&quot;vol_server&quot;:&quot;&quot;,&quot;vol_size&quot;:&quot;64&quot;,&quot;vol_source&quot;:&quot;&quot;,&quot;vol_subpath&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/new')">
+<form id="new-volume-form" class="flex flex-col gap-4" data-signals="{&quot;vol_content&quot;:&quot;&quot;,&quot;vol_env&quot;:&quot;1&quot;,&quot;vol_kind&quot;:&quot;data&quot;,&quot;vol_name&quot;:&quot;&quot;,&quot;vol_server&quot;:&quot;&quot;,&quot;vol_size&quot;:&quot;64&quot;,&quot;vol_source&quot;:&quot;&quot;,&quot;vol_subpath&quot;:&quot;&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/new')">
 <label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autofocus autocomplete="off" spellcheck="false" data-bind:vol_name>
 </label>
 <label class="cn-field cn-label">Kind<select class="cn-input" data-bind:vol_kind>
@@ -1094,7 +1094,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-clone-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/clone')" data-on:input__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')" data-on:change__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')">
+<form id="environment-clone-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/clone')" data-on:input__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')" data-on:change__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')">
 <div data-ui="input" class="cn-field">
 <label for="clone-name" class="cn-label">New environment</label>
 <input id="clone-name" name="clone-name" type="text" placeholder="e.g. Staging" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="cloneName" data-on:input="$cloneSlug = $cloneName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
