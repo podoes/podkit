@@ -92,7 +92,9 @@ LIMIT 1;
 ";
 
 /// Waits for the server to listen on TCP (the image's first start listens on the socket only).
-const WAIT: &str = "for i in $(seq 1 30); do pg_isready -q -h 127.0.0.1 && break; sleep 1; done; ";
+/// Without a user, `pg_isready` leaves a failed login of `root` in the database's log.
+const WAIT: &str = "for i in $(seq 1 30); do pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" \
+	&& break; sleep 1; done; ";
 
 fn postgres_sh(user: &str, flags: &str) -> String {
 	format!(

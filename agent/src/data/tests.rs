@@ -167,7 +167,8 @@ async fn postgres(image: &str, tag: &str) {
 		"POSTGRES_PASSWORD=secret",
 		"POSTGRES_DB=podkit",
 	];
-	let Some(db) = Box::start(image, &env, "pg_isready -q -h 127.0.0.1", tag).await else {
+	let Some(db) = Box::start(image, &env, "pg_isready -q -h 127.0.0.1 -U podkit", tag).await
+	else {
 		eprintln!("skipping: set PODKIT_LIVE_PODMAN_SOCKET");
 		return;
 	};
@@ -206,6 +207,10 @@ async fn postgres(image: &str, tag: &str) {
 		10_000
 	);
 	assert!(got.rows[0][0].cut);
+	let logs = podman(&db.socket, &["logs", &db.name]);
+	let logs = String::from_utf8_lossy(&logs.stderr);
+	assert!(logs.contains("ready to accept connections"), "{logs}");
+	assert!(!logs.contains("role \"root\""), "{logs}");
 
 	let got = db
 		.query(engine, "SELECT generate_series(1, 5000) AS n", 10)
