@@ -585,7 +585,8 @@ async fn every_setup_step_renders_with_its_live_state(db: PgPool) {
 		assert_eq!(body.matches("aria-current=\"step\"").count(), 1, "{slug}");
 		let main = page_main(&body);
 		assert_contains(main, "cn-steps");
-		assert_contains(main, &format!("{label}<span data-ui=\"badge\""));
+		assert_contains(main, &format!("<h2 class=\"cn-card-title\">{label}</h2>"));
+		assert_contains(main, "data-ui=\"badge\"");
 		assert!(main.contains("Done") || main.contains("To do"), "{slug}");
 	}
 	let (_, _, body) = get_html(
@@ -624,7 +625,7 @@ async fn every_setup_step_renders_with_its_live_state(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 	// With no step asked for, the first one still to do opens.
 	let (_, _, body) = get_html(&app, &setup_url(team), Some(&cookie)).await;
-	assert_contains(&body, "Proxy<span data-ui=\"badge\"");
+	assert_contains(&body, "<h2 class=\"cn-card-title\">Proxy</h2>");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

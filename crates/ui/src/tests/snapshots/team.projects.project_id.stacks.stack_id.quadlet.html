@@ -109,7 +109,7 @@
 <a class="ui-range-link" href="/teams/1/projects/1/stacks/1/advanced">Advanced</a>
 </nav>
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Quadlet units</h2>
@@ -140,10 +140,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1.network</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>
@@ -166,10 +166,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-data.volume</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>
@@ -192,10 +192,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-grafana.container</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>
@@ -280,7 +280,7 @@
 <a class="ui-range-link" href="/teams/1/projects/1/stacks/1/quadlet" aria-current="page">Quadlet</a>
 </nav>
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Quadlet units</h2>
@@ -311,10 +311,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1.network</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>
@@ -337,10 +337,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-data.volume</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>
@@ -363,10 +363,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-1-grafana.container</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-2').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>
@@ -527,7 +527,7 @@
 <a class="ui-range-link" href="/teams/1/projects/1/stacks/2/advanced">Advanced</a>
 </nav>
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Quadlet units</h2>
@@ -558,10 +558,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-2.network</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-0').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>
@@ -584,10 +584,10 @@
 </h2>
 <div class="ui-logbar-end">
 <span class="font-mono text-xs text-muted-foreground">~/.config/containers/systemd/podkit-stack-2-web.container</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const t = Array.from(document.getElementById('quadlet-unit-1').children).map(l =&gt; { const s = l.textContent; return s.trim() === '' ? '' : s }).join('\n') + '\n'; const w = el.querySelector('span'); const done = () =&gt; { w.textContent = 'Copied'; setTimeout(() =&gt; w.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
 <span>Copy</span>
 </button>

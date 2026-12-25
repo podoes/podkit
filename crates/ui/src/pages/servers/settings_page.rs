@@ -5,11 +5,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::get;
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::icon as chad;
 use maud::{Markup, html};
 
 use super::ServerTab;
 use super::detail::{DELETE_DIALOG, Frame, RESET_DIALOG, delete_dialog, reset_dialog};
-use crate::components::{BUTTON_DANGER, BUTTON_OUTLINE, dialog_open_button, icon};
+use super::kit::while_busy;
+use crate::act;
+use crate::components::glyph;
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::security;
@@ -72,6 +77,7 @@ async fn page(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 
+	let bootstrap = act::post(&format!("{}/bootstrap", super::detail_url(ctx.team.id, id)));
 	let content = html! {
 		div class="ui-srv-set" {
 			(super::proxy::section(&ctx, server, s.config.ingress_proxy, switching.as_ref()))
@@ -92,11 +98,14 @@ async fn page(
 					}
 					div class="ui-row-actions" {
 						@if can_update {
-							button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(format!("@post('{}/bootstrap')", super::detail_url(ctx.team.id, id))) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("refresh-cw")) "Re-run bootstrap" }
-							(dialog_open_button(RESET_DIALOG, BUTTON_OUTLINE, &html! { "Reset host key" }))
+							(while_busy(Button::new("Re-run bootstrap").icon(glyph("refresh-cw")).attr("data-on:click", &bootstrap)))
+							(Button::new("Reset host key").opens(Id::new(RESET_DIALOG)))
 						}
 						@if can_delete {
-							(dialog_open_button(DELETE_DIALOG, BUTTON_DANGER, &html! { (icon("trash-2")) "Delete server" }))
+							(Button::new("Delete server")
+								.variant(Variant::Danger)
+								.icon(chad::TRASH)
+								.opens(Id::new(DELETE_DIALOG)))
 						}
 					}
 				}

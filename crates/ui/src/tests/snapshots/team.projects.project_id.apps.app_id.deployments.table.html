@@ -37,19 +37,25 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="cn-button cn-button-secondary" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
-<use href="/static/icons.svg?v=HASH#undo-2">
-</use>
-</svg>Roll back</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9 14 4 9l5-5" />
+<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+</svg>
+<span>Roll back</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="deploy-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 
@@ -111,7 +117,7 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 
@@ -154,7 +160,9 @@ data: elements <div id="deployments">
 <time datetime="DATE" title="DATE">WHEN</time>
 </span>
 <div class="ui-deps-actions">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">Rollback</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<span>Rollback</span>
+</button>
 </div>
 </li>
 </ol>
@@ -165,19 +173,25 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
-<use href="/static/icons.svg?v=HASH#undo-2">
-</use>
-</svg>Roll back</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9 14 4 9l5-5" />
+<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+</svg>
+<span>Roll back</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="deploy-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 
@@ -230,19 +244,25 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="cn-button cn-button-secondary" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
-<use href="/static/icons.svg?v=HASH#undo-2">
-</use>
-</svg>Roll back</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9 14 4 9l5-5" />
+<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+</svg>
+<span>Roll back</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="deploy-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 

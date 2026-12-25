@@ -9,9 +9,11 @@
 //! the page never grows. A kind that is designed but not built yet is tagged "Soon": its card
 //! links to the page that describes it, when there is one, and is plain text otherwise.
 
-use maud::{Markup, html};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::icon as icons;
+use maud::{Markup, Render, html};
 
-use crate::components::{LogoSize, Size, Variant, button_class, icon, logo, soon_tag};
+use crate::components::{LogoSize, icon, logo, soon_tag};
 use crate::extract::TeamCtx;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::environments::Environment;
@@ -326,11 +328,10 @@ pub fn can_create_any(ctx: &TeamCtx) -> bool {
 
 /// The button that opens the picker.
 pub fn open_button(href: &str) -> Markup {
-	html! {
-		a href=(href) class=(button_class(Variant::Default, Size::Md)) {
-			(icon("plus")) "Create"
-		}
-	}
+	Button::link("Create", href)
+		.variant(Variant::Primary)
+		.icon(icons::PLUS)
+		.render()
 }
 
 /// The body of the picker page: what the caller may create here, by group.
@@ -356,7 +357,7 @@ pub fn page(ctx: &TeamCtx, project: &Project, env: &Environment) -> Markup {
 					}
 				}
 				div class="ui-page-actions" {
-					a href=(cancel) class=(button_class(Variant::Outline, Size::Md)) { "Cancel" }
+					(Button::link("Cancel", &cancel))
 				}
 			}
 			@for group in GROUPS {

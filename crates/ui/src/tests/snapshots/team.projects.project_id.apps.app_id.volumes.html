@@ -4,26 +4,28 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Volumes</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;&quot;,&quot;attach_ro&quot;:false,&quot;attach_volume&quot;:&quot;&quot;,&quot;volume_path&quot;:&quot;&quot;}">
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="volume-add" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('volume-add').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add a volume</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="volume-add" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add a volume</span>
+</button>
 </div>
 <div id="saved">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Mounted here</h2>
 <p class="cn-card-text">Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
@@ -61,7 +63,9 @@
 </td>
 <td data-label="Shared with">no one</td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" command="show-modal" commandfor="volume-delete-1" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('volume-delete-1').showModal()">Detach<span class="sr-only"> /app/uploads</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="volume-delete-1" aria-haspopup="dialog" class="cn-button cn-button-ghost cn-button-sm">
+<span>Detach</span>
+<span class="sr-only"> /app/uploads</span>
 </button>
 </td>
 </tr>
@@ -80,11 +84,16 @@
 </td>
 <td data-label="Shared with">no one</td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" command="show-modal" commandfor="volume-delete-2" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('volume-delete-2').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete<span class="sr-only"> /etc/nginx/nginx.conf</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="volume-delete-2" aria-haspopup="dialog" class="cn-button cn-button-ghost cn-button-sm">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete</span>
+<span class="sr-only"> /etc/nginx/nginx.conf</span>
 </button>
 </td>
 </tr>
@@ -103,11 +112,16 @@
 </td>
 <td data-label="Shared with">no one</td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" command="show-modal" commandfor="volume-delete-3" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('volume-delete-3').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete<span class="sr-only"> /tmp/scratch</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="volume-delete-3" aria-haspopup="dialog" class="cn-button cn-button-ghost cn-button-sm">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete</span>
+<span class="sr-only"> /tmp/scratch</span>
 </button>
 </td>
 </tr>
@@ -130,15 +144,17 @@
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>This removes the mount at /app/uploads. The volume and its data stay.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting" data-busy-label="Working…">Detach and redeploy</button>
+<button data-ui="button" type="button" command="close" commandfor="volume-delete-1" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting" data-busy-label="Working…">
+<span>Detach and redeploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="volume-delete-1-discard">
 <header class="cn-dialog-head">
@@ -173,15 +189,17 @@
 <div class="flex flex-col gap-3">
 <p>
 <strong>This permanently deletes all data in /etc/nginx/nginx.conf.</strong> The files are removed from the server and can't be recovered. The application must be stopped first.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting" data-busy-label="Working…">Delete volume and its data</button>
+<button data-ui="button" type="button" command="close" commandfor="volume-delete-2" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting" data-busy-label="Working…">
+<span>Delete volume and its data</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="volume-delete-2-discard">
 <header class="cn-dialog-head">
@@ -216,15 +234,17 @@
 <div class="flex flex-col gap-3">
 <p>
 <strong>This permanently deletes all data in /tmp/scratch.</strong> The files are removed from the server and can't be recovered. The application must be stopped first.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting" data-busy-label="Working…">Delete volume and its data</button>
+<button data-ui="button" type="button" command="close" commandfor="volume-delete-3" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting" data-busy-label="Working…">
+<span>Delete volume and its data</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="volume-delete-3-discard">
 <header class="cn-dialog-head">
@@ -246,7 +266,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Attach an existing volume</h2>
@@ -256,27 +276,38 @@
 <div class="cn-card-body">
 <div id="volume-attach" class="flex flex-col gap-4">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/volumes/attach')">
-<label class="cn-field cn-label">Volume<select class="cn-input" required data-bind:attach_volume>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="attach_volume" class="cn-label">Volume</label>
+<div class="cn-select">
+<select id="attach_volume" name="attach_volume" required class="cn-input" data-bind:attach_volume>
 <option value="">Choose a volume</option>
 <option value="4">bucket-data · Data · local</option>
 </select>
-</label>
-<label class="cn-field cn-label">Mount path<input class="cn-input font-mono" type="text" required placeholder="/data" autocomplete="off" spellcheck="false" data-bind:attach_path>
-<span class="text-xs font-normal text-muted-foreground">Where the volume appears inside the container.</span>
-</label>
-<div class="ui-check-row">
-<input id="attach-read-only" type="checkbox" class="cn-checkbox" data-bind:attach_ro>
-<label for="attach-read-only" class="ui-check-title">Read only</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="attach_path" class="cn-label">Mount path</label>
+<input id="attach_path" name="attach_path" type="text" placeholder="/data" autocomplete="off" aria-describedby="attach_path-help" required class="cn-input font-mono" spellcheck="false" data-bind="attach_path">
+<p id="attach_path-help" class="cn-help">Where the volume appears inside the container.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="attach-read-only" name="attach-read-only" type="checkbox" class="cn-checkbox" data-bind:attach_ro>
+<div class="cn-toggle-text">
+<label for="attach-read-only" class="cn-label">Read only</label>
+</div>
+</div>
 </div>
 <p class="text-sm text-muted-foreground">Mounting redeploys the application: a brief downtime for one with a data volume.</p>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_attaching data-attr:disabled="$_attaching">Attach and redeploy</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_attaching data-attr:disabled="$_attaching">
+<span>Attach and redeploy</span>
+</button>
 </div>
 </form>
 </div>
@@ -625,18 +656,22 @@
 <form id="volume-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/volumes')">
 <span hidden data-effect="if ($_close === 'volume-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
-<label class="cn-field cn-label">Mount path<input class="cn-input font-mono" type="text" required autofocus placeholder="/data" autocomplete="off" spellcheck="false" data-bind:volume_path>
-<span class="text-xs font-normal text-muted-foreground">An absolute path inside the container, such as /var/lib/app.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="volume_path" class="cn-label">Mount path</label>
+<input id="volume_path" name="volume_path" type="text" placeholder="/data" autocomplete="off" aria-describedby="volume_path-help" required class="cn-input font-mono" spellcheck="false" data-bind="volume_path" autofocus>
+<p id="volume_path-help" class="cn-help">An absolute path inside the container, such as /var/lib/app.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="volume-add-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add volume</button>
+<button data-ui="button" type="button" command="close" commandfor="volume-add" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="volume-add-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add volume</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="volume-add-discard">
 <header class="cn-dialog-head">
@@ -673,13 +708,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -715,13 +750,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -756,18 +791,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -804,15 +843,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -846,21 +887,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type storefront to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -889,19 +934,19 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Volumes</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;&quot;,&quot;attach_ro&quot;:false,&quot;attach_volume&quot;:&quot;&quot;,&quot;volume_path&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Mounted here</h2>
 <p class="cn-card-text">Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
@@ -1064,26 +1109,28 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Volumes</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;&quot;,&quot;attach_ro&quot;:false,&quot;attach_volume&quot;:&quot;&quot;,&quot;volume_path&quot;:&quot;&quot;}">
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="volume-add" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('volume-add').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add a volume</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="volume-add" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add a volume</span>
+</button>
 </div>
 <div id="saved">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Mounted here</h2>
 <p class="cn-card-text">Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
@@ -1102,7 +1149,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Attach an existing volume</h2>
@@ -1112,29 +1159,40 @@
 <div class="cn-card-body">
 <div id="volume-attach" class="flex flex-col gap-4">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/volumes/attach')">
-<label class="cn-field cn-label">Volume<select class="cn-input" required data-bind:attach_volume>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="attach_volume" class="cn-label">Volume</label>
+<div class="cn-select">
+<select id="attach_volume" name="attach_volume" required class="cn-input" data-bind:attach_volume>
 <option value="">Choose a volume</option>
 <option value="4">bucket-data · Data · local</option>
 <option value="2">nginx.conf · File</option>
 <option value="3">scratch · tmpfs</option>
 <option value="1">uploads · Data · local</option>
 </select>
-</label>
-<label class="cn-field cn-label">Mount path<input class="cn-input font-mono" type="text" required placeholder="/data" autocomplete="off" spellcheck="false" data-bind:attach_path>
-<span class="text-xs font-normal text-muted-foreground">Where the volume appears inside the container.</span>
-</label>
-<div class="ui-check-row">
-<input id="attach-read-only" type="checkbox" class="cn-checkbox" data-bind:attach_ro>
-<label for="attach-read-only" class="ui-check-title">Read only</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="attach_path" class="cn-label">Mount path</label>
+<input id="attach_path" name="attach_path" type="text" placeholder="/data" autocomplete="off" aria-describedby="attach_path-help" required class="cn-input font-mono" spellcheck="false" data-bind="attach_path">
+<p id="attach_path-help" class="cn-help">Where the volume appears inside the container.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="attach-read-only" name="attach-read-only" type="checkbox" class="cn-checkbox" data-bind:attach_ro>
+<div class="cn-toggle-text">
+<label for="attach-read-only" class="cn-label">Read only</label>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_attaching data-attr:disabled="$_attaching">Attach</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_attaching data-attr:disabled="$_attaching">
+<span>Attach</span>
+</button>
 </div>
 </form>
 </div>
@@ -1156,18 +1214,22 @@
 <form id="volume-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/volumes')">
 <span hidden data-effect="if ($_close === 'volume-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
-<label class="cn-field cn-label">Mount path<input class="cn-input font-mono" type="text" required autofocus placeholder="/data" autocomplete="off" spellcheck="false" data-bind:volume_path>
-<span class="text-xs font-normal text-muted-foreground">An absolute path inside the container, such as /var/lib/app.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="volume_path" class="cn-label">Mount path</label>
+<input id="volume_path" name="volume_path" type="text" placeholder="/data" autocomplete="off" aria-describedby="volume_path-help" required class="cn-input font-mono" spellcheck="false" data-bind="volume_path" autofocus>
+<p id="volume_path-help" class="cn-help">An absolute path inside the container, such as /var/lib/app.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="volume-add-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add volume</button>
+<button data-ui="button" type="button" command="close" commandfor="volume-add" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="volume-add-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add volume</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="volume-add-discard">
 <header class="cn-dialog-head">
@@ -1204,13 +1266,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -1246,13 +1308,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -1287,18 +1349,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1335,15 +1401,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1377,21 +1445,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type worker to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -1420,26 +1492,28 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Volumes</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;&quot;,&quot;attach_ro&quot;:false,&quot;attach_volume&quot;:&quot;&quot;,&quot;volume_path&quot;:&quot;&quot;}">
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="volume-add" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('volume-add').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add a volume</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="volume-add" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add a volume</span>
+</button>
 </div>
 <div id="saved">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Mounted here</h2>
 <p class="cn-card-text">Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
@@ -1458,7 +1532,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Attach an existing volume</h2>
@@ -1487,18 +1561,22 @@
 <form id="volume-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/volumes')">
 <span hidden data-effect="if ($_close === 'volume-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
-<label class="cn-field cn-label">Mount path<input class="cn-input font-mono" type="text" required autofocus placeholder="/data" autocomplete="off" spellcheck="false" data-bind:volume_path>
-<span class="text-xs font-normal text-muted-foreground">An absolute path inside the container, such as /var/lib/app.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="volume_path" class="cn-label">Mount path</label>
+<input id="volume_path" name="volume_path" type="text" placeholder="/data" autocomplete="off" aria-describedby="volume_path-help" required class="cn-input font-mono" spellcheck="false" data-bind="volume_path" autofocus>
+<p id="volume_path-help" class="cn-help">An absolute path inside the container, such as /var/lib/app.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="volume-add-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add volume</button>
+<button data-ui="button" type="button" command="close" commandfor="volume-add" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="volume-add-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add volume</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="volume-add-discard">
 <header class="cn-dialog-head">
@@ -1535,13 +1613,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -1577,13 +1655,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -1618,18 +1696,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1666,15 +1748,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1708,21 +1792,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type preview to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">

@@ -1,6 +1,6 @@
 event: datastar-patch-elements
 data: elements <div id="tailnet-card">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tailscale</h2>
@@ -8,11 +8,13 @@ data: elements <div id="tailnet-card">
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-check-row">
-<input id="tn-expose" type="checkbox" switch role="switch" class="cn-switch" disabled>
-<div class="min-w-0">
-<label for="tn-expose" class="ui-check-title">Expose on the tailnet</label>
-<small>Reachable at an https address from your devices on Tailscale, with no public route.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="tn-expose" name="tn-expose" type="checkbox" role="switch" aria-describedby="tn-expose-help" disabled class="cn-switch">
+<div class="cn-toggle-text">
+<label for="tn-expose" class="cn-label">Expose on the tailnet</label>
+<p id="tn-expose-help" class="cn-help">Reachable at an https address from your devices on Tailscale, with no public route.</p>
+</div>
 </div>
 </div>
 <div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
@@ -23,7 +25,9 @@ data: elements <div id="tailnet-card">
 </svg>
 <div class="cn-notice-text">
 <span class="cn-sr">Warning: </span>No auth key is stored yet. Add one in Settings, then come back here.</div>
-<a href="/teams/1/settings/tailscale" class="cn-button cn-button-secondary cn-button-sm">Settings → Tailscale</a>
+<a data-ui="button" href="/teams/1/settings/tailscale" class="cn-button cn-button-secondary cn-button-sm">
+<span>Settings → Tailscale</span>
+</a>
 </div>
 </div>
 </div>

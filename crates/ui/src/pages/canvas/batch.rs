@@ -1,10 +1,11 @@
 //! The review bar of staged changes: one line per change, what redeploys, and after an apply
 //! what was done. The list itself lives in the page (`cvStaged`) and in `sessionStorage`.
 
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size, Variant};
+use maud::{Markup, Render, html};
 
 use super::view::Cx;
-use crate::components::{BUTTON, BUTTON_OUTLINE, Size, Variant, button_class};
 use crate::sse::js_string;
 use podkit_core::ids::ProjectId;
 use podkit_core::projects::graph::rules::{self, Change, Intent, Plan, Step};
@@ -118,6 +119,22 @@ fn redeploy_words(c: &Cx<'_>, keys: &[NodeKey]) -> String {
 	}
 }
 
+/// Applies every staged change; off while one of them cannot run.
+fn apply_button(n: usize, apply: &str, refused: bool) -> Markup {
+	let label = format!("Apply {n} {}", if n == 1 { "change" } else { "changes" });
+	let button = Button::new(&label)
+		.variant(Variant::Primary)
+		.disabled(refused)
+		.attr("data-busy-label", "Applying\u{2026}")
+		.attr("data-on:click", apply)
+		.flag("data-indicator:_busy");
+	if refused {
+		button.render()
+	} else {
+		button.attr("data-attr:disabled", "$_busy").render()
+	}
+}
+
 /// The bar under the map, empty when there is nothing to say. `refused` is the change that
 /// cannot run and why.
 pub fn bar(c: &Cx<'_>, refused: Option<(usize, &str)>, report: Option<&Report>) -> Markup {
@@ -146,12 +163,10 @@ pub fn bar(c: &Cx<'_>, refused: Option<(usize, &str)>, report: Option<&Report>) 
 						}
 						@if n > 0 {
 							div class="ui-cv-batch-a" {
-								button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(discard) "data-attr:disabled"="$_busy" { "Discard" }
-								button type="button" class=(BUTTON) disabled[refused.is_some()]
-									data-busy-label="Applying\u{2026}" "data-on:click"=(apply) "data-indicator:_busy"
-									"data-attr:disabled"=[refused.is_none().then_some("$_busy")] {
-									"Apply " (n) @if n == 1 { " change" } @else { " changes" }
-								}
+								(Button::new("Discard")
+									.attr("data-on:click", &discard)
+									.attr("data-attr:disabled", "$_busy"))
+								(apply_button(n, &apply, refused.is_some()))
 							}
 						}
 					}
@@ -172,8 +187,11 @@ pub fn bar(c: &Cx<'_>, refused: Option<(usize, &str)>, report: Option<&Report>) 
 							@for (i, line) in lines.iter().enumerate() {
 								li data-i=(i) "data-on:keydown"={ "(evt.key === 'Delete' || evt.key === 'Backspace') && (evt.preventDefault(), " (drop(i).replace("; ", ", ")) ")" } {
 									span { (line) }
-									button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-										aria-label={ "Remove: " (line) } "data-on:click"=(drop(i)) { "Remove" }
+									(Button::new("Remove")
+										.variant(Variant::Ghost)
+										.size(Size::Small)
+										.attr("aria-label", format_args!("Remove: {line}"))
+										.attr("data-on:click", drop(i)))
 								}
 							}
 						}

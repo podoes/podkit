@@ -10,7 +10,10 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 use time::{Duration, OffsetDateTime};
 
 use super::chrome;
@@ -20,7 +23,7 @@ use super::deployments_tab::{
 use super::header::{self, deployment_url, fail};
 use super::{AppPath, Tab, app_url, load, page};
 use crate::charts::{Unit, format_value, trend, usual_step};
-use crate::components::{Status as Shape, Variant, empty_state, percent_text, uptime_strip};
+use crate::components::{Status as Shape, empty_state, percent_text, uptime_strip};
 use crate::extract::TeamCtx;
 use crate::live::job_log;
 use crate::pages::projects::cards::relative_time;
@@ -83,37 +86,48 @@ fn deploying(
 	let can_cancel = ctx.perms.can(Action::Update, Resource::Deployment) && d.can_cancel();
 	let tail = format!("build-tail-{}", d.id);
 	let load_tail = format!("@get({})", sse::js_string(&format!("{url}/log-tail")));
-	html! {
-		section id="app-deploying" class="ui-deploying" aria-labelledby="deploying-title" {
-			(poll(&format!("{base}/overview/live"), true))
-			div class="ui-box-head" {
-				div {
-					h2 id="deploying-title" class="ui-box-title" {
-						"Deploying "
-						@if let Some(message) = &d.commit_message { "\u{201c}" (message) "\u{201d}" }
-						@else if let Some(sha) = &d.commit_sha { (short_sha(sha)) }
-						@else { "#" (d.id) }
-					}
-					p class="ui-box-sub" {
-						@if let Some(started) = d.started_at { "Started " (relative_time(started, now)) "." }
-						@else { "Queued " (relative_time(d.created_at, now)) "." }
-						@if serving { " The old version is still serving." }
-					}
-				}
-				@if can_cancel {
-					button type="button" class="cn-button cn-button-secondary ui-cancel"
-						"data-on:click"={ "@post(" (sse::js_string(&format!("{url}/cancel"))) ")" } { "Cancel deploy" }
-				}
-			}
-			(stages(d, app.source_kind != SourceKind::Image, gated))
-			// Its own id per deployment: patches leave the streamed lines alone, and the next
-			// deployment gets a new box.
-			div id={ "tail-box-" (d.id) } class="ui-tail" data-ignore-morph role="group" aria-label="Build log, newest lines" {
-				div id=(tail) "data-init"=(load_tail) {}
-			}
-			a class="ui-box-link" href=(url) { "Open the full log" }
+	let title = format!(
+		"Deploying {}",
+		match (&d.commit_message, &d.commit_sha) {
+			(Some(message), _) => format!("\u{201c}{message}\u{201d}"),
+			(None, Some(sha)) => short_sha(sha).to_owned(),
+			(None, None) => format!("#{}", d.id),
 		}
-	}
+	);
+	let cancel = can_cancel.then(|| {
+		Button::new("Cancel deploy")
+			.class("ui-cancel")
+			.attr(
+				"data-on:click",
+				format!("@post({})", sse::js_string(&format!("{url}/cancel"))),
+			)
+			.render()
+	});
+	Card::new()
+		.title(&title)
+		.action(cancel.unwrap_or_default())
+		.active(true)
+		.attr("id", "app-deploying")
+		.attr("role", "region")
+		.attr("aria-label", &title)
+		.body(html! {
+			div class="flex flex-col gap-4" {
+				(poll(&format!("{base}/overview/live"), true))
+				p class="ui-box-sub" {
+					@if let Some(started) = d.started_at { "Started " (relative_time(started, now)) "." }
+					@else { "Queued " (relative_time(d.created_at, now)) "." }
+					@if serving { " The old version is still serving." }
+				}
+				(stages(d, app.source_kind != SourceKind::Image, gated))
+				// Its own id per deployment: patches leave the streamed lines alone, and the next
+				// deployment gets a new box.
+				div id={ "tail-box-" (d.id) } class="ui-tail" data-ignore-morph role="group" aria-label="Build log, newest lines" {
+					div id=(tail) "data-init"=(load_tail) {}
+				}
+				div { a class="ui-box-link" href=(url) { "Open the full log" } }
+			}
+		})
+		.render()
 }
 
 // --- the last 24 hours ----------------------------------------------------------------------
@@ -150,17 +164,19 @@ struct Figure<'a> {
 }
 
 fn figure(f: &Figure<'_>, chart: &Markup) -> Markup {
-	html! {
-		section class="ui-box" aria-label=(f.title) {
-			div class="ui-box-head" {
-				h2 class="ui-box-title" { (f.title) }
-				@if f.deploys { span class="ui-figure-key" { "Deploys" } }
-			}
+	let key = html! { @if f.deploys { span class="ui-figure-key" { "Deploys" } } };
+	Card::new()
+		.title(f.title)
+		.action(key)
+		.class("ui-figure")
+		.attr("role", "region")
+		.attr("aria-label", f.title)
+		.body(html! {
 			p class="ui-figure-value" { b { (f.value) } " " span { (f.unit) } }
 			(chart)
 			p class="ui-figure-x" aria-hidden="true" { span { "24 h ago" } span { "now" } }
-		}
-	}
+		})
+		.render()
 }
 
 /// The three cards: requests, memory and processor over the last 24 hours. Nothing for someone
@@ -232,14 +248,12 @@ fn versions(
 ) -> Markup {
 	let base = app_url(ctx.team.id, app.project_id, app.id);
 	let can_create = ctx.perms.can(Action::Create, Resource::Deployment);
-	html! {
-		section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title" {
-			div class="ui-box-head" {
-				h2 id="versions-title" class="ui-box-title" { "Versions" }
-				@if !rows.is_empty() {
-					a class="ui-box-link" href={ (base) "/deployments" } { "All deployments" }
-				}
-			}
+	let all = html! {
+		@if !rows.is_empty() {
+			a class="ui-box-link" href={ (base) "/deployments" } { "All deployments" }
+		}
+	};
+	let list = html! {
 			@if rows.is_empty() {
 				(empty_state("rocket", "Nothing has been deployed yet.", Some("Deploy it and every attempt shows up here."), None))
 			} @else {
@@ -258,7 +272,7 @@ fn versions(
 							(chrome::dot(shape, &word))
 							div class="ui-version-act" {
 								@if shape == Shape::Failed {
-									a class=(crate::components::button_class(Variant::Outline, crate::components::Size::Sm)) href=(url) { "See why" }
+									(Button::link("See why", &url).size(Size::Small))
 								} @else if can_create && d.can_rollback() {
 									(rollback_button(d.id, "Go back"))
 								}
@@ -267,8 +281,27 @@ fn versions(
 					}
 				}
 			}
-		}
-	}
+	};
+	Card::new()
+		.title("Versions")
+		.action(all)
+		.class("ui-versions")
+		.attr("id", "app-versions")
+		.attr("role", "region")
+		.attr("aria-label", "Versions")
+		.body(list)
+		.render()
+}
+
+/// A card of the overview that names its region by its title.
+fn panel(title: &str, action: Markup, body: Markup) -> Markup {
+	Card::new()
+		.title(title)
+		.action(action)
+		.attr("role", "region")
+		.attr("aria-label", title)
+		.body(body)
+		.render()
 }
 
 // --- setup ----------------------------------------------------------------------------------
@@ -338,14 +371,15 @@ async fn setup(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 	if !uses.is_empty() {
 		rows.push(("Uses", uses.join(", ")));
 	}
-	html! {
-		section class="ui-box" aria-labelledby="setup-title" {
-			div class="ui-box-head" {
-				h2 id="setup-title" class="ui-box-title" { "Setup" }
-				@if ctx.perms.can(Action::Update, Resource::Application) {
-					a class="ui-box-link" href={ (base) "/settings" } { "Edit" }
-				}
-			}
+	let edit = html! {
+		@if ctx.perms.can(Action::Update, Resource::Application) {
+			a class="ui-box-link" href={ (base) "/settings" } { "Edit" }
+		}
+	};
+	panel(
+		"Setup",
+		edit,
+		html! {
 			dl class="ui-setup-list" {
 				@for (name, value) in &rows {
 					div {
@@ -354,8 +388,8 @@ async fn setup(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 					}
 				}
 			}
-		}
-	}
+		},
+	)
 }
 
 /// The names of what the application uses: the databases and models linked to it and the
@@ -431,31 +465,25 @@ async fn uptime_card(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Mark
 		"Up {} of the last {UPTIME_DAYS} days",
 		percent_text(ok * 100.0 / total)
 	);
-	html! {
-		section class="ui-box" aria-labelledby="uptime-title" {
-			div class="ui-box-head" {
-				h2 id="uptime-title" class="ui-box-title" { (label) }
-				span class="ui-box-sub" { (summary) }
-			}
-			(uptime_strip(&days, UPTIME_DAYS, now.date(), &label))
-		}
-	}
+	panel(
+		&label,
+		html! { span class="ui-box-sub" { (summary) } },
+		uptime_strip(&days, UPTIME_DAYS, now.date(), &label),
+	)
 }
 
 /// The card before there is history: why it is empty and where to set a check up.
 fn uptime_prompt(ctx: &TeamCtx, why: &str) -> Markup {
-	html! {
-		section class="ui-box" aria-labelledby="uptime-title" {
-			div class="ui-box-head" {
-				h2 id="uptime-title" class="ui-box-title" { "Uptime" }
-				a class="ui-box-link" href={ "/teams/" (ctx.team.id) "/uptime" } {
-					@if ctx.perms.can(Action::Create, Resource::Uptime) { "Add a check" }
-					@else { "Uptime checks" }
-				}
+	panel(
+		"Uptime",
+		html! {
+			a class="ui-box-link" href={ "/teams/" (ctx.team.id) "/uptime" } {
+				@if ctx.perms.can(Action::Create, Resource::Uptime) { "Add a check" }
+				@else { "Uptime checks" }
 			}
-			p class="ui-box-sub" { (why) }
-		}
-	}
+		},
+		html! { p class="ui-box-sub" { (why) } },
+	)
 }
 
 // --- the page and its stream ----------------------------------------------------------------

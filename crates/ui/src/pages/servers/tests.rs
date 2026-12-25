@@ -1636,3 +1636,52 @@ async fn the_page_lists_the_runtime_classes_the_agent_last_reported(db: PgPool) 
 			.unwrap();
 	assert_eq!(stored, (Some("0.2.0".to_owned()), Vec::new()));
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_generated_key_is_chosen_and_only_its_public_half_is_shown(db: PgPool) {
+	let (app, _) = app_and_state(db).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let (s, _, body) = post_signals(
+		&app,
+		&format!("/teams/{team}/servers/key"),
+		Some(&cookie),
+		&json!({ "name": "box" }),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK);
+	assert_contains(&body, "Key made.");
+	assert_contains(&body, "ssh-ed25519 ");
+	assert_contains(&body, " selected>Server box");
+	assert_not_contains(&body, "PRIVATE KEY");
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn the_tunnel_section_offers_the_accounts_and_turning_a_tunnel_off(db: PgPool) {
+	let (app, _) = app_and_state(db.clone()).await;
+	let (cookie, team) = ui_session(&app, "alice").await;
+	let server = add(&app, &cookie, team, "edge").await;
+	sqlx::query(
+		"INSERT INTO cloudflare_accounts (id, team_id, name, account_id, api_token) \
+		 VALUES (7, $1, 'production', 'abc', '\\x00')",
+	)
+	.bind(team)
+	.execute(&db)
+	.await
+	.unwrap();
+	let url = format!("/teams/{team}/servers/{server}/settings");
+	let (_, _, body) = get_html(&app, &url, Some(&cookie)).await;
+	assert_contains(&body, "<option value=\"7\">production</option>");
+	assert_contains(&body, "Turn on");
+
+	sqlx::query(
+		"INSERT INTO server_tunnels (server_id, cloudflare_account_id, tunnel_id, tunnel_token) \
+		 VALUES ($1, 7, 'tunnel-1', '\\x00')",
+	)
+	.bind(server)
+	.execute(&db)
+	.await
+	.unwrap();
+	let (_, _, body) = get_html(&app, &url, Some(&cookie)).await;
+	assert_contains(&body, "Turn off");
+	assert_contains(&body, "tunnel-1");
+}

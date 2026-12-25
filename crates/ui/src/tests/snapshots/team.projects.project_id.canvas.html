@@ -6,30 +6,22 @@
 <div class="ui-res-titlebar">
 <h1>Shop</h1>
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="canvas-env-menu-trigger" popovertarget="canvas-env-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Environment: production. Switch" class="cn-button cn-button-secondary ui-menu-trigger">
+<button type="button" id="canvas-env-menu-trigger" popovertarget="canvas-env-menu" aria-haspopup="menu" aria-expanded="false" class="cn-button cn-button-secondary" aria-label="Environment: production. Switch">
 <span>production</span>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </button>
 <div id="canvas-env-menu" role="menu" aria-labelledby="canvas-env-menu-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Environments</div>
-<a href="/teams/1/projects/1/canvas?env=production" class="cn-menu-item" aria-current="page">
-<span class="ui-menu-grow">production</span>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
-</svg>
-</a>
-<a href="/teams/1/projects/1/canvas?env=staging" class="cn-menu-item">
-<span class="ui-menu-grow">Staging</span>
-</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/canvas?env=production" class="cn-menu-item" aria-current="page">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 6 9 17l-5-5"/>
+</svg>production</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/canvas?env=staging" class="cn-menu-item">Staging</a>
 <div class="cn-menu-line" role="separator">
 </div>
-<a href="/teams/1/projects/1/canvas?env=all" class="cn-menu-item">
-<span class="ui-menu-grow">All environments</span>
-</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/canvas?env=all" class="cn-menu-item">All environments</a>
 </div>
 </div>
 </div>
@@ -47,21 +39,30 @@
 </use>
 </svg>Canvas</a>
 </nav>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="new-volume-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-volume-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
-<use href="/static/icons.svg?v=HASH#hard-drive">
-</use>
-</svg>New volume</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="domain-add" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('domain-add').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
-<use href="/static/icons.svg?v=HASH#globe">
-</use>
-</svg>Add domain</button>
-<a href="/teams/1/projects/1/production/create" class="cn-button cn-button-primary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Create</a>
+<button data-ui="button" type="button" command="show-modal" commandfor="new-volume-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 16h.01" />
+<path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+<path d="M21.946 12.013H2.054" />
+<path d="M6 16h.01" />
+</svg>
+<span>New volume</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="domain-add" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+<path d="M2 12h20" />
+</svg>
+<span>Add domain</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/production/create" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Create</span>
+</a>
 </div>
 </header>
 <section class="ui-cv" id="cv" aria-labelledby="cv-h" data-labels="off" data-nets="on" data-wire data-move data-on:cv-move="$cvNode = evt.detail.node; $cvX = evt.detail.x; $cvY = evt.detail.y; @put('/teams/1/projects/1/canvas/positions', {requestCancellation: 'disabled'})" data-on:cv-wire="$cvFrom = evt.detail.from; $cvTo = evt.detail.to; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')" data-on:cv-unlink="$cvFrom = evt.detail.from; $cvTo = evt.detail.to; $cvKind = evt.detail.kind; $cvLabel = evt.detail.label; @get('/teams/1/projects/1/canvas/unlink/preview')" data-init="(() =&gt; { const k = 'podkit:canvas:1'; try { const v = sessionStorage.getItem(k); if (v) { JSON.parse(v); $cvStaged = v; @post('/teams/1/projects/1/canvas/stage') } } catch { sessionStorage.removeItem(k) } })()">
@@ -75,22 +76,24 @@
 <input type="radio" name="cvv" id="cv-v-list" value="list">
 <label for="cv-v-list" class="cn-tab">List</label>
 </div>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="cv-tidy" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('cv-tidy').showModal()">
+<button data-ui="button" type="button" command="show-modal" commandfor="cv-tidy" aria-haspopup="dialog" class="cn-button cn-button-secondary">
 <span>Tidy</span>
 </button>
 <span class="ui-cv-tools">
-<button type="button" class="cn-button cn-button-secondary" aria-pressed="false" data-cv-toggle="labels">
-<span>Link labels: <span data-cv-word>off</span>
-</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-pressed="false" data-cv-toggle="labels">
+<span>Link labels:</span>
+<span data-cv-word>off</span>
 </button>
-<button type="button" class="cn-button cn-button-secondary" aria-pressed="true" data-cv-toggle="nets">
-<span>Networks: <span data-cv-word>on</span>
-</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-pressed="true" data-cv-toggle="nets">
+<span>Networks:</span>
+<span data-cv-word>on</span>
 </button>
-<button type="button" class="cn-button cn-button-secondary" aria-pressed="false" data-cv-connect>
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-pressed="false" data-cv-connect>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect</span>
 </button>
@@ -102,26 +105,33 @@
 <div class="ui-cv-linking" id="cv-linking" hidden>
 <span>
 </span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-cv-cancel>Cancel</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-cv-cancel>
+<span>Cancel</span>
+</button>
 </div>
 <div class="ui-cv-zoom" role="group" aria-label="Zoom">
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm" data-cv-zoom="out" aria-label="Zoom out">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-zoom-less">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Zoom out" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cv-zoom="out">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="11" cy="11" r="8" />
+<path d="m21 21-4.3-4.3" />
+<path d="M8 11h6"/>
 </svg>
 </button>
 <output id="cv-zoom-out" aria-label="Zoom level">100%</output>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm" data-cv-zoom="in" aria-label="Zoom in">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-zoom-focus">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Zoom in" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cv-zoom="in">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="11" cy="11" r="8" />
+<path d="m21 21-4.3-4.3" />
+<path d="M11 8v6" />
+<path d="M8 11h6"/>
 </svg>
 </button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm" data-cv-zoom="fit" aria-label="Fit to screen">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-fit">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Fit to screen" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cv-zoom="fit">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M8 3H5a2 2 0 0 0-2 2v3" />
+<path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+<path d="M3 16v3a2 2 0 0 0 2 2h3" />
+<path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
 </svg>
 </button>
 </div>
@@ -134,10 +144,12 @@
 </h3>
 <span class="ui-cv-env-s" id="cv-es-1">15 resources · 5 running · 4 failed · 1 stopped</span>
 </div>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-env-zoom" aria-label="Zoom to production">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-zoom-focus">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Zoom to production" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-env-zoom">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="11" cy="11" r="8" />
+<path d="m21 21-4.3-4.3" />
+<path d="M11 8v6" />
+<path d="M8 11h6"/>
 </svg>
 </button>
 </section>
@@ -184,10 +196,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/1/domains/1" aria-describedby="d-w-1">shop.example.com</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for shop.example.com" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for shop.example.com" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-w-1">
@@ -208,10 +221,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/stacks/1" aria-describedby="d-s-1">observability</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for observability" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for observability" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-s-1">
@@ -234,10 +248,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/stacks/2" aria-describedby="d-s-2">broken</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for broken" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for broken" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-s-2">
@@ -260,10 +275,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/4" aria-describedby="d-a-4">tools</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for tools" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for tools" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-a-4">
@@ -284,10 +300,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/1" aria-describedby="d-v-1">uploads</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for uploads" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for uploads" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-1">
@@ -305,10 +322,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/2" aria-describedby="d-v-2">nginx.conf</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for nginx.conf" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for nginx.conf" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-2">
@@ -326,10 +344,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/3" aria-describedby="d-v-3">scratch</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for scratch" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for scratch" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-3">
@@ -344,10 +363,11 @@
 <span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/databases/1" aria-describedby="d-d-1">orders</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for orders" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for orders" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-d-1">
@@ -368,10 +388,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/external/1" aria-describedby="d-x-1">payments</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for payments" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for payments" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-x-1">
@@ -391,10 +412,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/buckets/1" aria-describedby="d-b-1">assets</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for assets" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for assets" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-b-1">
@@ -412,10 +434,11 @@
 <span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/databases/2" aria-describedby="d-d-2">cache</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for cache" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for cache" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-d-2">
@@ -436,10 +459,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/4" aria-describedby="d-v-4">bucket-data</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for bucket-data" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for bucket-data" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-4">
@@ -459,10 +483,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/models/1" aria-describedby="d-m-1">assistant</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for assistant" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for assistant" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-m-1">
@@ -485,10 +510,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/models/2" aria-describedby="d-m-2">coder</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for coder" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for coder" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-m-2">
@@ -511,10 +537,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/1" aria-describedby="d-a-1">storefront</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for storefront" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for storefront" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-a-1">
@@ -539,10 +566,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/2" aria-describedby="d-a-2">worker</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for worker" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for worker" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-a-2">
@@ -646,12 +674,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to tools" data-on:click="$cvFrom = 'w-1'; $cvTo = 'a-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+tools</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'w-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/1/domains/1">Open shop.example.com</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'w-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/domains/1" class="cn-button cn-button-secondary">
+<span>Open shop.example.com</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="s-1" hidden aria-label="observability details">
@@ -686,12 +720,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to assets" data-on:click="$cvFrom = 's-1'; $cvTo = 'b-1'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+assets</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 's-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/stacks/1">Open observability</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 's-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/stacks/1" class="cn-button cn-button-secondary">
+<span>Open observability</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="s-2" hidden aria-label="broken details">
@@ -726,12 +766,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to assets" data-on:click="$cvFrom = 's-2'; $cvTo = 'b-1'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+assets</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 's-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/stacks/2">Open broken</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 's-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/stacks/2" class="cn-button cn-button-secondary">
+<span>Open broken</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="a-4" aria-label="tools details">
@@ -771,17 +817,26 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to shop.example.com" data-on:click="$cvFrom = 'a-4'; $cvTo = 'w-1'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+shop.example.com</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'a-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/4/domains">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
-<use href="/static/icons.svg?v=HASH#globe">
-</use>
-</svg>Add domain</a>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/4">Open tools</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'a-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/apps/4/domains" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+<path d="M2 12h20" />
+</svg>
+<span>Add domain</span>
+</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/4" class="cn-button cn-button-secondary">
+<span>Open tools</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-1" hidden aria-label="uploads details">
@@ -808,7 +863,9 @@
 <span class="sr-only">from </span>storefront</span>
 <span class="ui-cv-conn-k">mount · /app/uploads</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-1'; $cvKind = 'mount'; $cvLabel = '/app/uploads'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-1'; $cvKind = 'mount'; $cvLabel = '/app/uploads'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 </ul>
 <h3 class="ui-cv-wide">Connect to</h3>
@@ -817,12 +874,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to tools" data-on:click="$cvFrom = 'v-1'; $cvTo = 'a-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+tools</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/1">Open uploads</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/volumes/1" class="cn-button cn-button-secondary">
+<span>Open uploads</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-2" hidden aria-label="nginx.conf details">
@@ -849,7 +912,9 @@
 <span class="sr-only">from </span>storefront</span>
 <span class="ui-cv-conn-k">mount · /etc/nginx/nginx.conf ro</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-2'; $cvKind = 'mount'; $cvLabel = '/etc/nginx/nginx.conf'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-2'; $cvKind = 'mount'; $cvLabel = '/etc/nginx/nginx.conf'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 </ul>
 <h3 class="ui-cv-wide">Connect to</h3>
@@ -858,12 +923,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to tools" data-on:click="$cvFrom = 'v-2'; $cvTo = 'a-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+tools</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/2">Open nginx.conf</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/volumes/2" class="cn-button cn-button-secondary">
+<span>Open nginx.conf</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-3" hidden aria-label="scratch details">
@@ -890,7 +961,9 @@
 <span class="sr-only">from </span>storefront</span>
 <span class="ui-cv-conn-k">mount · /tmp/scratch</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-3'; $cvKind = 'mount'; $cvLabel = '/tmp/scratch'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-3'; $cvKind = 'mount'; $cvLabel = '/tmp/scratch'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 </ul>
 <h3 class="ui-cv-wide">Connect to</h3>
@@ -899,12 +972,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to tools" data-on:click="$cvFrom = 'v-3'; $cvTo = 'a-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+tools</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-3'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/3">Open scratch</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-3'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/volumes/3" class="cn-button cn-button-secondary">
+<span>Open scratch</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="d-1" hidden aria-label="orders details">
@@ -935,12 +1014,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to broken" data-on:click="$cvFrom = 'd-1'; $cvTo = 's-2'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+broken</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'd-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/databases/1">Open orders</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'd-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/databases/1" class="cn-button cn-button-secondary">
+<span>Open orders</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="x-1" hidden aria-label="payments details">
@@ -969,12 +1054,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to broken" data-on:click="$cvFrom = 'x-1'; $cvTo = 's-2'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+broken</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'x-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/external/1">Open payments</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'x-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/external/1" class="cn-button cn-button-secondary">
+<span>Open payments</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="b-1" hidden aria-label="assets details">
@@ -1004,12 +1095,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to broken" data-on:click="$cvFrom = 'b-1'; $cvTo = 's-2'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+broken</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'b-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/buckets/1">Open assets</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'b-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/buckets/1" class="cn-button cn-button-secondary">
+<span>Open assets</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="d-2" hidden aria-label="cache details">
@@ -1040,12 +1137,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to broken" data-on:click="$cvFrom = 'd-2'; $cvTo = 's-2'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+broken</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'd-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/databases/2">Open cache</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'd-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/databases/2" class="cn-button cn-button-secondary">
+<span>Open cache</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-4" hidden aria-label="bucket-data details">
@@ -1072,12 +1175,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to tools" data-on:click="$cvFrom = 'v-4'; $cvTo = 'a-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+tools</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/4">Open bucket-data</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'v-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/volumes/4" class="cn-button cn-button-secondary">
+<span>Open bucket-data</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="m-1" hidden aria-label="assistant details">
@@ -1111,7 +1220,9 @@
 <span class="sr-only">from </span>storefront</span>
 <span class="ui-cv-conn-k">model gateway</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'm-1'; $cvKind = 'gateway'; $cvLabel = 'gateway'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect storefront" data-on:click="$cvFrom = 'a-1'; $cvTo = 'm-1'; $cvKind = 'gateway'; $cvLabel = 'gateway'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 </ul>
 <h3 class="ui-cv-wide">Connect to</h3>
@@ -1120,12 +1231,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to tools" data-on:click="$cvFrom = 'm-1'; $cvTo = 'a-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+tools</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'm-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/models/1">Open assistant</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'm-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/models/1" class="cn-button cn-button-secondary">
+<span>Open assistant</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="m-2" hidden aria-label="coder details">
@@ -1159,12 +1276,18 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to tools" data-on:click="$cvFrom = 'm-2'; $cvTo = 'a-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+tools</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'm-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/models/2">Open coder</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'm-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/models/2" class="cn-button cn-button-secondary">
+<span>Open coder</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="a-1" hidden aria-label="storefront details">
@@ -1206,7 +1329,9 @@
 <span class="sr-only">to </span>assistant</span>
 <span class="ui-cv-conn-k">model gateway</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect assistant" data-on:click="$cvFrom = 'a-1'; $cvTo = 'm-1'; $cvKind = 'gateway'; $cvLabel = 'gateway'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect assistant" data-on:click="$cvFrom = 'a-1'; $cvTo = 'm-1'; $cvKind = 'gateway'; $cvLabel = 'gateway'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 <li>
 <div>
@@ -1215,7 +1340,9 @@
 <span class="sr-only">to </span>uploads</span>
 <span class="ui-cv-conn-k">mount · /app/uploads</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect uploads" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-1'; $cvKind = 'mount'; $cvLabel = '/app/uploads'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect uploads" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-1'; $cvKind = 'mount'; $cvLabel = '/app/uploads'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 <li>
 <div>
@@ -1224,7 +1351,9 @@
 <span class="sr-only">to </span>nginx.conf</span>
 <span class="ui-cv-conn-k">mount · /etc/nginx/nginx.conf ro</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect nginx.conf" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-2'; $cvKind = 'mount'; $cvLabel = '/etc/nginx/nginx.conf'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect nginx.conf" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-2'; $cvKind = 'mount'; $cvLabel = '/etc/nginx/nginx.conf'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 <li>
 <div>
@@ -1233,7 +1362,9 @@
 <span class="sr-only">to </span>scratch</span>
 <span class="ui-cv-conn-k">mount · /tmp/scratch</span>
 </div>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect scratch" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-3'; $cvKind = 'mount'; $cvLabel = '/tmp/scratch'; @get('/teams/1/projects/1/canvas/unlink/preview')">Disconnect</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm ui-cv-off" aria-haspopup="dialog" aria-label="Disconnect scratch" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-3'; $cvKind = 'mount'; $cvLabel = '/tmp/scratch'; @get('/teams/1/projects/1/canvas/unlink/preview')">
+<span>Disconnect</span>
+</button>
 </li>
 </ul>
 <h3 class="ui-cv-wide">Connect to</h3>
@@ -1248,17 +1379,26 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to bucket-data" data-on:click="$cvFrom = 'a-1'; $cvTo = 'v-4'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+bucket-data</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'a-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/1/domains">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
-<use href="/static/icons.svg?v=HASH#globe">
-</use>
-</svg>Add domain</a>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/1">Open storefront</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'a-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/domains" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+<path d="M2 12h20" />
+</svg>
+<span>Add domain</span>
+</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/1" class="cn-button cn-button-secondary">
+<span>Open storefront</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="a-2" hidden aria-label="worker details">
@@ -1302,17 +1442,26 @@
 <button type="button" class="ui-cv-chip" aria-haspopup="dialog" aria-label="Connect to shop.example.com" data-on:click="$cvFrom = 'a-2'; $cvTo = 'w-1'; $cvPick = false; @get('/teams/1/projects/1/canvas/wire/preview')">+shop.example.com</button>
 </div>
 <div class="ui-cv-insp-a">
-<button type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'a-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
-</svg>Connect…</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/2/domains">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
-<use href="/static/icons.svg?v=HASH#globe">
-</use>
-</svg>Add domain</a>
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/2">Open worker</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cv-narrow" aria-haspopup="dialog" data-on:click="$cvFrom = 'a-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+</svg>
+<span>Connect…</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/apps/2/domains" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+<path d="M2 12h20" />
+</svg>
+<span>Add domain</span>
+</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/2" class="cn-button cn-button-secondary">
+<span>Open worker</span>
+</a>
 </div>
 </section>
 </aside>
@@ -1333,12 +1482,12 @@
 </button>
 </header>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">
+<button data-ui="button" type="button" command="close" commandfor="cv-tidy" class="cn-button cn-button-secondary">
 <span>Cancel</span>
 </button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-cv-tidy data-on:click="el.closest('dialog').close(); @delete('/teams/1/projects/1/canvas/positions')">Tidy</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-cv-tidy data-on:click="el.closest('dialog').close(); @delete('/teams/1/projects/1/canvas/positions')">
+<span>Tidy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="cv-tidy-discard">
 <header class="cn-dialog-head">
@@ -1420,10 +1569,12 @@
 <span class="ui-cv-none">Not scanned</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect storefront to…" data-on:click="$cvFrom = 'a-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect storefront to…" data-on:click="$cvFrom = 'a-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1461,10 +1612,12 @@
 <span class="ui-cv-none">Not scanned</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect worker to…" data-on:click="$cvFrom = 'a-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect worker to…" data-on:click="$cvFrom = 'a-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1500,10 +1653,12 @@
 <span class="ui-cv-none">Not scanned</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect tools to…" data-on:click="$cvFrom = 'a-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect tools to…" data-on:click="$cvFrom = 'a-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1534,10 +1689,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect orders to…" data-on:click="$cvFrom = 'd-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect orders to…" data-on:click="$cvFrom = 'd-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1568,10 +1725,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect cache to…" data-on:click="$cvFrom = 'd-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect cache to…" data-on:click="$cvFrom = 'd-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1610,10 +1769,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect assistant to…" data-on:click="$cvFrom = 'm-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect assistant to…" data-on:click="$cvFrom = 'm-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1649,10 +1810,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect coder to…" data-on:click="$cvFrom = 'm-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect coder to…" data-on:click="$cvFrom = 'm-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1688,10 +1851,12 @@
 <span class="ui-cv-none">Not scanned</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect observability to…" data-on:click="$cvFrom = 's-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect observability to…" data-on:click="$cvFrom = 's-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1727,10 +1892,12 @@
 <span class="ui-cv-none">Not scanned</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect broken to…" data-on:click="$cvFrom = 's-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect broken to…" data-on:click="$cvFrom = 's-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1763,10 +1930,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect payments to…" data-on:click="$cvFrom = 'x-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect payments to…" data-on:click="$cvFrom = 'x-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1800,10 +1969,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect assets to…" data-on:click="$cvFrom = 'b-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect assets to…" data-on:click="$cvFrom = 'b-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1836,10 +2007,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect bucket-data to…" data-on:click="$cvFrom = 'v-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect bucket-data to…" data-on:click="$cvFrom = 'v-4'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1875,10 +2048,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect nginx.conf to…" data-on:click="$cvFrom = 'v-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect nginx.conf to…" data-on:click="$cvFrom = 'v-2'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1914,10 +2089,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect scratch to…" data-on:click="$cvFrom = 'v-3'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect scratch to…" data-on:click="$cvFrom = 'v-3'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1953,10 +2130,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect uploads to…" data-on:click="$cvFrom = 'v-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect uploads to…" data-on:click="$cvFrom = 'v-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -1994,10 +2173,12 @@
 <span class="ui-cv-none">n/a</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect shop.example.com to…" data-on:click="$cvFrom = 'w-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-plug">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" aria-haspopup="dialog" aria-label="Connect shop.example.com to…" data-on:click="$cvFrom = 'w-1'; $cvTo = ''; $cvPick = true; @get('/teams/1/projects/1/canvas/wire/preview')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 22v-5" />
+<path d="M9 8V2" />
+<path d="M15 8V2" />
+<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
 </svg>
 <span>Connect…</span>
 </button>
@@ -2021,16 +2202,6 @@
 <path d="M5 12h14">
 </path>
 <path d="m12 5 7 7-7 7">
-</path>
-</symbol>
-<symbol id="cv-fit" viewBox="0 0 24 24">
-<path d="M8 3H5a2 2 0 0 0-2 2v3">
-</path>
-<path d="M21 8V5a2 2 0 0 0-2-2h-3">
-</path>
-<path d="M3 16v3a2 2 0 0 0 2 2h3">
-</path>
-<path d="M16 21h3a2 2 0 0 0 2-2v-3">
 </path>
 </symbol>
 <symbol id="cv-list" viewBox="0 0 24 24">
@@ -2075,24 +2246,6 @@
 <path d="M16 19v3">
 </path>
 <path d="M19 16h3">
-</path>
-</symbol>
-<symbol id="cv-zoom-focus" viewBox="0 0 24 24">
-<circle cx="11" cy="11" r="8">
-</circle>
-<path d="m21 21-4.3-4.3">
-</path>
-<path d="M11 8v6">
-</path>
-<path d="M8 11h6">
-</path>
-</symbol>
-<symbol id="cv-zoom-less" viewBox="0 0 24 24">
-<circle cx="11" cy="11" r="8">
-</circle>
-<path d="m21 21-4.3-4.3">
-</path>
-<path d="M8 11h6">
 </path>
 </symbol>
 </defs>
@@ -2216,17 +2369,20 @@
 <form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/canvas/domains')">
 <span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
-<label class="cn-field cn-label">Application<select class="cn-input" required data-bind:domain_app>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="domain_app" class="cn-label">Application</label>
+<div class="cn-select">
+<select id="domain_app" name="domain_app" required class="cn-input" data-bind:domain_app>
 <option value="">Choose an application</option>
 <option value="1">storefront</option>
 <option value="2">worker</option>
 <option value="4">tools</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <label class="cn-field cn-label">Hostname<input class="cn-input font-mono" type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_hostname>
 </label>
 <label class="cn-field cn-label">Certificate<select class="cn-input" data-bind:domain_provider>
@@ -2284,30 +2440,22 @@
 <div class="ui-res-titlebar">
 <h1>Shop</h1>
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="canvas-env-menu-trigger" popovertarget="canvas-env-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Environment: production. Switch" class="cn-button cn-button-secondary ui-menu-trigger">
+<button type="button" id="canvas-env-menu-trigger" popovertarget="canvas-env-menu" aria-haspopup="menu" aria-expanded="false" class="cn-button cn-button-secondary" aria-label="Environment: production. Switch">
 <span>production</span>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </button>
 <div id="canvas-env-menu" role="menu" aria-labelledby="canvas-env-menu-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Environments</div>
-<a href="/teams/1/projects/1/canvas?env=production" class="cn-menu-item" aria-current="page">
-<span class="ui-menu-grow">production</span>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
-</svg>
-</a>
-<a href="/teams/1/projects/1/canvas?env=staging" class="cn-menu-item">
-<span class="ui-menu-grow">Staging</span>
-</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/canvas?env=production" class="cn-menu-item" aria-current="page">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 6 9 17l-5-5"/>
+</svg>production</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/canvas?env=staging" class="cn-menu-item">Staging</a>
 <div class="cn-menu-line" role="separator">
 </div>
-<a href="/teams/1/projects/1/canvas?env=all" class="cn-menu-item">
-<span class="ui-menu-grow">All environments</span>
-</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/canvas?env=all" class="cn-menu-item">All environments</a>
 </div>
 </div>
 </div>
@@ -2339,13 +2487,13 @@
 <label for="cv-v-list" class="cn-tab">List</label>
 </div>
 <span class="ui-cv-tools">
-<button type="button" class="cn-button cn-button-secondary" aria-pressed="false" data-cv-toggle="labels">
-<span>Link labels: <span data-cv-word>off</span>
-</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-pressed="false" data-cv-toggle="labels">
+<span>Link labels:</span>
+<span data-cv-word>off</span>
 </button>
-<button type="button" class="cn-button cn-button-secondary" aria-pressed="true" data-cv-toggle="nets">
-<span>Networks: <span data-cv-word>on</span>
-</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-pressed="true" data-cv-toggle="nets">
+<span>Networks:</span>
+<span data-cv-word>on</span>
 </button>
 <span class="ui-cv-hint" id="cv-keys">
 <kbd class="ui-kbd">Ctrl</kbd>+ scroll to zoom</span>
@@ -2354,23 +2502,28 @@
 <div class="ui-cv-main">
 <div class="ui-cv-stage">
 <div class="ui-cv-zoom" role="group" aria-label="Zoom">
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm" data-cv-zoom="out" aria-label="Zoom out">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-zoom-less">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Zoom out" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cv-zoom="out">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="11" cy="11" r="8" />
+<path d="m21 21-4.3-4.3" />
+<path d="M8 11h6"/>
 </svg>
 </button>
 <output id="cv-zoom-out" aria-label="Zoom level">100%</output>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm" data-cv-zoom="in" aria-label="Zoom in">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-zoom-focus">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Zoom in" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cv-zoom="in">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="11" cy="11" r="8" />
+<path d="m21 21-4.3-4.3" />
+<path d="M11 8v6" />
+<path d="M8 11h6"/>
 </svg>
 </button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm" data-cv-zoom="fit" aria-label="Fit to screen">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-fit">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Fit to screen" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cv-zoom="fit">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M8 3H5a2 2 0 0 0-2 2v3" />
+<path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+<path d="M3 16v3a2 2 0 0 0 2 2h3" />
+<path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
 </svg>
 </button>
 </div>
@@ -2383,10 +2536,12 @@
 </h3>
 <span class="ui-cv-env-s" id="cv-es-1">15 resources · 5 running · 4 failed · 1 stopped</span>
 </div>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-env-zoom" aria-label="Zoom to production">
-<svg class="ui-icon" aria-hidden="true" focusable="false">
-<use href="#cv-zoom-focus">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Zoom to production" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-env-zoom">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="11" cy="11" r="8" />
+<path d="m21 21-4.3-4.3" />
+<path d="M11 8v6" />
+<path d="M8 11h6"/>
 </svg>
 </button>
 </section>
@@ -2433,10 +2588,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/1/domains/1" aria-describedby="d-w-1">shop.example.com</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for shop.example.com" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for shop.example.com" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-w-1">
@@ -2457,10 +2613,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/stacks/1" aria-describedby="d-s-1">observability</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for observability" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for observability" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-s-1">
@@ -2483,10 +2640,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/stacks/2" aria-describedby="d-s-2">broken</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for broken" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for broken" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-s-2">
@@ -2509,10 +2667,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/4" aria-describedby="d-a-4">tools</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for tools" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for tools" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-a-4">
@@ -2533,10 +2692,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/1" aria-describedby="d-v-1">uploads</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for uploads" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for uploads" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-1">
@@ -2554,10 +2714,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/2" aria-describedby="d-v-2">nginx.conf</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for nginx.conf" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for nginx.conf" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-2">
@@ -2575,10 +2736,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/3" aria-describedby="d-v-3">scratch</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for scratch" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for scratch" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-3">
@@ -2593,10 +2755,11 @@
 <span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/databases/1" aria-describedby="d-d-1">orders</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for orders" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for orders" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-d-1">
@@ -2617,10 +2780,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/external/1" aria-describedby="d-x-1">payments</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for payments" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for payments" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-x-1">
@@ -2640,10 +2804,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/buckets/1" aria-describedby="d-b-1">assets</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for assets" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for assets" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-b-1">
@@ -2661,10 +2826,11 @@
 <span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/databases/2" aria-describedby="d-d-2">cache</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for cache" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for cache" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-d-2">
@@ -2685,10 +2851,11 @@
 </svg>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/volumes/4" aria-describedby="d-v-4">bucket-data</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for bucket-data" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for bucket-data" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-v-4">
@@ -2708,10 +2875,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/models/1" aria-describedby="d-m-1">assistant</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for assistant" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for assistant" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-m-1">
@@ -2734,10 +2902,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/models/2" aria-describedby="d-m-2">coder</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for coder" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for coder" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-m-2">
@@ -2760,10 +2929,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/1" aria-describedby="d-a-1">storefront</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for storefront" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for storefront" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-a-1">
@@ -2788,10 +2958,11 @@
 </span>
 </span>
 <a class="ui-cv-open" href="/teams/1/projects/1/apps/2" aria-describedby="d-a-2">worker</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-square cn-button-sm ui-cv-more" tabindex="-1" aria-label="Actions for worker" aria-haspopup="menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Actions for worker" class="cn-button cn-button-square cn-button-ghost cn-button-sm ui-cv-more" tabindex="-1" aria-haspopup="menu">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <span class="ui-cv-sub" id="d-a-2">
@@ -2878,7 +3049,9 @@
 </li>
 </ul>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/1/domains/1">Open shop.example.com</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/domains/1" class="cn-button cn-button-secondary">
+<span>Open shop.example.com</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="s-1" hidden aria-label="observability details">
@@ -2902,7 +3075,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/stacks/1">Open observability</a>
+<a data-ui="button" href="/teams/1/projects/1/stacks/1" class="cn-button cn-button-secondary">
+<span>Open observability</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="s-2" hidden aria-label="broken details">
@@ -2926,7 +3101,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/stacks/2">Open broken</a>
+<a data-ui="button" href="/teams/1/projects/1/stacks/2" class="cn-button cn-button-secondary">
+<span>Open broken</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="a-4" aria-label="tools details">
@@ -2950,7 +3127,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/4">Open tools</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/4" class="cn-button cn-button-secondary">
+<span>Open tools</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-1" hidden aria-label="uploads details">
@@ -2980,7 +3159,9 @@
 </li>
 </ul>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/1">Open uploads</a>
+<a data-ui="button" href="/teams/1/projects/1/volumes/1" class="cn-button cn-button-secondary">
+<span>Open uploads</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-2" hidden aria-label="nginx.conf details">
@@ -3010,7 +3191,9 @@
 </li>
 </ul>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/2">Open nginx.conf</a>
+<a data-ui="button" href="/teams/1/projects/1/volumes/2" class="cn-button cn-button-secondary">
+<span>Open nginx.conf</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-3" hidden aria-label="scratch details">
@@ -3040,7 +3223,9 @@
 </li>
 </ul>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/3">Open scratch</a>
+<a data-ui="button" href="/teams/1/projects/1/volumes/3" class="cn-button cn-button-secondary">
+<span>Open scratch</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="d-1" hidden aria-label="orders details">
@@ -3063,7 +3248,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/databases/1">Open orders</a>
+<a data-ui="button" href="/teams/1/projects/1/databases/1" class="cn-button cn-button-secondary">
+<span>Open orders</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="x-1" hidden aria-label="payments details">
@@ -3084,7 +3271,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/external/1">Open payments</a>
+<a data-ui="button" href="/teams/1/projects/1/external/1" class="cn-button cn-button-secondary">
+<span>Open payments</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="b-1" hidden aria-label="assets details">
@@ -3106,7 +3295,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/buckets/1">Open assets</a>
+<a data-ui="button" href="/teams/1/projects/1/buckets/1" class="cn-button cn-button-secondary">
+<span>Open assets</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="d-2" hidden aria-label="cache details">
@@ -3129,7 +3320,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/databases/2">Open cache</a>
+<a data-ui="button" href="/teams/1/projects/1/databases/2" class="cn-button cn-button-secondary">
+<span>Open cache</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="v-4" hidden aria-label="bucket-data details">
@@ -3150,7 +3343,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/volumes/4">Open bucket-data</a>
+<a data-ui="button" href="/teams/1/projects/1/volumes/4" class="cn-button cn-button-secondary">
+<span>Open bucket-data</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="m-1" hidden aria-label="assistant details">
@@ -3187,7 +3382,9 @@
 </li>
 </ul>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/models/1">Open assistant</a>
+<a data-ui="button" href="/teams/1/projects/1/models/1" class="cn-button cn-button-secondary">
+<span>Open assistant</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="m-2" hidden aria-label="coder details">
@@ -3215,7 +3412,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/models/2">Open coder</a>
+<a data-ui="button" href="/teams/1/projects/1/models/2" class="cn-button cn-button-secondary">
+<span>Open coder</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="a-1" hidden aria-label="storefront details">
@@ -3284,7 +3483,9 @@
 </li>
 </ul>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/1">Open storefront</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/1" class="cn-button cn-button-secondary">
+<span>Open storefront</span>
+</a>
 </div>
 </section>
 <section class="ui-cv-insp-s" data-inspect="a-2" hidden aria-label="worker details">
@@ -3312,7 +3513,9 @@
 <h3>Connections</h3>
 <p class="ui-cv-none">Nothing is connected yet.</p>
 <div class="ui-cv-insp-a">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/2">Open worker</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/2" class="cn-button cn-button-secondary">
+<span>Open worker</span>
+</a>
 </div>
 </section>
 </aside>
@@ -3871,16 +4074,6 @@
 <path d="m12 5 7 7-7 7">
 </path>
 </symbol>
-<symbol id="cv-fit" viewBox="0 0 24 24">
-<path d="M8 3H5a2 2 0 0 0-2 2v3">
-</path>
-<path d="M21 8V5a2 2 0 0 0-2-2h-3">
-</path>
-<path d="M3 16v3a2 2 0 0 0 2 2h3">
-</path>
-<path d="M16 21h3a2 2 0 0 0 2-2v-3">
-</path>
-</symbol>
 <symbol id="cv-list" viewBox="0 0 24 24">
 <path d="M3 12h.01">
 </path>
@@ -3923,24 +4116,6 @@
 <path d="M16 19v3">
 </path>
 <path d="M19 16h3">
-</path>
-</symbol>
-<symbol id="cv-zoom-focus" viewBox="0 0 24 24">
-<circle cx="11" cy="11" r="8">
-</circle>
-<path d="m21 21-4.3-4.3">
-</path>
-<path d="M11 8v6">
-</path>
-<path d="M8 11h6">
-</path>
-</symbol>
-<symbol id="cv-zoom-less" viewBox="0 0 24 24">
-<circle cx="11" cy="11" r="8">
-</circle>
-<path d="m21 21-4.3-4.3">
-</path>
-<path d="M8 11h6">
 </path>
 </symbol>
 </defs>

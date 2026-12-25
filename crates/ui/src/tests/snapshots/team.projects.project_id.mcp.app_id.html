@@ -21,10 +21,12 @@
 </div>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/1/projects/1/apps/4" class="cn-button cn-button-secondary">Deploys and settings</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/4" class="cn-button cn-button-secondary">
+<span>Deploys and settings</span>
+</a>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Connection</h2>
@@ -56,7 +58,7 @@
 </dl>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tools</h2>
@@ -66,7 +68,9 @@
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/mcp/4/tools')" data-indicator:_loading data-attr:disabled="$_loading">List tools</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/mcp/4/tools')" data-indicator:_loading data-attr:disabled="$_loading">
+<span>List tools</span>
+</button>
 </div>
 <div id="mcp-tools">
 <p class="text-sm text-muted-foreground">Not loaded yet.</p>
@@ -75,7 +79,7 @@
 </div>
 </div>
 <div id="mcp-links">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Linked applications</h2>
@@ -86,13 +90,15 @@
 <ul class="flex flex-col" aria-label="Linked applications">
 <li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0">
 <a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/mcp/4/unlink?app=1')">Unlink</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/mcp/4/unlink?app=1')">
+<span>Unlink</span>
+</button>
 </li>
 </ul>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Usage</h2>
@@ -112,7 +118,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Log</h2>
@@ -193,10 +199,12 @@
 </div>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/1/projects/1/apps/4" class="cn-button cn-button-secondary">Deploys and settings</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/4" class="cn-button cn-button-secondary">
+<span>Deploys and settings</span>
+</a>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Connection</h2>
@@ -228,7 +236,7 @@
 </dl>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tools</h2>
@@ -244,7 +252,7 @@
 </div>
 </div>
 <div id="mcp-links">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Linked applications</h2>
@@ -260,7 +268,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Usage</h2>
@@ -280,7 +288,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Log</h2>

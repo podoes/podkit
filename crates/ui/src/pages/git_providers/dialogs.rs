@@ -2,52 +2,58 @@
 //! is one dialog filled from the signals the row menu sets (`_p_id`, `_p_name`, `_p_uses`).
 //! A token typed here lives in a signal until the request that stores it, then is cleared.
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, InputKind, PasswordField};
+use maud::{Markup, Render, html};
 
 use super::providers_url;
-pub(super) use crate::components::dialog_open_button as open_button;
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, Size, Variant, banner, button_class, dialog,
-	dialog_cancel,
-};
+use crate::act;
+use crate::components::{BannerKind, Confirm, banner};
 use crate::layout::form_error;
-use crate::sse::js_string;
 use podkit_core::git_providers::Kind;
 use podkit_core::ids::TeamId;
 
-pub(super) const GITHUB: &str = "connect-github";
-pub(super) const GITLAB: &str = "connect-gitlab";
-pub(super) const GITEA: &str = "connect-gitea";
-pub(super) const BITBUCKET: &str = "connect-bitbucket";
-pub(super) const DELETE: &str = "delete-provider";
+pub(super) const GITHUB: Id<'static> = Id::new("connect-github");
+pub(super) const GITLAB: Id<'static> = Id::new("connect-gitlab");
+pub(super) const GITEA: Id<'static> = Id::new("connect-gitea");
+pub(super) const BITBUCKET: Id<'static> = Id::new("connect-bitbucket");
+pub(super) const DELETE: Id<'static> = Id::new("delete-provider");
 
 const FOOT: &str = "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end";
-const HELP: &str = "cn-help";
+
+/// A field bound to `signal`, with nothing corrected or suggested.
+fn typed<'a>(label: &'a str, id: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label(label), id)
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("autocapitalize", "off")
+		.attr("data-bind", signal)
+}
 
 /// Connect a GitHub App: name it, then post GitHub its manifest. Two steps in one dialog: the
 /// form, then (after podkit has built the manifest) the button that goes to GitHub.
 pub(super) fn github_dialog(team: TeamId, public: bool) -> Markup {
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{}/github/start", providers_url(team)))
-	);
+	let post = act::submit(&format!("{}/github/start", providers_url(team)));
 	let body = html! {
 		form id="github-form" class="flex flex-col gap-4" "data-show"="!$_gh_ready" "data-on:submit"=(post) "data-indicator:_busy" {
-			label class=(LABEL) {
-				"App name"
-				input class=(INPUT) type="text" required maxlength="34" autocomplete="off" placeholder="podkit" autofocus "data-bind:gh_name";
-				span class=(HELP) { "GitHub app names are unique across GitHub, so make it your own." }
-			}
-			label class=(LABEL) {
-				"Organization"
-				input class=(INPUT) type="text" maxlength="39" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional" "data-bind:gh_org";
-				span class=(HELP) { "Create the app under an organization. Leave empty for your own account." }
-			}
-			label class=(LABEL) {
-				"GitHub Enterprise address"
-				input class=(INPUT) type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional: https://github.example.com" "data-bind:gh_url";
-				span class=(HELP) { "Only for GitHub Enterprise Server. Leave empty for github.com." }
-			}
+			(Input::new(Label("App name"), "gh-name")
+				.required()
+				.autocomplete("off")
+				.placeholder("podkit")
+				.help("GitHub app names are unique across GitHub, so make it your own.")
+				.attr("maxlength", 34)
+				.flag("autofocus")
+				.flag("data-bind:gh_name"))
+			(typed("Organization", "gh-org", "gh_org")
+				.placeholder("Optional")
+				.help("Create the app under an organization. Leave empty for your own account.")
+				.attr("maxlength", 39))
+			(typed("GitHub Enterprise address", "gh-url", "gh_url")
+				.kind(InputKind::Url)
+				.placeholder("Optional: https://github.example.com")
+				.help("Only for GitHub Enterprise Server. Leave empty for github.com."))
 			@if !public {
 				(banner(
 					BannerKind::Warning,
@@ -62,23 +68,26 @@ pub(super) fn github_dialog(team: TeamId, public: bool) -> Markup {
 	};
 	let footer = html! {
 		div class=(FOOT) "data-show"="!$_gh_ready" {
-			(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-			button type="submit" form="github-form" class=(BUTTON) "data-attr:disabled"="$_busy" { "Continue" }
+			(Button::new("Cancel").closes(GITHUB))
+			(Button::new("Continue")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "github-form")
+				.attr("data-attr:disabled", "$_busy"))
 		}
 		div class=(FOOT) "data-show"="$_gh_ready" style="display: none" {
-			(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-			button type="submit" form="github-go-form" class=(BUTTON) { "Continue to GitHub" }
+			(Button::new("Cancel").closes(GITHUB))
+			(Button::new("Continue to GitHub")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "github-go-form"))
 		}
 	};
-	dialog(
-		GITHUB,
-		"Connect GitHub",
-		Some(
-			"podkit creates a GitHub App that can read your repositories. GitHub shows you what it asks for before anything is made.",
-		),
-		&body,
-		&footer,
-	)
+	Dialog::new(GITHUB, "Connect GitHub")
+		.description("podkit creates a GitHub App that can read your repositories. GitHub shows you what it asks for before anything is made.")
+		.body(body)
+		.footer(footer)
+		.render()
 }
 
 /// What the page patches into the dialog once the manifest is built: the form that sends the
@@ -104,10 +113,7 @@ pub(super) fn token_dialog(team: TeamId, kind: Kind) -> Markup {
 		Kind::Bitbucket => (BITBUCKET, "bb", "bitbucket"),
 		_ => (GITEA, "ge", "gitea"),
 	};
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{}/{slug}", providers_url(team)))
-	);
+	let post = act::submit(&format!("{}/{slug}", providers_url(team)));
 	let form_id = format!("{slug}-form");
 	let (address_hint, scopes, placeholder) = if kind == Kind::Gitlab {
 		(
@@ -128,76 +134,97 @@ pub(super) fn token_dialog(team: TeamId, kind: Kind) -> Markup {
 			"https://git.example.com",
 		)
 	};
+	let name_hint = match kind {
+		Kind::Gitlab => "gitlab.com",
+		Kind::Bitbucket => "acme",
+		_ => "home",
+	};
+	let signal = |field: &str| format!("{prefix}_{field}");
+	let field_id = |field: &str| format!("{slug}-{field}");
+	let (name_id, workspace_id, url_id, token_id) = (
+		field_id("name"),
+		field_id("workspace"),
+		field_id("url"),
+		field_id("token"),
+	);
+	let (name_signal, workspace_signal, url_signal, token_signal) = (
+		signal("name"),
+		signal("workspace"),
+		signal("url"),
+		signal("token"),
+	);
+	let mut address = typed("Address", &url_id, &url_signal)
+		.kind(InputKind::Url)
+		.placeholder(placeholder)
+		.help(address_hint);
+	if kind == Kind::Gitea {
+		address = address.required();
+	}
+	let token_help = format!("{scopes} Stored encrypted and never shown again.");
 	let body = html! {
 		form id=(form_id) class="flex flex-col gap-4" "data-on:submit"=(post) "data-indicator:_busy" {
-			label class=(LABEL) {
-				"Name"
-				input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus
-					placeholder=(match kind { Kind::Gitlab => "gitlab.com", Kind::Bitbucket => "acme", _ => "home" }) "data-bind"=(format!("{prefix}_name"));
-			}
+			(Input::new(Label("Name"), &name_id)
+				.required()
+				.autocomplete("off")
+				.placeholder(name_hint)
+				.attr("maxlength", 60)
+				.flag("autofocus")
+				.attr("data-bind", &name_signal))
 			@if kind == Kind::Bitbucket {
-				label class=(LABEL) {
-					"Workspace"
-					input class={ (INPUT) " font-mono" } type="text" required maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off"
-						placeholder="acme" "data-bind"=(format!("{prefix}_workspace"));
-					span class=(HELP) { "The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace." }
-				}
+				(typed("Workspace", &workspace_id, &workspace_signal)
+					.required()
+					.placeholder("acme")
+					.help("The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace.")
+					.class("font-mono")
+					.attr("maxlength", 100))
 			}
-			label class=(LABEL) {
-				"Address"
-				input class=(INPUT) type="url" required[kind == Kind::Gitea] autocomplete="off" spellcheck="false" autocapitalize="off"
-					placeholder=(placeholder) "data-bind"=(format!("{prefix}_url"));
-				span class=(HELP) { (address_hint) }
-			}
-			label class=(LABEL) {
-				"Access token"
-				input class=(INPUT) type="password" required autocomplete="off" spellcheck="false" "data-bind"=(format!("{prefix}_token"));
-				span class=(HELP) { (scopes) " Stored encrypted and never shown again." }
-			}
+			(address)
+			(PasswordField::new(Label("Access token"), &token_id)
+				.new_password()
+				.required()
+				.help(&token_help)
+				.attr("spellcheck", "false")
+				.attr("data-bind", &token_signal))
 			(form_error())
 		}
 	};
+	let connect = format!("Connect {}", kind.label());
 	let footer = html! {
 		div class=(FOOT) {
-			(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-			button type="submit" form=(form_id) class=(BUTTON) "data-attr:disabled"="$_busy" { "Connect " (kind.label()) }
+			(Button::new("Cancel").closes(id))
+			(Button::new(&connect)
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", &form_id)
+				.attr("data-attr:disabled", "$_busy"))
 		}
 	};
-	dialog(
-		id,
-		&format!("Connect {}", kind.label()),
-		Some("podkit checks the token against the provider before it keeps it."),
-		&body,
-		&footer,
-	)
+	Dialog::new(id, &connect)
+		.description("podkit checks the token against the provider before it keeps it.")
+		.body(body)
+		.footer(footer)
+		.render()
 }
 
 pub(super) fn delete_dialog(team: TeamId) -> Markup {
-	let post = format!(
-		"@post({} + $_p_id + '/delete')",
-		js_string(&format!("{}/", providers_url(team)))
-	);
-	dialog(
-		DELETE,
+	let post = act::post_row(&providers_url(team), "_p_id", "delete");
+	Confirm::new(
+		DELETE.as_str(),
 		"Delete this provider?",
-		Some(
-			"podkit forgets its credentials. The GitHub App or token itself stays where you made it.",
-		),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_p_name" {} "?" }
-				p class="text-sm text-destructive" "data-show"="$_p_uses !== ''" style="display: none" {
-					"It is in use by " span "data-text"="$_p_uses" {} ". Move them to another source first."
-				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting || $_p_uses !== ''" { "Delete provider" }
-		},
+		"Delete provider",
+		post,
 	)
+	.description(
+		"podkit forgets its credentials. The GitHub App or token itself stays where you made it.",
+	)
+	.stacked()
+	.body(html! {
+		p { "Delete " strong class="break-all" "data-text"="$_p_name" {} "?" }
+		p class="text-sm text-destructive" "data-show"="$_p_uses !== ''" style="display: none" {
+			"It is in use by " span "data-text"="$_p_uses" {} ". Move them to another source first."
+		}
+	})
+	.error("_delete_error")
+	.disabled_when(act::differs("_p_uses", ""))
+	.render()
 }

@@ -19,13 +19,14 @@
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sv_key&quot;:&quot;&quot;,&quot;sv_secret&quot;:true,&quot;sv_value&quot;:&quot;&quot;}">
 <div id="shared-changed">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Shared variables (project)</h2>
 <p class="cn-card-text">Every application and stack in this project inherits these. An environment's own shared variable of the same name wins. Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{shared.NAME}}; a value may hold ${{secret.…}} references.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-list">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -45,7 +46,8 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Add or update a variable</h2>
@@ -53,19 +55,31 @@
 </div>
 <div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/shared-variables')">
-<label class="cn-field cn-label">Name<input class="cn-input font-mono" type="text" required maxlength="255" placeholder="STRIPE_KEY" autocomplete="off" spellcheck="false" data-bind:sv_key>
-</label>
-<label class="cn-field cn-label">Value<textarea id="sv-value" class="cn-input cn-textarea font-mono text-sm" rows="3" autocomplete="off" spellcheck="false" data-bind:sv_value data-on:input__debounce.300ms="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=sv_value&amp;input=sv-value')">
+<div data-ui="input" class="cn-field">
+<label for="sv-key" class="cn-label">Name</label>
+<input id="sv-key" name="sv_key" type="text" placeholder="STRIPE_KEY" autocomplete="off" required class="cn-input font-mono" maxlength="255" spellcheck="false" data-bind:sv_key>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="sv-value" class="cn-label">Value</label>
+<textarea id="sv-value" name="sv-value" rows="3" class="cn-input cn-textarea" autocomplete="off" spellcheck="false" data-bind:sv_value data-on:input__debounce.300ms="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=sv_value&amp;input=sv-value')">
 </textarea>
-</label>
+</div>
 <div data-show="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}')" style="display: none">
 <ul id="sv-value-suggest" class="flex flex-wrap gap-1" aria-label="Reference suggestions">
 </ul>
 </div>
-<label class="ui-check">
-<input type="checkbox" class="cn-checkbox" data-bind:sv_secret>Secret: hide the value once saved</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="sv-secret" name="sv-secret" type="checkbox" class="cn-checkbox" data-bind:sv_secret>
+<div class="cn-toggle-text">
+<label for="sv-secret" class="cn-label">Secret: hide the value once saved</label>
+</div>
+</div>
+</div>
 <div>
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Save variable</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save variable</span>
+</button>
 </div>
 </form>
 </div>
@@ -97,13 +111,14 @@
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sv_key&quot;:&quot;&quot;,&quot;sv_secret&quot;:true,&quot;sv_value&quot;:&quot;&quot;}">
 <div id="shared-changed">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Shared variables (project)</h2>
 <p class="cn-card-text">Every application and stack in this project inherits these. An environment's own shared variable of the same name wins. Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{shared.NAME}}; a value may hold ${{secret.…}} references.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-list">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -119,6 +134,7 @@
 </span>
 <h2>No shared variables here yet.</h2>
 <p>Set a value once and every application and stack below inherits it. An application's own variable of the same name wins.</p>
+</div>
 </div>
 </div>
 </div>

@@ -9,19 +9,28 @@
 </p>
 </div>
 <div class="flex flex-wrap gap-2">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/uptime/1/run')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Check now</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="delete-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-check-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/uptime/1/run')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Check now</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-check-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete</span>
+</button>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <dl class="ui-dest-facts">
 <dt>Address</dt>
@@ -71,7 +80,7 @@
 <p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
 </div>
 </section>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Incidents</h2>
@@ -81,8 +90,8 @@
 <p class="text-sm text-muted-foreground">No incidents. A check goes down after 3 failed runs in a row.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="uptime-edit" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/1/edit')">
+<form id="uptime-edit" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/1/edit')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Settings</h2>
@@ -91,71 +100,116 @@
 </div>
 <div class="cn-card-body">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name>
-</label>
-<label class="cn-field cn-label">Type<select class="cn-input" data-bind:kind>
+<div data-ui="input" class="cn-field">
+<label for="check-name" class="cn-label">Name</label>
+<input id="check-name" name="name" type="text" autocomplete="off" required class="cn-input" data-bind="name" maxlength="60">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="check-kind" class="cn-label">Type</label>
+<div class="cn-select">
+<select id="check-kind" name="kind" class="cn-input" data-bind:kind>
 <option value="http" selected>HTTP(S) request</option>
 <option value="tcp">TCP connection</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="$kind == 'http'" style="">
-<label class="cn-field cn-label">URL<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
-<span class="cn-help">Do not put a password or token in the address: it is shown to everyone on the team.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="check-url" class="cn-label">URL</label>
+<input id="check-url" name="url" type="url" placeholder="https://example.com/health" autocomplete="off" aria-describedby="check-url-help" class="cn-input" data-bind="url" spellcheck="false" autocapitalize="off" inputmode="url">
+<p id="check-url-help" class="cn-help">Do not put a password or token in the address: it is shown to everyone on the team.</p>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Method<select class="cn-input" data-bind:method>
+<div data-ui="select" class="cn-field">
+<label for="check-method" class="cn-label">Method</label>
+<div class="cn-select">
+<select id="check-method" name="method" class="cn-input" data-bind:method>
 <option value="GET">GET</option>
 <option value="HEAD">HEAD</option>
 </select>
-</label>
-<label class="cn-field cn-label">Expected status<input class="cn-input" type="number" min="0" max="599" data-bind:expected_status>
-<span class="cn-help">0 accepts anything below 400.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="expected_status" class="cn-label">Expected status</label>
+<input id="expected_status" name="expected_status" type="number" aria-describedby="expected_status-help" class="cn-input" data-bind="expected_status" min="0" max="599">
+<p id="expected_status-help" class="cn-help">0 accepts anything below 400.</p>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Keyword (optional)<input class="cn-input" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
-<span class="cn-help">The answer must contain it. Needs GET.</span>
-</label>
-<label class="cn-field cn-label">Warn before the certificate expires (days)<input class="cn-input" type="number" min="0" max="90" data-bind:tls_warn_days>
-<span class="cn-help">HTTPS only. 0 turns the warning off.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="keyword" class="cn-label">Keyword (optional)</label>
+<input id="keyword" name="keyword" type="text" autocomplete="off" aria-describedby="keyword-help" class="cn-input" data-bind="keyword" maxlength="200">
+<p id="keyword-help" class="cn-help">The answer must contain it. Needs GET.</p>
 </div>
-<div class="flex flex-col gap-1">
-<div class="ui-check">
-<input id="chk-skip-tls" type="checkbox" class="cn-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
-<label for="chk-skip-tls" class="cursor-pointer">Skip TLS verification</label>
+<div data-ui="input" class="cn-field">
+<label for="tls_warn_days" class="cn-label">Warn before the certificate expires (days)</label>
+<input id="tls_warn_days" name="tls_warn_days" type="number" aria-describedby="tls_warn_days-help" class="cn-input" data-bind="tls_warn_days" min="0" max="90">
+<p id="tls_warn_days-help" class="cn-help">HTTPS only. 0 turns the warning off.</p>
 </div>
-<span id="skip-tls-hint" class="cn-help">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="chk-skip-tls" name="tls_skip_verify" type="checkbox" aria-describedby="chk-skip-tls-help" class="cn-checkbox" data-bind="tls_skip_verify">
+<div class="cn-toggle-text">
+<label for="chk-skip-tls" class="cn-label">Skip TLS verification</label>
+<p id="chk-skip-tls-help" class="cn-help">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</p>
+</div>
+</div>
 </div>
 </div>
 <div class="ui-pair" data-show="$kind == 'tcp'" style="display: none">
-<label class="cn-field cn-label">Host<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
-</label>
-<label class="cn-field cn-label">Port<input class="cn-input" type="number" min="1" max="65535" data-bind:port>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="host" class="cn-label">Host</label>
+<input id="host" name="host" type="text" autocomplete="off" class="cn-input" data-bind="host" spellcheck="false" autocapitalize="off">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="port" class="cn-label">Port</label>
+<input id="port" name="port" type="number" class="cn-input" data-bind="port" min="1" max="65535">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Check every (seconds)<input class="cn-input" type="number" min="30" max="86400" required data-bind:interval_secs>
-<span class="cn-help">30 at the least.</span>
-</label>
-<label class="cn-field cn-label">Give up after (seconds)<input class="cn-input" type="number" min="1" max="60" required data-bind:timeout_secs>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="interval_secs" class="cn-label">Check every (seconds)</label>
+<input id="interval_secs" name="interval_secs" type="number" aria-describedby="interval_secs-help" required class="cn-input" data-bind="interval_secs" min="30" max="86400">
+<p id="interval_secs-help" class="cn-help">30 at the least.</p>
 </div>
-<div class="ui-check">
-<input id="chk-enabled" type="checkbox" class="cn-checkbox" data-bind:enabled>
-<label for="chk-enabled" class="cursor-pointer">Run this check</label>
+<div data-ui="input" class="cn-field">
+<label for="timeout_secs" class="cn-label">Give up after (seconds)</label>
+<input id="timeout_secs" name="timeout_secs" type="number" required class="cn-input" data-bind="timeout_secs" min="1" max="60">
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="chk-enabled" name="enabled" type="checkbox" class="cn-checkbox" data-bind="enabled">
+<div class="cn-toggle-text">
+<label for="chk-enabled" class="cn-label">Run this check</label>
+</div>
+</div>
 </div>
 <fieldset class="flex flex-col gap-3">
 <legend class="text-sm font-medium">Public status page</legend>
-<div class="ui-check">
-<input id="chk-visible" type="checkbox" class="cn-checkbox" data-bind:status_visible>
-<label for="chk-visible" class="cursor-pointer">Show this check on the status page</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="chk-visible" name="status_visible" type="checkbox" class="cn-checkbox" data-bind="status_visible">
+<div class="cn-toggle-text">
+<label for="chk-visible" class="cn-label">Show this check on the status page</label>
 </div>
-<label class="cn-field cn-label">Name on the status page<input class="cn-input" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
-<span class="cn-help">The page shows this name, the state and the uptime, never the address.</span>
-</label>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="status_name" class="cn-label">Name on the status page</label>
+<input id="status_name" name="status_name" type="text" placeholder="Same as the name" autocomplete="off" aria-describedby="status_name-help" class="cn-input" data-bind="status_name" maxlength="60">
+<p id="status_name-help" class="cn-help">The page shows this name, the state and the uptime, never the address.</p>
+</div>
 </fieldset>
+</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$name, $kind, $url, $method, $expected_status, $keyword, $host, $port, $timeout_secs, $interval_secs, $tls_warn_days, $tls_skip_verify, $enabled, $status_visible, $status_name]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -183,7 +237,6 @@
 </div>
 </div>
 </form>
-</div>
 <dialog data-ui="dialog" id="delete-check-dialog" closedby="any" aria-labelledby="delete-check-dialog-title" aria-describedby="delete-check-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -200,7 +253,7 @@
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Delete <strong class="break-all">storefront</strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
@@ -244,7 +297,7 @@
 <div class="flex flex-wrap gap-2">
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <dl class="ui-dest-facts">
 <dt>Address</dt>
@@ -294,7 +347,7 @@
 <p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
 </div>
 </section>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Incidents</h2>
@@ -319,19 +372,28 @@
 </p>
 </div>
 <div class="flex flex-wrap gap-2">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/uptime/2/run')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Check now</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="delete-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-check-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/uptime/2/run')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Check now</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-check-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete</span>
+</button>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <dl class="ui-dest-facts">
 <dt>Address</dt>
@@ -382,7 +444,7 @@
 <p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
 </div>
 </section>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Incidents</h2>
@@ -401,8 +463,8 @@
 </ul>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="uptime-edit" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/2/edit')">
+<form id="uptime-edit" class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/2/edit')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Settings</h2>
@@ -411,71 +473,116 @@
 </div>
 <div class="cn-card-body">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name>
-</label>
-<label class="cn-field cn-label">Type<select class="cn-input" data-bind:kind>
+<div data-ui="input" class="cn-field">
+<label for="check-name" class="cn-label">Name</label>
+<input id="check-name" name="name" type="text" autocomplete="off" required class="cn-input" data-bind="name" maxlength="60">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="check-kind" class="cn-label">Type</label>
+<div class="cn-select">
+<select id="check-kind" name="kind" class="cn-input" data-bind:kind>
 <option value="http">HTTP(S) request</option>
 <option value="tcp" selected>TCP connection</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="$kind == 'http'" style="display: none">
-<label class="cn-field cn-label">URL<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
-<span class="cn-help">Do not put a password or token in the address: it is shown to everyone on the team.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="check-url" class="cn-label">URL</label>
+<input id="check-url" name="url" type="url" placeholder="https://example.com/health" autocomplete="off" aria-describedby="check-url-help" class="cn-input" data-bind="url" spellcheck="false" autocapitalize="off" inputmode="url">
+<p id="check-url-help" class="cn-help">Do not put a password or token in the address: it is shown to everyone on the team.</p>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Method<select class="cn-input" data-bind:method>
+<div data-ui="select" class="cn-field">
+<label for="check-method" class="cn-label">Method</label>
+<div class="cn-select">
+<select id="check-method" name="method" class="cn-input" data-bind:method>
 <option value="GET">GET</option>
 <option value="HEAD">HEAD</option>
 </select>
-</label>
-<label class="cn-field cn-label">Expected status<input class="cn-input" type="number" min="0" max="599" data-bind:expected_status>
-<span class="cn-help">0 accepts anything below 400.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="expected_status" class="cn-label">Expected status</label>
+<input id="expected_status" name="expected_status" type="number" aria-describedby="expected_status-help" class="cn-input" data-bind="expected_status" min="0" max="599">
+<p id="expected_status-help" class="cn-help">0 accepts anything below 400.</p>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Keyword (optional)<input class="cn-input" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
-<span class="cn-help">The answer must contain it. Needs GET.</span>
-</label>
-<label class="cn-field cn-label">Warn before the certificate expires (days)<input class="cn-input" type="number" min="0" max="90" data-bind:tls_warn_days>
-<span class="cn-help">HTTPS only. 0 turns the warning off.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="keyword" class="cn-label">Keyword (optional)</label>
+<input id="keyword" name="keyword" type="text" autocomplete="off" aria-describedby="keyword-help" class="cn-input" data-bind="keyword" maxlength="200">
+<p id="keyword-help" class="cn-help">The answer must contain it. Needs GET.</p>
 </div>
-<div class="flex flex-col gap-1">
-<div class="ui-check">
-<input id="chk-skip-tls" type="checkbox" class="cn-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
-<label for="chk-skip-tls" class="cursor-pointer">Skip TLS verification</label>
+<div data-ui="input" class="cn-field">
+<label for="tls_warn_days" class="cn-label">Warn before the certificate expires (days)</label>
+<input id="tls_warn_days" name="tls_warn_days" type="number" aria-describedby="tls_warn_days-help" class="cn-input" data-bind="tls_warn_days" min="0" max="90">
+<p id="tls_warn_days-help" class="cn-help">HTTPS only. 0 turns the warning off.</p>
 </div>
-<span id="skip-tls-hint" class="cn-help">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="chk-skip-tls" name="tls_skip_verify" type="checkbox" aria-describedby="chk-skip-tls-help" class="cn-checkbox" data-bind="tls_skip_verify">
+<div class="cn-toggle-text">
+<label for="chk-skip-tls" class="cn-label">Skip TLS verification</label>
+<p id="chk-skip-tls-help" class="cn-help">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</p>
+</div>
+</div>
 </div>
 </div>
 <div class="ui-pair" data-show="$kind == 'tcp'" style="">
-<label class="cn-field cn-label">Host<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
-</label>
-<label class="cn-field cn-label">Port<input class="cn-input" type="number" min="1" max="65535" data-bind:port>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="host" class="cn-label">Host</label>
+<input id="host" name="host" type="text" autocomplete="off" class="cn-input" data-bind="host" spellcheck="false" autocapitalize="off">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="port" class="cn-label">Port</label>
+<input id="port" name="port" type="number" class="cn-input" data-bind="port" min="1" max="65535">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Check every (seconds)<input class="cn-input" type="number" min="30" max="86400" required data-bind:interval_secs>
-<span class="cn-help">30 at the least.</span>
-</label>
-<label class="cn-field cn-label">Give up after (seconds)<input class="cn-input" type="number" min="1" max="60" required data-bind:timeout_secs>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="interval_secs" class="cn-label">Check every (seconds)</label>
+<input id="interval_secs" name="interval_secs" type="number" aria-describedby="interval_secs-help" required class="cn-input" data-bind="interval_secs" min="30" max="86400">
+<p id="interval_secs-help" class="cn-help">30 at the least.</p>
 </div>
-<div class="ui-check">
-<input id="chk-enabled" type="checkbox" class="cn-checkbox" data-bind:enabled>
-<label for="chk-enabled" class="cursor-pointer">Run this check</label>
+<div data-ui="input" class="cn-field">
+<label for="timeout_secs" class="cn-label">Give up after (seconds)</label>
+<input id="timeout_secs" name="timeout_secs" type="number" required class="cn-input" data-bind="timeout_secs" min="1" max="60">
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="chk-enabled" name="enabled" type="checkbox" class="cn-checkbox" data-bind="enabled">
+<div class="cn-toggle-text">
+<label for="chk-enabled" class="cn-label">Run this check</label>
+</div>
+</div>
 </div>
 <fieldset class="flex flex-col gap-3">
 <legend class="text-sm font-medium">Public status page</legend>
-<div class="ui-check">
-<input id="chk-visible" type="checkbox" class="cn-checkbox" data-bind:status_visible>
-<label for="chk-visible" class="cursor-pointer">Show this check on the status page</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="chk-visible" name="status_visible" type="checkbox" class="cn-checkbox" data-bind="status_visible">
+<div class="cn-toggle-text">
+<label for="chk-visible" class="cn-label">Show this check on the status page</label>
 </div>
-<label class="cn-field cn-label">Name on the status page<input class="cn-input" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
-<span class="cn-help">The page shows this name, the state and the uptime, never the address.</span>
-</label>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="status_name" class="cn-label">Name on the status page</label>
+<input id="status_name" name="status_name" type="text" placeholder="Same as the name" autocomplete="off" aria-describedby="status_name-help" class="cn-input" data-bind="status_name" maxlength="60">
+<p id="status_name-help" class="cn-help">The page shows this name, the state and the uptime, never the address.</p>
+</div>
 </fieldset>
+</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$name, $kind, $url, $method, $expected_status, $keyword, $host, $port, $timeout_secs, $interval_secs, $tls_warn_days, $tls_skip_verify, $enabled, $status_visible, $status_name]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -503,7 +610,6 @@
 </div>
 </div>
 </form>
-</div>
 <dialog data-ui="dialog" id="delete-check-dialog" closedby="any" aria-labelledby="delete-check-dialog-title" aria-describedby="delete-check-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -520,7 +626,7 @@
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Delete <strong class="break-all">smtp</strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>

@@ -19,13 +19,14 @@
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sv_key&quot;:&quot;&quot;,&quot;sv_secret&quot;:true,&quot;sv_value&quot;:&quot;&quot;}">
 <div id="shared-changed">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Shared variables (environment)</h2>
 <p class="cn-card-text">Every application and stack in this environment inherits these. Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{shared.NAME}}; a value may hold ${{secret.…}} references.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-list">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -40,11 +41,16 @@
 </div>
 <div class="flex items-center gap-2">
 <span data-ui="badge" class="cn-badge cn-badge-plain">Secret</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/environments/1/shared-variables/2/preview/on')">Allow in previews</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete API_KEY" data-on:click="@post('/teams/1/projects/1/environments/1/shared-variables/2/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/environments/1/shared-variables/2/preview/on')">
+<span>Allow in previews</span>
+</button>
+<button data-ui="icon-button" type="button" aria-label="Delete API_KEY" class="cn-button cn-button-square cn-button-ghost" data-on:click="@post('/teams/1/projects/1/environments/1/shared-variables/2/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </div>
@@ -53,7 +59,8 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Add or update a variable</h2>
@@ -61,19 +68,31 @@
 </div>
 <div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/1/shared-variables')">
-<label class="cn-field cn-label">Name<input class="cn-input font-mono" type="text" required maxlength="255" placeholder="STRIPE_KEY" autocomplete="off" spellcheck="false" data-bind:sv_key>
-</label>
-<label class="cn-field cn-label">Value<textarea id="sv-value" class="cn-input cn-textarea font-mono text-sm" rows="3" autocomplete="off" spellcheck="false" data-bind:sv_value data-on:input__debounce.300ms="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=sv_value&amp;input=sv-value')">
+<div data-ui="input" class="cn-field">
+<label for="sv-key" class="cn-label">Name</label>
+<input id="sv-key" name="sv_key" type="text" placeholder="STRIPE_KEY" autocomplete="off" required class="cn-input font-mono" maxlength="255" spellcheck="false" data-bind:sv_key>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="sv-value" class="cn-label">Value</label>
+<textarea id="sv-value" name="sv-value" rows="3" class="cn-input cn-textarea" autocomplete="off" spellcheck="false" data-bind:sv_value data-on:input__debounce.300ms="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=sv_value&amp;input=sv-value')">
 </textarea>
-</label>
+</div>
 <div data-show="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}')" style="display: none">
 <ul id="sv-value-suggest" class="flex flex-wrap gap-1" aria-label="Reference suggestions">
 </ul>
 </div>
-<label class="ui-check">
-<input type="checkbox" class="cn-checkbox" data-bind:sv_secret>Secret: hide the value once saved</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="sv-secret" name="sv-secret" type="checkbox" class="cn-checkbox" data-bind:sv_secret>
+<div class="cn-toggle-text">
+<label for="sv-secret" class="cn-label">Secret: hide the value once saved</label>
+</div>
+</div>
+</div>
 <div>
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Save variable</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save variable</span>
+</button>
 </div>
 </form>
 </div>
@@ -105,13 +124,14 @@
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sv_key&quot;:&quot;&quot;,&quot;sv_secret&quot;:true,&quot;sv_value&quot;:&quot;&quot;}">
 <div id="shared-changed">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Shared variables (environment)</h2>
 <p class="cn-card-text">Every application and stack in this environment inherits these. Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{shared.NAME}}; a value may hold ${{secret.…}} references.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-list">
 <div class="ui-card-slot">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -129,6 +149,7 @@
 </div>
 </li>
 </ul>
+</div>
 </div>
 </div>
 </div>

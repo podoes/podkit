@@ -8,15 +8,16 @@
 </div>
 <div class="ui-page-actions">
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="team-new-network-trigger" popovertarget="team-new-network" aria-haspopup="menu" aria-expanded="false" aria-label="New network" class="cn-button cn-button-primary ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>New network</button>
+<button type="button" id="team-new-network-trigger" popovertarget="team-new-network" aria-haspopup="menu" aria-expanded="false" class="cn-button cn-button-secondary cn-button-primary">
+<span>New network</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</button>
 <div id="team-new-network" role="menu" aria-labelledby="team-new-network-trigger" popover="auto" class="cn-menu">
-<a href="/teams/1/servers/10/networks" class="cn-menu-item">On edge-fra</a>
-<a href="/teams/1/servers/1/networks" class="cn-menu-item">On local</a>
-<a href="/teams/1/servers/11/networks" class="cn-menu-item">On new-box</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/servers/10/networks" class="cn-menu-item">On edge-fra</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/servers/1/networks" class="cn-menu-item">On local</a>
+<a role="menuitem" tabindex="-1" href="/teams/1/servers/11/networks" class="cn-menu-item">On new-box</a>
 </div>
 </div>
 </div>
@@ -27,9 +28,11 @@
 <a href="/teams/1/infrastructure/networks" aria-current="page" class="cn-tab">Networks</a>
 <a href="/teams/1/infrastructure/firewall" class="cn-tab">Firewall</a>
 </nav>
-<section class="cn-card cn-card-flush" aria-labelledby="networks-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Networks">
 <div class="cn-card-head">
-<h2 id="networks-title" class="cn-card-title">Networks</h2>
+<div>
+<h2 class="cn-card-title">Networks</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="team-networks" role="region" aria-label="Networks of every server" tabindex="0" class="cn-table cn-table-stacked">
@@ -58,7 +61,9 @@
 <a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
 </td>
 <td class="cn-table-act">
-<a href="/teams/1/servers/1/networks" class="cn-button cn-button-ghost cn-button-sm">Manage<span class="ui-visually-hidden"> networks of local</span>
+<a data-ui="button" href="/teams/1/servers/1/networks" class="cn-button cn-button-ghost cn-button-sm">
+<span>Manage</span>
+<span class="ui-visually-hidden"> networks of local</span>
 </a>
 </td>
 </tr>
@@ -70,10 +75,12 @@
 <p id="server-11" class="ui-infra-note">No networks on new-box yet. One appears with the first deploy of an environment. <a class="underline underline-offset-4" href="/teams/1/servers/11/networks">Manage</a>
 </p>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="mesh-title">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Server mesh">
 <div class="cn-card-head">
-<h2 id="mesh-title" class="cn-card-title">Server mesh</h2>
+<div>
+<h2 class="cn-card-title">Server mesh</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div class="ui-later" role="note">
@@ -101,7 +108,7 @@
 </table>
 </div>
 </div>
-</section>
+</div>
 </div>
 </div>
 </main>
@@ -121,9 +128,11 @@
 <a href="/teams/1/infrastructure/networks" aria-current="page" class="cn-tab">Networks</a>
 <a href="/teams/1/infrastructure/firewall" class="cn-tab">Firewall</a>
 </nav>
-<section class="cn-card cn-card-flush" aria-labelledby="networks-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Networks">
 <div class="cn-card-head">
-<h2 id="networks-title" class="cn-card-title">Networks</h2>
+<div>
+<h2 class="cn-card-title">Networks</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="team-networks" role="region" aria-label="Networks of every server" tabindex="0" class="cn-table cn-table-stacked">
@@ -152,7 +161,9 @@
 <a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
 </td>
 <td class="cn-table-act">
-<a href="/teams/1/servers/1/networks" class="cn-button cn-button-ghost cn-button-sm">Manage<span class="ui-visually-hidden"> networks of local</span>
+<a data-ui="button" href="/teams/1/servers/1/networks" class="cn-button cn-button-ghost cn-button-sm">
+<span>Manage</span>
+<span class="ui-visually-hidden"> networks of local</span>
 </a>
 </td>
 </tr>
@@ -164,10 +175,12 @@
 <p id="server-11" class="ui-infra-note">No networks on new-box yet. One appears with the first deploy of an environment. <a class="underline underline-offset-4" href="/teams/1/servers/11/networks">Manage</a>
 </p>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="mesh-title">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Server mesh">
 <div class="cn-card-head">
-<h2 id="mesh-title" class="cn-card-title">Server mesh</h2>
+<div>
+<h2 class="cn-card-title">Server mesh</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div class="ui-later" role="note">
@@ -195,7 +208,7 @@
 </table>
 </div>
 </div>
-</section>
+</div>
 </div>
 </div>
 </main>

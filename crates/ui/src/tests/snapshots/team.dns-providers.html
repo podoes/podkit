@@ -7,16 +7,22 @@
 <p class="ui-lede">For ACME DNS-01 certificates, wildcards and hosts that cannot be reached from the internet.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/dns-providers/resend')" data-indicator:_resending data-attr:disabled="$_resending">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Send again</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="dns-provider-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('dns-provider-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add provider</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/dns-providers/resend')" data-indicator:_resending data-attr:disabled="$_resending">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Send again</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="dns-provider-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add provider</span>
+</button>
 </div>
 </header>
 <p class="text-sm" role="status" data-show="$_note" data-text="$_note" style="display: none">
@@ -25,9 +31,11 @@
 </strong>: this publishes a TXT record, looks for it and removes it. It takes a few seconds.</p>
 <div id="dns-test-result">
 </div>
-<section class="cn-card cn-card-flush" aria-labelledby="dns-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Providers">
 <div class="cn-card-head">
-<h2 id="dns-title" class="cn-card-title">Providers</h2>
+<div>
+<h2 class="cn-card-title">Providers</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="dns-provider-table" role="region" aria-label="DNS providers" tabindex="0" class="cn-table cn-table-stacked">
@@ -55,17 +63,22 @@
 <td data-label="Secret">stored</td>
 <td class="cn-table-act">
 <div class="flex gap-1 justify-end">
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" aria-label="Test hooks" data-on:click="$_testing_name = 'hooks'; @post('/teams/1/dns-providers/1/test')" data-indicator:_testing data-attr:disabled="$_testing">Test</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Edit hooks" command="show-modal" commandfor="dns-provider-dialog" aria-haspopup="dialog" data-on:click="$_edit_id = '1'; $_error = ''; $algorithm = 'hmac-sha256'; $key_name = ''; $kind = 'webhook'; $name = 'hooks'; $ns_server = ''; $secret = ''; $url = 'https://dns.example.com/hook'; $zones = 'example.com'; el.commandForElement || document.getElementById('dns-provider-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
-<use href="/static/icons.svg?v=HASH#pencil">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost cn-button-sm" aria-label="Test hooks" data-on:click="$_testing_name = 'hooks'; @post('/teams/1/dns-providers/1/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<span>Test</span>
+</button>
+<button data-ui="icon-button" type="button" aria-label="Edit hooks" command="show-modal" commandfor="dns-provider-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_edit_id = '1'; $_error = ''; $algorithm = 'hmac-sha256'; $key_name = ''; $kind = 'webhook'; $name = 'hooks'; $ns_server = ''; $secret = ''; $url = 'https://dns.example.com/hook'; $zones = 'example.com'; el.commandForElement || document.getElementById('dns-provider-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+<path d="m15 5 4 4" />
 </svg>
 </button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete hooks" command="show-modal" commandfor="delete-dns-dialog" aria-haspopup="dialog" data-on:click="$_del_id = '1'; $_del_name = 'hooks'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dns-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Delete hooks" command="show-modal" commandfor="delete-dns-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_id = '1'; $_del_name = 'hooks'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dns-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </div>
@@ -75,8 +88,8 @@
 </table>
 </div>
 </div>
-</section>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Cloudflare</h2>
@@ -85,7 +98,9 @@
 </div>
 <div class="cn-card-body">
 <div>
-<a class="cn-button cn-button-secondary" href="/teams/1/cloudflare">Set up Cloudflare</a>
+<a data-ui="button" href="/teams/1/cloudflare" class="cn-button cn-button-secondary">
+<span>Set up Cloudflare</span>
+</a>
 </div>
 </div>
 </div>
@@ -104,68 +119,115 @@
 </header>
 <div class="cn-dialog-body">
 <form id="dns-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); $_edit_id ? @post('/teams/1/dns-providers' + '/' + $_edit_id) : @post('/teams/1/dns-providers')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="internal-zone" autocomplete="off" data-bind:name>
+<div data-ui="input" class="cn-field">
+<label for="dns-name" class="cn-label">Name</label>
+<input id="dns-name" name="name" type="text" placeholder="internal-zone" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-label">Kind</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="kind" value="rfc2136" class="cn-radio" data-bind:kind>
+<span class="cn-radio-title">RFC 2136</span>
+<span class="cn-radio-text">A dynamic update signed with a TSIG key</span>
 </label>
-<fieldset class="ui-choice-grid">
-<legend class="ui-visually-hidden">Kind</legend>
-<label class="ui-choice">
-<input type="radio" name="kind" value="rfc2136" data-bind:kind>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">RFC 2136</span>
-<span class="text-xs text-muted-foreground">A dynamic update signed with a TSIG key</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="kind" value="webhook" class="cn-radio" data-bind:kind>
+<span class="cn-radio-title">Webhook</span>
+<span class="cn-radio-text">Your service adds and removes the TXT record</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="kind" value="webhook" data-bind:kind>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Webhook</span>
-<span class="text-xs text-muted-foreground">Your service adds and removes the TXT record</span>
-</span>
-</label>
+</div>
 </fieldset>
-<label class="cn-field cn-label">Zones<textarea class="cn-input cn-textarea font-mono text-sm" rows="2" required spellcheck="false" placeholder="example.com" data-bind:zones>
+<div data-ui="textarea" class="cn-field">
+<label for="dns-zones" class="cn-label">Zones</label>
+<textarea id="dns-zones" name="zones" rows="2" aria-describedby="dns-zones-help" required class="cn-input cn-textarea font-mono text-sm" spellcheck="false" placeholder="example.com" data-bind:zones>
 </textarea>
-<span class="cn-help">One per line or separated by commas. A zone covers its subdomains.</span>
-</label>
+<p id="dns-zones-help" class="cn-help">One per line or separated by commas. A zone covers its subdomains.</p>
+</div>
 <div class="flex flex-col gap-4" data-show="$kind == 'rfc2136'">
-<label class="cn-field cn-label">Name server<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="ns1.example.com:53" data-bind:ns_server>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ns_server" class="cn-label">Name server</label>
+<input id="ns_server" name="ns_server" type="text" placeholder="ns1.example.com:53" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind:ns_server>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">TSIG key name<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="acme." data-bind:key_name>
-</label>
-<label class="cn-field cn-label">Algorithm<select class="cn-input" data-bind:algorithm>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="key_name" class="cn-label">TSIG key name</label>
+<input id="key_name" name="key_name" type="text" placeholder="acme." autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind:key_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="algorithm" class="cn-label">Algorithm</label>
+<div class="cn-select">
+<select id="algorithm" name="algorithm" class="cn-input" data-bind:algorithm>
 <option value="hmac-sha256">hmac-sha256</option>
 <option value="hmac-sha384">hmac-sha384</option>
 <option value="hmac-sha512">hmac-sha512</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="dns-secret-tsig" class="cn-label">TSIG secret (base64)</label>
+<div class="cn-password">
+<input id="dns-secret-tsig" name="secret" type="password" autocomplete="new-password" aria-describedby="dns-secret-tsig-help" class="cn-input font-mono" spellcheck="false" data-bind:secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="dns-secret-tsig-help" class="cn-help">
+<span data-show="$_edit_id" style="display: none">Leave empty to keep the stored secret.</span>
+</p>
 </div>
 </div>
 <div class="flex flex-col gap-4" data-show="$kind == 'webhook'">
-<label class="cn-field cn-label">Webhook URL<input class="cn-input font-mono" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://dns.example.com/acme" data-bind:url>
-<span class="cn-help">Gets POST &lt;url&gt;/present and &lt;url&gt;/cleanup with {&quot;fqdn&quot;, &quot;value&quot;} as JSON. Use https. Plain http is only accepted for localhost.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="url" class="cn-label">Webhook URL</label>
+<input id="url" name="url" type="text" placeholder="https://dns.example.com/acme" autocomplete="off" aria-describedby="url-help" class="cn-input font-mono" spellcheck="false" inputmode="url" data-bind:url>
+<p id="url-help" class="cn-help">Gets POST &lt;url&gt;/present and &lt;url&gt;/cleanup with {&quot;fqdn&quot;, &quot;value&quot;} as JSON. Use https. Plain http is only accepted for localhost.</p>
 </div>
-<label class="cn-field cn-label">
-<span data-text="$kind == 'rfc2136' ? 'TSIG secret (base64)' : 'Basic-auth password (optional, user podkit)'">
-</span>
-<input class="cn-input font-mono" type="password" autocomplete="new-password" spellcheck="false" data-bind:secret>
-<span class="cn-help" data-show="$_edit_id" style="display: none">Leave empty to keep the stored secret.</span>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="dns-secret-webhook" class="cn-label">Basic-auth password (optional, user podkit)</label>
+<div class="cn-password">
+<input id="dns-secret-webhook" name="secret" type="password" autocomplete="new-password" aria-describedby="dns-secret-webhook-help" class="cn-input font-mono" spellcheck="false" data-bind:secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="dns-secret-webhook-help" class="cn-help">
+<span data-show="$_edit_id" style="display: none">Leave empty to keep the stored secret.</span>
+</p>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="dns-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
-<span data-text="$_edit_id ? 'Save changes' : 'Add provider'">Add provider</span>
+<button data-ui="button" type="button" command="close" commandfor="dns-provider-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="dns-form" data-text="$_edit_id ? 'Save changes' : 'Add provider'" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add provider</span>
 </button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="dns-provider-dialog-discard">
@@ -202,7 +264,7 @@
 <div class="flex flex-col gap-3">
 <p>Delete <strong class="break-all" data-text="$_del_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
@@ -250,9 +312,11 @@
 </strong>: this publishes a TXT record, looks for it and removes it. It takes a few seconds.</p>
 <div id="dns-test-result">
 </div>
-<section class="cn-card cn-card-flush" aria-labelledby="dns-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Providers">
 <div class="cn-card-head">
-<h2 id="dns-title" class="cn-card-title">Providers</h2>
+<div>
+<h2 class="cn-card-title">Providers</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="dns-provider-table" role="region" aria-label="DNS providers" tabindex="0" class="cn-table cn-table-stacked">
@@ -287,8 +351,8 @@
 </table>
 </div>
 </div>
-</section>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Cloudflare</h2>
@@ -297,7 +361,9 @@
 </div>
 <div class="cn-card-body">
 <div>
-<a class="cn-button cn-button-secondary" href="/teams/1/cloudflare">Set up Cloudflare</a>
+<a data-ui="button" href="/teams/1/cloudflare" class="cn-button cn-button-secondary">
+<span>Set up Cloudflare</span>
+</a>
 </div>
 </div>
 </div>
@@ -314,11 +380,13 @@
 <p class="ui-lede">For ACME DNS-01 certificates, wildcards and hosts that cannot be reached from the internet.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="dns-provider-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('dns-provider-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add provider</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="dns-provider-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add provider</span>
+</button>
 </div>
 </header>
 <p class="text-sm" role="status" data-show="$_note" data-text="$_note" style="display: none">
@@ -327,10 +395,13 @@
 </strong>: this publishes a TXT record, looks for it and removes it. It takes a few seconds.</p>
 <div id="dns-test-result">
 </div>
-<section class="cn-card cn-card-flush" aria-labelledby="dns-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Providers">
 <div class="cn-card-head">
-<h2 id="dns-title" class="cn-card-title">Providers</h2>
+<div>
+<h2 class="cn-card-title">Providers</h2>
 </div>
+</div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
@@ -341,8 +412,9 @@
 <h2>No DNS providers yet.</h2>
 <p>Add one. Its credentials are sent to your servers and used for DNS challenges.</p>
 </div>
-</section>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+</div>
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Cloudflare</h2>
@@ -351,7 +423,9 @@
 </div>
 <div class="cn-card-body">
 <div>
-<a class="cn-button cn-button-secondary" href="/teams/4/cloudflare">Set up Cloudflare</a>
+<a data-ui="button" href="/teams/4/cloudflare" class="cn-button cn-button-secondary">
+<span>Set up Cloudflare</span>
+</a>
 </div>
 </div>
 </div>
@@ -370,68 +444,115 @@
 </header>
 <div class="cn-dialog-body">
 <form id="dns-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); $_edit_id ? @post('/teams/4/dns-providers' + '/' + $_edit_id) : @post('/teams/4/dns-providers')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="internal-zone" autocomplete="off" data-bind:name>
+<div data-ui="input" class="cn-field">
+<label for="dns-name" class="cn-label">Name</label>
+<input id="dns-name" name="name" type="text" placeholder="internal-zone" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-label">Kind</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="kind" value="rfc2136" class="cn-radio" data-bind:kind>
+<span class="cn-radio-title">RFC 2136</span>
+<span class="cn-radio-text">A dynamic update signed with a TSIG key</span>
 </label>
-<fieldset class="ui-choice-grid">
-<legend class="ui-visually-hidden">Kind</legend>
-<label class="ui-choice">
-<input type="radio" name="kind" value="rfc2136" data-bind:kind>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">RFC 2136</span>
-<span class="text-xs text-muted-foreground">A dynamic update signed with a TSIG key</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="kind" value="webhook" class="cn-radio" data-bind:kind>
+<span class="cn-radio-title">Webhook</span>
+<span class="cn-radio-text">Your service adds and removes the TXT record</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="kind" value="webhook" data-bind:kind>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Webhook</span>
-<span class="text-xs text-muted-foreground">Your service adds and removes the TXT record</span>
-</span>
-</label>
+</div>
 </fieldset>
-<label class="cn-field cn-label">Zones<textarea class="cn-input cn-textarea font-mono text-sm" rows="2" required spellcheck="false" placeholder="example.com" data-bind:zones>
+<div data-ui="textarea" class="cn-field">
+<label for="dns-zones" class="cn-label">Zones</label>
+<textarea id="dns-zones" name="zones" rows="2" aria-describedby="dns-zones-help" required class="cn-input cn-textarea font-mono text-sm" spellcheck="false" placeholder="example.com" data-bind:zones>
 </textarea>
-<span class="cn-help">One per line or separated by commas. A zone covers its subdomains.</span>
-</label>
+<p id="dns-zones-help" class="cn-help">One per line or separated by commas. A zone covers its subdomains.</p>
+</div>
 <div class="flex flex-col gap-4" data-show="$kind == 'rfc2136'">
-<label class="cn-field cn-label">Name server<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="ns1.example.com:53" data-bind:ns_server>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ns_server" class="cn-label">Name server</label>
+<input id="ns_server" name="ns_server" type="text" placeholder="ns1.example.com:53" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind:ns_server>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">TSIG key name<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="acme." data-bind:key_name>
-</label>
-<label class="cn-field cn-label">Algorithm<select class="cn-input" data-bind:algorithm>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="key_name" class="cn-label">TSIG key name</label>
+<input id="key_name" name="key_name" type="text" placeholder="acme." autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind:key_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="algorithm" class="cn-label">Algorithm</label>
+<div class="cn-select">
+<select id="algorithm" name="algorithm" class="cn-input" data-bind:algorithm>
 <option value="hmac-sha256">hmac-sha256</option>
 <option value="hmac-sha384">hmac-sha384</option>
 <option value="hmac-sha512">hmac-sha512</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="dns-secret-tsig" class="cn-label">TSIG secret (base64)</label>
+<div class="cn-password">
+<input id="dns-secret-tsig" name="secret" type="password" autocomplete="new-password" aria-describedby="dns-secret-tsig-help" class="cn-input font-mono" spellcheck="false" data-bind:secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="dns-secret-tsig-help" class="cn-help">
+<span data-show="$_edit_id" style="display: none">Leave empty to keep the stored secret.</span>
+</p>
 </div>
 </div>
 <div class="flex flex-col gap-4" data-show="$kind == 'webhook'">
-<label class="cn-field cn-label">Webhook URL<input class="cn-input font-mono" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://dns.example.com/acme" data-bind:url>
-<span class="cn-help">Gets POST &lt;url&gt;/present and &lt;url&gt;/cleanup with {&quot;fqdn&quot;, &quot;value&quot;} as JSON. Use https. Plain http is only accepted for localhost.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="url" class="cn-label">Webhook URL</label>
+<input id="url" name="url" type="text" placeholder="https://dns.example.com/acme" autocomplete="off" aria-describedby="url-help" class="cn-input font-mono" spellcheck="false" inputmode="url" data-bind:url>
+<p id="url-help" class="cn-help">Gets POST &lt;url&gt;/present and &lt;url&gt;/cleanup with {&quot;fqdn&quot;, &quot;value&quot;} as JSON. Use https. Plain http is only accepted for localhost.</p>
 </div>
-<label class="cn-field cn-label">
-<span data-text="$kind == 'rfc2136' ? 'TSIG secret (base64)' : 'Basic-auth password (optional, user podkit)'">
-</span>
-<input class="cn-input font-mono" type="password" autocomplete="new-password" spellcheck="false" data-bind:secret>
-<span class="cn-help" data-show="$_edit_id" style="display: none">Leave empty to keep the stored secret.</span>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="dns-secret-webhook" class="cn-label">Basic-auth password (optional, user podkit)</label>
+<div class="cn-password">
+<input id="dns-secret-webhook" name="secret" type="password" autocomplete="new-password" aria-describedby="dns-secret-webhook-help" class="cn-input font-mono" spellcheck="false" data-bind:secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="dns-secret-webhook-help" class="cn-help">
+<span data-show="$_edit_id" style="display: none">Leave empty to keep the stored secret.</span>
+</p>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="dns-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
-<span data-text="$_edit_id ? 'Save changes' : 'Add provider'">Add provider</span>
+<button data-ui="button" type="button" command="close" commandfor="dns-provider-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="dns-form" data-text="$_edit_id ? 'Save changes' : 'Add provider'" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add provider</span>
 </button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="dns-provider-dialog-discard">
@@ -468,7 +589,7 @@
 <div class="flex flex-col gap-3">
 <p>Delete <strong class="break-all" data-text="$_del_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>

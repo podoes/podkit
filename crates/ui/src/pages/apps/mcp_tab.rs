@@ -8,16 +8,18 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{AppPath, app_url, moved_to};
-use crate::components::{
-	LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content, card_section,
-	dialog, dialog_cancel, dialog_open_button, empty_state, later_controls, link_button, soon_tag,
-	table,
-};
+use super::{AppPath, app_url, bleed_card, moved_to};
+use crate::components::{Tone, badge, dialog, empty_state, later_controls, soon_tag, table};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::mcp::{mcp_url, new_url};
@@ -31,7 +33,7 @@ use podkit_core::mcp_servers;
 use podkit_core::mcp_servers::service::{self, AppLinks};
 use podkit_core::state::AppState;
 
-const DIALOG: &str = "mcp-link-dialog";
+const DIALOG: Id<'static> = Id::new("mcp-link-dialog");
 
 pub fn router() -> Router<AppState> {
 	const A: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/mcp";
@@ -55,13 +57,11 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 		.perms
 		.can(Action::Create, Resource::Application)
 		.then(|| new_url(ctx.team.id, project));
-	let open = (can_link && !links.linkable.is_empty()).then(|| {
-		dialog_open_button(
-			DIALOG,
-			&button_class(Variant::Default, Size::Md),
-			&html! { "Link an MCP server" },
-		)
-	});
+	let open = html! {
+		@if can_link && !links.linkable.is_empty() {
+			(Button::new("Link an MCP server").variant(Variant::Primary).opens(DIALOG))
+		}
+	};
 	let rows: Vec<Vec<Markup>> = links
 		.linked
 		.iter()
@@ -73,7 +73,7 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 				badge(Tone::Neutral, link.transport.as_str()),
 				html! {
 					@if can_link {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(unlink(link.mcp_application_id)) { "Unlink" }
+						(Button::new("Unlink").size(Size::Small).attr("data-on:click", unlink(link.mcp_application_id)))
 					}
 				},
 			]
@@ -81,37 +81,28 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 		.collect();
 	html! {
 		div id="mcp-links" {
-			(card(&html! {
-				(card_section(
-					"MCP servers",
-					Some("A linked server is reached through the gateway with a key of its own for this application. Changes apply on the next deploy."),
-					open.as_ref(),
-				))
+			(bleed_card("MCP servers", html! {
 				@if links.linked.is_empty() {
 					(empty_state(
 						"plug",
 						"No MCP server is linked to this application.",
 						Some("Link one that runs on the same server, or make one first. A template is the quickest way."),
-						create.as_ref().map(|href| link_button(Variant::Outline, Size::Md, href, &html! { "New MCP server" })).as_ref(),
+						create.as_ref().map(|href| Button::link("New MCP server", href).render()).as_ref(),
 					))
 				} @else {
 					div class="ui-card-table" { (table("mcp-table", "Linked MCP servers", &["Server", "Variables", "Transport", ""], &rows)) }
 				}
-			}))
+			})
+			.description("A linked server is reached through the gateway with a key of its own for this application. Changes apply on the next deploy.")
+			.action(open))
 			@if can_link && !links.linkable.is_empty() {
 				(dialog(
-					DIALOG,
+					DIALOG.as_str(),
 					"Link an MCP server",
 					Some("The application gets the server's gateway URL and a key made for this link."),
 					&html! {
 						div class="flex flex-col gap-3" {
-							label class=(LABEL) {
-								"MCP server"
-								select class=(SELECT) required "data-bind"="mcpServer" autofocus {
-									option value="" { "Choose…" }
-									@for (id, name) in &links.linkable { option value=(id.0) { (name) } }
-								}
-							}
+							(server_select(links))
 							p class="text-sm text-muted-foreground" {
 								"Only servers on this application's own server are listed: the gateway reaches no others."
 							}
@@ -119,9 +110,13 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 						}
 					},
 					&html! {
-						(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post_link)
-							"data-indicator:_busy" "data-attr:disabled"="$_busy || !$mcpServer" disabled { "Link" }
+						(Button::new("Cancel").closes(DIALOG))
+						(Button::new("Link")
+							.variant(Variant::Primary)
+							.disabled(true)
+							.attr("data-on:click", &post_link)
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy || !$mcpServer"))
 					},
 				))
 			}
@@ -129,31 +124,55 @@ fn links_region(ctx: &TeamCtx, project: ProjectId, app: ApplicationId, links: &A
 	}
 }
 
+fn server_select(links: &AppLinks) -> Markup {
+	let options: Vec<(String, &str)> = links
+		.linkable
+		.iter()
+		.map(|(id, name)| (id.0.to_string(), name.as_str()))
+		.collect();
+	options
+		.iter()
+		.fold(
+			SelectField::new(Label("MCP server"), "mcpServer")
+				.required()
+				.option("", "Choose…")
+				.attr("data-bind", "mcpServer")
+				.flag("autofocus"),
+			|select, (id, name)| select.option(id, name),
+		)
+		.render()
+}
+
 /// The other direction: clients calling this application's own tools. An application made as
 /// an MCP server has a page for that already; turning any application into one is designed and
 /// not built.
 fn own_server(page: Option<&str>) -> Markup {
 	if let Some(page) = page {
-		return card(&html! {
-			(card_section(
-				"MCP server",
-				Some("This application is an MCP server. Its endpoint, tools and keys are on its own page."),
-				Some(&link_button(Variant::Outline, Size::Sm, page, &html! { "MCP server page" })),
-			))
-		});
+		return Card::new()
+			.title("MCP server")
+			.description(
+				"This application is an MCP server. Its endpoint, tools and keys are on its own page.",
+			)
+			.action(
+				Button::link("MCP server page", page)
+					.size(Size::Small)
+					.render(),
+			)
+			.render();
 	}
-	card(&html! {
-		(card_section("MCP server", None, Some(&soon_tag())))
-		(card_content(&later_controls("mcp-own", &html! {
-			label class="ui-switch-line" {
-				span class="flex flex-col gap-1" {
-					"Run an MCP server for this app"
-					span class="cn-help font-normal" { "Lets an AI client call this application's tools, with a token you hand out." }
-				}
-				input type="checkbox" switch role="switch" class="cn-switch";
-			}
-		})))
-	})
+	let body = later_controls(
+		"mcp-own",
+		&html! {
+			(Switch::new(Label("Run an MCP server for this app"), "run_mcp_server")
+				.help("Lets an AI client call this application's tools, with a token you hand out."))
+		},
+	);
+	Card::new()
+		.flush()
+		.title("MCP server")
+		.action(soon_tag())
+		.body(body)
+		.render()
 }
 
 async fn load_links(

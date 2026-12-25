@@ -234,7 +234,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Eject to Quadlet</h2>
@@ -243,14 +243,23 @@
 </div>
 <div class="cn-card-body">
 <form method="post" action="/teams/1/settings/quadlet/export" class="flex flex-col gap-4">
-<label class="ui-check text-sm">
-<input type="checkbox" class="cn-checkbox" name="secrets" value="on">Include the env files, with their secret values. This is recorded in the audit log.</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="secrets" name="secrets" type="checkbox" value="on" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="secrets" class="cn-label">Include the env files, with their secret values. This is recorded in the audit log.</label>
+</div>
+</div>
+</div>
 <div>
-<button type="submit" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Download .tar.gz</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Download .tar.gz</span>
+</button>
 </div>
 </form>
 </div>
@@ -454,7 +463,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Eject to Quadlet</h2>
@@ -465,11 +474,14 @@
 <form method="post" action="/teams/1/settings/quadlet/export" class="flex flex-col gap-4">
 <p class="text-sm text-muted-foreground">The archive has no env files: putting secrets in it needs update rights on variables, databases, models and stacks.</p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Download .tar.gz</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Download .tar.gz</span>
+</button>
 </div>
 </form>
 </div>
@@ -715,7 +727,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Eject to Quadlet</h2>
@@ -724,14 +736,23 @@
 </div>
 <div class="cn-card-body">
 <form method="post" action="/teams/4/settings/quadlet/export" class="flex flex-col gap-4">
-<label class="ui-check text-sm">
-<input type="checkbox" class="cn-checkbox" name="secrets" value="on">Include the env files, with their secret values. This is recorded in the audit log.</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="secrets" name="secrets" type="checkbox" value="on" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="secrets" class="cn-label">Include the env files, with their secret values. This is recorded in the audit log.</label>
+</div>
+</div>
+</div>
 <div>
-<button type="submit" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Download .tar.gz</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Download .tar.gz</span>
+</button>
 </div>
 </form>
 </div>

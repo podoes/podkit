@@ -9,13 +9,15 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::field::SelectField;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 
 use super::{Tab, app_url, load, page};
-use crate::components::{
-	SELECT, Size, Variant, button_class, chip, chip_group, empty_state, log_viewer,
-};
+use crate::components::{chip, chip_group, empty_state, log_viewer};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::live::container_log;
@@ -66,6 +68,36 @@ impl LogParams {
 	}
 }
 
+/// Picking a value asks for the page again. The label is for screen readers (`apps.css`).
+fn pick<'a>(label: &'a str, name: &'a str) -> SelectField<'a> {
+	SelectField::new(Label(label), name)
+		.class("ui-logs-pick")
+		.attr("data-on:change", "el.form.requestSubmit()")
+}
+
+fn tail_select(tail: u32) -> Markup {
+	let options: Vec<(String, String)> = TAILS
+		.iter()
+		.map(|t| (t.to_string(), format!("Last {t} lines")))
+		.collect();
+	let chosen = tail.to_string();
+	options
+		.iter()
+		.fold(
+			pick("Lines", "tail").selected(&chosen),
+			|select, (value, text)| select.option(value, text),
+		)
+		.render()
+}
+
+fn follow_select(follow: bool) -> Markup {
+	pick("Follow", "follow")
+		.option("1", "Live tail")
+		.option("0", "Snapshot only")
+		.selected(if follow { "1" } else { "0" })
+		.render()
+}
+
 async fn logs_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -98,18 +130,9 @@ async fn logs_page(
 				@if can_history { (mode) }
 				@if running && !history {
 					form class="ui-logs-controls" method="get" action={ (base) "/logs" } {
-						select class={ (SELECT) " ui-logs-pick" } name="tail" aria-label="Lines" "data-on:change"="el.form.requestSubmit()" {
-							button { selectedcontent {} }
-							@for t in TAILS {
-								option value=(t) selected[t == tail] { "Last " (t) " lines" }
-							}
-						}
-						select class={ (SELECT) " ui-logs-pick" } name="follow" aria-label="Follow" "data-on:change"="el.form.requestSubmit()" {
-							button { selectedcontent {} }
-							option value="1" selected[follow] { "Live tail" }
-							option value="0" selected[!follow] { "Snapshot only" }
-						}
-						noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Apply" } }
+						(tail_select(tail))
+						(follow_select(follow))
+						noscript { (Button::new("Apply").submit()) }
 					}
 				}
 			}

@@ -10,16 +10,20 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon as glyph;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
-use crate::components::{
-	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon, table,
+use super::{
+	AppPath, Tab, app_url, bleed_card, close_dialog, closer, load, page, saved_slot, titled,
 };
+use crate::components::{Tone, badge, dialog, empty_state, signal_error, table};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::volume_backups::{self as vb, Kind, Listing};
@@ -181,13 +185,17 @@ fn delete_dialog(base: &str, view: &View, v: &Summary, path: &str) -> Markup {
 						"This removes the mount at " (path) ". The volume and its data stay."
 					}
 				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
+				(signal_error("_error"))
 			}
 		},
 		&html! {
-			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
-			button type="button" class=(button_class(if owned { Variant::Destructive } else { Variant::Default }, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Working\u{2026}" { (confirm) }
+			(Button::new("Cancel").closes(Id::new(&id)).flag("autofocus"))
+			(Button::new(confirm)
+				.variant(if owned { Variant::DangerSolid } else { Variant::Primary })
+				.attr("data-on:click", post)
+				.flag("data-indicator:_deleting")
+				.attr("data-attr:disabled", "$_deleting")
+				.attr("data-busy-label", "Working\u{2026}"))
 		},
 	)
 }
@@ -226,14 +234,17 @@ fn volume_list(base: &str, project: &str, view: &View) -> Markup {
 				html! { @if others.is_empty() { "no one" } @else { (others.join(", ")) } },
 				html! {
 					@if view.removable(v) {
-						(dialog_open_button(
-							&format!("volume-delete-{}", v.volume.id),
-							&button_class(Variant::Ghost, Size::Sm),
-							&html! {
-								@if view.owned(v) { (icon("trash-2")) "Delete" } @else { "Detach" }
-								span class="sr-only" { " " (path) }
-							},
-						))
+						@let (word, icon) = if view.owned(v) { ("Delete", Some(glyph::TRASH)) } else { ("Detach", None) };
+						@let id = format!("volume-delete-{}", v.volume.id);
+						@let button = Button::new(word)
+							.variant(Variant::Ghost)
+							.size(Size::Small)
+							.opens(Id::new(&id))
+							.trailing(html! { span class="sr-only" { " " (path) } });
+						@match icon {
+							Some(icon) => (button.icon(icon)),
+							None => (button),
+						}
 					}
 				},
 			]
@@ -273,48 +284,50 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 		.filter(|v| v.mounted_by.iter().all(|m| m.application_id != view.app.id))
 		.filter(|v| v.volume.server_id.is_none_or(|s| s == view.app.server_id))
 		.collect();
-	card(&html! {
-		(card_section("Attach an existing volume", Some("A shared volume that several applications write can corrupt its data: mount it read only where the application only reads."), None))
-		(card_content(&html! {
+	let options: Vec<(String, String)> = choices
+		.iter()
+		.map(|v| {
+			let kind = match v.volume.kind {
+				VolumeKind::File => "File".to_owned(),
+				VolumeKind::Tmpfs => "tmpfs".to_owned(),
+				VolumeKind::Data => format!("Data \u{b7} {}", view.app.server_name),
+			};
+			(
+				v.volume.id.to_string(),
+				format!("{} \u{b7} {kind}", v.volume.label),
+			)
+		})
+		.collect();
+	let picker = options.iter().fold(
+		SelectField::new(Label("Volume"), "attach_volume")
+			.required()
+			.option("", "Choose a volume")
+			.flag("data-bind:attach_volume"),
+		|select, (id, text)| select.option(id, text),
+	);
+	titled(
+		"Attach an existing volume",
+		Some(
+			"A shared volume that several applications write can corrupt its data: mount it read only where the application only reads.",
+		),
+		html! {
 			div id="volume-attach" class="flex flex-col gap-4" {
 				@if choices.is_empty() {
 					p class="ui-lede" { "No volumes to attach in this environment." }
 				} @else {
 					form class="flex flex-col gap-4" "data-on:submit"=(post) {
-						label class=(LABEL) {
-							"Volume"
-							select class=(SELECT) required "data-bind:attach_volume" {
-								button { selectedcontent {} }
-								option value="" { "Choose a volume" }
-								@for v in &choices {
-									option value=(v.volume.id.to_string()) {
-										(v.volume.label) " \u{b7} "
-										@match v.volume.kind {
-											VolumeKind::File => "File",
-											VolumeKind::Tmpfs => "tmpfs",
-											VolumeKind::Data => { "Data \u{b7} " (view.app.server_name) }
-										}
-									}
-								}
-							}
-						}
-						label class=(LABEL) {
-							"Mount path"
-							input class={ (INPUT) " font-mono" } type="text" required placeholder="/data" autocomplete="off" spellcheck="false" "data-bind:attach_path";
-							span class="text-xs font-normal text-muted-foreground" { "Where the volume appears inside the container." }
-						}
-						div class="ui-check-row" {
-							input id="attach-read-only" type="checkbox" class="cn-checkbox" "data-bind:attach_ro";
-							label for="attach-read-only" class="ui-check-title" { "Read only" }
-						}
+						(picker)
+						(mount_path("attach_path", "Where the volume appears inside the container."))
+						(Checkbox::new(Label("Read only"), "attach-read-only").flag("data-bind:attach_ro"))
 						@if view.redeploys {
 							p class="text-sm text-muted-foreground" { "Mounting redeploys the application: a brief downtime for one with a data volume." }
 						}
 						(form_error())
 						div class="flex justify-end" {
-							button type="submit" class=(button_class(Variant::Outline, Size::Md)) "data-indicator:_attaching" "data-attr:disabled"="$_attaching" {
-								@if view.redeploys { "Attach and redeploy" } @else { "Attach" }
-							}
+							(Button::new(if view.redeploys { "Attach and redeploy" } else { "Attach" })
+								.submit()
+								.flag("data-indicator:_attaching")
+								.attr("data-attr:disabled", "$_attaching"))
 						}
 					}
 				}
@@ -324,8 +337,20 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 					}
 				}
 			}
-		}))
-	})
+		},
+	)
+}
+
+/// Where a volume is mounted inside the container.
+fn mount_path<'a>(signal: &'a str, help: &'a str) -> Input<'a> {
+	Input::new(Label("Mount path"), signal)
+		.required()
+		.placeholder("/data")
+		.autocomplete("off")
+		.help(help)
+		.class("font-mono")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
 }
 
 fn add_dialog(base: &str) -> Markup {
@@ -340,18 +365,18 @@ fn add_dialog(base: &str) -> Markup {
 		&html! {
 			form id="volume-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
 				(closer(ADD))
-				label class=(LABEL) {
-					"Mount path"
-					input class={ (INPUT) " font-mono" } type="text" required autofocus placeholder="/data" autocomplete="off" spellcheck="false" "data-bind:volume_path";
-					span class="text-xs font-normal text-muted-foreground" { "An absolute path inside the container, such as /var/lib/app." }
-				}
+				(mount_path("volume_path", "An absolute path inside the container, such as /var/lib/app.").flag("autofocus"))
 				(form_error())
 			}
 		},
 		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="volume-add-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add volume" }
+			(Button::new("Cancel").closes(Id::new(ADD)))
+			(Button::new("Add volume")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "volume-add-form")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
 		},
 	)
 }
@@ -405,17 +430,15 @@ async fn volumes_page(
 		div class="flex flex-col gap-6" data-signals=(json!({ "volume_path": "", "attach_volume": "", "attach_path": "", "attach_ro": false, "_error": "" }).to_string()) {
 			@if view.can_add {
 				div class="ui-page-actions" {
-					(dialog_open_button(ADD, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Add a volume" }))
+					(Button::new("Add a volume").variant(Variant::Primary).icon(glyph::PLUS).opens(Id::new(ADD)))
 				}
 			}
 			(saved_slot(&ctx, &base, false))
-			(card(&html! {
-				(card_section("Mounted here", Some("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."), None))
-				div class="ui-card-list" {
+			(bleed_card("Mounted here", html! {
 					div class="ui-card-slot" { (form_error()) }
 					(volume_list(&base, &project_url(ctx.team.id, project.id), &view))
-				}
-			}))
+				})
+				.description("Persistent storage mounted into the container. A volume keeps its files across deploys and is mounted from the next deploy on."))
 			(attach)
 			(backups)
 			@if view.can_add { (add_dialog(&base)) }

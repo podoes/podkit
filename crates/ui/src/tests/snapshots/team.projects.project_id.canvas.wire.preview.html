@@ -33,9 +33,15 @@ data: elements <div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-lab
 </p>
 </div>
 <div class="cn-dialog-foot">
-<button type="button" class="cn-button cn-button-secondary" popovertarget="cv-pop" popovertargetaction="hide">Cancel</button>
-<button type="button" class="cn-button cn-button-secondary" data-busy-label="Applying…" data-on:click="@post('/teams/1/projects/1/canvas/wire')" data-indicator:_busy data-attr:disabled="$_busy">Apply now</button>
-<button type="submit" class="cn-button cn-button-primary" autofocus data-attr:disabled="$_busy">Add to batch</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" popovertarget="cv-pop" popovertargetaction="hide">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-busy-label="Applying…" data-on:click="@post('/teams/1/projects/1/canvas/wire')" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Apply now</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_busy" autofocus>
+<span>Add to batch</span>
+</button>
 </div>
 </form>
 </div>
