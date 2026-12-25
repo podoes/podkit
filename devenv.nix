@@ -11,6 +11,8 @@
     openssl
     # scripts/tlc.sh model-checks verification/tla.
     tlaplus18
+    # The smoke test of the TypeScript client (sdk/ts) runs it with node.
+    nodejs_24
   ];
 
   dotenv.enable = true;
