@@ -823,7 +823,7 @@ dependencies = [
 [[package]]
 name = "chadcn"
 version = "0.1.0"
-source = "git+https://github.com/podoes/chadcn?rev=a59400d66b36156e0b1e8d6be5fc2976d4e6eb59#a59400d66b36156e0b1e8d6be5fc2976d4e6eb59"
+source = "git+https://github.com/podoes/chadcn?rev=310cb5f1f20f0816d2b149d15ffe7753713d6baf#310cb5f1f20f0816d2b149d15ffe7753713d6baf"
 dependencies = [
  "maud",
 ]
@@ -831,7 +831,7 @@ dependencies = [
 [[package]]
 name = "chadcn-components"
 version = "0.1.0"
-source = "git+https://github.com/podoes/chadcn?rev=a59400d66b36156e0b1e8d6be5fc2976d4e6eb59#a59400d66b36156e0b1e8d6be5fc2976d4e6eb59"
+source = "git+https://github.com/podoes/chadcn?rev=310cb5f1f20f0816d2b149d15ffe7753713d6baf#310cb5f1f20f0816d2b149d15ffe7753713d6baf"
 dependencies = [
  "chadcn",
  "maud",

@@ -717,7 +717,9 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-side-new { background-color: transparent; color: var(--muted-foreground); }
 .ui-side-letter > .ui-side-letter-mark { position: absolute; inset-block-start: -2px; inset-inline-end: -2px; }
 
+/* At the far end of the sidebar's head, away from the brand. */
 .ui-side-toggle {
+	margin-inline-start: auto;
 	display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-sm);
 	background: none; color: var(--muted-foreground); cursor: pointer;
 	transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
@@ -1243,6 +1245,8 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-head-url { display: inline-flex; min-width: 0; align-items: center; gap: var(--s-2); color: var(--primary-text); text-decoration: none; }
 .ui-head-url > span { min-width: 0; overflow-wrap: anywhere; }
 .ui-head-url:hover { text-decoration: underline; }
+/* 24px each way to press; the margin takes the padding back so nothing moves. */
+.ui-link-card-link, .ui-head-url, .ui-box-link { margin: -3px; padding: 3px; }
 .ui-head-ref { display: inline-flex; align-items: center; gap: var(--s-2); font-family: var(--font-mono); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ui-head > .ui-app-actions { margin-inline-start: auto; }
 
@@ -2128,7 +2132,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-shell:not(.cn-shell-rail) [id^="nav-tip-"], .ui-shell:not(.cn-shell-rail) .ui-fav-item > .ui-tip { display: none !important; }
 @media (min-width: 761px) {
 	.cn-shell-rail .cn-sidebar-head, .cn-shell-rail .ui-side-foot { flex-direction: column; }
-	.cn-shell-rail .ui-side-settings { margin: 0; }
+	.cn-shell-rail :is(.ui-side-settings, .ui-side-toggle) { margin: 0; }
 	.cn-shell-rail .ui-side-letters, .cn-shell-rail .ui-place-group, .cn-shell-rail .ui-side-head .ui-team-name,
 	.cn-shell-rail .ui-side-head .ui-team-chev, .cn-shell-rail .ui-team-chev, .cn-shell-rail .ui-side-card,
 	.cn-shell-rail .ui-side-projectbox, .cn-shell-rail .ui-place-group ~ .cn-nav-kept, .cn-shell-rail .cn-nav-link .ui-later-tag, .cn-shell-rail .ui-fav-name,
@@ -2148,6 +2152,8 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 	.cn-shell-rail .ui-brand-name, .cn-shell-rail .ui-side-title, .cn-shell-rail .ui-side-word, .cn-shell-rail .ui-team-name {
 		max-width: 0; flex: none; margin: 0; padding: 0; overflow: hidden; opacity: 0;
 	}
+	/* The count and the state dot sit on their own row, not on the corner of the sidebar. */
+	.cn-shell-rail .ui-sidebar .cn-nav-link { position: relative; }
 	.cn-shell-rail .ui-side-state { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; gap: 0; }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
