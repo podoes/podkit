@@ -56,6 +56,19 @@ published on the host. This is what is built.
   agent or a replaced sidecar heals within 30 s. A crash of the sidecar loses at most
   5 s of counters; a crash between drain and database write loses that batch.
 
+## A machine several teams use
+
+There is one gateway and one routing table per machine, built from every server row on it. A key
+opens only what its own application links on its own row, so no team reaches another's models or
+MCP servers, and usage stays with the key's team.
+
+MCP server names are unique per server row only. Client URLs (`/mcp/<name>`) and keys never
+change, because the key, not the name, chooses the server. The gateway reaches a server by the DNS
+name `mcp-<slug>`. When two rows of one machine have a server of the same name, it uses
+`mcp-id.<application id>` for both. A server deployed before this existed answers only to
+`mcp-<slug>`: in that case its requests return 502 until it is deployed again. It is never
+answered by the other team's server.
+
 ## What the gateway does
 
 | Route | |

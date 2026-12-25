@@ -291,39 +291,47 @@ struct KeyedModel {
 	engine: EngineKind,
 }
 
-/// The playground keys of the models on `server`, with the model each opens.
+/// The playground keys of the models on the host, with the model each opens.
 ///
 /// # Errors
 /// The database fails.
-async fn playground_rows(db: &PgPool, server: ServerId) -> Result<Vec<KeyedModel>, sqlx::Error> {
+async fn playground_rows(db: &PgPool, hosts: &[i64]) -> Result<Vec<KeyedModel>, sqlx::Error> {
 	sqlx::query_as(
 		"SELECT k.key_hash, m.id, m.served_name, m.slug, m.port, m.engine
 		FROM playground_keys k JOIN models m ON m.id = k.model_id
-		WHERE m.server_id = $1
+		WHERE m.server_id = ANY($1)
 		ORDER BY k.key_hash",
 	)
-	.bind(server)
+	.bind(hosts)
 	.fetch_all(db)
 	.await
 }
 
-/// What the agent of `server` should enforce: every key of an application on
-/// the server, with the models of its links that run there, and the
-/// playground keys of its models.
+/// What the agent of `server` should enforce: the one table of its host, built
+/// from every server row of it ([`servers::host_ids`]), as teams that share a
+/// machine share its gateway. Every key of an application there, with the models
+/// of its links that run on the application's row, and the playground keys of the
+/// models. A key only ever opens what its own row links, so sharing the table
+/// gives no team another's models or MCP servers.
 ///
 /// # Errors
 /// The database fails.
 pub async fn build_config(db: &PgPool, server: ServerId) -> Result<GatewayConfig, sqlx::Error> {
+	let hosts: Vec<i64> = servers::host_ids(db, server)
+		.await?
+		.into_iter()
+		.map(|h| h.0)
+		.collect();
 	let rows: Vec<KeyedModel> = sqlx::query_as(
 		"SELECT k.key_hash, m.id, m.served_name, m.slug, m.port, m.engine
 		FROM gateway_keys k
 		JOIN applications a ON a.id = k.application_id
 		JOIN application_models am ON am.application_id = a.id
 		JOIN models m ON m.id = am.model_id
-		WHERE a.server_id = $1 AND m.server_id = $1
+		WHERE a.server_id = ANY($1) AND m.server_id = a.server_id
 		ORDER BY k.key_hash, m.id",
 	)
-	.bind(server)
+	.bind(&hosts)
 	.fetch_all(db)
 	.await?;
 	let mut keys: BTreeMap<String, Vec<GatewayModel>> = BTreeMap::new();
@@ -340,9 +348,9 @@ pub async fn build_config(db: &PgPool, server: ServerId) -> Result<GatewayConfig
 	// Keys with no model on this server still have to be known, or they would be 401s.
 	let empty: Vec<String> = sqlx::query_scalar(
 		"SELECT k.key_hash FROM gateway_keys k JOIN applications a ON a.id = k.application_id
-		WHERE a.server_id = $1",
+		WHERE a.server_id = ANY($1)",
 	)
-	.bind(server)
+	.bind(&hosts)
 	.fetch_all(db)
 	.await?;
 	for hash in empty {
@@ -351,7 +359,7 @@ pub async fn build_config(db: &PgPool, server: ServerId) -> Result<GatewayConfig
 	// A team that used up its monthly model tokens keeps its keys (an unknown key would be a
 	// 401) but they reach no model, so the gateway refuses what they ask for.
 	for hash in
-		crate::quotas::service::keys_out_of_tokens(db, server, time::OffsetDateTime::now_utc())
+		crate::quotas::service::keys_out_of_tokens(db, &hosts, time::OffsetDateTime::now_utc())
 			.await?
 	{
 		if let Some(models) = keys.get_mut(&hash) {
@@ -359,11 +367,11 @@ pub async fn build_config(db: &PgPool, server: ServerId) -> Result<GatewayConfig
 		}
 	}
 	let other_models =
-		sqlx::query_scalar("SELECT DISTINCT served_name FROM models WHERE server_id = $1")
-			.bind(server)
+		sqlx::query_scalar("SELECT DISTINCT served_name FROM models WHERE server_id = ANY($1)")
+			.bind(&hosts)
 			.fetch_all(db)
 			.await?;
-	for row in playground_rows(db, server).await? {
+	for row in playground_rows(db, &hosts).await? {
 		keys.entry(row.key_hash).or_default().push(GatewayModel {
 			model_id: row.id.0,
 			name: row.served_name,
@@ -377,20 +385,20 @@ pub async fn build_config(db: &PgPool, server: ServerId) -> Result<GatewayConfig
 	// and the models answer the gateway.
 	let environments: Vec<i64> = sqlx::query_scalar(
 		"SELECT a.environment_id FROM gateway_keys k
-			JOIN applications a ON a.id = k.application_id WHERE a.server_id = $1
+			JOIN applications a ON a.id = k.application_id WHERE a.server_id = ANY($1)
 		UNION
 		SELECT m.environment_id FROM models m
-			WHERE m.server_id = $1 AND (
+			WHERE m.server_id = ANY($1) AND (
 				m.id IN (SELECT am.model_id FROM application_models am
-					JOIN applications a ON a.id = am.application_id WHERE a.server_id = $1)
+					JOIN applications a ON a.id = am.application_id WHERE a.server_id = m.server_id)
 				OR m.id IN (SELECT model_id FROM playground_keys)
 			)
 		ORDER BY 1",
 	)
-	.bind(server)
+	.bind(&hosts)
 	.fetch_all(db)
 	.await?;
-	let mcp = crate::mcp_servers::gateway_parts(db, server).await?;
+	let mcp = crate::mcp_servers::gateway_parts(db, &hosts).await?;
 	let mut environments = environments;
 	environments.extend(mcp.environments);
 	environments.sort_unstable();
@@ -480,28 +488,31 @@ async fn record_usage(db: &PgPool, row: &GatewayUsage) -> Result<(), sqlx::Error
 	Ok(())
 }
 
+/// Whether any team on the host of `server` has a gateway key.
+async fn has_keys(db: &PgPool, server: ServerId) -> Result<bool, sqlx::Error> {
+	let hosts: Vec<i64> = servers::host_ids(db, server)
+		.await?
+		.into_iter()
+		.map(|h| h.0)
+		.collect();
+	let models: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM gateway_keys k JOIN applications a ON a.id = k.application_id
+		WHERE a.server_id = ANY($1))
+		OR EXISTS (SELECT 1 FROM playground_keys k JOIN models m ON m.id = k.model_id
+		WHERE m.server_id = ANY($1))",
+	)
+	.bind(&hosts)
+	.fetch_one(db)
+	.await?;
+	Ok(models || crate::mcp_servers::has_keys(db, &hosts).await?)
+}
+
 /// Part of the periodic status sync: keeps the agent's table current and
 /// brings the usage home. Servers without keys are left alone.
 pub async fn sync(state: &AppState, server: ServerId, client: &AgentClient) {
-	let keyed = sqlx::query_scalar::<_, bool>(
-		"SELECT EXISTS (SELECT 1 FROM gateway_keys k JOIN applications a ON a.id = k.application_id
-		WHERE a.server_id = $1)
-		OR EXISTS (SELECT 1 FROM playground_keys k JOIN models m ON m.id = k.model_id
-		WHERE m.server_id = $1)",
-	)
-	.bind(server)
-	.fetch_one(&state.db)
-	.await;
-	match keyed {
+	match has_keys(&state.db, server).await {
 		Ok(true) => {}
-		Ok(false) => match crate::mcp_servers::has_keys(&state.db, server).await {
-			Ok(true) => {}
-			Ok(false) => return,
-			Err(e) => {
-				tracing::warn!(%server, error = %e, "gateway sync could not read the MCP keys");
-				return;
-			}
-		},
+		Ok(false) => return,
 		Err(e) => {
 			tracing::warn!(%server, error = %e, "gateway sync could not read the keys");
 			return;

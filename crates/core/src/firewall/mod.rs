@@ -11,6 +11,11 @@
 //! - [`service`] is what the web UI calls: authorize, scope, validate, store, talk to the
 //!   helper through the agent, audit.
 //! - [`policy()`] turns the stored rows into the helper's [`Policy`].
+//!
+//! A machine has one firewall, however many teams have a server row for it
+//! ([`crate::servers::host_ids`]). Its rules are kept on one of those rows, the [`keeper`]:
+//! the oldest one whose agent has answered. On a remote host that row's team controls the
+//! firewall and the others read it; the `local` host is the instance administrator's.
 
 pub mod service;
 
@@ -19,10 +24,11 @@ mod tests;
 
 use podkit_firewall::policy::{Allow, Policy, Proto, Source};
 use proto::cidr::Cidr;
-use sqlx::PgExecutor;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::error::ServerError;
-use crate::ids::{FirewallRuleId, ServerId};
+use crate::ids::{FirewallRuleId, ServerId, TeamId};
+use crate::servers;
 
 /// Most explicit allows of one server.
 pub const MAX_RULES: i64 = 100;
@@ -177,6 +183,123 @@ pub fn policy(ssh_port: i32, settings: &Settings, rules: &[Rule]) -> Result<Poli
 			.collect::<Result<_, _>>()?,
 		allows,
 	})
+}
+
+/// The row that holds a host's firewall, and the team that row belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Keeper {
+	pub row: ServerId,
+	pub team: TeamId,
+}
+
+/// The oldest of `rows` whose agent has answered, so a row somebody added for a host they
+/// cannot reach never takes control of it.
+async fn first_of(conn: &mut PgConnection, rows: &[i64]) -> Result<Keeper, sqlx::Error> {
+	let (row, team): (i64, i64) = sqlx::query_as(
+		"SELECT id, team_id FROM servers WHERE id = ANY($1)
+		ORDER BY agent_version IS NULL, id LIMIT 1",
+	)
+	.bind(rows)
+	.fetch_one(conn)
+	.await?;
+	Ok(Keeper {
+		row: ServerId(row),
+		team: TeamId(team),
+	})
+}
+
+/// Moves the rule set of the host onto `keeper` and drops what its other rows hold. Rows saved
+/// before the host had one rule set can disagree: the one in force wins (the newest enabled),
+/// then the keeper's own draft, then the newest draft. Nothing is merged, so no port that one
+/// of them closes is opened by another.
+async fn gather(
+	conn: &mut PgConnection,
+	hosts: &[i64],
+	keeper: ServerId,
+) -> Result<(), sqlx::Error> {
+	sqlx::query("SELECT id FROM servers WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+		.bind(hosts)
+		.fetch_all(&mut *conn)
+		.await?;
+	let source: Option<i64> = sqlx::query_scalar(
+		"SELECT s.id FROM servers s LEFT JOIN server_firewalls f ON f.server_id = s.id
+		WHERE s.id = ANY($1) AND (f.server_id IS NOT NULL
+			OR EXISTS (SELECT 1 FROM server_firewall_rules r WHERE r.server_id = s.id))
+		ORDER BY f.enabled IS TRUE DESC, (f.enabled IS NOT TRUE AND s.id = $2) DESC,
+			f.updated_at DESC NULLS LAST, s.id
+		LIMIT 1",
+	)
+	.bind(hosts)
+	.bind(keeper.0)
+	.fetch_optional(&mut *conn)
+	.await?;
+	let Some(source) = source else {
+		return Ok(());
+	};
+	let others: Vec<i64> = hosts.iter().copied().filter(|h| *h != source).collect();
+	for sql in [
+		"DELETE FROM server_firewall_rules WHERE server_id = ANY($1)",
+		"DELETE FROM server_firewalls WHERE server_id = ANY($1)",
+	] {
+		sqlx::query(sql).bind(&others).execute(&mut *conn).await?;
+	}
+	if source != keeper.0 {
+		for sql in [
+			"UPDATE server_firewall_rules SET server_id = $2 WHERE server_id = $1",
+			"UPDATE server_firewalls SET server_id = $2 WHERE server_id = $1",
+		] {
+			sqlx::query(sql)
+				.bind(source)
+				.bind(keeper.0)
+				.execute(&mut *conn)
+				.await?;
+		}
+	}
+	Ok(())
+}
+
+async fn host_rows(conn: &mut PgConnection, server: ServerId) -> Result<Vec<i64>, sqlx::Error> {
+	Ok(servers::host_ids(conn, server)
+		.await?
+		.into_iter()
+		.map(|h| h.0)
+		.collect())
+}
+
+/// Where the rule set of the host of `server` is, after bringing it there.
+///
+/// # Errors
+/// The database fails.
+pub async fn keeper(db: &PgPool, server: ServerId) -> Result<Keeper, sqlx::Error> {
+	let mut tx = db.begin().await?;
+	let hosts = host_rows(&mut tx, server).await?;
+	let keeper = first_of(&mut tx, &hosts).await?;
+	if hosts.len() > 1 {
+		gather(&mut tx, &hosts, keeper.row).await?;
+	}
+	tx.commit().await?;
+	Ok(keeper)
+}
+
+/// Before the server rows `leaving` are deleted: the rule set stays with the machine, on a
+/// row that stays, when there is one.
+///
+/// # Errors
+/// The database fails.
+pub async fn hand_over(conn: &mut PgConnection, leaving: &[ServerId]) -> Result<(), sqlx::Error> {
+	for &server in leaving {
+		let hosts = host_rows(conn, server).await?;
+		let staying: Vec<i64> = hosts
+			.iter()
+			.copied()
+			.filter(|h| !leaving.contains(&ServerId(*h)))
+			.collect();
+		if !staying.is_empty() {
+			let next = first_of(conn, &staying).await?;
+			gather(conn, &hosts, next.row).await?;
+		}
+	}
+	Ok(())
 }
 
 /// The server's settings; the defaults when it has no row (the firewall off).

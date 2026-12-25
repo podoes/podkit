@@ -937,6 +937,12 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 		servers.extend(crate::servers::find(&mut *tx, server).await?);
 	}
 	let sandboxes = crate::sandboxes::sweeper::of_team(&mut tx, id).await?;
+	let own: Vec<i64> = sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1")
+		.bind(id.0)
+		.fetch_all(&mut *tx)
+		.await?;
+	let own: Vec<ServerId> = own.into_iter().map(ServerId).collect();
+	crate::firewall::hand_over(&mut tx, &own).await?;
 	sqlx::query("DELETE FROM teams WHERE id = $1")
 		.bind(id.0)
 		.execute(&mut *tx)
