@@ -232,16 +232,19 @@
 </svg>
 </div>
 </div>
-<label class="cn-field cn-label">Registry<select class="cn-input" data-bind:registry_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="registry_id" class="cn-label">Registry</label>
+<div class="cn-select">
+<select id="registry_id" name="registry_id" aria-describedby="registry_id-help" class="cn-input" data-bind:registry_id>
 <option value="">None (public images)</option>
 <option value="1">ghcr · ghcr.io</option>
 </select>
-<span class="text-xs font-normal text-muted-foreground">The login used to pull private images. <a class="underline underline-offset-2" href="/teams/1/registries">Manage registries</a>.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="registry_id-help" class="cn-help">The login used to pull private images. <a class="underline underline-offset-2" href="/teams/1/registries">Manage registries</a>.</p>
+</div>
 <div data-ui="input" class="cn-field">
 <label for="tpl-name" class="cn-label">Name</label>
 <input id="tpl-name" name="tpl-name" type="text" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>

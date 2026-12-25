@@ -4,7 +4,7 @@
 
 use axum::extract::State;
 use axum::response::Response;
-use chadcn::{Attributes, Id, Label};
+use chadcn::{Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::icon;
 use chadcn_components::menu::{Item, Menu};
