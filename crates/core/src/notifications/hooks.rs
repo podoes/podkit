@@ -103,6 +103,19 @@ pub async fn model(db: &PgPool, id: i64) -> Option<Target> {
 	.await
 }
 
+pub async fn bucket(db: &PgPool, id: i64) -> Option<Target> {
+	target(
+		db,
+		"bucket",
+		"buckets",
+		"SELECT b.name::TEXT, p.team_id, e.project_id, b.environment_id FROM buckets b
+		JOIN environments e ON e.id = b.environment_id
+		JOIN projects p ON p.id = e.project_id WHERE b.id = $1",
+		id,
+	)
+	.await
+}
+
 pub async fn stack(db: &PgPool, id: i64) -> Option<Target> {
 	target(
 		db,
@@ -122,6 +135,7 @@ pub async fn by_kind(db: &PgPool, kind: &str, id: i64) -> Option<Target> {
 		"database" => database(db, id).await,
 		"model" => model(db, id).await,
 		"stack" => stack(db, id).await,
+		"bucket" => bucket(db, id).await,
 		"stack_service" => {
 			let stack_id =
 				sqlx::query_scalar::<_, i64>("SELECT stack_id FROM stack_services WHERE id = $1")

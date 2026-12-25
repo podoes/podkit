@@ -528,10 +528,8 @@ async fn announce(state: &AppState, server: ServerId) {
 	};
 	let rows = sqlx::query_as::<_, (String, bool)>(
 		"SELECT 'application ' || name, failover = 'auto' FROM applications WHERE server_id = $1
-		UNION ALL SELECT 'database ' || name, FALSE FROM databases WHERE server_id = $1
-		UNION ALL SELECT 'storage bucket ' || name, FALSE FROM buckets WHERE server_id = $1
-		UNION ALL SELECT 'stack ' || name, FALSE FROM stacks WHERE server_id = $1
-		UNION ALL SELECT 'model ' || name, FALSE FROM models WHERE server_id = $1
+		UNION ALL SELECT label || ' ' || name, FALSE FROM project_resources
+			WHERE server_id = $1 AND kind IN ('database', 'bucket', 'stack', 'model')
 		ORDER BY 1",
 	)
 	.bind(server)

@@ -53,14 +53,12 @@ pub async fn list(
 	let server = scope::server(db, team, server).await?;
 	Ok(sqlx::query_as::<_, Grant>(
 		"SELECT g.team_id, t.name AS team_name, t.slug AS team_slug, g.granted_at,
-			(SELECT COUNT(*) FROM applications a JOIN projects p ON p.id = a.project_id
-				WHERE a.server_id = g.server_id AND p.team_id = g.team_id)
-			+ (SELECT COUNT(*) FROM databases d JOIN projects p ON p.id = d.project_id
-				WHERE d.server_id = g.server_id AND p.team_id = g.team_id)
-			+ (SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id
-				WHERE m.server_id = g.server_id AND p.team_id = g.team_id)
-			+ (SELECT COUNT(*) FROM stacks k JOIN projects p ON p.id = k.project_id
-				WHERE k.server_id = g.server_id AND p.team_id = g.team_id) AS resources
+			(SELECT COUNT(*) FROM project_resources r JOIN projects p ON p.id = r.project_id
+				WHERE r.server_id = g.server_id AND p.team_id = g.team_id
+					AND r.kind IN ('application', 'database', 'model', 'stack', 'bucket'))
+			+ (SELECT COUNT(*) FROM sandboxes x
+				WHERE x.server_id = g.server_id AND x.team_id = g.team_id
+					AND x.status IN ('creating', 'running')) AS resources
 		FROM server_grants g JOIN teams t ON t.id = g.team_id
 		WHERE g.server_id = $1 ORDER BY t.name, t.id",
 	)
@@ -144,7 +142,8 @@ pub async fn grant(
 #[derive(Debug, Clone, Serialize)]
 pub struct Revoked {
 	pub team_name: String,
-	/// Applications, databases, models and stacks of the team that stay on the server.
+	/// Applications, databases, models, stacks, storage buckets and sandboxes of the team that
+	/// stay on the server.
 	pub still_running: i64,
 }
 

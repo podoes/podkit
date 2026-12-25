@@ -958,27 +958,10 @@ async fn borrowers(
 ) -> Result<Vec<Borrower>, sqlx::Error> {
 	sqlx::query_as(
 		r"SELECT t.name, COUNT(*) FROM (
-			SELECT p.team_id FROM applications r JOIN projects p ON p.id = r.project_id
-				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
-			UNION ALL
-			SELECT p.team_id FROM databases r JOIN projects p ON p.id = r.project_id
-				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
-			UNION ALL
-			SELECT p.team_id FROM models r JOIN projects p ON p.id = r.project_id
-				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
-			UNION ALL
-			SELECT p.team_id FROM stacks r JOIN projects p ON p.id = r.project_id
-				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
-			UNION ALL
-			SELECT p.team_id FROM buckets r JOIN environments e ON e.id = r.environment_id
-				JOIN projects p ON p.id = e.project_id
+			SELECT p.team_id FROM project_resources r JOIN projects p ON p.id = r.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
 			SELECT p.team_id FROM cron_tasks r JOIN projects p ON p.id = r.project_id
-				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
-			UNION ALL
-			SELECT p.team_id FROM volumes r JOIN environments e ON e.id = r.environment_id
-				JOIN projects p ON p.id = e.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
 			SELECT r.team_id FROM model_files r JOIN servers s ON s.id = r.server_id

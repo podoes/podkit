@@ -43,16 +43,11 @@ async fn exists(db: &PgPool, sql: &'static str, id: i64) -> Result<bool, sqlx::E
 /// The resources of the application's environment that stay on its server, as `kind name`.
 async fn peers(db: &PgPool, app: &Application) -> Result<Vec<String>, sqlx::Error> {
 	sqlx::query_scalar(
-		"SELECT kind || ' ' || name FROM (
-			SELECT 'application' AS kind, name FROM applications
-				WHERE environment_id = $1 AND server_id = $2 AND id <> $3
-			UNION ALL SELECT 'database', name FROM databases
-				WHERE environment_id = $1 AND server_id = $2
-			UNION ALL SELECT 'storage bucket', name FROM buckets
-				WHERE environment_id = $1 AND server_id = $2
-			UNION ALL SELECT 'model', name FROM models
-				WHERE environment_id = $1 AND server_id = $2
-		) p ORDER BY kind, name",
+		"SELECT label || ' ' || name FROM project_resources
+		WHERE environment_id = $1 AND server_id = $2
+			AND kind IN ('application', 'database', 'bucket', 'model')
+			AND NOT (kind = 'application' AND id = $3)
+		ORDER BY label, name",
 	)
 	.bind(app.environment_id)
 	.bind(app.server_id)
@@ -483,6 +478,8 @@ const STACK_KEPT: &str = "Stacks are not moved: create the stack on the target f
 const MODEL_KEPT: &str = "Models are not moved: their weights are a download on this server. Download the file on the target and make the model there.";
 const MODEL_FILE_KEPT: &str =
 	"Model files are not moved: download it again on the target, then remove it here.";
+const SANDBOX_KEPT: &str = "Sandboxes are not moved: they end on their own, or end them sooner.";
+const VOLUME_KEPT: &str = "No application mounts this volume, so it is not moved and its data stays here. Mount it on an application on this server to move it with that application.";
 
 /// Everything on `server`, each with what a drain to `target` would do, in the order a drain
 /// takes them ([`decide::order`]).
@@ -587,6 +584,31 @@ pub async fn inventory(
 			project,
 			MODEL_FILE_KEPT,
 		));
+	}
+	for (id, name, project) in named(
+		db,
+		"SELECT id, name::TEXT, NULL::text FROM sandboxes
+		WHERE server_id = $1 AND status IN ('creating', 'running') ORDER BY name",
+		server.id,
+	)
+	.await?
+	{
+		found.push(kept(ItemKind::Sandbox, id, name, project, SANDBOX_KEPT));
+	}
+	// A mounted volume moves with its application, a bucket's goes with the bucket above.
+	for (id, name, project) in named(
+		db,
+		"SELECT v.id, v.label::TEXT, p.name FROM volumes v
+		JOIN environments e ON e.id = v.environment_id JOIN projects p ON p.id = e.project_id
+		WHERE v.server_id = $1
+			AND NOT EXISTS (SELECT 1 FROM volume_mounts m WHERE m.volume_id = v.id)
+			AND NOT EXISTS (SELECT 1 FROM buckets b WHERE b.volume_id = v.id)
+		ORDER BY v.label",
+		server.id,
+	)
+	.await?
+	{
+		found.push(kept(ItemKind::Volume, id, name, project, VOLUME_KEPT));
 	}
 	// A task of an application goes with its application; one that runs an image of its own
 	// only names a server, so it is simply pointed at the target.

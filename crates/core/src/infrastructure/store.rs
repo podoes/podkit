@@ -85,10 +85,9 @@ pub async fn facts(db: &PgPool, team: TeamId) -> Result<Facts, sqlx::Error> {
 				(SELECT COUNT(*) FROM servers WHERE team_id = $1 AND scan_enabled) AS "scan_servers!",
 				EXISTS (SELECT 1 FROM image_scans WHERE team_id = $1 AND db_built IS NOT NULL) AS "scan_db_ready!",
 				(SELECT COUNT(*) FROM projects WHERE team_id = $1) AS "projects!",
-				(SELECT COUNT(*) FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1)
-				+ (SELECT COUNT(*) FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1)
-				+ (SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1)
-				+ (SELECT COUNT(*) FROM stacks s JOIN projects p ON p.id = s.project_id WHERE p.team_id = $1) AS "resources!"
+				(SELECT COUNT(*) FROM project_resources r JOIN projects p ON p.id = r.project_id
+					WHERE p.team_id = $1
+						AND r.kind IN ('application', 'database', 'model', 'stack', 'bucket')) AS "resources!"
 		"#,
 		team as TeamId,
 	)

@@ -84,7 +84,9 @@ fn groups(ctx: &TeamCtx, q: &str, hits: &[Hit]) -> Vec<Group> {
 		Kind::Application,
 		Kind::Database,
 		Kind::Model,
+		Kind::Stack,
 		Kind::Volume,
+		Kind::External,
 		Kind::Bucket,
 		Kind::Server,
 	]
@@ -193,6 +195,7 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 		Kind::Application => "Application",
 		Kind::Database => "Database",
 		Kind::Model => "Model",
+		Kind::Stack => "Stack",
 		Kind::Volume => "Volume",
 		Kind::External => "External resource",
 		Kind::Bucket => "Storage bucket",
@@ -222,6 +225,14 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 		(Kind::Model, Some(project)) => {
 			("brain", models::model_url(team, project, ModelId(hit.id)))
 		}
+		(Kind::Stack, Some(project)) => (
+			"box",
+			format!("/teams/{team}/projects/{project}/stacks/{}", hit.id),
+		),
+		(Kind::External, Some(project)) => (
+			"link",
+			format!("/teams/{team}/projects/{project}/external/{}", hit.id),
+		),
 		(Kind::Volume, Some(project)) => (
 			"hard-drive",
 			format!("/teams/{team}/projects/{project}/volumes/{}", hit.id),

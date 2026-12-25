@@ -60,10 +60,9 @@ pub(crate) struct Tenant {
 
 /// Every resource whose containers' logs the agent follows, under its `podkit.service`.
 const RESOURCES: &str = "(
-	SELECT 'app' AS kind, id, project_id, server_id FROM applications
-	UNION ALL SELECT 'db', id, project_id, server_id FROM databases
-	UNION ALL SELECT 'model', id, project_id, server_id FROM models
-	UNION ALL SELECT 'stack', id, project_id, server_id FROM stacks
+	SELECT CASE kind WHEN 'application' THEN 'app' WHEN 'database' THEN 'db' ELSE kind END AS kind,
+		id, project_id, server_id
+	FROM project_resources WHERE kind IN ('application', 'database', 'model', 'stack')
 )";
 
 /// The teams that use the host of the server rows `host`.

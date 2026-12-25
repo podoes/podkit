@@ -174,6 +174,7 @@ pub async fn busiest(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Busie
 		(Kind::Database, Resource::Database),
 		(Kind::Model, Resource::Model),
 		(Kind::Stack, Resource::Stack),
+		(Kind::Bucket, Resource::Bucket),
 	] {
 		if authorize(db, user, team, Action::Read, resource)
 			.await

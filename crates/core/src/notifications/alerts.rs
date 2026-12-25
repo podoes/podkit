@@ -124,7 +124,7 @@ impl Metric {
 		match self {
 			Self::Cpu | Self::MemMb | Self::Restarts | Self::VramMb => true,
 			Self::Rps | Self::Err5xx | Self::P95Ms => matches!(kind, "application" | "stack"),
-			Self::VolMb => matches!(kind, "application" | "database" | "stack"),
+			Self::VolMb => matches!(kind, "application" | "database" | "stack" | "bucket"),
 			Self::DbConns => kind == "database",
 			Self::TokS => kind == "model",
 			Self::Mem | Self::Disk | Self::Gpu => false,

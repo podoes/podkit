@@ -26,15 +26,15 @@ fn pattern(query: &str) -> String {
 	out
 }
 
-/// Projects, environments, applications, databases, models, volumes and servers of `team` whose
-/// name matches `query`, kind by kind, at most a handful of each. A blank query matches
+/// Projects, environments, applications, databases, models, stacks, volumes, external resources,
+/// storage buckets and servers of `team` whose name matches `query`, kind by kind, at most a handful of each. A blank query matches
 /// nothing. A kind the caller may not read is skipped silently.
 ///
 /// # Errors
 /// `NotFound` when `user` is not in `team`, exactly as for a team that does not exist.
 #[allow(
 	clippy::too_many_lines,
-	reason = "six near-identical queries, one per kind; sqlx::query! cannot share a body"
+	reason = "near-identical queries, one per kind; sqlx::query! cannot share a body"
 )]
 pub async fn search(db: &PgPool, user: UserId, team: TeamId, query: &str) -> AppResult<Vec<Hit>> {
 	let perms = permission::granted(db, user, team).await?;
@@ -175,6 +175,33 @@ pub async fn search(db: &PgPool, user: UserId, team: TeamId, query: &str) -> App
 			project: Some((r.project_id, r.project_name)),
 			environment: Some((r.environment_id, r.environment_name)),
 		}));
+	}
+
+	if perms.can(Action::Read, Resource::Stack) {
+		let rows: Vec<(i64, String, ProjectId, String, EnvironmentId, String)> = sqlx::query_as(
+			"SELECT s.id, s.name::TEXT, p.id, p.name::TEXT, e.id, e.name::TEXT
+			FROM stacks s
+			JOIN projects p ON p.id = s.project_id
+			JOIN environments e ON e.id = s.environment_id
+			WHERE p.team_id = $1 AND s.name ILIKE $2
+			ORDER BY s.name, s.id
+			LIMIT $3",
+		)
+		.bind(team)
+		.bind(&like)
+		.bind(PER_KIND)
+		.fetch_all(db)
+		.await?;
+		hits.extend(
+			rows.into_iter()
+				.map(|(id, name, pid, pname, eid, ename)| Hit {
+					kind: Kind::Stack,
+					id,
+					name,
+					project: Some((pid, pname)),
+					environment: Some((eid, ename)),
+				}),
+		);
 	}
 
 	if perms.can(Action::Read, Resource::Volume) {
