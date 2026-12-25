@@ -10,13 +10,13 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 
 use super::{run_dot, took};
-use crate::components::{
-	Size, Variant, button_class, card, card_content, card_section, empty_state, icon,
-	log_viewer_titled, table,
-};
+use crate::components::{empty_state, glyph, log_viewer_titled, table};
 use crate::extract::TeamCtx;
 use crate::live::job_log;
 use crate::status::poll;
@@ -86,11 +86,10 @@ pub(super) fn section(
 				html! {
 					div class="flex items-center gap-2" {
 						@if run.job_id.is_some() {
-							a class=(button_class(Variant::Outline, Size::Sm)) href={ (base) "?run=" (run.id.0) "#cron-log-box" }
-								aria-current=[(selected == Some(run.id)).then_some("true")] { "Log" }
+							(log_link(&format!("{base}?run={}#cron-log-box", run.id.0), selected == Some(run.id)))
 						}
 						@if can_update && run.status.is_active() {
-							button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(cancel) { "Cancel" }
+							(Button::new("Cancel").size(Size::Small).attr("data-on:click", &cancel))
 						}
 					}
 				},
@@ -100,22 +99,39 @@ pub(super) fn section(
 	let run_url = act::post(&format!("{base}/run"));
 	let action = html! {
 		@if can_update {
-			button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(run_url)
-				"data-indicator:_starting" "data-attr:disabled"="$_starting" { (icon("play")) "Run now" }
+			(Button::new("Run now")
+				.size(Size::Small)
+				.icon(glyph("play"))
+				.attr("data-on:click", &run_url)
+				.flag("data-indicator:_starting")
+				.attr("data-attr:disabled", "$_starting"))
 		}
+	};
+	let list = if runs.is_empty() {
+		empty_state("clock", "No runs yet.", Some(if can_update { "The first one starts when the schedule comes up, or when you press Run now." } else { "The first one starts when the schedule comes up." }), None)
+	} else {
+		table("cron-run-table", "Runs of this task", &["Started", "Trigger", "Took", "Result", ""], &rows)
 	};
 	html! {
 		div id="cron-runs" {
-			(card(&html! {
-				(card_section("Runs", Some("The newest first. Old runs are removed after a while."), Some(&action)))
-				@if runs.is_empty() {
-					(card_content(&empty_state("clock", "No runs yet.", Some(if can_update { "The first one starts when the schedule comes up, or when you press Run now." } else { "The first one starts when the schedule comes up." }), None)))
-				} @else {
-					(card_content(&table("cron-run-table", "Runs of this task", &["Started", "Trigger", "Took", "Result", ""], &rows)))
-				}
-				(poll(&format!("{base}/runs?run={}", selected.map_or(0, |r| r.0)), active))
-			}))
+			(Card::new()
+				.flush()
+				.title("Runs")
+				.description("The newest first. Old runs are removed after a while.")
+				.action(action)
+				.body(list))
+			(poll(&format!("{base}/runs?run={}", selected.map_or(0, |r| r.0)), active))
 		}
+	}
+}
+
+/// The link to one run's log, marked when that log is the one shown.
+fn log_link(href: &str, current: bool) -> Markup {
+	let link = Button::link("Log", href).size(Size::Small);
+	if current {
+		link.attr("aria-current", "true").render()
+	} else {
+		link.render()
 	}
 }
 

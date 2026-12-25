@@ -8,6 +8,10 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::Button;
+use chadcn_components::card::Card;
+use chadcn_components::icon;
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -15,10 +19,7 @@ use serde::Deserialize;
 
 use super::form::{self, FIELDS, Signals};
 use super::{cron_url, runs, target};
-use crate::components::{
-	Confirm, Size, Variant, button_class, card, card_content, card_section, icon, save_bar,
-	save_bar_saved,
-};
+use crate::components::{Confirm, glyph, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::layout::{Page, crumbs};
 use crate::{error, sse};
@@ -42,6 +43,8 @@ struct PageQuery {
 	run: Option<i64>,
 }
 
+const DELETE_DIALOG: Id<'static> = Id::new("delete-cron-dialog");
+
 fn facts(view: &TaskView) -> Markup {
 	let t = &view.task;
 	html! {
@@ -62,7 +65,7 @@ fn delete_dialog(ctx: &TeamCtx, project: ProjectId, view: &TaskView) -> Markup {
 		super::task_url(ctx.team.id, project, view.task.id)
 	));
 	Confirm::new(
-		"delete-cron-dialog",
+		DELETE_DIALOG.as_str(),
 		"Delete this task?",
 		"Delete task",
 		action,
@@ -107,30 +110,33 @@ async fn task_page(
 		let choices = form::choices(s, ctx, project.id, task.environment_id).await?;
 		let save = act::submit(&base);
 		html! {
-			form id="cron-settings" "data-on:submit"=(save) aria-label="Task settings" {
-				(card(&html! {
-					(card_section("Settings", Some("Saved changes apply from the next run."), None))
-					(card_content(&form::fields(&form::Layout { ctx, project: project.id, kind, locked_app: true, choices: &choices, runs: &runs_preview, timezone: &task.timezone, editing: true })))
-					(save_bar(&FIELDS))
-				}))
+			form id="cron-settings" class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Task settings" {
+				(Card::new()
+					.flush()
+					.title("Settings")
+					.description("Saved changes apply from the next run.")
+					.body(form::fields(&form::Layout { ctx, project: project.id, kind, locked_app: true, choices: &choices, runs: &runs_preview, timezone: &task.timezone, editing: true })))
+				(save_bar(&FIELDS))
 			}
 		}
 	} else {
-		card(&html! {
-			(card_section("Settings", None, None))
-			(card_content(&facts(view)))
-			(card_content(&form::hint(&runs_preview, &task.timezone)))
-		})
+		Card::new()
+			.flush()
+			.title("Settings")
+			.body(html! {
+				(facts(view))
+				(form::hint(&runs_preview, &task.timezone))
+			})
+			.render()
 	};
 	let actions = html! {
 		@if can_update {
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(toggle) {
-				@if task.enabled { (icon("pause")) "Pause" } @else { (icon("play")) "Resume" }
-			}
+			(Button::new(if task.enabled { "Pause" } else { "Resume" })
+				.icon(glyph(if task.enabled { "pause" } else { "play" }))
+				.attr("data-on:click", &toggle))
 		}
 		@if can_delete {
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) command="show-modal"
-				commandfor="delete-cron-dialog" aria-haspopup="dialog" { (icon("trash-2")) "Delete" }
+			(Button::new("Delete").icon(icon::TRASH).opens(DELETE_DIALOG))
 		}
 	};
 	let content = html! {

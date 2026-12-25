@@ -13,6 +13,11 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::{Checkbox, RadioCards};
+use chadcn_components::field::{Input, SelectField, TextArea};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -20,10 +25,6 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::task_url;
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, SELECT, TEXTAREA, card, card_content,
-	card_footer, card_section,
-};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Page, crumbs, form_error};
@@ -276,101 +277,106 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 	} = *layout;
 	let preview_call = act::post(&format!("{}/preview", cron_url(ctx.team.id, project)));
 	let exec = kind == Kind::Exec;
+	let apps: Vec<(String, &str)> = choices
+		.apps
+		.iter()
+		.map(|app| (app.id.0.to_string(), app.name.as_str()))
+		.collect();
+	let servers: Vec<(String, &str)> = choices
+		.servers
+		.iter()
+		.map(|server| (server.id.0.to_string(), server.name.as_str()))
+		.collect();
+	let mut application = SelectField::new(
+		Label(if exec {
+			"Application"
+		} else {
+			"Based on an application (optional)"
+		}),
+		"application_id",
+	)
+	.id("cron-application_id")
+	.disabled(editing || (exec && locked_app))
+	.flag("data-bind:application_id");
+	if !exec {
+		application = application
+			.option("", "None")
+			.help("The task inherits the app's environment variables, networks and server.");
+	} else if !(locked_app || editing) {
+		application = application.required().option("", "Pick an application");
+	}
+	let application = apps
+		.iter()
+		.fold(application, |select, (value, name)| select.option(value, name));
+	let mut server = SelectField::new(Label("Server"), "server_id")
+		.id("cron-server_id")
+		.help("Only used when no application is picked.")
+		.flag("data-bind:server_id");
+	if choices.servers.is_empty() {
+		server = server
+			.disabled(true)
+			.option("", "The application's server");
+	} else if !editing {
+		server = server.option("", "The application's server");
+	}
+	let server = servers
+		.iter()
+		.fold(server, |select, (value, name)| select.option(value, name));
+	let command = if exec {
+		"Command, run in the app's container"
+	} else {
+		"Command"
+	};
+	let concurrency = Concurrency::ALL.into_iter().fold(
+		RadioCards::new(Label("If the previous run is still going"), "concurrency")
+			.flag("data-bind:concurrency"),
+		|cards, c| cards.card(c.as_str(), c.label(), concurrency_hint(c)),
+	);
 	html! {
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Name"
-				input class=(INPUT) type="text" name="name" required maxlength="100" autocomplete="off"
-					placeholder=(if exec { "Laravel scheduler" } else { "Nightly cleanup" }) "data-bind:name";
-			}
-			@if exec {
-				label class=(LABEL) {
-					"Application"
-					@if locked_app || editing {
-						select class=(SELECT) name="application_id" disabled "data-bind:application_id" {
-							button { selectedcontent {} }
-							@for app in &choices.apps { option value=(app.id.0) { (app.name) } }
-						}
-					} @else {
-						select class=(SELECT) name="application_id" required "data-bind:application_id" {
-							button { selectedcontent {} }
-							option value="" { "Pick an application" }
-							@for app in &choices.apps { option value=(app.id.0) { (app.name) } }
-						}
-					}
-				}
-			} @else {
-				label class=(LABEL) {
-					"Based on an application (optional)"
-					@if editing {
-						select class=(SELECT) name="application_id" disabled "data-bind:application_id" {
-							button { selectedcontent {} }
-							option value="" { "None" }
-							@for app in &choices.apps { option value=(app.id.0) { (app.name) } }
-						}
-					} @else {
-						select class=(SELECT) name="application_id" "data-bind:application_id" {
-							button { selectedcontent {} }
-							option value="" { "None" }
-							@for app in &choices.apps { option value=(app.id.0) { (app.name) } }
-						}
-					}
-					span class="cn-help" { "The task inherits the app's environment variables, networks and server." }
-				}
-			}
+			(input("Name", "name")
+				.required()
+				.autocomplete("off")
+				.placeholder(if exec { "Laravel scheduler" } else { "Nightly cleanup" })
+				.attr("maxlength", 100)
+				.flag("data-bind:name"))
+			(application)
 		}
 		@if !exec {
 			div class="ui-pair" {
-				label class=(LABEL) {
-					"Image"
-					input class=(INPUT) type="text" name="image" autocomplete="off" spellcheck="false" autocapitalize="none"
-						placeholder="docker.io/library/busybox" "data-bind:image";
-					span class="cn-help" { "Leave empty to use the application's current image." }
-				}
-				label class=(LABEL) {
-					"Server"
-					@if editing && !choices.servers.is_empty() {
-						select class=(SELECT) name="server_id" "data-bind:server_id" {
-							button { selectedcontent {} }
-							@for server in &choices.servers { option value=(server.id.0) { (server.name) } }
-						}
-					} @else if choices.servers.is_empty() {
-						select class=(SELECT) name="server_id" disabled "data-bind:server_id" {
-							button { selectedcontent {} }
-							option value="" { "The application's server" }
-						}
-					} @else {
-						select class=(SELECT) name="server_id" "data-bind:server_id" {
-							button { selectedcontent {} }
-							option value="" { "The application's server" }
-							@for server in &choices.servers { option value=(server.id.0) { (server.name) } }
-						}
-					}
-					span class="cn-help" { "Only used when no application is picked." }
-				}
+				(typed("Image", "image")
+					.placeholder("docker.io/library/busybox")
+					.help("Leave empty to use the application's current image.")
+					.flag("data-bind:image"))
+				(server)
 			}
 		}
-		label class=(LABEL) {
-			@if exec { "Command, run in the app's container" } @else { "Command" }
-			textarea class=(TEXTAREA) name="command" required rows="2" maxlength="4000" spellcheck="false" autocapitalize="none"
-				placeholder=(if exec { "php artisan schedule:run" } else { "date" }) "data-bind:command" {}
-			span class="cn-help" { "Split on spaces. Quotes group words; there is no shell, so pipes and && do nothing. Run sh -c '…' for those." }
-		}
+		(TextArea::new(Label(command), "command")
+			.id("cron-command")
+			.required()
+			.rows(2)
+			.help("Split on spaces. Quotes group words; there is no shell, so pipes and && do nothing. Run sh -c '…' for those.")
+			.class("font-mono text-sm")
+			.attr("maxlength", 4000)
+			.attr("spellcheck", "false")
+			.attr("autocapitalize", "none")
+			.attr("placeholder", if exec { "php artisan schedule:run" } else { "date" })
+			.flag("data-bind:command"))
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Schedule (cron, five fields)"
-				input class={ (INPUT) " font-mono" } type="text" name="schedule" required autocomplete="off" spellcheck="false"
-					autocapitalize="none" placeholder="*/5 * * * *" "data-bind:schedule"
-					"data-on:input__debounce.400ms"=(preview_call);
-			}
-			label class=(LABEL) {
-				"Time zone"
-				input class=(INPUT) type="text" name="timezone" required list="cron-zones" autocomplete="off" spellcheck="false"
-					autocapitalize="none" placeholder="UTC" "data-bind:timezone"
-					"data-on:input__debounce.400ms"=(preview_call);
-				datalist id="cron-zones" {
-					@for zone in ZONES { option value=(zone) {} }
-				}
+			(typed("Schedule (cron, five fields)", "schedule")
+				.required()
+				.placeholder("*/5 * * * *")
+				.class("font-mono")
+				.flag("data-bind:schedule")
+				.attr("data-on:input__debounce.400ms", &preview_call))
+			(typed("Time zone", "timezone")
+				.required()
+				.placeholder("UTC")
+				.attr("list", "cron-zones")
+				.flag("data-bind:timezone")
+				.attr("data-on:input__debounce.400ms", &preview_call))
+			datalist id="cron-zones" {
+				@for zone in ZONES { option value=(zone) {} }
 			}
 		}
 		(hint(runs, timezone))
@@ -381,42 +387,49 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 			(preset("Daily at 03:00", "0 3 * * *", &preview_call))
 			(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview_call))
 		}
-		fieldset class="ui-cron-policy" {
-			legend { "If the previous run is still going" }
-			div class="ui-choice-grid" {
-				@for c in Concurrency::ALL {
-					label class="ui-choice" {
-						input type="radio" name="concurrency" value=(c.as_str()) "data-bind:concurrency";
-						span class="flex flex-col gap-0.5" {
-							span class="text-sm font-medium" { (c.label()) }
-							span class="text-xs text-muted-foreground" { (concurrency_hint(c)) }
-						}
-					}
-				}
-			}
-		}
+		(concurrency)
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Timeout (seconds)"
-				input class=(INPUT) type="text" name="timeout_s" required inputmode="numeric" autocomplete="off" "data-bind:timeout_s";
-				span class="cn-help" { "The run is killed after this long. At most 86400." }
-			}
-			label class=(LABEL) {
-				"Retries"
-				input class=(INPUT) type="text" name="max_retries" required inputmode="numeric" autocomplete="off" "data-bind:max_retries";
-				span class="cn-help" { "Extra attempts after a failure, 0 to 10." }
-			}
+			(count("Timeout (seconds)", "timeout_s")
+				.help("The run is killed after this long. At most 86400.")
+				.flag("data-bind:timeout_s"))
+			(count("Retries", "max_retries")
+				.help("Extra attempts after a failure, 0 to 10.")
+				.flag("data-bind:max_retries"))
 		}
-		label class=(LABEL) {
-			"Delay before a retry (seconds)"
-			input class=(INPUT) type="text" name="retry_backoff_s" required inputmode="numeric" autocomplete="off" "data-bind:retry_backoff_s";
-			span class="cn-help" { "It doubles with every attempt." }
-		}
-		label class="ui-check" {
-			input type="checkbox" class=(CHECKBOX) name="enabled" "data-bind:enabled";
-			"Enabled. A paused task keeps its history and does not run."
-		}
+		(count("Delay before a retry (seconds)", "retry_backoff_s")
+			.help("It doubles with every attempt.")
+			.flag("data-bind:retry_backoff_s"))
+		(Checkbox::new(Label("Enabled. A paused task keeps its history and does not run."), "enabled")
+			.id("cron-enabled")
+			.flag("data-bind:enabled"))
 	}
+}
+
+/// A field of the task form, with an id of its own on the page.
+fn input<'a>(label: &'a str, name: &'static str) -> Input<'a> {
+	Input::new(Label(label), name).id(match name {
+		"name" => "cron-name",
+		"image" => "cron-image",
+		"schedule" => "cron-schedule",
+		"timezone" => "cron-timezone",
+		other => other,
+	})
+}
+
+/// Text a machine reads: nothing corrected, capitalised or suggested.
+fn typed<'a>(label: &'a str, name: &'static str) -> Input<'a> {
+	input(label, name)
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("autocapitalize", "none")
+}
+
+/// A whole number, typed as text so a bad one is the server's message.
+fn count<'a>(label: &'a str, name: &'static str) -> Input<'a> {
+	input(label, name)
+		.required()
+		.autocomplete("off")
+		.attr("inputmode", "numeric")
 }
 
 fn concurrency_hint(c: Concurrency) -> &'static str {
@@ -513,17 +526,22 @@ async fn new_page(
 	};
 	let body = html! {
 			form id="cron-form" "data-on:submit"=(post) aria-label="New scheduled task" {
-				(card(&html! {
-					(card_section("Task", Some("Everything can be changed later except what it runs in."), None))
-					(card_content(&html! {
+				(Card::new()
+					.flush()
+					.title("Task")
+					.description("Everything can be changed later except what it runs in.")
+					.body(html! {
 						(fields(&Layout { ctx: &ctx, project: project.id, kind, locked_app: locked, choices: &choices, runs: &runs, timezone: "UTC", editing: false }))
 						(form_error())
+					})
+					.footer(html! {
+						(Button::link("Cancel", &back))
+						(Button::new("Create task")
+							.variant(Variant::Primary)
+							.submit()
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy"))
 					}))
-					(card_footer(&html! {
-						a class=(BUTTON_OUTLINE) href=(back) { "Cancel" }
-						button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create task" }
-					}))
-				}))
 			}
 	};
 	let trail = [
