@@ -57,6 +57,7 @@ pub struct BackupTarget {
 
 /// Lifecycle state of one backup attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum BackupStatus {
@@ -438,14 +439,10 @@ struct Prepared {
 }
 
 pub(crate) async fn team_of(db: &PgPool, project: ProjectId) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar!(
-		r#"SELECT team_id AS "team_id!: TeamId" FROM projects WHERE id = $1"#,
-		project.0,
-	)
-	.fetch_optional(db)
-	.await
-	.map_err(|e| db_failure(&e))?
-	.ok_or_else(|| failed("project not found"))
+	crate::projects::team_of(db, project)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("project not found"))
 }
 
 /// A backup with everything needed to reach its dump and its database's server: what a

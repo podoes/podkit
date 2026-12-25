@@ -47,6 +47,8 @@ pub const MAX_TIMEOUT_SECS: u64 = verified::canary::MAX_TIMEOUT_SECS;
 
 /// How a canary ramps up and when it is pulled back: podgate's `podgate.canary` fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CanaryPolicy"))]
 pub struct Policy {
 	/// Percent of new sessions it gets first, and what is added each interval: `1..=100`.
 	pub step_percent: u32,
@@ -141,6 +143,7 @@ impl From<Policy> for verified::canary::Policy {
 /// The fields of a policy a request changes; one left out keeps the stored value, or the
 /// default when the application had no canary.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct Patch {
 	pub step_percent: Option<u32>,
@@ -151,6 +154,8 @@ pub struct Patch {
 /// A change to the canary: left out keeps it, `null` turns it off, an object turns it on with
 /// the fields it names.
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CanaryUpdate"))]
 pub struct Update {
 	#[serde(default)]
 	pub canary: Change<Patch>,
@@ -175,6 +180,8 @@ impl Update {
 
 /// The policy, what a new one starts from, and why a canary cannot be turned on yet.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CanaryView"))]
 pub struct View {
 	pub canary: Option<Policy>,
 	pub defaults: Policy,

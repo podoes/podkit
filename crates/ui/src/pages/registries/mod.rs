@@ -16,9 +16,8 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, IconButton, Size, Variant};
 use chadcn_components::card::Card;
-use chadcn_components::choice::Switch;
 use chadcn_components::dialog::Dialog;
-use chadcn_components::field::{Input, InputKind, PasswordField, TextArea};
+use chadcn_components::field::{Input, InputKind, PasswordField};
 use chadcn_components::icon;
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -26,7 +25,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{Confirm, empty_state, later_controls, signal_error, soon_tag, table};
+use crate::components::{Confirm, empty_state, signal_error, table};
 use crate::extract::TeamCtx;
 use crate::layout::{Page, form_error};
 use crate::{error, sse};
@@ -322,21 +321,13 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 		.render(&ctx))
 }
 
-/// Designed, not built: limiting deploys to registries the team lists is one of the policies.
+/// Where a team limits which registries it deploys from.
 fn allowed_registries(team: TeamId) -> Markup {
 	let body = html! {
-		div class="flex flex-col gap-4" {
 		p class="text-sm text-muted-foreground" {
-			"A team policy will refuse deploys from any other registry, with a reason. "
-			a class="ui-link" href={ "/teams/" (team) "/settings/policies" } { "See Policies" }
+			"A policy can refuse images from any other registry, with a reason. "
+			a class="ui-link" href={ "/teams/" (team) "/settings/policies?edit=allowed_registries" } { "Set the allowed registries" }
 			"."
-		}
-		(later_controls("allowed-registries", &html! {
-			div class="ui-pref-list" {
-				(Switch::new(Label("Allow only listed registries"), "allow-only-listed").help(soon_tag()))
-				(TextArea::new(Label("Allowed"), "allowed-hosts").rows(3))
-			}
-		}))
 		}
 	};
 	Card::new().title("Allowed registries").body(body).render()

@@ -41,6 +41,8 @@ pub const MAX_WAKE_TIMEOUT_S: i32 = 3600;
 
 /// What an application's sleep is set to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SleepSettings"))]
 pub struct Settings {
 	/// Seconds without a request after which it sleeps; `None` keeps it awake.
 	pub sleep_after_s: Option<i32>,
@@ -82,6 +84,8 @@ impl Settings {
 /// A change to the settings: a field left out keeps what is stored, `sleep_after_s: null` turns
 /// sleeping off.
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SleepUpdate"))]
 pub struct Update {
 	#[serde(default)]
 	pub sleep_after_s: Change<i32>,
@@ -106,6 +110,8 @@ impl Update {
 
 /// The settings, whether the agent last said it sleeps, and why sleeping cannot be turned on yet.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SleepView"))]
 pub struct View {
 	#[serde(flatten)]
 	pub settings: Settings,

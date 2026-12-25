@@ -12,18 +12,24 @@ use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ModelId, ProjectId, TeamId};
 use crate::models::ModelStatus;
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(link))
-		.route("/{model_id}", axum::routing::delete(unlink))
-		.route("/{model_id}/default", put(set_default))
+		.route("/", get(api!(list)).post(api!(link => .status(201))))
+		.route(
+			"/{model_id}",
+			axum::routing::delete(api!(unlink => .status(204))),
+		)
+		.route("/{model_id}/default", put(api!(set_default)))
 }
 
 type Params = Path<(TeamId, ProjectId, ApplicationId)>;
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "LinksLinkRequest"))]
 struct LinkRequest {
 	model_id: ModelId,
 	/// Make this the model `PODKIT_MODEL` names. The first link is the default anyway.
@@ -33,6 +39,8 @@ struct LinkRequest {
 
 /// No key: it is only ever handed to the application's own deploys.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "LinksLinkResponse"))]
 struct LinkResponse {
 	model_id: ModelId,
 	name: String,

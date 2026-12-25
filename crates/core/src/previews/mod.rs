@@ -19,6 +19,7 @@ pub mod comment;
 pub mod event;
 pub mod plan;
 pub mod policy;
+mod protect;
 pub mod run;
 pub mod service;
 
@@ -162,6 +163,8 @@ pub struct Preview {
 	pub preview_application_id: Option<ApplicationId>,
 	pub url: String,
 	pub comment_id: Option<String>,
+	/// A fork's preview that asks for a password of its own ([`protect`]).
+	pub has_password: bool,
 	pub last_activity_at: OffsetDateTime,
 	pub created_at: OffsetDateTime,
 }
@@ -226,9 +229,11 @@ pub async fn pin_for_application(
 	.map(|p| p.pin()))
 }
 
+pub use protect::{PREVIEW_USER, access_of, protect, protect_again};
+
 const COLUMNS: &str = "id, team_id, project_id, application_id, number, title, head_sha, head_ref,
 	head_repo, from_fork, approved, approved_sha, state, detail, environment_id, preview_application_id, url,
-	comment_id, last_activity_at, created_at";
+	comment_id, last_activity_at, created_at, password IS NOT NULL AS has_password";
 
 const SETTINGS_COLUMNS: &str = "enabled, command, max_concurrent, ttl_days, memory_limit_mb, cpu_limit, fork_variables, wildcard_domain, dns_provider_id";
 

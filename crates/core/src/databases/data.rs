@@ -40,6 +40,8 @@ const AUDITED_STATEMENT: usize = 500;
 
 /// A team's settings of the data view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesDataSettings"))]
 pub struct Settings {
 	/// Rows can be inserted, edited and deleted.
 	#[sqlx(rename = "data_write")]
@@ -51,6 +53,7 @@ pub struct Settings {
 
 /// A table or view.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct TableInfo {
 	pub schema: String,
 	pub name: String,
@@ -60,6 +63,7 @@ pub struct TableInfo {
 
 /// How a column's values are written back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum ColumnKind {
 	Number,
@@ -69,6 +73,7 @@ pub enum ColumnKind {
 
 /// One column of a table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Column {
 	pub name: String,
 	pub data_type: String,
@@ -84,6 +89,8 @@ pub struct Column {
 
 /// One page of a table.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesDataPage"))]
 pub struct Page {
 	pub columns: Vec<Column>,
 	pub rows: Vec<Vec<DataCell>>,
@@ -110,6 +117,7 @@ pub type Values = BTreeMap<String, Option<String>>;
 
 /// What write mode does to one row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum ChangeKind {
 	Insert,
@@ -129,6 +137,8 @@ impl ChangeKind {
 
 /// One change to one row.
 #[derive(Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesDataChange"))]
 pub struct Change {
 	pub schema: String,
 	pub table: String,

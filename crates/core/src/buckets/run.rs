@@ -278,7 +278,7 @@ async fn deploy(
 	.fetch_one(&s.db)
 	.await
 	.map_err(|e| db_failure(&e))?;
-	let admitted = crate::quotas::guard::deploy(&s.db, team, &spec)
+	let admitted = crate::quotas::guard::rerun(&s.db, team, &spec)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(agent_failure)?;
@@ -299,6 +299,9 @@ async fn deploy(
 			None => return Err(failed("lost connection to server agent")),
 		}
 	};
+	crate::policies::ran(&s.db, &spec, None)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	sqlx::query("UPDATE buckets SET container_id = $2 WHERE id = $1")
 		.bind(bucket.id)
 		.bind(&container)

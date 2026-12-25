@@ -30,19 +30,14 @@ pub struct Trends {
 	pub servers: Vec<String>,
 }
 
-/// The resources of environment `$1` of team `$2`, the kinds chosen by `$3` to `$6`.
+/// The resources of environment `$1` of team `$2`, the kinds chosen by `$3` to `$7`.
 const RESOURCES: &str = "WITH res AS (
-	SELECT r.kind, r.id, r.server_id FROM (
-		SELECT 'application' AS kind, id, server_id, project_id, environment_id FROM applications WHERE $3
-		UNION ALL
-		SELECT 'database', id, server_id, project_id, environment_id FROM databases WHERE $4
-		UNION ALL
-		SELECT 'model', id, server_id, project_id, environment_id FROM models WHERE $5
-		UNION ALL
-		SELECT 'stack', id, server_id, project_id, environment_id FROM stacks WHERE $6
-	) r
+	SELECT r.kind, r.id, r.server_id FROM project_resources r
 	JOIN projects p ON p.id = r.project_id
 	WHERE r.environment_id = $1 AND p.team_id = $2
+		AND ((r.kind = 'application' AND $3) OR (r.kind = 'database' AND $4)
+			OR (r.kind = 'model' AND $5) OR (r.kind = 'stack' AND $6)
+			OR (r.kind = 'bucket' AND $7))
 )";
 
 /// The trends of one environment; needs `read project`. An environment of another team is
@@ -102,6 +97,7 @@ pub async fn load(
 			.bind(may.databases)
 			.bind(may.models)
 			.bind(may.stacks)
+			.bind(may.buckets)
 			.fetch_all(db)
 			.await?
 	} else {
@@ -127,10 +123,10 @@ async fn memory(
 	let sql = format!(
 		"{RESOURCES}
 		SELECT r.kind, r.id,
-			EXTRACT(EPOCH FROM date_bin(make_interval(secs => $8), m.at, TIMESTAMPTZ '2000-01-01'))::BIGINT,
+			EXTRACT(EPOCH FROM date_bin(make_interval(secs => $9), m.at, TIMESTAMPTZ '2000-01-01'))::BIGINT,
 			AVG(m.mem)::FLOAT8
 		FROM res r JOIN resource_metrics m ON m.kind = r.kind AND m.resource_id = r.id
-		WHERE NOT m.rollup AND m.at > $7
+		WHERE NOT m.rollup AND m.at > $8
 		GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"
 	);
 	let rows = sqlx::query_as::<_, (String, i64, i64, f64)>(sqlx::AssertSqlSafe(sql))
@@ -140,6 +136,7 @@ async fn memory(
 		.bind(may.databases)
 		.bind(may.models)
 		.bind(may.stacks)
+		.bind(may.buckets)
 		.bind(since)
 		.bind(BUCKET_SECS as f64)
 		.fetch_all(db)

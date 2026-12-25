@@ -341,6 +341,7 @@ pub async fn clone(
 	}
 	crate::quotas::service::check_create(s, team, "preview", &needs).await?;
 
+	let cleared = crate::policies::service::check_copy(s, team, &snap).await?;
 	let id = CloneId::generate();
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
@@ -357,6 +358,7 @@ pub async fn clone(
 		&input.slug,
 		&options,
 		required,
+		cleared,
 	)
 	.await
 	.map_err(|e| {

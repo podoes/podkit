@@ -214,6 +214,7 @@ impl Check {
 
 /// One response time of a check; `ms` is `None` for a failed run, which breaks the line.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct LatencyPoint {
 	pub at: i64,
 	pub ms: Option<f64>,

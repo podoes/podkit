@@ -11,6 +11,7 @@ use super::objects::{Fv, Key, Kind, Obj, is_collection, is_write_only};
 use crate::validate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
 	Create,
@@ -21,6 +22,7 @@ pub enum Action {
 /// One field that differs. `from` is empty for a field that is new, `to` for one that goes.
 /// A secret is shown as `(secret)`, never as itself.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct FieldChange {
 	pub field: String,
 	pub from: Option<Value>,
@@ -28,6 +30,8 @@ pub struct FieldChange {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "IacPlanChange"))]
 pub struct Change {
 	pub action: Action,
 	pub kind: Kind,
@@ -42,6 +46,7 @@ pub struct Change {
 /// An object, or entries of one, that exist but are not in the file. With `prune` they are
 /// deleted; without it they are left alone and listed here.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Extra {
 	pub kind: Kind,
 	pub environment: Option<String>,
@@ -51,6 +56,7 @@ pub struct Extra {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Ref {
 	pub kind: Kind,
 	pub environment: Option<String>,
@@ -59,6 +65,7 @@ pub struct Ref {
 
 /// A problem that stops an apply: it names what to fix.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Issue {
 	pub path: String,
 	pub message: String,
@@ -74,6 +81,8 @@ impl Issue {
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "IacPlanSummary"))]
 pub struct Summary {
 	pub create: usize,
 	pub update: usize,
@@ -83,6 +92,8 @@ pub struct Summary {
 
 /// The result of comparing a file with a project.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "IacPlan"))]
 pub struct Plan {
 	/// The slug of the project the plan is for; `None` for a team-level import, which names
 	/// the projects it makes in the changes.

@@ -56,6 +56,7 @@ fn new_key() -> (String, String) {
 
 /// What a new bucket is made from.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewBucket {
 	/// The project's first when `None`.
@@ -79,6 +80,8 @@ pub struct NewBucket {
 
 /// A bucket with what refers to it.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BucketsDetail"))]
 pub struct Detail {
 	#[serde(flatten)]
 	pub bucket: Bucket,
@@ -93,6 +96,7 @@ pub struct Detail {
 
 /// A backup target that writes into the bucket.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct TargetUse {
 	pub id: BackupTargetId,
 	pub name: String,
@@ -401,6 +405,7 @@ pub async fn create(
 			"a storage bucket with that name already exists in this environment",
 		));
 	}
+	crate::policies::check_mount(db, team, None, new.source_id, new.volume_id).await?;
 	let server = data_server(s, team, project, &new).await?;
 	let made = match new.volume_id {
 		Some(_) => None,
@@ -681,6 +686,7 @@ pub async fn rotate(
 
 /// What of a bucket the internet reaches.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Exposure {
 	#[serde(default)]
@@ -754,6 +760,21 @@ pub async fn expose(
 				Public::Read => check_prefix(&exposure.prefix)?,
 				_ => String::new(),
 			};
+			let resource = crate::policies::Resource::new(crate::policies::Kind::Bucket, id.0);
+			// Opening it, opening more of it (reading becomes the whole API), or publishing
+			// it under another name.
+			let kept = bucket.public != Public::Off
+				&& (public == bucket.public || public == Public::Read)
+				&& bucket.domain.as_deref() == Some(domain.as_str());
+			let _cleared = crate::policies::check_change(
+				&s.db,
+				team,
+				resource,
+				kept.then_some(crate::policies::Fact::PublicBucket)
+					.as_slice(),
+				&[crate::policies::Fact::PublicBucket],
+			)
+			.await?;
 			check_domain(s, &bucket, &domain).await?;
 			(Some(domain), prefix)
 		}
@@ -965,6 +986,7 @@ async fn configured_by_job(s: &AppState, bucket: &Bucket) -> AppResult<()> {
 
 /// What deleting a bucket takes with it.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Removal {
 	/// The bucket's name, typed, to delete the data volume too; without it the volume stays.

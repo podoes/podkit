@@ -6,7 +6,7 @@ use std::time::Duration;
 use proto::BuildCachePruned;
 
 use super::{AppSettings, ServerSettings, StaticSettings, TeamSettings};
-use crate::applications::BuildStrategy;
+use crate::applications::{Application, BuildStrategy, SourceKind};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
@@ -420,6 +420,45 @@ fn parse_strategy(raw: &str, current: BuildStrategy) -> AppResult<BuildStrategy>
 	})
 }
 
+/// The policy rules on the image a static site is built in, when the save turns one on.
+async fn check_builder(
+	s: &AppState,
+	team: TeamId,
+	app: &Application,
+	was: &StaticSettings,
+	(strategy, site): (BuildStrategy, &StaticSettings),
+) -> AppResult<()> {
+	let builds =
+		|strategy| strategy == BuildStrategy::Static && app.source_kind != SourceKind::Image;
+	let before =
+		builds(app.build_strategy).then(|| crate::policies::Fact::Image(&was.builder_image));
+	let after = builds(strategy).then(|| crate::policies::Fact::Image(&site.builder_image));
+	let _cleared = crate::policies::check_change(
+		&s.db,
+		team,
+		crate::policies::Resource::new(crate::policies::Kind::Application, app.id.0),
+		before.as_slice(),
+		after.as_slice(),
+	)
+	.await?;
+	Ok(())
+}
+
+/// The Dockerfile path of `input`; empty keeps `stored`.
+fn dockerfile_path(input: &AppInput, stored: &str) -> AppResult<String> {
+	let path = match input.dockerfile_path.trim() {
+		"" => stored,
+		typed => typed,
+	};
+	validate::text("dockerfile_path", path, 255)?;
+	if !validate::rel_path(path) {
+		return Err(ServerError::Validation(
+			"The Dockerfile path must be relative to the repository, without \"..\".".to_owned(),
+		));
+	}
+	Ok(path.to_owned())
+}
+
 /// Saves the Build tab: the strategy, whether builds reuse layers, and the server it builds
 /// on; needs `update application`. Applies from the next deploy.
 pub async fn save_app(
@@ -451,17 +490,15 @@ pub async fn save_app(
 		}
 		None => static_before.clone(),
 	};
-	let dockerfile_path = if input.dockerfile_path.trim().is_empty() {
-		application.dockerfile_path.clone()
-	} else {
-		input.dockerfile_path.trim().to_owned()
-	};
-	validate::text("dockerfile_path", &dockerfile_path, 255)?;
-	if !validate::rel_path(&dockerfile_path) {
-		return Err(ServerError::Validation(
-			"The Dockerfile path must be relative to the repository, without \"..\".".to_owned(),
-		));
-	}
+	let dockerfile_path = dockerfile_path(input, &application.dockerfile_path)?;
+	check_builder(
+		s,
+		team,
+		&application,
+		&static_before,
+		(strategy, &static_site),
+	)
+	.await?;
 	let before = super::app_settings(&s.db, application.id).await?;
 	let settings = AppSettings {
 		build_server_id,

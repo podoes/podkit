@@ -17,7 +17,7 @@ use super::nav::{self, NavItem, PlaceGroup};
 use super::view::View;
 use super::{foot, resources};
 use crate::components::{
-	MENU_ITEM, MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator, soon_tag,
+	MENU_ITEM, MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator,
 	team_mark, user_avatar,
 };
 use crate::extract::TeamCtx;
@@ -88,10 +88,7 @@ fn link<'a>(item: &'a NavItem, current: bool, tips: &mut Tips, extra: &Markup) -
 	let id = tips.next();
 	let link = Link::new(item.label, &item.href)
 		.mark(mark(item.icon))
-		.badge(html! {
-			(extra)
-			@if item.soon { (soon_tag()) }
-		})
+		.badge(extra.clone())
 		.actions(tip(&id, item.label))
 		.attr("interestfor", &id);
 	if current { link.current() } else { link }
@@ -307,10 +304,7 @@ fn place_group<'a>(
 		[only] => {
 			let link = Link::new(only.label, &only.href)
 				.mark(icon(group.icon))
-				.badge(html! {
-					(extra)
-					@if only.soon { (soon_tag()) }
-				})
+				.badge(extra.clone())
 				.actions(tip(&id, only.label))
 				.attr("interestfor", &id);
 			into.item(if is_current(only) {
@@ -342,9 +336,7 @@ fn place_group<'a>(
 					.class("ui-place-group")
 					.attr("data-preserve-attr", "open"),
 				|folder, item| {
-					let link = Link::new(item.label, &item.href).badge(html! {
-						@if item.soon { (soon_tag()) }
-					});
+					let link = Link::new(item.label, &item.href);
 					folder.item(if is_current(item) {
 						link.current()
 					} else {

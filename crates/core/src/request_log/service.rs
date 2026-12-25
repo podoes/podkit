@@ -157,6 +157,8 @@ pub async fn view(
 
 /// What a save sets.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "RequestLogSettingsInput"))]
 pub struct SettingsInput {
 	pub enabled: bool,
 	#[serde(default = "default_retention")]
@@ -271,6 +273,7 @@ pub async fn update(
 
 /// What a search asks. Every set filter must hold.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Filter {
 	/// `5xx` or `5`.
 	#[serde(default)]

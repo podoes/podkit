@@ -17,6 +17,7 @@ use super::{Kind, MAX_POINTS, Point, Range, downsample, mean, mean_i64};
 /// when it is routed, the database ones only when it is a database, and so on. `at` is unix
 /// seconds; rates are per second.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ExtPoint {
 	pub at: i64,
 	pub req_rate: Option<f64>,

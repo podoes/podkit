@@ -24,13 +24,60 @@ use crate::previews::{self, Pin};
 use crate::servers::Server;
 use crate::state::AppState;
 use crate::{
-	deployments, env_vars, links, networks, predeploy, registries, scope, shared_env, uploads,
-	volumes,
+	deployments, env_vars, links, networks, policies, predeploy, registries, scope, shared_env,
+	uploads, volumes,
 };
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
 define_db_failure!(pub(super) db_failure, "deploy job database error");
+
+/// What a later re-run of this deployment's container may keep.
+async fn remember(
+	state: &AppState,
+	deployment: DeploymentId,
+	spec: &DeploySpec,
+	origin: &[String],
+) -> Result<(), sqlx::Error> {
+	let facts = policies::ran(&state.db, spec, Some(origin)).await?;
+	policies::origin::record_facts(&state.db, deployment, &facts).await
+}
+
+/// Pulls `pin`, the digest that ran, instead of the tag the application names now. The
+/// application's registry login goes only to its own registry.
+fn pin_image(spec: &mut DeploySpec, pin: Option<&str>, set: Option<&str>) {
+	let (
+		Some(pin),
+		Source::Image {
+			reference,
+			auth,
+			pull: true,
+		},
+	) = (pin, &mut spec.source)
+	else {
+		return;
+	};
+	if !set.is_some_and(|set| policies::origin::same_registry(set, pin)) {
+		*auth = None;
+	}
+	pin.clone_into(reference);
+}
+
+/// Whether `deployment` puts back what this application already ran, and whether it is a
+/// move or a failover doing so.
+async fn is_rerun(db: &sqlx::PgPool, deployment: &Deployment) -> Result<(bool, bool), sqlx::Error> {
+	sqlx::query_as(
+		"SELECT d.predeploy IS NOT DISTINCT FROM 'skip' OR EXISTS (SELECT 1 FROM deployments e
+				WHERE e.application_id = d.application_id AND e.image_tag = d.image_tag
+					AND e.id <> d.id
+					AND (e.status IN ('running', 'stopped') OR e.deployed_config IS NOT NULL)),
+			d.predeploy IS NOT DISTINCT FROM 'skip'
+		FROM deployments d WHERE d.id = $1",
+	)
+	.bind(deployment.id.0)
+	.fetch_one(db)
+	.await
+}
 
 /// Runs one Deploy job. Every `Err` is mapped onto the deployment row by
 /// the worker (`jobs::fail_target`), so this only moves the row through
@@ -61,6 +108,28 @@ pub async fn run(
 
 	refuse_starter(state, team, deployment.id).await?;
 
+	// Putting back what already ran keeps what it ran with, whatever the policy rules say
+	// now: an image that ran here before, or a move or failover. Both are decided before the
+	// build, which names an image.
+	let (rerun, moved) = is_rerun(&state.db, &deployment)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let origin = policies::origin::of(&state.db, &application, &deployment, moved)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	policies::origin::record(&state.db, deployment.id, &origin.facts)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	// What a re-run goes back to is read before this deployment names an image of its own.
+	let keep = if rerun {
+		Some(
+			policies::origin::ran_before(&state.db, &deployment, &origin.facts)
+				.await
+				.map_err(|e| db_failure(&e))?,
+		)
+	} else {
+		None
+	};
 	// Decided before the build, which names an image for a deployment that had none.
 	let runs_predeploy = predeploy::applies(
 		&state.db,
@@ -94,6 +163,7 @@ pub async fn run(
 				&plan,
 				cancel,
 				log,
+				rerun,
 			)
 			.await?;
 		} else {
@@ -112,6 +182,11 @@ pub async fn run(
 	if runs_predeploy {
 		spec.predeploy = configured.clone().spec();
 	}
+	pin_image(
+		&mut spec,
+		origin.pin.as_deref(),
+		application.image.as_deref(),
+	);
 	for note in &notes {
 		log.push(proto::Stream::System, note).await;
 	}
@@ -137,7 +212,12 @@ pub async fn run(
 		*path = at;
 		_staged = Some(guard);
 	}
-	let admitted = crate::quotas::guard::deploy(&state.db, team, &spec)
+	let admitted =
+		crate::quotas::guard::app(&state.db, team, &spec, &origin.facts, keep.as_deref()).await;
+	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
+	// Only an admitted deploy changes who may reach a preview: a refused one leaves it as it
+	// was. The spec already carries the rules that are written here.
+	previews::protect_again(state, application.id)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
@@ -215,6 +295,12 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
+				if let Err(e) = remember(state, deployment.id, &spec, &origin.facts).await {
+					warn!(
+						deployment = deployment.id.0,
+						"failed to keep what the policies saw run: {e}"
+					);
+				}
 				record_running(state, team, &application, &deployment, &spec, &configured).await;
 				return Ok(());
 			}
@@ -435,6 +521,7 @@ async fn build_elsewhere(
 	plan: &builds::Plan,
 	cancel: &CancellationToken,
 	log: &mut JobLog,
+	rerun: bool,
 ) -> Result<(), JobFailure> {
 	let builder = scope::server(&state.db, team, plan.server)
 		.await
@@ -499,9 +586,12 @@ async fn build_elsewhere(
 		},
 		upload,
 	};
-	let admitted = crate::quotas::guard::build(&state.db, team, &request)
-		.await
-		.map_err(|e| failed(e.to_string()))?;
+	let admitted = if rerun {
+		crate::quotas::guard::rebuild(&state.db, team, &request).await
+	} else {
+		crate::quotas::guard::build(&state.db, team, &request).await
+	};
+	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
 	let (image, commit_sha) =
 		builds::delivery::build(&builder_client, admitted, cancel, log).await?;
 	drop(slot);

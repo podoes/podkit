@@ -48,6 +48,7 @@ pub const HIDDEN_NAME: &str = "podkit container";
 
 /// The resource a podkit container runs, with its names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Owner {
 	/// `application`, `database`, `model` or `stack`.
 	pub kind: String,
@@ -60,6 +61,7 @@ pub struct Owner {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ContainerView {
 	pub id: String,
 	/// [`HIDDEN_NAME`] for another team's.
@@ -78,6 +80,8 @@ pub struct ContainerView {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ServersHostListing"))]
 pub struct Listing {
 	/// Whose Podman the agent reads.
 	pub user: Option<String>,
@@ -140,26 +144,18 @@ async fn owners(
 	db: &PgPool,
 	containers: &[HostContainer],
 ) -> Result<HashMap<(String, i64), Owner>, sqlx::Error> {
-	let ids = |kind: &str| -> Vec<i64> {
-		containers
-			.iter()
-			.filter_map(|c| c.managed.as_ref()?.resource.as_ref())
-			.filter(|r| r.kind == kind)
-			.map(|r| r.id)
-			.collect()
-	};
+	let (kinds, ids): (Vec<&str>, Vec<i64>) = containers
+		.iter()
+		.filter_map(|c| c.managed.as_ref()?.resource.as_ref())
+		.map(|r| (r.kind.as_str(), r.id))
+		.unzip();
 	let rows: Vec<(String, i64, String, i64, String, i64, String)> = sqlx::query_as(
-		"SELECT r.kind, r.id, r.name, p.id, p.name, t.id, t.name FROM (
-			SELECT 'application' AS kind, id, name::text, project_id FROM applications WHERE id = ANY($1)
-			UNION ALL SELECT 'database', id, name::text, project_id FROM databases WHERE id = ANY($2)
-			UNION ALL SELECT 'model', id, name::text, project_id FROM models WHERE id = ANY($3)
-			UNION ALL SELECT 'stack', id, name::text, project_id FROM stacks WHERE id = ANY($4)
-		) r JOIN projects p ON p.id = r.project_id JOIN teams t ON t.id = p.team_id",
+		"SELECT r.kind, r.id, r.name, p.id, p.name, t.id, t.name FROM project_resources r
+		JOIN projects p ON p.id = r.project_id JOIN teams t ON t.id = p.team_id
+		WHERE (r.kind, r.id) IN (SELECT * FROM UNNEST($1::text[], $2::bigint[]))",
 	)
-	.bind(ids("application"))
-	.bind(ids("database"))
-	.bind(ids("model"))
-	.bind(ids("stack"))
+	.bind(kinds)
+	.bind(ids)
 	.fetch_all(db)
 	.await?;
 	Ok(rows
@@ -508,6 +504,26 @@ mod tests {
 			team_id: team,
 			team_name: "Acme".to_owned(),
 		}
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn a_bucket_container_is_owned_by_its_team(db: PgPool) {
+		let sql = include_str!("../tests/rich.sql").replace(":password", "x");
+		sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+			.execute(&db)
+			.await
+			.unwrap();
+		let mut bucket = container("podkit-bucket-1-1", true);
+		bucket.managed = Some(Managed {
+			resource: Some(proto::ResourceRef {
+				kind: "bucket".to_owned(),
+				id: 1,
+				service: None,
+			}),
+		});
+		let found = owners(&db, &[bucket]).await.unwrap();
+		let owner = &found[&("bucket".to_owned(), 1)];
+		assert_eq!((owner.name.as_str(), owner.team_id), ("assets", 1));
 	}
 
 	#[test]

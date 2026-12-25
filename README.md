@@ -99,6 +99,7 @@ Running an instance:
 - [Administering the instance](docs/administration.md): the administrator, handing the role over, suspending and deleting people and teams.
 - [Where a request comes from](docs/trusted-proxies.md): `TRUSTED_PROXIES` behind a reverse proxy.
 - [Where podkit may send requests](docs/outbound.md): the policy for webhooks, imports and other outbound calls.
+- [Policies](docs/policies.md): rules that stop what may not be deployed, such as public database ports or images from unknown registries.
 - [Networks](docs/networks.md): per-environment networks, attaching resources, migrating a server.
 - [Outbound limits for limited teams](docs/abuse-limits.md), the [server firewall](docs/firewall.md) and [private access with Tailscale](docs/tailscale.md).
 - [Server health](docs/server-health.md): suspect, down and recovering, and the private address.

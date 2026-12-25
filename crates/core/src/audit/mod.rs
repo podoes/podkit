@@ -33,6 +33,7 @@ pub const MASK: &str = "•••";
 
 /// How the actor reached podkit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum ActorKind {
 	/// A person with a session.
@@ -212,14 +213,7 @@ impl Ctx {
 /// [`system`] for work in a project, whose team is looked up. `None` when the project is
 /// gone.
 pub async fn system_in_project(db: &sqlx::PgPool, project: ProjectId) -> Option<Ctx> {
-	let team = sqlx::query_scalar!(
-		r#"SELECT team_id AS "team_id: TeamId" FROM projects WHERE id = $1"#,
-		project as ProjectId
-	)
-	.fetch_optional(db)
-	.await
-	.ok()
-	.flatten()?;
+	let team = crate::projects::team_of(db, project).await.ok().flatten()?;
 	Some(system(team))
 }
 

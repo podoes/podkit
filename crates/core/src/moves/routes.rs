@@ -22,28 +22,29 @@ use crate::error::AppResult;
 use crate::ids::{
 	ApplicationId, BackupTargetId, DeploymentId, DrainId, MoveId, ProjectId, ServerId, TeamId,
 };
+use crate::openapi::api;
 use crate::servers::{Server, ServerStatus};
 use crate::state::AppState;
 
 /// Mounted at `…/applications/{application_id}/move`.
 pub fn app_router() -> Router<AppState> {
-	Router::new().route("/", get(plan).post(start))
+	Router::new().route("/", get(api!(plan)).post(api!(start => .status(202))))
 }
 
 /// Mounted at `…/applications/{application_id}/moves`.
 pub fn history_router() -> Router<AppState> {
-	Router::new().route("/", get(history))
+	Router::new().route("/", get(api!(history)))
 }
 
 /// Mounted at `/teams/{team_id}/servers/{server_id}/drain`.
 pub fn server_router() -> Router<AppState> {
-	Router::new().route("/", get(drain_plan).post(drain))
+	Router::new().route("/", get(api!(drain_plan)).post(api!(drain => .status(202))))
 }
 
 /// Mounted at `/teams/{team_id}/servers/{server_id}/undrain`: a `POST`, so an API token needs
 /// the `write` scope for it, as for draining, not `delete`.
 pub fn undrain_router() -> Router<AppState> {
-	Router::new().route("/", post(undrain))
+	Router::new().route("/", post(api!(undrain)))
 }
 
 fn rfc3339(t: OffsetDateTime) -> String {
@@ -52,6 +53,7 @@ fn rfc3339(t: OffsetDateTime) -> String {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ServerRef {
 	pub id: ServerId,
 	pub name: String,
@@ -72,6 +74,7 @@ impl ServerRef {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct VerdictResponse {
 	pub movable: bool,
 	pub method: Method,
@@ -99,6 +102,7 @@ impl From<&Verdict> for VerdictResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct CandidateResponse {
 	pub server: ServerRef,
 	#[serde(flatten)]
@@ -115,6 +119,7 @@ impl From<&Candidate> for CandidateResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DestinationResponse {
 	pub id: BackupTargetId,
 	pub name: String,
@@ -130,6 +135,7 @@ impl From<&Destination> for DestinationResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct MoveResponse {
 	pub id: MoveId,
 	pub application_id: ApplicationId,
@@ -171,6 +177,7 @@ impl From<&Move> for MoveResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct MovePlanResponse {
 	pub application_id: ApplicationId,
 	/// Where it runs now.
@@ -201,6 +208,7 @@ impl From<&Plan> for MovePlanResponse {
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
 struct PlanQuery {
 	/// Judge volume moves as if this destination were picked.
@@ -227,6 +235,7 @@ async fn plan(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct MoveRequest {
 	server_id: ServerId,
 	/// Needed when the application has volumes: their data is copied through it.
@@ -268,6 +277,7 @@ async fn history(
 // --- drains -----------------------------------------------------------------------------------
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct FoundResponse {
 	#[serde(flatten)]
 	pub item: Item,
@@ -286,6 +296,7 @@ impl From<&Found> for FoundResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DrainResponse {
 	pub id: DrainId,
 	pub server_id: ServerId,
@@ -317,6 +328,7 @@ impl From<&Drain> for DrainResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DrainPlanResponse {
 	pub server: ServerRef,
 	pub draining_since: Option<String>,
@@ -349,6 +361,7 @@ impl From<&DrainPlan> for DrainPlanResponse {
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
 struct DrainQuery {
 	target_server_id: Option<ServerId>,
@@ -375,6 +388,7 @@ async fn drain_plan(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DrainRequest {
 	target_server_id: ServerId,
 	#[serde(default)]
@@ -402,6 +416,7 @@ async fn drain(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UndrainResponse {
 	server_id: ServerId,
 	draining: bool,

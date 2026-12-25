@@ -40,7 +40,9 @@ pub struct DeployInput {
 
 /// What a template became.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "TemplatesKind"))]
 pub enum Kind {
 	/// An image application.
 	Application,
@@ -51,6 +53,7 @@ pub enum Kind {
 /// The outcome of a deploy. Carries no credentials: only the variables that
 /// are not secret.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Deployed {
 	/// What was created.
 	pub kind: Kind,

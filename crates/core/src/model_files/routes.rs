@@ -12,17 +12,20 @@ use super::{ModelFile, ModelFileStatus};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ModelFileId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{model_file_id}", get(show).delete(remove))
-		.route("/{model_file_id}/retry", post(retry))
-		.route("/{model_file_id}/cancel", post(cancel))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{model_file_id}", get(api!(show)).delete(api!(remove)))
+		.route("/{model_file_id}/retry", post(api!(retry)))
+		.route("/{model_file_id}/cancel", post(api!(cancel)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ModelFilesCreateRequest"))]
 struct CreateRequest {
 	server_id: ServerId,
 	/// Hugging Face repo id, `owner/name`.
@@ -39,6 +42,7 @@ struct CreateRequest {
 
 /// The HF token is not here and never was: it is not part of the row.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ModelFileResponse {
 	id: ModelFileId,
 	server_id: ServerId,
@@ -74,6 +78,8 @@ impl From<ModelFile> for ModelFileResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ModelFilesDeleteResponse"))]
 struct DeleteResponse {
 	id: ModelFileId,
 }

@@ -151,6 +151,12 @@ pub async fn create(
 	let db = &s.db;
 	authorize(db, user, team, Action::Create, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
+	let publishes = crate::policies::service::Exposure {
+		publishes: true,
+		..crate::policies::service::Exposure::default()
+	};
+	crate::policies::service::check_exposure(&mut *db.acquire().await?, team, app.id, publishes)
+		.await?;
 
 	let dns_provider = input.dns_provider;
 	let hostname = input.hostname.to_ascii_lowercase();

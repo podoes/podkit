@@ -10,6 +10,7 @@ use super::BackupTarget;
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{BackupTargetId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub mod service;
@@ -18,11 +19,12 @@ pub(crate) use service::list_for_team;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{target_id}", delete(remove))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{target_id}", delete(api!(remove)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateTargetRequest {
 	name: String,
 	endpoint: String,
@@ -38,6 +40,7 @@ struct CreateTargetRequest {
 
 /// No `secret_access_key`: it round-trips out exactly once, at write time.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TargetResponse {
 	id: BackupTargetId,
 	name: String,
@@ -67,6 +70,7 @@ impl From<&BackupTarget> for TargetResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeleteTargetResponse {
 	id: BackupTargetId,
 }

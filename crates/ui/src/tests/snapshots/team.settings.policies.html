@@ -3,98 +3,294 @@
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Policies</h1>
-<p class="ui-lede">Rules every project in alice will follow.</p>
+<p class="ui-lede">Rules every project in alice follows. Instance rules come from the podkit admin and can't be loosened here.</p>
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-later" role="note">
-<span class="ui-later-tag">Coming later</span>
-<div class="ui-later-body">
-<p>Policies are rules every project in the team follows. None of these is enforced yet: nothing you do is blocked by them.</p>
-</div>
-</div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">Planned rules</h2>
+<h2 class="cn-card-title">Rules</h2>
 </div>
 </div>
-<div class="cn-table cn-table-stacked">
+<div class="cn-card-body">
+<div data-ui="table" id="policy-rules" role="region" aria-label="Policy rules" tabindex="0" class="cn-table cn-table-stacked">
 <table>
-<caption class="ui-visually-hidden">Planned rules, none of them enforced</caption>
+<caption class="cn-sr">Policy rules</caption>
 <thead>
 <tr>
 <th scope="col">Rule</th>
+<th scope="col">Scope</th>
 <th scope="col">State</th>
+<th scope="col">
+</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<th scope="row" class="ui-rule">
+<th scope="row">
+<div class="ui-rule">
 <code>no_public_database_ports</code>
-<small>Databases are never published on a host port.</small>
+<small>Databases are never published on a host port, and buckets are never public.</small>
+</div>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/policies?edit=no_public_database_ports" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit no_public_database_ports">
+<span>Edit</span>
+</a>
 </td>
 </tr>
 <tr>
-<th scope="row" class="ui-rule">
+<th scope="row">
+<div class="ui-rule">
 <code>allowed_registries</code>
-<small>Images only from a list you keep.</small>
+<small>Images only from the allowed list.</small>
+</div>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/policies?edit=allowed_registries" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit allowed_registries">
+<span>Edit</span>
+</a>
 </td>
 </tr>
 <tr>
-<th scope="row" class="ui-rule">
+<th scope="row">
+<div class="ui-rule">
+<code>allowed_git_hosts</code>
+<small>Git repositories only from the allowed hosts.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/policies?edit=allowed_git_hosts" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit allowed_git_hosts">
+<span>Edit</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
+<code>no_privileged_container_options</code>
+<small>No added capabilities and no mounted folders of the server.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/policies?edit=no_privileged_container_options" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit no_privileged_container_options">
+<span>Edit</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
 <code>require_access_rules_on_public_apps</code>
-<small>A public app needs an access rule or an IP list.</small>
+<small>A public app needs basic auth or an IP allow list.</small>
+</div>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>max_replicas</code>
-<small>No app above a number of replicas you set.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>sandbox_full_egress</code>
-<small>Sandboxes may not have full egress without an Owner.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/policies?edit=require_access_rules_on_public_apps" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit require_access_rules_on_public_apps">
+<span>Edit</span>
+</a>
 </td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">How a blocked deploy will read</h2>
-<p class="cn-card-text">An example of the message, shown where you create the thing. It is not a real block.</p>
+<h2 class="cn-card-title">Violations</h2>
+<p class="cn-card-text">Each of these keeps running. Its next deploy is refused until it follows the rule.</p>
 </div>
 </div>
 <div class="cn-card-body">
-<div data-ui="notice" role="status" class="cn-notice cn-notice-info">
-<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-<circle cx="12" cy="12" r="10"/>
-<path d="M12 16v-4"/>
-<path d="M12 8h.01"/>
-</svg>
-<div class="cn-notice-text">
-<p>
-<strong>Can't deploy this image</strong>
-</p>
-<p>Blocked by team policy <strong>allowed_registries</strong>: the image's registry is not on the list. Ask an Owner to add it, or push the image to a registry that is.</p>
+<p class="cn-help">Nothing breaks a rule.</p>
+<div class="flex flex-col gap-4">
 </div>
 </div>
-<p class="cn-help">A rule set by the podkit administrator will say so, and a team cannot loosen it.</p>
+</div>
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Exceptions</h2>
+<p class="cn-card-text">A rule lifted for one resource by the podkit admin.</p>
+</div>
+</div>
+<div class="cn-card-body">
+<p class="cn-help">There are none.</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Policies</h1>
+<p class="ui-lede">Rules every project in alice follows. Instance rules come from the podkit admin and can't be loosened here.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Rules</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="table" id="policy-rules" role="region" aria-label="Policy rules" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Policy rules</caption>
+<thead>
+<tr>
+<th scope="col">Rule</th>
+<th scope="col">Scope</th>
+<th scope="col">State</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-rule">
+<code>no_public_database_ports</code>
+<small>Databases are never published on a host port, and buckets are never public.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
+<code>allowed_registries</code>
+<small>Images only from the allowed list.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
+<code>allowed_git_hosts</code>
+<small>Git repositories only from the allowed hosts.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
+<code>no_privileged_container_options</code>
+<small>No added capabilities and no mounted folders of the server.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
+<code>require_access_rules_on_public_apps</code>
+<small>A public app needs basic auth or an IP allow list.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Violations</h2>
+<p class="cn-card-text">Each of these keeps running. Its next deploy is refused until it follows the rule.</p>
+</div>
+</div>
+<div class="cn-card-body">
+<p class="cn-help">Nothing breaks a rule.</p>
+<div class="flex flex-col gap-4">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Exceptions</h2>
+<p class="cn-card-text">A rule lifted for one resource by the podkit admin.</p>
+</div>
+</div>
+<div class="cn-card-body">
+<p class="cn-help">There are none.</p>
 </div>
 </div>
 </div>
@@ -106,98 +302,152 @@
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Policies</h1>
-<p class="ui-lede">Rules every project in empty will follow.</p>
+<p class="ui-lede">Rules every project in empty follows. Instance rules come from the podkit admin and can't be loosened here.</p>
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-later" role="note">
-<span class="ui-later-tag">Coming later</span>
-<div class="ui-later-body">
-<p>Policies are rules every project in the team follows. None of these is enforced yet: nothing you do is blocked by them.</p>
-</div>
-</div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">Planned rules</h2>
+<h2 class="cn-card-title">Rules</h2>
 </div>
 </div>
-<div class="cn-table cn-table-stacked">
+<div class="cn-card-body">
+<div data-ui="table" id="policy-rules" role="region" aria-label="Policy rules" tabindex="0" class="cn-table cn-table-stacked">
 <table>
-<caption class="ui-visually-hidden">Planned rules, none of them enforced</caption>
+<caption class="cn-sr">Policy rules</caption>
 <thead>
 <tr>
 <th scope="col">Rule</th>
+<th scope="col">Scope</th>
 <th scope="col">State</th>
+<th scope="col">
+</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<th scope="row" class="ui-rule">
+<th scope="row">
+<div class="ui-rule">
 <code>no_public_database_ports</code>
-<small>Databases are never published on a host port.</small>
+<small>Databases are never published on a host port, and buckets are never public.</small>
+</div>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/policies?edit=no_public_database_ports" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit no_public_database_ports">
+<span>Edit</span>
+</a>
 </td>
 </tr>
 <tr>
-<th scope="row" class="ui-rule">
+<th scope="row">
+<div class="ui-rule">
 <code>allowed_registries</code>
-<small>Images only from a list you keep.</small>
+<small>Images only from the allowed list.</small>
+</div>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/policies?edit=allowed_registries" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit allowed_registries">
+<span>Edit</span>
+</a>
 </td>
 </tr>
 <tr>
-<th scope="row" class="ui-rule">
+<th scope="row">
+<div class="ui-rule">
+<code>allowed_git_hosts</code>
+<small>Git repositories only from the allowed hosts.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/policies?edit=allowed_git_hosts" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit allowed_git_hosts">
+<span>Edit</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
+<code>no_privileged_container_options</code>
+<small>No added capabilities and no mounted folders of the server.</small>
+</div>
+</th>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
+</td>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
+</td>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/policies?edit=no_privileged_container_options" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit no_privileged_container_options">
+<span>Edit</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-rule">
 <code>require_access_rules_on_public_apps</code>
-<small>A public app needs an access rule or an IP list.</small>
+<small>A public app needs basic auth or an IP allow list.</small>
+</div>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Team</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>max_replicas</code>
-<small>No app above a number of replicas you set.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="State">
+<span data-ui="badge" class="cn-badge cn-badge-plain">Off</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>sandbox_full_egress</code>
-<small>Sandboxes may not have full egress without an Owner.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/policies?edit=require_access_rules_on_public_apps" class="cn-button cn-button-ghost cn-button-sm" aria-label="Edit require_access_rules_on_public_apps">
+<span>Edit</span>
+</a>
 </td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">How a blocked deploy will read</h2>
-<p class="cn-card-text">An example of the message, shown where you create the thing. It is not a real block.</p>
+<h2 class="cn-card-title">Violations</h2>
+<p class="cn-card-text">Each of these keeps running. Its next deploy is refused until it follows the rule.</p>
 </div>
 </div>
 <div class="cn-card-body">
-<div data-ui="notice" role="status" class="cn-notice cn-notice-info">
-<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-<circle cx="12" cy="12" r="10"/>
-<path d="M12 16v-4"/>
-<path d="M12 8h.01"/>
-</svg>
-<div class="cn-notice-text">
-<p>
-<strong>Can't deploy this image</strong>
-</p>
-<p>Blocked by team policy <strong>allowed_registries</strong>: the image's registry is not on the list. Ask an Owner to add it, or push the image to a registry that is.</p>
+<p class="cn-help">Nothing breaks a rule.</p>
+<div class="flex flex-col gap-4">
 </div>
 </div>
-<p class="cn-help">A rule set by the podkit administrator will say so, and a team cannot loosen it.</p>
+</div>
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Exceptions</h2>
+<p class="cn-card-text">A rule lifted for one resource by the podkit admin.</p>
+</div>
+</div>
+<div class="cn-card-body">
+<p class="cn-help">There are none.</p>
 </div>
 </div>
 </div>

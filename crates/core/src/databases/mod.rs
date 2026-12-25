@@ -28,8 +28,10 @@ pub const NAME_CONSTRAINT: &str = "databases_project_id_name_key";
 
 /// [`proto::Engine`] as a `VARCHAR` column, in the same `snake_case` spelling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesEngineKind"))]
 pub enum EngineKind {
 	Postgres,
 	Mysql,
@@ -50,6 +52,7 @@ impl From<EngineKind> for Engine {
 
 /// Lifecycle state of a database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum DatabaseStatus {
@@ -172,6 +175,8 @@ pub fn internal_url(secrets: &SecretBox, database: &Database) -> Result<String, 
 
 /// Fields needed to insert a new database row.
 pub struct NewDatabase {
+	/// The policy check of what the row asks for.
+	pub cleared: crate::policies::Cleared,
 	pub id: DatabaseId,
 	pub project_id: ProjectId,
 	/// Must belong to `project_id`; the composite foreign key enforces it.
@@ -188,6 +193,8 @@ pub struct NewDatabase {
 
 /// Full replacement of the editable settings.
 pub struct SettingsUpdate {
+	/// The policy check of what the row asks for.
+	pub cleared: crate::policies::Cleared,
 	pub public_port: Option<i32>,
 	pub memory_limit_mb: Option<i32>,
 	pub cpu_limit: Option<f32>,

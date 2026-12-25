@@ -63,6 +63,14 @@ let
       nftables
       jq
     ];
+    # Docker Hub limits anonymous pulls per address, and CI runners share theirs. Podman asks
+    # Docker Hub itself for what the mirror lacks.
+    environment.etc."containers/registries.conf.d/50-docker-hub-mirror.conf".text = ''
+      [[registry]]
+      location = "docker.io"
+      [[registry.mirror]]
+      location = "mirror.gcr.io"
+    '';
     users.users.podkit = {
       isNormalUser = true;
       uid = 1000;

@@ -51,6 +51,7 @@ const MAX_CLIENTS: i32 = 10_000;
 const AUTH_TIMEOUT: Duration = Duration::from_secs(90);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum PoolMode {
@@ -87,6 +88,7 @@ pub struct Pooler {
 
 /// The settings the API and the pages show; no secret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PoolerView {
 	pub mode: PoolMode,
 	pub pool_size: i32,
@@ -117,6 +119,7 @@ impl From<&Pooler> for PoolerView {
 
 /// What a `PUT` sets; a field left out takes its default.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PoolerInput {
 	#[serde(default)]
 	pub mode: PoolMode,
@@ -468,14 +471,16 @@ async fn deploy(
 	client: &AgentClient,
 ) -> AppResult<()> {
 	let spec = spec(s, instance_id, database, pooler, password).await?;
-	let team = crate::quotas::service::team_of_project(&s.db, database.project_id)
+	let team = crate::projects::team_of(&s.db, database.project_id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
-	let admitted = crate::quotas::guard::deploy(&s.db, team, &spec).await?;
+	// As the database's own container: what it last ran with is kept.
+	let admitted = crate::quotas::guard::rerun(&s.db, team, &spec).await?;
 	let mut events = client.deploy(admitted).await?;
 	while let Some(event) = events.next().await {
 		match event? {
 			Event::Deployed { container_id, .. } => {
+				crate::policies::ran(&s.db, &spec, None).await?;
 				set_container(
 					&s.db,
 					database.id,
@@ -687,6 +692,12 @@ pub async fn configure(
 	super::service::validate_public_port(s, input.public_port)?;
 	let existing = find(&s.db, id).await?;
 	let was_enabled = existing.as_ref().is_some_and(|p| p.enabled);
+	let published = existing
+		.as_ref()
+		.filter(|p| p.enabled)
+		.and_then(|p| p.public_port);
+	let _cleared =
+		super::service::check_port(s, team, Some(id), (published, input.public_port)).await?;
 	let needs = if was_enabled {
 		Vec::new()
 	} else {

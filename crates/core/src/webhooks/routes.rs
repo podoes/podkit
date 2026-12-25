@@ -13,14 +13,32 @@ use crate::applications::SourceKind;
 use crate::autodeploy::engine::{Outcome, Push};
 use crate::error::{AppResult, ServerError};
 use crate::ids::ApplicationId;
+use crate::openapi::api;
 use crate::state::AppState;
 use crate::{applications, autodeploy, deployments};
 
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+/// What a push came to: a deployment, or why none was made yet; empty when queued.
+struct WebhookAnswer {
+	#[serde(skip_serializing_if = "Option::is_none")]
+	deployment: Option<i64>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	held: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	preview: Option<bool>,
+}
+
 pub fn router() -> Router<AppState> {
-	Router::new().route("/deploy/{application_id}", post(deploy))
+	Router::new().route(
+		"/deploy/{application_id}",
+		post(api!(opaque deploy => .json::<WebhookAnswer>().status(202).also::<Ignored>(200))),
+	)
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "WebhooksIgnored"))]
 struct Ignored {
 	ignored: bool,
 	#[serde(skip_serializing_if = "Option::is_none")]

@@ -134,6 +134,7 @@ pub fn columns(engine: Engine, schema: &str, name: &str) -> AppResult<String> {
 
 /// Where a page of rows starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub enum Start {
 	First,
 	/// The rows after this primary key.

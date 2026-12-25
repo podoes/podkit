@@ -15,23 +15,25 @@ use super::{Level, QuotaKind};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::TeamId;
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Mounted at `/api/v1/teams/{team_id}/usage`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(usage))
-		.route("/history", get(history))
-		.route("/export", get(export))
-		.route("/limits", axum::routing::put(set_limits))
+		.route("/", get(api!(usage)))
+		.route("/history", get(api!(history)))
+		.route("/export", get(api!(opaque export => .download("text/csv"))))
+		.route("/limits", axum::routing::put(api!(set_limits)))
 }
 
 /// Mounted at `/api/v1/instance/quota-defaults`.
 pub fn defaults_router() -> Router<AppState> {
-	Router::new().route("/", get(get_defaults).put(put_defaults))
+	Router::new().route("/", get(api!(get_defaults)).put(api!(put_defaults)))
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct QuotaResponse {
 	/// `applications`, `memory_mb`, ...
 	kind: &'static str,
@@ -50,6 +52,8 @@ struct QuotaResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "QuotasUsageResponse"))]
 struct UsageResponse {
 	/// The month the monthly kinds count, `YYYY-MM`.
 	month: String,
@@ -92,6 +96,7 @@ async fn usage(
 }
 
 #[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct HistoryQuery {
 	/// `hour` (default), `day` or `month`.
 	grain: Option<String>,
@@ -112,6 +117,7 @@ impl HistoryQuery {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct BucketResponse {
 	/// Unix seconds.
 	at: i64,
@@ -185,6 +191,7 @@ async fn export(
 }
 
 #[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct LimitsBody {
 	/// A kind's key and its new limit; `null` removes the limit. Kinds left out stay as they
 	/// are.
@@ -214,6 +221,7 @@ async fn set_limits(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DefaultsResponse {
 	/// Every kind: the limit a new team starts with, `null` for none.
 	limits: BTreeMap<&'static str, Option<i64>>,
@@ -245,6 +253,7 @@ async fn get_defaults(
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ContainerBody {
 	/// Thousandths of a core.
 	cpu_millis: Option<i64>,
@@ -257,6 +266,7 @@ struct ContainerBody {
 }
 
 #[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DefaultsBody {
 	/// A kind's key and its new default; `null` is no limit. Kinds left out stay as they are.
 	#[serde(default)]

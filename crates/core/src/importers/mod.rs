@@ -42,7 +42,9 @@ pub(crate) mod tests;
 
 /// A platform podkit can import from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "ImportersSource"))]
 pub enum Source {
 	Coolify,
 	Dokploy,
@@ -108,7 +110,9 @@ impl std::fmt::Debug for Credentials {
 
 /// What happened to a setting or an object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "ImportersLevel"))]
 pub enum Level {
 	/// A setting podkit has no field for: it was left out.
 	Unmapped,
@@ -120,6 +124,7 @@ pub enum Level {
 
 /// What kind of thing a note, or a row of the parity table, is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ObjectKind {
 	Project,
@@ -165,6 +170,8 @@ impl ObjectKind {
 
 /// One line of the report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ImportersNote"))]
 pub struct Note {
 	pub level: Level,
 	/// What the note is about.
@@ -183,8 +190,29 @@ pub struct Report {
 	pub counts: Counts,
 }
 
+#[cfg(feature = "openapi")]
+impl schemars::JsonSchema for Report {
+	fn schema_name() -> std::borrow::Cow<'static, str> {
+		"ImportReport".into()
+	}
+
+	fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+		schemars::json_schema!({
+			"type": "object",
+			"properties": {
+				"notes": generator.subschema_for::<Vec<Note>>(),
+				"counts": generator.subschema_for::<Counts>(),
+				"parity": generator.subschema_for::<Vec<Parity>>(),
+				"score_percent": generator.subschema_for::<u32>(),
+			},
+			"required": ["notes", "counts", "parity", "score_percent"],
+		})
+	}
+}
+
 /// How one kind of object fared: made, left out whole, or imported without some setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Parity {
 	pub kind: ObjectKind,
 	pub mapped: usize,
@@ -205,6 +233,8 @@ impl Serialize for Report {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ImportersCounts"))]
 pub struct Counts {
 	pub projects: usize,
 	pub environments: usize,

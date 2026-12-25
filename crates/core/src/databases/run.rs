@@ -135,11 +135,12 @@ pub(crate) async fn provision(
 	.map_err(|e| db_failure(&e))?;
 
 	let spec = full_spec(state, job.id.0, database).await?;
-	let team = crate::quotas::service::team_of_project(&state.db, database.project_id)
+	let team = crate::projects::team_of(&state.db, database.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the database's project no longer exists"))?;
-	let admitted = crate::quotas::guard::deploy(&state.db, team, &spec)
+	// What it last ran with is kept, whatever the rules say now; a new port is judged.
+	let admitted = crate::quotas::guard::rerun(&state.db, team, &spec)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
@@ -160,6 +161,9 @@ pub(crate) async fn provision(
 				..
 			})) => {
 				mark_deployed(&state.db, database.id, &container_id, ready)
+					.await
+					.map_err(|e| db_failure(&e))?;
+				crate::policies::ran(&state.db, &spec, None)
 					.await
 					.map_err(|e| db_failure(&e))?;
 				crate::scanning::queue(

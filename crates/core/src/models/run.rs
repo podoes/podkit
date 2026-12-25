@@ -118,11 +118,11 @@ async fn deploy(
 	spec: &DeploySpec,
 ) -> Result<String, JobFailure> {
 	let JobCtx { state, cancel, .. } = *cx;
-	let team = crate::quotas::service::team_of_project(&state.db, model.project_id)
+	let team = crate::projects::team_of(&state.db, model.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the model's project no longer exists"))?;
-	let admitted = crate::quotas::guard::deploy(&state.db, team, spec)
+	let admitted = crate::quotas::guard::rerun(&state.db, team, spec)
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
@@ -144,6 +144,9 @@ async fn deploy(
 				image,
 				..
 			})) => {
+				crate::policies::ran(&state.db, spec, None)
+					.await
+					.map_err(|e| db_failure(&e))?;
 				sqlx::query(
 					"UPDATE models SET container_id = $2, updated_at = NOW() WHERE id = $1",
 				)

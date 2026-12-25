@@ -15,14 +15,15 @@ use super::{Template, Variable};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{EnvironmentId, ModelId, ProjectId, RegistryId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// The gallery: `GET /`, `GET /{id}`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list))
-		.route("/refresh", post(refresh))
-		.route("/{template_id}", get(detail))
+		.route("/", get(api!(list)))
+		.route("/refresh", post(api!(refresh)))
+		.route("/{template_id}", get(api!(detail)))
 }
 
 /// `POST /refresh`: fetch the catalog again. The catalog is the whole instance's, so only
@@ -40,12 +41,14 @@ async fn refresh(
 /// `POST /{id}/deploy`, nested under a project.
 pub fn deploy_router() -> Router<AppState> {
 	Router::new()
-		.route("/{template_id}/deploy", post(deploy))
-		.route("/import", post(import))
-		.route("/import/preview", post(import_preview))
+		.route("/{template_id}/deploy", post(api!(deploy => .status(202))))
+		.route("/import", post(api!(import => .status(202))))
+		.route("/import/preview", post(api!(import_preview)))
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "TemplatesSummary"))]
 struct Summary {
 	id: String,
 	name: String,
@@ -92,18 +95,22 @@ fn summary(l: &Loaded) -> Summary {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ListQuery {
 	q: Option<String>,
 	category: Option<String>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "TemplatesListResponse"))]
 struct ListResponse {
 	templates: Vec<Summary>,
 	categories: Vec<CategoryCount>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CategoryCount {
 	category: &'static str,
 	count: usize,
@@ -135,6 +142,7 @@ async fn list(_user: AuthUser, Query(query): Query<ListQuery>) -> AppResult<Json
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct VariableInfo {
 	pub name: String,
 	/// `input` the user may answer, `domain` a hostname the user may replace,
@@ -151,6 +159,7 @@ pub struct VariableInfo {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ServiceInfo {
 	name: String,
 	image: String,
@@ -160,6 +169,8 @@ struct ServiceInfo {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "TemplatesDetail"))]
 struct Detail {
 	#[serde(flatten)]
 	summary: Summary,
@@ -272,6 +283,7 @@ fn detail_of(l: &Loaded) -> Detail {
 
 /// The two files of a template somebody hands in.
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ImportFiles {
 	/// `template.toml`.
 	template: String,
@@ -280,6 +292,7 @@ struct ImportFiles {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ImportPreview {
 	/// Always `false`: an imported template is not the catalog's.
 	official: bool,
@@ -320,6 +333,8 @@ async fn import_preview(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "TemplatesImportRequest"))]
 struct ImportRequest {
 	#[serde(flatten)]
 	files: ImportFiles,
@@ -367,6 +382,7 @@ async fn import(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeployRequest {
 	server_id: ServerId,
 	#[serde(default)]

@@ -15,7 +15,7 @@ use super::foot;
 use super::nav::{self, NavItem};
 use super::palette;
 use super::view::{self, View};
-use crate::components::{MENU_ITEM, MarkSize, bell, dropdown_menu, icon, soon_tag, team_mark};
+use crate::components::{MENU_ITEM, MarkSize, bell, dropdown_menu, icon, team_mark};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 
@@ -168,7 +168,6 @@ pub fn phone_strip(ctx: &TeamCtx, view: &View) -> Markup {
 					@for item in &pills {
 						a class="ui-pill" href=(item.href) aria-current=[nav::is_on(&view.at, &item.href).then_some("page")] {
 							(item.label)
-							@if item.soon { (soon_tag()) }
 						}
 					}
 				}

@@ -18,6 +18,8 @@ const NAME_INDEX: &str = "roles_team_lower_name";
 
 /// One permission, as the API names it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "MembersRolesGrant"))]
 pub struct Grant {
 	pub action: String,
 	pub resource: String,
@@ -25,6 +27,7 @@ pub struct Grant {
 
 /// A permission a role may hold, with what it means in words.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Grantable {
 	pub action: String,
 	pub resource: String,
@@ -49,6 +52,7 @@ impl RoleDetail {
 
 /// What a person sends to make or change a role.
 #[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct RoleInput {
 	pub name: String,
 	pub permissions: Vec<Grant>,

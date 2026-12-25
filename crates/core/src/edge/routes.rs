@@ -7,10 +7,11 @@ use super::EdgeView;
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ProjectId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-	Router::new().route("/", get(show).put(set))
+	Router::new().route("/", get(api!(show)).put(api!(set)))
 }
 
 async fn show(
@@ -22,6 +23,7 @@ async fn show(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct EdgeRequest {
 	/// The server whose proxy answers the application's custom domains; `null` for its own.
 	server_id: Option<ServerId>,

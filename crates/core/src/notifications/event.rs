@@ -8,6 +8,7 @@ use crate::ids::{EnvironmentId, ProjectId, TeamId};
 /// How serious an event is. A rule's minimum severity filters on it, and quiet hours let
 /// only [`Severity::Critical`] through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
 	Info,
@@ -118,10 +119,12 @@ pub enum EventKind {
 	DatabaseUpgradeSucceeded,
 	/// A database's version upgrade failed and the old version still runs.
 	DatabaseUpgradeFailed,
+	/// A guardrail was set, lifted or taken off.
+	PolicyChanged,
 }
 
 impl EventKind {
-	pub const ALL: [Self; 34] = [
+	pub const ALL: [Self; 35] = [
 		Self::DeploySucceeded,
 		Self::DeployFailed,
 		Self::Rollback,
@@ -156,6 +159,7 @@ impl EventKind {
 		Self::PitrArchiveBehind,
 		Self::DatabaseUpgradeSucceeded,
 		Self::DatabaseUpgradeFailed,
+		Self::PolicyChanged,
 	];
 
 	pub fn as_str(self) -> &'static str {
@@ -194,6 +198,7 @@ impl EventKind {
 			Self::PitrArchiveBehind => "pitr_archive_behind",
 			Self::DatabaseUpgradeSucceeded => "database_upgrade_succeeded",
 			Self::DatabaseUpgradeFailed => "database_upgrade_failed",
+			Self::PolicyChanged => "policy_changed",
 		}
 	}
 
@@ -237,6 +242,7 @@ impl EventKind {
 			Self::PitrArchiveBehind => "WAL archive behind",
 			Self::DatabaseUpgradeSucceeded => "Database upgraded",
 			Self::DatabaseUpgradeFailed => "Database upgrade failed",
+			Self::PolicyChanged => "Policy changed",
 		}
 	}
 
@@ -262,7 +268,9 @@ impl EventKind {
 			| Self::PitrArchiveBehind
 			| Self::CronFailed
 			| Self::CronRecovered => "Backups and jobs",
-			Self::Vulnerability | Self::CertExpiring | Self::SignInLocked => "Security",
+			Self::Vulnerability | Self::CertExpiring | Self::SignInLocked | Self::PolicyChanged => {
+				"Security"
+			}
 			Self::ContainerOom | Self::CrashLoop | Self::ModelCrashed | Self::TailnetFailed => {
 				"Containers and models"
 			}
@@ -282,7 +290,8 @@ impl EventKind {
 			| Self::CronRecovered
 			| Self::UptimeUp
 			| Self::MetricRecovered
-			| Self::DatabaseUpgradeSucceeded => Severity::Info,
+			| Self::DatabaseUpgradeSucceeded
+			| Self::PolicyChanged => Severity::Info,
 			Self::DeployFailed
 			| Self::Rollback
 			| Self::BackupFailed

@@ -32,6 +32,7 @@ pub const SLUG_CONSTRAINT: &str = "models_slug_key";
 
 /// Lifecycle state of a model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum ModelStatus {
@@ -113,6 +114,8 @@ const COLUMNS: &str = "id, project_id, environment_id, server_id, model_files_id
 
 /// Fields needed to insert a new model.
 pub struct NewModel {
+	/// The policy check of the engine's image.
+	pub cleared: crate::policies::Cleared,
 	pub id: ModelId,
 	pub project_id: ProjectId,
 	/// Must belong to `project_id`; the composite foreign key enforces it.

@@ -45,6 +45,7 @@ pub const READY_TIMEOUT_S: u32 = 300;
 
 /// Lifecycle of one drill.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum DrillStatus {

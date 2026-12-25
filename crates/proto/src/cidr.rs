@@ -93,6 +93,36 @@ impl fmt::Display for Cidr {
 	}
 }
 
+/// Whether `ranges` together hold every address of IPv4, or every address of IPv6: an allow
+/// list like that keeps nobody of that family out.
+#[must_use]
+pub fn covers_all(ranges: &[Cidr]) -> bool {
+	[(false, 32u8), (true, 128)].into_iter().any(|(v6, bits)| {
+		let last = u128::MAX >> (128 - bits);
+		let mut spans: Vec<(u128, u128)> = ranges
+			.iter()
+			.filter(|r| r.0.v6 == v6)
+			.map(|r| {
+				let host = last.checked_shr(u32::from(r.0.prefix)).unwrap_or(0);
+				(r.0.addr, r.0.addr | host)
+			})
+			.collect();
+		spans.sort_unstable();
+		// The first address no span seen so far holds.
+		let mut next = 0;
+		for (first, end) in spans {
+			if first > next {
+				return false;
+			}
+			if end == last {
+				return true;
+			}
+			next = next.max(end + 1);
+		}
+		false
+	})
+}
+
 /// The ranges Traefik's allow list gets for `allow` minus `deny`: with an empty `allow`,
 /// every address. Ranges are merged away when another one holds them.
 ///

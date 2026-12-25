@@ -10,24 +10,10 @@ pub struct NavItem {
 	pub label: &'static str,
 	pub href: String,
 	pub icon: &'static str,
-	/// The page is a preview of something that is coming later.
-	pub soon: bool,
 }
 
 pub fn item(label: &'static str, href: String, icon: &'static str) -> NavItem {
-	NavItem {
-		label,
-		href,
-		icon,
-		soon: false,
-	}
-}
-
-fn soon(label: &'static str, href: String, icon: &'static str) -> NavItem {
-	NavItem {
-		soon: true,
-		..item(label, href, icon)
-	}
+	NavItem { label, href, icon }
 }
 
 /// A collapsible group of a place's sidebar ("Connections", "Scale").
@@ -113,7 +99,7 @@ pub fn settings_groups(ctx: &TeamCtx) -> Vec<PlaceGroup> {
 	if can(Resource::Membership) {
 		team.push(item("Members", to("/members"), "users"));
 	}
-	team.push(soon("Policies", to("/settings/policies"), "shield"));
+	team.push(item("Policies", to("/settings/policies"), "shield"));
 	team.push(item(
 		"Single sign-on",
 		to("/settings/authentication"),

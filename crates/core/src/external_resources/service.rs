@@ -24,6 +24,7 @@ fn validation(message: impl Into<String>) -> ServerError {
 
 /// A variable to set. `value` is the literal, or the secret reference.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct VarInput {
 	pub key: String,
 	#[serde(default)]
@@ -32,6 +33,7 @@ pub struct VarInput {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct NewExternal {
 	/// The project's first when `None`.
 	#[serde(default)]
@@ -46,7 +48,9 @@ pub struct NewExternal {
 
 /// What to change. A resource is not renamed: references are by name.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "openapi", schemars(rename = "ExternalResourcesChange"))]
 pub struct Change {
 	#[serde(default)]
 	pub preset: Option<Preset>,
@@ -61,6 +65,7 @@ pub struct Change {
 
 /// A variable as it is read: its name, and for a secret the reference.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct VarView {
 	pub key: String,
 	pub source: VarSource,
@@ -69,6 +74,8 @@ pub struct VarView {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ExternalResourcesSummary"))]
 pub struct Summary {
 	#[serde(flatten)]
 	pub resource: ExternalResource,
@@ -76,6 +83,8 @@ pub struct Summary {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ExternalResourcesDetail"))]
 pub struct Detail {
 	#[serde(flatten)]
 	pub summary: Summary,

@@ -13,6 +13,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, ProjectId, TeamId, UserId};
+use crate::policies::service::{Exposure, check_exposure, lock_application};
 use crate::scope;
 
 /// What an application's Access section shows. The users are names only.
@@ -195,7 +196,15 @@ pub async fn save(
 			crate::cloudflare::ADDRESS_RULES_REFUSED.to_owned(),
 		));
 	}
-	super::save_rules(db, app.id, &new).await?;
+	let mut tx = db.begin().await?;
+	lock_application(&mut tx, app.id).await?;
+	let exposure = Exposure {
+		allow: Some(&new.allow_cidrs),
+		..Exposure::default()
+	};
+	check_exposure(&mut tx, team, app.id, exposure).await?;
+	super::save_rules(&mut *tx, app.id, &new).await?;
+	tx.commit().await?;
 	let count = |l: &[String]| i64::try_from(l.len()).unwrap_or(i64::MAX);
 	audit::log(
 		db,
@@ -304,7 +313,15 @@ pub async fn set_internal(
 ) -> AppResult<()> {
 	authorize(db, user, team, Action::Update, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
-	super::set_internal(db, app.id, internal).await?;
+	let mut tx = db.begin().await?;
+	lock_application(&mut tx, app.id).await?;
+	let exposure = Exposure {
+		internal_only: Some(internal),
+		..Exposure::default()
+	};
+	check_exposure(&mut tx, team, app.id, exposure).await?;
+	super::set_internal(&mut *tx, app.id, internal).await?;
+	tx.commit().await?;
 	audit::log(
 		db,
 		user,
@@ -378,9 +395,23 @@ pub async fn remove_user(
 ) -> AppResult<()> {
 	authorize(db, user, team, Action::Update, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
-	if !super::delete_user(db, app.id, username).await? {
+	let mut tx = db.begin().await?;
+	lock_application(&mut tx, app.id).await?;
+	if super::usernames(&mut *tx, app.id)
+		.await?
+		.iter()
+		.any(|u| u == username)
+	{
+		let exposure = Exposure {
+			users: -1,
+			..Exposure::default()
+		};
+		check_exposure(&mut tx, team, app.id, exposure).await?;
+	}
+	if !super::delete_user(&mut *tx, app.id, username).await? {
 		return Err(ServerError::Validation("There is no such user".to_owned()));
 	}
+	tx.commit().await?;
 	audit::log(
 		db,
 		user,
@@ -398,7 +429,7 @@ pub async fn remove_user(
 /// bcrypt in the `$2y$` form Traefik's htpasswd reader accepts
 /// (<https://doc.traefik.io/traefik/middlewares/http/basicauth/>: "MD5, SHA1 and bcrypt").
 /// Cost 10: Traefik checks the hash on every request that carries a login.
-async fn hash_password(password: &str) -> AppResult<String> {
+pub(crate) async fn hash_password(password: &str) -> AppResult<String> {
 	let password = password.to_owned();
 	tokio::task::spawn_blocking(move || {
 		bcrypt::hash_with_result(password, 10)

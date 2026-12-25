@@ -33,7 +33,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="text-xs text-muted-foreground">Redeploy the running image</span>
 <span class="text-xs text-muted-foreground">Downtime: None: nothing runs now.</span>
 <span class="text-xs text-muted-foreground">Nothing runs now: its newest image is copied over and it stays stopped there until you start it.</span>
-<span class="text-xs text-muted-foreground">Its environment on local also has application storefront, application tools, database cache, database orders, model assistant, model coder, storage bucket assets, which it can reach by name there. Networks do not span servers: if it talks to them, move them too.</span>
+<span class="text-xs text-muted-foreground">Its environment on local also has application storefront, application tools, database cache, database orders, model assistant, model coder, stack broken, stack observability, storage bucket assets, which it can reach by name there. Networks do not span servers: if it talks to them, move them too.</span>
 <span class="text-xs text-muted-foreground">Older releases stay on local: rolling back to one of them after the move needs that image on the new server, so redeploy instead.</span>
 </li>
 <li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
@@ -154,6 +154,16 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Model files are not moved: download it again on the target, then remove it here.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">sandbox </span>
+<span class="font-medium">scratchpad</span>
+</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Sandboxes are not moved: they end on their own, or end them sooner.</span>
 </li>
 <li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
 <div class="flex flex-wrap items-center justify-between gap-3">

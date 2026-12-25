@@ -9,6 +9,7 @@
 use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
+use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use maud::{Markup, html};
@@ -17,7 +18,7 @@ use serde_json::{Value, json};
 use super::chrome::dot;
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Status as Shape, Tone, Variant, badge, button_class, card,
-	card_content, card_section, empty_state, save_bar, soon_tag, table,
+	card_content, card_section, copy_field, empty_state, save_bar, soon_tag, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -26,7 +27,7 @@ use podkit_core::applications::SourceKind;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ApplicationId, PreviewId, ProjectId, TeamId};
 use podkit_core::previews::service::{self, View};
-use podkit_core::previews::{Preview, Settings, State as PreviewState};
+use podkit_core::previews::{PREVIEW_USER, Preview, Settings, State as PreviewState};
 use podkit_core::state::AppState;
 
 use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, switch_row, toast_ok};
@@ -214,7 +215,7 @@ async fn previews_page(
 	let content = html! {
 		(settings_card(&base, &view, ctx.perms.can(Action::Update, Resource::Application)))
 		@if view.has_provider || !view.previews.is_empty() {
-			(list_card(&base, &view.previews, ctx.perms.can(Action::Delete, Resource::Application)))
+			(list_card(&base, &view.previews, Rights::of(&ctx)))
 		}
 	};
 	Ok(page(&s, &ctx, &project, &app, Tab::Previews, &content).await)
@@ -235,8 +236,40 @@ fn safe_link(url: &str) -> Option<&str> {
 	(url.starts_with("http://") || url.starts_with("https://")).then_some(url)
 }
 
+/// What the member looking at the list may do with a preview.
+#[derive(Debug, Clone, Copy)]
+pub struct Rights {
+	pub remove: bool,
+	pub reveal: bool,
+}
+
+impl Rights {
+	fn of(ctx: &TeamCtx) -> Self {
+		Self {
+			remove: ctx.perms.can(Action::Delete, Resource::Application),
+			reveal: ctx.perms.can(Action::Update, Resource::Application),
+		}
+	}
+}
+
+/// The login of a fork's preview: who it is for, and the button that shows its password.
+fn login(base: &str, p: &Preview, can_reveal: bool) -> Markup {
+	let show = format!(
+		"@post({})",
+		js_string(&format!("{base}/previews/{}/password", p.id))
+	);
+	html! {
+		div id={ "preview-secret-" (p.id) } class="flex flex-col items-start gap-2" {
+			span class="text-muted-foreground" { "Sign in as " code { (PREVIEW_USER) } }
+			@if can_reveal {
+				button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(show) { "Show password" }
+			}
+		}
+	}
+}
+
 /// The previews card. Its id is what the handlers patch.
-pub fn list_card(base: &str, previews: &[Preview], can_remove: bool) -> Markup {
+pub fn list_card(base: &str, previews: &[Preview], rights: Rights) -> Markup {
 	let rows: Vec<Vec<Markup>> = previews
 		.iter()
 		.map(|p| {
@@ -251,6 +284,7 @@ pub fn list_card(base: &str, previews: &[Preview], can_remove: bool) -> Markup {
 					@if let Some(url) = safe_link(&p.url) {
 						a class="break-all underline" href=(url) target="_blank" rel="noopener noreferrer" { (url) }
 					}
+					@if p.has_password { (login(base, p, rights.reveal)) }
 				},
 				html! {
 					span class="flex flex-col gap-1" {
@@ -263,7 +297,7 @@ pub fn list_card(base: &str, previews: &[Preview], can_remove: bool) -> Markup {
 				},
 				html! { time datetime=(fmt::utc(p.last_activity_at)) { (fmt::utc(p.last_activity_at)) } },
 				html! {
-					@if can_remove && p.state() != PreviewState::Removing {
+					@if rights.remove && p.state() != PreviewState::Removing {
 						button type="button" class=(button_class(Variant::Outline, Size::Sm))
 							"data-on:click"=(format!("@post({})", js_string(&format!("{base}/previews/{}/remove", p.id)))) { "Remove" }
 					}
@@ -300,13 +334,34 @@ pub async fn remove(
 	match result {
 		Ok(view) => {
 			let base = app_url(ctx.team.id, project, app) + "/git";
-			crate::sse::patch(&list_card(
-				&base,
-				&view.previews,
-				ctx.perms.can(Action::Delete, Resource::Application),
-			))
-			.and(toast_ok("Preview is being removed"))
-			.into_response()
+			crate::sse::patch(&list_card(&base, &view.previews, Rights::of(&ctx)))
+				.and(toast_ok("Preview is being removed"))
+				.into_response()
+		}
+		Err(e) => error::action(&e),
+	}
+}
+
+/// The password of a fork preview's login, patched over its button and not to be stored.
+pub async fn reveal(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app, preview)): Path<(TeamId, ProjectId, ApplicationId, PreviewId)>,
+) -> Response {
+	let found = service::reveal_password(&s, ctx.user.id, ctx.team.id, project, app, preview).await;
+	match found {
+		Ok(password) => {
+			let shown = html! {
+				div id={ "preview-secret-" (preview) } class="flex flex-col items-start gap-2" {
+					span class="text-muted-foreground" { "Sign in as " code { (PREVIEW_USER) } }
+					(copy_field(&format!("preview-password-{preview}"), "Password", &password))
+				}
+			};
+			let mut response = crate::sse::patch(&shown).into_response();
+			response
+				.headers_mut()
+				.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+			response
 		}
 		Err(e) => error::action(&e),
 	}
@@ -329,6 +384,7 @@ mod tests {
 			head_ref: "x".to_owned(),
 			head_repo: "o/r".to_owned(),
 			from_fork: true,
+			has_password: false,
 			approved: false,
 			approved_sha: String::new(),
 			state: state.to_owned(),
@@ -342,9 +398,29 @@ mod tests {
 		}
 	}
 
+	const ALL: Rights = Rights {
+		remove: true,
+		reveal: true,
+	};
+	const NONE: Rights = Rights {
+		remove: false,
+		reveal: false,
+	};
+
+	#[test]
+	fn a_fork_preview_names_its_login_and_shows_the_password_only_on_request() {
+		let mut fork = preview("ready");
+		fork.has_password = true;
+		let shown = list_card("/b", std::slice::from_ref(&fork), ALL).into_string();
+		assert!(shown.contains("/b/previews/9/password"), "{shown}");
+		let hidden = list_card("/b", &[fork], NONE).into_string();
+		assert!(!hidden.contains("/password"), "{hidden}");
+		assert!(hidden.contains("Sign in as"), "{hidden}");
+	}
+
 	#[test]
 	fn previews_card_escapes_text_and_refuses_script_links() {
-		let html = list_card("/b", &[preview("ready")], true).into_string();
+		let html = list_card("/b", &[preview("ready")], ALL).into_string();
 		assert!(
 			!html.contains("<script>") && !html.contains("<img"),
 			"{html}"
@@ -356,9 +432,9 @@ mod tests {
 
 	#[test]
 	fn previews_card_has_no_remove_button_without_the_right_or_while_removing() {
-		let html = list_card("/b", &[preview("ready")], false).into_string();
+		let html = list_card("/b", &[preview("ready")], NONE).into_string();
 		assert!(!html.contains("/remove"), "{html}");
-		let html = list_card("/b", &[preview("removing")], true).into_string();
+		let html = list_card("/b", &[preview("removing")], ALL).into_string();
 		assert!(!html.contains("/remove"), "{html}");
 	}
 

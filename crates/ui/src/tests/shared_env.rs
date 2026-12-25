@@ -713,9 +713,13 @@ async fn followups_shared_env_a_database_gets_the_shared_variables_and_keeps_its
 		.await;
 
 	let environment = f.env("production").await;
+	let cleared = podkit_core::policies::check(&db, podkit_core::ids::TeamId(f.team), None, &[])
+		.await
+		.unwrap();
 	let database = databases::insert(
 		&db,
 		NewDatabase {
+			cleared,
 			id: podkit_core::ids::DatabaseId::generate(),
 			project_id: f.project_id(),
 			environment_id: environment,

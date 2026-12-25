@@ -65,9 +65,7 @@ where
 
 /// The team of an application, through its project: the job runs without a team context.
 async fn team_of(state: &AppState, app: &Application) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(app.project_id)
-		.fetch_optional(&state.db)
+	crate::projects::team_of(&state.db, app.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the project is gone"))

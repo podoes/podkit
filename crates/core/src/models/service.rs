@@ -314,6 +314,10 @@ pub async fn create(
 		)));
 	}
 
+	// A catalog engine's image is podkit's own.
+	let custom_image = req.image.as_deref().map(crate::policies::Fact::Image);
+	let cleared = crate::policies::check(&s.db, team, None, custom_image.as_slice()).await?;
+
 	let port = custom_port(&req, engine)?;
 
 	let (model_path, _format) =
@@ -357,6 +361,7 @@ pub async fn create(
 			format!("{base}-{:04}", crypto::generate_id().rem_euclid(10_000))
 		};
 		let new = NewModel {
+			cleared,
 			id,
 			project_id: project,
 			environment_id: environment,

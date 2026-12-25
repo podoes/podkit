@@ -28,6 +28,7 @@ type Live = Arc<Mutex<HashMap<JobId, broadcast::Sender<LogLine>>>>;
 
 /// One log record. `seq` starts at 1 and is unique and increasing per job.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct LogLine {
 	pub seq: u64,
 	/// Unix milliseconds.

@@ -68,6 +68,10 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(APP, get(git_page).post(save))
 		.route(
+			&format!("{APP}/previews/{{preview_id}}/password"),
+			post(previews_card::reveal),
+		)
+		.route(
 			&format!("{APP}/previews/{{preview_id}}/remove"),
 			post(previews_card::remove),
 		)

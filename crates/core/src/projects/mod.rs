@@ -137,6 +137,17 @@ pub async fn delete(
 	Ok(())
 }
 
+/// The team a project belongs to; `None` when there is no such project.
+pub async fn team_of(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ProjectId,
+) -> Result<Option<TeamId>, sqlx::Error> {
+	sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
+		.bind(id)
+		.fetch_optional(db)
+		.await
+}
+
 /// What lives in a project, as `(kind, name)` pairs: applications, databases, models, then
 /// stacks.
 pub async fn resources(
@@ -144,27 +155,8 @@ pub async fn resources(
 	id: ProjectId,
 ) -> Result<Vec<(String, String)>, sqlx::Error> {
 	sqlx::query_as(
-		"SELECT kind, name FROM (
-			SELECT 'application' AS kind, name, 0 AS ord, id FROM applications WHERE project_id = $1
-			UNION ALL
-			SELECT 'database', name, 1, id FROM databases WHERE project_id = $1
-			UNION ALL
-			SELECT 'model', name, 2, id FROM models WHERE project_id = $1
-			UNION ALL
-			SELECT 'stack', name, 3, id FROM stacks WHERE project_id = $1
-			UNION ALL
-			SELECT 'volume', v.label, 4, v.id FROM volumes v
-				JOIN environments e ON e.id = v.environment_id
-				WHERE e.project_id = $1 AND v.standalone
-			UNION ALL
-			SELECT 'storage bucket', b.name, 5, b.id FROM buckets b
-				JOIN environments e ON e.id = b.environment_id
-				WHERE e.project_id = $1
-			UNION ALL
-			SELECT 'external resource', x.name, 5, x.id FROM external_resources x
-				JOIN environments e ON e.id = x.environment_id
-				WHERE e.project_id = $1
-		) r ORDER BY ord, id",
+		"SELECT label AS kind, name FROM project_resources WHERE project_id = $1 AND listed
+		ORDER BY rank, id",
 	)
 	.bind(id.0)
 	.fetch_all(db)

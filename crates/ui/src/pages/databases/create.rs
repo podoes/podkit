@@ -19,8 +19,8 @@ use serde_json::json;
 
 use super::{ENGINES, database_url, databases_url, engine_label, engine_value, id, parse_engine};
 use crate::components::{
-	INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card, card_content, card_section,
-	link_button, logo,
+	BannerKind, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card, card_content,
+	card_section, icon, link_button, logo, notice,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, crumbs, form_error};
@@ -30,6 +30,7 @@ use crate::{error, sse};
 use podkit_core::databases::service::{self, CreateInput};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
+use podkit_core::policies::{Fact, Policy, Violation};
 use podkit_core::projects;
 use podkit_core::servers::ServerStatus;
 use podkit_core::state::AppState;
@@ -126,6 +127,27 @@ fn engine_picker(selected: &str) -> Markup {
 	}
 }
 
+/// Shown once a port is typed that a policy will refuse.
+fn port_blocked(rule: &Violation) -> Markup {
+	html! {
+		div class="flex flex-col gap-3" "data-show"="$public_port !== ''" style="display: none" {
+			p class="cn-error" role="alert" {
+				(icon("triangle-alert"))
+				"Blocked by " (rule.layer.key()) " policy " (rule.rule.key())
+				": databases can't listen on the server's public address."
+			}
+			(notice(
+				BannerKind::Info,
+				&html! {
+					p { strong { "What to do instead" } }
+					p { "Leave the port empty. Apps in this project reach the database on its private address. To reach it from your laptop, use your tailnet." }
+				},
+				None,
+			))
+		}
+	}
+}
+
 // A maud template reads best as one piece: the form, section by section.
 #[allow(clippy::too_many_lines)]
 async fn new_page(
@@ -162,6 +184,16 @@ async fn new_page(
 			"{}?environment={environment}",
 			project_url(ctx.team.id, project.id)
 		)
+	};
+	// A rule that stops any public port is said where one is typed.
+	let port_rule = Policy::load(&s.db, ctx.team.id)
+		.await
+		.map_err(|e| fail(e.into()))?
+		.judge(&Fact::DatabasePort(0));
+	let create_disabled = if port_rule.is_some() {
+		"$_busy || $public_port !== ''"
+	} else {
+		"$_busy"
 	};
 	let first = picks
 		.servers()
@@ -233,6 +265,7 @@ async fn new_page(
 									input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
 									span class="text-xs font-normal text-muted-foreground" { "Publish the database on the server's host at this port, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
 								}
+								@if let Some(rule) = &port_rule { (port_blocked(rule)) }
 								div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 									label class=(LABEL) {
 										"Memory limit in MB"
@@ -250,7 +283,7 @@ async fn new_page(
 					div class="flex flex-wrap items-center justify-end gap-2" {
 						(link_button(Variant::Outline, Size::Md, &back, &html! { "Cancel" }))
 						button type="submit" class=(button_class(Variant::Default, Size::Md))
-							"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create database" }
+							"data-indicator:_busy" "data-attr:disabled"=(create_disabled) { "Create database" }
 					}
 				}
 			}

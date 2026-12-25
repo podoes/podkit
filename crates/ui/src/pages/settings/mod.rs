@@ -12,8 +12,8 @@ mod builds;
 mod egress;
 mod frame;
 mod instance_backup;
-mod later;
 mod members;
+mod policies;
 mod registration;
 mod roles;
 pub(crate) mod secret_providers;
@@ -47,6 +47,6 @@ pub fn router() -> Router<AppState> {
 		.merge(usage::router())
 		.merge(administration::router())
 		.merge(volume_sources::router())
-		.merge(later::router())
+		.merge(policies::router())
 		.merge(secret_providers::router())
 }

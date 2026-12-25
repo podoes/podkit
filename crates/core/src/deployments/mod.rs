@@ -26,6 +26,7 @@ pub use routes::{DeploymentResponse, diff_router, router};
 
 /// Lifecycle state of a single deployment attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum DeploymentStatus {
@@ -316,6 +317,7 @@ pub async fn queue_promotion(
 		environment: source_environment,
 	};
 	crate::moves::ensure_not_moving(&state.db, app).await?;
+	check_promotion(state, app, source).await?;
 	queue_from(
 		state,
 		app,
@@ -326,6 +328,26 @@ pub async fn queue_promotion(
 		None,
 	)
 	.await
+}
+
+/// The policy rules on where the promoted image came from, judged against the application it
+/// is promoted to. The deploy job judges it again.
+async fn check_promotion(
+	state: &AppState,
+	app: &Application,
+	source: &Deployment,
+) -> Result<(), ServerError> {
+	let team = crate::projects::team_of(&state.db, app.project_id)
+		.await?
+		.ok_or(ServerError::ProjectNotFound)?;
+	let keys = crate::policies::origin::of_deployment(&state.db, source.id).await?;
+	let facts: Vec<_> = keys
+		.iter()
+		.filter_map(|k| crate::policies::Fact::parse(k))
+		.collect();
+	let resource = crate::policies::Resource::new(crate::policies::Kind::Application, app.id.0);
+	let _cleared = crate::policies::check(&state.db, team, Some(resource), &facts).await?;
+	Ok(())
 }
 
 /// The deploy a move runs on the target (`moves::run`): `app` already points at it. With

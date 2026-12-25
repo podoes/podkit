@@ -275,6 +275,7 @@ pub async fn check_move(
 
 /// Where an application is served from, for its page and the API.
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EdgeView {
 	/// The server that runs it.
 	pub server_id: ServerId,

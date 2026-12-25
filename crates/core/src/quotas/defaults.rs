@@ -50,6 +50,7 @@ const MEMORY_RANGE: std::ops::RangeInclusive<i64> = 64..=4_194_304;
 
 /// The limits a container gets when it names none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Container {
 	/// In thousandths of a core.
 	pub cpu_millis: i64,

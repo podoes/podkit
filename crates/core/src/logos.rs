@@ -15,6 +15,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 
+use crate::openapi::api;
 use crate::state::AppState;
 use crate::templates::embed::LOGOS;
 use crate::templates::{Loaded, logo_type, short_hash};
@@ -197,7 +198,10 @@ fn name_for_image(image: &str) -> Option<&'static str> {
 /// Serves `/static/logos/<name>.<hash>.<ext>` with a year of caching: the
 /// hash is in the name, so a changed file has a new URL.
 pub fn router() -> Router<AppState> {
-	Router::new().route("/static/logos/{file}", get(serve))
+	Router::new().route(
+		"/static/logos/{file}",
+		get(api!(opaque serve => .download("image/*"))),
+	)
 }
 
 /// A response for `bytes` that browsers may keep for a year.

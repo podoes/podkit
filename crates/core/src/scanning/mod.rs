@@ -123,6 +123,7 @@ impl Severity {
 
 /// Where a scan is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum ScanStatus {
@@ -149,6 +150,8 @@ pub fn is_act_now(kev: bool, epss: Option<f64>, cvss: Option<f64>) -> bool {
 
 /// Findings per severity, and how many of them are act-now.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ScanningCounts"))]
 pub struct Counts {
 	pub critical: i64,
 	pub high: i64,

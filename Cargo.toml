@@ -79,6 +79,8 @@ http-body-util = "=0.1.5"
 tokio-util = { version = "=0.7.20", features = ["rt"] }
 bytes = "=1.12.2"
 serde_json = "=1.0.157"
+# The schemas of the OpenAPI description; only the `openapi` feature of podkit-core builds it.
+schemars = "=1.2.3"
 toml = "=1.2.3"
 sha2 = "=0.11.3"
 hmac = "=0.13.0"

@@ -22,7 +22,9 @@ const COMMENT: &str = "podkit";
 
 /// What a generated key is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "SshKeysKeygenKind"))]
 pub enum Kind {
 	#[default]
 	Ed25519,

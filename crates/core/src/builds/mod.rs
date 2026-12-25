@@ -379,12 +379,9 @@ pub async fn options_for(
 	db: &PgPool,
 	application: &crate::applications::Application,
 ) -> Result<BuildOptions, sqlx::Error> {
-	let team = sqlx::query_scalar!(
-		r#"SELECT team_id AS "team_id!: TeamId" FROM projects WHERE id = $1"#,
-		application.project_id.0,
-	)
-	.fetch_one(db)
-	.await?;
+	let team = crate::projects::team_of(db, application.project_id)
+		.await?
+		.ok_or(sqlx::Error::RowNotFound)?;
 	Ok(plan_for(db, team, application.id, application.server_id)
 		.await?
 		.options())

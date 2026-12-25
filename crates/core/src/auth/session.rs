@@ -195,6 +195,18 @@ pub async fn revoke(db: impl PgExecutor<'_>, token: &str) -> Result<(), sqlx::Er
 	Ok(())
 }
 
+/// Ends every session and every half-done sign-in of `user`: what a changed password, a
+/// suspension or a reset of second factors does.
+pub async fn revoke_logins(tx: &mut sqlx::PgConnection, user: UserId) -> Result<(), sqlx::Error> {
+	for sql in [
+		"DELETE FROM sessions WHERE user_id = $1",
+		"DELETE FROM auth_flows WHERE user_id = $1",
+	] {
+		sqlx::query(sql).bind(user).execute(&mut *tx).await?;
+	}
+	Ok(())
+}
+
 /// Deletes expired sessions and returns how many were removed.
 pub async fn purge_expired(db: impl PgExecutor<'_>) -> Result<u64, sqlx::Error> {
 	Ok(

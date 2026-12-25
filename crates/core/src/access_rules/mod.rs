@@ -395,7 +395,7 @@ pub async fn delete_user(
 }
 
 /// The `user:hash` entries Traefik's basic-auth middleware takes.
-async fn user_entries(
+pub(crate) async fn user_entries(
 	db: impl PgExecutor<'_>,
 	app: ApplicationId,
 ) -> Result<Vec<String>, sqlx::Error> {

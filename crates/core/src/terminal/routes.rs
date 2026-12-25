@@ -23,22 +23,33 @@ use crate::auth::access;
 use crate::auth::{AuthUser, SessionToken, session, tokens};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ProjectId, TeamId, TerminalSessionId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// `/ws/terminal/{resource}`, mounted at the root next to the UI.
 pub fn ws_router() -> Router<AppState> {
-	Router::new().route("/ws/terminal/{resource}", get(open))
+	Router::new().route(
+		"/ws/terminal/{resource}",
+		get(api!(opaque open => .authenticated())),
+	)
 }
 
 /// `/api/v1/teams/{team_id}/terminal`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/recording", get(get_recording).put(put_recording))
-		.route("/sessions", get(list_sessions))
-		.route("/sessions/{id}/transcript", get(get_transcript))
+		.route(
+			"/recording",
+			get(api!(get_recording)).put(api!(put_recording)),
+		)
+		.route("/sessions", get(api!(list_sessions)))
+		.route(
+			"/sessions/{id}/transcript",
+			get(api!(opaque get_transcript => .download("text/plain"))),
+		)
 }
 
 #[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct OpenQuery {
 	team: Option<TeamId>,
 	project: Option<ProjectId>,
@@ -167,6 +178,7 @@ async fn run(
 // --- JSON API ---------------------------------------------------------------------------
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Recording {
 	enabled: bool,
 }
@@ -192,6 +204,7 @@ async fn put_recording(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SessionResponse {
 	id: TerminalSessionId,
 	user_id: crate::ids::UserId,
