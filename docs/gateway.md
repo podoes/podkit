@@ -81,7 +81,7 @@ answered by the other team's server.
   forwarding (as is `accept-encoding`, so usage can be read from plain text). The gateway
   only knows SHA-256 hashes. Missing or unknown key: **401**.
 - **Routing.** By the `model` field, among the models the key may use. A model that exists
-  on the server but is not the key's: **403**. An unknown name: **404**, listing the
+  on the server but is not the key's: **403**. (Where several teams have a row for the server it is a 404 too, so nobody learns another team's names.) An unknown name: **404**, listing the
   names the key may use. No `model`: 400. Engine unreachable: 502.
   Errors have the body `{"type":"error","error":{"type","message"}}`, which both SDK families read.
 - **Streaming.** The upstream body is passed through chunk by chunk, no buffering; the

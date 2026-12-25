@@ -87,12 +87,7 @@ async fn start_upstream(ctx: &Ctx, echo: &str) -> Result<()> {
 	.await
 	.context("start the upstream")?;
 	ctx.nodes
-		.ssh(
-			UPSTREAM,
-			&format!(
-				"ip addr add {ADDRESS}/32 dev lo && iptables -I INPUT -p tcp --dport {PORT} -j ACCEPT"
-			),
-		)
+		.ssh(UPSTREAM, &format!("ip addr add {ADDRESS}/32 dev lo"))
 		.await?;
 	let via = ctx.nodes.ip(UPSTREAM)?;
 	ctx.nodes
@@ -117,7 +112,7 @@ async fn stop_upstream(ctx: &Ctx, echo: &str) -> Result<()> {
 		.nodes
 		.ssh(
 			UPSTREAM,
-			&format!("ip addr del {ADDRESS}/32 dev lo; iptables -D INPUT -p tcp --dport {PORT} -j ACCEPT; rm -rf {FOLDER}; true"),
+			&format!("ip addr del {ADDRESS}/32 dev lo; rm -rf {FOLDER}; true"),
 		)
 		.await;
 	let server = ctx

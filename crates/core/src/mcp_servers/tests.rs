@@ -993,6 +993,7 @@ async fn mcp_resource_two_teams_on_one_host_share_one_table_and_never_each_other
 		"one key each, each by a name only its server has"
 	);
 	assert_eq!(config.networks.len(), 2);
+	assert!(config.other_mcp.is_empty(), "{:?}", config.other_mcp);
 
 	let path = format!("/applications/{}/mcp/{his}", bob.consumer);
 	let (status, body) = bob.api("DELETE", &path, None).await;

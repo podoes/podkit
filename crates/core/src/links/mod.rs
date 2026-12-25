@@ -366,11 +366,17 @@ pub async fn build_config(db: &PgPool, server: ServerId) -> Result<GatewayConfig
 			models.clear();
 		}
 	}
-	let other_models =
+	// For a 403 that says a model exists but is not linked. Not where teams share the host: the
+	// answer would tell one team the names another uses.
+	let alone = hosts.len() == 1;
+	let other_models = if alone {
 		sqlx::query_scalar("SELECT DISTINCT served_name FROM models WHERE server_id = ANY($1)")
 			.bind(&hosts)
 			.fetch_all(db)
-			.await?;
+			.await?
+	} else {
+		Vec::new()
+	};
 	for row in playground_rows(db, &hosts).await? {
 		keys.entry(row.key_hash).or_default().push(GatewayModel {
 			model_id: row.id.0,
@@ -414,7 +420,7 @@ pub async fn build_config(db: &PgPool, server: ServerId) -> Result<GatewayConfig
 			.map(|e| crate::networks::environment_podman_name(crate::ids::EnvironmentId(e)))
 			.collect(),
 		mcp_keys: mcp.keys,
-		other_mcp: mcp.names,
+		other_mcp: if alone { mcp.names } else { Vec::new() },
 	})
 }
 

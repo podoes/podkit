@@ -535,6 +535,10 @@ async fn links_two_teams_on_one_host_share_one_table_and_only_their_own_models(d
 	let mut both = vec![vec![hers], vec![his]];
 	both.sort();
 	assert_eq!(opened(alice.last_config()), both);
+	assert!(
+		alice.last_config().other_models.is_empty(),
+		"a refusal would tell one team the names of the other's models"
+	);
 
 	let (status, body) = call(
 		&alice.app,
