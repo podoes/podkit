@@ -57,6 +57,8 @@ pub mod static_site;
 pub mod stats;
 pub mod supervisor;
 pub mod terminal;
+#[cfg(test)]
+mod test_podman;
 pub mod tunnel;
 pub mod upgrade;
 pub mod upload;

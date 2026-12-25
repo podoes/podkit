@@ -507,3 +507,6 @@ mod tests {
 		assert!(!ok("POST", "http://podkit-bucket-7:3900/media"));
 	}
 }
+
+#[cfg(test)]
+mod exec_tests;

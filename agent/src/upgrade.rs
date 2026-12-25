@@ -1186,3 +1186,6 @@ SQL",
 		assert!(!shown.contains("secret"), "{shown}");
 	}
 }
+
+#[cfg(test)]
+mod exec_tests;
