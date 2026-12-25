@@ -167,6 +167,7 @@ fn ndjson(event: &proto::Event) -> axum::response::Response {
 		.into_response()
 }
 
+#[allow(clippy::too_many_lines, reason = "one stand-in route after another")]
 fn serve_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
 	*agent.probe.lock().unwrap() = probe();
