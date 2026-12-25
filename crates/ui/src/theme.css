@@ -61,7 +61,7 @@
 	--chart-4: var(--cn-data-4);
 	--chart-5: var(--cn-data-5);
 	--chart-6: light-dark(oklch(0.554 0.020 72.9), oklch(0.693 0.018 76.1));
-	--sidebar: light-dark(oklch(0.983 0.006 84.6), oklch(0.226 0.008 59.2));
+	--sidebar: var(--cn-sidebar);
 	--primary-text: var(--cn-action-text);
 	--primary-hover: var(--cn-action-hover);
 	--primary-soft: var(--cn-action-soft);
@@ -143,6 +143,8 @@
 	--r-xl: 18px;
 	--r-pill: var(--cn-radius-full);
 
+	/* The design's sidebar, wider than chadcn draws it. */
+	--cn-sidebar-width: 256px;
 	--bar-h: 70px;
 	--ctl-h: var(--cn-control-h);
 	--page-max: 1200px;
