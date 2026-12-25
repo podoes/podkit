@@ -5,7 +5,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-use super::common::{Deployed, SHELL_IMAGE, add_image_app, local_server};
+use super::common::{Deployed, SHELL_IMAGE, add_image_app, local_server, set_proxy};
 use super::containers;
 use crate::ctx::{Ctx, until};
 
@@ -14,9 +14,20 @@ const ANSWERS: &str = "printf 'server { listen 80; location /ok { return 200; } 
 	location /bad { return 502; } }\\n' > /etc/nginx/conf.d/default.conf && nginx -s reload";
 
 /// 100 requests with mixed 200, 404 and 502: the 5xx filter returns exactly the 502s, no query
-/// string is stored, and switching the log off stops new lines.
+/// string is stored, and switching the log off stops new lines. The lab's instance runs podgate,
+/// which has no request log, so the server uses Traefik for the time of the scenario.
 pub async fn live(ctx: &Ctx) -> Result<()> {
 	let server = local_server(ctx, 180).await?["id"].clone();
+	set_proxy(ctx, &server, json!("traefik")).await?;
+	let ran = run(ctx, &server).await;
+	let restored = set_proxy(ctx, &server, Value::Null).await;
+	if let (Err(_), Err(e)) = (&ran, &restored) {
+		eprintln!("putting the proxy back also failed: {e:#}");
+	}
+	ran.and(restored)
+}
+
+async fn run(ctx: &Ctx, server: &Value) -> Result<()> {
 	let slug = format!("e2e-{}-requests", ctx.run_id);
 	let project = ctx
 		.post(
@@ -25,7 +36,7 @@ pub async fn live(ctx: &Ctx) -> Result<()> {
 		)
 		.await?["id"]
 		.to_string();
-	let proven = prove(ctx, &project, &server).await;
+	let proven = prove(ctx, &project, server).await;
 	let deleted = ctx
 		.delete(&ctx.team_path(&format!("/projects/{project}")))
 		.await
