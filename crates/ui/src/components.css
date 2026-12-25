@@ -36,13 +36,6 @@ code { font-size: 0.92em; }
 }
 
 /* The first stop for the keyboard: jumps past the sidebar to the page. Hidden until focused. */
-.ui-skip {
-	position: absolute; inset-block-start: var(--s-3); inset-inline-start: var(--s-3); z-index: 60;
-	padding: var(--s-2) var(--s-3); border-radius: var(--r-xs);
-	background-color: var(--primary); color: var(--primary-foreground);
-	font-size: var(--fs-sm); font-weight: var(--fw-medium); text-decoration: none; translate: 0 -200%;
-}
-.ui-skip:focus-visible { translate: 0 0; }
 
 /* Numbers line up in every column. */
 .ui-link { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--border-emphasis); text-underline-offset: 3px; }
@@ -99,12 +92,10 @@ code { font-size: 0.92em; }
 
 /* ---- Buttons --------------------------------------------------------------------------- */
 
-
 .cn-button-ghost, .ui-button-link { border-color: transparent; }
 .ui-button-link { height: auto; padding-inline: 0; color: var(--primary-text); text-underline-offset: 3px; }
 .ui-button-link:hover { background-color: transparent; text-decoration: underline; }
 .ui-button-block { width: 100%; }
-
 
 /* Loading: the label stays, so the button keeps its width; a spinner takes the icon's place. */
 .cn-button[aria-busy="true"] { pointer-events: none; }
@@ -139,8 +130,7 @@ code { font-size: 0.92em; }
 .ui-field-icon > .cn-input { padding-inline-start: calc(14px + 1.6em); }
 .ui-pw { position: relative; display: block; }
 .ui-pw > .cn-input { padding-inline-end: calc(var(--ctl-h) + var(--s-2)); }
-.ui-pw-btn { position: absolute; inset-inline-end: 0; top: 0; display: grid; place-items: center; width: var(--ctl-h); height: 100%; border: 0; border-radius: var(--r-md); background: none; color: var(--muted-foreground); cursor: pointer; }
-.ui-pw-btn:hover { color: var(--foreground); }
+
 .ui-copy { display: flex; gap: var(--s-3); }
 .ui-copy > .cn-input { flex: 1; font-family: var(--font-mono); font-size: var(--fs-sm); }
 
@@ -432,7 +422,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 /* Touch screens: controls reach 44px, the smallest comfortable target. */
 @media (pointer: coarse) {
 	.cn-button, .cn-input, .cn-menu-item, .ui-chip, .ui-check, .cn-tab { min-height: 2.75rem; }
-	.cn-button-square, .ui-icon-btn, .ui-pw-btn { width: 2.75rem; }
+	.cn-button-square, .ui-icon-btn { width: 2.75rem; }
 	.ui-icon-btn, .ui-seg-btn, .ui-range-link { min-height: 2.75rem; }
 	.ui-button-link { min-height: 0; }
 }
@@ -645,7 +635,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-sidebar .ui-side-res, .ui-sidebar .cn-nav-folder > summary, .ui-recent-clear { min-height: 44px; }
 }
 
-
 .ui-recent-clear { padding: 4px 6px; border: 0; border-radius: var(--r-xs); background: none; color: var(--muted-foreground); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .ui-recent-clear:hover { color: var(--foreground); background-color: var(--accent); }
 
@@ -779,10 +768,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* ---- Command palette ----------------------------------------------------------------- */
 
-
-
 /* The key that opens the selected option; decoration, so it is not read out. */
-
 
 /* ---- Page frame ---------------------------------------------------------------------- */
 
@@ -807,12 +793,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-count { margin-inline-start: var(--s-1); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--muted-foreground); }
 
 /* The first stop for the keyboard: jumps past the sidebar to the page. Hidden until focused. */
-.ui-skip {
-	position: fixed; inset-block-start: var(--s-3); inset-inline-start: var(--s-3); z-index: 99; padding: var(--s-2) var(--s-3);
-	border-radius: var(--r-xs); background-color: var(--primary); color: var(--primary-foreground);
-	font-size: var(--fs-sm); font-weight: var(--fw-medium); text-decoration: none; translate: 0 -200%;
-}
-.ui-skip:focus-visible { translate: 0 0; outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* ---- Small screens: floating header on top, floating tab bar at the bottom ------------- */
 
@@ -826,11 +806,8 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.cn-shell .cn-shell-top > .cn-shell-open { width: 44px; height: 44px; }
 	#side-toggle-tip, .ui-side-toggle { display: none; }
 	.ui-sidebar .cn-nav-link, .ui-sidebar .ui-side-letter { min-height: 44px; }
-	.ui-side-letters { flex: 1; }
-	.ui-side-letters > li { flex: 1 1 0; min-width: 0; }
-	.ui-sidebar .ui-side-letter { width: 100%; }
+	.ui-sidebar .ui-side-letter { width: 44px; }
 	.ui-sidebar .ui-user-trigger, .ui-sidebar .ui-side-settings { width: 44px; height: 44px; }
-	.ui-bar-menu { display: grid; }
 
 	.ui-side-phone { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) var(--s-4) 0; }
 	.ui-side-phone:empty { display: none; }
@@ -1024,9 +1001,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* A list page asks for more width than the shell gives a form: the shell's wrapper holds a
    child marked `ui-wide`, which lets the wrapper grow to the widest content width. */
-.ui-shell-main main > div:has(> .ui-wide) {
-	max-width: 80rem;
-}
 
 /* ---- Databases and S3 destinations: choice cards -------------------------------------- */
 
@@ -1095,7 +1069,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-seg-btn[aria-pressed="true"], .ui-range-link[aria-current] { background-color: var(--muted-strong); color: var(--ink-strong); font-weight: var(--fw-bold); }
 .ui-seg-btn:focus-visible, .ui-range-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 /* The password reveal shows the icon of what a press does. */
-.ui-pw-btn[aria-pressed="false"] > [data-icon="eye-off"], .ui-pw-btn[aria-pressed="true"] > [data-icon="eye"] { display: none; }
 
 /* == gallery (/_ui): drawn open; the forced states (data-state) are in gallery.rs ======= */
 
@@ -1471,7 +1444,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 }
 
 /* A table that is the body of a card has no frame of its own: the card is the frame. */
-
 
 /* == data: database tabs, backups, S3 destinations, template gallery ===================== */
 
@@ -2576,9 +2548,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-usage-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-4); }
 .ui-usage-name { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .ui-usage-fig { color: var(--muted-foreground); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.ui-usage-note { font-size: var(--fs-xs); font-weight: var(--fw-medium); }
-.ui-usage-note[data-level="warn"] { color: var(--warning); }
-.ui-usage-note[data-level="full"] { color: var(--destructive); }
+
 /* The fill follows the state. One pseudo-element per rule: a browser drops a rule that names two. */
 .ui-progress[data-level="warn"]::-webkit-progress-value { background-color: var(--warning); }
 .ui-progress[data-level="warn"]::-moz-progress-bar { background-color: var(--warning); }
@@ -2680,3 +2650,19 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-bar .cn-command-root { flex: 0 1 28rem; }
 .ui-bar .cn-top-start { display: contents; }
 @media (max-width: 760px) { .ui-bar .cn-command-root { flex: none; } }
+
+/* ---- The shell's finishing rules ------------------------------------------------------ */
+.ui-chrome-foot { flex: 1; min-width: 0; }
+.ui-side-head > *, .ui-side-head .ui-team-trigger { width: 100%; }
+.cn-toggle-text:has(.ui-later-tag) { flex-direction: row; align-items: center; gap: var(--s-3); }
+/* A small form for a name opens under the row it belongs to. */
+@supports (position-area: block-end) {
+	.ui-side-project { anchor-scope: --ui-side-row; }
+	.ui-side-project > .cn-nav-row { anchor-name: --ui-side-row; }
+	.cn-nav-folder-actions { anchor-name: --ui-side-row; anchor-scope: --ui-side-row; }
+	.ui-side-form { position-anchor: --ui-side-row; inset: auto; margin: var(--s-2) 0 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block; }
+}
+/* A page that needs the whole width. */
+.ui-shell main > div:has(> .ui-wide) { max-width: 80rem; }
+.ui-res-deploy .cn-steps { flex-wrap: nowrap; gap: var(--s-3); }
+.ui-res-deploy .cn-steps > li { flex: 1 1 0; }

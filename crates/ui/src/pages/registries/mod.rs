@@ -325,6 +325,7 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 /// Designed, not built: limiting deploys to registries the team lists is one of the policies.
 fn allowed_registries(team: TeamId) -> Markup {
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		p class="text-sm text-muted-foreground" {
 			"A team policy will refuse deploys from any other registry, with a reason. "
 			a class="ui-link" href={ "/teams/" (team) "/settings/policies" } { "See Policies" }
@@ -336,6 +337,7 @@ fn allowed_registries(team: TeamId) -> Markup {
 				(TextArea::new(Label("Allowed"), "allowed-hosts").rows(3))
 			}
 		}))
+		}
 	};
 	Card::new().title("Allowed registries").body(body).render()
 }

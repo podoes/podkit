@@ -156,11 +156,6 @@
 .ui-clone-later { color: var(--muted-foreground); }
 
 /* The five steps stay on one line, also on a phone. */
-.ui-res-deploy .ui-steps { flex-wrap: nowrap; gap: var(--s-3); }
-.ui-res-deploy .ui-step { flex: 1 1 0; }
-@media (max-width: 560px) {
-	.ui-res-deploy .ui-step { font-size: var(--fs-xs); line-height: 1.3; overflow-wrap: normal; }
-}
 
 /* A thumb needs the whole line to open the filters. */
 @media (max-width: 760px) { .ui-res-find > summary { min-block-size: 44px; align-items: center; } }
