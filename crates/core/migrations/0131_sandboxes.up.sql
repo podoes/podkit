@@ -22,6 +22,8 @@ CREATE TABLE sandboxes (
 	-- age-encrypted JSON array of the secret values it was given, to mask them in what it
 	-- prints.
 	secrets BYTEA,
+	-- Whether code in it can read one of them: false when they are only put into requests.
+	reads_secrets BOOLEAN NOT NULL DEFAULT FALSE,
 	status VARCHAR(8) NOT NULL DEFAULT 'creating'
 		CHECK (status IN ('creating', 'running', 'expired', 'killed', 'failed')),
 	status_message TEXT,

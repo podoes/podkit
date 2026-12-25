@@ -139,17 +139,29 @@ async fn inspect_network(
 /// # Errors
 /// Any of these does not hold.
 pub async fn verify(podman: &Podman, sandbox: &str) -> Result<(), SandboxError> {
-	let refuse = |why: &str| Err(SandboxError::Failed(why.to_owned()));
-	let own = inspect_network(podman, sandbox).await?;
-	if own["internal"] != true || own["dns_enabled"] != false {
-		return refuse("the sandbox's network is not closed");
-	}
+	verify_closed(podman, sandbox).await?;
 	if !running(podman, sandbox).await? {
-		return refuse("the sandbox's proxy does not run");
+		return Err(SandboxError::Failed(
+			"the sandbox's proxy does not run".to_owned(),
+		));
 	}
 	egress::verify_sandbox(podman, &proxy_name(sandbox))
 		.await
 		.map_err(SandboxError::Failed)
+}
+
+/// Refuses a sandbox whose own network leads anywhere or resolves names.
+///
+/// # Errors
+/// It does.
+pub async fn verify_closed(podman: &Podman, sandbox: &str) -> Result<(), SandboxError> {
+	let own = inspect_network(podman, sandbox).await?;
+	if own["internal"] != true || own["dns_enabled"] != false {
+		return Err(SandboxError::Failed(
+			"the sandbox's network is not closed".to_owned(),
+		));
+	}
+	Ok(())
 }
 
 /// Makes the two networks, writes the configuration and starts the proxy. Returns its address
@@ -203,6 +215,7 @@ pub async fn start(
 				header: credential.header.clone(),
 				placeholder: credential.placeholder.clone(),
 				value: credential.value.clone(),
+				masks: credential.masks.clone(),
 				cert: STANDARD.encode(cert),
 				key: STANDARD.encode(key),
 			});

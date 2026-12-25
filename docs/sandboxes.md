@@ -128,10 +128,10 @@ The variable in the sandbox holds a placeholder. The proxy ends TLS for `api.git
 
 - One host per variable, on port 443 unless you write `host:port`. The host must be on the allow list.
 - A request that carries the placeholder of another host, or carries any placeholder without TLS, is refused. In the body, the address or another header the placeholder stays a placeholder.
-- Answers are searched for the value, which is masked, so a host that echoes a header does not hand it back. A value the host encodes, cuts or rewrites is not recognised: do not inject a credential into a service that reflects requests in such a form.
+- Answers are searched for the value, and for each secret in it, which are masked, so a host that echoes a header or only the token does not hand it back. A value the host encodes, cuts or rewrites is not recognised: do not inject a credential into a service that reflects requests in such a form.
 - The proxy asks for uncompressed, whole answers, and refuses a compressed one.
 - The certificate comes from an authority made for this sandbox. Its key is dropped once the certificates are signed. Its certificate, together with the image's own bundle, is put in `/etc/podkit-ca/` and named in `SSL_CERT_FILE` (Go, Python's `ssl`), `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE` (Python requests), `GIT_SSL_CAINFO`, `PIP_CERT` and `NODE_EXTRA_CA_CERTS`. Java and programs with a store of their own do not see it.
-- Using a secret this way needs what reading it does: permission to set environment variables, and `read:sensitive` for a token. The code can still use the credential for anything the host allows it to.
+- Using a secret this way needs what reading it does: permission to set environment variables, and `read:sensitive` for a token. The code can still use the credential for anything the host allows it to. Running commands in the sandbox afterwards needs no `read:sensitive`, as the code cannot read the secret.
 
 ## Workspace
 
@@ -166,7 +166,7 @@ The value is given to the container as an ordinary environment variable, so **th
 
 A sandbox that holds more than itself asks more of a token, whoever started it:
 
-- Given secrets or a file volume: commands and file reads need `read:sensitive` as well.
+- Given secrets the code can read (any not [put into requests](#credentials-the-sandbox-cannot-read)) or a file volume: commands, file reads and changes to the allow list need `read:sensitive` as well.
 - With a data volume or a writable source folder mounted: commands and file writes need `write` as well.
 
 The terminal needs a `root` token in any case.

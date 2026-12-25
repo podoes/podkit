@@ -72,6 +72,9 @@ pub struct SandboxInjection {
 	pub placeholder: String,
 	/// The secret itself.
 	pub value: String,
+	/// The secrets `value` is made of: masked in answers also where they come back alone.
+	#[serde(default)]
+	pub masks: Vec<String>,
 }
 
 // The value never reaches a log.
