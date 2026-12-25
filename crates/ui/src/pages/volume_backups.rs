@@ -19,6 +19,11 @@ use crate::sse::Events;
 use axum::Router;
 use axum::extract::State;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::menu::{Item, Menu};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -26,9 +31,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::components::{
-	BUTTON, Confirm, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Status as Shape,
-	Variant, button_class, card, card_content, card_section, closer, dialog, dropdown_menu,
-	empty_state, icon, signal_error, table,
+	Confirm, Status as Shape, closer, dialog, empty_state, glyph, signal_error, table,
 };
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
@@ -185,26 +188,34 @@ fn history_actions(ctx: &TeamCtx, url: &str, v: &View, entry: &Entry) -> Markup 
 	};
 	let restore = open("vb-restore-dialog");
 	let delete = open("vb-delete-dialog");
-	html! {
-		@if can_restore || can_remove {
-			(dropdown_menu(
-				&format!("vb-menu-{}", backup.id.0),
-				&button_class(Variant::Outline, Size::Icon),
-				&format!("Actions for the backup of {label}"),
-				&icon("ellipsis"),
-				&html! {
-					@if can_restore {
-						button type="button" class=(MENU_ITEM) command="show-modal" commandfor="vb-restore-dialog"
-							aria-haspopup="dialog" "data-on:click"=(restore) { (icon("rotate-ccw")) "Restore" }
-					}
-					@if can_remove {
-						button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor="vb-delete-dialog"
-							aria-haspopup="dialog" "data-on:click"=(delete) { (icon("trash-2")) "Delete" }
-					}
-				},
-			))
-		}
+	if !(can_restore || can_remove) {
+		return html! {};
 	}
+	let id = format!("vb-menu-{}", backup.id.0);
+	let name = format!("Actions for the backup of {label}");
+	let mut menu = Menu::new(Id::new(&id), Label(&name))
+		.icon_only(glyph("ellipsis"))
+		.class("ui-menu-trigger");
+	if can_restore {
+		menu = menu.item(
+			Item::button("Restore")
+				.icon(glyph("rotate-ccw"))
+				.opens(Id::new("vb-restore-dialog"))
+				.attr("aria-haspopup", "dialog")
+				.attr("data-on:click", restore),
+		);
+	}
+	if can_remove {
+		menu = menu.item(
+			Item::button("Delete")
+				.icon(glyph("trash-2"))
+				.danger()
+				.opens(Id::new("vb-delete-dialog"))
+				.attr("aria-haspopup", "dialog")
+				.attr("data-on:click", delete),
+		);
+	}
+	menu.render()
 }
 
 fn status_cell(entry: &Entry) -> Markup {
@@ -280,14 +291,21 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 		div class="flex flex-wrap items-center gap-2" {
 			@if can_start {
 				@match &v.can_start {
-					Ok(()) => button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(start)
-						"data-indicator:_vb_starting" "data-attr:disabled"="$_vb_starting" { (icon("archive")) "Back up now" },
+					Ok(()) => (Button::new("Back up now")
+						.size(Size::Small)
+						.icon(glyph("archive"))
+						.attr("data-on:click", start)
+						.flag("data-indicator:_vb_starting")
+						.attr("data-attr:disabled", "$_vb_starting")),
 					Err(why) => p class="cn-help ui-card-why" { (why) "." },
 				}
 			}
 			@if can_configure {
-				button type="button" class=(button_class(Variant::Outline, Size::Sm)) command="show-modal" commandfor="vb-settings-dialog"
-					aria-haspopup="dialog" "data-on:click"=(settings) { (icon("settings")) "Settings" }
+				(Button::new("Settings")
+					.size(Size::Small)
+					.icon(glyph("settings"))
+					.opens(Id::new("vb-settings-dialog"))
+					.attr("data-on:click", settings))
 			}
 		}
 	};
@@ -306,46 +324,47 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 		})
 		.collect();
 	let id = ident(v);
+	let title = format!("Backups \u{b7} {}", v.subject.label);
+	let body = html! {
+		div class="flex flex-col gap-4" {
+		dl class="ui-facts ui-vb-facts" {
+			div {
+				dt { "Destination" }
+				dd { (v.target_name.as_deref().unwrap_or("None")) }
+			}
+			div {
+				dt { "Schedule (cron, UTC)" }
+				dd {
+					@if let Some(schedule) = schedule { code { (schedule) } } @else { "None" }
+					@if let Some(next) = v.next_runs.first() { " \u{b7} next " (fmt::utc(*next)) }
+				}
+			}
+			div {
+				dt { "Kept" }
+				dd { (keep) }
+			}
+			div {
+				dt { "While backing up" }
+				dd { (consistency_word(consistency)) }
+			}
+		}
+		@if v.entries.is_empty() {
+			(empty_state("archive", "No backups yet.", Some("A backup is a compressed copy of this volume's files, stored in the destination. Back one up now or set a schedule."), None))
+		} @else {
+			(table(&format!("vb-table-{id}"), &format!("Backups of {}", v.subject.label), &["Started", "Trigger", "Size", "Status", ""], &rows))
+		}
+		@if !v.restores.is_empty() {
+			div {
+				p class="cn-help" { "Restores" }
+				ul class="cn-help" { @for r in &v.restores { (restore_line(r)) } }
+			}
+		}
+		(poll_when(&format!("{url}/list"), in_flight))
+		}
+	};
 	html! {
 		div id={ "vb-" (id) } {
-			(card(&html! {
-				(card_section(&format!("Backups \u{b7} {}", v.subject.label), None, Some(&action)))
-				(card_content(&html! {
-					dl class="ui-facts ui-vb-facts" {
-						div {
-							dt { "Destination" }
-							dd { (v.target_name.as_deref().unwrap_or("None")) }
-						}
-						div {
-							dt { "Schedule (cron, UTC)" }
-							dd {
-								@if let Some(schedule) = schedule { code { (schedule) } } @else { "None" }
-								@if let Some(next) = v.next_runs.first() { " \u{b7} next " (fmt::utc(*next)) }
-							}
-						}
-						div {
-							dt { "Kept" }
-							dd { (keep) }
-						}
-						div {
-							dt { "While backing up" }
-							dd { (consistency_word(consistency)) }
-						}
-					}
-				}))
-				@if v.entries.is_empty() {
-					(card_content(&empty_state("archive", "No backups yet.", Some("A backup is a compressed copy of this volume's files, stored in the destination. Back one up now or set a schedule."), None)))
-				} @else {
-					(card_content(&table(&format!("vb-table-{id}"), &format!("Backups of {}", v.subject.label), &["Started", "Trigger", "Size", "Status", ""], &rows)))
-				}
-				@if !v.restores.is_empty() {
-					(card_content(&html! {
-						p class="cn-help" { "Restores" }
-						ul class="cn-help" { @for r in &v.restores { (restore_line(r)) } }
-					}))
-				}
-				(poll_when(&format!("{url}/list"), in_flight))
-			}))
+			(Card::new().title(&title).action(action).body(body))
 		}
 	}
 }
@@ -354,7 +373,10 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 
 fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
 	let click = act::set("vb_schedule", cron).then(preview);
-	html! { button type="button" class="ui-chip" "data-on:click"=(click) { (label) } }
+	Button::new(label)
+		.size(Size::Small)
+		.attr("data-on:click", click)
+		.render()
 }
 
 fn settings_dialog(
@@ -364,6 +386,21 @@ fn settings_dialog(
 ) -> Markup {
 	let save = act::on_submit(&act::post_at("vb_url", "settings"));
 	let preview = act::post_at("vb_url", "schedule");
+	let destinations: Vec<(String, &str)> = destinations
+		.iter()
+		.map(|(target, name)| (target.0.to_string(), name.as_str()))
+		.collect();
+	let destination = destinations.iter().fold(
+		SelectField::new(Label("Destination"), "vb_target").option("", "None"),
+		|select, (value, name)| select.option(value, name),
+	);
+	let backup_targets = format!("/teams/{team}/backup-targets");
+	let destination = if can_add {
+		destination
+			.help(html! { a class="ui-link" href=(backup_targets) { "Add an S3 destination" } })
+	} else {
+		destination
+	};
 	dialog(
 		"vb-settings-dialog",
 		"Volume backups",
@@ -371,51 +408,42 @@ fn settings_dialog(
 		&html! {
 			(closer("_vb_close", "vb-settings-dialog"))
 			form id="vb-settings-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
-				label class=(LABEL) {
-					"Destination"
-					select class=(SELECT) autofocus "data-bind:vb_target" {
-						button { selectedcontent {} }
-						option value="" { "None" }
-						@for (target, name) in destinations {
-							option value=(target.0) { (name) }
-						}
-					}
-					@if can_add {
-						a class="ui-link" href={ "/teams/" (team) "/backup-targets" } { "Add an S3 destination" }
-					}
-				}
-				label class=(LABEL) {
-					"Schedule (cron, UTC)"
-					input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *"
-						"data-bind:vb_schedule" "data-on:input__debounce.400ms"=(preview);
-					(schedule_hint(None))
-				}
+				(destination.flag("autofocus").flag("data-bind:vb_target"))
+				(Input::new(Label("Schedule (cron, UTC)"), "vb_schedule")
+					.autocomplete("off")
+					.placeholder("0 3 * * *")
+					.class("font-mono")
+					.attr("spellcheck", "false")
+					.flag("data-bind:vb_schedule")
+					.attr("data-on:input__debounce.400ms", &preview))
+				(schedule_hint(None))
 				div class="ui-chips" role="group" aria-label="Schedule presets" {
 					(preset("Every hour", "0 * * * *", &preview))
 					(preset("Daily at 03:00", "0 3 * * *", &preview))
 					(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview))
 				}
-				label class=(LABEL) {
-					"Backups to keep"
-					input class=(INPUT) type="text" inputmode="numeric" placeholder="7" autocomplete="off" "data-bind:vb_keep";
-				}
-				label class=(LABEL) {
-					"While backing up"
-					select class=(SELECT) "data-bind:vb_consistency" {
-						button { selectedcontent {} }
-						option value="live" { "Live: keep it running (default)" }
-						option value="stop" { "Stop it during the backup" }
-					}
-					span class="text-xs font-normal text-muted-foreground" {
-						"Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy."
-					}
-				}
+				(Input::new(Label("Backups to keep"), "vb_keep")
+					.autocomplete("off")
+					.placeholder("7")
+					.attr("inputmode", "numeric")
+					.flag("data-bind:vb_keep"))
+				(SelectField::new(Label("While backing up"), "vb_consistency")
+					.option("live", "Live: keep it running (default)")
+					.option("stop", "Stop it during the backup")
+					.help("Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy.")
+					.flag("data-bind:vb_consistency"))
 				(signal_error("_vb_error"))
 			}
 		},
 		&html! {
-			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) { "Cancel" } }
-			button type="submit" form="vb-settings-form" class=(BUTTON) "data-indicator:_vb_saving" "data-attr:disabled"="$_vb_saving" { (icon("save")) "Save" }
+			(Button::new("Cancel").closes(Id::new("vb-settings-dialog")))
+			(Button::new("Save")
+				.variant(Variant::Primary)
+				.icon(glyph("save"))
+				.submit()
+				.attr("form", "vb-settings-form")
+				.flag("data-indicator:_vb_saving")
+				.attr("data-attr:disabled", "$_vb_saving"))
 		},
 	)
 }
@@ -432,27 +460,32 @@ fn restore_dialog(kind: Kind) -> Markup {
 			p {
 				"Restoring the backup from " strong "data-text"="$vb_when" {} " writes its files back."
 			}
-			label class=(LABEL) {
-				"Restore"
-				select class=(SELECT) "data-bind:vb_mode" {
-					button { selectedcontent {} }
-					option value="same" { "Into this volume, replacing its files" }
-					option value="new" { "Into a new volume, leaving this one alone" }
-				}
-			}
+			(SelectField::new(Label("Restore"), "vb_mode")
+				.option("same", "Into this volume, replacing its files")
+				.option("new", "Into a new volume, leaving this one alone")
+				.flag("data-bind:vb_mode"))
 			p class="font-medium text-destructive" "data-show"="$vb_mode === 'same'" {
 				"Everything in this volume now is deleted first. " (kind.owner()) " is stopped while the files are written and started again after."
 			}
-			label class=(LABEL) "data-show"="$vb_mode === 'new'" style="display: none" {
-				(kind.new_volume_label())
-				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-					placeholder=(kind.new_volume_hint()) "data-bind:vb_new";
+			div "data-show"="$vb_mode === 'new'" style="display: none" {
+				(Input::new(Label(kind.new_volume_label()), "vb_new")
+					.autocomplete("off")
+					.placeholder(kind.new_volume_hint())
+					.class("font-mono")
+					.attr("spellcheck", "false")
+					.attr("autocapitalize", "off")
+					.flag("data-bind:vb_new"))
 			}
 			p {
 				"Type " strong class="break-all" "data-text"="$vb_label" {} " to confirm."
 			}
-			input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-				aria-label="Volume name" "data-bind:vb_confirm";
+			div class="ui-bare" {
+				(Input::new(Label("Volume name"), "vb_confirm")
+					.autocomplete("off")
+					.attr("spellcheck", "false")
+					.attr("autocapitalize", "off")
+					.flag("data-bind:vb_confirm"))
+			}
 		})
 		.error("_vb_error")
 		.keep("Cancel")

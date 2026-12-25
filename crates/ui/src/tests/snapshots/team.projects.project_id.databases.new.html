@@ -1,12 +1,16 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;engine&quot;:&quot;postgres&quot;,&quot;environment&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;server_id&quot;:&quot;1&quot;,&quot;version&quot;:&quot;&quot;}">
-<div class="flex flex-col gap-1">
-<h1 class="text-[length:var(--fs-3xl)] font-semibold">New database</h1>
-<p class="text-sm text-muted-foreground">A container on one of your servers, with generated credentials.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">New database</h1>
+<p class="cn-page-text">A container on one of your servers, with generated credentials.</p>
 </div>
-<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases')">
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+</header>
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases')">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Engine</h2>
@@ -50,7 +54,7 @@
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Database</h2>
@@ -58,14 +62,20 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name autofocus>
-</label>
-<label class="cn-field cn-label">Version (optional)<input class="cn-input" type="text" autocomplete="off" placeholder="Engine default" data-bind:version data-attr:list="'versions-' + $engine">
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'postgres'" style="display: none">Default <strong>18</strong>. Available: 18, 17.</p>
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'mysql'" style="display: none">Default <strong>9.7</strong>. Available: 9.7.</p>
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'mongodb'" style="display: none">Default <strong>9.0</strong>. Available: 9.0, 8.0.</p>
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'redis'" style="display: none">Default <strong>8</strong>. Available: 8.</p>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="db-name" class="cn-label">Name</label>
+<input id="db-name" name="name" type="text" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name autofocus>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="db-version" class="cn-label">Version (optional)</label>
+<input id="db-version" name="version" type="text" placeholder="Engine default" autocomplete="off" aria-describedby="db-version-help" class="cn-input" data-bind:version data-attr:list="'versions-' + $engine">
+<p id="db-version-help" class="cn-help">
+<span data-show="$engine === 'postgres'" style="display: none">Default <strong>18</strong>. Available: 18, 17.</span>
+<span data-show="$engine === 'mysql'" style="display: none">Default <strong>9.7</strong>. Available: 9.7.</span>
+<span data-show="$engine === 'mongodb'" style="display: none">Default <strong>9.0</strong>. Available: 9.0, 8.0.</span>
+<span data-show="$engine === 'redis'" style="display: none">Default <strong>8</strong>. Available: 8.</span>
+</p>
+</div>
 <datalist id="versions-postgres">
 <option value="18">
 </option>
@@ -86,18 +96,21 @@
 <option value="8">
 </option>
 </datalist>
-<label class="cn-field cn-label">Server<select class="cn-input" data-bind:server_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="server_id" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="server_id" name="server_id" class="cn-input" data-bind:server_id>
 <option value="1">local</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Network and limits</h2>
@@ -106,14 +119,20 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Public port<input class="cn-input" type="text" inputmode="numeric" placeholder="Not published" data-bind:public_port>
-<span class="text-xs font-normal text-muted-foreground">Publish the database on the server's host at this port, 1024 to 65535. Leave empty to keep it reachable only by your applications.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="public_port" class="cn-label">Public port</label>
+<input id="public_port" name="public_port" type="text" placeholder="Not published" aria-describedby="public_port-help" class="cn-input" inputmode="numeric" data-bind:public_port>
+<p id="public_port-help" class="cn-help">Publish the database on the server's host at this port, 1024 to 65535. Leave empty to keep it reachable only by your applications.</p>
+</div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Memory limit in MB<input class="cn-input" type="text" inputmode="numeric" placeholder="No limit" data-bind:memory_limit_mb>
-</label>
-<label class="cn-field cn-label">CPU limit in cores<input class="cn-input" type="text" inputmode="decimal" placeholder="No limit" data-bind:cpu_limit>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="memory_limit_mb" class="cn-label">Memory limit in MB</label>
+<input id="memory_limit_mb" name="memory_limit_mb" type="text" placeholder="No limit" class="cn-input" inputmode="numeric" data-bind:memory_limit_mb>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cpu_limit" class="cn-label">CPU limit in cores</label>
+<input id="cpu_limit" name="cpu_limit" type="text" placeholder="No limit" class="cn-input" inputmode="decimal" data-bind:cpu_limit>
+</div>
 </div>
 </div>
 </div>
@@ -121,8 +140,12 @@
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex flex-wrap items-center justify-end gap-2">
-<a href="/teams/1/projects/1" class="cn-button cn-button-secondary">Cancel</a>
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create database</button>
+<a data-ui="button" href="/teams/1/projects/1" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</a>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create database</span>
+</button>
 </div>
 </form>
 </div>

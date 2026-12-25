@@ -12,15 +12,17 @@ use std::collections::BTreeMap;
 
 use axum::extract::{Path, State};
 use axum::response::Response;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::frame::{self, Tab};
-use crate::components::{
-	BUTTON, INPUT, Size, Variant, button_class, card, card_content, card_heading, empty_state, icon,
-};
+use crate::components::{empty_state, icon, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse;
 use crate::status::status_badge;
@@ -55,11 +57,7 @@ pub(super) async fn page(
 		signals[format!("p{i}")] =
 			json!(svc.domain_port.map(|p| p.to_string()).unwrap_or_default());
 	}
-	let content = html! {
-		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
-			(card(&html! {
-				(card_heading("Domains", Some("Route a hostname to a service. It starts answering after the next deploy.")))
-				(card_content(&html! {
+	let routes = html! {
 					@if list.is_empty() {
 						(empty_state("globe", "No services", Some("The compose file defines none."), None))
 					} @else {
@@ -78,20 +76,28 @@ pub(super) async fn page(
 									@if can_update {
 										form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]"
 											method="post" "data-on:submit"=(act::submit(&format!("{base}/domains/{}", svc.name))) {
-											label class="flex flex-col gap-2 text-sm font-medium" {
-												span class="sr-only" { "Hostname for " (svc.name) }
-												input class=(INPUT) type="text" autocomplete="off" spellcheck="false"
-													placeholder="app.example.com" "data-bind"=(format!("h{i}"));
+											div class="ui-bare" {
+												(Input::new(Label(&format!("Hostname for {}", svc.name)), &format!("h{i}"))
+													.autocomplete("off")
+													.placeholder("app.example.com")
+													.attr("spellcheck", "false")
+													.attr("data-bind", format_args!("h{i}")))
 											}
-											label class="flex flex-col gap-2 text-sm font-medium" {
-												span class="sr-only" { "Container port for " (svc.name) }
-												input class=(INPUT) type="text" inputmode="numeric" placeholder="Port (auto)" "data-bind"=(format!("p{i}"));
+											div class="ui-bare" {
+												(Input::new(Label(&format!("Container port for {}", svc.name)), &format!("p{i}"))
+													.placeholder("Port (auto)")
+													.attr("inputmode", "numeric")
+													.attr("data-bind", format_args!("p{i}")))
 											}
 											div class="flex items-center gap-2" {
-												button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save" }
+												(Button::new("Save")
+													.variant(Variant::Primary)
+													.submit()
+													.flag("data-indicator:_busy")
+													.attr("data-attr:disabled", "$_busy"))
 												@if svc.domain.is_some() {
-													button type="button" class=(button_class(Variant::Outline, Size::Md))
-														"data-on:click"=(act::post(&format!("{base}/domains/{}/clear", svc.name))) { "Remove" }
+													(Button::new("Remove")
+														.attr("data-on:click", act::post(&format!("{base}/domains/{}/clear", svc.name))))
 												}
 											}
 										}
@@ -99,10 +105,15 @@ pub(super) async fn page(
 								}
 							}
 						}
-						p class="mt-4 text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
+						(signal_error("_error"))
 					}
-				}))
-			}))
+	};
+	let content = html! {
+		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
+			(Card::new()
+				.title("Domains")
+				.description("Route a hostname to a service. It starts answering after the next deploy.")
+				.body(routes))
 		}
 	};
 	Ok(frame::page(&ctx, &l, Tab::Domains, &content))

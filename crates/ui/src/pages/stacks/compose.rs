@@ -7,6 +7,10 @@ use crate::error::Fail;
 use crate::sse::Events;
 use axum::extract::{Path, State};
 use axum::response::Response;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::TextArea;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -14,7 +18,6 @@ use serde_json::json;
 
 use super::frame::{self, Loaded, Tab};
 use super::issues::{issues_of, placeholder, problems};
-use crate::components::{BUTTON, TEXTAREA, card, card_content, card_heading};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse;
@@ -45,39 +48,46 @@ fn content(ctx: &TeamCtx, l: &Loaded) -> Markup {
 	let yaml = &l.stack().compose_yaml;
 	let post = act::submit(&format!("{}/compose", l.base(ctx.team.id)));
 	let signals = json!({ "compose": yaml, "_error": "" });
+	let area = TextArea::new(Label("docker-compose.yml"), "compose")
+		.class("min-h-96 font-mono text-sm")
+		.attr("spellcheck", "false")
+		.attr("wrap", "off");
+	let area = if can_update {
+		area.attr("autocomplete", "off").flag("data-bind:compose")
+	} else {
+		area.value(yaml).flag("readonly")
+	};
+	let form = html! {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+			div class="ui-bare" { (area) }
+			(placeholder("compose-result"))
+			(form_error())
+			@if can_update {
+				div {
+					(Button::new("Save compose file")
+						.variant(Variant::Primary)
+						.submit()
+						.flag("data-indicator:_busy")
+						.attr("data-attr:disabled", "$_busy"))
+				}
+			}
+		}
+	};
 	html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
-			(card(&html! {
-				(card_heading("Compose file", Some(if can_update {
+			(Card::new()
+				.title("Compose file")
+				.description(if can_update {
 					"Edit and save. podkit checks the whole file first and refuses a change it could not deploy."
 				} else {
 					"The file this stack runs."
-				})))
-				(card_content(&html! {
-					form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
-						label class="flex flex-col gap-2 text-sm font-medium" {
-							span class="sr-only" { "docker-compose.yml" }
-							@if can_update {
-								textarea class={ (TEXTAREA) " min-h-96" } spellcheck="false" autocomplete="off" wrap="off"
-									"data-bind:compose" {}
-							} @else {
-								textarea class={ (TEXTAREA) " min-h-96" } readonly spellcheck="false" wrap="off" { (yaml) }
-							}
-						}
-						(placeholder("compose-result"))
-						(form_error())
-						@if can_update {
-							div {
-								button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save compose file" }
-							}
-						}
-					}
-				}))
-			}))
+				})
+				.body(form))
 			@if !l.detail.warnings.is_empty() {
-				(card(&html! {
-					(card_heading("Notes", Some("podkit ignores or adjusts these settings when it deploys.")))
-					(card_content(&html! {
+				(Card::new()
+					.title("Notes")
+					.description("podkit ignores or adjusts these settings when it deploys.")
+					.body(html! {
 						ul class="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground" {
 							@for w in &l.detail.warnings {
 								li {
@@ -87,7 +97,6 @@ fn content(ctx: &TeamCtx, l: &Loaded) -> Markup {
 							}
 						}
 					}))
-				}))
 			}
 		}
 	}

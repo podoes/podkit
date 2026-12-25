@@ -7,15 +7,17 @@ use crate::error::Fail;
 use crate::sse::Events;
 use axum::extract::{Path, State};
 use axum::response::Response;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, PasswordField};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::frame::{self, Tab};
-use crate::components::{
-	BUTTON, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_heading, icon,
-};
+use crate::components::{glyph, icon};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse;
@@ -40,25 +42,27 @@ pub(super) async fn page(
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
 			@if !l.detail.missing_vars.is_empty() && can_update {
-				(card(&html! {
-					(card_heading("Missing variables", Some("The compose file uses these and the stack does not set them.")))
-					(card_content(&html! {
+				(Card::new()
+					.title("Missing variables")
+					.description("The compose file uses these and the stack does not set them.")
+					.body(html! {
 						ul class="flex flex-wrap gap-2" {
 							@for name in &l.detail.missing_vars {
 								li {
-									button type="button" class=(button_class(Variant::Outline, Size::Sm))
-										"data-on:click"=(act::set("envKey", name).focus("env-value")) {
-										span class="font-mono" { (name) } (icon("plus"))
-									}
+									(Button::new(name)
+										.size(Size::Small)
+										.class("font-mono")
+										.trailing(icon("plus"))
+										.attr("data-on:click", act::set("envKey", name).focus("env-value")))
 								}
 							}
 						}
 					}))
-				}))
 			}
-			(card(&html! {
-				(card_heading("Variables", Some("Values are encrypted and never shown again. Set a name again to replace its value. Changes apply on the next deploy.")))
-				(card_content(&html! {
+			(Card::new()
+				.title("Variables")
+				.description("Values are encrypted and never shown again. Set a name again to replace its value. Changes apply on the next deploy.")
+				.body(html! {
 					@if keys.is_empty() {
 						p class="text-sm text-muted-foreground" { "No variables set." }
 					} @else {
@@ -68,39 +72,42 @@ pub(super) async fn page(
 									span class="min-w-0 truncate font-mono text-sm" { (key) }
 									span class="text-sm text-muted-foreground" aria-label="value hidden" { "value hidden" }
 									@if can_update {
-										button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-											"data-on:click"=(act::set("unsetKey", key).then(&unset)) {
-											(icon("trash-2")) span class="sr-only" { "Remove " (key) }
-										}
+										(IconButton::new(Label(&format!("Remove {key}")), glyph("trash-2"))
+											.variant(Variant::Ghost)
+											.size(Size::Small)
+											.attr("data-on:click", act::set("unsetKey", key).then(&unset)))
 									}
 								}
 							}
 						}
 					}
 				}))
-			}))
 			@if can_update {
-				(card(&html! {
-					(card_heading("Set a variable", None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" method="post" "data-on:submit"=(set) {
-							div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-								label class=(LABEL) {
-									"Name"
-									input class={ (INPUT) " font-mono" } type="text" required maxlength="128" autocomplete="off" spellcheck="false"
-										placeholder="DATABASE_URL" "data-bind"="envKey";
-								}
-								label class=(LABEL) {
-									"Value"
-									input id="env-value" class=(INPUT) type="password" autocomplete="off" "data-bind"="envValue";
-								}
-							}
-							(form_error())
-							div {
-								button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save variable" }
-							}
+				(Card::new().title("Set a variable").body(html! {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(set) {
+						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+							(Input::new(Label("Name"), "envKey")
+								.required()
+								.autocomplete("off")
+								.placeholder("DATABASE_URL")
+								.class("font-mono")
+								.attr("maxlength", 128)
+								.attr("spellcheck", "false")
+								.attr("data-bind", "envKey"))
+							(PasswordField::new(Label("Value"), "envValue")
+								.id("env-value")
+								.new_password()
+								.attr("data-bind", "envValue"))
 						}
-					}))
+						(form_error())
+						div {
+							(Button::new("Save variable")
+								.variant(Variant::Primary)
+								.submit()
+								.flag("data-indicator:_busy")
+								.attr("data-attr:disabled", "$_busy"))
+						}
+					}
 				}))
 			}
 		}

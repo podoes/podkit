@@ -11,8 +11,13 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::field::{Input, SelectField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -20,8 +25,8 @@ use time::OffsetDateTime;
 use super::header::reloaded;
 use super::{Tab, connection, database_url, engine_label, id, load, page};
 use crate::components::{
-	BUTTON, BannerKind, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge, button_class,
-	card, card_content, card_section, empty_state, grid_2, notice, save_bar, save_bar_saved, table,
+	BannerKind, Tone, badge, empty_state, grid_2, notice, save_bar, save_bar_saved, signal_error,
+	table,
 };
 use crate::extract::TeamCtx;
 use crate::live::{job_log, log_failure};
@@ -204,16 +209,22 @@ async fn who_connects(
 			]
 		})
 		.collect();
-	Ok(Some(card(&html! {
-		(card_section("Who connects", None, None))
-		(card_content(&html! {
-			@if rows.is_empty() {
-				(empty_state("link", "No application points at this database.", Some("Link one on the project's canvas, or put its connection URL in a variable."), None))
-			} @else {
-				(table("db-consumers", "Applications that connect", &["App", "Uses", "Through"], &rows))
-			}
-		}))
-	})))
+	let body = html! {
+		@if rows.is_empty() {
+			(empty_state("link", "No application points at this database.", Some("Link one on the project's canvas, or put its connection URL in a variable."), None))
+		} @else {
+			(table("db-consumers", "Applications that connect", &["App", "Uses", "Through"], &rows))
+		}
+	};
+	Ok(Some(Card::new().title("Who connects").body(body).render()))
+}
+
+/// A number typed as text, bound to `signal`.
+fn number<'a>(label: &'a str, signal: &'a str, placeholder: &'a str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.placeholder(placeholder)
+		.attr("inputmode", "numeric")
+		.attr("data-bind", signal)
 }
 
 /// The pooling card: the switch, the settings and what transaction mode breaks.
@@ -229,62 +240,44 @@ fn pooling(pooler: Option<&PoolerView>, base: &str) -> Markup {
 		"pool_clients": pooler.map_or_else(String::new, |p| p.max_client_conn.to_string()),
 		"pool_port": pooler.and_then(|p| p.public_port).map_or_else(String::new, |p| p.to_string()),
 	});
-	card(&html! {
-		(card_section("Pooling", None, None))
-		(card_content(&html! {
-			form id="pooling" class="flex flex-col gap-4" "data-signals"=(signals.to_string()) method="post" "data-on:submit"=(save) {
-				label class="flex items-start justify-between gap-4" {
-					span class="flex min-w-0 flex-col gap-0.5" {
-						span class="text-sm font-medium" { "PgBouncer connection pooling" }
-						span class="cn-help" {
-							"Puts a pooler in front of Postgres. Apps connect to it and share a small pool of real connections."
-						}
-					}
-					input type="checkbox" role="switch" switch class=(SWITCH) checked[pooler.is_some()] "data-bind"="pool_on";
-				}
-				@if let Some(message) = pooler.and_then(|p| p.status_message.as_deref()) {
-					(notice(BannerKind::Error, &html! { "The pooler is not running as set: " (message) }, None))
-				}
-				div class="ui-pool-fields" {
-					label class=(LABEL) {
-						"Pool mode"
-						select class=(SELECT) "data-bind"="pool_mode" {
-							option value="transaction" { "Transaction" }
-							option value="session" { "Session" }
-						}
-					}
-					label class=(LABEL) {
-						"Pool size"
-						input class=(INPUT) type="text" inputmode="numeric" placeholder="20" "data-bind"="pool_size";
-					}
-					label class=(LABEL) {
-						"Max clients"
-						input class=(INPUT) type="text" inputmode="numeric" placeholder="200" "data-bind"="pool_clients";
-					}
-				}
-				@if let Some(p) = pooler {
-					p class="cn-help" {
-						"Pool size up to " (p.max_pool_size) ", clients up to " (p.max_client_conn_ceiling)
-						", from the database's max_connections."
-					}
-				}
-				label class=(LABEL) {
-					"Public port of the pooler"
-					input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind"="pool_port";
-					span class="cn-help" { "Separate from the database's own public port, and off unless set here." }
-				}
-				(notice(BannerKind::Info, &html! {
-					"Transaction mode breaks " code { "LISTEN" } ", session " code { "SET" } ", SQL "
-					code { "PREPARE" } ", session advisory locks and " code { "WITH HOLD" }
-					" cursors; drivers' protocol-level prepared statements work. Use the direct string for migrations."
-				}, None))
-				p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
-				div class="flex justify-end" {
-					button type="submit" class=(BUTTON) { "Save pooling" }
+	let body = html! {
+		form id="pooling" class="flex flex-col gap-4" "data-signals"=(signals.to_string()) method="post" "data-on:submit"=(save) {
+			(Switch::new(Label("PgBouncer connection pooling"), "pool_on")
+				.checked(pooler.is_some())
+				.help("Puts a pooler in front of Postgres. Apps connect to it and share a small pool of real connections.")
+				.attr("data-bind", "pool_on"))
+			@if let Some(message) = pooler.and_then(|p| p.status_message.as_deref()) {
+				(notice(BannerKind::Error, &html! { "The pooler is not running as set: " (message) }, None))
+			}
+			div class="ui-pool-fields" {
+				(SelectField::new(Label("Pool mode"), "pool_mode")
+					.option("transaction", "Transaction")
+					.option("session", "Session")
+					.selected(pooler.map_or("transaction", |p| p.mode.as_str()))
+					.attr("data-bind", "pool_mode"))
+				(number("Pool size", "pool_size", "20"))
+				(number("Max clients", "pool_clients", "200"))
+			}
+			@if let Some(p) = pooler {
+				p class="cn-help" {
+					"Pool size up to " (p.max_pool_size) ", clients up to " (p.max_client_conn_ceiling)
+					", from the database's max_connections."
 				}
 			}
-		}))
-	})
+			(number("Public port of the pooler", "pool_port", "Not published")
+				.help("Separate from the database's own public port, and off unless set here."))
+			(notice(BannerKind::Info, &html! {
+				"Transaction mode breaks " code { "LISTEN" } ", session " code { "SET" } ", SQL "
+				code { "PREPARE" } ", session advisory locks and " code { "WITH HOLD" }
+				" cursors; drivers' protocol-level prepared statements work. Use the direct string for migrations."
+			}, None))
+			(signal_error("_error"))
+			div class="flex justify-end" {
+				(Button::new("Save pooling").variant(Variant::Primary).submit())
+			}
+		}
+	};
+	Card::new().title("Pooling").body(body).render()
 }
 
 #[derive(Deserialize, Default)]
@@ -353,7 +346,9 @@ fn job_notice(d: &DatabaseDetail, base: &str) -> Option<Markup> {
 		kind,
 		&html! { (word) },
 		Some(
-			&html! { a class=(button_class(Variant::Outline, Size::Sm)) href={ (base) "/logs" } { "See the job log" } },
+			&Button::link("See the job log", &format!("{base}/logs"))
+				.size(Size::Small)
+				.render(),
 		),
 	))
 }
@@ -419,46 +414,41 @@ async fn settings_page(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/settings"))
 	);
-	let details = card(&html! {
-		(card_section("Details", None, None))
-		(card_content(&html! {
-			dl class="ui-facts ui-facts-col" {
-				(fact("Engine", engine_label(database.engine)))
-				(fact("Version", &database.version))
-				div {
-					dt { "Server" }
-					dd { (d.server_name) (placed_note(why.as_ref())) }
-				}
-				(fact("Public port", &database.public_port.map_or_else(|| "Not published".to_owned(), |p| p.to_string())))
-				(fact("Memory limit", &database.memory_limit_mb.map_or_else(|| "No limit".to_owned(), |m| format!("{m} MB"))))
-				(fact("CPU limit", &database.cpu_limit.map_or_else(|| "No limit".to_owned(), |c| format!("{c} cores"))))
+	let facts = html! {
+		dl class="ui-facts ui-facts-col" {
+			(fact("Engine", engine_label(database.engine)))
+			(fact("Version", &database.version))
+			div {
+				dt { "Server" }
+				dd { (d.server_name) (placed_note(why.as_ref())) }
 			}
-		}))
-	});
+			(fact("Public port", &database.public_port.map_or_else(|| "Not published".to_owned(), |p| p.to_string())))
+			(fact("Memory limit", &database.memory_limit_mb.map_or_else(|| "No limit".to_owned(), |m| format!("{m} MB"))))
+			(fact("CPU limit", &database.cpu_limit.map_or_else(|| "No limit".to_owned(), |c| format!("{c} cores"))))
+		}
+	};
+	let details = Card::new().title("Details").body(facts).render();
+	let limits = html! {
+		div class="flex flex-col gap-4" {
+			(number("Public port", "public_port", "Not published")
+				.help("Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications."))
+			div class="ui-pair" {
+				(number("Memory limit in MB", "memory_limit_mb", "No limit"))
+				(Input::new(Label("CPU limit in cores"), "cpu_limit")
+					.placeholder("No limit")
+					.attr("inputmode", "decimal")
+					.flag("data-bind:cpu_limit"))
+			}
+		}
+	};
 	let content = html! {
 		@if can_update {
 			div class="ui-two" {
 				form method="post" "data-on:submit"=(save) {
-					(card(&html! {
-						(card_section("Network and limits", Some("Changing the public port or a limit recreates the container; its data is kept."), None))
-						(card_content(&html! {
-							label class=(LABEL) {
-								"Public port"
-								input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
-								span class="cn-help" { "Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
-							}
-							div class="ui-pair" {
-								label class=(LABEL) {
-									"Memory limit in MB"
-									input class=(INPUT) type="text" inputmode="numeric" placeholder="No limit" "data-bind:memory_limit_mb";
-								}
-								label class=(LABEL) {
-									"CPU limit in cores"
-									input class=(INPUT) type="text" inputmode="decimal" placeholder="No limit" "data-bind:cpu_limit";
-								}
-							}
-						}))
-					}))
+					(Card::new()
+						.title("Network and limits")
+						.description("Changing the public port or a limit recreates the container; its data is kept.")
+						.body(limits))
 					(save_bar(&["public_port", "memory_limit_mb", "cpu_limit"]))
 				}
 				(details)

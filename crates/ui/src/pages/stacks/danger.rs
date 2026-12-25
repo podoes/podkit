@@ -7,13 +7,17 @@ use crate::pages::project_url;
 use crate::sse::Events;
 use axum::extract::{Path, State};
 use axum::response::Response;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::frame::{self, Tab};
-use crate::components::{BUTTON_DANGER, CHECKBOX, INPUT, LABEL, card, card_content, card_heading};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -36,31 +40,33 @@ pub(super) async fn page(
 	let stack = l.stack();
 	let post = act::submit(&format!("{}/remove", l.base(ctx.team.id)));
 	let signals = json!({ "confirm": "", "purge": false, "_error": "" });
+	let confirm = format!("Type {} to confirm", stack.name);
+	let form = html! {
+		form class="flex max-w-xl flex-col gap-4" method="post" "data-on:submit"=(post) {
+			(Checkbox::new(Label("Also delete its volumes"), "purge")
+				.help("The data the services keep (databases, uploads) is deleted for good. Without this the volumes stay on the server.")
+				.flag("data-bind:purge"))
+			(Input::new(Label(&confirm), "confirm")
+				.required()
+				.autocomplete("off")
+				.attr("spellcheck", "false")
+				.flag("data-bind:confirm"))
+			(form_error())
+			div {
+				(Button::new("Remove stack")
+					.variant(Variant::Danger)
+					.submit()
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", act::busy_or("_busy", &act::differs("confirm", &stack.name))))
+			}
+		}
+	};
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
-			(card(&html! {
-				(card_heading("Remove this stack", Some("Stops and removes every container and the stack's private network.")))
-				(card_content(&html! {
-					form class="flex max-w-xl flex-col gap-4" method="post" "data-on:submit"=(post) {
-						label class="flex cursor-pointer items-start gap-3 text-sm" {
-							input type="checkbox" class=(CHECKBOX) "data-bind:purge";
-							span class="flex flex-col gap-1" {
-								span class="font-medium" { "Also delete its volumes" }
-								span class="text-muted-foreground" { "The data the services keep (databases, uploads) is deleted for good. Without this the volumes stay on the server." }
-							}
-						}
-						label class=(LABEL) {
-							span { "Type " strong class="font-mono" { (stack.name) } " to confirm" }
-							input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" "data-bind:confirm";
-						}
-						(form_error())
-						div {
-							button type="submit" class=(BUTTON_DANGER) "data-indicator:_busy"
-								"data-attr:disabled"=(act::busy_or("_busy", &act::differs("confirm", &stack.name))) { "Remove stack" }
-						}
-					}
-				}))
-			}))
+			(Card::new()
+				.title("Remove this stack")
+				.description("Stops and removes every container and the stack's private network.")
+				.body(form))
 		}
 	};
 	Ok(frame::page(&ctx, &l, Tab::Advanced, &content))

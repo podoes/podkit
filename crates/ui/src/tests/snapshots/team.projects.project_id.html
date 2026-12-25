@@ -638,7 +638,8 @@
 </ul>
 </div>
 </div>
-<section class="cn-card cn-card-flush ui-res-panel" aria-label="External resources">
+<div data-ui="card" class="cn-card cn-card-flush ui-res-panel" role="region" aria-label="External resources">
+<div class="cn-card-body">
 <div class="ui-res-panel-h">
 <h2 class="cn-card-title">External resources</h2>
 </div>
@@ -665,7 +666,8 @@
 </p>
 </li>
 </ul>
-</section>
+</div>
+</div>
 </div>
 <div class="ui-res-more">
 <details class="ui-disclosure">
@@ -821,7 +823,7 @@
 <h2 id="pool-title" class="ui-sec-h">Servers</h2>
 <p class="ui-lede">Auto placement picks among these servers when you create an application, database or stack here. With none ticked there is no Auto, and you pick a server each time.</p>
 <p class="cn-help">A server's room is what its resources reserve through their limits. A resource without limits counts as 256 MB and 0.25 core.</p>
-<form class="flex max-w-md flex-col gap-3" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/1/servers')">
+<form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/1/servers')">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="pool-10" name="pool_10" type="checkbox" class="cn-checkbox" data-bind="pool_10">
@@ -872,7 +874,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-create-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments')">
+<form id="environment-create-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments')">
 <div data-ui="input" class="cn-field">
 <label for="newName" class="cn-label">Name</label>
 <input id="newName" name="newName" type="text" placeholder="e.g. Staging" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="newName" data-on:input="$newSlug = $newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
@@ -924,7 +926,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-rename-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/rename')">
+<form id="environment-rename-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/rename')">
 <div data-ui="input" class="cn-field">
 <label for="envName" class="cn-label">Name</label>
 <input id="envName" name="envName" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="envName">
@@ -971,7 +973,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-delete-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/delete')">
+<form id="environment-delete-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/delete')">
 <p>Delete the <strong>production</strong> environment? An environment can only be deleted once it is empty, and a project keeps at least one.</p>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
@@ -1016,52 +1018,75 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="new-volume-form" class="flex flex-col gap-4" data-signals="{&quot;vol_content&quot;:&quot;&quot;,&quot;vol_env&quot;:&quot;1&quot;,&quot;vol_kind&quot;:&quot;data&quot;,&quot;vol_name&quot;:&quot;&quot;,&quot;vol_server&quot;:&quot;&quot;,&quot;vol_size&quot;:&quot;64&quot;,&quot;vol_source&quot;:&quot;&quot;,&quot;vol_subpath&quot;:&quot;&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/new')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autofocus autocomplete="off" spellcheck="false" data-bind:vol_name>
-</label>
-<label class="cn-field cn-label">Kind<select class="cn-input" data-bind:vol_kind>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<form id="new-volume-form" class="flex flex-col gap-4" data-signals="{&quot;vol_content&quot;:&quot;&quot;,&quot;vol_env&quot;:&quot;1&quot;,&quot;vol_kind&quot;:&quot;data&quot;,&quot;vol_name&quot;:&quot;&quot;,&quot;vol_server&quot;:&quot;&quot;,&quot;vol_size&quot;:&quot;64&quot;,&quot;vol_source&quot;:&quot;&quot;,&quot;vol_subpath&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/new')">
+<div data-ui="input" class="cn-field">
+<label for="vol_name" class="cn-label">Name</label>
+<input id="vol_name" name="vol_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" spellcheck="false" autofocus data-bind:vol_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="vol_kind" class="cn-label">Kind</label>
+<div class="cn-select">
+<select id="vol_kind" name="vol_kind" class="cn-input" data-bind:vol_kind>
 <option value="data">Data volume, on one server</option>
 <option value="file">File, mounted read only</option>
 <option value="tmpfs">tmpfs: memory, gone with the container</option>
 </select>
-</label>
-<label class="cn-field cn-label">Environment<select class="cn-input" data-bind:vol_env>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="vol_env" class="cn-label">Environment</label>
+<div class="cn-select">
+<select id="vol_env" name="vol_env" class="cn-input" data-bind:vol_env>
 <option value="1">production</option>
 <option value="3">Staging</option>
 </select>
-</label>
-<label class="cn-field cn-label" data-show="$vol_kind === 'data'">Server<select class="cn-input" data-bind:vol_server>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-show="$vol_kind === 'data'">
+<div data-ui="select" class="cn-field">
+<label for="vol_server" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="vol_server" name="vol_server" class="cn-input" data-bind:vol_server>
 <option value="">Choose a server</option>
 <option value="1">local</option>
 </select>
-</label>
-<label class="cn-field cn-label" data-show="$vol_kind === 'file'" style="display: none">Content<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="8" spellcheck="false" data-bind:vol_content>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
+<div data-show="$vol_kind === 'file'" style="display: none">
+<div data-ui="textarea" class="cn-field">
+<label for="vol_content" class="cn-label">Content</label>
+<textarea id="vol_content" name="vol_content" rows="8" aria-describedby="vol_content-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:vol_content>
 </textarea>
-<span class="cn-help">Encrypted at rest, at most 256 KiB.</span>
-</label>
-<label class="cn-field cn-label" data-show="$vol_kind === 'tmpfs'" style="display: none">Size cap, MB<input class="cn-input" type="number" min="1" max="65536" data-bind:vol_size>
-</label>
+<p id="vol_content-help" class="cn-help">Encrypted at rest, at most 256 KiB.</p>
+</div>
+</div>
+<div data-show="$vol_kind === 'tmpfs'" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="vol_size" class="cn-label">Size cap, MB</label>
+<input id="vol_size" name="vol_size" type="number" class="cn-input" min="1" max="65536" data-bind:vol_size>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="new-volume-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create volume</button>
+<button data-ui="button" type="button" command="close" commandfor="new-volume-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="new-volume-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create volume</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-volume-dialog-discard">
 <header class="cn-dialog-head">
@@ -1094,7 +1119,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="environment-clone-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/clone')" data-on:input__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')" data-on:change__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')">
+<form id="environment-clone-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/environments/clone')" data-on:input__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')" data-on:change__debounce.300ms="@post('/teams/1/projects/1/environments/clone/preview')">
 <div data-ui="input" class="cn-field">
 <label for="clone-name" class="cn-label">New environment</label>
 <input id="clone-name" name="clone-name" type="text" placeholder="e.g. Staging" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="cloneName" data-on:input="$cloneSlug = $cloneName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
@@ -1813,7 +1838,8 @@
 </ul>
 </div>
 </div>
-<section class="cn-card cn-card-flush ui-res-panel" aria-label="External resources">
+<div data-ui="card" class="cn-card cn-card-flush ui-res-panel" role="region" aria-label="External resources">
+<div class="cn-card-body">
 <div class="ui-res-panel-h">
 <h2 class="cn-card-title">External resources</h2>
 </div>
@@ -1840,7 +1866,8 @@
 </p>
 </li>
 </ul>
-</section>
+</div>
+</div>
 </div>
 <div class="ui-res-more">
 <details class="ui-disclosure">

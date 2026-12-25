@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use podkit_core::buckets::console::{Object, Page};
 use serde_json::json;
 
 use crate::testing::{get_html, post_signals, ui_session};
@@ -52,4 +53,58 @@ async fn a_bucket_page_holds_no_key_and_is_only_the_teams_own(db: PgPool) {
 	assert!(!body.contains("GKsecretaccessid"), "{body}");
 	let (status, _, _) = get_html(&app, &one, Some(&bob)).await;
 	assert_eq!(status, StatusCode::NOT_FOUND);
+
+	// Public through the whole API, it can be made a backup target; a used bucket stays.
+	sqlx::query("UPDATE buckets SET public = 'api', domain = 's3.example.com' WHERE id = 5002")
+		.execute(&db)
+		.await
+		.unwrap();
+	let (_, _, body) = get_html(&app, &one, Some(&alice)).await;
+	assert!(body.contains("data-bind=\"bk_target\""), "{body}");
+
+	// A file volume's page edits its content.
+	let made = post_signals(
+		&app,
+		&format!("/teams/{team}/projects/{project}/volumes/new"),
+		Some(&alice),
+		&json!({ "vol_name": "nginx.conf", "vol_kind": "file", "vol_env": "", "vol_content": "x" }),
+	)
+	.await
+	.2;
+	let id: i64 = sqlx::query_scalar("SELECT id FROM volumes WHERE kind = 'file'")
+		.fetch_one(&db)
+		.await
+		.unwrap_or_else(|e| panic!("{e}: {made}"));
+	let (status, _, body) = get_html(
+		&app,
+		&format!("/teams/{team}/projects/{project}/volumes/{id}"),
+		Some(&alice),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK, "{body}");
+	assert!(body.contains("rows=\"12\""), "{body}");
+	assert!(body.contains("data-bind=\"content\""), "{body}");
+}
+
+#[test]
+fn listed_objects_and_revealed_keys_offer_only_what_the_role_may_do() {
+	let page = Page {
+		objects: vec![Object {
+			key: "a/<b>.txt".to_owned(),
+			size: 3,
+			modified: "never".to_owned(),
+		}],
+		next: Some("a b".to_owned()),
+	};
+	let may = super::objects_list(true, "/b", &page).into_string();
+	assert!(may.contains("if (confirm("), "{may}");
+	assert!(
+		may.contains("href=\"/b/objects/download?key=a%2F%3Cb%3E.txt\""),
+		"{may}"
+	);
+	assert!(may.contains(" download><span>Download"), "{may}");
+	assert!(may.contains("/b/objects?after=a+b"), "{may}");
+	assert!(!may.contains("<b>"), "{may}");
+	let looks = super::objects_list(false, "/b", &page).into_string();
+	assert!(!looks.contains("objects/delete"), "{looks}");
 }

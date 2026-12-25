@@ -16,17 +16,19 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::menu::{Item, Menu};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	BUTTON, Confirm, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Status as Shape,
-	Variant, button_class, card, card_content, card_section, dropdown_menu, empty_state, icon,
-	signal_error, table,
-};
+use crate::components::{Confirm, Status as Shape, empty_state, glyph, signal_error, table};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::apps::chrome;
@@ -86,26 +88,34 @@ fn actions(ctx: &TeamCtx, entry: &Entry) -> Markup {
 		.set("_delete_label", &what)
 		.set("_dialog_error", "")
 		.open("delete-backup-dialog");
-	html! {
-		@if can_restore || can_remove {
-			(dropdown_menu(
-				&format!("backup-menu-{}", backup.id.0),
-				&button_class(Variant::Outline, Size::Icon),
-				&format!("Actions for the backup of {label}"),
-				&icon("ellipsis"),
-				&html! {
-					@if can_restore {
-						button type="button" class=(MENU_ITEM) command="show-modal" commandfor="restore-dialog"
-							aria-haspopup="dialog" "data-on:click"=(restore) { (icon("rotate-ccw")) "Restore" }
-					}
-					@if can_remove {
-						button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor="delete-backup-dialog"
-							aria-haspopup="dialog" "data-on:click"=(delete) { (icon("trash-2")) "Delete" }
-					}
-				},
-			))
-		}
+	if !(can_restore || can_remove) {
+		return html! {};
 	}
+	let id = format!("backup-menu-{}", backup.id.0);
+	let name = format!("Actions for the backup of {label}");
+	let mut menu = Menu::new(Id::new(&id), Label(&name))
+		.icon_only(glyph("ellipsis"))
+		.class("ui-menu-trigger");
+	if can_restore {
+		menu = menu.item(
+			Item::button("Restore")
+				.icon(glyph("rotate-ccw"))
+				.opens(Id::new("restore-dialog"))
+				.attr("aria-haspopup", "dialog")
+				.attr("data-on:click", restore),
+		);
+	}
+	if can_remove {
+		menu = menu.item(
+			Item::button("Delete")
+				.icon(glyph("trash-2"))
+				.danger()
+				.opens(Id::new("delete-backup-dialog"))
+				.attr("aria-haspopup", "dialog")
+				.attr("data-on:click", delete),
+		);
+	}
+	menu.render()
 }
 
 /// A backup's state as Quiet's shaped dot and the word.
@@ -157,25 +167,30 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 	let action = html! {
 		@if can_create {
 			@match &o.can_start {
-				Ok(()) => button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(start) "data-indicator:_starting" "data-attr:disabled"="$_starting" {
-					(icon("archive")) "Back up now"
-				},
+				Ok(()) => (Button::new("Back up now")
+					.size(Size::Small)
+					.icon(glyph("archive"))
+					.attr("data-on:click", start)
+					.flag("data-indicator:_starting")
+					.attr("data-attr:disabled", "$_starting")),
 				Err(why) => p class="cn-help ui-card-why" { (why) "." },
 			}
 		}
 	};
+	let body = html! {
+		div class="flex flex-col gap-4" {
+		(form_error())
+		@if o.entries.is_empty() {
+			(empty_state("archive", "No backups yet.", Some("A backup is a dump of this database, stored in the destination. Back one up now or set a schedule."), None))
+		} @else {
+			(table("backup-table", "Backups of this database", &["Started", "Trigger", "Size", "Status", ""], &rows))
+		}
+		(poll(&format!("{base}/list"), in_flight))
+		}
+	};
 	html! {
 		div id="backup-section" {
-			(card(&html! {
-				(card_section("Backups", None, Some(&action)))
-				(form_error())
-				@if o.entries.is_empty() {
-					(card_content(&empty_state("archive", "No backups yet.", Some("A backup is a dump of this database, stored in the destination. Back one up now or set a schedule."), None)))
-				} @else {
-					(card_content(&table("backup-table", "Backups of this database", &["Started", "Trigger", "Size", "Status", ""], &rows)))
-				}
-				(poll(&format!("{base}/list"), in_flight))
-			}))
+			(Card::new().title("Backups").action(action).body(body))
 		}
 	}
 }
@@ -185,9 +200,10 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 /// A preset for the cron field: sets it and asks for the preview.
 fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
 	let click = act::set("backup_schedule", cron).then(preview);
-	html! {
-		button type="button" class="ui-chip" "data-on:click"=(click) { (label) }
-	}
+	Button::new(label)
+		.size(Size::Small)
+		.attr("data-on:click", click)
+		.render()
 }
 
 async fn schedule_card(
@@ -202,21 +218,19 @@ async fn schedule_card(
 		.as_deref()
 		.map(|schedule| databases::upcoming_runs(schedule, databases::PREVIEW_RUNS));
 	if !can_update {
-		return Ok(card(&html! {
-			(card_section("Schedule", None, None))
-			(card_content(&html! {
-				dl class="ui-facts ui-facts-col" {
-					div {
-						dt { "Schedule (cron, UTC)" }
-						dd { code { (database.backup_schedule.as_deref().unwrap_or("None")) } }
-					}
-					div {
-						dt { "Backups kept" }
-						dd { (database.backup_keep) }
-					}
+		let facts = html! {
+			dl class="ui-facts ui-facts-col" {
+				div {
+					dt { "Schedule (cron, UTC)" }
+					dd { code { (database.backup_schedule.as_deref().unwrap_or("None")) } }
 				}
-			}))
-		}));
+				div {
+					dt { "Backups kept" }
+					dd { (database.backup_keep) }
+				}
+			}
+		};
+		return Ok(Card::new().title("Schedule").body(facts).render());
 	}
 	let targets = databases::backup_targets(&s.db, ctx.user.id, ctx.team.id)
 		.await
@@ -225,73 +239,75 @@ async fn schedule_card(
 	let save = act::submit(&format!("{db_base}/backups/settings"));
 	let preview_call = act::post(&format!("{db_base}/schedule"));
 	let pitr = supports_pitr(database.engine());
-	Ok(card(&html! {
-		form id="schedule" method="post" "data-on:submit"=(save) {
-			(card_section("Schedule", Some("Backups run on this cron schedule (UTC) and the oldest are removed past the retention."), None))
-			(card_content(&html! {
-				label class=(LABEL) {
-					"Destination"
-					select class=(SELECT) "data-bind:backup_target_id" {
-						button { selectedcontent {} }
-						option value="" { "None" }
-						@for (target, name) in &targets {
-							option value=(target.0) { (name) }
-						}
-					}
-					@if ctx.perms.can(Action::Create, Resource::Backup) {
-						a class="ui-link" href={ "/teams/" (ctx.team.id) "/backup-targets" } { "Add an S3 destination" }
-					}
+	let targets: Vec<(String, String)> = targets
+		.iter()
+		.map(|(target, name)| (target.0.to_string(), name.clone()))
+		.collect();
+	let destination = targets.iter().fold(
+		SelectField::new(Label("Destination"), "backup_target_id").option("", "None"),
+		|select, (value, name)| select.option(value, name),
+	);
+	let destinations_url = format!("/teams/{}/backup-targets", ctx.team.id);
+	let destination = if ctx.perms.can(Action::Create, Resource::Backup) {
+		destination
+			.help(html! { a class="ui-link" href=(destinations_url) { "Add an S3 destination" } })
+	} else {
+		destination
+	};
+	let cron = |label: &'static str, signal: &'static str| {
+		Input::new(Label(label), signal)
+			.autocomplete("off")
+			.placeholder("0 3 * * *")
+			.class("font-mono")
+			.attr("spellcheck", "false")
+			.attr("data-bind", signal)
+	};
+	let form = html! {
+		form id="schedule" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
+			(destination.attr("data-bind", "backup_target_id"))
+			(cron("Schedule (cron, UTC)", "backup_schedule").attr("data-on:input__debounce.400ms", &preview_call))
+			(schedule_hint(runs.as_ref()))
+			div class="ui-chips" role="group" aria-label="Schedule presets" {
+				(preset("Every hour", "0 * * * *", &preview_call))
+				(preset("Daily at 03:00", "0 3 * * *", &preview_call))
+				(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview_call))
+			}
+			(Input::new(Label("Backups to keep"), "backup_keep")
+				.placeholder("7")
+				.attr("inputmode", "numeric")
+				.flag("data-bind:backup_keep"))
+			@if pitr {
+				div class="flex flex-col gap-2 border-t pt-3" {
+					(Checkbox::new(Label("Point-in-time recovery"), "pitr_enabled")
+						.help("Archives the WAL to the destination every minute and takes a base backup on the schedule below, so the database can be restored to any moment in between. Needs a destination, and turning it on or off recreates the container (its data is kept).")
+						.flag("data-bind:pitr_enabled"))
+					(cron("Base backups (cron, UTC)", "pitr_base_schedule"))
 				}
-				label class=(LABEL) {
-					"Schedule (cron, UTC)"
-					input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *"
-						"data-bind:backup_schedule" "data-on:input__debounce.400ms"=(preview_call);
-					(schedule_hint(runs.as_ref()))
-				}
-				div class="ui-chips" role="group" aria-label="Schedule presets" {
-					(preset("Every hour", "0 * * * *", &preview_call))
-					(preset("Daily at 03:00", "0 3 * * *", &preview_call))
-					(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview_call))
-				}
-				label class=(LABEL) {
-					"Backups to keep"
-					input class=(INPUT) type="text" inputmode="numeric" placeholder="7" "data-bind:backup_keep";
-				}
-				@if pitr {
-					div class="flex flex-col gap-2 border-t pt-3" {
-						label class="flex items-center gap-2 text-sm font-medium" {
-							input type="checkbox" class="cn-checkbox" "data-bind:pitr_enabled";
-							"Point-in-time recovery"
-						}
-						p class="cn-help" {
-							"Archives the WAL to the destination every minute and takes a base backup on the schedule below, so the database can be restored to any moment in between. Needs a destination, and turning it on or off recreates the container (its data is kept)."
-						}
-						label class=(LABEL) {
-							"Base backups (cron, UTC)"
-							input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *"
-								"data-bind:pitr_base_schedule";
-						}
-					}
-				}
-				(form_error())
-				button type="submit" class={ (BUTTON) " ui-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("save")) "Save schedule" }
-			}))
+			}
+			(form_error())
+			(Button::new("Save schedule")
+				.variant(Variant::Primary)
+				.icon(glyph("save"))
+				.submit()
+				.class("ui-block")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
 		}
-	}))
+	};
+	Ok(Card::new()
+		.title("Schedule")
+		.description(
+			"Backups run on this cron schedule (UTC) and the oldest are removed past the retention.",
+		)
+		.body(form)
+		.render())
 }
 
 // --- point in time ------------------------------------------------------------------------
 
 /// The window a restore to a time can pick, the base backups behind it and the form that
 /// makes a new database at a chosen time.
-fn pitr_card(
-	ctx: &TeamCtx,
-	base: &str,
-	database: &podkit_core::databases::Database,
-	o: &pitr::Overview,
-) -> Markup {
-	let can_restore = ctx.perms.can(Action::Update, Resource::Database)
-		&& ctx.perms.can(Action::Create, Resource::Database);
+fn pitr_card(can_restore: bool, base: &str, message: Option<&str>, o: &pitr::Overview) -> Markup {
 	let rows: Vec<Vec<Markup>> = o
 		.bases
 		.iter()
@@ -304,17 +320,12 @@ fn pitr_card(
 		})
 		.collect();
 	let restore = act::post(&format!("{base}/pitr/restore"));
-	card(&html! {
-		(card_section(
-			"Point-in-time recovery",
-			Some("Restore to a moment as a new database on the same server, with this database's credentials. This database is not touched."),
-			None,
-		))
-		(card_content(&html! {
+	let body = html! {
+		div class="flex flex-col gap-4" {
 			@if !o.enabled {
 				p class="cn-help" { "Off. Turn it on in the schedule to archive the WAL and take base backups." }
 			}
-			@if database.pitr_enabled && let Some(message) = &database.status_message {
+			@if let Some(message) = message {
 				p class="cn-help" { (message) }
 			}
 			dl class="ui-facts ui-facts-col" {
@@ -335,25 +346,31 @@ fn pitr_card(
 			@if can_restore {
 				@match &o.can_restore {
 					Ok(()) => div class="flex flex-col gap-2 border-t pt-3" {
-						label class=(LABEL) {
-							"Restore to (UTC)"
-							input class=(INPUT) type="datetime-local" "data-bind:pitr_time";
-						}
-						label class=(LABEL) {
-							"Name of the new database"
-							input class=(INPUT) type="text" autocomplete="off" maxlength="60" "data-bind:pitr_name";
-						}
+						(Input::new(Label("Restore to (UTC)"), "pitr_time")
+							.kind(InputKind::DateTime)
+							.flag("data-bind:pitr_time"))
+						(Input::new(Label("Name of the new database"), "pitr_name")
+							.autocomplete("off")
+							.attr("maxlength", 60)
+							.flag("data-bind:pitr_name"))
 						(signal_error("_pitr_error"))
-						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(restore)
-							"data-indicator:_pitr_restoring" "data-attr:disabled"="$_pitr_restoring" {
-							(icon("rotate-ccw")) "Restore to a new database"
-						}
+						(Button::new("Restore to a new database")
+							.size(Size::Small)
+							.icon(glyph("rotate-ccw"))
+							.attr("data-on:click", restore)
+							.flag("data-indicator:_pitr_restoring")
+							.attr("data-attr:disabled", "$_pitr_restoring"))
 					},
 					Err(why) => p class="cn-help" { (why) "." },
 				}
 			}
-		}))
-	})
+		}
+	};
+	Card::new()
+		.title("Point-in-time recovery")
+		.description("Restore to a moment as a new database on the same server, with this database's credentials. This database is not touched.")
+		.body(body)
+		.render()
 }
 
 #[derive(Deserialize, Default)]
@@ -428,8 +445,14 @@ pub(super) fn restore_dialog(base: &str, name: &str, users: &[String]) -> Markup
 			strong class="break-all" { (name) }
 			" to confirm."
 		}
-		input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-			aria-label="Database name" "data-bind:confirm";
+		div class="ui-bare" {
+			(Input::new(Label("Database name"), "confirm")
+				.id("restore-confirm")
+				.autocomplete("off")
+				.attr("spellcheck", "false")
+				.attr("autocapitalize", "off")
+				.flag("data-bind:confirm"))
+		}
 	})
 	.error("_dialog_error")
 	.keep("Cancel")
@@ -498,7 +521,14 @@ async fn backups_page(
 		let archive = pitr::overview(&s.db, ctx.user.id, ctx.team.id, project.id, d.database.id)
 			.await
 			.map_err(|e| error::page(&ctx, &e))?;
-		Some(pitr_card(&ctx, &base, &d.database, &archive))
+		let can_restore_to_new = ctx.perms.can(Action::Update, Resource::Database)
+			&& ctx.perms.can(Action::Create, Resource::Database);
+		let message = d
+			.database
+			.status_message
+			.as_deref()
+			.filter(|_| d.database.pitr_enabled);
+		Some(pitr_card(can_restore_to_new, &base, message, &archive))
 	} else {
 		None
 	};
@@ -621,4 +651,33 @@ async fn remove_backup(
 			"_dialog_error": "", "backup_id": "", "_close": "delete-backup-dialog",
 		})))
 		.and(sse::toast("Backup deleted")))
+}
+
+#[cfg(test)]
+mod unit {
+	use super::*;
+
+	#[test]
+	fn a_restorable_window_offers_the_time_and_name_of_a_new_database() {
+		let now = time::OffsetDateTime::UNIX_EPOCH;
+		let overview = pitr::Overview {
+			enabled: true,
+			base_schedule: "0 3 * * *".to_owned(),
+			window: Some((now, now)),
+			bases: Vec::new(),
+			can_restore: Ok(()),
+		};
+		let page = pitr_card(true, "/b", None, &overview).into_string();
+		for expected in [
+			"type=\"datetime-local\"",
+			"data-bind:pitr_time",
+			"data-bind:pitr_name",
+			"maxlength=\"60\"",
+			"Restore to a new database",
+		] {
+			assert!(page.contains(expected), "{expected}: {page}");
+		}
+		let member = pitr_card(false, "/b", None, &overview).into_string();
+		assert!(!member.contains("data-bind:pitr_time"), "{member}");
+	}
 }

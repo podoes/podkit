@@ -2,11 +2,13 @@
 
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::field::SelectField;
 use maud::{Markup, html};
 use serde::Deserialize;
 
 use super::frame::{self, Tab};
-use crate::components::{SELECT, Size, Variant, button_class};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::terminal::{self, allowed};
@@ -77,16 +79,14 @@ pub(super) async fn page(
 	let content = html! {
 		@if running.len() > 1 {
 			form class="flex flex-wrap items-end gap-3" method="get" action={ (base) "/terminal" } {
-				label class="flex min-w-40 flex-col gap-1 text-sm font-medium" {
-					"Service"
-					select class=(SELECT) name="service" "data-on:change"="el.form.requestSubmit()" {
-						button { selectedcontent {} }
-						@for name in &running {
-							option value=(name) selected[Some(*name) == chosen] { (name) }
-						}
-					}
-				}
-				noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Open" } }
+				(running
+					.iter()
+					.fold(SelectField::new(Label("Service"), "service"), |select, name| {
+						select.option(name, name)
+					})
+					.selected(chosen.unwrap_or_default())
+					.attr("data-on:change", "el.form.requestSubmit()"))
+				noscript { (Button::new("Open").submit()) }
 			}
 		}
 		(panel)

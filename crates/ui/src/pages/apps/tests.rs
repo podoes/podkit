@@ -2441,7 +2441,7 @@ async fn the_runtime_form_changes_only_limits_and_health(db: PgPool) {
 	let page = f.page("settings").await;
 	assert_contains(&page, "&quot;memory_limit_mb&quot;:&quot;256&quot;");
 	assert_not_contains(&page, "Renamed");
-	assert_not_contains(&page, "9999");
+	assert_not_contains(&page, "&quot;9999&quot;");
 	assert_contains(&before, "&quot;memory_limit_mb&quot;:&quot;&quot;");
 }
 

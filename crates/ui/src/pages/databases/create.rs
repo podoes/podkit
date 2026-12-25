@@ -12,19 +12,21 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::{ENGINES, database_url, databases_url, engine_label, engine_value, id, parse_engine};
-use crate::components::{
-	BannerKind, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card, card_content,
-	card_section, icon, link_button, logo, notice,
-};
+use crate::components::{BannerKind, LogoSize, icon, logo, notice};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, crumbs, form_error};
-use crate::pages::server_pick::{Picks, parse};
+use crate::pages::server_pick::{Picks, parse, with_servers};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::databases::service::{self, CreateInput};
@@ -95,7 +97,7 @@ const fn engine_blurb(engine: podkit_core::databases::EngineKind) -> &'static st
 fn version_hint(option: &service::EngineOption) -> Markup {
 	let condition = format!("$engine === {}", js_string(engine_value(option.kind)));
 	html! {
-		p class="text-xs font-normal text-muted-foreground" "data-show"=(condition) style="display: none" {
+		span "data-show"=(condition) style="display: none" {
 			"Default " strong { (option.default_version) }
 			". Available: " (option.versions.join(", ")) "."
 		}
@@ -211,79 +213,75 @@ async fn new_page(
 		js_string(&databases_url(ctx.team.id, project.id))
 	);
 
+	let choices = picks.choices();
+	let database_fields = html! {
+		div class="flex flex-col gap-4" {
+			(Input::new(Label("Name"), "name")
+				.id("db-name")
+				.required()
+				.autocomplete("off")
+				.attr("maxlength", 60)
+				.flag("data-bind:name")
+				.flag("autofocus"))
+			(Input::new(Label("Version (optional)"), "version")
+				.id("db-version")
+				.autocomplete("off")
+				.placeholder("Engine default")
+				.help(html! { @for option in &options { (version_hint(option)) } })
+				.flag("data-bind:version")
+				.attr("data-attr:list", "'versions-' + $engine"))
+			@for option in &options {
+				datalist id={ "versions-" (engine_value(option.kind)) } {
+					@for version in option.versions { option value=(version) {} }
+				}
+			}
+			(with_servers(SelectField::new(Label("Server"), "server_id"), &choices).flag("data-bind:server_id"))
+		}
+	};
+	let limit_fields = html! {
+		div class="flex flex-col gap-4" {
+			(Input::new(Label("Public port"), "public_port")
+				.placeholder("Not published")
+				.help("Publish the database on the server's host at this port, 1024 to 65535. Leave empty to keep it reachable only by your applications.")
+				.attr("inputmode", "numeric")
+				.flag("data-bind:public_port"))
+			@if let Some(rule) = &port_rule { (port_blocked(rule)) }
+			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+				(Input::new(Label("Memory limit in MB"), "memory_limit_mb")
+					.placeholder("No limit")
+					.attr("inputmode", "numeric")
+					.flag("data-bind:memory_limit_mb"))
+				(Input::new(Label("CPU limit in cores"), "cpu_limit")
+					.placeholder("No limit")
+					.attr("inputmode", "decimal")
+					.flag("data-bind:cpu_limit"))
+			}
+		}
+	};
+
 	let body = html! {
 		div class="flex flex-col gap-6" "data-signals"=(signals) {
-			div class="flex flex-col gap-1" {
-				h1 class="text-[length:var(--fs-3xl)] font-semibold" { "New database" }
-				p class="text-sm text-muted-foreground" { "A container on one of your servers, with generated credentials." }
-			}
+			(PageHead::new("New database").description("A container on one of your servers, with generated credentials."))
 			@if picks.servers().is_empty() {
-				(card(&html! {
-					(card_section("No active server yet", Some("A database runs on one of your servers. Add one first, then come back."), None))
-				}))
+				(Card::new()
+					.title("No active server yet")
+					.description("A database runs on one of your servers. Add one first, then come back."))
 			} @else {
 				form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
-					(card(&html! {
-						(card_section("Engine", None, None))
-						(card_content(&engine_picker(engine)))
-					}))
-					(card(&html! {
-						(card_section("Database", None, None))
-						(card_content(&html! {
-							div class="flex flex-col gap-4" {
-								label class=(LABEL) {
-									"Name"
-									input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:name" autofocus;
-								}
-								label class=(LABEL) {
-									"Version (optional)"
-									input class=(INPUT) type="text" autocomplete="off" placeholder="Engine default"
-										"data-bind:version" "data-attr:list"="'versions-' + $engine";
-									@for option in &options { (version_hint(option)) }
-								}
-								@for option in &options {
-									datalist id={ "versions-" (engine_value(option.kind)) } {
-										@for version in option.versions { option value=(version) {} }
-									}
-								}
-								label class=(LABEL) {
-									"Server"
-									select class=(SELECT) "data-bind:server_id" {
-										button { selectedcontent {} }
-										(picks.options())
-									}
-								}
-							}
-						}))
-					}))
-					(card(&html! {
-						(card_section("Network and limits", Some("All optional. You can change them later; the container is recreated and its data is kept."), None))
-						(card_content(&html! {
-							div class="flex flex-col gap-4" {
-								label class=(LABEL) {
-									"Public port"
-									input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
-									span class="text-xs font-normal text-muted-foreground" { "Publish the database on the server's host at this port, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
-								}
-								@if let Some(rule) = &port_rule { (port_blocked(rule)) }
-								div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-									label class=(LABEL) {
-										"Memory limit in MB"
-										input class=(INPUT) type="text" inputmode="numeric" placeholder="No limit" "data-bind:memory_limit_mb";
-									}
-									label class=(LABEL) {
-										"CPU limit in cores"
-										input class=(INPUT) type="text" inputmode="decimal" placeholder="No limit" "data-bind:cpu_limit";
-									}
-								}
-							}
-						}))
-					}))
+					(Card::new().title("Engine").body(engine_picker(engine)))
+					(Card::new().title("Database").body(database_fields))
+					(Card::new()
+						.title("Network and limits")
+						.description("All optional. You can change them later; the container is recreated and its data is kept.")
+						.body(limit_fields))
 					(form_error())
 					div class="flex flex-wrap items-center justify-end gap-2" {
-						(link_button(Variant::Outline, Size::Md, &back, &html! { "Cancel" }))
-						button type="submit" class=(button_class(Variant::Default, Size::Md))
-							"data-indicator:_busy" "data-attr:disabled"=(create_disabled) { "Create database" }
+						(Button::link("Cancel", &back))
+						(Button::new("Create database")
+							.variant(Variant::Primary)
+							.submit()
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", create_disabled))
 					}
 				}
 			}
